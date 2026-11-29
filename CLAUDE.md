@@ -583,7 +583,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Tag der letzten 7 Tage mit fehlendem «Gehen», fehlender Pause oder ganz ohne Eintrag (Arbeitstag
   ohne Stempel und Absenz), dazu ein fälliger Nachweis; ab dem 5. Tag sieht ihn auch der Admin
   (`tk.ESCALATE_DAYS`), danach ist der Tag abgeschlossen. Gesetzliche Grenzen bleiben Hinweise.
-  Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`).
+  Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`); beim Tippen kommt er
+  von selbst (`lib/clock.typeClock`).
 - **Nachweis einer Absenz** ist ein Dokument (Feld `time.proof`, «Nachreichen» öffnet den
   Entwurf); eine lose Datei im Korb nimmt `timekeeping.record` nicht an.
 

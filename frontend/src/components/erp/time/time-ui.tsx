@@ -8,6 +8,7 @@
  * `domain/timekeeping`, `Art.icon` und `HINTS`): ein Name ohne Symbol baut nicht. Ein
  * unbekannter Schlüssel sieht unbekannt aus (`HelpCircle`), nie wie eine andere Art.
  */
+import { typeClock } from '@/lib/clock';
 import type { CSSProperties, ElementType, ReactNode } from 'react';
 import {
   Activity, AlertTriangle, Baby, CalendarCheck, CalendarX, FileWarning, HelpCircle,
@@ -86,14 +87,7 @@ export function parseSigned(raw: string): number | null {
 }
 
 /** «07:45» – eine Uhrzeit als Minute des Tages; ungültig → `null`. */
-export function parseClock(raw: string): number | null {
-  // Dieselbe Lesart wie der Server (`domain/timekeeping.clock_minute`): «13:40», «13.40»,
-  // «1340», «940», «13» (= 13:00) – die letzten zwei Ziffern sind die Minuten.
-  const s = raw.trim().replace('.', ':');
-  if (!/^\d{1,2}(:?\d{2})?$/.test(s)) return null;
-  const [h, m] = s.includes(':') ? s.split(':') : s.length <= 2 ? [s, '0'] : [s.slice(0, -2), s.slice(-2)];
-  return Number(h) < 24 && Number(m) < 60 ? Number(h) * 60 + Number(m) : null;
-}
+
 
 /** Wochentag eines Tages, 0 = Mo … 6 = So. */
 export function weekday(iso: string): number {
@@ -129,11 +123,13 @@ export const ROW_FORM: CSSProperties = {
 };
 
 /** Ein kleines beschriftetes Feld – Beschriftung mit ⓘ, Warnfarbe, solange es nicht stimmt. */
-export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter }: {
+export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock }: {
   /** API-Schlüssel des Feldes (`useField`). */
   name: string;
   id: string; label: string; value: string; onChange: (v: string) => void; info?: string;
   bad?: boolean; placeholder?: string; width?: number; onEnter?: () => void;
+  /** Eine Uhrzeit: der Doppelpunkt kommt beim Tippen von selbst (`typeClock`). */
+  clock?: boolean;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width, maxWidth: '100%' }}>
@@ -143,7 +139,8 @@ export function TimeField({ id, name, label, value, onChange, info, bad, placeho
       </label>
       <Input id={id} name={name} value={value} placeholder={placeholder} autoComplete="off"
         className={`${inputClass(bad ? 'warn' : 'normal')} tabular-nums`}
-        onChange={onChange} onEnter={onEnter} />
+        inputMode={clock ? 'numeric' : undefined}
+        onChange={clock ? (v) => onChange(typeClock(value, v)) : onChange} onEnter={onEnter} />
     </div>
   );
 }

@@ -230,7 +230,8 @@ dabei nichts still verloren geht, sieht **ab dem 5. Tag auch der Admin** den Tag
 (Ruhezeit, Nacht, 45 h, Sonntag, unter 18) sind Tatsachen, keine vergessenen Einträge: nur Hinweise.
 
 **Uhrzeit tippen**: «13:40», «13.40», «1340», «940» oder «13» (= 13:00) – die letzten zwei
-Ziffern sind die Minuten (`tk.clock_minute`, dieselbe Lesart im Feld `parseClock`).
+Ziffern sind die Minuten (`tk.clock_minute`, dieselbe Lesart im Feld `lib/clock.parseClock`). Beim
+Tippen kommt der Doppelpunkt nach der Stunde von selbst (`lib/clock.typeClock`: «15» → «15:»).
 
 ---
 
