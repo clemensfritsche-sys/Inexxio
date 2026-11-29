@@ -4604,7 +4604,7 @@ export interface components {
             day?: string | null;
             /**
              * Time
-             * @description Uhrzeit eines Stempels, HH:MM.
+             * @description Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).
              */
             time?: string | null;
             /**

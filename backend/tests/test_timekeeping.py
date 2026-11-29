@@ -80,6 +80,12 @@ def _view(db, actor, p, month="2026-10"):
     return time_view.view(db, actor, p, month)
 
 
+def _kinds(book, empty=False):
+    """Die Aufgaben der Zeiterfassung (Art) – ohne die leeren Arbeitstage, ausser gefragt (die
+    meisten Tests stempeln nur einzelne Tage der Woche)."""
+    return [k for k, _, _ in t.tasks(book, t.now_utc()) if empty or k != "empty"]
+
+
 def _days(v):
     return {d.day: d for d in v.days}
 
@@ -221,14 +227,76 @@ def test_a_forgotten_out_leaves_the_day_open_and_the_next_swipe_is_in(world, clo
     _stamp(db, lena, lena, date(2026, 10, 22), "07:45")
     b = t.load(db, lena)
     assert t.running(b, t.now_utc()) is None
-    assert [k for k, _, _ in t.tasks(b, t.now_utc())] == ["open"]
+    assert _kinds(b) == ["open"]
     t.swipe(db, lena, lena, "in", "key-0000010")
     v = _view(db, lena, lena)
     assert v.default_day == date(2026, 10, 22)
     assert _days(v)[date(2026, 10, 22)].open
     # Nachtragen schliesst ihn
     _stamp(db, lena, lena, date(2026, 10, 22), "16:30", "out")
-    assert t.tasks(t.load(db, lena), t.now_utc()) == []
+    assert _kinds(t.load(db, lena)) == ["pause"]      # «Gehen» da – 8:45 h ohne Pause bleibt
+
+
+def test_a_workday_without_any_entry_is_a_task_until_it_closes(world):
+    """Soll: ein Arbeitstag der letzten 7 Tage ganz ohne Eintrag (kein Stempel, keine Absenz)
+    ist eine Aufgabe «Zeit fehlt» – Wochenende, Feiertag und Absenz nicht, ältere Tage auch
+    nicht mehr (abgeschlossen, niemand könnte sie erledigen). Heute zählt noch nicht."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    empty = lambda: [d for k, d, _ in t.tasks(t.load(db, lena), t.now_utc()) if k == "empty"]
+    assert empty() == [date(2026, 10, 16), date(2026, 10, 19), date(2026, 10, 20),
+                       date(2026, 10, 21), date(2026, 10, 22)]
+    _day(db, lena, lena, date(2026, 10, 22), [("07:00", "12:00"), ("13:00", "16:00")])
+    t.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 10, 20),
+                                     until=date(2026, 10, 21)))
+    db.add(Holiday(company_object_id=co, day=date(2026, 10, 19), name="Testtag"))
+    db.flush()
+    assert empty() == [date(2026, 10, 16)]
+
+
+def test_a_missing_pause_is_a_task_and_the_inserted_pause_ends_it(world):
+    """Soll: 9 h am Stück ohne Pause → Aufgabe «Pause fehlt»; mit der nachgetragenen Stunde
+    Pause ist sie weg. Ruhezeit und Co. bleiben Hinweise, nie Aufgaben."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    _day(db, lena, lena, date(2026, 10, 22), [("07:00", "16:00")])
+    assert _kinds(t.load(db, lena)) == ["pause"]
+    b = t.load(db, lena)
+    out = next(r for r in b.live if r.kind == "out")
+    t.record(db, lena, lena, EntryIn(kind="out", replaces_id=out.id, time="1200"))
+    _day(db, lena, lena, date(2026, 10, 22), [("13:00", "16:00")])
+    assert _kinds(t.load(db, lena)) == []
+
+
+def test_a_closed_day_is_no_task_and_the_admin_sees_it_before(world):
+    """Soll: ein offener Tag älter als 7 Tage ist keine Aufgabe mehr (keiner kann ihn ändern).
+    Ab dem 5. Tag sieht ihn auch der Admin – er kann ihn bis zum Abschluss richtigstellen.
+    Gegenprobe: ein junger Tag geht nur an die Person."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    db.add(TimeEntry(person_object_id=lena.object_id, kind="in", day=date(2026, 10, 15),
+                     at=t.instant(date(2026, 10, 15), 7 * 60), source="manual"))
+    db.flush()
+    assert date(2026, 10, 15) not in [d for _, d, _ in t.tasks(t.load(db, lena), t.now_utc())]
+    keys = {x.key: x for x in tasks._own_people(db, [lena], t.now_utc())}
+    oid = lena.object_id
+    assert keys[f"time:{oid}:empty:2026-10-16"].only == oid
+    assert keys[f"time-admin:{oid}:empty:2026-10-16"].rule == "admin"      # 7 Tage alt
+    assert f"time-admin:{oid}:empty:2026-10-19" not in keys                 # 4 Tage alt
+    assert f"time:{oid}:empty:2026-10-20" in keys
+
+
+def test_a_time_is_read_with_or_without_the_colon(world):
+    """Soll: «1340», «13.40», «940», «13» werden wie «13:40» gelesen – am Server und im Feld
+    dieselbe Lesart; Unsinn wird abgewiesen, nicht geraten."""
+    assert [tk.clock_minute(s) for s in ("13:40", "13.40", "1340", "940", "13", "0730")] == \
+        [820, 820, 820, 580, 780, 450]
+    assert [tk.clock_minute(s) for s in ("2400", "1360", "abc", "", "1:2", "12345")] == [None] * 6
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    _day(db, lena, lena, date(2026, 10, 22), [("0700", "1200"), ("13", "16.30")])
+    d = t.ledger(t.load(db, lena), TODAY, t.now_utc()).days[date(2026, 10, 22)]
+    assert d.ist == (5 * 60 + 3 * 60 + 30)
 
 
 def test_out_after_midnight_belongs_to_the_day_of_in(world):
@@ -331,7 +399,7 @@ def test_proof_task_appears_from_day_three_and_goes_with_the_upload(world):
     t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
                                      until=date(2026, 10, 21)))
     b = t.load(db, lena)
-    assert [k for k, _, _ in t.tasks(b, t.now_utc())] == ["proof"]
+    assert _kinds(b) == ["proof"]
     db.add(Attachment(token="tok-proof-1", mime="image/jpeg", data=b"x", byte_size=1))
     db.flush()
     a = next(r for r in b.live if r.kind == "absence")
@@ -339,7 +407,7 @@ def test_proof_task_appears_from_day_three_and_goes_with_the_upload(world):
         t.record(db, lena, lena, EntryIn(kind="proof", replaces_id=a.id,
                                          proof_url="/api/v1/attachments/tok-proof-1"))
     _proof(db, lena, a.id)
-    assert t.tasks(t.load(db, lena), t.now_utc()) == []
+    assert _kinds(t.load(db, lena)) == []
 
 
 def test_absence_rules(world):
@@ -505,7 +573,7 @@ def test_an_old_broken_day_does_not_block_new_stamps(world):
         _stamp(db, lena, lena, date(2026, 10, 19), "23:00")
     assert "fehlt «Gehen»" in e.value.detail
     _stamp(db, lena, lena, date(2026, 10, 19), "12:00", "out")   # der Weg, ihn zu heilen
-    assert [k for k, _, _ in t.tasks(t.load(db, lena), t.now_utc())] == []
+    assert "open" not in _kinds(t.load(db, lena))
 
 
 
@@ -592,7 +660,7 @@ def test_a_replaced_sickness_needs_no_proof(world):
                                      until=date(2026, 10, 21)))
     t.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 10, 19),
                                      until=date(2026, 10, 21)))
-    assert t.tasks(t.load(db, lena), t.now_utc()) == []
+    assert _kinds(t.load(db, lena)) == []
 
 
 def test_a_night_shift_can_end_on_a_full_absence_day(world, clock):

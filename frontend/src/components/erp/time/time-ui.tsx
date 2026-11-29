@@ -87,8 +87,12 @@ export function parseSigned(raw: string): number | null {
 
 /** «07:45» – eine Uhrzeit als Minute des Tages; ungültig → `null`. */
 export function parseClock(raw: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(raw.trim());
-  return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : null;
+  // Dieselbe Lesart wie der Server (`domain/timekeeping.clock_minute`): «13:40», «13.40»,
+  // «1340», «940», «13» (= 13:00) – die letzten zwei Ziffern sind die Minuten.
+  const s = raw.trim().replace('.', ':');
+  if (!/^\d{1,2}(:?\d{2})?$/.test(s)) return null;
+  const [h, m] = s.includes(':') ? s.split(':') : s.length <= 2 ? [s, '0'] : [s.slice(0, -2), s.slice(-2)];
+  return Number(h) < 24 && Number(m) < 60 ? Number(h) * 60 + Number(m) : null;
 }
 
 /** Wochentag eines Tages, 0 = Mo … 6 = So. */

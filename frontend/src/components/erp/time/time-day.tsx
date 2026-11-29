@@ -70,7 +70,7 @@ function StampRow({ s, editable, onSave, onVoid }: {
       <div style={{ display: 'grid', gap: 8 }}>
         <div style={ROW_FORM}>
           <TimeField id={`st-${s.id}`} name="time" label={label} value={edit} onChange={(v) => { setEdit(v); setErr(null); }}
-            info="Bleibt die Zeit gleich, ändert sich nichts." bad={!ok} placeholder="HH:MM" width={120}
+            info="Bleibt die Zeit gleich, ändert sich nichts." bad={!ok} placeholder="z. B. 1340" width={120}
             onEnter={ok ? save : undefined} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!ok} onClick={save}>
             <Check size={15} />Übernehmen</button>
@@ -202,7 +202,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
       {isStamp && (
         <div style={ROW_FORM}>
           <TimeField id="cap-time" name="time" label="Uhrzeit" value={cap.time} onChange={(v) => set({ time: v })}
-            bad={parseClock(cap.time) == null} placeholder="HH:MM" width={120}
+            bad={parseClock(cap.time) == null} placeholder="z. B. 1340" width={120}
             onEnter={!problem && parseClock(cap.time) != null ? submit : undefined} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={submit}
             disabled={parseClock(cap.time) == null || !!problem}><Plus size={15} />Erfassen</button>
