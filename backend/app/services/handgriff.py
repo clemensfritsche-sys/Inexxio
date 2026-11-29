@@ -68,6 +68,9 @@ class Outcome:
     data: Any = None
     detail: str = ""
     hand: str = ""
+    #: Die Art der Abweisung (``{code}`` der Antwort) – ``unknown_field`` heisst: ein Feld, das
+    #: es an dieser Handlung nicht gibt; das ergänzt niemand im Entwurf (``incomplete``).
+    code: str = ""
 
     @property
     def ok(self) -> bool:
@@ -96,7 +99,7 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
     """Die Routen des Personals – schreibende (``reading=False``) oder lesende (``GET``)."""
     from fastapi.routing import APIRoute, iter_route_contexts
 
-    from ..core.auth import require_admin, require_employee
+    from ..core.auth import get_current_user, require_admin, require_employee
     from ..main import app
     spec = app.openapi()
     found: list[Operation] = []
@@ -107,11 +110,17 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
             continue
         # Das Gespräch selbst, die Anmeldung von Claude und der Zugang einer Person (Passkeys,
         # Verbindungen) sind keine Handlungen der KI.
-        if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access")):
+        if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
+                                               "routers.passkey")):
             continue
         calls = _calls(route.dependant)
-        # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar.
-        if require_employee not in calls and (reading or require_admin not in calls):
+        # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar. Eine
+        # lesende Route für JEDE angemeldete Person (der Auftrag: ein Partner sieht sein Modul)
+        # zeigt dem Personal erst recht alles – sie zählt mit (Testlauf 29.11.2026, B26: Claude
+        # fand den Auftrag, konnte ihn aber nicht öffnen).
+        staff = require_employee in calls or (
+            reading and get_current_user in calls and require_admin not in calls)
+        if not staff and (reading or require_admin not in calls):
             continue
         method = sorted(methods)[0]
         op = spec["paths"].get(c.path, {}).get(method.lower(), {})
@@ -209,16 +218,17 @@ def _request(method: str, path: str, body: Any, params: Optional[dict[str, Any]]
     return asyncio.run(go())
 
 
-def _detail(res: httpx.Response) -> tuple[Any, str, str]:
+def _detail(res: httpx.Response) -> tuple[Any, str, str, str]:
     try:
         data = res.json()
     except ValueError:
         data = None
     if res.is_success:
-        return data, "", ""
+        return data, "", "", ""
     if isinstance(data, dict):
-        return None, said(data.get("detail")), str(data.get("hand") or "")
-    return None, res.reason_phrase, ""
+        return (None, said(data.get("detail")), str(data.get("hand") or ""),
+                str(data.get("code") or ""))
+    return None, res.reason_phrase, "", ""
 
 
 def said(detail: Any) -> str:
@@ -254,8 +264,8 @@ def look(path: str, params: Optional[dict[str, Any]] = None,
     try:
         with outside.probe():
             res = _request("GET", path, None, {k: v for k, v in (params or {}).items() if v is not None})
-        data, detail, hand = _detail(res)
-        return Outcome(res.status_code, data, detail, hand)
+        data, detail, hand, code = _detail(res)
+        return Outcome(res.status_code, data, detail, hand, code)
     finally:
         AMBIENT.reset(tokens[0])
         ACTING.reset(tokens[1])
@@ -294,6 +304,18 @@ def fill(value: Any, results: dict[int, int]) -> Any:
         return [fill(v, results) for v in value]
     if isinstance(value, str):
         return re.sub(r"\{\$handgriff:(\d+)\}", lambda m: _place(int(m.group(1)), results), value)
+    return value
+
+
+def fill_known(value: Any, results: dict[int, int]) -> Any:
+    """Wie ``fill`` – aber nur, was schon bekannt ist; ein offener Platzhalter bleibt stehen
+    (zum Zeigen: der Entwurf eines Vorschlags, der noch wartet)."""
+    if isinstance(value, dict):
+        if set(value) == {"$handgriff"}:
+            return results.get(int(value["$handgriff"]), value)
+        return {k: fill_known(v, results) for k, v in value.items()}
+    if isinstance(value, list):
+        return [fill_known(v, results) for v in value]
     return value
 
 
@@ -351,12 +373,12 @@ def call(person_id: int, steps: list[Step], *, probe: bool, results: Optional[di
                     res = _request(st.method, path, body)
             else:
                 res = _request(st.method, path, body)
-            data, detail, hand = _detail(res)
+            data, detail, hand, code = _detail(res)
             if res.status_code >= 500 and _busy(detail):
                 detail, status = "Der Datensatz ist gerade in Arbeit – bitte gleich noch einmal.", 409
             else:
                 status = res.status_code
-            out = Outcome(status, data, detail, hand)
+            out = Outcome(status, data, detail, hand, code)
             if not out.ok:
                 break
             if st.ref is not None and result_of(data) is not None:
@@ -563,8 +585,10 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
 
 def incomplete(out: Outcome) -> bool:
     """►► **Es fehlen nur Werte** – die Route wies die Werte ab (400, 422), nicht die Person oder
-    die Sache. Das ergänzt die Person; alles andere (Rechte, unbekannt, gesperrt) nie. ◄◄"""
-    return out.status in (400, 422) and not out.hand
+    die Sache. Das ergänzt die Person; alles andere (Rechte, unbekannt, gesperrt) nie – auch kein
+    Feld, das es an der Handlung gar nicht gibt (``unknown_field``): der Entwurf hätte keinen Platz
+    dafür und liesse es still fallen (Testlauf 29.11.2026, B14). ◄◄"""
+    return out.status in (400, 422) and not out.hand and out.code != "unknown_field"
 
 
 def _results(db: Session, deps: list[int]) -> tuple[dict[int, int], list[int]]:
@@ -644,7 +668,11 @@ def view(db: Session, found: list[Handgriff]) -> list[Any]:
     from ..schemas.assistant import HandgriffOut
     from . import record_labels
     names = record_labels.labels(db, [h.object_id for h in found])
-    open_ids = {h.id for h in load(db, sorted({d for h in found for d in h.depends})) if h.is_open}
+    deps = load(db, sorted({d for h in found for d in h.depends}))
+    open_ids = {d.id for d in deps if d.is_open}
+    # **Was schon angelegt ist, steht im Wertesatz** – der Entwurf eines wartenden Vorschlags
+    # (Person nach ihrer Firma) bekommt die Nummer, sobald der Vorschlag davor übernommen ist.
+    known = {d.id: int(d.done["result"]) for d in deps if d.done and d.done.get("result")}
     mails = _mail_sources(db, [int(h.payload["mail"]) for h in found if h.payload.get("mail")])
     out = []
     for h in found:
@@ -654,7 +682,7 @@ def view(db: Session, found: list[Handgriff]) -> list[Any]:
         out.append(HandgriffOut(
             id=h.id, at=h.at, object_id=h.object_id, label=rec.name if rec else "",
             line=str(h.payload.get("line") or ""), method=h.payload.get("method") or "",
-            path=h.payload.get("path") or "", body=h.payload.get("body"),
+            path=h.payload.get("path") or "", body=fill_known(h.payload.get("body"), known),
             state=state_of(h, bool(waits)), result=(h.done or {}).get("result"),
             source=mails.get(int(h.payload.get("mail") or 0),
                                 "Claude" if h.payload.get("mcp") is not None else "Gespräch"), talk=h.talk,

@@ -13411,20 +13411,6 @@
                     "description": "Warum ausgesondert wird – Pflicht, beim Modellieren",
                     "maxLength": 200,
                     "type": "string"
-                  },
-                  "competence": {
-                    "description": "Wer kann das? Leer = Vorgabe des Moduls (Bewegen).",
-                    "enum": [
-                      "Kommunizieren",
-                      "Verrechnen",
-                      "Bewegen",
-                      "Bauen",
-                      "Prüfen",
-                      "Schweissen",
-                      "Elektrik",
-                      "Kranprüfung"
-                    ],
-                    "type": "string"
                   }
                 },
                 "required": [
@@ -13497,7 +13483,7 @@
                     "type": "array"
                   },
                   "instruction": {
-                    "description": "Was ist zu tun? – freiwillig; leer = gemäss Spezifikation",
+                    "description": "Leistungsbeschreibung – freiwillig; leer = gemäss Spezifikation",
                     "maxLength": 400,
                     "type": "string"
                   },
@@ -13568,20 +13554,6 @@
                     },
                     "maxItems": 50,
                     "type": "array"
-                  },
-                  "competence": {
-                    "description": "Wer kann das? Leer = Vorgabe des Moduls (Verrechnen).",
-                    "enum": [
-                      "Kommunizieren",
-                      "Verrechnen",
-                      "Bewegen",
-                      "Bauen",
-                      "Prüfen",
-                      "Schweissen",
-                      "Elektrik",
-                      "Kranprüfung"
-                    ],
-                    "type": "string"
                   }
                 },
                 "required": [
@@ -13604,20 +13576,6 @@
                       "integer",
                       "null"
                     ]
-                  },
-                  "competence": {
-                    "description": "Wer kann das? Leer = Vorgabe des Moduls (Bewegen).",
-                    "enum": [
-                      "Kommunizieren",
-                      "Verrechnen",
-                      "Bewegen",
-                      "Bauen",
-                      "Prüfen",
-                      "Schweissen",
-                      "Elektrik",
-                      "Kranprüfung"
-                    ],
-                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -14842,20 +14800,54 @@
               }
             ],
             "title": "Company Object Id",
-            "description": "Objektnummer der Firma, zu der sie gehört; leer = Privatperson."
+            "description": "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen («POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit {\"$handgriff\": <Nummer des Firmen-Vorschlags>}."
           },
-          "new_company": {
+          "phone": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NewCompany"
+                "type": "string",
+                "maxLength": 50
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Statt einer Nummer: die Firma nennen – sie wird erkannt oder angelegt."
+            "title": "Phone",
+            "description": "Telefon, international lesbar (z. B. +41 44 123 45 67)."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "fr",
+                  "en",
+                  "it"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "Sprache, in der wir der Person schreiben: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch."
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth",
+            "description": "Geburtsdatum (Personal: Pflicht für die Zeiterfassung)."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "first_name",
@@ -14863,7 +14855,7 @@
           "email"
         ],
         "title": "PersonCreate",
-        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie."
+        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12). **Eine Firma wird nie nebenbei angelegt** (B14): sie\nist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die Person,\ndie auf sie zeigt. Anschriften sind eigene Handlungen am Adressbuch."
       },
       "PersonRef": {
         "properties": {

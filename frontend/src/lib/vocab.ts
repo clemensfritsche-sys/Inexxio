@@ -28,7 +28,7 @@ export type ModuleTone = (typeof MODULE_TONES)[ModuleKey];
 export const COMPETENCES = ["Kommunizieren", "Verrechnen", "Bewegen", "Bauen", "Prüfen", "Schweissen", "Elektrik", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
-/** Die Vorgabe je Modul (`Module.competence`), am Schritt tauschbar. */
+/** Die Vorgabe je Modul (`Module.competence`), am Schritt tauschbar, wo `MODULE_COMPETENCE_CHOOSABLE` es sagt. */
 export const MODULE_COMPETENCES = {
   "datenerfassung": "Prüfen",
   "aussondern": "Bewegen",
@@ -36,6 +36,10 @@ export const MODULE_COMPETENCES = {
   "beleg": "Verrechnen",
   "verbrauch": "Bauen",
 } as const;
+
+/** Module, an deren Schritt die Kompetenz wählbar ist (`Module.choosable`); sonst steht sie fest. */
+export const MODULE_COMPETENCE_CHOOSABLE = ["datenerfassung", "verbrauch"] as const;
+export type ChoosableModule = (typeof MODULE_COMPETENCE_CHOOSABLE)[number];
 
 /** Erfassungspunkt-Typen (`domain/capture_types.KEYS`). */
 export const CAPTURE_KEYS = ["text", "bool", "photo", "signature", "measure"] as const;
@@ -57,6 +61,9 @@ export type VoucherDirectionKey = keyof typeof VOUCHER_DIRECTIONS;
 
 /** Die Gegenpartei – in beiden Richtungen gleich (`voucher.PARTY`). */
 export const VOUCHER_PARTY = "Partner";
+
+/** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */
+export const VOUCHER_TASK = "Leistungsbeschreibung";
 
 /** Stufen und Ausgänge eines Geldvorgangs (`voucher.STAGES`, `DONE`, `CANCELLED`) – Schlüssel, keine Wörter. */
 export const VOUCHER_STAGE = {

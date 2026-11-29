@@ -217,7 +217,10 @@ liest, ist beschrieben, und umgekehrt.
 - **Zahlung** (§9.15, Schlüssel `beleg`, `domain/voucher.py` · `services/voucher*.py` (Kern →
   Kopf → Geld → Handlungen → Ansicht, `backend/CLAUDE.md`) · `services/voucher_docs.py` ·
   `beleg-work.tsx`): Geld mit einer zweiten Partei, **Einnahme ↔
-  Ausgabe** als Einstellung (`Direction`). Stufen `offer → agreed → billed` (+ `cancelled`);
+  Ausgabe** als Einstellung (`Direction`). **Bei einer Ausgabe geht in keiner Stufe ein Papier an die
+  Partei** – der erste Schritt heisst darum «Anfrage erfassen» (Stift statt Papierflieger; das
+  Symbol folgt `paper_verbs`). Das Feld am Modul und die Zeile am Beleg heissen gleich:
+  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`);
   **Erledigt ist abgeleitet** (Saldo 0, bei Export mit Ausfuhrnachweis). **Jedes Verb steht an
   EINER Stelle** (`VERBS`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
   `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»). **Die Stücke
@@ -270,7 +273,10 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
   kommt». Personen werden nicht deaktiviert; Personal kann eine Person anlegen
-  (`POST /erp/records`, das Anmeldekonto entsteht bei der ersten Anmeldung).
+  (`POST /erp/records`, mit Telefon, Sprache und Geburtsdatum, wenn bekannt; das Anmeldekonto
+  entsteht bei der ersten Anmeldung). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
+  die Person, die auf sie zeigt (bei Vorschlägen `{"$handgriff": n}`; ein Feld, das es an einer
+  Handlung nicht gibt, ist `unknown_field` und wird kein Vorschlag).
 - **Der Zugang einer Person** (Abschnitt «Sicherheit» am Personendatensatz, `components/erp/person-access`
   – dasselbe Bauteil wie «Sicherheit» im Konto; `routers/access.py`): ihre Passkeys (entfernen) und
   ihre Verbindungen mit Claude (trennen), sichtbar und änderbar nur für sie selbst und den Admin
@@ -446,7 +452,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
-  jede lesende Route des Personals (`handgriff.reads` · `look`), als `ai_tools.reader`, in eigener
+  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als `ai_tools.reader`, in eigener
   Sitzung, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
@@ -602,7 +608,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Datum.
 - **Kompetenz** (`domain/competences`, acht: Kommunizieren · Verrechnen · Bewegen · Bauen ·
   Prüfen · Schweissen · Elektrik · Kranprüfung). **Sie folgt dem Ort**: am Schritt die des Schritts
-  (`Module.competence`, im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?»), an
+  (`Module.competence`; im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?» – nur
+  wo der Inhalt sagt, wer es kann: Datenerfassung und Verbrauch, `Module.choosable`; bei Zahlung,
+  Bewegen und Aussondern steht sie fest), an
   einer fremden Person Kommunizieren, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
   «Kompetenzen» der Stammdaten (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht

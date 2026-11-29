@@ -1,7 +1,9 @@
 'use client';
 
 import { AlertCircle, ArrowRight, Check, Clock, Loader2, Sparkles, SquareArrowOutUpRight, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { HANDGRIFF_TAKEN } from '@/lib/feed';
 import { useAction } from '@/lib/use-action';
 import { NOTHING, when, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
@@ -33,7 +35,15 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   const nav = useErpNav();
   const draft = capture ? draftOf(h, capture) : null;
   const live = h.state === 'open' || (at === 'talk' && h.state === 'waiting');
+  const qc = useQueryClient();
   const act = (call: () => Promise<unknown>) => run(async () => { await call(); onChanged?.(); });
+  // **Übernehmen kann alles ändern**: erst alles Offene neu holen, dann sagen, dass es geschah –
+  // die Detailansicht beginnt dann mit den neuen Werten (`HANDGRIFF_TAKEN`).
+  const take = () => act(async () => {
+    await api.runHandgriff(h.id);
+    await qc.refetchQueries({ type: 'active' });
+    window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
+  });
   const go = draft ?? (nav && h.object_id ? () => nav(h.object_id) : null);
 
   return (
@@ -65,7 +75,7 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
               </button>
             )
           ) : (
-            <button type="button" disabled={busy} onClick={() => void act(() => api.runHandgriff(h.id))}
+            <button type="button" disabled={busy} onClick={() => void take()}
               className="erp-actbtn erp-actbtn-primary erp-hg-btn">
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}{isNoteBody(h.body) ? 'Ablegen' : 'Übernehmen'}
             </button>

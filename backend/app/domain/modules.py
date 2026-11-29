@@ -62,13 +62,18 @@ class Module:
     #: Eine Eigenschaft wie ``terminal``: der Kern fragt sie, nie den Modultyp.
     passes_itself: Optional[str] = None
 
-    def __init__(self, key: str, label: str, tone: str, competence: Optional[str] = None):
+    def __init__(self, key: str, label: str, tone: str, competence: Optional[str] = None,
+                 choosable: bool = False):
         self.key = key
         self.label = label
-        #: **Welche Kompetenz ein Schritt dieses Moduls braucht** – die Vorgabe; am Schritt
-        #: lässt sie sich gegen eine aus ``domain/competences`` tauschen (``clean_step``).
-        #: Jedes Modul in ``MODULES`` nennt eine (Wächter ``test_tasks``).
+        #: **Welche Kompetenz ein Schritt dieses Moduls braucht** – die Vorgabe. Jedes Modul in
+        #: ``MODULES`` nennt eine (Wächter ``test_tasks``).
         self.competence = competences.clean(competence)
+        #: **Ist sie am Schritt wählbar?** Nur wo der INHALT des Schritts sagt, wer ihn kann
+        #: (Datenerfassung: Prüfen oder Kranprüfung; Verbrauch: Bauen, Schweissen, Elektrik).
+        #: Wo das Modul die Arbeit selbst ist (Zahlung = Verrechnen, Bewegen, Aussondern), steht
+        #: sie fest – ein Feld «Wer kann das?» dort verwirrt nur (Testlauf 29.11.2026, B18).
+        self.choosable = choosable
         #: **Die Farbfamilie dieses Modultyps** – ein Wort, das das Frontend auf Tokens
         #: abbildet (``lib/modules.MODULE_TONE``). Getrennt von der Ampel: ein Modul ist
         #: kein Zustand (PROCESS_CORE.md §5.3).
@@ -84,13 +89,18 @@ class Module:
         der Vorgabe = nicht gespeichert). Die eine Stelle, durch die jeder Schritt geht. ◄◄"""
         rest = dict(raw or {})
         chosen = competences.clean(rest.pop("competence", None))
+        if chosen and chosen != self.competence and not self.choosable:
+            raise Invalid(f"Bei «{self.label}» steht fest, wer es kann: {self.competence}.")
         config = self.clean_config(rest or None)
         if chosen and chosen != self.competence:
             config = {**(config or {}), "competence": chosen}
         return config
 
     def competence_of(self, config: Optional[dict[str, Any]]) -> Optional[str]:
-        """Welche Kompetenz ein Schritt mit dieser Konfiguration braucht."""
+        """Welche Kompetenz ein Schritt mit dieser Konfiguration braucht – wo sie feststeht, die
+        des Moduls (auch für einen Schritt, der früher eine andere trug)."""
+        if not self.choosable:
+            return self.competence
         return (config or {}).get("competence") or self.competence
 
     def config_schema(self) -> dict[str, Any]:
@@ -662,6 +672,7 @@ MODULES: dict[str, Module] = {
             label="Datenerfassung",
             tone="slate",
             competence=competences.PRUEFEN,
+            choosable=True,
         ),
         Aussondern(
             key=AUSSONDERN,
@@ -688,6 +699,7 @@ MODULES: dict[str, Module] = {
             label="Verbrauch",
             tone="sand",
             competence=competences.BAUEN,
+            choosable=True,
         ),
     )
 }
@@ -703,11 +715,13 @@ def config_schemas() -> dict[str, dict[str, Any]]:
 
 
 def _with_competence(m: Module) -> dict[str, Any]:
-    """Die Beschreibung eines Moduls, dazu für jedes gleich ``competence`` (``clean_step``)."""
+    """Die Beschreibung eines Moduls, dazu – wo sie wählbar ist – ``competence`` (``clean_step``)."""
     schema = m.config_schema()
-    props = {**(schema.get("properties") or {}), "competence": {
-        "type": "string", "enum": list(competences.COMPETENCES),
-        "description": f"Wer kann das? Leer = Vorgabe des Moduls ({m.competence})."}}
+    props = dict(schema.get("properties") or {})
+    if m.choosable:
+        props["competence"] = {
+            "type": "string", "enum": list(competences.COMPETENCES),
+            "description": f"Wer kann das? Leer = Vorgabe des Moduls ({m.competence})."}
     return {"description": m.label, **schema, "properties": props}
 
 LABELS: dict[str, str] = {k: m.label for k, m in MODULES.items()}

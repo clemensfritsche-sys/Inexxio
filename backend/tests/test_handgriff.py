@@ -162,3 +162,31 @@ def test_a_request_that_fails_after_writing_leaves_nothing(people):
     before = _counts(db)
     assert TestClient(app).post("/x").status_code == 409
     assert _counts(db) == before
+
+
+def test_a_person_comes_with_what_is_known_and_never_with_a_new_firm(people):
+    """**Person anlegen** (Testlauf 29.11.2026, B12 · B14): Telefon und Sprache kommen gleich mit
+    (ein Vorschlag statt zwei); eine Firma entsteht nie nebenbei. Bug-Formen: ``new_company`` wurde
+    still verworfen (Person ohne Firma) bzw. ein unbekanntes Feld wurde als «fehlt nur ein Wert»
+    trotzdem ein Vorschlag, dessen Entwurf es fallen liess."""
+    import uuid
+    db, staff, _boss = people
+    mail = f"{uuid.uuid4().hex[:8]}@example.test"
+    body = {"first_name": "Marc", "last_name": "Kaeselau", "email": mail,
+            "phone": "+49 151 54860980", "language": "en"}
+    out = _one(staff, "POST", "/api/v1/erp/records", body, probe=True)
+    assert out.ok, out.detail
+    assert out.data["phone"].startswith("+49") and out.data["language"] == "en"
+    nested = _one(staff, "POST", "/api/v1/erp/records",
+                  {**body, "new_company": {"name": "Xometry Europe", "legal_form": "GmbH"}},
+                  probe=True)
+    assert nested.status == 422 and nested.code == "unknown_field", nested.detail
+    assert not handgriff.incomplete(nested)
+
+
+def test_a_waiting_draft_gets_the_number_once_the_one_before_is_taken():
+    """Der Wertesatz eines wartenden Vorschlags (Person nach ihrer Firma) zeigt die Nummer,
+    sobald der Vorschlag davor übernommen ist – vorher bleibt der Platzhalter stehen."""
+    body = {"first_name": "Marc", "company_object_id": {"$handgriff": 7}}
+    assert handgriff.fill_known(body, {}) == body
+    assert handgriff.fill_known(body, {7: 100000045})["company_object_id"] == 100000045

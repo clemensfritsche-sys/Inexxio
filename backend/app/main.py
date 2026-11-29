@@ -207,6 +207,7 @@ _VALIDATION_TEXTS: tuple[tuple[str, str], ...] = (
     ("less than or equal", "ist zu gross"),
     ("valid list", "muss eine Liste sein"),
     ("valid dictionary", "hat die falsche Form"),
+    ("Extra inputs are not permitted", "gibt es hier nicht"),
 )
 
 #: Feldnamen → das Wort, das der Mensch auf dem Bildschirm sieht. Ein Feld, das hier
@@ -277,10 +278,13 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             fields[key] = what
     shape = [(list(e.get("loc") or ()), e.get("type")) for e in exc.errors()]
     report.warn(f"422 on {request.method} {request.url.path} – {shape}")
+    # **Ein Feld, das es nicht gibt, ist kein fehlender Wert** (``extra="forbid"``): eigener Code –
+    # die KI macht daraus keinen Vorschlag, der Entwurf liesse es still fallen (``handgriff``).
+    code = "unknown_field" if any(t == "extra_forbidden" for _loc, t in shape) else "invalid"
     return JSONResponse(
         status_code=422,
         content={"detail": " · ".join(seen) or "Die Eingaben sind unvollständig.",
-                 "code": "invalid", **({"field": next(iter(fields)), "fields": fields}
+                 "code": code, **({"field": next(iter(fields)), "fields": fields}
                                        if fields else {})},
     )
 

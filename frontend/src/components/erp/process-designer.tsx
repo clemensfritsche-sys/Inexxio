@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import type { ArticleOption, ModuleCatalog, VoucherParty } from '@/types';
 import {
   CAPTURE_ICON, VOUCHER_DIRECTION, VOUCHER_ORDER_REF, VOUCHER_ORDER_REF_HINT,
-  VOUCHER_TASK, VOUCHER_TASK_HINT, voucherDirection,
+  VOUCHER_TASK_HINT, voucherDirection,
   VOUCHER_PRESETS, VOUCHER_PRESET_OPEN, VOUCHER_PRESETS_HINT,
   DISPOSAL_MODES, moduleIcon, NEEDS_TARGET,
   SAMPLE_PRESETS, blankModule, moduleTone,
@@ -17,7 +17,7 @@ import {
   type SampleMode,
 } from '@/lib/modules';
 import {
-  COMPETENCES, DRAFT_OBJECT_ID, INCOTERMS, MODULE_COMPETENCES, VOUCHER_OWNERSHIP, VOUCHER_PARTY, lookup,
+  COMPETENCES, DRAFT_OBJECT_ID, INCOTERMS, MODULE_COMPETENCE_CHOOSABLE, MODULE_COMPETENCES, VOUCHER_OWNERSHIP, VOUCHER_PARTY, VOUCHER_TASK, lookup,
   type DisposalMode, type ModuleKey, type VoucherPresetKey,
 } from '@/lib/vocab';
 
@@ -152,7 +152,9 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
                   <Fields module={m} types={catalog?.capture_types ?? []}
                     onChange={(next) => patch(m.id, next)} />
                 )}
-                <WhoCan module={m} onChange={(competence) => patch(m.id, { competence })} />
+                {(MODULE_COMPETENCE_CHOOSABLE as readonly string[]).includes(m.moduleType) && (
+                  <WhoCan module={m} onChange={(competence) => patch(m.id, { competence })} />
+                )}
               </div>
             </fieldset>
           );
@@ -396,7 +398,7 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
           </div>
         ))}
       </div>
-      {/* Was ist zu tun? – ein freiwilliger Satz am Modul; leer heisst «gemäss Spezifikation». */}
+      {/* Leistungsbeschreibung – ein freiwilliger Satz am Modul; leer heisst «gemäss Spezifikation». */}
       <div>
         <Label>{VOUCHER_TASK}</Label>
         <Input name="instruction" className={inputCls} value={m.instruction} maxLength={400}
@@ -644,7 +646,8 @@ function ModuleFields({ module: m, types, onChange }: {
 
 /**
  * ►►► **Wer kann das?** – die Kompetenz des Schritts (Projektakte «Aufgaben» §3). ◄◄◄ Vorgabe
- * des Moduls (`MODULE_COMPETENCES`), tauschbar gegen eine aus derselben Liste (`COMPETENCES`).
+ * des Moduls (`MODULE_COMPETENCES`), tauschbar gegen eine aus derselben Liste (`COMPETENCES`) –
+ * nur wo das Modul es zulässt (`MODULE_COMPETENCE_CHOOSABLE`); sonst steht sie fest, kein Feld.
  * Der Schritt wählt nur – die Liste steht einmal im Code. Keine Liste der Personen.
  */
 function WhoCan({ module: m, onChange }: { module: ModuleDraft; onChange: (c: string) => void }) {

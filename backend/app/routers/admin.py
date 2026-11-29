@@ -49,7 +49,9 @@ def _company_responses(db: Session, companies: list) -> list[CompanySettingsResp
         resp = CompanySettingsResponse.model_validate(company)
         resp.is_operator = bool(op and op.id == company.id)
         resp.has_address = address.has_content(address.of_company(company))
-        resp.website = sites.website_url()
+        # **Unsere Website ist nur die der eigenen Gesellschaften** – eine fremde Firma hat
+        # hier keine (Testlauf 29.11.2026, B16).
+        resp.website = sites.website_url() if company.is_own else ""
         resp.legal_name = sites.legal_name(company)
         resp.people = people_of.get(company.object_id, [])
         out.append(resp)

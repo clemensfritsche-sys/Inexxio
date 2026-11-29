@@ -59,7 +59,7 @@ Eine Sache zur Zeit statt einer Liste.
 | Schweissen · Elektrik · Kranprüfung | nur am Schritt gewählt |
 
 - Jedes Modul nennt seine Vorgabe (`Module.competence`, neben Farbe und Symbol).
-- Im Prozess-Editor lässt sich die Vorgabe eines Schritts im Feld «Wer kann das?» gegen eine aus derselben
+- Im Prozess-Editor lässt sich (nur bei Datenerfassung und Verbrauch, `Module.choosable`) die Vorgabe eines Schritts im Feld «Wer kann das?» gegen eine aus derselben
   Liste tauschen (Verbrauch: Bauen oder Schweissen). Der Schritt wählt, er definiert nichts. Eingefroren
   mit der Freigabe. Keine Liste der Personen dabei.
 - Gespeichert wird nur, wer welche hat – **eine Spalte an der Person** (`user_profiles.competences`),
@@ -164,7 +164,7 @@ wieder, nachdem er eine andere hatte (keine Uhr). **Dringendes unterbricht nicht
 | Feed ohne Filter | zuoberst **eine** Zeile: der Datensatz meiner Aufgabe, wie jede Zeile, mit rotem Zeichen und Rahmen. Darunter der Feed wie heute, nach Nummer. |
 | Feed mit Filter | unverändert |
 | Symbol eines Datensatzes | rotes Zeichen, wenn meine Aufgabe hier ist. **Admin:** rotes Zeichen an jedem Datensatz mit Aufgaben. **Alle:** «!» an einer Aufgabe, die niemand Anwesendes kann. |
-| Im Datensatz | rotes Zeichen an der Stelle (Schritt, Nachricht, Abschnitt). Hover: «Zu tun» bzw. «Niemand da, der das kann»; am Zeichen der Stelle «Abgeben». |
+| Im Datensatz | rotes Zeichen an der Stelle (Schritt, Nachricht, Abschnitt). Hover: «Zu tun» bzw. «Niemand eingestempelt, der das kann»; am Zeichen der Stelle «Abgeben». |
 | Personendatensatz | Feld «Kompetenzen» in den Stammdaten (Admin klickt) |
 | Prozess-Editor | «Wer kann das?» |
 | Auftrag | ein Datum: «ab» am Start oder «bis» am Ende |

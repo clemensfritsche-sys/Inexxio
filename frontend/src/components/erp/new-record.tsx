@@ -45,9 +45,13 @@ export function NewPerson({ isAdmin, initial, onSaved, onBack }: {
   const missing = [!first.trim() && 'Vorname', !last.trim() && 'Nachname',
                    !email.trim() && 'E-Mail'].filter(Boolean) as string[];
 
+  // **Was der Vorschlag schon weiss, kommt mit** (Telefon, Sprache, Geburtsdatum) – gezeigt unten
+  // zur Kontrolle, gepflegt danach am Datensatz. Der Entwurf selbst bleibt kurz.
+  const extras = EXTRAS.filter((x) => initial?.[x.key]);
   const create = () => run(async () => onSaved(await api.createErpRecord({
     first_name: first, last_name: last, email, role,
     company_object_id: companyId,
+    ...Object.fromEntries(extras.map((x) => [x.key, initial?.[x.key]])),
   })));
 
   const roles = [{ value: 'user', label: 'Benutzer' },
@@ -90,12 +94,26 @@ export function NewPerson({ isAdmin, initial, onSaved, onBack }: {
                 }} />
             </div>
           </div>
+          {extras.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+              {extras.map((x) => (
+                <AField key={x.key} name={x.key} label={x.label} value={initial?.[x.key] ?? ''} readOnly />
+              ))}
+            </div>
+          )}
           {error && <ErrorText msg={error} />}
         </Card>
       </DetailBody>
     </div>
   );
 }
+
+/** Was ein Vorschlag beim Anlegen einer Person zusätzlich mitgeben kann (`PersonCreate`). */
+const EXTRAS = [
+  { key: 'phone', label: 'Telefon' },
+  { key: 'language', label: 'Sprache' },
+  { key: 'date_of_birth', label: 'Geburtsdatum' },
+] as const;
 
 /** Die Rolle aus einem Vorschlag – nur eine, die es gibt und die diese Person vergeben darf. */
 function roleOf(raw: string | undefined, isAdmin: boolean): UserRole {

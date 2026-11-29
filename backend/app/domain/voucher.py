@@ -163,11 +163,11 @@ DOCS_TITLE = "Dokumente"
 
 #: ►►► **Zwei Fragen, zwei Angaben** (§9.15e). ◄◄◄
 #:
-#: * **Was ist zu tun?** – eine freiwillige Angabe am **Modul**; leer heisst «gemäss
+#: * **Leistungsbeschreibung** (``TASK``, EIN Wort am Modul und am Beleg) – eine freiwillige Angabe am **Modul**; leer heisst «gemäss
 #:   Spezifikation».
 #: * **Wie bestellen?** – je Paarung Modul × Partner, Pflicht, nur wo **wir** bestellen
 #:   (``party_ref``).
-TASK = "Was ist zu tun?"
+TASK = "Leistungsbeschreibung"
 #: Mehr wäre ein Pflichtenheft – das gehört an die Spezifikation des Artikels.
 MAX_TASK = 400
 
@@ -523,7 +523,9 @@ DIRECTIONS: dict[str, Direction] = {
         stage_labels={OFFER: "Anfrage", AGREED: "Bestellung",
                       # **Seine Rechnung** – sie entsteht bei ihm, wir schreiben sie ab.
                       BILLED: "Lieferantenrechnung"},
-        ask_verb="Anfragen",
+        # **Erfasst, nicht gesendet**: bei einer Ausgabe geht in keiner Stufe ein Papier an die
+        # Partei – das Wort sagt es (Testlauf 29.11.2026, B28).
+        ask_verb="Anfrage erfassen",
         collects=False,
     ),
 }
