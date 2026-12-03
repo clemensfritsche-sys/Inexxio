@@ -9,6 +9,7 @@ in ``services/timekeeping``; gespeichert wird dort nur, was ein Mensch eingibt.
 Zahl ist eine Menge Minuten. Ein «Tag» ist nur eine Anzeige: das Tagessoll aus dem Vertrag.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional
@@ -84,6 +85,10 @@ SHIFT_FROM = 20 * 60
 #: ist abgeschlossen: kein Stempel, keine Absenz, keine Buchung, kein Vertrag, kein Feiertag davor –
 #: auch nicht durch den Admin. Die Vergangenheit korrigiert eine Buchung im offenen Zeitraum.
 CORRECTION_DAYS = 7
+
+#: Bleibt ein unvollständiger Tag so lange liegen, sieht ihn auch der Admin als Aufgabe – er kann
+#: ihn bis zum Abschluss noch selbst richtigstellen (danach ändert ihn niemand mehr).
+ESCALATE_DAYS = CORRECTION_DAYS - 2
 
 
 def closed(d: date, today: date) -> bool:
@@ -227,6 +232,27 @@ def hm(minutes: float) -> str:
     sign = "−" if m < 0 else ""
     m = abs(m)
     return f"{sign}{m // 60}:{m % 60:02d}"
+
+
+#: Eine Uhrzeit, wie man sie tippt: «13:40», «13.40», «1340», «940», «13» (= 13:00).
+CLOCK_PATTERN = r"^\d{1,2}([:.]?\d{2})?$"
+
+
+def clock_minute(raw: Optional[str]) -> Optional[int]:
+    """►► **Eine getippte Uhrzeit → Minute des Tages** – DIE eine Lesart (auch die Oberfläche
+    hält sich daran). Die letzten zwei Ziffern sind die Minuten, davor die Stunde; ohne
+    Minuten ist es die volle Stunde. ``None``, wenn es keine Uhrzeit ist. ◄◄"""
+    s = (raw or "").strip().replace(".", ":")
+    if not re.fullmatch(CLOCK_PATTERN, s):
+        return None
+    if ":" in s:
+        h, m = s.split(":")
+    elif len(s) <= 2:
+        h, m = s, "0"
+    else:
+        h, m = s[:-2], s[-2:]
+    hour, minute = int(h), int(m)
+    return hour * 60 + minute if hour < 24 and minute < 60 else None
 
 
 def dmy(d: date) -> str:

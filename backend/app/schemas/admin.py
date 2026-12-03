@@ -331,10 +331,22 @@ class ErpAdminUpdate(UserProfileUpdate):
 class PersonCreate(BaseModel):
     """►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
     ◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich
-    später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie."""
+    später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.
+
+    **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
+    statt zwei (Testlauf 29.11.2026, B12). **Eine Firma wird nie nebenbei angelegt** (B14): sie
+    ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die Person,
+    die auf sie zeigt. Anschriften sind eigene Handlungen am Adressbuch."""
     first_name: str = Field(description="Vorname. Ein Shop ohne Menschen heisst nach der Rolle, z. B. «Bestellung».")
     last_name: str = Field(description="Nachname. Bei einem Shop der Shop, z. B. «Galaxus».")
     email: str = Field(description="E-Mail – mit ihr meldet sie sich an und bekommt Belege.")
     role: Role = Field("user", description="'user' für Kunden und Lieferanten; Personal ('employee', 'admin') legt nur der Admin an.")
-    company_object_id: Optional[int] = Field(None, description="Objektnummer der Firma, zu der sie gehört; leer = Privatperson.")
-    new_company: Optional[NewCompany] = Field(None, description="Statt einer Nummer: die Firma nennen – sie wird erkannt oder angelegt.")
+    company_object_id: Optional[int] = Field(None, description=(
+        "Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch "
+        "nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen "
+        "(«POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit "
+        '{"$handgriff": <Nummer des Firmen-Vorschlags>}.'))
+    phone: Optional[str] = Field(None, max_length=50, description=UserProfileUpdate.model_fields["phone"].description)
+    language: Optional[Language] = Field(None, description=LANGUAGE_HELP)
+    date_of_birth: Optional[date] = Field(None, description=UserProfileUpdate.model_fields["date_of_birth"].description)
+    model_config = ConfigDict(extra="forbid")

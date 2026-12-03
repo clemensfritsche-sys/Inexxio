@@ -209,7 +209,7 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 
 | Hinweis | Bedingung | Ton |
 |---|---|---|
-| Pause fehlt | Mindestpause nicht erreicht | orange |
+| Pause fehlt | Mindestpause nicht erreicht | orange (Aufgabe) |
 | Nachtarbeit | Block in 23–06 | rot |
 | Unter 18: über 9 h | Alter < 18, Tag > 9 h | rot |
 | Ruhezeit zu kurz | < 11 h (unter 18: 12 h), am späteren Tag | rot |
@@ -217,8 +217,21 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 | Sonntagsarbeit | Stempel am Sonntag ausserhalb der Arbeitstage | rot |
 | Stempel fehlt | offener Tag | orange (Aufgabe) |
 | Nachweis fehlt | Nachweis fällig, nicht hochgeladen | orange (Aufgabe) |
+| Zeit fehlt | Arbeitstag ohne jeden Eintrag (kein Stempel, keine Absenz, kein Feiertag) | Aufgabe |
 
 Im Kalender ein Punkt oben rechts (rot gewinnt), am Tag als Pille. Nie ein automatischer Abzug.
+
+**Was eine Aufgabe ist – EINE Regel** (`timekeeping.tasks`, 29.11.2026): was die Person **noch
+richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt, die Pause
+fehlt oder gar nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
+ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Punkt im Kalender bleibt). Damit
+dabei nichts still verloren geht, sieht **ab dem 5. Tag auch der Admin** den Tag als Aufgabe
+(`tk.ESCALATE_DAYS`) – er kann ihn bis zum Abschluss selbst richtigstellen. Gesetzliche Grenzen
+(Ruhezeit, Nacht, 45 h, Sonntag, unter 18) sind Tatsachen, keine vergessenen Einträge: nur Hinweise.
+
+**Uhrzeit tippen**: «13:40», «13.40», «1340», «940» oder «13» (= 13:00) – die letzten zwei
+Ziffern sind die Minuten (`tk.clock_minute`, dieselbe Lesart im Feld `lib/clock.parseClock`). Beim
+Tippen kommt der Doppelpunkt nach der Stunde von selbst (`lib/clock.typeClock`: «15» → «15:»).
 
 ---
 

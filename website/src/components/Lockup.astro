@@ -46,8 +46,12 @@ const body = inner
   // Pfade verlustfrei verdichten: «M 6.8,255.2 L 0,255.2» → «M6.8 255.2L0 255.2».
   .replace(/\sd="([^"]+)"/g, (_, d: string) => ` d="${d.replace(/\s*([MLQZmlqz])\s*/g, '$1').replace(/,/g, ' ')}"`);
 if (!viewBox || !body.includes('<path')) throw new Error('Lockup: das Logo-SVG hat keine Zeichnung.');
+// Das Seitenverhältnis aus dem viewBox – damit die Breite ausdrücklich gesetzt werden kann.
+const [, , vw, vh] = viewBox.split(/[\s,]+/).map(Number);
+if (!(vw > 0 && vh > 0)) throw new Error(`Lockup: viewBox «${viewBox}» hat keine Grösse.`);
+const ratio = +(vw / vh).toFixed(4);
 ---
-<span class:list={['lockup', `lockup--${size}`, `lockup--${tone}`]} translate="no">
+<span class:list={['lockup', `lockup--${size}`, `lockup--${tone}`]} style={`--lk-ratio:${ratio}`} translate="no">
   <svg class="lockup__svg" viewBox={viewBox} role="img" aria-label={label} focusable="false">
     {define && <symbol id={LOGO_ID} viewBox={viewBox} set:html={body} />}
     <use href={`#${LOGO_ID}`} />
@@ -55,11 +59,15 @@ if (!viewBox || !body.includes('<path')) throw new Error('Lockup: das Logo-SVG h
 </span>
 
 <style>
-  /* Seitenverhältnis des Zeichens 624 : 278.3 – Höhe fest, Breite folgt. */
-  .lockup { display: block; aspect-ratio: 624 / 278.3; height: 50px; flex: none; }
-  .lockup--footer { height: 64px; }
+  /* ►► **Höhe UND Breite stehen ausdrücklich da** – wer das Zeichen grösser oder kleiner will,
+     setzt nur `--lk-h`; die Breite rechnet sich aus dem Seitenverhältnis des viewBox
+     (`--lk-ratio`). Nie nur `height` + `aspect-ratio`: als Flex-Element (Kopf) nahm Safari/WebKit
+     dann für die Mindestbreite die Standardgrösse eines SVG ohne Masse (300 px) – das Logo
+     schob Konto, Telefon und Menü am Handy aus dem Bild (03.12.2026). ◄◄ */
+  .lockup { --lk-h: 50px; display: block; height: var(--lk-h); width: calc(var(--lk-h) * var(--lk-ratio)); flex: none; }
+  .lockup--footer { --lk-h: 64px; }
   .lockup--light { color: #0A0A0B; --lk-rule: #D1CEC8; --lk-sub: #5F5C58; }
   .lockup--dark { color: #FFFFFF; --lk-rule: rgba(255, 255, 255, 0.2); --lk-sub: #A9A6A0; }
   .lockup__svg { display: block; width: 100%; height: 100%; }
-  @media (max-width: 767px) { .lockup--header { height: 42px; } }
+  @media (max-width: 767px) { .lockup--header { --lk-h: 42px; } }
 </style>

@@ -32,10 +32,11 @@ export function sectionItems(todo: Todo | null | undefined, ...sections: string[
   return (todo?.items ?? []).filter((i) => sections.includes(i.part));
 }
 
-/** Der Hover: «Zu tun» – oder, wenn niemand da ist, der es kann, das. Sonst nichts. */
+/** Der Hover: «Zu tun» – oder, wenn niemand eingestempelt ist, der es kann, das. Sonst nichts.
+ *  «Da» heisst eingestempelt (`tasks.presence`), nicht «hat die Kompetenz» – das Wort sagt es. */
 export function todoTip(items: TodoItem[]): string {
   return items.length && items.every((i) => i.orphan && !i.mine)
-    ? 'Niemand da, der das kann' : 'Zu tun';
+    ? 'Niemand eingestempelt, der das kann' : 'Zu tun';
 }
 
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */

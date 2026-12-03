@@ -4604,7 +4604,7 @@ export interface components {
             day?: string | null;
             /**
              * Time
-             * @description Uhrzeit eines Stempels, HH:MM.
+             * @description Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).
              */
             time?: string | null;
             /**
@@ -6261,6 +6261,11 @@ export interface components {
          * @description ►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.
          *     ◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich
          *     später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.
+         *
+         *     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
+         *     statt zwei (Testlauf 29.11.2026, B12). **Eine Firma wird nie nebenbei angelegt** (B14): sie
+         *     ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die Person,
+         *     die auf sie zeigt. Anschriften sind eigene Handlungen am Adressbuch.
          */
         PersonCreate: {
             /**
@@ -6287,11 +6292,24 @@ export interface components {
             role: "admin" | "employee" | "user";
             /**
              * Company Object Id
-             * @description Objektnummer der Firma, zu der sie gehört; leer = Privatperson.
+             * @description Objektnummer der Firma, zu der sie gehört; leer = Privatperson. Gibt es die Firma noch nicht, ist sie ein eigener Schritt davor: zuerst die Firma anlegen («POST /api/v1/admin/companies»), dann hier auf sie zeigen – bei einem Vorschlag mit {"$handgriff": <Nummer des Firmen-Vorschlags>}.
              */
             company_object_id?: number | null;
-            /** @description Statt einer Nummer: die Firma nennen – sie wird erkannt oder angelegt. */
-            new_company?: components["schemas"]["NewCompany"] | null;
+            /**
+             * Phone
+             * @description Telefon, international lesbar (z. B. +41 44 123 45 67).
+             */
+            phone?: string | null;
+            /**
+             * Language
+             * @description Sprache, in der wir der Person schreiben: 'de' Deutsch, 'fr' Französisch, 'en' Englisch, 'it' Italienisch.
+             */
+            language?: ("de" | "fr" | "en" | "it") | null;
+            /**
+             * Date Of Birth
+             * @description Geburtsdatum (Personal: Pflicht für die Zeiterfassung).
+             */
+            date_of_birth?: string | null;
         };
         /**
          * PersonRef

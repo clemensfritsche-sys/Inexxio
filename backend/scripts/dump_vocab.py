@@ -85,7 +85,11 @@ def build() -> str:
     lines += _list("COMPETENCES", "Die Kompetenzen – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
     lines += _map("MODULE_COMPETENCES", "Die Vorgabe je Modul (`Module.competence`), am Schritt "
-                  "tauschbar.", {k: m.competence for k, m in modules.MODULES.items()})
+                  "tauschbar, wo `MODULE_COMPETENCE_CHOOSABLE` es sagt.",
+                  {k: m.competence for k, m in modules.MODULES.items()})
+    lines += _list("MODULE_COMPETENCE_CHOOSABLE", "Module, an deren Schritt die Kompetenz "
+                   "wählbar ist (`Module.choosable`); sonst steht sie fest.",
+                   [k for k, m in modules.MODULES.items() if m.choosable], "ChoosableModule")
     lines += _list("CAPTURE_KEYS", "Erfassungspunkt-Typen (`domain/capture_types.KEYS`).",
                    list(capture_types.KEYS), "CaptureKey")
     lines += _map("DISPOSAL_ACTIONS", "Aussondern: Ausprägung → Verb (`Aussondern.ACTIONS`).",
@@ -97,6 +101,8 @@ def build() -> str:
                       for k, d in voucher.DIRECTIONS.items()}, "VoucherDirectionKey")
     lines.append("/** Die Gegenpartei – in beiden Richtungen gleich (`voucher.PARTY`). */")
     lines.append(f"export const VOUCHER_PARTY = {_ts(voucher.PARTY)};\n")
+    lines.append("/** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */")
+    lines.append(f"export const VOUCHER_TASK = {_ts(voucher.TASK)};\n")
     stages = [*voucher.STAGES, voucher.DONE, voucher.CANCELLED]
     lines += _map("VOUCHER_STAGE", "Stufen und Ausgänge eines Geldvorgangs (`voucher.STAGES`, "
                   "`DONE`, `CANCELLED`) – Schlüssel, keine Wörter.", {s: s for s in stages},

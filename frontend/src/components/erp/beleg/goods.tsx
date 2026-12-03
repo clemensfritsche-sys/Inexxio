@@ -13,6 +13,7 @@ import {
 } from './shared';
 import type { Filled, Send } from './shared';
 import { NOTHING } from '@/lib/when';
+import { VOUCHER_TASK } from '@/lib/vocab';
 
 type Line = Filled['lines'][number];
 
@@ -147,15 +148,15 @@ function LineTitle({ line }: { line: Line }) {
   );
 }
 
-/** Untertitel = die Leistung – vorbelegt aus dem Artikel, bis zur Offerte änderbar. */
+/** Untertitel = die Leistungsbeschreibung (`VOUCHER_TASK`) – vorbelegt aus dem Artikel, bis zur Offerte änderbar. */
 function Service({ on, value, onChange, onDone }: {
   on: boolean; value: string; onChange: (v: string) => void; onDone: () => void;
 }) {
   const face: CSSProperties = { fontSize: 12, color: 'var(--fg-2)' };
   if (!on) return value ? <span style={face}>{value}</span> : null;
   return (
-    <Editable title="Die Leistung zu diesen Stücken – vorbelegt aus dem Artikel, bis zur Offerte änderbar">
-      <Input name="service" value={value} aria-label="Leistung" placeholder="Leistung"
+    <Editable title={`${VOUCHER_TASK} zu diesen Stücken – vorbelegt aus dem Prozessschritt, bis zur Offerte änderbar`}>
+      <Input name="service" value={value} aria-label={VOUCHER_TASK} placeholder={VOUCHER_TASK}
         onChange={onChange} onBlur={onDone} onEnter={onDone}
         style={{ ...DOC_FIELD, ...face, width: `${Math.max(12, value.length + 1)}ch`,
                  maxWidth: '100%' }} />

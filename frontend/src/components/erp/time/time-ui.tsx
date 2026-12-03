@@ -8,6 +8,7 @@
  * `domain/timekeeping`, `Art.icon` und `HINTS`): ein Name ohne Symbol baut nicht. Ein
  * unbekannter Schlüssel sieht unbekannt aus (`HelpCircle`), nie wie eine andere Art.
  */
+import { typeClock } from '@/lib/clock';
 import type { CSSProperties, ElementType, ReactNode } from 'react';
 import {
   Activity, AlertTriangle, Baby, CalendarCheck, CalendarX, FileWarning, HelpCircle,
@@ -86,10 +87,7 @@ export function parseSigned(raw: string): number | null {
 }
 
 /** «07:45» – eine Uhrzeit als Minute des Tages; ungültig → `null`. */
-export function parseClock(raw: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(raw.trim());
-  return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
+
 
 /** Wochentag eines Tages, 0 = Mo … 6 = So. */
 export function weekday(iso: string): number {
@@ -125,11 +123,13 @@ export const ROW_FORM: CSSProperties = {
 };
 
 /** Ein kleines beschriftetes Feld – Beschriftung mit ⓘ, Warnfarbe, solange es nicht stimmt. */
-export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter }: {
+export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock }: {
   /** API-Schlüssel des Feldes (`useField`). */
   name: string;
   id: string; label: string; value: string; onChange: (v: string) => void; info?: string;
   bad?: boolean; placeholder?: string; width?: number; onEnter?: () => void;
+  /** Eine Uhrzeit: der Doppelpunkt kommt beim Tippen von selbst (`typeClock`). */
+  clock?: boolean;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width, maxWidth: '100%' }}>
@@ -139,7 +139,8 @@ export function TimeField({ id, name, label, value, onChange, info, bad, placeho
       </label>
       <Input id={id} name={name} value={value} placeholder={placeholder} autoComplete="off"
         className={`${inputClass(bad ? 'warn' : 'normal')} tabular-nums`}
-        onChange={onChange} onEnter={onEnter} />
+        inputMode={clock ? 'numeric' : undefined}
+        onChange={clock ? (v) => onChange(typeClock(value, v)) : onChange} onEnter={onEnter} />
     </div>
   );
 }

@@ -223,7 +223,9 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     Pflichtangaben. Angaben eines Kunden sind keine Aufgabe – sie fehlen erst dort, wo etwas sie
     braucht (die Zahlung sagt es)."""
     from . import people, timekeeping
+    from ..domain import timekeeping as tk
     out: list[Task] = []
+    today = timekeeping.local(now).date()
     with_contract = {o for (o,) in db.query(TimeContract.person_object_id).distinct().all()}
     for person in staff:
         oid = person.object_id
@@ -231,6 +233,13 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
             for kind, day, _label in timekeeping.tasks(timekeeping.load(db, person), now):
                 out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
                                 part="zeiterfassung", since=_at(day), competence=None, only=oid))
+                # Kurz bevor der Tag abschliesst, sieht ihn auch der Admin – er kann ihn bis
+                # dahin noch selbst richtigstellen; danach ginge er still verloren.
+                if (kind != "proof" and (today - day).days >= tk.ESCALATE_DAYS
+                        and not policy.is_admin(person)):
+                    out.append(Task(key=f"time-admin:{oid}:{kind}:{day.isoformat()}",
+                                    object_id=oid, part="zeiterfassung", since=_at(day),
+                                    competence=None, rule="admin"))
         for m in people.missing_fields(person):
             out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid, part=m["section"],
                             since=person.created_at, competence=None, only=oid))

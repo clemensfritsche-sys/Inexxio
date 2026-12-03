@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { HANDGRIFF_TAKEN } from '@/lib/feed';
 import { Haltung } from '@/components/erp/haltung';
 import type { Row } from '@/lib/use-feed-lists';
 import { ErpNavContext } from '@/components/erp/obj-id';
@@ -65,7 +67,15 @@ export function DetailPane({ show, creating, sel, activeRow, orderSeed, seeds, i
   h: DetailHandlers;
 }) {
   const todoOf = (id: number | null | undefined) => (id != null ? todos.get(id) : null);
-  const row = creating ? null : activeRow;
+  // Nach einem übernommenen Vorschlag beginnt die offene Ansicht neu (`HANDGRIFF_TAKEN`).
+  const [taken, setTaken] = useState(0);
+  useEffect(() => {
+    const bump = () => setTaken((n) => n + 1);
+    window.addEventListener(HANDGRIFF_TAKEN, bump);
+    return () => window.removeEventListener(HANDGRIFF_TAKEN, bump);
+  }, []);
+  const live = creating ? null : activeRow;
+  const row = live && { ...live, key: `${live.key}:${taken}` } as Row;
   const hasDetail = creating !== null || activeRow !== null || sel?.type === 'instance' || sel?.type === 'document';
   return (
     <div className={cn('flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
@@ -108,10 +118,10 @@ export function DetailPane({ show, creating, sel, activeRow, orderSeed, seeds, i
             onBack={h.onBack} />
         )}
         {!creating && sel?.type === 'document' && (
-          <DocumentDetail key={`d-${sel.objectId}`} objectId={sel.objectId} onBack={h.onBack} />
+          <DocumentDetail key={`d-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
         )}
         {!creating && sel?.type === 'instance' && (
-          <InstanceDetail key={`i-${sel.objectId}`} objectId={sel.objectId} onBack={h.onBack} />
+          <InstanceDetail key={`i-${sel.objectId}:${taken}`} objectId={sel.objectId} onBack={h.onBack} />
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}

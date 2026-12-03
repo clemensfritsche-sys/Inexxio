@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import {
-  Bell, Check, CircleSlash, CreditCard, FileText, Send as SendIcon, UserPlus, Wallet, X,
+  Bell, Check, CircleSlash, CreditCard, FileText, PenLine, Send as SendIcon, UserPlus, Wallet, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { day } from '@/lib/when';
@@ -133,7 +133,7 @@ function primaryOf(p: FooterProps): Primary | null {
   if (d.locked) return lockedOf(d);
   switch (d.state?.primary) {
     case 'ask':
-      return { label: p.fresh > 1 ? `${d.ask_verb} (${p.fresh})` : d.ask_verb, icon: SendIcon,
+      return { label: p.fresh > 1 ? `${d.ask_verb} (${p.fresh})` : d.ask_verb, icon: askIcon(d),
                problem: d.ask_problem ?? (may(d, 'ask') ? null : gapsWord(d)),
                run: () => void p.onAction({ action: 'ask' }) };
     case 'party':
@@ -187,12 +187,21 @@ function gapsWord(d: Filled): string {
 }
 
 /**
+ * **Das Symbol sagt, ob etwas hinausgeht**: geht mit dem ersten Schritt ein Papier an die Partei
+ * (`paper_verbs` vom Server – unsere Offerte), fliegt der Papierflieger; sonst wird nur erfasst
+ * (eine Anfrage an einen Lieferanten schreibt nichts hinaus) – der Stift.
+ */
+function askIcon(d: Filled): LucideIcon {
+  return (d.paper_verbs ?? []).includes('ask') ? SendIcon : PenLine;
+}
+
+/**
  * **Passen die Stücke nicht mehr, bleibt nur «Stornieren»** – die gewohnte Handlung der
  * Stufe steht gesperrt da, mit dem Satz, warum.
  */
 function lockedOf(d: Filled): Primary | null {
   const why = d.locked ?? '';
-  if (d.stage === VOUCHER_STAGE.offer) return { label: d.ask_verb, icon: SendIcon, problem: why, run: () => {} };
+  if (d.stage === VOUCHER_STAGE.offer) return { label: d.ask_verb, icon: askIcon(d), problem: why, run: () => {} };
   if (d.stage === VOUCHER_STAGE.agreed) return { label: d.charge_word, icon: FileText, problem: why, run: () => {} };
   if (d.stage === VOUCHER_STAGE.billed) return { label: d.payment_word, icon: Wallet, problem: why, run: () => {} };
   return null;

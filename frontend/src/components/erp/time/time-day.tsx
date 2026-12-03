@@ -9,6 +9,7 @@
  * Absenzart – ganzer Tag oder Stunden. **Ob es geht und was es bewirkt, sagt der Server**
  * (`/entries/preview`, dieselbe Regel wie beim Speichern) – die Oberfläche rechnet nichts nach.
  */
+import { parseClock } from '@/lib/clock';
 import { useState } from 'react';
 import {
   Calendar, CalendarRange, Check, ChevronDown, Clock, FileCheck, LogIn, LogOut, Pencil, Plus, Undo2,
@@ -26,7 +27,7 @@ import { useDebouncedQuery } from '@/lib/queries';
 import { NOTHING, day as dayText, dayShort, dayTitle, parseDay } from '@/lib/when';
 import type { EntryPreview, TimeAbsence, TimeDay, TimeEntryIn, TimeStamp, TimeView } from '@/types';
 import {
-  IconBar, IconButton, Note, Pill, QuietButton, ROW_FORM, TimeField, hm, parseClock,
+  IconBar, IconButton, Note, Pill, QuietButton, ROW_FORM, TimeField, hm,
   parseHm, timeIcon, vacationText,
 } from './time-ui';
 
@@ -70,7 +71,7 @@ function StampRow({ s, editable, onSave, onVoid }: {
       <div style={{ display: 'grid', gap: 8 }}>
         <div style={ROW_FORM}>
           <TimeField id={`st-${s.id}`} name="time" label={label} value={edit} onChange={(v) => { setEdit(v); setErr(null); }}
-            info="Bleibt die Zeit gleich, ändert sich nichts." bad={!ok} placeholder="HH:MM" width={120}
+            info="Bleibt die Zeit gleich, ändert sich nichts." bad={!ok} clock placeholder="z. B. 13:40" width={120}
             onEnter={ok ? save : undefined} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!ok} onClick={save}>
             <Check size={15} />Übernehmen</button>
@@ -202,7 +203,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
       {isStamp && (
         <div style={ROW_FORM}>
           <TimeField id="cap-time" name="time" label="Uhrzeit" value={cap.time} onChange={(v) => set({ time: v })}
-            bad={parseClock(cap.time) == null} placeholder="HH:MM" width={120}
+            bad={parseClock(cap.time) == null} clock placeholder="z. B. 13:40" width={120}
             onEnter={!problem && parseClock(cap.time) != null ? submit : undefined} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={submit}
             disabled={parseClock(cap.time) == null || !!problem}><Plus size={15} />Erfassen</button>

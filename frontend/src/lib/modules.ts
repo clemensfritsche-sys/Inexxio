@@ -58,10 +58,10 @@ export const VOUCHER_DIRECTION = {
 } satisfies Record<VoucherDirectionKey, unknown>;
 
 /**
- * **Was ist zu tun? — EIN Satz am Modul, freiwillig** («Härten auf 58 HRC»), für jeden Partner
- * gleich. Leer heisst «gemäss Spezifikation».
+ * **Leistungsbeschreibung — EIN Satz am Modul, freiwillig** («Härten auf 58 HRC»), für jeden
+ * Partner gleich; das Wort selbst ist `VOUCHER_TASK` aus `lib/vocab` (dasselbe am Beleg).
+ * Leer heisst «gemäss Spezifikation».
  */
-export const VOUCHER_TASK = 'Was ist zu tun?';
 export const VOUCHER_TASK_HINT =
   'Ergänzung zu den Positionen – leer heisst «gemäss Spezifikation»';
 

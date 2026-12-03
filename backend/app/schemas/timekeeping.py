@@ -32,7 +32,7 @@ class EntryIn(BaseModel):
     kind: Literal["in", "out", "absence", "proof", "booking", "void"] = Field(
         description="'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'proof' = Nachweis zu einer Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen.")
     day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
-    time: Optional[str] = Field(None, pattern=r"^\d{1,2}:\d{2}$", description="Uhrzeit eines Stempels, HH:MM.")
+    time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
     art: Optional[str] = Field(None, description="Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS) + ".")
     minutes: Optional[int] = Field(None, description="Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±).")

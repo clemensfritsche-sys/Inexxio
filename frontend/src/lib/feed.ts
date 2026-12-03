@@ -18,6 +18,10 @@
 export const DATA_CHANGED = 'inexxio:data-changed';
 /** Neue oder verschickte Nachrichten (Abgleich, Senden) – Verlauf, «zu tun», Personen. */
 export const MESSAGES_CHANGED = 'inexxio:messages';
+/** **Ein Vorschlag ist übernommen und alles nachgeladen** – die offene Detailansicht beginnt neu:
+ *  ihr Formular füllt sich nur einmal (Auto-Save), die neuen Werte sähe man sonst erst nach dem
+ *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
+export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
 export const FEED_LISTS = ['people', 'companies', 'articles', 'orders', 'instances', 'documents', 'todo'] as const;
 type FeedList = (typeof FEED_LISTS)[number];

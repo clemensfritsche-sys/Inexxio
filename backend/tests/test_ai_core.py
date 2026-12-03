@@ -155,6 +155,19 @@ def test_record_reads_through_the_route_a_person_sees(db):
 
 # ─── 3.7 Der Deckel in Franken ──────────────────────────────────────────────────────────
 
+def test_every_record_the_search_finds_opens(db):
+    """**Was ``find`` findet, öffnet ``record``** – jede Art in ``ai_tools.ROUTES``, auch der
+    Auftrag, dessen Route jeder angemeldeten Person offensteht (ein Partner sieht sein Modul).
+    Bug-Form (Testlauf 29.11.2026, B26): die Route zählte nicht als «zeigt das Personal», und
+    der Auftrag war für die KI «nicht gefunden»."""
+    from tests.scenes import voucher as sc
+    sc.house(db)
+    order, _ = sc.release(db, sc.article(db), quantity=1)
+    assert set(ai_tools.ROUTES) >= {"order"}
+    text = ai_tools.record(db, ai_tools.reader(), order.object_id)
+    assert "nicht gefunden" not in text and str(order.object_id) in text
+
+
 def test_cost_follows_the_price_list():
     assert ai.cost_chf("claude-sonnet-5-5", 1_000_000, 0) == round(2.0 * ai.CHF_PER_USD, 6)
     assert ai.cost_chf("claude-haiku-5-5", 100_000, 0) == round(0.1 * 0.10 * ai.CHF_PER_USD, 6)

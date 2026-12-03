@@ -217,7 +217,10 @@ liest, ist beschrieben, und umgekehrt.
 - **Zahlung** (§9.15, Schlüssel `beleg`, `domain/voucher.py` · `services/voucher*.py` (Kern →
   Kopf → Geld → Handlungen → Ansicht, `backend/CLAUDE.md`) · `services/voucher_docs.py` ·
   `beleg-work.tsx`): Geld mit einer zweiten Partei, **Einnahme ↔
-  Ausgabe** als Einstellung (`Direction`). Stufen `offer → agreed → billed` (+ `cancelled`);
+  Ausgabe** als Einstellung (`Direction`). **Bei einer Ausgabe geht in keiner Stufe ein Papier an die
+  Partei** – der erste Schritt heisst darum «Anfrage erfassen» (Stift statt Papierflieger; das
+  Symbol folgt `paper_verbs`). Das Feld am Modul und die Zeile am Beleg heissen gleich:
+  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`);
   **Erledigt ist abgeleitet** (Saldo 0, bei Export mit Ausfuhrnachweis). **Jedes Verb steht an
   EINER Stelle** (`VERBS`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
   `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»). **Die Stücke
@@ -270,7 +273,10 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
   kommt». Personen werden nicht deaktiviert; Personal kann eine Person anlegen
-  (`POST /erp/records`, das Anmeldekonto entsteht bei der ersten Anmeldung).
+  (`POST /erp/records`, mit Telefon, Sprache und Geburtsdatum, wenn bekannt; das Anmeldekonto
+  entsteht bei der ersten Anmeldung). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
+  die Person, die auf sie zeigt (bei Vorschlägen `{"$handgriff": n}`; ein Feld, das es an einer
+  Handlung nicht gibt, ist `unknown_field` und wird kein Vorschlag).
 - **Der Zugang einer Person** (Abschnitt «Sicherheit» am Personendatensatz, `components/erp/person-access`
   – dasselbe Bauteil wie «Sicherheit» im Konto; `routers/access.py`): ihre Passkeys (entfernen) und
   ihre Verbindungen mit Claude (trennen), sichtbar und änderbar nur für sie selbst und den Admin
@@ -446,7 +452,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
-  jede lesende Route des Personals (`handgriff.reads` · `look`), als `ai_tools.reader`, in eigener
+  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als `ai_tools.reader`, in eigener
   Sitzung, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
@@ -579,7 +585,12 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   mit gleichem Beginn, `timekeeping.end_from`), ihr abgeschlossener Teil bleibt; ein Feiertag im
   abgeschlossenen Zeitraum wird abgewiesen, nie still übergangen.
 - Was eine Person zu tun hat (Zeiterfassung, eigene Pflichtangaben), ist eine Aufgabe nur für sie
-  – siehe «Aufgaben».
+  – siehe «Aufgaben». **Aufgabe ist, was sie noch richtigstellen kann** (`timekeeping.tasks`): ein
+  Tag der letzten 7 Tage mit fehlendem «Gehen», fehlender Pause oder ganz ohne Eintrag (Arbeitstag
+  ohne Stempel und Absenz), dazu ein fälliger Nachweis; ab dem 5. Tag sieht ihn auch der Admin
+  (`tk.ESCALATE_DAYS`), danach ist der Tag abgeschlossen. Gesetzliche Grenzen bleiben Hinweise.
+  Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`); beim Tippen kommt er
+  von selbst (`lib/clock.typeClock`).
 - **Nachweis einer Absenz** ist ein Dokument (Feld `time.proof`, «Nachreichen» öffnet den
   Entwurf); eine lose Datei im Korb nimmt `timekeeping.record` nicht an.
 
@@ -597,7 +608,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Datum.
 - **Kompetenz** (`domain/competences`, acht: Kommunizieren · Verrechnen · Bewegen · Bauen ·
   Prüfen · Schweissen · Elektrik · Kranprüfung). **Sie folgt dem Ort**: am Schritt die des Schritts
-  (`Module.competence`, im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?»), an
+  (`Module.competence`; im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?» – nur
+  wo der Inhalt sagt, wer es kann: Datenerfassung und Verbrauch, `Module.choosable`; bei Zahlung,
+  Bewegen und Aussondern steht sie fest), an
   einer fremden Person Kommunizieren, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
   «Kompetenzen» der Stammdaten (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
@@ -789,7 +802,8 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 
 ## Tests und CI
 - Das Gate steht **einmal** in `.github/workflows/quality.yml`: auf jedem Push eines
-  Feature-Branches, jedem Pull Request und vor Dev- **und** Prod-Deploy; drei Jobs parallel
+  Feature-Branches und vor Dev- **und** Prod-Deploy (nicht auf Pull Requests – der Release-PR
+  wäre ein dritter Lauf desselben Codes); drei Jobs parallel
   (mit pip-/npm-Cache). Frontend `type-check` · `lint` (ESLint trägt die Hausregeln: Datum
   nur über `lib/when`, Rollen nur über `isStaff`, kein `disabled={busy}` an Feldern) ·
   `npm test` · Build; Backend `ruff check` (nur F-Regeln, `backend/ruff.toml`), `pytest
@@ -958,7 +972,10 @@ speichert keine IP und legt nichts auf dem Gerät ab (siehe «Website-Statistik�
    (inexxio-dev, jeder Push), `main` = **Produktion** (inexxio-prod). Ein **Release** ist ein Pull
    Request `develop` → `main`, eröffnet erst, wenn ein Stand live gehen soll, gemergt **nur mit
    Freigabe des Inhabers**, danach noch einmal die Freigabe im Environment `production`. Nie direkt
-   auf `main` committen; kein PR, der offen liegen bleibt (jeder Push liesse die Prüfung doppelt laufen).
+   auf `main` committen; kein PR, der offen liegen bleibt. **Ein Release = ein Lauf in Actions**
+   («Deploy → Production»). `develop` bleibt nach dem Merge bestehen (GitHub löscht ihn nicht mehr,
+   «Automatically delete head branches» ist aus, 28.11.2026); nach dem Release nichts auf `develop`
+   schieben, nur um ihn nachzuziehen – sonst liefe Dev noch einmal mit demselben Stand.
 8. **Website: jede Sprache mitdenken** – eine Änderung an einem Text der Website ist erst fertig,
    wenn sie in jeder gebauten Sprache (`website/src/config/languages.mjs`) nachgezogen ist (Glossar
    und Regeln: `website/src/i18n/README.md`); der Build erzwingt es.

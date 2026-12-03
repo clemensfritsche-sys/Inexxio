@@ -74,14 +74,30 @@ def test_every_module_names_its_competence_and_a_step_may_choose_another():
     wird nicht gespeichert oder speichert die Vorgabe doppelt; ein unbekanntes Wort geht durch."""
     for m in modules.MODULES.values():
         assert m.competence in comp.COMPETENCES, m.key
-    move = modules.get("bewegen")
-    assert move.competence_of(move.clean_step(None)) == comp.BEWEGEN
-    chosen = move.clean_step({"competence": "Elektrik"})
-    assert (chosen or {}).get("competence") == "Elektrik"
-    assert move.competence_of(chosen) == "Elektrik"
-    assert "competence" not in (move.clean_step({"competence": comp.BEWEGEN}) or {})
+    check = modules.get("datenerfassung")
+    point = {"points": [{"label": "Sichtprüfung", "type": "bool"}]}
+    assert check.competence_of(check.clean_step(point)) == comp.PRUEFEN
+    chosen = check.clean_step({**point, "competence": "Kranprüfung"})
+    assert (chosen or {}).get("competence") == "Kranprüfung"
+    assert check.competence_of(chosen) == "Kranprüfung"
+    assert "competence" not in (check.clean_step({**point, "competence": comp.PRUEFEN}) or {})
     with pytest.raises(Invalid):
-        move.clean_step({"competence": "Zaubern"})
+        check.clean_step({**point, "competence": "Zaubern"})
+
+
+def test_where_the_module_is_the_work_its_competence_is_fixed():
+    """**Wählbar nur, wo der Inhalt sagt, wer es kann** (Datenerfassung, Verbrauch); bei Zahlung,
+    Bewegen und Aussondern steht sie fest (Testlauf 29.11.2026, B18). Bug-Formen: eine andere
+    Kompetenz an «Bewegen» geht durch oder wird still verworfen; ein alter Schritt mit einer
+    gewählten Kompetenz an einem festen Modul bekommt sie weiterhin."""
+    assert {k for k, m in modules.MODULES.items() if m.choosable} == {"datenerfassung", "verbrauch"}
+    for key in ("bewegen", "beleg", "aussondern"):
+        m = modules.get(key)
+        with pytest.raises(Invalid):
+            m.clean_step({"competence": "Elektrik"})
+        assert m.competence_of({"competence": "Elektrik"}) == m.competence
+    move = modules.get("bewegen")
+    assert "competence" not in (move.clean_step({"competence": comp.BEWEGEN}) or {})
 
 
 def test_the_last_person_cannot_lose_a_competence(db):

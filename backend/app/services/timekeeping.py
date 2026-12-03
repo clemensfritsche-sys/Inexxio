@@ -394,8 +394,7 @@ def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: float) -> N
             day.hints.append("night")
             break
     work = sum(minutes(b.start.at, b.end.at) for b in closed)
-    pause = sum(minutes(closed[i - 1].end.at, closed[i].start.at) for i in range(1, len(closed)))
-    if closed and pause < tk.needed_pause(work):
+    if pause_missing(closed):
         day.hints.append("pause")
     if _u18(book, day.d) and work > tk.DAY_MAX_U18:
         day.hints.append("u18")
@@ -403,6 +402,13 @@ def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: float) -> N
         day.hints.append("week")
     if closed and day.d.weekday() == 6 and not in_pattern(book, day.d):
         day.hints.append("sunday")
+
+
+def pause_missing(closed: list[Block]) -> bool:
+    """Ist die Pause zwischen den abgeschlossenen Blöcken eines Tages kürzer als verlangt?"""
+    work = sum(minutes(b.start.at, b.end.at) for b in closed)
+    pause = sum(minutes(closed[i - 1].end.at, closed[i].start.at) for i in range(1, len(closed)))
+    return bool(closed) and pause < tk.needed_pause(work)
 
 
 def _u18(book: Book, d: date) -> bool:
@@ -470,14 +476,29 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
 
 
 def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, str]]:
-    """Was die Person **selbst** erledigen muss: ein fehlendes «Gehen», ein fälliger
-    Nachweis. Ein Hinweis (Pause, Ruhezeit) ist keine Aufgabe – nachträglich lässt er sich
-    nicht erledigen. Gerechnet ohne das ganze Konto (die Zahl im Feed braucht nur das)."""
+    """►►► **Was die Person selbst noch richtigstellen kann** – EINE Regel. ◄◄◄
+
+    Ein Tag der letzten 7 Tage (bis gestern), an dem etwas fehlt: «Gehen» fehlt (``open``), ein
+    Arbeitstag ganz ohne Eintrag (``empty``: kein Stempel, keine Absenz) oder die Pause fehlt
+    (``pause`` – sie lässt sich nachtragen). Dazu ein fälliger Nachweis (jederzeit). Ist der Tag
+    abgeschlossen, ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Kalender zeigt
+    ihn weiter orange). Gesetzliche Grenzen (Ruhezeit, Nacht, 45 h, Sonntag) sind Tatsachen,
+    keine vergessenen Einträge: nur Hinweise. Gerechnet ohne das ganze Konto."""
     now = now or now_utc()
     today = local(now).date()
-    out = [("open", b.day, f"«Gehen» fehlt am {tk.dmy(b.day)}")
-           for b in pair([r for r in book.live if r.kind in tk.STAMPS])
-           if b.end is None and not is_running(b, now)]
+    by_day: dict[date, list[Block]] = defaultdict(list)
+    for b in pair([r for r in book.live if r.kind in tk.STAMPS]):
+        by_day[b.day].append(b)
+    out: list[tuple[str, date, str]] = []
+    for back in range(1, tk.CORRECTION_DAYS + 1):
+        d = today - timedelta(days=back)
+        blocks = by_day.get(d, [])
+        if any(b.end is None and not is_running(b, now) for b in blocks):
+            out.append(("open", d, f"«Gehen» fehlt am {tk.dmy(d)}"))
+        elif not blocks and soll(book, d) > 0 and absence_on(book, d) is None:
+            out.append(("empty", d, f"Zeit fehlt am {tk.dmy(d)}"))
+        elif pause_missing([b for b in blocks if b.end is not None]):
+            out.append(("pause", d, f"Pause fehlt am {tk.dmy(d)}"))
     for a in absences(book):
         due = proof_due(book, a)
         if due is not None and due <= today and not a.proof_url:
@@ -499,10 +520,7 @@ Problem = tuple[int, str]
 
 
 def _minute(raw: Optional[str]) -> Optional[int]:
-    if not raw:
-        return None
-    h, m = (int(x) for x in raw.split(":"))
-    return h * 60 + m if h < 24 and m < 60 else None
+    return tk.clock_minute(raw)
 
 
 def _no_contract(d: date) -> Problem:
@@ -567,7 +585,7 @@ def _stamp(book: Book, actor: UserProfile, data, now: datetime
     kind = old.kind if old is not None else data.kind
     d, minute = data.day or (old.day if old else None), _minute(data.time)
     if d is None or minute is None:
-        return None, (400, "Uhrzeit als HH:MM angeben.")
+        return None, (400, "Uhrzeit angeben, z. B. 13:40 oder 1340.")
     if not exists(d, minute):
         return None, (400, f"{data.time} gibt es am {tk.dmy(d)} nicht (Zeitumstellung).")
     candidates: list[datetime] = []
