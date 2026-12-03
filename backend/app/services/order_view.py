@@ -83,6 +83,7 @@ def steps_view(db: Session, order: Order, *, viewer: Optional[UserProfile] = Non
                 article_object_id=n.article_object_id, article_name=n.article_name,
                 per_unit=n.per_unit, required=n.required, available=n.available,
                 here=n.here, place=PlaceRef.of(named.get(n.place) if n.place else None),
+                unit=n.unit, content=n.content,
                 sources=[NeedSource(
                     instance_object_id=src.instance_object_id, free=src.free,
                     here=src.here,

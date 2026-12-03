@@ -87,6 +87,12 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
                           eigener Status, Nummer = <Instanznr>-<Suffix> (nicht aus
                           object_id_seq), Ort als Zeiger.
 ```
+- **Material mit Inhalt** (`domain/content`, `articles.content`, Bauplan 03.12.2026): ein Artikel
+  kann einen **Inhalt je Stück** tragen (Rolle Kordel 50'000 mm, Schachtel 1'000 Schrauben; eine
+  Einheit ausser «Stk» verlangt ihn, nur einzeln serialisiert). Im Lager liegt das Stück, in der
+  Stückliste steht eine **Menge** daraus (`amount`, bis 3 Nachkommastellen, höchstens der Inhalt).
+  **Charge oder Inhalt?** Hat jedes Teil eine eigene Geschichte → Charge; sonst ist die Schachtel
+  bzw. Rolle das Stück. Je Auftragszeile höchstens 1'000 neue Stücke (`content.MAX_NEW`).
 - **Einzelinstanz-Regel:** im Prozess wird ausschliesslich mit Einzelinstanzen gearbeitet.
   Jede Ansicht höherer Ebene (Instanz, Artikel, Bestand) ist Filterung/Summierung, nie eine
   eigene Datenquelle. Eine Einzelinstanz zieht **keine** Objektnummer – es kann für sie gar
@@ -209,7 +215,12 @@ liest, ist beschrieben, und umgekehrt.
   liegen, wo das Produkt liegt (`material_place`, «am Ort» heisst in der Halter-Kette).
   **Aus welchen Kisten genommen wird, sagt der Server** (`StepNeed.plan`: älteste zuerst, am
   Ort, wenn verlangt; dazu `missing` · `misplaced`) – die Oberfläche rechnet nicht nach.
-  `Verbaut` ist nicht terminal (Demontage = Greifen). Kein Ausgang.
+  `Verbaut` ist nicht terminal (Demontage = Greifen). Kein Ausgang. **Aus einem Stück mit Inhalt
+  wird entnommen** (`consumption._draw`, `process._draw_from`): je Produkt aus genau einer Rolle
+  mit genug Rest (angebrochene zuerst, am Ort; reicht keine, ein Satz – wie bei jedem Teil); die
+  Rolle tritt ein und gleich wieder aus («Freigegeben», gleicher Ort), das Log hält `into` und
+  `amount`. **Der Rest ist eine Ableitung** (`consumption.rests`), gezeigt umgerechnet («noch
+  23 m», `content.show` ↔ `lib/quantity`); leer ist eine Rolle erst, wenn ein Aussondern sie nimmt.
 - **Bewegen** (§9.8): setzt den Ort, ändert keinen Status. Das **Ziel ist optional**:
   definiert → der Scan verifiziert, offen → der Scan wählt. **Ware zuerst, Ziel zuletzt**
   (der Ziel-Scan ist die Quittung der Ablage). Eine Spedition ist ein Einkauf, also ein

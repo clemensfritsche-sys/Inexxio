@@ -416,17 +416,43 @@ def _build_in(db: Session, *, order: Order, step: ProcessStep, products: list[In
     der Träger der Ort (``places.place_in``), geräumt beim Ausbau (``places.take_out``) (§9.6).
     """
     taken = [c for group in built.values() for c in group]
-    ids = _enter_at_step(db, order=order, step=step, units=taken, actor_id=actor_id)
+    if taken:
+        ids = _enter_at_step(db, order=order, step=step, units=taken, actor_id=actor_id)
+        _pass(
+            db, order=order, units=taken, membership_ids=ids,
+            kind=KIND_STEP, step=step,
+            status_after=modules.get(step.module_type).exit_status_for(step.config),
+            next_step_id=None, actor_id=actor_id,
+            payloads=consumption_svc.payloads(built, verification=verification),
+        )
+        by_product = {p.id: p for p in products}
+        for product_id, components in built.items():
+            places_svc.place_in(db, units=components, carrier=by_product[product_id])
+    for draw in getattr(built, "drawn", ()):
+        _draw_from(db, order=order, step=step, draw=draw, verification=verification,
+                   actor_id=actor_id)
+
+
+def _draw_from(db: Session, *, order: Order, step: ProcessStep,
+               draw: "consumption_svc.Draw", verification: Optional[str],
+               actor_id: Optional[int]) -> None:
+    """►►► **Eine Entnahme aus einem Stück mit Inhalt** (Bauplan «Material mit Inhalt»). ◄◄◄
+
+    Derselbe Weg wie ein verbautes Teil – die Rolle tritt am Modul ein (``_enter_at_step``) –,
+    nur geht sie danach **wieder hinaus als «Freigegeben»**, an ihrem Ort, frei für den
+    nächsten Auftrag (Regel 7). Was ging, steht im Log: worin (``into``) und wie viel
+    (``amount``); daraus ist der Rest abgeleitet (``consumption.rests``). Je Entnahme ein
+    Durchgang – eine Rolle kann mehrere Produkte desselben Schritts versorgen.
+    """
+    ids = _enter_at_step(db, order=order, step=step, units=[draw.roll], actor_id=actor_id)
     _pass(
-        db, order=order, units=taken, membership_ids=ids,
-        kind=KIND_STEP, step=step,
-        status_after=modules.get(step.module_type).exit_status_for(step.config),
+        db, order=order, units=[draw.roll], membership_ids=ids,
+        kind=KIND_STEP, step=step, status_after=st.FREIGEGEBEN,
         next_step_id=None, actor_id=actor_id,
-        payloads=consumption_svc.payloads(built, verification=verification),
+        payloads={draw.roll.id: {"into": draw.product.id,
+                                 modules.Verbrauch.AMOUNT: format(draw.amount.normalize(), "f"),
+                                 "verification": verification}},
     )
-    by_product = {p.id: p for p in products}
-    for product_id, components in built.items():
-        places_svc.place_in(db, units=components, carrier=by_product[product_id])
 
 
 def carry_on(db: Session, *, order: Order, step: Optional[ProcessStep],

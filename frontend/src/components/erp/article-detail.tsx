@@ -19,6 +19,7 @@ import type { ModuleDraft } from '@/lib/modules';
 import { moduleFromConfig, toModulePayload } from '@/lib/modules';
 import { ARTICLE_NAME_MAX_LENGTH } from '@/types';
 import { unitLabel, serializationLabel } from '@/lib/article';
+import { quantityText } from '@/lib/quantity';
 import { articleStatus } from '@/lib/record-status';
 import type { DiagramStep } from '@/lib/process-graph';
 import { ProcessDesigner } from '@/components/erp/process-designer';
@@ -51,6 +52,8 @@ type OptKey = 'material' | 'cad_url' | 'surface' | 'min_order_qty' | 'safety_sto
 type AddKey = OptKey;
 type Form = {
   name: string; unit: string; serialization: string; size: string; weight_kg: string;
+  /** **Inhalt je Stück** (`domain/content`) – leer = gewöhnliches Teil; 50000 = Rolle à 50 m in mm. */
+  content: string;
   /** **Ware oder Dienstleistung** (`goods` · `service`) – daraus folgen im Zahlungsmodul
    *  Steuersatz und Lieferbedingung. */
   kind: string;
@@ -74,7 +77,7 @@ const OPTIONAL_FIELDS: { key: OptKey; label: string; numeric?: boolean; boolean?
   { key: 'origin_country', label: 'Ursprungsland', placeholder: 'Wo die Ware hergestellt wurde – z. B. CH' },
 ];
 
-const BLANK: Form = { name: '', unit: 'Stk', serialization: 'unit', size: '', weight_kg: '', kind: 'goods',
+const BLANK: Form = { name: '', unit: 'Stk', serialization: 'unit', size: '', weight_kg: '', content: '', kind: 'goods',
   material: '', cad_url: '', surface: '', min_order_qty: '', safety_stock: '',
   is_hazmat: '', hs_code: '', origin_country: '' };
 /** Die Felder der Route, die die Maske führt (`fromValues`): `kind` heisst dort `is_service`. */
@@ -87,6 +90,7 @@ function seedFrom(record: Article | null, initial?: Record<string, string> | nul
     ...base,
     name: record.name, unit: record.unit, serialization: record.serialization,
     size: record.size ?? '', weight_kg: record.weight_kg != null ? String(record.weight_kg) : '',
+    content: record.content != null ? String(record.content) : '',
     kind: record.is_service ? 'service' : 'goods',
     material: record.material ?? '', cad_url: record.cad_url ?? '', surface: record.surface ?? '',
     min_order_qty: record.min_order_qty != null ? String(record.min_order_qty) : '',
@@ -173,6 +177,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
     // **Roh an den Server** – er liest die Zahl und prüft die Regel (eine Stelle).
     size: form.size.trim() || null,
     weight_kg: form.weight_kg.trim() || null,
+    content: form.content.trim() || null,
     material: form.material.trim() || null,
     cad_url: form.cad_url.trim() || null,
     surface: form.surface.trim() || null,
@@ -200,7 +205,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
   // Feld; die Oberfläche prüft nicht daneben (eine Regel, nicht zwei).
   const rejected = check.error instanceof ApiError && check.error.fields ? check.error.fields : null;
   const errs = { name: rejected?.name ?? null, size: rejected?.size ?? null,
-                 weight: rejected?.weight_kg ?? null };
+                 weight: rejected?.weight_kg ?? null, content: rejected?.content ?? null };
   const missing: string[] | null = !isCreate ? null
     : check.data ? (check.data.missing ?? [])
       : rejected ? Object.values(rejected)
@@ -286,6 +291,13 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                     <IconPick label="Mengeneinheit" required value={form.unit} onChange={(v) => set('unit', v)} options={UNIT_PICK} />
                     <IconPick label="Serialisierung" required value={form.serialization} onChange={(v) => set('serialization', v)} options={SERIAL_PICK} />
                   </div>
+                  {/* **Inhalt je Stück** – Rolle, Tafel, Schachtel: im Lager liegt das Stück, die
+                      Stückliste nennt eine Menge daraus (`domain/content`). Leer = gewöhnliches Teil. */}
+                  <Field name="content" label={`Inhalt je Stück (${unitLabel(form.unit)})`}
+                    required={form.unit !== 'Stk'} value={form.content} onChange={(v) => set('content', v)}
+                    placeholder={form.unit === 'Stk' ? 'leer = gewöhnliches Teil · z. B. 1000 für eine Schachtel'
+                      : 'z. B. 50000 für eine Rolle à 50 m'}
+                    error={form.content ? errs.content : null} />
                   <div style={GRID2}>
                     <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
                     <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null} />
@@ -526,6 +538,9 @@ function SpecRead({ record, form }: { record: Article; form: Form }) {
           {/* Kein «Artikelname»: der Kopf trägt ihn; im Entwurf bleibt das Feld. */}
           <ReadField icon={Ruler} label="Mengeneinheit" value={unitLabel(record.unit)} />
           <ReadField icon={Fingerprint} label="Serialisierung" value={serializationLabel(record.serialization)} />
+          {record.content != null && (
+            <ReadField icon={Package} label="Inhalt je Stück" value={quantityText(Number(record.content), record.unit)} mono />
+          )}
           <ReadField icon={Tag} label="Art" value={record.is_service ? 'Dienstleistung' : 'Ware'} />
           {has('surface') && <ReadField icon={Sparkles} label="Oberfläche" value={form.surface} />}
           {has('material') && <ReadField icon={Layers} label="Material" value={form.material} />}

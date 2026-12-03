@@ -282,10 +282,11 @@ class NeedSource(BaseModel):
     """Eine Instanz, aus der genommen werden könnte — und wie viel dort frei liegt."""
 
     instance_object_id: int
-    free: int
+    #: Frei: Stücke – bei einem Artikel mit Inhalt der **Rest** dieses Stücks (``unit`` der Zeile).
+    free: float
     #: **Davon am Arbeitsort** (eine Aussage über die Halter-Kette); ohne Ortsanforderung
     #: gleich ``free``.
-    here: int = 0
+    here: float = 0
     #: **Wo diese Kiste liegt** – die Ursache, wenn sie nicht hier ist.
     place: Optional[PlaceRef] = None
 
@@ -311,22 +312,28 @@ class StepNeed(BaseModel):
     article_object_id: int
     article_name: str
     #: Menge **je Einzelinstanz** – «4» heisst vier Stück je Produkt, nicht vier im Auftrag.
-    per_unit: int
-    required: int
+    per_unit: float
+    required: float
     #: Frei – **egal wo**.
-    available: int
+    available: float
     #: Davon **am Arbeitsort**; ohne Ortsanforderung gleich ``available``.
-    here: int = 0
+    here: float = 0
+    #: **In welcher Einheit die Zahlen stehen** – «Stk», oder bei einem Artikel mit Inhalt
+    #: dessen Einheit («mm»): dann sind ``per_unit`` … ``misplaced`` Mengen, ``sources`` die
+    #: Stücke (Rollen) mit ihrem Rest (``domain/content``).
+    unit: str = "Stk"
+    #: Inhalt je Stück; ``None`` = gewöhnliches Teil.
+    content: Optional[float] = None
     #: **Wo das Material liegen muss** – der Ort des Produkts, abgeleitet
     #: (``consumption.required_place``). ``None``: kein Ort verlangt.
     place: Optional[PlaceRef] = None
     #: Woher genommen werden kann – die Kisten, die der Lagerist scannt.
     sources: list[NeedSource] = Field(default_factory=list)
     #: **Was an Menge fehlt** – egal wo (``Need.missing``).
-    missing: int = 0
+    missing: float = 0
     #: **Was da ist, aber nicht am Arbeitsort** – der Fall für einen Transport
     #: (``Need.misplaced``).
-    misplaced: int = 0
+    misplaced: float = 0
     #: **Die Kisten, aus denen der Server nähme** – älteste zuerst, am Ort, wenn einer verlangt
     #: ist (``Need.plan``). Die Oberfläche scannt sie; sie rechnet die Reihenfolge nicht nach.
     plan: list[int] = Field(default_factory=list)
@@ -616,6 +623,9 @@ class ArticleOption(BaseModel):
     name: str
     serialization: str
     unit: str
+    #: **Inhalt je Stück** (``domain/content``) – gesetzt heisst: in einer Stückliste steht eine
+    #: Menge daraus in ``unit`` (540 mm), nicht ganze Stück. ``None`` = gewöhnliches Teil.
+    content: Optional[float] = None
     template_steps: int
     #: **Warum «Neu» hier nicht geht** – oder ``None``; der Satz aus ``articles.may_create``.
     create_problem: Optional[str] = None

@@ -62,6 +62,14 @@ export type VoucherDirectionKey = keyof typeof VOUCHER_DIRECTIONS;
 /** Die Gegenpartei – in beiden Richtungen gleich (`voucher.PARTY`). */
 export const VOUCHER_PARTY = "Partner";
 
+/** Wie eine Menge mit Inhalt gezeigt wird (`content.SHOWN`): Einheit → [grössere Einheit, Faktor] – 23'000 mm → 23 m. */
+export const CONTENT_SHOWN = {
+  "mm": ["m", 1000],
+} as const;
+
+/** So fein darf eine Menge sein (`content.DECIMALS`). */
+export const CONTENT_DECIMALS = 3;
+
 /** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */
 export const VOUCHER_TASK = "Leistungsbeschreibung";
 

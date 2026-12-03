@@ -22,7 +22,7 @@ from ..schemas.instance import (
     InstanceUnitResponse, UnitPage, stock_states,
 )
 from ..schemas.place import PlaceRef, UnitPlace
-from ..services import (genealogy, instances as inst_svc, lookup,
+from ..services import (consumption, genealogy, instances as inst_svc, lookup,
                         order_state, places as places_svc)
 from ..domain.errors import NotFound
 
@@ -43,7 +43,7 @@ def _place_out(chain: list) -> UnitPlace | None:
 
 def _unit_out(instance: Instance, unit: InstanceUnit,
               holders: dict[int, int], parts: dict[int, int],
-              places: dict[int, list]) -> InstanceUnitResponse:
+              places: dict[int, list], rests: dict[int, str]) -> InstanceUnitResponse:
     return InstanceUnitResponse(
         id=unit.id,
         suffix=unit.suffix,
@@ -51,6 +51,7 @@ def _unit_out(instance: Instance, unit: InstanceUnit,
         status=unit.status,
         order_object_id=holders.get(unit.id),
         parts_count=parts.get(unit.id, 0),
+        rest=rests.get(unit.id),
         place=_place_out(places.get(unit.id, [])),
         created_at=unit.created_at,
     )
@@ -67,6 +68,7 @@ def _detail(db: Session, instance: Instance) -> InstanceResponse:
         article_name=article.name if article else None,
         kind=instance.kind,
         quantity=sum(by_status.values()),
+        rest=consumption.shown_rests(db, [instance.id]).get(instance.id),
         states=stock_states(by_status),
         created_at=instance.created_at,
         updated_at=instance.updated_at,
@@ -104,6 +106,7 @@ def list_instances(
     rows = q.order_by(Instance.object_id.desc()).limit(limit).offset(offset).all()
 
     by_instance = inst_svc.states(db, [i.id for i in rows])
+    rests = consumption.shown_rests(db, [i.id for i in rows])
     names = {
         a.id: a.name
         for a in db.query(Article).filter(Article.id.in_([i.article_id for i in rows])).all()
@@ -112,7 +115,7 @@ def list_instances(
         InstanceSummary(
             id=i.id, object_id=i.object_id, article_id=i.article_id,
             article_name=names.get(i.article_id), kind=i.kind,
-            quantity=sum(by_instance.get(i.id, {}).values()),
+            quantity=sum(by_instance.get(i.id, {}).values()), rest=rests.get(i.id),
             states=stock_states(by_instance.get(i.id, {})),
             created_at=i.created_at, updated_at=i.updated_at,
         )
@@ -155,8 +158,15 @@ def instance_units(
     parts = genealogy.parts_counts(db, [u.id for u in rows])
     # **Wo sie liegen** – aufgelöst je Halter, nicht je Stück (``places.for_units``).
     places = places_svc.for_units(db, rows)
+    # **Der Rest je Stück** bei Material mit Inhalt – lesbar, eine Abfrage für die Seite.
+    from decimal import Decimal
+
+    from ..domain import content
+    article = _article(db, instance)
+    left = consumption.rests(db, [u.id for u in rows]) if article and article.content else {}
+    rests = {uid: content.show(Decimal(v), article.unit) for uid, v in left.items()}
     return UnitPage(
-        units=[_unit_out(instance, u, holders, parts, places) for u in rows],
+        units=[_unit_out(instance, u, holders, parts, places, rests) for u in rows],
         total=total)
 
 

@@ -136,6 +136,13 @@ class ArticleCreate(BaseModel):
     weight_kg: Optional[Decimal] = Field(
         None, description="Gewicht eines Stücks in kg, grösser als 0, höchstens 3 "
                           "Nachkommastellen. Pflicht zur Freigabe.", examples=["2.5"])
+    #: ►►► **Inhalt je Stück** – leer = gewöhnliches Teil (``domain/content``). ◄◄◄
+    content: Optional[Decimal] = Field(
+        None, description="Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 "
+                          "Nachkommastellen – z. B. 50000 (mm) für eine Rolle Kordel à 50 m, 1000 "
+                          "(Stk) für eine Schachtel Schrauben. Leer = gewöhnliches Teil. Pflicht, "
+                          "wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.",
+        examples=["50000"])
     material: Optional[str] = Field(None, description="Werkstoff, z. B. «S235» oder «PA6».")
     cad_url: Optional[str] = Field(
         None, description="Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://.")
@@ -228,6 +235,18 @@ class ArticleCreate(BaseModel):
             return v
         return normalize_size(v)
 
+    @field_validator("content", mode="before")
+    @classmethod
+    def _content_valid(cls, v: object) -> Optional[Decimal]:
+        """Eine Menge nach ``domain/content`` – dieselbe Regel wie in der Stückliste."""
+        from ..domain import content
+        if v is None or v == "":
+            return None
+        problem = content.amount_problem(v)
+        if problem:
+            raise ValueError(problem)
+        return content.number(v)
+
     @field_validator("weight_kg", mode="before")
     @classmethod
     def _weight_valid(cls, v: object) -> Optional[Decimal]:
@@ -297,6 +316,8 @@ class ArticleResponse(BaseModel):
     serialization: str
     size: Optional[str] = None
     weight_kg: Optional[Decimal] = None
+    #: Inhalt je Stück (``domain/content``); leer = gewöhnliches Teil.
+    content: Optional[Decimal] = None
     # Optionale Stammdaten (dynamische Feldliste)
     material: Optional[str] = None
     cad_url: Optional[str] = None

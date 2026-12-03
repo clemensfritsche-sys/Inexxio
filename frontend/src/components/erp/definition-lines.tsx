@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, GitBranch, Package, Plus, ScanLine, Sprout, Trash2, X } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { unitLabel } from '@/lib/article';
 import { qk, useSettled } from '@/lib/queries';
 import { useOutside } from '@/lib/use-outside';
 import type { ArticleOption, UnitChoices, UnitOption } from '@/types';
@@ -45,6 +46,9 @@ export interface DefinitionLine {
   key: number;
   articleObjectId: number | null;
   quantity: number;
+  /** **Eine Menge aus dem Inhalt** (Stückliste, Artikel mit «Inhalt je Stück»: 540 mm Kordel aus
+   *  einer Rolle) – sonst ganze Stück. Gesetzt aus dem gewählten Artikel (`ArticleOption.content`). */
+  measured?: boolean;
   /** **Die Herkunft hat keinen dritten Wert** – die Vorauswahl ist der Wert selbst. */
   origin: typeof NEU | typeof LAGER;
   units: UnitPick[];
@@ -138,15 +142,21 @@ export function DefinitionLines({ lines, setLines, refreshKey = 0,
  * (leer erlaubt), übernommen wird beim Verlassen mit Untergrenze 1. Die Obergrenze nennt
  * der Server (`Verbrauch.MAX_PER_UNIT`).
  */
-function QuantityInput({ value, disabled, onChange }: {
-  value: number; disabled: boolean; onChange: (n: number) => void;
+function QuantityInput({ value, disabled, decimal, onChange }: {
+  value: number; disabled: boolean;
+  /** **Eine Menge statt Stück** (Material mit Inhalt): Nachkommastellen erlaubt, die Regel
+   *  (grösser 0, höchstens 3 Stellen, höchstens der Inhalt) prüft der Server. */
+  decimal?: boolean;
+  onChange: (n: number) => void;
 }) {
   const [text, setText] = useState(String(value));
   // Der Aufrufer ist die Wahrheit: ändert sich die Zeile von aussen, folgt die Anzeige.
   useEffect(() => { setText(String(value)); }, [value]);
+  const keep = (v: string) => (decimal ? v.replace(',', '.').replace(/[^0-9.]/g, '') : v.replace(/[^0-9]/g, ''));
 
   function commit() {
-    const n = Math.max(1, Number(text.replace(/[^0-9]/g, '')) || 0);
+    const raw = Number(keep(text)) || 0;
+    const n = decimal ? raw : Math.max(1, raw);
     setText(String(n));
     if (n !== value) onChange(n);
   }
@@ -155,11 +165,11 @@ function QuantityInput({ value, disabled, onChange }: {
     <Input
       name="quantity"
       className={inputCls}
-      inputMode="numeric"
+      inputMode={decimal ? 'decimal' : 'numeric'}
       value={text}
       disabled={disabled}
       data-tip={disabled ? 'Zuerst den Artikel wählen – ohne ihn ist die Menge nicht deutbar.' : undefined}
-      onChange={(v) => setText(v.replace(/[^0-9]/g, ''))}
+      onChange={(v) => setText(keep(v))}
       onBlur={commit}
       onEnter={commit}
     />
@@ -222,6 +232,8 @@ function LineRow({ line, article, onArticle, multi, refreshKey, perUnit, onChang
                 articleObjectId: nr,
                 // Artikelwechsel verwirft die Auswahl; die Herkunft gehört der Zeile und bleibt.
                 units: [],
+                // Ein Artikel mit Inhalt nennt in der Stückliste eine Menge daraus.
+                ...(perUnit ? { measured: opt?.content != null } : {}),
               });
             }}
           />
@@ -229,12 +241,15 @@ function LineRow({ line, article, onArticle, multi, refreshKey, perUnit, onChang
 
         {/* 2 — Menge (in der Stückliste je Stück); was sie zählt, steht im Hover. */}
         <label style={{ width: perUnit ? 104 : 96 }}
-          data-tip={perUnit
-            ? 'Menge je Einzelinstanz – «4» heisst vier Stück je Erzeugnis'
-            : 'Menge – wie viele Einzelinstanzen dieser Auftrag bearbeitet'}>
+          data-tip={perUnit && line.measured
+            ? `Menge je Einzelinstanz in ${unitLabel(article?.unit ?? '')} – aus genau einem Stück (Rolle), das im Lager bleibt`
+            : perUnit
+              ? 'Menge je Einzelinstanz – «4» heisst vier Stück je Erzeugnis'
+              : 'Menge – wie viele Einzelinstanzen dieser Auftrag bearbeitet'}>
           <QuantityInput
             value={line.quantity}
             disabled={!hasArticle}
+            decimal={perUnit && line.measured}
             onChange={(n) => onChange({ quantity: n, units: [] })}
           />
         </label>

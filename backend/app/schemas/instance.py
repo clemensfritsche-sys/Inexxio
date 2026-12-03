@@ -32,6 +32,8 @@ class InstanceUnitResponse(BaseModel):
     #: **Wie viele Teile stecken darin?** Nur die Zahl – die Liste kommt auf Klick
     #: (``GET …/units/{suffix}/genealogy``).
     parts_count: int = 0
+    #: **Rest** eines Stücks mit Inhalt, lesbar («noch 23 m» → «23 m»); ``None`` = gewöhnliches Teil.
+    rest: Optional[str] = None
     #: **Wo dieses Stück liegt** – Halter plus Kette (``services/places``). ``None`` heisst
     #: standortlos, ein regulärer Zustand.
     place: Optional[UnitPlace] = None
@@ -89,6 +91,8 @@ class InstanceResponse(BaseModel):
     article_name: Optional[str] = None
     kind: str
     quantity: int
+    #: **Rest** im Bestand bei einem Artikel mit Inhalt, lesbar («23 m»); sonst ``None``.
+    rest: Optional[str] = None
     states: list[StockState] = []
     created_at: datetime
     updated_at: datetime
@@ -107,6 +111,8 @@ class InstanceSummary(BaseModel):
     article_name: Optional[str] = None
     kind: str
     quantity: int
+    #: **Rest** im Bestand bei einem Artikel mit Inhalt, lesbar («23 m»); sonst ``None``.
+    rest: Optional[str] = None
     states: list[StockState] = []
     created_at: datetime
     updated_at: datetime
@@ -136,6 +142,9 @@ class GenealogyPart(BaseModel):
     #: In welchem Auftrag wurde es verbaut (die genauere Aussage bei mehreren Erzeugnissen).
     order_object_id: Optional[int] = None
     still_in: bool = True
+    #: **Entnommene Menge** aus einem Stück mit Inhalt, lesbar («540 mm») – dann ist das Stück
+    #: die Rolle und blieb im Lager. ``None`` = ein ganzes verbautes Teil.
+    amount: Optional[str] = None
 
 
 class GenealogyHost(BaseModel):
@@ -165,5 +174,7 @@ class ArticleStock(BaseModel):
     states: list[StockState]
     total: int
     instance_total: int
+    #: **Rest über alle Stücke** bei einem Artikel mit Inhalt, lesbar («73 m»); sonst ``None``.
+    rest: Optional[str] = None
     instances: list[InstanceSummary]
 

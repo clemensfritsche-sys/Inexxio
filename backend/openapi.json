@@ -8479,6 +8479,24 @@
               "2.5"
             ]
           },
+          "content": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content",
+            "description": "Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 Nachkommastellen – z. B. 50000 (mm) für eine Rolle Kordel à 50 m, 1000 (Stk) für eine Schachtel Schrauben. Leer = gewöhnliches Teil. Pflicht, wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.",
+            "examples": [
+              "50000"
+            ]
+          },
           "material": {
             "anyOf": [
               {
@@ -8693,6 +8711,17 @@
             "type": "string",
             "title": "Unit"
           },
+          "content": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
           "template_steps": {
             "type": "integer",
             "title": "Template Steps"
@@ -8859,6 +8888,17 @@
               }
             ],
             "title": "Weight Kg"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
           },
           "material": {
             "anyOf": [
@@ -9028,6 +9068,17 @@
           "instance_total": {
             "type": "integer",
             "title": "Instance Total"
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
           },
           "instances": {
             "items": {
@@ -11764,6 +11815,17 @@
             "type": "boolean",
             "title": "Still In",
             "default": true
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
           }
         },
         "type": "object",
@@ -12337,6 +12399,17 @@
             "type": "integer",
             "title": "Quantity"
           },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
+          },
           "states": {
             "items": {
               "$ref": "#/components/schemas/StockState"
@@ -12401,6 +12474,17 @@
           "quantity": {
             "type": "integer",
             "title": "Quantity"
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
           },
           "states": {
             "items": {
@@ -12467,6 +12551,17 @@
             "type": "integer",
             "title": "Parts Count",
             "default": 0
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
           },
           "place": {
             "anyOf": [
@@ -13737,6 +13832,14 @@
                         "quantity": 4
                       }
                     ]
+                  },
+                  {
+                    "lines": [
+                      {
+                        "amount": "540",
+                        "article": 100000102
+                      }
+                    ]
                   }
                 ],
                 "properties": {
@@ -13749,15 +13852,19 @@
                           "type": "integer"
                         },
                         "quantity": {
-                          "description": "Menge je Produkt-Stück",
+                          "description": "Stück je Produkt-Stück – für einen Artikel ohne Inhalt",
                           "maximum": 1000,
                           "minimum": 1,
                           "type": "integer"
+                        },
+                        "amount": {
+                          "description": "Menge je Produkt-Stück in der Einheit des Artikels, höchstens 3 Nachkommastellen – nur für einen Artikel mit Inhalt (z. B. «540» mm Kordel aus einer Rolle); höchstens der Inhalt eines Stücks",
+                          "pattern": "^\\d+(\\.\\d{1,3})?$",
+                          "type": "string"
                         }
                       },
                       "required": [
-                        "article",
-                        "quantity"
+                        "article"
                       ],
                       "type": "object"
                     },
@@ -13830,11 +13937,11 @@
             "title": "Instance Object Id"
           },
           "free": {
-            "type": "integer",
+            "type": "number",
             "title": "Free"
           },
           "here": {
-            "type": "integer",
+            "type": "number",
             "title": "Here",
             "default": 0
           },
@@ -16818,21 +16925,37 @@
             "title": "Article Name"
           },
           "per_unit": {
-            "type": "integer",
+            "type": "number",
             "title": "Per Unit"
           },
           "required": {
-            "type": "integer",
+            "type": "number",
             "title": "Required"
           },
           "available": {
-            "type": "integer",
+            "type": "number",
             "title": "Available"
           },
           "here": {
-            "type": "integer",
+            "type": "number",
             "title": "Here",
             "default": 0
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "Stk"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
           },
           "place": {
             "anyOf": [
@@ -16852,12 +16975,12 @@
             "title": "Sources"
           },
           "missing": {
-            "type": "integer",
+            "type": "number",
             "title": "Missing",
             "default": 0
           },
           "misplaced": {
-            "type": "integer",
+            "type": "number",
             "title": "Misplaced",
             "default": 0
           },

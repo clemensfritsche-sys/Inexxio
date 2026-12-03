@@ -3383,6 +3383,12 @@ export interface components {
              */
             weight_kg?: number | string | null;
             /**
+             * Content
+             * @description Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 Nachkommastellen – z. B. 50000 (mm) für eine Rolle Kordel à 50 m, 1000 (Stk) für eine Schachtel Schrauben. Leer = gewöhnliches Teil. Pflicht, wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.
+             * @example 50000
+             */
+            content?: number | string | null;
+            /**
              * Material
              * @description Werkstoff, z. B. «S235» oder «PA6».
              */
@@ -3492,6 +3498,8 @@ export interface components {
             serialization: string;
             /** Unit */
             unit: string;
+            /** Content */
+            content?: number | null;
             /** Template Steps */
             template_steps: number;
             /** Create Problem */
@@ -3581,6 +3589,8 @@ export interface components {
             size?: string | null;
             /** Weight Kg */
             weight_kg?: string | null;
+            /** Content */
+            content?: string | null;
             /** Material */
             material?: string | null;
             /** Cad Url */
@@ -3638,6 +3648,8 @@ export interface components {
             total: number;
             /** Instance Total */
             instance_total: number;
+            /** Rest */
+            rest?: string | null;
             /** Instances */
             instances: components["schemas"]["InstanceSummary"][];
         };
@@ -4920,6 +4932,8 @@ export interface components {
              * @default true
              */
             still_in: boolean;
+            /** Amount */
+            amount?: string | null;
         };
         /**
          * GrantOut
@@ -5226,6 +5240,8 @@ export interface components {
             kind: string;
             /** Quantity */
             quantity: number;
+            /** Rest */
+            rest?: string | null;
             /**
              * States
              * @default []
@@ -5262,6 +5278,8 @@ export interface components {
             kind: string;
             /** Quantity */
             quantity: number;
+            /** Rest */
+            rest?: string | null;
             /**
              * States
              * @default []
@@ -5298,6 +5316,8 @@ export interface components {
              * @default 0
              */
             parts_count: number;
+            /** Rest */
+            rest?: string | null;
             place?: components["schemas"]["UnitPlace"] | null;
             /**
              * Created At
@@ -7258,6 +7278,13 @@ export interface components {
              * @default 0
              */
             here: number;
+            /**
+             * Unit
+             * @default Stk
+             */
+            unit: string;
+            /** Content */
+            content?: number | null;
             place?: components["schemas"]["PlaceRef"] | null;
             /** Sources */
             sources?: components["schemas"]["NeedSource"][];

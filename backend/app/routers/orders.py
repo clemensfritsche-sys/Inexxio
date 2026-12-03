@@ -128,6 +128,7 @@ def article_options(
             name=a.name,
             serialization=a.serialization,
             unit=a.unit,
+            content=a.content,
             template_steps=counts.get(a.id, 0),
             # **Dieselbe Regel wie in der Freigabe** (``articles.may_create``) – nicht
             # nachgebaut, sondern gefragt.

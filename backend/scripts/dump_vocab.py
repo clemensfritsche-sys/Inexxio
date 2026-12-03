@@ -21,7 +21,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from app.domain import capture_types, communication, competences, incoterms, loop  # noqa: E402
+from app.domain import capture_types, communication, competences, content, incoterms, loop  # noqa: E402
 from app.domain import modules, order_date, policy, timekeeping, voucher  # noqa: E402
 from app.models.instance import KINDS  # noqa: E402
 from app.schemas.order import DRAFT_OBJECT_ID  # noqa: E402
@@ -101,6 +101,11 @@ def build() -> str:
                       for k, d in voucher.DIRECTIONS.items()}, "VoucherDirectionKey")
     lines.append("/** Die Gegenpartei – in beiden Richtungen gleich (`voucher.PARTY`). */")
     lines.append(f"export const VOUCHER_PARTY = {_ts(voucher.PARTY)};\n")
+    lines += _map("CONTENT_SHOWN", "Wie eine Menge mit Inhalt gezeigt wird (`content.SHOWN`): "
+                  "Einheit → [grössere Einheit, Faktor] – 23'000 mm → 23 m.",
+                  {k: list(v) for k, v in content.SHOWN.items()})
+    lines.append("/** So fein darf eine Menge sein (`content.DECIMALS`). */")
+    lines.append(f"export const CONTENT_DECIMALS = {content.DECIMALS};\n")
     lines.append("/** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */")
     lines.append(f"export const VOUCHER_TASK = {_ts(voucher.TASK)};\n")
     stages = [*voucher.STAGES, voucher.DONE, voucher.CANCELLED]

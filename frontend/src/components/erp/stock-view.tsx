@@ -56,6 +56,8 @@ export function StockView({ scope }: { scope: StockScope }) {
 
   const states = scope.kind === 'article' ? stock?.states : scope.record.states;
   const total = scope.kind === 'article' ? stock?.total : scope.record.quantity;
+  // **Material mit Inhalt**: der Rest über die Stücke im Bestand, lesbar (`domain/content`).
+  const rest = scope.kind === 'article' ? stock?.rest : scope.record.rest;
 
   if (err) {
     return (
@@ -85,6 +87,12 @@ export function StockView({ scope }: { scope: StockScope }) {
       {/* ►►► **Die Leiste IST das Bedienelement** ◄◄◄ – mit Beschriftungen, darunter genau
           **ein** Ausschnitt. Welche Zustände es gibt, sagt `states` vom Server (Reihenfolge
           des `CATALOG`); zwei gleichzeitig offen gibt es nicht. */}
+      {rest != null && (
+        <p className="pb-2 text-sm ix-tnum text-fg-2"
+          data-tip="Inhalt minus alle Entnahmen der Stücke im Bestand – gerechnet, nicht gemessen">
+          Noch {rest}
+        </p>
+      )}
       <StockBar states={states} height={10} onPick={toggle} active={picked} />
 
       {unknown.length > 0 && (

@@ -364,14 +364,19 @@ const MODULE_FORM: Record<ModuleKey, {
       lines: asRows(c.lines).map((r, i) => ({
         ...emptyLine(i + 1),
         articleObjectId: Number(r.article),
-        quantity: Number(r.quantity ?? 1),
+        // Eine Menge aus dem Inhalt (`amount`, Text) – oder ganze Stück.
+        quantity: Number(r.amount ?? r.quantity ?? 1),
+        measured: r.amount != null,
       })).filter((l) => Number.isFinite(l.articleObjectId as number)),
     }),
-    // Zwei Angaben je Zeile, beide Pflicht: welcher Artikel und wie viele je Einzelinstanz.
+    // Zwei Angaben je Zeile, beide Pflicht: welcher Artikel und wie viele je Einzelinstanz –
+    // Stück, oder bei einem Artikel mit Inhalt die Menge daraus (`amount`, `domain/content`).
     config: (m) => ({
       lines: m.lines
         .filter((l) => l.articleObjectId !== null)
-        .map((l) => ({ article: l.articleObjectId as number, quantity: l.quantity })),
+        .map((l) => (l.measured
+          ? { article: l.articleObjectId as number, amount: String(l.quantity) }
+          : { article: l.articleObjectId as number, quantity: l.quantity })),
     }),
   },
 };

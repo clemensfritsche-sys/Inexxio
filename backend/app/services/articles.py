@@ -69,14 +69,20 @@ def validate_draft(db: Session, draft: dict[str, Any]) -> list[str]:
     """Wäre dieser Entwurf freigebbar? Prüft **dieselben** Bedingungen wie die Anlage, dazu
     die Modul-Definitionen durch ihre echte Prüfung – Fehler fallen vor «Freigeben» auf."""
     from .voucher_input import step_party_problems
+    from ..domain import content
+    from .consumption import line_problems
     missing = missing_for_release(draft)
     if missing:
         return missing
+    wrong = content.article_problem(draft.get("unit"), draft.get("content"),
+                                    draft.get("serialization"))
+    if wrong:
+        return [wrong]
     try:
         steps = _clean_steps(list(draft.get("steps") or []))
     except Rejected as e:
         return [str(e.detail)]
-    return step_party_problems(db, steps)
+    return step_party_problems(db, steps) + line_problems(db, steps)
 
 
 def _clean_steps(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -103,6 +109,8 @@ def create_article(db: Session, draft: dict[str, Any], *, actor_id: int | None) 
     missing = missing_for_release({**draft, "steps": steps})
     if missing:
         raise Invalid("Der Artikel ist noch nicht freigebbar – es fehlt: " + ", ".join(missing) + ".")
+    from ..domain import content
+    content.assert_article(draft.get("unit"), draft.get("content"), draft.get("serialization"))
     _clean_steps(steps)
     predecessor = _predecessor_for(db, replaces)
 

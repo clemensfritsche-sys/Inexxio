@@ -9,7 +9,7 @@ gibt es nicht (``Module.exit_status_for`` sagt, was beim Hinausgehen geschieht).
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
-from . import capture_types, competences, sampling, statuses as st
+from . import capture_types, competences, content, sampling, statuses as st
 from . import voucher as vo
 from .errors import Invalid
 
@@ -251,6 +251,10 @@ class Verbrauch(Module):
     #: Höchstmenge je Zeile – mehr ist ein Tippfehler oder das falsche Modul.
     MAX_PER_UNIT = 1000
 
+    #: **Menge aus dem Inhalt** eines Artikels (``domain/content``) – statt ``quantity``. Als
+    #: Text gespeichert («540», «0.375»), damit die Zahl genau bleibt.
+    AMOUNT = "amount"
+
     #: Das Verb auf dem Knopf – erfasst wird nichts, der Scan ist die Bestätigung.
     action = "Verbauen"
 
@@ -261,16 +265,17 @@ class Verbrauch(Module):
         found = (raw or {}).get(self.LINES) or []
         if not isinstance(found, (list, tuple)):
             raise Invalid("«Verbrauch» erwartet eine Liste aus Artikel und Menge.")
-        lines: list[dict[str, int]] = []
+        lines: list[dict[str, Any]] = []
         seen: set[int] = set()
         for row in found:
-            article, quantity = self._one(row)
+            line = self._one(row)
+            article = line["article"]
             if article in seen:
                 raise Invalid(f"Artikel {article} steht zweimal in der Stückliste. Zwei Zeilen "
                         f"für denselben Artikel sind eine Menge, die man addieren muss – "
                         f"und zwei Stellen, an denen sie auseinanderlaufen kann.")
             seen.add(article)
-            lines.append({"article": article, "quantity": quantity})
+            lines.append(line)
         if not lines:
             raise Invalid("«Verbrauch» braucht mindestens eine Zeile – sonst gibt es nichts zu "
                     "verbauen, und das Modul wäre ein Durchgang, der so aussieht wie "
@@ -282,24 +287,44 @@ class Verbrauch(Module):
         return _schema({
             self.LINES: {"type": "array", "minItems": 1, "description":
                          "Die Stückliste: je Zeile ein Artikel, jeder Artikel höchstens einmal",
-                         "items": {"type": "object", "required": ["article", "quantity"],
+                         "items": {"type": "object", "required": ["article"],
                                    "properties": {
                                        "article": _object_id("Der Artikel, der verbaut wird"),
                                        "quantity": {"type": "integer", "minimum": 1,
                                                     "maximum": self.MAX_PER_UNIT,
-                                                    "description": "Menge je Produkt-Stück"}}}},
+                                                    "description": "Stück je Produkt-Stück – "
+                                                    "für einen Artikel ohne Inhalt"},
+                                       self.AMOUNT: {"type": "string",
+                                                     "pattern": r"^\d+(\.\d{1,3})?$",
+                                                     "description": "Menge je Produkt-Stück in "
+                                                     "der Einheit des Artikels, höchstens 3 "
+                                                     "Nachkommastellen – nur für einen Artikel mit "
+                                                     "Inhalt (z. B. «540» mm Kordel aus einer "
+                                                     "Rolle); höchstens der Inhalt eines Stücks"}}}},
         }, required=[self.LINES],
-            examples=[{self.LINES: [{"article": 100000101, "quantity": 4}]}])
+            examples=[{self.LINES: [{"article": 100000101, "quantity": 4}]},
+                      {self.LINES: [{"article": 100000102, self.AMOUNT: "540"}]}])
 
     @staticmethod
-    def _one(row: Any) -> tuple[int, int]:
-        """Eine Zeile prüfen: **Artikel + Menge pro Stück**, beide Pflicht."""
+    def _one(row: Any) -> dict[str, Any]:
+        """Eine Zeile prüfen: **Artikel + Stück je Produkt** (``quantity``, ganze Zahl) **oder
+        Artikel + Menge je Produkt** (``amount``, aus einem Artikel mit Inhalt – 540 mm Kordel,
+        ``domain/content``). Welches von beiden zum Artikel passt, prüft der Dienst gegen den
+        Artikel (``consumption.line_problems``)."""
         if not isinstance(row, dict):
             raise Invalid(f"«{row}» ist keine Stücklisten-Zeile (Artikel und Menge).")
         try:
             article = int(row.get("article"))
         except (TypeError, ValueError):
             raise Invalid(f"«{row.get('article')}» ist keine Artikel-Objektnummer.")
+        has_amount = row.get(Verbrauch.AMOUNT) not in (None, "")
+        has_quantity = row.get("quantity") not in (None, "")
+        if has_amount and has_quantity:
+            raise Invalid(f"Artikel {article}: entweder Stück («quantity») oder Menge aus dem "
+                          f"Inhalt («amount») – nicht beides.")
+        if has_amount:
+            amount = content.assert_amount(row.get(Verbrauch.AMOUNT), f"Artikel {article}")
+            return {"article": article, Verbrauch.AMOUNT: format(amount.normalize(), "f")}
         try:
             quantity = int(row.get("quantity"))
         except (TypeError, ValueError):
@@ -308,7 +333,7 @@ class Verbrauch(Module):
         if not 1 <= quantity <= Verbrauch.MAX_PER_UNIT:
             raise Invalid(f"Artikel {article}: die Menge muss zwischen 1 und "
                     f"{Verbrauch.MAX_PER_UNIT} liegen.")
-        return article, quantity
+        return {"article": article, "quantity": quantity}
 
     def exit_status_for(self, config: Optional[dict[str, Any]]) -> Optional[str]:
         """Der Zustand der **Komponenten**, die dieses Modul zieht.
@@ -760,13 +785,17 @@ def reason_of(config: Optional[dict[str, Any]]) -> str:
     return str((config or {}).get("reason") or "")
 
 
-def lines_of(config: Optional[dict[str, Any]]) -> list[dict[str, int]]:
-    """Die **Stückliste** eines Moduls — je Zeile Artikel und Menge pro Stück (nur
-    Verbrauch; sonst leer)."""
-    return [
-        {"article": int(row["article"]), "quantity": int(row["quantity"])}
-        for row in (config or {}).get(Verbrauch.LINES) or []
-    ]
+def lines_of(config: Optional[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Die **Stückliste** eines Moduls — je Zeile Artikel und Stück je Produkt (``quantity``)
+    oder Menge aus dem Inhalt je Produkt (``amount``, ``Decimal``; ``quantity`` dann 0). Nur
+    Verbrauch; sonst leer."""
+    out: list[dict[str, Any]] = []
+    for row in (config or {}).get(Verbrauch.LINES) or []:
+        amount = content.number(row.get(Verbrauch.AMOUNT))
+        out.append({"article": int(row["article"]),
+                    "quantity": 0 if amount is not None else int(row["quantity"]),
+                    Verbrauch.AMOUNT: amount})
+    return out
 
 
 def sample_of(config: Optional[dict[str, Any]]) -> dict[str, Any]:
