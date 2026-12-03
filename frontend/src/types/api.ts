@@ -2562,7 +2562,7 @@ export interface paths {
         };
         /**
          * Read Held
-         * @description Die aussortierten Anfragen einer Gesellschaft, über die noch niemand entschieden hat.
+         * @description Die aussortierten Anfragen einer Gesellschaft, über die noch niemand entschieden hat – je Absender.
          */
         get: operations["read_held_api_v1_erp_inquiries_held_get"];
         put?: never;
@@ -2604,7 +2604,8 @@ export interface paths {
         put?: never;
         /**
          * Discard Held
-         * @description Spam: entschieden – es entsteht nichts, die Anfrage bleibt im Log.
+         * @description Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,
+         *     was danach von ihm kommt, wird still verworfen; alles bleibt im Log.
          */
         post: operations["discard_held_api_v1_erp_inquiries_held__held_id__discard_post"];
         delete?: never;
@@ -4997,6 +4998,33 @@ export interface components {
             name: string;
             /** Url */
             url: string;
+        };
+        /**
+         * HeldGroupOut
+         * @description Die offenen aussortierten Anfragen **eines Absenders** (Name + Firma, ohne Firma die
+         *     E-Mail) – «Spam» gilt für alle und für alles, was danach von ihm kommt.
+         */
+        HeldGroupOut: {
+            /**
+             * Key
+             * @description Der Absender (``services/spam.sender``).
+             */
+            key: string;
+            /**
+             * Company
+             * @description Objektnummer der eigenen Gesellschaft, die sie bekommen hätte.
+             */
+            company: number;
+            /**
+             * Count
+             * @description Wie viele offene Anfragen dieser Absender hat.
+             */
+            count: number;
+            /**
+             * Items
+             * @description Die Anfragen, die jüngste zuerst.
+             */
+            items: components["schemas"]["HeldOut"][];
         };
         /**
          * HeldOut
@@ -13118,7 +13146,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HeldOut"][];
+                    "application/json": components["schemas"]["HeldGroupOut"][];
                 };
             };
             /** @description Validation Error */

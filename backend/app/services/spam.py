@@ -14,6 +14,13 @@ Mensch entscheidet:
 **Wer schon aussortiert ist, bleibt aussortiert** (``seen``, vor der KI): dieselbe E-Mail oder
 derselbe Name mit derselben Firma wie eine aussortierte Anfrage ohne «Kein Spam».
 
+**Ein Absender, ein Entscheid** (Inhaber 03.12.2026 – ein Bot schickte 170 am Tag): gezeigt und als
+Aufgabe gezählt wird je **Absender** (``sender``: Name + Firma, ohne Firma die E-Mail), nicht je
+Anfrage. **«Spam» gilt für den Absender**: es schliesst alle seine offenen Anfragen, und was danach
+von ihm kommt, wird beim Eingang still verworfen (``inquiry.discarded`` mit ``auto`` – im Log,
+nie zur Prüfung). «Kein Spam» bleibt je Anfrage (sonst gingen bei einer grossen Gruppe hunderte
+Bestätigungen hinaus).
+
 Je aussortierter Anfrage genau ein Entscheid (Sperre + eindeutiger Index
 ``ix_log_inquiry_decided``). **Im Zweifel kein Spam**: fällt die KI aus, ist der Deckel erreicht
 oder ist die Antwort unbrauchbar, geht die Anfrage normal durch – eine echte Anfrage geht nie
@@ -64,34 +71,45 @@ def _prompt(inq: inquiry.Inquiry) -> str:
 #: derselbe Name mit derselben Firma wie eine aussortierte Anfrage, über die niemand «Kein Spam»
 #: sagte. Eine feste Regel vor der KI: die KI urteilt nicht jedes Mal gleich, und ein Bot schickt
 #: dasselbe dutzendfach. Verloren geht nichts – die Anfrage steht unter «Aussortiert». ◄◄◄
-_SEEN = f"""SELECT h.at FROM log h
+_SEEN = f"""SELECT h.at, EXISTS (SELECT 1 FROM log s WHERE s.event = '{DISCARDED}'
+                                 AND (s.payload ->> 'held')::bigint = h.id) FROM log h
  WHERE h.event = '{HELD}'
    AND (lower(btrim(h.payload ->> 'email')) = :email
         OR (:firm <> '' AND lower(regexp_replace(btrim(h.payload ->> 'company'), '\\s+', ' ', 'g')) = :firm
             AND lower(regexp_replace(btrim(h.payload ->> 'name'), '\\s+', ' ', 'g')) = :name))
    AND NOT EXISTS (SELECT 1 FROM log d WHERE d.event = '{RELEASED}'
                    AND (d.payload ->> 'held')::bigint = h.id)
- ORDER BY h.at DESC LIMIT 1"""
+ ORDER BY 2 DESC, h.at DESC LIMIT 1"""
 
 
 def _key(value: Optional[str]) -> str:
     return " ".join((value or "").split()).lower()
 
 
-def seen(db: Session, inq: inquiry.Inquiry) -> Optional[str]:
-    """►► **Schon einmal aussortiert?** – der Grund, oder ``None`` (``_SEEN``). ◄◄"""
+@dataclass(frozen=True)
+class Finding:
+    """Was die Prüfung sagt: der Grund – und ob der Absender schon als Spam entschieden ist
+    (dann wird die Anfrage beim Eingang still verworfen, ``auto``)."""
+    reason: str
+    auto: bool = False
+
+
+def seen(db: Session, inq: inquiry.Inquiry) -> Optional[Finding]:
+    """►► **Schon einmal aussortiert?** – der Grund (und ob als Spam entschieden), oder ``None``. ◄◄"""
     email = _key(inq.email)
     if not email:
         return None
-    at = db.execute(text(_SEEN), {"email": email, "firm": _key(inq.company),
-                                  "name": _key(inq.name)}).scalar()
-    if at is None:
+    row = db.execute(text(_SEEN), {"email": email, "firm": _key(inq.company),
+                                   "name": _key(inq.name)}).first()
+    if row is None:
         return None
-    return f"Wie die aussortierte Anfrage vom {clock.day(at)} (gleicher Absender)."
+    if row[1]:
+        return Finding(f"Absender als Spam entschieden (Anfrage vom {clock.day(row[0])}).", auto=True)
+    return Finding(f"Wie die aussortierte Anfrage vom {clock.day(row[0])} (gleicher Absender).")
 
 
-def screen(db: Session, inq: inquiry.Inquiry) -> Optional[str]:
-    """►► **Ist das Spam?** – der Grund, oder ``None`` (kein Spam, oder die KI weiss es nicht). ◄◄
+def screen(db: Session, inq: inquiry.Inquiry) -> Optional[Finding]:
+    """►► **Ist das Spam?** – der Befund, oder ``None`` (kein Spam, oder die KI weiss es nicht). ◄◄
     Zuerst die feste Regel (``seen``), dann die KI. Nie eine Ausnahme: ohne KI geht jede Anfrage
     durch, ausser ihr Absender ist schon aussortiert."""
     again = seen(db, inq)
@@ -104,17 +122,22 @@ def screen(db: Session, inq: inquiry.Inquiry) -> Optional[str]:
         return None
     if found is None or not found.spam:
         return None
-    return " ".join((found.reason or "Spam").split())[:300]
+    return Finding(" ".join((found.reason or "Spam").split())[:300])
 
 
-def hold(db: Session, inq: inquiry.Inquiry, country: Optional[str], reason: str) -> int:
+def hold(db: Session, inq: inquiry.Inquiry, country: Optional[str], verdict: Finding) -> int:
     """Aussortieren: die Anfrage als Ereignis an der Gesellschaft, die sie bekommen hätte –
-    mit allem, was «Kein Spam» braucht (die Fotos liegen schon im Korb)."""
+    mit allem, was «Kein Spam» braucht (die Fotos liegen schon im Korb). Ist der Absender schon
+    als Spam entschieden (``auto``), ist sie gleich mit entschieden: im Log, nie zur Prüfung."""
     firm = inquiry.company_for(db, country)
     payload = {"name": inq.name, "email": inq.email, "message": inq.message, "phone": inq.phone,
                "company": inq.company, "source": inq.source, "newsletter": inq.newsletter,
-               "lang": inq.lang, "files": inquiry.store_photos(db, inq), "reason": reason}
-    return log.event(db, HELD, firm.object_id, payload)
+               "lang": inq.lang, "files": [] if verdict.auto else inquiry.store_photos(db, inq),
+               "reason": verdict.reason}
+    held = log.event(db, HELD, firm.object_id, payload)
+    if verdict.auto:
+        log.event(db, DISCARDED, firm.object_id, {"held": held, "auto": True})
+    return held
 
 
 @dataclass(frozen=True)
@@ -130,6 +153,23 @@ _OPEN = f"""SELECT h.id, h.at, h.object_id, h.payload FROM log h
    AND NOT EXISTS (SELECT 1 FROM log d WHERE d.event IN ('{RELEASED}', '{DISCARDED}')
                    AND (d.payload ->> 'held')::bigint = h.id)
  ORDER BY h.at DESC, h.id DESC"""
+
+
+def sender(payload: dict[str, Any]) -> str:
+    """►► **Wer ist der Absender?** – Name + Firma, ohne Firma die E-Mail (wie ``_SEEN``). ◄◄"""
+    firm = _key(payload.get("company"))
+    if firm:
+        return f"n:{_key(payload.get('name'))}|{firm}"
+    return f"e:{_key(payload.get('email'))}"
+
+
+def by_sender(helds: list[Held]) -> list[list[Held]]:
+    """Die offenen Anfragen je Absender und Gesellschaft – jüngste Gruppe zuerst, in der Gruppe
+    die jüngste zuerst (die Reihenfolge von ``open_held``)."""
+    groups: dict[tuple[int, str], list[Held]] = {}
+    for h in helds:
+        groups.setdefault((h.company, sender(h.payload)), []).append(h)
+    return list(groups.values())
 
 
 def open_held(db: Session, company: Optional[int] = None) -> list[Held]:
@@ -177,7 +217,14 @@ def release(db: Session, held_id: int) -> int:
     return msg.id
 
 
-def discard(db: Session, held_id: int) -> None:
-    """►► **Spam** – entschieden; die Anfrage bleibt im Log, sonst entsteht nichts. ◄◄"""
+def discard(db: Session, held_id: int) -> int:
+    """►► **Spam – für den Absender** – diese Anfrage und alle offenen desselben Absenders an
+    derselben Gesellschaft sind entschieden; was danach von ihm kommt, verwirft der Eingang still
+    (``seen`` → ``auto``). Alles bleibt im Log, sonst entsteht nichts. Gibt die Zahl zurück. ◄◄"""
     h = _one(db, held_id)
+    who = sender(h.payload)
+    others = [o for o in open_held(db, h.company) if o.id != h.id and sender(o.payload) == who]
     log.event(db, DISCARDED, h.company, {"held": h.id})
+    for o in others:
+        log.event(db, DISCARDED, o.company, {"held": o.id, "with": h.id})
+    return 1 + len(others)

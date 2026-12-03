@@ -900,7 +900,10 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   (`services/spam`, schnelles Modell; davor die feste Regel `spam.seen`: **wer schon aussortiert ist, bleibt es** – gleiche E-Mail oder gleicher Name mit gleicher Firma, ohne «Kein Spam»): Spam wird **aussortiert** (`inquiry.held` im Log, keine Person,
   keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Reiter «Verlauf» unter
   «Aussortiert» und in «zu tun», bis jemand «Kein Spam» (wird angelegt wie eben gekommen, samt
-  Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`). Ohne KI
+  Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`).
+  **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma die E-Mail);
+  **«Spam» gilt für den Absender** – alle seine offenen Anfragen, und was danach von ihm kommt,
+  verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log); «Kein Spam» je Anfrage. Ohne KI
   geht jede Anfrage durch. Bei einem
   Tippfehler in der Domain eines grossen Anbieters fragt es «Meinten Sie …@gmail.com?»
   (`src/lib/mail-typo.mjs`, nur ein Hinweis).

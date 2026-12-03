@@ -28,3 +28,13 @@ class HeldOut(BaseModel):
 
 class ReleasedOut(BaseModel):
     message: int = Field(description="Nummer der angelegten Nachricht.")
+
+
+class HeldGroupOut(BaseModel):
+    """Die offenen aussortierten Anfragen **eines Absenders** (Name + Firma, ohne Firma die
+    E-Mail) – «Spam» gilt für alle und für alles, was danach von ihm kommt."""
+    key: str = Field(description="Der Absender (``services/spam.sender``).")
+    company: int = Field(description="Objektnummer der eigenen Gesellschaft, die sie bekommen hätte.")
+    count: int = Field(description="Wie viele offene Anfragen dieser Absender hat.")
+    items: list[HeldOut] = Field(description="Die Anfragen, die jüngste zuerst.")
+
