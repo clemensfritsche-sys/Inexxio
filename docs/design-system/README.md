@@ -147,7 +147,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `CallPanel` | Dunkle Karte für den direkten Weg (Notfall, Bewerbung). |
 | `Footer` | Dunkel: Logo oben links, je Menüpunkt eine Spalte, unten der grosse Schriftzug. |
 | `MobileBar` | Schmal unten: «Anrufen» · «Anfrage», sobald der Kopf aus dem Bild ist. |
-| `Media` · `Photo` · `Icon` · `Lockup` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>`. |
+| `Media` · `Photo` · `Icon` · `Lockup` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>` – Grösse nur über `--lk-h`, die Breite rechnet es selbst (Höhe × Verhältnis des viewBox); nie nur `height` + `aspect-ratio` (Safari: 300 px breit, Wächter `website/scripts/lockup.test.mjs`). |
 
 ## 7. Konto und ERP
 

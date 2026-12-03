@@ -345,8 +345,8 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
   .site-header--over:not(.is-scrolled):not(:has(.dd.is-open)) .hd__logo--white { display: block; }
 
   .hd__home { flex: none; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-  .hd__home :global(.lockup) { height: 36px; }
-  @media (max-width: 1199px) { .hd__home :global(.lockup) { height: 34px; } }
+  .hd__home :global(.lockup) { --lk-h: 36px; }
+  @media (max-width: 1199px) { .hd__home :global(.lockup) { --lk-h: 34px; } }
 
   /* ---------- Hauptpunkte ---------- */
   .nav { display: none; flex: 1; margin-left: 4px; align-self: stretch; }
@@ -497,7 +497,7 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
   }
   :global(html[data-site]) .mnav__sheet { background: rgba(246, 247, 249, 0.95); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
   .mnav__top { height: 64px; flex: none; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--gray-200); }
-  .mnav__top :global(.lockup) { height: 34px; }
+  .mnav__top :global(.lockup) { --lk-h: 34px; }
   .mnav__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 0 0; }
   .mg { border-bottom: 1px solid rgba(10, 10, 11, 0.06); }
   .mg__row {
