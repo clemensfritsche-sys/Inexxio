@@ -210,12 +210,12 @@ def _store(db: Session, inq: Inquiry, country: str | None, wants_json: bool,
     Nachricht, keine Bestätigung, aber «Danke» (ein Bot erfährt nichts, ein Mensch, den die KI
     verwechselt, auch nicht: er steht unter «Aussortiert» und bekommt seine Bestätigung mit
     «Kein Spam»)."""
-    reason = spam.screen(db, inq)
+    finding = spam.screen(db, inq)
     try:
-        if reason:
-            held = spam.hold(db, inq, country, reason)
+        if finding:
+            held = spam.hold(db, inq, country, finding)
             db.flush()
-            report.info(f"INQUIRY held id={inq.id} log={held}")
+            report.info(f"INQUIRY {'dropped' if finding.auto else 'held'} id={inq.id} log={held}")
             return _done(inq, wants_json)
         msg = svc.record(db, inq, country)
         db.flush()      # was beim Speichern scheitern kann, scheitert hier – vor dem «Danke»

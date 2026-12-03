@@ -21,7 +21,7 @@ world = test_contact.world
 @pytest.fixture
 def spammy(world, monkeypatch):
     """Die KI hält jede Anfrage für Spam; die Gesellschaft gibt es."""
-    monkeypatch.setattr(spam, "screen", lambda _db, _inq: "Werbung ohne Bezug.")
+    monkeypatch.setattr(spam, "screen", lambda _db, _inq: spam.Finding("Werbung ohne Bezug."))
     monkeypatch.setattr(spam, "sites", SimpleNamespace(
         by_object_id=lambda _db, oid: SimpleNamespace(object_id=oid)))
     return world
@@ -99,7 +99,7 @@ def test_the_verdict_of_the_ai_decides(world, monkeypatch):
     monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=False, reason="Kunde"))
     assert spam.screen(world.db, svc.Inquiry(name="A", email="a@b.ch", message="Kran?")) is None
     monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=True, reason=" Bot  "))
-    assert spam.screen(world.db, svc.Inquiry(name="A", email="a@b.ch", message="x")) == "Bot"
+    assert spam.screen(world.db, svc.Inquiry(name="A", email="a@b.ch", message="x")).reason == "Bot"
 
 
 def _held_once(world, monkeypatch, **extra) -> dict:
@@ -143,3 +143,58 @@ def test_a_name_alone_or_a_released_sender_is_not_held(world, monkeypatch):
     spam.release(world.db, held.id)
     _post(world, email=first["email"])
     assert len(inquiries(world.db, first["email"])) == 2
+
+
+def _bot(world, monkeypatch, n: int) -> list[dict]:
+    """Derselbe Bot n-mal – Name und Firma gleich, jedes Mal eine neue Adresse (wie in Produktion)."""
+    monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=True, reason="Bot"))
+    return [_post(world, name="Robertattaw", company="google") for _ in range(n)]
+
+
+def _bot_held(world) -> list:
+    return [h for h in spam.open_held(world.db, FIRM) if h.payload.get("name") == "Robertattaw"]
+
+
+def test_one_sender_is_one_group_and_one_task(world, monkeypatch):
+    """Bug-Form (Produktion, 02.12.2026): ein Bot schickte 170 Anfragen am Tag – 275 Zeilen unter
+    «Aussortiert» und 275 Aufgaben in «zu tun» für einen einzigen Absender."""
+    _bot(world, monkeypatch, 3)
+    held = _bot_held(world)
+    assert len(held) == 3
+    (group,) = [g for g in spam.by_sender(held)]
+    assert [h.id for h in group] == [h.id for h in held]
+    keys = [t.key for t in tasks.collect(world.db) if t.part == "aussortiert"
+            and t.key.split(":")[1] in {str(h.id) for h in held}]
+    assert keys == [f"held:{held[-1].id}"]        # eine Aufgabe, an der ältesten
+    from app.routers import spam as route
+    groups = [g for g in route.read_held(company=FIRM, db=world.db, actor=None)
+              if g.items[0].name == "Robertattaw"]
+    assert [g.count for g in groups] == [3]
+
+
+def test_spam_counts_for_the_sender_and_later_ones_are_dropped_silently(world, monkeypatch):
+    """«Spam» einmal – alle offenen dieses Absenders sind entschieden, und was danach kommt, steht
+    nur noch im Log (nie zur Prüfung, nie eine Aufgabe, nie eine Person). Bug-Form: jede neue
+    Anfrage des Bots wäre wieder unter «Aussortiert» gelandet."""
+    _bot(world, monkeypatch, 3)
+    first = _bot_held(world)[0]
+    assert spam.discard(world.db, first.id) == 3
+    assert _bot_held(world) == []
+    monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=False, reason="Kunde"))
+    later = _post(world, name="Robertattaw", company="google")
+    assert _bot_held(world) == [] and inquiries(world.db, later["email"]) == []
+    from sqlalchemy import text
+    auto = world.db.execute(text(
+        "SELECT count(*) FROM log WHERE event = 'inquiry.discarded' AND payload ->> 'auto' = 'true'")).scalar()
+    assert auto == 1
+    assert not [t for t in tasks.collect(world.db) if t.part == "aussortiert"
+                and t.key == f"held:{first.id}"]
+
+
+def test_spam_for_one_sender_leaves_another_open(world, monkeypatch):
+    """Gegenprobe: «Spam» für den Bot entscheidet nicht über eine andere aussortierte Anfrage."""
+    _bot(world, monkeypatch, 2)
+    other = _post(world, name="Anna Muster", company="Muster AG")
+    spam.discard(world.db, _bot_held(world)[0].id)
+    left = [h for h in spam.open_held(world.db, FIRM) if h.payload["email"] == other["email"]]
+    assert len(left) == 1

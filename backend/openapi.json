@@ -6691,7 +6691,7 @@
           "communication"
         ],
         "summary": "Read Held",
-        "description": "Die aussortierten Anfragen einer Gesellschaft, über die noch niemand entschieden hat.",
+        "description": "Die aussortierten Anfragen einer Gesellschaft, über die noch niemand entschieden hat – je Absender.",
         "operationId": "read_held_api_v1_erp_inquiries_held_get",
         "security": [
           {
@@ -6719,7 +6719,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/HeldOut"
+                    "$ref": "#/components/schemas/HeldGroupOut"
                   },
                   "title": "Response Read Held Api V1 Erp Inquiries Held Get"
                 }
@@ -6793,7 +6793,7 @@
           "communication"
         ],
         "summary": "Discard Held",
-        "description": "Spam: entschieden – es entsteht nichts, die Anfrage bleibt im Log.",
+        "description": "Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,\nwas danach von ihm kommt, wird still verworfen; alles bleibt im Log.",
         "operationId": "discard_held_api_v1_erp_inquiries_held__held_id__discard_post",
         "security": [
           {
@@ -11941,6 +11941,42 @@
           "url"
         ],
         "title": "HeldFile"
+      },
+      "HeldGroupOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Der Absender (``services/spam.sender``)."
+          },
+          "company": {
+            "type": "integer",
+            "title": "Company",
+            "description": "Objektnummer der eigenen Gesellschaft, die sie bekommen hätte."
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Wie viele offene Anfragen dieser Absender hat."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HeldOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Die Anfragen, die jüngste zuerst."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "company",
+          "count",
+          "items"
+        ],
+        "title": "HeldGroupOut",
+        "description": "Die offenen aussortierten Anfragen **eines Absenders** (Name + Firma, ohne Firma die\nE-Mail) – «Spam» gilt für alle und für alles, was danach von ihm kommt."
       },
       "HeldOut": {
         "properties": {

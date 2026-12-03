@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.spam import HeldOut, ReleasedOut
+from ..schemas.spam import HeldGroupOut, HeldOut, ReleasedOut
 from ..services import spam
 
 router = APIRouter(prefix="/api/v1/erp/inquiries", tags=["communication"])
@@ -22,11 +22,13 @@ def _out(h: spam.Held) -> HeldOut:
                           for f in p.get("files") or []])
 
 
-@router.get("/held", response_model=list[HeldOut])
+@router.get("/held", response_model=list[HeldGroupOut])
 def read_held(company: int = Query(..., description="Objektnummer der eigenen Gesellschaft."),
               db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Die aussortierten Anfragen einer Gesellschaft, über die noch niemand entschieden hat."""
-    return [_out(h) for h in spam.open_held(db, company)]
+    """Die aussortierten Anfragen einer Gesellschaft, über die noch niemand entschieden hat – je Absender."""
+    return [HeldGroupOut(key=spam.sender(g[0].payload), company=g[0].company, count=len(g),
+                         items=[_out(h) for h in g])
+            for g in spam.by_sender(spam.open_held(db, company))]
 
 
 @router.post("/held/{held_id}/release", response_model=ReleasedOut)
@@ -37,5 +39,6 @@ def release_held(held_id: int, db: Session = DB, actor: UserProfile = Depends(re
 
 @router.post("/held/{held_id}/discard", status_code=204)
 def discard_held(held_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Spam: entschieden – es entsteht nichts, die Anfrage bleibt im Log."""
+    """Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders sind entschieden,
+    was danach von ihm kommt, wird still verworfen; alles bleibt im Log."""
     spam.discard(db, held_id)

@@ -188,6 +188,7 @@ export type ChangeBlock = components['schemas']['ChangeBlock'];
 export type TodoItem = components['schemas']['TaskMark'];
 export type Tasks = components['schemas']['TasksOut'];
 export type HeldInquiry = components['schemas']['HeldOut'];
+export type HeldGroup = components['schemas']['HeldGroupOut'];
 /** **Was an einem Datensatz zu tun ist** – die Aufgaben, die ich dort sehe (die eigene, beim
  *  Admin alle, die verwaisten), zusammengefasst je Datensatz (`lib/use-feed-lists`). */
 export interface Todo { object_id: number; count: number; orphan: boolean; items: TodoItem[] }

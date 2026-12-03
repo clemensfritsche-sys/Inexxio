@@ -96,10 +96,13 @@ def _messages(db: Session) -> list[Task]:
 
 def _held(db: Session) -> list[Task]:
     """Aussortierte Anfragen der Website (``services/spam``), über die noch niemand entschied –
-    an der Gesellschaft, die sie bekommen hätte, «Kommunizieren»: nichts gerät in Vergessenheit."""
+    an der Gesellschaft, die sie bekommen hätte, «Kommunizieren», **je Absender eine**: nichts gerät
+    in Vergessenheit, und ein Bot füllt «zu tun» nicht."""
     from . import spam
-    return [Task(key=f"held:{h.id}", object_id=h.company, part="aussortiert", since=h.at,
-                 competence=comp.KOMMUNIZIEREN) for h in spam.open_held(db)]
+    # Je Absender EINE Aufgabe (ein Bot schickt hunderte); das Datum ist seine älteste offene.
+    return [Task(key=f"held:{g[-1].id}", object_id=g[0].company, part="aussortiert",
+                 since=g[-1].at, competence=comp.KOMMUNIZIEREN)
+            for g in spam.by_sender(spam.open_held(db))]
 
 
 def _steps(db: Session) -> list[Task]:
