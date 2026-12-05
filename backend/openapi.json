@@ -5011,6 +5011,155 @@
         ]
       }
     },
+    "/api/v1/erp/onshape/dxf": {
+      "post": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Dxf",
+        "description": "Die Abwicklung eines Blechteils als DXF (mm) – für den Dokument-Entwurf, nicht gespeichert.",
+        "operationId": "dxf_api_v1_erp_onshape_dxf_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnshapeStepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/onshape/number/{object_id}": {
+      "get": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Number State",
+        "description": "Steht die Artikelnummer schon am Teil in Onshape?",
+        "operationId": "number_state_api_v1_erp_onshape_number__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnshapeNumberOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Number",
+        "description": "Die Artikelnummer ans Teil in Onshape schreiben – nach der Freigabe oder «Nochmal».",
+        "operationId": "number_api_v1_erp_onshape_number__object_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnshapeNumberIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnshapeNumberOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/document/{token}": {
       "get": {
         "tags": [
@@ -14840,6 +14989,71 @@
         ],
         "title": "OnshapeLook"
       },
+      "OnshapeNumberIn": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Link des Part Studios – leer = die festgehaltene Verbindung (Nochmal)."
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "Kennung des Teils in Onshape."
+          }
+        },
+        "type": "object",
+        "title": "OnshapeNumberIn"
+      },
+      "OnshapeNumberOut": {
+        "properties": {
+          "numbered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numbered",
+            "description": "Steht die Artikelnummer am Teil? Leer: nicht aus Onshape."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum Onshape die Nummer nicht nahm."
+          }
+        },
+        "type": "object",
+        "required": [
+          "numbered"
+        ],
+        "title": "OnshapeNumberOut"
+      },
       "OnshapePart": {
         "properties": {
           "id": {
@@ -14893,6 +15107,12 @@
             ],
             "title": "Mass Kg",
             "description": "Gewicht in kg – nur mit Material in Onshape."
+          },
+          "dxf": {
+            "type": "boolean",
+            "title": "Dxf",
+            "description": "Blechteil: die Abwicklung lässt sich als DXF ausgeben.",
+            "default": false
           }
         },
         "type": "object",

@@ -1928,6 +1928,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/onshape/dxf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dxf
+         * @description Die Abwicklung eines Blechteils als DXF (mm) – für den Dokument-Entwurf, nicht gespeichert.
+         */
+        post: operations["dxf_api_v1_erp_onshape_dxf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/onshape/number/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Number State
+         * @description Steht die Artikelnummer schon am Teil in Onshape?
+         */
+        get: operations["number_state_api_v1_erp_onshape_number__object_id__get"];
+        put?: never;
+        /**
+         * Number
+         * @description Die Artikelnummer ans Teil in Onshape schreiben – nach der Freigabe oder «Nochmal».
+         */
+        post: operations["number_api_v1_erp_onshape_number__object_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/document/{token}": {
         parameters: {
             query?: never;
@@ -6209,6 +6253,32 @@ export interface components {
             /** Parts */
             parts: components["schemas"]["OnshapePart"][];
         };
+        /** OnshapeNumberIn */
+        OnshapeNumberIn: {
+            /**
+             * Url
+             * @description Link des Part Studios – leer = die festgehaltene Verbindung (Nochmal).
+             */
+            url?: string | null;
+            /**
+             * Part
+             * @description Kennung des Teils in Onshape.
+             */
+            part?: string | null;
+        };
+        /** OnshapeNumberOut */
+        OnshapeNumberOut: {
+            /**
+             * Numbered
+             * @description Steht die Artikelnummer am Teil? Leer: nicht aus Onshape.
+             */
+            numbered: boolean | null;
+            /**
+             * Problem
+             * @description Warum Onshape die Nummer nicht nahm.
+             */
+            problem?: string | null;
+        };
         /** OnshapePart */
         OnshapePart: {
             /**
@@ -6235,6 +6305,12 @@ export interface components {
              * @description Gewicht in kg – nur mit Material in Onshape.
              */
             mass_kg?: number | null;
+            /**
+             * Dxf
+             * @description Blechteil: die Abwicklung lässt sich als DXF ausgeben.
+             * @default false
+             */
+            dxf: boolean;
         };
         /** OnshapeStepIn */
         OnshapeStepIn: {
@@ -12573,6 +12649,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dxf_api_v1_erp_onshape_dxf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnshapeStepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    number_state_api_v1_erp_onshape_number__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnshapeNumberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    number_api_v1_erp_onshape_number__object_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnshapeNumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnshapeNumberOut"];
                 };
             };
             /** @description Validation Error */

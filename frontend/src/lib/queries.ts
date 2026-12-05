@@ -25,6 +25,8 @@ export const qk = {
   correctable: (order: number, step: number) => key('order', order, 'correctable', step),
   instance: (id: number) => key('instance', id),
   article: (id: number) => key('article', id),
+  /** Steht die Artikelnummer am Teil in Onshape? – unter dem Artikel. */
+  onshapeNumber: (id: number) => key('article', id, 'onshape'),
   articleProcess: (id: number) => key('articleProcess', id),
   stock: (id: number) => key('stock', id),
   units: (id: number, statuses: readonly string[]) => key('units', id, statuses),

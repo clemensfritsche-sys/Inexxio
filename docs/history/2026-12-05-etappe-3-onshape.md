@@ -11,5 +11,17 @@ Freigabe ein Dokument «3D-Modell» am Artikel.
 - Nichts wird gespeichert, bevor der Artikel freigegeben ist (Entwurf im Browser).
 - Die KI kennt die Onshape-Routen nicht (Datei-Export, nicht als Handgriff gedacht).
 
-**Offen:** Test gegen die echte Onshape-API auf Dev (Feldnamen des STEP-Exports, PMI im STEP);
-DXF-Häkchen; Artikelnummer zurück nach Onshape.
+**Test auf Dev (Inhaber):** Werte, Freigabe und STEP stimmen. Zwei Fehler behoben: der Betrachter
+war auf dem Mac (Retina) abgeschnitten (Leinwand ohne CSS-Grösse), Umlaute im STEP-Namen kamen als
+`\X2\…\X0\` (jetzt `step._unescape`).
+
+## Nachtrag: DXF und Artikelnummer zurück
+
+- **DXF** nur als Häkchen, nur bei einem Blechteil (Onshape kennt einen abgewickelten Körper,
+  `includeFlatParts`); Export zuerst über die Übersetzung der v10-API, sonst über den älteren
+  Export-Weg (beide in Foren beschrieben, nicht in der offiziellen Doku – darum der Rückfall).
+- **Artikelnummer** nach der Freigabe ans Teil («Part number»). Geschrieben wird in den
+  **Arbeitsstand** – eine Version ändert sich nie; die nächste Version trägt die Nummer.
+- **Scheitern bricht die Freigabe nie**: Meldung, und die Nummer ist eine Aufgabe für die Person,
+  die freigab, mit «Nochmal» (Ereignisse `onshape.linked` · `onshape.numbered`, abgeleitet – keine Spalte).
+- Nicht gegen die echte API getestet (aus der Cloud-Umgebung antwortet Onshape 401); Test auf Dev.

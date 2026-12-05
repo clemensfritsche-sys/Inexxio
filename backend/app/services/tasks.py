@@ -241,6 +241,14 @@ def _unfiled(db: Session) -> list[Task]:
             for oid, by, at, v in rows]
 
 
+def _onshape(db: Session) -> list[Task]:
+    """Die Artikelnummer steht noch nicht am Teil in Onshape (Onshape nahm sie nicht) – Aufgabe
+    nur für die Person, die das Teil übernahm, am Artikel («Nochmal»)."""
+    from . import onshape
+    return [Task(key=f"onshape:{oid}", object_id=oid, part="onshape", since=at, competence=None,
+                 only=by) for oid, by, at in onshape.pending(db)]
+
+
 def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
     """Was nur die Person selbst kann: ihre Zeiterfassung («Gehen» fehlt, Nachweis) und ihre
     Pflichtangaben. Angaben eines Kunden sind keine Aufgabe – sie fehlen erst dort, wo etwas sie
@@ -316,7 +324,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     staff = _staff(db) if staff is None else staff
     now = clock.utcnow()
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
-             + _unfiled(db)
+             + _unfiled(db) + _onshape(db)
              + _own_people(db, staff, now) + _companies(db) + _hints(db))
     unique: dict[str, Task] = {}
     for t in found:

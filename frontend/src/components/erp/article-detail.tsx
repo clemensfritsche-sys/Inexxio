@@ -28,7 +28,7 @@ import { FREIGEGEBEN } from '@/lib/process-status';
 import { ErrorText } from '@/components/erp/hints';
 import { IconSwitch, Label, inputCls } from '@/components/erp/controls';
 import { Field, Input, Select } from '@/components/form/field';
-import { DETAIL_PANE, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecHead, SpecSection, ReadField } from '@/components/erp/detail-frame';
+import { DETAIL_PANE, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecHead, SpecSection, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -152,16 +152,17 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
     return OPTIONAL_FIELDS.filter((f) => s[f.key].trim() !== '').map((f) => f.key);
   });
 
-  // **Aus Onshape** (Etappe 3): die Werte gehen in den Entwurf, die STEP-Datei wartet auf die Freigabe.
+  // **Aus Onshape** (Etappe 3): die Werte gehen in den Entwurf; STEP, DXF und die Artikelnummer
+  // für Onshape warten auf die Freigabe.
   const [onshapeOpen, setOnshapeOpen] = useState(false);
-  const [stepFile, setStepFile] = useState<File | null>(null);
+  const [onshape, setOnshape] = useState<FromOnshape | null>(null);
   function fromOnshape(v: FromOnshape) {
     setForm((p) => ({ ...p, name: p.name.trim() ? p.name : v.name, size: v.size,
       material: v.material || p.material, cad_url: v.cad_url,
       weight_kg: v.weight_kg ?? p.weight_kg }));
     if (v.material) addField('material');
     addField('cad_url');
-    setStepFile(v.step);
+    setOnshape(v);
   }
 
   function set<K extends keyof Form>(key: K, value: Form[K]) {
@@ -226,11 +227,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
       const made = await api.createArticle(payload);
       // Das 3D-Modell wird ein gewöhnliches Dokument am Artikel – scheitert es, steht der
       // Artikel trotzdem (die Datei lässt sich danach von Hand ablegen).
-      if (stepFile && made.object_id != null) {
-        await api.fileDocument([stepFile], { art: '3D-Modell', name: stepFile.name.replace(/\.step$/, ''),
-          source: 'file', refs: [made.object_id] })
-          .catch((e) => notify(`3D-Modell nicht abgelegt – ${e instanceof Error ? e.message : 'Fehler'}`, Date.now(), { sticky: true }));
-      }
+      if (onshape && made.object_id != null) await afterOnshape(onshape, made.object_id);
       onSaved(made);
       // Eine Ersetzung ändert **zwei** Datensätze – der Vorgänger ist jetzt inaktiv.
       if (replaces || pendingReplaces !== null) onRefresh?.();
@@ -301,9 +298,9 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                   right={(
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" onClick={() => setOnshapeOpen(true)} aria-label="Aus Onshape übernehmen"
-                        data-tip={stepFile ? `Aus Onshape übernommen – ${stepFile.name} wird mit der Freigabe abgelegt` : 'Aus Onshape übernehmen'}
+                        data-tip={onshape ? `Aus Onshape übernommen – ${[onshape.step, onshape.dxf].filter(Boolean).map((f) => f!.name).join(' und ') || 'die Werte'}; mit der Freigabe geht die Artikelnummer nach Onshape` : 'Aus Onshape übernehmen'}
                         data-tip-pos="left"
-                        style={{ width: 28, height: 28, borderRadius: 'var(--r-sm)', border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: stepFile ? 'var(--inexxio-red)' : 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                        style={{ width: 28, height: 28, borderRadius: 'var(--r-sm)', border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: onshape ? 'var(--inexxio-red)' : 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
                         <Box size={16} />
                       </button>
                       <SectionAddButton added={added} onAdd={addField} />
@@ -562,6 +559,50 @@ function IconPick({ label, value, onChange, options, required }: {
 }
 
 // Read-only-Spezifikation (freigegebener Artikel) – in Sektionen gegliedert.
+/**
+ * Nach der Freigabe eines Artikels aus Onshape: STEP und DXF werden Dokumente am Artikel, die
+ * Artikelnummer geht ans Teil in Onshape. Scheitert etwas, steht der Artikel trotzdem – es bleibt
+ * eine Meldung (und für die Nummer eine Aufgabe mit «Nochmal»).
+ */
+async function afterOnshape(v: FromOnshape, id: number) {
+  const why = (e: unknown) => (e instanceof Error ? e.message : 'Fehler');
+  const files: [File | null, string, string][] = [[v.step, '3D-Modell', '3D-Modell'], [v.dxf, 'DXF', 'Abwicklung (DXF)']];
+  for (const [file, art, word] of files) {
+    if (!file) continue;
+    await api.fileDocument([file], { art, name: file.name.replace(/\.(step|dxf)$/, ''), source: 'file', refs: [id] })
+      .catch((e) => notify(`${word} nicht abgelegt – ${why(e)}`, Date.now(), { sticky: true }));
+  }
+  await api.onshapeNumber(id, v.link)
+    .then((r) => { if (r.problem) notify(`Artikelnummer nicht in Onshape – ${r.problem}`, Date.now(), { sticky: true }); })
+    .catch((e) => notify(`Artikelnummer nicht in Onshape – ${why(e)}`, Date.now(), { sticky: true }));
+}
+
+/** Die Artikelnummer steht noch nicht in Onshape – eine Aufgabe mit «Nochmal». */
+function OnshapeNumber({ id }: { id: number }) {
+  const q = useQuery({
+    queryKey: qk.onshapeNumber(id),
+    queryFn: ({ signal }) => api.onshapeNumbered(id, { signal }),
+    meta: { what: 'Onshape' },
+  });
+  const { busy, error, run } = useAction('Nicht geschrieben');
+  const [problem, setProblem] = useState<string | null>(null);
+  if (q.data?.numbered !== false) return null;
+  return (
+    <TodoAt part="onshape" objectId={id}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+        <span style={{ font: '400 13px var(--font-body)', color: 'var(--fg-2)', flex: 1 }}>
+          Die Artikelnummer steht noch nicht am Teil in Onshape.
+        </span>
+        <button type="button" className="erp-actbtn" disabled={busy}
+          onClick={() => run(async () => { const r = await api.onshapeNumber(id, {}); setProblem(r.problem ?? null); })}>
+          Nochmal
+        </button>
+      </div>
+      {(problem || error) && <ErrorText msg={(problem || error)!} />}
+    </TodoAt>
+  );
+}
+
 function SpecRead({ record, form }: { record: Article; form: Form }) {
   const has = (k: OptKey) => form[k].trim() !== '';
   const hasPhysical = !!record.size || record.weight_kg != null;
@@ -585,6 +626,7 @@ function SpecRead({ record, form }: { record: Article; form: Form }) {
           {has('min_order_qty') && <ReadField icon={Package} label="Mindestbestellmenge" value={form.min_order_qty} mono />}
           {has('safety_stock') && <ReadField icon={Shield} label="Sicherheitsbestand" value={form.safety_stock} mono />}
           {has('cad_url') && <ReadField icon={Link2} label="CAD-Link" link={form.cad_url} full />}
+          {form.cad_url.includes('cad.onshape.com') && record.object_id != null && <div style={{ gridColumn: '1 / -1' }}><OnshapeNumber id={record.object_id} /></div>}
           {has('hs_code') && <ReadField icon={Tag} label="Zolltarifnummer (HS)" value={form.hs_code} mono />}
           {has('origin_country') && <ReadField icon={Tag} label="Ursprungsland" value={form.origin_country} />}
         </div>

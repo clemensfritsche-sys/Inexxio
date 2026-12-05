@@ -171,7 +171,7 @@ die App nicht.
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **173 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **176 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -233,7 +233,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | POST | `/api/v1/erp/documents/compose` | staff | Eine Runde Verfassen (KI) – Papier als A4-HTML, nichts gespeichert (`composing`) |
 | GET | `/api/v1/erp/documents/targets` · `/of/{object_id}` · `/requirements` | staff | Datensätze zum Referenzieren · die Kacheln eines Datensatzes (mit Pflichtfeldern) · worauf Module warten |
 | GET | `/api/v1/erp/documents/{object_id}/model` · POST `/api/v1/erp/documents/model` | staff | **Was das ERP aus einem 3D-Modell liest** (`domain/step`): Teile, Masse mit Kennung, Toleranz und Grafik – gespeichert bzw. im Entwurf (nichts gespeichert) |
-| GET · POST | `/api/v1/erp/onshape?url=&version=` · `/api/v1/erp/onshape/step` | staff | **Onshape** (`services/onshape`, nur lesen, kein Handgriff): Versionen und Teile eines Part Studios mit Hüllmass, Material, Gewicht (nur mit Material) · die STEP-Datei (AP242) eines Teils in einer Version – nichts gespeichert; ohne Schlüssel 503 |
+| GET · POST | `/api/v1/erp/onshape?url=&version=` · `/api/v1/erp/onshape/step` · `/dxf` · `GET`/`POST /api/v1/erp/onshape/number/{nr}` | staff | **Onshape** (`services/onshape`, kein Handgriff): Versionen und Teile eines Part Studios mit Hüllmass, Material, Gewicht (nur mit Material), `dxf` = Blechteil · die STEP-Datei (AP242) bzw. die Abwicklung (DXF) eines Teils in einer Version – nichts gespeichert · die Artikelnummer ans Teil schreiben («Part number», Arbeitsstand; ohne Rumpf der zuletzt verknüpfte Teil = «Nochmal»), steht sie schon da (`numbered`); ohne Schlüssel 503 |
 | GET | `/api/v1/erp/documents/{object_id}` | staff | Ein Dokument (404, wenn man die Referenz nicht sehen darf) |
 | POST · DELETE | `/api/v1/erp/documents/{object_id}/refs` · `/refs/{ref_id}` | staff | Referenz setzen / entfernen (ein Pflichtfeld nie) |
 | POST | `/api/v1/erp/documents/{object_id}/field` · `/read` · `/delete` · `/send` | staff | In ein Pflichtfeld (`fields.apply`) · Lesen nachholen · löschen mit Grund (nur, was nirgends hängt) · **senden** (Link je Empfänger, optional Unterschrift, `signing`) |

@@ -18,6 +18,7 @@ class OnshapePart(BaseModel):
     material: Optional[str] = None
     size: list[float] = Field(description="Hüllmass x, y, z in mm.")
     mass_kg: Optional[float] = Field(None, description="Gewicht in kg – nur mit Material in Onshape.")
+    dxf: bool = Field(False, description="Blechteil: die Abwicklung lässt sich als DXF ausgeben.")
 
 
 class OnshapeLook(BaseModel):
@@ -32,3 +33,14 @@ class OnshapeStepIn(BaseModel):
     url: str = Field(max_length=500, description="Link des Part Studios in Onshape.")
     version: str = Field(max_length=24, description="Kennung der Version.")
     part: str = Field(max_length=40, description="Kennung des Teils.")
+
+
+class OnshapeNumberIn(BaseModel):
+    url: Optional[str] = Field(None, max_length=500,
+                               description="Link des Part Studios – leer = die festgehaltene Verbindung (Nochmal).")
+    part: Optional[str] = Field(None, max_length=40, description="Kennung des Teils in Onshape.")
+
+
+class OnshapeNumberOut(BaseModel):
+    numbered: Optional[bool] = Field(description="Steht die Artikelnummer am Teil? Leer: nicht aus Onshape.")
+    problem: Optional[str] = Field(None, description="Warum Onshape die Nummer nicht nahm.")
