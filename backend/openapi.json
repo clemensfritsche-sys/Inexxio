@@ -4233,6 +4233,101 @@
         ]
       }
     },
+    "/api/v1/erp/documents/model": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Model Of Draft",
+        "description": "**Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern.",
+        "operationId": "model_of_draft_api_v1_erp_documents_model_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_model_of_draft_api_v1_erp_documents_model_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/documents/{object_id}/model": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Model Of",
+        "description": "►►► **Was das ERP aus einem 3D-Modell liest** (``domain/step``): Masse mit fester\nKennung, Toleranz und Grafik – für den Betrachter und die Wahl der Prüfpunkte. ◄◄◄",
+        "operationId": "model_of_api_v1_erp_documents__object_id__model_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/documents/requirements": {
       "get": {
         "tags": [
@@ -9501,6 +9596,23 @@
         ],
         "title": "Body_file_document_api_v1_erp_documents_post"
       },
+      "Body_model_of_draft_api_v1_erp_documents_model_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_model_of_draft_api_v1_erp_documents_model_post"
+      },
       "Body_read_draft_api_v1_erp_documents_read_post": {
         "properties": {
           "files": {
@@ -13721,6 +13833,117 @@
         ],
         "title": "MissingField",
         "description": "Eine fehlende Pflichtangabe: welches Feld, wie es heisst, wo es steht."
+      },
+      "ModelDim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Die feste Kennung des Masses im CAD"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "So steht das Mass überall, z. B. «Achsabstand 90 ±0.2 mm»"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi"
+          },
+          "lines": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Je 6 Zahlen eine Strecke"
+          },
+          "tris": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Tris",
+            "description": "Je 9 Zahlen ein Dreieck"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "title": "ModelDim",
+        "description": "Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm."
+      },
+      "ModelOut": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "default": ""
+          },
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parts",
+            "default": []
+          },
+          "dims": {
+            "items": {
+              "$ref": "#/components/schemas/ModelDim"
+            },
+            "type": "array",
+            "title": "Dims",
+            "default": []
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/ModelDim"
+            },
+            "type": "array",
+            "title": "Marks",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "ModelOut",
+        "description": "Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser."
       },
       "ModuleCatalog": {
         "properties": {

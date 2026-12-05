@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
 from ..core.database import DB
-from ..domain import documents as dd
+from ..domain import documents as dd, step
 from ..models import Document, UserProfile
 from ..schemas.documents import (
     DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FiledOut, ProposalOut,
     ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
-    TemplateIn, ComposeIn, ComposeOut, ViewerOut,
+    TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim,
 )
 from ..schemas.communication import ViewersIn
 from ..services import log
@@ -207,6 +207,33 @@ def read_draft(
                        refs=[ProposedRef(**r.__dict__) for r in p.refs], why=p.why, read=p.read,
                        ai=ai.ready(), ai_problem="" if p.read else ai.problem(),
                        values=p.values, requirement=p.requirement)
+
+
+def _model(raw: bytes) -> ModelOut:
+    if not step.is_step(raw):
+        raise Invalid("Das ist kein 3D-Modell (STEP).", field="files")
+    m = step.parse(raw.decode("utf-8", "replace"))
+
+    def out(d: step.Dim) -> ModelDim:
+        return ModelDim(id=d.id, kind=d.kind, label=step.label(d) if d.value is not None else d.kind,
+                        value=d.value, lo=d.lo, hi=d.hi, lines=d.lines, tris=d.tris)
+    return ModelOut(product=m.product, parts=m.parts, dims=[out(d) for d in m.dims],
+                    marks=[out(d) for d in m.marks])
+
+
+@router.post("/model", response_model=ModelOut)
+def model_of_draft(files: list[UploadFile] = File(...),
+                   user: UserProfile = Depends(require_employee)):
+    """**Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern."""
+    return _model(_upload(files)[0])
+
+
+@router.get("/{object_id}/model", response_model=ModelOut)
+def model_of(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """►►► **Was das ERP aus einem 3D-Modell liest** (``domain/step``): Masse mit fester
+    Kennung, Toleranz und Grafik – für den Betrachter und die Wahl der Prüfpunkte. ◄◄◄"""
+    doc = docs.readable(db, object_id, user)
+    return _model(docs.raw_of(db, doc) or b"")
 
 
 @router.get("/requirements", response_model=list[RequirementOut])

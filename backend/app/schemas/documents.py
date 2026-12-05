@@ -245,3 +245,23 @@ class SignIn(BaseModel):
 
 class DeclineIn(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
+
+
+class ModelDim(BaseModel):
+    """Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm."""
+    id: str = Field(description="Die feste Kennung des Masses im CAD")
+    kind: str
+    label: str = Field(description="So steht das Mass überall, z. B. «Achsabstand 90 ±0.2 mm»")
+    value: Optional[float] = None
+    lo: Optional[float] = None
+    hi: Optional[float] = None
+    lines: list[float] = Field(default_factory=list, description="Je 6 Zahlen eine Strecke")
+    tris: list[float] = Field(default_factory=list, description="Je 9 Zahlen ein Dreieck")
+
+
+class ModelOut(BaseModel):
+    """Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser."""
+    product: str = ""
+    parts: list[str] = []
+    dims: list[ModelDim] = []
+    marks: list[ModelDim] = []

@@ -50,6 +50,8 @@ KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku
            («Der Assistent» unten)
 Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.js
            ausgeliefert, geladen erst beim Scannen)
+3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
+           ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -1108,6 +1110,13 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Betrag, MWST-Nr. in der Form der Maske, `reading.clean`), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument`.
+  **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
+  ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
+  (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:
+  feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
+  `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
+  in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
+  (`step.summary`: Teil, Teile, Masse, weitere Angaben).
 - **Der Assistent** (Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur

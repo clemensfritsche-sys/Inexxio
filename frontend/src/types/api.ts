@@ -1621,6 +1621,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/documents/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Model Of Draft
+         * @description **Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern.
+         */
+        post: operations["model_of_draft_api_v1_erp_documents_model_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/documents/{object_id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Of
+         * @description ►►► **Was das ERP aus einem 3D-Modell liest** (``domain/step``): Masse mit fester
+         *     Kennung, Toleranz und Grafik – für den Betrachter und die Wahl der Prüfpunkte. ◄◄◄
+         */
+        get: operations["model_of_api_v1_erp_documents__object_id__model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/documents/requirements": {
         parameters: {
             query?: never;
@@ -3845,6 +3886,11 @@ export interface components {
              */
             viewers: string;
         };
+        /** Body_model_of_draft_api_v1_erp_documents_model_post */
+        Body_model_of_draft_api_v1_erp_documents_model_post: {
+            /** Files */
+            files: string[];
+        };
         /** Body_read_draft_api_v1_erp_documents_read_post */
         Body_read_draft_api_v1_erp_documents_read_post: {
             /** Files */
@@ -5865,6 +5911,66 @@ export interface components {
             label: string;
             /** Section */
             section: string;
+        };
+        /**
+         * ModelDim
+         * @description Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm.
+         */
+        ModelDim: {
+            /**
+             * Id
+             * @description Die feste Kennung des Masses im CAD
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Label
+             * @description So steht das Mass überall, z. B. «Achsabstand 90 ±0.2 mm»
+             */
+            label: string;
+            /** Value */
+            value?: number | null;
+            /** Lo */
+            lo?: number | null;
+            /** Hi */
+            hi?: number | null;
+            /**
+             * Lines
+             * @description Je 6 Zahlen eine Strecke
+             */
+            lines?: number[];
+            /**
+             * Tris
+             * @description Je 9 Zahlen ein Dreieck
+             */
+            tris?: number[];
+        };
+        /**
+         * ModelOut
+         * @description Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser.
+         */
+        ModelOut: {
+            /**
+             * Product
+             * @default
+             */
+            product: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: string[];
+            /**
+             * Dims
+             * @default []
+             */
+            dims: components["schemas"]["ModelDim"][];
+            /**
+             * Marks
+             * @default []
+             */
+            marks: components["schemas"]["ModelDim"][];
         };
         /**
          * ModuleCatalog
@@ -11871,6 +11977,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_of_draft_api_v1_erp_documents_model_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_model_of_draft_api_v1_erp_documents_model_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_of_api_v1_erp_documents__object_id__model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
                 };
             };
             /** @description Validation Error */

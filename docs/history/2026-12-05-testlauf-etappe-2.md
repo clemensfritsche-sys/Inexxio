@@ -63,3 +63,22 @@ Später: Prüfmittel scannen, Typenschild-Vorlagen, Vorgabezeit (Thema 4), 3D st
 neben Verbrauch). Gegenprobe: ohne `workstep.link` in der Freigabe schlägt
 `test_an_order_from_the_article_carries_the_document_too` an. Die Oberfläche ist mit Typen, Lint
 und Tests geprüft, nicht im Browser.
+
+## Thema «3D statt Zeichnung», Etappe 1 – das 3D-Modell als Dokument (05.12.2026)
+
+**Entscheide des Inhabers:** STEP AP242 ist das Master-Format; ein 3D-Modell ist ein gewöhnliches
+Dokument (Art «3D-Modell»), am Artikel referenziert und als Unterlage am Schritt (dieselbe
+Referenz mit Schloss wie jede Unterlage). Masse werden nur Prüfpunkte, wenn man sie wählt
+(Etappe 2); Allgemeintoleranz ISO 2768-m. Onshape-Anbindung gleich (Etappe 3): DXF als Häkchen,
+Gewicht als Vorschlag, entschieden von Hand. Die KI liest das Modell – aber nur, was der Leser
+aus ihm zieht.
+
+**Gebaut:** `domain/step` liest STEP ohne Bibliothek: Teile, Masse (feste Kennung aus dem CAD,
+Art, Wert, Toleranz), die Grafik je Mass, Grafik ohne Mass (Schweisssymbol); die Einheit steht
+am Wert (Onshape: Geometrie in m, Masse in mm). Sorte `model/step` an den ersten Bytes. Die KI
+bekommt `step.summary` statt der Datei. Betrachter `model-view` (OpenCascade + Three.js, erst
+beim ersten Modell geladen) in jeder Dokumentseite und im Entwurf, Masse anklickbar, Hüllmass.
+
+**Gemessen:** die Kopfplatte aus Onshape (200 KB): 15 · 90 ±0.2 · 154 · Ø18 mm in 20 ms.
+**Verworfen:** ein zweiter Leser im Browser (die Probe las PMI in JavaScript) – eine Sache,
+eine Stelle; die rohe Datei an die KI (teuer, sagt ihr nichts).

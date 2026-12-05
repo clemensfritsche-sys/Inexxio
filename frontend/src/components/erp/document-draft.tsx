@@ -197,7 +197,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
               ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} /> : <ComposeHint />)
               : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
                 ? <Pages files={files} />
-                : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} />}>
+                : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} />}>
               {seed?.from && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{seed.from}</div>}
               {source !== 'compose' && (
                 <ReadState reading={reading} proposal={proposal} error={readError} />

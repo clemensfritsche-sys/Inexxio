@@ -32,6 +32,8 @@ export const qk = {
   unitOptions: (opts: object) => key('unitOptions', opts),
   document: (id: number) => key('document', id),
   documentsOf: (id: number) => key('documentsOf', id),
+  /** Ein 3D-Modell: die Datei und was der Server aus ihr liest (gespeichert unter der Nummer). */
+  model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
   payments: (scope: Scope) => key('payments', scope),
   /** Mit oder ohne Änderungen aus dem Log – zwei Abfragen, je nur, was gezeigt wird. */
   history: (objectId: number, changes = false) => key('history', objectId, changes),

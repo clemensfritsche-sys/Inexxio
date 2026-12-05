@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Document, Order, UserProfile, Voucher, VoucherQuote
 from ..core import clock
-from ..domain import number, uid
+from ..domain import number, step, uid
 from . import ai, objects, record_labels
 from .requirements import FIELD_KEYS, Requirement, open_for
 
@@ -52,7 +52,8 @@ class Read(BaseModel):
 
 SYSTEM = (
     "Du liest Dokumente für das ERP eines Schweizer Maschinenbau-KMU: Rechnungen, Lieferscheine, "
-    "Zeugnisse, Verträge, Fotos von Bauteilen. Antworte ausschliesslich in der verlangten Form. "
+    "Zeugnisse, Verträge, Fotos von Bauteilen, 3D-Modelle (Art «3D-Modell»; du bekommst dann "
+    "nicht die Datei, sondern was das ERP aus ihr liest: Teil, Masse, Angaben). Antworte ausschliesslich in der verlangten Form. "
     "Erfinde nichts: was nicht auf dem Dokument steht, lässt du leer."
 )
 
@@ -207,6 +208,14 @@ def _arts(db: Session) -> list[str]:
     return sorted(a for (a,) in rows)
 
 
+def _content(raw: bytes, mime: str) -> Optional[dict]:
+    """Was die KI bekommt: die Datei – bei einem 3D-Modell nur, was das ERP aus ihm liest
+    (``step.summary``); die rohe STEP-Datei sagte ihr nichts und kostete viel."""
+    if mime == step.MIME:
+        return {"type": "text", "text": step.summary(step.parse(raw.decode("utf-8", "replace")))}
+    return ai.content_of(raw, mime)
+
+
 def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
             sender_object_id: Optional[int] = None, hint: Optional[str] = None) -> Proposal:
     """►►► **Der Vorschlag für einen Entwurf** – Lesen (KI) und Zuordnen (Code). ◄◄◄
@@ -217,7 +226,7 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
         reqs = [r for r in reqs if r.key == hint] + [r for r in reqs if r.key != hint]
     hinted = hint if reqs and reqs[0].key == hint else None
     out = Proposal()
-    content = ai.content_of(raw, mime)
+    content = _content(raw, mime)
     found: Optional[Read] = None
     if content is not None:
         found = ai.ask(db, task="read", actor=actor, system=SYSTEM, schema=Read,

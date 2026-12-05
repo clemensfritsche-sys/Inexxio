@@ -21,7 +21,7 @@ from typing import Iterable, Optional
 from sqlalchemy import String, func, or_
 from sqlalchemy.orm import Session
 
-from ..domain import documents as dd
+from ..domain import documents as dd, step
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
 from . import access, attachments, objects, record_labels
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -167,6 +167,8 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/png"
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
         return "image/webp"
+    if step.is_step(raw):
+        return step.MIME
     return (mime or "application/octet-stream").split(";")[0].strip()[:100]
 
 

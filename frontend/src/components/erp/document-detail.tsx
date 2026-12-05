@@ -20,6 +20,8 @@ import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/loc
 import type { DocumentDetail as Doc } from '@/types';
 import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
+import { ModelView } from '@/components/erp/model-view';
+import { isStep } from '@/lib/model';
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
 export interface TargetOption { object_id: number; name: string }
@@ -32,8 +34,12 @@ export const findTargets = (q: string): Promise<TargetOption[]> =>
  * Verfasstes) als HTML in einem abgeschirmten Rahmen, ein PDF im Betrachter des Browsers, ein
  * Bild als Bild; alles andere als Kachel zum Herunterladen.
  */
-export function DocumentPaper({ url, mime, html, filename }: {
+export function DocumentPaper({ url, mime, html, filename, objectId, file }: {
   url: string | null; mime: string; html?: string | null; filename?: string | null;
+  /** Gespeichert: die Nummer – ein 3D-Modell holt damit seine Masse vom Server. */
+  objectId?: number;
+  /** Im Entwurf die Datei selbst (für das 3D-Modell). */
+  file?: Blob;
 }) {
   const box: React.CSSProperties = {
     width: '100%', maxWidth: 440, border: '1px solid var(--border-1)', borderRadius: 4,
@@ -49,6 +55,7 @@ export function DocumentPaper({ url, mime, html, filename }: {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={url} alt={filename ?? ''} style={{ ...box, display: 'block', height: 'auto' }} />;
   }
+  if (url && isStep(mime, filename)) return <ModelView url={url} file={file} objectId={objectId} />;
   if (url && mime.startsWith('video/')) {
     return <video src={url} controls style={{ ...box, display: 'block' }} />;
   }
@@ -160,7 +167,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               </div>
             </>
           ) : (
-            <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} />}>
+            <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} />}>
               <ReadField label="Art" value={doc.art} />
               <div>
                 <MicroLabel>Referenz</MicroLabel>

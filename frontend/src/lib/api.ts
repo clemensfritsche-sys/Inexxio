@@ -965,6 +965,18 @@ class ApiClient {
     return this.upload('/api/v1/erp/documents/read', form);
   }
 
+  /** **Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik (`domain/step`), nichts gespeichert. */
+  modelOfDraft(file: Blob) {
+    const form = new FormData();
+    form.append('files', file, file instanceof File ? file.name : 'modell.step');
+    return this.upload('/api/v1/erp/documents/model', form);
+  }
+
+  /** **Was das ERP aus einem 3D-Modell liest** – Masse mit fester Kennung, Toleranz, Grafik. */
+  documentModel(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/documents/{object_id}/model', { path: { object_id: objectId } }, req);
+  }
+
   /** **Freigeben** – das Dokument entsteht erst hier (eine Datei oder mehrere Seiten). */
   fileDocument(files: Blob[], data: {
     art: string; name: string; source: string; refs: number[];

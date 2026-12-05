@@ -165,6 +165,8 @@ export type ErpRecordType = 'user' | 'article' | 'order' | 'instance' | 'organiz
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];
 export type DocumentDetail = components['schemas']['DocumentDetail'];
+export type ModelOut = components['schemas']['ModelOut'];
+export type ModelDim = components['schemas']['ModelDim'];
 export type DocumentRefOut = components['schemas']['DocumentRefOut'];
 export type DocumentProposal = components['schemas']['ProposalOut'];
 export type DocumentTarget = components['schemas']['TargetIn'];
