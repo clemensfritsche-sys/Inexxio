@@ -15,7 +15,7 @@ from ..core.database import DB
 from ..domain import documents as dd, step
 from ..models import Document, UserProfile
 from ..schemas.documents import (
-    DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FiledOut, ProposalOut,
+    DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FieldOut, FiledOut, ProposalOut,
     ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
     TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim,
 )
@@ -303,15 +303,17 @@ def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
     return detail(db, doc, user)
 
 
-@router.post("/{object_id}/field", response_model=DocumentDetail)
+@router.post("/{object_id}/field", response_model=FieldOut)
 def set_field(object_id: int, data: TargetIn, db: Session = DB,
               user: UserProfile = Depends(require_employee)):
-    """Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren."""
+    """Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren. Wartet das
+    Modul darauf, liest die KI die Felder ab wie bei einem neuen (`reading.values_for`)."""
     doc = docs.readable(db, object_id, user)
+    values, why = reading.values_for(db, doc, field=data.field, part=data.part, actor=user)
     fields.apply(db, actor=user, doc=doc, object_id=data.object_id, part=data.part,
                  field=data.field, extra=data.extra)
     db.flush()
-    return detail(db, doc, user)
+    return FieldOut(**detail(db, doc, user).model_dump(), values=values, why=why)
 
 
 @router.post("/{object_id}/read", response_model=DocumentDetail)

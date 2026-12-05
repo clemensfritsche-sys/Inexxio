@@ -1777,7 +1777,8 @@ export interface paths {
         put?: never;
         /**
          * Set Field
-         * @description Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren.
+         * @description Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren. Wartet das
+         *     Modul darauf, liest die KI die Felder ab wie bei einem neuen (`reading.values_for`).
          */
         post: operations["set_field_api_v1_erp_documents__object_id__field_post"];
         delete?: never;
@@ -4975,6 +4976,100 @@ export interface components {
             old?: string | null;
             /** New */
             new?: string | null;
+        };
+        /**
+         * FieldOut
+         * @description Ein vorhandenes Dokument im Pflichtfeld – dazu, was die KI für das Feld ablas (B44).
+         */
+        FieldOut: {
+            /** Object Id */
+            object_id: number;
+            /** Art */
+            art: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Source */
+            source: string;
+            /** Mime */
+            mime: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Preview Url */
+            preview_url?: string | null;
+            /** Snippet */
+            snippet?: string | null;
+            /**
+             * Fields
+             * @default []
+             */
+            fields: string[];
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
+            /** File Url */
+            file_url?: string | null;
+            /** Filename */
+            filename?: string | null;
+            /**
+             * Byte Size
+             * @default 0
+             */
+            byte_size: number;
+            /** Pages */
+            pages?: number | null;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: components["schemas"]["DocumentRefOut"][];
+            /** Created By */
+            created_by?: string | null;
+            /** Deleted At */
+            deleted_at?: string | null;
+            /** Deleted By */
+            deleted_by?: string | null;
+            /** Delete Reason */
+            delete_reason?: string | null;
+            /** Delete Problem */
+            delete_problem?: string | null;
+            /**
+             * Signatures
+             * @default []
+             */
+            signatures: components["schemas"]["SignatureOut"][];
+            /** Html */
+            html?: string | null;
+            /**
+             * Read Later
+             * @default false
+             */
+            read_later: boolean;
+            /** Viewers */
+            viewers?: components["schemas"]["ViewerOut"][] | null;
+            /**
+             * May Lock
+             * @default false
+             */
+            may_lock: boolean;
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: unknown;
+            };
+            /**
+             * Why
+             * @default
+             */
+            why: string;
         };
         /**
          * FileRef
@@ -12417,7 +12512,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentDetail"];
+                    "application/json": components["schemas"]["FieldOut"];
                 };
             };
             /** @description Validation Error */

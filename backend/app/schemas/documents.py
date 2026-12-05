@@ -76,6 +76,12 @@ class DocumentDetail(DocumentSummary):
     may_lock: bool = False
 
 
+class FieldOut(DocumentDetail):
+    """Ein vorhandenes Dokument im Pflichtfeld – dazu, was die KI für das Feld ablas (B44)."""
+    values: dict = {}
+    why: str = ""
+
+
 class FiledOut(BaseModel):
     """Die Antwort auf «Freigeben»: das Dokument – und ob es dieselbe Datei schon gab."""
     document: DocumentDetail

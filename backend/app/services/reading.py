@@ -182,6 +182,26 @@ def check(req: Requirement, values: dict) -> tuple[bool, str]:
     return True, "Passt: alle Angaben gefunden."
 
 
+def values_for(db: Session, doc: Document, *, field: str, part: Optional[str],
+               actor: UserProfile) -> tuple[dict, str]:
+    """►►► **Ein vorhandenes Dokument in ein Pflichtfeld – dieselben Werte wie ein neues.** ◄◄◄
+    (B44) Wer eine schon freigegebene Rechnung wählt, bekommt Nummer, Datum, MWST-Nummer und
+    Betrag genauso abgelesen wie im Entwurf – EIN Leser (``propose`` mit der Anforderung als
+    Hinweis). Ist das Feld keine offene Anforderung (oder im Probelauf), wird nichts gelesen."""
+    from ..core import outside
+    from . import documents
+    if not part or outside.probing():
+        return {}, ""
+    key = f"{field}:{part.split(':', 1)[-1]}"
+    if not any(r.key == key for r in open_for(db, actor)):
+        return {}, ""
+    raw = documents.raw_of(db, doc)
+    if raw is None:
+        return {}, ""
+    p = propose(db, raw=raw, mime=doc.mime, actor=actor, hint=key)
+    return (p.values, p.why) if p.requirement == key and p.read else ({}, "")
+
+
 def _by_number(db: Session, numbers: list[str]) -> Optional[tuple[int, str]]:
     """Stufe 2: eine unserer Nummern auf dem Blatt – Objektnummer oder Bestellreferenz."""
     for n in numbers:

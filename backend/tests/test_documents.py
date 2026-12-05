@@ -436,3 +436,26 @@ def test_an_attachment_filed_from_a_mail_shows_as_its_document(world):
             "origin": json.dumps({"message": msg.id, "index": 7})},
             files=[("files", ("z.png", _png((9, 9, 9)), "image/png"))])
     assert e.value.status == 400 and "Anhang" in e.value.detail
+
+
+def test_a_chosen_document_brings_its_values_like_a_new_one(world, monkeypatch):
+    """B44: wer eine schon freigegebene Rechnung ins Feld wählt, bekommt dieselben Werte wie aus
+    dem Entwurf – und den Satz, wenn der Betrag nicht passt. Ohne offene Anforderung kein Lesen."""
+    doc, _ = _file(world.db, world.staff)
+    req = reading.Requirement(key="voucher.original:7", label="Lieferantenrechnung fehlt",
+                              sentence="Die Rechnung", fields=("Rechnungsnummer", "Gesamtbetrag"),
+                              object_id=world.staff.object_id, part="step:7",
+                              field="voucher.original", expected={"amount": "100.00"})
+    monkeypatch.setattr(reading, "open_for", lambda db, actor: [req])
+    calls = []
+    read = _reading(requirement=1, values=[reading.Fact(label="Rechnungsnummer", value="RE-1"),
+                                           reading.Fact(label="Gesamtbetrag", value="250.00")])
+    monkeypatch.setattr(ai, "ready", lambda: True)
+    monkeypatch.setattr(ai, "spent_today", lambda db: 0.0)
+    monkeypatch.setattr(ai, "_client", lambda *a: calls.append(1) or _FakeClient(read))
+    values, why = reading.values_for(world.db, doc, field="voucher.original", part="step:7",
+                                     actor=world.staff)
+    assert values == {"reference": "RE-1", "amount": "250.00"} and "weicht ab" in why
+    assert reading.values_for(world.db, doc, field="voucher.export", part="step:7",
+                              actor=world.staff) == ({}, "")
+    assert len(calls) == 1

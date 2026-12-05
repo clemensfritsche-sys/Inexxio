@@ -4575,7 +4575,7 @@
           "documents"
         ],
         "summary": "Set Field",
-        "description": "Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren.",
+        "description": "Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren. Wartet das\nModul darauf, liest die KI die Felder ab wie bei einem neuen (`reading.values_for`).",
         "operationId": "set_field_api_v1_erp_documents__object_id__field_post",
         "security": [
           {
@@ -4609,7 +4609,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentDetail"
+                  "$ref": "#/components/schemas/FieldOut"
                 }
               }
             }
@@ -12124,6 +12124,242 @@
         ],
         "title": "FieldChange",
         "description": "``feld: alt → neu`` – roh, der Feldname bleibt, wie er in der Tabelle heisst. Bei einer\nneuen Zeile fehlt ``old``, bei einer gelöschten ``new``."
+      },
+      "FieldOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "art": {
+            "type": "string",
+            "title": "Art"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "mime": {
+            "type": "string",
+            "title": "Mime"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields",
+            "default": []
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "default": false
+          },
+          "file_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Url"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "byte_size": {
+            "type": "integer",
+            "title": "Byte Size",
+            "default": 0
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRefOut"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted By"
+          },
+          "delete_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Reason"
+          },
+          "delete_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Problem"
+          },
+          "signatures": {
+            "items": {
+              "$ref": "#/components/schemas/SignatureOut"
+            },
+            "type": "array",
+            "title": "Signatures",
+            "default": []
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html"
+          },
+          "read_later": {
+            "type": "boolean",
+            "title": "Read Later",
+            "default": false
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ViewerOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "may_lock": {
+            "type": "boolean",
+            "title": "May Lock",
+            "default": false
+          },
+          "values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Values",
+            "default": {}
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "art",
+          "name",
+          "status",
+          "source",
+          "mime",
+          "created_at"
+        ],
+        "title": "FieldOut",
+        "description": "Ein vorhandenes Dokument im Pflichtfeld – dazu, was die KI für das Feld ablas (B44)."
       },
       "FileRef": {
         "properties": {

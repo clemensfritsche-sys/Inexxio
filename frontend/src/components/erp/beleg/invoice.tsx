@@ -464,7 +464,9 @@ function BillPaper({ d, form, set, orderObjectId, stepId }: {
   d: Filled; form: Form; set: (patch: Record<string, string>) => void;
   orderObjectId: number; stepId: number;
 }) {
-  const fill = (p: Parameters<typeof readValue>[0], key: string) => form.f[key] || readValue(p, key);
+  // **Das Dokument ist die Quelle** (B44): ein anderes Dokument bringt seine Werte mit; was es
+  // nicht nennt, bleibt, wie es war.
+  const fill = (p: Parameters<typeof readValue>[0], key: string) => readValue(p, key) || form.f[key];
   return (
     <>
       <div className="flex flex-wrap items-end" style={{ gap: FIELD_GAP, minWidth: 0 }}>

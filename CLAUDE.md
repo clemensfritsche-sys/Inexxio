@@ -293,7 +293,8 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Lieferadresse, Dienstleistung: Sitz; Ausland fest Export bzw. Reverse Charge), Fremdwährung,
   Zoll und den Ort der Lieferbedingung; die eigene Gesellschaft ist nie Gegenpartei.
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
-  `voucher.original`, die Werte liest die KI vor); Abweichung → «So annehmen» mit
+  `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
+  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
   Grund. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
   `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
   (Offerte, AB, Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FilePlus2, FileText, Lock } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useAction } from '@/lib/use-action';
 import { formatObjectId } from '@/lib/utils';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { useErpNav } from '@/components/erp/obj-id';
@@ -32,22 +33,26 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
   target: DocumentTarget & { label?: string; lock?: string };
   seed?: Omit<DraftSeed, 'target'>;
   disabled?: boolean;
-  /** Nach dem Setzen – die Kacheln und Rechtstexte laden über `lib/feed.TOUCHES` selbst nach. */
-  onChange?: (doc: DocumentDetail, proposal: DocumentProposal | null) => void;
+  /** Nach dem Setzen – die Kacheln und Rechtstexte laden über `lib/feed.TOUCHES` selbst nach.
+   *  `read` = was die KI für das Feld ablas: aus dem Entwurf, oder beim Wählen eines vorhandenen. */
+  onChange?: (doc: DocumentDetail, read: Read | null) => void;
 }) {
   const nav = useErpNav();
   const [drafting, setDrafting] = useState(false);
   const [changing, setChanging] = useState(false);
-  const [error, setError] = useState('');
+  const { busy: reading, error, run } = useAction();
+  // Was die KI zum gewählten Dokument sagt («Der Betrag weicht ab …») – steht unter dem Feld.
+  const [why, setWhy] = useState('');
 
-  async function pick(objectId: number) {
-    setError('');
-    try {
-      onChange?.(await api.setDocumentField(objectId, target), null);
+  function pick(objectId: number) {
+    setWhy('');
+    void run(async () => {
+      // Wartet das Modul darauf, liest der Server die Felder ab wie bei einem neuen (B44).
+      const got = await api.setDocumentField(objectId, target);
+      onChange?.(got, got);
+      setWhy(got.why ?? '');
       setChanging(false);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    });
   }
 
   return (
@@ -76,7 +81,7 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', minWidth: 0 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <ObjectSelect<DocumentOption> value={null} find={findDocuments} disabled={disabled}
-              placeholder="Dokument – Nummer oder Name" onChange={(id) => { if (id) void pick(id); }} />
+              placeholder="Dokument – Nummer oder Name" onChange={(id) => { if (id) pick(id); }} />
           </div>
           <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={disabled}
             style={{ height: 36, flex: 'none' }} onClick={() => setDrafting(true)}>
@@ -88,6 +93,8 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
           )}
         </div>
       )}
+      {reading && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>liest das Dokument …</span>}
+      {why && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{why}</span>}
       {error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</span>}
       {drafting && (
         <DraftSheet seed={{ ...seed, target }} onCancel={() => setDrafting(false)}
@@ -102,9 +109,12 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
  * in die Form des Feldes (Datum TT.MM.JJJJ, Betrag 1234.50, MWST-Nr., `reading.clean`). Leer
  * bleibt leer: vorbelegt wird nur, was da ist.
  */
-export function readValue(proposal: DocumentProposal | null, key: string): string {
-  return String((proposal?.values as Record<string, unknown> | undefined)?.[key] ?? '').trim();
+export function readValue(read: Read | null, key: string): string {
+  return String((read?.values as Record<string, unknown> | undefined)?.[key] ?? '').trim();
 }
+
+/** Was die KI für ein Feld ablas – aus dem Entwurf (`DocumentProposal`) oder beim Wählen. */
+type Read = Pick<DocumentProposal, 'values'>;
 
 /** **Ein Dokument als Verweis in einer Zeile** – Nummer, Klick öffnet es. */
 export function DocLink({ objectId, label }: { objectId: number; label: string }) {
