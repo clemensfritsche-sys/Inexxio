@@ -66,6 +66,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/read', []],
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
+  ['=erp/onshape/step', []],
   ['=auth/me/email-check', []],
   // Der Abgleich der Postfächer läuft jede Minute; was er Neues bringt, meldet der Feed
   // selbst (`MESSAGES_CHANGED` → Personen und «zu tun»), ein leerer Lauf ändert nichts.

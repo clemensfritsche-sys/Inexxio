@@ -1,0 +1,156 @@
+"""►►► **Onshape – ein Teil übernehmen** (Etappe 3 von «3D statt Zeichnung»). ◄◄◄
+
+Die Person fügt den Link eines Part Studios ein (wie er im Browser steht). Gelesen wird **immer
+eine Version** – eine Version ändert sich nie, ein Arbeitsstand schon; ohne Wahl die neueste.
+Daraus kommen: die Teile (Name, Teilenummer, Material), je Teil das **Hüllmass** (mm) und das
+**Gewicht** – nur, wenn in Onshape ein Material gesetzt ist, und nur als Vorschlag –, und auf
+Wunsch die **STEP-Datei** (AP242, mit den Massen), die dann ein gewöhnliches Dokument wird.
+
+Anmeldung: der API-Schlüssel des Unternehmenskontos (``ONSHAPE_ACCESS_KEY`` ·
+``ONSHAPE_SECRET_KEY``, Secret Manager) als HTTP-Basic – ohne ihn gibt es Onshape nicht
+(``Unavailable``). Nur lesen; nichts wird gespeichert.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, Optional
+
+import httpx
+
+from ..core.config import get_settings
+from ..domain.errors import Invalid, NotFound, Unavailable, Upstream
+
+BASE = "https://cad.onshape.com"
+#: Wie lange auf den STEP-Export gewartet wird – unter den 60 s des Hostings.
+STEP_WAIT = 45
+
+_LINK = re.compile(r"/documents/([0-9a-f]{24})/([wvm])/([0-9a-f]{24})/e/([0-9a-f]{24})")
+
+
+@dataclass(frozen=True)
+class Link:
+    document: str
+    kind: str      # w · v · m
+    at: str        # Arbeitsstand, Version oder Mikroversion
+    element: str   # das Part Studio
+
+
+def configured() -> bool:
+    s = get_settings()
+    return bool(s.onshape_access_key and s.onshape_secret_key)
+
+
+def parse(url: str) -> Link:
+    """Der Link eines Part Studios – ``…/documents/<d>/w/<w>/e/<e>`` (auch ``v`` oder ``m``)."""
+    m = _LINK.search(url or "")
+    if not m:
+        raise Invalid("Das ist kein Onshape-Link auf ein Part Studio – im Onshape-Fenster die "
+                      "Adresse kopieren, während das Part Studio offen ist.", field="url")
+    return Link(*m.groups())
+
+
+def _client() -> httpx.Client:
+    if not configured():
+        raise Unavailable("Onshape ist nicht eingerichtet (API-Schlüssel fehlt).")
+    return httpx.Client(base_url=BASE, timeout=30, follow_redirects=True,
+                        auth=(get_settings().onshape_access_key, get_settings().onshape_secret_key),
+                        headers={"Accept": "application/json;charset=UTF-8; qs=0.09"})
+
+
+def _get(http: httpx.Client, path: str, **params: Any) -> Any:
+    try:
+        r = http.get(path, params=params or None)
+    except httpx.HTTPError:
+        raise Upstream("Onshape antwortet gerade nicht.")
+    _check(r)
+    return r.json()
+
+
+def _check(r: httpx.Response) -> None:
+    if r.status_code in (401, 403):
+        raise Upstream("Onshape lässt den Schlüssel nicht herein – gehört das Dokument dem "
+                       "Unternehmen INEXXIO bzw. ist es mit ihm geteilt?")
+    if r.status_code == 404:
+        raise NotFound("Dieses Dokument oder Part Studio gibt es in Onshape nicht.")
+    if r.status_code >= 400:
+        raise Upstream(f"Onshape weist ab ({r.status_code}).")
+
+
+def _mm(v: Any) -> Optional[float]:
+    return round(float(v) * 1000, 1) if isinstance(v, (int, float)) else None
+
+
+def look(url: str, version: Optional[str] = None) -> dict:
+    """►► **Was im Part Studio steht** – Versionen, die gewählte Version, je Teil Name,
+    Teilenummer, Material, Hüllmass und (mit Material) Gewicht. ◄◄"""
+    link = parse(url)
+    with _client() as http:
+        doc = _get(http, f"/api/v10/documents/{link.document}")
+        versions = sorted(_get(http, f"/api/v10/documents/d/{link.document}/versions"),
+                          key=lambda v: v.get("createdAt") or "", reverse=True)
+        versions = [v for v in versions if v.get("name") != "Start"] or versions
+        if not versions:
+            raise Invalid("Das Dokument hat noch keine Version – in Onshape zuerst eine Version "
+                          "anlegen (sie ändert sich nie mehr).", field="url")
+        chosen = next((v for v in versions if v["id"] == version), None) if version else versions[0]
+        if chosen is None:
+            raise Invalid("Diese Version gibt es im Dokument nicht.", field="version")
+        at = f"/d/{link.document}/v/{chosen['id']}/e/{link.element}"
+        parts = []
+        for p in _get(http, f"/api/v10/parts{at}"):
+            pid = p["partId"]
+            box = _get(http, f"/api/v10/parts{at}/partid/{pid}/boundingboxes")
+            mass = _get(http, f"/api/v10/parts{at}/partid/{pid}/massproperties")
+            body = (mass.get("bodies") or {}).get(pid) or {}
+            kg = (body.get("mass") or [None])[0] if body.get("hasMass") else None
+            size = [(_mm(box.get(f"high{a}")) or 0) - (_mm(box.get(f"low{a}")) or 0) for a in "XYZ"]
+            parts.append({
+                "id": pid, "name": p.get("name") or pid, "number": p.get("partNumber") or None,
+                "material": (p.get("material") or {}).get("displayName") or None,
+                "size": [round(s, 1) for s in size],
+                "mass_kg": round(float(kg), 3) if isinstance(kg, (int, float)) else None,
+            })
+    return {"document": doc.get("name") or link.document, "element": link.element,
+            "versions": [{"id": v["id"], "name": v.get("name") or v["id"],
+                          "at": v.get("createdAt")} for v in versions],
+            "version": chosen["id"], "parts": parts}
+
+
+def step(url: str, version: str, part: str) -> bytes:
+    """►► **Die STEP-Datei eines Teils** (AP242, mit Massen) – exportiert von Onshape, nicht
+    gespeichert. ◄◄"""
+    link = parse(url)
+    at = f"/d/{link.document}/v/{version}/e/{link.element}"
+    with _client() as http:
+        try:
+            r = http.post(f"/api/v10/partstudios{at}/translations", json={
+                "formatName": "STEP", "partIds": part, "storeInDocument": False,
+                "stepVersionString": "AP242", "includeExportIds": True})
+        except httpx.HTTPError:
+            raise Upstream("Onshape antwortet gerade nicht.")
+        _check(r)
+        job = r.json()["id"]
+        until = time.monotonic() + STEP_WAIT
+        while True:
+            state = _get(http, f"/api/v10/translations/{job}")
+            if state.get("requestState") == "DONE":
+                break
+            if state.get("requestState") == "FAILED":
+                raise Upstream(f"Onshape konnte das Teil nicht als STEP ausgeben "
+                               f"({state.get('failureReason') or 'ohne Grund'}).")
+            if time.monotonic() > until:
+                raise Upstream("Onshape braucht für den STEP-Export zu lange – gleich noch einmal.")
+            time.sleep(1.5)
+        fid = (state.get("resultExternalDataIds") or [None])[0]
+        if not fid:
+            raise Upstream("Onshape hat keine Datei geliefert.")
+        try:
+            data = http.get(f"/api/v10/documents/d/{link.document}/externaldata/{fid}",
+                            headers={"Accept": "application/octet-stream"})
+        except httpx.HTTPError:
+            raise Upstream("Onshape antwortet gerade nicht.")
+        _check(data)
+    return data.content

@@ -52,6 +52,9 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
            ausgeliefert, geladen erst beim Scannen)
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
+Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
+           Manager), nur lesen: «Aus Onshape übernehmen» im Artikel-Entwurf (services/onshape).
+           OPTIONAL: ohne Schlüssel gibt es den Knopf, Onshape antwortet 503
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -1122,7 +1125,12 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
   `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
   in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
-  (`step.summary`: Teil, Teile, Masse, weitere Angaben).
+  (`step.summary`: Teil, Teile, Masse, weitere Angaben). **Aus Onshape übernehmen** (Knopf im Kopf der
+  Spezifikation des Artikel-Entwurfs, `components/erp/onshape-import`, `services/onshape`): Link des
+  Part Studios → Version (neueste; eine Version ändert sich nie) und Teil → Name (wenn leer),
+  Hüllmass als Abmessungen, Material, CAD-Link auf genau diese Version; das Gewicht nur
+  angekreuzt (ohne Material in Onshape keins); die STEP-Datei (AP242) wird mit der Freigabe ein
+  Dokument «3D-Modell» am Artikel. Die KI kennt die Onshape-Routen nicht (`handgriff`).
 - **Der Assistent** (Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur

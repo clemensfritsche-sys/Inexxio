@@ -29,7 +29,8 @@ Je Umgebung, alles in **europe-west6 (Zürich)**:
   dev ausserdem `FIREBASE_PROJECT_ID` (prod setzt es als Wert). Optional – auf beiden Seiten
   dieselbe Liste, eingebunden nur, wenn es sie gibt: `GOOGLE_CLIENT_ID`/`_SECRET` (Gmail),
   `ANTHROPIC_API_KEY` (KI), `GOOGLE_MAPS_API_KEY` (Adress-Suche), `LINK_SECRET` (signierte
-  Links), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; `STRIPE_PUBLISHABLE_KEY` auf prod als
+  Links), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ONSHAPE_ACCESS_KEY`/`ONSHAPE_SECRET_KEY`
+  (Onshape, API-Schlüssel des Unternehmenskontos); `STRIPE_PUBLISHABLE_KEY` auf prod als
   Secret, auf dev als Wert im Workflow (kein Geheimnis). Ein Name bleibt bei seiner Form:
   Cloud Run weist es ab, wenn eine Variable von «Secret» auf «Wert» wechselt. Welche es
   gibt, liest der Deploy aus **einer** Liste (`gcloud secrets list`); dafür braucht das

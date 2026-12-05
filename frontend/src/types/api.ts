@@ -1888,6 +1888,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/onshape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look
+         * @description Was im Part Studio steht: Versionen, Teile mit Hüllmass und (mit Material) Gewicht.
+         */
+        get: operations["look_api_v1_erp_onshape_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/onshape/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step
+         * @description Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.
+         */
+        post: operations["step_api_v1_erp_onshape_step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/document/{token}": {
         parameters: {
             query?: never;
@@ -6152,6 +6192,76 @@ export interface components {
             object_id: number;
             /** Object Type */
             object_type: string;
+        };
+        /** OnshapeLook */
+        OnshapeLook: {
+            /** Document */
+            document: string;
+            /** Element */
+            element: string;
+            /** Versions */
+            versions: components["schemas"]["OnshapeVersion"][];
+            /**
+             * Version
+             * @description Die gelesene Version (ohne Wahl die neueste).
+             */
+            version: string;
+            /** Parts */
+            parts: components["schemas"]["OnshapePart"][];
+        };
+        /** OnshapePart */
+        OnshapePart: {
+            /**
+             * Id
+             * @description Kennung des Teils in Onshape.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Number
+             * @description Teilenummer in Onshape, falls gesetzt.
+             */
+            number?: string | null;
+            /** Material */
+            material?: string | null;
+            /**
+             * Size
+             * @description Hüllmass x, y, z in mm.
+             */
+            size: number[];
+            /**
+             * Mass Kg
+             * @description Gewicht in kg – nur mit Material in Onshape.
+             */
+            mass_kg?: number | null;
+        };
+        /** OnshapeStepIn */
+        OnshapeStepIn: {
+            /**
+             * Url
+             * @description Link des Part Studios in Onshape.
+             */
+            url: string;
+            /**
+             * Version
+             * @description Kennung der Version.
+             */
+            version: string;
+            /**
+             * Part
+             * @description Kennung des Teils.
+             */
+            part: string;
+        };
+        /** OnshapeVersion */
+        OnshapeVersion: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** At */
+            at?: string | null;
         };
         /**
          * OrderCreate
@@ -12396,6 +12506,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_api_v1_erp_onshape_get: {
+        parameters: {
+            query: {
+                /** @description Link des Part Studios in Onshape. */
+                url: string;
+                /** @description Version – leer = die neueste. */
+                version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnshapeLook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_api_v1_erp_onshape_step_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnshapeStepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

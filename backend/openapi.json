@@ -4896,6 +4896,121 @@
         }
       }
     },
+    "/api/v1/erp/onshape": {
+      "get": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Look",
+        "description": "Was im Part Studio steht: Versionen, Teile mit Hüllmass und (mit Material) Gewicht.",
+        "operationId": "look_api_v1_erp_onshape_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Link des Part Studios in Onshape.",
+              "title": "Url"
+            },
+            "description": "Link des Part Studios in Onshape."
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 24
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version – leer = die neueste.",
+              "title": "Version"
+            },
+            "description": "Version – leer = die neueste."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnshapeLook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/onshape/step": {
+      "post": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Step",
+        "description": "Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.",
+        "operationId": "step_api_v1_erp_onshape_step_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnshapeStepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/public/document/{token}": {
       "get": {
         "tags": [
@@ -14684,6 +14799,167 @@
         ],
         "title": "ObjectResolution",
         "description": "Auflösung einer universellen Objektnummer auf ihren Typ (für Scan/Quer-Refs)."
+      },
+      "OnshapeLook": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": "Document"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/OnshapeVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Die gelesene Version (ohne Wahl die neueste)."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/OnshapePart"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "element",
+          "versions",
+          "version",
+          "parts"
+        ],
+        "title": "OnshapeLook"
+      },
+      "OnshapePart": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Kennung des Teils in Onshape."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "Teilenummer in Onshape, falls gesetzt."
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Size",
+            "description": "Hüllmass x, y, z in mm."
+          },
+          "mass_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mass Kg",
+            "description": "Gewicht in kg – nur mit Material in Onshape."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "title": "OnshapePart"
+      },
+      "OnshapeStepIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url",
+            "description": "Link des Part Studios in Onshape."
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 24,
+            "title": "Version",
+            "description": "Kennung der Version."
+          },
+          "part": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Part",
+            "description": "Kennung des Teils."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "version",
+          "part"
+        ],
+        "title": "OnshapeStepIn"
+      },
+      "OnshapeVersion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OnshapeVersion"
       },
       "OrderCreate": {
         "properties": {

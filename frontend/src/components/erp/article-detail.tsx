@@ -41,6 +41,8 @@ import { useOutside } from '@/lib/use-outside';
 import { NOTHING } from '@/lib/when';
 import { articleFromProposal } from '@/lib/proposal-draft';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { OnshapeImport, type FromOnshape } from '@/components/erp/onshape-import';
+import { notify } from '@/lib/notice';
 
 // Artikel-Lebenszyklus: der Artikel entsteht erst mit seiner Freigabe (vollständige
 // Spezifikation UND mindestens ein Modul) und ist danach eingefroren. Ausser Betrieb geht er,
@@ -150,6 +152,18 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
     return OPTIONAL_FIELDS.filter((f) => s[f.key].trim() !== '').map((f) => f.key);
   });
 
+  // **Aus Onshape** (Etappe 3): die Werte gehen in den Entwurf, die STEP-Datei wartet auf die Freigabe.
+  const [onshapeOpen, setOnshapeOpen] = useState(false);
+  const [stepFile, setStepFile] = useState<File | null>(null);
+  function fromOnshape(v: FromOnshape) {
+    setForm((p) => ({ ...p, name: p.name.trim() ? p.name : v.name, size: v.size,
+      material: v.material || p.material, cad_url: v.cad_url,
+      weight_kg: v.weight_kg ?? p.weight_kg }));
+    if (v.material) addField('material');
+    addField('cad_url');
+    setStepFile(v.step);
+  }
+
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((p) => ({ ...p, [key]: value }));
   }
@@ -209,7 +223,15 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
   /** **Freigeben = Anlegen**: ein Aufruf, eine Transaktion; erst hier entstehen Datensatz und Nummer. */
   async function release() {
     await run(async () => {
-      onSaved(await api.createArticle(payload));
+      const made = await api.createArticle(payload);
+      // Das 3D-Modell wird ein gewöhnliches Dokument am Artikel – scheitert es, steht der
+      // Artikel trotzdem (die Datei lässt sich danach von Hand ablegen).
+      if (stepFile && made.object_id != null) {
+        await api.fileDocument([stepFile], { art: '3D-Modell', name: stepFile.name.replace(/\.step$/, ''),
+          source: 'file', refs: [made.object_id] })
+          .catch((e) => notify(`3D-Modell nicht abgelegt – ${e instanceof Error ? e.message : 'Fehler'}`, Date.now(), { sticky: true }));
+      }
+      onSaved(made);
       // Eine Ersetzung ändert **zwei** Datensätze – der Vorgänger ist jetzt inaktiv.
       if (replaces || pendingReplaces !== null) onRefresh?.();
     // Kein Netz (Kaltstart, Funkloch) ist kein fachlicher Fehler – noch einmal geht.
@@ -276,7 +298,18 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
               <div style={SPEC.card}>
                 {/* Karten-Kopf «Spezifikation» + «+»-Knopf (nur Entwurf) für optionale Felder. */}
                 <SpecHead icon={FileText} title="Spezifikation"
-                  right={<SectionAddButton added={added} onAdd={addField} />} />
+                  right={(
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" onClick={() => setOnshapeOpen(true)} aria-label="Aus Onshape übernehmen"
+                        data-tip={stepFile ? `Aus Onshape übernommen – ${stepFile.name} wird mit der Freigabe abgelegt` : 'Aus Onshape übernehmen'}
+                        data-tip-pos="left"
+                        style={{ width: 28, height: 28, borderRadius: 'var(--r-sm)', border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: stepFile ? 'var(--inexxio-red)' : 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                        <Box size={16} />
+                      </button>
+                      <SectionAddButton added={added} onAdd={addField} />
+                    </div>
+                  )} />
+                {onshapeOpen && <OnshapeImport onApply={fromOnshape} onClose={() => setOnshapeOpen(false)} />}
                 {/* Standardmässig nur die Pflichtfelder; weitere über den «+»-Knopf. */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
                   <NameField value={form.name} onChange={(v) => set('name', v)}

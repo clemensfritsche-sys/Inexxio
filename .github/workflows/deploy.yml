@@ -223,7 +223,7 @@ jobs:
           fi
           need="DATABASE_URL"
           [ -z "${{ inputs.firebase_project_id }}" ] && need="$need FIREBASE_PROJECT_ID"
-          opt="GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ANTHROPIC_API_KEY GOOGLE_MAPS_API_KEY LINK_SECRET STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET"
+          opt="GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ANTHROPIC_API_KEY GOOGLE_MAPS_API_KEY LINK_SECRET STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET ONSHAPE_ACCESS_KEY ONSHAPE_SECRET_KEY"
           [ -z "${{ inputs.stripe_publishable_key }}" ] && opt="$opt STRIPE_PUBLISHABLE_KEY"
           found=""
           for s in $need $opt; do

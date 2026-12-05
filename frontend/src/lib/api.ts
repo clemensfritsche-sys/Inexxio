@@ -965,6 +965,18 @@ class ApiClient {
     return this.upload('/api/v1/erp/documents/read', form);
   }
 
+  /** **Onshape** – was im Part Studio steht (Versionen, Teile, Hüllmass, Gewicht mit Material). */
+  onshapeLook(url: string, version?: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/onshape', { query: { url, version: version || undefined } }, req);
+  }
+
+  /** **Onshape** – die STEP-Datei eines Teils aus einer Version (nicht gespeichert). */
+  async onshapeStep(body: In<'post', '/api/v1/erp/onshape/step'>, name: string): Promise<File> {
+    const route: Route<'post'> = '/api/v1/erp/onshape/step';
+    const blob = await this.request<Blob>(fill(route, {}), { method: 'POST', body: JSON.stringify(body) }, 'blob');
+    return new File([blob], name, { type: 'model/step' });
+  }
+
   /** **Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik (`domain/step`), nichts gespeichert. */
   modelOfDraft(file: Blob) {
     const form = new FormData();

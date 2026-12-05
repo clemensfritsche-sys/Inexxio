@@ -23,7 +23,7 @@ from .domain import timekeeping as timekeeping_domain
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    instances, mcp, newsletter, orders, passkey, payments, payments_list, places,
+    instances, mcp, newsletter, onshape, orders, passkey, payments, payments_list, places,
     public_documents, recordings, site_stats, spam, tasks, timekeeping,
 )
 from .core import report
@@ -313,6 +313,7 @@ app.include_router(instances.router)
 app.include_router(places.router)
 app.include_router(attachments.router)
 app.include_router(documents.router)
+app.include_router(onshape.router)
 app.include_router(public_documents.router)
 app.include_router(payments.router)
 app.include_router(legal.router)
