@@ -36,6 +36,7 @@ export function LockPeople({ value, onChange, creator }: {
 }) {
   return (
     <People value={value} onChange={onChange} staff placeholder="Mitarbeitende hinzufügen"
+      more="Weitere hinzufügen – Name tippen"
       locked={new Set(creator != null ? [creator] : [])}
       lockedTip="Wer es angelegt hat, sieht es immer" />
   );

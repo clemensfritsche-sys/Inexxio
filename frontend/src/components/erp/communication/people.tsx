@@ -43,8 +43,10 @@ function PersonChip({ children, onRemove, onMove, moveTip, tip }: {
 
 /** «An»-Feld wie in einem Mailprogramm: Chips, und tippen sucht (Nummer oder Name). */
 export function People({ value, onChange, placeholder, locked, onMove, moveTip, max, staff, autoFocus,
-  onLeave, lockedTip }: {
+  onLeave, lockedTip, more }: {
   value: Person[]; onChange: (v: Person[]) => void; placeholder?: string;
+  /** Hinweis im Feld, wenn schon jemand darin steht – sonst sieht man nicht, dass es weitergeht. */
+  more?: string;
   /** Beim Aufklappen gleich ins Feld (Cc/Bcc). */
   autoFocus?: boolean;
   /** Das Feld verlassen, ohne jemanden zu wählen – dann klappt Cc/Bcc wieder zu (Gmail). */
@@ -74,7 +76,7 @@ export function People({ value, onChange, placeholder, locked, onMove, moveTip, 
             tip={lockedTip ?? 'Eine Antwort geht an den, der geschrieben hat – wer frei schreiben will, beginnt eine neue Nachricht'}>{p.name}</PersonChip>
         : <PersonChip key={p.object_id} onRemove={() => onChange(value.filter((v) => v !== p))}>{p.name}</PersonChip>)}
       {(max === undefined || value.length < max) && <input value={q} onChange={(e) => setQ(e.target.value)}
-        autoFocus={autoFocus} placeholder={value.length ? '' : placeholder}
+        autoFocus={autoFocus} placeholder={value.length ? (more ?? '') : placeholder}
         onBlur={() => { if (!value.length && !q.trim()) onLeave?.(); }}
         style={{ border: 0, outline: 'none', font: 'inherit', fontSize: 13, flex: 1, minWidth: 140,
           background: 'transparent' }} />}
