@@ -8413,6 +8413,30 @@
         ],
         "title": "AddressOut"
       },
+      "AidInstance": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "AidInstance",
+        "description": "Eine Instanz eines Hilfsmittels und wo sie liegt (``None``: kein gemeinsamer Ort)."
+      },
       "ApproveIn": {
         "properties": {
           "r": {
@@ -8885,14 +8909,6 @@
             "type": "string",
             "title": "Module Type"
           },
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
           "config": {
             "anyOf": [
               {
@@ -8904,6 +8920,41 @@
               }
             ],
             "title": "Config"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/StepDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "aids": {
+            "items": {
+              "$ref": "#/components/schemas/StepAid"
+            },
+            "type": "array",
+            "title": "Aids"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "**Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der\nerste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).",
+            "readOnly": true
           },
           "label": {
             "type": "string",
@@ -8934,6 +8985,18 @@
             "title": "Verifies",
             "description": "**Muss die Instanz vor der Eingabe gescannt werden?**\n\nEin Scan beantwortet «habe ich das richtige physische Ding vor mir» – er gilt dem\nEtikett am Ding, bevor jemand etwas **damit** tut. Ein Modul ohne physischen\nBezug (ein reiner Rechenschritt, eine Freigabe am Schreibtisch) tut mit dem Stück\ngar nichts; dort wäre der Scan eine Geste ohne Aussage.\n\nDurchgesetzt wird es serverseitig (``process._verified_instance``) – diese Angabe\nist die **freundliche Hälfte**: sie sagt der Oberfläche, ob sie ein Scan-Tor oder\nschlicht eine Bestätigung zeigt. Sie reist **mit dem Schritt**, wie Farbe und\nBeschriftung: den Modul-Katalog lädt nur der Editor.",
             "readOnly": true
+          },
+          "guides": {
+            "type": "boolean",
+            "title": "Guides",
+            "description": "**Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)",
+            "readOnly": true
+          },
+          "equips": {
+            "type": "boolean",
+            "title": "Equips",
+            "description": "**Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -8941,11 +9004,14 @@
           "module_type",
           "id",
           "position",
+          "name",
           "label",
           "tone",
           "terminal",
           "moves",
-          "verifies"
+          "verifies",
+          "guides",
+          "equips"
         ],
         "title": "ArticleProcessStepResponse",
         "description": "Ein Modul der Vorlage. Dieselbe Form wie im Auftrag – es ist derselbe Prozess,\nnur bevor er läuft.\n\nBeschriftung, Farbfamilie und «Ausgang?» kommen aus ``ModuleFacts`` – derselben\nAbleitung wie im Auftrag. Zwei Wege dorthin wären zwei Stände."
@@ -13999,6 +14065,28 @@
                       "Kranprüfung"
                     ],
                     "type": "string"
+                  },
+                  "documents": {
+                    "description": "Unterlagen: Objektnummern von Dokumenten (Gravurdatei, 3D-Modell, Foto «so soll es aussehen») – sie hängen dann am Datensatz und stehen an diesem Schritt.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "aids": {
+                    "description": "Hilfsmittel: Objektnummern von Artikeln (Laser, Schablone, Messschieber) – gezeigt mit dem Ort ihrer Instanzen, nie verbraucht.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
                 "required": [
@@ -14068,6 +14156,44 @@
                       "Kranprüfung"
                     ],
                     "type": "string"
+                  },
+                  "guide": {
+                    "description": "Anleitung Schritt für Schritt – je Punkt ein kurzer Satz, kein Fliesstext; der erste Punkt ist der Name des Schritts. Längeres gehört in eine Unterlage.",
+                    "examples": [
+                      [
+                        "Kordel 540 mm zuschneiden",
+                        "Durch beide Löcher fädeln"
+                      ]
+                    ],
+                    "items": {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "documents": {
+                    "description": "Unterlagen: Objektnummern von Dokumenten (Gravurdatei, 3D-Modell, Foto «so soll es aussehen») – sie hängen dann am Datensatz und stehen an diesem Schritt.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "aids": {
+                    "description": "Hilfsmittel: Objektnummern von Artikeln (Laser, Schablone, Messschieber) – gezeigt mit dem Ort ihrer Instanzen, nie verbraucht.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
                 "required": [
@@ -14102,6 +14228,16 @@
           "terminal": {
             "type": "boolean",
             "title": "Terminal",
+            "default": false
+          },
+          "guides": {
+            "type": "boolean",
+            "title": "Guides",
+            "default": false
+          },
+          "equips": {
+            "type": "boolean",
+            "title": "Equips",
             "default": false
           }
         },
@@ -15391,14 +15527,6 @@
             "type": "string",
             "title": "Module Type"
           },
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
           "config": {
             "anyOf": [
               {
@@ -15410,6 +15538,14 @@
               }
             ],
             "title": "Config"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
           },
           "waiting_for": {
             "items": {
@@ -15442,6 +15578,20 @@
               }
             ]
           },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/StepDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "aids": {
+            "items": {
+              "$ref": "#/components/schemas/StepAid"
+            },
+            "type": "array",
+            "title": "Aids"
+          },
           "voucher": {
             "anyOf": [
               {
@@ -15462,6 +15612,19 @@
               }
             ],
             "title": "Blocked"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "**Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der\nerste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).",
+            "readOnly": true
           },
           "label": {
             "type": "string",
@@ -15491,6 +15654,18 @@
             "type": "boolean",
             "title": "Verifies",
             "description": "**Muss die Instanz vor der Eingabe gescannt werden?**\n\nEin Scan beantwortet «habe ich das richtige physische Ding vor mir» – er gilt dem\nEtikett am Ding, bevor jemand etwas **damit** tut. Ein Modul ohne physischen\nBezug (ein reiner Rechenschritt, eine Freigabe am Schreibtisch) tut mit dem Stück\ngar nichts; dort wäre der Scan eine Geste ohne Aussage.\n\nDurchgesetzt wird es serverseitig (``process._verified_instance``) – diese Angabe\nist die **freundliche Hälfte**: sie sagt der Oberfläche, ob sie ein Scan-Tor oder\nschlicht eine Bestätigung zeigt. Sie reist **mit dem Schritt**, wie Farbe und\nBeschriftung: den Modul-Katalog lädt nur der Editor.",
+            "readOnly": true
+          },
+          "guides": {
+            "type": "boolean",
+            "title": "Guides",
+            "description": "**Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)",
+            "readOnly": true
+          },
+          "equips": {
+            "type": "boolean",
+            "title": "Equips",
+            "description": "**Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)",
             "readOnly": true
           },
           "action": {
@@ -15529,11 +15704,14 @@
           "module_type",
           "id",
           "position",
+          "name",
           "label",
           "tone",
           "terminal",
           "moves",
           "verifies",
+          "guides",
+          "equips",
           "action",
           "sample",
           "reason",
@@ -17038,6 +17216,32 @@
         ],
         "title": "StationOut"
       },
+      "StepAid": {
+        "properties": {
+          "article_object_id": {
+            "type": "integer",
+            "title": "Article Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "instances": {
+            "items": {
+              "$ref": "#/components/schemas/AidInstance"
+            },
+            "type": "array",
+            "title": "Instances"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article_object_id",
+          "name"
+        ],
+        "title": "StepAid",
+        "description": "►► **Ein Hilfsmittel am Schritt** (``services/workstep.aids``) – ein Artikel mit dem Ort\nseiner Instanzen. Gezeigt, nie verbraucht. ◄◄"
+      },
       "StepConfirm": {
         "properties": {
           "values": {
@@ -17097,6 +17301,25 @@
         "type": "object",
         "title": "StepConfirm",
         "description": "«Bestätigen» an einem Modul — **ein Wertesatz je Einzelinstanz**.\n\n``values`` ist zweistufig: **Nummer der Einzelinstanz** → (Punkt-``key`` → Wert).\nErwartet wird genau ein Satz je **gezogenem** Stück; zu viele oder zu wenige werden\nabgewiesen (``process._captures_for``).\n\n**Der Scan verifiziert die Instanz, die Erfassung gilt der Einzelinstanz.** Beides\nhier nebeneinander zu haben ist der ganze Punkt: ``instance_object_id`` ist die\nverifizierte Instanz (eine – das Etikett klebt am physischen Ding),\n``values`` sind ihre n Messungen. Wäre es ein flacher Satz, entstünden aus einer\nMessung n gleiche Zeilen, und der Nachweis behauptete Messungen, die niemand gemacht\nhat.\n\nEin Modul ohne Erfassungspunkte (Aussondern) bekommt einen **leeren** Satz – dort ist\nder Scan die Bestätigung, und ein Wert wäre ein Nachweis über nichts.\n\n``verification`` sagt **wie** verifiziert wurde – gescannt oder von Hand eingegeben.\nBeides ist eine Bestätigung, und beides steht im Log; ohne den Vermerk wäre die\nTastatur eine stille Umgehung der Scan-Pflicht statt ihrer Alternative.\n\n``sources`` sind die Instanzen, aus denen ein **Verbrauchsmodul** nehmen soll – die\nKisten, die der Lagerist gescannt hat. Es ist bewusst **keine Mengenangabe**: wie\nviel gebraucht wird, sagt die Stückliste des Moduls, und eine zweite Stelle dafür\nwäre ein zweiter Massstab. Leer heisst «der ganze freie Bestand, älteste zuerst»."
+      },
+      "StepDocument": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name"
+        ],
+        "title": "StepDocument",
+        "description": "Eine Unterlage am Schritt: Nummer und Name (ein abgeschlossenes heisst «vertraulich»)."
       },
       "StepNeed": {
         "properties": {

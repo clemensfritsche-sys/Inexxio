@@ -26,6 +26,59 @@ BEWEGEN = "bewegen"
 BELEG = "beleg"
 
 
+#: ►► **Die Schlüssel des Rahmens** – an jedem Schritt gleich, geprüft in ``clean_step``. ◄◄
+GUIDE, DOCUMENTS, AIDS = "guide", "documents", "aids"
+#: Grenzen: so viele Punkte, so lang ein Punkt, so viele Unterlagen bzw. Hilfsmittel.
+GUIDE_MAX, POINT_MAX, REFS_MAX = 20, 120, 10
+_NUMBER_MIN, _NUMBER_MAX = 100_000_001, 999_999_999
+
+
+def _guide(value: Any) -> list[str]:
+    """Die Anleitung, wie sie gespeichert wird: Punkte, getrimmt. Ein leerer oder zu langer
+    Punkt wird abgewiesen, nie still gekürzt."""
+    if not isinstance(value, list) or not all(isinstance(p, str) for p in value):
+        raise Invalid("Die Anleitung ist eine Liste von Punkten (Text).", field=GUIDE)
+    if len(value) > GUIDE_MAX:
+        raise Invalid(f"Die Anleitung hat höchstens {GUIDE_MAX} Punkte.", field=GUIDE)
+    out: list[str] = []
+    for n, point in enumerate(value, start=1):
+        text = point.strip()
+        if not text:
+            raise Invalid(f"Punkt {n} der Anleitung ist leer.", field=GUIDE)
+        if len(text) > POINT_MAX:
+            raise Invalid(f"Punkt {n} der Anleitung ist zu lang (höchstens {POINT_MAX} "
+                          "Zeichen) – Längeres gehört in eine Unterlage.", field=GUIDE)
+        out.append(text)
+    return out
+
+
+def _numbers(value: Any, what: str, key: str) -> list[int]:
+    """Objektnummern, wie sie gespeichert werden – jede einmal. Ob es sie gibt, prüft der
+    Dienst (``services/workstep``); hier nur die Form."""
+    if not isinstance(value, list):
+        raise Invalid(f"{what} sind eine Liste von Objektnummern.", field=key)
+    if len(value) > REFS_MAX:
+        raise Invalid(f"Höchstens {REFS_MAX} {what} je Schritt.", field=key)
+    out: list[int] = []
+    for item in value:
+        try:
+            number = int(item)
+        except (TypeError, ValueError):
+            raise Invalid(f"«{item}» ist keine Objektnummer ({what}).", field=key)
+        if isinstance(item, bool) or not _NUMBER_MIN <= number <= _NUMBER_MAX:
+            raise Invalid(f"«{item}» ist keine Objektnummer ({what}).", field=key)
+        if number in out:
+            raise Invalid(f"{number} steht zweimal unter {what}.", field=key)
+        out.append(number)
+    return out
+
+
+def _word(which: Any) -> str:
+    """Die Module, die etwas tragen, als Wort («Verbrauch und Datenerfassung»)."""
+    labels = [f"«{m.label}»" for m in MODULES.values() if which(m)]
+    return " und ".join(labels)
+
+
 class Module:
     """Ein Modultyp. Was ihn ausmacht: sein Übergang und die Form seiner Konfiguration."""
 
@@ -62,6 +115,18 @@ class Module:
     #: Eine Eigenschaft wie ``terminal``: der Kern fragt sie, nie den Modultyp.
     passes_itself: Optional[str] = None
 
+    #: ►► **Trägt ein Schritt eine Anleitung?** (``guide``: Schritt für Schritt, je Punkt ein
+    #: kurzer Satz) ◄◄ Nur, wo der Inhalt nicht schon sagt, was zu tun ist: beim Verbrauch
+    #: (bauen). Die Datenerfassung hat ihre Erfassungspunkte, Bewegen sein Ziel, Aussondern
+    #: seinen Grund, die Zahlung ihre Felder (Testlauf B23/B50, Inhaber 05.12.2026).
+    guides: bool = False
+
+    #: ►► **Unterlagen und Hilfsmittel am Schritt?** ◄◄ Unterlagen (``documents``) sind
+    #: Dokumente mit Nummer – Gravurdatei, 3D-Modell, Foto «so soll es aussehen»; Hilfsmittel
+    #: (``aids``) sind Artikel – Laser, Schablone, Messschieber –, gezeigt mit dem Ort ihrer
+    #: Instanzen, nie verbraucht. Wo von Hand gearbeitet wird: Verbrauch und Datenerfassung.
+    equips: bool = False
+
     def __init__(self, key: str, label: str, tone: str, competence: Optional[str] = None,
                  choosable: bool = False):
         self.key = key
@@ -91,10 +156,33 @@ class Module:
         chosen = competences.clean(rest.pop("competence", None))
         if chosen and chosen != self.competence and not self.choosable:
             raise Invalid(f"Bei «{self.label}» steht fest, wer es kann: {self.competence}.")
+        frame = self._clean_frame(rest)
         config = self.clean_config(rest or None)
         if chosen and chosen != self.competence:
-            config = {**(config or {}), "competence": chosen}
-        return config
+            frame["competence"] = chosen
+        return {**(config or {}), **frame} if frame else config
+
+    def _clean_frame(self, rest: dict[str, Any]) -> dict[str, Any]:
+        """►► **Anleitung, Unterlagen, Hilfsmittel** – für jedes Modul gleich geprüft, angeboten
+        nur, wo das Modul sie trägt (``guides`` · ``equips``). Nimmt die Schlüssel aus ``rest``;
+        leer heisst nicht gespeichert. ◄◄"""
+        out: dict[str, Any] = {}
+        guide = rest.pop(GUIDE, None)
+        if guide not in (None, []):
+            if not self.guides:
+                raise Invalid(f"Eine Anleitung gibt es nur beim {_word(lambda m: m.guides)} – "
+                              f"bei «{self.label}» sagt der Inhalt selbst, was zu tun ist.",
+                              field=GUIDE)
+            out[GUIDE] = _guide(guide)
+        for key, what in ((DOCUMENTS, "Unterlagen"), (AIDS, "Hilfsmittel")):
+            value = rest.pop(key, None)
+            if value in (None, []):
+                continue
+            if not self.equips:
+                raise Invalid(f"{what} gibt es nur bei {_word(lambda m: m.equips)} – "
+                              f"nicht bei «{self.label}».", field=key)
+            out[key] = _numbers(value, what, key)
+        return out
 
     def competence_of(self, config: Optional[dict[str, Any]]) -> Optional[str]:
         """Welche Kompetenz ein Schritt mit dieser Konfiguration braucht – wo sie feststeht, die
@@ -159,6 +247,9 @@ class Datenerfassung(Module):
     **Durchläufer** (``Im Prozess`` → ``Im Prozess``). Ein «nicht bestanden» ist eine
     Aussage über die Messung, kein Ereignis im Prozess (PROCESS_CORE.md §12.5).
     """
+
+    #: Unterlagen («so soll es aussehen») und Messmittel – die Anleitung sind die Punkte.
+    equips = True
 
     def clean_config(self, raw: Optional[dict[str, Any]]) -> dict[str, Any]:
         return {
@@ -257,6 +348,10 @@ class Verbrauch(Module):
 
     #: Das Verb auf dem Knopf – erfasst wird nichts, der Scan ist die Bestätigung.
     action = "Verbauen"
+
+    #: Hier wird gebaut: wie (Anleitung), wonach (Unterlagen), womit (Hilfsmittel).
+    guides = True
+    equips = True
 
     #: **Die Komponenten müssen dort liegen, wo das Produkt liegt.**
     material_place = AT_PRODUCT
@@ -741,13 +836,33 @@ def config_schemas() -> dict[str, dict[str, Any]]:
 
 
 def _with_competence(m: Module) -> dict[str, Any]:
-    """Die Beschreibung eines Moduls, dazu – wo sie wählbar ist – ``competence`` (``clean_step``)."""
+    """Die Beschreibung eines Moduls, dazu der Rahmen (``clean_step``), wo das Modul ihn trägt:
+    ``competence`` (wählbar), ``guide`` (Anleitung), ``documents`` · ``aids``."""
     schema = m.config_schema()
     props = dict(schema.get("properties") or {})
     if m.choosable:
         props["competence"] = {
             "type": "string", "enum": list(competences.COMPETENCES),
             "description": f"Wer kann das? Leer = Vorgabe des Moduls ({m.competence})."}
+    if m.guides:
+        props[GUIDE] = {
+            "type": "array", "maxItems": GUIDE_MAX,
+            "items": {"type": "string", "minLength": 1, "maxLength": POINT_MAX},
+            "description": "Anleitung Schritt für Schritt – je Punkt ein kurzer Satz, kein "
+                           "Fliesstext; der erste Punkt ist der Name des Schritts. Längeres "
+                           "gehört in eine Unterlage.",
+            "examples": [["Kordel 540 mm zuschneiden", "Durch beide Löcher fädeln"]]}
+    if m.equips:
+        number = {"type": "integer", "minimum": _NUMBER_MIN, "maximum": _NUMBER_MAX}
+        props[DOCUMENTS] = {
+            "type": "array", "maxItems": REFS_MAX, "uniqueItems": True, "items": number,
+            "description": "Unterlagen: Objektnummern von Dokumenten (Gravurdatei, 3D-Modell, "
+                           "Foto «so soll es aussehen») – sie hängen dann am Datensatz und "
+                           "stehen an diesem Schritt."}
+        props[AIDS] = {
+            "type": "array", "maxItems": REFS_MAX, "uniqueItems": True, "items": number,
+            "description": "Hilfsmittel: Objektnummern von Artikeln (Laser, Schablone, "
+                           "Messschieber) – gezeigt mit dem Ort ihrer Instanzen, nie verbraucht."}
     return {"description": m.label, **schema, "properties": props}
 
 LABELS: dict[str, str] = {k: m.label for k, m in MODULES.items()}
@@ -804,6 +919,17 @@ def sample_of(config: Optional[dict[str, Any]]) -> dict[str, Any]:
     Fehlt sie, gilt **alle** (``domain/sampling.DEFAULT``).
     """
     return (config or {}).get("sample") or dict(sampling.DEFAULT)
+
+
+def name_of(config: Optional[dict[str, Any]]) -> Optional[str]:
+    """►► **Wie ein Schritt heisst** – der erste Punkt seiner Anleitung, sonst sein erster
+    Erfassungspunkt; sonst keiner (dann heisst er wie sein Modul). Abgeleitet, nie gespeichert. ◄◄"""
+    guide = (config or {}).get(GUIDE)
+    if isinstance(guide, list) and guide and isinstance(guide[0], str) and guide[0].strip():
+        return guide[0].strip()
+    points = points_of(config)
+    first = points[0].get("label") if points else None
+    return first.strip() if isinstance(first, str) and first.strip() else None
 
 
 def label(module_type: str) -> str:

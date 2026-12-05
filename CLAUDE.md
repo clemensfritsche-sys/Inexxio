@@ -204,6 +204,18 @@ Erfassungstypen `CaptureType.FIELDS`, `sampling.SCHEMA`); daraus beschreibt sich
 nimmt – die KI liest es über `handlung`. Wächter `test_module_config_schema`: was `clean_config`
 liest, ist beschrieben, und umgekehrt.
 
+**Der Arbeitsschritt** (Testlauf B4/B23/B50, `services/workstep.py`, `components/erp/step-frame.tsx`):
+zum Rahmen jedes Schritts (`clean_step`) gehören, wo das Modul es sagt, **Anleitung** (`guide`,
+nur `Module.guides` = Verbrauch: Schritt für Schritt, je Punkt ≤ 120 Zeichen, höchstens 20 – bei der
+Datenerfassung SIND die Erfassungspunkte die Anleitung), **Unterlagen** (`documents`) und
+**Hilfsmittel** (`aids`, beide nur `Module.equips` = Verbrauch und Datenerfassung; je höchstens 10
+Nummern). Der Schritt heisst wie sein erster Punkt (`modules.name_of` → `ModuleFacts.name`, das
+Modul steht klein darunter). Eine Unterlage ist ein Dokument und hängt mit dem Schritt am Datensatz
+(Artikel bzw. Auftrag, Teil `step:<id>`, Pflichtfeld `step.document`: Schloss, nicht abzulösen,
+nicht zu löschen). Ein Hilfsmittel ist ein gewöhnlicher Artikel – **nie verbraucht, nie
+reserviert, nicht gescannt**; der Schritt zeigt seine Instanzen mit Ort (`workstep.aids`). Bewegen,
+Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51: ein Laser ist Ware).
+
 - **Datenerfassung** (PROCESS_CORE §4.4/§4.5/§9.0–§9.5, `capture-work.tsx`): **Ein Vorgang
   ist EINE Instanz** – Charge = 1 Scan, Einzelserialisierung = n Scans. Ohne Verifikation
   400; die Tastatur ist die Alternative im Scan-Dialog und wird als `verification='manual'`

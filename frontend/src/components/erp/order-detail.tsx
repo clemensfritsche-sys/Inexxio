@@ -14,7 +14,8 @@ import { DetailBody, DetailHeader, HeaderAction, TodoAt } from '@/components/erp
 import { HistoryCard } from '@/components/erp/history';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LabelButton } from '@/components/scan/object-label';
-import { EMPTY_GRAPH, definitionGraph, type DiagramStep, type JourneyOrigin } from '@/lib/process-graph';
+import { StepFrame } from '@/components/erp/step-frame';
+import { EMPTY_GRAPH, definitionGraph, frameOf, type DiagramStep, type JourneyOrigin } from '@/lib/process-graph';
 import { DRAFT_OBJECT_ID, lookup } from '@/lib/vocab';
 import { PROCESS_MAXW } from '@/components/erp/flow-column';
 import { StepCard } from '@/components/erp/module-card';
@@ -310,7 +311,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
   const mirrored: DiagramStep[] | null = useMemo(() => {
     if (!template) return null;
     return (template.steps ?? []).map((s) => ({
-      id: s.id, moduleType: s.module_type, label: s.label,
+      id: s.id, moduleType: s.module_type, label: s.label, ...frameOf(s),
       tone: s.tone, terminal: s.terminal,
     }));
   }, [template]);
@@ -464,6 +465,7 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
     return (
     <div className="flex flex-col gap-2.5">
       <Reason text={stepInfo(order, step.id)?.reason} />
+      {internal && <StepFrame step={step} />}
       {paper ? (
         <BelegWork voucher={paper} busy={busy} active={isActive}
           orderObjectId={order.object_id} stepId={step.id}

@@ -15,6 +15,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from ..domain import modules
+from .place import PlaceRef
 
 
 class ModuleFacts(BaseModel):
@@ -36,6 +37,14 @@ class ModuleFacts(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     module_type: str
+    config: Optional[dict] = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def name(self) -> Optional[str]:
+        """**Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der
+        erste Erfassungspunkt; leer = wie das Modul (``modules.name_of``)."""
+        return modules.name_of(self.config)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -81,6 +90,18 @@ class ModuleFacts(BaseModel):
         """
         return modules.get(self.module_type).requires_verification
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def guides(self) -> bool:
+        """**Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)"""
+        return modules.get(self.module_type).guides
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def equips(self) -> bool:
+        """**Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)"""
+        return modules.get(self.module_type).equips
+
 
 class ModuleInput(BaseModel):
     """Ein Prozessschrittmodul, wie es der Entwurf schickt.
@@ -120,6 +141,26 @@ class ModuleInput(BaseModel):
         json_schema_extra={"x-config-by-module-type": modules.config_schemas()})
 
 
+class AidInstance(BaseModel):
+    """Eine Instanz eines Hilfsmittels und wo sie liegt (``None``: kein gemeinsamer Ort)."""
+    object_id: int
+    place: Optional[PlaceRef] = None
+
+
+class StepDocument(BaseModel):
+    """Eine Unterlage am Schritt: Nummer und Name (ein abgeschlossenes heisst «vertraulich»)."""
+    object_id: int
+    name: str
+
+
+class StepAid(BaseModel):
+    """►► **Ein Hilfsmittel am Schritt** (``services/workstep.aids``) – ein Artikel mit dem Ort
+    seiner Instanzen. Gezeigt, nie verbraucht. ◄◄"""
+    article_object_id: int
+    name: str
+    instances: list[AidInstance] = Field(default_factory=list)
+
+
 class ModuleTypeInfo(BaseModel):
     """Ein wählbarer Modultyp – für die Oberfläche, damit sie die Liste nicht nachbaut.
 
@@ -138,6 +179,10 @@ class ModuleTypeInfo(BaseModel):
     label: str
     tone: str
     terminal: bool = False
+    #: Anleitung (``Module.guides``) · Unterlagen und Hilfsmittel (``Module.equips``) – der
+    #: Editor bietet die Felder nur dort an.
+    guides: bool = False
+    equips: bool = False
 
 
 class CaptureTypeInfo(BaseModel):

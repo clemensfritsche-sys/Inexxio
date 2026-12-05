@@ -41,6 +41,17 @@ export const MODULE_COMPETENCES = {
 export const MODULE_COMPETENCE_CHOOSABLE = ["datenerfassung", "verbrauch"] as const;
 export type ChoosableModule = (typeof MODULE_COMPETENCE_CHOOSABLE)[number];
 
+/** Module mit Anleitung am Schritt (`Module.guides`). */
+export const MODULE_GUIDES = ["verbrauch"] as const;
+export type GuidedModule = (typeof MODULE_GUIDES)[number];
+
+/** Module mit Unterlagen und Hilfsmitteln am Schritt (`Module.equips`). */
+export const MODULE_EQUIPS = ["datenerfassung", "verbrauch"] as const;
+export type EquippedModule = (typeof MODULE_EQUIPS)[number];
+
+/** Grenzen der Anleitung und der Listen am Schritt (`domain/modules`). */
+export const STEP_LIMITS = { guide: 20, point: 120, refs: 10 } as const;
+
 /** Erfassungspunkt-Typen (`domain/capture_types.KEYS`). */
 export const CAPTURE_KEYS = ["text", "bool", "photo", "signature", "measure"] as const;
 export type CaptureKey = (typeof CAPTURE_KEYS)[number];

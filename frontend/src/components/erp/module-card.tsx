@@ -47,11 +47,14 @@ function ModuleMark({ icon: Icon, tone, bg = 'var(--bg-1)' }: {
  * `ModuleMark`, Haarlinie vor dem Körper; der Rahmen trägt die Modulfarbe, wenn das Modul dran
  * ist. `lead` und `trail` nehmen Eigenes auf (Ziehgriff, Schloss, Chevron, Löschen).
  */
-function ModuleShell({ tone, icon, label, active, lead, trail, head, body,
+function ModuleShell({ tone, icon, label, name, active, lead, trail, head, body,
   history, children }: {
   tone: { fg: string; bg: string; border: string };
   icon: LucideIcon;
   label: string;
+  /** **Wie der Schritt heisst** (erster Punkt der Anleitung bzw. Erfassungspunkt); dann steht
+   *  das Modul klein darunter. */
+  name?: string | null;
   /** Ist dieses Modul an der Reihe? Dann trägt der Rahmen die kräftige Farbe. */
   active?: boolean;
   lead?: ReactNode;
@@ -85,7 +88,12 @@ function ModuleShell({ tone, icon, label, active, lead, trail, head, body,
         {lead}
         <ModuleMark icon={icon} tone={tone.fg} bg={tone.bg} />
         {/* Der Name trägt die Display-Schrift, nicht die Modulfarbe – eine Tönung läse sich als Zustand. */}
-        <span className="flex-1 min-w-0 truncate" style={MODULE_TITLE}>{label}</span>
+        {name ? (
+          <span className="flex-1 min-w-0 flex flex-col">
+            <span className="truncate" style={MODULE_TITLE}>{name}</span>
+            <span className="truncate" style={{ fontSize: 12, color: 'var(--fg-3)' }}>{label}</span>
+          </span>
+        ) : <span className="flex-1 min-w-0 truncate" style={MODULE_TITLE}>{label}</span>}
         {trail}
       </div>
       {children && (
@@ -127,7 +135,7 @@ export function StepCard({ step, active, dimmed, defaultOpen, onDelete, drag, hi
   return (
     // Die Hülle ist `ModuleShell`; Eigenes hängt in `lead`/`trail`.
     <ModuleShell
-      tone={c} icon={Icon} label={step.label} active={active}
+      tone={c} icon={Icon} label={step.label} name={step.name} active={active}
       body={{
         ...({ 'data-todo': `step:${step.id}` } as React.HTMLAttributes<HTMLDivElement>),
         // Gezogen wird am Griff, nicht an der Karte – sonst liesse sich in den Feldern kein

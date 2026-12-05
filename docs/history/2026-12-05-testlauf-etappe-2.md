@@ -46,3 +46,20 @@ führt zum Vorschlag** (die Karte scrollt ins Bild und leuchtet, `handgriff-card
 
 Gegenprobe: B34 (Erledigtes einer Person bleibt sonst stehen) und B11 (fremde Verbindung) schlagen
 an der Bug-Form an. Der Sprung ist mit Typen und Lint geprüft, nicht in einem Browser.
+
+## Thema 3 – Arbeitsschritt (05.12.2026)
+
+Wurzel: Reihenfolge ging schon (mehrere Verbrauch-Schritte), es fehlte das «Wie» am Schritt.
+
+| Befund | Entscheid und Bau |
+|---|---|
+| B23 (Anleitung) | Anleitung nur beim Verbrauch, Schritt für Schritt (je Punkt ein Satz); erster Punkt = Name des Schritts. Bei der Datenerfassung sind die Erfassungspunkte die Anleitung (Name = erster Punkt) |
+| B50 (Gravurdatei, Zeichnung) | Unterlagen = Dokumente mit Nummer, am Schritt von Verbrauch und Datenerfassung; sie hängen mit Pflichtfeld `step.document` am Artikel bzw. Auftrag (nicht ablösbar, nicht löschbar) |
+| B4 (Laser, Werkzeug) | Hilfsmittel = gewöhnlicher Artikel am Schritt, gezeigt mit Ort seiner Instanzen; nie verbraucht, nicht reserviert, nicht gescannt |
+| B51 (Laser/Regal als eigene Art?) | keine dritte Artikelart: ein Laser ist Ware, HS und Ursprung bleiben Pflicht |
+
+Später: Prüfmittel scannen, Typenschild-Vorlagen, Vorgabezeit (Thema 4), 3D statt Zeichnung
+(eigenes Thema), Animation. Verworfen: ein eigenes Modul «Arbeitsschritt» (wäre ein zweiter Weg
+neben Verbrauch). Gegenprobe: ohne `workstep.link` in der Freigabe schlägt
+`test_an_order_from_the_article_carries_the_document_too` an. Die Oberfläche ist mit Typen, Lint
+und Tests geprüft, nicht im Browser.

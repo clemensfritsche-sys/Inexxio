@@ -34,6 +34,7 @@ from ..services import articles as articles_svc
 from ..services import bom as bom_svc
 from ..services import instances as inst_svc
 from ..services import lookup
+from ..services import workstep
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/articles", tags=["articles"])
@@ -234,7 +235,9 @@ def get_process(
     article = _get(db, object_id)
     return ArticleProcess(
         steps=[
-            ArticleProcessStepResponse.model_validate(s)
+            ArticleProcessStepResponse.model_validate(s).model_copy(
+                update={"aids": workstep.aids(db, s.config),
+                      "documents": workstep.named_documents(db, s.config)})
             for s in tpl_svc.steps_of(db, article)
         ],
     )

@@ -21,7 +21,7 @@ import { ARTICLE_NAME_MAX_LENGTH } from '@/types';
 import { unitLabel, serializationLabel } from '@/lib/article';
 import { quantityText } from '@/lib/quantity';
 import { articleStatus } from '@/lib/record-status';
-import type { DiagramStep } from '@/lib/process-graph';
+import { frameOf, type DiagramStep } from '@/lib/process-graph';
 import { ProcessDesigner } from '@/components/erp/process-designer';
 import { FREIGEGEBEN } from '@/lib/process-status';
 
@@ -748,7 +748,7 @@ function ArticleProcess({ articleObjectId, draft, setDraft }: {
   const frozen = articleObjectId !== null;
   const steps: DiagramStep[] | undefined = frozen
     ? (proc?.steps ?? []).map((s) => ({
-      id: s.id, moduleType: s.module_type, label: s.label,
+      id: s.id, moduleType: s.module_type, label: s.label, ...frameOf(s),
       tone: s.tone, terminal: s.terminal,
     }))
     : undefined;

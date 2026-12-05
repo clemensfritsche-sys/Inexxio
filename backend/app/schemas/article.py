@@ -6,7 +6,7 @@ from typing import Optional
 from pydantic import (BaseModel, ConfigDict, Field, field_validator,
                       model_validator)
 
-from .process import ModuleFacts, ModuleInput
+from .process import ModuleFacts, ModuleInput, StepAid, StepDocument
 
 # ─── Erlaubte Werte ──────────────────────────────────────────────────────────
 
@@ -381,6 +381,10 @@ class ArticleProcessStepResponse(ModuleFacts):
     id: int
     position: int
     config: Optional[dict] = None
+    #: **Die Hilfsmittel** (``services/workstep.aids``) – wie im Auftrag.
+    #: **Die Unterlagen** mit Namen (``services/workstep.documents``).
+    documents: list[StepDocument] = Field(default_factory=list)
+    aids: list[StepAid] = Field(default_factory=list)
 
 
 class ArticleProcess(BaseModel):

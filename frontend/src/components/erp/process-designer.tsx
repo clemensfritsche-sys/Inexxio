@@ -35,6 +35,7 @@ import { InfoHint } from '@/components/erp/hints';
 import { Input, Select } from '@/components/form/field';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { DefinitionLines, emptyLine } from '@/components/erp/definition-lines';
+import { StepFrame, StepFrameFields } from '@/components/erp/step-frame';
 import { ObjectSelect } from '@/components/erp/object-select';
 import type { PlaceRef } from '@/types';
 import { RUNTIME_CHOICE } from '@/lib/scan';
@@ -90,6 +91,9 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
         id: m.id,
         moduleType: m.moduleType,
         label: type?.label ?? m.moduleType,
+        // Derselbe Name wie nach der Freigabe (`modules.name_of`): erster Punkt der Anleitung,
+        // sonst der erste Erfassungspunkt.
+        name: m.guide[0]?.trim() || m.points[0]?.label?.trim() || null,
         tone: type?.tone ?? null,
         terminal: !!type?.terminal,
       };
@@ -152,6 +156,8 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
                   <Fields module={m} types={catalog?.capture_types ?? []}
                     onChange={(next) => patch(m.id, next)} />
                 )}
+                {frozen ? <StepFrame step={step} />
+                  : <StepFrameFields module={m} onChange={(next) => patch(m.id, next)} />}
                 {(MODULE_COMPETENCE_CHOOSABLE as readonly string[]).includes(m.moduleType) && (
                   <WhoCan module={m} onChange={(competence) => patch(m.id, { competence })} />
                 )}

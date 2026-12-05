@@ -148,6 +148,8 @@ export type VoucherSide = components['schemas']['VoucherSide'];
  * Halter einer Einzelinstanz und jede Station ihrer Kette.
  */
 export type PlaceRef = components['schemas']['PlaceRef'];
+export type StepAid = components['schemas']['StepAid'];
+export type StepDocument = components['schemas']['StepDocument'];
 /**
  * **Wo ein Stück liegt** – `chain` von innen nach aussen, mit dem Halter als erstem Element
  * (`holder`). Leer heisst standortlos – ein regulärer Zustand.

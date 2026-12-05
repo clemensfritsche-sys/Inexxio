@@ -90,6 +90,14 @@ def build() -> str:
     lines += _list("MODULE_COMPETENCE_CHOOSABLE", "Module, an deren Schritt die Kompetenz "
                    "wählbar ist (`Module.choosable`); sonst steht sie fest.",
                    [k for k, m in modules.MODULES.items() if m.choosable], "ChoosableModule")
+    lines += _list("MODULE_GUIDES", "Module mit Anleitung am Schritt (`Module.guides`).",
+                   [k for k, m in modules.MODULES.items() if m.guides], "GuidedModule")
+    lines += _list("MODULE_EQUIPS", "Module mit Unterlagen und Hilfsmitteln am Schritt "
+                   "(`Module.equips`).",
+                   [k for k, m in modules.MODULES.items() if m.equips], "EquippedModule")
+    lines.append("/** Grenzen der Anleitung und der Listen am Schritt (`domain/modules`). */")
+    lines.append(f"export const STEP_LIMITS = {{ guide: {modules.GUIDE_MAX}, point: "
+                 f"{modules.POINT_MAX}, refs: {modules.REFS_MAX} }} as const;\n")
     lines += _list("CAPTURE_KEYS", "Erfassungspunkt-Typen (`domain/capture_types.KEYS`).",
                    list(capture_types.KEYS), "CaptureKey")
     lines += _map("DISPOSAL_ACTIONS", "Aussondern: Ausprägung → Verb (`Aussondern.ACTIONS`).",

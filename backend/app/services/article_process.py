@@ -45,6 +45,17 @@ def step_counts(db: Session, article_ids: list[int]) -> dict[int, int]:
     return {int(a): counts.get(int(a), 0) for a in article_ids}
 
 
+def step_problems(db: Session, steps: list[dict[str, Any]]) -> list[str]:
+    """►► **Was an den Schritten die Datenbank prüfen muss** – je Fehler ein Satz: der Partner
+    einer Zahlung, die Zeilen eines Verbrauchs, Unterlagen und Hilfsmittel. EINE Stelle für
+    Artikel-Vorlage und Auftrag, im Entwurf und bei der Freigabe. ◄◄"""
+    from .voucher_input import step_party_problems
+    from .consumption import line_problems
+    from . import workstep
+    return (step_party_problems(db, steps) + line_problems(db, steps)
+            + workstep.problems(db, steps))
+
+
 def create_steps(db: Session, article: Article, raw: list[dict[str, Any]]) -> list[ArticleProcessStep]:
     """Den Erzeugungsprozess eines Artikels anlegen — **in einem Zug mit dem Artikel**;
     danach ist er eingefroren (§6.5).
@@ -55,9 +66,7 @@ def create_steps(db: Session, article: Article, raw: list[dict[str, Any]]) -> li
     if not raw:
         raise Invalid("Ohne Prozessschrittmodul kann dieser Artikel nichts erzeugen. "
                     "Mindestens eines ist Pflicht.")
-    from .voucher_input import step_party_problems
-    from .consumption import line_problems
-    wrong = step_party_problems(db, list(raw)) + line_problems(db, list(raw))
+    wrong = step_problems(db, list(raw))
     if wrong:
         raise Invalid(wrong[0])
     out: list[ArticleProcessStep] = []
@@ -75,6 +84,10 @@ def create_steps(db: Session, article: Article, raw: list[dict[str, Any]]) -> li
     # **Dieselbe Kettenregel wie beim Auftrag** (``domain/chain``) – jetzt, weil die Vorlage
     # danach eingefroren ist.
     chain.assert_closes([{"module_type": s.module_type} for s in out])
+    # **Die Unterlagen hängen am Artikel** (``services/workstep``) – dafür braucht es die ids.
+    from . import workstep
+    db.flush()
+    workstep.link(db, article.object_id, out)
     return out
 
 

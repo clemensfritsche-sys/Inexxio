@@ -248,7 +248,16 @@ export interface ModuleDraft {
    * `name` nur für die Anzeige.
    */
   prices: PricePreset[];
+  /** **Anleitung** – Schritt für Schritt, je Punkt ein kurzer Satz (nur wo `MODULE_GUIDES`). */
+  guide: string[];
+  /** **Unterlagen** – Dokumente (Nummer, Name zur Anzeige), nur wo `MODULE_EQUIPS`. */
+  documents: RefDraft[];
+  /** **Hilfsmittel** – Artikel (Nummer, Name zur Anzeige), nur wo `MODULE_EQUIPS`. */
+  aids: RefDraft[];
 }
+
+/** Ein Verweis im Editor: die Nummer, dazu der Name nur für die Anzeige. */
+export interface RefDraft { object_id: number; name: string }
 
 /** Ein vorgegebener Preis im Editor: Artikel (Nummer, Name zur Anzeige) und Einzelpreis. */
 export interface PricePreset { article: number | null; name: string; price: string }
@@ -400,7 +409,33 @@ export function moduleFromConfig(id: number, moduleType: string,
                                  config: Record<string, unknown> | null | undefined): ModuleDraft {
   return { ...blankModule(id, moduleType),
            ...(lookup(MODULE_FORM, moduleType)?.draft(config ?? {}) ?? {}),
-           competence: typeof config?.competence === 'string' ? config.competence : '' };
+           competence: typeof config?.competence === 'string' ? config.competence : '',
+           ...frameDraft(config) };
+}
+
+/** Der Rahmen eines Schritts zurück in die Eingabeform – Anleitung, Unterlagen, Hilfsmittel
+ *  (`Module.clean_step`). Namen kennt die Konfiguration nicht: bis zur Suche die Nummer. */
+function frameDraft(config: Record<string, unknown> | null | undefined):
+    Pick<ModuleDraft, 'guide' | 'documents' | 'aids'> {
+  const refs = (v: unknown): RefDraft[] => (Array.isArray(v) ? v : [])
+    .filter((n): n is number => typeof n === 'number')
+    .map((n) => ({ object_id: n, name: '' }));
+  return {
+    guide: (Array.isArray(config?.guide) ? config.guide : [])
+      .filter((p): p is string => typeof p === 'string'),
+    documents: refs(config?.documents),
+    aids: refs(config?.aids),
+  };
+}
+
+/** Der Rahmen eines Schritts als Nutzlast – leere Punkte fallen weg, leere Listen auch. */
+function framePayload(m: ModuleDraft) {
+  const guide = m.guide.map((p) => p.trim()).filter(Boolean);
+  return {
+    ...(guide.length ? { guide } : {}),
+    ...(m.documents.length ? { documents: m.documents.map((d) => d.object_id) } : {}),
+    ...(m.aids.length ? { aids: m.aids.map((a) => a.object_id) } : {}),
+  };
 }
 
 /** Ein frischer Entwurf dieses Modultyps – mit den Vorgaben, die das Backend kennt. */
@@ -410,6 +445,7 @@ export function blankModule(id: number, moduleType: string): ModuleDraft {
     lines: [], target: '',
     // Die Vorgabe ist die Einnahme; der Server verlangt die Richtung (`Beleg.clean_config`).
     direction: 'in', parties: [], instruction: '', presets: blankPresets(), prices: [],
+    guide: [], documents: [], aids: [],
   };
 }
 
@@ -418,5 +454,6 @@ export function blankModule(id: number, moduleType: string): ModuleDraft {
 export function toModulePayload(m: ModuleDraft) {
   return { module_type: m.moduleType as ModuleKey,
            config: { ...(lookup(MODULE_FORM, m.moduleType)?.config(m) ?? {}),
-                     ...(m.competence ? { competence: m.competence as Competence } : {}) } };
+                     ...(m.competence ? { competence: m.competence as Competence } : {}),
+                     ...framePayload(m) } };
 }

@@ -341,9 +341,8 @@ def _checked(db: Session, lines: list[dict[str, Any]], steps: list[dict[str, Any
     chain.assert_closes(effective)
     _assert_no_self_consumption(resolved, effective)
     # **Ein Partner ist eine Person** – geprüft beim Modellieren, nicht erst beim Handeln.
-    from .voucher_input import step_party_problems
-    from .consumption import line_problems
-    wrong = step_party_problems(db, effective) + line_problems(db, effective)
+    from .article_process import step_problems
+    wrong = step_problems(db, effective)
     if wrong:
         raise Invalid(wrong[0])
     _take_picks(db, resolved, lock=lock)
@@ -430,6 +429,9 @@ def _write_definition(db: Session, lines: list[_Line],
     ]
     db.add_all(rows)
     db.flush()
+    # **Die Unterlagen hängen am Auftrag** (``services/workstep``), je an ihrem Schritt.
+    from . import workstep
+    workstep.link(db, object_id, rows)
     return order, rows
 
 

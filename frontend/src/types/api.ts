@@ -3333,6 +3333,15 @@ export interface components {
             /** Is Default Billing */
             is_default_billing: boolean;
         };
+        /**
+         * AidInstance
+         * @description Eine Instanz eines Hilfsmittels und wo sie liegt (``None``: kein gemeinsamer Ort).
+         */
+        AidInstance: {
+            /** Object Id */
+            object_id: number;
+            place?: components["schemas"]["PlaceRef"] | null;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** R */
@@ -3569,14 +3578,24 @@ export interface components {
         ArticleProcessStepResponse: {
             /** Module Type */
             module_type: string;
-            /** Id */
-            id: number;
-            /** Position */
-            position: number;
             /** Config */
             config?: {
                 [key: string]: unknown;
             } | null;
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Documents */
+            documents?: components["schemas"]["StepDocument"][];
+            /** Aids */
+            aids?: components["schemas"]["StepAid"][];
+            /**
+             * Name
+             * @description **Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der
+             *     erste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).
+             */
+            readonly name: string | null;
             /**
              * Label
              * @description Wie das Modul heisst – aus der Registry, nicht aus einer Spalte.
@@ -3614,6 +3633,16 @@ export interface components {
              *     Beschriftung: den Modul-Katalog lädt nur der Editor.
              */
             readonly verifies: boolean;
+            /**
+             * Guides
+             * @description **Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)
+             */
+            readonly guides: boolean;
+            /**
+             * Equips
+             * @description **Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)
+             */
+            readonly equips: boolean;
         };
         /** ArticleResponse */
         ArticleResponse: {
@@ -5916,6 +5945,16 @@ export interface components {
              * @default false
              */
             terminal: boolean;
+            /**
+             * Guides
+             * @default false
+             */
+            guides: boolean;
+            /**
+             * Equips
+             * @default false
+             */
+            equips: boolean;
         };
         /**
          * NeedSource
@@ -6538,14 +6577,14 @@ export interface components {
         ProcessStepResponse: {
             /** Module Type */
             module_type: string;
-            /** Id */
-            id: number;
-            /** Position */
-            position: number;
             /** Config */
             config?: {
                 [key: string]: unknown;
             } | null;
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
             /** Waiting For */
             waiting_for?: number[];
             /** Work */
@@ -6553,9 +6592,19 @@ export interface components {
             /** Needs */
             needs?: components["schemas"]["StepNeed"][];
             target?: components["schemas"]["PlaceRef"] | null;
+            /** Documents */
+            documents?: components["schemas"]["StepDocument"][];
+            /** Aids */
+            aids?: components["schemas"]["StepAid"][];
             voucher?: components["schemas"]["VoucherEmbed"] | null;
             /** Blocked */
             blocked?: string | null;
+            /**
+             * Name
+             * @description **Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der
+             *     erste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).
+             */
+            readonly name: string | null;
             /**
              * Label
              * @description Wie das Modul heisst – aus der Registry, nicht aus einer Spalte.
@@ -6593,6 +6642,16 @@ export interface components {
              *     Beschriftung: den Modul-Katalog lädt nur der Editor.
              */
             readonly verifies: boolean;
+            /**
+             * Guides
+             * @description **Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)
+             */
+            readonly guides: boolean;
+            /**
+             * Equips
+             * @description **Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)
+             */
+            readonly equips: boolean;
             /**
              * Action
              * @description Wie die Ausführung dieses Moduls heisst – das Verb auf dem Knopf.
@@ -7265,6 +7324,19 @@ export interface components {
             state: string;
         };
         /**
+         * StepAid
+         * @description ►► **Ein Hilfsmittel am Schritt** (``services/workstep.aids``) – ein Artikel mit dem Ort
+         *     seiner Instanzen. Gezeigt, nie verbraucht. ◄◄
+         */
+        StepAid: {
+            /** Article Object Id */
+            article_object_id: number;
+            /** Name */
+            name: string;
+            /** Instances */
+            instances?: components["schemas"]["AidInstance"][];
+        };
+        /**
          * StepConfirm
          * @description «Bestätigen» an einem Modul — **ein Wertesatz je Einzelinstanz**.
          *
@@ -7321,6 +7393,16 @@ export interface components {
              * @description Nur Bewegen: Objektnummer des gescannten Zielorts (Halter) – Pflicht, wenn das Modul kein Ziel vorgibt.
              */
             place?: number | null;
+        };
+        /**
+         * StepDocument
+         * @description Eine Unterlage am Schritt: Nummer und Name (ein abgeschlossenes heisst «vertraulich»).
+         */
+        StepDocument: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
         };
         /**
          * StepNeed

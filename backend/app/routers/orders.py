@@ -149,7 +149,8 @@ def module_catalog(_: UserProfile = Depends(require_employee)):
     """
     return ModuleCatalog(
         modules=[
-            ModuleTypeInfo(key=m.key, label=m.label, tone=m.tone, terminal=m.terminal)
+            ModuleTypeInfo(key=m.key, label=m.label, tone=m.tone, terminal=m.terminal,
+                           guides=m.guides, equips=m.equips)
             for m in modules.MODULES.values()
         ],
         # Keine Steuersätze im Modul-Katalog: der Satz hängt an der Sache

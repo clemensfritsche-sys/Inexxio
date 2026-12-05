@@ -17,7 +17,7 @@ from ..models.order_line import ORIGINS
 from .voucher import VoucherEmbed
 from .instance import StockState
 from .place import PlaceRef
-from .process import ModuleFacts, ModuleInput
+from .process import ModuleFacts, ModuleInput, StepAid, StepDocument
 
 
 class UnitPick(BaseModel):
@@ -163,6 +163,10 @@ class ProcessStepResponse(ModuleFacts):
     #: **Wohin dieses Modul bringt** – aufgelöst auf den Namen (``services/places``). ``None``
     #: heisst beim Bewegen «wird beim Ausführen gewählt», nicht «vergessen».
     target: Optional[PlaceRef] = None
+    #: **Die Hilfsmittel** (``services/workstep.aids``) – Artikel mit dem Ort ihrer Instanzen.
+    #: **Die Unterlagen** mit Namen (``services/workstep.documents``).
+    documents: list[StepDocument] = Field(default_factory=list)
+    aids: list[StepAid] = Field(default_factory=list)
     #: ►►► **Der Beleg** (``services/voucher``) – nur beim Modul «Zahlung», sonst ``None``.
     voucher: Optional[VoucherEmbed] = None
     #: ►►► **Warum lässt sich dieses Modul JETZT nicht abschliessen?** ◄◄◄ ``None`` = nichts

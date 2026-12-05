@@ -7,7 +7,7 @@ import {
   type FlowAnchor, type FlowMetrics,
 } from './process-flow';
 import { Axis, FlowColumn, PROCESS_MAXW, Stroke, type ColumnProps } from './flow-column';
-import { EMPTY_GRAPH, axisEdges, columnRows, hasJourney, journeyKeys, rowOfNode, type ColumnRow, type DiagramStep, type JourneyOrigin } from '../../lib/process-graph';
+import { EMPTY_GRAPH, axisEdges, frameOf, columnRows, hasJourney, journeyKeys, rowOfNode, type ColumnRow, type DiagramStep, type JourneyOrigin } from '../../lib/process-graph';
 import { useErpNav } from './obj-id';
 import { formatObjectId } from '@/lib/utils';
 import { FREIGEGEBEN, statusCfg } from '@/lib/process-status';
@@ -490,7 +490,7 @@ interface Hit {
 /** Die Module eines Auftrags, wie das Bild sie braucht — **eine Übersetzung** für Mitte und Nachbarn. */
 export function toDiagramSteps(steps: ProcessStepResponse[] | null | undefined): DiagramStep[] {
   return (steps ?? []).map((s) => ({
-    id: s.id, moduleType: s.module_type, label: s.label,
+    id: s.id, moduleType: s.module_type, label: s.label, ...frameOf(s),
     // Eigenschaften des Modultyps reisen mit dem Schritt (Registry) – nie `moduleType === …`.
     tone: s.tone, terminal: s.terminal,
     verifies: s.verifies,
