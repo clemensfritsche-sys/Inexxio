@@ -8572,7 +8572,7 @@
             ],
             "pattern": "^\\d+(\\.\\d+)?x\\d+(\\.\\d+)?x\\d+(\\.\\d+)?$",
             "title": "Size",
-            "description": "Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Pflicht zur Freigabe.",
+            "description": "Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.",
             "examples": [
               "3x40x600"
             ]
@@ -8590,7 +8590,7 @@
               }
             ],
             "title": "Weight Kg",
-            "description": "Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Pflicht zur Freigabe.",
+            "description": "Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.",
             "examples": [
               "2.5"
             ]
@@ -8713,7 +8713,7 @@
               }
             ],
             "title": "Hs Code",
-            "description": "Zolltarifnummer (HS), 6 bis 8 Ziffern."
+            "description": "Zolltarifnummer (HS), 6 bis 8 Ziffern. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht."
           },
           "origin_country": {
             "anyOf": [
@@ -8725,7 +8725,7 @@
               }
             ],
             "title": "Origin Country",
-            "description": "Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland."
+            "description": "Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht."
           },
           "steps": {
             "items": {
@@ -21145,6 +21145,18 @@
             ],
             "title": "Booked On",
             "description": "pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute)."
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail",
+            "description": "Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus."
           },
           "entry": {
             "anyOf": [

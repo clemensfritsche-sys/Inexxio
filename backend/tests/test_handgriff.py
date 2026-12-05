@@ -190,3 +190,12 @@ def test_a_waiting_draft_gets_the_number_once_the_one_before_is_taken():
     body = {"first_name": "Marc", "company_object_id": {"$handgriff": 7}}
     assert handgriff.fill_known(body, {}) == body
     assert handgriff.fill_known(body, {7: 100000045})["company_object_id"] == 100000045
+
+
+def test_the_voucher_is_a_handlung():
+    """B29: die Route der Zahlung ist offen für jede angemeldete Person (die Partei handelt dort
+    auch) – für das Personal ist sie trotzdem eine Handlung (Bug-Form: fehlt im Katalog)."""
+    from app.services import handgriff
+    paths = {(o.method, o.path) for o in handgriff.operations()}
+    assert ("POST", "/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher") in paths
+    assert not any(p.startswith("/api/v1/public/") for _m, p in paths)

@@ -21,8 +21,15 @@ from ..domain.errors import Invalid, Rejected
 #: Pflichtfelder der Spezifikation (Feldname → Beschriftung) – geprüft hier, nicht im Formular.
 _REQUIRED = (
     ("name", "Artikelname"),
+)
+#: ►►► **Was nur eine Ware braucht** – Masse und Gewicht (Versand, Etikett) und Zolltarif und
+#: Ursprung (jeder Beleg ins Ausland, B51). Eine Dienstleistung (Fracht, Paketsteuer, Montage) hat
+#: nichts davon – Platzhalter dort stünden später falsch in Listen und Gewichten (B46). ◄◄◄
+_REQUIRED_GOODS = (
     ("size", "Abmessungen"),
     ("weight_kg", "Gewicht"),
+    ("hs_code", "Zolltarifnummer (HS)"),
+    ("origin_country", "Ursprungsland"),
 )
 
 #: Wie weit einer Ersetzungskette gefolgt wird – ein Netz gegen Kreise.
@@ -52,12 +59,14 @@ def may_create(article: Article) -> Optional[str]:
 def missing_for_release(draft: dict[str, Any]) -> list[str]:
     """Was fehlt diesem Artikel-Entwurf noch zur Freigabe? Leere Liste = freigebbar.
 
-    1. alle Pflichtfelder der Spezifikation,
+    1. alle Pflichtfelder der Spezifikation – bei Ware dazu Masse, Gewicht, Zolltarif und
+       Ursprung, bei einer Dienstleistung nicht,
     2. mindestens ein Prozessschrittmodul im Erzeugungsprozess.
     """
     # Geprüft auf «nicht gesetzt», nicht auf «unwahr» – ein Gewicht von 0 ist ein Wert.
+    wanted = _REQUIRED + (() if draft.get("is_service") else _REQUIRED_GOODS)
     missing = [
-        label for key, label in _REQUIRED
+        label for key, label in wanted
         if draft.get(key) is None or str(draft.get(key)).strip() == ""
     ]
     if not list(draft.get("steps") or []):

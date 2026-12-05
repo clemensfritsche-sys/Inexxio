@@ -118,8 +118,13 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         # lesende Route für JEDE angemeldete Person (der Auftrag: ein Partner sieht sein Modul)
         # zeigt dem Personal erst recht alles – sie zählt mit (Testlauf 29.11.2026, B26: Claude
         # fand den Auftrag, konnte ihn aber nicht öffnen).
+        # Schreiben ebenso (B29): eine ERP-Route, die jede angemeldete Person ruft (die Handlung am
+        # Beleg – auch die Gegenpartei handelt dort, `can` ist das Tor), kann das Personal erst
+        # recht; ausgeführt wird sie ohnehin mit den Rechten der Person. Die Selbstbedienung
+        # (`/auth/…`) bleibt aussen vor – sie ist die eigene Sache der Person.
+        open_to_all = get_current_user in calls and require_admin not in calls
         staff = require_employee in calls or (
-            reading and get_current_user in calls and require_admin not in calls)
+            open_to_all and (reading or c.path.startswith("/api/v1/erp/")))
         if not staff and (reading or require_admin not in calls):
             continue
         method = sorted(methods)[0]
@@ -559,8 +564,11 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
     # Worauf er wartet, muss die Person sehen dürfen – sonst gäbe es keine Kette, nur ein Leck.
     mine = [d for d in load(db, [int(x) for x in depends or []]) if may(d, person)]
     deps = [d.id for d in mine]
-    before = [d for d in mine if d.is_open]
-    known = {d.id: int(d.done.get("result")) for d in mine if d.done and d.done.get("result")}
+    # **Die ganze Kette läuft im Probelauf mit** (B43): wartet ein Vorschlag davor selbst auf
+    # einen, läuft auch der mit – zuerst der tiefste.
+    chain = _chain(db, person, mine)
+    before = [d for d in chain if d.is_open]
+    known = {d.id: int(d.done.get("result")) for d in chain if d.done and d.done.get("result")}
     steps = [Step(d.payload["method"], d.payload["path"], d.payload.get("body"), d.id)
              for d in before] + [Step(method, path, body)]
     out = Outcome(200) if op.hand else call(person.id, steps, probe=True, results=known)
@@ -581,6 +589,25 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
         payload["mcp"] = mcp
     hid = log.event(db, "handgriff", target, payload, kind="ai", actor=person.object_id)
     return hid, out
+
+
+def _chain(db: Session, person: UserProfile, first: list[Handgriff],
+           depth: int = 8) -> list[Handgriff]:
+    """Die Vorschläge, auf die ``first`` wartet, **mit allem, worauf diese warten** – in der
+    Reihenfolge, in der sie laufen müssen (das Tiefste zuerst), jeder einmal."""
+    out: list[Handgriff] = []
+    seen: set[int] = set()
+
+    def visit(items: list[Handgriff], level: int) -> None:
+        for d in items:
+            if d.id in seen or level > depth:
+                continue
+            seen.add(d.id)
+            below = [x for x in load(db, d.depends) if may(x, person)] if d.is_open else []
+            visit(below, level + 1)
+            out.append(d)
+    visit(first, 0)
+    return out
 
 
 def incomplete(out: Outcome) -> bool:

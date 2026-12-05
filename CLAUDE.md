@@ -177,6 +177,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   an uns» (ohne Zahlungsmodul: uns). Gelesen wird es nur am Ziel (`process._finish`): an die
   Partei → **Verkauft**, sonst **Freigegeben**. Ein Storno wirkt damit von selbst; zurück in
   den Bestand kommt Verkauftes nur über eine Retoure «an uns».
+- **Pflicht zur Freigabe eines Artikels** (`articles.missing_for_release`): der Name; bei **Ware**
+  dazu Abmessungen, Gewicht, Zolltarifnummer (HS) und Ursprungsland – eine Dienstleistung braucht
+  nichts davon.
 - **Artikel-Lebenszyklus**: keine Versionierung – Änderung = neuer Artikel, der den alten
   **ersetzt** (`replaces_object_id` bei der Anlage → `replaced_by_id`). «Inaktiv» ist eine
   **Projektion** von `replaced_by_id`, kein Schalter. Nur ein freigegebener Artikel erzeugt
@@ -253,7 +256,10 @@ liest, ist beschrieben, und umgekehrt.
   **Eigentum** «geht an die Partei · geht an uns» ist eine
   **Pflichtwahl ohne Vorbelegung** (`ownership_problem`: ohne Wahl kein Anbieten, keine
   Zusage), eingefroren mit der Zusage; am Ziel macht sie aus dem Stück Verkauft oder
-  Freigegeben. **Der Beleg IST die Rechnung – eine je Modul**; ein
+  Freigegeben. **Unsere MWST-Nummer verlangt nur ein Papier, das wir stellen**
+  (Einnahme; bei einer Ausgabe stellt die Partei aus, `voucher_rules.gaps`). **Entfällt**: im
+  Entwurf, nichts ging hinaus und der Auftrag hat kein Stück mehr (`voucher.lapsed`) – kein Knopf,
+  keine Aufgabe, nichts zu stornieren. **Der Beleg IST die Rechnung – eine je Modul**; ein
   **Wort für den Storno** («Stornieren»), nach der Rechnung entsteht die Gutschrift über die
   ganze Rechnung von selbst; «Rechnung zurücknehmen» gibt es nicht. Passen die Stücke nicht
   mehr (`units_problem`), bleibt nur «Stornieren». Geld-Zeilen: Zahlung · Ausbuchung (mit
@@ -273,7 +279,9 @@ liest, ist beschrieben, und umgekehrt.
   AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
   hinausgibt (`voucher.PAPER_VERBS`), zeigt die Karte vorher (`voucher_docs.preview`,
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
-  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst. Es geht
+  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst;
+  beim Freigeben wählt er «Mail an Partei senden» (Standard) oder «Nur ablegen» (`mail: false`,
+  das Papier entsteht, keine Mail – `voucher_docs.quietly`). Es geht
   mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
   Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
@@ -469,8 +477,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 - **Ein Vorschlag ist die echte Route** (`services/handgriff.py`): Methode, Pfad, Werte; übernommen
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
-  (`handgriff.operations`: schreibt, verlangt Personal, nimmt JSON; mit Datei → nur von Hand; nichts
-  aus `routers/assistant`) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
+  (`handgriff.operations`: schreibt, verlangt Personal – auch eine ERP-Route, die jede angemeldete
+  Person nimmt, wie die Zahlung –, nimmt JSON; mit Datei → nur von Hand; nichts aus
+  `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
@@ -769,7 +778,9 @@ Oberfläche und Dienst garantiert dasselbe.
 - Max. Funktionslänge 80 Zeilen · TypeScript strict, kein `any` · ESLint `no-unused-vars`.
 - **Autosave** überall (`lib/use-autosave.ts`, debounced 3 s, Enter sofort, Rückmeldung im
   Karten-Kopf). Kein Speichern-Knopf – Ausnahme: das Anlegen eines Prozessschritts.
-- **Datum** nur über `lib/when.ts` (`when` = Auskunft, `day` = Tag auf dem Papier).
+- **Datum** nur über `lib/when.ts` (`when` = Auskunft, `day` = Tag auf dem Papier); eingegeben
+  wird es mit oder ohne Punkte («3.12.26», «031226», «3.12» = dieses Jahr – `parseDay`), beim
+  Tippen kommen die Punkte von selbst (`typeDay`).
 - **Nummernkreis**: universell 9-stellig, 100'000'001–999'999'999, für ALLE Objekte;
   Registry `objects` (hält auch Nummern entfernter Typen). Einzelinstanz-Nummern und
   Rechnungsnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. Rechnung
@@ -1077,7 +1088,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   fremde Firmen als Identität) und **CRM** mit Kommunikation und Gmail; Versandarten Mail ·
   Rundschreiben · Newsletter, Einwilligung als Nachweis.
 - **Dokumente** (`docs/dokumente.md`): eine Ablage für jede Datei; Entwurf mit Scannen
-  (Blatterkennung, mehrere Seiten → PDF) · Datei · Verfassen (KI); Lesen, Stichworte und
+  (Blatterkennung, mehrere Seiten → PDF) · Datei · Verfassen (KI); Lesen (jedes Feld einer Anforderung mit seinem Leser: Datum,
+  Betrag, MWST-Nr. in der Form der Maske, `reading.clean`), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument`.
 - **Der Assistent** (Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im

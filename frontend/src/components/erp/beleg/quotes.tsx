@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CircleSlash, ClipboardList, Send as SendIcon, X } from 'lucide-react';
+import { Check, CircleSlash, ClipboardList, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { NOTHING, happened } from '@/lib/when';
 import { QUOTE_STATE, VOUCHER_STAGE } from '@/lib/vocab';
@@ -12,7 +12,7 @@ import { ACT_H, ActionButton, Amount, Steady } from '@/components/erp/module-ui'
 import type { VoucherParty, VoucherQuoteOut, VoucherSide } from '@/types';
 import { Term } from './terms';
 import {
-  DOC_FIELD, DocRef, Editable, FieldBox, LABEL, Note, Section, Stacked, may,
+  DOC_FIELD, DocRef, Editable, FieldBox, LABEL, Note, Section, Stacked, gapsWord, may, paperIcon,
 } from './shared';
 import type { Filled, Send } from './shared';
 
@@ -238,6 +238,7 @@ function QuoteWork({ q, d, busy, onAction }: {
     reference: f.reference.trim() || null,
   });
   if (!canQuote && !showAgree && !canDecline) return null;
+  const QuoteIcon = paperIcon(d, 'quote');
   return (
     <>
       {canQuote && <QuoteForm d={d} f={f} setF={setF} />}
@@ -251,14 +252,14 @@ function QuoteWork({ q, d, busy, onAction }: {
           </button>
         )}
         {canQuote && (priced ? (
-          <ActionButton icon={SendIcon} label={QUOTE_WORD} tone="primary" height={ACT_H.main}
+          <ActionButton icon={QuoteIcon} label={QUOTE_WORD} tone="primary" height={ACT_H.main}
             square disabled={busy || f.amount.trim() === ''} onClick={sendQuote} />
         ) : (
           <button type="button" className="erp-actbtn erp-actbtn-primary"
             disabled={busy || f.amount.trim() === ''} style={{ height: ACT_H.main, fontSize: 12.5 }}
             {...(f.amount.trim() === '' ? { 'data-tip': 'Erst den Betrag seiner Offerte eintragen' } : {})}
             onClick={sendQuote}>
-            <SendIcon size={14} /> {QUOTE_WORD}
+            <QuoteIcon size={14} /> {QUOTE_WORD}
           </button>
         ))}
         {canDecline && (
@@ -276,7 +277,8 @@ function agreeProblem(d: Filled): string | null {
   if (d.locked) return d.locked;
   if (d.expired) return 'Die Offerte ist abgelaufen – erst erneut anbieten, dann annehmen.';
   if (d.changed) return 'Die gesendete Offerte ist überholt – erst erneut anbieten.';
-  return null;
+  // **Fehlt eine Angabe, steht der Knopf gesperrt mit dem Grund da** – nie still weg (B30).
+  return gapsWord(d, null);
 }
 
 type QuoteDraft = { amount: string; pay: string; lead: string; reference: string };

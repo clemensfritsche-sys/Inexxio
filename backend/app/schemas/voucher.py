@@ -623,6 +623,9 @@ class VoucherUpdate(BaseModel):
     reference: Optional[str] = Field(None, description="Referenz einer Zahlung (Bank, Quittung) – eine Referenz gehört zu genau einer Zahlung; bill: die Rechnungsnummer des Lieferanten.")
     note: Optional[str] = Field(None, description="Vermerk (einer Zahlung, einer angenommenen Abweichung).")
     booked_on: Optional[date] = Field(None, description="pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).")
+    #: ►►► **Mail an die Partei** (B52) – Standard an. Aus: das Papier entsteht und liegt als
+    #: Dokument ab, nur die Mail entfällt (z. B. ein Geschenk, persönlich übergeben).
+    mail: Optional[bool] = Field(None, description="Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.")
     #: Welche **Karten-Zahlung** erstattet wird (``refund_online``).
     entry: Optional[int] = Field(None, description="Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.")
     #: Das **Rechnungsdatum** (``bill``) – vorbelegt mit heute.

@@ -6,10 +6,12 @@ Zusage); was ein Verb an Stammdaten braucht, in ``voucher_rules`` (``NEEDS`` →
 hereinkommt, liest ``voucher_input``.
 """
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
+
 
 from ..core import clock
 from ..core.config import payment_service_ready
@@ -23,7 +25,7 @@ from .voucher import (
     balance_of, changed_since_offer, deviation,
     expired, hold, inbound,
     is_billed, minus, next_reminder, of_step, parties_on,
-    quotes_of, units_problem, where_of,
+    lapsed, quotes_of, units_problem, where_of,
 )
 from .voucher_head import (
     destination, is_export,
@@ -83,12 +85,17 @@ class Verb:
         return False
 
 
-def next_action(row: Voucher) -> str:
+def next_action(db: Session, row: Voucher) -> str:
     """**Welche Handlung steht an dieser Stufe an?** – die, deren Lücken zählen.
 
-    Nur die Lücken, die gerade im Weg stehen – keine Mängelliste über alle Stufen.
+    Nur die Lücken, die gerade im Weg stehen – keine Mängelliste über alle Stufen. Liegt in der
+    Anfrage schon ein Angebot mit Betrag, steht die **Zusage** an: ihre Lücken nennt der gesperrte
+    Knopf (Befund B30 – vorher verschwand er ohne Grund).
     """
-    return "bill" if row.stage != vo.OFFER else "ask"
+    if row.stage != vo.OFFER:
+        return "bill"
+    priced = any(q.amount is not None and q.state != vo.DECLINED for q in quotes_of(db, row))
+    return "agree" if priced else "ask"
 
 
 def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
@@ -104,6 +111,9 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     # ►►► **Passen die Stücke nicht mehr, bleibt nur «Stornieren»** – in jeder Stufe. ◄◄◄
     if order is not None and step is not None and units_problem(db, row, order, step):
         out = [a for a in out if a == "revoke"]
+    # **Ein Beleg, der entfällt, hat nichts zu tun** (B48) – kein Knopf.
+    if order is not None and step is not None and lapsed(db, row, order, step):
+        return []
     money = balance_of(db, row)
     quotes = quotes_of(db, row)
     billed = is_billed(row)
@@ -236,9 +246,13 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     if run is None:
         raise Conflict(f"«{action}» ändert den Beleg nicht – diese Handlung hat ihren "
                     f"eigenen Weg.")
-    run(db, order=order, step=step, row=row, data=payload, actor=actor)
-    db.flush()
-    follow_up(db, order=order, step=step, row=row, actor=actor)
+    # **Ohne Mail** (B52): dasselbe Papier, dasselbe Dokument – nur geht nichts hinaus.
+    from . import voucher_docs
+    quiet = voucher_docs.quietly() if payload.get("mail") is False else nullcontext()
+    with quiet:
+        run(db, order=order, step=step, row=row, data=payload, actor=actor)
+        db.flush()
+        follow_up(db, order=order, step=step, row=row, actor=actor)
     return row
 
 

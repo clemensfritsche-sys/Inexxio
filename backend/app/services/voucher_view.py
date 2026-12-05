@@ -28,7 +28,7 @@ from .voucher import (
     credited, delivery_date, deviation, documents_of, due_days_of, entries_of, expired,
     inbound, is_billed, lead_days_of, minus, named, next_reminder, of_step, overdue,
     ownership_of, party_of, possible_parties, priced_dicts, public_link, quotes_of,
-    reached, reading, remindable, reminders, standing, units_problem, valid_days_of, valid_until, Paper,
+    lapsed, reached, reading, remindable, reminders, standing, units_problem, valid_days_of, valid_until, Paper,
 )
 from .voucher_head import (
     billing_of, document_head, embed_lines, has_goods, incoterm_place_of, is_done,
@@ -73,6 +73,9 @@ def situation(db: Session, row: Voucher, *, order: Order,
     if problem:
         return _state("locked", "Die Stücke passen nicht mehr", "danger", problem,
                       primary="revoke", ours=True)
+    if lapsed(db, row, order, step):
+        return _state("lapsed", "Entfällt", "neutral",
+                      "Der Auftrag hat keine Stücke mehr – es ging nichts hinaus")
     if row.stage == vo.OFFER:
         return _offer_state(db, row, flow)
     if row.stage == vo.AGREED:
@@ -398,7 +401,7 @@ def _embed_bar(v: _View) -> dict[str, Any]:
         # **Was ein Papier hinausgibt, zeigt die Karte vorher** (Vorschau → Freigeben).
         "paper_verbs": list(PAPER_VERBS) if (v.internal and flow.collects) else [],
         "paper_due": (papers_due(db, row) or [None])[0] if v.internal else None,
-        "gaps": gaps(db, row, action=next_action(row)) if v.internal else [],
+        "gaps": gaps(db, row, action=next_action(db, row)) if v.internal else [],
     }
 
 

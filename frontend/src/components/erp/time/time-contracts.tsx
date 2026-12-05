@@ -75,7 +75,7 @@ function NewContract({ view, onSave, onCancel }: {
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={ROW_FORM}>
         <TimeField id="nc-from" name="valid_from" label="Gültig ab" value={from} onChange={setFrom} bad={!iso}
-          placeholder="TT.MM.JJJJ" width={140}
+          placeholder="TT.MM.JJJJ" width={140} day
           info="Stichtag, auch in der Zukunft («Geplant»). Gesellschaft: die der Person." />
         <TimeField id="nc-hours" name="weekly_minutes" label="Wochenstunden" value={hours} onChange={setHours}
           bad={minutes == null} placeholder="h" width={110} info="0 h = Austritt" />
@@ -137,7 +137,7 @@ function NewBooking({ view, onSave }: {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={ROW_FORM}>
-        <TimeField id="nb-day" name="day" label="Datum" value={d} onChange={setD} bad={!iso} placeholder="TT.MM.JJJJ" width={140} />
+        <TimeField id="nb-day" name="day" label="Datum" value={d} onChange={setD} bad={!iso} placeholder="TT.MM.JJJJ" width={140} day />
         <TimeField id="nb-hours" name="minutes" label="Stunden ±" value={h} onChange={setH} bad={hours == null}
           placeholder="±H:MM" width={110} info="Positiv = Gutschrift, negativ = Abzug (z. B. −10:00 ausbezahlt)." />
         <TimeField id="nb-vac" name="vacation_minutes" label="Ferien ±" value={f} onChange={setF} bad={vac == null} placeholder="±H:MM"

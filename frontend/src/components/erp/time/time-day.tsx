@@ -118,7 +118,7 @@ function EndEdit({ a, person, onSave, onClose }: {
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={ROW_FORM}>
         <TimeField id={`end-${a.id}`} name="until" label="Neues Ende" value={text}
-          onChange={(v) => { setText(v); setErr(null); }} bad={!until} placeholder="TT.MM.JJJJ" width={140}
+          onChange={(v) => { setText(v); setErr(null); }} bad={!until} placeholder="TT.MM.JJJJ" width={140} day
           info={a.end_note ?? 'Kürzer oder länger – der Beginn bleibt.'} onEnter={ready ? save : undefined} />
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!ready} onClick={save}>
           <Check size={15} />Übernehmen</button>
@@ -224,7 +224,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
                 bad={parseHm(cap.dur) == null} placeholder="H:MM" width={110} />
             )}
             <TimeField id="cap-until" name="until" label="Bis" value={cap.until} onChange={(v) => set({ until: v })}
-              info={view.vocab.texts.until} bad={!parseDay(cap.until)} placeholder="TT.MM.JJJJ" width={140} />
+              info={view.vocab.texts.until} bad={!parseDay(cap.until)} placeholder="TT.MM.JJJJ" width={140} day />
           </div>
           {problem && <ErrorText msg={problem} />}
           {preview && !preview.problem && (

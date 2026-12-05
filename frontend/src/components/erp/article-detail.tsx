@@ -70,11 +70,6 @@ const OPTIONAL_FIELDS: { key: OptKey; label: string; numeric?: boolean; boolean?
   { key: 'min_order_qty', label: 'Mindestbestellmenge', numeric: true, placeholder: 'z. B. 50' },
   { key: 'safety_stock', label: 'Sicherheitsbestand', numeric: true, placeholder: 'darunter wird automatisch nachbestellt – z. B. 20' },
   { key: 'is_hazmat', label: 'Gefahrgut', boolean: true, placeholder: '' },
-  // ►►► **Zoll-Angaben** – sie stehen auf JEDEM Beleg, nicht nur im Export. ◄◄◄
-  // Die ersten sechs Stellen der Zolltarifnummer sind weltweit gleich (HS), der Rest national.
-  // Das Ursprungsland ist weder aus der Nummer noch aus dem Versandland ableitbar.
-  { key: 'hs_code', label: 'Zolltarifnummer (HS)', placeholder: '6 bis 8 Stellen – die ersten 6 gelten weltweit, z. B. 848210' },
-  { key: 'origin_country', label: 'Ursprungsland', placeholder: 'Wo die Ware hergestellt wurde – z. B. CH' },
 ];
 
 const BLANK: Form = { name: '', unit: 'Stk', serialization: 'unit', size: '', weight_kg: '', content: '', kind: 'goods',
@@ -298,10 +293,20 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                     placeholder={form.unit === 'Stk' ? 'leer = gewöhnliches Teil · z. B. 1000 für eine Schachtel'
                       : 'z. B. 50000 für eine Rolle à 50 m'}
                     error={form.content ? errs.content : null} />
-                  <div style={GRID2}>
-                    <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
-                    <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null} />
-                  </div>
+                  {/* **Nur eine Ware** hat Masse, Gewicht, Zolltarif und Ursprung (B46, B51) –
+                      Pflicht zur Freigabe; eine Dienstleistung hat nichts davon. */}
+                  {form.kind !== 'service' && (
+                    <>
+                      <div style={GRID2}>
+                        <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
+                        <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null} />
+                      </div>
+                      <div style={GRID2}>
+                        <Field name="hs_code" label="Zolltarifnummer (HS)" required value={form.hs_code} onChange={(v) => set('hs_code', v)} placeholder="6 bis 8 Stellen, z. B. 848210" />
+                        <Field name="origin_country" label="Ursprungsland" required value={form.origin_country} onChange={(v) => set('origin_country', v)} placeholder="Wo die Ware hergestellt wurde – z. B. CH" />
+                      </div>
+                    </>
+                  )}
                   {/* Bei Bedarf hinzugefügte optionale Felder + abgeleitete Auto-Werte (nur wenn vorhanden). */}
                   {added.length > 0 && (
                     <div style={SPEC.grid}>
@@ -547,6 +552,8 @@ function SpecRead({ record, form }: { record: Article; form: Form }) {
           {has('min_order_qty') && <ReadField icon={Package} label="Mindestbestellmenge" value={form.min_order_qty} mono />}
           {has('safety_stock') && <ReadField icon={Shield} label="Sicherheitsbestand" value={form.safety_stock} mono />}
           {has('cad_url') && <ReadField icon={Link2} label="CAD-Link" link={form.cad_url} full />}
+          {has('hs_code') && <ReadField icon={Tag} label="Zolltarifnummer (HS)" value={form.hs_code} mono />}
+          {has('origin_country') && <ReadField icon={Tag} label="Ursprungsland" value={form.origin_country} />}
         </div>
       </div>
       {hasPhysical && (

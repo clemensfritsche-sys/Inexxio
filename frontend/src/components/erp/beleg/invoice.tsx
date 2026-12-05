@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, RotateCcw, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { TONE } from '@/lib/status-tone';
-import { NOTHING, day, when } from '@/lib/when';
+import { NOTHING, day, typeDay, when } from '@/lib/when';
 import { VOUCHER_STAGE } from '@/lib/vocab';
 import { PayOnline } from '@/components/erp/pay-online';
 import { DocLink, DocumentField, readValue } from '@/components/erp/document-field';
@@ -398,6 +398,13 @@ function EntryForm({ d, form, setForm, orderObjectId, stepId }: {
             aria-label="Betrag" style={{ width: 130, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
             onChange={(v) => set({ amount: numericOnly(v, { decimals: d.currency_decimals }) })} />
         </FormField>
+        {form.kind === 'pay' && (
+          <FormField label="Datum">
+            <Input name="booked_on" className={inputCls} value={form.f.booked_on ?? ''} placeholder="TT.MM.JJJJ"
+              aria-label="Datum der Zahlung" inputMode="numeric" style={{ width: 120 }}
+              onChange={(v) => set({ booked_on: typeDay(form.f.booked_on ?? '', v) })} />
+          </FormField>
+        )}
         {form.kind === 'refund' && (
           <Segmented value={form.f.method} onChange={(method) => set({ method })}
             options={[{ value: CASH, label: 'Bar' }, { value: TRANSFER, label: 'Überweisung' }]} />
@@ -463,7 +470,8 @@ function BillPaper({ d, form, set, orderObjectId, stepId }: {
       <div className="flex flex-wrap items-end" style={{ gap: FIELD_GAP, minWidth: 0 }}>
         <FormField label="Rechnungsdatum" required grow>
           <Input name="billed_on" className={inputCls} value={form.f.billed_on ?? ''} placeholder="TT.MM.JJJJ"
-            aria-label="Rechnungsdatum" onChange={(billed_on) => set({ billed_on })} />
+            aria-label="Rechnungsdatum" inputMode="numeric"
+            onChange={(v) => set({ billed_on: typeDay(form.f.billed_on ?? '', v) })} />
         </FormField>
         <FormField label="MWST-Nr. auf der Rechnung" required={taxed(form, d)} grow>
           <Input name="party_uid" className={inputCls} value={form.f.party_uid ?? ''} placeholder="CHE-123.456.789 MWST"

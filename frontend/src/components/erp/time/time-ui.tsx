@@ -19,7 +19,7 @@ import { StatusBadge } from '@/components/erp/fields';
 import { inputClass } from '@/components/erp/controls';
 import { Input } from '@/components/form/field';
 import { TONE } from '@/lib/status-tone';
-import { NOTHING } from '@/lib/when';
+import { NOTHING, typeDay } from '@/lib/when';
 import { lookup, type TimeIconName } from '@/lib/vocab';
 
 /** Lucide-Name (Backend) → Symbol. */
@@ -123,13 +123,15 @@ export const ROW_FORM: CSSProperties = {
 };
 
 /** Ein kleines beschriftetes Feld – Beschriftung mit ⓘ, Warnfarbe, solange es nicht stimmt. */
-export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock }: {
+export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock, day }: {
   /** API-Schlüssel des Feldes (`useField`). */
   name: string;
   id: string; label: string; value: string; onChange: (v: string) => void; info?: string;
   bad?: boolean; placeholder?: string; width?: number; onEnter?: () => void;
   /** Eine Uhrzeit: der Doppelpunkt kommt beim Tippen von selbst (`typeClock`). */
   clock?: boolean;
+  /** Ein Datum: die Punkte kommen beim Tippen von selbst (`lib/when.typeDay`). */
+  day?: boolean;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width, maxWidth: '100%' }}>
@@ -139,8 +141,9 @@ export function TimeField({ id, name, label, value, onChange, info, bad, placeho
       </label>
       <Input id={id} name={name} value={value} placeholder={placeholder} autoComplete="off"
         className={`${inputClass(bad ? 'warn' : 'normal')} tabular-nums`}
-        inputMode={clock ? 'numeric' : undefined}
-        onChange={clock ? (v) => onChange(typeClock(value, v)) : onChange} onEnter={onEnter} />
+        inputMode={clock || day ? 'numeric' : undefined}
+        onChange={clock ? (v) => onChange(typeClock(value, v)) : day ? (v) => onChange(typeDay(value, v)) : onChange}
+        onEnter={onEnter} />
     </div>
   );
 }

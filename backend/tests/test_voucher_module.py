@@ -3290,3 +3290,57 @@ def test_the_payment_form_is_ours_and_knows_what_we_know(db, monkeypatch):
         assert gone not in sent[0], f"«{gone}» geht an den Zahlungsdienst (c)."
     shown = voucher_view.embed_data(db, order=order, step=step, viewer=None)
     assert shown["pay_online_word"] == vo.PAY_ONLINE_WORD, "(d)"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# ►► Testlauf 05.12.2026, Etappe 2 – je Regel gegen ihre Bug-Form
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def test_our_uid_is_needed_only_where_we_issue_the_paper(db):
+    """B30: bei einer Ausgabe stellt die Partei das Papier – unsere MWST-Nummer fehlt dort nie;
+    bei einer Einnahme bleibt sie Pflicht (Bug-Form: dieselbe Lücke in beiden Richtungen)."""
+    from app.services import voucher_rules
+    from app.services.voucher_head import issuer_company
+    _o, _s, out_row, _w, _a = _scene(db, direction="out")
+    _o, _s, in_row, _w, _a = _scene(db, direction="in")
+    for row in (out_row, in_row):
+        firm = issuer_company(db, row)
+        firm.vat_number = firm.uid_number = None
+    db.flush()
+
+    def ours(row):
+        return [g for g in voucher_rules.gaps(db, row, action="agree")
+                if g["field_label"] == "UID / MWST-Nummer"]
+    assert not ours(out_row)
+    assert ours(in_row)
+
+
+def test_a_voucher_without_pieces_and_without_offer_lapses(db):
+    """B48: nichts ging hinaus, kein Stück mehr da → «Entfällt», kein Knopf (Bug-Form: «Stornieren»
+    im Entwurf). Mit Stücken ist er nicht entfallen."""
+    from app.models import OrderUnit
+    from app.core.clock import utcnow
+    from app.services import voucher as svc, voucher_actions, voucher_view
+    order, step, row, _w, _a = _scene(db, direction="out")
+    assert not svc.lapsed(db, row, order, step)
+    assert voucher_actions.can(db, row, None)
+    for ou in db.query(OrderUnit).filter(OrderUnit.order_id == order.id).all():
+        ou.released_at = utcnow()
+    db.flush()
+    assert svc.lapsed(db, row, order, step)
+    assert voucher_actions.can(db, row, None) == []
+    assert voucher_view.situation(db, row, order=order, step=step)["key"] == "lapsed"
+
+
+def test_a_paper_can_be_filed_without_a_mail(db):
+    """B52: «Nur ablegen» gibt das Papier aus, schickt aber keine Mail (Bug-Form: immer Mail)."""
+    from app.models import DocumentLink
+    order, step, row, _w, _a = _scene(db, direction="in")
+    _price(db, order, step, row)
+    from app.services import voucher_actions
+    voucher_actions.apply(db, order=order, step=step, action="terms",
+                          payload={"lead_days": 0, "payment_days": 30})
+    voucher_actions.apply(db, order=order, step=step, action="ask", payload={"mail": False})
+    db.flush()
+    links = db.query(DocumentLink).order_by(DocumentLink.id.desc()).limit(1).all()
+    assert links and links[0].message_id is None

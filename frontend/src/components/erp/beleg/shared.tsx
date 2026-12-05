@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { PenLine, Send as SendIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { MICRO_LABEL } from '@/components/erp/fields';
@@ -44,6 +46,24 @@ export type Send = (body: Action) => Promise<unknown> | void;
  */
 export function may(d: Filled, action: string): boolean {
   return d.can.includes(action);
+}
+
+/**
+ * **Das Symbol sagt, ob etwas hinausgeht** (B28, B35): gibt dieses Verb ein Papier an die Partei
+ * hinaus (`paper_verbs` vom Server), fliegt der Papierflieger; sonst wird nur erfasst – der Stift.
+ * Die eine Stelle für jeden Knopf am Beleg, der nach «senden» aussehen könnte.
+ */
+export function paperIcon(d: Filled, verb: string): LucideIcon {
+  return (d.paper_verbs ?? []).includes(verb) ? SendIcon : PenLine;
+}
+
+/** **Was fehlt, damit der Knopf kann** – die erste Lücke vom Server (`gaps`), als Satz; ohne
+ *  Lücke `fallback`. Der eine Wortlaut für jeden gesperrten Beleg-Knopf. */
+export function gapsWord<F extends string | null = string>(
+  d: Filled, fallback: F = 'Geht in dieser Lage nicht.' as F,
+): string | F {
+  const g = (d.gaps ?? [])[0];
+  return g ? `Dafür fehlt ${g.field_label} bei «${g.record_label}».` : fallback;
 }
 
 /**

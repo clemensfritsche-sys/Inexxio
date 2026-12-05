@@ -3416,13 +3416,13 @@ export interface components {
             serialization?: string | null;
             /**
              * Size
-             * @description Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Pflicht zur Freigabe.
+             * @description Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              * @example 3x40x600
              */
             size?: string | null;
             /**
              * Weight Kg
-             * @description Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Pflicht zur Freigabe.
+             * @description Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              * @example 2.5
              */
             weight_kg?: number | string | null;
@@ -3469,12 +3469,12 @@ export interface components {
             is_service?: boolean | null;
             /**
              * Hs Code
-             * @description Zolltarifnummer (HS), 6 bis 8 Ziffern.
+             * @description Zolltarifnummer (HS), 6 bis 8 Ziffern. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              */
             hs_code?: string | null;
             /**
              * Origin Country
-             * @description Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland.
+             * @description Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              */
             origin_country?: string | null;
             /**
@@ -9179,6 +9179,11 @@ export interface components {
              * @description pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).
              */
             booked_on?: string | null;
+            /**
+             * Mail
+             * @description Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
+             */
+            mail?: boolean | null;
             /**
              * Entry
              * @description Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.

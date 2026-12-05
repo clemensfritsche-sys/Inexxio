@@ -438,6 +438,21 @@ def frozen_lines(row: Voucher) -> bool:
     return row.stage != vo.OFFER or row.unit_ids is not None
 
 
+def lapsed(db: Session, row: Voucher, order: Order, step: ProcessStep) -> bool:
+    """►►► **Entfällt dieser Beleg?** (Befund B48) ◄◄◄ – im Entwurf, **nichts ging hinaus** (kein
+    Angebot), und der Auftrag hat **kein offenes Stück mehr**, das dieses Modul je erreichen
+    könnte (abgebrochen: alle per Abweichung weg), und keines hat es passiert. Dann gibt es nichts
+    zu stornieren und nichts zu tun – keine Aufgabe, kein Knopf. Eine Ableitung, keine Stufe."""
+    if row.stage != vo.OFFER or quotes_of(db, row):
+        return False
+    if db.query(OrderUnit.id).filter(OrderUnit.order_id == order.id,
+                                     OrderUnit.released_at.is_(None)).first():
+        return False
+    return db.query(ProcessEvent.id).filter(
+        ProcessEvent.order_id == order.id, ProcessEvent.step_id == step.id,
+        ProcessEvent.kind == KIND_STEP).first() is None
+
+
 def units_problem(db: Session, row: Voucher, order: Order,
                   step: ProcessStep) -> Optional[str]:
     """►►► **Passen die Stücke noch zum Beleg?** – der Satz, oder ``None``. ◄◄◄

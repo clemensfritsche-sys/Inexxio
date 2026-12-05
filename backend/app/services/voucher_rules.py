@@ -131,6 +131,10 @@ def gaps(db: Session, row: Voucher, *, action: str,
                 continue
             if field == "uid" and side == "party" and not reverse:
                 continue
+            # **Unsere MWST-Nummer braucht nur ein Papier, das WIR ausstellen** (der Empfänger
+            # zieht damit die Vorsteuer ab) – beim Einkauf stellt der Lieferant aus (B30).
+            if field == "uid" and side == "us" and not flow.collects:
+                continue
             if field == "iban":
                 # **Die IBAN der Gesellschaft, die den Beleg stellt** – nicht die des
                 # Betreibers: überwiesen wird an den Aussteller.

@@ -98,14 +98,12 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
 }
 
 /**
- * **Was die KI abgelesen hat, als Wert eines Formularfelds** – Betrag ohne Tausender-Zeichen
- * und Währung, alles andere wie gedruckt. Leer bleibt leer: vorbelegt wird nur, was da ist.
+ * **Was die KI abgelesen hat, als Wert eines Formularfelds** – der Server bringt jeden Wert schon
+ * in die Form des Feldes (Datum TT.MM.JJJJ, Betrag 1234.50, MWST-Nr., `reading.clean`). Leer
+ * bleibt leer: vorbelegt wird nur, was da ist.
  */
 export function readValue(proposal: DocumentProposal | null, key: string): string {
-  const raw = String((proposal?.values as Record<string, unknown> | undefined)?.[key] ?? '').trim();
-  if (key !== 'amount') return raw;
-  const num = raw.replace(/[^0-9.,-]/g, '').replace(/[’']/g, '');
-  return /,\d{1,2}$/.test(num) ? num.replace(/\./g, '').replace(',', '.') : num.replace(/,/g, '');
+  return String((proposal?.values as Record<string, unknown> | undefined)?.[key] ?? '').trim();
 }
 
 /** **Ein Dokument als Verweis in einer Zeile** – Nummer, Klick öffnet es. */

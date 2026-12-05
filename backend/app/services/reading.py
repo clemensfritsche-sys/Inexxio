@@ -18,13 +18,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Optional
+from datetime import date
+from typing import Callable, Optional
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..models import Document, Order, UserProfile, Voucher, VoucherQuote
-from ..domain import number
+from ..core import clock
+from ..domain import number, uid
 from . import ai, objects, record_labels
 from .requirements import FIELD_KEYS, Requirement, open_for
 
@@ -77,7 +79,7 @@ class Proposal:
     requirement: Optional[str] = None  # Schlüssel der gewählten Anforderung
 
 
-def _prompt(reqs: list[Requirement], arts: list[str]) -> str:
+def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None) -> str:
     lines = ["Lies dieses Dokument vollständig, auch Stempel, Handschrift und einen QR-Zahlteil.",
              "- art: ein kurzes deutsches Wort. Nimm eine dieser vorhandenen Arten, wenn sie passt: "
              + (", ".join(arts) if arts else "(noch keine)") + ".",
@@ -89,30 +91,91 @@ def _prompt(reqs: list[Requirement], arts: list[str]) -> str:
              "Nummern, Chargen).",
              "- facts: die wichtigsten Angaben (höchstens 30) als Bezeichnung und Wert.",
              "- requirement und values: Passt das Dokument zu einer dieser offenen Anforderungen, "
-             "gib ihre Nummer an und lies ihre Felder genau so ab, wie sie gedruckt sind. Sonst null "
-             "und leere values."]
+             "gib ihre Nummer an und lies jedes ihrer Felder ab, wie es dort beschrieben ist (label "
+             "= der Name des Feldes). Sonst null und leere values."]
+    if hint:
+        lines.append("  Der Mensch kam aus dem Modul der Anforderung 1 – das Dokument gehört zu ihr: "
+                     "wähle sie und lies ihre Felder ab.")
     for i, r in enumerate(reqs, 1):
-        lines.append(f"  {i}. {r.sentence} Felder: {', '.join(r.fields)}.")
+        fields = "; ".join(f"«{f}»: {_help(f)}" for f in r.fields)
+        lines.append(f"  {i}. {r.sentence} Felder – {fields}.")
     return "\n".join(lines)
 
 
-def _amount(text: str) -> Optional[Decimal]:
-    return number.lenient(text)
+def _day(text: str) -> Optional[str]:
+    """Ein Datum, wie es gedruckt ist (2026-12-03 · 3.12.2026 · 03.12.26) → «03.12.2026»,
+    die Form, die das Feld der Maske nimmt. Was kein Datum ist, bleibt leer."""
+    t = text.strip()
+    m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
+    found = (m.group(1), m.group(2), m.group(3)) if m else None
+    if found is None:
+        m = re.search(r"(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})(?!\d)", t)
+        if m:
+            year = m.group(3) if len(m.group(3)) == 4 else f"20{m.group(3)}"
+            found = (year, m.group(2), m.group(1))
+    if found is None:
+        return None
+    try:
+        return clock.day(date(int(found[0]), int(found[1]), int(found[2])))
+    except ValueError:
+        return None
+
+
+def _amount(text: str) -> Optional[str]:
+    got = number.lenient(text)
+    return None if got is None else f"{got:.2f}"
+
+
+def _uid(text: str) -> Optional[str]:
+    """Die MWST-Nummer ohne Zusatz und Satzzeichen-Wirrwarr – die Nummer, wie ein Beleg sie
+    schreibt («CHE-123.456.789»); was keine UID ist, bleibt leer (`domain/uid`)."""
+    return None if not text.strip() or uid.problem(text) else uid.display(text)
+
+
+#: ►►► **Je Art eines Feldes EIN Leser und EIN Satz** (B39, B41) – der Satz sagt der KI, was sie
+#: abliest, der Leser bringt es in die Form des Feldes der Maske. Ein Feld ohne Art ist Text,
+#: wie gedruckt.
+_KINDS: dict[str, tuple[str, Callable[[str], Optional[str]]]] = {
+    "day": ("das Datum als JJJJ-MM-TT", _day),
+    "amount": ("der Betrag als Zahl mit Punkt, ohne Währung und Tausender-Zeichen, z. B. 4812.60",
+               _amount),
+    "uid": ("die MWST-Nummer bzw. UID, z. B. CHE-123.456.789", _uid),
+}
+_KIND_OF = {"billed_on": "day", "due_on": "day", "date": "day", "from": "day", "to": "day",
+            "amount": "amount", "party_uid": "uid"}
+
+
+def _help(label: str) -> str:
+    kind = _KIND_OF.get(FIELD_KEYS.get(label, ""))
+    return _KINDS[kind][0] if kind else "wie gedruckt"
+
+
+def clean(read: dict[str, str]) -> dict[str, str]:
+    """►►► **Das Abgelesene in der Form der Maske** – Schlüssel des Feldes, Wert durch seinen
+    Leser. Was der Leser nicht versteht, fehlt (nie still etwas anderes)."""
+    out: dict[str, str] = {}
+    for label, value in read.items():
+        key = FIELD_KEYS.get(label, label)
+        kind = _KIND_OF.get(key)
+        got = _KINDS[kind][1](value) if kind else (value or "").strip() or None
+        if got:
+            out[key] = got
+    return out
 
 
 def check(req: Requirement, values: dict) -> tuple[bool, str]:
-    """►►► **Der Code entscheidet, nicht die KI.** ◄◄◄ Passt das Gelesene zur Anforderung?
-    Der Betrag darf um höchstens 5 % abweichen (Fracht, Rundung); eine Abweichung ist kein
-    Fehler, sie wird beim Buchen mit Grund angenommen."""
+    """►►► **Der Code entscheidet, nicht die KI.** ◄◄◄ Passt das Gelesene (``clean``) zur
+    Anforderung? Der Betrag darf um höchstens 5 % abweichen (Fracht, Rundung); eine
+    Abweichung ist kein Fehler, sie wird beim Buchen mit Grund angenommen."""
     expected = req.expected.get("amount")
     if expected:
-        got = next((_amount(v) for k, v in values.items() if "betrag" in k.lower()), None)
+        got = Decimal(values["amount"]) if values.get("amount") else None
         want = Decimal(expected)
         if got is None:
             return False, "Den Gesamtbetrag finde ich auf dem Dokument nicht."
         if want and abs(got - want) > want * Decimal("0.05"):
             return False, f"Der Betrag weicht ab: vereinbart {want:.2f}, auf dem Dokument {got:.2f}."
-    missing = [f for f in req.fields if not values.get(f)]
+    missing = [f for f in req.fields if not values.get(FIELD_KEYS.get(f, f))]
     if missing:
         return True, f"Passt; nicht gefunden: {', '.join(missing)}."
     return True, "Passt: alle Angaben gefunden."
@@ -152,12 +215,13 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
     reqs = open_for(db, actor)
     if hint:
         reqs = [r for r in reqs if r.key == hint] + [r for r in reqs if r.key != hint]
+    hinted = hint if reqs and reqs[0].key == hint else None
     out = Proposal()
     content = ai.content_of(raw, mime)
     found: Optional[Read] = None
     if content is not None:
         found = ai.ask(db, task="read", actor=actor, system=SYSTEM, schema=Read,
-                       content=[content, {"type": "text", "text": _prompt(reqs, _arts(db))}])
+                       content=[content, {"type": "text", "text": _prompt(reqs, _arts(db), hinted)}])
     if found is not None:
         out.read = True
         out.art, out.name = found.art.strip()[:80], found.name.strip()[:200]
@@ -167,15 +231,15 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
     chosen = None
     if found is not None and found.requirement and 1 <= found.requirement <= len(reqs):
         chosen = reqs[found.requirement - 1]
-    elif hint and reqs and reqs[0].key == hint:
+    elif hinted:
         chosen = reqs[0]
     if chosen is not None:
-        values = {v.label: v.value for v in (found.values if found else [])}
+        values = clean({v.label: v.value for v in (found.values if found else [])})
         ok, why = check(chosen, values) if found else (True, "Aus dem Modul geöffnet.")
         label = record_labels.labels(db, [chosen.object_id]).get(chosen.object_id)
         out.refs = [Ref(chosen.object_id, f"{label.label if label else chosen.object_id}"
                         f" · {chosen.label.replace(' fehlt', '')}", chosen.part, chosen.field)]
-        out.values = {FIELD_KEYS.get(k, k): v for k, v in values.items()}
+        out.values = values
         out.requirement = chosen.key
         out.why = f"Das Modul wartet auf genau dieses Dokument. {why}"
         return out

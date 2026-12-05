@@ -138,7 +138,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
       )}
       {add && (
         <div style={ROW_FORM}>
-          <TimeField id="nh-d" name="day" label="Datum" value={add.d} onChange={(d) => setAdd({ ...add, d })} bad={!iso} placeholder="TT.MM.JJJJ" width={140} />
+          <TimeField id="nh-d" name="day" label="Datum" value={add.d} onChange={(d) => setAdd({ ...add, d })} bad={!iso} placeholder="TT.MM.JJJJ" width={140} day />
           <TimeField id="nh-n" name="name" label="Bezeichnung" value={add.n} onChange={(x) => setAdd({ ...add, n: x })} placeholder="z. B. Ortsfeiertag" width={220} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!iso || !add.n.trim() || busy}
             onClick={() => iso && run(() => api.addHolidays(company, [{ day: iso, name: add.n.trim() }], v.year))}>

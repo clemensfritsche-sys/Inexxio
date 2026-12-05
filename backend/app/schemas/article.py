@@ -131,11 +131,13 @@ class ArticleCreate(BaseModel):
                           "'batch' = eine Charge (leer = unit).")
     size: Optional[str] = Field(
         None, description="Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x "
-                          "gross), getrennt durch 'x', ohne Einheit. Pflicht zur Freigabe.",
+                          "gross), getrennt durch 'x', ohne Einheit. Bei Ware Pflicht zur Freigabe, bei einer "
+                          "Dienstleistung nicht.",
         json_schema_extra={"pattern": SIZE_PATTERN}, examples=["3x40x600"])
     weight_kg: Optional[Decimal] = Field(
         None, description="Gewicht eines Stücks in kg, grösser als 0, höchstens 3 "
-                          "Nachkommastellen. Pflicht zur Freigabe.", examples=["2.5"])
+                          "Nachkommastellen. Bei Ware Pflicht zur Freigabe, bei einer "
+                          "Dienstleistung nicht.", examples=["2.5"])
     #: ►►► **Inhalt je Stück** – leer = gewöhnliches Teil (``domain/content``). ◄◄◄
     content: Optional[Decimal] = Field(
         None, description="Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 "
@@ -161,11 +163,12 @@ class ArticleCreate(BaseModel):
                           "Lieferbedingung.")
     #: ►►► **Zolltarifnummer (HS)** – 6 bis 8 Stellen. ◄◄◄ Die ersten sechs sind weltweit
     #: identisch, der Rest national.
-    hs_code: Optional[str] = Field(None, description="Zolltarifnummer (HS), 6 bis 8 Ziffern.")
+    hs_code: Optional[str] = Field(None, description="Zolltarifnummer (HS), 6 bis 8 Ziffern. Bei Ware "
+                                   "Pflicht zur Freigabe, bei einer Dienstleistung nicht.")
     #: **Ursprungsland** (ISO-2) – eine eigene Angabe, nicht das Versandland.
     origin_country: Optional[str] = Field(
         None, description="Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das "
-                          "Versandland.")
+                          "Versandland. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.")
     #: Der Erzeugungsprozess. **Pflicht** – ein Artikel ohne ihn kann nichts erzeugen.
     steps: list[ModuleInput] = Field(
         default_factory=list,

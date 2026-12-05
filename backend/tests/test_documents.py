@@ -330,10 +330,26 @@ def test_the_code_decides_whether_an_amount_fits():
     req = reading.Requirement(key="k", label="Lieferantenrechnung fehlt", sentence="", fields=(
         "Gesamtbetrag",), object_id=1, part=None, field="voucher.original",
         expected={"amount": "4790.00"})
-    assert reading.check(req, {"Gesamtbetrag": "CHF 4'812.60"})[0]
-    ok, why = reading.check(req, {"Gesamtbetrag": "CHF 6'000.00"})
+    assert reading.check(req, reading.clean({"Gesamtbetrag": "CHF 4'812.60"}))[0]
+    ok, why = reading.check(req, reading.clean({"Gesamtbetrag": "CHF 6'000.00"}))
     assert not ok and "weicht ab" in why
     assert not reading.check(req, {})[0]
+
+
+def test_each_read_value_takes_the_form_of_its_field():
+    """B39 · B41 · UID: Datum, Betrag und MWST-Nummer kommen in der Form der Maske – was der
+    Leser nicht versteht, fehlt, statt falsch vorzubelegen."""
+    got = reading.clean({"Rechnungsdatum": "2026-12-03", "Gesamtbetrag": "CHF 1'234,50",
+                         "MWST-Nummer": "CHE-116.281.710 MWST", "Rechnungsnummer": " RE-4471 ",
+                         "Fälligkeit": "zahlbar in 30 Tagen"})
+    assert got == {"billed_on": "03.12.2026", "amount": "1234.50",
+                   "party_uid": "CHE-116.281.710", "reference": "RE-4471"}
+    assert reading.clean({"Rechnungsdatum": "3.12.26"})["billed_on"] == "03.12.2026"
+    assert reading.clean({"MWST-Nummer": "CHE-123.456.789"}) == {}   # Prüfziffer falsch
+    prompt = reading._prompt([reading.Requirement(
+        key="k", label="", sentence="S.", fields=("Rechnungsdatum",), object_id=1, part=None,
+        field="voucher.original")], [], hint="k")
+    assert "JJJJ-MM-TT" in prompt and "Anforderung 1" in prompt
 
 
 def test_files_the_ai_cannot_read_need_no_call():
