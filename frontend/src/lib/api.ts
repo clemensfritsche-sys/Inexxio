@@ -860,6 +860,18 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/{message_id}/resend', { path: { message_id: id } });
   }
 
+  /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */
+  setMessageViewers(id: number, viewers: number[] | null) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/viewers',
+      { path: { message_id: id }, body: { viewers } });
+  }
+
+  /** **Das Schloss eines Dokuments** – wer es sehen darf (`null` = offen). */
+  setDocumentViewers(objectId: number, viewers: number[] | null) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/viewers',
+      { path: { object_id: objectId }, body: { viewers } });
+  }
+
   // ─── Aussortierte Anfragen der Website (Spam, `services/spam`) ────────────────
   heldInquiries(company: number, req?: Req) {
     return this.call('get', '/api/v1/erp/inquiries/held', { query: { company } }, req);
@@ -962,6 +974,8 @@ class ApiClient {
     signers?: number[];
     /** Der Anhang einer Mail, aus dem die Datei kam – die Mail zeigt danach das Dokument. */
     origin?: { message: number; index: number } | null;
+    /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
+    viewers?: number[] | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -975,6 +989,7 @@ class ApiClient {
     if (data.keywords) form.append('keywords', data.keywords);
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
+    if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
     return this.upload('/api/v1/erp/documents', form);
   }
 

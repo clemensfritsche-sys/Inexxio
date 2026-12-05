@@ -32,6 +32,7 @@ from ..domain.policy import STAFF_ROLES
 from ..domain.errors import Invalid, NotFound
 from ..domain import policy
 from ..core import clock
+from . import viewers as lock
 
 
 
@@ -187,7 +188,8 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
         _assert_mail(data, roles)
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
-                  inbound=data.incoming or not policy.is_staff(actor))
+                  inbound=data.incoming or not policy.is_staff(actor),
+                  viewers=lock.clean(db, data.viewers, actor.object_id))
     write(db, msg, roles)
     _hand_to_mailbox(db, msg, roles)
     return msg
@@ -230,7 +232,8 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
         msg = Message(sender_object_id=actor.object_id, channel=data.channel, subject=subject,
                       body=f"{dc.greeting(people[oid].display_name)}\n\n{body}", at=at,
                       created_by=actor.id, newsletter=data.delivery == "newsletter",
-                      group_id=first.id if first else None)
+                      group_id=first.id if first else None,
+                      viewers=lock.clean(db, data.viewers, actor.object_id))
         roles = {"to": [oid], "cc": [], "bcc": [], "about": []}
         write(db, msg, roles)
         if first is None:
@@ -271,7 +274,13 @@ def _incoming_call(data: MessageIn, roles: dict[str, list[int]], actor: UserProf
 def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
     """**Die eine Schreibstelle** – für eine erfasste wie für eine abgeglichene Nachricht
     (``services/mailbox``): Zeile und Beteiligte (ohne Dubletten). Das Anliegen
-    (``topic``) setzt das Modell mit dem Betreff (``Message._topic``)."""
+    (``topic``) setzt das Modell mit dem Betreff (``Message._topic``).
+
+    **Das Schloss erbt der Faden**: eine Nachricht ohne Schloss im Faden einer abgeschlossenen
+    (dieselbe Gmail-Unterhaltung, oder dasselbe Anliegen mit einer gemeinsamen Person) trägt
+    dasselbe – die Antwort, die Mail, die darauf kommt, der Vermerk «kam nicht an»."""
+    if msg.viewers is None:
+        msg.viewers = _inherited(db, msg, roles)
     db.add(msg)
     db.flush()
     seen: set[tuple[int, str]] = set()
@@ -281,6 +290,34 @@ def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
                 seen.add((oid, role))
                 db.add(MessageParty(message_id=msg.id, object_id=oid, role=role))
     db.flush()
+    return msg
+
+
+_INHERIT = text("""
+SELECT m.viewers FROM messages m
+ WHERE m.is_active AND m.viewers IS NOT NULL AND m.id <> :id
+   AND ((CAST(:thread AS text) IS NOT NULL AND m.thread_id = :thread AND m.channel = :channel)
+        OR (:topic <> '' AND m.topic = :topic
+            AND (m.sender_object_id = ANY(:p) OR EXISTS (
+                   SELECT 1 FROM message_parties x WHERE x.message_id = m.id
+                      AND x.object_id = ANY(:p)))))
+ ORDER BY m.at DESC, m.id DESC LIMIT 1""")
+
+
+def _inherited(db: Session, msg: Message, roles: dict[str, list[int]]) -> Optional[list[int]]:
+    """Das Schloss des Fadens, in dem ``msg`` steht – ``None``: keins."""
+    people = sorted({msg.sender_object_id, *(i for ids in roles.values() for i in ids)})
+    row = db.execute(_INHERIT, {"id": msg.id or 0, "thread": msg.thread_id, "channel": msg.channel,
+                                "topic": msg.topic or "", "p": people}).first()
+    return list(row[0]) if row else None
+
+
+def readable(db: Session, message_id: int, viewer: UserProfile) -> Message:
+    """Eine Nachricht, die ``viewer`` sehen darf – sonst 404 (hinter dem Schloss gibt es sie
+    für ihn nicht)."""
+    msg = db.query(Message).filter(Message.id == message_id, Message.is_active.is_(True)).first()
+    if msg is None or not lock.sees(viewer, msg.viewers):
+        raise NotFound("Diese Nachricht gibt es nicht.")
     return msg
 
 
@@ -406,8 +443,8 @@ def resend(db: Session, message_id: int, actor: UserProfile) -> Message:
     """**Neu senden** – eine Mail, die nicht hinausging, wieder zum Versand geben. Gezählt
     werden die Versuche danach von vorn (``mail.resend``)."""
     from . import log, mailbox
-    msg = db.query(Message).filter(Message.id == message_id, Message.is_active.is_(True)).first()
-    if msg is None or not dc.is_mail(msg.channel):
+    msg = readable(db, message_id, actor)
+    if not dc.is_mail(msg.channel):
         raise NotFound("Diese Mail gibt es nicht.")
     if message_id not in failed(db, [message_id]):
         raise Invalid(f"Die Mail «{msg.subject or ''}» wartet nicht auf einen neuen Versuch.")
@@ -477,47 +514,52 @@ def scope(db: Session, object_id: int) -> list[int]:
 _INVOLVED = ("(m.sender_object_id = ANY(:t) OR m.id IN ("
              "SELECT message_id FROM message_parties WHERE object_id = ANY(:t)))")
 
-_PAGE = text(f"""
+_PAGE = f"""
 SELECT m.id, m.at, m.group_id FROM messages m
- WHERE m.is_active AND {_INVOLVED} AND (m.at, m.id) < (:bat, :bid)
- ORDER BY m.at DESC, m.id DESC LIMIT :n""")
+ WHERE m.is_active AND {_INVOLVED} AND {{lock}} AND (m.at, m.id) < (:bat, :bid)
+ ORDER BY m.at DESC, m.id DESC LIMIT :n"""
 
 #: ►► **Ein Rundschreiben steht im Verlauf EINMAL.** ◄◄ Je Gruppe die Kopie an diese
 #:    Person(en), sonst die erste – unter den Kopien, die im Verlauf stehen; dazu, an wie
 #:    viele es ging. Ohne Zustand: eine Kopie erscheint, wenn sie die gewählte ist – so
 #:    bleibt eine Gruppe auch über eine Seitengrenze hinweg eine Zeile.
-_GROUPS = text(f"""
+_GROUPS = f"""
 SELECT m.group_id, count(*) AS n,
        min(m.id) FILTER (WHERE {_INVOLVED} AND EXISTS (
            SELECT 1 FROM message_parties p WHERE p.message_id = m.id AND p.role = 'to'
               AND p.object_id = ANY(:t))) AS mine,
        min(m.id) FILTER (WHERE {_INVOLVED}) AS first
-  FROM messages m WHERE m.group_id = ANY(:g) AND m.is_active GROUP BY m.group_id""")
+  FROM messages m WHERE m.group_id = ANY(:g) AND m.is_active AND {{lock}}
+ GROUP BY m.group_id"""
 
 #: Die unerreichbare Grenze – «vor allem».
 _END = (datetime(9999, 1, 1, tzinfo=timezone.utc), 2 ** 62)
 
 
-def page(db: Session, targets: list[int], before: Optional[Before], limit: int
-         ) -> tuple[list[tuple[int, datetime]], dict[int, int]]:
+def page(db: Session, targets: list[int], before: Optional[Before], limit: int,
+         viewer: Optional[UserProfile]) -> tuple[list[tuple[int, datetime]], dict[int, int]]:
     """►►► **Eine Seite des Verlaufs** – die ``limit`` neuesten Nachrichten vor ``before``,
     an denen einer der ``targets`` beteiligt ist (Absender oder Partei), die neueste zuerst;
     dazu je Rundschreiben, an wie viele es ging. ◄◄◄ Gelesen werden nur Nummer und Zeit, in
-    Stücken, bis die Seite voll ist – nie der ganze Verlauf."""
+    Stücken, bis die Seite voll ist – nie der ganze Verlauf. Was hinter einem Schloss steht,
+    das ``viewer`` nicht öffnet, gibt es hier nicht (``services/viewers``)."""
     out: list[tuple[int, datetime]] = []
     sizes: dict[int, int] = {}
     if not targets or limit <= 0:
         return out, sizes
     bound = before or _END
+    cond, extra = lock.sql(viewer, "m")
+    page_sql, groups_sql = text(_PAGE.format(lock=cond)), text(_GROUPS.format(lock=cond))
     while len(out) < limit:
-        batch = db.execute(_PAGE, {"t": targets, "bat": bound[0], "bid": bound[1],
-                                   "n": limit * 2}).all()
+        batch = db.execute(page_sql, {"t": targets, "bat": bound[0], "bid": bound[1],
+                                      "n": limit * 2, **extra}).all()
         if not batch:
             break
         groups = {r.group_id for r in batch if r.group_id}
         reps: dict[int, int] = {}
         if groups:
-            for g, n, mine, first in db.execute(_GROUPS, {"t": targets, "g": list(groups)}):
+            for g, n, mine, first in db.execute(groups_sql, {"t": targets, "g": list(groups),
+                                                             **extra}):
                 reps[g] = mine or first
                 sizes[mine or first] = n
         for r in batch:
@@ -538,7 +580,9 @@ def _names(db: Session, ids: Iterable[int]) -> dict[int, str]:
     return {k: r.label for k, r in labels(db, ids).items()}
 
 
-def load(db: Session, ids: list[int]) -> list[MessageOut]:
+def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> list[MessageOut]:
+    """Die Nachrichten, wie die Oberfläche sie zeigt – ``viewer`` sagt, ob er das Schloss
+    ändern darf (``may_lock``). Wer was sehen darf, hat der Aufrufer schon gefiltert."""
     if not ids:
         return []
     msgs = db.query(Message).filter(Message.id.in_(ids)).order_by(Message.at, Message.id).all()
@@ -558,7 +602,13 @@ def load(db: Session, ids: list[int]) -> list[MessageOut]:
     firms = _firms(db, people)
     out = [_out(m, by_msg[m.id], m.id in done, people, now, labels, firms, names)
            for m in msgs]
+    locked = {m.id: m for m in msgs}
+    shown = _people(db, {i for m in msgs for i in (m.viewers or [])})
     for o in out:
+        m = locked[o.id]
+        if m.viewers is not None:
+            o.viewers = [_ref(shown, i, firms) for i in m.viewers]
+        o.may_lock = viewer is not None and lock.change_problem(db, viewer, m.created_by) is None
         o.failed = o.id in lost
         o.undelivered = back.get(o.id)
         for i, a in enumerate(o.attachments):
@@ -619,7 +669,7 @@ def _out(m: Message, roles: dict[str, list[int]], answered: bool,
 #: «offen». Was wir selbst hinausschicken, ist nie offen; ein stiller Kanal (Gespräch,
 #: Notiz) auch nicht. Was hier steht, entscheidet danach ``_state`` – die eine Regel.
 _UNANSWERED = text(f"""{_STAFF}
-SELECT m.id, m.at, m.channel, m.sender_object_id, m.inbound FROM messages m
+SELECT m.id, m.at, m.channel, m.sender_object_id, m.inbound, m.viewers FROM messages m
  WHERE m.is_active AND m.at <= :now AND m.channel <> ALL(:quiet)
    AND (m.inbound
         OR m.id IN (SELECT t.message_id FROM message_parties t
@@ -670,6 +720,8 @@ class OpenThread:
     topic: str
     at: datetime
     only: Optional[int]
+    #: Das Schloss der Nachricht – nur wer darin steht, bekommt die Aufgabe (``None``: offen).
+    viewers: Optional[tuple[int, ...]] = None
 
 
 def open_threads(db: Session) -> list[OpenThread]:
@@ -692,19 +744,21 @@ def open_threads(db: Session) -> list[OpenThread]:
     staff = {oid for (oid,) in db.query(UserProfile.object_id).filter(
         UserProfile.object_id.in_(everyone), UserProfile.role.in_(STAFF_ROLES)).all()}
     now = params["now"]
-    found: dict[tuple[int, str], OpenThread] = {}
+    found: dict[tuple[int, str, Optional[tuple[int, ...]]], OpenThread] = {}
     for m in msgs:
         is_open, _ = _state(m, roles[m.id], False, staff.__contains__, now)
         if not is_open:
             continue
         topic = topics.get(m.id) or ""
+        locked = tuple(m.viewers) if m.viewers is not None else None
         places = ([(m.sender_object_id, None)] if m.inbound else
                   [(i, i) for i in roles[m.id].get("to", []) if i in staff])
         for place, only in places:
             at = _aware(m.at)
-            old = found.get((place, topic))
+            old = found.get((place, topic, locked))
             if old is None or at < old.at:
-                found[(place, topic)] = OpenThread(place=place, topic=topic, at=at, only=only)
+                found[(place, topic, locked)] = OpenThread(place=place, topic=topic, at=at,
+                                                           only=only, viewers=locked)
     return list(found.values())
 
 

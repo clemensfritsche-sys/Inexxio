@@ -58,6 +58,8 @@ class Task:
     rule: str = "erp"
     #: Ein Hinweis, keine Aufgabe: nie zugeteilt, nur der Admin sieht das Zeichen.
     hint: bool = False
+    #: Hinter einem Schloss (``services/viewers``): nur diese Personen – ``None``: offen.
+    viewers: Optional[tuple[int, ...]] = None
 
 
 def _at(d: date) -> datetime:
@@ -88,9 +90,11 @@ def _messages(db: Session) -> list[Task]:
     from . import communication
     out: list[Task] = []
     for t in communication.open_threads(db):
-        out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}", object_id=t.place,
+        locked = "" if t.viewers is None else ":" + _hash(",".join(map(str, t.viewers)))
+        out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}{locked}", object_id=t.place,
                         part="kommunikation", since=t.at,
-                        competence=None if t.only else comp.KOMMUNIZIEREN, only=t.only))
+                        competence=None if t.only else comp.KOMMUNIZIEREN, only=t.only,
+                        viewers=t.viewers))
     return out
 
 
@@ -309,6 +313,8 @@ def may(person: UserProfile, task: Task) -> bool:
     """►► **Darf und kann diese Person die Aufgabe?** – Recht (Tor) und Kompetenz (Zuteilung). ◄◄"""
     if task.hint:
         return False
+    if task.viewers is not None and person.object_id not in task.viewers:
+        return False
     if task.only is not None:
         return person.object_id == task.only
     if not policy.may(person, task.rule):
@@ -414,7 +420,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     visible: list[TaskMark] = []
     for t in _order(tasks):
         is_mine = holder.get(t.key) == actor.object_id
-        orphan = (not t.hint and t.key not in holder and t.only is None
+        orphan = (not t.hint and t.key not in holder and t.only is None and t.viewers is None
                   and not any(may(p, t) for p in here))
         if not (is_mine or admin or orphan):
             continue

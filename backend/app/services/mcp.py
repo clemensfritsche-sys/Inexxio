@@ -422,7 +422,8 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
             return _error(rid, -32602, f"Das Werkzeug «{params.get('name')}» gibt es nicht.")
         args = params.get("arguments") or {}
         try:
-            with db.begin_nested():
+            from . import viewers
+            with db.begin_nested(), viewers.blind():   # nie, was hinter einem Schloss steht
                 out = found.run(args if isinstance(args, dict) else {})
             failed = False
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz

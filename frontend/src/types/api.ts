@@ -1549,6 +1549,8 @@ export interface paths {
          *     Datensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.
          *     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
+         *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
+         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.
          */
         post: operations["file_document_api_v1_erp_documents_post"];
         delete?: never;
@@ -1696,6 +1698,27 @@ export interface paths {
          *     (``legal.from_template``); nur der Admin. Ein Mensch entscheidet, nie der Start.
          */
         post: operations["from_template_api_v1_erp_documents_template_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/documents/{object_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Viewers
+         * @description **Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
+         *     freigegeben hat, und der Admin (``services/viewers``).
+         */
+        post: operations["set_viewers_api_v1_erp_documents__object_id__viewers_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2113,6 +2136,27 @@ export interface paths {
          * @description Eine Mail, die nicht hinausging, neu senden – sie wartet wieder auf ihr Postfach.
          */
         post: operations["resend_api_v1_erp_messages__message_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Viewers
+         * @description **Das Schloss ändern** – wer die Nachricht sehen darf (``null`` = offen); nur wer sie
+         *     geschrieben hat, und der Admin (``services/viewers``).
+         */
+        post: operations["set_viewers_api_v1_erp_messages__message_id__viewers_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3766,6 +3810,11 @@ export interface components {
              * @default
              */
             origin: string;
+            /**
+             * Viewers
+             * @default
+             */
+            viewers: string;
         };
         /** Body_read_draft_api_v1_erp_documents_read_post */
         Body_read_draft_api_v1_erp_documents_read_post: {
@@ -4455,6 +4504,11 @@ export interface components {
              * @default []
              */
             fields: string[];
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -4493,6 +4547,13 @@ export interface components {
              * @default false
              */
             read_later: boolean;
+            /** Viewers */
+            viewers?: components["schemas"]["ViewerOut"][] | null;
+            /**
+             * May Lock
+             * @default false
+             */
+            may_lock: boolean;
         };
         /**
          * DocumentEntry
@@ -4563,6 +4624,11 @@ export interface components {
              * @default []
              */
             fields: string[];
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
         };
         /**
          * DoneIn
@@ -5642,6 +5708,11 @@ export interface components {
              * @enum {string}
              */
             delivery: "mail" | "circular" | "newsletter";
+            /**
+             * Viewers
+             * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
+             */
+            viewers?: number[] | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -5746,6 +5817,13 @@ export interface components {
              * @default 0
              */
             recipients: number;
+            /** Viewers */
+            viewers?: components["schemas"]["PersonRef"][] | null;
+            /**
+             * May Lock
+             * @default false
+             */
+            may_lock: boolean;
         };
         /**
          * MissingField
@@ -8133,6 +8211,30 @@ export interface components {
              * @default 0
              */
             tax: string;
+        };
+        /**
+         * ViewerOut
+         * @description Eine Person hinter dem Schloss.
+         */
+        ViewerOut: {
+            /** Object Id */
+            object_id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /**
+         * ViewersIn
+         * @description **Das Schloss ändern** – an einem Dokument oder einer Nachricht.
+         */
+        ViewersIn: {
+            /**
+             * Viewers
+             * @description null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
+             */
+            viewers: number[] | null;
         };
         /**
          * VoucherAddressing
@@ -11816,6 +11918,41 @@ export interface operations {
             };
         };
     };
+    set_viewers_api_v1_erp_documents__object_id__viewers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_field_api_v1_erp_documents__object_id__field_post: {
         parameters: {
             query?: never;
@@ -12428,6 +12565,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_viewers_api_v1_erp_messages__message_id__viewers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewersIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

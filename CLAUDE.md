@@ -126,6 +126,17 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
   angefragt · Abgelehnt · Gelöscht.
+- **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
+  tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
+  Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
+  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
+  steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
+  und der Admin (`policy` «lock»). **Die KI ist blind dafür**: jedes ihrer Werkzeuge läuft unter
+  `viewers.blind()` (`ai._use`, MCP), Wissen und Mail-Folgen nehmen nur Offenes. Eine Nachricht
+  ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
+  erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
+  abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
+  in Entwurf, Eingabe, Dokumentseite, Kachel und Blase.
 - **Status** (`domain/statuses.py`, `CATALOG`): ein Eintrag trägt Beschriftung, Ampelton,
   Achsen, Bestand ↔ Historie (`stock`) und Endgültigkeit (`terminal`); ein Stück-Status ohne
   `stock` lässt die App nicht starten. Das Frontend **bekommt** den Katalog generiert

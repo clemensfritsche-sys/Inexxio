@@ -329,7 +329,9 @@ def _use(tools: dict[str, Tool], block: Any) -> dict[str, Any]:
     try:
         if tool is None:
             raise ValueError(f"Unbekanntes Werkzeug {block.name!r}.")
-        text, error = tool.run(dict(block.input or {}))[:TOOL_TEXT], False
+        from . import viewers
+        with viewers.blind():               # die KI liest nie, was hinter einem Schloss steht
+            text, error = tool.run(dict(block.input or {}))[:TOOL_TEXT], False
     except Exception as exc:                                   # noqa: BLE001
         text, error = f"Fehler: {getattr(exc, 'detail', None) or exc}", True
     return {"type": "tool_result", "tool_use_id": block.id, "content": text, "is_error": error}

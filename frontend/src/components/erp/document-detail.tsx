@@ -16,6 +16,7 @@ import { ErrorText } from '@/components/erp/hints';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
+import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
 import type { DocumentDetail as Doc } from '@/types';
 import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
@@ -172,6 +173,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                 </div>
               </div>
               <Signatures doc={doc} />
+              <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </DocumentLayout>
           )}
           <HistoryCard objectId={doc.object_id} />
@@ -187,6 +189,35 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
           onConfirm={(reason) => act(() => api.deleteDocument(doc.object_id, reason))
             .then((ok) => { if (ok) setDeleting(false); })} />
       )}
+    </div>
+  );
+}
+
+/** **Vertraulich** – wer es sieht (das Schloss, `components/erp/lock`); ändern nur, wer es
+ *  freigegeben hat, und der Admin (`may_lock`) – jede Änderung gilt sofort und steht im Log. */
+function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | null) => void }) {
+  const people = (doc.viewers ?? []).map((v) => ({ object_id: v.object_id, name: v.name ?? '' }));
+  if (!doc.may_lock) {
+    if (!doc.viewers) return null;
+    return (
+      <div>
+        <MicroLabel>Vertraulich</MicroLabel>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--fg-2)' }}>
+          <LockMark viewers={doc.viewers} />{people.map((p) => p.name).join(', ')}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <MicroLabel>Vertraulich</MicroLabel>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <LockButton value={doc.viewers ? people : null} me={null} size={32}
+          onChange={(v) => onChange(v === null ? null : [])} />
+        {doc.viewers
+          ? <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />
+          : <span style={{ fontSize: 13, color: 'var(--fg-3)' }} data-tip={LOCK_TIP}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>}
+      </div>
     </div>
   );
 }

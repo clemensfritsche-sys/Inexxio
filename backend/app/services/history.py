@@ -213,10 +213,11 @@ def _documents(db: Session, oid: int, viewer: UserProfile, before: Optional[Key]
             for r in rows]
 
 
-def _messages(db: Session, oid: int, before: Optional[Key], n: int) -> list[HistoryEntry]:
+def _messages(db: Session, oid: int, viewer: UserProfile, before: Optional[Key], n: int
+              ) -> list[HistoryEntry]:
     found, sizes = communication.page(db, communication.scope(db, oid),
-                                      _bound(before, "message"), n)
-    built = {m.id: m for m in communication.load(db, [i for i, _ in found])}
+                                      _bound(before, "message"), n, viewer)
+    built = {m.id: m for m in communication.load(db, [i for i, _ in found], viewer)}
     out = []
     for i, at in found:
         m = built[i]
@@ -244,7 +245,7 @@ def assert_visible(db: Session, oid: int, viewer: UserProfile) -> Optional[UserP
         doc = db.query(Document).filter(Document.object_id == oid).one()
         refs = db.query(DocumentRef).filter(DocumentRef.document_id == doc.id,
                                             DocumentRef.is_active.is_(True)).all()
-        if not access.may(viewer, refs):
+        if not access.may(viewer, refs, viewers=doc.viewers):
             raise NotFound(f"Datensatz «{oid}» gibt es nicht.")
     if found.type == "user":
         return db.query(UserProfile).filter(UserProfile.object_id == oid).one()
@@ -270,7 +271,7 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     n = limit + 1
     merged = ((_changes(db, oid, sorted(hidden), cursor, n) if changes else [])
               + _documents(db, oid, viewer, cursor, n)
-              + _messages(db, oid, cursor, n))
+              + _messages(db, oid, viewer, cursor, n))
     merged.sort(key=lambda e: (e.at, RANK[e.kind], int(e.key.rsplit("~", 1)[1])), reverse=True)
     shown = merged[:limit]
     return HistoryPage(entries=shown,

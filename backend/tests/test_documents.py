@@ -171,8 +171,8 @@ def test_a_private_part_is_seen_only_by_the_person_and_the_admin(world):
     docs.set_field(db, document_object_id=doc.object_id, object_id=owner.object_id,
                    part="time:42", field="time.proof", actor=owner)
     refs = docs.refs_of(db, [doc.id])[doc.id]
-    assert access.may(owner, refs) and access.may(admin, refs)
-    assert not access.may(colleague, refs)
+    assert access.may(owner, refs, viewers=None) and access.may(admin, refs, viewers=None)
+    assert not access.may(colleague, refs, viewers=None)
     q = db.query(Document).filter(Document.id == doc.id)
     assert access.visible(q, colleague).count() == 0
     assert access.visible(q, owner).count() == 1
@@ -185,7 +185,7 @@ def test_a_private_part_is_seen_only_by_the_person_and_the_admin(world):
 def test_customers_see_no_documents_in_the_erp(world):
     customer = _person(world.db, "user")
     doc, _ = _file(world.db, world.staff)
-    assert not access.may(customer, [])
+    assert not access.may(customer, [], viewers=None)
     assert access.visible(world.db.query(Document).filter(Document.id == doc.id),
                           customer).count() == 0
 

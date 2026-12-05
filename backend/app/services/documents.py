@@ -82,7 +82,7 @@ def readable(db: Session, object_id: int, viewer: UserProfile) -> Document:
     """Ein Dokument, das ``viewer`` sehen darf – sonst 404 (wer es nicht sehen darf, erfährt
     auch nicht, dass es es gibt)."""
     doc = by_object_id(db, object_id)
-    if not access.may(viewer, refs_of(db, [doc.id])[doc.id]):
+    if not access.may(viewer, refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise NotFound(f"Ein Dokument {objects.obj_nr(object_id)} "
                                                     f"gibt es nicht.")
     return doc
@@ -188,6 +188,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
          source: str, refs: list[RefIn], actor: Optional[UserProfile],
          text: Optional[str] = None,
          keywords: Optional[str] = None, facts: Optional[dict] = None,
+         viewers: Optional[list[int]] = None,
          ) -> tuple[Document, bool]:
     """►►► **Freigeben – die einzige Stelle, an der ein Dokument entsteht.** ◄◄◄
 
@@ -196,7 +197,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     der Mensch (Regel 3); die Referenz darf leer sein.
 
     Ohne ``actor`` gibt das System frei (ein Beleg, den die Partei über ihren Link auslöst;
-    die Übernahme beim Start)."""
+    die Übernahme beim Start). ``viewers`` ist das Schloss (``services/viewers``): leer = offen;
+    eine Datei, die es schon gibt, behält ihres."""
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
         raise Invalid("Ohne Art und Name lässt sich nichts freigeben.")
@@ -216,7 +218,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                    source=source, file_id=att.id, mime=mime, filename=filename or None,
                    byte_size=len(raw), sha256=digest, created_by=by,
                    text=(text or None) and text[:20000], keywords=(keywords or None) and keywords[:4000],
-                   facts=facts or None)
+                   facts=facts or None,
+                   viewers=viewers_of(db, viewers, actor))
     db.add(doc)
     db.flush()
     for r in refs:
@@ -224,6 +227,12 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                            field=r.field))
     db.flush()
     return doc, False
+
+
+def viewers_of(db: Session, ids: Optional[list[int]], actor: Optional[UserProfile]
+               ) -> Optional[list[int]]:
+    from . import viewers
+    return viewers.clean(db, ids, actor.object_id if actor is not None else None)
 
 
 def add_refs(db: Session, doc: Document, refs: list[RefIn], actor: Optional[UserProfile]) -> None:

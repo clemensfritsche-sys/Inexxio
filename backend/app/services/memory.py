@@ -78,7 +78,7 @@ SELECT m.id AS ref_id, m.at, p.object_id,
        concat(coalesce(m.subject, ''), E'\\n', left(m.body, 4000)) AS text
   FROM messages m
   JOIN message_parties p ON p.message_id = m.id AND p.role = 'about'
- WHERE m.channel = 'note' AND m.is_active"""
+ WHERE m.channel = 'note' AND m.is_active AND m.viewers IS NULL"""
 
 #: Dokumente – Art, Name, Stichworte und der gelesene Text.
 _DOCUMENTS = f"""
@@ -86,7 +86,7 @@ SELECT d.object_id AS ref_id, d.created_at AS at, d.object_id,
        concat(d.art, ' · ', d.name, E'\\n', coalesce(d.keywords::text, ''), E'\\n',
               left(coalesce(d.text, ''), {DOC_TEXT})) AS text
   FROM documents d
- WHERE d.deleted_at IS NULL"""
+ WHERE d.deleted_at IS NULL AND d.viewers IS NULL"""
 
 _SOURCES = {"handgriff": _HANDGRIFFE, "note": _NOTES, "document": _DOCUMENTS}
 
@@ -147,7 +147,8 @@ def _where(db: Session, rows: list[Any]) -> dict[tuple[str, int], int]:
     notes = [r.ref_id for r in rows if r.kind == "note"]
     if notes:
         for mid, oid in db.execute(text("SELECT message_id, object_id FROM message_parties "
-                                        "WHERE role = 'about' AND message_id = ANY(:ids)"),
+                                        "WHERE role = 'about' AND message_id = ANY(:ids) AND message_id IN "
+                                        "(SELECT id FROM messages WHERE viewers IS NULL)"),
                                    {"ids": notes}):
             out.setdefault(("note", mid), oid)
     cases = [r.ref_id for r in rows if r.kind == "handgriff"]

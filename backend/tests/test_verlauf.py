@@ -154,9 +154,9 @@ def test_a_message_page_never_loads_everything(world):
     for i in range(12):
         comm.create(db, MessageIn(channel="intern", about=[lea.object_id], subject=f"S{i}",
                                   body="x"), staff)
-    found, _ = comm.page(db, [lea.object_id], None, 5)
+    found, _ = comm.page(db, [lea.object_id], None, 5, None)
     assert len(found) == 5
-    older, _ = comm.page(db, [lea.object_id], (found[-1][1], found[-1][0]), 100)
+    older, _ = comm.page(db, [lea.object_id], (found[-1][1], found[-1][0]), 100, None)
     assert len(older) == 7 and not {i for i, _ in found} & {i for i, _ in older}
 
 
@@ -169,10 +169,10 @@ def test_a_circular_stays_one_entry_across_pages(world):
                                              subject="Betriebsferien", body="Zu.",
                                              delivery="circular"), staff, "Betriebsferien", "Zu.")
     for limit in (1, 2, 30):
-        found, sizes = comm.page(db, [staff.object_id], None, limit)
+        found, sizes = comm.page(db, [staff.object_id], None, limit, None)
         assert [i for i, _ in found] == [first.id]
         assert sizes == {first.id: 5}
-    mine, _ = comm.page(db, [people[3].object_id], None, 30)
+    mine, _ = comm.page(db, [people[3].object_id], None, 30, None)
     assert len(mine) == 1 and mine[0][0] != first.id      # ihre eigene Kopie
 
 

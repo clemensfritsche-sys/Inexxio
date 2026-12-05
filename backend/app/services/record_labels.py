@@ -43,6 +43,9 @@ def _instance_names(db: Session, ids: set[int]) -> dict[int, str]:
     return {oid: names.get(aid) or "" for oid, aid in insts}
 
 
+#: Der Name eines Dokuments hinter dem Schloss.
+LOCKED = "vertraulich"
+
 #: Je Typ: der Name seiner Nummern (eine Abfrage für alle Nummern dieses Typs).
 _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
     "user": lambda db, ids: {u.object_id: u.display_name or u.email or "" for u in
@@ -54,8 +57,12 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
     "article": lambda db, ids: {a: n or "" for a, n in
                                 db.query(Article.object_id, Article.name).filter(Article.object_id.in_(ids))},
     "instance": _instance_names,
-    "document": lambda db, ids: {d: f"{art} · {name}" for d, art, name in
-                                 db.query(Document.object_id, Document.art, Document.name)
+    # Ein Dokument mit Schloss (``services/viewers``) nennt hier seinen Namen nicht – ein Name
+    # erscheint auch dort, wo niemand nach dem Schloss fragt (Betrifft, Log).
+    "document": lambda db, ids: {d: LOCKED if v is not None else f"{art} · {name}"
+                                 for d, art, name, v in
+                                 db.query(Document.object_id, Document.art, Document.name,
+                                          Document.viewers)
                                  .filter(Document.object_id.in_(ids))},
 }
 

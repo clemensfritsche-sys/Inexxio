@@ -42,6 +42,14 @@ class DocumentSummary(BaseModel):
     snippet: Optional[str] = None
     #: Welche Pflichtfelder des gefragten Datensatzes es füllt (nur an einem Datensatz).
     fields: list[str] = []
+    #: Hinter einem Schloss (``services/viewers``) – nur bestimmte Personen sehen es.
+    locked: bool = False
+
+
+class ViewerOut(BaseModel):
+    """Eine Person hinter dem Schloss."""
+    object_id: int
+    name: str = ""
 
 
 class DocumentDetail(DocumentSummary):
@@ -62,6 +70,10 @@ class DocumentDetail(DocumentSummary):
     html: Optional[str] = None
     #: Ohne KI freigegeben und die Datei ist lesbar: die Seite holt das Lesen nach.
     read_later: bool = False
+    #: **Das Schloss** – wer es sehen darf (``None`` = offen); ``may_lock``: darf ich es ändern
+    #: (wer es freigegeben hat, und der Admin).
+    viewers: Optional[list[ViewerOut]] = None
+    may_lock: bool = False
 
 
 class FiledOut(BaseModel):

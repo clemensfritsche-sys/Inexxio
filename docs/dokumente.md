@@ -31,7 +31,10 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Beleg hängt immer
    (`voucher.doc`) und ist damit nie löschbar (10 Jahre).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
-   Teil `time:` nur die Person selbst und der Admin. Kein «vertraulich»-Schalter.
+   Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
+   Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
+   die gewählten Mitarbeitenden (zuerst nur, wer es freigibt) und der Admin, die KI nie; ändern
+   dürfen nur, wer es freigegeben hat, und der Admin. Aus einer vertraulichen Mail erbt es das Schloss.
 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
 

@@ -4040,7 +4040,7 @@
           "documents"
         ],
         "summary": "File Document",
-        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.",
+        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.",
         "operationId": "file_document_api_v1_erp_documents_post",
         "security": [
           {
@@ -4414,6 +4414,64 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/documents/{object_id}/viewers": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Set Viewers",
+        "description": "**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es\nfreigegeben hat, und der Admin (``services/viewers``).",
+        "operationId": "set_viewers_api_v1_erp_documents__object_id__viewers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/erp/documents/{object_id}/field": {
@@ -5404,6 +5462,64 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/{message_id}/viewers": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Set Viewers",
+        "description": "**Das Schloss ändern** – wer die Nachricht sehen darf (``null`` = offen); nur wer sie\ngeschrieben hat, und der Admin (``services/viewers``).",
+        "operationId": "set_viewers_api_v1_erp_messages__message_id__viewers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewersIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -9304,6 +9420,11 @@
             "type": "string",
             "title": "Origin",
             "default": ""
+          },
+          "viewers": {
+            "type": "string",
+            "title": "Viewers",
+            "default": ""
           }
         },
         "type": "object",
@@ -10784,6 +10905,11 @@
             "title": "Fields",
             "default": []
           },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "default": false
+          },
           "file_url": {
             "anyOf": [
               {
@@ -10908,6 +11034,25 @@
           "read_later": {
             "type": "boolean",
             "title": "Read Later",
+            "default": false
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ViewerOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "may_lock": {
+            "type": "boolean",
+            "title": "May Lock",
             "default": false
           }
         },
@@ -11101,6 +11246,11 @@
             "type": "array",
             "title": "Fields",
             "default": []
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "default": false
           }
         },
         "type": "object",
@@ -13254,6 +13404,21 @@
             "title": "Delivery",
             "description": "Nur E-Mail: 'mail' (alle sehen einander), 'circular' (jede Person einzeln mit Anrede), 'newsletter' (einzeln, nur Angemeldete).",
             "default": "mail"
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers",
+            "description": "Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss."
           }
         },
         "type": "object",
@@ -13436,6 +13601,25 @@
             "type": "integer",
             "title": "Recipients",
             "default": 0
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PersonRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "may_lock": {
+            "type": "boolean",
+            "title": "May Lock",
+            "default": false
           }
         },
         "type": "object",
@@ -18679,6 +18863,50 @@
         "type": "object",
         "title": "VatShare",
         "description": "Eine Zeile der Steuer-Aufteilung – **je Katalogzeile**, nicht je Zahl."
+      },
+      "ViewerOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "ViewerOut",
+        "description": "Eine Person hinter dem Schloss."
+      },
+      "ViewersIn": {
+        "properties": {
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers",
+            "description": "null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "viewers"
+        ],
+        "title": "ViewersIn",
+        "description": "**Das Schloss ändern** – an einem Dokument oder einer Nachricht."
       },
       "VoucherAddressing": {
         "properties": {

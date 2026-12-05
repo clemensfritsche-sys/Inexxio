@@ -17,12 +17,14 @@ from ..models import Document, UserProfile
 from ..schemas.documents import (
     DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FiledOut, ProposalOut,
     ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
-    TemplateIn, ComposeIn, ComposeOut,
+    TemplateIn, ComposeIn, ComposeOut, ViewerOut,
 )
+from ..schemas.communication import ViewersIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
 from ..services import requirements as reqs
+from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
 
@@ -41,7 +43,8 @@ def summary(db: Session, doc: Document, status: str, q: str = "", *,
     return DocumentSummary(object_id=doc.object_id, art=doc.art, name=doc.name, status=status,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
                            preview_url=_preview_url(doc, url),
-                           snippet=docs.snippet(doc, q) if q else None)
+                           snippet=docs.snippet(doc, q) if q else None,
+                           locked=doc.viewers is not None)
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:
@@ -63,7 +66,7 @@ def _legal_html(db: Session, doc: Document) -> Optional[str]:
     return a4.standalone(text, sender=legal.sender_line(values))
 
 
-def detail(db: Session, doc: Document) -> DocumentDetail:
+def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
     refs = docs.refs_of(db, [doc.id])[doc.id]
     sigs = docs.signatures_of(db, [doc.id])[doc.id]
     names = docs.label_refs(db, refs)
@@ -91,6 +94,9 @@ def detail(db: Session, doc: Document) -> DocumentDetail:
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),
         read_later=(docs.unread(doc) and ai.ready()
                     and (doc.mime in ai.IMAGE_TYPES or doc.mime == "application/pdf")),
+        viewers=None if doc.viewers is None else [
+            ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
+        may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
     )
 
 
@@ -145,26 +151,32 @@ def file_document(
     art: str = Form(...), name: str = Form(...), source: str = Form("file"),
     refs: str = Form("[]"), target: str = Form(""), signers: str = Form("[]"),
     text: str = Form(""), keywords: str = Form(""), facts: str = Form(""),
-    origin: str = Form(""),
+    origin: str = Form(""), viewers: str = Form(""),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
     Datensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.
     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
-    ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam."""
+    ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
+    ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
+    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss."""
     try:
         wanted = [docs.RefIn(object_id=int(r["object_id"])) for r in (_json(refs, "Die Referenzen") or [])]
         aim = TargetIn(**_json(target, "Das Feld")) if target else None
         signing_ids = [int(x) for x in (_json(signers, "Die Unterzeichner") or [])]
         came = _json(origin, "Die Herkunft") if origin else None
         came = (int(came["message"]), int(came["index"])) if came else None
+        lock_ids = [int(x) for x in _json(viewers, "Das Schloss")] if viewers else None
     except (KeyError, TypeError, ValueError):
         raise Invalid("Die Referenzen sind unlesbar.")
+    if came is not None and lock_ids is None:
+        lock_ids = communication.readable(db, came[0], user).viewers
     raw, mime, filename = _upload(files)
     doc, existed = docs.file(db, raw=raw, filename=filename, mime=mime, art=art, name=name,
                              source=source, refs=wanted, actor=user, text=text or None,
-                             keywords=keywords or None, facts=_json(facts, "Die Angaben"))
-    if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id]):
+                             keywords=keywords or None, facts=_json(facts, "Die Angaben"),
+                             viewers=lock_ids)
+    if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise Conflict("Diese Datei gibt es schon als Dokument – du darfst es nicht sehen.")
     if existed and wanted:
         docs.add_refs(db, doc, wanted, user)
@@ -176,7 +188,7 @@ def file_document(
     if came is not None:
         communication.note_origin(db, doc.object_id, *came)
     db.flush()
-    return FiledOut(document=detail(db, doc), existed=existed)
+    return FiledOut(document=detail(db, doc, user), existed=existed)
 
 
 @router.post("/read", response_model=ProposalOut)
@@ -238,7 +250,7 @@ def send(object_id: int, data: SendIn, db: Session = DB,
         signing.request(db, doc, data.to, user)
     signing.send(db, doc, data.to, data.note, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/template", response_model=DocumentDetail)
@@ -250,7 +262,18 @@ def from_template(data: TemplateIn, db: Session = DB,
     company = sites.require_own(db, data.company)
     doc = legal.from_template(db, company, data.kind, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
+
+
+@router.post("/{object_id}/viewers", response_model=DocumentDetail)
+def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
+                user: UserProfile = Depends(require_employee)):
+    """**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
+    freigegeben hat, und der Admin (``services/viewers``)."""
+    doc = docs.readable(db, object_id, user)
+    lock.change(db, doc, data.viewers, user)
+    db.flush()
+    return detail(db, doc, user)
 
 
 @router.post("/{object_id}/field", response_model=DocumentDetail)
@@ -261,7 +284,7 @@ def set_field(object_id: int, data: TargetIn, db: Session = DB,
     fields.apply(db, actor=user, doc=doc, object_id=data.object_id, part=data.part,
                  field=data.field, extra=data.extra)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/{object_id}/read", response_model=DocumentDetail)
@@ -271,14 +294,14 @@ def read_later(object_id: int, db: Session = DB,
     Text, Stichworte und Angaben; Art, Name und Referenz bleiben, wie der Mensch sie setzte."""
     doc = docs.readable(db, object_id, user)
     if not docs.unread(doc):
-        return detail(db, doc)
+        return detail(db, doc, user)
     raw = docs.raw_of(db, doc)
     p = reading.propose(db, raw=raw, mime=doc.mime, actor=user)
     if p.read:
         # ``""`` statt ``None``: auch ein Lesen ohne Text ist ein Lesen (``docs.unread``).
         doc.text, doc.keywords, doc.facts = p.text, p.keywords or None, p.facts or None
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/{object_id}/refs", response_model=DocumentDetail)
@@ -288,7 +311,7 @@ def add_ref(object_id: int, data: RefIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.attach(db, doc, data.object_id, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.delete("/{object_id}/refs/{ref_id}", response_model=DocumentDetail)
@@ -298,7 +321,7 @@ def remove_ref(object_id: int, ref_id: int, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.detach(db, doc, ref_id, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/{object_id}/delete", response_model=DocumentDetail)
@@ -308,7 +331,7 @@ def delete_document(object_id: int, data: DeleteIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.delete(db, doc, data.reason, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 # Zuletzt: «/{object_id}» fängt sonst «/requirements» ab.
@@ -318,7 +341,7 @@ def get_document(object_id: int, db: Session = DB,
     """Ein Dokument lesen – **wer welches Dokument geöffnet hat, steht im Log**
     (``document.read``)."""
     doc = docs.readable(db, object_id, user)
-    out = detail(db, doc)
+    out = detail(db, doc, user)
     log.event(db, "document.read", doc.object_id)
     db.flush()
     return out

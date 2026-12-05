@@ -88,7 +88,7 @@ def _document(db: Session, viewer: UserProfile, object_id: int) -> str:
         return _not_found(object_id)
     refs = db.query(DocumentRef).filter(DocumentRef.document_id == doc.id,
                                         DocumentRef.is_active.is_(True)).all()
-    if not access.may(viewer, refs):
+    if not access.may(viewer, refs, viewers=doc.viewers):
         return _not_found(object_id)
     names = record_labels.labels(db, [r.object_id for r in refs])
     lines = [f"Dokument {object_id}", f"art: {doc.art}", f"name: {doc.name}",

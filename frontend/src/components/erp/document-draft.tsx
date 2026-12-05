@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -15,6 +16,8 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
+import { LockButton, LockPeople } from '@/components/erp/lock';
+import type { Person } from '@/components/erp/communication/shared';
 import {
   DocumentLayout, DocumentPaper, MicroLabel, findTargets, type TargetOption,
 } from '@/components/erp/document-detail';
@@ -49,6 +52,8 @@ export interface DraftSeed {
   refs?: { object_id: number; label: string }[];
   /** «+» → 📷: der Entwurf beginnt gleich mit der Kamera (Blatterkennung, sonst Foto). */
   start?: 'scan';
+  /** Das Schloss der Mail, aus der die Datei kommt – das Dokument erbt es. */
+  viewers?: Person[] | null;
 }
 
 /** Eine Referenz im Entwurf: ganzer Datensatz oder (vom Vorschlag) ein Pflichtfeld. */
@@ -85,6 +90,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   const [existing, setExisting] = useState<DocumentDetail | null>(null);
   /** Wer unterschreiben soll – beim Verfassen von der KI vorgeschlagen, sonst von Hand. */
   const [signers, setSigners] = useState<SignerRef[]>([]);
+  // Das Schloss: wer es sehen darf – `null` = offen (wer den Datensatz sieht, sieht es).
+  const [viewers, setViewers] = useState<Person[] | null>(seed?.viewers ?? null);
   /** Das verfasste Papier (Quelle «Verfassen») – es ist die Datei. */
   const [composed, setComposed] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -136,6 +143,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         facts: proposal?.facts as Record<string, unknown> | undefined,
         signers: signers.map((x) => x.object_id),
         origin: seed?.origin ?? null,
+        viewers: viewers ? viewers.map((p) => p.object_id) : null,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
       // gesetzt), ohne Feld bietet die Seite das vorhandene Dokument an.
@@ -234,6 +242,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                 </div>
               </div>
               <Signers signers={signers} onChange={setSigners} />
+              <Confidential value={viewers} onChange={setViewers} />
               {source === 'compose' && (
                 <div>
                   <MicroLabel>Verfassen</MicroLabel>
@@ -249,6 +258,28 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
             </DocumentLayout>
           )}
         </DetailBody>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * **Vertraulich** – das Schloss (`components/erp/lock`): offen sieht es, wer den Datensatz sieht;
+ * abgeschlossen nur die gewählten Mitarbeitenden, dazu der Admin – die KI nie.
+ */
+function Confidential({ value, onChange }: { value: Person[] | null; onChange: (v: Person[] | null) => void }) {
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api.getMe(), staleTime: Infinity,
+    meta: { what: 'Profil' } }).data;
+  const mine = me?.object_id
+    ? { object_id: me.object_id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') } : null;
+  return (
+    <div>
+      <MicroLabel>Vertraulich</MicroLabel>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <LockButton value={value} onChange={onChange} me={mine} size={32} />
+        {value === null
+          ? <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>
+          : <LockPeople value={value} onChange={onChange} creator={mine?.object_id ?? null} />}
       </div>
     </div>
   );
