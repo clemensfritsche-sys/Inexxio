@@ -92,3 +92,12 @@ Toleranz nach unten (`below`, nur gespeichert, wenn anders als oben). Der Server
 das Modell nicht Unterlage desselben Schritts ist oder das Mass darin fehlt. Beim Erfassen steht
 das Modell über den Punkten; das Mass des Punkts, an dem man ist, leuchtet rot. Wann und wie oft
 geprüft wird, bleibt Sache von Ort im Prozess und Stichprobe.
+
+## Nachtrag: Navigation im Betrachter (Rückmeldung Inhaber)
+- OrbitControls (dreht um einen festen Punkt) ersetzt durch `lib/model-controls.ts`: drehen um den
+  angefassten Punkt auf dem Körper (daneben: Mitte des Modells), Hochachse Z, schieben (rechte/mittlere
+  Taste, Shift, zwei Finger), zoomen zum Punkt unter dem Zeiger (Rad, zwei Finger), kein Nachlaufen.
+- Einpassen beim Laden passt die Hüllkugel in die engere Bildrichtung (Hochformat am Handy); Knopf
+  «Einpassen» und Doppelklick. Höhe des Betrachters `clamp(200px, 66vw, height)`.
+- Die Szene bleibt ohne React (`mount`), wiederverwendbar; für die Website bräuchte es eine öffentliche
+  Route für die Masse (heute nur Personal).

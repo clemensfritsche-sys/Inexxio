@@ -1,6 +1,8 @@
 /**
  * ►►► **Die Szene eines 3D-Modells** – Körper, Masse, Drehen, Anklicken (Three.js). ◄◄◄
- * Ohne React: `mount` gibt die Handgriffe zurück, die `components/erp/model-view` braucht.
+ * Ohne React: `mount` gibt die Handgriffe zurück, die `components/erp/model-view` braucht –
+ * wiederverwendbar an jeder Stelle (auch später auf der Website). Navigation wie im CAD:
+ * `lib/model-controls`.
  * Ein Mass ist anklickbar über eine unsichtbare Hülle um seine Grafik (Linien sind zu dünn,
  * um sie zu treffen); bei mehreren Treffern gewinnt die kleinste Hülle.
  */
@@ -12,13 +14,15 @@ export type Scene = {
   body: (b: Body) => { x: number; y: number; z: number };
   dims: (list: ModelDim[], marks: ModelDim[]) => void;
   mark: (picked: string[], glow: string | null) => void;
+  /** Das ganze Modell wieder mittig ins Bild (auch Doppelklick). */
+  fit: () => void;
   dispose: () => void;
 };
 
 export async function mount(el: HTMLElement, colors: Colors,
                             onPick: (id: string) => void): Promise<Scene> {
   const THREE = await import('three');
-  const { OrbitControls } = await import('three/examples/jsm/controls/OrbitControls.js');
+  const { cadControls } = await import('@/lib/model-controls');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   el.appendChild(renderer.domElement);
@@ -28,8 +32,6 @@ export async function mount(el: HTMLElement, colors: Colors,
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   scene.add(sun);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
   const world = new THREE.Group();
   const annotations = new THREE.Group();
   scene.add(world, annotations);
@@ -47,7 +49,7 @@ export async function mount(el: HTMLElement, colors: Colors,
   ro.observe(el);
   size();
   let frame = 0;
-  const loop = () => { frame = requestAnimationFrame(loop); controls.update(); sun.position.copy(camera.position); renderer.render(scene, camera); };
+  const loop = () => { frame = requestAnimationFrame(loop); sun.position.copy(camera.position); renderer.render(scene, camera); };
   loop();
 
   const frameAll = () => {
@@ -56,14 +58,30 @@ export async function mount(el: HTMLElement, colors: Colors,
     const s = box.getSize(new THREE.Vector3());
     const c = box.getCenter(new THREE.Vector3());
     const r = Math.max(s.length() / 2, 1);
-    controls.target.copy(c);
-    camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(r * 3.2));
+    // so weit weg, dass die Hüllkugel in die engere Richtung passt (Hochformat am Handy)
+    const half = Math.min(camera.fov / 2, (Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 180) / Math.PI);
+    const dist = (r / Math.sin((half * Math.PI) / 180)) * 1.1;
+    camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(dist));
+    camera.lookAt(c);
     camera.near = r / 100; camera.far = r * 100;
     camera.updateProjectionMatrix();
     return { x: s.x, y: s.y, z: s.z };
   };
 
   const click = clicker(THREE, renderer.domElement, camera, hits, onPick);
+  // Drehen um den angefassten Punkt: der Strahl trifft den Körper (nur Flächen, keine Kanten)
+  const ray = new THREE.Raycaster();
+  const hit = (x: number, y: number) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    const faces = world.children.filter((o) => (o as { isMesh?: boolean }).isMesh);
+    return ray.intersectObjects(faces, false)[0]?.point ?? null;
+  };
+  const middle = () => new THREE.Box3().setFromObject(world.children.length ? world : annotations)
+    .getCenter(new THREE.Vector3());
+  const release = cadControls(THREE, renderer.domElement, camera, hit, middle);
+  const refit = () => { frameAll(); };
+  renderer.domElement.addEventListener('dblclick', refit);
 
   return {
     body(b) {
@@ -104,11 +122,13 @@ export async function mount(el: HTMLElement, colors: Colors,
         mats.forEach((m) => m.color.set(c));
       });
     },
+    fit: refit,
     dispose() {
       cancelAnimationFrame(frame);
       ro.disconnect();
       click();
-      controls.dispose();
+      release();
+      renderer.domElement.removeEventListener('dblclick', refit);
       scene.traverse((o) => {
         const m = o as { geometry?: { dispose(): void }; material?: { dispose(): void } };
         m.geometry?.dispose(); m.material?.dispose();

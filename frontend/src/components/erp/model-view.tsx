@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Box } from 'lucide-react';
+import { Box, Scan } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -15,7 +15,9 @@ import type { ModelDim, ModelOut } from '@/types';
  * Der Körper kommt aus der Datei (OpenCascade im Browser), die Masse vom Server (`domain/step`):
  * gespeichert über die Nummer, im Entwurf aus der Datei selbst. Ein Klick auf ein Mass (im Modell
  * oder in der Liste) meldet seine Kennung – `picked` färbt die gewählten, `glow` das eine, das
- * gerade dran ist. Drehen mit der Maus oder dem Finger, Zoom mit dem Rad oder zwei Fingern.
+ * gerade dran ist. Navigation wie im CAD (`lib/model-controls`): drehen um den angefassten Punkt,
+ * schieben, zoomen zum Zeiger; «Einpassen» oder Doppelklick holt das ganze Modell mittig zurück.
+ * Die Höhe folgt der Breite (am Handy kleiner), höchstens `height`.
  */
 export function ModelView({ url, file, objectId, picked = [], glow = null, onPick, height = 340 }: {
   /** Im Entwurf die Datei selbst (eine `blob:`-Adresse liesse die CSP nicht lesen); ohne
@@ -83,7 +85,8 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
 
   return (
     <div className="flex flex-col gap-2" style={{ width: '100%', maxWidth: 640 }}>
-      <div ref={el} data-where-part="model" style={{ position: 'relative', width: '100%', height,
+      <div ref={el} data-where-part="model" style={{ position: 'relative', width: '100%',
+        height: `clamp(200px, 66vw, ${height}px)`,
         border: '1px solid var(--border-1)', borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden',
         touchAction: 'none' }}>
         {state !== 'ready' && (
@@ -91,6 +94,14 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
             font: '400 12.5px var(--font-body)', color: 'var(--fg-3)', pointerEvents: 'none', maxWidth: '90%' }}>
             <Box size={14} />{state === 'loading' ? 'lädt Modell …' : state}
           </span>
+        )}
+        {state === 'ready' && (
+          <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Einpassen"
+            data-tip="Einpassen (Doppelklick) · drehen: ziehen · schieben: rechte Taste, Shift oder zwei Finger · zoomen: Rad"
+            data-tip-pos="left" onClick={() => scene.current?.fit()}
+            style={{ position: 'absolute', right: 8, top: 8, background: 'var(--bg-1)' }}>
+            <Scan size={15} />
+          </button>
         )}
       </div>
       {(hull || model?.product) && (
