@@ -31,7 +31,7 @@ import { PlaceTrail } from '@/components/erp/place-trail';
 import { RUNTIME_CHOICE } from '@/lib/scan';
 import { moduleIcon } from '@/lib/modules';
 import { StepRecord } from '@/components/erp/step-record';
-import { CAPTURE_ICON, blankModule, toModulePayload, type ModuleDraft } from '@/lib/modules';
+import { CAPTURE_ICON, targetText, blankModule, toModulePayload, type ModuleDraft } from '@/lib/modules';
 import { LoopDraftCard, LoopRunCard, loopPayload, type LoopDraft } from '@/components/erp/loop-card';
 import { OrderDateField, type OrderDate } from '@/components/erp/order-date';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -612,9 +612,7 @@ function PointList({ points, sample, action, reason, moduleType, target }: {
             <Icon size={13} style={{ color: 'var(--fg-4)' }} />
             <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--fg-2)' }}>{p.label}</span>
             {p.target != null && (
-              <span className="ix-tnum">
-                Soll {p.target}{p.tolerance ? ` ± ${p.tolerance}` : ''}
-              </span>
+              <span className="ix-tnum">{targetText(p)}</span>
             )}
           </div>
         );

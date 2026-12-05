@@ -52,6 +52,9 @@ export type EquippedModule = (typeof MODULE_EQUIPS)[number];
 /** Grenzen der Anleitung und der Listen am Schritt (`domain/modules`). */
 export const STEP_LIMITS = { guide: 20, point: 120, refs: 10 } as const;
 
+/** Allgemeintoleranz ISO 2768-m: [bis mm, ± mm] (`domain/step.ISO_2768_M`). */
+export const ISO_2768_M: readonly (readonly [number, number])[] = [[6, 0.1], [30, 0.2], [120, 0.3], [400, 0.5], [1000, 0.8], [2000, 1.2], [4000, 2.0]] as const;
+
 /** Erfassungspunkt-Typen (`domain/capture_types.KEYS`). */
 export const CAPTURE_KEYS = ["text", "bool", "photo", "signature", "measure"] as const;
 export type CaptureKey = (typeof CAPTURE_KEYS)[number];
@@ -183,6 +186,12 @@ export type StaffRole = (typeof STAFF_ROLES)[number];
 /** Wie ein Entwurf im Prozessbild heisst (`schemas/order.DRAFT_OBJECT_ID`). */
 export const DRAFT_OBJECT_ID = 0;
 
+/** `app.schemas.process.PointModel` */
+export interface PointModel {
+  document: number;
+  dim: string;
+}
+
 /** `app.schemas.process.CapturePoint` */
 export interface CapturePoint {
   key: string;
@@ -191,6 +200,8 @@ export interface CapturePoint {
   target?: number | null;
   tolerance?: number | null;
   unit?: string | null;
+  below?: number | null;
+  model?: PointModel | null;
 }
 
 /** Ein Eintrag einer Tabelle zu einem Schlüssel, der von aussen kommt (Antwort, Entwurf)

@@ -14206,7 +14206,12 @@
                         "type": "signature"
                       },
                       {
+                        "below": 0.05,
                         "label": "Soll-Ist-Vergleich",
+                        "model": {
+                          "dim": "DIAMETER.gH9Vh6IU6xXwTcDv",
+                          "document": 100000001
+                        },
                         "target": 12.5,
                         "tolerance": 0.1,
                         "type": "measure",
@@ -14252,6 +14257,31 @@
                           "description": "Einheit, ein kurzes Wort (mm, °C, bar …); leer = ohne – nur bei Typ measure",
                           "maxLength": 8,
                           "type": "string"
+                        },
+                        "below": {
+                          "description": "Erlaubte Abweichung nach unten, nur wenn sie anders ist als nach oben (z. B. +0.1/−0.05: tolerance 0.1, below 0.05); leer = gleich wie tolerance – nur bei Typ measure",
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "model": {
+                          "additionalProperties": false,
+                          "description": "Das Mass im 3D-Modell, das hier geprüft wird – es leuchtet beim Prüfen im Modell; leer = ohne Modell – nur bei Typ measure",
+                          "properties": {
+                            "document": {
+                              "description": "Nummer des 3D-Modells (ein Dokument, das als Unterlage am Schritt hängt)",
+                              "type": "integer"
+                            },
+                            "dim": {
+                              "description": "Die Kennung des Masses im Modell (GET …/documents/{nr}/model, Feld id)",
+                              "maxLength": 200,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "dim"
+                          ],
+                          "type": "object"
                         }
                       },
                       "required": [

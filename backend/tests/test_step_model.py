@@ -163,3 +163,62 @@ def test_the_viewer_gets_the_model_of_a_draft_and_of_a_document(client):
                        art="Zeichnung", name="X", source="file", refs=[], actor=client.staff)
     with pytest.raises(Rejected, match="kein 3D-Modell"):
         client.http.get(f"/api/v1/erp/documents/{pdf.object_id}/model")
+
+
+# ─── Etappe 2: ein Mass aus dem Modell als Prüfpunkt ───────────────────────────
+
+from app.domain import capture_types, modules  # noqa: E402
+from app.services import workstep  # noqa: E402
+
+MEASURE = capture_types.get("measure")
+
+
+def _point(**kw):
+    base = {"label": "Achsabstand 90", "type": "measure", "target": 90, "tolerance": 0.2, "unit": "mm"}
+    base.update(kw)
+    return base
+
+
+def test_a_tolerance_can_differ_downwards():
+    p = MEASURE.clean(_point(target=18, tolerance=0.1, below=0.05))
+    assert p["below"] == 0.05
+    assert MEASURE.verdict(p, 18.1) and MEASURE.verdict(p, 17.95)
+    # Fehlerform: «below» überlesen → 17.92 ginge als ±0.1 durch
+    assert not MEASURE.verdict(p, 17.92) and not MEASURE.verdict(p, 18.11)
+    # gleich wie oben → nicht gespeichert (keine zweite Schreibweise für ±)
+    assert "below" not in MEASURE.clean(_point(below=0.2))
+    with pytest.raises(Rejected):
+        MEASURE.clean(_point(below=-1))
+
+
+def test_iso_2768_m_steps():
+    assert [step.general_tolerance(v) for v in (6, 6.1, 30, 90, 154, 400, 1000, 2000, 5000)] == \
+        [0.1, 0.2, 0.2, 0.3, 0.5, 0.5, 0.8, 1.2, 2.0]
+
+
+def test_the_model_reference_has_its_form():
+    p = MEASURE.clean(_point(model={"document": 100_000_001, "dim": "AXIS_DISTANCE.A1"}))
+    assert p["model"] == {"document": 100_000_001, "dim": "AXIS_DISTANCE.A1"}
+    for bad in ({"document": "x", "dim": "A"}, {"document": 1, "dim": ""}, "A1"):
+        with pytest.raises(Rejected):
+            MEASURE.clean(_point(model=bad))
+
+
+def _step(points, documents):
+    return {"module_type": "datenerfassung",
+            "config": modules.get("datenerfassung").clean_step(
+                {"points": points, "documents": documents})}
+
+
+def test_the_model_must_be_a_document_of_the_step_and_hold_the_dimension(db):
+    staff = new_person(db, "employee")
+    doc, _ = docs.file(db, raw=STEP.encode(), filename="k.step", mime="", art="3D-Modell",
+                       name="Kopfplatte", source="file", refs=[], actor=staff)
+    ok = _point(model={"document": doc.object_id, "dim": "AXIS_DISTANCE.A1"})
+    assert workstep.problems(db, [_step([ok], [doc.object_id])]) == []
+    # Fehlerform 1: das Modell hängt nicht am Schritt → keine Referenz mit Schloss
+    loose = workstep.problems(db, [_step([ok], [])])
+    assert len(loose) == 1 and "keine Unterlage dieses Schritts" in loose[0]
+    # Fehlerform 2: ein Mass, das es im Modell nicht gibt
+    gone = _point(model={"document": doc.object_id, "dim": "DISTANCE.NIX"})
+    assert "gibt es im Modell" in workstep.problems(db, [_step([gone], [doc.object_id])])[0]

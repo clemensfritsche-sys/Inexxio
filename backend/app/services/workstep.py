@@ -19,7 +19,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..domain import modules, statuses as st
+from ..domain import modules, statuses as st, step
 from ..models import Article, Document, Instance, InstanceUnit
 from ..schemas.place import PlaceRef
 from ..schemas.process import AidInstance, StepAid, StepDocument
@@ -55,6 +55,34 @@ def problems(db: Session, steps: list[dict[str, Any]]) -> list[str]:
            for n in sorted(docs - have_docs)]
     out += [f"Hilfsmittel {objects.obj_nr(n)}: einen Artikel mit dieser Nummer gibt es nicht."
             for n in sorted(aids - have_aids)]
+    return out + _model_problems(db, steps)
+
+
+def _model_problems(db: Session, steps: list[dict[str, Any]]) -> list[str]:
+    """►► Ein Prüfpunkt mit Bezug aufs 3D-Modell: das Modell hängt als Unterlage am selben
+    Schritt (so trägt es die Referenz mit Schloss), und das Mass gibt es darin. ◄◄"""
+    out: list[str] = []
+    parsed: dict[int, set[str]] = {}
+    for s in steps:
+        config = s.get("config") or {}
+        own = set(_numbers(config, modules.DOCUMENTS))
+        for p in config.get("points") or []:
+            ref = (p or {}).get("model") if isinstance(p, dict) else None
+            if not ref:
+                continue
+            nr, dim, label = ref.get("document"), ref.get("dim"), p.get("label")
+            if nr not in own:
+                out.append(f"«{label}»: das Modell {objects.obj_nr(nr)} ist keine Unterlage dieses "
+                           f"Schritts – erst als Unterlage anhängen.")
+                continue
+            if nr not in parsed:
+                doc = db.query(Document).filter(Document.object_id == nr,
+                                                Document.deleted_at.is_(None)).first()
+                raw = documents.raw_of(db, doc) if doc is not None else None
+                parsed[nr] = ({d.id for d in step.parse(raw.decode("utf-8", "replace")).dims}
+                              if raw and step.is_step(raw) else set())
+            if dim not in parsed[nr]:
+                out.append(f"«{label}»: das Mass gibt es im Modell {objects.obj_nr(nr)} nicht.")
     return out
 
 

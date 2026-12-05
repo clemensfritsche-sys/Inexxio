@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Columns2, Grid2x2, Layers, Lock, Percent, Plus, Trash2,
+  Box, Columns2, Grid2x2, Layers, Lock, Percent, Plus, Trash2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -36,6 +36,7 @@ import { Input, Select } from '@/components/form/field';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { DefinitionLines, emptyLine } from '@/components/erp/definition-lines';
 import { StepFrame, StepFrameFields } from '@/components/erp/step-frame';
+import { ModelPointsButton } from '@/components/erp/model-points';
 import { ObjectSelect } from '@/components/erp/object-select';
 import type { PlaceRef } from '@/types';
 import { RUNTIME_CHOICE } from '@/lib/scan';
@@ -606,6 +607,10 @@ function ModuleFields({ module: m, types, onChange }: {
           <div key={i} className="flex flex-wrap gap-1.5 items-center">
             {/* Die Art ist das Symbol der Zeile, kein Feld; umentscheiden heisst löschen und neu anlegen. */}
             <PointIcon type={p.type} types={types} />
+            {p.model && (
+              <span className="flex items-center flex-none" style={{ color: 'var(--accent)' }}
+                data-tip="Mass aus dem 3D-Modell – es leuchtet beim Prüfen"><Box size={14} /></span>
+            )}
             <Input name="points.label" className={inputCls} style={{ flex: 1, minWidth: 120 }} value={p.label}
               maxLength={120} placeholder="Erfassungspunkt, z. B. Gratfrei"
               onChange={(label) => setPoint(i, { label })} />
@@ -615,8 +620,14 @@ function ModuleFields({ module: m, types, onChange }: {
                   {...numericInputProps} placeholder="Soll"
                   onChange={(v) => setPoint(i, { target: numericOnly(v, { decimals: true }) })} />
                 <Input name="points.tolerance" className={inputCls} style={{ width: 76 }} value={p.tolerance ?? ''}
-                  {...numericInputProps} placeholder="± Tol."
+                  {...numericInputProps} placeholder={p.below ? '+ Tol.' : '± Tol.'}
                   onChange={(v) => setPoint(i, { tolerance: numericOnly(v, { decimals: true }) })} />
+                {/* Nach unten anders als nach oben – nur, wo es so ist (meist aus dem Modell). */}
+                {!!p.below && (
+                  <Input name="points.below" className={inputCls} style={{ width: 76 }} value={p.below}
+                    {...numericInputProps} placeholder="− Tol." data-tip="Abweichung nach unten"
+                    onChange={(v) => setPoint(i, { below: numericOnly(v, { decimals: true }) })} />
+                )}
                 {/* Worin gemessen wird – ein freies, kurzes Wort. */}
                 <Input name="points.unit" className={inputCls} style={{ width: 62 }} value={p.unit ?? ''}
                   maxLength={8} placeholder="Einheit" data-tip="mm · kg · °C …"
@@ -645,6 +656,7 @@ function ModuleFields({ module: m, types, onChange }: {
             </button>
           );
         })}
+        <ModelPointsButton module={m} onChange={onChange} />
       </div>
     </div>
   );

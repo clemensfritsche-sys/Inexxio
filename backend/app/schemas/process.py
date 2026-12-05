@@ -199,6 +199,13 @@ class ModuleCatalog(BaseModel):
     capture_types: list[CaptureTypeInfo] = Field(default_factory=list)
 
 
+class PointModel(BaseModel):
+    """Das Mass im 3D-Modell, das ein Soll-Ist-Punkt prüft (``domain/step``)."""
+
+    document: int
+    dim: str
+
+
 class CapturePoint(BaseModel):
     """Ein gespeicherter Erfassungspunkt, so wie ihn die Laufzeit ausfüllt.
 
@@ -213,6 +220,10 @@ class CapturePoint(BaseModel):
     #: **Worin wird gemessen?** (mm · kg · °C …) Ein freies, kurzes Wort, keine Liste
     #: (``domain/capture_types/measure``).
     unit: Optional[str] = None
+    #: Abweichung nach unten, nur wenn sie anders ist als ``tolerance`` (nach oben).
+    below: Optional[float] = None
+    #: Das Mass im 3D-Modell: ``{"document": Nummer, "dim": Kennung}`` (``domain/step``).
+    model: Optional[PointModel] = None
 
 
 class PaymentAddress(BaseModel):

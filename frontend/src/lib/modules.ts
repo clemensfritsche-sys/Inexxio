@@ -17,7 +17,7 @@ import { emptyLine, type DefinitionLine } from '@/components/erp/definition-line
 import {
   DISPOSAL_ACTIONS, VOUCHER_DIRECTIONS, VOUCHER_PRESET_LABELS, lookup,
   type CaptureKey, type Competence, type DisposalMode, type ModuleKey, type ModuleTone, type VoucherDirectionKey,
-  type VoucherPresetKey,
+  type VoucherPresetKey, type PointModel,
 } from '@/lib/vocab';
 
 /** Erfassungspunkt-Typen (`domain/capture_types/`). */
@@ -144,6 +144,15 @@ export const MOVE_MODULE = 'bewegen';
 /** Der Erfassungspunkt-Typ, der in der Definition einen **Sollwert** braucht (`Measure.clean`). */
 export const NEEDS_TARGET = 'measure';
 
+/** «Soll 90 ±0.2 mm» · «Soll 18 +0.1/−0.05 mm» – der Sollwert eines Soll-Ist-Punkts, überall gleich. */
+export function targetText(p: { target?: number | null; tolerance?: number | null;
+                                below?: number | null; unit?: string | null }): string {
+  if (p.target == null) return '';
+  const up = p.tolerance ?? 0;
+  const tol = p.below != null && p.below !== up ? ` +${up}/−${p.below}` : up ? ` ±${up}` : '';
+  return `Soll ${p.target}${tol}${p.unit ? ` ${p.unit}` : ''}`;
+}
+
 /**
  * **Hinter einem Ausgang kann kein Modul mehr stehen** (wie `domain/chain`, nur früher). Ein
  * dahinter gezogenes Modul bleibt sichtbar (zum Löschen), das Bild sagt, dass so nichts läuft.
@@ -196,6 +205,10 @@ export interface PointDraft {
   tolerance?: string;
   /** Worin gemessen wird – nur beim Soll-Ist (mm · kg · °C …); ein freies Wort, nur angezeigt. */
   unit?: string;
+  /** Abweichung nach unten, nur wenn anders als nach oben (leer = gleich). */
+  below?: string;
+  /** Das Mass im 3D-Modell, das dieser Punkt prüft (`domain/step`). */
+  model?: PointModel | null;
 }
 
 /**
@@ -339,6 +352,8 @@ const MODULE_FORM: Record<ModuleKey, {
         target: p.target == null ? '' : String(p.target),
         tolerance: p.tolerance == null ? '' : String(p.tolerance),
         unit: p.unit == null ? '' : String(p.unit),
+        below: p.below == null ? '' : String(p.below),
+        model: pointModel(p.model),
       })),
       sample: sampleDraft(c.sample),
     }),
@@ -350,6 +365,9 @@ const MODULE_FORM: Record<ModuleKey, {
         tolerance: p.type === NEEDS_TARGET && p.tolerance !== '' ? Number(p.tolerance) : null,
         // Die Einheit gehört zum Sollwert.
         unit: p.type === NEEDS_TARGET ? (p.unit ?? '').trim() : null,
+        // Nur, wo es sie gibt – ein Punkt ohne Modell sieht aus wie vorher.
+        ...(p.type === NEEDS_TARGET && p.below ? { below: Number(p.below) } : {}),
+        ...(p.type === NEEDS_TARGET && p.model ? { model: p.model } : {}),
       })),
       sample: samplePayload(m.sample),
     }),
@@ -389,6 +407,13 @@ const MODULE_FORM: Record<ModuleKey, {
     }),
   },
 };
+
+/** Der Bezug aufs 3D-Modell aus der gespeicherten Form – sonst keiner. */
+function pointModel(value: unknown): PointModel | null {
+  const v = value as { document?: unknown; dim?: unknown } | null;
+  return v && typeof v.document === 'number' && typeof v.dim === 'string'
+    ? { document: v.document, dim: v.dim } : null;
+}
 
 /** Eine gespeicherte Liste als Zeilen lesen (sie kommt aus JSONB) – was keine Zeile ist, fällt weg. */
 function asRows(value: unknown): Record<string, unknown>[] {

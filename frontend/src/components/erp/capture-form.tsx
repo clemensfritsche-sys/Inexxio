@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { Check, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { CapturePoint } from '@/types';
-import { CAPTURE_ICON, NEEDS_TARGET } from '@/lib/modules';
+import { CAPTURE_ICON, NEEDS_TARGET, targetText } from '@/lib/modules';
+import { ModelView } from '@/components/erp/model-view';
 import { lookup } from '@/lib/vocab';
 import { PhotoShot } from '@/components/erp/photo-capture';
 import { SignaturePad } from '@/components/erp/signature-pad';
@@ -39,6 +40,10 @@ export function CaptureForm({ points, numbers, action, busy, onConfirm, onDirty 
   onDirty?: (dirty: boolean) => void;
 }) {
   const [byUnit, setByUnit] = useState<Record<string, Record<string, unknown>>>({});
+  // Das 3D-Modell, wenn ein Punkt ein Mass daraus prüft; es leuchtet das Mass des Punkts, an dem man ist.
+  const model = points.find((p) => p.model)?.model?.document ?? null;
+  const [at, setAt] = useState<string | null>(null);
+  const glow = points.find((p) => p.key === at)?.model?.dim ?? null;
 
   // Pflicht an **jedem** gezogenen Stück; gezählt werden die offenen Stücke, nicht die Punkte.
   const open = useMemo(
@@ -55,6 +60,11 @@ export function CaptureForm({ points, numbers, action, busy, onConfirm, onDirty 
 
   return (
     <div className="flex flex-col gap-2.5">
+      {model != null && (
+        <ModelView objectId={model} height={260} glow={glow}
+          picked={points.filter((p) => p.model?.document === model).map((p) => p.model!.dim)}
+          onPick={(d) => setAt(points.find((p) => p.model?.dim === d.id)?.key ?? null)} />
+      )}
       {numbers.map((n) => (
         <div key={n} className="flex flex-col gap-2">
           {/* Die Nummer nur, wenn es mehr als eine gibt. */}
@@ -63,6 +73,7 @@ export function CaptureForm({ points, numbers, action, busy, onConfirm, onDirty 
           )}
           {points.map((p) => (
             <PointInput key={p.key} point={p} unit={n} value={byUnit[n]?.[p.key]} disabled={busy}
+              onFocus={() => setAt(p.key)}
               onChange={(v) => {
                 // Die Meldung neben dem Setzen: der Updater kann mehrfach laufen (StrictMode).
                 onDirty?.(true);
@@ -101,8 +112,10 @@ function isMissing(point: CapturePoint, value: unknown): boolean {
   return value === undefined || value === null || value === '';
 }
 
-function PointInput({ point, unit, value, disabled, onChange }: {
+function PointInput({ point, unit, value, disabled, onChange, onFocus }: {
   point: CapturePoint;
+  /** Man ist an diesem Punkt – sein Mass leuchtet im Modell. */
+  onFocus?: () => void;
   /** Das Stück, dem der Wert gilt (ein Bild wird ein Dokument an ihm). */
   unit: string;
   value: unknown;
@@ -111,13 +124,10 @@ function PointInput({ point, unit, value, disabled, onChange }: {
 }) {
   const Icon = lookup(CAPTURE_ICON, point.type);
   // Die Einheit steht am **Sollwert**, nicht als eigene Zeile: sie gehört zur Zahl.
-  const soll = point.type === NEEDS_TARGET && point.target != null
-    ? `Soll ${point.target}${point.tolerance ? ` ± ${point.tolerance}` : ''}`
-      + (point.unit ? ` ${point.unit}` : '')
-    : null;
+  const soll = point.type === NEEDS_TARGET && point.target != null ? targetText(point) : null;
 
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex flex-col gap-1" onFocusCapture={onFocus}>
       <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--fg-2)' }}>
         {Icon && <Icon size={13} style={{ color: 'var(--fg-3)' }} />}
         {point.label}

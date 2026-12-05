@@ -229,8 +229,14 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Erfassungspunkten beim Erreichen, zufällig, eingefroren als `sample`-Ereignis. **Bestätigt
   wird nur, was gezogen ist** (`process._drawn_only`); der ungeprüfte Rest läuft erst, wenn die
   Stichprobe durch und bestanden ist (`process.carry_on`). Erfassungspunkte: Text · Ja/Nein · Bild (nur
-  Kamera, genau eine Aufnahme je Stück) · Signatur · Soll-Ist (mit Einheit) – je Typ eine
-  Datei in `domain/capture_types/`.
+  Kamera, genau eine Aufnahme je Stück) · Signatur · Soll-Ist (mit Einheit; Toleranz ± oder nach
+  unten anders, `below`) – je Typ eine Datei in `domain/capture_types/`. **Masse aus dem 3D-Modell**
+  (`components/erp/model-points`): hängt ein Modell als Unterlage am Schritt, klickt man im Editor
+  Masse an – nur, was man wählt, wird ein Soll-Ist-Punkt mit Bezug `model` (Dokument + Kennung des
+  Masses), Toleranz aus dem Modell, sonst **ISO 2768-m** (`step.ISO_2768_M`, generiert); der Server
+  prüft, dass das Modell Unterlage desselben Schritts ist und das Mass darin steht
+  (`workstep._model_problems`). Beim Erfassen steht das Modell über den Punkten, das Mass des
+  Punkts, an dem man ist, leuchtet.
 - **Aussondern** (§9.4): Verschrotten (`Verschrottet`, endgültig) ↔ Sperren (`Gesperrt`)
   ist ein **Parameter** (`config.mode`), der Zustand wird abgeleitet (`exit_status_for`).
   Ein **Ausgang**. Der **Grund ist Pflicht beim Modellieren** (`config.reason`), zur Laufzeit

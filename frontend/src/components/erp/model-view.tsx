@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { envelope, readBody } from '@/lib/model';
 import type { Scene } from '@/lib/model-scene';
@@ -18,8 +18,9 @@ import type { ModelDim, ModelOut } from '@/types';
  * gerade dran ist. Drehen mit der Maus oder dem Finger, Zoom mit dem Rad oder zwei Fingern.
  */
 export function ModelView({ url, file, objectId, picked = [], glow = null, onPick, height = 340 }: {
-  /** Im Entwurf die Datei selbst (eine `blob:`-Adresse liesse die CSP nicht lesen). */
-  url: string; file?: Blob; objectId?: number; picked?: string[]; glow?: string | null;
+  /** Im Entwurf die Datei selbst (eine `blob:`-Adresse liesse die CSP nicht lesen); ohne
+   *  `url` holt der Betrachter die Adresse über die Nummer (am Schritt, im Editor). */
+  url?: string; file?: Blob; objectId?: number; picked?: string[]; glow?: string | null;
   onPick?: (d: ModelDim) => void; height?: number;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -37,10 +38,12 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
 
   // Datei und Masse: gelesen über useQuery; der Effekt baut nur die Szene daraus.
   const q = useQuery({
-    queryKey: qk.model(url, objectId),
+    queryKey: qk.model(url ?? '', objectId),
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
-      const bytes = file ? await file.arrayBuffer() : await fetch(url, { signal }).then((r) => {
+      const doc = url ? null : await api.getDocument(objectId!, { signal });
+      const at: string = url ?? (doc?.file_url ? assetUrl(doc.file_url) : '');
+      const bytes = file ? await file.arrayBuffer() : await fetch(at, { signal }).then((r) => {
         if (!r.ok) throw new Error('Die Datei lässt sich nicht laden');
         return r.arrayBuffer();
       });

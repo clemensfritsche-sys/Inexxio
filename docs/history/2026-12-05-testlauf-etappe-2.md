@@ -82,3 +82,13 @@ beim ersten Modell geladen) in jeder Dokumentseite und im Entwurf, Masse anklick
 **Gemessen:** die Kopfplatte aus Onshape (200 KB): 15 · 90 ±0.2 · 154 · Ø18 mm in 20 ms.
 **Verworfen:** ein zweiter Leser im Browser (die Probe las PMI in JavaScript) – eine Sache,
 eine Stelle; die rohe Datei an die KI (teuer, sagt ihr nichts).
+
+## Etappe 2 – Masse aus dem Modell als Prüfpunkte (05.12.2026)
+
+Hängt ein 3D-Modell als Unterlage an einer Datenerfassung, öffnet «Masse aus dem 3D-Modell» den
+Betrachter: ein Klick macht ein Mass zum Soll-Ist-Punkt (Soll, Toleranz aus dem Modell, sonst
+ISO 2768-m, Einheit mm, Bezug `model`), ein zweiter nimmt ihn weg. Soll-Ist kennt neu eine
+Toleranz nach unten (`below`, nur gespeichert, wenn anders als oben). Der Server weist ab, wenn
+das Modell nicht Unterlage desselben Schritts ist oder das Mass darin fehlt. Beim Erfassen steht
+das Modell über den Punkten; das Mass des Punkts, an dem man ist, leuchtet rot. Wann und wie oft
+geprüft wird, bleibt Sache von Ort im Prozess und Stichprobe.

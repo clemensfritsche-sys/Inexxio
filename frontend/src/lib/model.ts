@@ -7,6 +7,7 @@
  * hier. Alles in mm. Three.js kommt ebenso erst mit dem ersten Modell (`import()`).
  */
 import { formatQuantityNumber } from '@/lib/utils';
+import { ISO_2768_M } from '@/lib/vocab';
 
 /** Wo OpenCascade liegt – die Version im Namen (Cache); derselbe Name in `scripts/vendor-occt.mjs`. */
 export const OCCT = '/vendor/occt-import-js-0.0.23/';
@@ -63,3 +64,9 @@ export function envelope(size: { x: number; y: number; z: number }): string {
   return `${n(size.x)} × ${n(size.y)} × ${n(size.z)} mm`;
 }
 
+
+/** ± nach ISO 2768-m (Tabelle vom Server, `domain/step.ISO_2768_M`) – über 4000 mm die letzte Stufe. */
+export function generalTolerance(value: number): number {
+  const row = ISO_2768_M.find(([upto]) => Math.abs(value) <= upto) ?? ISO_2768_M[ISO_2768_M.length - 1];
+  return row[1];
+}
