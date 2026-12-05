@@ -62,9 +62,12 @@ def _writes(request: httpx.Request):
 
 
 def _exports(request: httpx.Request):
-    """Die heutige Übersetzung scheitert an der Abwicklung, der ältere Export liefert sie."""
+    """Die heutige Übersetzung nimmt die Abwicklung nicht an (200 ohne Auftrag – so auf Dev
+    gesehen, «KeyError: 'id'»), mit dem Teil scheitert sie; der ältere Export liefert."""
     p = request.url.path
     if p == f"/api/v10/partstudios/d/{D}/v/{V2}/e/{E}/translations":
+        if json.loads(request.content)["partIds"] == "JLD":
+            return httpx.Response(200, json={"message": "no translation"})
         return httpx.Response(200, json={"id": "t-new"})
     if p == "/api/v10/translations/t-new":
         return httpx.Response(200, json={"requestState": "FAILED", "failureReason": "{1} failed"})

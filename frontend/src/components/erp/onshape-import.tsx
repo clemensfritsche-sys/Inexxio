@@ -10,6 +10,7 @@ import { ErrorText } from '@/components/erp/hints';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { useAction } from '@/lib/use-action';
 import { when } from '@/lib/when';
+import { notify } from '@/lib/notice';
 import type { components } from '@/types/api';
 
 type Part = components['schemas']['OnshapePart'];
@@ -66,7 +67,13 @@ export function OnshapeImport({ onApply, onClose }: {
     await run(async () => {
       const at = { url: url.trim(), version: data.version, part: part.id };
       const file = step ? await api.onshapeStep(at, `${part.name}.step`) : null;
-      const laser = flat && part.dxf ? await api.onshapeDxf(at, `${part.name}.dxf`) : null;
+      // Die Abwicklung ist eine Kür: scheitert sie, kommt alles andere trotzdem (mit Meldung).
+      const laser = flat && part.dxf
+        ? await api.onshapeDxf(at, `${part.name}.dxf`).catch((e) => {
+          notify(`Abwicklung (DXF) nicht übernommen – ${e instanceof Error ? e.message : 'Fehler'}`, Date.now(), { sticky: true });
+          return null;
+        })
+        : null;
       onApply({
         name: part.name,
         // Abmessungen klein → gross (die Regel am Feld, `normalize_size`)

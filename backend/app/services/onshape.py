@@ -84,7 +84,11 @@ def _check(r: httpx.Response, writing: bool = False) -> None:
     if r.status_code == 404:
         raise NotFound("Dieses Dokument oder Part Studio gibt es in Onshape nicht.")
     if r.status_code >= 400:
-        raise Upstream(f"Onshape weist ab ({r.status_code}).")
+        try:
+            said = str(r.json().get("message") or "")[:160]
+        except (ValueError, AttributeError):
+            said = ""
+        raise Upstream(f"Onshape weist ab ({r.status_code}{': ' + said if said else ''}).")
 
 
 def _mm(v: Any) -> Optional[float]:
@@ -152,7 +156,16 @@ def _export(http: httpx.Client, link: Link, start: str, body: dict, poll: str,
     except httpx.HTTPError:
         raise Upstream("Onshape antwortet gerade nicht.")
     _check(r)
-    state = _wait(http, f"{poll}/{r.json()['id']}", until)
+    try:
+        info = r.json()
+    except ValueError:
+        info = None
+    job = (info.get("id") or info.get("jobId")) if isinstance(info, dict) else None
+    if not job:
+        # Onshape nahm den Auftrag an, nannte aber keinen – sein Wortlaut hilft weiter.
+        said = (info.get("message") if isinstance(info, dict) else None) or r.text[:200]
+        raise Upstream(f"Onshape hat den Export nicht angenommen ({said or 'ohne Antwort'}).")
+    state = _wait(http, f"{poll}/{job}", until)
     if state.get("requestState") == "FAILED":
         raise Upstream(f"Onshape konnte das Teil nicht ausgeben "
                        f"({state.get('failureReason') or 'ohne Grund'}).")
@@ -195,17 +208,25 @@ def dxf(url: str, version: str, part: str) -> bytes:
                      if p.get("isFlattenedBody") and p.get("unflattenedPartId") == part), None)
         if flat is None:
             raise Invalid("Dieses Teil ist kein Blechteil – es hat keine Abwicklung.", field="part")
-        try:
-            return _export(http, link, f"/api/v10/partstudios{at}/translations", {
-                "formatName": "DXF", "partIds": flat, "storeInDocument": False,
-                "flatten": True, "sheetMetalFlat": True, "units": "millimeter"},
-                "/api/v10/translations", until)
-        except Upstream:
-            return _export(http, link, f"/api/documents{at}/export", {
+        # Drei Wege, der erste, der liefert, gilt: die Abwicklung selbst · das Teil, von Onshape
+        # abgewickelt · der ältere Export. Scheitern alle, nennt der Satz jeden Grund.
+        flags = {"formatName": "DXF", "storeInDocument": False, "flatten": True,
+                 "sheetMetalFlat": True, "includeBendCenterlines": True, "units": "millimeter"}
+        tries = [
+            (f"/api/v10/partstudios{at}/translations", {**flags, "partIds": flat}, "/api/v10/translations"),
+            (f"/api/v10/partstudios{at}/translations", {**flags, "partIds": part}, "/api/v10/translations"),
+            (f"/api/documents{at}/export", {
                 "format": "DXF", "partIds": flat, "storeInDocument": False, "version": "2013",
                 "flatten": True, "sheetMetalFlat": True, "includeBendCenterlines": True,
-                "includeSketches": False, "units": "millimeter",
-                "view": "1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1"}, "/api/translations", until)
+                "includeSketches": False, "units": "millimeter", "view": "top"}, "/api/translations"),
+        ]
+        why: list[str] = []
+        for start, body, poll in tries:
+            try:
+                return _export(http, link, start, body, poll, until)
+            except Rejected as e:     # dieser Weg geht nicht – der nächste vielleicht
+                why.append(str(e))
+        raise Upstream("Keine Abwicklung aus Onshape – " + " · ".join(dict.fromkeys(why)))
 
 
 def write_number(url: str, part: str, number: str) -> None:
