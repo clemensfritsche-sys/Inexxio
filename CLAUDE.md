@@ -532,8 +532,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   `/.well-known/oauth-*` an den Dienst. Protokoll: JSON-RPC über einen `POST`, ohne SDK. **Jedes Werkzeug sagt, ob es nur liest**
   (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten»; keines ändert etwas
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
-- **Vorschläge aus Mails** (`services/follow.py`): eine neue Mail einer bekannten Person liest die
-  KI im Takt und bereitet Vorschläge am Datensatz vor (Probelauf mit den Rechten der Person, die
+- **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
+  Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,
+  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor (Probelauf mit den Rechten der Person, die
   das Postfach verbunden hat); sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
   öffnet, entscheidet. Ein Fehlschlag zählt (`mail.follow_failed`), nach dem dritten gilt die Mail
   als geprüft.

@@ -4,8 +4,10 @@ Die Kundin schreibt, unten in der Signatur steht eine neue Telefonnummer – die
 **Handgriff** vor (``ai.converse``, Aufgabe ``follow``, im Takt). Geprüft wird nur, was:
 
 * **von aussen an uns** kam (abgeglichen aus dem Postfach einer eigenen Gesellschaft),
-* **von einer bekannten Person** (die es schon gab, als die Mail ankam – ein neuer Absender
-  entsteht erst beim Abgleich aus der Mail; Massenpost legt der Abgleich gar nicht erst an),
+* **von einer Person** – auch die **erste Mail eines neuen Absenders** (der Abgleich legt ihn
+  eben erst an, mit Name und E-Mail; Telefon, Firma und Funktion stehen nur in der Signatur –
+  genau dort lohnt das Lesen am meisten); Massenpost legt der Abgleich gar nicht erst an,
+  Spam der Website ist vorher aussortiert,
 * **nach der Einführung** – der Startpunkt ist ein Ereignis (``follow.start``, die höchste
   Nachrichtennummer beim ersten Lauf), keine Spalte; ältere Mails bleiben, wie sie sind,
 * **je Mail einmal** – Ereignis ``mail.followed`` (mit der Nummer der Nachricht), geschrieben
@@ -22,6 +24,7 @@ darf (``ai_tools.reader``).
 from __future__ import annotations
 
 import time
+from datetime import timedelta
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -36,6 +39,8 @@ from ..domain import policy
 PER_RUN = 5
 #: So oft wird eine Mail höchstens versucht – danach gilt sie als geprüft (mit dem Grund).
 TRIES = 3
+#: So knapp vor der Mail angelegt, gilt eine Person als «aus dieser Mail entstanden».
+NEW_WITHIN = timedelta(minutes=1)
 
 
 class FollowAnswer(BaseModel):
@@ -68,7 +73,7 @@ SELECT m.id FROM messages m
  WHERE m.id > :after AND m.is_active AND m.created_by IS NULL AND m.gmail_id IS NOT NULL
    AND m.viewers IS NULL
    AND m.channel ~ '^c[0-9]+$' AND NOT m.outgoing
-   AND m.inbound AND u.created_at < m.at
+   AND m.inbound
    AND NOT EXISTS (SELECT 1 FROM log l WHERE l.event = 'mail.followed'
                      AND l.object_id = m.sender_object_id
                      AND (l.payload ->> 'message')::bigint = m.id)
@@ -103,6 +108,9 @@ def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
     cases = memory.as_prompt(memory.search(db, body, actor=reader, kinds=("handgriff",)))
     head = (f"Eine Mail an uns von {sender.display_name} ({sender.object_id}), "
             f"am {msg.at.isoformat(timespec='minutes')}.")
+    if sender.created_at and msg.created_at and sender.created_at >= msg.created_at - NEW_WITHIN:
+        head += (" Die Person ist eben erst aus dieser Mail entstanden – bekannt sind nur Name und "
+                 "E-Mail. Was ihre Signatur sagt (Telefon, Funktion, Firma), bereite vor.")
     return [{"type": "text", "text": head + ("\n\n" + cases if cases else "") + "\n\n" + body}]
 
 

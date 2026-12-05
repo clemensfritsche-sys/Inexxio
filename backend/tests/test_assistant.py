@@ -12,6 +12,7 @@ Bug-Formen, gegen die diese Wächter stehen:
 (i) das Angeheftete fragt die KI bei jedem Öffnen.
 """
 
+from datetime import timedelta
 import json
 import random
 from contextlib import nullcontext
@@ -324,6 +325,28 @@ def test_the_ai_never_executes(db, house):
     names |= {t.name for t in follow._tools(db, msg, boss, staff)}
     assert "vorbereiten" in names
     assert not {n for n in names if "ausf" in n or n in ("run", "execute")}
+
+
+def test_the_first_mail_of_a_new_sender_is_read_too(db, house):
+    """Die erste Mail eines neuen Absenders liest die KI auch – dort stehen Telefon und Firma nur
+    in der Signatur (Bug-Form: «nur bekannte Personen» liess genau diese Mail liegen)."""
+    from app.services import follow
+    from tests.factories import new_person
+    boss, staff, _firm = house
+    after = follow.begin(db)
+    newcomer = new_person(db, "user", first_name="Géraldine")       # eben aus der Mail entstanden
+    msg = Message(sender_object_id=newcomer.object_id, channel=f"c{boss.object_id}",
+                  subject="Versicherungen", body="Freundliche Grüsse\nT +41 58 280 85 93",
+                  gmail_id="g-new", inbound=True,
+                  at=newcomer.created_at - timedelta(minutes=5))    # geschrieben vor dem Abholen
+    out = Message(sender_object_id=staff.object_id, channel=f"c{boss.object_id}",
+                  subject="Antwort", body="x", gmail_id="g-out", inbound=False)
+    db.add_all([msg, out])
+    db.flush()
+    assert msg.id > after
+    assert follow.due(db, 50) == [msg.id]                             # die eigene nicht
+    head = follow._content(db, msg, newcomer, staff)[0]["text"]
+    assert "eben erst aus dieser Mail entstanden" in head
 
 
 def test_a_rolled_back_savepoint_keeps_the_mails_of_the_request(db):
