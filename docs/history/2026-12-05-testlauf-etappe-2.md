@@ -101,3 +101,8 @@ geprüft wird, bleibt Sache von Ort im Prozess und Stichprobe.
   «Einpassen» und Doppelklick. Höhe des Betrachters `clamp(200px, 66vw, height)`.
 - Die Szene bleibt ohne React (`mount`), wiederverwendbar; für die Website bräuchte es eine öffentliche
   Route für die Masse (heute nur Personal).
+- Fehler gefunden (Rückmeldung «Einpassen zentriert nicht»): Zoom und Schieben hielten sich an einen
+  Bezugspunkt, der beim Laden – noch ohne Körper – im Nullpunkt (0,0,0) stand. Jetzt: Zoom neben dem
+  Körper zielt auf die Ebene durch die Modellmitte, Schieben ebenso; «Einpassen» setzt die Mitte des
+  Hüllquaders in die Bildmitte und behält die Blickrichtung (wie «Zoom to fit»). Mitte = Hüllquader,
+  nicht Schwerpunkt: der Schwerpunkt liegt bei unsymmetrischen Teilen am Rand des Bildes.

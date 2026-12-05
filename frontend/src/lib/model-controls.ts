@@ -4,17 +4,19 @@
  * - **Drehen** (linke Maustaste, ein Finger): um den Punkt, den man auf dem Körper anfasst – nicht
  *   um einen festen Ursprung. Daneben (ins Leere) dreht es um die Mitte des Modells. Hochachse ist Z.
  * - **Schieben** (rechte oder mittlere Taste, Shift + links, zwei Finger): das Modell folgt der Hand.
- * - **Zoomen** (Rad, zwei Finger auseinander): zum Punkt unter dem Zeiger hin.
+ * - **Zoomen** (Rad, zwei Finger auseinander): zum Punkt unter dem Zeiger hin – auch neben dem Körper
+ *   (dann auf der Höhe der Modellmitte), nie zu einem festen Ursprung.
  * Kein Nachlaufen: das Bild steht, sobald die Hand steht. Gibt das Abmelden zurück.
  */
 type Three = typeof import('three');
 type V3 = InstanceType<Three['Vector3']>;
 
 export function cadControls(THREE: Three, dom: HTMLElement, camera: InstanceType<Three['PerspectiveCamera']>,
-                            hit: (x: number, y: number) => V3 | null, center: () => V3) {
+                            hit: (x: number, y: number) => V3 | null, center: () => V3,
+                            aim: (x: number, y: number) => V3) {
   const pointers = new Map<number, { x: number; y: number }>();
   let mode: 'rotate' | 'pan' | null = null;
-  let pivot: V3 = center();
+  let pivot: V3 = new THREE.Vector3();
   let pinch = 0;
   const up = new THREE.Vector3(0, 0, 1);
 
@@ -35,7 +37,7 @@ export function cadControls(THREE: Three, dom: HTMLElement, camera: InstanceType
     pivot.add(right).add(top);
   };
   const zoom = (x: number, y: number, factor: number) => {
-    const towards = hit(x, y) ?? pivot.clone();
+    const towards = aim(x, y);
     const next = camera.position.clone().lerp(towards, 1 - factor);
     if (next.distanceTo(towards) > camera.near * 2) camera.position.copy(next);
   };
@@ -45,7 +47,7 @@ export function cadControls(THREE: Three, dom: HTMLElement, camera: InstanceType
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) { mode = 'pan'; pinch = spread(); return; }
     mode = e.button === 1 || e.button === 2 || e.shiftKey ? 'pan' : 'rotate';
-    pivot = hit(e.clientX, e.clientY) ?? (mode === 'rotate' ? center() : pivot);
+    pivot = mode === 'rotate' ? (hit(e.clientX, e.clientY) ?? center()) : aim(e.clientX, e.clientY);
   };
   const move = (e: PointerEvent) => {
     const last = pointers.get(e.pointerId);

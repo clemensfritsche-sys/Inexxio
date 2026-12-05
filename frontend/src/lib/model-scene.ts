@@ -52,7 +52,9 @@ export async function mount(el: HTMLElement, colors: Colors,
   const loop = () => { frame = requestAnimationFrame(loop); sun.position.copy(camera.position); renderer.render(scene, camera); };
   loop();
 
-  const frameAll = () => {
+  /** **Einpassen**: die Mitte des Hüllquaders in die Bildmitte, das ganze Modell im Bild. Beim
+   *  Laden schräg von vorn oben; danach behält es die Blickrichtung (wie «Zoom to fit» im CAD). */
+  const frameAll = (keepView = false) => {
     const box = new THREE.Box3().setFromObject(world.children.length ? world : annotations);
     if (box.isEmpty()) return { x: 0, y: 0, z: 0 };
     const s = box.getSize(new THREE.Vector3());
@@ -60,9 +62,14 @@ export async function mount(el: HTMLElement, colors: Colors,
     const r = Math.max(s.length() / 2, 1);
     // so weit weg, dass die Hüllkugel in die engere Richtung passt (Hochformat am Handy)
     const half = Math.min(camera.fov / 2, (Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 180) / Math.PI);
-    const dist = (r / Math.sin((half * Math.PI) / 180)) * 1.1;
-    camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(dist));
-    camera.lookAt(c);
+    const dist = (r / Math.sin((half * Math.PI) / 180)) * 1.05;
+    if (keepView) {
+      const back = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+      camera.position.copy(c).addScaledVector(back, dist);
+    } else {
+      camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(dist));
+      camera.lookAt(c);
+    }
     camera.near = r / 100; camera.far = r * 100;
     camera.updateProjectionMatrix();
     return { x: s.x, y: s.y, z: s.z };
@@ -79,8 +86,16 @@ export async function mount(el: HTMLElement, colors: Colors,
   };
   const middle = () => new THREE.Box3().setFromObject(world.children.length ? world : annotations)
     .getCenter(new THREE.Vector3());
-  const release = cadControls(THREE, renderer.domElement, camera, hit, middle);
-  const refit = () => { frameAll(); };
+  // Neben dem Körper: der Punkt auf dem Strahl, der so tief liegt wie die Mitte des Modells
+  const aim = (x: number, y: number) => {
+    const found = hit(x, y);
+    if (found) return found;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(forward, middle());
+    return ray.ray.intersectPlane(plane, new THREE.Vector3()) ?? middle();
+  };
+  const release = cadControls(THREE, renderer.domElement, camera, hit, middle, aim);
+  const refit = () => { frameAll(true); };
   renderer.domElement.addEventListener('dblclick', refit);
 
   return {
