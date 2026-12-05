@@ -468,7 +468,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 - **Zwei Dinge: Gespräch und Vorschlag.** Im «+» sagt die Person, was ist (Text, Sprache, Foto,
   Datei, Stecknadel); die KI redet mit und bereitet **Vorschläge** vor (im Code: Handgriff) – alles,
   was das ERP kann. **Die KI führt nie aus.** Im Gespräch hat ein Vorschlag nur **Öffnen** (zum
-  Entwurf, überall, wo es «Neu anlegen» gibt, sonst zum Datensatz) und **✕**; der Entwurf bekommt
+  Entwurf, überall, wo es «Neu anlegen» gibt, sonst zum Datensatz – dort scrollt die Karte in «Auf
+  einen Blick» ins Bild und leuchtet kurz) und **✕**; der Entwurf bekommt
   den **ganzen** Wertesatz (Auftrag: alle Zeilen, Schritte mit Einstellungen, Wiederholung; Artikel:
   Felder, Schritte, Vorgänger – `lib/proposal-draft`), was er nicht darstellen kann, nennt er oben; entschieden wird
   **am Datensatz** in «Auf einen Blick»: was sich ändert (`feld: alt → neu`, wie es jetzt ist,
@@ -479,7 +480,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
   (`handgriff.operations`: schreibt, verlangt Personal – auch eine ERP-Route, die jede angemeldete
   Person nimmt, wie die Zahlung –, nimmt JSON; mit Datei → nur von Hand; nichts aus
-  `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
+  `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor;
+  was die KI weiss und ein Feld hat, gehört gleich hinein, mit Quelle in der Zeile – so sagt es
+  «vorbereiten» selbst, für «+», Mails und Claude) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
@@ -530,7 +533,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
   privat (`payload.mcp`) und wird in «Auf einen Blick» am Datensatz übernommen – nie über MCP. **Im «+»
-  steht er wie einer aus einem Gespräch**: je Verbindung ein «Gespräch» ohne Nachrichten (`talk.claude_view`,
+  steht er wie einer aus einem Gespräch**: je Verbindung ein «Gespräch» ohne Nachrichten, nur die
+  offenen Vorschläge (`talk.claude_view`; Claude legt eigene weg oder ersetzt sie mit «weglegen»,
   in derselben Liste `talk.open_list`, dieselbe Zahl am «+»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
@@ -539,7 +543,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Anfrage) – trennt jemand in Claude selbst, fällt sie so von selbst weg. Gesehen und getrennt im
   Konto (Sicherheit) und am ERP-Datensatz (Abschnitt «Sicherheit», selbst · Admin). Erlauben auf `/erp/verbinden`; das Hosting leitet
   `/.well-known/oauth-*` an den Dienst. Protokoll: JSON-RPC über einen `POST`, ohne SDK. **Jedes Werkzeug sagt, ob es nur liest**
-  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten»; keines ändert etwas
+  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten» und «weglegen»; keines ändert etwas
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
 - **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
   Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,

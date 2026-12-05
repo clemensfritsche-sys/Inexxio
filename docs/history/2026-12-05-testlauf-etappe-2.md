@@ -28,3 +28,21 @@ Art (Betriebsmittel, B4).
 **Gemessen:** jede neue Regel hat einen Test, der an ihrer Bug-Form scheitert (gegengeprüft:
 B30, B48, B52, B29, B46/B51, Lesen). Backend 960 grün; lokal rot nur
 `test_the_seal_notices_a_later_change` – auch ohne diese Änderungen (Reste der lokalen DB).
+
+## Thema 2 – Vorschläge der KI (05.12.2026)
+
+**Eine Ursache für B33, B33+, B17:** ein Vorschlag hat genau einen Ort mit «Übernehmen» –
+«Auf einen Blick» ganz unten im Verlauf –, aber «Öffnen» führte nur zum Datensatz. Regel: **Öffnen
+führt zum Vorschlag** (die Karte scrollt ins Bild und leuchtet, `handgriff-card.want` ↔
+`useWanted`). Kein zweiter Ort.
+
+| Befund | Regel |
+|---|---|
+| B34 | Aus Claude stehen im «+» nur offene Vorschläge (`talk.claude_view`) |
+| B11 | «weglegen» ist ein Werkzeug von `ai_tools.erp_tools` für jede KI, je nur für eigene Vorschläge (Gespräch bzw. Verbindung); ersetzen = neu vorbereiten, alten weglegen |
+| B15 | «vorbereiten» sagt selbst: was die KI weiss und ein Feld hat, gehört hinein, mit Quelle in der Zeile; wer ersetzt, bereitet das Aufräumen des Alten mit vor |
+| B10 | keine neue Liste (Inhaber): das «+» ist die Liste der eigenen Vorschläge, Mail-Vorschläge bleiben Aufgaben |
+| B17 (von Hand erledigt) | kein Bau (Inhaber): ✕ genügt; «schon so» liesse sich nur bei Feldern erkennen, nicht bei Handlungen |
+
+Gegenprobe: B34 (Erledigtes einer Person bleibt sonst stehen) und B11 (fremde Verbindung) schlagen
+an der Bug-Form an. Der Sprung ist mit Typen und Lint geprüft, nicht in einem Browser.

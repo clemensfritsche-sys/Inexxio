@@ -693,8 +693,11 @@ fieldset:disabled .ix-editable.is-missing {
   border: 1px solid var(--border-1); background: var(--bg-1); font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
 .erp-composer-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
 .erp-hg { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; min-width: 0;
-  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r-md); }
+  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r-md);
+  outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .4s; }
 .erp-hg[data-state="done"], .erp-hg[data-state="dropped"] { background: transparent; }
+/* «Öffnen» führte hierher (B33): kurz hervorgehoben, dann ruhig. */
+.erp-hg[data-wanted] { outline-color: var(--accent); }
 .erp-hg[data-state="dropped"] .erp-hg-line { color: var(--fg-3); text-decoration: line-through; }
 .erp-hg-line { font: 600 13px var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
 .erp-hg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--fg-3); min-width: 0; }

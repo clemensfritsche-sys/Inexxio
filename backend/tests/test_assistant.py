@@ -550,3 +550,26 @@ def test_proposals_from_claude_stand_in_the_plus_like_a_talk(db, house):
     handgriff.drop(db, staff, hid)
     assert not [t for t in talk.open_list(db, staff) if t.source == "claude"]
     assert not [t for t in tasks._proposals(db) if t.only == staff.object_id]
+
+
+def test_claude_lists_only_what_is_open_and_drops_only_its_own(db, house):
+    """B34: im «+» stehen aus Claude nur offene Vorschläge (Bug-Form: Erledigtes bleibt stehen).
+    B11: Claude legt einen eigenen Vorschlag weg – ersetzen heisst neu vorbereiten, alten weglegen
+    –, nie einen aus einer anderen Verbindung."""
+    from app.services import log as logsvc, mcp
+    _boss, staff, firm = house
+    grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n2", "client": "Claude"})
+    other = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n3", "client": "Claude"})
+    ids = []
+    for g, text in ((grant, "Eins"), (grant, "Zwei"), (grant, "Drei"), (other, "Fremd")):
+        hid, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
+                                     body=_note(firm.object_id, text), line=text,
+                                     home=staff.object_id, mcp=g)
+        assert hid, out.detail
+        ids.append(hid)
+    drop = next(t for t in mcp.tools(db, staff, grant) if t.name == "weglegen")
+    assert "weggelegt" in drop.run({"handgriff": ids[1]})
+    with pytest.raises(Exception, match="nicht aus dieser Verbindung"):
+        drop.run({"handgriff": ids[3]})
+    handgriff.drop(db, staff, ids[0])                      # die Person legt ihn weg
+    assert [h.id for h in talk.claude_view(db, grant, staff).handgriffe] == [ids[2]]

@@ -184,7 +184,9 @@ def claude_view(db: Session, grant: int, viewer: UserProfile) -> TalkOut:
     if g is None or not policy.may(viewer, "private", g.object_id):
         raise NotFound(f"Gespräch «{grant}» gibt es nicht.")
     ids = sorted(r.id for r in db.execute(_CLAUDE_HANDGRIFFE, {"g": grant}))
-    found = handgriff.view(db, [h for h in handgriff.load(db, ids) if not h.replaced])
+    # **Nur Offenes** (B34): ein Gespräch ohne Nachrichten hat keinen Ort, an dem Erledigtes
+    # stünde – das steht im Verlauf des Datensatzes.
+    found = handgriff.view(db, [h for h in handgriff.load(db, ids) if h.is_open])
     return TalkOut(id=grant, at=max([g.at, *(h.at for h in found)]), messages=[], handgriffe=found,
                    open=any(h.state in ("open", "waiting") for h in found), source="claude",
                    client=(g.payload or {}).get("client") or "Claude")
@@ -379,17 +381,13 @@ def tools(db: Session, person: UserProfile, talk_id: int, home: int) -> list[ai.
         return handgriff.prepare(db, person, method=method, path=path, body=body, line=line,
                                  home=home, talk=talk_id, depends=depends)
 
-    def drop(a: dict[str, Any]) -> str:
-        h = _mine(db, talk_id, int(a.get("handgriff") or 0))
+    def drop(hid: int) -> str:
+        h = _mine(db, talk_id, hid)
         handgriff.drop(db, person, h.id, by="ai")
         return f"Handgriff {h.id} ist weggelegt."
 
     return [*ai_tools.tools_for(db), past_tool(db, person, skip=talk_id),
-            *ai_tools.erp_tools(prepare, lookup=False),
-            ai.Tool("weglegen", "Einen Vorschlag dieses Gesprächs weglegen (die Person will ihn "
-                    "nicht, oder du ersetzt ihn durch einen neuen).",
-                    {"handgriff": {"type": "integer"}}, drop, doing="legt weg: Vorschlag",
-                    reads=False)]
+            *ai_tools.erp_tools(prepare, lookup=False, drop=drop)]
 
 
 def _claim(db: Session, talk_id: int) -> bool:

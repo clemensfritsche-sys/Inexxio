@@ -229,12 +229,15 @@ def catalog() -> str:
 
 
 def erp_tools(prepare: Prepare, viewer: Optional[UserProfile] = None,
-              where: Callable[[int], str] = lambda hid: "", *, lookup: bool = True) -> list[Tool]:
+              where: Callable[[int], str] = lambda hid: "", *, lookup: bool = True,
+              drop: Optional[Callable[[int], str]] = None) -> list[Tool]:
     """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP): nachschlagen,
     abrufen (eine lesende Route mit den Rechten von ``viewer``, sonst ``reader``), vorbereiten
     (Probelauf, dann ein Vorschlag; ``prepare`` sagt, wo er hingehört; ``where`` hängt an, wo ihn
     die Person findet). Ausführen gehört nicht hierher – das tut die Person. ``lookup=False``:
-    die Liste der Handlungen steht schon im Auftrag (``catalog``), nachschlagen entfällt. ◄◄◄"""
+    die Liste der Handlungen steht schon im Auftrag (``catalog``), nachschlagen entfällt. ``drop``
+    legt einen **eigenen** Vorschlag weg (ersetzen = neu vorbereiten, den alten weglegen; B11) –
+    wessen eigener, sagt der Aufrufer (dieses Gespräch, diese Verbindung). ◄◄◄"""
     from . import handgriff
 
     def find_ops(a: dict[str, Any]) -> str:
@@ -291,10 +294,18 @@ def erp_tools(prepare: Prepare, viewer: Optional[UserProfile] = None,
              "(Platzhalter durch Nummern ersetzt), `werte_json` die Werte als JSON, `zeile` ein "
              "kurzer Satz in Alltagssprache, was geschieht, mit dem Namen. Braucht er, was ein "
              "anderer Vorschlag anlegt: dessen Nummer in `wartet_auf` und in den Werten "
-             "{\"$handgriff\": nummer}.",
+             "{\"$handgriff\": nummer}. **Was du weisst und ein Feld hat, gehört gleich hinein** "
+             "(Telefon, Anschrift, UID aus Mail, Rechnung, Impressum) – die Quelle nennst du in der "
+             "`zeile`. Ersetzt etwas Neues etwas Altes, bereite das Aufräumen des Alten gleich mit "
+             "vor (z. B. die alte Firma schliessen).",
              {"handlung": {"type": "string"}, "pfad": {"type": "string"},
               "werte_json": {"type": "string"}, "zeile": {"type": "string"},
               "wartet_auf": int_list}, prepared, doing="bereitet vor:", shows="zeile", reads=False),
+        *([] if drop is None else [Tool(
+            "weglegen", "Einen eigenen Vorschlag weglegen – die Person will ihn nicht, oder du "
+            "ersetzt ihn: zuerst den neuen vorbereiten, dann den alten weglegen.",
+            {"handgriff": {"type": "integer"}}, lambda a: drop(int(a.get("handgriff") or 0)),
+            doing="legt weg: Vorschlag", reads=False)]),
     ]
 
 
