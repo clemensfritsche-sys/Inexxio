@@ -25,6 +25,9 @@ export async function mount(el: HTMLElement, colors: Colors,
   const { cadControls } = await import('@/lib/model-controls');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Die Fläche füllt den Rahmen – sonst zeigt ein Retina-Bildschirm (doppelte Pixel) sie doppelt
+  // so gross und der Rahmen schneidet das Modell ab (`setSize(…, false)` setzt keine Grösse).
+  Object.assign(renderer.domElement.style, { display: 'block', width: '100%', height: '100%' });
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1e6);

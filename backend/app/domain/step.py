@@ -79,7 +79,28 @@ def _args(body: str) -> list[str]:
 
 
 def _str(s: str) -> str:
-    return s[1:-1] if len(s) >= 2 and s[0] == s[-1] == "'" else ""
+    return _unescape(s[1:-1]) if len(s) >= 2 and s[0] == s[-1] == "'" else ""
+
+
+_ESC = re.compile(r"\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\|\\X4\\((?:[0-9A-Fa-f]{8})+)\\X0\\"
+                  r"|\\X\\([0-9A-Fa-f]{2})|\\S\\(.)|\\P[A-I]\\|\\\\|''")
+
+
+def _unescape(s: str) -> str:
+    """Zeichen ausserhalb von ASCII, wie STEP sie schreibt (ISO 10303-21 §6.4.3): ``\\X2\\00FC\\X0\\``
+    = «ü» (Onshape, Creo …), ``\\X\\FC`` (Latin-1), ``\\S\\|`` (+128), ``''`` = ein Apostroph."""
+    def one(m: re.Match) -> str:
+        if m.group(1):
+            return "".join(chr(int(m.group(1)[i:i + 4], 16)) for i in range(0, len(m.group(1)), 4))
+        if m.group(2):
+            return "".join(chr(int(m.group(2)[i:i + 8], 16)) for i in range(0, len(m.group(2)), 8))
+        if m.group(3):
+            return chr(int(m.group(3), 16))
+        if m.group(4):
+            return chr(ord(m.group(4)) + 128)
+        t = m.group(0)
+        return "\\" if t == "\\\\" else "'" if t == "''" else ""
+    return _ESC.sub(one, s)
 
 
 _MARKS = {"weld symbol": "Schweisssymbol", "surface texture": "Oberfläche",

@@ -119,6 +119,12 @@ def test_a_step_without_pmi_is_no_error():
     assert m.product == "Welle" and m.dims == [] and "keine" in step.summary(m)
 
 
+def test_umlauts_as_step_writes_them_come_back_as_letters():
+    # Onshape schreibt «ü» als \X2\00FC\X0\ (ISO 10303-21) – nie roh in den Namen
+    raw = "ISO-10303-21;\nDATA;\n#1=PRODUCT('B\\X2\\00FC\\X0\\gel K\\X\\E4se','x','',(#2));\nENDSEC;\n"
+    assert step.parse(raw).product == "Bügel Käse"
+
+
 def test_the_file_is_known_by_its_first_bytes():
     assert docs.sniff(STEP.encode(), "") == step.MIME
     assert docs.sniff(STEP.encode(), "application/octet-stream") == step.MIME
