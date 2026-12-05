@@ -846,8 +846,11 @@ class Balance:
 
     @property
     def settled(self) -> bool:
-        """**Ist bezahlt, was zugesagt wurde?** – die Frage der Vorauszahlung; gemessen an der
-        Zusage, nicht am offenen Betrag (ohne Rechnung wäre der null)."""
+        """**Ist bezahlt, was geschuldet ist?** – die Frage der Vorauszahlung. Vor der Rechnung
+        gilt die Zusage (der offene Betrag wäre null); **mit Rechnung gilt die Rechnung** – auch
+        nach einer angenommenen Abweichung (Befund B47)."""
+        if self.charged > 0:
+            return self.open <= SETTLED_TOLERANCE
         return self.paid + SETTLED_TOLERANCE >= (self.agreed or Decimal("0"))
 
 

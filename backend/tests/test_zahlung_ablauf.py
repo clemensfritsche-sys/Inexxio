@@ -484,6 +484,32 @@ def test_prepaid_units_wait_for_the_money(db):
     assert count() == 3
 
 
+def test_prepaid_purchase_counts_the_accepted_invoice_not_the_quote(db):
+    """Befund B47: Vorauszahlung im Einkauf, Rechnung tiefer als die Zusage, Abweichung
+    angenommen, Rechnungsbetrag bezahlt → die Stücke ziehen weiter.
+
+    Bug-Form: gemessen an der Zusage (34.44) statt an der Rechnung (32.04) – die Stücke
+    bleiben trotz bezahlter Rechnung im Zahlungsschritt hängen."""
+    from app.models import ProcessEvent
+    from app.services import voucher as svc
+    order, step, row, who = _scene(db, direction="out", first=True)
+    _do(db, order, step, "incoterm", incoterm="EXW")
+    _do(db, order, step, "ask")
+    _do(db, order, step, "quote", party=who.object_id, amount="34.44", lead_days=3,
+        payment_days=0, reference="AMZ-B47", link="https://example.test/o/b47")
+    _do(db, order, step, "agree", party=who.object_id)
+    count = lambda: db.query(ProcessEvent).filter(ProcessEvent.step_id == step.id,  # noqa: E731
+                                                  ProcessEvent.kind == "step").count()
+    assert count() == 0, "Vorauszahlung: die Stücke warten auf das Geld."
+    _do(db, order, step, "bill", amount="32.04", reference="R-B47", original=_file(db).object_id,
+        party_uid="CHE-111.222.333 MWST", vat="normal")
+    _do(db, order, step, "accept", note="Rabatt")
+    assert not svc.passable(db, row), "Vor der Zahlung zieht nichts weiter."
+    _do(db, order, step, "pay", amount="32.04", method="card")
+    assert svc.passable(db, row), "Bezahlt ist die angenommene Rechnung, nicht die Zusage."
+    assert count() > 0, "Die Stücke ziehen mit dem Geld weiter."
+
+
 def test_partial_amount_and_zero_lines(db):
     from app.services import voucher as svc
     order, step, row, who = _scene(db, first=True)
