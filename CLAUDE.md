@@ -658,7 +658,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
   Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
   Anfragen der Website (`spam.open_held`, an der Gesellschaft) · Wiederholung ·
-  Vorschläge aus Mails · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
+  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ist ein **Hinweis** (nie zugeteilt, nur der Admin sieht ihn).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.

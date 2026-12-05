@@ -8,7 +8,7 @@ import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { statusCfg } from '@/lib/process-status';
 import { when } from '@/lib/when';
-import { DETAIL_PANE, DetailBody, DetailHeader, ReadField } from '@/components/erp/detail-frame';
+import { DETAIL_PANE, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Dialog, inputCls } from '@/components/erp/controls';
 import { Input, TextArea } from '@/components/form/field';
@@ -169,7 +169,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
           ) : (
             <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} />}>
               <ReadField label="Art" value={doc.art} />
-              <div>
+              <TodoAt part="referenz" objectId={doc.object_id}>
                 <MicroLabel>Referenz</MicroLabel>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <RefChips refs={doc.refs ?? []}
@@ -178,7 +178,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                     placeholder={doc.refs?.length ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
                     onChange={(id) => { if (id) act(() => api.addDocumentRef(doc.object_id, id)); }} />
                 </div>
-              </div>
+              </TodoAt>
               <Signatures doc={doc} />
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </DocumentLayout>

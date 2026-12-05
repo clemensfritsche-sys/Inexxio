@@ -225,6 +225,22 @@ def _proposals(db: Session) -> list[Task]:
     return mail + own
 
 
+def _unfiled(db: Session) -> list[Task]:
+    """Ein Dokument ohne Zuordnung (hängt an keinem Datensatz, nicht gelöscht) – Aufgabe nur für
+    die Person, die es freigab, an der Referenz des Dokuments. Freigeben ohne Referenz bleibt
+    möglich (ein 3D-Modell muss da sein, bevor der Artikel-Entwurf es als Unterlage nimmt), aber
+    nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht."""
+    from ..models import Document, DocumentRef
+    hanging = (db.query(DocumentRef.id).filter(DocumentRef.document_id == Document.id,
+                                               DocumentRef.is_active.is_(True)).exists())
+    rows = (db.query(Document.object_id, UserProfile.object_id, Document.created_at, Document.viewers)
+            .join(UserProfile, UserProfile.id == Document.created_by)
+            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging).all())
+    return [Task(key=f"unfiled:{oid}", object_id=oid, part="referenz", since=at, competence=None,
+                 only=by, viewers=tuple(v) if v is not None else None)
+            for oid, by, at, v in rows]
+
+
 def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
     """Was nur die Person selbst kann: ihre Zeiterfassung («Gehen» fehlt, Nachweis) und ihre
     Pflichtangaben. Angaben eines Kunden sind keine Aufgabe – sie fehlen erst dort, wo etwas sie
@@ -300,6 +316,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     staff = _staff(db) if staff is None else staff
     now = clock.utcnow()
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
+             + _unfiled(db)
              + _own_people(db, staff, now) + _companies(db) + _hints(db))
     unique: dict[str, Task] = {}
     for t in found:

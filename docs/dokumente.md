@@ -15,7 +15,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    zweites Mal, öffnet der Entwurf das vorhandene.
 2. **Vorher gibt es nichts.** Der Entwurf lebt im Browser; «Freigeben» legt in EINEM `POST`
    Datei, Nummer, Art, Name und Referenzen an (`documents.file`, die einzige Stelle).
-3. **Art und Name sind Pflicht**, beides freier Text. Ohne KI tippt sie der Mensch.
+3. **Art und Name sind Pflicht**, beides freier Text. Ohne KI tippt sie der Mensch. Eine Referenz ist es nicht (ein 3D-Modell muss da sein, bevor ein Artikel-Entwurf es als
+   Unterlage nimmt) – aber ein Dokument ohne Referenz ist eine **Aufgabe** für die Person, die es
+   freigab (`tasks._unfiled`, an der Referenz der Dokumentseite), bis es irgendwo hängt oder gelöscht ist.
 4. **Ein Dokument erscheint genau dort, wohin seine Referenz zeigt** – als Kachel unten am
    Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma).
 5. **Zuordnung als Vorschlag** (`services/reading`): ein wartendes Modul geht vor

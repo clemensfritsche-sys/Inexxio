@@ -210,3 +210,22 @@ def test_presence_in_three_sentences(db, monkeypatch):
     _contract(db, admin, ill, date(2026, 10, 1))
     tk.record(db, ill, ill, EntryIn(kind="absence", art="krank", day=TODAY))
     assert tasks.presence(db, ill, now).absent, "Absenz: was sie hat, geht weiter."
+
+
+def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
+    """Freigeben ohne Referenz geht, verloren geht nichts: bis es irgendwo hängt, ist es eine
+    Aufgabe nur für die Person, die es freigab (Fehlerform: nie eine Aufgabe → das Dokument
+    liegt still herum)."""
+    from app.services import documents as docs
+    staff, other = _staff(db), _staff(db)
+    doc, _ = docs.file(db, raw=b"%PDF-1.4 lose", filename="a.pdf", mime="application/pdf",
+                       art="Zeichnung", name="Lose", source="file", refs=[], actor=staff)
+    found = [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
+    assert len(found) == 1 and found[0].part == "referenz"
+    assert tasks.may(staff, found[0]) and not tasks.may(other, found[0])
+    ref = docs.attach(db, doc, other.object_id, staff)
+    assert not [t for t in tasks.collect(db) if t.key.startswith("unfiled:")]
+    docs.detach(db, doc, ref.id, staff)
+    assert [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
+    docs.delete(db, doc, "falsch", staff)
+    assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
