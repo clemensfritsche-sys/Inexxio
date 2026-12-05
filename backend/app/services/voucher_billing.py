@@ -25,6 +25,7 @@ from .voucher_money import (
     book, papers_due,
 )
 from ..domain.errors import Conflict, Invalid
+from .voucher_head import their_vat
 from .voucher_input import day_of, iban_of, int_of, our_number, text_of, amount_of
 
 
@@ -128,13 +129,33 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                            kind=vo.CREDIT_DOC if minus(row) else vo.INVOICE_DOC, actor=actor)
 
 
+#: ►►► **Ein Beleg über null wird nicht verrechnet** (B54) ◄◄◄ – Abgeben ohne Preis (Geschenk,
+#: Garantie, Muster) ist noch nicht gebaut: es braucht den Warenwert für den Zoll (B55). Bis
+#: dahin bleibt so ein Beleg zugesagt stehen; storniert gehörte das Stück wieder uns.
+ZERO = ("Ein Beleg über null wird nicht verrechnet – Abgeben ohne Preis (Geschenk, Garantie) "
+        "kommt noch. Nicht stornieren: sonst gehört das Stück wieder uns.")
+
+
+def bill_problem(db: Session, row: Voucher) -> Optional[str]:
+    """►►► **Warum es hier keine Rechnung gibt** – der Satz, oder ``None``. ◄◄◄ Zwei Formen
+    einer Regel: ``can`` führt «bill» dann nicht, ``_our_sum`` weist mit demselben Satz ab."""
+    flow = vo.of(row.direction)
+    if row.stage != vo.AGREED or not flow.collects:
+        return None
+    if any(vo.line_net(ln, row.currency) != 0 for ln in priced_dicts(db, row)):
+        return None
+    if minus(row):
+        return f"Ohne Preis gibt es nichts zu berechnen – bei einer {flow.label} nennen wir ihn."
+    return ZERO
+
+
 def _our_sum(db: Session, row: Voucher, flow: vo.Direction) -> tuple[Decimal, list]:
     """**Unsere Rechnung** – die Summe der Positionen (Teilbeträge eingeschlossen; eine
     Position mit null steht nicht darauf) und ihre Steuer je Satz."""
+    problem = bill_problem(db, row)
+    if problem:
+        raise Invalid(problem)
     priced = [ln for ln in priced_dicts(db, row) if vo.line_net(ln, row.currency) != 0]
-    if not priced:
-        raise Invalid(f"Ohne Preis gibt es nichts zu berechnen – bei einer "
-                      f"{flow.label} nennen wir ihn.")
     return vo.gross_of(priced, row.currency), vo.vat_split(priced, row.currency)
 
 
@@ -145,8 +166,13 @@ def _their_sum(db: Session, row: Voucher, data: dict[str, Any]) -> tuple[Decimal
     gross = given if given is not None else agreed_amount(db, row)
     if gross is None:
         raise Invalid("Ohne Betrag ist es keine Rechnung.")
+    allowed = their_vat(db, row)
+    key = data.get("vat") or allowed[0]
+    if key not in allowed:
+        raise Invalid(f"«{vo.vat_label(key)}» steht auf dieser Rechnung nicht – möglich sind "
+                      + ", ".join(vo.vat_label(k) for k in allowed) + ".", field="vat")
     try:
-        split = vo.split_at(gross, data.get("vat") or vo.DEFAULT_VAT, row.currency)
+        split = vo.split_at(gross, key, row.currency)
     except ValueError as e:
         raise Invalid(str(e))
     _record_original(db, row, data, split)

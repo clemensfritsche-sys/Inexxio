@@ -188,16 +188,20 @@ def _facts(db: Session, row: Voucher, kind: str, party: int,
 
 
 def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
-    """Positionen, Summe und Steuer – eine Position mit null steht nicht darauf."""
+    """Positionen, Summe und Steuer. ►► **Weg bleibt nur der Teilbetrag null** ◄◄ (eine
+    Position, die auf einer *anderen* Rechnung steht); eine Position mit Preis 0 – Geschenk,
+    Gratis-Ersatzteil – steht darauf: was geliefert wird, muss das Papier nennen (B53). Bei
+    einer Ausfuhr je Ware dazu Zolltarif, Ursprung und Gewicht – sie stehen sonst nirgends."""
     code = row.currency
     serials = vs.serials_of(db, row)
+    customs = vh.is_export(db, row)
     for ln in vh.embed_lines(db, row):
         if ln["price"] is None:
             continue
         full = vo.line_net({"quantity": ln["quantity"], "price": ln["price"]}, code)
         net = vo.line_net({"quantity": ln["quantity"], "price": ln["price"],
                            "part": ln["part"]}, code)
-        if net == 0:
+        if net == 0 and full != 0:
             continue
         sub = [escape(ln["text"])] if ln.get("text") else []
         if ln.get("article_object_id"):
@@ -207,6 +211,10 @@ def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
         if numbers:
             word = "Seriennummer" if len(numbers) == 1 else "Seriennummern"
             sub.append(f"{word} {', '.join(str(n) for n in numbers)}")
+        if customs and not ln.get("is_service"):
+            sub.extend(escape(f"{word} {ln[key]}{unit}") for word, key, unit in (
+                ("Zolltarif", "hs_code", ""), ("Ursprung", "origin_country", ""),
+                ("Gewicht", "weight_kg", " kg")) if ln.get(key))
         if ln["part"] is not None:
             sub.append(f'<span class="part">Teilbetrag {_money(net, code)} von '
                        f'{_money(full, code)}</span>')

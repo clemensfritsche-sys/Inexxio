@@ -9648,6 +9648,17 @@
             "type": "array",
             "title": "Missing",
             "description": "Was noch fehlt – leer heisst freigebbar."
+          },
+          "bom_weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bom Weight Kg"
           }
         },
         "type": "object",
@@ -20369,6 +20380,17 @@
               }
             ],
             "title": "Ask Problem"
+          },
+          "bill_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Problem"
           },
           "we_quote": {
             "type": "boolean",

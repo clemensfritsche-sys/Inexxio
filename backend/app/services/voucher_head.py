@@ -175,6 +175,14 @@ def destination(db: Session, row: Voucher) -> tuple[Optional[str], Optional[str]
     return delivery, seat
 
 
+def their_vat(db: Session, row: Voucher) -> tuple[str, ...]:
+    """**Die Sätze, die auf der Rechnung dieses Lieferanten stehen können** – sein Sitz
+    entscheidet (``vo.purchase_vat_choices``); ohne Lieferant gilt das Inland."""
+    number = party_of(db, row) or addressee_of(db, row)
+    who = billing_of(db, row, number) if number is not None else {}
+    return vo.purchase_vat_choices((who.get("address") or {}).get("country"))
+
+
 def recipient_business(db: Session, row: Voucher) -> bool:
     """Ist der Leistungsempfänger eine **Firma** (die Rechnung geht an sie)? Dann rechnet sie die
     Steuer im Ausland selbst ab (Reverse Charge, ihre MWST-Nr. ist Pflicht); eine Privatperson

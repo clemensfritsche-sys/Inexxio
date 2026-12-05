@@ -1341,3 +1341,81 @@ def test_who_gets_a_paper_shared_is_not_told_of_the_storno(db):
     _do(db, order, step, "revoke")
     told = [d.party_id for d in svc.documents_of(db, row, vo.STORNO_DOC)]
     assert told == [who.object_id], told
+
+
+def test_a_supplier_abroad_bills_without_swiss_vat(db):
+    """B31: abgeschrieben wird die Rechnung des Lieferanten – sein Sitz entscheidet, nicht unsere
+    Adresse. Ein Lieferant in Deutschland stellt keine Schweizer MWST; die Sätze unseres
+    Verkaufs (Export, Reverse Charge) gehören nicht auf seine Rechnung.
+
+    Bug-Form: angeboten wird der ganze Katalog, vorbelegt der Normalsatz – 8.1 % zu viel."""
+    from app.domain.errors import Invalid
+    from app.services import voucher_view
+    supplier = scene.party(db, "Xometry", form="GmbH", country="DE")
+    order, step, row, who = _scene(db, direction="out", first=True, party=supplier)
+    _do(db, order, step, "incoterm", incoterm="EXW")
+    _do(db, order, step, "ask")
+    _do(db, order, step, "quote", party=who.object_id, amount="100.00", lead_days=5,
+        payment_days=30, reference="XO-1", link="https://example.test/o/1")
+    _do(db, order, step, "agree", party=who.object_id)
+    seen = voucher_view.embed_data(db, order=order, step=step, viewer=None)
+    assert [r["key"] for r in seen["vat_rates"]] == ["none"] and seen["vat_rate"] == "none"
+    with pytest.raises(Invalid) as exc:
+        _do(db, order, step, "bill", amount="100.00", reference="R-1",
+            original=_file(db).object_id, vat="normal")
+    assert exc.value.field == "vat"
+    _do(db, order, step, "bill", amount="100.00", reference="R-1", original=_file(db).object_id)
+    assert row.vat and row.vat[0]["tax"] == "0.00"
+
+
+def test_a_swiss_supplier_may_bill_without_vat_but_ours_never():
+    """«Ohne MWST» gibt es nur auf der Rechnung eines Lieferanten (unter der Umsatzgrenze),
+    nie auf unserer."""
+    from app.domain import voucher as vo
+    assert vo.purchase_vat_choices("CH") == ("normal", "reduced", "lodging", "none")
+    for country in ("CH", "DE"):
+        for service in (True, False):
+            assert "none" not in vo.vat_choices(service=service, delivery_country=country,
+                                                seat_country=country)
+
+
+def test_a_gift_line_stands_on_the_paper_with_its_customs_facts(db):
+    """B53: eine Position mit Preis 0 (Geschenk) steht auf dem Papier – Artikel, Menge,
+    Seriennummer; bei einer Ausfuhr dazu Zolltarif, Ursprung, Gewicht. Weg bleibt nur der
+    Teilbetrag null (die Position steht auf einer anderen Rechnung).
+
+    Bug-Form: jede Position mit Betrag null fällt weg – die Offerte ist leer."""
+    from app.domain import voucher as vo
+    from app.services import voucher as svc
+    monika = scene.party(db, "Privat", country="AT", firm=False)
+    order, step, row, who = _scene(db, first=True, party=monika)
+    _ready(db, order, step, row, price="0.00")
+    paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)
+    assert len(paper.lines) == 1 and paper.lines[0].amount.startswith("0.00")
+    assert "Zolltarif 848210" in paper.lines[0].sub and "Ursprung CH" in paper.lines[0].sub
+    line = svc.lines_of(db, row)[0]
+    _do(db, order, step, "price", lines=[{"id": line.id, "price": "10.00", "part": "0.00"}])
+    paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)
+    assert paper.lines == [], "Ein Teilbetrag null steht auf einer anderen Rechnung."
+
+
+def test_a_voucher_over_zero_offers_no_invoice_and_says_why(db):
+    """B54 (Übergang): ein Beleg über null lässt sich anbieten und zusagen, aber nicht
+    verrechnen. «Rechnung stellen» steht gesperrt da mit dem Satz, der Dienst weist mit
+    demselben Satz ab, und es ist keine Aufgabe.
+
+    Bug-Form: der Knopf steht da, scheitert still, und der Beleg bleibt ewig in «zu tun»."""
+    from app.domain.errors import Invalid
+    from app.domain import voucher as vo
+    from app.services import voucher_actions, voucher_billing, voucher_view
+    order, step, row, who = _scene(db, first=True)
+    _ready(db, order, step, row, price="0.00")
+    _do(db, order, step, "ask")
+    _do(db, order, step, "agree", party=who.object_id)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)   # die AB steht zuerst an
+    assert "bill" not in voucher_actions.can(db, row, None)
+    state = voucher_view.situation(db, row, order=order, step=step)
+    assert state["text"] == voucher_billing.ZERO and not state["ours"] and state["primary"]
+    with pytest.raises(Invalid) as exc:
+        voucher_billing.bill(db, order=order, step=step, row=row, data={}, actor=None)
+    assert str(exc.value) == voucher_billing.ZERO

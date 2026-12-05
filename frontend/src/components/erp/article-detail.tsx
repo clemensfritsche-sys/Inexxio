@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Package, FileText, Trash2, AlertTriangle,
@@ -216,6 +216,17 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
   const rejected = check.error instanceof ApiError && check.error.fields ? check.error.fields : null;
   const errs = { name: rejected?.name ?? null, size: rejected?.size ?? null,
                  weight: rejected?.weight_kg ?? null, content: rejected?.content ?? null };
+  // **Gewicht aus der Stückliste** (B22): der Server summiert die verbauten Teile. Es steht
+  // im Feld, solange niemand einen eigenen Wert tippt (Schweissnaht, Lack wiegen mit).
+  const bom = check.data?.bom_weight_kg != null ? String(Number(check.data.bom_weight_kg)) : null;
+  const bomFill = useRef<string | null>(null);
+  useEffect(() => {
+    if (bom == null) return;
+    const before = bomFill.current;
+    bomFill.current = bom;
+    setForm((p) => (p.weight_kg.trim() === '' || p.weight_kg === before) && p.weight_kg !== bom
+      ? { ...p, weight_kg: bom } : p);
+  }, [bom]);
   const missing: string[] | null = !isCreate ? null
     : check.data ? (check.data.missing ?? [])
       : rejected ? Object.values(rejected)
@@ -329,7 +340,8 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                     <>
                       <div style={GRID2}>
                         <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
-                        <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null} />
+                        <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null}
+                          hint={bom != null ? `Aus der Stückliste: ${bom} kg${form.weight_kg === bom ? '' : ' – eigener Wert steht'}` : undefined} />
                       </div>
                       <div style={GRID2}>
                         <Field name="hs_code" label="Zolltarifnummer (HS)" required value={form.hs_code} onChange={(v) => set('hs_code', v)} placeholder="6 bis 8 Stellen, z. B. 848210" />

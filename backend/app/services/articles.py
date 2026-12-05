@@ -6,6 +6,7 @@ Die Freigabebedingungen stehen **an dieser einen Stelle**; die Oberfläche fragt
 (``POST /erp/articles/validate``).
 """
 
+from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -91,6 +92,35 @@ def validate_draft(db: Session, draft: dict[str, Any]) -> list[str]:
         return [str(e.detail)]
     from .article_process import step_problems
     return step_problems(db, steps)
+
+
+def bom_weight(db: Session, steps: list[dict[str, Any]]) -> Optional[Decimal]:
+    """►►► **Das Gewicht aus der Stückliste** (B22) – die Summe der verbauten Teile je
+    Produkt-Stück. ◄◄◄ Ein Teil mit Inhalt zählt mit seinem Anteil (540 mm aus einer Rolle
+    von 50'000 mm = 540/50'000 ihres Gewichts), eine Dienstleistung wiegt nichts. Fehlt einem
+    Teil das Gewicht, gibt es keine Summe (eine halbe wäre falsch). Ohne Verbrauch: ``None``."""
+    from ..domain import modules
+    lines = [ln for s in steps if isinstance(modules.MODULES.get(s.get("module_type") or ""),
+                                             modules.Verbrauch)
+             for ln in ((s.get("config") or {}).get(modules.Verbrauch.LINES) or [])]
+    if not lines:
+        return None
+    ids = {ln.get("article") for ln in lines}
+    found = {a.object_id: a for a in db.query(Article).filter(Article.object_id.in_(ids)).all()}
+    total = Decimal(0)
+    for ln in lines:
+        art = found.get(ln.get("article"))
+        if art is None:
+            return None
+        if art.is_service:
+            continue
+        if art.weight_kg is None:
+            return None
+        if ln.get(modules.Verbrauch.AMOUNT) not in (None, "") and art.content:
+            total += art.weight_kg * Decimal(str(ln[modules.Verbrauch.AMOUNT])) / art.content
+        else:
+            total += art.weight_kg * int(ln.get("quantity") or 1)
+    return total.quantize(Decimal("0.001"))
 
 
 def _clean_steps(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:

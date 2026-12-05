@@ -614,6 +614,9 @@ VAT_RATES: tuple[VatRate, ...] = (
             "Steuerschuldnerschaft des Leistungsempfängers"),
     VatRate("outside", "0.00", "Nicht im Inland steuerbar",
             "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"),
+    #: Nur auf der Rechnung eines Lieferanten: ein Lieferant im Ausland oder einer ohne
+    #: MWST-Pflicht stellt keine Schweizer MWST (Einfuhr- bzw. Bezugsteuer kommen separat).
+    VatRate("none", "0.00", "Ohne MWST"),
 )
 
 _BY_KEY: dict[str, VatRate] = {v.key: v for v in VAT_RATES}
@@ -641,6 +644,20 @@ def abroad(country: Optional[str]) -> bool:
     unbekannte Anschrift macht niemanden zum Exporteur."""
     code = (country or "").strip().upper()
     return bool(code) and code not in HOME_COUNTRIES
+
+
+NONE_VAT = "none"
+
+
+def purchase_vat_choices(supplier_country: Optional[str]) -> tuple[str, ...]:
+    """►►► **Welche Sätze auf der Rechnung eines Lieferanten stehen können** (B31). ◄◄◄
+
+    Abgeschrieben wird, was auf *seinem* Papier steht – also entscheidet **sein** Sitz, nicht
+    unsere Adresse: ein Lieferant im Ausland stellt keine Schweizer MWST (die Einfuhrsteuer
+    kommt vom Zoll bzw. Kurier, auf eine Dienstleistung rechnen wir die Bezugsteuer selbst ab);
+    im Inland die drei Sätze oder «ohne MWST» (ein Lieferant unter der Umsatzgrenze). Die Sätze
+    unseres Verkaufs (Export, Reverse Charge …) gehören nicht hierher."""
+    return (NONE_VAT,) if abroad(supplier_country) else DOMESTIC_VAT + (NONE_VAT,)
 
 
 def vat_choices(*, service: bool, delivery_country: Optional[str],

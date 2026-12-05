@@ -141,7 +141,7 @@ function primaryOf(p: FooterProps): Primary | null {
         ? { label: `${d.party_word} wählen`, icon: UserPlus, run: p.onPicking } : null;
     case 'bill':
       return { label: d.charge_word, icon: FileText,
-               problem: may(d, 'bill') ? null : gapsWord(d),
+               problem: d.bill_problem ?? (may(d, 'bill') ? null : gapsWord(d)),
                run: () => (d.we_quote
                  ? void p.onAction({ action: 'bill' })
                  : p.setForm(startForm('bill', d))) };

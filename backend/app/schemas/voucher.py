@@ -433,6 +433,8 @@ class VoucherEmbed(BaseModel):
     ask_verb: str = ""
     #: Warum «Anbieten» gesperrt ist (``voucher.ask_problem``) – oder ``None``.
     ask_problem: Optional[str] = None
+    #: Warum es keine Rechnung gibt (``voucher_billing.bill_problem``, Beleg über null) – oder ``None``.
+    bill_problem: Optional[str] = None
     we_quote: bool = False
     ref_label: Optional[str] = None
     #: **Mindert dieser Beleg?** (Gutschrift, ``corrects``).

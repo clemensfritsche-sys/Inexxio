@@ -123,3 +123,30 @@ def test_more_than_a_thousand_new_pieces_in_one_line_are_refused():
     assert materialize.plan("batch", content.MAX_NEW) == (1, content.MAX_NEW)
     with pytest.raises(Invalid, match="Inhalt je Stück"):
         materialize.plan("batch", content.MAX_NEW + 1)
+
+
+def test_the_bom_gives_the_weight_with_the_share_of_a_roll(db):
+    """B22: das Gewicht einer Baugruppe ist die Summe ihrer Stückliste – eine Rolle zählt mit
+    dem Anteil, der verbaut wird, eine Dienstleistung wiegt nichts; fehlt einem Teil das
+    Gewicht, gibt es keine Summe (eine halbe wäre falsch).
+
+    Bug-Form: die Rolle zählt ganz (0.5 kg statt 5.4 g)."""
+    from app.models import Article
+    from app.services import articles, objects
+    def art(name, weight, content=None, service=False):
+        a = Article(object_id=objects.next_object_id(db, "article"), name=name,
+                    unit="mm" if content else "stk", serialization="unit",
+                    weight_kg=Decimal(weight) if weight is not None else None,
+                    content=Decimal(content) if content else None, is_service=service)
+        db.add(a)
+        db.flush()
+        return a.object_id
+    cord, card = art("Kordel", "0.5", "50000"), art("Karte", "0.02")
+    tax, bare = art("Paketsteuer", None, service=True), art("Ohne Gewicht", None)
+    step = lambda *lines: [{"module_type": "verbrauch", "config": {"lines": list(lines)}}]  # noqa: E731
+    got = articles.bom_weight(db, step({"article": cord, "amount": "540"},
+                                       {"article": card, "quantity": 2}, {"article": tax, "quantity": 1}))
+    assert got == Decimal("0.045")       # 0.0054 + 2 × 0.02, gerundet auf Gramm
+    assert articles.bom_weight(db, step({"article": card, "quantity": 1},
+                                        {"article": bare, "quantity": 1})) is None
+    assert articles.bom_weight(db, []) is None

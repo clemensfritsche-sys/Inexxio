@@ -32,13 +32,13 @@ from .voucher import (
 )
 from .voucher_head import (
     billing_of, document_head, embed_lines, has_goods, incoterm_place_of, is_done,
-    is_export, issuer_company, sync_lines, their_side,
+    is_export, issuer_company, sync_lines, their_side, their_vat,
 )
 from .voucher_money import (
     PAPER_VERBS, papers_due, refundable,
 )
 from .voucher_actions import can, next_action
-from .voucher_billing import correction_problem, credit_problem, reversible
+from .voucher_billing import bill_problem, correction_problem, credit_problem, reversible
 from .voucher_rules import ask_problem, gaps
 from ..domain import policy
 
@@ -86,6 +86,10 @@ def situation(db: Session, row: Voucher, *, order: Order,
         if vo.CONFIRM_DOC in papers_due(db, row):
             return _paper_state(vo.CONFIRM_DOC)
         verb = vo.charge_word(collects=flow.collects, minus=minus(row))
+        zero = bill_problem(db, row)
+        if zero:
+            # Keine Aufgabe: hier ist nichts zu tun, bis «Abgeben ohne Preis» gebaut ist.
+            return _state("agreed", "Zugesagt – ohne Preis", "pending", zero, primary="bill")
         if not flow.collects:
             return _state("agreed", "Bestellt", "pending",
                           "Sie sind dran: Rechnung erfassen, sobald sie da ist",
@@ -345,6 +349,8 @@ def embed_data(db: Session, *, order: Order, step: ProcessStep,
 def _embed_words(v: _View) -> dict[str, Any]:
     """**Die Wörter** – Abschnitte, Kataloge und Beschriftungen, aus ``domain/voucher``."""
     flow, row = v.flow, v.row
+    theirs = ([r.key for r in vo.VAT_RATES if r.key != vo.NONE_VAT] if flow.collects
+              else list(their_vat(v.db, row)))
     return {
         "direction": row.direction, "label": flow.label, "party_word": vo.PARTY,
         "we_quote": flow.quoted_by == vo.BY_US, "ref_label": flow.reference,
@@ -352,9 +358,10 @@ def _embed_words(v: _View) -> dict[str, Any]:
         "parties_title": vo.PARTIES_TITLE, "goods_title": vo.GOODS_TITLE,
         "terms_title": vo.TERMS_TITLE, "quotes_title": vo.QUOTES_TITLE,
         "invoice_title": vo.INVOICE_TITLE, "docs_title": vo.DOCS_TITLE,
+        # Bei einer Ausgabe nur, was auf der Rechnung des Lieferanten stehen kann (B31).
         "vat_rates": [{"key": r.key, "rate": r.rate, "label": r.label, "note": r.note}
-                      for r in vo.VAT_RATES],
-        "vat_rate": vo.DEFAULT_VAT, "vat_label": vo.VAT_LABEL,
+                      for r in vo.VAT_RATES if r.key in theirs],
+        "vat_rate": theirs[0] if not flow.collects else vo.DEFAULT_VAT, "vat_label": vo.VAT_LABEL,
         "service_date_label": vo.SERVICE_DATE_LABEL,
         "incoterm_label": inc.LABEL, "incoterm_place_label": inc.PLACE_LABEL,
         "incoterms": [{"key": t.key, "label": t.label, "hint": t.hint}
@@ -415,6 +422,7 @@ def _embed_goods(v: _View) -> dict[str, Any]:
     place = incoterm_place_of(db, row)
     return {
         "lines": lines,
+        "bill_problem": bill_problem(db, row),
         "ask_problem": (ask_problem(db, row, v.step, lines=lines)
                         if "ask" in v.allowed or row.stage == vo.OFFER else None),
         "net": sums["net"] if v.won else None,

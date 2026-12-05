@@ -185,7 +185,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   den Bestand kommt Verkauftes nur über eine Retoure «an uns».
 - **Pflicht zur Freigabe eines Artikels** (`articles.missing_for_release`): der Name; bei **Ware**
   dazu Abmessungen, Gewicht, Zolltarifnummer (HS) und Ursprungsland – eine Dienstleistung braucht
-  nichts davon.
+  nichts davon. **Das Gewicht einer Baugruppe rechnet die Stückliste vor** (`articles.bom_weight`,
+  `ArticleValidation.bom_weight_kg`: Gewicht × Menge, bei Inhalt der Anteil; fehlt eines, nichts) –
+  der Entwurf füllt es, solange niemand einen eigenen Wert schrieb.
 - **Artikel-Lebenszyklus**: keine Versionierung – Änderung = neuer Artikel, der den alten
   **ersetzt** (`replaces_object_id` bei der Anlage → `replaced_by_id`). «Inaktiv» ist eine
   **Projektion** von `replaced_by_id`, kein Schalter. Nur ein freigegebener Artikel erzeugt
@@ -295,7 +297,11 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
   `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
   Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
-  Grund. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
+  Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
+  Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
+  **Ein Beleg über null wird nicht verrechnet** (`voucher_billing.bill_problem`, die Leiste nennt
+  den Satz; «Abgeben ohne Preis» ist offen); eine Zeile über 0.00 steht trotzdem auf dem Papier,
+  bei Export mit Zolltarif, Ursprung und Gewicht. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
   `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
   (Offerte, AB, Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
@@ -818,7 +824,8 @@ Oberfläche und Dienst garantiert dasselbe.
   Nummer und Datum.
 - **MWST CH** (`domain/voucher.VAT_RATES`): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
   0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
-  Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg.
+  Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg;
+  dazu «Ohne MWST» nur für eine Lieferantenrechnung.
 
 ## Design System (VERBINDLICH)
 Grundlage ALLER Oberflächen (Website, Konto, ERP, E-Mail, Papiere). Regeln, wie sie gebaut sind:

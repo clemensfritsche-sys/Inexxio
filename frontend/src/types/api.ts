@@ -3862,6 +3862,8 @@ export interface components {
              * @description Was noch fehlt – leer heisst freigebbar.
              */
             missing?: string[];
+            /** Bom Weight Kg */
+            bom_weight_kg?: string | null;
         };
         /**
          * AskOut
@@ -8818,6 +8820,8 @@ export interface components {
             ask_verb: string;
             /** Ask Problem */
             ask_problem?: string | null;
+            /** Bill Problem */
+            bill_problem?: string | null;
             /**
              * We Quote
              * @default false

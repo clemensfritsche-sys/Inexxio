@@ -37,7 +37,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
 from .voucher_input import int_of
 from . import voucher_billing as billing, voucher_offer as offer
-from .voucher_billing import credit_problem, reversible
+from .voucher_billing import bill_problem, credit_problem, reversible
 from .voucher_rules import NEEDS, gaps
 
 
@@ -139,7 +139,7 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     if not (billed and is_export(db, row) and not row.export_number):
         drop.add("export")
     # **Eine Gutschrift nie über den Rest ihrer Rechnung** – dieselbe Regel wie ``bill``.
-    if row.stage == vo.AGREED and credit_problem(db, row):
+    if row.stage == vo.AGREED and (credit_problem(db, row) or bill_problem(db, row)):
         drop.add("bill")
     if not reversible(db, row):
         drop.add("reverse")

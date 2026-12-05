@@ -132,8 +132,10 @@ def validate_article(
     Die Oberfläche fragt hier, statt die Regel nachzuformulieren: sonst gäbe es zwei
     Massstäbe für dieselbe Frage, und der schwächere entschiede, ob der Knopf leuchtet.
     """
-    missing = articles_svc.validate_draft(db, data.model_dump())
-    return ArticleValidation(missing=missing)
+    draft = data.model_dump()
+    missing = articles_svc.validate_draft(db, draft)
+    return ArticleValidation(missing=missing,
+                             bom_weight_kg=articles_svc.bom_weight(db, list(draft.get("steps") or [])))
 
 
 @router.post("", response_model=ArticleResponse, status_code=201)

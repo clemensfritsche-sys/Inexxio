@@ -354,6 +354,8 @@ class ArticleValidation(BaseModel):
         default_factory=list,
         description="Was noch fehlt – leer heisst freigebbar.",
     )
+    #: Das Gewicht aus der Stückliste (``articles.bom_weight``), je Produkt-Stück – oder ``None``.
+    bom_weight_kg: Optional[Decimal] = None
 
 
 class ArticleNameSuggestion(BaseModel):
