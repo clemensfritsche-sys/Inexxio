@@ -25,7 +25,7 @@ Schreiben (Phase 5). Vom Gesprochenen bleibt nur der Text.
   länger als ``KEEP``.
 
 **Nur die Person, die aufnimmt** (und der Admin) sieht ihre Aufnahme (``_may``); Stücke und
-Stopp schickt nur sie. Die Ereignisse stehen nicht im Verlauf (``history.HIDDEN_EVENTS``).
+Stopp schickt nur sie. Die Ereignisse stehen nicht im Verlauf (``domain/log.EVENTS_HIDDEN``).
 """
 
 from __future__ import annotations

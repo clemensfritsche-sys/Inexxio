@@ -104,6 +104,22 @@ OBJECT: dict[str, str | None] = {
     "webauthn_credentials": _via("user_id", "user_profiles"),
 }
 
+#: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
+#:    (``services/history``): sie haben ihren eigenen Ort – ein Gespräch im «+» (privat), ein
+#:    Handgriff und das Wissen im Angehefteten; was ein Handgriff tut, steht danach als
+#:    gewöhnliche Änderung oder Notiz da. Eine Aufnahme ist privat wie das Gespräch, in das sie
+#:    geht – ihre Abschrift stünde sonst für jeden da.
+EVENTS_HIDDEN = frozenset({
+    "talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done", "handgriff.dropped", "pin",
+    "mail.followed", "mail.follow_failed", "follow.start",
+    "recording.start", "recording.stop", "recording.segment", "recording.segment_failed",
+    "recording.done", "recording.failed", "recording.dismissed",
+})
+#: ►► **Was keine Änderung am Ding ist** – das Umfeld für «Auf einen Blick»
+#:    (``services/surroundings``) übergeht es: die Ereignisse des Assistenten, ein Aufruf der KI
+#:    und das Lesen eines Dokuments. ◄◄
+EVENTS_QUIET = EVENTS_HIDDEN | {"ai.call", "document.read", "document.viewed"}
+
 #: ►► **Ein Wort je Tabelle** – so steht eine Änderung im Verlauf (``services/history``):
 #:    «Person», nicht ``user_profiles``. Nur die Tabellennamen werden übersetzt; die Feldnamen
 #:    bleiben roh (``feld: alt → neu``). Jede Tabelle aus ``OBJECT`` hat hier ein Wort

@@ -17,13 +17,12 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..domain.log import EVENTS_QUIET
+
 #: So viele Nachbarn höchstens – nicht ausufern, nicht zu klein.
 LIMIT = 50
 #: So viele Handlungen am Datensatz werden angesehen (die jüngsten).
 HANDLINGS = 200
-#: Ereignisse, die keine Änderung am Ding sind (Lesen, die KI selbst, Gespräche).
-QUIET = ("pin", "ai.call", "talk", "talk.failed", "handgriff", "handgriff.done",
-         "handgriff.dropped", "document.read", "document.viewed", "voucher.viewed")
 
 _OF = text("""
 WITH mine AS (
@@ -60,4 +59,4 @@ def of(db: Session, object_id: int, limit: int = LIMIT) -> list[int]:
 
 def mark(db: Session, ids: list[int]) -> int:
     """Die jüngste Änderung im Umfeld – größer als beim letzten Mal heisst: geändert."""
-    return int(db.execute(_MARK, {"ids": ids, "quiet": list(QUIET)}).scalar() or 0)
+    return int(db.execute(_MARK, {"ids": ids, "quiet": sorted(EVENTS_QUIET)}).scalar() or 0)

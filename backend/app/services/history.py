@@ -31,7 +31,7 @@ from typing import Any, Optional
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
-from ..domain.log import TABLE_WORDS
+from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
 from ..models import Document, DocumentRef, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
                                HistoryPage, LogRow)
@@ -45,21 +45,9 @@ from ..domain.errors import Invalid, NotFound
 #: * ``webauthn_challenges`` – je Anmeldung eine Wegwerf-Frage: Rauschen.
 #: ``documents``/``document_refs`` stehen im Log an der Nummer des **Dokuments** (nicht am
 #: Datensatz, an dem es hängt) – dort sind sie seine eigenen Änderungen, keine Doppelung.
-#: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``HIDDEN_EVENTS``).
+#: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
 HIDDEN = frozenset({"messages", "message_parties", "objects", "webauthn_challenges", "task_focus"})
-#: ►► **Die Ereignisse des Assistenten stehen nicht im Verlauf** – sie haben ihren eigenen Ort:
-#:    ein Gespräch im «+» (privat), ein Handgriff und das Wissen im Angehefteten; was ein
-#:    Handgriff tut, steht danach als gewöhnliche Änderung oder Notiz da. Im Verlauf wären sie
-#:    dieselbe Sache ein zweites Mal – und die Worte eines Gesprächs für jeden lesbar. ◄◄
-HIDDEN_EVENTS = frozenset({"talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done",
-                           "handgriff.dropped", "pin", "mail.followed", "mail.follow_failed",
-                           "follow.start",
-                           # Phase 4: eine Aufnahme ist privat, wie das Gespräch, in das sie
-                           # geht – ihre Abschrift stünde sonst für jeden da.
-                           "recording.start", "recording.stop", "recording.segment",
-                           "recording.segment_failed", "recording.done", "recording.failed",
-                           "recording.dismissed"})
-_EVENTS = sorted(HIDDEN_EVENTS)
+_EVENTS = sorted(EVENTS_HIDDEN)
 #: Die Zeiterfassung einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts"})
 
