@@ -116,25 +116,14 @@ def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
 
 def _tools(db: Session, msg: Message, sender: UserProfile, reader: UserProfile) -> list[ai.Tool]:
     """Lesen, nachschlagen, vorbereiten – ohne Weglegen und Ausführen: aus einer Mail wird nur
-    vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet)."""
-    from . import talk
-    keep = ("find", "record", "history", "wissen", "handlung", "abrufen")
-    tools = [t for t in talk.tools(db, reader, 0, sender.object_id) if t.name in keep]
+    vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet). Dieselben
+    Werkzeuge wie das «+» (``ai_tools``)."""
+    from . import ai_tools
 
-    def prepare(a: dict[str, Any]) -> str:
-        import json
-        method, _, path = str(a.get("handlung") or "").partition(" ")
-        try:
-            body = json.loads(a.get("werte_json") or "null")
-        except ValueError as exc:
-            return f"Die Werte sind kein JSON: {exc}"
-        hid, out = handgriff.prepare(db, reader, method=method, path=str(a.get("pfad") or path),
-                                     body=body, line=str(a.get("zeile") or ""),
-                                     home=sender.object_id, mail=msg.id,
-                                     depends=list(a.get("wartet_auf") or []))
-        return f"Vorbereitet als Handgriff {hid}." if hid else f"Geht nicht ({out.status}): {out.detail}"
-    spec = next(t for t in talk.tools(db, reader, 0, sender.object_id) if t.name == "vorbereiten")
-    return [*tools, ai.Tool(spec.name, spec.description, spec.properties, prepare)]
+    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
+        return handgriff.prepare(db, reader, method=method, path=path, body=body, line=line,
+                                 home=sender.object_id, mail=msg.id, depends=depends)
+    return [*ai_tools.tools_for(db), *ai_tools.erp_tools(prepare, lookup=False)]
 
 
 def failures(db: Session, message_id: int) -> int:
