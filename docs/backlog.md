@@ -8,7 +8,7 @@ steht nicht hier, sondern in `docs/history/` (zuletzt `2026-10-backlog-erledigt.
 
 ## Zwei-Deploy-Regel: vorgemerkte Drops
 
-`articles.cad_url` (entmappt 06.12.2026: die Verbindung zu Onshape steht im Log, «In Onshape öffnen» leitet sie ab – T3 Befund 8) · `voucher_quotes.link` (entmappt 12.11.2026: «Wie bestellen?» am Modul und die Bestellnummer an der Offerte genügen) und `articles.supplier_article_number` (entmappt 12.11.2026: «Wie bestellen?» je Partner am Zahlungsmodul ersetzt sie; Drop im nächsten Deploy). Zuletzt gefallen: `documents.replaced_by_id` (Migration 198); davor (Aufräumen A1, Migration 182): `captures.note`, `process_steps.source_article_id`, `webauthn_credentials.transports` · `device_type`, `attachments.width` · `height`; davor die Tabelle `voucher_documents` (Migration 178, die Papiere
+Keine vorgemerkt. Zuletzt gefallen (Migration 199): `articles.cad_url` (die Verbindung zu Onshape steht im Log, T3 Befund 8), `articles.supplier_article_number` und `voucher_quotes.link`; davor `documents.replaced_by_id` (Migration 198); davor (Aufräumen A1, Migration 182): `captures.note`, `process_steps.source_article_id`, `webauthn_credentials.transports` · `device_type`, `attachments.width` · `height`; davor die Tabelle `voucher_documents` (Migration 178, die Papiere
 sind gewöhnliche Dokumente mit `document_links`); davor (Aufräumen 1, Migration 176): `is_active` an 23 Tabellen, an
 denen nie gelöscht wird; `created_by` an `attachments`, `document_refs`, `document_links`,
 `holidays`; `captures.captured_by`; `articles.process_version`, `process_steps.source_version`;
