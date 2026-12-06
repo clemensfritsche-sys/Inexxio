@@ -414,7 +414,7 @@ def document_word(kind: str, level: Optional[int] = None, *,
     über null (``amount`` des Belegs) «Proforma-Rechnung»."""
     if kind == REMINDER_DOC:
         return remind_word(level or 1)
-    if is_proforma(kind, amount) or kind == "proforma":   # «proforma»: Papiere von vor 12.2026
+    if is_proforma(kind, amount):
         return PROFORMA_WORD
     return DOCUMENTS.get(kind, "Beleg")
 
