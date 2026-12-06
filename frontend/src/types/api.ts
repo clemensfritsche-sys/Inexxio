@@ -2738,7 +2738,8 @@ export interface paths {
         put?: never;
         /**
          * Release Held
-         * @description Kein Spam: die aussortierte Anfrage wird angelegt wie eben gekommen, samt Bestätigung.
+         * @description Kein Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders werden
+         *     angelegt wie eben gekommen, je samt Bestätigung; danach wird er nicht mehr von selbst aussortiert.
          */
         post: operations["release_held_api_v1_erp_inquiries_held__held_id__release_post"];
         delete?: never;
