@@ -275,7 +275,11 @@
 .kt-nav a[aria-current='true'] { background: #fff; color: var(--fg-1); box-shadow: 0 2px 8px rgba(10, 10, 11, 0.08); }
 
 .kt-wrap { max-width: 1104px; margin: 0 auto; padding: 0 32px 96px; }
-.kt-sec { display: grid; grid-template-columns: 4fr 8fr; gap: 64px; padding: 56px 0; border-top: 1px solid var(--border-1); scroll-margin-top: calc(var(--site-header-h, 64px) + 80px); }
+.kt-sec { display: grid; grid-template-columns: 4fr 8fr; gap: 64px; padding: 56px 0; border-top: 1px solid var(--border-1); scroll-margin-top: var(--kt-jump); }
+/* **Ein Sprung landet unter Kopf und Sprungleiste** (77 px) – ein Abschnitt mit seiner Überschrift
+   56 px darunter (sein eigener Abstand), jedes andere Sprungziel (ein Feld) 24 px darunter. */
+.kt-wrap { --kt-jump: calc(var(--site-header-h, 64px) + 77px); }
+.kt-wrap [id]:not(.kt-sec) { scroll-margin-top: calc(var(--kt-jump) + 24px); }
 .kt-wrap > .kt-sec:first-child, .kt-wrap > div:first-child > .kt-sec:first-child { border-top: 0; }
 .kt-sec-h h2 { margin: 0; font: 600 28px/1.1 var(--font-display); letter-spacing: -0.03em; }
 .kt-sec-h p { margin: 10px 0 0; max-width: 22em; font-size: 14px; line-height: 1.5; color: var(--fg-3); }
@@ -363,11 +367,12 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
 .erp-take dt { color: var(--fg-3); }
 .erp-take dd { margin: 0; min-width: 0; }
 .erp-secs { container-type: inline-size; }
-.erp-secs > .kt-sec:first-child, .erp-secs > .erp-sep:first-child { border-top: 0; }
+/* Der Abstand oben gehört der Fläche (`DETAIL_PANE`), nicht dem ersten Abschnitt. */
+.erp-secs > .kt-sec:first-child, .erp-secs > .erp-sep:first-child { border-top: 0; padding-top: 0; }
 .erp-sec .kt-sec-h h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .erp-sec .kt-body { gap: 20px; }
 .erp-sec--wide { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.erp-sep { display: flex; align-items: center; gap: 8px; padding-top: 56px; border-top: 1px solid var(--border-1); scroll-margin-top: 16px; }
+.erp-sep { display: flex; align-items: center; gap: 8px; padding-top: 56px; border-top: 1px solid var(--border-1); }
 .erp-sep h2 { margin: 0; font: 600 28px/1.1 var(--font-display); letter-spacing: -0.03em; color: var(--fg-1); }
 @container (max-width: 760px) {
   .erp-sec { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 40px 0; }

@@ -44,9 +44,6 @@ class DocumentSummary(BaseModel):
     fields: list[str] = []
     #: Hinter einem Schloss (``services/viewers``) – nur bestimmte Personen sehen es.
     locked: bool = False
-    #: **Woran es hängt** – Nummer und Name je Referenz; die Liste nennt es unter dem Namen
-    #: (T3 Nr. 16).
-    refs: list[DocumentRefOut] = []
 
 
 class ViewerOut(BaseModel):
@@ -60,6 +57,7 @@ class DocumentDetail(DocumentSummary):
     filename: Optional[str] = None
     byte_size: int = 0
     pages: Optional[int] = None
+    refs: list[DocumentRefOut] = []
     created_by: Optional[str] = None
     deleted_at: Optional[datetime] = None
     deleted_by: Optional[str] = None

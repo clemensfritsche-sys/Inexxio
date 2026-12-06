@@ -167,6 +167,7 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
           onClick={() => void create()} />}
         right={<button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onBack}>Abbrechen</button>} />
+      <div style={DETAIL_PANE}>
       <DetailBody>
         <Card title="Firma">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -187,6 +188,7 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
           {error && <ErrorText msg={error} />}
         </Card>
       </DetailBody>
+      </div>
     </div>
   );
 }

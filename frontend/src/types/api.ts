@@ -4685,11 +4685,6 @@ export interface components {
              * @default false
              */
             locked: boolean;
-            /**
-             * Refs
-             * @default []
-             */
-            refs: components["schemas"]["DocumentRefOut"][];
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -4701,6 +4696,11 @@ export interface components {
             byte_size: number;
             /** Pages */
             pages?: number | null;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: components["schemas"]["DocumentRefOut"][];
             /** Created By */
             created_by?: string | null;
             /** Deleted At */
@@ -4805,11 +4805,6 @@ export interface components {
              * @default false
              */
             locked: boolean;
-            /**
-             * Refs
-             * @default []
-             */
-            refs: components["schemas"]["DocumentRefOut"][];
         };
         /**
          * DoneIn
@@ -5034,11 +5029,6 @@ export interface components {
              * @default false
              */
             locked: boolean;
-            /**
-             * Refs
-             * @default []
-             */
-            refs: components["schemas"]["DocumentRefOut"][];
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -5050,6 +5040,11 @@ export interface components {
             byte_size: number;
             /** Pages */
             pages?: number | null;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: components["schemas"]["DocumentRefOut"][];
             /** Created By */
             created_by?: string | null;
             /** Deleted At */

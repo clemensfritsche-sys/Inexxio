@@ -1124,8 +1124,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Artikel · Aufträge · Instanzen
   · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. **Jeder
-  Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`); die
-  Liste «Dokumente» nennt unter dem Namen, woran ein Dokument hängt (`DocumentSummary.refs`). Ist
+  Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein Sprung
+  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
 - **Artikel** mit Spezifikation, Bestand in drei Ebenen, Reihe und gemeldeter Stückliste.

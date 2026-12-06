@@ -155,7 +155,10 @@ Skill `inexxio-design-system`.
   über voller Breite; `DetailBody` ist der Behälter `.erp-secs` (Container-Abfrage: schmal gestapelt).
   **Keine Reiter**: über der Fläche mittig die Sprungleiste (`.kt-nav.erp-jump`, wischbar, wenn sie
   nicht passt); ihre Einträge stehen an den Abschnitten (`Card jump` · `SectionSep jump` →
-  `data-jump`), `RecordPane` findet sie – kein zweites Verzeichnis. Teures weit unten lädt erst im
+  `data-jump`), `RecordPane` findet sie – kein zweites Verzeichnis. **Abstand oben gehört der
+  Fläche** (`DETAIL_PANE`, `PAGE_TOP` 56 px), der erste Abschnitt trägt oben nichts; ein Sprung
+  scrollt nur die Fläche (nie `scrollIntoView` – das schöbe das Fenster mit) und setzt die Überschrift
+  genau dorthin. Teures weit unten lädt erst im
   Bild (`WhenSeen`, die Statistik der Website). Keine Karte in der Karte, kein Untertitel. Eine Detail-Ansicht hat **eine**
   Breite (`detail-frame.DETAIL_MAXW`, 1040 = Konto); eine Kürzungsgrenze an einer Zeile ist etwas
   anderes. Kopf des Feeds und Kopf des Datensatzes sind gleich hoch (`ERP_HEAD_H`).

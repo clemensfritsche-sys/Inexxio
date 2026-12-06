@@ -11309,14 +11309,6 @@
             "title": "Locked",
             "default": false
           },
-          "refs": {
-            "items": {
-              "$ref": "#/components/schemas/DocumentRefOut"
-            },
-            "type": "array",
-            "title": "Refs",
-            "default": []
-          },
           "file_url": {
             "anyOf": [
               {
@@ -11354,6 +11346,14 @@
               }
             ],
             "title": "Pages"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRefOut"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
           },
           "created_by": {
             "anyOf": [
@@ -11650,14 +11650,6 @@
             "type": "boolean",
             "title": "Locked",
             "default": false
-          },
-          "refs": {
-            "items": {
-              "$ref": "#/components/schemas/DocumentRefOut"
-            },
-            "type": "array",
-            "title": "Refs",
-            "default": []
           }
         },
         "type": "object",
@@ -12156,14 +12148,6 @@
             "title": "Locked",
             "default": false
           },
-          "refs": {
-            "items": {
-              "$ref": "#/components/schemas/DocumentRefOut"
-            },
-            "type": "array",
-            "title": "Refs",
-            "default": []
-          },
           "file_url": {
             "anyOf": [
               {
@@ -12201,6 +12185,14 @@
               }
             ],
             "title": "Pages"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRefOut"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
           },
           "created_by": {
             "anyOf": [

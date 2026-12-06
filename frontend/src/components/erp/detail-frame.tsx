@@ -88,12 +88,21 @@ export function DetailBody({ children, gap, style }: {
 }
 
 /**
+ * ►►► **Der Abstand über einer Überschrift – EINE Zahl.** ◄◄◄ So weit steht die erste Überschrift
+ * unter dem Kopf bzw. der Sprungleiste, und genau dorthin bringt ein Sprung jeden Abschnitt
+ * (`RecordPane`) – gleich viel wie der Abstand zwischen zwei Abschnitten (`.kt-sec`, 56 px).
+ */
+const PAGE_TOP = 56;
+
+/**
  * ►►► **Die Fläche eines Datensatzes – weiss, eine für alle.** ◄◄◄ Der scrollende Bereich unter dem
- * Kopf; darin `DetailBody` mit den Abschnitten.
+ * Kopf; darin `DetailBody` mit den Abschnitten. **Der Abstand oben gehört der Fläche, nicht dem
+ * ersten Abschnitt** – was immer zuoberst steht (Abschnitt, Streifen, Feld), steht gleich weit vom
+ * Kopf bzw. von der Sprungleiste; der erste Abschnitt trägt darum oben nichts (`.erp-secs`).
  */
 export const DETAIL_PANE: React.CSSProperties = {
   flex: 1, overflowY: 'auto', background: 'var(--bg-1)',
-  padding: '0 clamp(16px, 4vw, 32px) 96px',
+  padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
 };
 
 /**
@@ -110,7 +119,7 @@ export function RecordPane({ children, label = 'Abschnitte', style }: {
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const { marks, active } = useJumpMarks(pane);
-  const go = (i: number) => marks[i]?.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const go = (i: number) => { const el = marks[i]?.el; if (pane.current && el) jumpTo(pane.current, el); };
   return (
     <>
       {marks.length > 1 && (
@@ -141,6 +150,17 @@ export function WhenSeen({ children, height = 480 }: { children: ReactNode; heig
     return () => io.disconnect();
   }, [seen]);
   return <div ref={box} style={seen ? undefined : { minHeight: height }}>{seen && children}</div>;
+}
+
+/** ►►► **Ein Sprung bewegt nur die Fläche** – nie das Fenster (`scrollIntoView` schöbe jeden
+ *  scrollenden Vorfahren mit, beim letzten Abschnitt das ganze ERP unter den Kopf der Website).
+ *  Die Überschrift landet {@link PAGE_TOP} unter der Leiste – wie die erste in Ruhe; was der
+ *  Abschnitt selbst oben an Abstand trägt, zählt mit. */
+function jumpTo(root: HTMLElement, el: HTMLElement) {
+  const own = parseFloat(getComputedStyle(el).paddingTop) || 0;
+  const top = root.scrollTop + el.getBoundingClientRect().top - root.getBoundingClientRect().top
+    - Math.max(0, PAGE_TOP - own);
+  root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
 }
 
 type JumpMark = { label: string; el: HTMLElement };

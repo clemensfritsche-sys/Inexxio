@@ -90,10 +90,15 @@ Entwurf als Artefakt «Paket 5 – Datensatz-Seite», vom Inhaber freigegeben (�
 - **Bestand:** unverändert in der Sache (Leiste, ein Zustand offen, Instanzen seitenweise, Nummern
   auf Klick), nur als breiter Abschnitt. Die Farben kommen aus dem Katalog (Ampelton) – «Verkauft»
   ist grün; das Grau stand nur im Entwurf.
-- **Befund 16:** die Liste «Dokumente» nennt unter dem Namen, woran ein Dokument hängt (erste
-  Referenz mit Nummer und Name, «+n»), sonst «ohne Bezug». Der Server liefert die Referenzen mit
-  (`DocumentSummary.refs`, je Liste in einer Abfrage). Der Abschnitt «Kachel mit Bezug» des Entwurfs
-  ist verworfen: an einem Datensatz steht eine Kachel ohnehin an ihrem Bezug.
+- **Befund 16:** die Zeile «→ Bezug» bzw. «ohne Bezug» unter jedem Dokument im Feed war gebaut und
+  ist auf Wunsch des Inhabers wieder weg (zu laut; ein Dokument ohne Bezug ist ohnehin eine Aufgabe
+  mit rotem Zeichen). Die Referenzen stehen wieder nur im Dokument selbst.
+- **Abstand unter der Sprungleiste (Inhaber):** die Fläche hatte oben 0 px, der Abstand kam vom
+  ersten Abschnitt – stand dort etwas anderes (Streifen «Ersetzt Artikel», Neue Firma), klebte es an
+  der Leiste. Jetzt gehört der Abstand der Fläche (`PAGE_TOP`, 56 px), der erste Abschnitt trägt
+  oben nichts. **Sprung:** `scrollIntoView` schob auch das Fenster (beim letzten Abschnitt rutschte
+  das ERP unter den Kopf der Website); jetzt scrollt nur die Fläche, die Überschrift landet 56 px
+  unter der Leiste.
 - **Befund 9:** Onshape schlicht – Link, Version, Teil, dann eine kurze Liste, was übernommen wird
   (Name, Abmessungen, Material, Gewicht zum Ankreuzen, 3D-Modell), ein Knopf. Die grauen Sätze
   zwischen den Feldern sind weg.

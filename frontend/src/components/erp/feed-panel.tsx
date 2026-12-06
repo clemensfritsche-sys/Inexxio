@@ -9,7 +9,7 @@ import { useUnfinished } from '@/lib/assistant';
 import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
 import { userInitials } from '@/components/erp/user-detail';
-import type { DocumentSummary, ErpRecordType, Todo } from '@/types';
+import type { ErpRecordType, Todo } from '@/types';
 import { Skeleton } from './skeleton';
 import { Haltung } from './haltung';
 
@@ -65,21 +65,8 @@ function FeedItem({ row, sel, onClick, todo, mine }: {
           <span className="text-fg-4 tabular-nums" style={{ font: 'var(--mono-sm)' }}>{formatObjectId(row.objectId)}</span>
           {badge && <StatusBadge cfg={badge} size={11} />}
         </div>
-        {row.type === 'document' && <DocRefLine refs={row.data.refs ?? []} />}
       </div>
     </button>
-  );
-}
-
-/** ►►► **Woran ein Dokument hängt** (T3 Nr. 16) – die erste Referenz mit Nummer und Name, die
- *  übrigen als Zahl; ohne Referenz «ohne Bezug» (das ist eine Aufgabe, `tasks._unfiled`). */
-function DocRefLine({ refs }: { refs: NonNullable<DocumentSummary['refs']> }) {
-  const first = refs[0];
-  return (
-    <div className="mt-1 text-xs truncate" style={{ color: first ? 'var(--fg-3)' : 'var(--warning)' }}>
-      {first ? <>→ <span className="tabular-nums">{formatObjectId(first.object_id)}</span> {first.label}
-        {refs.length > 1 && <span className="text-fg-4"> +{refs.length - 1}</span>}</> : 'ohne Bezug'}
-    </div>
   );
 }
 

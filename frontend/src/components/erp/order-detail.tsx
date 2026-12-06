@@ -240,7 +240,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         {isDraft && <ProposalLeft left={seed?.proposal?.left ?? []} />}
         {/* Kein Mass von hier: jedes Prozessbild bringt seines mit. */}
         {/* Das Prozessbild ist die Sache des Auftrags – der erste Eintrag der Sprungleiste. */}
-        <div data-jump="Prozess" style={{ scrollMarginTop: 16 }}>
+        <div data-jump="Prozess">
         {isDraft ? (
           <DraftView lines={lines} setLines={setLines} steps={steps} setSteps={setSteps}
             refreshKey={refreshKey} parents={preview}
@@ -255,7 +255,9 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         )}
         </div>
         {!isDraft && live?.object_id != null && (
-          <DetailBody>
+          // Unter dem Prozessbild: der erste Abschnitt trägt oben nichts (`.erp-secs`), der Abstand
+          // gehört hierher.
+          <DetailBody style={{ marginTop: 56 }}>
             <DocumentTiles objectId={live.object_id} />
             <HistoryCard objectId={live.object_id} />
           </DetailBody>
