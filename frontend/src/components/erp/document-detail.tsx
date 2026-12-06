@@ -23,9 +23,9 @@ import { ModelView } from '@/components/erp/model-view';
 import { isStep } from '@/lib/model';
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
-export interface TargetOption { object_id: number; name: string }
+interface TargetOption { object_id: number; name: string }
 
-export const findTargets = (q: string): Promise<TargetOption[]> =>
+const findTargets = (q: string): Promise<TargetOption[]> =>
   api.documentTargets(q).then((rows) => rows.map((r) => ({ object_id: r.object_id, name: r.label })));
 
 /**
