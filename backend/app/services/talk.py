@@ -347,14 +347,14 @@ def past(db: Session, person: UserProfile, *, q: str = "", talk_id: int = 0, ski
         if first.actor_id != person.object_id:
             raise NotFound(f"Gespräch «{talk_id}» gibt es nicht.")
         out = view(db, talk_id)
-        lines = [f"Gespräch {talk_id} vom {out.at:%d.%m.%Y}:"]
+        lines = [f"Gespräch {talk_id} vom {clock.day(out.at)}:"]
         lines += [f"{'Person' if m.by == 'person' else 'KI'}: {m.text}" for m in out.messages]
         lines += [f"Vorschlag {h.id} ({_STATE.get(h.state, h.state)}): {h.line}" for h in out.handgriffe]
         return "\n".join(lines)
     rows = db.execute(_PAST, {"me": person.object_id or 0, "skip": skip, "q": (q or "").strip()}).all()
     if not rows:
         return "Keine früheren Gespräche" + (f" mit «{q}»." if q else ".")
-    return "\n".join(f"Gespräch {r.id} · {r.at:%d.%m.%Y} · {_short(r.first)}" for r in rows)
+    return "\n".join(f"Gespräch {r.id} · {clock.day(r.at)} · {_short(r.first)}" for r in rows)
 
 
 def past_tool(db: Session, person: UserProfile, skip: int = 0) -> ai.Tool:

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ..domain import voucher as vo
 from ..models import Order, UserProfile, Voucher
 from . import documents, record_labels, timekeeping
+from ..core import clock
 from ..domain import policy
 
 
@@ -140,7 +141,7 @@ def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
             out.append(Requirement(
                 key=f"time.proof:{a.id}", label=f"{kind.proof} fehlt",
                 sentence=text.format(proof=kind.proof, party=person.display_name or "",
-                                     art=kind.label, day=tk.dmy(a.day)),
+                                     art=kind.label, day=clock.day(a.day)),
                 fields=fields, object_id=person.object_id, part=f"time:{a.id}",
                 field="time.proof", party_object_id=person.object_id))
     return out

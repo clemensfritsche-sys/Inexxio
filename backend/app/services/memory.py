@@ -27,6 +27,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..core import clock
 from ..models import AiMemory, UserProfile
 from . import ai
 from ..domain.errors import Rejected
@@ -215,5 +216,5 @@ def as_prompt(found: list[Found]) -> str:
 def as_lines(found: list[Found]) -> str:
     """Wissen als Text für die KI – je Treffer Datum, Art, Datensatz und Inhalt."""
     words = {"note": "Notiz", "document": "Dokument", "handgriff": "Fall"}
-    return "\n".join(f"- {f.at:%d.%m.%Y} · {words[f.kind]} {f.ref_id} an {f.object_id}: "
+    return "\n".join(f"- {clock.day(f.at)} · {words[f.kind]} {f.ref_id} an {f.object_id}: "
                      f"{f.text.replace(chr(10), ' · ')[:600]}" for f in found) or "Nichts gefunden."

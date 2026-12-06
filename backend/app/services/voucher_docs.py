@@ -18,7 +18,6 @@ import logging
 import secrets
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import date
 from decimal import Decimal
 from html import escape
 from typing import Any, Iterator, Optional
@@ -84,11 +83,6 @@ REMINDER_LEADS = (
     "offenen Betrag innert 10 Tagen zu begleichen. Danach müssten wir die Betreibung einleiten "
     "– das möchten wir Ihnen und uns gerne ersparen.",
 )
-
-
-def _day(d: Optional[date]) -> str:
-    """Ein Tag, wie er auf dem Papier steht – «24.10.2026»."""
-    return clock.day(d)
 
 
 def _money(value: Optional[Decimal], code: str) -> str:
@@ -165,20 +159,20 @@ def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
 def _facts(db: Session, row: Voucher, kind: str, party: int,
            actor: Optional[UserProfile], theirs: dict[str, Any]) -> list[tuple[str, str]]:
     order = db.query(Order).filter(Order.id == row.order_id).first()
-    facts = [("Nummer", escape(_number(row, kind, order))), ("Datum", _day(clock.today()))]
+    facts = [("Nummer", escape(_number(row, kind, order))), ("Datum", clock.day(clock.today()))]
     if kind == vo.OFFER_DOC and vs.valid_until(db, row):
-        facts.append(("Gültig bis", _day(vs.valid_until(db, row))))
+        facts.append(("Gültig bis", clock.day(vs.valid_until(db, row))))
     if row.agreed_on and kind != vo.OFFER_DOC:
-        facts.append(("Bestellt", _day(row.agreed_on)))
+        facts.append(("Bestellt", clock.day(row.agreed_on)))
     if row.billed_on and kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC, vo.REMINDER_DOC,
                                   vo.CREDIT_DOC, vo.PROFORMA_DOC):
-        facts.append(("Leistungsdatum", _day(row.service_date)))
+        facts.append(("Leistungsdatum", clock.day(row.service_date)))
         if row.due_on and kind != vo.CREDIT_DOC:
-            facts.append(("Zahlbar bis", _day(row.due_on)))
+            facts.append(("Zahlbar bis", clock.day(row.due_on)))
     target = vs.corrects(db, row)
     if kind == vo.CREDIT_DOC and (target is not None or row.billed_on):
         ref = target if target is not None else row
-        facts.append(("Zu Rechnung", f"{escape(ref.number or '')} vom {_day(ref.billed_on)}"))
+        facts.append(("Zu Rechnung", f"{escape(ref.number or '')} vom {clock.day(ref.billed_on)}"))
     who = actor.display_name if policy.is_staff(actor) else None
     if who:
         facts.append(("Ihr Kontakt", escape(who)))
@@ -273,7 +267,7 @@ def _terms(db: Session, row: Voucher, theirs: dict[str, Any],
     order = db.query(Order).filter(Order.id == row.order_id).first()
     # **Das Datum des Auftrags** auf Offerte und Zusage – gespeichert ist es nur am Auftrag.
     if order is not None and order.date_on and kind in (vo.OFFER_DOC, vo.CONFIRM_DOC):
-        out.append((order_date.paper(order.date_kind), _day(order.date_on)))
+        out.append((order_date.paper(order.date_kind), clock.day(order.date_on)))
     # **Die Offerte nennt die Wiederholung** – wer zusagt, sagt zur Schlaufe zu (Wiederkehr O16).
     repeat = loop.settings(db, order) if order is not None else None
     if repeat is not None:
@@ -292,21 +286,21 @@ def _after(db: Session, row: Voucher, kind: str, party: int) -> str:
     """Was nach den Konditionen steht – je Art ein Satz oder die Zahlungen."""
     if kind == vo.CONFIRM_DOC and row.agreed_on:
         who = vs.named(db, [party])[0]["name"] if party else ""
-        return (f'<p class="after">Angenommen am {_day(row.agreed_on)}'
+        return (f'<p class="after">Angenommen am {clock.day(row.agreed_on)}'
                 + (f" durch {escape(who)}" if who else "") + ".</p>")
     if kind == vo.STORNO_DOC:
-        return f'<p class="after"><b>Storniert am {_day(row.cancelled_on or clock.today())}.</b></p>'
+        return f'<p class="after"><b>Storniert am {clock.day(row.cancelled_on or clock.today())}.</b></p>'
     if kind == vo.CREDIT_DOC and row.stage == vo.CANCELLED:
         before = vs.credits_of(db, row)
         what = ("die ganze Rechnung" if before <= 0 else
                 f"den Rest der Rechnung (abzüglich {_money(before, row.currency)} aus "
                 f"früheren Gutschriften)")
         return (f'<p class="after"><b>Gutschrift über {what} {escape(row.number or "")}'
-                f'</b> – storniert am {_day(row.cancelled_on or clock.today())}.</p>')
+                f'</b> – storniert am {clock.day(row.cancelled_on or clock.today())}.</p>')
     if kind == vo.RECEIPT_DOC:
         code = row.currency
         rows = "".join(
-            f'<span>{_day(e.booked_on)}</span><span>{escape(_entry_text(e))}</span>'
+            f'<span>{clock.day(e.booked_on)}</span><span>{escape(_entry_text(e))}</span>'
             f'<span class="num" style="text-align:right">{_money(e.amount, code)}</span>'
             for e in vs.entries_of(db, row))
         return (f'<div class="pays num"><span class="lbl" style="grid-column:1/-1;'
@@ -400,7 +394,7 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
 def _reminder_text(row: Voucher, level: Optional[int], number: str) -> str:
     """**Der Satz einer Mahnung** – derselbe auf dem Papier und in der Mail."""
     return REMINDER_LEADS[min(level or 1, len(REMINDER_LEADS)) - 1].format(
-        number=number, due=_day(row.due_on), billed=_day(row.billed_on))
+        number=number, due=clock.day(row.due_on), billed=clock.day(row.billed_on))
 
 
 def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4.Doc,
@@ -453,7 +447,7 @@ def _mail(db: Session, *, row: Voucher, token: str, doc: a4.Doc, kind: str,
     else:
         label, lead = LEADS[kind]
         title = f"{label} {doc.number}"
-        due = f", zahlbar bis {_day(row.due_on)}" if row.due_on else ""
+        due = f", zahlbar bis {clock.day(row.due_on)}" if row.due_on else ""
         lead = lead.replace("{due}", due)
     body = f"{dc.greeting(person.display_name)}\n\n{lead}"
     paper = mail_layout.Paper(
@@ -550,7 +544,7 @@ def public_view(db: Session, row: Voucher, rec: vs.Paper) -> dict[str, Any]:
         if rec.kind == vo.OFFER_DOC and latest.kind == vo.OFFER_DOC:
             note = {"kind": "outdated", "title": "Diese Fassung ist nicht mehr gültig.",
                     "text": (f"Wir haben die Offerte am "
-                             f"{_day(latest.created_at.astimezone(clock.ZONE).date())} "
+                             f"{clock.day(latest.created_at)} "
                              f"überarbeitet. Angenommen werden kann nur die aktuelle Fassung."),
                     "link": vs.public_link(latest.token)}
         else:

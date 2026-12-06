@@ -285,7 +285,7 @@ def _term(db: Session, order: Order) -> date:
     row = _event(db, NEXT, order.object_id)
     if row is not None and row.payload and row.payload.get("on"):
         return date.fromisoformat(str(row.payload["on"]))
-    return order.created_at.astimezone(clock.ZONE).date()
+    return clock.local_day(order.created_at)
 
 
 def _next_date(db: Session, order: Order, term: date) -> Optional[dict[str, Any]]:

@@ -27,6 +27,11 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def local_day(value: datetime) -> date:
+    """Der Tag eines Zeitpunkts in Europe/Zurich – gespeichert ist UTC."""
+    return value.astimezone(ZONE).date()
+
+
 def day(value: Optional[Union[date, datetime]]) -> str:
     """►► Ein Tag, wie ein Mensch ihn liest – «24.10.2026» (ein Zeitpunkt in Europe/Zurich);
     nichts → leer. ◄◄"""

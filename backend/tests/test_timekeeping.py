@@ -566,7 +566,7 @@ def test_an_old_broken_day_does_not_block_new_stamps(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     for kind, hhmm in (("in", "06:55"), ("in", "21:42"), ("out", "21:45")):  # wie damals
         db.add(TimeEntry(person_object_id=lena.object_id, kind=kind, day=date(2026, 10, 19),
-                         at=t.instant(date(2026, 10, 19), t._minute(hhmm)), source="manual"))
+                         at=t.instant(date(2026, 10, 19), tk.clock_minute(hhmm)), source="manual"))
     db.flush()
     _day(db, lena, lena, date(2026, 10, 22), [("07:00", "16:00")])
     with pytest.raises(Rejected) as e:

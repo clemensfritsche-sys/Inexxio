@@ -72,7 +72,7 @@ def _absence(book: t.Book, actor: UserProfile, a: TimeEntry, d: date, today: dat
     earliest = t.end_from(a, today)
     note = None
     if earliest is not None and tk.closed(a.day, today):
-        note = (f"Bis zum {tk.dmy(earliest)} ist abgeschlossen – das Ende lässt sich frühestens "
+        note = (f"Bis zum {clock.day(earliest)} ist abgeschlossen – das Ende lässt sich frühestens "
                 f"auf diesen Tag setzen.")
     return AbsenceOut(
         id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, minutes=a.minutes,

@@ -612,7 +612,7 @@ def next_reminder(db: Session, row: Voucher) -> Optional[tuple[int, date]]:
     sent = reminders(db, row)
     if len(sent) >= len(vo.REMIND_LEVELS):
         return None
-    after = (sent[-1].created_at.astimezone(clock.ZONE).date() + timedelta(days=vo.REMIND_DAYS) if sent
+    after = (clock.local_day(sent[-1].created_at) + timedelta(days=vo.REMIND_DAYS) if sent
              else (row.due_on or clock.today()) + timedelta(days=1))
     return len(sent) + 1, after
 
