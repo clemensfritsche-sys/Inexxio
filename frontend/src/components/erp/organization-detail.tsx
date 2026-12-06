@@ -7,9 +7,9 @@ import { Communication } from '@/components/erp/communication';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { DetailBody, Card, RecordPane, DetailHeader, SectionSep, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
+import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
 import { ChangesSwitch } from '@/components/erp/history';
-import { Segmented, inputCls } from '@/components/erp/controls';
+import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyTime } from '@/components/erp/time/company-time';
@@ -19,7 +19,7 @@ import { organizationName } from '@/lib/record-name';
 import { AddressField, type Address, hasAddress, toIso2 } from '@/components/erp/address-field';
 import { legalForms } from '@/lib/legal-forms';
 import { useMapsApiKey } from '@/lib/use-maps-key';
-import { Field as AField, Select } from '@/components/form/field';
+import { Field, SelectField } from '@/components/form/field';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { TerritoryMap } from '@/components/erp/territory-map';
@@ -27,6 +27,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
 import { HeldInquiries } from '@/components/erp/held-inquiries';
 import { useAction } from '@/lib/use-action';
+import { NOTHING } from '@/lib/when';
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ErrorText } from '@/components/erp/hints';
@@ -122,19 +123,17 @@ export function CompanyIdentity({ country, isAdmin, ownBusy, onEnter, name, onNa
       <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin || ownBusy}
         tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
         onChange={(v) => onOwn(v === 'own')} options={OWN_OPTIONS} />
-      <AField name="company_name" label="Unternehmensname" value={name} onChange={onName}
+      <Field name="company_name" label="Unternehmensname" value={name} onChange={onName}
         placeholder="Inexxio AG" required onEnter={onEnter} />
       {/* Rechtsform: Freitext mit Vorschlägen aus dem Land. */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <AField name="legal_form" label="Rechtsform" value={legalForm} onChange={onLegalForm}
-          placeholder={forms[0] ?? 'AG'} required onEnter={onEnter} list="legal-forms" />
-        <datalist id="legal-forms">
-          {forms.map((f) => <option key={f} value={f} />)}
-        </datalist>
-      </div>
+      <Field name="legal_form" label="Rechtsform" value={legalForm} onChange={onLegalForm}
+        placeholder={forms[0] ?? 'AG'} required onEnter={onEnter} list="legal-forms" />
+      <datalist id="legal-forms">
+        {forms.map((f) => <option key={f} value={f} />)}
+      </datalist>
       {/* Die Kennungen gehören zur Rechtsperson – gefragt wird, was es im Land gibt. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <AField name="uid_number" label={ids.uid.label} value={uid} onChange={onUid}
+        <Field name="uid_number" label={ids.uid.label} value={uid} onChange={onUid}
           placeholder={ids.uid.ph} required={own} onEnter={onEnter} />
         {extra}
       </div>
@@ -341,7 +340,7 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
               uid={form.uid_number} onUid={str('uid_number')}
               own={own} onOwn={(v) => void setOwn(v)}
               extra={own && ids.vat ? (
-                <AField name="vat_number" label={ids.vat.label} value={form.vat_number} onChange={str('vat_number')}
+                <Field name="vat_number" label={ids.vat.label} value={form.vat_number} onChange={str('vat_number')}
                   placeholder={ids.vat.ph} required onEnter={saveNow} />
               ) : null} />
             {/* Anschrift, Kontakt und Bank nur an einer EIGENEN Gesellschaft. */}
@@ -358,26 +357,18 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
 
             {/* Währung – abgeleitet aus dem Land; erst «Ändern» macht daraus ein Feld. */}
             {own && (currencyOpen ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>Währung</label>
-                <Select name="currency" value={form.currency} onChange={str('currency')}
-                  className={`${inputCls} cursor-pointer`}>
-                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </Select>
-              </div>
+              <SelectField name="currency" label="Währung" value={form.currency} onChange={str('currency')}
+                options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>Währung</div>
-                  <div style={{ font: '600 14px var(--font-body)', color: 'var(--fg-1)', marginTop: 2 }}>
-                    {form.currency}
-                    {derivedCurrency === form.currency && (
-                      <span style={{ font: '500 12px var(--font-body)', color: 'var(--fg-4)', marginLeft: 8 }}>
-                        aus dem Land
-                      </span>
-                    )}
-                  </div>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+                <ReadField label="Währung" value={<>
+                  {form.currency}
+                  {derivedCurrency === form.currency && (
+                    <span style={{ font: '500 12px var(--font-body)', color: 'var(--fg-4)', marginLeft: 8 }}>
+                      aus dem Land
+                    </span>
+                  )}
+                </>} />
                 <button type="button" onClick={() => setCurrencyOpen(true)}
                   style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4,
                            font: '600 12px var(--font-body)', color: 'var(--accent)',
@@ -394,22 +385,22 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
           {own && <Card title="Kontakt">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Die Kontakt-E-Mail IST das Postfach: gesetzt durch «Verbinden», geleert durch «Trennen». */}
-              <AField name="email" label="E-Mail" value={base.email ?? ''} readOnly
-                placeholder="Postfach unter «Kommunikation» verbinden" />
+              <ReadField label="E-Mail" value={base.email || (
+                <span style={{ color: 'var(--fg-4)' }}>Postfach unter «Kommunikation» verbinden</span>)} />
               {own && (
-                <AField name="phone" label="Telefon" value={form.phone} onChange={str('phone')} type="tel"
+                <Field name="phone" label="Telefon" value={form.phone} onChange={str('phone')} type="tel"
                   placeholder="+41 44 000 00 00" required onEnter={saveNow} />
               )}
             </div>
             {/* Website: abgeleitet aus dem Deployment, nicht editierbar. */}
-            {own && <AField name="website" label="Website" value={base.website ?? ''} readOnly />}
+            {own && <ReadField label="Website" link={base.website ?? undefined} value={base.website ? undefined : NOTHING} />}
           </Card>}
 
           {/* ── 4. Bankverbindung ────────────────────────────────────────────── */}
           {/* EINE Zahl: die IBAN (liest auch die QR-Rechnung, `services/qrbill`). */}
           {own && (<>
           <Card title="Bankverbindung">
-            <AField name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
+            <Field name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
               placeholder="CH00 0000 0000 0000 0000 0"
               required onEnter={saveNow} />
           </Card>

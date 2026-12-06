@@ -17,7 +17,8 @@ import { LogOut, Mail, Pencil } from 'lucide-react';
 import type { UserProfile } from '@/types';
 import { api } from '@/lib/api';
 import { logout, reauthenticate, updateEmailAddress } from '@/lib/firebase';
-import { KtField, KtSection } from '@/components/form/kt-section';
+import { KtSection } from '@/components/form/kt-section';
+import { Field } from '@/components/form/field';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
 import { isStaff } from '@/lib/record-status';
 import { errorText, useAction } from '@/lib/use-action';
@@ -90,7 +91,7 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
 
           {step === 'form' && (
             <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 16 }}>
-              <KtField id="kt-new-mail" name="email" label={t('Neue E-Mail-Adresse')} type="email" value={email}
+              <Field id="kt-new-mail" name="email" label={t('Neue E-Mail-Adresse')} type="email" value={email}
                 onChange={setEmail} placeholder={t('name@beispiel.ch')} autoComplete="email" />
               <p className="kt-note">
                 {t('Wir schicken einen Bestätigungslink an die neue Adresse. Erst mit dem Klick gilt sie – danach melden Sie sich mit ihr an.')}

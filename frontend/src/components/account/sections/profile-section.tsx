@@ -13,14 +13,15 @@
 import { useState, useEffect, useRef } from 'react';
 import type { NewsletterState, UserProfile, UserProfileUpdate } from '@/types';
 import { api } from '@/lib/api';
-import { day } from '@/lib/when';
+import { day, today } from '@/lib/when';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { AddressBook } from '@/components/erp/address-book';
 import { CompanyField } from '@/components/erp/company-field';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMapsApiKey } from '@/lib/use-maps-key';
-import { KtDate, KtField, KtSection } from '@/components/form/kt-section';
+import { KtSection } from '@/components/form/kt-section';
+import { DayField, Field } from '@/components/form/field';
 import { errorText } from '@/lib/use-action';
 import { useT } from '@/lib/lang';
 
@@ -88,21 +89,21 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
   }
   // «· fehlt» steht, solange ein Pflichtfeld leer ist. **Was Pflicht ist, sagt der Server**
   // (`people.required_fields`) – das Konto spiegelt es, es entscheidet nicht.
-  const empty = (k: keyof Form) => (profile.required_fields ?? []).includes(k) && !form[k].trim();
+  const needed = (k: keyof Form) => (profile.required_fields ?? []).includes(k);
 
   return (
     <>
       <KtSection id="person" title={t('Person')} text={t('So sprechen wir Sie an und so erreichen wir Sie.')}
         aside={<SaveStatusIndicator status={status} errorMsg={errorMsg} />}>
         <div className="kt-grid2">
-          <KtField id="kt-first" name="first_name" label={t('Vorname')} value={form.first_name} onChange={(v) => set('first_name', v)}
-            onEnter={saveNow} missing={empty('first_name')} autoComplete="given-name" />
-          <KtField id="kt-last" name="last_name" label={t('Nachname')} value={form.last_name} onChange={(v) => set('last_name', v)}
-            onEnter={saveNow} missing={empty('last_name')} autoComplete="family-name" />
-          <KtField id="kt-phone" name="phone" label={t('Telefon')} type="tel" value={form.phone} onChange={(v) => set('phone', v)}
-            onEnter={saveNow} missing={empty('phone')} placeholder="+41 44 000 00 00" autoComplete="tel" />
-          <KtDate id="kt-born" name="date_of_birth" label={t('Geburtsdatum')} value={form.date_of_birth}
-            onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} missing={empty('date_of_birth')} />
+          <Field id="kt-first" name="first_name" label={t('Vorname')} value={form.first_name} onChange={(v) => set('first_name', v)}
+            onEnter={saveNow} required={needed('first_name')} autoComplete="given-name" />
+          <Field id="kt-last" name="last_name" label={t('Nachname')} value={form.last_name} onChange={(v) => set('last_name', v)}
+            onEnter={saveNow} required={needed('last_name')} autoComplete="family-name" />
+          <Field id="kt-phone" name="phone" label={t('Telefon')} type="tel" value={form.phone} onChange={(v) => set('phone', v)}
+            onEnter={saveNow} required={needed('phone')} placeholder="+41 44 000 00 00" autoComplete="tel" />
+          <DayField id="kt-born" name="date_of_birth" label={t('Geburtsdatum')} value={form.date_of_birth}
+            onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} required={needed('date_of_birth')} max={today()} autoComplete="bday" />
         </div>
       </KtSection>
 
@@ -110,7 +111,7 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
           Lieferadressen.** ◄◄◄ Privat geht die Rechnung an die E-Mail der Person. */}
       <KtSection id="adressen" title={t('Adressen')}
         text={t('Eine Anschrift für Rechnungen, dazu so viele Lieferadressen, wie Sie brauchen.')}>
-        <AddressBook owner={null} account="private" addresses={profile.addresses ?? []} cards
+        <AddressBook owner={null} account="private" addresses={profile.addresses ?? []}
           loginEmail={profile.email} mapsKey={mapsKey}
           onSaved={(u) => qc.setQueryData(['me'], u)} />
       </KtSection>
@@ -120,12 +121,12 @@ export function ProfileSection({ profile, isStaff, onSave }: Props) {
           fremder Firmen sieht ein Kunde nie. */}
       <KtSection id="firma" title={t('Firma')}
         text={t('Bestellen Sie für einen Betrieb? Dann geht die Rechnung an die Firma.')}>
-        <CompanyField look="kt" company={profile.company} readOnly={isStaff}
+        <CompanyField company={profile.company} readOnly={isStaff}
           country={profile.addresses?.[0]?.country}
           onLink={(id) => onSave({ company_object_id: id })}
           onCreate={(nc) => onSave({ new_company: nc })} />
         {profile.company && (
-          <AddressBook owner={null} account="business" addresses={profile.addresses ?? []} cards
+          <AddressBook owner={null} account="business" addresses={profile.addresses ?? []}
             loginEmail={profile.email} mapsKey={mapsKey}
             onSaved={(u) => qc.setQueryData(['me'], u)} />
         )}

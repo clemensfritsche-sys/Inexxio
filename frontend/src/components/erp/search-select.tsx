@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { useSearch } from '@/lib/use-search';
 import { useOutside } from '@/lib/use-outside';
-import { FieldAction, Label, inputCls } from '@/components/erp/controls';
+import { FieldAction, inputCls } from '@/components/erp/controls';
+import { FieldFrame } from '@/components/form/field';
 
 /**
  * **Eine Zeile der Auswahl – in der Form des Scanners**: `label` die Hauptangabe (Objektnummer,
@@ -133,27 +134,32 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
 
   function pick(v: string) { onChange(v); setOpen(false); setQuery(''); }
 
+  // Mit Beschriftung ist es das eine Feld (`FieldFrame`, `.kt-input`); ohne eine Zelle in einer Zeile.
+  const control = (id?: string) => (
+    <div style={{ position: 'relative' }}>
+      <input
+        id={id}
+        value={open ? query : (selected ? optionText(selected) : '')}
+        placeholder={placeholder ?? '— wählen —'}
+        onFocus={() => { setOpen(true); setQuery(''); }}
+        onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
+        className={label ? 'kt-input' : inputCls}
+        style={{ paddingRight: label ? 48 : action ? 34 : 28 }}
+      />
+      {action ? (
+        // Die Liste schliesst, bevor die Aktion läuft – sie steht INNERHALB des Feldes,
+        // also greift der Klick-daneben-Schliesser nicht.
+        <FieldAction {...action}
+          onClick={() => { setOpen(false); setQuery(''); action.onClick(); }} />
+      ) : open
+        ? <Search size={label ? 16 : 14} style={label ? glyphWide : glyph} />
+        : <ChevronDown size={label ? 16 : 14} style={label ? glyphWide : glyph} />}
+    </div>
+  );
+
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      {label && <Label required={required && !value}>{label}</Label>}
-      <div style={{ position: 'relative' }}>
-        <input
-          value={open ? query : (selected ? optionText(selected) : '')}
-          placeholder={placeholder ?? '— wählen —'}
-          onFocus={() => { setOpen(true); setQuery(''); }}
-          onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
-          className={inputCls}
-          style={{ paddingRight: action ? 34 : 28 }}
-        />
-        {action ? (
-          // Die Liste schliesst, bevor die Aktion läuft – sie steht INNERHALB des Feldes,
-          // also greift der Klick-daneben-Schliesser nicht.
-          <FieldAction {...action}
-            onClick={() => { setOpen(false); setQuery(''); action.onClick(); }} />
-        ) : open
-          ? <Search size={14} style={glyph} />
-          : <ChevronDown size={14} style={glyph} />}
-      </div>
+      {label ? <FieldFrame label={label} mark={required && !value && 'missing'}>{control}</FieldFrame> : control()}
       {open && box && createPortal(
         <div ref={listRef} style={{ position: 'fixed', zIndex: LIST_Z, left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight, overflowY: 'auto', background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-sm)', boxShadow: 'var(--shadow-lg)' }}>
           {filtered.length === 0 ? (
@@ -192,3 +198,4 @@ const glyph: React.CSSProperties = {
   position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)',
   color: 'var(--fg-4)', pointerEvents: 'none',
 };
+const glyphWide: React.CSSProperties = { ...glyph, right: 16 };

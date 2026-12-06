@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Label, inputCls } from '@/components/erp/controls';
-import { Input, Select } from '@/components/form/field';
+import { Field, SelectField } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { useAction } from '@/lib/use-action';
 import { NOTHING, when } from '@/lib/when';
@@ -94,13 +93,15 @@ export function OnshapeField({ value, onApply, onRemove }: {
 
   return (
     <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Label>Onshape</Label>
-        <button type="button" onClick={onRemove} data-tip="Feld entfernen" aria-label="Feld entfernen"
-          style={{ border: 'none', background: 'none', color: 'var(--fg-4)', cursor: 'pointer', padding: 0, marginBottom: 4 }}>
-          <Trash2 size={13} />
-        </button>
-      </div>
+      <Field name="onshape_url" label="Onshape" value={url}
+        aside={(
+          <button type="button" onClick={onRemove} data-tip="Feld entfernen" aria-label="Feld entfernen"
+            style={{ border: 'none', background: 'none', color: 'var(--fg-4)', cursor: 'pointer', padding: 0 }}>
+            <Trash2 size={13} />
+          </button>
+        )}
+        onChange={(v) => { setUrl(v); setVersion(null); setPartId(null); }}
+        placeholder={value ? 'anderes Teil: Link des Part Studios' : 'Link des Part Studios – https://cad.onshape.com/documents/…'} />
       {value && (
         <span style={{ font: '500 13.5px var(--font-body)', color: 'var(--fg-1)' }}
           data-tip="Mit der Freigabe hängt das 3D-Modell am Artikel, und die Artikelnummer steht am Teil in Onshape.">
@@ -108,25 +109,18 @@ export function OnshapeField({ value, onApply, onRemove }: {
         </span>
       )}
       {value?.modelProblem && <ErrorText msg={`Kein 3D-Modell – ${value.modelProblem}`} />}
-      <Input name="onshape_url" className={inputCls} value={url}
-        onChange={(v) => { setUrl(v); setVersion(null); setPartId(null); }}
-        placeholder={value ? 'anderes Teil: Link des Part Studios' : 'Link des Part Studios – https://cad.onshape.com/documents/…'} />
       {url.trim() && !link && <ErrorText msg="Das ist kein Link auf ein Part Studio – die Adresse kopieren, während es in Onshape offen ist." />}
       {link && look.isLoading && <Skeleton lines={1} label="liest Onshape" />}
       {look.error && <ErrorText msg={look.error.message} />}
       {data && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
-          <Select name="onshape_version" className={inputCls} value={data.version}
-            onChange={(v) => { setVersion(v); setPartId(null); }}>
-            {data.versions.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}{v.at ? ` · ${when(v.at)}` : ''}</option>
-            ))}
-          </Select>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16 }}>
+          <SelectField name="onshape_version" label="Version" value={data.version}
+            onChange={(v) => { setVersion(v); setPartId(null); }}
+            options={data.versions.map((v) => ({ value: v.id, label: `${v.name}${v.at ? ` · ${when(v.at)}` : ''}` }))} />
           {parts.length > 1 && (
-            <Select name="onshape_part" className={inputCls} value={partId ?? ''} onChange={setPartId}>
-              <option value="" disabled>Teil wählen …</option>
-              {parts.map((p) => <option key={p.id} value={p.id}>{p.name}{p.number ? ` · ${p.number}` : ''}</option>)}
-            </Select>
+            <SelectField name="onshape_part" label="Teil" value={partId ?? ''} onChange={(v) => setPartId(v || null)}
+              options={[{ value: '', label: 'Teil wählen …' },
+                ...parts.map((p) => ({ value: p.id, label: `${p.name}${p.number ? ` · ${p.number}` : ''}` }))]} />
           )}
         </div>
       )}

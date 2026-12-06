@@ -5,8 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Package, Trash2, AlertTriangle,
   Ruler, Box, Square, Scale, Droplet, Fingerprint, Layers,
-  Scaling, Weight, Sparkles, Plus, Shield,
-  ClipboardPlus, ArrowRight, Blocks, Wrench, Tag,
+  Sparkles, Plus, Shield,
+  ClipboardPlus, ArrowRight, Blocks, Wrench,
 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { qk, useDebouncedQuery } from '@/lib/queries';
@@ -26,8 +26,8 @@ import { ProcessDesigner } from '@/components/erp/process-designer';
 import { FREIGEGEBEN } from '@/lib/process-status';
 
 import { ErrorText } from '@/components/erp/hints';
-import { IconSwitch, Label, inputCls } from '@/components/erp/controls';
-import { Field, Input, Select } from '@/components/form/field';
+import { IconSwitch, Label } from '@/components/erp/controls';
+import { Field, FieldFrame, Input, SelectField } from '@/components/form/field';
 import { Card, RecordPane, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecSection, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -66,12 +66,13 @@ type Form = {
 };
 
 // Optionale Stammdaten – dynamische Feldliste. Die Beschriftung nennt die Sache, der
-// Platzhalter erklärt sie.
-const OPTIONAL_FIELDS: { key: OptKey; label: string; numeric?: boolean; boolean?: boolean; placeholder: string }[] = [
+// Platzhalter erklärt sie. Eine Zahl nimmt nur eine Zahl (`decimals`, `form/use-field`).
+// **Mindestbestellmenge und Sicherheitsbestand sind Auskunft** – nichts bestellt danach von selbst.
+const OPTIONAL_FIELDS: { key: OptKey; label: string; decimals?: boolean; boolean?: boolean; placeholder: string }[] = [
   { key: 'material', label: 'Material', placeholder: 'z. B. Stahl 1.4301' },
   { key: 'surface', label: 'Oberfläche', placeholder: 'z. B. verzinkt, eloxiert' },
-  { key: 'min_order_qty', label: 'Mindestbestellmenge', numeric: true, placeholder: 'z. B. 50' },
-  { key: 'safety_stock', label: 'Sicherheitsbestand', numeric: true, placeholder: 'darunter wird automatisch nachbestellt – z. B. 20' },
+  { key: 'min_order_qty', label: 'Mindestbestellmenge', decimals: true, placeholder: 'nur zur Info – z. B. 50' },
+  { key: 'safety_stock', label: 'Sicherheitsbestand', decimals: true, placeholder: 'nur zur Info – z. B. 20' },
   { key: 'is_hazmat', label: 'Gefahrgut', boolean: true, placeholder: '' },
 ];
 
@@ -315,7 +316,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                   {/* **Inhalt je Stück** – Rolle, Tafel, Schachtel: im Lager liegt das Stück, die
                       Stückliste nennt eine Menge daraus (`domain/content`). Leer = gewöhnliches Teil. */}
                   <Field name="content" label={`Inhalt je Stück (${unitLabel(form.unit)})`}
-                    required={form.unit !== 'Stk'} value={form.content} onChange={(v) => set('content', v)}
+                    required={form.unit !== 'Stk'} value={form.content} onChange={(v) => set('content', v)} decimals
                     placeholder={form.unit === 'Stk' ? 'leer = gewöhnliches Teil · z. B. 1000 für eine Schachtel'
                       : 'z. B. 50000 für eine Rolle à 50 m'}
                     error={form.content ? errs.content : null} />
@@ -325,7 +326,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                     <>
                       <div style={GRID2}>
                         <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
-                        <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null}
+                        <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} decimals placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null}
                           hint={bom != null ? `Aus der Stückliste: ${bom} kg${form.weight_kg === bom ? '' : ' – eigener Wert steht'}` : undefined} />
                       </div>
                       <div style={GRID2}>
@@ -396,17 +397,22 @@ function NameField({ value, onChange, error }: {
 
   return (
     <div ref={boxRef} style={{ position: 'relative' }}>
-      <Label required={!value.trim()}>Name</Label>
-      <Input
-        name="name"
-        value={value}
-        maxLength={ARTICLE_NAME_MAX_LENGTH}
-        placeholder="Artikelname eingeben…"
-        onChange={(v) => { onChange(v); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        className={inputCls}
-        style={error ? { borderColor: 'color-mix(in srgb, var(--danger) 45%, transparent)' } : undefined}
-      />
+      {/* Das eine Feld (`FieldFrame`) – mit einer Liste der Namen darunter. */}
+      <FieldFrame label="Name" mark={!value.trim() && 'missing'}>
+        {(id) => (
+          <Input
+            id={id}
+            name="name"
+            value={value}
+            error={error}
+            maxLength={ARTICLE_NAME_MAX_LENGTH}
+            placeholder="Artikelname eingeben…"
+            onChange={(v) => { onChange(v); setOpen(true); }}
+            onFocus={() => setOpen(true)}
+            className="kt-input"
+          />
+        )}
+      </FieldFrame>
       {error ? <ErrorText msg={error} /> : exact ? (
         <div style={{ marginTop: 4, fontSize: 11, color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: 4 }}>
           <AlertTriangle size={11} /> Ein Artikel mit diesem Namen besteht bereits ({exact.count}×) – ggf. wiederverwenden.
@@ -510,24 +516,18 @@ function SectionAddButton({ added, onAdd }: {
 function OptField({ f, form, onSet, onRemove }: {
   f: typeof OPTIONAL_FIELDS[number]; form: Form; onSet: (k: OptKey, v: string) => void; onRemove: (k: OptKey) => void;
 }) {
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Label>{f.label}</Label>
-        <button type="button" onClick={() => onRemove(f.key)} data-tip="Feld entfernen" aria-label="Feld entfernen"
-          style={{ border: 'none', background: 'none', color: 'var(--fg-4)', cursor: 'pointer', padding: 0, marginBottom: 4 }}>
-          <Trash2 size={13} />
-        </button>
-      </div>
-      {f.boolean ? (
-        <Select name={f.key} value={form[f.key] === 'ja' ? 'ja' : ''} onChange={(v) => onSet(f.key, v)} className={inputCls}>
-          <option value="">Nein</option>
-          <option value="ja">Ja</option>
-        </Select>
-      ) : (
-        <Input name={f.key} value={form[f.key]} placeholder={f.placeholder} onChange={(v) => onSet(f.key, v)} className={inputCls} />
-      )}
-    </div>
+  const remove = (
+    <button type="button" onClick={() => onRemove(f.key)} data-tip="Feld entfernen" aria-label="Feld entfernen"
+      style={{ border: 'none', background: 'none', color: 'var(--fg-4)', cursor: 'pointer', padding: 0 }}>
+      <Trash2 size={13} />
+    </button>
+  );
+  return f.boolean ? (
+    <SelectField name={f.key} label={f.label} aside={remove} value={form[f.key] === 'ja' ? 'ja' : ''}
+      onChange={(v) => onSet(f.key, v)} options={[{ value: '', label: 'Nein' }, { value: 'ja', label: 'Ja' }]} />
+  ) : (
+    <Field name={f.key} label={f.label} aside={remove} value={form[f.key]} placeholder={f.placeholder}
+      decimals={f.decimals} onChange={(v) => onSet(f.key, v)} />
   );
 }
 
@@ -541,7 +541,7 @@ function IconPick({ label, value, onChange, options, required }: {
 }) {
   return (
     <div>
-      <Label required={required && !value}>{label}</Label>
+      <Label missing={required && !value}>{label}</Label>
       <IconSwitch labelActiveOnly value={value} onChange={onChange}
         options={options.map((o) => ({ value: o.value, icon: o.icon, label: o.label }))} />
     </div>
@@ -576,7 +576,7 @@ function OnshapeNumber({ id }: { id: number }) {
   if (!q.data?.open) return null;
   return (
     <>
-      <ReadField icon={Box} label="Onshape" link={q.data.open} value="In Onshape öffnen" />
+      <ReadField label="Onshape" link={q.data.open} value="In Onshape öffnen" />
       {q.data.numbered === false && <div style={{ gridColumn: '1 / -1' }}><OnshapeTodo id={id} /></div>}
     </>
   );
@@ -612,26 +612,26 @@ function SpecRead({ record, form }: { record: Article; form: Form }) {
       <div style={{ marginBottom: 8 }}>
         <div style={{ ...SPEC.grid, paddingTop: 2 }}>
           {/* Kein «Artikelname»: der Kopf trägt ihn; im Entwurf bleibt das Feld. */}
-          <ReadField icon={Ruler} label="Mengeneinheit" value={unitLabel(record.unit)} />
-          <ReadField icon={Fingerprint} label="Serialisierung" value={serializationLabel(record.serialization)} />
+          <ReadField label="Mengeneinheit" value={unitLabel(record.unit)} />
+          <ReadField label="Serialisierung" value={serializationLabel(record.serialization)} />
           {record.content != null && (
-            <ReadField icon={Package} label="Inhalt je Stück" value={quantityText(Number(record.content), record.unit)} mono />
+            <ReadField label="Inhalt je Stück" value={quantityText(Number(record.content), record.unit)} mono />
           )}
-          <ReadField icon={Tag} label="Art" value={record.is_service ? 'Dienstleistung' : 'Ware'} />
-          {has('surface') && <ReadField icon={Sparkles} label="Oberfläche" value={form.surface} />}
-          {has('material') && <ReadField icon={Layers} label="Material" value={form.material} />}
-          {has('min_order_qty') && <ReadField icon={Package} label="Mindestbestellmenge" value={form.min_order_qty} mono />}
-          {has('safety_stock') && <ReadField icon={Shield} label="Sicherheitsbestand" value={form.safety_stock} mono />}
+          <ReadField label="Art" value={record.is_service ? 'Dienstleistung' : 'Ware'} />
+          {has('surface') && <ReadField label="Oberfläche" value={form.surface} />}
+          {has('material') && <ReadField label="Material" value={form.material} />}
+          {has('min_order_qty') && <ReadField label="Mindestbestellmenge" value={form.min_order_qty} mono />}
+          {has('safety_stock') && <ReadField label="Sicherheitsbestand" value={form.safety_stock} mono />}
           {record.object_id != null && <OnshapeNumber id={record.object_id} />}
-          {has('hs_code') && <ReadField icon={Tag} label="Zolltarifnummer (HS)" value={form.hs_code} mono />}
-          {has('origin_country') && <ReadField icon={Tag} label="Ursprungsland" value={form.origin_country} />}
+          {has('hs_code') && <ReadField label="Zolltarifnummer (HS)" value={form.hs_code} mono />}
+          {has('origin_country') && <ReadField label="Ursprungsland" value={form.origin_country} />}
         </div>
       </div>
       {hasPhysical && (
         <SpecSection icon={Box} title="Physische Eigenschaften">
-          {record.size && <ReadField icon={Scaling} label="Abmessungen" value={record.size} unit="mm" mono />}
+          {record.size && <ReadField label="Abmessungen" value={record.size} unit="mm" mono />}
           {record.weight_kg != null && (
-            <ReadField icon={Weight} label="Gewicht" value={String(record.weight_kg)} unit="kg" mono />
+            <ReadField label="Gewicht" value={String(record.weight_kg)} unit="kg" mono />
           )}
         </SpecSection>
       )}

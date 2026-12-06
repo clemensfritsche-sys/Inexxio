@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Fingerprint, Package } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { instanceName } from '@/lib/record-name';
@@ -52,7 +51,6 @@ export function InstanceDetail({ objectId, onBack }: { objectId: number; onBack?
           <Card title="Herkunft" jump>
             <div style={SPEC.grid}>
               <ReadField
-                icon={Package}
                 label="Artikel"
                 full
                 value={
@@ -64,7 +62,7 @@ export function InstanceDetail({ objectId, onBack }: { objectId: number; onBack?
                   </span>
                 }
               />
-              <ReadField icon={Fingerprint} label="Serialisierung" value={kindLabel(rec.kind)} />
+              <ReadField label="Serialisierung" value={kindLabel(rec.kind)} />
             </div>
           </Card>
 

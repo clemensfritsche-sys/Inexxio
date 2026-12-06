@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
-import { KtDate, KtField, KtSelect } from '@/components/form/kt-section';
+import { DayField, Field, SelectField } from '@/components/form/field';
 import { AddressBook } from '@/components/erp/address-book';
 import { CompanyField } from '@/components/erp/company-field';
 import { LANGUAGES, type Language } from '@/components/erp/user-detail';
@@ -12,7 +12,7 @@ import { ErrorText } from '@/components/erp/hints';
 import { CompanyIdentity } from '@/components/erp/organization-detail';
 import type { AddressEntry, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
 import { useAction } from '@/lib/use-action';
-import { NOTHING } from '@/lib/when';
+import { NOTHING, today } from '@/lib/when';
 import { ROLES } from '@/lib/vocab';
 import { ROLE_CFG, isStaff } from '@/lib/record-status';
 
@@ -63,7 +63,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   const roles = ROLES.filter((r) => isAdmin || !isStaff(r))
     .map((r) => ({ value: r, label: ROLE_CFG[r].label }));
   const title = `${first} ${last}`.trim();
-  const book = { owner: null, loginEmail: email, mapsKey, cards: true, draft: setAddresses, addresses };
+  const book = { owner: null, loginEmail: email, mapsKey, draft: setAddresses, addresses };
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -78,14 +78,14 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
           {error && <ErrorText msg={error} />}
           <Card title="Person">
             <div className="kt-grid2">
-              <KtField name="first_name" label="Vorname *" value={first} onChange={setFirst} placeholder="Max" />
-              <KtField name="last_name" label="Nachname *" value={last} onChange={setLast} placeholder="Muster" />
-              <KtField name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone}
+              <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
+              <Field name="last_name" label="Nachname" required value={last} onChange={setLast} placeholder="Muster" />
+              <Field name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone}
                 placeholder="+41 44 000 00 00" />
-              <KtDate id="born-new" name="date_of_birth" label="Geburtsdatum" value={born} onChange={setBorn} />
-              <KtField name="email" label="E-Mail *" type="email" value={email} onChange={setEmail}
+              <DayField name="date_of_birth" label="Geburtsdatum" value={born} onChange={setBorn} max={today()} />
+              <Field name="email" label="E-Mail" required type="email" value={email} onChange={setEmail}
                 placeholder="max.muster@firma.ch" />
-              <KtSelect name="language" label="Sprache" value={language}
+              <SelectField name="language" label="Sprache" value={language}
                 onChange={(x) => setLanguage(x as Language)}
                 options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
             </div>
@@ -94,7 +94,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
             <AddressBook {...book} account="private" />
           </Card>
           <Card title="Firma">
-            <CompanyField company={company && company.object_id === companyId ? company : null} search look="kt"
+            <CompanyField company={company && company.object_id === companyId ? company : null} search
               country={addresses[0]?.country}
               onLink={async (id) => {
                 setCompanyId(id);
@@ -104,7 +104,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
             {companyId != null && <AddressBook {...book} account="business" />}
           </Card>
           <Card title="Rolle">
-            <KtSelect name="role" label="Rolle" value={role} onChange={(x) => setRole(x as UserRole)} options={roles} />
+            <SelectField name="role" label="Rolle" value={role} onChange={(x) => setRole(x as UserRole)} options={roles} />
           </Card>
         </DetailBody>
       </div>
