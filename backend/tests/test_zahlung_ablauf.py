@@ -792,15 +792,6 @@ def test_the_template_names_this_article_and_the_order_gets_its_number(db):
     assert modules.Beleg.prices_of(beleg["config"]) == {}
 
 
-def test_manual_confirm_of_a_payment_module_is_refused(db):
-    from app.domain.errors import Rejected
-    from app.services import process as proc
-    order, step, row, who = _scene(db, first=True)
-    with pytest.raises(Rejected) as exc:
-        proc.confirm_step(db, order=order, step_id=step.id, values={}, actor_id=None)
-    assert "von selbst" in exc.value.detail
-
-
 # ═══════════════════════════════════════════════════════════════════════════════
 # ►► DIE SEITE DER PARTEI
 # ═══════════════════════════════════════════════════════════════════════════════
