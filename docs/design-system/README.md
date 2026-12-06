@@ -169,8 +169,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
   über der Seite (`Sheet`) schliesst sich selbst mit ×. Wächter `frontend/scripts/record-page.test.mjs`.
 - **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
-  Tippen weiss mit dunkler Linie; am Personendatensatz die Konto-Felder selbst (`KtField`,
-  `KtDate`, `KtSelect`).
+  Tippen weiss mit dunkler Linie; **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
+  Pflicht «· fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
 - **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
   erinnert an Rot): im Symbol, in der Überschrift des Kopfs und als Ton der gewählten Zeile im Feed.
   Der Kopf selbst bleibt weiss.
@@ -181,12 +181,11 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   zeigen» (standardmässig aus).
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
   `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `DETAIL_PANE`, `DetailBody`, `ERP_HEAD_H`,
-  `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `form/kt-section.tsx` (`KtField`, `KtDate`,
-  `KtSelect`) · `history.tsx` (`HistoryCard`, `ChangesSwitch`) · `controls.tsx`
+  `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`, `ChangesSwitch`) · `controls.tsx`
   (`inputClass` – die eine Feldform –, `Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`,
   `MICRO_LABEL`) · `hints.tsx` (die eine Hover-Blase) · `module-ui.tsx` (`ActionButton`, `LedgerRow`,
   `Amount`, `ValueBar`) · `object-select.tsx` (jedes Referenzfeld) · `form/field.tsx` (jedes
-  Eingabefeld) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze
+  Eingabefeld: `Field` · `SelectField` · `DayField`) · `fields.tsx` `MoreButton` (mehr laden) · `hints.tsx` `ErrorText` · `Quiet` · Klasse `.ix-micro` (Kleinschrift, Token `--micro`) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze
   Liste: `frontend/CLAUDE.md`.
 
 ## 8. E-Mail

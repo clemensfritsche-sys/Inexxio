@@ -19,8 +19,8 @@ durch das Log ersetzt); davor `orders.end_status`, `user_profiles.department`, `
 Wer eine Spalte entmappt, trägt sie in `PENDING_DROP`
 (`backend/tests/test_schema_is_built_by_the_migrations.py`) **und** hier ein; der Eintrag geht mit
 dem Drop.
-Bewusst gemappt geblieben (Entscheid E7): `articles.safety_stock`, `min_order_qty`,
-`user_profiles.language`, `notification_email`,
+Bewusst gemappt geblieben (Entscheid E7): `articles.safety_stock`, `min_order_qty` (reine Info am
+Artikel, nichts rechnet damit – Inhaber 06.12.2026), `notification_email`,
 `notification_inapp`. Die beiden `notification_*` nimmt seit November 2026 keine Route mehr an
 (`docs/history/2026-11-11-erp-master-pruefung.md`) – Kandidaten für die Zwei-Deploy-Regel.
 

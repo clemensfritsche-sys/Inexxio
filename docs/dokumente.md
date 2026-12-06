@@ -58,7 +58,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 - **Beleg**: `voucher_docs.issue` legt das Papier als Dokument ab. Davor zeigt die Karte es
   (Vorschau → Freigeben, `voucher_docs.preview`, ein zurückgerollter Lauf derselben Handlung).
   AB und Quittung gehen nie von selbst: sie stehen an (`voucher.papers_due`, «zu tun») und
-  gehen mit «Prüfen und freigeben» (Verb `release`); `voucher.AUTO_RELEASE` ist leer.
+  gehen mit «Prüfen und freigeben» (Verb `release`).
 
 ## Wege hinaus
 
