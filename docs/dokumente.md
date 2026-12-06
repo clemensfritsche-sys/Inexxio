@@ -50,7 +50,12 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   ruhig, wird von selbst aufgenommen; Ecken ziehen, «Nächste Seite», «Fertig». Mehrere Seiten
   werden beim Freigeben ein PDF. Ohne OpenCV bleibt es ein Fotoapparat.
 - **Verfassen** (`compose-chat.tsx`, `services/composing.py`): im Gespräch mit der KI, gesetzt
-  in der Vorlage (`document.written`), Linien für die Unterzeichner. Ohne KI kein Verfassen.
+  in der Vorlage (`a4.written`): **auf jeder Seite derselbe Kopf** (das Wort blass und gross, das
+  Logo klein, darunter Nummer und Datum – die Nummer setzt die Anzeige ein, `a4.NR_MARK`, die Datei
+  bleibt dieselbe), am Ende **je Unterzeichner ein Block** (Partei, Firma, Ort und Datum,
+  Unterschrift, Name, Funktion – die KI füllt sie; einen Block bekommt nur, wer im ERP genau einmal
+  so heisst). Am Bildschirm bleibt jedes Blatt A4 und wird nur kleiner (`zoom`). Ohne KI kein
+  Verfassen.
   **Ein fertiges Papier** (ohne Gespräch, nur `current`: Art, Name, Titel, Einleitung, Abschnitte,
   Unterzeichner) setzt dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
   Vertrag vor. Ein solcher Vorschlag öffnet den Dokument-Entwurf mit dem Papier; «Übernehmen» gibt es

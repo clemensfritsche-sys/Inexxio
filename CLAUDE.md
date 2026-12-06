@@ -976,7 +976,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
   A4-Dokument aus derselben Vorlage wie jeder Beleg (`services/a4.py`), **in echte
-  A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x/n» sagt; die Schrift
+  A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
   steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
   `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im

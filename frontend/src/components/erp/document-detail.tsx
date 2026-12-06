@@ -21,6 +21,7 @@ import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
 import { ModelView } from '@/components/erp/model-view';
 import { isStep } from '@/lib/model';
+import { printHtml } from '@/lib/print-paper';
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
 interface TargetOption { object_id: number; name: string }
@@ -142,7 +143,12 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
         status={statusCfg(doc.status)} onBack={onBack}
         actions={!deleted && (
           <>
-            {url && (
+            {doc.html ? (
+              <button type="button" className="erp-idbtn" style={{ width: 28, height: 28 }}
+                aria-label="Als PDF speichern" data-tip="Als PDF speichern" onClick={() => printHtml(doc.html ?? '')}>
+                <Download size={15} />
+              </button>
+            ) : url && (
               <a className="erp-idbtn" href={url} download={doc.filename ?? undefined} target="_blank" rel="noreferrer"
                 data-tip="Herunterladen" aria-label="Herunterladen" style={{ width: 28, height: 28 }}>
                 <Download size={15} />

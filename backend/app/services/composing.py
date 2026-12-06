@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ..core import clock
@@ -27,6 +27,18 @@ class Section(BaseModel):
     bullets: list[str] = Field(default_factory=list, description="Aufzählungspunkte nach den Absätzen")
 
 
+class Signatory(BaseModel):
+    """Wer unterschreibt – so steht es im Block unter dem Papier."""
+    name: str = Field(max_length=120, description="Vor- und Nachname, wie die Person im ERP heisst – "
+                                                  "nur wer dort genau einmal so heisst, bekommt einen Block")
+    party: str = Field("", max_length=60, description="Wofür sie unterschreibt, wie das Papier die Partei "
+                                                     "nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine")
+    firm: str = Field("", max_length=120, description="Für welche Firma sie unterschreibt, z. B. «INEXXIO "
+                                                     "GmbH»; leer, wenn für sich selbst")
+    function: str = Field("", max_length=80, description="Ihre Funktion, z. B. «Geschäftsführer», "
+                                                        "«Arbeitnehmer»; leer, wenn unbekannt")
+
+
 class Paper(BaseModel):
     """Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."""
     reply: str = Field("", description="Ein bis drei Sätze an den Menschen: was du geschrieben oder "
@@ -36,9 +48,15 @@ class Paper(BaseModel):
     title: str = Field(description="Der Titel auf dem Papier")
     intro: list[str] = Field(default_factory=list, description="Einleitende Absätze vor den Abschnitten")
     sections: list[Section] = Field(default_factory=list, description="Die Abschnitte des Papiers, in ihrer Reihenfolge")
-    signers: list[str] = Field(default_factory=list,
-                               description="Vor- und Nachname jeder Person, die unterschreiben soll – "
-                                           "leer, wenn niemand unterschreibt")
+    signers: list[Signatory] = Field(default_factory=list,
+                                  description="Jede Person, die unterschreiben soll, mit Partei, Firma und "
+                                              "Funktion – leer, wenn niemand unterschreibt")
+
+    @field_validator("signers", mode="before")
+    @classmethod
+    def _names(cls, v):
+        # Ein Papier von früher (im Browser) nennt nur Namen.
+        return [{"name": x} if isinstance(x, str) else x for x in v] if isinstance(v, list) else v
 
 
 class Turn(BaseModel):
@@ -71,10 +89,11 @@ def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
                   content=content, schema=Paper)
 
 
-def signers_of(db: Session, names: list[str]) -> list[dict]:
+def signers_of(db: Session, signers: list[Signatory]) -> list[dict]:
     """**Wer unterschreiben soll** – ein Name wird zur Person nur, wenn er genau eine trifft."""
     out = []
-    for name in names[:10]:
+    for s in signers[:10]:
+        name = s.name
         words = name.split()
         if not words:
             continue
@@ -83,12 +102,14 @@ def signers_of(db: Session, names: list[str]) -> list[dict]:
         found = [u for u in people.search(db, words[-1], limit=50)
                  if " ".join((u.display_name or "").lower().split()) == " ".join(w.lower() for w in words)]
         if len(found) == 1 and all(x["object_id"] != found[0].object_id for x in out):
-            out.append({"object_id": found[0].object_id, "name": found[0].display_name or name})
+            out.append({"object_id": found[0].object_id, "name": found[0].display_name or name,
+                        "party": s.party.strip(), "firm": s.firm.strip(), "function": s.function.strip()})
     return out
 
 
-def render(db: Session, paper: Paper, signers: list[tuple[int, str]]) -> str:
-    """Das Papier als A4-HTML in der Vorlage – mit den Linien der Unterzeichner."""
+def render(db: Session, paper: Paper, signers: list[dict]) -> str:
+    """Das Papier als A4-HTML in der Vorlage – mit dem Block jedes Unterzeichners
+    (``signers_of``)."""
     values = legal.values_of(sites.find_operator(db))
     w = a4.Writing(
         word=paper.art.strip() or "Dokument", title=paper.title.strip() or paper.name,
@@ -96,4 +117,6 @@ def render(db: Session, paper: Paper, signers: list[tuple[int, str]]) -> str:
         sections=[legal.Section(title=s.title, blocks=[("p", p) for p in s.paragraphs if p.strip()]
                                 + [("li", b) for b in s.bullets if b.strip()])
                   for s in paper.sections])
-    return a4.written(w, sender=legal.sender_line(values), signers=signers)
+    return a4.written(w, sender=legal.sender_line(values), signers=[
+        a4.Sign(object_id=x["object_id"], name=x["name"], party=x.get("party", ""),
+                firm=x.get("firm", ""), function=x.get("function", "")) for x in signers])

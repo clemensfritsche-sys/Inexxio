@@ -15926,11 +15926,11 @@
           },
           "signers": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Signatory"
             },
             "type": "array",
             "title": "Signers",
-            "description": "Vor- und Nachname jeder Person, die unterschreiben soll – leer, wenn niemand unterschreibt"
+            "description": "Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt"
           }
         },
         "type": "object",
@@ -17721,6 +17721,43 @@
           "image"
         ],
         "title": "SignIn"
+      },
+      "Signatory": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Name",
+            "description": "Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block"
+          },
+          "party": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Party",
+            "description": "Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine",
+            "default": ""
+          },
+          "firm": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Firm",
+            "description": "Für welche Firma sie unterschreibt, z. B. «INEXXIO GmbH»; leer, wenn für sich selbst",
+            "default": ""
+          },
+          "function": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Function",
+            "description": "Ihre Funktion, z. B. «Geschäftsführer», «Arbeitnehmer»; leer, wenn unbekannt",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Signatory",
+        "description": "Wer unterschreibt – so steht es im Block unter dem Papier."
       },
       "SignatureOut": {
         "properties": {

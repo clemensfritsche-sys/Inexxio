@@ -6708,9 +6708,9 @@ export interface components {
             sections?: components["schemas"]["Section"][];
             /**
              * Signers
-             * @description Vor- und Nachname jeder Person, die unterschreiben soll – leer, wenn niemand unterschreibt
+             * @description Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt
              */
-            signers?: string[];
+            signers?: components["schemas"]["Signatory"][];
         };
         /**
          * PaperOut
@@ -7596,6 +7596,35 @@ export interface components {
         SignIn: {
             /** Image */
             image: string;
+        };
+        /**
+         * Signatory
+         * @description Wer unterschreibt – so steht es im Block unter dem Papier.
+         */
+        Signatory: {
+            /**
+             * Name
+             * @description Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block
+             */
+            name: string;
+            /**
+             * Party
+             * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine
+             * @default
+             */
+            party: string;
+            /**
+             * Firm
+             * @description Für welche Firma sie unterschreibt, z. B. «INEXXIO GmbH»; leer, wenn für sich selbst
+             * @default
+             */
+            firm: string;
+            /**
+             * Function
+             * @description Ihre Funktion, z. B. «Geschäftsführer», «Arbeitnehmer»; leer, wenn unbekannt
+             * @default
+             */
+            function: string;
         };
         /** SignatureOut */
         SignatureOut: {

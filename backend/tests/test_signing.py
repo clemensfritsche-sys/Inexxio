@@ -47,7 +47,7 @@ def _paper(signers=()):
 
 
 def _composed(db, staff, signer):
-    html = composing.render(db, _paper(), [(signer.object_id, signer.display_name)])
+    html = composing.render(db, _paper(), [{"object_id": signer.object_id, "name": signer.display_name}])
     doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
                             name=f"Wartung {random.random()}", source="compose", refs=[], actor=staff)
     signing.request(db, doc, [signer.object_id], staff)
@@ -72,7 +72,7 @@ def test_compose_goes_through_the_gate_and_sets_the_paper(db, monkeypatch):
                               current=None)
     assert paper and calls and calls[0]["model"] == ai.TASKS["compose"].model, "(a)"
     html = composing.render(db, paper, [])
-    assert "Wartungsvertrag" in html and 'class="sheet legal a4"' in html, "(b)"
+    assert "Wartungsvertrag" in html and 'class="sheet legal a4 paper"' in html, "(b)"
     assert composing.signers_of(db, paper.signers) == [], "(c) kein Treffer ist keine Person"
 
 
@@ -126,6 +126,32 @@ def test_a_full_name_becomes_exactly_one_person(db):
     """Bug-Formen: (a) ein ganzer Name findet niemanden; (b) ein Nachname trifft jeden mit ihm."""
     hans = _person(db, "user", "Hansjakob")
     _person(db, "user", "Hansjakob")          # gleicher Vorname, anderer Nachname
-    assert composing.signers_of(db, [hans.display_name]) == [
-        {"object_id": hans.object_id, "name": hans.display_name}], "(a)"
-    assert composing.signers_of(db, [hans.last_name]) == [], "(b)"
+    paper = composing.Paper(art="Vertrag", name="x", title="x", signers=[hans.display_name, hans.last_name])
+    assert composing.signers_of(db, paper.signers) == [
+        {"object_id": hans.object_id, "name": hans.display_name, "party": "", "firm": "",
+         "function": ""}], "(a) ganzer Name; (b) ein Nachname trifft niemanden"
+
+
+def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
+    """Befund 06.12.2026 (Arbeitsvertrag): Bug-Formen: (a) die Seiten heissen «Seite 1/2» statt
+    «Seite 1 von 2»; (b) nur die erste Seite trägt Kopf, Nummer und Datum; (c) der Unterzeichner
+    steht ohne Partei und Funktion da; (d) die Nummer fehlt auf dem freigegebenen Papier; (e) am
+    Handy schrumpft das Blatt zu einem kurzen Streifen statt A4 zu bleiben."""
+    from app.services import a4
+    staff, signer = _person(db), _person(db, "user", "Thomas")
+    long = [composing.Section(title=f"{i}. Abschnitt", paragraphs=["Satz. " * 120]) for i in range(1, 6)]
+    paper = composing.Paper(art="Arbeitsvertrag", name="T", title="Arbeitsvertrag", sections=long,
+                            signers=[{"name": signer.display_name, "party": "Arbeitnehmer",
+                                      "function": "Servicemechaniker"}])
+    html = composing.render(db, paper, composing.signers_of(db, paper.signers))
+    n = html.count('class="sheet legal a4 paper"')
+    assert n >= 2 and f"Seite 1 von {n}" in html and f"Seite {n} von {n}" in html, "(a)"
+    assert html.count(a4.NR_MARK) == n and html.count('class="meta num"') == n, "(b)"
+    assert "Arbeitnehmer" in html and "Servicemechaniker" in html and "Ort, Datum" in html, "(c)"
+    doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
+                            name=f"AV {random.random()}", source="compose", refs=[], actor=staff)
+    signing.request(db, doc, [signer.object_id], staff)
+    (link,) = signing.send(db, doc, [signer.object_id], "", staff)
+    shown = signing.view(db, link)["html"]
+    assert f"Nr. {doc.object_id} · " in shown and a4.NR_MARK not in shown, "(d)"
+    assert ".paper{zoom:" in html and ".sheet:not(.paper){min-height:0" in html, "(e)"

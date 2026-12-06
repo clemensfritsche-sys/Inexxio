@@ -122,8 +122,11 @@ def doc_of(db: Session, link: DocumentLink) -> Document:
     return doc
 
 
-def signed_html(html: str, sigs: list[DocumentSignature]) -> str:
-    """►►► **Das Papier mit seinen Unterschriften** – abgeleitet, nie gespeichert. ◄◄◄"""
+def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] = None) -> str:
+    """►►► **Das Papier mit seinen Unterschriften und seiner Nummer** – abgeleitet, nie
+    gespeichert. ◄◄◄"""
+    if number is not None:
+        html = html.replace(a4.NR_MARK, f"Nr. {number} · ")
     for s in sigs:
         mark = a4.SIG_MARK.format(s.person_object_id)
         if s.signed_at and s.image:
@@ -143,7 +146,7 @@ def view(db: Session, link: DocumentLink) -> dict[str, Any]:
     doc = doc_of(db, link)
     sigs = documents.signatures_of(db, [doc.id])[doc.id]
     raw = documents.raw_of(db, doc)
-    html = signed_html(raw.decode("utf-8", "replace"), sigs) if raw and doc.mime == "text/html" else None
+    html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
     mine = next((s for s in sigs if s.person_object_id == link.person_object_id), None)
     over = any(s.declined_at for s in sigs)
     can = ["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at and not over else []

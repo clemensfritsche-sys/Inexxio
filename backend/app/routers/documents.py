@@ -94,7 +94,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         signatures=[SignatureOut(id=s.id, person_object_id=s.person_object_id, name=s.name,
                                  signed_at=s.signed_at, declined_at=s.declined_at,
                                  reason=s.reason) for s in sigs],
-        html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs)
+        html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id)
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),
         read_later=(docs.unread(doc) and ai.ready()
                     and (doc.mime in ai.IMAGE_TYPES or doc.mime == "application/pdf")),
@@ -298,7 +298,7 @@ def compose(data: ComposeIn, db: Session = DB,
             "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
     signers = composing.signers_of(db, paper.signers)
     return ComposeOut(reply=paper.reply, paper=paper.model_dump(), art=paper.art, name=paper.name,
-                      html=composing.render(db, paper, [(x["object_id"], x["name"]) for x in signers]),
+                      html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])
 
 
