@@ -18,7 +18,6 @@ class OnshapePart(BaseModel):
     material: Optional[str] = None
     size: list[float] = Field(description="Hüllmass x, y, z in mm.")
     mass_kg: Optional[float] = Field(None, description="Gewicht in kg – nur mit Material in Onshape.")
-    dxf: bool = Field(False, description="Blechteil: die Abwicklung lässt sich als DXF ausgeben.")
 
 
 class OnshapeLook(BaseModel):

@@ -10,7 +10,6 @@ import { ErrorText } from '@/components/erp/hints';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { useAction } from '@/lib/use-action';
 import { when } from '@/lib/when';
-import { notify } from '@/lib/notice';
 import type { components } from '@/types/api';
 
 type Part = components['schemas']['OnshapePart'];
@@ -22,8 +21,6 @@ export type FromOnshape = {
   weight_kg: string | null;
   /** Die STEP-Datei – wird mit der Freigabe ein Dokument am Artikel. */
   step: File | null;
-  /** Die Abwicklung eines Blechteils (DXF, für den Laser) – ebenso. */
-  dxf: File | null;
   /** Wohin die Artikelnummer nach der Freigabe geht (das Teil im Arbeitsstand). */
   link: { url: string; part: string };
 };
@@ -35,8 +32,7 @@ const mm = (n: number) => String(Math.round(n * 10) / 10);
  * ►►► **Aus Onshape übernehmen** (Etappe 3 von «3D statt Zeichnung»). ◄◄◄
  * Link des Part Studios einfügen → Version (neueste) und Teil wählen → Name, Hüllmass, Material
  * und der Link auf genau diese Version gehen in den Entwurf; das Gewicht nur angekreuzt (ohne
- * Material in Onshape gibt es keins), die STEP-Datei und bei einem Blechteil die Abwicklung (DXF) auf
- * Wunsch. Gelesen wird am Server (`services/onshape`); gespeichert wird hier nichts – nach der Freigabe
+ * Material in Onshape gibt es keins), die STEP-Datei auf Wunsch. Gelesen wird am Server (`services/onshape`); gespeichert wird hier nichts – nach der Freigabe
  * schreibt `article-detail` die Artikelnummer ans Teil.
  */
 export function OnshapeImport({ onApply, onClose }: {
@@ -47,7 +43,6 @@ export function OnshapeImport({ onApply, onClose }: {
   const [partId, setPartId] = useState<string | null>(null);
   const [weight, setWeight] = useState(false);
   const [step, setStep] = useState(true);
-  const [flat, setFlat] = useState(true);
   const { busy, error, run } = useAction('Übernehmen fehlgeschlagen');
   const link = url.trim().match(LINK);
 
@@ -67,13 +62,6 @@ export function OnshapeImport({ onApply, onClose }: {
     await run(async () => {
       const at = { url: url.trim(), version: data.version, part: part.id };
       const file = step ? await api.onshapeStep(at, `${part.name}.step`) : null;
-      // Die Abwicklung ist eine Kür: scheitert sie, kommt alles andere trotzdem (mit Meldung).
-      const laser = flat && part.dxf
-        ? await api.onshapeDxf(at, `${part.name}.dxf`).catch((e) => {
-          notify(`Abwicklung (DXF) nicht übernommen – ${e instanceof Error ? e.message : 'Fehler'}`, Date.now(), { sticky: true });
-          return null;
-        })
-        : null;
       onApply({
         name: part.name,
         // Abmessungen klein → gross (die Regel am Feld, `normalize_size`)
@@ -82,7 +70,6 @@ export function OnshapeImport({ onApply, onClose }: {
         cad_url: `https://cad.onshape.com/documents/${link[1]}/v/${data.version}/e/${link[2]}`,
         weight_kg: weight && part.mass_kg != null ? String(part.mass_kg) : null,
         step: file,
-        dxf: laser,
         link: { url: url.trim(), part: part.id },
       });
       onClose();
@@ -122,21 +109,19 @@ export function OnshapeImport({ onApply, onClose }: {
               </Select>
             </label>
           )}
-          {part && <PartFacts part={part} weight={weight} setWeight={setWeight} step={step} setStep={setStep}
-            flat={flat} setFlat={setFlat} />}
+          {part && <PartFacts part={part} weight={weight} setWeight={setWeight} step={step} setStep={setStep} />}
         </>
       )}
       {error && <ErrorText msg={error} />}
       <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !part} onClick={apply}>
-        {busy && (step || (flat && part?.dxf)) ? 'holt Dateien aus Onshape …' : 'Übernehmen'}
+        {busy && step ? 'holt Dateien aus Onshape …' : 'Übernehmen'}
       </button>
     </Dialog>
   );
 }
 
-function PartFacts({ part, weight, setWeight, step, setStep, flat, setFlat }: {
+function PartFacts({ part, weight, setWeight, step, setStep }: {
   part: Part; weight: boolean; setWeight: (v: boolean) => void; step: boolean; setStep: (v: boolean) => void;
-  flat: boolean; setFlat: (v: boolean) => void;
 }) {
   const box = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--fg-1)' } as const;
   return (
@@ -157,12 +142,6 @@ function PartFacts({ part, weight, setWeight, step, setStep, flat, setFlat }: {
         <input type="checkbox" checked={step} onChange={(e) => setStep(e.target.checked)} />
         3D-Modell (STEP) mit der Freigabe als Dokument ablegen
       </label>
-      {part.dxf && (
-        <label style={box}>
-          <input type="checkbox" checked={flat} onChange={(e) => setFlat(e.target.checked)} />
-          Abwicklung (DXF, Blechteil) mit der Freigabe als Dokument ablegen
-        </label>
-      )}
       <Quiet>Nach der Freigabe schreibt das ERP die Artikelnummer ans Teil in Onshape («Part number»).</Quiet>
     </>
   );

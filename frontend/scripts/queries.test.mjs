@@ -26,7 +26,6 @@ const ALLOWED = new Map([
   ['components/erp/address-book.tsx · addAddress', 'eine Handlung (speichern), kein Lesen'],
   ['components/erp/document-detail.tsx · readDocumentLater', 'eine Handlung: die KI liest nach'],
   ['components/erp/document-draft.tsx · readDraft', 'eine Handlung: die KI liest den Entwurf'],
-  ['lib/assistant.ts · refreshPins', 'eine Handlung: das Wissen neu wählen'],
   ['lib/use-mail-sync.ts · syncMail', 'der Abgleich der Postfächer (Handlung im Takt der Seite)'],
   ['components/erp/communication/composer.tsx · createMessage', 'eine Handlung: die Nachricht senden'],
   ['lib/use-recorder.ts · startRecording', 'eine Handlung: die Aufnahme beginnen'],

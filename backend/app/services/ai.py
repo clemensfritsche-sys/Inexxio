@@ -136,8 +136,8 @@ TASKS: dict[str, Task] = {
     # (``follow.TRIES``).
     "follow": Task(model="claude-sonnet-5-5", max_tokens=4000, timeout=45.0, retries=0,
                    rounds=5, effort="low"),
-    # «Auf einen Blick»: was an einem Datensatz jetzt zählt – das schnelle Modell, meist schon
-    # vorab im Takt gerechnet (``pins.ahead``), damit es beim Öffnen sofort dasteht.
+    # «Auf einen Blick»: was an einem Datensatz jetzt zählt – das schnelle Modell, nur auf Bedarf
+    # (die Person fragt danach, ``pins.refresh``).
     "pin": Task(model="claude-haiku-5-5", max_tokens=3000, timeout=45.0, retries=0, rounds=3),
     # Ist eine Anfrage der Website Spam (``services/spam``)? Im Weg des Formulars: kurz,
     # das schnelle Modell, kein zweiter Versuch – sonst geht sie ohne Urteil durch.

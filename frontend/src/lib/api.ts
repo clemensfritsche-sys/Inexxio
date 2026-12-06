@@ -976,11 +976,6 @@ class ApiClient {
     const blob = await this.request<Blob>(fill(route, {}), { method: 'POST', body: JSON.stringify(body) }, 'blob');
     return new File([blob], name, { type: 'model/step' });
   }
-  async onshapeDxf(body: In<'post', '/api/v1/erp/onshape/dxf'>, name: string): Promise<File> {
-    const route: Route<'post'> = '/api/v1/erp/onshape/dxf';
-    const blob = await this.request<Blob>(fill(route, {}), { method: 'POST', body: JSON.stringify(body) }, 'blob');
-    return new File([blob], name, { type: 'application/dxf' });
-  }
   onshapeNumbered(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/onshape/number/{object_id}', { path: { object_id: objectId } }, req);
   }

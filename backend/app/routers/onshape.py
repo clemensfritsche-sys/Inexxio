@@ -16,9 +16,6 @@ from ..models import UserProfile
 from ..schemas.onshape import OnshapeLook, OnshapeNumberIn, OnshapeNumberOut, OnshapeStepIn
 from ..services import onshape
 
-#: Die Sorte einer DXF-Datei (kein ``image/…`` – sie ist kein Bild für die Vorschau).
-DXF = "application/dxf"
-
 router = APIRouter(prefix="/api/v1/erp/onshape", tags=["onshape"])
 
 
@@ -34,12 +31,6 @@ def look(url: str = Query(max_length=500, description="Link des Part Studios in 
 def step(data: OnshapeStepIn, user: UserProfile = Depends(require_employee)):
     """Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert."""
     return Response(onshape.step(data.url, data.version, data.part), media_type=stepfile.MIME)
-
-
-@router.post("/dxf")
-def dxf(data: OnshapeStepIn, user: UserProfile = Depends(require_employee)):
-    """Die Abwicklung eines Blechteils als DXF (mm) – für den Dokument-Entwurf, nicht gespeichert."""
-    return Response(onshape.dxf(data.url, data.version, data.part), media_type=DXF)
 
 
 @router.get("/number/{object_id}", response_model=OnshapeNumberOut)

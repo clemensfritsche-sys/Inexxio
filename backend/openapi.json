@@ -5011,51 +5011,6 @@
         ]
       }
     },
-    "/api/v1/erp/onshape/dxf": {
-      "post": {
-        "tags": [
-          "onshape"
-        ],
-        "summary": "Dxf",
-        "description": "Die Abwicklung eines Blechteils als DXF (mm) – für den Dokument-Entwurf, nicht gespeichert.",
-        "operationId": "dxf_api_v1_erp_onshape_dxf_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OnshapeStepIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/erp/onshape/number/{object_id}": {
       "get": {
         "tags": [
@@ -15354,12 +15309,6 @@
             ],
             "title": "Mass Kg",
             "description": "Gewicht in kg – nur mit Material in Onshape."
-          },
-          "dxf": {
-            "type": "boolean",
-            "title": "Dxf",
-            "description": "Blechteil: die Abwicklung lässt sich als DXF ausgeben.",
-            "default": false
           }
         },
         "type": "object",

@@ -271,8 +271,6 @@ def test_the_pinned_knowledge_asks_the_ai_only_after_a_change(db, house, monkeyp
     boss, _staff, firm = house
     script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
     _ready(monkeypatch, script)
-    from datetime import timedelta
-    monkeypatch.setattr(pins, "QUIET", timedelta(0))      # die Ruhezeit prüft der nächste Test
     assert pins.pinned(db, firm.object_id, boss).stale
     pins.refresh(db, firm.object_id, boss)
     assert not pins.pinned(db, firm.object_id, boss).stale
@@ -297,19 +295,6 @@ def test_a_document_is_made_in_its_draft(db, house):
     assert done.done is not None and done.done["result"] == 100000123
     with pytest.raises(Rejected):
         handgriff.settle(db, boss, hid, None)
-
-
-def test_while_someone_types_the_knowledge_is_chosen_at_most_once_in_a_while(db, house, monkeypatch):
-    """Auto-Save ändert alle paar Sekunden etwas – die KI wählt trotzdem nur einmal je ``QUIET``
-    (Bug-Form: jeder Tastendruck kostet einen Aufruf und frisst den Deckel)."""
-    boss, _staff, firm = house
-    script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
-    _ready(monkeypatch, script)
-    pins.refresh(db, firm.object_id, boss)
-    act(db, "person", boss.object_id, "ui")
-    log.event(db, "test.change", firm.object_id, {})
-    pins.refresh(db, firm.object_id, boss)
-    assert len(script.seen) == 1
 
 
 def test_the_ai_never_executes(db, house):
@@ -471,24 +456,22 @@ def test_the_ai_gets_what_it_needs_up_front(db, api, house, monkeypatch):
     assert "handlungen" not in {t["name"] for t in sent["tools"]}
 
 
-def test_at_a_glance_is_ready_before_anyone_opens(db, house, monkeypatch):
-    """«Auf einen Blick» rechnet der Takt vorab – für einen Datensatz, den jemand öffnete und in
-    dessen Umfeld sich seither etwas änderte; danach ist nichts mehr fällig (Bug-Form: es wird
-    erst beim Öffnen gerechnet, oder bei jedem Lauf neu)."""
-    import time
+def test_at_a_glance_costs_nothing_until_someone_asks(db, house, monkeypatch):
+    """«Auf einen Blick» nur auf Bedarf: Lesen und der Takt fragen die KI nie (Bug-Form: der Takt
+    rechnet vorab oder das Öffnen wählt von selbst – und kostet Tokens, die niemand will)."""
+    from app.services import tick
     boss, _staff, firm = house
-    monkeypatch.setattr(pins, "QUIET", pins.timedelta(0))
-    script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
+    script = _Script(*[_answer(parsed=pins.PinAnswer(items=[]))] * 3)
     _ready(monkeypatch, script)
-    monkeypatch.setattr(pins, "_OPENED", talk.text("SELECT :o AS object_id WHERE :days > 0 AND :n > 0")
-                        .bindparams(o=firm.object_id))
-    pins.refresh(db, firm.object_id, boss)                 # jemand öffnete ihn
+    assert pins.pinned(db, firm.object_id, boss).stale
+    pins.refresh(db, firm.object_id, boss)                 # jemand fragte
     act(db, "person", boss.object_id, "ui")
     log.event(db, "test.change", firm.object_id, {})       # etwas ändert sich
-    assert pins.ahead(db, time.monotonic() + 30) == 1
-    assert pins.ahead(db, time.monotonic() + 30) == 0      # nichts mehr fällig
+    tick._ai_steps(db, __import__("time").monotonic() + 30)
+    assert len(script.seen) == 1, "der Takt fragt die KI nicht"
+    assert pins.pinned(db, firm.object_id, boss).stale     # bis jemand wieder fragt
+    pins.refresh(db, firm.object_id, boss)
     assert len(script.seen) == 2
-    assert pins.pinned(db, firm.object_id, boss).stale is False
 
 
 # ─── Frühere Gespräche (22.11.2026) ─────────────────────────────────────────────────────

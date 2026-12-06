@@ -152,7 +152,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
     return OPTIONAL_FIELDS.filter((f) => s[f.key].trim() !== '').map((f) => f.key);
   });
 
-  // **Aus Onshape** (Etappe 3): die Werte gehen in den Entwurf; STEP, DXF und die Artikelnummer
+  // **Aus Onshape** (Etappe 3): die Werte gehen in den Entwurf; STEP und die Artikelnummer
   // für Onshape warten auf die Freigabe.
   const [onshapeOpen, setOnshapeOpen] = useState(false);
   const [onshape, setOnshape] = useState<FromOnshape | null>(null);
@@ -309,7 +309,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                   right={(
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" onClick={() => setOnshapeOpen(true)} aria-label="Aus Onshape übernehmen"
-                        data-tip={onshape ? `Aus Onshape übernommen – ${[onshape.step, onshape.dxf].filter(Boolean).map((f) => f!.name).join(' und ') || 'die Werte'}; mit der Freigabe geht die Artikelnummer nach Onshape` : 'Aus Onshape übernehmen'}
+                        data-tip={onshape ? `Aus Onshape übernommen – ${onshape.step?.name ?? 'die Werte'}; mit der Freigabe geht die Artikelnummer nach Onshape` : 'Aus Onshape übernehmen'}
                         data-tip-pos="left"
                         style={{ width: 28, height: 28, borderRadius: 'var(--r-sm)', border: '1px solid var(--border-2)', background: 'var(--bg-1)', color: onshape ? 'var(--inexxio-red)' : 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
                         <Box size={16} />
@@ -572,17 +572,15 @@ function IconPick({ label, value, onChange, options, required }: {
 
 // Read-only-Spezifikation (freigegebener Artikel) – in Sektionen gegliedert.
 /**
- * Nach der Freigabe eines Artikels aus Onshape: STEP und DXF werden Dokumente am Artikel, die
+ * Nach der Freigabe eines Artikels aus Onshape: die STEP-Datei wird ein Dokument am Artikel, die
  * Artikelnummer geht ans Teil in Onshape. Scheitert etwas, steht der Artikel trotzdem – es bleibt
  * eine Meldung (und für die Nummer eine Aufgabe mit «Nochmal»).
  */
 async function afterOnshape(v: FromOnshape, id: number) {
   const why = (e: unknown) => (e instanceof Error ? e.message : 'Fehler');
-  const files: [File | null, string, string][] = [[v.step, '3D-Modell', '3D-Modell'], [v.dxf, 'DXF', 'Abwicklung (DXF)']];
-  for (const [file, art, word] of files) {
-    if (!file) continue;
-    await api.fileDocument([file], { art, name: file.name.replace(/\.(step|dxf)$/, ''), source: 'file', refs: [id] })
-      .catch((e) => notify(`${word} nicht abgelegt – ${why(e)}`, Date.now(), { sticky: true }));
+  if (v.step) {
+    await api.fileDocument([v.step], { art: '3D-Modell', name: v.step.name.replace(/\.step$/, ''), source: 'file', refs: [id] })
+      .catch((e) => notify(`3D-Modell nicht abgelegt – ${why(e)}`, Date.now(), { sticky: true }));
   }
   await api.onshapeNumber(id, v.link)
     .then((r) => { if (r.problem) notify(`Artikelnummer nicht in Onshape – ${r.problem}`, Date.now(), { sticky: true }); })

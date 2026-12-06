@@ -27,9 +27,7 @@ def _fake(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=[
             {"partId": "JHD", "name": "Platte", "partNumber": "P-1", "material": {"displayName": "Stahl"},
              "bodyType": "sheet"},
-            {"partId": "JKD", "name": "Lasche"},
-            {"partId": "JLD", "name": "Flat pattern of Platte", "isFlattenedBody": True,
-             "unflattenedPartId": "JHD"}])
+            {"partId": "JKD", "name": "Lasche"}])
     if p.endswith("/boundingboxes"):
         return httpx.Response(200, json={"lowX": 0, "lowY": -0.01, "lowZ": 0,
                                          "highX": 0.12, "highY": 0.07, "highZ": 0.015})
@@ -62,22 +60,15 @@ def _writes(request: httpx.Request):
 
 
 def _exports(request: httpx.Request):
-    """Die heutige Übersetzung nimmt die Abwicklung nicht an (200 ohne Auftrag – so auf Dev
-    gesehen, «KeyError: 'id'»), mit dem Teil scheitert sie; der ältere Export liefert."""
+    """Der Export: anstossen, Onshape meldet fertig, die Datei holen."""
     p = request.url.path
     if p == f"/api/v10/partstudios/d/{D}/v/{V2}/e/{E}/translations":
-        if json.loads(request.content)["partIds"] == "JLD":
-            return httpx.Response(200, json={"message": "no translation"})
-        return httpx.Response(200, json={"id": "t-new"})
-    if p == "/api/v10/translations/t-new":
-        return httpx.Response(200, json={"requestState": "FAILED", "failureReason": "{1} failed"})
-    if p == f"/api/documents/d/{D}/v/{V2}/e/{E}/export":
-        assert json.loads(request.content)["partIds"] == "JLD"  # die Abwicklung, nicht das Teil
-        return httpx.Response(200, json={"id": "t-old"})
-    if p == "/api/translations/t-old":
+        assert json.loads(request.content)["formatName"] == "STEP"
+        return httpx.Response(200, json={"id": "t1"})
+    if p == "/api/v10/translations/t1":
         return httpx.Response(200, json={"requestState": "DONE", "resultExternalDataIds": ["f1"]})
     if p == f"/api/v10/documents/d/{D}/externaldata/f1":
-        return httpx.Response(200, content=b"0\nSECTION\n")
+        return httpx.Response(200, content=b"ISO-10303-21;")
     return None
 
 
@@ -100,8 +91,7 @@ def test_reads_the_newest_version_size_in_mm_and_weight_only_with_material(fake)
     out = onshape.look(URL)
     assert out["document"] == "Kopfplatte" and out["version"] == V2
     assert [v["name"] for v in out["versions"]] == ["V2", "V1"]  # «Start» ist keine Version
-    plate, tab = out["parts"]  # die Abwicklung ist kein eigenes Teil
-    assert plate["dxf"] and not tab["dxf"]
+    plate, tab = out["parts"]
     assert plate["size"] == [120.0, 80.0, 15.0] and plate["number"] == "P-1"
     assert plate["mass_kg"] == 1.014 and plate["material"] == "Stahl"
     # Fehlerform: ohne Material wäre das Gewicht 0 kg – ein falscher Wert statt keiner
@@ -120,10 +110,8 @@ def test_the_ai_never_reads_onshape():
     assert not [p for p in paths if "/onshape" in p]
 
 
-def test_a_sheet_metal_part_gives_its_flat_pattern_as_dxf(fake):
-    assert onshape.dxf(URL, V2, "JHD").startswith(b"0")
-    with pytest.raises(Invalid):
-        onshape.dxf(URL, V2, "JKD")  # kein Blechteil, keine Abwicklung
+def test_a_part_comes_as_step(fake):
+    assert onshape.step(URL, V2, "JHD").startswith(b"ISO-10303-21")
 
 
 def test_the_article_number_goes_to_onshape_or_stays_a_task(db, fake):

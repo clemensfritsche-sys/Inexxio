@@ -9,8 +9,7 @@ Wunsch die **STEP-Datei** (AP242, mit den Massen), die dann ein gewöhnliches Do
 Anmeldung: der API-Schlüssel des Unternehmenskontos (``ONSHAPE_ACCESS_KEY`` ·
 ``ONSHAPE_SECRET_KEY``, Secret Manager) als HTTP-Basic – ohne ihn gibt es Onshape nicht
 (``Unavailable``). Gelesen wird immer eine Version; **geschrieben wird nur eins**: nach der
-Freigabe die Artikelnummer ans Teil («Part number», ``number_article``). Ein Blechteil gibt auf
-Wunsch seine Abwicklung als DXF (``dxf``).
+Freigabe die Artikelnummer ans Teil («Part number», ``number_article``).
 """
 
 from __future__ import annotations
@@ -112,12 +111,7 @@ def look(url: str, version: Optional[str] = None) -> dict:
             raise Invalid("Diese Version gibt es im Dokument nicht.", field="version")
         at = f"/d/{link.document}/v/{chosen['id']}/e/{link.element}"
         parts = []
-        found = _get(http, f"/api/v10/parts{at}", includeFlatParts="true")
-        # Ein Blechteil bringt seine Abwicklung als eigenen Körper mit («Flat pattern of …»)
-        flat = {p.get("unflattenedPartId") for p in found if p.get("isFlattenedBody")}
-        for p in found:
-            if p.get("isFlattenedBody"):
-                continue
+        for p in _get(http, f"/api/v10/parts{at}"):
             pid = p["partId"]
             box = _get(http, f"/api/v10/parts{at}/partid/{pid}/boundingboxes")
             mass = _get(http, f"/api/v10/parts{at}/partid/{pid}/massproperties")
@@ -129,7 +123,6 @@ def look(url: str, version: Optional[str] = None) -> dict:
                 "material": (p.get("material") or {}).get("displayName") or None,
                 "size": [round(s, 1) for s in size],
                 "mass_kg": round(float(kg), 3) if isinstance(kg, (int, float)) else None,
-                "dxf": pid in flat,
             })
     return {"document": doc.get("name") or link.document, "element": link.element,
             "versions": [{"id": v["id"], "name": v.get("name") or v["id"],
@@ -191,42 +184,6 @@ def step(url: str, version: str, part: str) -> bytes:
             "formatName": "STEP", "partIds": part, "storeInDocument": False,
             "stepVersionString": "AP242", "includeExportIds": True},
             "/api/v10/translations", time.monotonic() + STEP_WAIT)
-
-
-def dxf(url: str, version: str, part: str) -> bytes:
-    """►► **Die Abwicklung eines Blechteils als DXF** (mm) – für den Laser. ◄◄
-
-    Onshape führt die Abwicklung als eigenen Körper (``isFlattenedBody``). Die heutige
-    Übersetzung kann sie nicht immer ausgeben; dann der ältere Export, den Onshape dafür
-    selbst empfiehlt (Forum, 2024) – beides unter derselben Zeitgrenze."""
-    link = parse(url)
-    at = f"/d/{link.document}/v/{version}/e/{link.element}"
-    until = time.monotonic() + STEP_WAIT
-    with _client() as http:
-        bodies = _get(http, f"/api/v10/parts{at}", includeFlatParts="true")
-        flat = next((p["partId"] for p in bodies
-                     if p.get("isFlattenedBody") and p.get("unflattenedPartId") == part), None)
-        if flat is None:
-            raise Invalid("Dieses Teil ist kein Blechteil – es hat keine Abwicklung.", field="part")
-        # Drei Wege, der erste, der liefert, gilt: die Abwicklung selbst · das Teil, von Onshape
-        # abgewickelt · der ältere Export. Scheitern alle, nennt der Satz jeden Grund.
-        flags = {"formatName": "DXF", "storeInDocument": False, "flatten": True,
-                 "sheetMetalFlat": True, "includeBendCenterlines": True, "units": "millimeter"}
-        tries = [
-            (f"/api/v10/partstudios{at}/translations", {**flags, "partIds": flat}, "/api/v10/translations"),
-            (f"/api/v10/partstudios{at}/translations", {**flags, "partIds": part}, "/api/v10/translations"),
-            (f"/api/documents{at}/export", {
-                "format": "DXF", "partIds": flat, "storeInDocument": False, "version": "2013",
-                "flatten": True, "sheetMetalFlat": True, "includeBendCenterlines": True,
-                "includeSketches": False, "units": "millimeter", "view": "top"}, "/api/translations"),
-        ]
-        why: list[str] = []
-        for start, body, poll in tries:
-            try:
-                return _export(http, link, start, body, poll, until)
-            except Rejected as e:     # dieser Weg geht nicht – der nächste vielleicht
-                why.append(str(e))
-        raise Upstream("Keine Abwicklung aus Onshape – " + " · ".join(dict.fromkeys(why)))
 
 
 def write_number(url: str, part: str, number: str) -> None:

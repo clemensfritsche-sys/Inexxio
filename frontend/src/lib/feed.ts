@@ -67,7 +67,6 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
   ['=erp/onshape/step', []],
-  ['=erp/onshape/dxf', []],
   // Die Nummer nach Onshape: ein Ereignis am Artikel, eine Aufgabe weniger (oder mehr).
   ['erp/onshape/number', ['todo', 'article', ...LOGGED]],
   ['=auth/me/email-check', []],

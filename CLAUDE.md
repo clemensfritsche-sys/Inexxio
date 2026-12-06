@@ -487,7 +487,7 @@ Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick`
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
 (`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Wiederholungen anlegen (`loop`) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
-«Auf einen Blick» vorbereiten, Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
+Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm). Getanes steht im Log
 (`tick.<name>`), Leerlauf nicht. Anmeldung: Google-Token (OIDC) des Dienstkontos `inexxio-tick@`, geprüft
@@ -584,12 +584,11 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   als geprüft.
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
   Vorschläge (aus Mails für jedes Personal, aus Gesprächen nur die eigenen), dann **das Wissen, das
-  jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle). Neu gewählt **nur, wenn sich im
-  Umfeld etwas geändert hat** (`services/surroundings`: was in denselben Handlungen geschah und
-  worauf die eigenen Zeilen zeigen, eine Stufe, höchstens 50; die Marke ist die jüngste Log-Id) –
-  beim Öffnen kommt sofort der letzte Stand, die Oberfläche fragt je Stand des Umfelds höchstens
-  einmal neu. **Vorbereitet im Takt** (`pins.ahead`, schnelles Modell): zuletzt geöffnete Datensätze
-  (30 Tage, je Lauf höchstens 10), deren Umfeld sich änderte. Am Deckel bleibt der letzte Stand.
+  jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf
+  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich im Umfeld etwas geändert
+  hat (`services/surroundings`: was in denselben Handlungen geschah und worauf die eigenen Zeilen
+  zeigen, eine Stufe, höchstens 50; die Marke ist die jüngste Log-Id) – sonst kommt der letzte
+  Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
 - **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
@@ -1139,7 +1138,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Part Studios → Version (neueste; eine Version ändert sich nie) und Teil → Name (wenn leer),
   Hüllmass als Abmessungen, Material, CAD-Link auf genau diese Version; das Gewicht nur
   angekreuzt (ohne Material in Onshape keins); die STEP-Datei (AP242) wird mit der Freigabe ein
-  Dokument «3D-Modell» am Artikel, bei einem Blechteil auf Wunsch die Abwicklung als Dokument «DXF».
+  Dokument «3D-Modell» am Artikel (eine Abwicklung als DXF gibt es nicht – entfernt 06.12.2026).
   **Nach der Freigabe geht die Artikelnummer ans Teil in Onshape** («Part number», im Arbeitsstand –
   eine Version ändert sich nie; Ereignisse `onshape.linked` · `onshape.numbered`); scheitert es, ist es
   eine Aufgabe für die Person, die freigab (`tasks._onshape`), mit «Nochmal» am CAD-Link. Die KI
@@ -1148,7 +1147,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; Vorschläge aus Mails am
-  Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (im Takt vorbereitet); im Wissen
+  Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
   als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
