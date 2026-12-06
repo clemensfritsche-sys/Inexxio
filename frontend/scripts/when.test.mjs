@@ -161,3 +161,15 @@ test('typeDay setzt die Punkte beim Tippen, wie die Uhrzeit ihren Doppelpunkt', 
   assert.equal(typed('3.12'), '3.12.');
   assert.equal(typeDay('03.12.', '03.12'), '03.12', 'Beim Löschen kommt der Punkt nicht zurück.');
 });
+
+test('jede Schreibweise eines Geburtstags wird TT.MM.JJJJ – getippt wie eingefügt', () => {
+  // Bug-Form (Rückmeldung 22.11.2026, damals «kt-section.maskDate»): «17/12/1997» wurde zu «17.121997».
+  const typed = (keys) => [...keys].reduce((v, k) => typeDay(v, v + k), '');
+  for (const raw of ['17/12/1997', '17.12.1997', '17121997', '17-12-1997', '17 12 1997']) {
+    assert.equal(typed(raw), '17.12.1997', raw);
+    assert.equal(typeDay('', raw), '17.12.1997', `eingefügt: ${raw}`);
+  }
+  assert.equal(typed('1.5.1980'), '1.5.1980');
+  assert.equal(typed('17.12.19971'), '17.12.1997', 'das Jahr hat vier Ziffern');
+  assert.equal(parseDay(typed('1/5/1980'), NOW), '1980-05-01');
+});

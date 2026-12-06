@@ -5,14 +5,16 @@ import type { ElementType, ReactNode } from 'react';
 import { type LucideIcon } from 'lucide-react';
 import { useDialog } from '@/lib/use-dialog';
 
-// ►►► **Die Bedienelemente** – die eine Feldform (`inputClass`), Beschriftung (`Label`),
-// Schieber (`IconSwitch`), Umschalter (`Segmented`), Dialog, Palette, Zahlenfelder und der
-// Symbol-Knopf im Feld (`FieldAction`). ◄◄◄
+// ►►► **Die Bedienelemente** – die Haut einer Feld-Zelle ohne Beschriftung (`inputClass`), die
+// Beschriftung einer Wahl (`Label`), Schieber (`IconSwitch`), Umschalter (`Segmented`), Dialog
+// und der Symbol-Knopf im Feld (`FieldAction`). Das beschriftete Feld ist `form/field`. ◄◄◄
 
 /**
- * ►►► **EINE Form für jedes Eingabefeld**; je Lage ändert sich nur die Farbe (`inputClass`). ◄◄◄
- * **Wie im Konto** (`.kt-input`): eine ruhige graue Fläche ohne Rahmen, beim Tippen weiss mit
- * dunkler Linie – im ERP nur kleiner (14 px). Ein Wert auf dem Beleg ist gedruckter Text mit
+ * ►►► **Die Haut einer Feld-Zelle ohne Beschriftung** – eine Menge, ein Preis, ein Satz in einer
+ * Zeile (`form/field.Input` in einer Tabelle). ◄◄◄ Dieselbe Haut wie das Feld (`.kt-input`: graue
+ * Fläche ohne Rahmen, beim Tippen weiss mit dunkler Linie), nur so hoch wie eine Zeile; je Lage
+ * ändert sich nur die Farbe. **Ein Feld mit Beschriftung ist nie das hier**, sondern
+ * `form/field` (Wächter `scripts/field.test.mjs`). Ein Wert auf dem Beleg ist gedruckter Text mit
  * `.ix-editable` (`beleg/shared.DOC_FIELD`).
  */
 const INPUT_FORM = 'w-full rounded-ds-md border px-3 py-2 text-sm outline-none placeholder:text-fg-4 transition-colors';
@@ -129,54 +131,18 @@ export function Dialog({ icon: Icon, title, tone = 'var(--warning)', width = 520
   );
 }
 
-/** **Eine Palette: Symbole in einer Reihe**, der Name im Hover. */
-export function Palette({ children }: { children: React.ReactNode }) {
+/**
+ * ►►► **Die Beschriftung einer Wahl, die kein Feld ist** (Schieber, Umschalter, Liste) –
+ * dasselbe Aussehen wie die Beschriftung jedes Feldes (`form/field.FieldFrame`: 13 px, `fg-3`,
+ * «· fehlt» in Rot). Ein Eingabefeld bekommt seine Beschriftung NIE hier, sondern aus
+ * `form/field` – dort ist sie mit ihm verbunden (Wächter `scripts/field.test.mjs`). ◄◄◄
+ */
+export function Label({ children, missing }: { children: React.ReactNode; missing?: boolean }) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
-      {children}
+    <div className="kt-f-label" style={{ marginBottom: 6 }}>
+      {children}{missing && <em> · fehlt</em>}
     </div>
   );
-}
-
-/**
- * Die EINE Regel für Zahlenfelder: nur Ziffern, optional EIN Dezimaltrenner (Komma → Punkt).
- * Bewusst statt `type="number"`, das bei ungültiger Eingabe einen leeren Wert liefert.
- */
-export function numericOnly(
-  raw: string, opts: { decimals?: boolean | number; signed?: boolean } = {},
-): string {
-  const { decimals = true, signed = false } = opts;
-  // Ein Minus nur ganz vorn (mit `signed`).
-  const minus = signed && raw.trimStart().startsWith('-') ? '-' : '';
-  const cleaned = raw.replace(',', '.').replace(/[^\d.]/g, '');
-  if (decimals === false || decimals === 0) return minus + cleaned.replace(/\./g, '');
-  const [head, ...rest] = cleaned.split('.');       // höchstens EIN Trenner
-  // ►►► **Wie viele Nachkommastellen, sagt die WÄHRUNG** ◄◄◄ (JPY null, KWD drei); `true` = unbegrenzt.
-  const tail = rest.join('');
-  const kept = typeof decimals === 'number' ? tail.slice(0, decimals) : tail;
-  return minus + (rest.length ? `${head}.${kept}` : head);
-}
-
-/** Tastatur/Verhalten passend zum Zahlenfeld (Mobile: Ziffernblock). */
-export const numericInputProps = { inputMode: 'decimal' as const, autoComplete: 'off' };
-
-/**
- * ►►► **Die eine Beschriftung eines Feldes** – über jedem Feld dieselbe: Satzschreibung, 13 px,
- * `fg-2`, darunter 4 px. `required` setzt das eine Pflichtzeichen (`*` in `--warning`: «hier
- * fehlt etwas», kein Fehler). `form/field.Field` setzt es, solange das Feld leer ist. ◄◄◄
- */
-export function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
-  return (
-    <label style={{ display: 'flex', alignItems: 'center', fontSize: 13, fontWeight: 500,
-                    color: 'var(--fg-2)', marginBottom: 4 }}>
-      {children}{required && <RequiredMark />}
-    </label>
-  );
-}
-
-/** **Das eine Pflichtzeichen** – auch an Beschriftungen in eigener Haut (Adresse im Konto). */
-export function RequiredMark() {
-  return <span style={{ color: 'var(--warning)', fontWeight: 700, marginLeft: 3 }} aria-hidden>*</span>;
 }
 
 /**

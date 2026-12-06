@@ -287,21 +287,34 @@
 .kt-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .kt-body > .kt-add, .kt-body > .kt-pill, .kt-body > .kt-out { justify-self: start; }
 .kt-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.kt-f { display: grid; gap: 6px; }
-.kt-f label { font-size: 13px; font-weight: 500; color: var(--fg-3); }
-.kt-f label em { font-style: normal; color: var(--inexxio-red); }
+.kt-f { display: grid; gap: 6px; min-width: 0; }
+.kt-f label, .kt-f-label { font-size: 13px; font-weight: 500; color: var(--fg-3); }
+.kt-f label em, .kt-f-label em { font-style: normal; color: var(--inexxio-red); }
+/* Die Beschriftung und ihr ⓘ in einer Zeile; darunter das Feld, darunter höchstens eine Meldung. */
+.kt-f-h { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kt-f-note { margin: 0; font-size: 12px; line-height: 1.4; }
+/* Ein Wert nur zum Lesen (`ReadField`) – derselbe Text wie ein Feld mit `readOnly`. */
+.kt-read { min-height: 24px; padding-top: 2px; font: 500 16px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
+.kt-read-unit { margin-left: 3px; font-size: 13px; color: var(--fg-3); }
 .kt-input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--bg-2);
   font: 500 16px/1 var(--font-body); color: var(--fg-1); outline: 0; transition: background 0.2s, border-color 0.2s; }
 .kt-input:focus { background: #fff; border-color: var(--fg-1); }
 .kt-input::placeholder { color: var(--fg-4); }
 .kt-input:read-only { color: var(--fg-2); }
-/* In einer grauen Karte (Anschrift bearbeiten) ist das Feld weiss. */
-.kt-card .kt-input { background: #fff; }
+/* Was nicht stimmt (Format, Abweisung): die Linie sagt es, der Satz darunter warum. */
+.kt-input[aria-invalid='true'] { border-color: var(--warning); }
+textarea.kt-input { height: auto; min-height: 52px; padding: 14px 16px; line-height: 1.5; resize: vertical; }
+select.kt-input:disabled { color: var(--fg-2); cursor: default; }
+/* In einer grauen Karte (Anschrift bearbeiten, Formular einer Zahlung – `.kt-on-grey`) ist das
+   Feld weiss – ebenso die gefundene Anschrift. */
+.kt-card .kt-input, .kt-on-grey .kt-input { background: #fff; }
+.kt-addr-sum { background: var(--bg-2); }
+.kt-card .kt-addr-sum { background: #fff; }
 /* Nur lesen sieht aus wie Text, nicht wie ein Feld: keine Fläche, kein Rahmen, kein Fokus
    (nur `input` – eine Auswahl gilt dem Browser ebenfalls als «read-only»). */
-input.kt-input:read-only, .kt-card input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0;
+input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only, .kt-on-grey input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
   background: transparent; border-color: transparent; color: var(--fg-1); cursor: default; }
-input.kt-input:read-only:focus { background: transparent; border-color: transparent; }
+input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: transparent; border-color: transparent; }
 .kt-select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 16px center; }
@@ -513,6 +526,8 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
   display: inline-flex; align-items: center; justify-content: center; color: var(--fg-3);
   cursor: pointer; padding: 0; transition: background .15s, color .15s;
 }
+/* Im Feld (52 px) sitzt die Aktion mit demselben Rand wie der Text. */
+.kt-f .erp-fieldaction { right: 12px; width: 30px; height: 30px; }
 .erp-fieldaction:hover { background: var(--bg-3); color: var(--fg-1); }
 .erp-fieldaction:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .erp-fieldaction:disabled, .erp-fieldaction:disabled:hover { background: transparent; color: var(--fg-4); cursor: not-allowed; }

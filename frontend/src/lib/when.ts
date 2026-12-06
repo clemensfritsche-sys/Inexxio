@@ -185,6 +185,11 @@ export function monthTitle(month: string): string {
   return `${MONTHS_LONG[m - 1] ?? ''} ${y}`;
 }
 
+/** **Heute als «JJJJ-MM-TT»** (Kalendertag hier, nicht UTC) – z. B. die Grenze eines Datumsfelds. */
+export function today(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /**
  * ►►► **Ein Tag, wie man ihn tippt** → «JJJJ-MM-TT» (ein Tag, den es gibt), sonst `null`. ◄◄◄
  * Reihenfolge immer Tag.Monat: «3.12.2026», «03.12.26», «3.12» (= laufendes Jahr), «031226»,
@@ -215,7 +220,8 @@ export function typeDay(prev: string, next: string): string {
   let out = '';
   let part = 0;
   let dots = 0;
-  for (const ch of next.replace(/[^\d.]/g, '')) {
+  // Ein anderes Trennzeichen (`/` `-` Leerschlag) gilt wie ein Punkt: «1/5/1980» ist der 1. Mai.
+  for (const ch of next.replace(/[/\s,-]/g, '.').replace(/[^\d.]/g, '')) {
     if (ch === '.') {
       if (part > 0 && dots < 2) { out += '.'; dots += 1; part = 0; }
       continue;

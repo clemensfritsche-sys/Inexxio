@@ -1,4 +1,5 @@
 import type { ChangeEvent, KeyboardEvent } from 'react';
+import { t } from '@/lib/lang';
 
 /**
  * ►►► **Die Logik eines Feldes – EINE Stelle für das ganze ERP** (Projektakte «Die lernende
@@ -9,8 +10,12 @@ import type { ChangeEvent, KeyboardEvent } from 'react';
  * - **Wert und Änderung** – `onChange` bekommt den Text, nicht das Ereignis. Ohne `onChange`
  *   ist das Feld nur Anzeige.
  * - **Pflicht** – `required` und leer heisst `empty`; gemeldet, nicht gesperrt.
- * - **Format** – Telefon und E-Mail werden weich geprüft (`fieldFormatIssue`).
+ * - **Format** – Telefon und E-Mail werden weich geprüft (`fieldFormatIssue`; der Satz in der
+ *   Sprache der Seite – das Konto sieht auch der Kunde).
  * - **Meldung** – `note`: zuerst eine Abweisung (`error`), dann das Format, dann der Hinweis.
+ * - **Zahl** – `decimals` (mit `signed`) lässt nur eine Zahl zu (`numericOnly`): Ziffern, EIN
+ *   Trenner (Komma → Punkt), so viele Nachkommastellen wie gesagt; am Handy der Ziffernblock.
+ *   Bewusst statt `type="number"`, das bei ungültiger Eingabe einen leeren Wert liefert.
  * - **Enter** – heisst «fertig»: `onEnter` läuft (das Auto-Save speichert sofort), und kein
  *   Formular schickt sich ab. Ein Feld nur zur Anzeige tut nichts. Mehrzeilig gibt es kein
  *   `onEnter` – dort ist Enter eine neue Zeile.
@@ -33,6 +38,13 @@ export interface FieldSpec {
   error?: string | null;
   /** Ein leiser Satz unter dem Feld, solange nichts zu melden ist. */
   hint?: string;
+  /**
+   * **Ein Zahlenfeld**: `true` = beliebig viele Nachkommastellen, eine Zahl = so viele (die
+   * Währung sagt es), `0`/`false` = ganze Zahl. Ohne `decimals` ist das Feld Text.
+   */
+  decimals?: number | boolean;
+  /** Mit `decimals`: ein Minus ganz vorn ist erlaubt. */
+  signed?: boolean;
 }
 
 /** Die Farbe des Feldes – dieselben drei Lagen wie `inputClass` (components/erp/controls). */
@@ -56,7 +68,9 @@ interface FieldState {
     readOnly?: boolean;
     onChange?: (e: ChangeEvent<FieldElement>) => void;
     onKeyDown: (e: KeyboardEvent<FieldElement>) => void;
-    inputMode?: 'tel' | 'email';
+    inputMode?: 'tel' | 'email' | 'decimal' | 'numeric';
+    autoComplete?: 'off';
+    'aria-invalid'?: true;
   };
 }
 
@@ -68,20 +82,44 @@ function fieldFormatIssue(type: string, value: string): string | null {
   const v = value.trim();
   if (!v) return null;
   if (type === 'tel') {
-    if (/[^\d\s+()/.-]/.test(v)) return 'Enthält Zeichen, die in einer Telefonnummer nicht vorkommen.';
+    if (/[^\d\s+()/.-]/.test(v)) return t('Enthält Zeichen, die in einer Telefonnummer nicht vorkommen.');
     const digits = v.replace(/\D/g, '');
-    if (digits.length < 7) return 'Wirkt zu kurz für eine Telefonnummer.';
-    if (digits.length > 15) return 'Wirkt zu lang – international sind max. 15 Ziffern üblich.';
+    if (digits.length < 7) return t('Wirkt zu kurz für eine Telefonnummer.');
+    if (digits.length > 15) return t('Wirkt zu lang – international sind max. 15 Ziffern üblich.');
     return null;
   }
   if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
-    return 'Sieht nicht wie eine E-Mail-Adresse aus.';
+    return t('Sieht nicht wie eine E-Mail-Adresse aus.');
   }
   return null;
 }
 
+/**
+ * Die EINE Regel für Zahlenfelder: nur Ziffern, optional EIN Dezimaltrenner (Komma → Punkt).
+ * ►►► **Wie viele Nachkommastellen, sagt die WÄHRUNG** ◄◄◄ (JPY null, KWD drei); `true` = unbegrenzt.
+ */
+export function numericOnly(
+  raw: string, opts: { decimals?: boolean | number; signed?: boolean } = {},
+): string {
+  const { decimals = true, signed = false } = opts;
+  // Ein Minus nur ganz vorn (mit `signed`).
+  const minus = signed && raw.trimStart().startsWith('-') ? '-' : '';
+  const cleaned = raw.replace(',', '.').replace(/[^\d.]/g, '');
+  if (decimals === false || decimals === 0) return minus + cleaned.replace(/\./g, '');
+  const [head, ...rest] = cleaned.split('.');       // höchstens EIN Trenner
+  const tail = rest.join('');
+  const kept = typeof decimals === 'number' ? tail.slice(0, decimals) : tail;
+  return minus + (rest.length ? `${head}.${kept}` : head);
+}
+
+/** Die Tastatur am Handy: Telefon, E-Mail, Ziffernblock (mit Komma, wenn es eines geben kann). */
+function keyboard(type: string, decimals: FieldSpec['decimals'], signed?: boolean): FieldState['control']['inputMode'] {
+  if (decimals !== undefined) return decimals === false || decimals === 0 ? (signed ? 'decimal' : 'numeric') : 'decimal';
+  return type === 'tel' ? 'tel' : type === 'email' ? 'email' : undefined;
+}
+
 export function useField(spec: FieldSpec): FieldState {
-  const { value, onChange, type = 'text', required, readOnly, onEnter, error, hint } = spec;
+  const { value, onChange, type = 'text', required, readOnly, onEnter, error, hint, decimals, signed } = spec;
   const empty = !!required && !value.trim();
   const issue = readOnly ? null : fieldFormatIssue(type, value);
   const note: FieldNote | null = error ? { text: error, tone: 'danger' }
@@ -95,11 +133,14 @@ export function useField(spec: FieldSpec): FieldState {
     control: {
       value,
       readOnly,
-      onChange: onChange ? (e) => onChange(e.target.value) : undefined,
+      onChange: onChange ? (e) => onChange(decimals === undefined ? e.target.value
+        : numericOnly(e.target.value, { decimals, signed })) : undefined,
       onKeyDown: (e) => {
         if (e.key === 'Enter' && !readOnly && onEnter) { e.preventDefault(); onEnter(e.currentTarget); }
       },
-      inputMode: type === 'tel' ? 'tel' : type === 'email' ? 'email' : undefined,
+      inputMode: keyboard(type, decimals, signed),
+      ...(decimals !== undefined ? { autoComplete: 'off' as const } : null),
+      ...(issue || error ? { 'aria-invalid': true as const } : null),
     },
   };
 }

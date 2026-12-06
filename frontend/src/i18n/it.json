@@ -97,7 +97,6 @@
   "Rechnung per E-Mail an {mail}": "Fattura via e-mail a {mail}",
   "Lieferung": "Consegna",
   "Standard": "Predefinito",
-  "Anschrift": "Indirizzo",
   "Fertig": "Fatto",
   "Entfernen": "Rimuovere",
   "Neue Lieferadresse": "Nuovo indirizzo di consegna",
@@ -147,5 +146,9 @@
   "TT.MM.JJJJ": "GG.MM.AAAA",
   "Speichert…": "Salvataggio…",
   "Gespeichert": "Salvato",
-  "Fehler": "Errore"
+  "Fehler": "Errore",
+  "Enthält Zeichen, die in einer Telefonnummer nicht vorkommen.": "Contiene caratteri che non compaiono in un numero di telefono.",
+  "Wirkt zu kurz für eine Telefonnummer.": "Sembra troppo corto per un numero di telefono.",
+  "Wirkt zu lang – international sind max. 15 Ziffern üblich.": "Sembra troppo lungo – a livello internazionale sono usuali al massimo 15 cifre.",
+  "Sieht nicht wie eine E-Mail-Adresse aus.": "Non sembra un indirizzo e-mail."
 }

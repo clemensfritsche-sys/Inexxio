@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
-import { ArrowLeft, GitBranch, Home, Sparkles, ExternalLink, Undo2 } from 'lucide-react';
+import { ArrowLeft, GitBranch, Home, ExternalLink, Undo2 } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
@@ -232,37 +232,35 @@ function linkHost(href: string): string {
   try { return new URL(href).hostname.replace(/^www\./, ''); } catch { return href; }
 }
 
-/** Read-only-Feld: kleines Symbol + Versalien-Overline + kräftiger Wert. Optional
- *  Einheit/mono, Link (`value` oder Host + Pfeil – nur ins Web, sonst Text) oder ⓘ-Hinweis bei
- *  abgeleiteten Werten. */
-export function ReadField({ icon: Icon, label, value, unit, mono, full, autoHint, link }: {
-  icon?: ElementType; label: string; value?: ReactNode; unit?: string;
+/**
+ * ►►► **Ein Wert, der nur gelesen wird – die Lese-Form des Feldes** (`form/field`). ◄◄◄
+ * Dieselbe Beschriftung wie jedes Feld (13 px, `fg-3`), darunter der Wert wie ein Feld mit
+ * `readOnly` (Text ohne Fläche) – so sehen Artikel, Instanz, Dokument, Person und Firma gleich
+ * aus, ob ein Wert änderbar ist oder nicht. Dazu, was ein Feld nicht kann: Einheit, Festbreite
+ * (`mono`), ein Link (`value` oder Host + Pfeil – nur ins Web, sonst Text), ⓘ bei abgeleiteten
+ * Werten (`autoHint`).
+ */
+export function ReadField({ label, value, unit, mono, full, autoHint, link }: {
+  label: string; value?: ReactNode; unit?: string;
   mono?: boolean; full?: boolean; autoHint?: string; link?: string;
 }) {
   const href = webHref(link);
   return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', gridColumn: full ? '1 / -1' : undefined }}>
-      {Icon && (
-        <span style={{ width: 22, height: 22, color: 'var(--fg-4)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', marginTop: 2 }}>
-          <Icon size={18} />
-        </span>
-      )}
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div className="ix-micro" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          {label}
-          {autoHint && <span style={{ display: 'inline-flex', color: 'var(--fg-4)', cursor: 'help' }} data-tip={autoHint}><Sparkles size={12} /></span>}
-        </div>
-        {href ? (
-          <a href={href} target="_blank" rel="noreferrer"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6, font: '600 14.5px var(--font-body)', color: 'var(--accent-ink)' }}>
-            {value ?? linkHost(href)} <ExternalLink size={13} />
-          </a>
-        ) : (
-          <div style={{ font: '600 15.5px var(--font-body)', color: 'var(--fg-1)', marginTop: 6, lineHeight: 1.35, overflowWrap: 'anywhere', ...(mono ? { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 14.5 } : null) }}>
-            {value ?? link}{unit && <span style={{ font: '500 13px var(--font-body)', color: 'var(--fg-3)', marginLeft: 3 }}>{unit}</span>}
-          </div>
-        )}
+    <div className="kt-f" style={{ gridColumn: full ? '1 / -1' : undefined }}>
+      <div className="kt-f-h">
+        <span className="kt-f-label">{label}</span>
+        {autoHint && <InfoHint text={autoHint} />}
       </div>
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" className="kt-read"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent-ink)' }}>
+          {value ?? linkHost(href)} <ExternalLink size={13} />
+        </a>
+      ) : (
+        <div className={mono ? 'kt-read ix-tnum' : 'kt-read'}>
+          {value ?? link}{unit && <span className="kt-read-unit">{unit}</span>}
+        </div>
+      )}
     </div>
   );
 }
