@@ -146,13 +146,13 @@ def test_an_outlook_quote_is_cut():
     de = ("Ja, das passt.\n\nVon: Inexxio AG <info@example.ch>\nGesendet: Montag, 9. November "
           "2026 10:00\nAn: Lea Muster\nBetreff: Offerte\n\nAlter Text")
     en = "Thanks!\n\n________________________________\nFrom: Inexxio\nSent: Monday\n\nold"
-    assert mail_parse._strip_quote(de) == "Ja, das passt."
+    assert mail_parse.split_quote(de)[0] == "Ja, das passt."
     # Gmail bricht einen langen Kopf um («… schrieb Clemens Fritsche · INEXXIO <» / «adresse>:»).
     wrapped = ("OK, danke!\n\nAm Di., 10. Nov. 2026 um 08:31 Uhr schrieb Clemens Fritsche · "
                "INEXXIO <\ninexxio65@gmail.com>:\n\n> Wunderbar\n")
-    assert mail_parse._strip_quote(wrapped) == "OK, danke!"
-    assert mail_parse._strip_quote(en) == "Thanks!"
-    assert mail_parse._strip_quote("Von: Bern nach Basel fahren wir morgen.") == \
+    assert mail_parse.split_quote(wrapped)[0] == "OK, danke!"
+    assert mail_parse.split_quote(en)[0] == "Thanks!"
+    assert mail_parse.split_quote("Von: Bern nach Basel fahren wir morgen.")[0] == \
         "Von: Bern nach Basel fahren wir morgen.", "ein Satz ist kein Zitatkopf"
 
 
@@ -273,7 +273,10 @@ def test_the_quote_is_cut_where_the_mail_program_marked_it():
     """►►► Das Zitat fällt dort weg, wo das Mailprogramm es markiert hat (wie Gmails «…»),
     unabhängig von Sprache und Zeilenumbruch. ◄◄◄ Bug-Form: nur Textmuster – ein umbrochener
     Kopf «… schrieb Clemens Fritsche · INEXXIO <» / «adresse>:» blieb stehen."""
-    from app.services.mail_parse import _text
+    from app.services.mail_parse import text_and_quote
+
+    def _text(payload):
+        return text_and_quote(payload)[0]
     gmail = ('<div dir="ltr">OK, danke!</div><br><div class="gmail_quote"><div dir="ltr" '
              'class="gmail_attr">Am Di., 10. Nov. 2026 um 08:31 Uhr schrieb Clemens Fritsche · '
              'INEXXIO &lt;<a href="mailto:x@y.ch">x@y.ch</a>&gt;:<br></div><blockquote '
@@ -288,7 +291,7 @@ def test_the_quote_is_cut_where_the_mail_program_marked_it():
     assert _text(_mime("x", outlook)) == "Ja, Freitag passt."
     assert _text(_mime("x", apple)) == "Gerne!"
     assert _text(_mime("x", inline)) == "Zu Punkt 1: ja.\nUnd sonst alles gut."
-    # Ohne Zeichen gilt der Text-Teil wie bisher (das Muster schneidet später, ``_strip_quote``).
+    # Ohne Zeichen gilt der Text-Teil wie bisher (das Muster schneidet später, ``split_quote``).
     plain = "Hallo\n\nGrüsse"
     assert _text(_mime(plain, "<div>Hallo</div><div>Grüsse</div>")) == plain
 

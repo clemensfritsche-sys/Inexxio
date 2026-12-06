@@ -228,7 +228,7 @@ SIGNATURE_MAX = 16
 
 
 def _lines(text: str) -> list[str]:
-    return [ln.rstrip() for ln in text.replace("\r", "").split("\n")]
+    return [ln.rstrip() for ln in text.replace("\r", "").replace("\xa0", " ").split("\n")]
 
 
 def tidy(text: str) -> str:

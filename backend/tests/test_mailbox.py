@@ -125,7 +125,7 @@ def test_bulk_mail_creates_no_contact(world):
 def test_the_quoted_history_is_cut():
     text = ("Gerne, Donnerstag passt.\n\nAm Mo., 13. Okt. 2026 um 10:00 Uhr schrieb Lea "
             "<lea@kunde.ch>:\n> Wann kommt der Techniker?\n")
-    assert mail_parse._strip_quote(text) == "Gerne, Donnerstag passt."
+    assert mail_parse.split_quote(text)[0] == "Gerne, Donnerstag passt."
 
 
 def test_a_forged_state_connects_nothing(db):
