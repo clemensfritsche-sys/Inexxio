@@ -193,12 +193,20 @@ export function service(siteUrl, s) {
   });
 }
 
+/**
+ * Die Kennung einer Person im JSON-LD – aus ihrem Namen («Clemens Fritsche» → «#clemens-fritsche»),
+ * dieselbe auf «Über uns» und als Autor eines Ratgebers.
+ * @param {string} siteUrl @param {string} name
+ */
+export const personId = (siteUrl, name) =>
+  `${siteUrl}/#${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+
 /** @param {string} siteUrl */
 export function owner(siteUrl) {
   const o = site.people.owner;
   return clean({
     '@type': 'Person',
-    '@id': `${siteUrl}/#clemens-fritsche`,
+    '@id': personId(siteUrl, o.name),
     name: o.name,
     jobTitle: o.role,
     worksFor: { '@id': `${siteUrl}/#organisation` },
@@ -208,7 +216,7 @@ export function owner(siteUrl) {
 
 /**
  * @param {string} siteUrl
- * @param {{ title: string, description: string, path: string, published: string, updated: string, image?: string }} a
+ * @param {{ title: string, description: string, path: string, published: string, updated: string, author: { name: string, role: string }, image?: string }} a
  * `image`: die Zeichnung des Artikels (volle Adresse); dazu immer das Vorschaubild.
  */
 export function article(siteUrl, a) {
@@ -221,7 +229,7 @@ export function article(siteUrl, a) {
     datePublished: a.published,
     dateModified: a.updated,
     inLanguage: currentLang().locale,
-    author: { '@type': 'Person', name: site.people.owner.name, '@id': `${siteUrl}/#clemens-fritsche` },
+    author: { '@type': 'Person', name: a.author.name, jobTitle: a.author.role, '@id': personId(siteUrl, a.author.name) },
     publisher: { '@id': `${siteUrl}/#organisation` },
     image: [a.image, `${siteUrl}/og/default.png`].filter(Boolean),
   });

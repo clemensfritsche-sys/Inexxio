@@ -60,9 +60,6 @@
   "Für wen": "Per chi",
   "Was wir tun": "Che cosa facciamo",
   "Was Sie erhalten": "Che cosa riceve",
-  "aktualisiert": "aggiornato",
-  "Von": "Di",
-  "veröffentlicht": "pubblicato",
   "Zeichnung zum Artikel «{title}»": "Disegno per l'articolo «{title}»",
   "Kurz gesagt": "In breve",
   "Gründer von HS Steiner": "Fondatore di HS Steiner",
@@ -90,5 +87,7 @@
   "FRANKREICH": "FRANCIA",
   "ITALIEN": "ITALIA",
   "Genf": "Ginevra",
-  "Meinten Sie {mail}?": "Intendeva {mail}?"
+  "Meinten Sie {mail}?": "Intendeva {mail}?",
+  "Fussnoten": "Note",
+  "Zurück zur Stelle {n}": "Torna al richiamo {n}"
 }

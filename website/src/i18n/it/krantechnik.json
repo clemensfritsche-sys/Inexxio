@@ -28,9 +28,7 @@
   "Zeichnung: Kran mit roter Brücke": "Disegno: gru con ponte rosso",
   "Kurve, Steigung, Versatz? Wir bauen den Kran um Ihr Gebäude herum.": "Curva, pendenza, sfalsamento? Costruiamo la gru attorno al Suo edificio.",
   "Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung": "Argano a fune rosso su un pallet di legno e valigetta degli attrezzi rossa aperta, dietro un capannone con carroponte disegnato",
-  "Die erste Inspektion ist gratis. Mit INEXXIO 365 übernehmen wir die Ausfälle.": "La prima ispezione è gratuita. Con INEXXIO 365 i guasti sono a nostro carico.",
   "Zeichnung: Heukran mit Greifer über dem Heustock": "Disegno: gru per fieno con benna sopra il fienile",
-  "Ohne Kabine, per Funk: Sie bleiben unten, der Greifer arbeitet.": "Senza cabina, con il radiocomando: Lei resta in basso, la benna lavora.",
   "Krane für schwierige Gebäude": "Gru per edifici difficili",
   "Kurve, Steigung, Deckenversatz oder Ecke: Krane nach Mass für Scheunen und Hallen, dazu Bootskrane und Bootslifte. Kauf mit Garantie oder zur Monatsrate.": "Curva, pendenza, sfalsamento o angolo: gru su misura per fienili e capannoni, oltre a gru ed elevatori per barche. Acquisto con garanzia o a rata mensile.",
   "Krantechnik · Krane nach Mass": "Tecnica di sollevamento · Gru su misura",
@@ -237,7 +235,6 @@
   "Angepasst": "Adattata",
   "An das Gebäude angepasst": "Adattata all'edificio",
   "Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).": "Via di corsa, pilastri e luce seguono la costruzione, anche attorno agli angoli, su pendenze e sfalsamenti. Maggiori informazioni in [Gru su misura](/krantechnik/krane-nach-mass).",
-  "Welche passt zu Ihrer Scheune?": "Quale si adatta al Suo fienile?",
   "Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.": "Lo chiariamo insieme durante il sopralluogo, considerando edificio, mucchio di fieno e il Suo lavoro.",
   "Neuanlage anfragen": "Richiesta per un nuovo impianto",
   "Ihre Scheune": "Il Suo fienile",
@@ -266,5 +263,8 @@
   "Sommer: Sie lagern ein": "Estate: Lei immagazzina",
   "Füttern": "Foraggiare",
   "Winter: Sie füttern": "Inverno: Lei foraggia",
-  "Materiallift": "Montacarichi"
+  "Materiallift": "Montacarichi",
+  "Per Funk statt Kabine: Sie steuern den Greifer sicher vom Boden aus.": "Con il radiocomando invece della cabina: Lei comanda la benna in sicurezza da terra.",
+  "Die erste Inspektion ist gratis. Mit INEXXIO 365 zahlen Sie eine fixe Monatsrate, alles inklusive. Steht Ihr Kran still, ist jeder Tag gratis.": "La prima ispezione è gratuita. Con INEXXIO 365 paga una rata mensile fissa, tutto incluso. Se la Sua gru è ferma, ogni giorno è gratuito.",
+  "Welche Anlage passt zu Ihrem Betrieb?": "Quale impianto si adatta alla Sua azienda?"
 }

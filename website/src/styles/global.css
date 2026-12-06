@@ -102,6 +102,9 @@ p, li, dd, figcaption {
   hyphenate-limit-chars: 10 5 4; -webkit-hyphenate-limit-before: 5; -webkit-hyphenate-limit-after: 4;
 }
 h1, h2, h3, h4 { overflow-wrap: break-word; hyphens: manual; }
+/* Der Markenname bricht nie: Safari kennt die Grenze oben nicht und trennte «IN-EXXIO». Jedes sichtbare
+   INEXXIO steht beim Bauen in <ix-brand> (src/lib/whole.mjs, src/middleware.ts). */
+ix-brand { -webkit-hyphens: manual; hyphens: manual; }
 ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
 [hidden] { display: none !important; }
 
@@ -353,6 +356,13 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
 .prose thead th { font-size: 0.75rem; letter-spacing: var(--tracking-overline); text-transform: uppercase; color: var(--ink-3); font-weight: 600; border-bottom: 2px solid var(--ink); }
 .prose blockquote { border-left: 2px solid var(--line-2); padding-left: var(--s-4); color: var(--ink); }
 .prose hr { border: 0; border-top: 1px solid var(--line); margin-block: 2em; }
+/* Fussnoten der Ratgeber (Markdown `[^name]`, src/lib/ratgeber.ts): Hochzahl im Text, klein am Ende. */
+.prose sup { line-height: 0; }
+.prose sup a { text-decoration: none; font-weight: 600; padding-inline: 2px; }
+.prose .footnotes { margin-top: 3em; padding-top: var(--s-4); border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--ink-3); }
+.prose .footnotes li { scroll-margin-top: calc(var(--header-h) + 24px); }
+.prose .data-footnote-backref { text-decoration: none; }
+.prose [data-footnote-ref] { scroll-margin-top: calc(var(--header-h) + 24px); }
 
 /* ---------- Formularfelder ---------- */
 .field { display: grid; gap: 6px; }

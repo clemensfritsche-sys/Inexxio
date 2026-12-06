@@ -60,9 +60,6 @@
   "Für wen": "For whom",
   "Was wir tun": "What we do",
   "Was Sie erhalten": "What you get",
-  "aktualisiert": "updated",
-  "Von": "By",
-  "veröffentlicht": "published",
   "Zeichnung zum Artikel «{title}»": "Drawing for the article «{title}»",
   "Kurz gesagt": "In short",
   "Gründer von HS Steiner": "Founder of HS Steiner",
@@ -90,5 +87,7 @@
   "FRANKREICH": "FRANCE",
   "ITALIEN": "ITALY",
   "Genf": "Geneva",
-  "Meinten Sie {mail}?": "Did you mean {mail}?"
+  "Meinten Sie {mail}?": "Did you mean {mail}?",
+  "Fussnoten": "Footnotes",
+  "Zurück zur Stelle {n}": "Back to reference {n}"
 }

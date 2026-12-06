@@ -86,10 +86,10 @@ export const specialPrinciple = t('spezialloesungen', {
   ],
 });
 
-/** Drei Felder, ein Prinzip – je mit Zeichnung (src/assets/illustrations/spezial-*.svg). */
+/** Drei Bereiche, eine Lösung nach Mass – je mit Zeichnung (src/assets/illustrations/spezial-*.svg). */
 export const specialFields = t('spezialloesungen', {
-  title: 'Drei Felder. Ein Prinzip.',
-  lead: 'Wir nehmen, was die Serie kann, und bauen dazu, was Ihre Aufgabe braucht.',
+  title: 'Drei Bereiche. Eine Lösung nach Mass.',
+  lead: 'Wir nehmen ein Seriengerät und bauen dazu, was Ihre Arbeit braucht.',
   items: [
     {
       id: 'baumaschinen',

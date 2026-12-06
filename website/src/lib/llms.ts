@@ -105,7 +105,7 @@ function articleText(slug: string, base: string): string[] {
   // Ohne Kopfangaben; Überschriften eine Stufe tiefer – der Artikel ist hier ein Abschnitt (##).
   const body = source.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^(#{2,5}) /gm, '#$1 ');
   return [
-    `Autor: ${site.people.owner.name}, ${plain(site.brand.full)} · veröffentlicht ${a.published} · aktualisiert ${a.updated}`,
+    `Autor: ${a.author.name}, ${a.author.role}, ${plain(site.brand.full)} · veröffentlicht ${a.published} · aktualisiert ${a.updated}`,
     '',
     '### Kurz gesagt',
     '',

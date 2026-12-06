@@ -4,6 +4,7 @@ seoTitle: 'Parti di usura dell''autobetoniera'
 description: 'Canala, tramoggia di scarico e spirali di miscelazione si consumano a ogni carico. Come capire quando un pezzo va sostituito – e qual è il momento giusto.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/verschleissteile'
 kurz:
   - 'Canala, tramoggia di scarico, tramoggia di carico e spirali di miscelazione si consumano a ogni carico – quanto in fretta dipende dal calcestruzzo, dalla quantità e dalla pulizia.'
@@ -24,7 +25,7 @@ related:
   - href: '/fahrzeugtechnik'
     label: 'Tecnica veicoli'
     text: 'Tutto ciò che facciamo per le autobetoniere.'
-quelle: "81644d1189c97749"
+quelle: "6153eea88e501b22"
 ---
 
 Un'autobetoniera si consuma là dove il calcestruzzo sfrega: durante il carico alla tramoggia, nel tamburo alle spirali di miscelazione, durante lo scarico alla tramoggia di scarico e alla canala. Non è un difetto, è l'esercizio. Decisivo è sostituire i pezzi prima che ostacolino il lavoro o danneggino le parti adiacenti.

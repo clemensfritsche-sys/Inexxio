@@ -4,6 +4,7 @@ seoTitle: 'Pièces d''usure du camion malaxeur'
 description: 'Goulotte, trémie et spirales de malaxage s''usent à chaque livraison. À quoi reconnaître qu''une pièce doit être remplacée – et quand le moment est le bon.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/verschleissteile'
 kurz:
   - 'Goulotte, trémie de déchargement, trémie de chargement et spirales de malaxage s''usent à chaque livraison – la vitesse dépend du béton, de la quantité et du nettoyage.'
@@ -24,7 +25,7 @@ related:
   - href: '/fahrzeugtechnik'
     label: 'Technique des véhicules'
     text: 'Tout ce que nous faisons pour les camions malaxeurs.'
-quelle: "81644d1189c97749"
+quelle: "6153eea88e501b22"
 ---
 
 Un camion malaxeur s'use là où le béton frotte: au remplissage dans la trémie de chargement, dans le tambour sur les spirales de malaxage, à la vidange sur la trémie de déchargement et la goulotte. Ce n'est pas un défaut, c'est l'exploitation. L'essentiel est de remplacer les pièces avant qu'elles ne gênent le travail ou n'endommagent les pièces voisines.

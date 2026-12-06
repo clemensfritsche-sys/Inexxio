@@ -7,7 +7,8 @@
 // Überschriften-Ebenen, Bildern ohne Alt-Text, mehr als drei Kranbahn-Linien, verbotenen
 // Wörtern (Kapitel 8.2), Sitemap/robots.txt/llms.txt im falschen Zustand, Weiterleitungen
 // ins Leere (../firebase.json), Dateien auf ERP-Pfaden und überschrittenem Leistungsbudget.
-// «ehemals HS Steiner» in Titel oder Beschreibung. Dazu für Suchmaschinen und KI-Dienste:
+// «ehemals HS Steiner» in Titel oder Beschreibung; «INEXXIO» im Text ohne <ix-brand> (nie getrennt).
+// Dazu für Suchmaschinen und KI-Dienste:
 // Open Graph und Twitter-Karte vollständig; hreflang (Kopf und Sitemap) nur für freigegebene
 // Sprachen, gegenseitig, mit x-default; jede indexierte Seite mit genau einem WebPage-Knoten, der
 // Titel, Beschreibung, canonical, Sprache und lastmod des Kopfs bzw. der Sitemap wiederholt, und
@@ -121,7 +122,8 @@ const decode = (s) =>
 
 /** Sichtbarer Text: ohne Skripte, Styles, Kommentare und Tags. */
 const visibleText = (html) =>
-  decode(html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ')
+  // <ix-brand> ist Teil des Worts (src/lib/whole.mjs) – ohne Leerzeichen weg, sonst stünde «qu' INEXXIO».
+  decode(html.replace(/<\/?ix-brand>/g, '').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 /** Die Sprache einer Seite – an ihrer Adresse (/fr/…), sonst Deutsch (src/config/languages.mjs). */
@@ -158,6 +160,20 @@ function checkLanguage(p) {
     if (!found.has(w)) found.set(w, text.slice(Math.max(0, m.index - 40), m.index + w.length + 40).trim());
   }
   for (const [w, ctx] of found) fail(p.path, `deutsches Wort «${w}» auf einer Seite in «${lang.code}»: «…${ctx}…»`);
+}
+
+/**
+ * Der Markenname wird nie getrennt (src/lib/whole.mjs): jedes sichtbare INEXXIO steht in <ix-brand>.
+ * Geprüft am fertigen HTML, unabhängig vom Werkzeug, das es setzt – fehlt die Middleware, schlägt es an.
+ */
+function checkBrandWord(p) {
+  const text = p.html
+    .replace(/<(script|style|title|textarea|option|svg)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<ix-brand>INEXXIO<\/ix-brand>/g, ' ')
+    .replace(/<[^>]*>/g, ' ');
+  const m = /\bINEXXIO\b/.exec(text);
+  if (m) fail(p.path, `«INEXXIO» ohne <ix-brand> – so kann der Browser es trennen: «…${text.slice(Math.max(0, m.index - 40), m.index + 47).replace(/\s+/g, ' ').trim()}…»`);
 }
 
 /** Die Startseite einer Sprache: «/» bzw. «/fr». */
@@ -789,6 +805,7 @@ for (const p of pages) {
   checkJsonLd(p);
   checkWords(p.path, visibleText(p.html));
   checkLanguage(p);
+  checkBrandWord(p);
 }
 const listed = INDEXED;
 checkRobots();

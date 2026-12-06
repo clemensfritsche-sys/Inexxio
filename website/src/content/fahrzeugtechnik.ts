@@ -150,7 +150,7 @@ export const trommeltausch: SubPage = t('fahrzeugtechnik', {
   faq: [
     {
       q: 'Wann lohnt sich ein Trommeltausch?',
-      a: 'Wenn die Trommel verschlissen ist, Fahrgestell, Antrieb und Aufbau aber noch gut sind. Das prüfen wir vorher und sagen es Ihnen offen – auch, wenn ein neuer Fahrmischer die bessere Lösung ist.',
+      a: 'Wenn nur die Trommel verschlissen ist und der Rest noch gut ist. Wir prüfen das vorher und beraten Sie ehrlich.',
     },
     {
       q: 'Revision oder Trommeltausch – was ist der Unterschied?',
