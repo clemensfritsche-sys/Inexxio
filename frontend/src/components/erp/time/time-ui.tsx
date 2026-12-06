@@ -16,10 +16,9 @@ import {
 } from 'lucide-react';
 import { InfoHint } from '@/components/erp/hints';
 import { StatusBadge } from '@/components/erp/fields';
-import { inputClass } from '@/components/erp/controls';
-import { Input } from '@/components/form/field';
+import { DayField, FieldFrame, Input } from '@/components/form/field';
 import { TONE } from '@/lib/status-tone';
-import { NOTHING, typeDay } from '@/lib/when';
+import { NOTHING } from '@/lib/when';
 import { lookup, type TimeIconName } from '@/lib/vocab';
 
 /** Lucide-Name (Backend) → Symbol. */
@@ -122,30 +121,37 @@ export const ROW_FORM: CSSProperties = {
   display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end',
 };
 
-/** Ein kleines beschriftetes Feld – Beschriftung mit ⓘ, Warnfarbe, solange es nicht stimmt. */
-export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock, day }: {
+/**
+ * **Ein Feld der Zeiterfassung** – das eine Feld (`form/field.FieldFrame`) in fester Breite,
+ * Zahlen tabellarisch. `bad`: der Wert stimmt nicht – leer «· fehlt», sonst «· ungültig».
+ * Ein Tag ist `DayField` (`form/field`), kein `TimeField`.
+ */
+export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock }: {
   /** API-Schlüssel des Feldes (`useField`). */
   name: string;
   id: string; label: string; value: string; onChange: (v: string) => void; info?: string;
   bad?: boolean; placeholder?: string; width?: number; onEnter?: () => void;
   /** Eine Uhrzeit: der Doppelpunkt kommt beim Tippen von selbst (`typeClock`). */
   clock?: boolean;
-  /** Ein Datum: die Punkte kommen beim Tippen von selbst (`lib/when.typeDay`). */
-  day?: boolean;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width, maxWidth: '100%' }}>
-      <label htmlFor={id} style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-3)',
-        display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-        {label}{info && <InfoHint text={info} />}
-      </label>
-      <Input id={id} name={name} value={value} placeholder={placeholder} autoComplete="off"
-        className={`${inputClass(bad ? 'warn' : 'normal')} tabular-nums`}
-        inputMode={clock || day ? 'numeric' : undefined}
-        onChange={clock ? (v) => onChange(typeClock(value, v)) : day ? (v) => onChange(typeDay(value, v)) : onChange}
-        onEnter={onEnter} />
+    <div style={{ width, maxWidth: '100%' }}>
+      <FieldFrame id={id} label={label} info={info} mark={bad && (value.trim() ? 'invalid' : 'missing')}>
+        {(fid) => (
+          <Input id={fid} name={name} value={value} placeholder={placeholder} autoComplete="off"
+            className="kt-input tabular-nums" aria-invalid={bad && !!value.trim() ? true : undefined}
+            inputMode={clock ? 'numeric' : undefined}
+            onChange={clock ? (v) => onChange(typeClock(value, v)) : onChange}
+            onEnter={onEnter} />
+        )}
+      </FieldFrame>
     </div>
   );
+}
+
+/** **Ein Tag der Zeiterfassung** – das eine Datumsfeld (`DayField`, «JJJJ-MM-TT») in fester Breite. */
+export function TimeDate({ width = 160, ...props }: Parameters<typeof DayField>[0] & { width?: number }) {
+  return <div style={{ width, maxWidth: '100%' }}><DayField {...props} /></div>;
 }
 
 /**

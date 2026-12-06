@@ -4,12 +4,12 @@ import type { ReactNode } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { TONE } from '@/lib/status-tone';
-import { NOTHING, day, typeDay, when } from '@/lib/when';
+import { NOTHING, day, parseDay, when } from '@/lib/when';
 import { VOUCHER_STAGE } from '@/lib/vocab';
 import { PayOnline } from '@/components/erp/pay-online';
 import { DocLink, DocumentField, readValue } from '@/components/erp/document-field';
-import { Segmented, inputCls, Label, numericInputProps, numericOnly } from '@/components/erp/controls';
-import { Input, Select } from '@/components/form/field';
+import { Segmented, Label } from '@/components/erp/controls';
+import { DayField, Field, SelectField } from '@/components/form/field';
 import { ACT_H, ActionButton, Amount, FIELD_GAP, LedgerRow, Steady } from '@/components/erp/module-ui';
 import type { TransferInfo } from '@/types';
 import { CASH, TRANSFER, needsIban, startForm, taxed } from './forms';
@@ -167,11 +167,11 @@ function Deviation({ d, busy, form, setForm }: {
         </span>
         {open ? (
           <div className="flex items-end" style={{ gap: FIELD_GAP }}>
-            <FormField label="Grund" required grow>
-              <Input name="note" className={inputCls} value={form.f.note ?? ''} autoFocus aria-label="Grund"
+            <Cell grow>
+              <Field name="note" label="Grund" required value={form.f.note ?? ''} autoFocus
                 placeholder="z. B. Materialzuschlag"
                 onChange={(note) => setForm({ ...form, f: { ...form.f, note } })} />
-            </FormField>
+            </Cell>
             <Cancel onClick={() => setForm(null)} />
           </div>
         ) : may(d, 'accept') && (
@@ -261,12 +261,11 @@ function ExportProof({ d, busy, form, setForm, orderObjectId, stepId }: {
       </span>
       {open ? (
         <div className="flex flex-wrap items-start" style={{ gap: FIELD_GAP }}>
-          <FormField label="Nr. der Veranlagungsverfügung" required>
-            <Input name="reference" className={inputCls} value={form.f.reference ?? ''} autoFocus
-              aria-label="Nr. der Veranlagungsverfügung"
+          <Cell>
+            <Field name="reference" label="Nr. der Veranlagungsverfügung" required value={form.f.reference ?? ''} autoFocus
               onChange={(reference) => set({ reference })} />
-          </FormField>
-          <FormField label="Veranlagungsverfügung" required>
+          </Cell>
+          <FormField label="Veranlagungsverfügung" missing={!form.f.original}>
             <DocumentField value={form.f.original ? Number(form.f.original) : null} label="Veranlagungsverfügung"
               target={{ object_id: orderObjectId, part: `step:${stepId}`, field: 'voucher.export', extra: {},
                         label: 'Zahlungsmodul', lock: 'Ausfuhrnachweis' }}
@@ -370,15 +369,30 @@ function Cancel({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** **Eine Frage im Formular** – Beschriftung über dem Feld, Pflicht wie im Dienst. */
-function FormField({ label, required, grow, children }: {
-  label: string; required?: boolean; grow?: boolean; children: ReactNode;
-}) {
+/** Der Platz eines Feldes in der Zeile – `grow` füllt den Rest, `width` hält es schmal. */
+function Cell({ grow, width, children }: { grow?: boolean; width?: number; children: ReactNode }) {
   return (
-    <div className="flex flex-col" style={{ minWidth: 0, ...(grow ? { flex: '1 1 180px' } : {}) }}>
-      <Label required={required}>{label}</Label>
+    <div style={{ minWidth: 0, ...(grow ? { flex: '1 1 180px' } : { flex: 'none', width }) }}>{children}</div>
+  );
+}
+
+/** **Ein Dokument als Pflichtfeld** – dieselbe Beschriftung wie jedes Feld, «· fehlt», solange keines gewählt ist. */
+function FormField({ label, missing, children }: { label: string; missing?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex flex-col" style={{ minWidth: 0 }}>
+      <Label missing={missing}>{label}</Label>
       {children}
     </div>
+  );
+}
+
+/** Ein Tag im Formular: der Text bleibt «TT.MM.JJJJ» (so liest ihn `forms.ts` und so liest die KI ab). */
+function FormDay({ name, label, required, value, onChange }: {
+  name: string; label: string; required?: boolean; value: string; onChange: (text: string) => void;
+}) {
+  return (
+    <DayField name={name} label={label} required={required} value={parseDay(value) ?? ''}
+      onChange={(iso) => onChange(iso ? day(iso) : '')} />
   );
 }
 
@@ -395,17 +409,15 @@ function EntryForm({ d, form, setForm, orderObjectId, stepId }: {
   return (
     <FieldBox>
       <div className="flex flex-wrap items-end" style={{ gap: FIELD_GAP, minWidth: 0 }}>
-        <FormField label={title}>
-          <Input name="amount" {...numericInputProps} className={inputCls} value={form.f.amount ?? ''} autoFocus
-            aria-label="Betrag" style={{ width: 130, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
-            onChange={(v) => set({ amount: numericOnly(v, { decimals: d.currency_decimals }) })} />
-        </FormField>
+        <Cell width={160}>
+          <Field name="amount" label={title} decimals={d.currency_decimals} value={form.f.amount ?? ''} autoFocus
+            onChange={(amount) => set({ amount })} />
+        </Cell>
         {form.kind === 'pay' && (
-          <FormField label="Datum">
-            <Input name="booked_on" className={inputCls} value={form.f.booked_on ?? ''} placeholder="TT.MM.JJJJ"
-              aria-label="Datum der Zahlung" inputMode="numeric" style={{ width: 120 }}
-              onChange={(v) => set({ booked_on: typeDay(form.f.booked_on ?? '', v) })} />
-          </FormField>
+          <Cell width={160}>
+            <FormDay name="booked_on" label="Datum" value={form.f.booked_on ?? ''}
+              onChange={(booked_on) => set({ booked_on })} />
+          </Cell>
         )}
         {form.kind === 'refund' && (
           <Segmented value={form.f.method} onChange={(method) => set({ method })}
@@ -422,14 +434,9 @@ function EntryForm({ d, form, setForm, orderObjectId, stepId }: {
         <BillPaper d={d} form={form} set={set} orderObjectId={orderObjectId} stepId={stepId} />
       )}
       {needsIban(form, d) && (
-        <FormField label="IBAN" required grow>
-          <Input name="iban" className={inputCls} value={form.f.iban ?? ''} aria-label="IBAN"
-            placeholder="CH00 0000 0000 0000 0000 0" onChange={(iban) => set({ iban })} />
-          <span style={{ fontSize: 11.5, color: 'var(--fg-3)', marginTop: 4 }}>
-            Das Geld geht dorthin zurück, woher es kam – kennt das System kein Konto, wird die
-            IBAN von Hand eingetragen.
-          </span>
-        </FormField>
+        <Field name="iban" label="IBAN" required value={form.f.iban ?? ''}
+          placeholder="CH00 0000 0000 0000 0000 0" onChange={(iban) => set({ iban })}
+          info="Das Geld geht dorthin zurück, woher es kam – kennt das System kein Konto, wird die IBAN von Hand eingetragen." />
       )}
     </FieldBox>
   );
@@ -441,18 +448,14 @@ function BillFields({ d, form, set }: {
 }) {
   return (
     <>
-      <FormField label={d.vat_label}>
-        <Select name="vat" className={inputCls} value={form.f.vat} aria-label={d.vat_label}
-          onChange={(vat) => set({ vat })}>
-          {(d.vat_rates ?? []).map((v) => (
-            <option key={v.key} value={v.key}>{v.label} ({v.rate} %)</option>
-          ))}
-        </Select>
-      </FormField>
-      <FormField label={d.ref_label ?? 'Rechnungsnummer'} required grow>
-        <Input name="reference" className={inputCls} value={form.f.reference ?? ''} aria-label={d.ref_label ?? 'Rechnungsnummer'}
+      <Cell grow>
+        <SelectField name="vat" label={d.vat_label} value={form.f.vat ?? ''} onChange={(vat) => set({ vat })}
+          options={(d.vat_rates ?? []).map((v) => ({ value: v.key, label: `${v.label} (${v.rate} %)` }))} />
+      </Cell>
+      <Cell grow>
+        <Field name="reference" label={d.ref_label ?? 'Rechnungsnummer'} required value={form.f.reference ?? ''}
           onChange={(reference) => set({ reference })} />
-      </FormField>
+      </Cell>
     </>
   );
 }
@@ -472,17 +475,16 @@ function BillPaper({ d, form, set, orderObjectId, stepId }: {
   return (
     <>
       <div className="flex flex-wrap items-end" style={{ gap: FIELD_GAP, minWidth: 0 }}>
-        <FormField label="Rechnungsdatum" required grow>
-          <Input name="billed_on" className={inputCls} value={form.f.billed_on ?? ''} placeholder="TT.MM.JJJJ"
-            aria-label="Rechnungsdatum" inputMode="numeric"
-            onChange={(v) => set({ billed_on: typeDay(form.f.billed_on ?? '', v) })} />
-        </FormField>
-        <FormField label="MWST-Nr. auf der Rechnung" required={taxed(form, d)} grow>
-          <Input name="party_uid" className={inputCls} value={form.f.party_uid ?? ''} placeholder="CHE-123.456.789 MWST"
-            aria-label="MWST-Nr. auf der Rechnung" onChange={(party_uid) => set({ party_uid })} />
-        </FormField>
+        <Cell grow>
+          <FormDay name="billed_on" label="Rechnungsdatum" required value={form.f.billed_on ?? ''}
+            onChange={(billed_on) => set({ billed_on })} />
+        </Cell>
+        <Cell grow>
+          <Field name="party_uid" label="MWST-Nr. auf der Rechnung" required={taxed(form, d)} value={form.f.party_uid ?? ''}
+            placeholder="CHE-123.456.789 MWST" onChange={(party_uid) => set({ party_uid })} />
+        </Cell>
       </div>
-      <FormField label="Originalbeleg" required>
+      <FormField label="Originalbeleg" missing={!form.f.original}>
         <DocumentField value={form.f.original ? Number(form.f.original) : null} label="Rechnung"
           target={{ object_id: orderObjectId, part: `step:${stepId}`, field: 'voucher.original', extra: {},
                     label: 'Zahlungsmodul', lock: 'Originalbeleg' }}

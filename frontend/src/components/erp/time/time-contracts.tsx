@@ -14,10 +14,10 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { useErpNav } from '@/components/erp/obj-id';
-import { day as dayText, parseDay } from '@/lib/when';
+import { day as dayText } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
-  Pill, QuietButton, ROW_FORM, Sect, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
+  Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
   sgn, vacationText,
 } from './time-ui';
 
@@ -60,7 +60,7 @@ function NewContract({ view, onSave, onCancel }: {
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [weeks, setWeeks] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const iso = parseDay(from);
+  const iso = from || null;
   const minutes = parseHm(hours);
   const exit = minutes === 0;
   const w = weeks.trim() === '' ? null : Number(weeks.replace(',', '.'));
@@ -74,8 +74,7 @@ function NewContract({ view, onSave, onCancel }: {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={ROW_FORM}>
-        <TimeField id="nc-from" name="valid_from" label="Gültig ab" value={from} onChange={setFrom} bad={!iso}
-          placeholder="TT.MM.JJJJ" width={140} day
+        <TimeDate name="valid_from" label="Gültig ab" required value={from} onChange={setFrom}
           info="Stichtag, auch in der Zukunft («Geplant»). Gesellschaft: die der Person." />
         <TimeField id="nc-hours" name="weekly_minutes" label="Wochenstunden" value={hours} onChange={setHours}
           bad={minutes == null} placeholder="h" width={110} info="0 h = Austritt" />
@@ -119,12 +118,12 @@ function NewContract({ view, onSave, onCancel }: {
 function NewBooking({ view, onSave }: {
   view: TimeView; onSave: (e: TimeEntryIn) => Promise<string | null>;
 }) {
-  const [d, setD] = useState(dayText(view.today));
+  const [d, setD] = useState(view.today);
   const [h, setH] = useState('');
   const [f, setF] = useState('');
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const iso = parseDay(d);
+  const iso = d || null;
   const hours = parseSigned(h);
   const vac = parseSigned(f);
   const ok = !!iso && hours != null && vac != null && (!!hours || !!vac) && !!note.trim();
@@ -137,7 +136,7 @@ function NewBooking({ view, onSave }: {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={ROW_FORM}>
-        <TimeField id="nb-day" name="day" label="Datum" value={d} onChange={setD} bad={!iso} placeholder="TT.MM.JJJJ" width={140} day />
+        <TimeDate name="day" label="Datum" required value={d} onChange={setD} />
         <TimeField id="nb-hours" name="minutes" label="Stunden ±" value={h} onChange={setH} bad={hours == null}
           placeholder="±H:MM" width={110} info="Positiv = Gutschrift, negativ = Abzug (z. B. −10:00 ausbezahlt)." />
         <TimeField id="nb-vac" name="vacation_minutes" label="Ferien ±" value={f} onChange={setF} bad={vac == null} placeholder="±H:MM"

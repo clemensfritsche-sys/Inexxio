@@ -31,9 +31,9 @@ import { ProcessColumns } from '@/components/erp/process-columns';
 import { ObjId } from '@/components/erp/obj-id';
 import { END_BEFORE } from '@/lib/process-status';
 import type { RelatedOrder } from '@/types';
-import { IconSwitch, Label, RequiredMark, Segmented, inputClass, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
+import { IconSwitch, Segmented, inputClass, inputCls } from '@/components/erp/controls';
 import { InfoHint } from '@/components/erp/hints';
-import { Input, Select } from '@/components/form/field';
+import { Field, Input, SelectField } from '@/components/form/field';
 import { DefinitionLines, emptyLine } from '@/components/erp/definition-lines';
 import { StepFrame, StepFrameFields } from '@/components/erp/step-frame';
 import { ModelPointsButton } from '@/components/erp/model-points';
@@ -236,9 +236,8 @@ function DisposalFields({ module: m, onChange }: {
           label: o.label, hint: o.hint,
         }))}
       />
-      <Input name="reason" className={inputCls} value={m.reason} maxLength={200}
-        placeholder="Grund, z. B. Ausschuss aus der Sichtprüfung"
-        aria-label="Grund der Aussonderung"
+      <Field name="reason" label="Grund" required value={m.reason} maxLength={200}
+        placeholder="z. B. Ausschuss aus der Sichtprüfung"
         onChange={(reason) => onChange({ reason })} />
     </div>
   );
@@ -395,7 +394,7 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
             }}>{known[row.party] ?? ''}</span>
             {/* Die Bestellangabe gibt es nur, wo wir bestellen (`partyRef`). */}
             {voucherDirection(m.direction).partyRef && (
-              // **Pflicht, und man sieht es** (T3 Nr. 14): leer in Warnfarbe mit Stern.
+              // **Pflicht, und man sieht es** (T3 Nr. 14): leer in Warnfarbe.
               <Input name="parties.ref" className={inputClass(row.ref.trim() ? 'normal' : 'warn')}
                 value={row.ref} maxLength={200} required
                 aria-label={VOUCHER_ORDER_REF} placeholder={VOUCHER_ORDER_REF_HINT}
@@ -406,7 +405,6 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
                     ? { ...x, ref } : x)),
                 })} />
             )}
-            {voucherDirection(m.direction).partyRef && !row.ref.trim() && <RequiredMark />}
             <RowDelete label="Entfernen" hint="Aus der Freigabe nehmen" reveal
               onClick={() => onChange({
                 parties: m.parties.filter((x) => x.party !== row.party),
@@ -415,12 +413,8 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
         ))}
       </div>
       {/* Leistungsbeschreibung – ein freiwilliger Satz am Modul; leer heisst «gemäss Spezifikation». */}
-      <div>
-        <Label>{VOUCHER_TASK}</Label>
-        <Input name="instruction" className={inputCls} value={m.instruction} maxLength={400}
-          aria-label={VOUCHER_TASK} placeholder={VOUCHER_TASK_HINT}
-          onChange={(v) => onChange({ instruction: v })} />
-      </div>
+      <Field name="instruction" label={VOUCHER_TASK} value={m.instruction} maxLength={400}
+        placeholder={VOUCHER_TASK_HINT} onChange={(v) => onChange({ instruction: v })} />
       {/* **Papiere: per Mail oder nur ablegen** (T3 Nr. 32/33) – die Vorwahl für jedes Papier
           an die Partei; beim Freigeben änderbar, was ohne Menschen hinausginge, folgt ihr. */}
       {voucherDirection(m.direction).weQuote && (
@@ -475,10 +469,10 @@ function PricePresets({ module: m, onChange }: {
               ? <span className="text-[13px]" style={{ color: 'var(--fg-2)' }}>Dieser Artikel</span>
               : <><ObjId value={a} /><ArticleName nr={a} /></>}
           </div>
-          <Input name={`prices.${a}`} className={inputCls} value={priceOf(a)} {...numericInputProps}
+          <Input name={`prices.${a}`} className={inputCls} value={priceOf(a)} decimals={2}
             aria-label="Einzelpreis, netto" placeholder="in der Offerte"
             style={{ width: 130, textAlign: 'right', flex: 'none' }}
-            onChange={(v) => set(a, numericOnly(v, { decimals: 2 }))} />
+            onChange={(v) => set(a, v)} />
         </div>
       ))}
     </div>
@@ -518,24 +512,15 @@ function MoneyPresets({ module: m, onChange }: {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
       }}>
         {VOUCHER_PRESETS.map((p) => (
-          <div key={p.key} data-tip={p.hint} style={{ minWidth: 0 }}>
-            <Label>{p.label}</Label>
-            {p.days ? (
-              <div className="flex items-center gap-1.5">
-                <Input name={`presets.${p.key}`} className={inputCls} value={m.presets[p.key]} {...numericInputProps}
-                  aria-label={p.label} placeholder={VOUCHER_PRESET_OPEN}
-                  onChange={(v) => set(p.key, numericOnly(v, { decimals: false }))} />
-                <span className="text-xs" style={{ color: 'var(--fg-4)', flex: 'none' }}>Tage</span>
-              </div>
-            ) : (
-              <Select name={`presets.${p.key}`} className={inputCls} value={m.presets[p.key]} aria-label={p.label}
-                style={{ color: m.presets[p.key] ? undefined : 'var(--fg-4)' }}
-                onChange={(v) => set(p.key, v)}>
-                <option value="">{VOUCHER_PRESET_OPEN}</option>
-                {options(p.key).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-            )}
-          </div>
+          p.days ? (
+            <Field key={p.key} name={`presets.${p.key}`} label={`${p.label} (Tage)`} info={p.hint}
+              value={m.presets[p.key]} decimals={false} placeholder={VOUCHER_PRESET_OPEN}
+              onChange={(v) => set(p.key, v)} />
+          ) : (
+            <SelectField key={p.key} name={`presets.${p.key}`} label={p.label} info={p.hint}
+              value={m.presets[p.key]} onChange={(v) => set(p.key, v)}
+              options={[{ value: '', label: VOUCHER_PRESET_OPEN }, ...options(p.key)]} />
+          )
         ))}
       </div>
     </div>
@@ -588,8 +573,8 @@ function SampleRow({ value, onChange }: {
         {value.mode === 'free' && (
           <>
             <Input name="sample" className={inputCls} style={{ width: 80 }} value={value.value}
-              {...numericInputProps} placeholder="z. B. 10"
-              onChange={(v) => onChange({ ...value, value: numericOnly(v) })} />
+              decimals placeholder="z. B. 10" aria-label="Anteil in Prozent"
+              onChange={(v) => onChange({ ...value, value: v })} />
             <span className="text-xs" style={{ color: 'var(--fg-4)' }}>%</span>
           </>
         )}
@@ -640,16 +625,16 @@ function ModuleFields({ module: m, types, onChange }: {
             {p.type === NEEDS_TARGET && (
               <>
                 <Input name="points.target" className={inputCls} style={{ width: 76 }} value={p.target ?? ''}
-                  {...numericInputProps} placeholder="Soll"
-                  onChange={(v) => setPoint(i, { target: numericOnly(v, { decimals: true }) })} />
+                  decimals placeholder="Soll" aria-label="Soll"
+                  onChange={(target) => setPoint(i, { target })} />
                 <Input name="points.tolerance" className={inputCls} style={{ width: 76 }} value={p.tolerance ?? ''}
-                  {...numericInputProps} placeholder={p.below ? '+ Tol.' : '± Tol.'}
-                  onChange={(v) => setPoint(i, { tolerance: numericOnly(v, { decimals: true }) })} />
+                  decimals placeholder={p.below ? '+ Tol.' : '± Tol.'} aria-label="Toleranz"
+                  onChange={(tolerance) => setPoint(i, { tolerance })} />
                 {/* Nach unten anders als nach oben – nur, wo es so ist (meist aus dem Modell). */}
                 {!!p.below && (
                   <Input name="points.below" className={inputCls} style={{ width: 76 }} value={p.below}
-                    {...numericInputProps} placeholder="− Tol." data-tip="Abweichung nach unten"
-                    onChange={(v) => setPoint(i, { below: numericOnly(v, { decimals: true }) })} />
+                    decimals placeholder="− Tol." data-tip="Abweichung nach unten" aria-label="Toleranz nach unten"
+                    onChange={(below) => setPoint(i, { below })} />
                 )}
                 {/* Worin gemessen wird – ein freies, kurzes Wort. */}
                 <Input name="points.unit" className={inputCls} style={{ width: 62 }} value={p.unit ?? ''}
@@ -695,13 +680,8 @@ function ModuleFields({ module: m, types, onChange }: {
 function WhoCan({ module: m, onChange }: { module: ModuleDraft; onChange: (c: string) => void }) {
   const preset = lookup(MODULE_COMPETENCES, m.moduleType);
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label>Wer kann das?</Label>
-      <Select name="competence" className={inputCls} value={m.competence} aria-label="Wer kann das?"
-        onChange={onChange}>
-        <option value="">{preset ? `${preset} (Vorgabe)` : 'Vorgabe des Moduls'}</option>
-        {COMPETENCES.filter((c) => c !== preset).map((c) => <option key={c} value={c}>{c}</option>)}
-      </Select>
-    </div>
+    <SelectField name="competence" label="Wer kann das?" value={m.competence} onChange={onChange}
+      options={[{ value: '', label: preset ? `${preset} (Vorgabe)` : 'Vorgabe des Moduls' },
+        ...COMPETENCES.filter((c) => c !== preset).map((c) => ({ value: c, label: c }))]} />
   );
 }

@@ -6,7 +6,6 @@ import { api } from '@/lib/api';
 import { NOTHING, happened } from '@/lib/when';
 import { QUOTE_STATE, VOUCHER_STAGE } from '@/lib/vocab';
 import { ObjId } from '@/components/erp/obj-id';
-import { numericInputProps, numericOnly } from '@/components/erp/controls';
 import { Input } from '@/components/form/field';
 import { ACT_H, ActionButton, Amount, Steady } from '@/components/erp/module-ui';
 import type { VoucherParty, VoucherQuoteOut, VoucherSide } from '@/types';
@@ -302,8 +301,8 @@ function QuoteForm({ d, f, setF }: {
         <Stacked label="Betrag">
           <Editable missing={f.amount.trim() === ''} title="Betrag seiner Offerte">
             <Amount currency={d.currency} size={13}>
-              <Input name="amount" {...numericInputProps} value={f.amount} aria-label="Betrag"
-                onChange={(v) => set({ amount: numericOnly(v, { decimals: d.currency_decimals }) })}
+              <Input name="amount" decimals={d.currency_decimals} value={f.amount} aria-label="Betrag"
+                onChange={(amount) => set({ amount })}
                 style={{ ...DOC_FIELD, width: 92, textAlign: 'right', fontSize: 13,
                          fontVariantNumeric: 'tabular-nums' }} />
             </Amount>

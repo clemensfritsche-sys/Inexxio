@@ -6,7 +6,6 @@ import { api } from '@/lib/api';
 import { tell } from '@/lib/notice';
 import { useAutosaveSignature } from '@/lib/use-autosave';
 import { NOTHING, day } from '@/lib/when';
-import { numericInputProps, numericOnly } from '@/components/erp/controls';
 import { Input } from '@/components/form/field';
 import {
   DOC_FIELD, DocPick, Editable, FixedValue, Section, Stacked, isFixed, may,
@@ -114,8 +113,8 @@ export function Term({ name, label, on, value, terms, hint, freeMin, freeLabel, 
     <Stacked label={label}>
       {on && (free || typing) ? (
         <Editable title={label} missing={value === ''}>
-          <Input name={name} {...numericInputProps} autoFocus={typing} value={value} aria-label={label}
-            onChange={(v) => onChange(numericOnly(v, { decimals: false }))}
+          <Input name={name} decimals={false} autoFocus={typing} value={value} aria-label={label}
+            onChange={onChange}
             onBlur={() => {
               setTyping(false);
               const n = Number(value);

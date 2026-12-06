@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { hashKey } from '@tanstack/react-query';
 import { ObjId } from '@/components/erp/obj-id';
-import { numericInputProps, numericOnly } from '@/components/erp/controls';
 import { Input } from '@/components/form/field';
 import { Amount } from '@/components/erp/module-ui';
 import { useAutosaveSignature } from '@/lib/use-autosave';
@@ -208,8 +207,8 @@ function CustomsField({ name, label, unit, value, on, width, numeric, onChange, 
       <span style={{ ...face, flex: 'none' }}>{label}</span>
       <Editable title={label} missing={value.trim() === ''}>
         <Input name={name} value={value} aria-label={label}
-          {...(numeric ? numericInputProps : {})}
-          onChange={(v) => onChange(numeric ? numericOnly(v, { decimals: 3 }) : v)}
+          decimals={numeric ? 3 : undefined}
+          onChange={onChange}
           onBlur={onDone} onEnter={onDone}
           style={{ ...DOC_FIELD, width, fontSize: 11.5, color: 'var(--fg-2)' }} />
       </Editable>
@@ -266,8 +265,8 @@ function Price({ d, on, fixed, value, shown, onChange, onDone }: {
   return (
     <Editable title="Einzelpreis, netto" missing={value.trim() === ''}>
       <Amount currency={d.currency} size={13} weight={400}>
-        <Input name="price" {...numericInputProps} value={value} aria-label="Einzelpreis"
-          onChange={(v) => onChange(numericOnly(v, { decimals: d.currency_decimals }))}
+        <Input name="price" decimals={d.currency_decimals} value={value} aria-label="Einzelpreis"
+          onChange={onChange}
           onBlur={onDone} onEnter={onDone}
           style={{ ...DOC_FIELD, width: 92, textAlign: 'right', fontSize: 13,
                    fontVariantNumeric: 'tabular-nums' }} />
@@ -306,8 +305,8 @@ function Part({ d, line, on, value, onChange, onDone }: {
         <span className="inline-flex items-baseline" style={{ gap: 6 }}>
           <Editable title={`Teilbetrag, netto – von ${line.full ?? NOTHING} ${d.currency}`}
             missing={value.trim() === ''}>
-            <Input name="part" {...numericInputProps} value={value} aria-label="Teilbetrag" autoFocus={!line.part}
-              onChange={(v) => onChange(numericOnly(v, { decimals: d.currency_decimals }))}
+            <Input name="part" decimals={d.currency_decimals} value={value} aria-label="Teilbetrag" autoFocus={!line.part}
+              onChange={onChange}
               onBlur={onDone} onEnter={onDone}
               style={{ ...DOC_FIELD, width: 84, textAlign: 'right', fontSize: 13,
                        fontWeight: 600, fontVariantNumeric: 'tabular-nums' }} />

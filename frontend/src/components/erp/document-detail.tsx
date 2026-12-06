@@ -10,8 +10,8 @@ import { statusCfg } from '@/lib/process-status';
 import { when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
-import { Dialog, inputCls } from '@/components/erp/controls';
-import { Input, TextArea } from '@/components/form/field';
+import { Dialog, Label } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocumentTiles, RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
@@ -71,10 +71,6 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
   );
 }
 
-export function MicroLabel({ children }: { children: React.ReactNode }) {
-  return <div className="ix-micro" style={{ marginBottom: 6 }}>{children}</div>;
-}
-
 /**
  * ►►► **Die Referenzen eines Dokuments – EIN Block** im Entwurf und auf der Dokumentseite:
  * die Chips (`children`), darunter das Feld für einen weiteren Datensatz, darunter `after`.
@@ -88,7 +84,7 @@ export function RefEditor({ count, onAdd, children, after }: {
 }) {
   return (
     <div>
-      <MicroLabel>Referenz</MicroLabel>
+      <Label>Referenz</Label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {children}
         <ObjectSelect<TargetOption> value={null} find={findTargets}
@@ -231,7 +227,7 @@ function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | 
     if (!doc.viewers) return null;
     return (
       <div>
-        <MicroLabel>Vertraulich</MicroLabel>
+        <Label>Vertraulich</Label>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--fg-2)' }}>
           <LockMark viewers={doc.viewers} />{people.map((p) => p.name).join(', ')}
         </div>
@@ -240,7 +236,7 @@ function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | 
   }
   return (
     <div>
-      <MicroLabel>Vertraulich</MicroLabel>
+      <Label>Vertraulich</Label>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         <LockButton value={doc.viewers ? people : null} me={null} size={32}
           onChange={(v) => onChange(v === null ? null : [])} />
@@ -258,7 +254,7 @@ function Signatures({ doc }: { doc: Doc }) {
   if (!sigs.length) return null;
   return (
     <div>
-      <MicroLabel>Unterschriften</MicroLabel>
+      <Label>Unterschriften</Label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, font: '500 13.5px var(--font-body)' }}>
         {sigs.map((s) => (
           <span key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6,
@@ -287,7 +283,7 @@ function SendDialog({ doc, error, busy, onClose, onSend }: {
   return (
     <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="ix-micro">An</span>
+        <Label missing={!to.length}>An</Label>
         {to.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {to.map((x) => (
@@ -304,11 +300,8 @@ function SendDialog({ doc, error, busy, onClose, onSend }: {
         <input type="checkbox" checked={sign} onChange={(e) => setSign(e.target.checked)} />
         Sie sollen unterschreiben
       </label>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span className="ix-micro">Ein Satz dazu</span>
-        <TextArea name="note" className={inputCls} rows={3} maxLength={1000} value={note} onChange={setNote}
-          placeholder="z. B. Bitte bis Freitag unterschreiben." />
-      </label>
+      <Field name="note" label="Ein Satz dazu" rows={3} maxLength={1000} value={note} onChange={setNote}
+        placeholder="z. B. Bitte bis Freitag unterschreiben." />
       {error && <ErrorText msg={error} />}
       <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !to.length}
         style={{ height: 42, justifyContent: 'center' }} onClick={() => onSend(to.map((x) => x.object_id), sign, note.trim())}>
@@ -327,11 +320,8 @@ function DeleteDialog({ error, busy, onClose, onConfirm }: {
       <div style={{ background: 'var(--warning-bg)', color: 'var(--warning)', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>
         Nicht umkehrbar: Datei und Text sind danach weg. Der Datensatz bleibt mit Art und Name.
       </div>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span className="ix-micro">Grund</span>
-        <Input name="reason" className={inputCls} value={reason} autoFocus maxLength={300}
-          onChange={setReason} placeholder="Warum wird es gelöscht?" />
-      </label>
+      <Field name="reason" label="Grund" required value={reason} autoFocus maxLength={300}
+        onChange={setReason} placeholder="Warum wird es gelöscht?" />
       {error && <ErrorText msg={error} />}
       <button type="button" className="erp-actbtn erp-actbtn-danger" disabled={busy || !reason.trim()}
         style={{ height: 42, justifyContent: 'center' }} onClick={() => onConfirm(reason.trim())}>

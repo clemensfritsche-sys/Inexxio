@@ -3,13 +3,11 @@
 import { useMemo, useState } from 'react';
 import { Check, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { CapturePoint } from '@/types';
-import { CAPTURE_ICON, NEEDS_TARGET, targetText } from '@/lib/modules';
+import { NEEDS_TARGET, targetText } from '@/lib/modules';
 import { ModelView } from '@/components/erp/model-view';
-import { lookup } from '@/lib/vocab';
 import { PhotoShot } from '@/components/erp/photo-capture';
 import { SignaturePad } from '@/components/erp/signature-pad';
-import { inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
-import { Input } from '@/components/form/field';
+import { FieldFrame, Input } from '@/components/form/field';
 import { Skeleton } from './skeleton';
 
 /**
@@ -122,19 +120,14 @@ function PointInput({ point, unit, value, disabled, onChange, onFocus }: {
   disabled?: boolean;
   onChange: (v: unknown) => void;
 }) {
-  const Icon = lookup(CAPTURE_ICON, point.type);
   // Die Einheit steht am **Sollwert**, nicht als eigene Zeile: sie gehört zur Zahl.
   const soll = point.type === NEEDS_TARGET && point.target != null ? targetText(point) : null;
 
   return (
-    <label className="flex flex-col gap-1" onFocusCapture={onFocus}>
-      <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--fg-2)' }}>
-        {Icon && <Icon size={13} style={{ color: 'var(--fg-3)' }} />}
-        {point.label}
-        {soll && <span className="font-normal" style={{ color: 'var(--fg-3)' }}>{soll}</span>}
-      </span>
-
-      {point.type === 'bool' ? (
+    // Das eine Feld (`FieldFrame`): Beschriftung = der Punkt, rechts daneben der Sollwert.
+    <div onFocusCapture={onFocus} style={{ minWidth: 0 }}>
+    <FieldFrame label={point.label} aside={soll && <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}>{soll}</span>}>
+      {(id) => point.type === 'bool' ? (
         // Nicht angetippt ist **nicht** «nein».
         <span className="flex gap-1.5">
           <ThumbChoice label="Gut" active={value === true} tone="var(--success)" disabled={disabled}
@@ -152,14 +145,13 @@ function PointInput({ point, unit, value, disabled, onChange, onFocus }: {
       ) : (
         <span className="flex items-center gap-1.5">
           <Input
+            id={id}
             name={point.key}
-            className={inputCls}
+            className="kt-input"
             disabled={disabled}
-            {...(point.type === NEEDS_TARGET ? numericInputProps : {})}
+            decimals={point.type === NEEDS_TARGET}
             value={value == null ? '' : String(value)}
-            onChange={(v) => onChange(
-              point.type === NEEDS_TARGET ? numericOnly(v, { decimals: true }) : v,
-            )}
+            onChange={onChange}
           />
           {/* Die Einheit klebt am Feld. */}
           {point.type === NEEDS_TARGET && point.unit && (
@@ -169,7 +161,8 @@ function PointInput({ point, unit, value, disabled, onChange, onFocus }: {
           )}
         </span>
       )}
-    </label>
+    </FieldFrame>
+    </div>
   );
 }
 

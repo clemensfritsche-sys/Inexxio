@@ -9,8 +9,8 @@ import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
-import { inputCls } from '@/components/erp/controls';
-import { Input } from '@/components/form/field';
+import { Label } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat } from '@/components/erp/compose-chat';
@@ -18,7 +18,7 @@ import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import type { Person } from '@/components/erp/communication/shared';
 import {
-  DocumentPaper, MicroLabel, RefEditor,
+  DocumentPaper, RefEditor,
 } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { NOTHING } from '@/lib/when';
@@ -207,17 +207,11 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
               {source !== 'compose' && (
                 <ReadState reading={reading} proposal={proposal} error={readError} />
               )}
-              <label style={{ display: 'flex', flexDirection: 'column' }}>
-                <MicroLabel>Art *</MicroLabel>
-                <Input name="art" className={inputCls} value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
-                  onChange={setArt} />
-              </label>
-              <label style={{ display: 'flex', flexDirection: 'column' }}>
-                <MicroLabel>Name *</MicroLabel>
-                <Input name="name" className={inputCls} value={name} maxLength={200}
-                  placeholder="was es von anderen derselben Art unterscheidet"
-                  onChange={setName} />
-              </label>
+              <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
+                onChange={setArt} />
+              <Field name="name" label="Name" required value={name} maxLength={200}
+                placeholder="was es von anderen derselben Art unterscheidet"
+                onChange={setName} />
               <RefEditor count={refs.length}
                 onAdd={(id, label) => {
                   if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
@@ -243,7 +237,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
               <Confidential value={viewers} onChange={setViewers} />
               {source === 'compose' && (
                 <div>
-                  <MicroLabel>Verfassen</MicroLabel>
+                  <Label>Verfassen</Label>
                   <ComposeChat onPaper={(p) => {
                     setComposed(p.html);
                     setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
@@ -272,7 +266,7 @@ function Confidential({ value, onChange }: { value: Person[] | null; onChange: (
     ? { object_id: me.object_id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') } : null;
   return (
     <div>
-      <MicroLabel>Vertraulich</MicroLabel>
+      <Label>Vertraulich</Label>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         <LockButton value={value} onChange={onChange} me={mine} size={32} />
         {value === null
@@ -293,7 +287,7 @@ interface SignerRef { object_id: number; name: string }
 function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: SignerRef[]) => void }) {
   return (
     <div>
-      <MicroLabel>Unterschreiben</MicroLabel>
+      <Label>Unterschreiben</Label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {signers.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

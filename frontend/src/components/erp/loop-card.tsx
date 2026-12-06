@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Repeat, X } from 'lucide-react';
 import type { LoopView } from '@/types';
-import { Input } from '@/components/form/field';
+import { DayInput, Input } from '@/components/form/field';
 import { Segmented, inputClass } from '@/components/erp/controls';
 import { StatusDot } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/module-ui';
@@ -107,8 +107,8 @@ export function LoopDraftCard({ loop, onChange, lines }: {
       <div style={ROW}>
         <span style={KEY}>Ab</span>
         <div style={{ width: 170 }}>
-          <Input name="loop.first" type="date" value={loop.first} required
-            className={inputClass('normal')} onChange={(v) => set({ first: v })} />
+          <DayInput name="loop.first" value={loop.first} required aria-label="Ab"
+            className={inputClass('normal')} onChange={(first) => set({ first })} />
         </div>
       </div>
       <div style={ROW}>
@@ -117,10 +117,13 @@ export function LoopDraftCard({ loop, onChange, lines }: {
           options={ENDS} />
         {loop.end !== 'never' && (
           <div style={{ width: loop.end === 'until' ? 170 : 96 }}>
-            <Input name={`loop.${loop.end}`} required className={inputClass('normal')}
-              type={loop.end === 'until' ? 'date' : 'number'}
-              value={loop.end === 'until' ? loop.until : loop.count}
-              onChange={(v) => set(loop.end === 'until' ? { until: v } : { count: v })} />
+            {loop.end === 'until' ? (
+              <DayInput name="loop.until" required aria-label="Bis Datum" className={inputClass('normal')}
+                value={loop.until} onChange={(until) => set({ until })} />
+            ) : (
+              <Input name="loop.count" required aria-label="Anzahl" className={inputClass('normal')}
+                decimals={false} value={loop.count} onChange={(count) => set({ count })} />
+            )}
           </div>
         )}
       </div>

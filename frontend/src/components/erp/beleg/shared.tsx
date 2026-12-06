@@ -329,7 +329,7 @@ export function FieldBox({ children, tone }: {
   tone?: 'warning';
 }) {
   return (
-    <div className="flex flex-col" style={{
+    <div className="flex flex-col kt-on-grey" style={{
       gap: 10, padding: '10px 12px', borderRadius: 'var(--r-md)', minWidth: 0,
       background: tone ? 'var(--warning-bg)' : 'var(--bg-2)',
       border: tone ? '1px solid var(--warning)' : '1px solid var(--border-1)',

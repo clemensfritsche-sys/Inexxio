@@ -16,12 +16,12 @@ import { StageAction } from '@/components/erp/module-ui';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { NOTHING, dayShort, parseDay } from '@/lib/when';
+import { NOTHING, dayShort } from '@/lib/when';
 import { todoChanged } from '@/lib/todo';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { useAction } from '@/lib/use-action';
 import type { CompanyTimeView, HolidayOut, TodoItem } from '@/types';
-import { HR, IconButton, QuietButton, ROW_FORM, Sect, TimeField, timeIcon } from './time-ui';
+import { HR, IconButton, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, timeIcon } from './time-ui';
 import { Skeleton } from '../skeleton';
 
 const GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))', gap: '8px 20px' } as const;
@@ -76,7 +76,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
   const year = onYear;
   const picked = prop?.filter((h) => h.on && !h.taken && !h.closed) ?? [];
   const n = picked.length;
-  const iso = add ? parseDay(add.d) : null;
+  const iso = add?.d || null;
   return (
     <Sect title={<>Feiertage{canton ? ` · ${canton[1]}` : ''}<TodoChip items={todo} /></>}
       info={v.vocab.texts.holidays}
@@ -138,7 +138,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
       )}
       {add && (
         <div style={ROW_FORM}>
-          <TimeField id="nh-d" name="day" label="Datum" value={add.d} onChange={(d) => setAdd({ ...add, d })} bad={!iso} placeholder="TT.MM.JJJJ" width={140} day />
+          <TimeDate name="day" label="Datum" required value={add.d} onChange={(d) => setAdd({ ...add, d })} />
           <TimeField id="nh-n" name="name" label="Bezeichnung" value={add.n} onChange={(x) => setAdd({ ...add, n: x })} placeholder="z. B. Ortsfeiertag" width={220} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!iso || !add.n.trim() || busy}
             onClick={() => iso && run(() => api.addHolidays(company, [{ day: iso, name: add.n.trim() }], v.year))}>

@@ -7,8 +7,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { day } from '@/lib/when';
 import { VOUCHER_STAGE } from '@/lib/vocab';
-import { inputCls, Label, Segmented } from '@/components/erp/controls';
-import { Input } from '@/components/form/field';
+import { Label, Segmented } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
 import { StatusDot } from '@/components/erp/fields';
 import { ACT_H, ActionButton, Steady } from '@/components/erp/module-ui';
 import { formBody, formProblem, formWord, startForm } from './forms';
@@ -261,12 +261,9 @@ function InlineForm(p: FooterProps & { form: Form }) {
     );
   } else {
     body = (
-      <div>
-        <Label>Grund (freiwillig)</Label>
-        <Input name="note" className={inputCls} value={form.f.note ?? ''} autoFocus aria-label="Grund"
-          placeholder="z. B. Kulanz, zurückgezogen"
-          onChange={(note) => set({ note })} />
-      </div>
+      <Field name="note" label="Grund (freiwillig)" value={form.f.note ?? ''} autoFocus
+        placeholder="z. B. Kulanz, zurückgezogen"
+        onChange={(note) => set({ note })} />
     );
   }
   return (

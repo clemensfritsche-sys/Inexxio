@@ -1,6 +1,6 @@
 'use client';
 
-import { Input } from '@/components/form/field';
+import { DayInput } from '@/components/form/field';
 import { inputClass } from './controls';
 import { ORDER_DATE_KINDS, type OrderDateKind } from '@/lib/vocab';
 
@@ -35,7 +35,7 @@ export function OrderDateField({ which, value, onChange, readOnly = false }: {
       style={{ opacity: mine ? 1 : 0.6 }}>
       <span className="text-[13px]" style={{ color: 'var(--fg-2)' }}>{ORDER_DATE_KINDS[kind]}</span>
       <div style={{ width: 150 }}>
-        <Input name={`date.${kind}`} type="date" value={mine} readOnly={readOnly}
+        <DayInput name={`date.${kind}`} value={mine} readOnly={readOnly} aria-label={ORDER_DATE_KINDS[kind]}
           className={inputClass(readOnly ? 'read' : 'normal')}
           onChange={(v) => onChange(v ? { kind, on: v } : value?.kind === kind ? null : value)} />
       </div>

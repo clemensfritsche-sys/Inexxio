@@ -165,11 +165,12 @@ function QuantityInput({ value, disabled, decimal, onChange }: {
     <Input
       name="quantity"
       className={inputCls}
-      inputMode={decimal ? 'decimal' : 'numeric'}
+      decimals={decimal ? 3 : false}
+      aria-label="Menge"
       value={text}
       disabled={disabled}
       data-tip={disabled ? 'Zuerst den Artikel wählen – ohne ihn ist die Menge nicht deutbar.' : undefined}
-      onChange={(v) => setText(keep(v))}
+      onChange={setText}
       onBlur={commit}
       onEnter={commit}
     />
