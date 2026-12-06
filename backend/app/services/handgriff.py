@@ -411,9 +411,8 @@ def call(person_id: int, steps: list[Step], *, probe: bool, results: Optional[di
 def _taken(db: Session, hid: int) -> bool:
     """Sperre auf diesen Handgriff (bis zum Ende der Transaktion), dann: ist er noch offen?"""
     locks.xact(db, locks.HANDGRIFF, hid)
-    return bool(db.execute(text(
-        "SELECT EXISTS (SELECT 1 FROM log WHERE event IN ('handgriff.done', 'handgriff.dropped') "
-        "AND (payload ->> 'handgriff')::bigint = :h)"), {"h": hid}).scalar())
+    return bool(db.execute(text(f"SELECT NOT {OPEN_SQL} FROM (SELECT CAST(:h AS bigint) AS id) h"),
+                           {"h": hid}).scalar())
 
 
 def release(db: Session) -> None:
@@ -475,6 +474,13 @@ class Handgriff:
     @property
     def is_open(self) -> bool:
         return self.done is None and not self.dropped
+
+
+#: ►► **Offen und privat als SQL** – dieselben Regeln wie ``Handgriff.is_open`` und
+#: ``Handgriff.private``, für Abfragen über die Log-Zeile ``h`` eines Handgriffs. ◄◄
+OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
+                     AND (x.payload ->> 'handgriff')::bigint = h.id)"""
+PRIVATE_SQL = "(h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)"
 
 
 _LOAD = text("""
@@ -767,12 +773,11 @@ def _mail_sources(db: Session, ids: list[int]) -> dict[int, str]:
     return out
 
 
-_OPEN_AT = text("""
+_OPEN_AT = text(f"""
 SELECT h.id FROM log h
  WHERE h.event = 'handgriff' AND h.object_id = :o
-   AND ((h.payload ->> 'talk' IS NULL AND h.payload ->> 'mcp' IS NULL) OR h.actor_id = :me)
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+   AND (NOT {PRIVATE_SQL} OR h.actor_id = :me)
+   AND {OPEN_SQL}
  ORDER BY h.id""")
 
 
@@ -783,11 +788,10 @@ def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
     return view(db, load(db, ids))
 
 
-_OPEN_MAIL_COUNTS = text("""
+_OPEN_MAIL_COUNTS = text(f"""
 SELECT h.object_id, count(*) AS n FROM log h
  WHERE h.event = 'handgriff' AND h.payload ->> 'mail' IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+   AND {OPEN_SQL}
  GROUP BY h.object_id""")
 
 
@@ -796,12 +800,11 @@ def open_mail_counts(db: Session) -> dict[int, int]:
     return {r.object_id: int(r.n) for r in db.execute(_OPEN_MAIL_COUNTS)}
 
 
-_OPEN_PRIVATE = text("""
+_OPEN_PRIVATE = text(f"""
 SELECT h.object_id, h.actor_id, min(h.at) AS since FROM log h
  WHERE h.event = 'handgriff' AND h.actor_id IS NOT NULL
-   AND (h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+   AND {PRIVATE_SQL}
+   AND {OPEN_SQL}
  GROUP BY h.object_id, h.actor_id""")
 
 

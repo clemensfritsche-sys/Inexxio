@@ -134,14 +134,12 @@ def _failure(db: Session, talk_id: int) -> Optional[str]:
 
 #: «Offen» – EINE Abfrage: ein offener Handgriff im Gespräch, oder die letzte Nachricht ist von
 #: der Person (die KI hat noch nicht geantwortet).
-_OPEN = text("""
+_OPEN = text(f"""
 SELECT t.id FROM log t
  WHERE t.event = 'talk' AND t.payload ->> 'talk' IS NULL AND t.actor_id = :me
    AND (EXISTS (SELECT 1 FROM log h WHERE h.event = 'handgriff'
                   AND (h.payload ->> 'talk')::bigint = t.id
-                  AND NOT EXISTS (SELECT 1 FROM log x
-                                   WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                                     AND (x.payload ->> 'handgriff')::bigint = h.id))
+                  AND {handgriff.OPEN_SQL})
         OR (SELECT m.payload ->> 'by' FROM log m
              WHERE m.event = 'talk' AND (m.id = t.id OR (m.payload ->> 'talk')::bigint = t.id)
              ORDER BY m.id DESC LIMIT 1) = 'person')
@@ -164,11 +162,10 @@ def open_ids(db: Session, viewer: UserProfile, limit: int = 50) -> list[int]:
 # dieselbe Zahl am «+». Seine Nummer ist die der Verbindung (eine Log-Zeile, nie die eines
 # Gesprächs). ◄◄◄
 
-_CLAUDE_OPEN = text("""
+_CLAUDE_OPEN = text(f"""
 SELECT DISTINCT (h.payload ->> 'mcp')::bigint AS g FROM log h
  WHERE h.event = 'handgriff' AND h.actor_id = :me AND h.payload ->> 'mcp' IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)""")
+   AND {handgriff.OPEN_SQL}""")
 
 #: Die jüngsten Vorschläge einer Verbindung – mehr braucht der Blick zurück nicht.
 _CLAUDE_HANDGRIFFE = text("""
