@@ -14573,8 +14573,11 @@
                     "items": {
                       "properties": {
                         "article": {
-                          "description": "Der Artikel (Objektnummer)",
-                          "type": "integer"
+                          "description": "Der Artikel (Objektnummer) – oder «self» = der Artikel, dessen Prozess das ist",
+                          "type": [
+                            "integer",
+                            "string"
+                          ]
                         },
                         "price": {
                           "description": "Einzelpreis netto, Hauswährung",

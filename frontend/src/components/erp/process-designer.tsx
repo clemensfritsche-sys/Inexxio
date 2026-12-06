@@ -1,24 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
-  Box, Columns2, Grid2x2, Layers, Lock, Percent, Plus, Trash2,
+  Box, Columns2, Grid2x2, Layers, Lock, Percent, Trash2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { ArticleOption, ModuleCatalog, VoucherParty } from '@/types';
+import type { ModuleCatalog, VoucherParty } from '@/types';
 import {
   CAPTURE_ICON, VOUCHER_DIRECTION, VOUCHER_ORDER_REF, VOUCHER_ORDER_REF_HINT, VOUCHER_ORDER_REF_TIP,
   VOUCHER_TASK_HINT, voucherDirection,
   VOUCHER_PRESETS, VOUCHER_PRESET_OPEN, VOUCHER_PRESETS_HINT,
   DISPOSAL_MODES, moduleIcon, NEEDS_TARGET,
   SAMPLE_PRESETS, blankModule, moduleTone,
-  type ModuleDraft, type PointDraft, type PricePreset, type SampleDraft,
+  type ModuleDraft, type PointDraft, type SampleDraft,
   type SampleMode,
 } from '@/lib/modules';
 import {
   COMPETENCES, DRAFT_OBJECT_ID, INCOTERMS, MODULE_COMPETENCE_CHOOSABLE, MODULE_COMPETENCES, VOUCHER_OWNERSHIP, VOUCHER_PARTY, VOUCHER_TASK, lookup,
   type DisposalMode, type ModuleKey, type VoucherPresetKey,
+  PRICE_THIS_ARTICLE,
 } from '@/lib/vocab';
 
 /** Symbol je Kurzweg. Die Wörter stehen daneben – ein Anteil hat kein Bild. */
@@ -53,8 +54,11 @@ import { qk } from '@/lib/queries';
  * keine Palette, kein Mülleimer, kein Ziehen.
  */
 export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head, loop, loopOn = true, dates,
-  parents, onToggleReturn }: {
+  parents, onToggleReturn, selling }: {
   modules: ModuleDraft[];
+  /** **Was am Zahlungsmodul ankommt** – die Zeilen der Preisliste (T3 Nr. 29): im Auftrag die
+   *  Artikel seiner Zeilen, in der Vorlage eines Artikels er selbst (`PRICE_THIS_ARTICLE`). */
+  selling?: Selling[];
   onChange: (m: ModuleDraft[]) => void;
   frozen?: boolean;
   /** Eingefrorener Stand (freigegebener Artikel/Auftrag) – dann wird nur gezeigt. */
@@ -118,6 +122,7 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
   }
 
   return (
+    <SellingContext.Provider value={selling ?? null}>
     <ProcessColumns
       loopLine={loopOn}
       mid={{
@@ -175,6 +180,7 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
       parents={parents}
       onToggleReturn={onToggleReturn}
     />
+    </SellingContext.Provider>
   );
 }
 
@@ -422,57 +428,60 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
   );
 }
 
+/** Ein Artikel, der am Zahlungsmodul ankommt – seine Nummer oder «dieser Artikel». */
+export type Selling = number | typeof PRICE_THIS_ARTICLE;
+const SellingContext = createContext<Selling[] | null>(null);
+
 /**
  * **Vorgegebene Preise** – je Artikel ein Einzelpreis, netto, in der Hauswährung
  * (`Beleg.PRICES`). Nur bei einer Einnahme: bei einer Ausgabe nennt die Partei den Preis.
- * Was hier steht, steht im Beleg fest; ein Artikel ohne Vorgabe wird in der Offerte bepreist.
- * Den **Steuersatz** gibt es hier nicht – ihn entscheidet die Anschrift.
+ * **Die Zeilen sind die Artikel, die ankommen** (T3 Nr. 29) – nichts hinzufügen, nichts
+ * entfernen, nur der Preis; leer heisst «wird in der Offerte gesetzt». Den **Steuersatz** gibt es
+ * hier nicht – ihn entscheidet die Anschrift.
  */
 function PricePresets({ module: m, onChange }: {
   module: ModuleDraft; onChange: (next: Partial<ModuleDraft>) => void;
 }) {
-  const rows = m.prices;
-  const set = (i: number, next: Partial<PricePreset>) =>
-    onChange({ prices: rows.map((r, j) => (j === i ? { ...r, ...next } : r)) });
-  const find = useCallback(
-    (q: string) => api.getArticleOptions({ search: q, limit: 20 }), []);
+  const given = useContext(SellingContext);
+  // Ohne Angabe (eingefrorener Stand): was vorgegeben ist.
+  const selling: Selling[] = given ?? m.prices.map((p) => p.article);
+  const priceOf = (a: Selling) => m.prices.find((p) => p.article === a)?.price ?? '';
+  const set = (a: Selling, price: string) => onChange({
+    prices: selling.map((x) => ({ article: x, name: '', price: x === a ? price : priceOf(x) }))
+      .filter((p) => p.price.trim() !== ''),
+  });
+  if (selling.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
         Preise
-        <InfoHint text="Ein Einzelpreis je Artikel, netto – steht im Beleg fest. Ohne Vorgabe wird der Preis in der Offerte gesetzt. Den Steuersatz bestimmt die Anschrift." />
+        <InfoHint text="Ein Einzelpreis je Artikel, der hier ankommt, netto – steht im Beleg fest. Leer: der Preis wird in der Offerte gesetzt. Den Steuersatz bestimmt die Anschrift." />
       </span>
-      {rows.map((r, i) => (
-        <div key={i} className="flex items-center gap-2" style={{ minWidth: 0 }}>
-          <div className="flex-1" style={{ minWidth: 0 }}>
-            <ObjectSelect<ArticleOption>
-              value={r.article}
-              selected={r.article !== null
-                ? { object_id: r.article, name: r.name } as ArticleOption : null}
-              find={find}
-              kind="article"
-              scanLabel="Artikel"
-              onChange={(nr, opt) => set(i, { article: nr, name: opt?.name ?? '' })}
-            />
+      {selling.map((a) => (
+        <div key={String(a)} className="flex items-center gap-2" style={{ minWidth: 0 }}>
+          <div className="flex-1 flex items-center gap-2" style={{ minWidth: 0 }}>
+            {a === PRICE_THIS_ARTICLE
+              ? <span className="text-[13px]" style={{ color: 'var(--fg-2)' }}>Dieser Artikel</span>
+              : <><ObjId value={a} /><ArticleName nr={a} /></>}
           </div>
-          <div className="flex items-center gap-1.5" style={{ flex: 'none' }}>
-            <Input name={`prices.${i}`} className={inputCls} value={r.price} {...numericInputProps}
-              aria-label="Einzelpreis, netto" placeholder="Preis"
-              style={{ width: 110, textAlign: 'right' }}
-              onChange={(v) => set(i, { price: numericOnly(v, { decimals: 2 }) })} />
-          </div>
-          <RowDelete label="Preis entfernen"
-            onClick={() => onChange({ prices: rows.filter((_, j) => j !== i) })} />
+          <Input name={`prices.${a}`} className={inputCls} value={priceOf(a)} {...numericInputProps}
+            aria-label="Einzelpreis, netto" placeholder="in der Offerte"
+            style={{ width: 130, textAlign: 'right', flex: 'none' }}
+            onChange={(v) => set(a, numericOnly(v, { decimals: 2 }))} />
         </div>
       ))}
-      <button type="button"
-        onClick={() => onChange({ prices: [...rows, { article: null, name: '', price: '' }] })}
-        className="self-start inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full"
-        style={{ border: '1px dashed var(--border-2)', color: 'var(--fg-3)' }}>
-        <Plus size={12} /> Preis vorgeben
-      </button>
     </div>
   );
+}
+
+function ArticleName({ nr }: { nr: number }) {
+  const name = useQuery({
+    queryKey: qk.article(nr),
+    queryFn: ({ signal }) => api.getArticle(nr, { signal }),
+    staleTime: Infinity,
+    meta: { what: 'Artikel' },
+  }).data?.name ?? '';
+  return <span className="text-[12.5px] truncate" style={{ color: 'var(--fg-3)', minWidth: 0 }}>{name}</span>;
 }
 
 /**

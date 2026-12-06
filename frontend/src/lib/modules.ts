@@ -18,6 +18,7 @@ import {
   DISPOSAL_ACTIONS, VOUCHER_DIRECTIONS, VOUCHER_PRESET_LABELS, lookup,
   type CaptureKey, type Competence, type DisposalMode, type ModuleKey, type ModuleTone, type VoucherDirectionKey,
   type VoucherPresetKey, type PointModel,
+  PRICE_THIS_ARTICLE,
 } from '@/lib/vocab';
 
 /** Erfassungspunkt-Typen (`domain/capture_types/`). */
@@ -273,7 +274,7 @@ export interface ModuleDraft {
 export interface RefDraft { object_id: number; name: string }
 
 /** Ein vorgegebener Preis im Editor: Artikel (Nummer, Name zur Anzeige) und Einzelpreis. */
-export interface PricePreset { article: number | null; name: string; price: string }
+export interface PricePreset { article: number | typeof PRICE_THIS_ARTICLE; name: string; price: string }
 
 /** **Die Ausprägungen des Aussonderns** – Schlüssel und Verb aus dem Backend (`Aussondern.ACTIONS`,
  *  generiert), den Zielzustand sagt der Server; hier steht nur der Hover. */
@@ -300,10 +301,12 @@ const MONEY_FORM = {
     })).filter((r) => Number.isFinite(r.party)),
     instruction: String(c.instruction ?? ''),
     presets: presetsDraft(c),
-    prices: asRows(c.prices).map((r) => ({
-      article: Number.isFinite(Number(r.article)) ? Number(r.article) : null,
-      name: '', price: String(r.price ?? ''),
-    })),
+    prices: asRows(c.prices).flatMap((r): PricePreset[] => {
+      const price = String(r.price ?? '');
+      if (r.article === PRICE_THIS_ARTICLE) return [{ article: PRICE_THIS_ARTICLE, name: '', price }];
+      const nr = Number(r.article);
+      return Number.isFinite(nr) ? [{ article: nr, name: '', price }] : [];
+    }),
   }),
   config: (m: ModuleDraft) => ({
     direction: m.direction,
@@ -311,7 +314,7 @@ const MONEY_FORM = {
     instruction: m.instruction.trim(),
     // Ein Preis ohne Artikel oder Betrag ist noch keine Vorgabe – er geht nicht hinaus.
     prices: voucherDirection(m.direction).weQuote
-      ? m.prices.filter((p) => p.article !== null && p.price.trim() !== '')
+      ? m.prices.filter((p) => p.price.trim() !== '')
         .map((p) => ({ article: p.article, price: p.price.trim() }))
       : [],
     // Leer geht als `null` hinaus; eine Zahl unverändert – ob sie gilt, sagt der Server.

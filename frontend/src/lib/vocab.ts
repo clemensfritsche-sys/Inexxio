@@ -87,6 +87,9 @@ export const CONTENT_DECIMALS = 3;
 /** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */
 export const VOUCHER_TASK = "Leistungsbeschreibung";
 
+/** «Dieser Artikel» als vorgegebener Preis in der Vorlage (`Beleg.THIS`). */
+export const PRICE_THIS_ARTICLE = "self";
+
 /** Stufen und Ausgänge eines Geldvorgangs (`voucher.STAGES`, `DONE`, `CANCELLED`) – Schlüssel, keine Wörter. */
 export const VOUCHER_STAGE = {
   "offer": "offer",

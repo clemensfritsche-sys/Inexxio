@@ -571,6 +571,9 @@ class Beleg(Module):
     #: Nur bei einer Einnahme; ohne Preis setzt ihn der Mensch in der Offerte. Den
     #: Steuersatz entscheidet die Anschrift (``voucher_head.fit_to_address``).
     PRICES = "prices"
+    #: ►►► **«Dieser Artikel»** – in der Vorlage eines Artikels hat er vor der Freigabe noch keine
+    #: Nummer. Die Kopie in einen Auftrag setzt sie ein (``article_process.mirror``). ◄◄◄
+    THIS = "self"
     #: Mehr ist keine Vorgabe mehr, sondern eine Preisliste.
     MAX_PRICES = 50
 
@@ -579,7 +582,8 @@ class Beleg(Module):
         """**Die vorgegebenen Preise** – Objektnummer des Artikels → Einzelpreis (netto).
 
         Gelesen tolerant (geschrieben wurde streng, ``_clean_prices``): eine Zeile, die sich
-        nicht lesen lässt, gibt keinen Preis vor – sie macht ihn nicht zu null.
+        nicht lesen lässt, gibt keinen Preis vor – sie macht ihn nicht zu null. «Dieser Artikel»
+        (``THIS``) gilt erst in der Kopie, wo er seine Nummer hat.
         """
         out: dict[int, Decimal] = {}
         for row in (config or {}).get(cls.PRICES) or []:
@@ -606,17 +610,19 @@ class Beleg(Module):
         seen: set[int] = set()
         for entry in value:
             raw = entry if isinstance(entry, dict) else {}
-            number = self._object_id(raw.get("article"))
+            number = self.THIS if raw.get("article") == self.THIS else self._object_id(raw.get("article"))
             if number is None:
                 raise Invalid("Zu einem vorgegebenen Preis gehört ein Artikel.")
             if number in seen:
-                raise Invalid(f"Artikel {number} hat schon einen vorgegebenen Preis.")
+                raise Invalid("Dieser Artikel hat schon einen vorgegebenen Preis." if number == self.THIS
+                              else f"Artikel {number} hat schon einen vorgegebenen Preis.")
             try:
                 price = vo.amount(raw.get("price"), cur.DEFAULT)
             except ValueError as e:
                 raise Invalid(str(e))
             if price is None:
-                raise Invalid(f"Zu Artikel {number} fehlt der Preis.")
+                raise Invalid("Zu diesem Artikel fehlt der Preis." if number == self.THIS
+                              else f"Zu Artikel {number} fehlt der Preis.")
             seen.add(number)
             rows.append({"article": number, "price": str(price)})
         return rows
@@ -693,7 +699,9 @@ class Beleg(Module):
                           f"Vorgegebene Einzelpreise je Artikel, netto – nur bei {vo.IN}",
                           "items": {"type": "object", "required": ["article", "price"],
                                     "properties": {
-                                        "article": _object_id("Der Artikel"),
+                                        "article": {"type": ["integer", "string"], "description":
+                                                    f"Der Artikel (Objektnummer) – oder «{self.THIS}» = "
+                                                    "der Artikel, dessen Prozess das ist"},
                                         "price": {"type": ["string", "number"],
                                                   "description": "Einzelpreis netto, Hauswährung"}}}},
         }, required=[self.DIRECTION], examples=[

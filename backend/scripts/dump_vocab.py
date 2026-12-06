@@ -121,6 +121,8 @@ def build() -> str:
     lines.append(f"export const CONTENT_DECIMALS = {content.DECIMALS};\n")
     lines.append("/** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */")
     lines.append(f"export const VOUCHER_TASK = {_ts(voucher.TASK)};\n")
+    lines.append("/** «Dieser Artikel» als vorgegebener Preis in der Vorlage (`Beleg.THIS`). */")
+    lines.append(f"export const PRICE_THIS_ARTICLE = {_ts(modules.Beleg.THIS)};\n")
     stages = [*voucher.STAGES, voucher.DONE, voucher.CANCELLED]
     lines += _map("VOUCHER_STAGE", "Stufen und Ausgänge eines Geldvorgangs (`voucher.STAGES`, "
                   "`DONE`, `CANCELLED`) – Schlüssel, keine Wörter.", {s: s for s in stages},

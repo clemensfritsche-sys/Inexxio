@@ -43,6 +43,7 @@ import { articleFromProposal } from '@/lib/proposal-draft';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
 import { OnshapeField, type FromOnshape } from '@/components/erp/onshape-field';
 import { notify } from '@/lib/notice';
+import { PRICE_THIS_ARTICLE } from '@/lib/vocab';
 
 // Artikel-Lebenszyklus: der Artikel entsteht erst mit seiner Freigabe (vollständige
 // Spezifikation UND mindestens ein Modul) und ist danach eingefroren. Ausser Betrieb geht er,
@@ -859,6 +860,7 @@ function ArticleProcess({ articleObjectId, draft, setDraft }: {
         modules={frozen ? frozenModules : draft}
         // Eingefroren nimmt niemand eine Änderung entgegen; `fieldset[disabled]` meldet nichts.
         onChange={frozen ? NO_CHANGE : setDraft}
+        selling={frozen ? undefined : [PRICE_THIS_ARTICLE]}
         frozen={frozen}
         readOnlySteps={steps}
       />

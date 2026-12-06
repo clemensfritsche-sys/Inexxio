@@ -752,6 +752,20 @@ def test_price_presets_are_checked_strictly():
             beleg.clean_config(bad)
 
 
+def test_the_template_names_this_article_and_the_order_gets_its_number(db):
+    """Befund T3 29: im Prozess eines Artikels heisst die Zeile «dieser Artikel» – vor der
+    Freigabe hat er keine Nummer; der Auftrag bekommt sie mit der Kopie der Vorlage."""
+    from app.domain import modules
+    beleg = {"module_type": "beleg", "config": {"direction": "in", "prices": [
+        {"article": modules.Beleg.THIS, "price": "120"}]}}
+    art = scene.article(db, steps=[beleg])
+    order, steps = scene.release(db, art, quantity=1)
+    pay = [s for s in steps if s.module_type == "beleg"][0]
+    assert modules.Beleg.prices_of(pay.config) == {art.object_id: Decimal("120.00")}
+    # Fehlerform: ohne Kopie stünde «self» im Auftrag – kein Preis, still
+    assert modules.Beleg.prices_of(beleg["config"]) == {}
+
+
 def test_manual_confirm_of_a_payment_module_is_refused(db):
     from app.domain.errors import Rejected
     from app.services import process as proc

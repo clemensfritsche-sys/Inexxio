@@ -98,7 +98,18 @@ def mirror(db: Session, article: Article) -> list[dict[str, Any]]:
         {
             "module_type": s.module_type,
             # Die Konfiguration muss mit (z. B. die Erfassungspunkte).
-            "config": dict(s.config) if s.config else None,
+            "config": _this(dict(s.config), article.object_id) if s.config else None,
         }
         for s in steps_of(db, article)
     ]
+
+
+def _this(config: dict[str, Any], number: int) -> dict[str, Any]:
+    """**«Dieser Artikel» bekommt seine Nummer** – ein vorgegebener Preis der Vorlage
+    (``Beleg.THIS``) gilt in der Kopie für den Artikel, den sie erzeugt."""
+    this = modules.Beleg.THIS
+    rows = config.get(modules.Beleg.PRICES)
+    if isinstance(rows, list) and any(isinstance(r, dict) and r.get("article") == this for r in rows):
+        config[modules.Beleg.PRICES] = [{**r, "article": number} if isinstance(r, dict)
+                                        and r.get("article") == this else r for r in rows]
+    return config

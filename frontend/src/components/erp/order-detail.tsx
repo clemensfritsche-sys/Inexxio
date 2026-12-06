@@ -357,6 +357,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
         <ProcessDesigner
           modules={steps}
           onChange={setSteps}
+          selling={[...new Set(lines.flatMap((l) => (l.articleObjectId !== null ? [l.articleObjectId] : [])))]}
           parents={parents}
           onToggleReturn={toggleReturn}
           head={head}
