@@ -218,7 +218,7 @@ Skill `inexxio-design-system`.
   (Wächter `scripts/queries.test.mjs`, für das ganze Frontend).
 - **Feed** (`app/(erp)/erp/page.tsx` → `lib/use-feed-lists.ts`): **alle Listen seitenweise** (`useInfiniteQuery`, `lib/feed.FEED_PAGE` = 100, `nextOffset`;
   «Mehr laden» = `fields.MoreButton`), der Suchparameter heisst überall `search`; dazu `['me']` und
-  die Aufgaben `todo`. Firmen, Dokumente und Aufgaben (`GET /erp/tasks`, Schlüssel `todo`; `mine` = meine Aufgabe, `offered` = die ich nehmen kann – zuoberst im Feed, `feed-panel.TaskList` mit «Nehmen») fragen erst, wenn die Rolle feststeht. Die Suche ist
+  die Aufgaben `todo`. Firmen, Dokumente und Aufgaben (`GET /erp/tasks`, Schlüssel `todo`; `mine` = meine Aufgabe, `offered` = die ich nehmen kann – zuoberst im Feed EINE davon – meine, sonst die früheste –, als die eigene Zeile ihres Datensatzes, nicht als Kopie) fragen erst, wenn die Rolle feststeht. Die Suche ist
   entprellt (300 ms) und Teil des Schlüssels.
 - **Detailansichten**: Schlüssel aus `lib/queries.qk` (`[<Bereich>, …]`, Bereiche in
   `feed.DETAILS`): Auftrag, Instanz, Dokument, Artikel (Umfeld), Erzeugungsprozess, Bestand

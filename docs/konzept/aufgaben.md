@@ -177,7 +177,7 @@ wieder, nachdem er eine andere hatte (keine Uhr). **Dringendes unterbricht nicht
 
 | Stelle | Neu |
 |---|---|
-| Feed ohne Filter | zuoberst «Meine Aufgabe», darunter «Zu tun»: jede Aufgabe, die ich nehmen kann, früheste zuerst, mit «Nehmen» (seit 06.12.2026). Darunter der Feed wie heute, nach Nummer. |
+| Feed ohne Filter | zuoberst EINE Aufgabe – meine, sonst die früheste, die ich nehmen kann, mit «Nehmen» –, als die eigene Zeile ihres Datensatzes, die darunter nicht noch einmal steht (06.12.2026). Darunter der Feed wie heute, nach Nummer. |
 | Feed mit Filter | unverändert |
 | Symbol eines Datensatzes | rotes Zeichen, wenn meine Aufgabe hier ist. **Admin:** rotes Zeichen an jedem Datensatz mit Aufgaben. **Alle:** «!» an einer Aufgabe, die niemand Anwesendes kann. |
 | Im Datensatz | rotes Zeichen an der Stelle (Schritt, Nachricht, Abschnitt). Hover: «Zu tun» bzw. «Niemand im Personal kann das»; beim Admin dazu, wer sie genommen hat. (Seit 06.12.2026: kein «Abgeben»; genommen wird in der Liste des Feeds.) |

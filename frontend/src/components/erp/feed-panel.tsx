@@ -7,7 +7,7 @@ import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
 import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
 import { useUnfinished } from '@/lib/assistant';
 import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
-import { MICRO_LABEL, StatusBadge } from '@/components/erp/fields';
+import { StatusBadge } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/module-ui';
 import { userInitials } from '@/components/erp/user-detail';
 import { api } from '@/lib/api';
@@ -27,14 +27,16 @@ const CHUNK = 50;
 
 // ─── Feed item ───────────────────────────────────────────────────────────────
 
-function FeedItem({ row, sel, onClick, todo }: {
+function FeedItem({ row, sel, onClick, todo, after }: {
   row: Row; sel: boolean; onClick: () => void;
   /** Was zu tun ist – das rote Zeichen am Symbol (`lib/todo`). */
   todo?: Todo | null;
+  /** Rechts neben der Zeile (die Aufgabe zuoberst: «Nehmen»). */
+  after?: React.ReactNode;
 }) {
   const title = rowTitle(row);
   const badge = rowStatus(row);
-  return (
+  const item = (
     <button
       type="button"
       onClick={onClick}
@@ -71,25 +73,25 @@ function FeedItem({ row, sel, onClick, todo }: {
       </div>
     </button>
   );
+  if (!after) return item;
+  return (
+    <div className="flex items-center pr-5" style={sel ? { background: TYPE_META[row.type].bg } : undefined}>
+      <div className="min-w-0 flex-1">{item}</div>
+      {after}
+    </div>
+  );
 }
 
 // ─── Aufgaben ─────────────────────────────────────────────────────────────────
 
-/** Wie viele angebotene Aufgaben ohne Klick stehen – der Rest hinter «Alle zeigen». */
-const TASKS_SHOWN = 3;
-
 const isRecordType = (t: string | null | undefined): t is ErpRecordType => !!t && t in TYPE_META;
 
-/** ►► **Eine Aufgabe in der Liste** – der Datensatz, an dem sie steht (Symbol, Name), ihr Datum,
- *  und, wenn ich sie nehmen kann, «Nehmen». Kein Satz: was zu tun ist, zeigt die Stelle. ◄◄ */
+/** ►► **Die eine Aufgabe zuoberst, wenn ihr Datensatz (noch) nicht in der Liste steht** – Symbol,
+ *  Name, Datum und «Nehmen». Steht er darin, rückt seine eigene Zeile nach oben (keine Kopie). ◄◄ */
 function TaskItem({ task, sel, onOpen }: {
   task: TodoItem; sel: boolean; onOpen: (type: ErpRecordType, objectId: number) => void;
 }) {
-  const { busy, run } = useAction();
   const type = isRecordType(task.type) ? task.type : null;
-  const take = async () => {
-    if (await run(() => api.takeTask(task.key), tell('Aufgabe', 'Nicht genommen'))) todoChanged();
-  };
   return (
     <div className={cn('flex items-center gap-3 px-5 py-2.5', !sel && 'hover:bg-bg-2')}
       style={sel && type ? { background: TYPE_META[type].bg } : undefined}>
@@ -108,45 +110,18 @@ function TaskItem({ task, sel, onOpen }: {
           </div>
         </div>
       </button>
-      {task.offered && (
-        <ActionButton icon={Hand} label="Nehmen" square height={30} disabled={busy} onClick={take} />
-      )}
+      {task.offered && <TakeButton task={task} />}
     </div>
   );
 }
 
-/** ►►► **Die Aufgaben zuoberst im Feed** (Inhaber 06.12.2026): meine, dann jede, die ich nehmen
- *  kann – das früheste Datum zuerst (die Reihenfolge des Servers). Wer nimmt, hat sie; eine neue
- *  ersetzt meine bisherige. ◄◄◄ */
-function TaskList({ mine, offered, selected, onOpen }: {
-  mine: TodoItem | null; offered: TodoItem[]; selected: number | null;
-  onOpen: (type: ErpRecordType, objectId: number) => void;
-}) {
-  const [all, setAll] = useState(false);
-  if (!mine && !offered.length) return null;
-  const shown = all ? offered : offered.slice(0, TASKS_SHOWN);
-  return (
-    <div className="border-b border-border-1 pb-1">
-      {mine && (
-        <>
-          <div className="px-5 pt-3" style={MICRO_LABEL}>Meine Aufgabe</div>
-          <TaskItem task={mine} sel={selected === mine.object_id} onOpen={onOpen} />
-        </>
-      )}
-      {offered.length > 0 && (
-        <div className="px-5 pt-3 flex items-center gap-2" style={MICRO_LABEL}>
-          <span>Zu tun</span><span className="tabular-nums">{offered.length}</span>
-        </div>
-      )}
-      {shown.map((t) => <TaskItem key={t.key} task={t} sel={selected === t.object_id} onOpen={onOpen} />)}
-      {offered.length > TASKS_SHOWN && (
-        <button type="button" onClick={() => setAll((v) => !v)}
-          className="w-full px-5 py-2 text-left text-xs font-semibold text-accent hover:bg-bg-2">
-          {all ? 'Weniger zeigen' : `Alle ${offered.length} zeigen`}
-        </button>
-      )}
-    </div>
-  );
+/** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). */
+function TakeButton({ task }: { task: TodoItem }) {
+  const { busy, run } = useAction();
+  const take = async () => {
+    if (await run(() => api.takeTask(task.key), tell('Aufgabe', 'Nicht genommen'))) todoChanged();
+  };
+  return <ActionButton icon={Hand} label="Nehmen" square height={30} disabled={busy} onClick={take} />;
 }
 
 /** Suche + Scan – die eine Eingabe über der Liste: eine graue Fläche wie die Felder im Konto,
@@ -286,8 +261,12 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
   onCapture: () => void;
 }) {
   const [visible, setVisible] = useState(CHUNK);
-  // **Die Aufgaben zuoberst** – nur ohne Filter und Suche; darunter der Feed wie immer.
-  const tasks = !typeFilter && !search;
+  // ►► **EINE Aufgabe zuoberst** (Inhaber 06.12.2026) – meine, sonst die früheste, die ich nehmen
+  //    kann; nur ohne Filter und Suche. Ihr Datensatz rückt mit SEINER Zeile nach oben und steht
+  //    darunter nicht noch einmal – ein Datensatz, eine Zeile. ◄◄
+  const top = !typeFilter && !search ? mine ?? offered[0] ?? null : null;
+  const topRow = top ? rows.find((r) => r.objectId === top.object_id) ?? null : null;
+  const list = topRow ? rows.filter((r) => r.key !== topRow.key) : rows;
   // Wechselt die Suche oder der Filter, beginnt die Liste wieder oben.
   useEffect(() => { setVisible(CHUNK); }, [typeFilter, search]);
   const next = useRef(() => {});
@@ -328,12 +307,19 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
         {/* Am Handy steht die Haltung oben in der Liste und scrollt mit weg (am Computer füllt
             sie den leeren Detailbereich) – nur ohne Suche und Filter. */}
         {!search && !typeFilter && <div className="md:hidden"><Haltung compact /></div>}
-        {tasks && <TaskList mine={mine} offered={offered} selected={selected} onOpen={onOpen} />}
-        {rows.slice(0, visible).map((r) => (
+        {top && (
+          <div className="border-b border-border-1">
+            {topRow ? (
+              <FeedItem row={topRow} sel={isSelected(topRow)} onClick={() => onSelect(topRow)}
+                todo={todos.get(top.object_id)} after={top.offered ? <TakeButton task={top} /> : undefined} />
+            ) : <TaskItem task={top} sel={selected === top.object_id} onOpen={onOpen} />}
+          </div>
+        )}
+        {list.slice(0, visible).map((r) => (
           <FeedItem key={r.key} row={r} sel={isSelected(r)} onClick={() => onSelect(r)}
             todo={r.objectId != null ? todos.get(r.objectId) : null} />
         ))}
-        {(visible < rows.length || more) && (
+        {(visible < list.length || more) && (
           <div ref={sentinel} className="flex items-center justify-center gap-2 p-3.5 text-fg-4 text-xs">
             <Loader2 size={15} className="animate-spin" />
             <span>Weitere werden geladen…</span>

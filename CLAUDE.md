@@ -714,9 +714,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   kommt), eine erledigte gibt sich selbst frei (`tasks._holders`, beim Lesen). Sicher bei
   Gleichzeitigkeit: unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
   ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
-- **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche,
-  `feed-panel.TaskList`) «Meine Aufgabe», darunter «Zu tun» – die Aufgaben, die ich nehmen kann
-  (Symbol und Name des Datensatzes, Datum, «Nehmen»; drei, der Rest hinter «Alle zeigen»); das
+- **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
+  Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
+  mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
+  Inhaber 06.12.2026); das
   **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`, am Schritt `useTodoAt`) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
