@@ -30,7 +30,7 @@ import { ProcessColumns } from '@/components/erp/process-columns';
 import { ObjId } from '@/components/erp/obj-id';
 import { END_BEFORE } from '@/lib/process-status';
 import type { RelatedOrder } from '@/types';
-import { IconSwitch, Label, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
+import { IconSwitch, Label, RequiredMark, inputClass, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
 import { InfoHint } from '@/components/erp/hints';
 import { Input, Select } from '@/components/form/field';
 import { MICRO_LABEL } from '@/components/erp/fields';
@@ -52,7 +52,7 @@ import { qk } from '@/lib/queries';
  * heisst löschen und neu anlegen. Nach der Freigabe ist die Struktur eingefroren (`frozen`):
  * keine Palette, kein Mülleimer, kein Ziehen.
  */
-export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head, loop, dates,
+export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head, loop, loopOn = true, dates,
   parents, onToggleReturn }: {
   modules: ModuleDraft[];
   onChange: (m: ModuleDraft[]) => void;
@@ -63,6 +63,8 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
   head?: React.ReactNode;
   /** Die Karte «Wiederholen» unter dem Ende – nur im Auftragsentwurf. */
   loop?: React.ReactNode;
+  /** Ist die Wiederholung eingeschaltet? Sonst steht nur ihr Knopf da, ohne Linie. */
+  loopOn?: boolean;
   /** Das Datum neben Start und Ende – nur im Auftragsentwurf. */
   dates?: { start?: React.ReactNode; end?: React.ReactNode };
   /** Die Quell-Aufträge des Entwurfs (Auftrag §2), vom Server vorausberechnet. */
@@ -92,9 +94,6 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
         id: m.id,
         moduleType: m.moduleType,
         label: type?.label ?? m.moduleType,
-        // Derselbe Name wie nach der Freigabe (`modules.name_of`): erster Punkt der Anleitung,
-        // sonst der erste Erfassungspunkt.
-        name: m.guide[0]?.trim() || m.points[0]?.label?.trim() || null,
         tone: type?.tone ?? null,
         terminal: !!type?.terminal,
       };
@@ -120,6 +119,7 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
 
   return (
     <ProcessColumns
+      loopLine={loopOn}
       mid={{
         objectId: DRAFT_OBJECT_ID,
         // Der Graph eines Entwurfs ist seine Definition.
@@ -390,7 +390,9 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
             }}>{known[row.party] ?? ''}</span>
             {/* Die Bestellangabe gibt es nur, wo wir bestellen (`partyRef`). */}
             {voucherDirection(m.direction).partyRef && (
-              <Input name="parties.ref" className={inputCls} value={row.ref} maxLength={200} required
+              // **Pflicht, und man sieht es** (T3 Nr. 14): leer in Warnfarbe mit Stern.
+              <Input name="parties.ref" className={inputClass(row.ref.trim() ? 'normal' : 'warn')}
+                value={row.ref} maxLength={200} required
                 aria-label={VOUCHER_ORDER_REF} placeholder={VOUCHER_ORDER_REF_HINT}
                 data-tip={VOUCHER_ORDER_REF_TIP}
                 style={{ flex: '1 1 160px', minWidth: 0 }}
@@ -399,6 +401,7 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
                     ? { ...x, ref } : x)),
                 })} />
             )}
+            {voucherDirection(m.direction).partyRef && !row.ref.trim() && <RequiredMark />}
             <RowDelete label="Entfernen" hint="Aus der Freigabe nehmen" reveal
               onClick={() => onChange({
                 parties: m.parties.filter((x) => x.party !== row.party),

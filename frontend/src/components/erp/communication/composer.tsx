@@ -84,13 +84,16 @@ function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }
 /** ►►► **Die Anrede steht IN der Nachricht, wie sie hinausgeht** – fest, nicht änderbar. ◄◄◄
  *  Der Name ist ein Platzhalter, je Person eingesetzt (``domain.greeting``); im Hover die
  *  echten Anreden. */
+/** Das Wort der Anrede – dasselbe wie `domain/communication.greeting` am Server. */
+const GREETING = 'Guten Tag';
+
 function Greeting({ to }: { to: Person[] }) {
-  const names = to.slice(0, 4).map((p) => `Guten Tag ${p.name}`).join('\n')
+  const names = to.slice(0, 4).map((p) => `${GREETING} ${p.name}`).join('\n')
     + (to.length > 4 ? `\n… und ${to.length - 4} weitere` : '');
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', paddingTop: 10,
       fontSize: 14, lineHeight: '20px', cursor: 'default', userSelect: 'none' }}>
-      <span>Guten Tag</span>
+      <span>{GREETING}</span>
       <span data-tip={to.length ? `Wird je Person eingesetzt:\n${names}` : 'Wird je Person eingesetzt'}
         style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 4, padding: '0 6px' }}>
         Vorname Name</span>
@@ -512,7 +515,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       to: toP.map((p) => p.object_id), cc: ccP.map((p) => p.object_id),
       bcc: bccP.map((p) => p.object_id),
       about: named.has(person.object_id) || kind !== 'mail' ? [] : [person.object_id],
-      subject: theSubject.trim() || null, body,
+      subject: theSubject.trim() || null,
+      // Ein Rundschreiben setzt die Anrede je Person selbst – eine getippte fällt weg.
+      body: kind === 'mail' ? body : body.replace(new RegExp(`^${GREETING} [^\n]*\n+`), ''),
       at: later ? LATER.find((l) => l.key === later)!.at().toISOString() : null,
       incoming: calledIn, delivery: kind,
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
@@ -623,6 +628,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {mode === 'email' && kind !== 'mail' && <Greeting to={to} />}
       <label htmlFor="msg-body" className="sr-only">Text</label>
       <textarea id="msg-body" ref={textRef} value={body} onChange={(e) => patch({ body: e.target.value })} rows={3}
+        // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; den
+        // Gruss am Schluss setzt die Mail selbst (`mail_layout.closing`).
+        onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: `${GREETING} ${to[0].name}\n\n` }); }}
         placeholder={held ? 'Wird gesendet …' : mode === 'phone' ? 'Was wurde besprochen?'
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}

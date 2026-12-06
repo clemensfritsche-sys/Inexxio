@@ -121,7 +121,6 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
             aria-label={`Nur ${meta.label} zeigen (${count(t)})`}
             aria-pressed={active}
             data-tip={`${meta.label} · ${count(t)}`}
-            data-tip-pos="bottom"
             {...(active ? { 'data-tip-hidden': '' } : {})}
             className={cn(
               'h-10 rounded-ds-md flex items-center justify-center gap-1.5 transition-colors',

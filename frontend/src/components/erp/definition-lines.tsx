@@ -282,10 +282,14 @@ function LineRow({ line, article, onArticle, multi, refreshKey, perUnit, onChang
                 value: LAGER,
                 icon: Package,
                 label: 'Lager',
-                disabled: !hasArticle,
-                hint: hasArticle
-                  ? 'Bestehende Einzelinstanzen auswählen. Hier entsteht keine neue Nummer.'
-                  : 'Zuerst den Artikel wählen.',
+                // **Nichts zu wählen, nichts anzubieten** (T3 Nr. 21) – der Server zählt, was
+                // sich greifen lässt (auch Verbautes und Verkauftes: Ausbau, Retoure).
+                disabled: !hasArticle || article?.existing === 0,
+                hint: !hasArticle
+                  ? 'Zuerst den Artikel wählen.'
+                  : article?.existing === 0
+                    ? 'Von diesem Artikel gibt es noch kein Stück – es entsteht mit «Neu» oder einem Einkauf.'
+                    : 'Bestehende Einzelinstanzen auswählen. Hier entsteht keine neue Nummer.',
               },
             ]}
           />

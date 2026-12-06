@@ -3584,7 +3584,7 @@ export interface components {
             is_service?: boolean | null;
             /**
              * Hs Code
-             * @description Zolltarifnummer (HS), 6 bis 8 Ziffern. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
+             * @description Zolltarifnummer (HS), 6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              */
             hs_code?: string | null;
             /**
@@ -3663,6 +3663,11 @@ export interface components {
             template_steps: number;
             /** Create Problem */
             create_problem?: string | null;
+            /**
+             * Existing
+             * @default 0
+             */
+            existing: number;
         };
         /**
          * ArticleProcess
@@ -3696,12 +3701,6 @@ export interface components {
             documents?: components["schemas"]["StepDocument"][];
             /** Aids */
             aids?: components["schemas"]["StepAid"][];
-            /**
-             * Name
-             * @description **Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der
-             *     erste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).
-             */
-            readonly name: string | null;
             /**
              * Label
              * @description Wie das Modul heisst – aus der Registry, nicht aus einer Spalte.
@@ -6963,12 +6962,6 @@ export interface components {
             /** Blocked */
             blocked?: string | null;
             /**
-             * Name
-             * @description **Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der
-             *     erste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).
-             */
-            readonly name: string | null;
-            /**
              * Label
              * @description Wie das Modul heisst – aus der Registry, nicht aus einer Spalte.
              */
@@ -7252,8 +7245,14 @@ export interface components {
              * @default true
              */
             sampled: boolean;
+            /** Name */
+            name?: string | null;
             /** Into */
             into?: string | null;
+            /** Into Name */
+            into_name?: string | null;
+            /** Amount */
+            amount?: string | null;
             /** Values */
             values?: components["schemas"]["RecordValue"][];
         };

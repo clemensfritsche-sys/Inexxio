@@ -633,6 +633,9 @@ class ArticleOption(BaseModel):
     template_steps: int
     #: **Warum «Neu» hier nicht geht** – oder ``None``; der Satz aus ``articles.may_create``.
     create_problem: Optional[str] = None
+    #: **Wie viele Stücke es gibt, die sich greifen lassen** (alles ausser Verschrottetem) – 0
+    #: heisst: «Lager» hat nichts zu wählen (T3 Nr. 21).
+    existing: int = 0
 
 
 class UnitOption(BaseModel):

@@ -66,7 +66,8 @@ export function StepRecord({ orderObjectId, stepId }: {
 /** Ein Vorgang: **wer, wann, womit bestätigt** – und darunter jede erfasste Angabe. */
 function Row({ entry, first }: { entry: RecordEntry; first: boolean }) {
   // **Nur eine Änderung ist eine Aussage** – gefragt wird nach den Daten, nicht dem Modultyp.
-  const changed = !!entry.status_after && entry.status_after !== entry.status_before;
+  // Eine Entnahme aus einer Rolle ist die Aussage – dass die Rolle wieder frei ist, nicht.
+  const changed = !entry.amount && !!entry.status_after && entry.status_after !== entry.status_before;
   const cfg = changed && entry.status_after ? statusCfg(entry.status_after) : null;
   const values = entry.values ?? [];
   return (
@@ -74,6 +75,7 @@ function Row({ entry, first }: { entry: RecordEntry; first: boolean }) {
       style={first ? undefined : { borderTop: '1px solid var(--border-1)' }}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <UnitNumber value={entry.number} />
+        {entry.name && <span className="text-[12px]" style={{ color: 'var(--fg-2)' }}>{entry.name}</span>}
         {/* **Wie bestätigt wurde** (Kamera oder Tastatur), sagt ein Symbol (§4.4). */}
         {entry.verification === 'scan' && (
           <ScanLine size={12} style={{ color: 'var(--fg-4)' }} data-tip="Gescannt" />
@@ -98,7 +100,8 @@ function Row({ entry, first }: { entry: RecordEntry; first: boolean }) {
         )}
         {entry.into && (
           <span className="text-[11.5px]" style={{ color: 'var(--fg-3)' }}>
-            verbaut in <UnitNumber value={entry.into} />
+            {entry.amount ? `${entry.amount} entnommen für` : 'verbaut in'}{' '}
+            <UnitNumber value={entry.into} />{entry.into_name ? ` ${entry.into_name}` : ''}
           </span>
         )}
         {cfg && (

@@ -20,7 +20,6 @@ import { ObjId } from '@/components/erp/obj-id';
  * Wo es sie gibt, sagt der Server (`MODULE_GUIDES` · `MODULE_EQUIPS`, generiert aus
  * `Module.guides` · `equips`): die Anleitung nur beim Verbrauch (bei der Datenerfassung SIND die
  * Erfassungspunkte die Anleitung), Unterlagen und Hilfsmittel bei Verbrauch und Datenerfassung.
- * Der erste Punkt der Anleitung ist der Name des Schritts.
  */
 
 const has = (list: readonly string[], key: string) => list.includes(key);
@@ -61,13 +60,13 @@ function GuideFields({ guide, onChange }: { guide: string[]; onChange: (g: strin
     <div className="flex flex-col gap-1.5">
       <span className="inline-flex items-center gap-1.5">
         <Label>Anleitung</Label>
-        <InfoHint text="Schritt für Schritt, je Punkt ein kurzer Satz. Der erste Punkt ist der Name des Schritts. Längeres gehört in eine Unterlage." />
+        <InfoHint text="Schritt für Schritt, je Punkt ein kurzer Satz. Längeres gehört in eine Unterlage." />
       </span>
       {rows.map((p, i) => (
         <div key={i} className="flex items-center gap-2" style={{ minWidth: 0 }}>
           <span className="ix-tnum flex-none" style={{ width: 18, textAlign: 'right', font: '600 12px var(--font-body)', color: 'var(--fg-4)' }}>{i + 1}.</span>
           <Input name={`guide.${i}`} className={inputCls} value={p} maxLength={STEP_LIMITS.point}
-            aria-label={`Punkt ${i + 1}`} placeholder={i === 0 ? 'Was ist zu tun? (Name des Schritts)' : 'Nächster Punkt'}
+            aria-label={`Punkt ${i + 1}`} placeholder={i === 0 ? 'Was ist zu tun?' : 'Nächster Punkt'}
             onChange={(v) => set(i, v)} />
           {rows.length > 1 && <Remove label="Punkt entfernen" onClick={() => onChange(rows.filter((_, j) => j !== i))} />}
         </div>

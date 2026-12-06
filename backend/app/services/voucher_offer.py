@@ -9,6 +9,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import currency as cur
+from ..domain import hs
 from ..domain import incoterms as inc
 from ..domain import modules
 from ..domain import voucher as vo
@@ -193,7 +194,10 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
         if "text" in raw:
             found.text = text_of(raw.get("text"), 300)
         if "hs_code" in raw:
-            found.hs_code = text_of(raw.get("hs_code"), 12)
+            wrong = hs.problem(raw.get("hs_code"))
+            if wrong:
+                raise Invalid(wrong, field="hs_code")
+            found.hs_code = hs.tidy(text_of(raw.get("hs_code"), 12))
         if "origin_country" in raw:
             found.origin_country = text_of(raw.get("origin_country"), 60)
         if "weight_kg" in raw:

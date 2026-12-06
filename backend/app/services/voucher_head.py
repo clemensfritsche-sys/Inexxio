@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from ..domain import hs
 from ..domain import incoterms as inc
 from ..domain import modules
 from ..domain import uid as uid_fmt
@@ -291,7 +292,7 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
             "article_name": (frozen.get(str(ln.article_id))
                              or (art.name if art else "")),
             "quantity": ln.quantity,
-            "hs_code": ln.hs_code or (art.hs_code if art else None) or None,
+            "hs_code": hs.tidy(ln.hs_code or (art.hs_code if art else None)),
             "origin_country": (ln.origin_country
                                or (art.origin_country if art else None) or None),
             # **Ein Betrag verlässt den Dienst in der Stelligkeit seiner Währung** – die

@@ -229,10 +229,14 @@ def _unfiled(db: Session) -> list[Task]:
     """Ein Dokument ohne Zuordnung (hängt an keinem Datensatz, nicht gelöscht) – Aufgabe nur für
     die Person, die es freigab, an der Referenz des Dokuments. Freigeben ohne Referenz bleibt
     möglich (ein 3D-Modell muss da sein, bevor der Artikel-Entwurf es als Unterlage nimmt), aber
-    nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht."""
+    nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht.
+
+    Ein Dokument, das einmal in einem Pflichtfeld stand und dort abgelöst wurde (die alte AGB),
+    ist abgelegt, nicht vergessen – keine Aufgabe (T3 Nr. 37)."""
     from ..models import Document, DocumentRef
-    hanging = (db.query(DocumentRef.id).filter(DocumentRef.document_id == Document.id,
-                                               DocumentRef.is_active.is_(True)).exists())
+    hanging = (db.query(DocumentRef.id).filter(
+        DocumentRef.document_id == Document.id,
+        DocumentRef.is_active.is_(True) | DocumentRef.field.isnot(None)).exists())
     rows = (db.query(Document.object_id, UserProfile.object_id, Document.created_at, Document.viewers)
             .join(UserProfile, UserProfile.id == Document.created_by)
             .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging).all())

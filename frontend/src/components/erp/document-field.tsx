@@ -93,7 +93,9 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
           )}
         </div>
       )}
-      {reading && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>liest das Dokument …</span>}
+      {/* Die KI liest die Werte ab – einige Sekunden; das muss man sehen (T3 Nr. 24). */}
+      {reading && <span className="erp-skel" style={{ fontSize: 12.5, color: 'var(--accent-ink)', alignSelf: 'flex-start' }}>
+        Dokument gewählt – die KI liest die Werte ab, einen Moment …</span>}
       {why && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{why}</span>}
       {error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</span>}
       {drafting && (

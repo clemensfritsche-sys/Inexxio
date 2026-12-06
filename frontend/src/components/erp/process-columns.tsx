@@ -101,7 +101,7 @@ interface Wires {
 
 export function ProcessColumns({ mid: midProps, parents = [], deviations = [],
   deviationTotal = 0, journeyIn = [], journeyOut = [], origins = [], onToggleReturn,
-  loopWalked = false }: {
+  loopWalked = false, loopLine = true }: {
   /** Was in der Mitte steht – der laufende Auftrag oder der Entwurf. */
   mid: MidColumn;
   /** Übergeordnete Aufträge (links). Im Entwurf die **Vorschau** aus `/validate`. */
@@ -118,6 +118,9 @@ export function ProcessColumns({ mid: midProps, parents = [], deviations = [],
   onToggleReturn?: (parentObjectId: number) => void;
   /** **Die Schlaufe ist gegangen** – es gibt den Nachfolger (Wiederkehr §8): kräftige Linie. */
   loopWalked?: boolean;
+  /** Die Linie zurück zum Start – erst, wenn die Wiederholung eingeschaltet ist (T3 Nr. 20);
+   *  davor steht nur der Knopf an ihrer Stelle. */
+  loopLine?: boolean;
 }) {
   // Ein Auftrag, der schon als Spalte danebensteht, fehlt in der Journey-Zeile.
   const shownAside = useMemo(
@@ -221,7 +224,7 @@ export function ProcessColumns({ mid: midProps, parents = [], deviations = [],
         <>
           <Wiring columns={columns} anchors={a} metrics={m} wires={wires}
             journeyIn={journeyKeys(inStops, origins)} journeyOut={journeyKeys(outStops)} />
-          {withLoop && <LoopLine anchors={a} walked={loopWalked} />}
+          {withLoop && loopLine && <LoopLine anchors={a} walked={loopWalked} />}
         </>
       )}
     >

@@ -272,11 +272,17 @@ function NeedRow({ need, pieces, chosen, onChoose, onSupply, onHaul }: {
         <span className="text-xs" style={{ color: 'var(--fg-2)', fontWeight: 600 }}
           data-tip={`${n(need.per_unit)} je Einzelinstanz × ${pieces} Stück dieser Instanz`
             + (measured ? ' – aus genau einer Rolle je Stück, die Rolle bleibt im Lager' : '')}>
-          {measured ? n(mine) : `${mine}×`}
+          {/* **Je Stück zuerst** – gebaut wird Stück für Stück (T3 Nr. 27); die Summe klein dahinter. */}
+          {measured ? n(need.per_unit) : `${need.per_unit}×`}
         </span>
         <span className="text-xs truncate" style={{ color: 'var(--fg-3)' }}>
-          {need.article_name}
+          {need.article_name}{pieces > 1 ? ' je Stück' : ''}
         </span>
+        {pieces > 1 && (
+          <span className="text-[11.5px]" style={{ color: 'var(--fg-4)' }}>
+            · {measured ? n(mine) : mine} für {pieces} Stück
+          </span>
+        )}
         {!enough && (
           <span className="ml-auto text-[11.5px]" style={{ color: 'var(--danger)' }}
             data-tip={`Gebraucht an diesem Modul: ${n(need.per_unit)} je Einzelinstanz × `

@@ -41,13 +41,6 @@ class ModuleFacts(BaseModel):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def name(self) -> Optional[str]:
-        """**Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der
-        erste Erfassungspunkt; leer = wie das Modul (``modules.name_of``)."""
-        return modules.name_of(self.config)
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
     def label(self) -> str:
         """Wie das Modul heisst – aus der Registry, nicht aus einer Spalte."""
         return modules.label(self.module_type)
@@ -377,8 +370,13 @@ class RecordEntry(BaseModel):
     result: Optional[str] = None
     #: ``False`` heisst: ausserhalb der Ziehung durchgelaufen, ohne Erfassung.
     sampled: bool = True
-    #: Nur beim Verbrauch: die Nummer des Stücks, in das hier verbaut wurde.
+    #: Der Name des Artikels dieses Stücks – neben der Nummer (T3 Nr. 28).
+    name: Optional[str] = None
+    #: Nur beim Verbrauch: die Nummer des Stücks, in das hier verbaut wurde, und sein Name.
     into: Optional[str] = None
+    into_name: Optional[str] = None
+    #: Nur bei einem Stück mit Inhalt: was entnommen wurde, umgerechnet («0.54 m»).
+    amount: Optional[str] = None
     values: list[RecordValue] = Field(default_factory=list)
 
 

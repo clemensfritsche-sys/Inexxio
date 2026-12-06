@@ -9,13 +9,12 @@ import type { GraphEdge, GraphNode, JourneyStop, ProcessEventResponse, ProcessGr
  * (`scripts/process-graph.test.mjs`); gezeichnet wird in `components/erp/flow-column.tsx`. ◄◄◄
  */
 
-/** **Der Arbeitsschritt aus der Antwort des Servers** – Name, Anleitung, Unterlagen, Hilfsmittel;
+/** **Der Arbeitsschritt aus der Antwort des Servers** – Anleitung, Unterlagen, Hilfsmittel;
  *  eine Übersetzung für Auftrag und Artikel. */
-export function frameOf(s: { name?: string | null; config?: Record<string, unknown> | null;
-  documents?: StepDocument[]; aids?: StepAid[] }): Pick<DiagramStep, 'name' | 'guide' | 'documents' | 'aids'> {
+export function frameOf(s: { config?: Record<string, unknown> | null;
+  documents?: StepDocument[]; aids?: StepAid[] }): Pick<DiagramStep, 'guide' | 'documents' | 'aids'> {
   const guide = s.config?.guide;
   return {
-    name: s.name ?? null,
     guide: Array.isArray(guide) ? guide.filter((p): p is string => typeof p === 'string') : [],
     documents: s.documents ?? [],
     aids: s.aids ?? [],
@@ -31,9 +30,6 @@ export interface DiagramStep {
   moduleType: string;
   /** Wie das Modul heisst – aus seinem Typ abgeleitet, nicht eingegeben. */
   label: string;
-  /** **Wie der Schritt heisst** – der erste Punkt der Anleitung bzw. der erste Erfassungspunkt
-   *  (`modules.name_of`, vom Server); leer = wie das Modul. */
-  name?: string | null;
   /** **Der Arbeitsschritt** (`services/workstep`): Anleitung, Unterlagen, Hilfsmittel. */
   guide?: string[];
   documents?: StepDocument[];

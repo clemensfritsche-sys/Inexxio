@@ -150,3 +150,17 @@ def test_the_bom_gives_the_weight_with_the_share_of_a_roll(db):
     assert articles.bom_weight(db, step({"article": card, "quantity": 1},
                                         {"article": bare, "quantity": 1})) is None
     assert articles.bom_weight(db, []) is None
+
+
+def test_the_record_says_how_much_came_out_of_the_roll(w):
+    """T3 Nr. 28: das Protokoll am Verbrauch nennt, was aus der Rolle ging – umgerechnet. Bug-Form:
+    nur «Freigegeben» an der Rolle, die Menge fehlt."""
+    from app.services import record
+    roll, _ = _rolls(w, 1)
+    order = w.produce(_gift(w, roll, "540"), 2)
+    w.run_all(order)
+    step = w.steps(order)[0]
+    entries, _ = record.step_record(w.db, order, step)
+    drawn = [e for e in entries if e.amount]
+    assert [e.amount for e in drawn] == ["540 mm", "540 mm"]
+    assert {e.name for e in drawn} == {roll.name}

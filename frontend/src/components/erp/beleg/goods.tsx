@@ -158,7 +158,7 @@ function Service({ on, value, onChange, onDone }: {
     <Editable title={`${VOUCHER_TASK} zu diesen Stücken – vorbelegt aus dem Prozessschritt, bis zur Offerte änderbar`}>
       <Input name="service" value={value} aria-label={VOUCHER_TASK} placeholder={VOUCHER_TASK}
         onChange={onChange} onBlur={onDone} onEnter={onDone}
-        style={{ ...DOC_FIELD, ...face, width: `${Math.max(12, value.length + 1)}ch`,
+        style={{ ...DOC_FIELD, ...face, width: `${(value || VOUCHER_TASK).length + 1}ch`,
                  maxWidth: '100%' }} />
     </Editable>
   );

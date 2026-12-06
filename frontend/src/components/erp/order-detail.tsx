@@ -242,7 +242,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         {isDraft ? (
           <DraftView lines={lines} setLines={setLines} steps={steps} setSteps={setSteps}
             refreshKey={refreshKey} parents={preview}
-            loop={<LoopDraftCard loop={loop} onChange={setLoop} lines={lines} />}
+            loop={<LoopDraftCard loop={loop} onChange={setLoop} lines={lines} />} loopOn={!!loop}
             dates={datesAt(date, setDate)} />
         ) : live ? (
           <RunView order={live} busy={busy} onConfirm={confirmStep}
@@ -281,7 +281,7 @@ function datesAt(value: OrderDate | null, onChange: (next: OrderDate | null) => 
   };
 }
 
-function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop, dates }: {
+function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop, loopOn, dates }: {
   lines: DefinitionLine[]; setLines: (l: DefinitionLine[]) => void;
   steps: ModuleDraft[]; setSteps: (s: ModuleDraft[]) => void;
   /** Hochgezählt, wenn die Freigabe an einer veralteten Auswahl scheitert. */
@@ -290,6 +290,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
   parents: RelatedOrder[];
   /** Die Karte «Wiederholen» – unter dem Ende, im Editor wie bei einer Vorlage. */
   loop: React.ReactNode;
+  loopOn: boolean;
   /** Das Datum neben Start und Ende. */
   dates: { start?: React.ReactNode; end?: React.ReactNode };
 }) {
@@ -350,6 +351,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
           }}
           parents={parents}
           onToggleReturn={toggleReturn}
+          loopLine={loopOn}
         />
       ) : (
         <ProcessDesigner
@@ -358,7 +360,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
           parents={parents}
           onToggleReturn={toggleReturn}
           head={head}
-          loop={loop}
+          loop={loop} loopOn={loopOn}
           dates={dates}
         />
       )}

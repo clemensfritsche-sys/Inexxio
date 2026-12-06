@@ -6,6 +6,7 @@ from typing import Optional
 from pydantic import (BaseModel, ConfigDict, Field, field_validator,
                       model_validator)
 
+from ..domain import hs
 from .process import ModuleFacts, ModuleInput, StepAid, StepDocument
 
 # ─── Erlaubte Werte ──────────────────────────────────────────────────────────
@@ -163,7 +164,7 @@ class ArticleCreate(BaseModel):
                           "Lieferbedingung.")
     #: ►►► **Zolltarifnummer (HS)** – 6 bis 8 Stellen. ◄◄◄ Die ersten sechs sind weltweit
     #: identisch, der Rest national.
-    hs_code: Optional[str] = Field(None, description="Zolltarifnummer (HS), 6 bis 8 Ziffern. Bei Ware "
+    hs_code: Optional[str] = Field(None, description="Zolltarifnummer (HS), " + hs.RULE + ". Bei Ware "
                                    "Pflicht zur Freigabe, bei einer Dienstleistung nicht.")
     #: **Ursprungsland** (ISO-2) – eine eigene Angabe, nicht das Versandland.
     origin_country: Optional[str] = Field(
@@ -187,6 +188,14 @@ class ArticleCreate(BaseModel):
     @classmethod
     def _opt_text_clean(cls, v: Optional[str]) -> Optional[str]:
         return _opt_text(v)
+
+    @field_validator("hs_code")
+    @classmethod
+    def _hs_tidy(cls, v: Optional[str]) -> Optional[str]:
+        wrong = hs.problem(v)
+        if wrong:
+            raise ValueError(wrong)
+        return hs.tidy(v)
 
     @field_validator(*_OPTIONAL_QTY_FIELDS)
     @classmethod

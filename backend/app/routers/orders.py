@@ -122,6 +122,14 @@ def article_options(
         q = q.filter(lookup.matches(search or "", Article.object_id, Article.name))
     rows = q.order_by(Article.object_id.desc()).limit(limit).all()
     counts = tpl_svc.step_counts(db, [a.id for a in rows])
+    # **Gibt es überhaupt ein Stück, das sich greifen lässt?** (T3 Nr. 21) – Bestand, aber auch
+    # Verbautes und Verkauftes (Ausbau, Retoure); nur Verschrottetes nicht.
+    existing = dict(
+        db.query(Instance.article_id, func.count(InstanceUnit.id))
+        .join(InstanceUnit, InstanceUnit.instance_id == Instance.id)
+        .filter(Instance.article_id.in_([a.id for a in rows]),
+                InstanceUnit.status.notin_(st.TERMINAL_UNIT_STATUSES))
+        .group_by(Instance.article_id).all()) if rows else {}
     return [
         ArticleOption(
             object_id=a.object_id,
@@ -133,6 +141,7 @@ def article_options(
             # **Dieselbe Regel wie in der Freigabe** (``articles.may_create``) – nicht
             # nachgebaut, sondern gefragt.
             create_problem=articles_svc.may_create(a),
+            existing=existing.get(a.id, 0),
         )
         for a in rows
     ]

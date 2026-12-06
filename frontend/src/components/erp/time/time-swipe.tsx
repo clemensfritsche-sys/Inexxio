@@ -13,7 +13,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { hm } from './time-ui';
 
-const TRIGGER = 0.7;
+const TRIGGER = 0.6;
 
 export function TimeSwipe({ present, since, lastOut, ist, soll, busy, onSwipe }: {
   present: boolean; since: string | null; lastOut: string | null;

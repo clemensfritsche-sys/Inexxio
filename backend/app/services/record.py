@@ -24,13 +24,14 @@ Die Aussage steht allein im ``sample``-Ereignis (``services/sampling``); ein feh
 ``capture``-Eintrag allein sagt nichts.
 """
 
+from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
 from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from ..domain import capture_types, modules
-from ..models import Capture, Instance, InstanceUnit, Order, ProcessEvent, ProcessStep
+from ..domain import capture_types, content, modules
+from ..models import Article, Capture, Instance, InstanceUnit, Order, ProcessEvent, ProcessStep
 from ..models.process_event import KIND_CAPTURE, KIND_STEP
 from ..schemas.process import RecordEntry as Entry, RecordValue as Value
 from . import people, sampling
@@ -119,6 +120,7 @@ def step_record(db: Session, order: Order, step: ProcessStep, *,
     unit_ids = {int(e.instance_unit_id) for e in rows}
     units = db.query(InstanceUnit).filter(InstanceUnit.id.in_(unit_ids | _into_ids(rows))).all()
     numbers = unit_numbers(db, units)
+    named = _names(db, {u.id for u in units})
     actors = people.names(db, {int(e.actor_id) for e in rows if e.actor_id})
     # **Die Ziehung** – gelesen, nicht gerechnet. ``None`` = hier wurde nie gezogen.
     drawn = (sampling.drawn_at(db, order=order, step=step, unit_ids=unit_ids)
@@ -128,18 +130,40 @@ def step_record(db: Session, order: Order, step: ProcessStep, *,
                              if e.kind == KIND_CAPTURE and (e.payload or {}).get("capture_id")})
     return [
         _entry(events.get(c) if c else None, events.get(s) if s else None,
-               points=points, numbers=numbers, actors=actors, drawn=drawn, captures=captures)
+               points=points, numbers=numbers, named=named, actors=actors, drawn=drawn,
+               captures=captures)
         for s, c in page
     ], total
 
 
+def _names(db: Session, unit_ids: set[int]) -> dict[int, tuple[str, str]]:
+    """Je Stück der Name seines Artikels und dessen Einheit – eine Abfrage (T3 Nr. 28: eine
+    Nummer allein sagt dem Menschen nichts)."""
+    if not unit_ids:
+        return {}
+    rows = (db.query(InstanceUnit.id, Article.name, Article.unit)
+            .join(Instance, Instance.id == InstanceUnit.instance_id)
+            .join(Article, Article.id == Instance.article_id)
+            .filter(InstanceUnit.id.in_(unit_ids)).all())
+    return {uid: (name, unit or "") for uid, name, unit in rows}
+
+
+def _amount(raw: Any, unit: str) -> Optional[str]:
+    """Was aus einem Stück mit Inhalt entnommen wurde, wie ein Mensch es liest («0.54 m»)."""
+    try:
+        return content.show(Decimal(str(raw)), unit) if raw is not None else None
+    except InvalidOperation:
+        return None
+
+
 def _entry(cap: Optional[ProcessEvent], passed: Optional[ProcessEvent], *, points, numbers,
-           actors, drawn, captures) -> Entry:
+           named, actors, drawn, captures) -> Entry:
     """Ein Vorgang aus seinen (höchstens) zwei Ereignissen: erfasst · passiert."""
     first = cap or passed
     unit_id = int(first.instance_unit_id)
     entry = Entry(
         number=numbers.get(unit_id, str(unit_id)), at=first.created_at,
+        name=named.get(unit_id, ("", ""))[0] or None,
         actor=actors.get(int(first.actor_id)) if first.actor_id else None,
     )
     if cap is not None:
@@ -157,6 +181,9 @@ def _entry(cap: Optional[ProcessEvent], passed: Optional[ProcessEvent], *, point
         into = payload.get("into")
         if into is not None:
             entry.into = numbers.get(int(into), str(into))
+            entry.into_name = named.get(int(into), ("", ""))[0] or None
+        entry.amount = _amount(payload.get(modules.Verbrauch.AMOUNT),
+                               named.get(unit_id, ("", ""))[1])
     return entry
 
 

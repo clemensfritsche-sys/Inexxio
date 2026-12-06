@@ -3007,7 +3007,7 @@ def test_the_head_is_frozen_by_the_agreement(db):
     assert side["name"] == "Kunde AG", "(b)"
     assert any(street_before in x for x in after["supplier"]["address"]), "(c)"
     assert after["lines"][0]["article_name"] == name_before, "(d)"
-    assert svc.lines_of(db, row)[0].hs_code == "848210", "(e)"
+    assert svc.lines_of(db, row)[0].hs_code == "8482.10", "(e)"
     voucher_actions.apply(db, order=order, step=step, action="bill", payload={})
     info = voucher_money.transfer_info(db, row)
     assert info["creditor"] and "Werkweg" not in str(info), "(f)"

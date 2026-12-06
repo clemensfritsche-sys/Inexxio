@@ -186,6 +186,10 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         detail = (f"Pflichtangabe «{column}» fehlt." if column
                   else "Eine Pflichtangabe fehlt.")
     elif "unique" in raw.lower():
+        # **Welche Angabe** doppelt ist, sagt Postgres in «Key (…)» – genannt wird die Spalte,
+        # nie ihr Inhalt (T3 Nr. 25: «Dieser Wert ist bereits vergeben» sagte nicht, welcher).
+        key = re.search(r"Key \((.+?)\)=", raw)
+        column = column or (key.group(1) if key else None)
         detail = (f"«{column}» ist bereits vergeben." if column
                   else "Dieser Wert ist bereits vergeben.")
     else:

@@ -1392,7 +1392,7 @@ def test_a_gift_line_stands_on_the_paper_with_its_customs_facts(db):
     _ready(db, order, step, row, price="0.00")
     paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)
     assert len(paper.lines) == 1 and paper.lines[0].amount.startswith("0.00")
-    assert "Zolltarif 848210" in paper.lines[0].sub and "Ursprung CH" in paper.lines[0].sub
+    assert "Zolltarif 8482.10" in paper.lines[0].sub and "Ursprung CH" in paper.lines[0].sub
     line = svc.lines_of(db, row)[0]
     _do(db, order, step, "price", lines=[{"id": line.id, "price": "10.00", "part": "0.00"}])
     paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)

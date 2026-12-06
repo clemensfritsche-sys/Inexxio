@@ -223,12 +223,17 @@ function MainButton({ label, icon: Icon, busy, problem, quiet, onClick }: {
       <Icon size={16} /> {label}
     </button>
   );
-  // Der Grund hängt an einer Hülle – ein gesperrter Knopf bekommt keine Zeigerereignisse.
-  // Mehrere Gründe stehen untereinander (`data-tip-list`), einer bleibt ein Satz.
-  return problem
-    ? <span data-tip={problem} {...(problem.includes('\n') ? { 'data-tip-list': '' } : {})}
-        className="inline-flex">{button}</span>
-    : button;
+  // **Der Grund steht sichtbar unter dem Knopf** (T3 Nr. 31: im Hover allein sah ihn niemand –
+  // ein grauer Knopf ohne Satz ist eine Sackgasse). Mehrere Gründe stehen untereinander.
+  if (!problem) return button;
+  return (
+    <span className="inline-flex flex-col items-end" style={{ gap: 6, maxWidth: 420 }}>
+      {button}
+      <span className="text-[12px]" style={{ color: 'var(--fg-3)', textAlign: 'right', whiteSpace: 'pre-line' }}>
+        {problem}
+      </span>
+    </span>
+  );
 }
 
 /**

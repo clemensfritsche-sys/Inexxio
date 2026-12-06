@@ -428,7 +428,9 @@ def _embed_goods(v: _View) -> dict[str, Any]:
         "net": sums["net"] if v.won else None,
         "tax": sums["tax"] if v.won else None,
         #: Brutto unserer Positionen – gerechnet hier, nie im Browser.
-        "total": sums["gross"] if (v.won and split) else None,
+        #: Stehen alle Preise (auch 0.00 – ein Geschenk), ist die Summe eine Zahl, kein «—» (T3 Nr. 30).
+        "total": sums["gross"] if (v.won and (split or (lines and all(
+            ln.get("price") is not None for ln in lines)))) else None,
         "vat_split": split if v.won else [],
         "export": is_export(db, row),
         "incoterm": row.incoterm,

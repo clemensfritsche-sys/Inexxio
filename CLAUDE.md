@@ -184,7 +184,8 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Partei → **Verkauft**, sonst **Freigegeben**. Ein Storno wirkt damit von selbst; zurück in
   den Bestand kommt Verkauftes nur über eine Retoure «an uns».
 - **Pflicht zur Freigabe eines Artikels** (`articles.missing_for_release`): der Name; bei **Ware**
-  dazu Abmessungen, Gewicht, Zolltarifnummer (HS) und Ursprungsland – eine Dienstleistung braucht
+  dazu Abmessungen, Gewicht, Zolltarifnummer (HS – **eine Form** «8306.29», eingegeben mit oder ohne
+  Punkt, `domain/hs`, an Artikel und Belegzeile) und Ursprungsland – eine Dienstleistung braucht
   nichts davon. **Das Gewicht einer Baugruppe rechnet die Stückliste vor** (`articles.bom_weight`,
   `ArticleValidation.bom_weight_kg`: Gewicht × Menge, bei Inhalt der Anteil; fehlt eines, nichts) –
   der Entwurf füllt es, solange niemand einen eigenen Wert schrieb.
@@ -217,8 +218,7 @@ zum Rahmen jedes Schritts (`clean_step`) gehören, wo das Modul es sagt, **Anlei
 nur `Module.guides` = Verbrauch: Schritt für Schritt, je Punkt ≤ 120 Zeichen, höchstens 20 – bei der
 Datenerfassung SIND die Erfassungspunkte die Anleitung), **Unterlagen** (`documents`) und
 **Hilfsmittel** (`aids`, beide nur `Module.equips` = Verbrauch und Datenerfassung; je höchstens 10
-Nummern). Der Schritt heisst wie sein erster Punkt (`modules.name_of` → `ModuleFacts.name`, das
-Modul steht klein darunter). Eine Unterlage ist ein Dokument und hängt mit dem Schritt am Datensatz
+Nummern). Der Kopf eines Schritts trägt nur den Namen des Moduls (T3 Nr. 12). Eine Unterlage ist ein Dokument und hängt mit dem Schritt am Datensatz
 (Artikel bzw. Auftrag, Teil `step:<id>`, Pflichtfeld `step.document`: Schloss, nicht abzulösen,
 nicht zu löschen). Ein Hilfsmittel ist ein gewöhnlicher Artikel – **nie verbraucht, nie
 reserviert, nicht gescannt**; der Schritt zeigt seine Instanzen mit Ort (`workstep.aids`). Bewegen,
@@ -668,7 +668,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
   Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
   Anfragen der Website (`spam.open_held`, an der Gesellschaft) · Wiederholung ·
-  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
+  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; was in einem Pflichtfeld abgelöst wurde, wie die alte AGB, zählt nicht) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ist ein **Hinweis** (nie zugeteilt, nur der Admin sieht ihn).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.

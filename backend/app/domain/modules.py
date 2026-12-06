@@ -921,17 +921,6 @@ def sample_of(config: Optional[dict[str, Any]]) -> dict[str, Any]:
     return (config or {}).get("sample") or dict(sampling.DEFAULT)
 
 
-def name_of(config: Optional[dict[str, Any]]) -> Optional[str]:
-    """►► **Wie ein Schritt heisst** – der erste Punkt seiner Anleitung, sonst sein erster
-    Erfassungspunkt; sonst keiner (dann heisst er wie sein Modul). Abgeleitet, nie gespeichert. ◄◄"""
-    guide = (config or {}).get(GUIDE)
-    if isinstance(guide, list) and guide and isinstance(guide[0], str) and guide[0].strip():
-        return guide[0].strip()
-    points = points_of(config)
-    first = points[0].get("label") if points else None
-    return first.strip() if isinstance(first, str) and first.strip() else None
-
-
 def label(module_type: str) -> str:
     """Wie ein Modul heisst. **Abgeleitet aus dem Typ, nie gespeichert.** Unbekanntes
     erscheint roh, nicht schöngefärbt."""

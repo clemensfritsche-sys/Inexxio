@@ -123,7 +123,6 @@ def test_an_order_from_the_article_carries_the_document_too(db):
     assert found.part == f"step:{step.id}" and found.field == workstep.FIELD
     (shown,) = [s for s in order_view.steps_view(db, order) if s.id == step.id]
     assert [(d.object_id, d.name) for d in shown.documents] == [(doc.object_id, "Zeichnung · Kopfplatte")]
-    assert shown.name == "OK"                         # der erste Erfassungspunkt
 
 
 def test_an_aid_shows_its_instances_with_their_place(db):
@@ -142,9 +141,3 @@ def test_an_aid_shows_its_instances_with_their_place(db):
     (aid,) = shown.aids
     assert aid.name == "Laser" and [i.object_id for i in aid.instances] == [laser.object_id]
     assert aid.instances[0].place is not None
-
-
-def test_a_step_is_named_by_its_first_point():
-    assert modules.name_of({**LINE, "guide": ["Platte einspannen", "Gravur"]}) == "Platte einspannen"
-    assert modules.name_of({"points": [{"label": "Mass prüfen", "type": "bool"}]}) == "Mass prüfen"
-    assert modules.name_of({"mode": "scrap", "reason": "Ausschuss"}) is None

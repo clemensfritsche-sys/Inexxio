@@ -9051,7 +9051,7 @@
               }
             ],
             "title": "Hs Code",
-            "description": "Zolltarifnummer (HS), 6 bis 8 Ziffern. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht."
+            "description": "Zolltarifnummer (HS), 6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht."
           },
           "origin_country": {
             "anyOf": [
@@ -9190,6 +9190,11 @@
               }
             ],
             "title": "Create Problem"
+          },
+          "existing": {
+            "type": "integer",
+            "title": "Existing",
+            "default": 0
           }
         },
         "type": "object",
@@ -9257,19 +9262,6 @@
             "type": "array",
             "title": "Aids"
           },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name",
-            "description": "**Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der\nerste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).",
-            "readOnly": true
-          },
           "label": {
             "type": "string",
             "title": "Label",
@@ -9318,7 +9310,6 @@
           "module_type",
           "id",
           "position",
-          "name",
           "label",
           "tone",
           "terminal",
@@ -16558,19 +16549,6 @@
             ],
             "title": "Blocked"
           },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name",
-            "description": "**Wie der Schritt heisst** – der erste Punkt der Anleitung (Verbrauch) bzw. der\nerste Erfassungspunkt; leer = wie das Modul (``modules.name_of``).",
-            "readOnly": true
-          },
           "label": {
             "type": "string",
             "title": "Label",
@@ -16649,7 +16627,6 @@
           "module_type",
           "id",
           "position",
-          "name",
           "label",
           "tone",
           "terminal",
@@ -17061,6 +17038,17 @@
             "title": "Sampled",
             "default": true
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "into": {
             "anyOf": [
               {
@@ -17071,6 +17059,28 @@
               }
             ],
             "title": "Into"
+          },
+          "into_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Into Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
           },
           "values": {
             "items": {
