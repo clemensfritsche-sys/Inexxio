@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..core.config import payment_service_ready
-from ..domain import voucher as vo
+from ..domain import modules, voucher as vo
 from ..models import (
     Order, ProcessStep,
     UserProfile, Voucher,
@@ -246,9 +246,13 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     if run is None:
         raise Conflict(f"«{action}» ändert den Beleg nicht – diese Handlung hat ihren "
                     f"eigenen Weg.")
-    # **Ohne Mail** (B52): dasselbe Papier, dasselbe Dokument – nur geht nichts hinaus.
+    # **Ohne Mail** (B52): dasselbe Papier, dasselbe Dokument – nur geht nichts hinaus. Wer nicht
+    # wählt (die Partei auf ihrer Seite, das System), folgt der Vorwahl des Moduls (T3 Nr. 32/33).
     from . import voucher_docs
-    quiet = voucher_docs.quietly() if payload.get("mail") is False else nullcontext()
+    mail = payload.get("mail")
+    if mail is None:
+        mail = modules.Beleg.mails(step.config)
+    quiet = voucher_docs.quietly() if mail is False else nullcontext()
     with quiet:
         run(db, order=order, step=step, row=row, data=payload, actor=actor)
         db.flush()

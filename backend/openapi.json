@@ -14520,6 +14520,11 @@
                     "maxItems": 10,
                     "type": "array"
                   },
+                  "mail": {
+                    "default": true,
+                    "description": "Papiere an die Partei: true = per Mail (Vorwahl beim Freigeben), false = nur ablegen, es geht keine Mail hinaus – nur bei in",
+                    "type": "boolean"
+                  },
                   "instruction": {
                     "description": "Leistungsbeschreibung – freiwillig; leer = gemäss Spezifikation",
                     "maxLength": 400,
@@ -20824,6 +20829,11 @@
             "type": "string",
             "title": "Fixed Hint",
             "default": ""
+          },
+          "mail": {
+            "type": "boolean",
+            "title": "Mail",
+            "default": true
           },
           "ownership": {
             "anyOf": [

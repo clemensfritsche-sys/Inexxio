@@ -3344,3 +3344,33 @@ def test_a_paper_can_be_filed_without_a_mail(db):
     db.flush()
     links = db.query(DocumentLink).order_by(DocumentLink.id.desc()).limit(1).all()
     assert links and links[0].message_id is None
+
+
+def test_the_module_says_file_only_and_whoever_does_not_choose_follows_it(db):
+    """T3 Nr. 32/33: «Nur ablegen» am Modul – wer nicht wählt (Partei, System), schickt keine
+    Mail; ein Mensch, der «per Mail» wählt, schon (Bug-Form: die Vorwahl würde übergangen)."""
+    from app.models import DocumentLink
+    from app.services import voucher_actions
+    order, step, row, _w, _a = _scene(db, direction="in")
+    step.config = {**step.config, "mail": False}
+    db.flush()
+    _price(db, order, step, row)
+    voucher_actions.apply(db, order=order, step=step, action="terms",
+                          payload={"lead_days": 0, "payment_days": 30})
+    voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
+    db.flush()
+    link = db.query(DocumentLink).order_by(DocumentLink.id.desc()).first()
+    assert link is not None and link.message_id is None
+    from app.services import voucher_view
+    assert voucher_view.embed_data(db, order=order, step=step)["mail"] is False
+
+
+def test_the_mail_setting_is_yes_or_no(db):
+    from app.domain import modules
+    from app.domain.errors import Invalid
+    beleg = modules.get("beleg")
+    assert beleg.clean_config({"direction": "in"})["mail"] is True
+    assert beleg.clean_config({"direction": "in", "mail": False})["mail"] is False
+    assert beleg.clean_config({"direction": "out", "mail": False})["mail"] is True
+    with pytest.raises(Invalid):
+        beleg.clean_config({"direction": "in", "mail": "nein"})

@@ -9060,6 +9060,11 @@ export interface components {
              * @default
              */
             fixed_hint: string;
+            /**
+             * Mail
+             * @default true
+             */
+            mail: boolean;
             /** Ownership */
             ownership?: string | null;
             /**

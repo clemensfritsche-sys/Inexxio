@@ -534,6 +534,11 @@ class Beleg(Module):
     DIRECTION = "direction"
     PARTIES = "parties"
     INSTRUCTION = "instruction"
+    #: ►►► **Papiere per Mail an die Partei – oder nur ablegen** (T3 Nr. 32/33). ◄◄◄ Die Vorwahl
+    #: für jedes Papier dieses Moduls (Offerte, AB, Rechnung, Quittung, Mahnung, Storno,
+    #: Gutschrift); ein Mensch ändert sie beim Freigeben, was ohne ihn hinausginge, folgt ihr
+    #: (``voucher_actions.act``). Nur bei einer Einnahme – bei einer Ausgabe geht nie ein Papier hinaus.
+    MAIL = "mail"
     #: Die beiden Schlüssel **einer Zeile** der Freigabe-Liste.
     PARTY = "party"
     REF = "ref"
@@ -560,6 +565,11 @@ class Beleg(Module):
         """**Es gibt keinen Knopf**: die Stücke ziehen von selbst weiter, mit der Zusage
         (bei einer Vorauszahlung mit dem Geld). Das Wort beschreibt, was geschieht."""
         return "Zieht von selbst weiter"
+
+    @classmethod
+    def mails(cls, config: Optional[dict[str, Any]]) -> bool:
+        """**Gehen die Papiere per Mail hinaus?** Ohne Angabe ja (so war es immer)."""
+        return (config or {}).get(cls.MAIL) is not False
 
     @classmethod
     def presets_of(cls, config: Optional[dict[str, Any]]) -> dict[str, Any]:
@@ -663,6 +673,7 @@ class Beleg(Module):
             self.DIRECTION: direction,
             self.PARTIES: self._clean_parties(data.get(self.PARTIES), flow),
             self.INSTRUCTION: self._clean_instruction(data.get(self.INSTRUCTION)),
+            self.MAIL: self._clean_mail(data.get(self.MAIL), flow),
             **self._clean_presets(data),
             self.PRICES: self._clean_prices(data.get(self.PRICES), flow),
             "points": [], "sample": dict(sampling.DEFAULT),
@@ -683,6 +694,9 @@ class Beleg(Module):
                                           "description": f"{vo.ORDER_REF} ({vo.ORDER_REF_HINT}) "
                                           f"– gilt für jede Bestellung bei diesem Partner; "
                                           f"Pflicht und nur bei {vo.OUT}"}}}},
+            self.MAIL: {"type": "boolean", "default": True, "description":
+                        "Papiere an die Partei: true = per Mail (Vorwahl beim Freigeben), false = nur "
+                        f"ablegen, es geht keine Mail hinaus – nur bei {vo.IN}"},
             self.INSTRUCTION: {"type": "string", "maxLength": vo.MAX_TASK,
                                "description": f"{vo.TASK} – freiwillig; leer = gemäss Spezifikation"},
             "payment_days": {**days, "description": f"Vorgabe {vo.PAYMENT_TERM_LABEL} in Tagen "
@@ -712,6 +726,16 @@ class Beleg(Module):
             {self.DIRECTION: vo.OUT,
              self.PARTIES: [{self.PARTY: 100000202, self.REF: "Art.-Nr. 4711"}]},
         ])
+
+    def _clean_mail(self, value: Any, flow: "vo.Direction") -> bool:
+        """Ja oder nein – nichts dazwischen; bei einer Ausgabe immer ja (es geht ohnehin nichts
+        hinaus, ``Direction.collects``)."""
+        if value is None:
+            return True
+        if not isinstance(value, bool):
+            raise Invalid("«Papiere» ist ja (per Mail an die Partei) oder nein (nur ablegen).",
+                          field=self.MAIL)
+        return value or not flow.collects
 
     def _clean_instruction(self, value: Any) -> str:
         """**Was ist zu tun?** – freiwillig, in beiden Richtungen, am Modul; leer heisst

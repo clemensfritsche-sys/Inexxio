@@ -523,6 +523,8 @@ class VoucherEmbed(BaseModel):
     #: Was das Modul vorgibt (Schlüssel der Felder) – fest, punktiert, Grund im Hover.
     fixed: list[str] = Field(default_factory=list)
     fixed_hint: str = ""
+    #: **Die Vorwahl des Moduls** beim Freigeben eines Papiers: per Mail (``True``) oder nur ablegen.
+    mail: bool = True
     #: ``party`` · ``us`` – ``None``, solange niemand gewählt hat (Pflicht vor Anbieten/Zusage).
     ownership: Optional[str] = None
     ownership_label: str = ""

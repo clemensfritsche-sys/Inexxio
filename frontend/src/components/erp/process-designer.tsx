@@ -31,7 +31,7 @@ import { ProcessColumns } from '@/components/erp/process-columns';
 import { ObjId } from '@/components/erp/obj-id';
 import { END_BEFORE } from '@/lib/process-status';
 import type { RelatedOrder } from '@/types';
-import { IconSwitch, Label, RequiredMark, inputClass, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
+import { IconSwitch, Label, RequiredMark, Segmented, inputClass, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
 import { InfoHint } from '@/components/erp/hints';
 import { Input, Select } from '@/components/form/field';
 import { MICRO_LABEL } from '@/components/erp/fields';
@@ -422,6 +422,18 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
           aria-label={VOUCHER_TASK} placeholder={VOUCHER_TASK_HINT}
           onChange={(v) => onChange({ instruction: v })} />
       </div>
+      {/* **Papiere: per Mail oder nur ablegen** (T3 Nr. 32/33) – die Vorwahl für jedes Papier
+          an die Partei; beim Freigeben änderbar, was ohne Menschen hinausginge, folgt ihr. */}
+      {voucherDirection(m.direction).weQuote && (
+        <div className="flex flex-col gap-1.5">
+          <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
+            Papiere an die Partei
+            <InfoHint text="Offerte, Auftragsbestätigung, Rechnung, Quittung, Mahnung – vorgewählt beim Freigeben, dort änderbar. «Nur ablegen»: das Papier entsteht als Dokument, es geht keine Mail hinaus." />
+          </span>
+          <Segmented value={m.mail ? 'mail' : 'file'} onChange={(v) => onChange({ mail: v === 'mail' })}
+            options={[{ value: 'mail', label: 'Per Mail senden' }, { value: 'file', label: 'Nur ablegen' }]} />
+        </div>
+      )}
       <MoneyPresets module={m} onChange={onChange} />
       {voucherDirection(m.direction).weQuote && <PricePresets module={m} onChange={onChange} />}
     </div>

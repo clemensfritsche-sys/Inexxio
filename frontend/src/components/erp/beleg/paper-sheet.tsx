@@ -17,13 +17,15 @@ import { NOTHING } from '@/lib/when';
  * «Nur ablegen», liegt es nur ab (B52). Gehen mehrere
  * (eine Offerte an zwei Kunden), stehen sie als Wahl nebeneinander.
  */
-export function PaperSheet({ papers, onCancel, onRelease }: {
+export function PaperSheet({ papers, onCancel, onRelease, mailFirst }: {
   papers: PaperOut[]; onCancel: () => void;
+  /** **Die Vorwahl des Moduls** (`Beleg.MAIL`, T3 Nr. 32/33) – hier änderbar. */
+  mailFirst: boolean;
   /** `mail`: geht es per Mail an die Partei (Standard), oder liegt es nur ab (B52)? */
   onRelease: (mail: boolean) => Promise<void>;
 }) {
   const [at, setAt] = useState(0);
-  const [mail, setMail] = useState(true);
+  const [mail, setMail] = useState(mailFirst);
   const { busy, error, run } = useAction();
   const shown = papers[Math.min(at, papers.length - 1)];
   const title = `${shown.word}${shown.number ? ` ${shown.number}` : ''}`;

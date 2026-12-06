@@ -456,6 +456,7 @@ def _embed_terms(v: _View) -> dict[str, Any]:
         "expired": expired(db, row),
         "changed": changed_since_offer(db, row),
         "fixed": sorted(modules.Beleg.presets_of(v.step.config)),
+        "mail": modules.Beleg.mails(v.step.config),
         "ownership": ownership_of(row),
         "due_days": due_days_of(db, row) if won else None,
         "lead_days": lead_days_of(db, row) if won else None,
