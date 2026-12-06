@@ -4,11 +4,11 @@
 * ``viewers`` gesetzt = **nur diese Personen** (Objektnummern, nur Personal) – dazu **immer der
   Admin**. Wer nicht darin steht, sieht nichts davon: keine Kachel, keine Zeile im Verlauf, keine
   Aufgabe, keinen Treffer.
-* **Die KI sieht, was die Person sieht, für die sie arbeitet** (Inhaber 06.12.2026): im Gespräch
-  im «+» und in Claude über MCP gilt das Schloss der Person (``on_behalf``) – was sie sehen darf,
-  liest auch ihre KI; eine andere Person und ihre KI sehen es nicht. **Wo die Antwort der KI
-  andere sehen** (Vorschläge aus Mails, «Auf einen Blick», das Wissen), arbeitet sie für niemanden
-  und liest nur Offenes (``blind``).
+* **Die KI liest genau als die Person, für die sie arbeitet** (Inhaber 06.12.2026): ihre Werkzeuge
+  bekommen diese Person ausdrücklich als ``viewer`` (``ai_tools.tools_for``) – im «+» wem das
+  Gespräch gehört, in Claude über MCP wer angemeldet ist, bei einer Mail wer das Postfach verbunden
+  hat. Nur was ohne Person für alle gespeichert wird («Auf einen Blick», das Wissen), liest sie als
+  ``ai_tools.reader`` – ohne eigene Nummer, also nur Offenes. Kein Betrachter heisst nur Offenes.
 * Ändern (Personen, öffnen) darf **wer es angelegt hat, und der Admin** (``policy`` «lock»); jede
   Änderung steht im Log (der Trigger der Tabelle).
 
@@ -17,9 +17,7 @@ Zwei Formen derselben Regel: ``sees`` (ein Ding) ↔ ``where`` (ein Filter in de
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from contextvars import ContextVar
-from typing import Any, Iterator, Iterable, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import any_, literal, or_, true
 from sqlalchemy.orm import Session
@@ -29,54 +27,11 @@ from ..domain.errors import Invalid
 from ..models import UserProfile
 
 
-#: ►► **Für wen die KI gerade liest** – nicht gesetzt: wer fragt (ein Mensch); ``None``: für
-#:    niemanden, nur Offenes; eine Person: deren Schloss gilt, auch wenn die Leserin der KI
-#:    (``ai_tools.reader``) keine eigene Nummer hat. ◄◄
-_UNSET: Any = object()
-_FOR: ContextVar[Any] = ContextVar("viewers_for", default=_UNSET)
-
-
-@contextmanager
-def _bind(who: Any) -> Iterator[None]:
-    token = _FOR.set(who)
-    try:
-        yield
-    finally:
-        _FOR.reset(token)
-
-
-def blind():
-    """Alles darin liest nur Offenes – für niemanden (Vorschläge aus Mails, «Auf einen Blick»)."""
-    return _bind(None)
-
-
-def on_behalf(person: Any):
-    """Alles darin sieht hinter dem Schloss, was ``person`` sieht (Gespräch im «+», MCP)."""
-    return _bind(person)
-
-
-@contextmanager
-def for_ai() -> Iterator[None]:
-    """►► **Ein Werkzeug der KI liest** – für die Person, für die sie arbeitet (``on_behalf``
-    aussen), sonst für niemanden. Nie mit den Rechten der Leserin allein. ◄◄"""
-    if _FOR.get() is _UNSET:
-        with blind():
-            yield
-    else:
-        yield
-
-
-def _who(viewer: Any) -> Any:
-    bound = _FOR.get()
-    return viewer if bound is _UNSET else bound
-
-
 def sees(viewer: Any, viewers: Optional[Iterable[int]]) -> bool:
     """►► **Darf ``viewer`` es sehen?** – nur das Schloss; ob er die Referenz sehen darf, fragt
     ``services/access``. ◄◄"""
     if viewers is None:
         return True
-    viewer = _who(viewer)
     if viewer is None:
         return False
     if policy.is_admin(viewer):
@@ -87,7 +42,6 @@ def sees(viewer: Any, viewers: Optional[Iterable[int]]) -> bool:
 
 def where(column: Any, viewer: Any):
     """Dieselbe Regel als Bedingung einer Abfrage (``column`` = ``Document.viewers`` …)."""
-    viewer = _who(viewer)
     if viewer is None:
         return column.is_(None)
     if policy.is_admin(viewer):
@@ -100,7 +54,6 @@ def where(column: Any, viewer: Any):
 
 def sql(viewer: Any, alias: str) -> tuple[str, dict]:
     """Dieselbe Regel für eine Abfrage in Text (``communication``): Bedingung und Werte."""
-    viewer = _who(viewer)
     if viewer is None:
         return f"{alias}.viewers IS NULL", {}
     if policy.is_admin(viewer):

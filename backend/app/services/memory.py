@@ -62,7 +62,8 @@ class Found:
 #: Handgriffe mit Entscheid, die jedes Personal sehen darf; der Entscheid ist Teil des Texts.
 _HANDGRIFFE = """
 SELECT h.id AS ref_id, coalesce(d.at, x.at) AS at, h.object_id,
-       concat('Quelle: ', CASE WHEN h.payload ->> 'mail' IS NULL THEN 'Gespräch' ELSE 'Mail' END,
+       concat('Quelle: ', CASE WHEN h.payload ->> 'mail' IS NOT NULL THEN 'Mail'
+                             WHEN h.payload ->> 'mcp' IS NOT NULL THEN 'Claude' ELSE 'Gespräch' END,
               E'\\nHandgriff: ', h.payload ->> 'line', ' (', h.payload ->> 'method', ' ',
               h.payload ->> 'path', E')\\n⇒ ',
               CASE WHEN d.id IS NOT NULL THEN 'ausgeführt' ELSE 'verworfen' END) AS text

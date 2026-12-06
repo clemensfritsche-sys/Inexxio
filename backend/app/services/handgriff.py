@@ -265,8 +265,8 @@ def said(detail: Any) -> str:
 def look(path: str, params: Optional[dict[str, Any]] = None,
          viewer: Optional[UserProfile] = None, db: Optional[Session] = None) -> Outcome:
     """►►► **Lesen, was das ERP zeigt** – eine lesende Route, durch dieselbe Tür wie ein Klick,
-    mit den Rechten, die jedes Personal hat (``ai_tools.reader``) – oder mit denen von ``viewer``,
-    wenn das Ergebnis allein bei ihm bleibt (MCP). In eigener Sitzung – oder in ``db`` hinter
+    als ``viewer`` – die Person, für die die KI arbeitet (ihre Rechte, ihr Schloss); ohne sie als
+    ``ai_tools.reader`` (nur Offenes), nie mit mehr. In eigener Sitzung – oder in ``db`` hinter
     einem Sicherungspunkt (sieht, was diese Sitzung sieht) –, danach verworfen und ohne Weg
     nach aussen: ein Lesepfad, der nebenbei schreibt, hinterlässt nichts. ◄◄◄"""
     from ..core.auth import ACTING
