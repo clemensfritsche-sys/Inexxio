@@ -474,3 +474,43 @@ def test_reading_filing_and_the_plus_share_one_size_limit(monkeypatch):
         docs.one_file([(b"x" * 11, "application/pdf", "a.pdf")])
     assert big.value.field == "files"
     assert big.value.detail == attachments.size_problem(b"x" * 11)
+
+
+def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypatch):
+    """Befund 06.12.2026 (100000147, 15 Seiten): beim Einlesen blieb nur Seite 1. (a) Der Takt
+    schreibt jede Seite ab, je Seite mit Marke; (b) was nicht kam (Deckel), bleibt «noch nicht
+    gelesen» und wird nachgeholt – nie still weg; (c) die Route gibt jede Seite, auch eine, die
+    noch fehlt; eine Seite, die es nicht gibt, ist 400 mit Feld."""
+    import time
+    from app.services import ai, pages
+    db, staff = world.db, world.staff
+    scan = docs.pages_to_pdf([_png(c) for c in ("red", "green", "blue")])
+    scan += f"%{random.random()}".encode()
+    doc, _ = docs.file(db, raw=scan, filename="cv.pdf", mime="application/pdf", art="Lebenslauf",
+                       name="Stämpfli", source="file", refs=[], actor=staff,
+                       text="Lebenslauf Thomas Stämpfli")
+    calls = []
+
+    def fake(db, *, task, content, **kw):
+        calls.append(content[1]["text"])
+        n = content[1]["text"].split()[1]
+        return None if n == "3" and len(calls) <= 3 else f"Zeugnis Seite {n}"
+    monkeypatch.setattr(ai, "converse", fake)
+    monkeypatch.setattr(ai, "available", lambda db: True)
+    pages.catch_up(db, time.monotonic() + 30, limit=10_000)
+    db.refresh(doc)
+    got = pages.split(doc.text)
+    assert got[1] == ("", "Zeugnis Seite 1") and got[2] == ("", "Zeugnis Seite 2"), "(a)"
+    assert got[3][0] == pages.MISSING and not pages.complete(doc.text, 3), "(b)"
+    r = world.client.get(f"/api/v1/erp/documents/{doc.object_id}/pages/3")
+    assert r.status_code == 200 and r.json() == {"page": 3, "pages": 3, "note": "",
+                                                 "text": "Zeugnis Seite 3"}, "(c)"
+    pages.catch_up(db, time.monotonic() + 30, limit=10_000)
+    db.refresh(doc)
+    assert pages.complete(doc.text, 3) and "Zeugnis Seite 3" in doc.text, "(b) nachgeholt"
+    n = len(calls)
+    pages.catch_up(db, time.monotonic() + 30, limit=10_000)
+    assert len(calls) == n, "fertig ist fertig"
+    with pytest.raises(Rejected) as bad:
+        pages.page_text(db, doc, 4)
+    assert bad.value.status == 400 and bad.value.field == "page"

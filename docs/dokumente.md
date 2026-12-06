@@ -82,6 +82,12 @@ sie gibt. **Suchen** ist reine Datenbank (Nummer, Art, Name, Volltext über Gele
 **Ein 3D-Modell (STEP)** geht nie roh an die KI: sie liest, was `domain/step` aus ihm zieht
 (Teil, Teile, Masse mit Toleranz, Angaben wie Schweisssymbol) – ein paar Zeilen statt Tausender
 Koordinaten, genauer und unter einem Rappen.
+**Jede Seite eines PDF** (`services/pages`, Befund 06.12.2026): das Lesen im Entwurf schlägt Art,
+Name und Angaben vor; den ganzen Text schreibt danach der Takt ab, **Seite für Seite** – der Text
+der Seite selbst, wenn sie einen trägt (ohne KI), sonst liest Haiku ihr Bild (Aufgabe `page`). Der
+Text trägt je Seite die Marke `[Seite n von m]`; was noch fehlt, heisst `…: noch nicht gelesen]` und
+wird nachgeholt. Die KI (auch über MCP) liest jede Seite jederzeit über
+`GET /erp/documents/{nr}/pages/{n}` – fehlt sie noch, liest sie sie gleich (ohne zu speichern).
 
 ## Speicher
 

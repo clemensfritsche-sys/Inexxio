@@ -504,7 +504,7 @@ Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick`
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
 (`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Wiederholungen anlegen (`loop`) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
-Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
+jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm). Getanes steht im Log
 (`tick.<name>`), Leerlauf nicht. Anmeldung: Google-Token (OIDC) des Dienstkontos `inexxio-tick@`, geprüft
@@ -1161,7 +1161,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Rundschreiben · Newsletter, Einwilligung als Nachweis.
 - **Dokumente** (`docs/dokumente.md`): eine Ablage für jede Datei; Entwurf mit Scannen
   (Blatterkennung, mehrere Seiten → PDF) · Datei · Verfassen (KI); Lesen (jedes Feld einer Anforderung mit seinem Leser: Datum,
-  Betrag, MWST-Nr. in der Form der Maske, `reading.clean`), Stichworte und
+  Betrag, MWST-Nr. in der Form der Maske, `reading.clean`), **jede Seite eines PDF als Text** (der
+  Takt schreibt Seite für Seite ab, `services/pages`; die KI liest jede Seite über
+  `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument`.
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den

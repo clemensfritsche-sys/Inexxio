@@ -52,6 +52,15 @@ class DocumentSummary(BaseModel):
 ViewerOut = NamedRef
 
 
+class PageOut(BaseModel):
+    """**Eine Seite eines Dokuments als Text** (``services/pages``)."""
+    page: int
+    pages: int
+    #: Leer = gelesen; sonst warum nicht («noch nicht gelesen»).
+    note: str = ""
+    text: str = ""
+
+
 class DocumentDetail(DocumentSummary):
     file_url: Optional[str] = None
     filename: Optional[str] = None

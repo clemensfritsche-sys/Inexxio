@@ -143,6 +143,9 @@ TASKS: dict[str, Task] = {
     # das schnelle Modell, kein zweiter Versuch – sonst geht sie ohne Urteil durch.
     # Eine Anfrage der Website: die Antwort mit Grund braucht Platz (sonst bricht sie ab und die
     # Anfrage ginge ungeprüft durch); ein zweiter Versuch bleibt unter der Grenze des Hostings.
+    # Eine Seite eines Scans abschreiben (``services/pages``) – im Takt oder wenn die KI eine
+    # Seite nachliest: das schnelle Modell, eine Seite je Aufruf.
+    "page": Task(model="claude-haiku-5-5", max_tokens=4000, timeout=40.0, retries=0),
     "screen": Task(model="claude-haiku-5-5", max_tokens=1000, timeout=12.0, retries=1),
 }
 

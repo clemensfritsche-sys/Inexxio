@@ -103,6 +103,9 @@ def _document(db: Session, viewer: UserProfile, object_id: int) -> str:
         lines.append("angaben: " + "; ".join(f"{k}: {v}" for k, v in list(doc.facts.items())[:30]))
     if doc.text:
         lines.append("text: " + doc.text[:3000])
+    if doc.mime == "application/pdf":
+        lines.append(f"jede Seite ganz: abrufen /api/v1/erp/documents/{object_id}/pages/<n> "
+                     f"(n = 1 … Seitenzahl; liest auch eine Seite, die beim Einlesen fehlte)")
     return "\n".join(lines)
 
 

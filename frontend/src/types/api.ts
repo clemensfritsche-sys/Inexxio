@@ -1791,6 +1791,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/documents/{object_id}/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page Of
+         * @description **Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze
+         *     Text als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie
+         *     jetzt (ein Scan), ohne zu speichern (``pages.page_text``).
+         */
+        get: operations["page_of_api_v1_erp_documents__object_id__pages__page__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/documents/{object_id}/read": {
         parameters: {
             query?: never;
@@ -6630,6 +6652,26 @@ export interface components {
              * @description **Die Vorschau**: die laufenden Aufträge, aus denen dieser Entwurf Stücke nähme – jeder mit dem Bild, das er nach der Freigabe hätte (Abzweigung, und Rückführpunkt nur, wenn zurückgeführt wird). Damit zeigt der Entwurf dieselbe Darstellung wie der freigegebene Auftrag; sie kommt aus derselben Ableitung (``flow.build``) und wird nicht daneben nachgebaut.
              */
             parents?: components["schemas"]["RelatedOrder"][];
+        };
+        /**
+         * PageOut
+         * @description **Eine Seite eines Dokuments als Text** (``services/pages``).
+         */
+        PageOut: {
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /**
          * PaperOut
@@ -12538,6 +12580,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FieldOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_of_api_v1_erp_documents__object_id__pages__page__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOut"];
                 };
             };
             /** @description Validation Error */
