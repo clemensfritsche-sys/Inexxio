@@ -91,17 +91,33 @@ def store_image(db: Session, raw: bytes, filename: str | None) -> Attachment:
 
 
 #: **Ein Dokument darf jede Datei sein** – bis zu dieser Grösse. Cloud Run nimmt höchstens
-#: 32 MB je Anfrage an; darunter bleibt Luft für den Rest des Formulars.
-MAX_FILE_BYTES = 25 * 1024 * 1024
+#: 32 MB je Anfrage an; darunter bleibt Luft für den Rest des Formulars. **Eine Grenze für
+#: jeden Weg hinein** – Lesen, Freigeben und das «+» prüfen dieselbe (``assert_size``).
+MAX_FILE_BYTES = 30 * 1024 * 1024
+
+
+def size_problem(raw: bytes) -> str | None:
+    """Warum diese Datei nicht angenommen wird – oder ``None``."""
+    if not raw:
+        return "Leere Datei"
+    if len(raw) > MAX_FILE_BYTES:
+        mb = len(raw) / 1024 / 1024
+        return (f"Die Datei ist {mb:.1f} MB gross – höchstens {MAX_FILE_BYTES // 1024 // 1024} MB. "
+                "Mit «Dokument scannen» im ERP oder als komprimiertes PDF wird sie kleiner.")
+    return None
+
+
+def assert_size(raw: bytes) -> None:
+    """Dieselbe Regel als Tor (``size_problem``)."""
+    why = size_problem(raw)
+    if why:
+        raise (Invalid if not raw else TooLarge)(why, field="files")
 
 
 def store_raw(db: Session, raw: bytes, filename: str | None, mime: str) -> Attachment:
     """**Eine Datei unverändert in den Korb** – für Dokumente (PDF, Bild, Tabelle, Video …).
     Ein Dokument ist das Original; verkleinert wird nichts."""
-    if not raw:
-        raise Invalid("Leere Datei")
-    if len(raw) > MAX_FILE_BYTES:
-        raise TooLarge("Datei zu gross (max. 25 MB)")
+    assert_size(raw)
     att = Attachment(token=secrets.token_urlsafe(24), mime=(mime or "application/octet-stream")[:100],
                      filename=(filename or None), byte_size=len(raw))
     keep(att, raw)

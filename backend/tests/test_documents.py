@@ -459,3 +459,18 @@ def test_a_chosen_document_brings_its_values_like_a_new_one(world, monkeypatch):
     assert reading.values_for(world.db, doc, field="voucher.export", part="step:7",
                               actor=world.staff) == ({}, "")
     assert len(calls) == 1
+
+
+def test_reading_filing_and_the_plus_share_one_size_limit(monkeypatch):
+    """Eine Datei, die nicht freigegeben werden kann, wird auch nicht gelesen (27-MB-Scan, 06.12.2026):
+    ``one_file`` – der eine Eingang für Lesen, Freigeben und das «+» – weist mit demselben Satz ab
+    wie ``store_raw``."""
+    import pytest
+    from app.domain.errors import TooLarge
+    from app.services import attachments, documents as docs
+    monkeypatch.setattr(attachments, "MAX_FILE_BYTES", 10)
+    assert docs.one_file([(b"x" * 10, "application/pdf", "a.pdf")])[0] == b"x" * 10
+    with pytest.raises(TooLarge) as big:
+        docs.one_file([(b"x" * 11, "application/pdf", "a.pdf")])
+    assert big.value.field == "files"
+    assert big.value.detail == attachments.size_problem(b"x" * 11)

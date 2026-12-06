@@ -91,7 +91,7 @@ angelegt (unten); der Deploy setzt `FILES_BUCKET`. Ohne Bucket (lokal, Tests) od
 gerade nicht schreibbar ist, bleiben die Bytes in der Zeile (`attachments.data`) – eine Datei
 geht nie verloren. Gelöscht
 wird das Objekt erst nach dem Commit. Alles steht in `services/attachments` (`keep` ·
-`bytes_of` · `discard`). Grenze 25 MB je Datei (Cloud Run nimmt 32 MB je Anfrage).
+`bytes_of` · `discard`). Grenze 30 MB je Datei, EINE Regel für Lesen, Freigeben und das «+» (`attachments.size_problem` ↔ `assert_size`, geprüft in `documents.one_file`; Cloud Run nimmt 32 MB je Anfrage).
 
 Angelegt (Oktober 2026) in der Cloud Shell – für eine neue Umgebung dasselbe:
 
