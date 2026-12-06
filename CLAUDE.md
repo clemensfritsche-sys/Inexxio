@@ -558,9 +558,16 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   60 s; begrenzt durch Schritte, Deckel und «Stopp», die Uhr (240 s, Cloud Run 300 s) ist nur das
   Netz. Die KI liest auch die früheren Gespräche der Person (`gespraeche`, nur die eigenen).
   Die KI arbeitet in eigenem Faden und eigener Sitzung; reisst die Leitung, arbeitet sie zu
-  Ende. Eine Sperre je Gespräch: Stream und Takt antworten nie beide. 📷/📄 legen die Datei in den Korb und hängen sie an die Nachricht – die KI liest sie
-  und bereitet das Dokument vor («Öffnen» öffnet den Dokument-Entwurf mit der Datei; mit
-  der Freigabe ist der Vorschlag erledigt, `…/done`). Die Zahl am «+» = meine offenen Gespräche (im ERP und aus Claude) und
+  Ende. Eine Sperre je Gespräch: Stream und Takt antworten nie beide. 📷 ist der Dokumentscanner
+  (derselbe wie «Dokument scannen»; mehrere Seiten werden EIN PDF, `documents.one_file`), 📄 eine
+  Datei – beide legen sie in den Korb und hängen sie an die Nachricht; die KI liest sie und bereitet
+  das Dokument vor: die Felder der Route mit Datei (die Form) sagen, dass der Vorschlag den Schlüssel
+  der Datei in `file` trägt, dazu Art, Name und `refs` (auch `{"$handgriff": n}` – Visitenkarte:
+  Firma → Person → Dokument an ihr). «Öffnen» öffnet den Dokument-Entwurf mit Datei, Art, Name und
+  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Wartet** ein Vorschlag
+  mit Entwurf auf einen anderen, ist «Öffnen» gesperrt, und «erledigt» weist ab (`handgriff.settle`
+  wie «Übernehmen»). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
+  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche (im ERP und aus Claude) und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).

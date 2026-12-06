@@ -413,3 +413,11 @@ def pages_to_pdf(pages: list[bytes]) -> bytes:
     buf = io.BytesIO()
     imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
     return buf.getvalue()
+
+
+def one_file(parts: list[tuple[bytes, str, Optional[str]]]) -> tuple[bytes, str, Optional[str]]:
+    """►► **Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden** (je Teil: Bytes,
+    Sorte, Dateiname). Die eine Stelle für den Entwurf eines Dokuments und das «+». ◄◄"""
+    if len(parts) > 1:
+        return pages_to_pdf([raw for raw, _, _ in parts]), "application/pdf", "scan.pdf"
+    return parts[0]

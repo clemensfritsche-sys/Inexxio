@@ -681,10 +681,11 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/assistant/talks/{talk_id}', { path: { talk_id: id } }, req);
   }
 
-  /** Eine Datei (Foto, PDF) ins Gespräch – sie liegt im Korb, bis sie ein Dokument wird. */
-  addTalkFile(file: Blob, name: string) {
+  /** Eine Datei (Foto, PDF) ins Gespräch – sie liegt im Korb, bis sie ein Dokument wird. Mehrere
+   *  gescannte Seiten werden dort EIN PDF (dieselbe Stelle wie die Freigabe eines Dokuments). */
+  addTalkFile(parts: Blob[], name: string) {
     const form = new FormData();
-    form.append('file', file, name);
+    parts.forEach((p, i) => form.append('files', p, parts.length > 1 ? `seite-${i + 1}.jpg` : name));
     return this.upload('/api/v1/erp/assistant/files', form);
   }
 

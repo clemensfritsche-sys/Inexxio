@@ -150,21 +150,42 @@ def _json(raw: str, what: str):
 
 
 def _upload(files: list[UploadFile]) -> tuple[bytes, str, Optional[str]]:
-    """Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden (die Handler sind
-    ``def``: gelesen wird synchron aus der gepufferten Datei, im Threadpool)."""
-    raws = [f.file.read() for f in files]
-    if len(raws) > 1:
-        return docs.pages_to_pdf(raws), "application/pdf", "scan.pdf"
-    return raws[0], files[0].content_type or "", files[0].filename
+    """Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden (``docs.one_file``; die
+    Handler sind ``def``: gelesen wird synchron aus der gepufferten Datei, im Threadpool)."""
+    return docs.one_file([(f.file.read(), f.content_type or "", f.filename) for f in files])
+
+
+#: **Die Datei eines Entwurfs** – im Vorschlag der KI steht statt der Bytes ihr Schlüssel im Korb.
+FILES = ("Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen "
+         "`file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie "
+         "im Entwurf frei.")
 
 
 @router.post("", response_model=FiledOut, status_code=201)
 def file_document(
-    files: list[UploadFile] = File(...),
-    art: str = Form(...), name: str = Form(...), source: str = Form("file"),
-    refs: str = Form("[]"), target: str = Form(""), signers: str = Form("[]"),
-    text: str = Form(""), keywords: str = Form(""), facts: str = Form(""),
-    origin: str = Form(""), viewers: str = Form(""),
+    files: list[UploadFile] = File(..., description=FILES),
+    art: str = Form(..., description=f"Die Art, z. B. «Lieferantenrechnung», «Visitenkarte» "
+                                     f"(höchstens {dd.ART_MAX} Zeichen)."),
+    name: str = Form(..., description=f"Der Name, z. B. «RE-26-4471 Muster AG» "
+                                      f"(höchstens {dd.NAME_MAX} Zeichen)."),
+    source: str = Form("file", description="Woher die Datei kommt: " + ", ".join(
+        f"'{k}' ({v})" for k, v in dd.SOURCES.items()) + "."),
+    refs: str = Form("[]", description=(
+        "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der "
+        "Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst "
+        "an: {\"object_id\": {\"$handgriff\": n}}.")),
+    target: str = Form("", description="Ein Pflichtfeld, das die Freigabe gleich setzt – als "
+                                       "JSON wie bei POST …/documents/{object_id}/field."),
+    signers: str = Form("[]", description="Wer unterschreiben soll: Liste von Objektnummern "
+                                          "von Personen (JSON-Text)."),
+    text: str = Form("", description="Der gelesene Text – im Vorschlag weglassen, der Entwurf "
+                                     "liest die Datei selbst."),
+    keywords: str = Form("", description="Stichworte aus dem Lesen – im Vorschlag weglassen."),
+    facts: str = Form("", description="Die gelesenen Angaben als JSON-Objekt – im Vorschlag "
+                                      "weglassen."),
+    origin: str = Form("", description="Der Anhang einer Mail, aus dem die Datei kommt: "
+                                       "{\"message\": id, \"index\": n} (JSON-Text)."),
+    viewers: str = Form("", description="Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen."),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
@@ -206,8 +227,9 @@ def file_document(
 
 @router.post("/read", response_model=ProposalOut)
 def read_draft(
-    files: list[UploadFile] = File(...),
-    sender: Optional[int] = Form(None), hint: str = Form(""),
+    files: list[UploadFile] = File(..., description="Die Datei – mehrere gescannte Seiten werden ein PDF."),
+    sender: Optional[int] = Form(None, description="Objektnummer der Person, von der die Datei kam."),
+    hint: str = Form("", description="Die Anforderung, aus der man kam (sie geht der Zuordnung vor)."),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Einen Entwurf lesen – ohne ihn zu speichern.** ◄◄◄ Die KI schlägt Art, Name und
@@ -235,7 +257,7 @@ def _model(raw: bytes) -> ModelOut:
 
 
 @router.post("/model", response_model=ModelOut)
-def model_of_draft(files: list[UploadFile] = File(...),
+def model_of_draft(files: list[UploadFile] = File(..., description="Die STEP-Datei (AP242) des Entwurfs – eine Datei."),
                    user: UserProfile = Depends(require_employee)):
     """**Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern."""
     return _model(_upload(files)[0])

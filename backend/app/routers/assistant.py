@@ -15,7 +15,7 @@ from ..core.config import get_settings
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.assistant import DoneIn, DoorOut, FileRef, HandgriffOut, PinnedOut, RunOut, TalkIn, TalkOut
-from ..services import ai, attachments, handgriff, pins, talk
+from ..services import ai, attachments, documents, handgriff, pins, talk
 from ..domain.errors import rejected
 
 router = APIRouter(prefix="/api/v1/erp/assistant", tags=["assistent"])
@@ -60,12 +60,14 @@ def get_talk(talk_id: int, db: Session = DB, user: UserProfile = Depends(require
 
 
 @router.post("/files", response_model=FileRef)
-def add_file(file: UploadFile = File(...), db: Session = DB,
+def add_file(files: list[UploadFile] = File(...), db: Session = DB,
              user: UserProfile = Depends(require_employee)):
-    """Eine Datei ins Gespräch (Foto, PDF) – sie liegt im Korb, bis sie ein Dokument wird."""
-    raw = file.file.read()
-    att = attachments.store_raw(db, raw, file.filename, file.content_type or "")
-    return FileRef(token=att.token, name=file.filename or "Datei", mime=att.mime)
+    """Eine Datei ins Gespräch (Foto, PDF; gescannte Seiten werden ein PDF) – sie liegt im Korb,
+    bis sie ein Dokument wird."""
+    raw, mime, filename = documents.one_file(
+        [(f.file.read(), f.content_type or "", f.filename) for f in files])
+    att = attachments.store_raw(db, raw, filename, mime)
+    return FileRef(token=att.token, name=filename or "Datei", mime=att.mime)
 
 
 @router.get("/handgriffe/{handgriff_id}", response_model=HandgriffOut)

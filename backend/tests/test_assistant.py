@@ -297,6 +297,64 @@ def test_a_document_is_made_in_its_draft(db, house):
         handgriff.settle(db, boss, hid, None)
 
 
+def test_a_business_card_is_filed_at_the_person_made_before(db, house):
+    """**Visitenkarte** (Testlauf T3): Person anlegen → die Karte als Dokument an genau dieser
+    Person. Das Dokument wartet; erledigt werden kann es erst nach der Person (Bug-Form: «im
+    Entwurf erledigt» übersprang ``depends``), und danach trägt sein Wertesatz deren Nummer –
+    Datei, Art und Name bleiben stehen (Bug-Form: die Referenz ging verloren)."""
+    boss, _staff, firm = house
+    person, out = handgriff.prepare(
+        db, boss, method="POST", path="/api/v1/erp/records", line="Person Marc anlegen",
+        body={"first_name": "Marc", "last_name": "Kaeselau",
+              "email": f"{random.randint(1, 10**9)}@example.test"}, home=firm.object_id)
+    assert person and out.ok, out.detail
+    card = {"file": "tok123", "art": "Visitenkarte", "name": "Marc Kaeselau",
+            "refs": [{"object_id": {"$handgriff": person}}]}
+    hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents", body=card,
+                                 line="Visitenkarte ablegen", home=firm.object_id, depends=[person])
+    assert hid and out.ok
+    (waiting,) = handgriff.view(db, handgriff.load(db, [hid]))
+    assert waiting.state == "waiting" and waiting.waits_for == [person]
+    assert waiting.body == card
+    with pytest.raises(Rejected, match="Wartet"):
+        handgriff.settle(db, boss, hid, 100000123)
+    handgriff.settle(db, boss, person, boss.object_id)
+    (ready,) = handgriff.view(db, handgriff.load(db, [hid]))
+    assert ready.state == "open"
+    assert ready.body == {**card, "refs": [{"object_id": boss.object_id}]}
+    assert handgriff.settle(db, boss, hid, 100000123).done["result"] == 100000123
+
+
+def test_the_document_route_says_what_a_proposal_carries():
+    """Die KI liest die Felder einer Handlung mit Datei wie jede andere (die Form) – und dort, dass
+    ein Vorschlag den Schlüssel der Datei in `file` trägt und eine Referenz warten kann."""
+    op = handgriff.operation("POST /api/v1/erp/documents")
+    props = op.schema["properties"]
+    assert "`file`" in props["files"]["description"]
+    assert "$handgriff" in props["refs"]["description"]
+    assert {"art", "name"} <= set(props)
+
+
+def test_scanned_pages_come_into_the_talk_as_one_pdf(db, api, house):
+    """Der Scanner im «+»: mehrere Seiten werden EIN PDF (dieselbe Stelle wie der Entwurf), eine
+    Seite bleibt ein Bild."""
+    import io
+    from PIL import Image
+    _boss, staff, _firm = house
+
+    def page() -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 60), "white").save(buf, format="JPEG")
+        return buf.getvalue()
+    two = api.as_(staff).post("/api/v1/erp/assistant/files", files=[
+        ("files", ("scan-1.jpg", page(), "image/jpeg")), ("files", ("scan-2.jpg", page(), "image/jpeg"))])
+    assert two.status_code == 200, two.text
+    assert two.json()["mime"] == "application/pdf" and two.json()["name"] == "scan.pdf"
+    one = api.as_(staff).post("/api/v1/erp/assistant/files",
+                              files=[("files", ("scan.jpg", page(), "image/jpeg"))])
+    assert one.status_code == 200 and one.json()["mime"] == "image/jpeg"
+
+
 def test_the_ai_never_executes(db, house):
     """Die KI bereitet vor, ausführen tut nur die Person – im Gespräch, aus Mails und über MCP
     gibt es kein Werkzeug dafür (Bug-Form: «ausführen auf ein Wort» kommt zurück)."""

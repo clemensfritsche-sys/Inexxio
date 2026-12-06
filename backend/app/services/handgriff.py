@@ -131,8 +131,11 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         method = sorted(methods)[0]
         op = spec["paths"].get(c.path, {}).get(method.lower(), {})
         content = (op.get("requestBody") or {}).get("content") or {}
+        # Mit Datei (multipart): die Felder der Form – sie sagen selbst, was ein Vorschlag trägt
+        # (statt der Bytes den Schlüssel der Datei im Korb).
+        body = content.get("application/json") or content.get("multipart/form-data") or {}
         schema = (_resolve({"parameters": op.get("parameters") or []}, spec) if reading else
-                  _resolve((content.get("application/json") or {}).get("schema") or {}, spec))
+                  _resolve(body.get("schema") or {}, spec))
         found.append(Operation(
             name=route.name, method=method, path=c.path,
             summary=_first_sentence(route.endpoint.__doc__ or op.get("summary") or ""),
@@ -677,6 +680,10 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
     h = get(db, hid)
     if not h.is_open:
         raise Conflict(f"Handgriff «{hid}» ist nicht mehr offen.")
+    # Wie «Übernehmen»: was auf einen anderen Vorschlag wartet, ist erst nach ihm erledigt.
+    _known, waiting = _results(db, h.depends)
+    if waiting:
+        raise Conflict(f"Wartet auf Vorschlag {', '.join(map(str, waiting))}.")
     log.event(db, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result,
                                                  "draft": True})
     db.flush()

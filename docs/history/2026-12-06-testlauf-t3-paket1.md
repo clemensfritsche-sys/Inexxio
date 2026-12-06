@@ -99,3 +99,14 @@ Entwurf als Artefakt «Paket 5 – Datensatz-Seite», vom Inhaber freigegeben (�
   zwischen den Feldern sind weg.
 - **Nicht geprüft im Browser** (Anmeldung über Firebase): Typen, Lint, Tests grün; das Aussehen
   prüft der Inhaber auf Staging.
+- **«+» (neuer Punkt des Inhabers): 📷 ist der Dokumentscanner** – derselbe wie «Dokument
+  scannen»; mehrere Seiten werden EIN PDF am Server (`documents.one_file`, dieselbe Stelle wie die
+  Freigabe).
+- **Visitenkarte:** die KI liest das Foto, sucht im Web, was fehlt, und bereitet Firma → Person →
+  Dokument vor. Was fehlte: der Dokument-Vorschlag verlor Datei und Referenzen. Jetzt beschreibt
+  sich eine Route mit Datei über die Felder ihrer Form (`file` = Schlüssel aus dem Gespräch, `refs`
+  auch mit `{"$handgriff": n}`); «Öffnen» füllt den Entwurf samt Referenzen; solange er wartet, ist
+  «Öffnen» gesperrt und «erledigt» weist ab (`handgriff.settle` wie «Übernehmen»).
+- **Befund 35:** eine Notiz aus dem Gespräch öffnet in der Eingabe ihres Datensatzes (Intern, an
+  niemanden), dort ändern, «Speichern» erledigt den Vorschlag (`lib/note-draft`). Nur an der
+  Person – nur sie hat eine Eingabe; an anderen Datensätzen bleibt «Übernehmen» in «Auf einen Blick».

@@ -2879,7 +2879,8 @@ export interface paths {
         put?: never;
         /**
          * Add File
-         * @description Eine Datei ins Gespräch (Foto, PDF) – sie liegt im Korb, bis sie ein Dokument wird.
+         * @description Eine Datei ins Gespräch (Foto, PDF; gescannte Seiten werden ein PDF) – sie liegt im Korb,
+         *     bis sie ein Dokument wird.
          */
         post: operations["add_file_api_v1_erp_assistant_files_post"];
         delete?: never;
@@ -3880,85 +3881,122 @@ export interface components {
         };
         /** Body_add_file_api_v1_erp_assistant_files_post */
         Body_add_file_api_v1_erp_assistant_files_post: {
-            /** File */
-            file: string;
+            /** Files */
+            files: string[];
         };
         /** Body_chunk_api_v1_erp_recordings__recording_id__chunks_post */
         Body_chunk_api_v1_erp_recordings__recording_id__chunks_post: {
-            /** Segment */
+            /**
+             * Segment
+             * @description Der Abschnitt (je 5 Minuten einer), ab 0.
+             */
             segment: number;
-            /** Seq */
+            /**
+             * Seq
+             * @description Das Stück im Abschnitt (je 30 s eines), ab 0.
+             */
             seq: number;
-            /** File */
+            /**
+             * File
+             * @description Der Ton des Stücks (höchstens 4 MB).
+             */
             file: string;
         };
         /** Body_file_document_api_v1_erp_documents_post */
         Body_file_document_api_v1_erp_documents_post: {
-            /** Files */
+            /**
+             * Files
+             * @description Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei.
+             */
             files: string[];
-            /** Art */
+            /**
+             * Art
+             * @description Die Art, z. B. «Lieferantenrechnung», «Visitenkarte» (höchstens 80 Zeichen).
+             */
             art: string;
-            /** Name */
+            /**
+             * Name
+             * @description Der Name, z. B. «RE-26-4471 Muster AG» (höchstens 200 Zeichen).
+             */
             name: string;
             /**
              * Source
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg).
              * @default file
              */
             source: string;
             /**
              * Refs
+             * @description Die Datensätze, an denen das Dokument hängt: Liste [{"object_id": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {"object_id": {"$handgriff": n}}.
              * @default []
              */
             refs: string;
             /**
              * Target
+             * @description Ein Pflichtfeld, das die Freigabe gleich setzt – als JSON wie bei POST …/documents/{object_id}/field.
              * @default
              */
             target: string;
             /**
              * Signers
+             * @description Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).
              * @default []
              */
             signers: string;
             /**
              * Text
+             * @description Der gelesene Text – im Vorschlag weglassen, der Entwurf liest die Datei selbst.
              * @default
              */
             text: string;
             /**
              * Keywords
+             * @description Stichworte aus dem Lesen – im Vorschlag weglassen.
              * @default
              */
             keywords: string;
             /**
              * Facts
+             * @description Die gelesenen Angaben als JSON-Objekt – im Vorschlag weglassen.
              * @default
              */
             facts: string;
             /**
              * Origin
+             * @description Der Anhang einer Mail, aus dem die Datei kommt: {"message": id, "index": n} (JSON-Text).
              * @default
              */
             origin: string;
             /**
              * Viewers
+             * @description Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.
              * @default
              */
             viewers: string;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
-            /** Files */
+            /**
+             * Files
+             * @description Die STEP-Datei (AP242) des Entwurfs – eine Datei.
+             */
             files: string[];
         };
         /** Body_read_draft_api_v1_erp_documents_read_post */
         Body_read_draft_api_v1_erp_documents_read_post: {
-            /** Files */
+            /**
+             * Files
+             * @description Die Datei – mehrere gescannte Seiten werden ein PDF.
+             */
             files: string[];
-            /** Sender */
+            /**
+             * Sender
+             * @description Objektnummer der Person, von der die Datei kam.
+             */
             sender?: number | null;
             /**
              * Hint
+             * @description Die Anforderung, aus der man kam (sie geht der Zuordnung vor).
              * @default
              */
             hint: string;
@@ -3978,7 +4016,10 @@ export interface components {
         };
         /** Body_upload_attachment_api_v1_erp_attachments_post */
         Body_upload_attachment_api_v1_erp_attachments_post: {
-            /** File */
+            /**
+             * File
+             * @description Das Bild (höchstens 20 MB; abgelegt als JPEG).
+             */
             file: string;
         };
         /** BookingOut */

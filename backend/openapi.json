@@ -7454,7 +7454,7 @@
           "assistent"
         ],
         "summary": "Add File",
-        "description": "Eine Datei ins Gespräch (Foto, PDF) – sie liegt im Korb, bis sie ein Dokument wird.",
+        "description": "Eine Datei ins Gespräch (Foto, PDF; gescannte Seiten werden ein PDF) – sie liegt im Korb,\nbis sie ein Dokument wird.",
         "operationId": "add_file_api_v1_erp_assistant_files_post",
         "requestBody": {
           "content": {
@@ -9686,15 +9686,18 @@
       },
       "Body_add_file_api_v1_erp_assistant_files_post": {
         "properties": {
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
           }
         },
         "type": "object",
         "required": [
-          "file"
+          "files"
         ],
         "title": "Body_add_file_api_v1_erp_assistant_files_post"
       },
@@ -9702,16 +9705,19 @@
         "properties": {
           "segment": {
             "type": "integer",
-            "title": "Segment"
+            "title": "Segment",
+            "description": "Der Abschnitt (je 5 Minuten einer), ab 0."
           },
           "seq": {
             "type": "integer",
-            "title": "Seq"
+            "title": "Seq",
+            "description": "Das Stück im Abschnitt (je 30 s eines), ab 0."
           },
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "Der Ton des Stücks (höchstens 4 MB)."
           }
         },
         "type": "object",
@@ -9730,59 +9736,71 @@
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
-            "title": "Files"
+            "title": "Files",
+            "description": "Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei."
           },
           "art": {
             "type": "string",
-            "title": "Art"
+            "title": "Art",
+            "description": "Die Art, z. B. «Lieferantenrechnung», «Visitenkarte» (höchstens 80 Zeichen)."
           },
           "name": {
             "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "description": "Der Name, z. B. «RE-26-4471 Muster AG» (höchstens 200 Zeichen)."
           },
           "source": {
             "type": "string",
             "title": "Source",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg).",
             "default": "file"
           },
           "refs": {
             "type": "string",
             "title": "Refs",
+            "description": "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {\"object_id\": {\"$handgriff\": n}}.",
             "default": "[]"
           },
           "target": {
             "type": "string",
             "title": "Target",
+            "description": "Ein Pflichtfeld, das die Freigabe gleich setzt – als JSON wie bei POST …/documents/{object_id}/field.",
             "default": ""
           },
           "signers": {
             "type": "string",
             "title": "Signers",
+            "description": "Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).",
             "default": "[]"
           },
           "text": {
             "type": "string",
             "title": "Text",
+            "description": "Der gelesene Text – im Vorschlag weglassen, der Entwurf liest die Datei selbst.",
             "default": ""
           },
           "keywords": {
             "type": "string",
             "title": "Keywords",
+            "description": "Stichworte aus dem Lesen – im Vorschlag weglassen.",
             "default": ""
           },
           "facts": {
             "type": "string",
             "title": "Facts",
+            "description": "Die gelesenen Angaben als JSON-Objekt – im Vorschlag weglassen.",
             "default": ""
           },
           "origin": {
             "type": "string",
             "title": "Origin",
+            "description": "Der Anhang einer Mail, aus dem die Datei kommt: {\"message\": id, \"index\": n} (JSON-Text).",
             "default": ""
           },
           "viewers": {
             "type": "string",
             "title": "Viewers",
+            "description": "Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.",
             "default": ""
           }
         },
@@ -9802,7 +9820,8 @@
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
-            "title": "Files"
+            "title": "Files",
+            "description": "Die STEP-Datei (AP242) des Entwurfs – eine Datei."
           }
         },
         "type": "object",
@@ -9819,7 +9838,8 @@
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
-            "title": "Files"
+            "title": "Files",
+            "description": "Die Datei – mehrere gescannte Seiten werden ein PDF."
           },
           "sender": {
             "anyOf": [
@@ -9830,11 +9850,13 @@
                 "type": "null"
               }
             ],
-            "title": "Sender"
+            "title": "Sender",
+            "description": "Objektnummer der Person, von der die Datei kam."
           },
           "hint": {
             "type": "string",
             "title": "Hint",
+            "description": "Die Anforderung, aus der man kam (sie geht der Zuordnung vor).",
             "default": ""
           }
         },
@@ -9865,7 +9887,8 @@
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "Das Bild (höchstens 20 MB; abgelegt als JPEG)."
           }
         },
         "type": "object",

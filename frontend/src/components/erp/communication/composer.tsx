@@ -12,6 +12,7 @@ import { Sending } from '@/components/erp/communication/timeline';
 import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
+import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
 
@@ -301,6 +302,10 @@ const MODE_OF: Record<string, Mode> = { email: 'email', phone: 'phone', internal
  *  dieselbe Nachricht ein zweites Mal wirkt. */
 export type Target = { m: Message; n: number; quiet?: boolean };
 
+/** Der Vorschlag, aus dem eine gespeicherte Notiz kam, ist erledigt (`…/done`). */
+const settle = (handgriff: number) =>
+  void api.handgriffDone(handgriff, null).catch(tell(`Vorschlag ${handgriff}`, 'Nicht als erledigt vermerkt'));
+
 /** Wie lange «Rückgängig» steht, bevor eine Mail wirklich hinausgeht. */
 const UNDO_MS = 3000;
 
@@ -312,6 +317,8 @@ type Draft = {
   delivery: Delivery;
   /** Das Schloss: wer sie sehen darf – `null` = offen. */
   viewers: Person[] | null;
+  /** Aus einem Vorschlag «Notiz schreiben» (`lib/note-draft`) – mit «Speichern» erledigt. */
+  handgriff?: number;
 };
 
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
@@ -319,7 +326,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
   return {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
-    later: null, delivery: 'mail', viewers: null,
+    later: null, delivery: 'mail', viewers: null, handgriff: undefined,
   };
 }
 
@@ -361,7 +368,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Die Mail, die gleich hinausgeht – mit allem, was «Rückgängig» wiederherstellt.
   const [held, setHeld] = useState<Draft | null>(null);
-  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; payload: MessageIn } | null>(null);
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; payload: MessageIn; handgriff?: number } | null>(null);
   const sent = useRef(onSent);
   sent.current = onSent;
 
@@ -378,9 +385,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const cameIn = reply && mails.find((c) => c.key === reply.channel.key)?.key;
   // Die Mail kam in einem Postfach an, das nicht mehr verbunden ist: gewählt wird von Hand.
   const lost = mode === 'email' && !!reply?.channel.mail && !cameIn && !mailKey;
+  // Eine Notiz aus einem Vorschlag bleibt eine Notiz, solange sie an niemanden geht.
+  const noting = mode === 'internal' && !!draft.handgriff && !to.length;
   const channel = mode === 'email'
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
-    : channels.find((c) => c.kind === mode && !c.mail);
+    : (noting && channels.find((c) => c.kind === 'note')) || channels.find((c) => c.kind === mode && !c.mail);
   // Eine Antwort trägt den Betreff ihres Anliegens fest – so erledigt sie es. Hat die Mail
   // keinen, wird er getippt.
   const fixed = !!reply?.reply_subject;
@@ -389,8 +398,24 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // ►►► «Antworten»: fester Betreff, alle Beteiligten – wie «Allen antworten». ◄◄◄ Wer im
   // «Cc» stand, bleibt im «Cc»; ich selbst falle heraus – ausser die Mail kam von mir von
   // aussen (meine private Adresse): dann geht die Antwort an mich.
+  // ►►► **Eine Notiz aus einem Vorschlag** – «Öffnen» legt sie hierher (`lib/note-draft`): Intern,
+  // an niemanden, Betreff und Text zum Ändern; «Speichern» erledigt den Vorschlag. ◄◄◄
+  useEffect(() => {
+    const take = () => {
+      const n = takeNote(person.object_id);
+      if (!n) return;
+      setEdit(false); setError(null); setOpen(true);
+      setDraft({ ...blank(person, 'internal'), subject: n.subject, body: n.body, handgriff: n.handgriff });
+    };
+    take();
+    window.addEventListener(NOTE_OFFERED, take);
+    return () => window.removeEventListener(NOTE_OFFERED, take);
+  }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!target) return;
+    // Die stille Vorbelegung beim Öffnen weicht einer Notiz aus einem Vorschlag.
+    if (target.quiet && draft.handgriff) return;
     const m = target.m;
     const next = MODE_OF[m.channel.kind] ?? 'email';
     const all = m.reply_all.filter((p) => p.object_id !== me.object_id
@@ -453,9 +478,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // Leer – die Art bleibt, wie sie gewählt war.
   const clear = () => { setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
-  const post = async (payload: MessageIn, draft?: Draft) => {
+  const post = async (payload: MessageIn, draft?: Draft, handgriff?: number) => {
     const ok = await run(async () => {
       await api.createMessage(payload);
+      if (handgriff) settle(handgriff);
       sent.current();
       // Ein Rundschreiben geht über den Abgleich hinaus – gleich jetzt, nicht erst beim
       // nächsten Lauf (je Lauf eine Handvoll; der Rest folgt im Hintergrund).
@@ -474,7 +500,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     pending.current = null;
     const draft = held ?? undefined;
     setHeld(null);
-    void post(p.payload, draft);
+    void post(p.payload, draft, p.handgriff);
   };
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -483,7 +509,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!p) return;
     clearTimeout(p.timer);
     // Die Ansicht ist weg – scheitert es, bleibt die Meldung stehen, samt Text.
-    void api.createMessage(p.payload).then(() => sent.current()).catch((e: unknown) => {
+    void api.createMessage(p.payload).then(() => {
+      if (p.handgriff) settle(p.handgriff);
+      sent.current();
+    }).catch((e: unknown) => {
       const why = errorText(e, 'Unbekannter Fehler');
       notify(`Nachricht «${p.payload.subject ?? ''}» wurde NICHT gespeichert (${why}). `
         + `Text: ${p.payload.body}`, Date.now(), { sticky: true });
@@ -528,7 +557,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     clear();
     setError(null);
     setHeld(kept);
-    pending.current = { payload, timer: setTimeout(() => flushRef.current(), UNDO_MS) };
+    pending.current = { payload, handgriff: kept.handgriff, timer: setTimeout(() => flushRef.current(), UNDO_MS) };
   };
   // Die Sekunden an der wartenden Mail – sie steht im Verlauf, nicht hier.
   const [left, setLeft] = useState(0);
@@ -652,6 +681,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           <Clock size={16} />
         </button>
         <LockButton value={viewers} onChange={(v) => patch({ viewers: v })} me={me} />
+        {draft.handgriff && (
+          <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>aus Vorschlag – mit «Speichern» erledigt</span>
+        )}
         <span style={{ flex: 1 }} />
         <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />
       </div>

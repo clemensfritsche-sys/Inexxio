@@ -25,7 +25,7 @@ class UploadResult(BaseModel):
 
 @router.post("/api/v1/erp/attachments", response_model=UploadResult, status_code=201)
 def upload_attachment(
-    file: UploadFile = File(...),
+    file: UploadFile = File(..., description="Das Bild (höchstens 20 MB; abgelegt als JPEG)."),
     db: Session = DB,
     user: UserProfile = Depends(require_employee),
 ):

@@ -195,7 +195,8 @@ export default function ErpPage() {
   /** «Entwurf öffnen» aus einem Handgriff – der Anlege-Entwurf des ERP mit dem **ganzen**
    *  Vorschlag: Person und Firma mit ihren Werten, ein Artikel mit Werten und Schritten, ein
    *  Auftrag mit allen Zeilen, Schritten und der Wiederholung (`lib/proposal-draft`; was nicht
-   *  passt, nennt der Entwurf), ein Dokument mit der Datei aus dem Gespräch (`values.file`). */
+   *  passt, nennt der Entwurf), ein Dokument mit der Datei aus dem Gespräch (`values.file`), Art,
+   *  Name und seinen Referenzen (`refs`, auch die Nummer, die ein Vorschlag davor anlegte). */
   async function openDraft(d: DraftFromHandgriff) {
     if (d.kind === 'order') {
       startCreate('order', { proposal: orderFromProposal(d.body) }, { handgriff: d.handgriff });
@@ -206,12 +207,18 @@ export default function ErpPage() {
       startCreate(type, undefined, { record: d.values, handgriff: d.handgriff, body: d.body });
       return;
     }
-    const file = d.values.file ? await api.attachmentBlob(d.values.file).catch((e: unknown) => {
-      tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
-      return null;
-    }) : null;
+    const [file, refs] = await Promise.all([
+      d.values.file ? api.attachmentBlob(d.values.file).catch((e: unknown) => {
+        tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
+        return null;
+      }) : null,
+      // Die Referenzen mit ihrem Namen – dieselbe Suche wie das Feld im Entwurf (Nummer ODER Name).
+      Promise.all(d.refs.map((id) => api.documentTargets(String(id)).then(
+        (found) => ({ object_id: id, label: found.find((r) => r.object_id === id)?.label ?? String(id) }),
+        (e: unknown) => { tell(`Datensatz ${id}`, 'Nicht geladen')(e); return { object_id: id, label: String(id) }; }))),
+    ]);
     startCreate('document', undefined, { handgriff: d.handgriff, draft: {
-      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name,
+      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs,
     } });
   }
   /** Der Entwurf eines Handgriffs ist freigegeben – der Handgriff ist erledigt. */

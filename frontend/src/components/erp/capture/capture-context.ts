@@ -13,6 +13,9 @@ export interface DraftFromHandgriff {
   /** **Der ganze Wertesatz**, wie die KI ihn vorbereitete – der Entwurf übernimmt ihn ganz
    *  (Zeilen, Schritte, Wiederholung; `lib/proposal-draft`). */
   body?: Record<string, unknown>;
+  /** Die Datensätze, an denen ein Dokument hängen soll (`refs`) – schon als Nummern, also erst,
+   *  wenn der Vorschlag davor übernommen ist. */
+  refs: number[];
   handgriff: number;
 }
 
@@ -45,7 +48,19 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
   const values = Object.fromEntries(Object.entries(body)
     .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
     .map(([k, v]) => [k, String(v)]));
-  return { kind, values, body, handgriff: h.id };
+  return { kind, values, body, refs: numbersOf(body.refs), handgriff: h.id };
+}
+
+/** Die Nummern aus `refs` (`[{object_id}]`, als Liste oder als JSON-Text wie in der Form) – ein
+ *  Platzhalter `{"$handgriff": n}` ist noch keine und fällt weg. */
+function numbersOf(refs: unknown): number[] {
+  let list = refs;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch { return []; }   // kein JSON: keine Referenz – der Entwurf fragt
+  }
+  if (!Array.isArray(list)) return [];
+  return list.map((r) => (r && typeof r === 'object' ? (r as { object_id?: unknown }).object_id : r))
+    .filter((n): n is number => typeof n === 'number');
 }
 
 /**

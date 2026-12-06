@@ -9,6 +9,7 @@ import { useAction } from '@/lib/use-action';
 import { NOTHING, when, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { draftFrom, useCapture, type CaptureActions } from '@/components/erp/capture/capture-context';
+import { noteOf, offerNote } from '@/lib/note-draft';
 import type { Handgriff } from '@/types';
 
 /**
@@ -49,8 +50,12 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
     await qc.refetchQueries({ type: 'active' });
     window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
   });
-  const go = draft ?? (nav && h.object_id ? () => { want(h.id); nav(h.object_id); } : null);
+  // Eine Notiz aus dem Gespräch geht in die Eingabe ihres Datensatzes – dort ändern, «Speichern».
+  const note = at === 'talk' ? noteOf(h) : null;
+  const go = draft ?? (nav && h.object_id ? () => { if (note) offerNote(note); else want(h.id); nav(h.object_id); } : null);
   const { ref, lit } = useWanted(h.id, at === 'record' && live);
+  // Wartet er auf einen anderen Vorschlag, hat sein Entwurf die Nummer noch nicht – erst jenen.
+  const waits = h.state === 'waiting' && (!!draft || !!note);
 
   return (
     <div ref={ref} className="erp-hg" data-state={h.state} data-wanted={lit || undefined}>
@@ -75,7 +80,8 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
         <div className="erp-hg-actions">
           {at === 'talk' || draft ? (
             go && (
-              <button type="button" disabled={busy} onClick={() => { go(); onLeave?.(); }}
+              <button type="button" disabled={busy || waits} onClick={() => { go(); onLeave?.(); }}
+                data-tip={waits ? `Erst Vorschlag ${(h.waits_for ?? []).join(', ')} übernehmen` : undefined}
                 className="erp-actbtn erp-actbtn-primary erp-hg-btn">
                 <SquareArrowOutUpRight size={14} />{draft && at === 'record' ? 'Entwurf öffnen' : 'Öffnen'}
               </button>
