@@ -27,7 +27,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { ChevronUp, FileText, PenLine, Zap } from 'lucide-react';
+import { FileText, PenLine, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { formatWhen, whenDay, whenTitle } from '@/lib/when';
@@ -36,6 +36,7 @@ import type { ChangeBlock, HistoryEntry, Message } from '@/types';
 import { Bubble, Divider, SendingBubble, type Sending } from '@/components/erp/communication/timeline';
 import { Pinned } from '@/components/erp/pinned';
 import { Card } from '@/components/erp/detail-frame';
+import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 
 /** Die Seiten des Verlaufs – eine Query je Nummer; dieselbe für den Verlauf und die
@@ -195,14 +196,8 @@ export function History({ objectId, mirror = true, personId, meId, onReply, onDo
       {changes ? 'Noch nichts im Verlauf.' : 'Noch keine Nachrichten, Notizen oder Dokumente.'}</p>);
   }
   if (hasNextPage) rows.push(
-    <button key="more" ref={more} type="button" data-more="" disabled={isFetchingNextPage}
-      onClick={() => void fetchNextPage()}
-      style={{ alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 6, height: 28,
-        padding: '0 12px', border: '1px solid var(--border-1)', borderRadius: 999, cursor: 'pointer',
-        background: 'var(--bg-1)', color: 'var(--fg-2)', font: 'inherit', fontSize: 12, fontWeight: 600,
-        marginBottom: 4 }}>
-      <ChevronUp size={14} />{isFetchingNextPage ? 'Lädt …' : 'Ältere laden'}
-    </button>);
+    <MoreButton key="more" ref={more} noun="Ältere" busy={isFetchingNextPage}
+      onMore={() => void fetchNextPage()} />);
   let last = '';
   for (const e of entries) {
     const m = e.message;

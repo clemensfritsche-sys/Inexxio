@@ -9,7 +9,7 @@ import { VERBAUT } from '@/lib/status-catalog';
 import type { Genealogy, GenealogyPart, InstanceUnit } from '@/types';
 import { statusCfg } from '@/lib/process-status';
 import { ObjId } from '@/components/erp/obj-id';
-import { StatusDot } from '@/components/erp/fields';
+import { MoreButton, StatusDot } from '@/components/erp/fields';
 import { UnitNumber } from '@/components/erp/unit-number';
 import { PlaceTrail } from '@/components/erp/place-trail';
 import { Skeleton } from './skeleton';
@@ -215,14 +215,8 @@ export function UnitNumbers({ objectId, statuses, quantity, dense }: {
       })}
 
       {rows.length < total && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); void query.fetchNextPage(); }}
-          disabled={busy}
-          className="mt-1 self-start text-[12.5px] text-fg-3 hover:text-fg-1 disabled:opacity-50"
-        >
-          {busy ? 'lädt …' : `weitere ${total - rows.length} Nummern`}
-        </button>
+        <MoreButton left={total - rows.length} noun="Nummern" busy={busy}
+          onMore={() => void query.fetchNextPage()} />
       )}
     </div>
   );

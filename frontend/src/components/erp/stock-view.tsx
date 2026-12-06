@@ -8,6 +8,7 @@ import { qk } from '@/lib/queries';
 import type { Instance, InstanceSummary, StockState } from '@/types';
 import { statusCfg } from '@/lib/process-status';
 import { Card } from '@/components/erp/detail-frame';
+import { MoreButton } from '@/components/erp/fields';
 import { ObjId } from '@/components/erp/obj-id';
 import { StockBar } from '@/components/erp/stock-bar';
 import { UnitNumbers } from '@/components/erp/unit-numbers';
@@ -114,14 +115,8 @@ export function StockView({ scope }: { scope: StockScope }) {
                 .filter((r) => r.states.some((x) => x.status === open.status))
                 .map((r) => <InstanceRow key={r.id} row={r} status={open.status} />)}
               {stock != null && rows.length < stock.instance_total && (
-                <button
-                  type="button"
-                  onClick={() => void query.fetchNextPage()}
-                  disabled={busy}
-                  className="mt-2 self-start text-[12.5px] text-fg-3 hover:text-fg-1 disabled:opacity-50"
-                >
-                  {busy ? 'lädt …' : `weitere ${stock.instance_total - rows.length} Instanzen`}
-                </button>
+                <MoreButton left={stock.instance_total - rows.length} noun="Instanzen" busy={busy}
+                  onMore={() => void query.fetchNextPage()} />
               )}
             </>
           )}

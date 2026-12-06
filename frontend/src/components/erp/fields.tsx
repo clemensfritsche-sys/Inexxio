@@ -66,3 +66,22 @@ export function Row({ k, v, hint }: {
     </div>
   );
 }
+
+/**
+ * ►►► **«Mehr laden» – EIN Knopf für jede Liste, die seitenweise kommt** (Bestand, Nummern,
+ * Verlauf). ◄◄◄ `left` = wie viele noch fehlen, sofern der Server es sagt («weitere 12
+ * Nummern»), sonst «<noun> laden». In einer klickbaren Karte öffnet er sie nicht. `ref` für
+ * ein Nachladen beim Hineinscrollen.
+ */
+export function MoreButton({ left, noun, busy, onMore, ref }: {
+  left?: number; noun: string; busy: boolean; onMore: () => void;
+  ref?: React.Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button ref={ref} type="button" disabled={busy}
+      onClick={(e) => { e.stopPropagation(); onMore(); }}
+      className="mt-1 self-start text-[12.5px] text-fg-3 hover:text-fg-1 disabled:opacity-50">
+      {busy ? 'lädt …' : left != null ? `weitere ${left} ${noun}` : `${noun} laden`}
+    </button>
+  );
+}
