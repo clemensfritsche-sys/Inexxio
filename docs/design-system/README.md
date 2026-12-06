@@ -219,8 +219,10 @@ Sprache). **Mindestbreite** des Logos mit Unterzeile in der Mail: 176 px (sonst 
 Stornierung, Gutschrift, Mahnung, AGB, Datenschutz, Impressum): A4, Ränder 20 mm, der Dokumenttyp
 gross und blass oben links, das Logo (32 mm) oben rechts, links die Anschrift (Fensterkuvert), rechts
 die Fakten; Positionen mit Seriennummer, Beträge rechtsbündig und tabellarisch; **der Absender steht
-einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x/n). Rot nur im Logo. Die Schrift steckt
-im Dokument, die Seiten sind echte A4-Seiten (der Download hat so viele Seiten, wie «Seite x/n» sagt).
+einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n). Rot nur im Logo. Die Schrift steckt
+im Dokument, die Seiten sind echte A4-Seiten (der Download hat so viele Seiten, wie «Seite x von n» sagt). Ein verfasstes Papier trägt den Kopf
+auf jeder Seite (Logo 26 mm, Nummer · Datum) und bleibt auch am Handy ein A4-Blatt. **Speichern als
+PDF ist der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – auch im ERP-Datensatz.
 
 ## 10. Logo
 

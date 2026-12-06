@@ -1697,8 +1697,9 @@ export interface paths {
         put?: never;
         /**
          * Compose
-         * @description **Eine Runde Verfassen** (``services/composing``) – gespeichert wird nichts; nur der
-         *     Aufruf der KI steht im Log.
+         * @description **Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges
+         *     Papier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den
+         *     Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``).
          */
         post: operations["compose_api_v1_erp_documents_compose_post"];
         delete?: never;
@@ -1802,7 +1803,7 @@ export interface paths {
          * Page Of
          * @description **Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze
          *     Text als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie
-         *     jetzt (ein Scan), ohne zu speichern (``pages.page_text``).
+         *     jetzt (ein Scan) und speichert sie (``pages.page_text``).
          */
         get: operations["page_of_api_v1_erp_documents__object_id__pages__page__get"];
         put?: never;
@@ -4342,21 +4343,22 @@ export interface components {
         };
         /**
          * ComposeIn
-         * @description Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser).
+         * @description Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
+         *     Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI).
          */
         ComposeIn: {
             /**
              * Turns
-             * @description Das Gespräch bisher, älteste zuerst.
+             * @description Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort.
              */
-            turns: components["schemas"]["TurnIn"][];
+            turns?: components["schemas"]["TurnIn"][];
+            /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
+            current?: components["schemas"]["Paper"] | null;
             /**
-             * Current
-             * @description Der letzte Stand des Papiers (wie die vorige Runde ihn lieferte), leer beim ersten Mal.
+             * Signers
+             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Namen im Papier.
              */
-            current?: {
-                [key: string]: unknown;
-            } | null;
+            signers?: number[] | null;
         };
         /**
          * ComposeOut
@@ -6674,6 +6676,48 @@ export interface components {
             text: string;
         };
         /**
+         * Paper
+         * @description Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt.
+         */
+        Paper: {
+            /**
+             * Reply
+             * @description Ein bis drei Sätze an den Menschen: was du geschrieben oder geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.
+             * @default
+             */
+            reply: string;
+            /**
+             * Art
+             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»
+             */
+            art: string;
+            /**
+             * Name
+             * @description Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»
+             */
+            name: string;
+            /**
+             * Title
+             * @description Der Titel auf dem Papier
+             */
+            title: string;
+            /**
+             * Intro
+             * @description Einleitende Absätze vor den Abschnitten
+             */
+            intro?: string[];
+            /**
+             * Sections
+             * @description Die Abschnitte des Papiers, in ihrer Reihenfolge
+             */
+            sections?: components["schemas"]["Section"][];
+            /**
+             * Signers
+             * @description Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt
+             */
+            signers?: components["schemas"]["Signatory"][];
+        };
+        /**
          * PaperOut
          * @description Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML.
          */
@@ -7512,6 +7556,24 @@ export interface components {
             /** Data */
             data?: unknown;
         };
+        /** Section */
+        Section: {
+            /**
+             * Title
+             * @description Überschrift des Abschnitts, z. B. «1. Gegenstand»
+             */
+            title: string;
+            /**
+             * Paragraphs
+             * @description Absätze, je ein Eintrag
+             */
+            paragraphs?: string[];
+            /**
+             * Bullets
+             * @description Aufzählungspunkte nach den Absätzen
+             */
+            bullets?: string[];
+        };
         /**
          * SendIn
          * @description Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu.
@@ -7539,6 +7601,35 @@ export interface components {
         SignIn: {
             /** Image */
             image: string;
+        };
+        /**
+         * Signatory
+         * @description Wer unterschreibt – so steht es im Block unter dem Papier.
+         */
+        Signatory: {
+            /**
+             * Name
+             * @description Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block
+             */
+            name: string;
+            /**
+             * Party
+             * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine
+             * @default
+             */
+            party: string;
+            /**
+             * Firm
+             * @description Für welche Firma sie unterschreibt, z. B. «INEXXIO GmbH»; leer, wenn für sich selbst
+             * @default
+             */
+            firm: string;
+            /**
+             * Function
+             * @description Ihre Funktion, z. B. «Geschäftsführer», «Arbeitnehmer»; leer, wenn unbekannt
+             * @default
+             */
+            function: string;
         };
         /** SignatureOut */
         SignatureOut: {

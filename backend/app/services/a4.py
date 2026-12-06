@@ -99,13 +99,31 @@ grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
 .legal .sigline{height:22mm;border-bottom:1px solid var(--fg-3);display:flex;align-items:flex-end;
 gap:8px;font-size:10.5px;color:var(--fg-3)}
 .legal .sigline img{max-height:20mm;max-width:60%}
+.paper{max-width:none}.paper .logo{width:26mm}
+.paper .meta{margin:4px 0 0;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:11px;
+color:var(--fg-3)}
+.paper .sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
+.paper .sigs .row{display:grid;grid-template-columns:34% 1fr;gap:6px 10px;margin-top:9mm}
+.paper .sigs .place{border-bottom:1px solid var(--fg-3)}
+.paper .sigs .sigline{height:12mm}
+.paper .sigs .small{font-size:10.5px;color:var(--fg-3)}
+.paper .sigs .name{font-size:11px;font-weight:500}.paper .sigs .name span{font-weight:400;color:var(--fg-3)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
 @media print{.sheets{gap:0}.sheet{box-shadow:none;border-radius:0;break-after:page}}
-@media screen and (max-width:820px){.sheet{min-height:0;padding:9mm 6mm 6mm}
+@media screen and (max-width:820px){.sheet:not(.paper){min-height:0;padding:9mm 6mm 6mm}
 .head{grid-template-columns:1fr;gap:16px}.slip{display:none}
 .top{flex-direction:column-reverse;align-items:flex-start;gap:6mm}.logo{width:24mm}
 .word{font-size:min(var(--size,64px),calc(150vw / var(--chars,12)))}
-.terms{grid-template-columns:1fr 1fr!important}.sum{width:100%}}
+.terms{grid-template-columns:1fr 1fr!important}.sum{width:100%}
+.paper .top{flex-direction:row;align-items:center}.paper .logo{width:26mm}
+.paper .word{font-size:var(--size,64px)}}
+@media screen and (max-width:820px){.paper{zoom:.9}}
+@media screen and (max-width:730px){.paper{zoom:.8}}
+@media screen and (max-width:650px){.paper{zoom:.7}}
+@media screen and (max-width:570px){.paper{zoom:.6}}
+@media screen and (max-width:490px){.paper{zoom:.5}}
+@media screen and (max-width:410px){.paper{zoom:.45}}
+@media screen and (max-width:370px){.paper{zoom:.4}}
 """
 
 @dataclass
@@ -181,9 +199,24 @@ def standalone(text: legal.Text, *, sender: str) -> str:
 
 
 #: ►►► **Wo eine Unterschrift hinkommt** – im eingefrorenen Papier steht diese Marke; gezeigt
-#: wird sie ersetzt durch die Unterschrift, sobald es eine gibt (``documents.signed_html``).
+#: wird sie ersetzt durch die Unterschrift, sobald es eine gibt (``signing.signed_html``).
 #: Das Papier selbst ändert sich nie. ◄◄◄
 SIG_MARK = "<!--sig:{}-->"
+#: ►►► **Wo die Nummer hinkommt** – ein verfasstes Papier entsteht im Entwurf, die Nummer erst mit
+#: der Freigabe. Gezeigt wird die Marke ersetzt durch «Nr. 100000149 · » (``signing.signed_html``);
+#: die Datei bleibt dieselbe (dieselbe Datei = dasselbe Dokument). ◄◄◄
+NR_MARK = "<!--nr-->"
+
+
+@dataclass
+class Sign:
+    """**Wer unterschreibt** – die Person (Objektnummer, Name), wofür (``party``, z. B.
+    «Arbeitgeberin»), für welche Firma (``firm``) und in welcher Funktion."""
+    object_id: int
+    name: str
+    party: str = ""
+    firm: str = ""
+    function: str = ""
 
 
 @dataclass
@@ -196,20 +229,32 @@ class Writing:
     intro: list[str] = field(default_factory=list)
     sections: list = field(default_factory=list)
     date_label: str = "Datum"
+    signers: list[Sign] = field(default_factory=list)
 
 
-def written(w: Writing, *, sender: str, signers: list[tuple[int, str]]) -> str:
-    """►►► **Ein verfasstes Dokument** – Vertrag, Bestätigung, Brief: dieselbe Vorlage,
-    dieselben A4-Seiten wie jeder Beleg; am Ende je Unterzeichner eine Linie. ◄◄◄"""
-    sig = legal.Section(title="Unterschriften",
-                        blocks=[("sig", f"{oid}|{name}") for oid, name in signers])
+def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
+    """►►► **Ein verfasstes Dokument** – Vertrag, Bestätigung, Brief: dieselbe Vorlage, echte
+    A4-Seiten, **auf jeder Seite derselbe Kopf** (das Wort, das Logo, Nummer und Datum); am Ende
+    je Unterzeichner ein Block: wofür, Ort und Datum, Unterschrift, Name, Funktion. ◄◄◄"""
+    sig = legal.Section(title="Unterschriften", blocks=[("sig", str(i)) for i in range(len(signers))])
     text = Writing(word=w.word, title=w.title, day=w.day, intro=[w.title, *w.intro],
-                   sections=[*w.sections, *([sig] if signers else [])])
-    chunks = _legal_chunks(text)
+                   sections=[*w.sections, *([sig] if signers else [])], signers=list(signers))
+    chunks = _legal_chunks(text, first_extra=_META, extra=_META)
     sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks),
                                   first=i == 0)
                      for i, chunk in enumerate(chunks))
     return _html(w.title, sheets)
+
+
+def _sign(s: Sign) -> str:
+    """Ein Unterschriftsblock (Variante 1, Inhaber 06.12.2026): oben wofür und für welche Firma,
+    darunter auf einer Linie «Ort, Datum» und die Unterschrift – die Marke steht auf der Linie."""
+    head = " · ".join(x for x in (s.party, s.firm) if x)
+    role = f' <span>· {escape(s.function)}</span>' if s.function else ""
+    return (f'<div>{f"""<div class="lbl">{escape(head)}</div>""" if head else ""}'
+            f'<div class="row"><div class="place"></div>'
+            f'<div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
+            f'<div class="small">Ort, Datum</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
 
 def _html(title: str, sheets: str) -> str:
@@ -231,7 +276,7 @@ def _top(word: str) -> str:
 
 def _foot(sender: str, page: int, of: int) -> str:
     return (f'<div class="foot"><div><span>{escape(sender)}</span>'
-            f'<span>Seite {page}/{of}</span></div></div>')
+            f'<span>Seite {page} von {of}</span></div></div>')
 
 
 def _first_page(doc: Doc, pages: int) -> str:
@@ -308,11 +353,11 @@ _PAGE_BODY = 850          # Platz für Text auf einer Folgeseite (Kopf, Fuss, Re
 _FIRST_EXTRA = 60         # die erste Seite trägt dazu «Gültig ab»
 _CHARS = 96               # Zeichen je Zeile (12 px Inter auf 170 mm – eher zu wenig)
 _LINE = 18.6              # Zeilenhöhe 12 px × 1.55
+_META = 30                # ein verfasstes Papier trägt auf jeder Seite Nummer und Datum
+_SIGN_ROW = 130           # eine Reihe Unterschriftsblöcke (zwei nebeneinander)
 
 
 def _height(kind: str, text: str) -> float:
-    if kind == "sig":
-        return 120.0
     chars = _CHARS - (4 if kind == "li" else 0)
     lines = max(1, -(-len(text) // chars))
     return (35.0 if kind == "h3" else 4.0) + (0 if kind == "h3" else lines * _LINE)
@@ -323,20 +368,30 @@ def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
     groups: list[list[tuple[str, str]]] = [[("intro", t)] for t in text.intro]
     for sec in text.sections:
         blocks = sec.blocks or [("p", "")]
+        if blocks[0][0] == "sig":          # die Unterschriften bleiben beisammen
+            groups.append([("h3", sec.title), *blocks])
+            continue
         groups.append([("h3", sec.title), blocks[0]])
         groups.extend([b] for b in blocks[1:])
     return groups
 
 
-def _legal_chunks(text: legal.Text) -> list[list[tuple[str, str]]]:
+def _need(group: list[tuple[str, str]]) -> float:
+    signs = sum(1 for k, _ in group if k == "sig")
+    rest = sum(_height("p" if k == "intro" else k, t) for k, t in group if k != "sig")
+    return rest + -(-signs // 2) * _SIGN_ROW
+
+
+def _legal_chunks(text: legal.Text, *, first_extra: int = _FIRST_EXTRA,
+                  extra: int = 0) -> list[list[tuple[str, str]]]:
     """Die Bausteine auf A4-Seiten verteilt – nie leer, mindestens eine Seite."""
     pages: list[list[tuple[str, str]]] = [[]]
-    room = _PAGE_BODY - _FIRST_EXTRA
+    room = _PAGE_BODY - first_extra
     for group in _legal_blocks(text):
-        need = sum(_height("p" if k == "intro" else k, t) for k, t in group)
+        need = _need(group)
         if need > room and pages[-1]:
             pages.append([])
-            room = _PAGE_BODY
+            room = _PAGE_BODY - extra
         pages[-1].extend(group)
         room -= need
     return pages
@@ -344,9 +399,13 @@ def _legal_chunks(text: legal.Text) -> list[list[tuple[str, str]]]:
 
 def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
                  page: int, of: int, first: bool) -> str:
-    """Eine A4-Seite eines Rechtstexts – das Wort, auf der ersten «Gültig ab», der Text."""
-    body, items, intro = "", "", ""
+    """Eine A4-Seite eines Rechtstexts – das Wort, auf der ersten «Gültig ab», der Text. Ein
+    verfasstes Papier (``Writing``) trägt auf jeder Seite denselben Kopf mit Nummer und Datum."""
+    paper = isinstance(text, Writing)
+    body, items, intro, signs = "", "", "", ""
     for kind, t in chunk:
+        if kind != "sig" and signs:
+            body, signs = body + f'<div class="sigs">{signs}</div>', ""
         if kind != "li" and items:
             body, items = body + f"<ul>{items}</ul>", ""
         if kind == "intro":
@@ -355,17 +414,20 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
             body += f"<h3>{escape(t)}</h3>"
         elif kind == "li":
             items += f"<li>{escape(t)}</li>"
-        elif kind == "sig":
-            oid, _, name = t.partition("|")
-            body += (f'<div class="sig"><div class="sigline">{SIG_MARK.format(oid)}</div>'
-                     f'<div class="lbl">{escape(name)}</div></div>')
+        elif kind == "sig" and isinstance(text, Writing):
+            signs += _sign(text.signers[int(t)])
         elif t:
             body += f"<p>{escape(t)}</p>"
     if items:
         body += f"<ul>{items}</ul>"
-    facts = (f'<div class="facts" style="margin-top:10mm;width:fit-content">'
-             f'<span class="lbl">{text.date_label}</span><span class="fact num">{text.day}</span>'
-             f'</div>' if first else "")
+    if signs:
+        body += f'<div class="sigs">{signs}</div>'
+    if paper:
+        facts = f'<p class="meta num">{NR_MARK}{escape(text.day)}</p>'
+    else:
+        facts = (f'<div class="facts" style="margin-top:10mm;width:fit-content">'
+                 f'<span class="lbl">{text.date_label}</span><span class="fact num">{text.day}</span>'
+                 f'</div>' if first else "")
     intro = f'<div class="intro" style="margin-top:4mm">{intro}</div>' if intro else ""
-    return (f'<section class="sheet legal a4">{_top(text.word)}{facts}{intro}'
-            f'<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')
+    return (f'<section class="sheet legal a4{" paper" if paper else ""}">{_top(text.word)}{facts}'
+            f'{intro}<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')

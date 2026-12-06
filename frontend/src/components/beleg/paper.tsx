@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { printFrame } from '@/lib/print-paper';
 import css from './beleg.module.css';
 
 /**
@@ -61,20 +62,7 @@ export function Paper({ html, label }: { html: string; label: string }) {
     frame.current?.contentDocument?.fonts?.ready.then(measure).catch(() => undefined);
   }, [measure]);
 
-  const print = useCallback(() => {
-    const win = frame.current?.contentWindow;
-    if (!win) return;
-    // Der Dateiname des PDF ist der Titel der Seite – für die Dauer des Drucks der des Papiers.
-    const before = document.title;
-    const title = frame.current?.contentDocument?.title;
-    if (title) document.title = title;
-    try {
-      win.focus();
-      win.print();
-    } finally {
-      setTimeout(() => { document.title = before; }, 0);
-    }
-  }, []);
+  const print = useCallback(() => { if (frame.current) printFrame(frame.current); }, []);
 
   return (
     <div className={css.paperZone}>

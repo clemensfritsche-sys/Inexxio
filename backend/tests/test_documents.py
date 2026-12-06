@@ -482,6 +482,7 @@ def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypat
     gelesen» und wird nachgeholt – nie still weg; (c) die Route gibt jede Seite, auch eine, die
     noch fehlt; eine Seite, die es nicht gibt, ist 400 mit Feld."""
     import time
+    from contextlib import contextmanager
     from app.services import ai, pages
     db, staff = world.db, world.staff
     scan = docs.pages_to_pdf([_png(c) for c in ("red", "green", "blue")])
@@ -497,6 +498,7 @@ def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypat
         return None if n == "3" and len(calls) <= 3 else f"Zeugnis Seite {n}"
     monkeypatch.setattr(ai, "converse", fake)
     monkeypatch.setattr(ai, "available", lambda db: True)
+    monkeypatch.setattr(pages, "_own", contextmanager(lambda: (yield db)))
     pages.catch_up(db, time.monotonic() + 30, limit=10_000)
     db.refresh(doc)
     got = pages.split(doc.text)
@@ -514,3 +516,39 @@ def test_every_page_of_a_scan_is_read_and_the_ai_reads_any_page(world, monkeypat
     with pytest.raises(Rejected) as bad:
         pages.page_text(db, doc, 4)
     assert bad.value.status == 400 and bad.value.field == "page"
+
+
+def test_the_ai_reads_a_missing_page_through_its_door(world, monkeypatch):
+    """Befund 06.12.2026 (100000148): über «abrufen» kam für jede fehlende Seite nur «noch nicht
+    gelesen» – die KI liest im Probelauf, und dort geht nichts nach aussen. Eine fehlende Seite
+    wird jetzt gelesen, gespeichert (einmal bezahlt) und zurückgegeben; geht es nicht, sagt der
+    Vermerk warum."""
+    from contextlib import contextmanager
+    from app.core import outside
+    from app.services import ai, pages
+    db, staff = world.db, world.staff
+    scan = docs.pages_to_pdf([_png(c) for c in ("red", "green")]) + f"%{random.random()}".encode()
+    doc, _ = docs.file(db, raw=scan, filename="cv.pdf", mime="application/pdf", art="Lebenslauf",
+                       name="Stämpfli", source="file", refs=[], actor=staff, text="Lebenslauf")
+
+    def fake(db, *, task, content, **kw):
+        try:
+            outside.now("die KI")                  # wie ai._client
+        except outside.NeedsHand:
+            return None                            # wie ai.converse: nie eine Ausnahme
+        return f"Zeugnis {content[1]['text']}"
+
+    @contextmanager
+    def same():
+        yield db
+    monkeypatch.setattr(ai, "converse", fake)
+    monkeypatch.setattr(ai, "available", lambda db: True)
+    monkeypatch.setattr(pages, "_own", same)
+    with outside.probe():
+        of, note, text = pages.page_text(db, doc, 2)
+    assert (of, note, text) == (2, "", "Zeugnis Seite 2 von 2."), note
+    assert pages.split(doc.text)[2] == ("", "Zeugnis Seite 2 von 2."), "gespeichert"
+    monkeypatch.setattr(ai, "converse", lambda *a, **k: None)
+    monkeypatch.setattr(ai, "problem", lambda: "Der Tagesdeckel der KI ist erreicht – morgen wieder.")
+    _, note, text = pages.page_text(db, doc, 1)
+    assert text == "" and "Tagesdeckel" in note and "Takt" in note

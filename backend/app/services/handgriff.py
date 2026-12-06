@@ -55,9 +55,18 @@ class Operation:
     hand: bool                      # nimmt eine Datei – geht nur mit der Hand
     schema: dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
 
+    #: Entsteht erst im Entwurf (``x-draft`` an der Route, z. B. Verfassen: sie selbst speichert
+    #: nichts) – geprobt wird sie, «Übernehmen» gibt es nicht, nur «Entwurf öffnen».
+    draft: bool = False
+
     @property
     def key(self) -> str:
         return f"{self.method} {self.path}"
+
+    @property
+    def in_draft(self) -> bool:
+        """Geht nur im Entwurf – mit Datei oder als Entwurf an der Route."""
+        return self.hand or self.draft
 
 
 @dataclass
@@ -141,7 +150,7 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
             summary=_first_sentence(route.endpoint.__doc__ or op.get("summary") or ""),
             admin=require_admin in calls and require_employee not in calls,
             hand=bool(content) and "application/json" not in content,
-            schema=schema))
+            schema=schema, draft=bool(op.get("x-draft"))))
     return tuple(found)
 
 
@@ -686,6 +695,12 @@ def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]
     known, waiting = _results(db, h.depends)
     if waiting:
         raise Conflict(_waits_text(db, waiting))
+    op = operation_for(h.payload["method"], h.payload["path"])
+    if op is not None and op.in_draft:
+        # Befund 06.12.2026: ein verfasster Vertrag «übernommen» – die Route speichert nichts, es
+        # entstand nichts und niemand sagte es. Er entsteht im Entwurf, mit «Freigeben».
+        raise Conflict(f"Vorschlag «{hid}» entsteht im Entwurf – «Entwurf öffnen» und dort "
+                       f"freigeben.", code="in_draft")
 
     def done(s: Session, data: Any) -> None:
         log.event(s, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result_of(data)})

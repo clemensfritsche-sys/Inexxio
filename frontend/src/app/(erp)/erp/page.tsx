@@ -211,6 +211,8 @@ export default function ErpPage() {
       startCreate(type, undefined, { record: d.values, handgriff: d.handgriff, body: d.body });
       return;
     }
+    // Verfassen (Gespräch und/oder fertiges Papier): der Entwurf setzt es selbst.
+    const { compose } = d;
     const [file, refs] = await Promise.all([
       d.values.file ? api.attachmentBlob(d.values.file).catch((e: unknown) => {
         tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
@@ -223,6 +225,7 @@ export default function ErpPage() {
     ]);
     startCreate('document', undefined, { handgriff: d.handgriff, draft: {
       ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs,
+      ...(compose ? { compose } : {}),
     } });
   }
   /** Der Entwurf eines Handgriffs ist freigegeben – der Handgriff ist erledigt. */

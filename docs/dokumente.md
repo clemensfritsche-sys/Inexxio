@@ -50,7 +50,18 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   ruhig, wird von selbst aufgenommen; Ecken ziehen, «Nächste Seite», «Fertig». Mehrere Seiten
   werden beim Freigeben ein PDF. Ohne OpenCV bleibt es ein Fotoapparat.
 - **Verfassen** (`compose-chat.tsx`, `services/composing.py`): im Gespräch mit der KI, gesetzt
-  in der Vorlage (`document.written`), Linien für die Unterzeichner. Ohne KI kein Verfassen.
+  in der Vorlage (`a4.written`): **auf jeder Seite derselbe Kopf** (das Wort blass und gross, das
+  Logo klein, darunter Nummer und Datum – die Nummer setzt die Anzeige ein, `a4.NR_MARK`, die Datei
+  bleibt dieselbe), am Ende **je Unterzeichner ein Block** (Partei, Firma, Ort und Datum,
+  Unterschrift, Name, Funktion). **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`):
+  die KI erfährt, wer darin steht, und ergänzt Partei, Firma, Funktion; nennt sie jemanden dazu,
+  kommt er ins Feld (wenn er im ERP genau einmal so heisst); eine Änderung im Feld setzt das
+  Papier neu, ohne KI. Am Bildschirm bleibt jedes Blatt A4 und wird nur kleiner (`zoom`). Ohne KI kein
+  Verfassen.
+  **Ein fertiges Papier** (ohne Gespräch, nur `current`: Art, Name, Titel, Einleitung, Abschnitte,
+  Unterzeichner) setzt dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
+  Vertrag vor. Ein solcher Vorschlag öffnet den Dokument-Entwurf mit dem Papier; «Übernehmen» gibt es
+  nicht (die Route speichert nichts, `x-draft` → `handgriff.Operation.draft`), angelegt wird mit «Freigeben».
 - **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).
@@ -87,7 +98,7 @@ Name und Angaben vor; den ganzen Text schreibt danach der Takt ab, **Seite für 
 der Seite selbst, wenn sie einen trägt (ohne KI), sonst liest Haiku ihr Bild (Aufgabe `page`). Der
 Text trägt je Seite die Marke `[Seite n von m]`; was noch fehlt, heisst `…: noch nicht gelesen]` und
 wird nachgeholt. Die KI (auch über MCP) liest jede Seite jederzeit über
-`GET /erp/documents/{nr}/pages/{n}` – fehlt sie noch, liest sie sie gleich (ohne zu speichern).
+`GET /erp/documents/{nr}/pages/{n}` – fehlt sie noch, wird sie gleich gelesen und gespeichert (auch im Probelauf von «abrufen»: `outside.errand`, das Gelesene ist eine Ableitung der Datei); geht das nicht (Deckel, Netz), sagt der Vermerk warum. Sofort beim Hochladen alle Seiten geht nicht: 15 Seiten brauchen über eine Minute, das Hosting gibt 60 s – darum der Takt (≤ 5 Min.).
 
 ## Speicher
 

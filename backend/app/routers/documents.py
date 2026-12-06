@@ -94,7 +94,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         signatures=[SignatureOut(id=s.id, person_object_id=s.person_object_id, name=s.name,
                                  signed_at=s.signed_at, declined_at=s.declined_at,
                                  reason=s.reason) for s in sigs],
-        html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs)
+        html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id)
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),
         read_later=(docs.unread(doc) and ai.ready()
                     and (doc.mime in ai.IMAGE_TYPES or doc.mime == "application/pdf")),
@@ -279,26 +279,26 @@ def open_requirements(db: Session = DB, user: UserProfile = Depends(require_empl
             for r in reqs.open_for(db, user)]
 
 
-@router.post("/compose", response_model=ComposeOut)
+@router.post("/compose", response_model=ComposeOut, openapi_extra={"x-draft": True})
 def compose(data: ComposeIn, db: Session = DB,
             user: UserProfile = Depends(require_employee)):
-    """**Eine Runde Verfassen** (``services/composing``) – gespeichert wird nichts; nur der
-    Aufruf der KI steht im Log."""
-    current = None
-    if data.current:
-        try:
-            current = composing.Paper(**data.current)
-        except ValueError:
-            current = None
-    paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                              current=current)
+    """**Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges
+    Papier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den
+    Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``)."""
+    if not data.turns:
+        if data.current is None:
+            raise Invalid("Ohne Gespräch braucht es das fertige Papier in «current».", field="current")
+        paper = data.current
+    else:
+        paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
+                                  current=data.current, chosen=composing.chosen(db, data.signers))
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
             "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
-    signers = composing.signers_of(db, paper.signers)
+    signers = composing.who_signs(db, paper, data.signers, asked=bool(data.turns))
     return ComposeOut(reply=paper.reply, paper=paper.model_dump(), art=paper.art, name=paper.name,
-                      html=composing.render(db, paper, [(x["object_id"], x["name"]) for x in signers]),
+                      html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])
 
 
@@ -356,7 +356,7 @@ def page_of(object_id: int, page: int, db: Session = DB,
             user: UserProfile = Depends(require_employee)):
     """**Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze
     Text als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie
-    jetzt (ein Scan), ohne zu speichern (``pages.page_text``)."""
+    jetzt (ein Scan) und speichert sie (``pages.page_text``)."""
     doc = docs.readable(db, object_id, user)
     if doc.deleted_at is not None:
         raise Invalid(f"Dokument {object_id} ist gelöscht – seine Datei ist weg.")

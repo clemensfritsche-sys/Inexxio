@@ -217,7 +217,7 @@ Prepare = Callable[[str, str, Any, str, list[int]], tuple[Optional[int], Any]]
 
 def _op_line(o: Any) -> str:
     return (f"{o.key} – {o.summary}" + (" (lesen: `abrufen`)" if o.method == "GET" else "")
-            + (" (nur Admin)" if o.admin else "") + (" (mit Datei: im Entwurf)" if o.hand else ""))
+            + (" (nur Admin)" if o.admin else "") + (" (mit Datei: im Entwurf)" if o.hand else " (im Entwurf)" if o.draft else ""))
 
 
 @lru_cache(maxsize=1)

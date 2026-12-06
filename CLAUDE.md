@@ -545,7 +545,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   den Werten (im Pfad `{$handgriff:n}`), der Vorschlag wartet, das ERP setzt die Nummer ein; ein
   Vorschlag mit Platzhalter im Pfad steht an dem Datensatz, den der andere anlegt, sobald es ihn gibt
   (`handgriff.PLACE_SQL`). **Was auf einen weggelegten wartet, geht mit** (`handgriff.waiting_on`) –
-  nie bleibt ein Platzhalter still leer; ein Vorgänger ohne Nummer heisst «wartet … weggelegt».
+  nie bleibt ein Platzhalter still leer; ein Vorgänger ohne Nummer heisst «wartet … weggelegt». **Was im Entwurf entsteht** (mit Datei, oder `x-draft` an der Route wie
+  Verfassen – sie speichert nichts) hat kein «Übernehmen» (409 `in_draft`), nur «Entwurf öffnen»;
+  ein fertiges Papier (Vertrag) bringt Claude als `POST …/documents/compose` mit `current`.
 - **Alles sind Ereignisse im Log**, keine Tabelle: `talk` (eine Nachricht, `by` person · ai; die
   erste IST das Gespräch), `handgriff`, `handgriff.done`, `handgriff.dropped`, `talk.failed`,
   `talk.stop`, `pin`. **Offen ist abgeleitet.** Ein Gespräch ist **privat** (wer es führt, und der Admin), offen,
@@ -974,7 +976,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
   A4-Dokument aus derselben Vorlage wie jeder Beleg (`services/a4.py`), **in echte
-  A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x/n» sagt; die Schrift
+  A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
   steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
   `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im

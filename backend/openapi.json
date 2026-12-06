@@ -4395,7 +4395,7 @@
           "documents"
         ],
         "summary": "Compose",
-        "description": "**Eine Runde Verfassen** (``services/composing``) – gespeichert wird nichts; nur der\nAufruf der KI steht im Log.",
+        "description": "**Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges\nPapier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den\nDokument-Entwurf, wo die Person prüft und freigibt (``services/composing``).",
         "operationId": "compose_api_v1_erp_documents_compose_post",
         "requestBody": {
           "content": {
@@ -4433,7 +4433,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "x-draft": true
       }
     },
     "/api/v1/erp/documents/{object_id}/send": {
@@ -4663,7 +4664,7 @@
           "documents"
         ],
         "summary": "Page Of",
-        "description": "**Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze\nText als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie\njetzt (ein Scan), ohne zu speichern (``pages.page_text``).",
+        "description": "**Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze\nText als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie\njetzt (ein Scan) und speichert sie (``pages.page_text``).",
         "operationId": "page_of_api_v1_erp_documents__object_id__pages__page__get",
         "security": [
           {
@@ -10659,30 +10660,40 @@
             },
             "type": "array",
             "maxItems": 40,
-            "minItems": 1,
             "title": "Turns",
-            "description": "Das Gespräch bisher, älteste zuerst."
+            "description": "Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."
           },
           "current": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Paper"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Current",
-            "description": "Der letzte Stand des Papiers (wie die vorige Runde ihn lieferte), leer beim ersten Mal."
+            "description": "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."
+          },
+          "signers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signers",
+            "description": "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Namen im Papier."
           }
         },
         "type": "object",
-        "required": [
-          "turns"
-        ],
         "title": "ComposeIn",
-        "description": "Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser)."
+        "description": "Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne\nGespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."
       },
       "ComposeOut": {
         "properties": {
@@ -15890,6 +15901,63 @@
         "title": "PageOut",
         "description": "**Eine Seite eines Dokuments als Text** (``services/pages``)."
       },
+      "Paper": {
+        "properties": {
+          "reply": {
+            "type": "string",
+            "title": "Reply",
+            "description": "Ein bis drei Sätze an den Menschen: was du geschrieben oder geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.",
+            "default": ""
+          },
+          "art": {
+            "type": "string",
+            "title": "Art",
+            "description": "Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Der Titel auf dem Papier"
+          },
+          "intro": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Intro",
+            "description": "Einleitende Absätze vor den Abschnitten"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "Die Abschnitte des Papiers, in ihrer Reihenfolge"
+          },
+          "signers": {
+            "items": {
+              "$ref": "#/components/schemas/Signatory"
+            },
+            "type": "array",
+            "title": "Signers",
+            "description": "Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "art",
+          "name",
+          "title"
+        ],
+        "title": "Paper",
+        "description": "Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."
+      },
       "PaperOut": {
         "properties": {
           "word": {
@@ -17593,6 +17661,36 @@
         ],
         "title": "RunOut"
       },
+      "Section": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Überschrift des Abschnitts, z. B. «1. Gegenstand»"
+          },
+          "paragraphs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paragraphs",
+            "description": "Absätze, je ein Eintrag"
+          },
+          "bullets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bullets",
+            "description": "Aufzählungspunkte nach den Absätzen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "Section"
+      },
       "SendIn": {
         "properties": {
           "to": {
@@ -17639,6 +17737,43 @@
           "image"
         ],
         "title": "SignIn"
+      },
+      "Signatory": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Name",
+            "description": "Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block"
+          },
+          "party": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Party",
+            "description": "Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine",
+            "default": ""
+          },
+          "firm": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Firm",
+            "description": "Für welche Firma sie unterschreibt, z. B. «INEXXIO GmbH»; leer, wenn für sich selbst",
+            "default": ""
+          },
+          "function": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Function",
+            "description": "Ihre Funktion, z. B. «Geschäftsführer», «Arbeitnehmer»; leer, wenn unbekannt",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Signatory",
+        "description": "Wer unterschreibt – so steht es im Block unter dem Papier."
       },
       "SignatureOut": {
         "properties": {
