@@ -481,10 +481,18 @@ class Handgriff:
 OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
                      AND (x.payload ->> 'handgriff')::bigint = h.id)"""
 PRIVATE_SQL = "(h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)"
+#: ►► **Wo ein Handgriff steht** – am Datensatz, den er betrifft. Zeigt sein Pfad auf einen
+#: Datensatz, den ein anderer Vorschlag erst anlegt (``/records/{$handgriff:n}/addresses``), steht
+#: er dort, sobald der angelegt ist – vorher dort, wo er vorbereitet wurde. ◄◄
+PLACE_SQL = r"""COALESCE((SELECT (p.payload ->> 'result')::bigint FROM log p
+                    WHERE p.event = 'handgriff.done' AND p.payload ->> 'result' IS NOT NULL
+                      AND p.payload ->> 'handgriff'
+                          = substring(h.payload ->> 'path' from '\{\$handgriff:(\d+)\}')
+                    LIMIT 1), h.object_id)"""
 
 
-_LOAD = text("""
-SELECT h.id, h.at, h.object_id, h.actor_id, h.payload,
+_LOAD = text(f"""
+SELECT h.id, h.at, {PLACE_SQL} AS object_id, h.actor_id, h.payload,
        d.payload AS done,
        (SELECT x.payload ->> 'by' FROM log x WHERE x.event = 'handgriff.dropped'
          AND (x.payload ->> 'handgriff')::bigint = h.id LIMIT 1) AS dropped_by
@@ -629,14 +637,41 @@ def incomplete(out: Outcome) -> bool:
 
 
 def _results(db: Session, deps: list[int]) -> tuple[dict[int, int], list[int]]:
-    """Die Nummern der Handgriffe, auf die einer wartet – und welche noch offen sind."""
+    """Die Nummern der Handgriffe, auf die einer wartet – und auf welche er noch wartet: offene
+    **und** solche, die ohne Nummer zu Ende gingen (weggelegt). Ein Platzhalter bleibt nie still
+    leer – sonst entstünde die Person ohne ihre Firma."""
     known, waiting = {}, []
     for d in load(db, deps):
         if d.done and d.done.get("result"):
             known[d.id] = int(d.done["result"])
-        elif d.is_open:
+        else:
             waiting.append(d.id)
     return known, waiting
+
+
+def _waits_text(db: Session, waiting: list[int]) -> str:
+    """Der Satz, worauf ein Vorschlag wartet – ein weggelegter wird nie mehr angelegt."""
+    gone = [d.id for d in load(db, waiting) if not d.is_open]
+    if gone:
+        return (f"Wartet auf Vorschlag {', '.join(map(str, gone))} – der ist weggelegt. Diesen "
+                f"Vorschlag weglegen und neu vorbereiten lassen.")
+    return f"Wartet auf Vorschlag {', '.join(map(str, waiting))}."
+
+
+def waiting_on(db: Session, hid: int) -> list[int]:
+    """Die offenen Vorschläge, die auf diesen warten (``depends``) – auch über mehrere Stufen."""
+    out: list[int] = []
+    todo = [hid]
+    while todo:
+        rows = db.execute(text(f"""
+            SELECT h.id FROM log h WHERE h.event = 'handgriff' AND {OPEN_SQL}
+               AND h.payload -> 'depends' @> CAST(:d AS jsonb) ORDER BY h.id"""),
+            {"d": json.dumps([todo.pop()])}).scalars().all()
+        for r in rows:
+            if r not in out:
+                out.append(r)
+                todo.append(r)
+    return out
 
 
 def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]:
@@ -650,7 +685,7 @@ def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]
                        f"{'übernommen' if h.done else 'weggelegt'}.")
     known, waiting = _results(db, h.depends)
     if waiting:
-        raise Conflict(f"Wartet auf Vorschlag {', '.join(map(str, waiting))}.")
+        raise Conflict(_waits_text(db, waiting))
 
     def done(s: Session, data: Any) -> None:
         log.event(s, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result_of(data)})
@@ -662,8 +697,26 @@ def run(db: Session, viewer: UserProfile, hid: int) -> tuple[Handgriff, Outcome]
 
 
 def drop(db: Session, viewer: UserProfile, hid: int, by: str = "person") -> Handgriff:
-    """**Weg** – der Handgriff geschieht nicht. Zweimal ist einmal; ausgeführt ist ausgeführt."""
-    h = assert_may(db, hid, viewer)
+    """**Weg** – der Handgriff geschieht nicht. Zweimal ist einmal; ausgeführt ist ausgeführt.
+    **Was auf ihn wartet, geht mit** (``waiting_on``): eine Person, deren Firma nie angelegt wird,
+    hätte sonst einen Platzhalter ohne Nummer – die KI bereitet sie neu vor, auf den neuen
+    Vorschlag."""
+    assert_may(db, hid, viewer)
+    for dep in waiting_on(db, hid):
+        if may(get(db, dep), viewer):
+            _drop_one(db, viewer, dep, by)
+    return _drop_one(db, viewer, hid, by)
+
+
+def also_text(also: list[int]) -> str:
+    """Für die KI: was mit weggelegt wurde – sie bereitet es neu vor, auf den neuen Vorschlag."""
+    if not also:
+        return ""
+    return (f" Mit ihm weggelegt, weil sie darauf warteten: {', '.join(map(str, also))} – neu "
+            f"vorbereiten, mit `wartet_auf` auf den neuen Vorschlag.")
+
+
+def _drop_one(db: Session, viewer: UserProfile, hid: int, by: str) -> Handgriff:
     # Dieselbe Sperre wie «Übernehmen» (``_taken``): sonst könnten beide zugleich gelingen.
     locks.xact(db, locks.HANDGRIFF, hid)
     h = get(db, hid)
@@ -689,7 +742,7 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
     # Wie «Übernehmen»: was auf einen anderen Vorschlag wartet, ist erst nach ihm erledigt.
     _known, waiting = _results(db, h.depends)
     if waiting:
-        raise Conflict(f"Wartet auf Vorschlag {', '.join(map(str, waiting))}.")
+        raise Conflict(_waits_text(db, waiting))
     log.event(db, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result,
                                                  "draft": True})
     db.flush()
@@ -710,7 +763,6 @@ def view(db: Session, found: list[Handgriff]) -> list[Any]:
     from . import record_labels
     names = record_labels.labels(db, [h.object_id for h in found])
     deps = load(db, sorted({d for h in found for d in h.depends}))
-    open_ids = {d.id for d in deps if d.is_open}
     # **Was schon angelegt ist, steht im Wertesatz** – der Entwurf eines wartenden Vorschlags
     # (Person nach ihrer Firma) bekommt die Nummer, sobald der Vorschlag davor übernommen ist.
     known = {d.id: int(d.done["result"]) for d in deps if d.done and d.done.get("result")}
@@ -718,7 +770,7 @@ def view(db: Session, found: list[Handgriff]) -> list[Any]:
     out = []
     for h in found:
         op = operation_for(h.payload.get("method") or "", route_of(h.payload.get("path") or ""))
-        waits = [d for d in h.depends if d in open_ids]
+        waits = [d for d in h.depends if d not in known]
         rec = names.get(h.object_id)
         out.append(HandgriffOut(
             id=h.id, at=h.at, object_id=h.object_id, label=rec.name if rec else "",
@@ -775,7 +827,7 @@ def _mail_sources(db: Session, ids: list[int]) -> dict[int, str]:
 
 _OPEN_AT = text(f"""
 SELECT h.id FROM log h
- WHERE h.event = 'handgriff' AND h.object_id = :o
+ WHERE h.event = 'handgriff' AND {PLACE_SQL} = :o
    AND (NOT {PRIVATE_SQL} OR h.actor_id = :me)
    AND {OPEN_SQL}
  ORDER BY h.id""")
@@ -789,10 +841,10 @@ def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
 
 
 _OPEN_MAIL_COUNTS = text(f"""
-SELECT h.object_id, count(*) AS n FROM log h
+SELECT {PLACE_SQL} AS object_id, count(*) AS n FROM log h
  WHERE h.event = 'handgriff' AND h.payload ->> 'mail' IS NOT NULL
    AND {OPEN_SQL}
- GROUP BY h.object_id""")
+ GROUP BY 1""")
 
 
 def open_mail_counts(db: Session) -> dict[int, int]:
@@ -801,11 +853,11 @@ def open_mail_counts(db: Session) -> dict[int, int]:
 
 
 _OPEN_PRIVATE = text(f"""
-SELECT h.object_id, h.actor_id, min(h.at) AS since FROM log h
+SELECT {PLACE_SQL} AS object_id, h.actor_id, min(h.at) AS since FROM log h
  WHERE h.event = 'handgriff' AND h.actor_id IS NOT NULL
    AND {PRIVATE_SQL}
    AND {OPEN_SQL}
- GROUP BY h.object_id, h.actor_id""")
+ GROUP BY 1, h.actor_id""")
 
 
 def open_private(db: Session) -> list[Any]:

@@ -170,6 +170,75 @@ def test_what_builds_on_another_waits_and_then_gets_its_number(db, api, house, m
     assert about.object_id == firm_nr
 
 
+def _firm_person_address(api, boss, monkeypatch):
+    """Firma → Person bei ihr (``company_object_id`` als Platzhalter) → Anschrift der Person (der
+    Platzhalter im Pfad) – drei Vorschläge in einem Gespräch."""
+    import uuid
+    name = f"Kette {uuid.uuid4().hex[:8]}"
+    firm = _prepare(1, "POST /api/v1/admin/companies", "/api/v1/admin/companies",
+                    {"company_name": name, "legal_form": "AG"}, f"Firma {name}")
+    _ready(monkeypatch, _turns(firm))
+    t = _say(api, boss, f"Lege {name} an.")
+    (a,) = t["handgriffe"]
+    person = _prepare(2, "POST /api/v1/erp/records", "/api/v1/erp/records",
+                      {"first_name": "Jana", "last_name": "Ronner",
+                       "email": f"{uuid.uuid4().hex[:8]}@example.test",
+                       "company_object_id": {"$handgriff": a["id"]}}, "Person bei der Firma",
+                      wait=[a["id"]])
+    _ready(monkeypatch, _turns(person))
+    t = _say(api, boss, "Und Jana Ronner dort.", talk=t["id"])
+    b = next(h for h in t["handgriffe"] if h["id"] != a["id"])
+    address = _prepare(3, "POST /api/v1/erp/records/{object_id}/addresses",
+                       f"/api/v1/erp/records/{{$handgriff:{b['id']}}}/addresses",
+                       {"account": "private", "street1": "Bahnhofstrasse 1", "zip": "8400",
+                        "city": "Winterthur", "country": "CH"}, "Anschrift", wait=[b["id"]])
+    _ready(monkeypatch, _turns(address))
+    t = _say(api, boss, "Ihre Anschrift: Bahnhofstrasse 1, Winterthur.", talk=t["id"])
+    c = next(h for h in t["handgriffe"] if h["id"] not in (a["id"], b["id"]))
+    return t, a, b, c
+
+
+def test_a_person_gets_her_firm_and_an_address_its_person(db, api, house, monkeypatch):
+    """Prod 06.12.2026: (a) die Person trägt nach «Übernehmen» die Nummer der Firma, die ihr
+    Vorschlag davor anlegte; (b) ein Vorschlag mit Platzhalter im Pfad (Anschrift einer Person,
+    die es noch nicht gibt) steht danach **an dieser Person** – dort wird er übernommen."""
+    boss, _staff, _firm = house
+    _t, a, b, c = _firm_person_address(api, boss, monkeypatch)
+    firm_nr = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{a['id']}/run").json()["handgriff"]["result"]
+    r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{b['id']}/run")
+    assert r.status_code == 200, r.text
+    person_nr = r.json()["handgriff"]["result"]
+    db.expire_all()
+    p = db.query(UserProfile).filter(UserProfile.object_id == person_nr).one()
+    assert p.company_object_id == firm_nr, "(a)"
+    at_person = api.as_(boss).get(f"/api/v1/erp/assistant/pins/{person_nr}").json()["handgriffe"]
+    assert [h["id"] for h in at_person] == [c["id"]], "(b) an der Person"
+    assert at_person[0]["object_id"] == person_nr
+    r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{c['id']}/run")
+    assert r.status_code == 200, r.text
+    assert any(x["city"] == "Winterthur" for x in r.json()["data"]["addresses"])
+
+
+def test_dropping_a_firm_takes_what_waits_for_it(db, api, house, monkeypatch):
+    """Die KI ersetzt den Firmen-Vorschlag (neu vorbereiten, alten weglegen): was auf den alten
+    wartet, geht mit – sonst entstünde die Person ohne Firma. Ein Vorschlag, dessen Vorgänger
+    trotzdem weggelegt ist (ältere Daten), wartet sichtbar und sagt es; nie still ohne Nummer."""
+    from app.services import handgriff
+    boss, _staff, _firm = house
+    _t, a, b, c = _firm_person_address(api, boss, monkeypatch)
+    assert handgriff.waiting_on(db, a["id"]) == [b["id"], c["id"]]
+    me = db.query(UserProfile).filter(UserProfile.id == boss.id).one()
+    handgriff.drop(db, me, a["id"], by="ai")
+    assert all(not h.is_open for h in handgriff.load(db, [a["id"], b["id"], c["id"]]))
+    # ältere Daten: der Vorgänger weg, der Wartende noch offen
+    _t, a2, b2, _c2 = _firm_person_address(api, boss, monkeypatch)
+    handgriff._drop_one(db, me, a2["id"], "ai")
+    (seen,) = handgriff.view(db, handgriff.load(db, [b2["id"]]))
+    assert seen.state == "waiting" and seen.waits_for == [a2["id"]]
+    r = api.as_(boss).post(f"/api/v1/erp/assistant/handgriffe/{b2['id']}/run")
+    assert r.status_code == 409 and "weggelegt" in r.json()["detail"], r.text
+
+
 def test_a_change_shows_old_and_new_as_it_is_now(db, api, house, monkeypatch):
     """(c) Telefon alt → neu vorbereitet: der Vorschlag zeigt am Datensatz, was er ändert – «alt»
     aus derselben Route, **wie es jetzt ist**. Ändert jemand dazwischen, zeigt er den neuen Stand,
