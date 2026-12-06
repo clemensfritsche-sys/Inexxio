@@ -13,11 +13,11 @@ offene Anforderung zählt ins «zu tun» des Datensatzes, an dem sie steht.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from ..domain import currency as cur
 from ..domain import voucher as vo
 from ..models import Order, UserProfile, Voucher
 from . import documents, record_labels, timekeeping
@@ -70,17 +70,6 @@ FIELD_KEYS = {
 }
 
 
-def _money(value: Optional[Decimal]) -> str:
-    if value is None:
-        return "–"
-    whole, _, cents = f"{value:.2f}".partition(".")
-    groups = []
-    while len(whole) > 3:
-        groups.insert(0, whole[-3:])
-        whole = whole[:-3]
-    return "’".join([whole, *groups]) + "." + cents
-
-
 def of_vouchers(db: Session) -> list[Requirement]:
     """Was die Zahlungsmodule erwarten (Lieferantenrechnung, Ausfuhrnachweis) – auch für «zu tun»."""
     from . import voucher as vs
@@ -110,7 +99,8 @@ def of_vouchers(db: Session) -> list[Requirement]:
                 key=f"voucher.original:{row.step_id}", label=f"{art} fehlt",
                 sentence=text.format(party=party_name, reference=(quote.reference if quote and
                                      quote.reference else "–"), currency=row.currency,
-                                     amount=_money(amount)),
+                                     amount=(cur.shown(amount, row.currency)
+                                             if amount is not None else "–")),
                 fields=fields, object_id=order.object_id, part=part, field="voucher.original",
                 party_object_id=party, expected={"amount": str(amount) if amount else None}))
         if row.stage == vo.BILLED and vh.proof_missing(db, row):

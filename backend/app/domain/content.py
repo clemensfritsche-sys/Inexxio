@@ -17,6 +17,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
 from .errors import Invalid
+from .number import grouped
 
 #: Die Einheit eines gewöhnlichen Teils – ein Stück ist ein Stück.
 PIECE = "Stk"
@@ -93,7 +94,7 @@ def show(value: Decimal, unit: str) -> str:
     big = SHOWN.get(unit)
     if big and abs(value) >= big[1]:
         value, unit = value / big[1], big[0]
-    text = f"{value.normalize():,f}".replace(",", "'")
+    text = grouped(value.normalize())
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return f"{text} {unit}"

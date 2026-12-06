@@ -86,19 +86,8 @@ REMINDER_LEADS = (
 
 
 def _money(value: Optional[Decimal], code: str) -> str:
-    """Ein Betrag auf dem Papier – mit Tausender-Apostroph, in der Stelligkeit der Währung."""
-    if value is None:
-        return ""
-    text = cur.money(value, code)
-    whole, _, frac = text.partition(".")
-    sign = "−" if whole.startswith("-") else ""
-    whole = whole.lstrip("-")
-    groups = []
-    while len(whole) > 3:
-        groups.insert(0, whole[-3:])
-        whole = whole[:-3]
-    groups.insert(0, whole)
-    return sign + "'".join(groups) + (f".{frac}" if frac else "")
+    """Ein Betrag auf dem Papier (``currency.shown``); nichts → leer."""
+    return "" if value is None else cur.shown(value, code)
 
 
 def _days_word(days: Optional[int], *, lead: bool) -> str:
