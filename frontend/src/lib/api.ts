@@ -351,19 +351,16 @@ class ApiClient {
         { path: { object_id: owner, passkey_id: id } });
   }
 
-  /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen). */
-  mcpGrants(owner: number | null) {
-    return owner == null
-      ? this.call('get', '/api/v1/auth/me/mcp')
-      : this.call('get', '/api/v1/erp/records/{object_id}/mcp', { path: { object_id: owner } });
+  /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen) – auch im
+   *  Konto über den eigenen Datensatz (`policy` «person.access» lässt sie selbst zu). */
+  mcpGrants(owner: number) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/mcp', { path: { object_id: owner } });
   }
 
   /** Eine Verbindung trennen – die Antwort sind die übrigen. */
-  revokeMcpGrant(owner: number | null, id: number) {
-    return owner == null
-      ? this.call('post', '/api/v1/auth/me/mcp/{grant_id}/revoke', { path: { grant_id: id } })
-      : this.call('post', '/api/v1/erp/records/{object_id}/mcp/{grant_id}/revoke',
-        { path: { object_id: owner, grant_id: id } });
+  revokeMcpGrant(owner: number, id: number) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/mcp/{grant_id}/revoke',
+      { path: { object_id: owner, grant_id: id } });
   }
 
   /** Den Anmeldelink im Kleid des Hauses schicken lassen; `sent=false` → über Firebase schicken. */

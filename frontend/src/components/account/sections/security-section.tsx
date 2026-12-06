@@ -135,7 +135,7 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
       {/* Dasselbe Bauteil wie am ERP-Datensatz («Zugang») – hier mit dem Einrichten. */}
       <PasskeyList owner={null} />
 
-      {isStaff(profile.role) && <ClaudeList owner={null} />}
+      {isStaff(profile.role) && profile.object_id != null && <ClaudeList owner={profile.object_id} self />}
 
       <a className="kt-out" href={withLang('/abmelden')}><LogOut size={18} aria-hidden />{t('Abmelden')}</a>
     </KtSection>

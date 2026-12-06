@@ -75,10 +75,9 @@ def test_the_guard_catches_its_bug_forms():
     routes = _routes()
     table = dict(policy.SELF_SERVICE)
     assert missing_mirrors({**routes, "POST /api/v1/auth/me/neu": {get_current_user}}, table)
-    without = {k: v for k, v in routes.items() if "/erp/records/{object_id}/passkeys" not in k
-               and "/erp/records/{object_id}/mcp" not in k}
+    without = {k: v for k, v in routes.items() if "/erp/records/{object_id}/passkeys" not in k}
     found = missing_mirrors(without, table)
-    assert len(found) == 4 and all("Gegenstück" in f for f in found), found
+    assert len(found) == 2 and all("Gegenstück" in f for f in found), found
     assert missing_mirrors(routes, {**table, "POST /api/v1/auth/me/email-check": policy.SelfOnly(" ")})
 
 
@@ -133,8 +132,9 @@ def test_the_admin_and_the_person_see_and_cut_the_access_an_employee_does_not(db
     assert boss.post(f"{base}/mcp/{grants[0]['id']}/revoke").status_code == 404
     assert boss.delete(f"{base}/passkeys/{key.id}").status_code == 204
     assert boss.get(f"{base}/passkeys").json() == []
-    # Das Konto sieht dieselbe Wahrheit – derselbe Dienst.
-    assert as_who(person).get("/api/v1/auth/me/mcp").json() == []
+    # Das Konto liest am eigenen Datensatz – dieselbe Route, keine zweite unter /auth/me.
+    assert me.get(f"{base}/mcp").json() == []
+    assert me.get("/api/v1/auth/me/mcp").status_code in (404, 405)
 
 
 def test_a_connection_unused_for_longer_than_a_refresh_lives_is_not_connected(db, make_person, monkeypatch):

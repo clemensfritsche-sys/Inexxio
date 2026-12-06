@@ -128,15 +128,15 @@ export function PasskeyList({ owner }: Props) {
 }
 
 /** ►► **Die Verbindungen einer Person mit Claude** – je erlaubtem Client eine, mit «Trennen». ◄◄
- *  Im Konto davor die Adresse, mit der man Claude verbindet. */
-export function ClaudeList({ owner }: Props) {
+ *  Im Konto (`self`) davor die Adresse, mit der man Claude verbindet. Gelesen wird immer am
+ *  Datensatz der Person (`owner` = ihre Objektnummer), auch im Konto. */
+export function ClaudeList({ owner, self = false }: { owner: number; self?: boolean }) {
   const qc = useQueryClient();
-  const key = keyOf(owner, 'mcp');
+  const key = qk.access(owner, 'mcp');
   const grants: McpGrant[] = useQuery({
     queryKey: key, queryFn: () => api.mcpGrants(owner), meta: { what: 'Verbindungen mit Claude' },
   }).data ?? [];
   const [error, setError] = useState('');
-  const self = owner == null;
 
   const cut = async (id: number) => {
     setError('');

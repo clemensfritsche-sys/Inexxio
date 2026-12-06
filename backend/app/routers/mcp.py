@@ -5,7 +5,8 @@
 * ``/api/v1/mcp/oauth/register`` · ``/authorize`` · ``/token`` – OAuth 2.1 für jeden Claude-Client.
 * ``/api/v1/mcp/oauth/request`` · ``/approve`` – die Seite «Claude verbinden» im ERP (angemeldet).
 * ``/api/v1/mcp`` – das Protokoll (JSON-RPC, ein ``POST``).
-* ``/api/v1/auth/me/mcp`` – meine Verbindungen, trennen.
+
+Meine Verbindungen sehen und trennen: am eigenen Datensatz (``routers/access``).
 """
 
 from typing import Any
@@ -18,7 +19,7 @@ from ..core.actor import act, public
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.mcp import ApproveIn, ApproveOut, AskOut, GrantOut
+from ..schemas.mcp import ApproveIn, ApproveOut, AskOut
 from ..services import mcp
 
 router = APIRouter(tags=["mcp"])
@@ -125,19 +126,3 @@ def protocol(request: Request, msg: Any = Body(None), db: Session = DB):
 def protocol_stream():
     """Einen Strom vom Server gibt es nicht (alles kommt als Antwort auf ein ``POST``)."""
     return Response(status_code=405, headers={"Allow": "POST"})
-
-
-# --- Meine Verbindungen -----------------------------------------------------
-
-@router.get("/api/v1/auth/me/mcp", response_model=list[GrantOut])
-def my_grants(db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Meine offenen Verbindungen mit Claude – je erlaubtem Client eine (dieselbe Liste wie am ERP-Datensatz)."""
-    return mcp.grants(db, user)
-
-
-@router.post("/api/v1/auth/me/mcp/{grant_id}/revoke", response_model=list[GrantOut])
-def revoke(grant_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Eine Verbindung mit Claude trennen – ab sofort kommt dieser Client nicht mehr hinein."""
-    mcp.revoke(db, user, grant_id)
-    db.flush()
-    return mcp.grants(db, user)

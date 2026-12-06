@@ -94,8 +94,6 @@ SELF_SERVICE: dict[str, Any] = {
         "Einen Passkey richtet die Person auf ihrem eigenen Gerät ein – der Schlüssel verlässt es nie."),
     "POST /api/v1/auth/passkeys/register/verify": SelfOnly(
         "Einen Passkey richtet die Person auf ihrem eigenen Gerät ein – der Schlüssel verlässt es nie."),
-    "GET /api/v1/auth/me/mcp": f"GET {_REC}/mcp",
-    "POST /api/v1/auth/me/mcp/{grant_id}/revoke": f"POST {_REC}/mcp/{{grant_id}}/revoke",
 }
 
 
