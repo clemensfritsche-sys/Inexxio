@@ -17,13 +17,13 @@ from ..models import Document, UserProfile
 from ..schemas.documents import (
     DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FieldOut, FiledOut, ProposalOut,
     ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
-    TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim,
+    TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim, PageOut,
 )
 from ..schemas.communication import ViewersIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
-from ..services import requirements as reqs
+from ..services import pages, requirements as reqs
 from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
@@ -349,6 +349,19 @@ def set_field(object_id: int, data: TargetIn, db: Session = DB,
                  field=data.field, extra=data.extra)
     db.flush()
     return FieldOut(**detail(db, doc, user).model_dump(), values=values, why=why)
+
+
+@router.get("/{object_id}/pages/{page}", response_model=PageOut)
+def page_of(object_id: int, page: int, db: Session = DB,
+            user: UserProfile = Depends(require_employee)):
+    """**Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze
+    Text als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie
+    jetzt (ein Scan), ohne zu speichern (``pages.page_text``)."""
+    doc = docs.readable(db, object_id, user)
+    if doc.deleted_at is not None:
+        raise Invalid(f"Dokument {object_id} ist gelöscht – seine Datei ist weg.")
+    of, note, said = pages.page_text(db, doc, page)
+    return PageOut(page=page, pages=of, note=note, text=said)
 
 
 @router.post("/{object_id}/read", response_model=DocumentDetail)

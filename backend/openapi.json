@@ -4657,6 +4657,63 @@
         }
       }
     },
+    "/api/v1/erp/documents/{object_id}/pages/{page}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Page Of",
+        "description": "**Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze\nText als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie\njetzt (ein Scan), ohne zu speichern (``pages.page_text``).",
+        "operationId": "page_of_api_v1_erp_documents__object_id__pages__page__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/documents/{object_id}/read": {
       "post": {
         "tags": [
@@ -15803,6 +15860,35 @@
         "type": "object",
         "title": "OrderValidation",
         "description": "Antwort auf «wäre dieser Entwurf freigebbar?» – ohne etwas anzulegen."
+      },
+      "PageOut": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "pages"
+        ],
+        "title": "PageOut",
+        "description": "**Eine Seite eines Dokuments als Text** (``services/pages``)."
       },
       "PaperOut": {
         "properties": {
