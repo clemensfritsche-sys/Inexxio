@@ -8,7 +8,7 @@ import { NOTHING, day } from '@/lib/when';
 import { ObjId } from '@/components/erp/obj-id';
 import type { VoucherCorrectable, VoucherSide } from '@/types';
 import {
-  DocFind, DocPick, DocRef, LABEL, Missing, Section, may,
+  DocFind, DocPick, DocRef, Missing, Section, may,
 } from './shared';
 import type { Filled, Send } from './shared';
 import { useQuery } from '@tanstack/react-query';
@@ -83,7 +83,7 @@ function Side({ side, role, d, second, onAction }: {
         ? { paddingLeft: 24, borderLeft: '1px solid var(--border-1)' }
         : { paddingRight: 24 }),
     }}>
-      <span style={LABEL} {...(role.hint ? { 'data-tip': role.hint } : {})}>{role.label}</span>
+      <span className="ix-micro" {...(role.hint ? { 'data-tip': role.hint } : {})}>{role.label}</span>
       <span className="flex items-baseline" style={{ gap: 8, minWidth: 0 }}>
         <SideName side={side} d={d} onAction={onAction} />
         {side?.object_id != null && (
@@ -173,7 +173,7 @@ function Anschrift({ label, lines, side, pick, onPick }: {
   const options = side.choice?.options ?? [];
   return (
     <span className="flex flex-col" style={{ gap: 2, minWidth: 0 }}>
-      {label && <span style={{ ...LABEL, fontSize: 10.5 }}>{label}</span>}
+      {label && <span className="ix-micro" style={{ fontSize: 10.5 }}>{label}</span>}
       {options.length > 1 ? (
         <DocPick name="address" on value={String(pick ?? '')} text={lines.join('\n')} face={face}
           aria={label ?? 'Anschrift'} tip="Andere Anschrift aus dem Adressbuch wählen"
@@ -263,7 +263,7 @@ function Correction({ d, orderObjectId, stepId, onAction }: {
     : 'keine';
   return (
     <span className="flex items-baseline" style={{ gap: 8, minWidth: 0 }}>
-      <span style={LABEL}>{d.corrects_label}</span>
+      <span className="ix-micro">{d.corrects_label}</span>
       <DocFind on={on} value={d.corrects ? String(d.corrects.id) : NO_CORRECTION}
         text={text} placeholder="Rechnungsnummer" tip={d.corrects_hint}
         face={{ fontSize: 12.5, color: d.corrects ? 'var(--fg-1)' : 'var(--fg-4)' }} emptyOption="keine"

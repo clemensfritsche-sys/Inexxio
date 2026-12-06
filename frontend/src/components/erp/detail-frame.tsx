@@ -12,7 +12,7 @@ import { tell } from '@/lib/notice';
 import { formatObjectId } from '@/lib/utils';
 import { webHref } from '@/lib/web-link';
 import { InfoHint } from '@/components/erp/hints';
-import { MICRO_LABEL, StatusBadge } from '@/components/erp/fields';
+import { StatusBadge } from '@/components/erp/fields';
 
 // ►►► **Die Anatomie eines Datensatz-Fensters** – Kopf (`DetailHeader`, `RecordIcon`), Breite
 // (`DetailBody`), Seite (`RecordPane` mit Sprungleiste), Abschnitte (`Card`, `SectionSep`),
@@ -248,7 +248,7 @@ export function ReadField({ icon: Icon, label, value, unit, mono, full, autoHint
         </span>
       )}
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ ...MICRO_LABEL, display: 'flex', alignItems: 'center', gap: 5 }}>
+        <div className="ix-micro" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           {label}
           {autoHint && <span style={{ display: 'inline-flex', color: 'var(--fg-4)', cursor: 'help' }} data-tip={autoHint}><Sparkles size={12} /></span>}
         </div>

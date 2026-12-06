@@ -5,7 +5,6 @@ import { PenLine, Send as SendIcon } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { SearchSelect } from '@/components/erp/search-select';
 import { Select } from '@/components/form/field';
 import type { VoucherEmbed } from '@/types';
@@ -73,9 +72,6 @@ export function gapsWord<F extends string | null = string>(
 export function isFixed(d: Filled, field: string): boolean {
   return (d.fixed ?? []).includes(field);
 }
-
-/** Die Beschriftung über einem Wert – die eine Form (`fields.MICRO_LABEL`). */
-export const LABEL = MICRO_LABEL;
 
 /**
  * **Ein Feld auf dem Beleg sieht aus wie der Beleg**: kein Rahmen, keine Fläche – was es
@@ -295,7 +291,7 @@ export function Section({ title, aside, first, children }: {
 export function Stacked({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col" style={{ gap: 2, minWidth: 0 }}>
-      <span style={LABEL}>{label}</span>
+      <span className="ix-micro">{label}</span>
       {children}
     </div>
   );
@@ -303,7 +299,7 @@ export function Stacked({ label, children }: { label: string; children: ReactNod
 
 /** Eine Pflichtangabe, die fehlt – klein, rot, an ihrer Stelle. Erfunden wird nichts. */
 export function Missing({ what }: { what: string }) {
-  return <span style={{ ...LABEL, color: 'var(--danger)' }}>{what} fehlt</span>;
+  return <span className="ix-micro" style={{ color: 'var(--danger)' }}>{what} fehlt</span>;
 }
 
 /**

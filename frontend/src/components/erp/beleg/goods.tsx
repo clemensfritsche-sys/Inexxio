@@ -9,7 +9,7 @@ import { Input } from '@/components/form/field';
 import { Amount } from '@/components/erp/module-ui';
 import { useAutosaveSignature } from '@/lib/use-autosave';
 import {
-  DOC_FIELD, DocPick, Editable, FixedValue, LABEL, Section, may,
+  DOC_FIELD, DocPick, Editable, FixedValue, Section, may,
 } from './shared';
 import type { Filled, Send } from './shared';
 import { NOTHING } from '@/lib/when';
@@ -387,7 +387,7 @@ function Sums({ d, onAction }: { d: Filled; onAction: Send }) {
       <div className="flex items-baseline" style={{
         gap: 10, marginTop: 4, paddingTop: 7, borderTop: '1px solid var(--border-1)',
       }}>
-        <span style={{ ...LABEL, flex: 1 }}>Total</span>
+        <span className="ix-micro" style={{ flex: 1 }}>Total</span>
         <Amount value={total} decimals={dec} size={15} weight={500}
           currency={<Currency d={d} onAction={onAction} />} />
       </div>

@@ -14,7 +14,7 @@ import { ACT_H, ActionButton, Amount, FIELD_GAP, LedgerRow, Steady } from '@/com
 import type { TransferInfo } from '@/types';
 import { CASH, TRANSFER, needsIban, startForm, taxed } from './forms';
 import type { Form } from './forms';
-import { FieldBox, LABEL, Section, Stacked, may, unsigned } from './shared';
+import { FieldBox, Section, Stacked, may, unsigned } from './shared';
 import type { Filled, Send } from './shared';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/lib/queries';
@@ -246,7 +246,7 @@ function ExportProof({ d, busy, form, setForm, orderObjectId, stepId }: {
             )}
           </>
         )}
-        amount={<span style={{ ...LABEL, color: 'var(--success)' }}>erfasst</span>} />
+        amount={<span className="ix-micro" style={{ color: 'var(--success)' }}>erfasst</span>} />
     );
   }
   if (d.stage === VOUCHER_STAGE.cancelled) return null;
@@ -308,9 +308,9 @@ function Balance({ d, busy, form, setForm, onAction }: {
   return (
     <div className="flex flex-col" style={{ gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
       <div className="flex items-baseline" style={{ gap: 10 }}>
-        <span style={settled || credit || d.minus
-          ? { ...LABEL, flex: 1, color: color ?? 'var(--accent-ink)' }
-          : { font: '700 13px var(--font-body)', flex: 1 }}>{word}</span>
+        {settled || credit || d.minus
+          ? <span className="ix-micro" style={{ flex: 1, color: color ?? 'var(--accent-ink)' }}>{word}</span>
+          : <span style={{ font: '700 13px var(--font-body)', flex: 1 }}>{word}</span>}
         <Amount value={unsigned(d.open)} currency={d.currency} decimals={d.currency_decimals}
           size={15} weight={600} color={color} tip={d.open_state_label ?? undefined} />
       </div>

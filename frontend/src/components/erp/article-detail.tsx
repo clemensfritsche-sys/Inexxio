@@ -30,7 +30,6 @@ import { IconSwitch, Label, inputCls } from '@/components/erp/controls';
 import { Field, Input, Select } from '@/components/form/field';
 import { Card, RecordPane, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecSection, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { DocumentTiles } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { ObjId } from '@/components/erp/obj-id';
@@ -649,7 +648,6 @@ const STRIP: React.CSSProperties = {
   padding: '11px 14px', marginBottom: 18,
   display: 'flex', flexDirection: 'column', gap: 11,
 };
-const STRIP_LABEL: React.CSSProperties = { ...MICRO_LABEL, fontSize: 10, flex: 'none' };
 // Innen enger als aussen: eine umgebrochene Zeile bleibt von der nächsten unterscheidbar.
 const STRIP_ROW: React.CSSProperties = {
   display: 'flex', alignItems: 'center', columnGap: 10, rowGap: 3,
@@ -697,7 +695,7 @@ function ContextStrip({ objectId }: { objectId: number | null }) {
       {/* Die Reihe – wen dieser Artikel ablöst und wer ihn ablöst. */}
       {(before || after) && (
         <div style={STRIP_ROW}>
-          <span style={STRIP_LABEL}>Reihe</span>
+          <span className="ix-micro" style={{ fontSize: 10, flex: 'none' }}>Reihe</span>
           {before && (<><LinkChip link={before} muted /><Arrow /></>)}
           <span style={{ font: '700 12px var(--font-body)', color: 'var(--fg-1)' }}
             data-tip="Dieser Artikel">dieser</span>
@@ -713,7 +711,7 @@ function ContextStrip({ objectId }: { objectId: number | null }) {
         const via = g.via ?? [];
         return (
         <div key={g.article.object_id} style={STRIP_ROW}>
-          <span style={{ ...STRIP_LABEL, color: 'var(--warning)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span className="ix-micro" style={{ fontSize: 10, flex: 'none', color: 'var(--warning)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <AlertTriangle size={12} /> Ausser Betrieb
           </span>
           <LinkChip link={g.article} />

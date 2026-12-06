@@ -9,11 +9,13 @@ import type { StatusCfg } from '@/lib/status-tone';
  * Sie stand als Inline-Stil an jeder Stelle, an der jemand sie brauchte – mit leicht
  * verschiedenen Werten (11 ↔ 11.5 px, 600 ↔ 700, .05 ↔ .07 em). Das ist genau die Form,
  * in der eine Gestaltungsregel auseinanderläuft, ohne dass es jemandem auffällt: jede
- * Fassung sieht für sich richtig aus. Eine Sache, eine Stelle.
+ * Fassung sieht für sich richtig aus. Eine Sache, eine Stelle: **die Klasse `.ix-micro`**
+ * (`globals.css`, Werte aus den Tokens; `is-quiet` heller). Dieser Stil ist ihre Inline-Fassung
+ * mit denselben Tokens – nur noch für das Adressbuch; neue Stellen nehmen die Klasse.
  */
 export const MICRO_LABEL: React.CSSProperties = {
-  font: '700 11px var(--font-body)', textTransform: 'uppercase',
-  letterSpacing: '.07em', color: 'var(--fg-4)',
+  font: 'var(--micro)', textTransform: 'uppercase',
+  letterSpacing: 'var(--tracking-overline)', color: 'var(--fg-4)',
 };
 
 /**

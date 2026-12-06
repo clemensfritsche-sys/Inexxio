@@ -16,7 +16,6 @@ import { Globe2, Check, Plus, X, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { TerritoryMap as TerritoryMapData } from '@/types';
 import { GeoMap, WORLD } from '@/components/erp/geo-map';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 import { errorText, useAction } from '@/lib/use-action';
 import { ErrorText } from '@/components/erp/hints';
@@ -106,7 +105,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
       {!embedded && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Globe2 size={16} style={{ color: 'var(--fg-3)' }} />
-          <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)' }}>
+          <span className="ix-micro is-quiet">
             Gebiete – wer fakturiert welche Region
           </span>
         </div>

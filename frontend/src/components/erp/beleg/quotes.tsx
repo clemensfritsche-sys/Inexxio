@@ -12,7 +12,7 @@ import { ACT_H, ActionButton, Amount, Steady } from '@/components/erp/module-ui'
 import type { VoucherParty, VoucherQuoteOut, VoucherSide } from '@/types';
 import { Term } from './terms';
 import {
-  DOC_FIELD, DocRef, Editable, FieldBox, LABEL, Note, Section, Stacked, gapsWord, may, paperIcon,
+  DOC_FIELD, DocRef, Editable, FieldBox, Note, Section, Stacked, gapsWord, may, paperIcon,
 } from './shared';
 import type { Filled, Send } from './shared';
 
@@ -78,7 +78,7 @@ function Attn({ text }: { text: string }) {
 
 /** «Im Kopf» – die Zeile, deren Anschrift der Belegkopf gerade zeigt. */
 function InHead() {
-  return <span style={{ ...LABEL, color: 'var(--accent-ink)', flex: 'none' }}>Im Kopf</span>;
+  return <span className="ix-micro" style={{ color: 'var(--accent-ink)', flex: 'none' }}>Im Kopf</span>;
 }
 
 /**
@@ -104,7 +104,7 @@ function Candidate({ d, side, busy, inHead, onShow, onAction }: {
         <span style={{ flex: 'none' }}><ObjId value={number} /></span>
       </span>
       {inHead && <InHead />}
-      <span style={{ ...LABEL, flex: 'none' }}>
+      <span className="ix-micro" style={{ flex: 'none' }}>
         {d.we_quote ? 'Noch nicht angeboten' : 'Noch nicht angefragt'}
       </span>
       {/* In einer umbrechenden Zeile klappt der Name NICHT aus (#1224: der Knopf wurde
@@ -180,7 +180,7 @@ function QuoteRow({ q, d, busy, onAction }: {
           <span style={{ flex: 'none' }}><ObjId value={q.party_object_id} /></span>
         </span>
         {taken && <Note tip={taken.title} color="var(--success)">{taken.text}</Note>}
-        {word && <span style={{ ...LABEL, color: look.color, flex: 'none' }}>{word}</span>}
+        {word && <span className="ix-micro" style={{ color: look.color, flex: 'none' }}>{word}</span>}
         {q.amount != null && !declined && (
           <Amount value={q.amount} currency={d.currency} decimals={d.currency_decimals}
             size={15} weight={400} />

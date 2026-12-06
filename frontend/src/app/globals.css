@@ -854,6 +854,15 @@ html[data-embed] .ix-shell { display: none !important; }
 .erp-objid:hover, .erp-objid:focus-visible {
   color: var(--accent); text-decoration: underline;
 }
+
+/* ►►► Das Mikro-Label – Versalien, klein, gedämpft: die eine Beschriftung, mit der das ERP eine
+   Angabe benennt, ohne sie zu überschreien. Werte aus den Tokens (`--micro`,
+   `--tracking-overline`); `is-quiet` eine Stufe heller im Ton (Köpfe im «+», «Auf einen Blick»). */
+.ix-micro {
+  font: var(--micro); text-transform: uppercase;
+  letter-spacing: var(--tracking-overline); color: var(--fg-4);
+}
+.ix-micro.is-quiet { color: var(--fg-3); }
 /* Touch kennt kein Hover – dort ist der Fingerdruck die Probe, und eine dauerhaft
    unterstrichene Nummer wäre wieder die Linkliste von oben. */
 

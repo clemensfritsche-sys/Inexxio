@@ -14,7 +14,6 @@ import { canRecord } from '@/lib/use-recorder';
 import { runtime } from '@/lib/recorder';
 import { follow } from '@/lib/transcribe';
 import { PIN_UI, describePlace, pickPlace, pinHome } from '@/lib/pin-point';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjId } from '@/components/erp/obj-id';
 import { TextArea } from '@/components/form/field';
 import { HandgriffCard } from '@/components/erp/capture/handgriff-card';
@@ -469,7 +468,7 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
           <ArrowLeft size={16} />
         </button>
         <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
-        <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)', flex: 1 }}>
+        <span className="ix-micro is-quiet" style={{ flex: 1 }}>
           {talk.source === 'claude' ? `Aus ${talk.client ?? 'Claude'}` : 'Gespräch'}
           {talk.hint_object_id ? <> · <ObjId value={talk.hint_object_id} /></> : null}
         </span>
@@ -552,7 +551,7 @@ function OpenList({ current, onTalk, onFailed }: {
   if (!talks.length && !recordings.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)' }}>Offene Gespräche</span>
+      <span className="ix-micro is-quiet">Offene Gespräche</span>
       {recordings.map((r) => (
         <button key={`r${r.id}`} type="button" onClick={() => onFailed(r)} data-tip={r.problem ?? undefined}
           className="erp-capture-row erp-capture-row-warn">
@@ -585,7 +584,7 @@ function OpenList({ current, onTalk, onFailed }: {
 function CreateTiles({ onCreate }: { onCreate: (type: Creatable) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)' }}>Neu anlegen</span>
+      <span className="ix-micro is-quiet">Neu anlegen</span>
       <div className="erp-capture-create">
         {CREATE.map(({ type, record, label }) => {
           const meta = TYPE_META[record];

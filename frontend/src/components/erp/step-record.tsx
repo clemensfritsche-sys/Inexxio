@@ -6,7 +6,7 @@ import type { RecordEntry, RecordValue } from '@/types';
 import { statusCfg } from '@/lib/process-status';
 import { UnitNumber } from '@/components/erp/unit-number';
 import { NOTHING, when, whenTitle } from '@/lib/when';
-import { MICRO_LABEL, StatusDot } from '@/components/erp/fields';
+import { StatusDot } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 import { errorText } from '@/lib/use-action';
 import { useQuery } from '@tanstack/react-query';
@@ -47,7 +47,7 @@ export function StepRecord({ orderObjectId, stepId }: {
     <div className="flex flex-col">
       {/* ►►► **Die Liste sagt, WAS sie ist** ◄◄◄ – der Nachweis des Moduls, mit Gesamtzahl. */}
       <div className="flex items-baseline gap-2" style={{ marginBottom: 4 }}>
-        <span style={MICRO_LABEL}>Was hier passiert ist</span>
+        <span className="ix-micro">Was hier passiert ist</span>
         <span className="ix-tnum text-[11px]" style={{ color: 'var(--fg-4)' }}
           data-tip="Ein Eintrag ist ein Vorgang, kein Stück – ein Stück kann dasselbe
                     Modul mehrfach passieren.">

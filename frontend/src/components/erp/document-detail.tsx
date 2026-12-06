@@ -13,7 +13,6 @@ import { HistoryCard } from '@/components/erp/history';
 import { Dialog, inputCls } from '@/components/erp/controls';
 import { Input, TextArea } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocumentTiles, RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
 import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
@@ -73,7 +72,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
 }
 
 export function MicroLabel({ children }: { children: React.ReactNode }) {
-  return <div style={{ ...MICRO_LABEL, marginBottom: 6 }}>{children}</div>;
+  return <div className="ix-micro" style={{ marginBottom: 6 }}>{children}</div>;
 }
 
 /**
@@ -288,7 +287,7 @@ function SendDialog({ doc, error, busy, onClose, onSend }: {
   return (
     <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={MICRO_LABEL}>An</span>
+        <span className="ix-micro">An</span>
         {to.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {to.map((x) => (
@@ -306,7 +305,7 @@ function SendDialog({ doc, error, busy, onClose, onSend }: {
         Sie sollen unterschreiben
       </label>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={MICRO_LABEL}>Ein Satz dazu</span>
+        <span className="ix-micro">Ein Satz dazu</span>
         <TextArea name="note" className={inputCls} rows={3} maxLength={1000} value={note} onChange={setNote}
           placeholder="z. B. Bitte bis Freitag unterschreiben." />
       </label>
@@ -329,7 +328,7 @@ function DeleteDialog({ error, busy, onClose, onConfirm }: {
         Nicht umkehrbar: Datei und Text sind danach weg. Der Datensatz bleibt mit Art und Name.
       </div>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={MICRO_LABEL}>Grund</span>
+        <span className="ix-micro">Grund</span>
         <Input name="reason" className={inputCls} value={reason} autoFocus maxLength={300}
           onChange={setReason} placeholder="Warum wird es gelöscht?" />
       </label>

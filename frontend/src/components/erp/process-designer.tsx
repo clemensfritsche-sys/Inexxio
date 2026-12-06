@@ -34,7 +34,6 @@ import type { RelatedOrder } from '@/types';
 import { IconSwitch, Label, RequiredMark, Segmented, inputClass, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
 import { InfoHint } from '@/components/erp/hints';
 import { Input, Select } from '@/components/form/field';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { DefinitionLines, emptyLine } from '@/components/erp/definition-lines';
 import { StepFrame, StepFrameFields } from '@/components/erp/step-frame';
 import { ModelPointsButton } from '@/components/erp/model-points';
@@ -465,7 +464,7 @@ function PricePresets({ module: m, onChange }: {
   if (selling.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
+      <span className="ix-micro inline-flex items-center gap-1.5">
         Preise
         <InfoHint text="Ein Einzelpreis je Artikel, der hier ankommt, netto – steht im Beleg fest. Leer: der Preis wird in der Offerte gesetzt. Den Steuersatz bestimmt die Anschrift." />
       </span>
@@ -511,7 +510,7 @@ function MoneyPresets({ module: m, onChange }: {
     : VOUCHER_OWNERSHIP);
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
+      <span className="ix-micro inline-flex items-center gap-1.5">
         Vorgaben an den Beleg <InfoHint text={VOUCHER_PRESETS_HINT} />
       </span>
       <div style={{
@@ -572,7 +571,7 @@ function SampleRow({ value, onChange }: {
   return (
     // Die Beschriftung steht über den Knöpfen – daneben las sie sich wie eine Option.
     <div className="flex flex-col gap-1">
-      <span style={MICRO_LABEL}>Stichprobe</span>
+      <span className="ix-micro">Stichprobe</span>
       <div className="flex flex-wrap items-center gap-2">
         <IconSwitch
           value={value.mode}

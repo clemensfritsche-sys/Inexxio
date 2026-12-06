@@ -9,7 +9,6 @@ import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { inputCls } from '@/components/erp/controls';
 import { Input } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
@@ -362,7 +361,7 @@ function Pages({ files }: { files: Blob[] }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={u} alt="" style={{ width: 120, aspectRatio: '210 / 297', objectFit: 'cover', objectPosition: 'top',
                                        border: '1px solid var(--border-2)', borderRadius: 4, background: '#fff' }} />
-          <span style={{ ...MICRO_LABEL, position: 'absolute', left: 6, bottom: 4, color: 'var(--fg-3)' }}>{i + 1}</span>
+          <span className="ix-micro is-quiet" style={{ position: 'absolute', left: 6, bottom: 4 }}>{i + 1}</span>
         </div>
       ))}
     </div>

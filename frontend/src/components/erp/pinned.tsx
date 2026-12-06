@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Eye, Loader2, Lightbulb, Sparkles } from 'lucide-react';
 import { usePinned } from '@/lib/assistant';
 import { when, whenTitle } from '@/lib/when';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjId } from '@/components/erp/obj-id';
 import { HandgriffCard } from '@/components/erp/capture/handgriff-card';
 
@@ -31,7 +30,7 @@ export function Pinned({ objectId }: { objectId: number }) {
         borderTop: '1px solid var(--border-1)', scrollMarginTop: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}>
         <Eye size={13} aria-hidden style={{ color: 'var(--fg-3)' }} />
-        <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)', flex: 1 }}>Auf einen Blick</span>
+        <span className="ix-micro is-quiet" style={{ flex: 1 }}>Auf einen Blick</span>
         {choosing ? (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--fg-4)' }}>
             <Loader2 size={12} className="animate-spin" aria-hidden />sieht nach …
