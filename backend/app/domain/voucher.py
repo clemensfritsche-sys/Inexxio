@@ -370,6 +370,8 @@ RECEIPT_DOC, STORNO_DOC, CREDIT_DOC, REMINDER_DOC = "receipt", "storno", "credit
 #: ►►► **Die Proforma-Rechnung** (T3 Nr. 34) ◄◄◄ – statt der Rechnung, wenn Ware ohne Preis ins
 #: Ausland geht: nichts ist geschuldet, aber der Zoll braucht einen Wert.
 PROFORMA_DOC = "proforma"
+#: Die Papiere ab der Rechnung – sie tragen die Rechnungsnummer und das Leistungsdatum.
+BILLED_PAPERS = frozenset({INVOICE_DOC, RECEIPT_DOC, REMINDER_DOC, CREDIT_DOC, PROFORMA_DOC})
 DOCUMENTS: dict[str, str] = {
     OFFER_DOC: "Offerte",
     CONFIRM_DOC: "Auftragsbestätigung",

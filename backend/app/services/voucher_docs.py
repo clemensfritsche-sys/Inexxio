@@ -43,8 +43,14 @@ log = logging.getLogger(__name__)
 #: Eine Anschrift im Inland trägt kein Land – wie auf jedem Schweizer Brief.
 HOME_LINES = ("CH", "Schweiz")
 
-#: Die Stationen, die die Partei sieht – in der Mail quer, auf der Seite als Weg.
-STATIONS = ("Offerte", "Auftragsbestätigung", "Rechnung", "Bezahlt")
+#: Die Stationen, wie die Partei sie liest – wer dran ist und was geschieht.
+WAY = (("Sie", "Offerte", "Sie prüfen die Positionen und nehmen die Offerte an."),
+       ("Wir", "Auftragsbestätigung", "Wir bestätigen Ihren Auftrag und liefern termingerecht."),
+       ("Sie", "Rechnung", "Sie bezahlen bequem mit Karte oder mit der QR-Rechnung."),
+       ("Erledigt", "Bezahlt", "Alles beglichen. Die Quittung bleibt hier abrufbar."))
+
+#: Die Stationen, die die Partei sieht – in der Mail quer, auf der Seite als Weg (``WAY``).
+STATIONS = tuple(title for _who, title, _text in WAY)
 #: Wo eine Mail auf dem Weg steht – je Dokumentart.
 AT = {vo.OFFER_DOC: 0, vo.CONFIRM_DOC: 1, vo.INVOICE_DOC: 2, vo.RECEIPT_DOC: 3}
 
@@ -134,13 +140,17 @@ def build(db: Session, *, row: Voucher, kind: str, party: int,
     return doc
 
 
+def _storno_credit(row: Voucher, kind: str) -> bool:
+    """Die Gutschrift, die ein Storno nach der Rechnung von selbst stellt."""
+    return kind == vo.CREDIT_DOC and row.stage == vo.CANCELLED
+
+
 def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
     """Die Nummer auf dem Papier: bis zur Rechnung die des Auftrags, danach die Rechnung;
     eine Gutschrift aus einem Storno trägt ihre eigene."""
     if kind == vo.CREDIT_DOC and row.credit_number:
         return row.credit_number
-    if kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC, vo.REMINDER_DOC, vo.CREDIT_DOC,
-                vo.PROFORMA_DOC) and row.number:
+    if kind in vo.BILLED_PAPERS and row.number:
         return row.number
     return str(order.object_id) if order is not None else str(row.id)
 
@@ -153,8 +163,7 @@ def _facts(db: Session, row: Voucher, kind: str, party: int,
         facts.append(("Gültig bis", clock.day(vs.valid_until(db, row))))
     if row.agreed_on and kind != vo.OFFER_DOC:
         facts.append(("Bestellt", clock.day(row.agreed_on)))
-    if row.billed_on and kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC, vo.REMINDER_DOC,
-                                  vo.CREDIT_DOC, vo.PROFORMA_DOC):
+    if row.billed_on and kind in vo.BILLED_PAPERS:
         facts.append(("Leistungsdatum", clock.day(row.service_date)))
         if row.due_on and kind != vo.CREDIT_DOC:
             facts.append(("Zahlbar bis", clock.day(row.due_on)))
@@ -169,7 +178,7 @@ def _facts(db: Session, row: Voucher, kind: str, party: int,
         facts.append(("Ihre UID", escape(theirs["uid"])))
     if kind == vo.RECEIPT_DOC:
         facts.append(("Status", '<span class="ok">bezahlt</span>'))
-    if kind in (vo.STORNO_DOC,) or (kind == vo.CREDIT_DOC and row.stage == vo.CANCELLED):
+    if kind in (vo.STORNO_DOC,) or _storno_credit(row, kind):
         facts.append(("Status", '<span class="bad">storniert</span>'))
     return facts
 
@@ -217,7 +226,7 @@ def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
     if kind == vo.PROFORMA_DOC:
         _proforma_sums(db, row, doc)
         return
-    if kind == vo.CREDIT_DOC and row.stage == vo.CANCELLED:
+    if _storno_credit(row, kind):
         # **Der Storno schreibt nur gut, was Gutschriften nicht schon minderten.**
         rows = vs.storno_split(db, row)
     elif row.billed_on and kind not in (vo.OFFER_DOC, vo.CONFIRM_DOC):
@@ -279,7 +288,7 @@ def _after(db: Session, row: Voucher, kind: str, party: int) -> str:
                 + (f" durch {escape(who)}" if who else "") + ".</p>")
     if kind == vo.STORNO_DOC:
         return f'<p class="after"><b>Storniert am {clock.day(row.cancelled_on or clock.today())}.</b></p>'
-    if kind == vo.CREDIT_DOC and row.stage == vo.CANCELLED:
+    if _storno_credit(row, kind):
         before = vs.credits_of(db, row)
         what = ("die ganze Rechnung" if before <= 0 else
                 f"den Rest der Rechnung (abzüglich {_money(before, row.currency)} aus "
@@ -475,13 +484,6 @@ def preview(db: Session, *, order: Order, step: Any, action: str, payload: dict[
 # ---------------------------------------------------------------------------
 # Die Seite der Partei – ein Papier über seinen Link, ohne Anmeldung (``/dokument``)
 # ---------------------------------------------------------------------------
-
-#: Die Stationen, wie die Partei sie liest – wer dran ist und was geschieht.
-WAY = (("Sie", "Offerte", "Sie prüfen die Positionen und nehmen die Offerte an."),
-       ("Wir", "Auftragsbestätigung", "Wir bestätigen Ihren Auftrag und liefern termingerecht."),
-       ("Sie", "Rechnung", "Sie bezahlen bequem mit Karte oder mit der QR-Rechnung."),
-       ("Erledigt", "Bezahlt", "Alles beglichen. Die Quittung bleibt hier abrufbar."))
-
 
 def deal_of(db: Session, link: DocumentLink) -> Optional[tuple[Voucher, vs.Paper]]:
     """►► **Ist das Dokument hinter dem Link ein Papier eines Belegs – und der Link der seiner
