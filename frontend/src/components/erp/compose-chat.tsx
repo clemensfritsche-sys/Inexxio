@@ -57,7 +57,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
   useEffect(() => {
     if (started.current || !seed || (!seed.turns.length && !seed.current)) return;
     started.current = true;
-    void round(seed.turns, undefined, true);   // ein Vorschlag: es gelten die Namen im Papier
+    void round(seed.turns, undefined, true);   // ein Vorschlag: es gelten die Nummern im Papier
   }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ändert sich das Feld, setzt der Server das Papier neu – ohne KI, nur die Blöcke.
@@ -82,7 +82,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
         {turns.length === 0 && (
           <span style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }}>
             Was soll es werden? Zum Beispiel: «Wartungsvertrag für den Heukran der Muster AG, jährlich,
-            CHF 1’200, Hans Muster unterschreibt.»
+            CHF 1’200.» Wer unterschreibt, steht im Feld «Unterschreiben».
           </span>
         )}
         {turns.map((t, i) => (

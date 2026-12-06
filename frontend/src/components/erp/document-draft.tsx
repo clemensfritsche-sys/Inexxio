@@ -90,7 +90,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   const [readError, setReadError] = useState('');
   const { busy, error, run } = useAction();
   const [existing, setExisting] = useState<DocumentDetail | null>(null);
-  /** Wer unterschreiben soll – beim Verfassen von der KI vorgeschlagen, sonst von Hand. */
+  /** Verfassen: wer einen Unterschriftsblock auf dem Papier bekommt – um die Unterschrift
+   *  gebeten wird erst mit «Senden». */
   const [signers, setSigners] = useState<SignerRef[]>([]);
   // Das Schloss: wer es sehen darf – `null` = offen (wer den Datensatz sieht, sieht es).
   const [viewers, setViewers] = useState<Person[] | null>(seed?.viewers ?? null);
@@ -143,7 +144,6 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         refs: refs.filter((r) => !r.target).map((r) => r.object_id), target,
         text: proposal?.text, keywords: proposal?.keywords,
         facts: proposal?.facts as Record<string, unknown> | undefined,
-        signers: signers.map((x) => x.object_id),
         origin: seed?.origin ?? null,
         viewers: viewers ? viewers.map((p) => p.object_id) : null,
       });
@@ -236,8 +236,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   </div>
                 )}
               </RefEditor>
-              <Signers signers={signers} onChange={setSigners} />
               <Confidential value={viewers} onChange={setViewers} />
+              {source === 'compose' && <Signers signers={signers} onChange={setSigners} />}
               {source === 'compose' && (
                 <div>
                   <Label>Verfassen</Label>
@@ -260,7 +260,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
 
 /**
  * **Vertraulich** – das Schloss (`components/erp/lock`): offen sieht es, wer den Datensatz sieht;
- * abgeschlossen nur die gewählten Mitarbeitenden, dazu der Admin – die KI nie.
+ * abgeschlossen nur die gewählten Mitarbeitenden, dazu der Admin – die KI nur, wenn sie für eine
+ * dieser Personen arbeitet (sie sieht, was ihre Person sieht).
  */
 function Confidential({ value, onChange }: { value: Person[] | null; onChange: (v: Person[] | null) => void }) {
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.getMe(), staleTime: Infinity,
@@ -284,8 +285,9 @@ function Confidential({ value, onChange }: { value: Person[] | null; onChange: (
 interface SignerRef { object_id: number; name: string }
 
 /**
- * **Wer unterschreiben soll** – mit der Freigabe verlangt; hinaus geht die Bitte mit «Senden».
- * Beim Verfassen steht für jeden eine Linie auf dem Papier.
+ * **Wer unterschreibt** (nur beim Verfassen) – je Person ein Block auf dem Papier; das Feld ist der
+ * Meister, die KI ergänzt nur Partei, Firma und Funktion. Gebeten wird erst mit «Senden», das genau
+ * diese Personen vorschlägt.
  */
 function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: SignerRef[]) => void }) {
   return (
@@ -324,7 +326,7 @@ function ComposeHint() {
 function SourceTiles({ onScan, onFile, onCompose }: {
   onScan: () => void; onFile: () => void; onCompose: () => void;
 }) {
-  const tiles: Array<[string, string, React.ElementType, (() => void) | undefined]> = [
+  const tiles: Array<[string, string, React.ElementType, () => void]> = [
     ['Scannen', 'Kamera, mehrere Seiten', ScanLine, onScan],
     ['Datei', 'PDF, Bild, Excel, Video …', Upload, onFile],
     ['Verfassen', 'im Chat mit der KI', PenLine, onCompose],
@@ -332,11 +334,10 @@ function SourceTiles({ onScan, onFile, onCompose }: {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
       {tiles.map(([label, sub, Icon, run]) => (
-        <button key={label} type="button" onClick={run} disabled={!run}
-          data-tip={run ? undefined : 'Verfassen braucht die KI'}
+        <button key={label} type="button" onClick={run}
           style={{ border: '1px solid var(--border-1)', background: 'var(--bg-1)', borderRadius: 'var(--r-md)',
                    padding: '18px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-                   textAlign: 'center', cursor: run ? 'pointer' : 'not-allowed', opacity: run ? 1 : 0.5,
+                   textAlign: 'center', cursor: 'pointer',
                    boxShadow: 'var(--shadow-sm)' }}>
           <span style={{ width: 40, height: 40, borderRadius: 'var(--r-md)', display: 'grid', placeItems: 'center',
                          background: '#EEEAF4', color: '#6B5A8E' }}><Icon size={19} /></span>

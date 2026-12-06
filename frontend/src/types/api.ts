@@ -1720,7 +1720,7 @@ export interface paths {
         /**
          * Send
          * @description **Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-         *     unterschreiben (``services/signing``).
+         *     unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).
          */
         post: operations["send_api_v1_erp_documents__object_id__send_post"];
         delete?: never;
@@ -3925,12 +3925,6 @@ export interface components {
              */
             target: string;
             /**
-             * Signers
-             * @description Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).
-             * @default []
-             */
-            signers: string;
-            /**
              * Text
              * @description Der gelesene Text – im Vorschlag weglassen, der Entwurf liest die Datei selbst.
              * @default
@@ -4352,11 +4346,11 @@ export interface components {
              * @description Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort.
              */
             turns?: components["schemas"]["TurnIn"][];
-            /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
+            /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (`signers`: je Person ihre Objektnummer `object_id`, dazu Partei, Firma, Funktion). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
             current?: components["schemas"]["Paper"] | null;
             /**
              * Signers
-             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Namen im Papier.
+             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
              */
             signers?: number[] | null;
         };
@@ -4704,6 +4698,11 @@ export interface components {
              * @default []
              */
             signatures: components["schemas"]["SignatureOut"][];
+            /**
+             * Signers On Paper
+             * @default []
+             */
+            signers_on_paper: components["schemas"]["SignerOut"][];
             /** Html */
             html?: string | null;
             /**
@@ -5048,6 +5047,11 @@ export interface components {
              * @default []
              */
             signatures: components["schemas"]["SignatureOut"][];
+            /**
+             * Signers On Paper
+             * @default []
+             */
+            signers_on_paper: components["schemas"]["SignerOut"][];
             /** Html */
             html?: string | null;
             /**
@@ -6713,7 +6717,7 @@ export interface components {
             sections?: components["schemas"]["Section"][];
             /**
              * Signers
-             * @description Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt
+             * @description Jede Person, die unterschreibt (Objektnummer), mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt
              */
             signers?: components["schemas"]["Signatory"][];
         };
@@ -7608,10 +7612,10 @@ export interface components {
          */
         Signatory: {
             /**
-             * Name
-             * @description Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block
+             * Object Id
+             * @description Objektnummer der Person, die unterschreibt (9-stellig) – nur wer im Feld «Unterschreiben» steht
              */
-            name: string;
+            object_id: number;
             /**
              * Party
              * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine
@@ -7646,7 +7650,10 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
-        /** SignerOut */
+        /**
+         * SignerOut
+         * @description Eine Person, die unterschreibt – Objektnummer und Name.
+         */
         SignerOut: {
             /** Object Id */
             object_id: number;

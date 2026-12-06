@@ -1001,8 +1001,6 @@ class ApiClient {
     art: string; name: string; source: string; refs: number[];
     target?: In<'post', '/api/v1/erp/documents/{object_id}/field'> | null;
     text?: string; keywords?: string; facts?: Record<string, unknown>;
-    /** Wer unterschreiben soll (Personen). */
-    signers?: number[];
     /** Der Anhang einer Mail, aus dem die Datei kam – die Mail zeigt danach das Dokument. */
     origin?: { message: number; index: number } | null;
     /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
@@ -1015,7 +1013,6 @@ class ApiClient {
     form.append('source', data.source);
     form.append('refs', JSON.stringify(data.refs.map((object_id) => ({ object_id }))));
     if (data.target) form.append('target', JSON.stringify(data.target));
-    if (data.signers?.length) form.append('signers', JSON.stringify(data.signers));
     if (data.text) form.append('text', data.text);
     if (data.keywords) form.append('keywords', data.keywords);
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));

@@ -276,15 +276,21 @@ function Signatures({ doc }: { doc: Doc }) {
 
 /**
  * **Senden** – an wen (Personen mit E-Mail), ob sie unterschreiben sollen, ein Satz dazu. Je
- * Empfänger ein Link ohne Ablauf; die Mail steht im Verlauf der Person.
+ * Empfänger ein Link ohne Ablauf; die Mail steht im Verlauf der Person. **Erst hier wird um eine
+ * Unterschrift gebeten**: vorgeschlagen sind die Personen der Blöcke auf dem Papier
+ * (`signers_on_paper`, vom Server) und wer schon gebeten ist – ohne die, die schon unterschrieben
+ * oder abgelehnt haben.
  */
 function SendDialog({ doc, error, busy, onClose, onSend }: {
   doc: Doc; error: string | null; busy: boolean; onClose: () => void; onSend: (to: number[], sign: boolean, note: string) => void;
 }) {
-  const open = (doc.signatures ?? []).filter((x) => !x.signed_at && !x.declined_at);
-  const [to, setTo] = useState<{ object_id: number; name: string }[]>(
-    open.map((x) => ({ object_id: x.person_object_id, name: x.name })));
-  const [sign, setSign] = useState(open.length > 0);
+  const sigs = doc.signatures ?? [];
+  const over = new Set(sigs.filter((x) => x.signed_at || x.declined_at).map((x) => x.person_object_id));
+  const asked = sigs.filter((x) => !over.has(x.person_object_id)).map((x) => ({ object_id: x.person_object_id, name: x.name }));
+  const due = [...(doc.signers_on_paper ?? []).filter((x) => !over.has(x.object_id)), ...asked]
+    .filter((x, i, all) => all.findIndex((y) => y.object_id === x.object_id) === i);
+  const [to, setTo] = useState<{ object_id: number; name: string }[]>(due);
+  const [sign, setSign] = useState(due.length > 0);
   const [note, setNote] = useState('');
   return (
     <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>

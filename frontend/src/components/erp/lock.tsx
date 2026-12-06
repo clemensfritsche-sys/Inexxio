@@ -5,11 +5,12 @@ import { People } from '@/components/erp/communication/people';
 import type { Person } from '@/components/erp/communication/shared';
 
 // ►►► **Das Schloss** (`services/viewers`) – an einem Dokument oder einer Nachricht: nur die
-// gewählten Mitarbeitenden sehen es, dazu immer der Admin; die KI nie. `null` = offen. Drei
-// Bausteine, überall dieselben: der Knopf, die Personen, das Zeichen. ◄◄◄
+// gewählten Mitarbeitenden sehen es, dazu immer der Admin; die KI sieht, was ihre Person sieht
+// (arbeitet sie für niemanden, sieht sie es nicht). `null` = offen. Drei Bausteine, überall
+// dieselben: der Knopf, die Personen, das Zeichen. ◄◄◄
 
 /** Was das Schloss tut – ein Satz für Knopf und Zeichen. */
-export const LOCK_TIP = 'Vertraulich – nur diese Personen sehen es, dazu der Admin; die KI nie';
+export const LOCK_TIP = 'Vertraulich – nur diese Personen sehen es, dazu der Admin; die KI nur, wenn sie für eine von ihnen arbeitet';
 
 /** Der Knopf: abschliessen (zuerst nur ich) ↔ öffnen. */
 export function LockButton({ value, onChange, me, size = 36 }: {

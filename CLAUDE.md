@@ -132,7 +132,11 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
-  angefragt · Abgelehnt · Gelöscht.
+  angefragt · Abgelehnt · Gelöscht. **Um eine Unterschrift gebeten wird nur mit «Senden»**
+  (`signing.request`, nur mit E-Mail – dieselbe Prüfung wie der Link); ein verfasstes Papier schlägt
+  dort die Personen seiner Unterschriftsblöcke vor (`a4.signers_on` → `signers_on_paper`). Beim
+  Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
+  Partei, Firma, Funktion, nie eine Person.
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
   tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
   Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
@@ -1167,7 +1171,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Takt schreibt Seite für Seite ab, `services/pages`; die KI liest jede Seite über
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
-  und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument`.
+  und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
+  wird erst beim Senden).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
   ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
   (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:

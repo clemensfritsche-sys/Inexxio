@@ -1,12 +1,15 @@
 """►►► **Verfassen – ein Papier im Gespräch mit der KI.** ◄◄◄
 
 Der Mensch sagt, was er braucht; die KI schreibt das Papier (Art, Name, Titel, Einleitung,
-Abschnitte) und schlägt vor, wer unterschreibt. Gesetzt wird es in der EINEN Vorlage
-(``a4.written``), auf A4-Seiten wie jeder Beleg. Das Gespräch lebt im Browser: jede
-Runde schickt den Verlauf und den letzten Stand mit, gespeichert wird nichts – ein Dokument
-entsteht erst mit der Freigabe (Regel 2).
+Abschnitte). **Wer unterschreibt, sagt das Feld «Unterschreiben»** (Objektnummern) – je Person
+ein Block auf dem Papier; die KI ergänzt nur Partei, Firma und Funktion, nie eine Person. Gesetzt
+wird es in der EINEN Vorlage (``a4.written``), auf A4-Seiten wie jeder Beleg. Das Gespräch lebt
+im Browser: jede Runde schickt den Verlauf und den letzten Stand mit, gespeichert wird nichts – ein
+Dokument entsteht erst mit der Freigabe (Regel 2). Um die Unterschrift gebeten wird erst mit
+«Senden» (``signing``): es schlägt die Personen der Blöcke vor (``a4.signers_on``).
 
-Ohne KI gibt es kein Verfassen (die Kachel steht gesperrt da); sonst geht alles ohne sie.
+Ohne KI antwortet eine Runde mit dem Grund (``ai.problem``); ein fertiges Papier (``current``,
+ohne Gespräch) setzt sich auch ohne sie.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ..core import clock
+from ..domain.errors import Invalid
 from ..models import UserProfile
 from . import ai, a4, legal, people, sites
 
@@ -29,8 +33,8 @@ class Section(BaseModel):
 
 class Signatory(BaseModel):
     """Wer unterschreibt – so steht es im Block unter dem Papier."""
-    name: str = Field(max_length=120, description="Vor- und Nachname, wie die Person im ERP heisst – "
-                                                  "nur wer dort genau einmal so heisst, bekommt einen Block")
+    object_id: int = Field(description="Objektnummer der Person, die unterschreibt (9-stellig) – nur "
+                                       "wer im Feld «Unterschreiben» steht")
     party: str = Field("", max_length=60, description="Wofür sie unterschreibt, wie das Papier die Partei "
                                                      "nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine")
     firm: str = Field("", max_length=120, description="Für welche Firma sie unterschreibt, z. B. «INEXXIO "
@@ -49,14 +53,21 @@ class Paper(BaseModel):
     intro: list[str] = Field(default_factory=list, description="Einleitende Absätze vor den Abschnitten")
     sections: list[Section] = Field(default_factory=list, description="Die Abschnitte des Papiers, in ihrer Reihenfolge")
     signers: list[Signatory] = Field(default_factory=list,
-                                  description="Jede Person, die unterschreiben soll, mit Partei, Firma und "
-                                              "Funktion – leer, wenn niemand unterschreibt")
+                                     description="Jede Person, die unterschreibt (Objektnummer), mit "
+                                                 "Partei, Firma und Funktion – leer, wenn niemand "
+                                                 "unterschreibt")
 
     @field_validator("signers", mode="before")
     @classmethod
-    def _names(cls, v):
-        # Ein Papier von früher (im Browser) nennt nur Namen.
-        return [{"name": x} if isinstance(x, str) else x for x in v] if isinstance(v, list) else v
+    def _numbers(cls, v):
+        # Ein Papier von früher (im Browser) nennt nur Namen – es gilt das Feld, nicht der Name.
+        if not isinstance(v, list):
+            return v
+        return [x for x in v if not isinstance(x, (str, dict)) or (isinstance(x, dict) and "object_id" in x)]
+
+
+#: So viele Personen unterschreiben höchstens ein Papier.
+MAX_SIGNERS = 10
 
 
 class Turn(BaseModel):
@@ -76,39 +87,24 @@ SYSTEM = (
 
 
 def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
-            current: Optional[Paper], chosen: Optional[list[UserProfile]] = None) -> Optional[Paper]:
+            current: Optional[Paper], chosen: list[UserProfile]) -> Optional[Paper]:
     """Eine Runde: Verlauf + letzter Stand rein, das neue Papier raus – oder ``None`` (keine
-    KI, Deckel, Ausfall). ``chosen`` = wer im Feld «Unterschreiben» steht – die KI weiss es."""
+    KI, Deckel, Ausfall). ``chosen`` = wer im Feld «Unterschreiben» steht – die KI weiss es und
+    nimmt niemanden dazu."""
     firm = legal.values_of(sites.find_operator(db)).get("firma") or "INEXXIO"
     talk = "\n".join(f"{'Mensch' if t.who == 'user' else 'Du'}: {t.text}" for t in turns[-20:])
     content = [{"type": "text", "text": f"Das Gespräch bisher:\n{talk}"}]
     if current is not None:
         content.append({"type": "text", "text": "Der letzte Stand des Papiers (JSON):\n"
                                                  + current.model_dump_json()})
-    if chosen:
-        content.append({"type": "text", "text": "Im Entwurf gewählt – diese Personen unterschreiben "
-                        "(nimm sie so in signers auf, ergänze Partei, Firma und Funktion, wenn du sie "
-                        "kennst): " + "; ".join(_person_line(db, u) for u in chosen)})
+    content.append({"type": "text", "text": (
+        "Im Feld «Unterschreiben» stehen diese Personen – genau sie unterschreiben (nimm sie mit "
+        "ihrer Objektnummer in signers auf, ergänze Partei, Firma und Funktion, wenn du sie kennst): "
+        + "; ".join(_person_line(db, u) for u in chosen)) if chosen else (
+        "Im Feld «Unterschreiben» steht niemand – signers bleibt leer. Soll jemand unterschreiben, "
+        "sag dem Menschen, er trage die Person dort ein.")})
     return ai.ask(db, task="compose", actor=actor, system=SYSTEM.format(firma=firm),
                   content=content, schema=Paper)
-
-
-def signers_of(db: Session, signers: list[Signatory]) -> list[dict]:
-    """**Wer unterschreiben soll** – ein Name wird zur Person nur, wenn er genau eine trifft."""
-    out = []
-    for s in signers[:10]:
-        name = s.name
-        words = name.split()
-        if not words:
-            continue
-        # Gesucht wird nach einem Wort (die Suche kennt Vor- ODER Nachname), passen muss der
-        # ganze Name – sonst würde «Beat Muster» zu jedem Muster.
-        found = [u for u in people.search(db, words[-1], limit=50)
-                 if " ".join((u.display_name or "").lower().split()) == " ".join(w.lower() for w in words)]
-        if len(found) == 1 and all(x["object_id"] != found[0].object_id for x in out):
-            out.append({"object_id": found[0].object_id, "name": found[0].display_name or name,
-                        "party": s.party.strip(), "firm": s.firm.strip(), "function": s.function.strip()})
-    return out
 
 
 def _person_line(db: Session, u: UserProfile) -> str:
@@ -116,35 +112,39 @@ def _person_line(db: Session, u: UserProfile) -> str:
     return f"{u.display_name} ({u.object_id}{', ' + sites.legal_name(firm) if firm else ''})"
 
 
-def chosen(db: Session, ids: Optional[list[int]]) -> list[UserProfile]:
-    """Die Personen im Feld «Unterschreiben» – eine unbekannte Nummer ist keine Person."""
-    return [u for i in dict.fromkeys(ids or []) if (u := people.by_object_id(db, i)) is not None]
-
-
-def who_signs(db: Session, paper: Paper, ids: Optional[list[int]], *, asked: bool) -> list[dict]:
-    """►►► **Wer unterschreibt – das Feld ist der Meister.** ◄◄◄ Die Personen im Feld
-    «Unterschreiben» bekommen je einen Block, Partei, Firma und Funktion aus dem Papier (gleicher
-    Name). Nennt die KI in einer Runde jemanden dazu, kommt er hinzu; wird nur neu gesetzt (ohne
-    Gespräch, nach einer Änderung im Feld), gilt allein das Feld. Ohne Feld (ein Vorschlag aus
-    Claude) gelten die Namen im Papier."""
-    named = signers_of(db, paper.signers)
-    if ids is None:
-        return named
-    by_name = {" ".join(s.name.lower().split()): s for s in paper.signers}
+def chosen(db: Session, ids: list[int], *, field: str) -> list[UserProfile]:
+    """**Die Personen im Feld «Unterschreiben»** – eine unbekannte Nummer wird abgewiesen, mit
+    dem Feld, aus dem sie kam (nie still weggelassen)."""
+    ids = list(dict.fromkeys(ids))
+    if len(ids) > MAX_SIGNERS:
+        raise Invalid(f"Höchstens {MAX_SIGNERS} Personen unterschreiben ein Papier.", field=field)
     out = []
-    for u in chosen(db, ids):
-        s = by_name.get(" ".join((u.display_name or "").lower().split()))
+    for i in ids:
+        u = people.by_object_id(db, i)
+        if u is None:
+            raise Invalid(f"Eine Person {i} gibt es nicht – wer unterschreibt, ist eine Person im "
+                          f"ERP (Objektnummer).", field=field)
+        out.append(u)
+    return out
+
+
+def who_signs(paper: Paper, chosen: list[UserProfile]) -> list[dict]:
+    """►►► **Wer unterschreibt – das Feld ist der Meister.** ◄◄◄ Je Person im Feld ein Block,
+    Partei, Firma und Funktion aus dem Papier (gleiche Objektnummer); wen die KI sonst nennt, der
+    steht nicht auf dem Papier."""
+    told = {s.object_id: s for s in paper.signers}
+    out = []
+    for u in chosen:
+        s = told.get(u.object_id)
         out.append({"object_id": u.object_id, "name": u.display_name or str(u.object_id),
                     "party": s.party.strip() if s else "", "firm": s.firm.strip() if s else "",
                     "function": s.function.strip() if s else ""})
-    if asked:
-        out += [x for x in named if all(x["object_id"] != o["object_id"] for o in out)]
-    return out[:10]
+    return out
 
 
 def render(db: Session, paper: Paper, signers: list[dict]) -> str:
     """Das Papier als A4-HTML in der Vorlage – mit dem Block jedes Unterzeichners
-    (``signers_of``)."""
+    (``who_signs``)."""
     values = legal.values_of(sites.find_operator(db))
     w = a4.Writing(
         word=paper.art.strip() or "Dokument", title=paper.title.strip() or paper.name,

@@ -4443,7 +4443,7 @@
           "documents"
         ],
         "summary": "Send",
-        "description": "**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie\nunterschreiben (``services/signing``).",
+        "description": "**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie\nunterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).",
         "operationId": "send_api_v1_erp_documents__object_id__send_post",
         "security": [
           {
@@ -9772,12 +9772,6 @@
             "description": "Ein Pflichtfeld, das die Freigabe gleich setzt – als JSON wie bei POST …/documents/{object_id}/field.",
             "default": ""
           },
-          "signers": {
-            "type": "string",
-            "title": "Signers",
-            "description": "Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).",
-            "default": "[]"
-          },
           "text": {
             "type": "string",
             "title": "Text",
@@ -10672,7 +10666,7 @@
                 "type": "null"
               }
             ],
-            "description": "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."
+            "description": "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (`signers`: je Person ihre Objektnummer `object_id`, dazu Partei, Firma, Funktion). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."
           },
           "signers": {
             "anyOf": [
@@ -10688,7 +10682,7 @@
               }
             ],
             "title": "Signers",
-            "description": "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Namen im Papier."
+            "description": "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden»."
           }
         },
         "type": "object",
@@ -11432,6 +11426,14 @@
             },
             "type": "array",
             "title": "Signatures",
+            "default": []
+          },
+          "signers_on_paper": {
+            "items": {
+              "$ref": "#/components/schemas/SignerOut"
+            },
+            "type": "array",
+            "title": "Signers On Paper",
             "default": []
           },
           "html": {
@@ -12271,6 +12273,14 @@
             },
             "type": "array",
             "title": "Signatures",
+            "default": []
+          },
+          "signers_on_paper": {
+            "items": {
+              "$ref": "#/components/schemas/SignerOut"
+            },
+            "type": "array",
+            "title": "Signers On Paper",
             "default": []
           },
           "html": {
@@ -15946,7 +15956,7 @@
             },
             "type": "array",
             "title": "Signers",
-            "description": "Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt"
+            "description": "Jede Person, die unterschreibt (Objektnummer), mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt"
           }
         },
         "type": "object",
@@ -17740,11 +17750,10 @@
       },
       "Signatory": {
         "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "title": "Name",
-            "description": "Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block"
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer der Person, die unterschreibt (9-stellig) – nur wer im Feld «Unterschreiben» steht"
           },
           "party": {
             "type": "string",
@@ -17770,7 +17779,7 @@
         },
         "type": "object",
         "required": [
-          "name"
+          "object_id"
         ],
         "title": "Signatory",
         "description": "Wer unterschreibt – so steht es im Block unter dem Papier."
@@ -17849,7 +17858,8 @@
           "object_id",
           "name"
         ],
-        "title": "SignerOut"
+        "title": "SignerOut",
+        "description": "Eine Person, die unterschreibt – Objektnummer und Name."
       },
       "SiteChannel": {
         "properties": {

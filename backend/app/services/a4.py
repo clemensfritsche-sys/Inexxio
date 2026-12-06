@@ -14,6 +14,7 @@ gedruckt (A4-Druckstil, keine PDF-Bibliothek).
 """
 
 import base64
+import re
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
@@ -202,6 +203,14 @@ def standalone(text: legal.Text, *, sender: str) -> str:
 #: wird sie ersetzt durch die Unterschrift, sobald es eine gibt (``signing.signed_html``).
 #: Das Papier selbst ändert sich nie. ◄◄◄
 SIG_MARK = "<!--sig:{}-->"
+_SIG_FOUND = re.compile(r"<!--sig:(\d+)-->")
+
+
+def signers_on(html: str) -> list[int]:
+    """►►► **Wer auf dem Papier unterschreiben soll** – die Objektnummern der Marken
+    (``SIG_MARK``), in ihrer Reihenfolge. ◄◄◄ Die Blöcke auf dem Papier SIND die Liste: «Senden»
+    schlägt genau diese Personen vor; eine zweite Liste daneben gibt es nicht."""
+    return list(dict.fromkeys(int(x) for x in _SIG_FOUND.findall(html or "")))
 #: ►►► **Wo die Nummer hinkommt** – ein verfasstes Papier entsteht im Entwurf, die Nummer erst mit
 #: der Freigabe. Gezeigt wird die Marke ersetzt durch «Nr. 100000149 · » (``signing.signed_html``);
 #: die Datei bleibt dieselbe (dieselbe Datei = dasselbe Dokument). ◄◄◄
