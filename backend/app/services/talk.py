@@ -428,12 +428,17 @@ def answer(db: Session, talk_id: int, person: UserProfile, *,
         return BUSY
     if not _waiting(db, talk_id):
         return None
-    content = _transcript(db, talk_id, person) if ai.available(db) else []
-    said = ai.converse(db, task="talk", actor=person,
-                       system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
-                       content=content, schema=None,
-                       tools=tools(db, person, talk_id, first.object_id),
-                       on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
+    from . import people, viewers
+    # Hinter dem Schloss sieht die KI, was die Person sieht, DER das Gespräch gehört – schreibt
+    # der Admin hinein, liest sie trotzdem nur für sie (sonst stünde Fremdes in ihrem Gespräch).
+    owner = person if first.actor_id == person.object_id else people.by_object_id(db, first.actor_id)
+    with viewers.on_behalf(owner):
+        content = _transcript(db, talk_id, person) if ai.available(db) else []
+        said = ai.converse(db, task="talk", actor=person,
+                           system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
+                           content=content, schema=None,
+                           tools=tools(db, person, talk_id, first.object_id),
+                           on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
     if said is None and ai.problem() == ai.STOPPED:
         _reply(db, person, talk_id, HALTED, first.object_id)
         return None

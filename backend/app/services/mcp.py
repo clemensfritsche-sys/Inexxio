@@ -430,7 +430,7 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
         args = params.get("arguments") or {}
         try:
             from . import viewers
-            with db.begin_nested(), viewers.blind():   # nie, was hinter einem Schloss steht
+            with db.begin_nested(), viewers.on_behalf(person):   # Schloss: was die Person sieht
                 out = found.run(args if isinstance(args, dict) else {})
             failed = False
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz

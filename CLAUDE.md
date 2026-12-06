@@ -138,8 +138,11 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
   Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
-  und der Admin (`policy` «lock»). **Die KI ist blind dafür**: jedes ihrer Werkzeuge läuft unter
-  `viewers.blind()` (`ai._use`, MCP), Wissen und Mail-Folgen nehmen nur Offenes. Eine Nachricht
+  und der Admin (`policy` «lock»). **Die KI sieht, was ihre Person sieht** (Inhaber 06.12.2026):
+  im Gespräch im «+» gilt das Schloss der Person, der das Gespräch gehört, in Claude über MCP das
+  der angemeldeten Person (`viewers.on_behalf`); wo andere die Antwort sehen – Vorschläge aus Mails,
+  «Auf einen Blick», das Wissen – liest sie für niemanden, nur Offenes (`viewers.blind`; ein
+  Werkzeug ohne gebundene Person ebenso, `ai._use` → `viewers.for_ai`). Eine Nachricht
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)

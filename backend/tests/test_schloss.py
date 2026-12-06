@@ -1,7 +1,8 @@
 """►►► **Das Schloss** (``services/viewers``) – gegen seine Fehlerform geprüft. ◄◄◄
 
 Offen bleibt offen; abgeschlossen sehen es nur die Personen darin und der Admin; ändern dürfen
-nur, wer es angelegt hat, und der Admin; die KI sieht nie, was abgeschlossen ist; der Faden erbt.
+nur, wer es angelegt hat, und der Admin; die KI sieht, was ihre Person sieht – wo andere ihre
+Antwort sehen, nur Offenes; der Faden erbt.
 """
 
 import random
@@ -19,7 +20,7 @@ from app.routers import communication as comm_router
 from app.routers import documents as doc_router
 from app.schemas.communication import MessageIn
 from app.services import access, communication as comm, documents as docs, memory, record_labels
-from app.services import tasks, viewers
+from app.services import ai, ai_tools, talk, tasks, viewers
 from app.services.communication import OpenThread
 from tests.factories import new_person
 
@@ -162,7 +163,8 @@ def test_a_document_from_a_locked_mail_inherits_its_lock(w):
 
 # ─── Die KI und die Aufgaben ───────────────────────────────────────────────────
 
-def test_the_ai_never_sees_what_is_locked_not_even_for_the_admin(w):
+def test_for_nobody_the_ai_sees_nothing_locked_not_even_as_admin(w):
+    """Vorschläge aus Mails, «Auf einen Blick», das Wissen: andere sehen die Antwort – nur Offenes."""
     db = w.db
     doc = _doc(db, w.me, lock=[])
     note = _note(db, w.me, w.lea.object_id, lock=[])
@@ -172,6 +174,58 @@ def test_the_ai_never_sees_what_is_locked_not_even_for_the_admin(w):
     assert _visible(db, doc, w.admin)                 # draussen wieder wie immer
     for kind in ("note", "document"):
         assert all(r.ref_id not in (note.id, doc.object_id) for r in memory._missing(db, kind, 500))
+
+
+def test_for_a_person_the_ai_sees_what_she_sees(w):
+    """Inhaber 06.12.2026: die KI der Person sieht hinter dem Schloss genau, was die Person sieht –
+    die KI einer anderen Person nicht. Die Leserin der KI hat keine eigene Nummer."""
+    db = w.db
+    doc = _doc(db, w.me, lock=[w.lea.object_id])
+    note = _note(db, w.me, w.lea.object_id, lock=[w.lea.object_id])
+    reader = ai_tools.reader()
+    assert not _visible(db, doc, reader)              # ungebunden: die Leserin allein sieht nichts
+    for person, sees in ((w.lea, True), (w.me, True), (w.admin, True), (w.colleague, False)):
+        with viewers.on_behalf(person):
+            assert _visible(db, doc, reader) is sees, person
+            assert (note.id in _ids(db, w.lea.object_id, reader)) is sees, person
+    with viewers.on_behalf(None):
+        assert not _visible(db, doc, reader)
+
+
+def test_an_ai_tool_reads_for_its_person_and_otherwise_for_nobody(w):
+    """``ai._use``: im Gespräch (``on_behalf``) für die Person; ohne sie (Mails, Pins) nur Offenes."""
+    db = w.db
+    doc = _doc(db, w.me, lock=[w.lea.object_id])
+    tool = ai.Tool(name="lies", description="x", properties={},
+                   run=lambda _a: "ja" if _visible(db, doc, ai_tools.reader()) else "nein")
+    block = SimpleNamespace(name="lies", input={}, id="t1")
+    assert ai._use({"lies": tool}, block)["content"] == "nein"
+    with viewers.on_behalf(w.lea):
+        assert ai._use({"lies": tool}, block)["content"] == "ja"
+    with viewers.on_behalf(w.colleague):
+        assert ai._use({"lies": tool}, block)["content"] == "nein"
+
+
+def test_in_a_talk_the_ai_reads_for_the_owner_even_when_the_admin_writes(w, monkeypatch):
+    """Schreibt der Admin in Leas Gespräch, liest die KI trotzdem nur, was Lea sieht – sonst
+    stünde Fremdes in Leas Gespräch."""
+    db = w.db
+    hers = _doc(db, w.me, lock=[w.lea.object_id])
+    secret = _doc(db, w.me, lock=[w.colleague.object_id])
+    seen = {}
+
+    def fake(_db, **_kw):
+        r = ai_tools.reader()
+        seen.update(hers=_visible(db, hers, r), secret=_visible(db, secret, r))
+        return "Gut."
+    monkeypatch.setattr(ai, "converse", fake)
+    monkeypatch.setattr(ai, "available", lambda _db: False)
+    tid = talk.say(db, w.lea, "Was steht im Vertrag?")
+    talk.answer(db, tid, w.lea)
+    assert seen == {"hers": True, "secret": False}
+    talk.say(db, w.admin, "Und jetzt?", talk=tid)
+    talk.answer(db, tid, w.admin)
+    assert seen == {"hers": True, "secret": False}, "der Admin darf mehr – das Gespräch gehört Lea"
 
 
 def test_a_locked_thread_is_a_task_only_for_its_people(w):
