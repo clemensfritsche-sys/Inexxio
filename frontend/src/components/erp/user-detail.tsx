@@ -254,8 +254,8 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
       {record.may_access && record.object_id != null && (
         <Card title="Sicherheit" anchor="zugang"
           info="Wie die Person hereinkommt: ihre Passkeys und ihre Verbindungen mit Claude. Entfernen und Trennen gelten sofort.">
-          <PasskeyList owner={record.object_id} cards />
-          {staff && <ClaudeList owner={record.object_id} cards />}
+          <PasskeyList owner={record.object_id} />
+          {staff && <ClaudeList owner={record.object_id} />}
         </Card>
       )}
 
