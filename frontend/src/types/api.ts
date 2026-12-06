@@ -8806,6 +8806,11 @@ export interface components {
             /** Bill Problem */
             bill_problem?: string | null;
             /**
+             * Export Hint
+             * @default
+             */
+            export_hint: string;
+            /**
              * We Quote
              * @default false
              */
@@ -9328,6 +9333,13 @@ export interface components {
             net?: string | null;
             /** Weight Kg */
             weight_kg?: string | null;
+            /** Customs Value */
+            customs_value?: string | null;
+            /**
+             * Needs Customs
+             * @default false
+             */
+            needs_customs: boolean;
             /** Vat Choices */
             vat_choices?: string[];
         };
@@ -9402,6 +9414,11 @@ export interface components {
              * @description Gewicht je Stück in kg (für Zoll und Versand).
              */
             weight_kg?: string | null;
+            /**
+             * Customs Value
+             * @description Wert für den Zoll je Stück, in der Währung des Belegs – nur bei einer Ausfuhr ohne Preis (Garantie, Ersatz, Muster).
+             */
+            customs_value?: string | null;
         };
         /**
          * VoucherQuoteOut

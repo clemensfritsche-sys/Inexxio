@@ -163,6 +163,9 @@ class VoucherLineOut(BaseModel):
     full: Optional[str] = None
     net: Optional[str] = None
     weight_kg: Optional[str] = None
+    #: **Wert für den Zoll je Stück** – nur bei einer Ausfuhr ohne Preis (``needs_customs``).
+    customs_value: Optional[str] = None
+    needs_customs: bool = False
     #: **Welche Sätze hier wählbar sind** – die Anschrift entscheidet (Ausland: einer).
     vat_choices: list[str] = Field(default_factory=list)
 
@@ -185,6 +188,7 @@ class VoucherPrice(BaseModel):
     #: ``null`` (gesendet) heisst «Vollbetrag».
     part: Optional[str] = Field(None, description="Teilbetrag netto dieser Position; null = Vollbetrag.")
     weight_kg: Optional[str] = Field(None, description="Gewicht je Stück in kg (für Zoll und Versand).")
+    customs_value: Optional[str] = Field(None, description="Wert für den Zoll je Stück, in der Währung des Belegs – nur bei einer Ausfuhr ohne Preis (Garantie, Ersatz, Muster).")
 
 
 class VoucherInvoice(BaseModel):
@@ -435,6 +439,8 @@ class VoucherEmbed(BaseModel):
     ask_problem: Optional[str] = None
     #: Warum es keine Rechnung gibt (``voucher_billing.bill_problem``, Beleg über null) – oder ``None``.
     bill_problem: Optional[str] = None
+    #: **Was der Ausfuhrnachweis ist und woher er kommt** (``vo.EXPORT_PROOF``).
+    export_hint: str = ""
     we_quote: bool = False
     ref_label: Optional[str] = None
     #: **Mindert dieser Beleg?** (Gutschrift, ``corrects``).

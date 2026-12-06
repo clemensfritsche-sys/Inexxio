@@ -1413,23 +1413,71 @@ def test_a_gift_line_stands_on_the_paper_with_its_customs_facts(db):
     assert paper.lines == [], "Ein Teilbetrag null steht auf einer anderen Rechnung."
 
 
-def test_a_voucher_over_zero_offers_no_invoice_and_says_why(db):
-    """B54 (Übergang): ein Beleg über null lässt sich anbieten und zusagen, aber nicht
-    verrechnen. «Rechnung stellen» steht gesperrt da mit dem Satz, der Dienst weist mit
-    demselben Satz ab, und es ist keine Aufgabe.
+def _papers(db, row):
+    from app.services import voucher as svc
+    return [p.kind for p in svc.documents_of(db, row)]
 
-    Bug-Form: der Knopf steht da, scheitert still, und der Beleg bleibt ewig in «zu tun»."""
-    from app.domain.errors import Invalid
+
+def test_a_voucher_over_zero_in_the_country_closes_without_an_invoice(db):
+    """T3 Nr. 34 (Garantie, Ersatz, Muster im Inland): ohne Preis gibt es keine Rechnung –
+    «Ohne Rechnung abschliessen» ist die Aufgabe, danach ist der Beleg erledigt, ohne Papier.
+
+    Bug-Form: «Rechnung stellen» über null steht gesperrt da, und der Beleg hängt für immer."""
     from app.domain import voucher as vo
-    from app.services import voucher_actions, voucher_billing, voucher_view
+    from app.services import voucher_actions, voucher_head, voucher_view
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row, price="0.00")
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)   # die AB steht zuerst an
-    assert "bill" not in voucher_actions.can(db, row, None)
+    assert "bill" in voucher_actions.can(db, row, None)
     state = voucher_view.situation(db, row, order=order, step=step)
-    assert state["text"] == voucher_billing.ZERO and not state["ours"] and state["primary"]
+    assert state["ours"] and state["primary"] == "bill" and vo.FREE_CLOSE in state["text"]
+    _do(db, order, step, "bill")
+    assert row.stage == vo.BILLED and row.amount == 0 and row.number is None
+    assert voucher_head.is_done(db, row)
+    assert not [d for d in _papers(db, row) if d == vo.INVOICE_DOC], "Keine Rechnung über null."
+
+
+def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(db):
+    """T3 Nr. 34: Ware ohne Preis ins Ausland – der Zoll braucht einen Wert. Ohne «Wert für den
+    Zoll» keine Anfrage; mit ihm wird statt der Rechnung die Proforma-Rechnung gestellt, und
+    erledigt ist der Beleg erst mit dem Ausfuhrnachweis.
+
+    Bug-Form: eine Ausfuhr über null ginge ohne Zollwert hinaus, oder als «Rechnung»."""
+    from app.domain import voucher as vo
+    from app.domain.errors import Invalid
+    from app.services import voucher as svc, voucher_docs, voucher_head
+    order, step, row, who = _scene(db, first=True, party=_person(db, country="DE"))
+    _ready(db, order, step, row, price="0.00")
     with pytest.raises(Invalid) as exc:
-        voucher_billing.bill(db, order=order, step=step, row=row, data={}, actor=None)
-    assert str(exc.value) == voucher_billing.ZERO
+        _do(db, order, step, "ask")
+    assert vo.CUSTOMS_LABEL in str(exc.value)
+    line = svc.lines_of(db, row)[0]
+    _do(db, order, step, "price", lines=[{"id": line.id, "price": "0.00", "customs_value": "150.00"}])
+    _do(db, order, step, "ask")
+    _do(db, order, step, "agree", party=who.object_id)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
+    paper = voucher_docs.build(db, row=row, kind=vo.PROFORMA_DOC, party=who.object_id)
+    assert any(vo.CUSTOMS_LABEL in (ln.sub or "") for ln in paper.lines)
+    assert vo.FREE_NOTE in paper.notes
+    _do(db, order, step, "bill")
+    assert row.stage == vo.BILLED and row.amount == 0 and row.number
+    assert vo.PROFORMA_DOC in _papers(db, row) and vo.INVOICE_DOC not in _papers(db, row)
+    assert not voucher_head.is_done(db, row), "Erledigt erst mit dem Ausfuhrnachweis."
+    _do(db, order, step, "export", reference="26CH12345", original=_file(db).object_id)
+    assert voucher_head.is_done(db, row)
+
+
+def test_only_a_free_line_abroad_asks_for_a_customs_value(db):
+    """T3 Nr. 34: «Wert für den Zoll» fragt nur eine Warenzeile über null, die ins Ausland geht –
+    eine Zeile mit Preis hat ihren Wert schon, im Inland braucht es keinen.
+
+    Bug-Form: jede Exportzeile verlangte einen Zollwert, oder eine Inlandzeile über null."""
+    from app.services import voucher_head
+    for country, price, needs in (("DE", "0.00", True), ("DE", "100.00", False),
+                                  ("CH", "0.00", False)):
+        order, step, row, who = _scene(db, first=True, party=_person(db, country=country))
+        _ready(db, order, step, row, price=price)
+        line = voucher_head.embed_lines(db, row)[0]
+        assert line["needs_customs"] is needs, (country, price)

@@ -20369,6 +20369,11 @@
             ],
             "title": "Bill Problem"
           },
+          "export_hint": {
+            "type": "string",
+            "title": "Export Hint",
+            "default": ""
+          },
           "we_quote": {
             "type": "boolean",
             "title": "We Quote",
@@ -21714,6 +21719,22 @@
             ],
             "title": "Weight Kg"
           },
+          "customs_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customs Value"
+          },
+          "needs_customs": {
+            "type": "boolean",
+            "title": "Needs Customs",
+            "default": false
+          },
           "vat_choices": {
             "items": {
               "type": "string"
@@ -21857,6 +21878,18 @@
             ],
             "title": "Weight Kg",
             "description": "Gewicht je Stück in kg (für Zoll und Versand)."
+          },
+          "customs_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customs Value",
+            "description": "Wert für den Zoll je Stück, in der Währung des Belegs – nur bei einer Ausfuhr ohne Preis (Garantie, Ersatz, Muster)."
           }
         },
         "type": "object",

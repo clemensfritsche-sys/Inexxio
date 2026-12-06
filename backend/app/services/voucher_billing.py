@@ -25,7 +25,7 @@ from .voucher_money import (
     book, papers_due,
 )
 from ..domain.errors import Conflict, Invalid
-from .voucher_head import their_vat
+from .voucher_head import embed_lines, is_export, their_vat
 from .voucher_input import day_of, iban_of, int_of, our_number, text_of, amount_of
 
 
@@ -100,6 +100,9 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     from . import voucher_docs
     flow = vo.of(row.direction)
     gross, split = _our_sum(db, row, flow) if flow.collects else _their_sum(db, row, data)
+    if gross == 0 and flow.collects and not minus(row):
+        _free(db, step=step, row=row, actor=actor)
+        return
     if gross == 0:
         raise Invalid("Eine Rechnung über null ist keine.")
     if minus(row):
@@ -129,11 +132,40 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                            kind=vo.CREDIT_DOC if minus(row) else vo.INVOICE_DOC, actor=actor)
 
 
-#: ►►► **Ein Beleg über null wird nicht verrechnet** (B54) ◄◄◄ – Abgeben ohne Preis (Geschenk,
-#: Garantie, Muster) ist noch nicht gebaut: es braucht den Warenwert für den Zoll (B55). Bis
-#: dahin bleibt so ein Beleg zugesagt stehen; storniert gehörte das Stück wieder uns.
-ZERO = ("Ein Beleg über null wird nicht verrechnet – Abgeben ohne Preis (Geschenk, Garantie) "
-        "kommt noch. Nicht stornieren: sonst gehört das Stück wieder uns.")
+def _free(db: Session, *, step: ProcessStep, row: Voucher,
+          actor: Optional[UserProfile]) -> None:
+    """►►► **Abgeben ohne Preis** (T3 Nr. 34: Garantie, Ersatz, Muster) – nichts ist
+    geschuldet, also keine Rechnung. ◄◄◄ Im Inland ist der Beleg damit erledigt. **Geht die Ware
+    ins Ausland**, entsteht statt der Rechnung die **Proforma-Rechnung** mit dem Wert für den
+    Zoll; erledigt ist der Beleg dann, wie jede Ausfuhr, mit dem Ausfuhrnachweis."""
+    from . import voucher_docs
+    export = is_export(db, row)
+    if export:
+        row.number = row.number or our_number(db, row)
+    row.billed_on = clock.today()
+    row.due_on = None
+    row.amount = Decimal("0")
+    row.vat = []
+    row.service_date = service_day(db, step) or row.billed_on
+    row.stage = vo.BILLED
+    db.flush()
+    if export:
+        voucher_docs.issue(db, row=row, kind=vo.PROFORMA_DOC, actor=actor)
+
+
+def free(db: Session, row: Voucher) -> bool:
+    """**Geht es ohne Preis?** – eine Einnahme, keine Gutschrift, und alle Positionen null."""
+    return (vo.of(row.direction).collects and not minus(row)
+            and not any(vo.line_net(ln, row.currency) != 0 for ln in priced_dicts(db, row)))
+
+
+def charge_word(db: Session, row: Voucher) -> str:
+    """**Das Wort des Knopfs** – «Rechnung stellen», ohne Preis «Ohne Rechnung abschliessen»
+    bzw. bei einer Ausfuhr «Proforma-Rechnung stellen»."""
+    flow = vo.of(row.direction)
+    if row.stage == vo.AGREED and free(db, row):
+        return vo.PROFORMA_ISSUE if is_export(db, row) else vo.FREE_CLOSE
+    return vo.charge_word(collects=flow.collects, minus=minus(row))
 
 
 def bill_problem(db: Session, row: Voucher) -> Optional[str]:
@@ -142,11 +174,15 @@ def bill_problem(db: Session, row: Voucher) -> Optional[str]:
     flow = vo.of(row.direction)
     if row.stage != vo.AGREED or not flow.collects:
         return None
-    if any(vo.line_net(ln, row.currency) != 0 for ln in priced_dicts(db, row)):
-        return None
-    if minus(row):
+    if minus(row) and not any(vo.line_net(ln, row.currency) != 0 for ln in priced_dicts(db, row)):
         return f"Ohne Preis gibt es nichts zu berechnen – bei einer {flow.label} nennen wir ihn."
-    return ZERO
+    # **Ohne Preis über die Grenze** – ohne Wert für den Zoll kein Papier (T3 Nr. 34).
+    missing = [ln["article_name"] or str(ln["id"]) for ln in embed_lines(db, row)
+               if ln.get("needs_customs") and not ln.get("customs_value")]
+    if missing:
+        return (f"«{vo.CUSTOMS_LABEL}» fehlt bei " + ", ".join(f"«{m}»" for m in missing)
+                + " – die Ware geht ohne Preis ins Ausland, der Zoll braucht einen Wert.")
+    return None
 
 
 def _our_sum(db: Session, row: Voucher, flow: vo.Direction) -> tuple[Decimal, list]:

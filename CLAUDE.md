@@ -279,7 +279,9 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   passieren das Modul von selbst** – mit der Zusage, bei Vorauszahlung mit dem Geld
   (`process.carry_on` – die eine Stelle, die auch die Stichprobe fragt). **Preise** gibt das Modul
   bei einer Einnahme je Artikel vor, wenn gewünscht (`Beleg.PRICES`, netto, Hauswährung; am
-  Beleg fest, `voucher_head.preset_prices`; den Steuersatz entscheidet die Anschrift).
+  Beleg fest, `voucher_head.preset_prices`; den Steuersatz entscheidet die Anschrift) – die Liste
+  sind genau die Artikel, die ankommen (Auftrag: seine Zeilen; Artikel-Vorlage: «Dieser Artikel»
+  = `Beleg.THIS`, die Kopie im Auftrag setzt die Nummer ein), je Zeile nur der Preis.
   **Eigentum** «geht an die Partei · geht an uns» ist eine
   **Pflichtwahl ohne Vorbelegung** (`ownership_problem`: ohne Wahl kein Anbieten, keine
   Zusage), eingefroren mit der Zusage; am Ziel macht sie aus dem Stück Verkauft oder
@@ -300,11 +302,16 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
   Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
   Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
-  **Ein Beleg über null wird nicht verrechnet** (`voucher_billing.bill_problem`, die Leiste nennt
-  den Satz; «Abgeben ohne Preis» ist offen); eine Zeile über 0.00 steht trotzdem auf dem Papier,
-  bei Export mit Zolltarif, Ursprung und Gewicht. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
+  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; `voucher_billing._free`, T3 Nr. 34): eine
+  Einnahme über null hat keine Rechnung – im Inland «Ohne Rechnung abschliessen» (danach erledigt),
+  ins Ausland «Proforma-Rechnung stellen» (`vo.PROFORMA_DOC`, Summe 0, «Wert für Zollzwecke»,
+  erledigt mit dem Ausfuhrnachweis). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
+  verlangt nur eine Warenzeile über null ins Ausland (`needs_customs`) – ohne ihn keine Anfrage und
+  kein Papier; auf jedem Papier steht er unter der Zeile. Eine Zeile über 0.00 steht trotzdem auf
+  dem Papier, bei Export mit Zolltarif, Ursprung und Gewicht. Proforma für eine Ausgabe (Ware zum
+  Lieferanten ins Ausland) ist nicht gebaut. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
   `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
-  (Offerte, AB, Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
+  (Offerte, AB, Rechnung, Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
   `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
   Stufe in seinen Angaben, je Partei ein gewöhnlicher Link `document_links`; ausgestellt ist es mit dem ersten Link, «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
@@ -313,7 +320,10 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
   gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst;
   beim Freigeben wählt er «Mail an Partei senden» (Standard) oder «Nur ablegen» (`mail: false`,
-  das Papier entsteht, keine Mail – `voucher_docs.quietly`). Es geht
+  das Papier entsteht, keine Mail – `voucher_docs.quietly`). **Was ohne Freigabe hinausgeht**
+  (Offerte, Rechnung, Papiere aus der Handlung der Partei) folgt der Einstellung des Moduls
+  «Papiere an die Partei: Per Mail senden · Nur ablegen» (`Beleg.mails`, `config.mail`, Standard
+  Mail; eine Ausgabe sendet nie); dieselbe Wahl ist die Vorbelegung beim Freigeben. Es geht
   mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
   Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung

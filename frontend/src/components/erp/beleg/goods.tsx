@@ -51,13 +51,15 @@ type LineDraft = {
   /** `null` = Vollbetrag; ein Text = Teilbetrag (netto, leer = noch keiner getippt). */
   part: string | null;
   hs: string; origin: string; weight: string;
+  /** Wert für den Zoll je Stück – nur eine Ware ohne Preis, die ins Ausland geht (T3 Nr. 34). */
+  zoll: string;
 };
 
 function fromLine(line: Line): LineDraft {
   return {
     price: line.price ?? '', vat: line.vat, text: line.text ?? '',
     part: line.part ?? null, hs: line.hs_code ?? '', origin: line.origin_country ?? '',
-    weight: line.weight_kg ?? '',
+    weight: line.weight_kg ?? '', zoll: line.customs_value ?? '',
   };
 }
 
@@ -86,8 +88,9 @@ function LineRow({ d, line, busy, onAction }: {
       text: draft.text,
       ...(d.export ? { hs_code: draft.hs, origin_country: draft.origin,
                        weight_kg: draft.weight === '' ? null : draft.weight } : {}),
+      ...(line.needs_customs ? { customs_value: draft.zoll === '' ? null : draft.zoll } : {}),
     }] });
-  }, [onAction, line.id, d.we_quote, d.export, draft]);
+  }, [onAction, line.id, line.needs_customs, d.we_quote, d.export, draft]);
   // Ein gewählter, aber noch leerer Teilbetrag ist noch keine Angabe – er wartet.
   const ready = !(draft.part !== null && draft.part === '' && line.part == null);
   const sig = hashKey([draft]);
@@ -105,7 +108,8 @@ function LineRow({ d, line, busy, onAction }: {
             <Service on={on} value={draft.text}
               onChange={(text) => set({ text })} onDone={now} />
             {d.export && (
-              <Customs on={on} draft={draft} set={set} onDone={now} />
+              <Customs on={on} draft={draft} set={set} onDone={now}
+                zoll={line.needs_customs ? d.currency : null} />
             )}
           </div>
         </div>
@@ -165,8 +169,10 @@ function Service({ on, value, onChange, onDone }: {
 }
 
 /** **Zoll – nur beim Export**: Tarif, Ursprung, Gewicht je Stück. */
-function Customs({ on, draft, set, onDone }: {
+function Customs({ on, draft, set, onDone, zoll }: {
   on: boolean; draft: LineDraft; set: (p: Partial<LineDraft>) => void; onDone: () => void;
+  /** Die Währung, wenn die Zeile einen Wert für den Zoll braucht (Ware ohne Preis ins Ausland). */
+  zoll: string | null;
 }) {
   return (
     <span className="flex flex-wrap items-baseline" style={{ gap: '4px 10px', minWidth: 0 }}>
@@ -176,6 +182,11 @@ function Customs({ on, draft, set, onDone }: {
         onChange={(origin) => set({ origin: origin.toUpperCase() })} onDone={onDone} />
       <CustomsField name="weight" label="Gewicht" unit="kg je Stück" value={draft.weight} on={on} width={52}
         numeric onChange={(weight) => set({ weight })} onDone={onDone} />
+      {zoll && (
+        <CustomsField name="customs_value" label="Wert für den Zoll" unit={`${zoll} je Stück`}
+          value={draft.zoll} on={on} width={72} numeric
+          onChange={(v) => set({ zoll: v })} onDone={onDone} />
+      )}
     </span>
   );
 }

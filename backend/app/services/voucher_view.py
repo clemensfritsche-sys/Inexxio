@@ -38,7 +38,9 @@ from .voucher_money import (
     PAPER_VERBS, papers_due, refundable,
 )
 from .voucher_actions import can, next_action
-from .voucher_billing import bill_problem, correction_problem, credit_problem, reversible
+from .voucher_billing import (
+    bill_problem, charge_word, correction_problem, credit_problem, free, reversible,
+)
 from .voucher_rules import ask_problem, gaps
 from ..domain import policy
 
@@ -85,11 +87,13 @@ def situation(db: Session, row: Voucher, *, order: Order,
                           primary="revoke", ours=True)
         if vo.CONFIRM_DOC in papers_due(db, row):
             return _paper_state(vo.CONFIRM_DOC)
-        verb = vo.charge_word(collects=flow.collects, minus=minus(row))
-        zero = bill_problem(db, row)
-        if zero:
-            # Keine Aufgabe: hier ist nichts zu tun, bis «Abgeben ohne Preis» gebaut ist.
-            return _state("agreed", "Zugesagt – ohne Preis", "pending", zero, primary="bill")
+        verb = charge_word(db, row)
+        problem = bill_problem(db, row)
+        if problem:
+            return _state("agreed", "Zugesagt", "pending", problem, primary="bill", ours=True)
+        if flow.collects and free(db, row):
+            return _state("agreed", "Zugesagt – ohne Preis", "pending", f"Sie sind dran: {verb}",
+                          primary="bill", ours=True)
         if not flow.collects:
             return _state("agreed", "Bestellt", "pending",
                           "Sie sind dran: Rechnung erfassen, sobald sie da ist",
@@ -177,7 +181,7 @@ def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
     export_open = is_export(db, row) and not row.export_number
     if money.even:
         if export_open:
-            return _state("proof", "Bezahlt", "pending",
+            return _state("proof", "Bezahlt" if row.amount else "Ohne Berechnung", "pending",
                           "Ausfuhrnachweis fehlt – erst damit erledigt", primary="export",
                           ours=True)
         if vo.RECEIPT_DOC in papers_due(db, row):
@@ -239,7 +243,7 @@ def _done_text(db: Session, row: Voucher) -> str:
     rows = entries_of(db, row)
     last = rows[-1] if rows else None
     if last is None:
-        return "nichts mehr zu tun"
+        return "ohne Berechnung – nichts mehr zu tun" if not row.amount else "nichts mehr zu tun"
     amount = amount_text(abs(last.amount), row.currency)
     if last.kind == vo.WRITEOFF:
         return f"{amount} ausgebucht ({vo.reason_label(last.reason) or ''})".replace(" ()", "")
@@ -368,7 +372,8 @@ def _embed_words(v: _View) -> dict[str, Any]:
                       for t in inc.INCOTERMS],
         "currencies": [{"code": c, "label": cur.label(c)} for c in cur.CURRENCIES],
         "issuer_label": vo.ISSUER_LABEL,
-        "charge_word": vo.charge_word(collects=flow.collects, minus=minus(row)),
+        "charge_word": charge_word(v.db, row),
+        "export_hint": vo.EXPORT_PROOF,
         "payment_word": vo.payment_word(minus=minus(row)),
         "sent_word": vo.SENT_WORD, "taken_word": vo.TAKEN_WORD,
         "cancelled_word": vo.CANCELLED_WORD, "pay_online_word": vo.PAY_ONLINE_WORD,

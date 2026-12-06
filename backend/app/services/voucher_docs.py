@@ -68,6 +68,9 @@ LEADS = {
     vo.CREDIT_DOC: ("Ihre Gutschrift", "Gerne senden wir Ihnen die Gutschrift. Was Sie bereits "
                     "bezahlt haben, erstatten wir Ihnen. Haben Sie Fragen, sind wir gerne für "
                     "Sie da."),
+    vo.PROFORMA_DOC: ("Ihre Proforma-Rechnung", "Gerne senden wir Ihnen die Proforma-Rechnung zu "
+                      "Ihrer Lieferung ohne Berechnung – sie begleitet die Ware durch den Zoll. "
+                      "Zu bezahlen ist nichts."),
 }
 REMINDER_LEADS = (
     "Im Alltag geht schnell einmal etwas unter. Unsere Rechnung {number} war am {due} fällig – "
@@ -153,7 +156,8 @@ def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
     eine Gutschrift aus einem Storno trägt ihre eigene."""
     if kind == vo.CREDIT_DOC and row.credit_number:
         return row.credit_number
-    if kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC, vo.REMINDER_DOC, vo.CREDIT_DOC) and row.number:
+    if kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC, vo.REMINDER_DOC, vo.CREDIT_DOC,
+                vo.PROFORMA_DOC) and row.number:
         return row.number
     return str(order.object_id) if order is not None else str(row.id)
 
@@ -167,7 +171,7 @@ def _facts(db: Session, row: Voucher, kind: str, party: int,
     if row.agreed_on and kind != vo.OFFER_DOC:
         facts.append(("Bestellt", _day(row.agreed_on)))
     if row.billed_on and kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC, vo.REMINDER_DOC,
-                                  vo.CREDIT_DOC):
+                                  vo.CREDIT_DOC, vo.PROFORMA_DOC):
         facts.append(("Leistungsdatum", _day(row.service_date)))
         if row.due_on and kind != vo.CREDIT_DOC:
             facts.append(("Zahlbar bis", _day(row.due_on)))
@@ -215,12 +219,21 @@ def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
             sub.extend(escape(f"{word} {ln[key]}{unit}") for word, key, unit in (
                 ("Zolltarif", "hs_code", ""), ("Ursprung", "origin_country", ""),
                 ("Gewicht", "weight_kg", " kg")) if ln.get(key))
+        # **Ohne Preis über die Grenze** (T3 Nr. 34): der Wert für den Zoll steht an der Position.
+        if ln.get("needs_customs") and ln.get("customs_value"):
+            sub.append(escape(f"{vo.CUSTOMS_LABEL} {_money(Decimal(ln['customs_value']), code)}"
+                              f" je Stück"))
         if ln["part"] is not None:
             sub.append(f'<span class="part">Teilbetrag {_money(net, code)} von '
                        f'{_money(full, code)}</span>')
         doc.lines.append(a4.Line(
             qty=str(ln["quantity"]), name=ln["article_name"] or "", sub=" · ".join(sub),
             price=_money(Decimal(ln["price"]), code), amount=_money(net, code)))
+    if any(ln.get("needs_customs") for ln in vh.embed_lines(db, row)):
+        doc.notes.append(vo.FREE_NOTE)
+    if kind == vo.PROFORMA_DOC:
+        _proforma_sums(db, row, doc)
+        return
     if kind == vo.CREDIT_DOC and row.stage == vo.CANCELLED:
         # **Der Storno schreibt nur gut, was Gutschriften nicht schon minderten.**
         rows = vs.storno_split(db, row)
@@ -233,8 +246,19 @@ def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
     doc.sums = [("Netto", _money(Decimal(totals["net"]), code))] + [
         (f"MWST {vo.vat_label(r.get('vat'))} {Decimal(r.get('rate') or 0):.1f} % auf "
          f"{_money(Decimal(r['net']), code)}", _money(Decimal(r["tax"]), code)) for r in rows]
-    doc.notes = [r["note"] for r in rows if r.get("note")]
+    doc.notes = [r["note"] for r in rows if r.get("note")] + doc.notes
     doc.total = _money(Decimal(totals["gross"]), code)
+
+
+def _proforma_sums(db: Session, row: Voucher, doc: a4.Doc) -> None:
+    """►►► **Die Proforma-Rechnung** – keine Steuer, nichts geschuldet; die Summe ist der Wert
+    für den Zoll (je Stück × Menge), der Satz «ohne Berechnung» steht dabei. ◄◄◄"""
+    code = row.currency
+    value = sum((Decimal(ln["customs_value"]) * ln["quantity"] for ln in vh.embed_lines(db, row)
+                 if ln.get("needs_customs") and ln.get("customs_value")), Decimal("0"))
+    doc.sums = [("Rechnungsbetrag", _money(Decimal("0"), code))]
+    doc.total_label = "Wert für Zollzwecke"
+    doc.total = _money(value, code)
 
 
 def _terms(db: Session, row: Voucher, theirs: dict[str, Any],
@@ -244,6 +268,8 @@ def _terms(db: Session, row: Voucher, theirs: dict[str, Any],
     from . import loop
     out = [("Zahlungsfrist", _days_word(vs.due_days_of(db, row), lead=False)),
            ("Lieferfrist", _days_word(vs.lead_days_of(db, row), lead=True))]
+    if kind == vo.PROFORMA_DOC:
+        out = out[1:]   # nichts ist geschuldet – keine Zahlungsfrist
     order = db.query(Order).filter(Order.id == row.order_id).first()
     # **Das Datum des Auftrags** auf Offerte und Zusage – gespeichert ist es nur am Auftrag.
     if order is not None and order.date_on and kind in (vo.OFFER_DOC, vo.CONFIRM_DOC):

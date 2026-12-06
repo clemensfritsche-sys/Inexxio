@@ -179,6 +179,8 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                 found.price = price
             if "part" in raw:
                 found.part = amount_of(raw.get("part"), row.currency)
+            if "customs_value" in raw:
+                found.customs_value = amount_of(raw.get("customs_value"), row.currency)
             if "vat" in raw:
                 try:
                     key = vo.assert_vat(raw.get("vat") or vo.DEFAULT_VAT)

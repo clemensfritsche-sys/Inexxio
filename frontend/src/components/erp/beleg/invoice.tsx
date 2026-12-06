@@ -256,6 +256,7 @@ function ExportProof({ d, busy, form, setForm, orderObjectId, stepId }: {
       <span style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>
         <strong style={{ fontWeight: 600 }}>Ausfuhrnachweis fehlt.</strong> Ohne die
         Veranlagungsverfügung des Zolls gilt 0 % nicht – der Beleg ist erst damit erledigt.
+        {d.export_hint && <span style={{ display: 'block', marginTop: 4, color: 'var(--fg-2)' }}>{d.export_hint}</span>}
       </span>
       {open ? (
         <div className="flex flex-wrap items-start" style={{ gap: FIELD_GAP }}>

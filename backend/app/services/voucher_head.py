@@ -260,6 +260,7 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
     delivery, seat = destination(db, row)
     business = recipient_business(db, row)
     fixed = preset_prices(db, row)
+    export = is_export(db, row)
     out: list[dict[str, Any]] = []
     for ln in rows:
         art = found.get(ln.article_id) if ln.article_id is not None else None
@@ -282,6 +283,10 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
             "net": amount_text(net, row.currency) if ln.price is not None else None,
             "weight_kg": f"{weight:.3f}".rstrip("0").rstrip(".") if weight is not None
             else None,
+            "customs_value": amount_text(ln.customs_value, row.currency),
+            # **Ware ohne Preis über die Grenze** – der Zoll braucht einen Wert (T3 Nr. 34).
+            "needs_customs": (not service and ln.price is not None and ln.price == 0
+                              and export),
             # **Was an dieser Position wählbar ist** – die Anschrift entscheidet.
             "vat_choices": list(vo.vat_choices(service=service, delivery_country=delivery,
                                                seat_country=seat, business=business)),

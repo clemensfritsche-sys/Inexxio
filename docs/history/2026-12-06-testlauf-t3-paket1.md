@@ -56,3 +56,20 @@ Logik des Systems; hier nur, was in Paket 1 gebaut wurde und warum.
 - **Wunsch des Inhabers:** kein eigener Knopf oben rechts – «Onshape» ist ein Feld im bestehenden
   «+ Feld hinzufügen», wie jedes optionale Feld.
 
+
+## Paket 4 – Zahlung (06.12.2026)
+
+- **Befund 29:** die Preisvorgabe zeigt genau die Artikel, die ankommen – je Zeile nur der Preis.
+  In der Artikel-Vorlage hat der Artikel noch keine Nummer: die Zeile heisst «Dieser Artikel»
+  (`Beleg.THIS` = «self»), die Kopie im Auftrag setzt die Nummer ein (`article_process.mirror`).
+- **Befunde 32/33:** Mail oder «Nur ablegen» ist eine Einstellung des Moduls (`config.mail`,
+  Standard Mail) – sie gilt überall, wo ein Papier ohne Freigabe hinausgeht (Offerte, Rechnung,
+  Handlungen der Partei), und ist die Vorbelegung beim «Prüfen und freigeben». AB und Quittung
+  gehen weiter durch einen Menschen.
+- **Befund 34:** Abgeben ohne Preis. Im Inland «Ohne Rechnung abschliessen» (kein Papier, danach
+  erledigt); ins Ausland die **Proforma-Rechnung** mit «Wert für den Zoll» je Stück (Migration 200,
+  `voucher_lines.customs_value`), erledigt mit dem Ausfuhrnachweis (Hinweis: Nummer der
+  Veranlagungsverfügung Export und ihr PDF, vom Spediteur bzw. aus Passar). Eine Rechnung mit
+  einzelnen Zeilen über null nennt dort ebenfalls den Zollwert. Vorauszahlung brauchte nichts
+  Neues: die Rechnung nach der Zusage trägt den QR. **Nicht gebaut:** Proforma für eine Ausgabe
+  (Ware zum Lieferanten ins Ausland) – erst, wenn der Fall auftritt.

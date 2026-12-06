@@ -192,6 +192,10 @@ def ask_problem(db: Session, row: Voucher, step: ProcessStep,
                                          ("origin_country", vo.ORIGIN_LABEL),
                                          ("weight_kg", vo.WEIGHT_LABEL))
                 if not str(ln.get(key) or "").strip()]
+        # **Ohne Preis über die Grenze** (T3 Nr. 34): der Zoll braucht trotzdem einen Wert.
+        if ln.get("needs_customs") and not ln.get("customs_value"):
+            found.append(f"{what}: «{vo.CUSTOMS_LABEL}» fehlt – die Ware geht ohne Preis ins "
+                         f"Ausland, der Zoll braucht trotzdem einen Wert (je Stück).")
         if gaps:
             found.append(f"{what}: {' · '.join(f'«{g}»' for g in gaps)} fehlt – eine "
                          f"Ausfuhr braucht es. Am Artikel hinterlegt, steht es auf jedem "

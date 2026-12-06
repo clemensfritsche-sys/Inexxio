@@ -367,6 +367,9 @@ def assert_ownership(value: Any) -> Optional[str]:
 #: bei jedem Versand (``services/a4``); nur, wo **wir** den Beleg stellen.
 OFFER_DOC, CONFIRM_DOC, INVOICE_DOC = "offer", "confirmation", "invoice"
 RECEIPT_DOC, STORNO_DOC, CREDIT_DOC, REMINDER_DOC = "receipt", "storno", "credit", "reminder"
+#: ►►► **Die Proforma-Rechnung** (T3 Nr. 34) ◄◄◄ – statt der Rechnung, wenn Ware ohne Preis ins
+#: Ausland geht: nichts ist geschuldet, aber der Zoll braucht einen Wert.
+PROFORMA_DOC = "proforma"
 DOCUMENTS: dict[str, str] = {
     OFFER_DOC: "Offerte",
     CONFIRM_DOC: "Auftragsbestätigung",
@@ -375,7 +378,17 @@ DOCUMENTS: dict[str, str] = {
     STORNO_DOC: "Stornierung",
     CREDIT_DOC: "Gutschrift",
     REMINDER_DOC: "Mahnung",
+    PROFORMA_DOC: "Proforma-Rechnung",
 }
+
+#: ►►► **Abgeben ohne Preis** (T3 Nr. 34) – die Wörter an einer Stelle. ◄◄◄
+CUSTOMS_LABEL = "Wert für den Zoll"
+FREE_NOTE = "Lieferung ohne Berechnung – Wert nur für Zollzwecke."
+FREE_CLOSE = "Ohne Rechnung abschliessen"
+PROFORMA_ISSUE = "Proforma-Rechnung stellen"
+#: Was der Ausfuhrnachweis ist und woher er kommt – derselbe Satz an Karte und Leiste.
+EXPORT_PROOF = ("Ausfuhrnachweis: die Nummer der Veranlagungsverfügung Export und ihr PDF – "
+                "beides vom Spediteur bzw. aus Passar.")
 
 #: ►►► **Die Mahnstufen** – drei, je zehn Tage Abstand, nichts geht von selbst. ◄◄◄ Die
 #: Stufe ist die Zahl der gesendeten Mahnungen (Papiere im Feld ``voucher.doc``), keine Spalte.
