@@ -231,6 +231,21 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
     assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
 
 
+def test_the_ai_cap_is_an_ordinary_task_for_the_admin(db, own_company, monkeypatch):
+    """Ab 80 % des Deckels ist es eine Aufgabe am Betreiber mit dem Recht «admin» – wie Feiertage
+    und Rechtstexte: zugeteilt wie jede, nie an Mitarbeitende. Bug-Form: ein «Hinweis», den nie
+    jemand bekam und der in der Zuteilung eigene Ausnahmen brauchte."""
+    from app.services import ai, sites
+    monkeypatch.setattr(sites, "find_operator", lambda _db: own_company)
+    monkeypatch.setattr(ai, "near_cap", lambda _db: False)
+    assert not [t for t in tasks.collect(db) if t.key.startswith("ai-cap:")]
+    monkeypatch.setattr(ai, "near_cap", lambda _db: True)
+    (task,) = [t for t in tasks.collect(db) if t.key.startswith("ai-cap:")]
+    assert task.object_id == own_company.object_id and task.rule == "admin"
+    admin, employee = _staff(db, role="admin"), _staff(db)
+    assert tasks.may(admin, task) and not tasks.may(employee, task)
+
+
 def test_an_old_version_hangs_on_the_new_document(db, own_company):
     """T3 Nr. 37: wird die AGB im Feld umgestellt, hängt die alte nirgends – eine Aufgabe; hängt
     sie am neuen Dokument (Dokument → Dokument), ist sie abgelegt. Auf sich selbst zeigt keins.

@@ -56,8 +56,6 @@ class Task:
     only: Optional[int] = None
     #: Das nötige Recht (``domain/policy``).
     rule: str = "erp"
-    #: Ein Hinweis, keine Aufgabe: nie zugeteilt, nur der Admin sieht das Zeichen.
-    hint: bool = False
     #: Hinter einem Schloss (``services/viewers``): nur diese Personen – ``None``: offen.
     viewers: Optional[tuple[int, ...]] = None
 
@@ -304,16 +302,17 @@ def _companies(db: Session) -> list[Task]:
     return out
 
 
-def _hints(db: Session) -> list[Task]:
-    """Hinweise ohne Handlung – heute einer: der Deckel der KI ist nahe (am Betreiber)."""
+def _ai_cap(db: Session) -> list[Task]:
+    """Der Deckel der KI ist nahe (ab 80 % des Tages) – eine Aufgabe für den Admin, am Betreiber,
+    wie Feiertage und Rechtstexte."""
     from . import ai, sites
     if not ai.near_cap(db):
         return []
     op = sites.find_operator(db)
     if op is None or not op.object_id:
         return []
-    return [Task(key="hint:ai-cap", object_id=op.object_id, part="ki", since=clock.utcnow(),
-                 competence=None, rule="admin", hint=True)]
+    return [Task(key=f"ai-cap:{op.object_id}", object_id=op.object_id, part="ki",
+                 since=_at(clock.today()), competence=None, rule="admin")]
 
 
 def _staff(db: Session) -> list[UserProfile]:
@@ -328,7 +327,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     now = clock.utcnow()
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
              + _unfiled(db) + _onshape(db)
-             + _own_people(db, staff, now) + _companies(db) + _hints(db))
+             + _own_people(db, staff, now) + _companies(db) + _ai_cap(db))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)
@@ -339,8 +338,6 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
 
 def may(person: UserProfile, task: Task) -> bool:
     """►► **Darf und kann diese Person die Aufgabe?** – Recht (Tor) und Kompetenz (Zuteilung). ◄◄"""
-    if task.hint:
-        return False
     if task.viewers is not None and person.object_id not in task.viewers:
         return False
     if task.only is not None:
@@ -389,7 +386,7 @@ def dispatch(db: Session, now: Optional[datetime] = None) -> list[Task]:
     locks.xact(db, locks.TASKS)
     staff = _staff(db)
     tasks = collect(db, staff)
-    by_key = {t.key: t for t in tasks if not t.hint}
+    by_key = {t.key: t for t in tasks}
     rows = {r.person_object_id: r for r in db.query(TaskFocus).all()}
     seen = {p.object_id: presence(db, p, now) for p in staff}
     people = {p.object_id: p for p in staff}
@@ -448,7 +445,7 @@ def view(db: Session, actor: UserProfile) -> TasksOut:
     visible: list[TaskMark] = []
     for t in _order(tasks):
         is_mine = holder.get(t.key) == actor.object_id
-        orphan = (not t.hint and t.key not in holder and t.only is None and t.viewers is None
+        orphan = (t.key not in holder and t.only is None and t.viewers is None
                   and not any(may(p, t) for p in here))
         if not (is_mine or admin or orphan):
             continue

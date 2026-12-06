@@ -159,7 +159,7 @@ PRICES: dict[str, tuple[float, float]] = {
 LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50))}
 #: Franken je US-Dollar – fest; der Deckel ist ein Schutz, keine Buchhaltung.
 CHF_PER_USD = 0.80
-#: Ab diesem Anteil des Deckels steht ein Hinweis in «zu tun» des Admins.
+#: Ab diesem Anteil des Deckels ist es eine Aufgabe des Admins (``tasks._ai_cap``).
 WARN_AT = 0.8
 
 
@@ -198,7 +198,7 @@ def cap_chf() -> float:
 
 
 def near_cap(db: Session) -> bool:
-    """Ist der Deckel zu ``WARN_AT`` erreicht? (Hinweis in «zu tun» des Admins)"""
+    """Ist der Deckel zu ``WARN_AT`` erreicht? (eine Aufgabe des Admins)"""
     cap = cap_chf()
     return cap > 0 and spent_today(db) >= cap * WARN_AT
 
