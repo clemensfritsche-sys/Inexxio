@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session
 from ..core import locks
 from ..models import RecordingChunk, UserProfile
 from ..schemas.recordings import Recording
-from . import ai, attachments, log, record_labels, talk
+from . import ai, attachments, log, people, record_labels, talk
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected, TooLarge
 from ..domain import policy
 from ..core import clock
@@ -444,7 +444,7 @@ def advance(db: Session, rec_id: int) -> Optional[str]:
         rec = load(db, rec_id)
         if rec.end is not None or not rec.finished(clock.utcnow()):
             return None
-        person = db.query(UserProfile).filter(UserProfile.object_id == rec.actor_id).first()
+        person = people.by_object_id(db, rec.actor_id)
         if person is None:
             _end(db, rec, "recording.failed", {"problem": "Die Person, die aufnahm, gibt es nicht."})
             db.commit()
@@ -500,7 +500,7 @@ def _rescue(db: Session, rec: Rec) -> bool:
     ``recording.failed``. ``True``, wenn eine Nachricht entstand. ◄◄"""
     if rec.end is not None:
         return True
-    person = db.query(UserProfile).filter(UserProfile.object_id == rec.actor_id).first()
+    person = people.by_object_id(db, rec.actor_id)
     if person is None or not any((t.get("text") or "").strip() for t in rec.texts.values()):
         _end(db, rec, "recording.failed", {"problem": TOO_OLD})
         return False

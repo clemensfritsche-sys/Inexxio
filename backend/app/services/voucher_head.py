@@ -386,7 +386,7 @@ def billing_of(db: Session, row: Voucher,
         return empty
 
     def derive() -> dict[str, Any]:
-        u = db.query(UserProfile).filter(UserProfile.object_id == number).first()
+        u = people.by_object_id(db, number)
         if u is None:
             return empty
         account = account_for(u, row)
@@ -645,7 +645,7 @@ def choices_of(db: Session, row: Voucher, party_id: int,
     """
     if row.stage != vo.OFFER or row.head or party_id != addressee_of(db, row):
         return None
-    u = db.query(UserProfile).filter(UserProfile.object_id == party_id).first()
+    u = people.by_object_id(db, party_id)
     if u is None:
         return None
     return {

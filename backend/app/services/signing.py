@@ -28,7 +28,7 @@ from ..core.config import get_settings
 from ..domain import communication as dc
 from ..domain import documents as dd
 from ..models import Document, DocumentLink, DocumentSignature, Message, UserProfile
-from . import a4, documents, mail_layout, sites
+from . import a4, documents, mail_layout, people, sites
 from ..domain.errors import Conflict, Gone, Invalid, NotFound, TooLarge
 
 #: So gross darf ein Unterschriftszug sein (PNG).
@@ -49,7 +49,7 @@ def request(db: Session, doc: Document, person_ids: list[int], actor: UserProfil
     for oid in dict.fromkeys(person_ids):
         if oid in have:
             continue
-        person = db.query(UserProfile).filter(UserProfile.object_id == oid).first()
+        person = people.by_object_id(db, oid)
         if person is None:
             raise Invalid(f"Eine Person {oid} gibt es nicht.")
         db.add(DocumentSignature(document_id=doc.id, person_object_id=oid,
@@ -67,7 +67,7 @@ def send(db: Session, doc: Document, person_ids: list[int], note: str,
         raise Invalid("An wen soll es gehen?")
     out = []
     for oid in dict.fromkeys(person_ids):
-        person = db.query(UserProfile).filter(UserProfile.object_id == oid).first()
+        person = people.by_object_id(db, oid)
         if person is None or not person.email:
             raise Invalid(f"{person.display_name if person else oid} hat keine E-Mail – so geht es nicht hinaus.")
         link = DocumentLink(token=secrets.token_urlsafe(24), document_id=doc.id,

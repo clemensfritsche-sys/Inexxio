@@ -30,7 +30,7 @@ from ..domain import currency as cur
 from ..domain import incoterms as inc
 from ..domain import voucher as vo
 from ..models import Document, DocumentLink, DocumentRef, Message, Order, UserProfile, Voucher
-from . import address, a4, legal, mail_layout, sites
+from . import address, a4, legal, mail_layout, people, sites
 from . import voucher as vs
 from . import voucher_actions as va
 from . import voucher_head as vh
@@ -392,7 +392,7 @@ def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4
     ``voucher.doc`` des Zahlungsmoduls (nie löschbar, 10 Jahre) und bei der Partei. ◄◄◄"""
     from . import documents
     order = db.query(Order).filter(Order.id == row.order_id).first()
-    person = db.query(UserProfile).filter(UserProfile.object_id == party).first()
+    person = people.by_object_id(db, party)
     word = vo.document_word(kind, level)
     name = " · ".join(x for x in (doc.number, person.display_name if person else None) if x)
     refs = [documents.RefIn(object_id=order.object_id, part=f"step:{row.step_id}",
@@ -425,7 +425,7 @@ def _mail(db: Session, *, row: Voucher, token: str, doc: a4.Doc, kind: str,
     company = vh.issuer_company(db, row)
     if company is None or not getattr(company, "object_id", None):
         return None
-    person = db.query(UserProfile).filter(UserProfile.object_id == party).first()
+    person = people.by_object_id(db, party)
     if person is None:
         return None
     channel = dc.company(company.object_id)
@@ -509,7 +509,7 @@ def deal_of(db: Session, link: DocumentLink) -> Optional[tuple[Voucher, vs.Paper
 def party_user(db: Session, rec: vs.Paper) -> Optional[UserProfile]:
     """**Wer den Link hat, handelt als die Partei, an die das Papier ging** – dieselben
     Verben wie im ERP, dieselbe Antwort von ``can``."""
-    return (db.query(UserProfile).filter(UserProfile.object_id == rec.party_id).first()
+    return (people.by_object_id(db, rec.party_id)
             if rec.party_id is not None else None)
 
 

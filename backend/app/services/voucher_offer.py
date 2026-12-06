@@ -17,7 +17,7 @@ from ..models import (
     Order, OrderUnit, ProcessStep,
     UserProfile, Voucher, VoucherQuote,
 )
-from . import address_book, sites
+from . import address_book, people, sites
 from .voucher import (
     addressee_of, fingerprint, lines_of, parties_on,
     priced_dicts, quotes_of,
@@ -110,7 +110,7 @@ def address(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     Felder wirken, ``null`` heisst «die Vorgabe». Eine fremde Anschrift wird abgewiesen.
     """
     number = addressee_of(db, row)
-    u = (db.query(UserProfile).filter(UserProfile.object_id == number).first()
+    u = (people.by_object_id(db, number)
          if number is not None else None)
     if u is None:
         raise Invalid(f"An wen der Beleg geht, steht noch nicht fest – gewählt wird, sobald genau "

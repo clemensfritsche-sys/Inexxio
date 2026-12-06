@@ -32,7 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..models import Message, UserProfile
-from . import ai, handgriff, log
+from . import ai, handgriff, log, people
 from ..domain import policy
 
 #: So viele Mails je Lauf des Takts.
@@ -95,7 +95,7 @@ def _reader(db: Session, msg: Message) -> Optional[UserProfile]:
     mb = mailbox.active(db, msg.channel)
     if mb is None:
         return None
-    person = db.query(UserProfile).filter(UserProfile.object_id == mb.owner_object_id).first()
+    person = people.by_object_id(db, mb.owner_object_id)
     return person if policy.is_staff(person) else None
 
 
@@ -138,7 +138,7 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     ``None``, wenn die KI gerade nicht da ist (dann kommt die Mail im nächsten Lauf wieder). Ein
     Fehlschlag zählt; erst der ``TRIES``-te schliesst die Mail ab. ◄◄◄"""
     msg = db.get(Message, message_id)
-    sender = db.query(UserProfile).filter(UserProfile.object_id == msg.sender_object_id).first()
+    sender = people.by_object_id(db, msg.sender_object_id)
     reader = _reader(db, msg)
     if reader is None or sender is None:
         log.event(db, "mail.followed", msg.sender_object_id,

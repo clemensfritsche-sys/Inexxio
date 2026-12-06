@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..models import CompanySettings, UserProfile
 from . import lookup, sites
 from . import phone as tel
-from ..domain.errors import Conflict, Forbidden, Invalid
+from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..domain import policy
 
 #: Wer im Haus arbeitet – und damit für **eine** unserer Gesellschaften.
@@ -229,6 +229,21 @@ def is_email(email: Optional[str]) -> bool:
 def normalize_email(email: Optional[str]) -> str:
     """Eine E-Mail-Adresse, wie sie gespeichert und verglichen wird: **klein**, ohne Rand."""
     return (email or "").strip().lower()
+
+
+def by_object_id(db: Session, object_id: Optional[int]) -> Optional[UserProfile]:
+    """Die Person zu einer Objektnummer – oder ``None``."""
+    if object_id is None:
+        return None
+    return db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+
+
+def get(db: Session, object_id: int) -> UserProfile:
+    """Die Person zu einer Objektnummer – sonst ``NotFound``."""
+    person = by_object_id(db, object_id)
+    if person is None:
+        raise NotFound(f"Person «{object_id}» gibt es nicht.")
+    return person
 
 
 def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:

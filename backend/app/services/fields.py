@@ -16,7 +16,7 @@ from typing import Any, Callable, Optional
 from sqlalchemy.orm import Session
 
 from ..models import Document, Instance, Order, ProcessStep, UserProfile
-from . import documents, objects
+from . import documents, objects, people
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
 
@@ -77,7 +77,7 @@ def _proof(db: Session, actor: UserProfile, doc: Document, object_id: int,
     from ..schemas.timekeeping import EntryIn
     from . import timekeeping
     absence = _id_of(part, "time")
-    person = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+    person = people.by_object_id(db, object_id)
     if person is None or not timekeeping.may_see(actor, person):
         raise NotFound("Diese Zeiterfassung gibt es nicht.")
     timekeeping.record(db, actor, person, EntryIn(

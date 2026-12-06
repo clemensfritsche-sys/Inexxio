@@ -132,9 +132,7 @@ def get_erp_record(
     viewer: UserProfile = Depends(require_employee),
 ):
     """Eine Person mit ihren Angaben."""
-    user = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
-    if not user:
-        raise NotFound(f"Person «{object_id}» gibt es nicht.")
+    user = people.get(db, object_id)
     return _record(user, _passkey_counts(db, [user.id]).get(user.id, 0), viewer)
 
 
@@ -158,10 +156,7 @@ def update_erp_record(
 # ─── Das Adressbuch am Datensatz – dieselben Funktionen wie im Konto ─────────────────
 
 def _person(db: Session, object_id: int) -> UserProfile:
-    user = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
-    if not user:
-        raise NotFound(f"Person «{object_id}» gibt es nicht.")
-    return user
+    return people.get(db, object_id)
 
 
 def _may_edit(actor: UserProfile, person: UserProfile, role: bool = False) -> None:

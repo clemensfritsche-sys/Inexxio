@@ -13,7 +13,7 @@ from ..schemas.timekeeping import (
     CompanyTimeView, ContractIn, EntryIn, EntryPreview, HolidayOut, HolidaysIn, SwipeIn, TimeRulesIn,
     TimeView,
 )
-from ..services import holidays, time_view, timekeeping
+from ..services import holidays, people, time_view, timekeeping
 from ..domain.errors import Forbidden, Invalid, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["timekeeping"])
@@ -22,7 +22,7 @@ MONTH = Query(None, pattern=r"^\d{4}-\d{2}$")
 
 
 def _person(db: Session, actor: UserProfile, object_id: int) -> UserProfile:
-    person = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+    person = people.by_object_id(db, object_id)
     if person is None:
         raise NotFound(f"«{object_id}» ist keine Person.")
     if not timekeeping.may_see(actor, person):

@@ -227,10 +227,8 @@ def _messages(db: Session, oid: int, viewer: UserProfile, before: Optional[Key],
 
 
 def _names(db: Session, ids: set[int]) -> dict[int, str]:
-    people = {u.object_id: u.display_name for u in
-              db.query(UserProfile).filter(UserProfile.object_id.in_(ids)).all()} if ids else {}
-    rest = record_labels.labels(db, ids - set(people))
-    return {**people, **{k: r.label for k, r in rest.items()}}
+    return {k: r.name if r.type == "user" else r.label
+            for k, r in record_labels.labels(db, ids).items()}
 
 
 # ─── Die Seite ─────────────────────────────────────────────────────────────────────────

@@ -15,20 +15,17 @@ from sqlalchemy.orm import Session
 from ..core.auth import require_employee
 from ..core.database import DB
 from ..domain import policy
-from ..domain.errors import NotFound
 from ..models import UserProfile
 from ..schemas.mcp import GrantOut
 from ..schemas.passkey import PasskeyResponse
-from ..services import mcp, passkey
+from ..services import mcp, passkey, people
 
 router = APIRouter(prefix="/api/v1/erp/records/{object_id}", tags=["erp"])
 
 
 def _person(db: Session, object_id: int, viewer: UserProfile) -> UserProfile:
     """Die Person – und das Tor: ihren Zugang sieht und ändert nur sie selbst oder der Admin."""
-    person = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
-    if person is None:
-        raise NotFound(f"Person «{object_id}» gibt es nicht.")
+    person = people.get(db, object_id)
     policy.require(viewer, "person.access", person.object_id)
     return person
 

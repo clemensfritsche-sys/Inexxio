@@ -766,11 +766,11 @@ def _mail_sources(db: Session, ids: list[int]) -> dict[int, str]:
     from ..models import Message
     if not ids:
         return {}
-    out = {}
-    for m in db.query(Message).filter(Message.id.in_(ids)).all():
-        sender = db.query(UserProfile).filter(UserProfile.object_id == m.sender_object_id).first()
-        out[m.id] = f"Mail von {sender.display_name if sender else '?'}: {m.subject or ''}"[:200]
-    return out
+    msgs = db.query(Message).filter(Message.id.in_(ids)).all()
+    names = {u.object_id: u.display_name for u in db.query(UserProfile).filter(
+        UserProfile.object_id.in_({m.sender_object_id for m in msgs})).all()}
+    return {m.id: f"Mail von {names.get(m.sender_object_id) or '?'}: {m.subject or ''}"[:200]
+            for m in msgs}
 
 
 _OPEN_AT = text(f"""

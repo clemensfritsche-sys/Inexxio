@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
-from . import ai, handgriff, log, record_labels
+from . import ai, handgriff, log, people, record_labels
 from ..domain.errors import Forbidden, Invalid, NotFound, Rejected
 from ..domain import policy
 from ..core import report
@@ -553,7 +553,7 @@ def catch_up(db: Session, deadline: float, limit: int = CATCH_UP) -> int:
         if time.monotonic() >= deadline or not ai.available(db):
             break
         first = _first(db, tid)
-        person = db.query(UserProfile).filter(UserProfile.object_id == first.actor_id).first()
+        person = people.by_object_id(db, first.actor_id)
         if person is None:
             continue
         trouble = answer(db, tid, person)

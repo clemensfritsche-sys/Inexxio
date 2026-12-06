@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, signed
 from ..core.config import get_settings
 from ..models import UserProfile
-from . import ai, ai_tools, handgriff, log, talk
+from . import ai, ai_tools, handgriff, log, people, talk
 from ..domain import policy
 from ..domain.errors import Forbidden, NotFound
 
@@ -296,7 +296,7 @@ def _refresh(db: Session, form: dict[str, str]) -> dict[str, Any]:
 
 
 def _person(db: Session, object_id: int) -> UserProfile:
-    person = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+    person = people.by_object_id(db, object_id)
     if person is None or not policy.is_staff(person):
         raise Problem("invalid_grant", "Das ERP ist nur für Mitarbeitende.")
     return person

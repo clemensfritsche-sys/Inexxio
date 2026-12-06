@@ -41,7 +41,7 @@ from ..core import outside, signed
 from ..core.config import get_settings
 from ..domain import communication as dc
 from ..models import Mailbox, Message, MessageParty, UserProfile
-from .people import ensure, normalize_email
+from .people import by_object_id, ensure, normalize_email
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Unavailable
 from ..domain import policy
 from .mail_parse import MAX_BODY, NEVER, Bounce, _attachments, _bulk, _parts, bounce, text_and_quote
@@ -189,7 +189,7 @@ def callback(db: Session, code: str, state: str) -> str:
     except (signed.BadLink, KeyError, TypeError, ValueError) as exc:
         return f"{exc} Bitte erneut verbinden." if isinstance(exc, signed.BadLink) else \
             "Die Anfrage ist ungültig – bitte erneut verbinden."
-    actor = db.query(UserProfile).filter(UserProfile.object_id == actor_oid).first()
+    actor = by_object_id(db, actor_oid)
     if actor is None or not may_connect(actor, channel):
         return "Dieses Postfach darfst du nicht verbinden."
     act(db, "person", actor.object_id, "link")      # der signierte Link nennt, wer verbindet
