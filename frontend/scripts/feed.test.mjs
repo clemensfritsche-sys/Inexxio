@@ -3,7 +3,7 @@
  *
  * Der ERP-Feed lud nach JEDER schreibenden Anfrage alle Listen neu (auch nach einer Prüfung
  * oder dem Abgleich der Postfächer, jede Minute). Jetzt invalidiert `lib/use-feed.ts` nur die
- * Listen, die `feedsTouchedBy(path)` aus `src/lib/feed.ts` nennt. Geprüft gegen die echte
+ * Listen, die `touchedBy(path)` aus `src/lib/feed.ts` nennt. Geprüft gegen die echte
  * Quelle (transpiliert): die Bug-Formen «zu wenig» (ein Auftrag lädt die Stücke nicht nach),
  * «unbekannt = nichts» (ein neuer Endpunkt liesse den Feed stehen) und «Präfix trifft
  * Fremdes» (`/orders` trifft `/ordersX`).
@@ -22,10 +22,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const js = ts.transpileModule(readFileSync(resolve(here, '../src/lib/feed.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { feedsTouchedBy, touchedBy, areaKey, FEED_LISTS, DETAILS, feedKey, DATA_CHANGED } = await import(
+const { touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffset } = await import(
   `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`
 );
-const touched = (p) => [...feedsTouchedBy(p)].sort();
+// Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
+const touched = (p) => touchedBy(p).filter((a) => areaKey(a)[0] === 'feed').sort();
+/** Die Listen des Feeds – vorher notiert. */
+const FEED_LISTS = ['articles', 'companies', 'documents', 'instances', 'orders', 'people', 'todo'];
 // Beispielwerte für die Pfad-Teile – die Pfade selbst sind echte Routen (test_api_routes).
 const oid = 100000123, step = 4, token = 'abc';
 const API = '/api/v1';
@@ -58,9 +61,9 @@ test('Prüfen, Vorschau-Lesen und ein leerer Abgleich ändern keine Liste', () =
 });
 
 test('unbekannt heisst alle Listen – und ein Präfix trifft nur ganze Pfadteile', () => {
-  assert.deepEqual(touched(`${API}/erp/neu`), [...FEED_LISTS].sort());
-  assert.deepEqual(touched(''), [...FEED_LISTS].sort());
-  assert.deepEqual(touched(`${API}/erp/ordersx`), [...FEED_LISTS].sort());
+  assert.deepEqual(touched(`${API}/erp/neu`), FEED_LISTS);
+  assert.deepEqual(touched(''), FEED_LISTS);
+  assert.deepEqual(touched(`${API}/erp/ordersx`), FEED_LISTS);
   assert.deepEqual(touched('/api/v1/erp/records?x=1'), ['companies', 'people', 'todo']);
 });
 
@@ -132,4 +135,21 @@ test('Phase 4: ein Stück der Aufnahme lädt nichts nach, «weiter abschreiben»
   assert.ok(areas(`${API}/erp/recordings/${rec}/x/chunks`).has('recordings'));
   assert.ok(areas(`${API}/erp/recordings//chunks`).has('recordings'));
   assert.ok(areas(`${API}/erp/recordings/${rec}/chunks/x`).has('recordings'));
+});
+
+test('jede Liste des Feeds blättert, bis eine Seite nicht voll ist', () => {
+  const full = Array(FEED_PAGE).fill(0);
+  assert.equal(nextOffset(full, [full]), FEED_PAGE, 'nach einer vollen Seite kommt die nächste');
+  assert.equal(nextOffset(full, [full, full]), 2 * FEED_PAGE);
+  assert.equal(nextOffset([1, 2], [full, [1, 2]]), undefined, 'eine halbe Seite ist die letzte');
+  assert.equal(nextOffset([], [[]]), undefined);
+  // Bug-Form: 1'000 Artikel, gefragt einmal – erreicht wird jede Zeile nur, wenn weiter gefragt wird.
+  const rows = Array.from({ length: 1000 }, (_, i) => i);
+  const pages = [];
+  for (let at = 0; at !== undefined;) {
+    const page = rows.slice(at, at + FEED_PAGE);
+    pages.push(page);
+    at = nextOffset(page, pages);
+  }
+  assert.equal(pages.flat().length, 1000);
 });

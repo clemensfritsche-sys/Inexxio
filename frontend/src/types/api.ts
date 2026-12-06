@@ -741,7 +741,7 @@ export interface paths {
         };
         /**
          * List Articles
-         * @description Alle Artikel für den Feed.
+         * @description Der Artikel-Feed – seitenweise und auf dem Server durchsucht, wie jede Liste des Feeds.
          */
         get: operations["list_articles_api_v1_erp_articles_get"];
         put?: never;
@@ -870,6 +870,9 @@ export interface paths {
          *
          *     Der Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends
          *     gespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.
+         *
+         *     **Seitenweise und auf dem Server durchsucht** – wie jede Liste des Feeds; der Name ist
+         *     «Auftrag <Nummer>», gesucht wird also die Nummer (`services/lookup`).
          */
         get: operations["list_orders_api_v1_erp_orders_get"];
         put?: never;
@@ -1539,7 +1542,7 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen).
+         * @description Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds).
          */
         get: operations["list_documents_api_v1_erp_documents_get"];
         put?: never;
@@ -11037,6 +11040,7 @@ export interface operations {
     list_articles_api_v1_erp_articles_get: {
         parameters: {
             query?: {
+                /** @description Teil der Objektnummer oder des Namens */
                 search?: string | null;
                 limit?: number;
                 offset?: number;
@@ -11232,6 +11236,8 @@ export interface operations {
     list_orders_api_v1_erp_orders_get: {
         parameters: {
             query?: {
+                /** @description Teil der Objektnummer */
+                search?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -11872,6 +11878,7 @@ export interface operations {
     list_instances_api_v1_erp_instances_get: {
         parameters: {
             query?: {
+                /** @description Teil der Objektnummer oder des Artikelnamens */
                 search?: string | null;
                 limit?: number;
                 offset?: number;
@@ -12163,7 +12170,8 @@ export interface operations {
     list_documents_api_v1_erp_documents_get: {
         parameters: {
             query?: {
-                q?: string;
+                /** @description Nummer, Art, Name oder ein Wort aus dem gelesenen Text */
+                search?: string;
                 limit?: number;
                 offset?: number;
             };

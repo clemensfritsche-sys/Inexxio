@@ -108,13 +108,13 @@ def name_suggestions(
 
 @router.get("", response_model=list[ArticleResponse])
 def list_articles(
-    search: str | None = Query(None),
-    limit: int = Query(200, le=500),
+    search: str | None = Query(None, description="Teil der Objektnummer oder des Namens"),
+    limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = DB,
     _: UserProfile = Depends(require_employee),
 ):
-    """Alle Artikel für den Feed."""
+    """Der Artikel-Feed – seitenweise und auf dem Server durchsucht, wie jede Liste des Feeds."""
     # **Nummer ODER Name** – die eine Suchbedingung des Hauses (`services/lookup`).
     q = db.query(Article).filter(lookup.matches(search or "", Article.object_id, Article.name))
     rows = q.order_by(Article.object_id.desc()).limit(limit).offset(offset).all()

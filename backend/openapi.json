@@ -1854,7 +1854,7 @@
           "articles"
         ],
         "summary": "List Articles",
-        "description": "Alle Artikel für den Feed.",
+        "description": "Der Artikel-Feed – seitenweise und auf dem Server durchsucht, wie jede Liste des Feeds.",
         "operationId": "list_articles_api_v1_erp_articles_get",
         "security": [
           {
@@ -1875,8 +1875,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Teil der Objektnummer oder des Namens",
               "title": "Search"
-            }
+            },
+            "description": "Teil der Objektnummer oder des Namens"
           },
           {
             "name": "limit",
@@ -1885,7 +1887,8 @@
             "schema": {
               "type": "integer",
               "maximum": 500,
-              "default": 200,
+              "minimum": 1,
+              "default": 100,
               "title": "Limit"
             }
           },
@@ -2194,7 +2197,7 @@
           "orders"
         ],
         "summary": "List Orders",
-        "description": "Der Feed – **ohne** Schritte, Stücke und Historie (die kommen mit dem Detail).\n\n**Eine Gegenpartei sieht die Aufträge, an denen sie beteiligt ist** – dieselbe eine\nFrage wie im Detail (``involved``), damit Liste und Datensatz nicht auseinanderlaufen\nkönnen.\n\nDer Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends\ngespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.",
+        "description": "Der Feed – **ohne** Schritte, Stücke und Historie (die kommen mit dem Detail).\n\n**Eine Gegenpartei sieht die Aufträge, an denen sie beteiligt ist** – dieselbe eine\nFrage wie im Detail (``involved``), damit Liste und Datensatz nicht auseinanderlaufen\nkönnen.\n\nDer Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends\ngespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.\n\n**Seitenweise und auf dem Server durchsucht** – wie jede Liste des Feeds; der Name ist\n«Auftrag <Nummer>», gesucht wird also die Nummer (`services/lookup`).",
         "operationId": "list_orders_api_v1_erp_orders_get",
         "security": [
           {
@@ -2203,13 +2206,32 @@
         ],
         "parameters": [
           {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Teil der Objektnummer",
+              "title": "Search"
+            },
+            "description": "Teil der Objektnummer"
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "maximum": 500,
-              "default": 200,
+              "minimum": 1,
+              "default": 100,
               "title": "Limit"
             }
           },
@@ -3468,8 +3490,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Teil der Objektnummer oder des Artikelnamens",
               "title": "Search"
-            }
+            },
+            "description": "Teil der Objektnummer oder des Artikelnamens"
           },
           {
             "name": "limit",
@@ -3478,6 +3502,7 @@
             "schema": {
               "type": "integer",
               "maximum": 500,
+              "minimum": 1,
               "default": 100,
               "title": "Limit"
             }
@@ -3969,7 +3994,7 @@
           "documents"
         ],
         "summary": "List Documents",
-        "description": "Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen).",
+        "description": "Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds).",
         "operationId": "list_documents_api_v1_erp_documents_get",
         "security": [
           {
@@ -3978,14 +4003,16 @@
         ],
         "parameters": [
           {
-            "name": "q",
+            "name": "search",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
+              "description": "Nummer, Art, Name oder ein Wort aus dem gelesenen Text",
               "default": "",
-              "title": "Q"
-            }
+              "title": "Search"
+            },
+            "description": "Nummer, Art, Name oder ein Wort aus dem gelesenen Text"
           },
           {
             "name": "limit",
@@ -3993,6 +4020,8 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "default": 100,
               "title": "Limit"
             }
@@ -4003,6 +4032,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 0,
               "default": 0,
               "title": "Offset"
             }

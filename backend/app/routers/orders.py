@@ -63,7 +63,8 @@ router = APIRouter(prefix="/api/v1/erp/orders", tags=["orders"])
 
 @router.get("", response_model=list[OrderSummary])
 def list_orders(
-    limit: int = Query(200, le=500),
+    search: str | None = Query(None, description="Teil der Objektnummer"),
+    limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = DB,
     user: UserProfile = Depends(get_current_user),
@@ -76,8 +77,11 @@ def list_orders(
 
     Der Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends
     gespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.
+
+    **Seitenweise und auf dem Server durchsucht** – wie jede Liste des Feeds; der Name ist
+    «Auftrag <Nummer>», gesucht wird also die Nummer (`services/lookup`).
     """
-    query = db.query(Order)
+    query = db.query(Order).filter(lookup.matches(search or "", Order.object_id))
     involved = view.involved(db, user)
     if involved is not None:
         query = query.filter(Order.id.in_({order_id for order_id, _ in involved} or {0}))

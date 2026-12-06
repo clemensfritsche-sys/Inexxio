@@ -1,8 +1,8 @@
 'use client';
 
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { feedKey } from '@/lib/feed';
+import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
 import { articleName, orderName, organizationName, userName } from '@/lib/record-name';
 import { articleStatus, isAdmin, isStaff, orderStatus, organizationStatus, userStatus } from '@/lib/record-status';
@@ -11,7 +11,8 @@ import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
 import type {
-  Article, CompanySettings, DocumentSummary, InstanceSummary, OrderSummary, Tasks, Todo, TodoItem, UserProfile,
+  Article, CompanySettings, DocumentSummary, ErpRecordType, InstanceSummary, OrderSummary, Tasks, Todo, TodoItem,
+  UserProfile,
 } from '@/types';
 
 /**
@@ -22,9 +23,6 @@ import type {
  * Ein Fehler meldet sich über `meta.what` (`lib/notice`). Name, Zustand und Suchtext einer
  * Zeile kommen aus den EINEN Ableitungen (`lib/record-name`, `lib/record-status`).
  */
-
-/** Seitengrösse des server-paginierten Instanz-Feeds. */
-const INSTANCE_PAGE = 100;
 
 /** «zu tun» je Objektnummer – die Zahl am Symbol. */
 /** Die Aufgaben, die ich sehe, je Datensatz – und meine eine (zuoberst im Feed). */
@@ -40,10 +38,31 @@ function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | nu
   return { marks, mine: t.mine ?? null };
 }
 
+/**
+ * **Die Listen, die der Server blättert und durchsucht** – ein Weg für alle (`search`, `limit`,
+ * `offset`, `lib/feed.nextOffset`). Ihre Zeilen gehören zu genau einer Suche.
+ */
+const PAGED = ['article', 'order', 'instance', 'document'] as const;
+type Paged = (typeof PAGED)[number];
+export const isPaged = (t: ErpRecordType): t is Paged => (PAGED as readonly string[]).includes(t);
+
 /** Eine Seite kann sich mit der nächsten überschneiden, wenn dazwischen etwas dazukam. */
-function dedupeById(rows: InstanceSummary[]): InstanceSummary[] {
-  const seen = new Set<number>();
-  return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+function rowsOf<T extends { object_id: number | null }>(data: InfiniteData<T[]> | undefined): T[] {
+  const seen = new Set<number | null>();
+  return (data?.pages.flat() ?? []).filter((r) => (seen.has(r.object_id) ? false : (seen.add(r.object_id), true)));
+}
+
+/** Eine Liste des Feeds, seitenweise und auf dem Server durchsucht. */
+function usePaged<T>(list: 'articles' | 'orders' | 'instances' | 'documents', query: string,
+  fetch: (offset: number) => Promise<T[]>, what: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...feedKey(list), query],
+    queryFn: ({ pageParam }) => fetch(pageParam),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    enabled,
+    meta: { what },
+  });
 }
 
 export type Row =
@@ -122,8 +141,9 @@ function toRows(l: {
 }
 
 /**
- * Die Listen für die Suche `query` (Instanzen und Dokumente sucht der Server). Firmen,
- * Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht (Personal-Endpunkte).
+ * Die Listen für die Suche `query` (Artikel, Aufträge, Instanzen und Dokumente sucht und blättert
+ * der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
+ * (Personal-Endpunkte).
  */
 export function useFeedLists(query: string) {
   const qc = useQueryClient();
@@ -132,8 +152,6 @@ export function useFeedLists(query: string) {
   // Antwort da ist.
   const staff = !!profile && isStaff(profile.role);
   const users = useQuery({ queryKey: feedKey('people'), queryFn: () => api.getErpRecords(), meta: { what: 'Personen' } });
-  const articles = useQuery({ queryKey: feedKey('articles'), queryFn: () => api.getArticles(), meta: { what: 'Artikel' } });
-  const orders = useQuery({ queryKey: feedKey('orders'), queryFn: () => api.getOrders(), meta: { what: 'Aufträge' } });
   const companies = useQuery({
     queryKey: feedKey('companies'), queryFn: () => api.getCompanies(), enabled: staff, meta: { what: 'Firmen' },
   });
@@ -141,44 +159,48 @@ export function useFeedLists(query: string) {
     queryKey: feedKey('todo'), queryFn: () => api.tasks(), enabled: staff, meta: { what: 'Aufgaben' },
     select: todoByObject,
   });
-  // Instanzen (höchste Kardinalität): seitenweise und auf dem Server durchsucht. Die letzte
-  // Seite war nicht voll → es gibt nichts mehr nachzuladen (der Server nennt keine Gesamtzahl).
-  const instances = useInfiniteQuery({
-    queryKey: [...feedKey('instances'), query],
-    queryFn: ({ pageParam }) => api.getInstances(INSTANCE_PAGE, pageParam, query),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => (last.length < INSTANCE_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0)),
-    meta: { what: 'Instanzen' },
-  });
-  const documents = useQuery({
-    queryKey: [...feedKey('documents'), query], queryFn: () => api.getDocuments(query, 200),
-    enabled: staff, meta: { what: 'Dokumente' },
-  });
-  const instanceRows = dedupeById(instances.data?.pages.flat() ?? []);
+  const paged = {
+    article: usePaged('articles', query, (at) => api.getArticles(query, FEED_PAGE, at), 'Artikel'),
+    order: usePaged('orders', query, (at) => api.getOrders(FEED_PAGE, at, query), 'Aufträge'),
+    instance: usePaged('instances', query, (at) => api.getInstances(FEED_PAGE, at, query), 'Instanzen'),
+    document: usePaged('documents', query, (at) => api.getDocuments(query, FEED_PAGE, at), 'Dokumente', staff),
+  };
+  /** Die geblätterten Listen, die der Feed gerade zeigt (`null` = alle). */
+  const shown = (t: ErpRecordType | null) => PAGED.filter((k) => t === null || t === k).map((k) => paged[k]);
 
   /** Eine Liste im Cache ändern (Antwort einer Anlage/Änderung) – derselbe Speicher. */
-  const patchList = <T,>(list: 'people' | 'articles' | 'orders' | 'companies', fn: (rows: T[]) => T[]) =>
+  const patchList = <T,>(list: 'people' | 'companies', fn: (rows: T[]) => T[]) =>
     qc.setQueryData<T[]>(feedKey(list), (rows) => fn(rows ?? []));
+  /** Eine angelegte oder geänderte Zeile in die geblätterte Liste der laufenden Suche – ersetzt,
+   *  wo sie steht, sonst zuoberst. */
+  const patchPaged = <T extends { object_id: number | null }>(list: 'articles' | 'orders', row: T) =>
+    qc.setQueryData<InfiniteData<T[]>>([...feedKey(list), query], (d) => {
+      if (!d) return d;
+      const hit = d.pages.some((p) => p.some((x) => x.object_id === row.object_id));
+      return { ...d, pages: d.pages.map((p, i) => (hit ? p.map((x) => (x.object_id === row.object_id ? row : x))
+        : i === 0 ? [row, ...p] : p)) };
+    });
 
   return {
     profile, staff, isAdmin: isAdmin(profile?.role),
     // **Kommunikation**: wer gerade arbeitet.
     me: profile?.object_id ? { object_id: profile.object_id, name: userDisplayName(profile) } : null,
     rows: toRows({
-      companies: companies.data ?? [], users: users.data ?? [], articles: articles.data ?? [],
-      orders: orders.data ?? [], instances: instanceRows, documents: documents.data ?? [],
+      companies: companies.data ?? [], users: users.data ?? [], articles: rowsOf(paged.article.data),
+      orders: rowsOf(paged.order.data), instances: rowsOf(paged.instance.data), documents: rowsOf(paged.document.data),
     }),
-    instanceCount: instanceRows.length,
     todos: todo.data?.marks ?? new Map<number, Todo>(),
     /** **Meine eine Aufgabe** – ihr Datensatz steht ohne Filter zuoberst im Feed. */
     mine: todo.data?.mine ?? null,
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
-    loading: users.isPending || articles.isPending || orders.isPending,
-    instancesDone: !instances.hasNextPage,
-    instanceLoadingMore: instances.isFetchingNextPage,
-    /** Die nächste Instanz-Seite – ein Fehler meldet sich über die Query (`meta.what`). */
-    fetchMoreInstances: () => { void instances.fetchNextPage(); },
-    patchList,
+    loading: users.isPending || paged.article.isPending || paged.order.isPending,
+    /** Hat eine gezeigte Liste noch eine Seite? */
+    hasMore: (t: ErpRecordType | null) => shown(t).some((q) => q.hasNextPage),
+    /** Die nächste Seite jeder gezeigten Liste – ein Fehler meldet sich über die Query (`meta.what`). */
+    fetchMore: (t: ErpRecordType | null) => {
+      for (const q of shown(t)) if (q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage();
+    },
+    patchList, patchPaged,
     refresh: (list: 'articles' | 'companies') => { void qc.invalidateQueries({ queryKey: feedKey(list) }); },
   };
 }

@@ -84,8 +84,8 @@ def _get(db: Session, object_id: int) -> Instance:
 
 @router.get("", response_model=list[InstanceSummary])
 def list_instances(
-    search: str | None = Query(None),
-    limit: int = Query(100, le=500),
+    search: str | None = Query(None, description="Teil der Objektnummer oder des Artikelnamens"),
+    limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = DB,
     _: UserProfile = Depends(require_employee),

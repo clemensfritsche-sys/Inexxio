@@ -912,8 +912,9 @@ class ApiClient {
   // ─── ERP Articles ──────────────────────────────────────────────────────────
 
   /** Der Artikel-Feed; `search` sucht im Namen. */
-  getArticles(search?: string, limit?: number) {
-    return this.call('get', '/api/v1/erp/articles', { query: { search: search?.trim() || undefined, limit: limit || undefined } });
+  getArticles(search?: string, limit?: number, offset = 0) {
+    return this.call('get', '/api/v1/erp/articles',
+      { query: { search: search?.trim() || undefined, limit: limit || undefined, offset: offset || undefined } });
   }
 
   getArticle(objectId: number, req?: Req) {
@@ -939,8 +940,8 @@ class ApiClient {
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen). */
-  getDocuments(q = '', limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/documents', { query: { q, limit, offset } });
+  getDocuments(search = '', limit = 100, offset = 0) {
+    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
   }
 
   getDocument(objectId: number, req?: Req) {
@@ -1089,8 +1090,9 @@ class ApiClient {
   // ─── Auftrag ───────────────────────────────────────────────────────────────
   // Kein Entwurfs-Endpunkt: der Entwurf lebt im Browser, erst `createOrder` legt ihn an.
 
-  getOrders(limit = 0, offset = 0) {
-    return this.call('get', '/api/v1/erp/orders', { query: { limit: limit || undefined, offset: offset || undefined } });
+  getOrders(limit = 0, offset = 0, search = '') {
+    return this.call('get', '/api/v1/erp/orders',
+      { query: { limit: limit || undefined, offset: offset || undefined, search: search || undefined } });
   }
 
   getOrder(objectId: number, req?: Req) {

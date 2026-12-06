@@ -1,8 +1,8 @@
 /**
  * ►►► **Was das ERP von React Query hält – und was ein Schreibvorgang daran ändert.** ◄◄◄
  *
- * Der Feed (`app/(erp)/erp/page.tsx`) hält jede Liste unter `['feed', <Liste>]` (Instanzen
- * und Dokumente dazu mit der Suche), die Detailansichten ihre Daten unter `[<Bereich>, …]`
+ * Der Feed (`app/(erp)/erp/page.tsx`) hält jede Liste unter `['feed', <Liste>]` (Artikel,
+ * Aufträge, Instanzen und Dokumente dazu mit der Suche, seitenweise), die Detailansichten ihre Daten unter `[<Bereich>, …]`
  * (`lib/queries.ts` baut die Schlüssel). `lib/api.ts` meldet jede erfolgreiche Anfrage, die
  * kein GET ist, mit ihrem Pfad (`DATA_CHANGED`); `lib/use-feed.ts` invalidiert dann genau
  * die Bereiche, die `touchedBy` nennt – die EINE Stelle der Invalidierung.
@@ -23,7 +23,7 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-export const FEED_LISTS = ['people', 'companies', 'articles', 'orders', 'instances', 'documents', 'todo'] as const;
+const FEED_LISTS = ['people', 'companies', 'articles', 'orders', 'instances', 'documents', 'todo'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
@@ -135,7 +135,15 @@ export function touchedBy(path: string): readonly Area[] {
   return AREAS;
 }
 
-/** Nur die Listen des Feeds davon. */
-export function feedsTouchedBy(path: string): readonly FeedList[] {
-  return touchedBy(path).filter((a): a is FeedList => (FEED_LISTS as readonly string[]).includes(a));
+/** Seitengrösse jeder Liste, die der Server blättert und durchsucht (Artikel, Aufträge,
+ *  Instanzen, Dokumente – `search`, `limit`, `offset`). */
+export const FEED_PAGE = 100;
+
+/**
+ * **Die nächste Seite einer Liste** – ihr Anfang ist, was schon da ist. Die letzte Seite war
+ * nicht voll → es gibt nichts mehr (der Server nennt keine Gesamtzahl). Bug-Form: eine Liste,
+ * die einmal fragt und nie nachlädt, verschweigt alles hinter ihrer ersten Seite.
+ */
+export function nextOffset(last: readonly unknown[], pages: readonly (readonly unknown[])[]): number | undefined {
+  return last.length < FEED_PAGE ? undefined : pages.reduce((n, p) => n + p.length, 0);
 }

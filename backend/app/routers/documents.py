@@ -7,7 +7,7 @@ Referenzen. Davor gibt es nichts: der Entwurf lebt im Browser.
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
@@ -105,11 +105,15 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
 
 
 @router.get("", response_model=list[DocumentSummary])
-def list_documents(q: str = "", limit: int = 100, offset: int = 0,
-                   db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen)."""
-    found = docs.search(db, user, q, limit=max(1, min(limit, 200)), offset=max(0, offset))
-    return summaries(db, found, q)
+def list_documents(
+    search: str = Query("", description="Nummer, Art, Name oder ein Wort aus dem gelesenen Text"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = DB, user: UserProfile = Depends(require_employee),
+):
+    """Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds)."""
+    found = docs.search(db, user, search, limit=limit, offset=offset)
+    return summaries(db, found, search)
 
 
 @router.get("/targets", response_model=list[RecordOut])
