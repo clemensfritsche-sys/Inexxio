@@ -102,12 +102,12 @@ gap:8px;font-size:10.5px;color:var(--fg-3)}
 .paper{max-width:none}.paper .logo{width:26mm}
 .paper .meta{margin:4px 0 0;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:11px;
 color:var(--fg-3)}
-.paper .sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:10mm}
-.paper .sigs .who{font-size:12.5px;font-weight:600;margin-top:3px}
-.paper .sigs .place{height:8mm;border-bottom:1px solid var(--fg-3);margin-top:8mm}
-.paper .sigs .sigline{height:18mm;margin-top:6mm}
-.paper .sigs .small{font-size:10.5px;color:var(--fg-3);margin-top:3px}
-.paper .sigs .name{font-size:12px;font-weight:500;margin-top:4px}
+.paper .sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
+.paper .sigs .row{display:grid;grid-template-columns:34% 1fr;gap:6px 10px;margin-top:9mm}
+.paper .sigs .place{border-bottom:1px solid var(--fg-3)}
+.paper .sigs .sigline{height:12mm}
+.paper .sigs .small{font-size:10.5px;color:var(--fg-3)}
+.paper .sigs .name{font-size:11px;font-weight:500}.paper .sigs .name span{font-weight:400;color:var(--fg-3)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
 @media print{.sheets{gap:0}.sheet{box-shadow:none;border-radius:0;break-after:page}}
 @media screen and (max-width:820px){.sheet:not(.paper){min-height:0;padding:9mm 6mm 6mm}
@@ -247,13 +247,14 @@ def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
 
 
 def _sign(s: Sign) -> str:
-    """Ein Unterschriftsblock – die Marke steht auf der Linie, die Unterschrift kommt dorthin."""
-    head = (f'<div class="lbl">{escape(s.party)}</div>' if s.party else "")
-    who = f'<div class="who">{escape(s.firm or s.name)}</div>'
-    role = f'<div class="small">{escape(s.function)}</div>' if s.function else ""
-    return (f'<div>{head}{who}<div class="place"></div><div class="small">Ort, Datum</div>'
+    """Ein Unterschriftsblock (Variante 1, Inhaber 06.12.2026): oben wofür und für welche Firma,
+    darunter auf einer Linie «Ort, Datum» und die Unterschrift – die Marke steht auf der Linie."""
+    head = " · ".join(x for x in (s.party, s.firm) if x)
+    role = f' <span>· {escape(s.function)}</span>' if s.function else ""
+    return (f'<div>{f"""<div class="lbl">{escape(head)}</div>""" if head else ""}'
+            f'<div class="row"><div class="place"></div>'
             f'<div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
-            f'<div class="name">{escape(s.name)}</div>{role}</div>')
+            f'<div class="small">Ort, Datum</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
 
 def _html(title: str, sheets: str) -> str:
@@ -353,7 +354,7 @@ _FIRST_EXTRA = 60         # die erste Seite trägt dazu «Gültig ab»
 _CHARS = 96               # Zeichen je Zeile (12 px Inter auf 170 mm – eher zu wenig)
 _LINE = 18.6              # Zeilenhöhe 12 px × 1.55
 _META = 30                # ein verfasstes Papier trägt auf jeder Seite Nummer und Datum
-_SIGN_ROW = 230           # eine Reihe Unterschriftsblöcke (zwei nebeneinander)
+_SIGN_ROW = 130           # eine Reihe Unterschriftsblöcke (zwei nebeneinander)
 
 
 def _height(kind: str, text: str) -> float:
