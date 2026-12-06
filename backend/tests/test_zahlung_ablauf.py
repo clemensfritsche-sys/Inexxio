@@ -397,6 +397,32 @@ def test_export_fixes_the_rate_and_waits_for_the_proof(db):
     assert voucher_head.is_done(db, row)
 
 
+def test_the_export_proof_is_number_and_document(db):
+    """Ausfuhrnachweis = Nummer der Veranlagungsverfügung UND ihr Dokument – eine Regel
+    (``voucher_head.proof_missing``) für erledigt, Verb, Ansicht und «zu tun».
+
+    Bug-Form: eine Nummer ohne Dokument gilt als Nachweis (erledigt, kein «export» mehr,
+    keine Anforderung)."""
+    from app.services import requirements, voucher_actions, voucher_head, voucher_view
+    order, step, row, who = _scene(db, first=True, party=_person(db, country="DE"))
+    _ready(db, order, step, row, incoterm="DAP")
+    _do(db, order, step, "ask")
+    _do(db, order, step, "agree", party=who.object_id)
+    _do(db, order, step, "bill")
+    _do(db, order, step, "pay", amount=str(row.amount), method="transfer")
+    row.export_number = "26CH12345"          # nur die Nummer, ohne Dokument
+    db.flush()
+    assert voucher_head.proof_missing(db, row)
+    assert not voucher_head.is_done(db, row)
+    assert "export" in voucher_actions.can(db, row, None)
+    assert voucher_view.situation(db, row, order=order, step=step)["primary"] == "export"
+    keys = {r.key for r in requirements.of_vouchers(db)}
+    assert f"voucher.export:{step.id}" in keys
+    _do(db, order, step, "export", reference="26CH12345", original=_file(db).object_id)
+    assert not voucher_head.proof_missing(db, row) and voucher_head.is_done(db, row)
+    assert f"voucher.export:{step.id}" not in {r.key for r in requirements.of_vouchers(db)}
+
+
 def test_domestic_has_no_customs_and_no_foreign_currency(db):
     from app.services import voucher_actions
     order, step, row, who = _scene(db, first=True)

@@ -32,7 +32,7 @@ from .voucher import (
 )
 from .voucher_head import (
     billing_of, document_head, embed_lines, has_goods, incoterm_place_of, is_done,
-    is_export, issuer_company, sync_lines, their_side, their_vat,
+    is_export, issuer_company, proof_missing, sync_lines, their_side, their_vat,
 )
 from .voucher_money import (
     PAPER_VERBS, papers_due, refundable,
@@ -178,7 +178,7 @@ def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
         return _state("deviation", "Rechnung weicht ab", "danger",
                       f"{sign}{amount_text(abs(gap), row.currency)} zur Zusage – Sie sind dran",
                       primary="accept", ours=True)
-    export_open = is_export(db, row) and not row.export_number
+    export_open = proof_missing(db, row)
     if money.even:
         if export_open:
             return _state("proof", "Bezahlt" if row.amount else "Ohne Berechnung", "pending",

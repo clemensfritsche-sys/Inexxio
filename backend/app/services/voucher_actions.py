@@ -28,7 +28,7 @@ from .voucher import (
     lapsed, quotes_of, units_problem, where_of,
 )
 from .voucher_head import (
-    destination, is_export,
+    destination, proof_missing,
 )
 from .voucher_money import (
     follow_up, papers_due, refundable,
@@ -136,7 +136,7 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     nxt = next_reminder(db, row)
     if nxt is None or nxt[1] > clock.today():
         drop.add("remind")
-    if not (billed and is_export(db, row) and not row.export_number):
+    if not (billed and proof_missing(db, row)):
         drop.add("export")
     # **Eine Gutschrift nie über den Rest ihrer Rechnung** – dieselbe Regel wie ``bill``.
     if row.stage == vo.AGREED and (credit_problem(db, row) or bill_problem(db, row)):

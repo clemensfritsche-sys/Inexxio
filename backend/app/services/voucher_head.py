@@ -231,9 +231,23 @@ def is_done(db: Session, row: Voucher) -> bool:
     Ausfuhr, der Nachweis da. ◄◄◄"""
     if row.stage != vo.BILLED:
         return False
-    if is_export(db, row) and not row.export_number:
+    if proof_missing(db, row):
         return False
     return balance_of(db, row).even
+
+
+def proof_missing(db: Session, row: Voucher) -> bool:
+    """►►► **Fehlt der Ausfuhrnachweis?** – die eine Regel (erledigt, Verb, Ansicht, «zu tun»).
+    ◄◄◄ Eine Ausfuhr, und es fehlt die Nummer der Veranlagungsverfügung oder ihr Dokument im
+    Feld ``voucher.export`` des Moduls."""
+    if not is_export(db, row):
+        return False
+    if not row.export_number:
+        return True
+    from . import documents
+    order = db.query(Order).filter(Order.id == row.order_id).first()
+    return order is None or documents.field_document(
+        db, order.object_id, "voucher.export", f"step:{row.step_id}") is None
 
 
 def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
