@@ -220,25 +220,6 @@ def _resolve_units(db: Session, numbers: list[str], *, seen: set[str]) -> list[t
     return out
 
 
-def _assert_may_leave(db: Session, membership: OrderUnit, number: str) -> None:
-    """►►► Die markierte Stelle zur offenen Frage (Abweichungsauftrag §5) ◄◄◄
-
-    **Darf das Stück den Modultyp verlassen, vor dem es steht?** Die Antwort steht am
-    Modultyp (``Module.units_may_leave``); dies ist die einzige Stelle, die sie liest.
-    """
-    if membership.current_step_id is None:
-        return
-    step = db.query(ProcessStep).filter(ProcessStep.id == membership.current_step_id).first()
-    if step is None:
-        return
-    module = modules.get(step.module_type)
-    if module.units_may_leave:
-        return
-    raise Conflict(f"Einzelinstanz {number} steht vor «{module.label}» und kann dort nicht "
-            f"herausgenommen werden – dieses Modul wirkt nach aussen. Der Vorgang muss "
-            f"dort erst abgeschlossen oder storniert werden.")
-
-
 def _assert_as_picked(
     db: Session,
     line: "_Line",
@@ -320,7 +301,6 @@ def _take_picks(db: Session, lines: list[_Line], *, lock: bool) -> None:
                 raise Conflict(problem)
             source = held.get(unit.id)
             if source is not None:
-                _assert_may_leave(db, source, number)
                 ln.taken[unit.id] = source
         ln.units = [u for u, _ in pairs]
 

@@ -82,11 +82,6 @@ def _word(which: Any) -> str:
 class Module:
     """Ein Modultyp. Was ihn ausmacht: sein Übergang und die Form seiner Konfiguration."""
 
-    #: **Darf ein Stück diesen Modultyp verlassen, während davor gearbeitet wird?**
-    #: Bewusster Haken (SYSTEM_LOGIC R7), gelesen nur in ``release._assert_may_leave``; wer
-    #: ``False`` setzt, beantwortet den Abbruch-Ausgang (§4.4) mit.
-    units_may_leave: bool = True
-
     #: **Muss die Instanz vor der Eingabe verifiziert werden?** (Scan-Pflicht) Global;
     #: abschaltbar nur für einen Modultyp ohne physischen Bezug.
     requires_verification: bool = True

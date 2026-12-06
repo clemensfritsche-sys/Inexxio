@@ -88,8 +88,8 @@ export interface ColumnProps {
   /** **Abweichung an genau diesem Stück** (Abweichungsauftrag §3.1): der Auslöser sitzt
    *  dort, wo das Stück gerade im Prozess steht – nicht in einem Menü darüber. */
   onDeviate?: (unitNumber: string) => void;
-  /** Warum der Auslöser gerade gesperrt ist. Gesetzt = gesperrt, mit Grund im Hover. */
-  deviateBlocked?: string;
+  /** Eine Warnung zum Auslöser (im Hover) – er bleibt bedienbar. */
+  deviateWarning?: string;
   /** **Die Spalte in ein fremdes Raster stellen** (`display: contents`): die Knoten werden
    *  Kinder des äusseren Rasters mit drei Spuren. */
   containerStyle?: CSSProperties;
@@ -119,7 +119,7 @@ export function FlowColumn({
   graph, steps, prefix = '', mode, activeStepId = null, expandedStepId = null, endStatus,
   head, tail, loop, dates, onDelete,
   renderStep, onExpand, onReorder, dragging, onDragState,
-  journeyIn = [], journeyOut = [], faded = false, onDeviate, deviateBlocked,
+  journeyIn = [], journeyOut = [], faded = false, onDeviate, deviateWarning,
   containerStyle, rowStyle, origins = [],
   events = [], eventTotal, returns = [], onToggleReturn,
 }: ColumnProps) {
@@ -174,7 +174,7 @@ export function FlowColumn({
                 away={row.edge.kind === 'out'}
                 onExpand={onExpand}
                 onDeviate={onDeviate}
-                deviateBlocked={deviateBlocked}
+                deviateWarning={deviateWarning}
               />
             </FlowNode>
           );
@@ -459,7 +459,7 @@ function Terminal({ which, endStatus, history }: {
 
 /** Was steht hier gerade? **Eine Pille je Zustand, mit Anzahl**; die Nummern erst beim Aufklappen. */
 function StateRow({ units, edgeId, away: outward = false, onExpand, onDeviate,
-  deviateBlocked }: {
+  deviateWarning }: {
   /** Was auf dieser Kante steht – vom Server gezählt, hier nur gezeigt. */
   units: GraphUnits[];
   /** **Die Position** – Zähler und Aufklappen fragen dieselbe. */
@@ -468,7 +468,7 @@ function StateRow({ units, edgeId, away: outward = false, onExpand, onDeviate,
   away?: boolean;
   onExpand?: (edgeId: string) => Promise<UnitChip[]>;
   onDeviate?: (unitNumber: string) => void;
-  deviateBlocked?: string;
+  deviateWarning?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [numbers, setNumbers] = useState<UnitChip[] | null>(null);
@@ -559,11 +559,10 @@ function StateRow({ units, edgeId, away: outward = false, onExpand, onDeviate,
                 <button
                   type="button"
                   onClick={() => onDeviate(u.number)}
-                  disabled={!!deviateBlocked}
-                  className="flex items-center disabled:opacity-40"
+                  className="flex items-center"
                   style={{ color: 'var(--warning)' }}
                   aria-label={`Auftrag auf ${u.number}`}
-                  data-tip={deviateBlocked ?? 'Auftrag auf genau dieses Stück'}
+                  data-tip={deviateWarning ?? 'Auftrag auf genau dieses Stück'}
                 >
                   <TYPE_META.order.icon size={11} />
                 </button>

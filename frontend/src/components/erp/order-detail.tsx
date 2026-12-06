@@ -396,10 +396,8 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
   const steps: DiagramStep[] = toDiagramSteps(order.steps);
   // Die einzelnen Nummern kommen erst beim Aufklappen.
   /**
-   * ►►► Die **restriktivere Variante** zur offenen Frage (Abweichungsauftrag §5) ◄◄◄
-   * Solange im aktiven Modul erfasst wird, lässt sich keine Abweichung auslösen. Der Server
-   * kann das nicht prüfen (eine begonnene Erfassung ist nirgends gespeichert). Die dauerhafte
-   * Regel gehört an den Modultyp (`domain/modules.units_may_leave`).
+   * Wird im aktiven Modul gerade erfasst, **warnt** der Auslöser einer Abweichung nur: eine
+   * begonnene Erfassung ist nirgends gespeichert, sie geht mit dem Wechsel verloren.
    */
   const [entryStarted, setEntryStarted] = useState(false);
 
@@ -515,8 +513,8 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
           onDeviate: onDeviate
             ? (unitNumber) => { void startDeviation(unitNumber, order.object_id, onDeviate); }
             : undefined,
-          deviateBlocked: entryStarted
-            ? 'Im aktiven Modul wurde bereits erfasst. Erst bestätigen – oder das Fenster neu laden, dann ist die Eingabe verworfen.'
+          deviateWarning: entryStarted
+            ? 'An diesem Schritt wird gerade erfasst – was nicht bestätigt ist, geht verloren.'
             : undefined,
           // Die Historie steht am Objekt (§5) – nur in der Mitte, Nachbarn haben sie nicht geladen.
           events: order.events ?? [],
