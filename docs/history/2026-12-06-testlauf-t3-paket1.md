@@ -14,7 +14,7 @@ Logik des Systems; hier nur, was in Paket 1 gebaut wurde und warum.
 ## Gebaut
 | Nr | Was |
 |---|---|
-| 1 | Fehlt der Prozess, sagt die Freigabe, was zu tun ist (`articles.NO_STEP`, mit dem Weg eines Kaufteils) |
+| 1 | Fehlt der Prozess, sagt die Freigabe «ein Prozessschritt – wie entsteht der Artikel?» (`articles.NO_STEP`; kein vorgegebener Weg – ein Beispiel passte nie für alle, z. B. nicht für eine Dienstleistung) |
 | 12 | Schrittkopf = Modulname; `modules.name_of` und `ModuleFacts.name` entfernt |
 | 14 | «Wie bestellen?» leer: Warnfarbe und Stern |
 | 20 | Linie der Wiederholung erst, wenn sie eingeschaltet ist (`loopLine`) |

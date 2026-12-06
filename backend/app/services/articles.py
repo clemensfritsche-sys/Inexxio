@@ -57,10 +57,9 @@ def may_create(article: Article) -> Optional[str]:
     return None
 
 
-#: Was fehlt, wenn der Artikel noch keinen Prozess hat – mit dem Weg eines Kaufteils, dem
-#: häufigsten Fall (Testlauf T3 Nr. 1: «Prozessschrittmodul» sagte nicht, was zu tun ist).
-NO_STEP = ("ein Prozessschritt – wie entsteht er? Ein Kaufteil: «Zahlung» als Ausgabe, "
-           "danach «Bewegen» ans Lager")
+#: Was fehlt, wenn der Artikel noch keinen Prozess hat – neutral, ohne einen Weg vorzugeben
+#: (Testlauf T3 Nr. 1: «Prozessschrittmodul» sagte nicht, worum es geht).
+NO_STEP = "ein Prozessschritt – wie entsteht der Artikel?"
 
 
 def missing_for_release(draft: dict[str, Any]) -> list[str]:
