@@ -219,22 +219,14 @@ def text_of(db, company: Any, kind: str = AGB) -> Optional[Text]:
 
 def from_template(db, company: Any, kind: str, actor: Any):
     """**«Aus Vorlage»** – ein Mensch übernimmt die Vorlage als Dokument seiner Gesellschaft
-    (``company.agb`` · ``company.privacy``). Gilt ab heute. Die bisherige Fassung im Feld wird
-    **ersetzt** (wie ein Artikel): sie bleibt, wird «Inaktiv» und ist keine Aufgabe."""
+    (``company.agb`` · ``company.privacy``). Gilt ab heute."""
     from . import fields
     if kind not in FIELD_OF:
         raise Invalid(f"Eine Vorlage «{kind}» gibt es nicht.")
     found = template(kind)
     if found is None:
         raise NotFound(f"Die Vorlage «{kind}» ist nicht hinterlegt.")
-    before = document_of(db, company, kind)
     doc = _file_template(db, company, kind, found, clock.today(), actor)
-    from . import documents
-    # Die neue Fassung löst die bisherige ab – ausser die Reihe steht schon anders (dieselbe
-    # Vorlage ist für zwei Gesellschaften dasselbe Dokument und hat höchstens einen Vorgänger).
-    if (before is not None and before.object_id != doc.object_id and before.replaced_by_id is None
-            and documents.predecessor_of(db, doc) is None):
-        documents.replace(db, predecessor=before, successor=doc)
     return fields.apply(db, actor=actor, doc=doc, object_id=company.object_id, part=None,
                         field=FIELD_OF[kind])
 

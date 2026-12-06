@@ -17,11 +17,13 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    Datei, Nummer, Art, Name und Referenzen an (`documents.file`, die einzige Stelle).
 3. **Art und Name sind Pflicht**, beides freier Text. Ohne KI tippt sie der Mensch. Eine Referenz ist es nicht (ein 3D-Modell muss da sein, bevor ein Artikel-Entwurf es als
    Unterlage nimmt) – aber ein Dokument ohne Referenz ist eine **Aufgabe** für die Person, die es
-   freigab (`tasks._unfiled`, an der Referenz der Dokumentseite), bis es irgendwo hängt oder gelöscht ist;
-   ein **ersetztes** Dokument nicht (Regel 7). Wer ein Pflichtfeld nur umstellt, korrigiert – das
-   alte hängt dann nirgends und ist wieder eine Aufgabe.
+   freigab (`tasks._unfiled`, an der Referenz der Dokumentseite), bis es irgendwo hängt oder gelöscht ist.
 4. **Ein Dokument erscheint genau dort, wohin seine Referenz zeigt** – als Kachel unten am
-   Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma).
+   Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma). **Eine Referenz kann
+   auf ein anderes Dokument zeigen** (Inhaber 06.12.2026): so hängt eine abgelöste Fassung (die alte
+   AGB) am neuen Dokument, eine Anlage an ihrem Vertrag – sie steht dort als Kachel, ist keine
+   Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.attach`). Ein
+   eigenes «Ersetzt» gibt es nicht: man liest es aus der Referenz.
 5. **Zuordnung als Vorschlag** (`services/reading`): ein wartendes Modul geht vor
    (`services/requirements`), dann unsere Nummer auf dem Blatt, dann der Absender. Den Betrag
    vergleicht der Code (±5 %), nie die KI. Gesetzt wird erst mit der Freigabe.
@@ -30,14 +32,8 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    `capture.photo` · `company.agb` · `company.privacy` (`domain/documents.FIELDS`), je mit
    seinem Auslöser in `services/fields.HANDLERS` – in derselben Transaktion wie die Freigabe.
 7. **Gültig ist erst, was alle unterschrieben haben.** Zustand (abgeleitet): Freigegeben ·
-   Unterschrift angefragt · Abgelehnt (endgültig) · Inaktiv · Gelöscht. **Ersetzt wird wie ein
-   Artikel** (`documents.replace`, Inhaber 06.12.2026): im Entwurf «Ersetzt ein Dokument», mit der
-   Freigabe bekommt das alte die eine Angabe `replaced_by_id` und ist «Inaktiv». **Nichts wandert** –
-   das alte behält jede Referenz, auch in Pflichtfeldern und Belegen; das neue steht nur dort, wohin
-   seine Freigabe zeigt. Ersetzt wird nur die neueste Fassung, höchstens ein Vorgänger, kein Kreis
-   (`replaceable_problem` ↔ `assert_replaceable`). Die Seite zeigt die Reihe (Vorgänger → dieses →
-   Nachfolger). «Aus Vorlage übernehmen» (AGB, Datenschutz) ersetzt die bisherige Fassung im Feld.
-8. **Gelöscht wird nur, was nirgends hängt und in keiner Reihe steht** – mit Grund; Datei und Gelesenes sind weg, der
+   Unterschrift angefragt · Abgelehnt (endgültig) · Gelöscht.
+8. **Gelöscht wird nur, was nirgends hängt** – mit Grund; Datei und Gelesenes sind weg, der
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Beleg hängt immer
    (`voucher.doc`) und ist damit nie löschbar (10 Jahre).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein

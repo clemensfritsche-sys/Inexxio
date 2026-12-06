@@ -231,25 +231,25 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
     assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
 
 
-def test_a_replaced_document_is_no_task_a_switched_one_is(db, own_company):
-    """T3 Nr. 37: eine **ersetzte** AGB ist Geschichte, kein «zu tun»; wer das Feld nur auf ein
-    anderes Dokument umstellt, korrigiert – das alte hängt nirgends und ist eine Aufgabe.
-    (Fehlerformen: jede abgelöste AGB wird eine Aufgabe · ein bloss umgestelltes Feld versteckt
-    das alte Dokument.)"""
+def test_an_old_version_hangs_on_the_new_document(db, own_company):
+    """T3 Nr. 37: wird die AGB im Feld umgestellt, hängt die alte nirgends – eine Aufgabe; hängt
+    sie am neuen Dokument (Dokument → Dokument), ist sie abgelegt. Auf sich selbst zeigt keins.
+    (Fehlerformen: das umgestellte Feld versteckt das alte · ein Dokument als Referenz zählt nicht.)"""
+    import pytest
+    from app.domain.errors import Invalid
     from app.services import documents as docs
     staff = _staff(db)
-
-    def pdf(raw, name, replaces=None):
-        doc, _ = docs.file(db, raw=raw, filename="a.pdf", mime="application/pdf", art="AGB",
-                           name=name, source="file", refs=[], actor=staff, replaces=replaces)
+    old, _ = docs.file(db, raw=b"%PDF-1.4 alt", filename="a.pdf", mime="application/pdf",
+                       art="AGB", name="Alt", source="file", refs=[], actor=staff)
+    new, _ = docs.file(db, raw=b"%PDF-1.4 neu", filename="n.pdf", mime="application/pdf",
+                       art="AGB", name="Neu", source="file", refs=[], actor=staff)
+    for doc in (old, new):
         docs.set_field(db, document_object_id=doc.object_id, object_id=own_company.object_id,
                        part=None, field="company.agb", actor=staff)
-        return doc
-
-    old = pdf(b"%PDF-1.4 alt", "Alt")
-    new = pdf(b"%PDF-1.4 neu", "Neu", replaces=old.object_id)
-    switched = pdf(b"%PDF-1.4 korrigiert", "Korrigiert")
+    assert f"unfiled:{old.object_id}" in {t.key for t in tasks.collect(db)}
+    docs.attach(db, old, new.object_id, staff)
     keys = {t.key for t in tasks.collect(db)}
-    assert f"unfiled:{old.object_id}" not in keys, "Die ersetzte AGB ist eine Aufgabe."
-    assert f"unfiled:{new.object_id}" in keys, "Das bloss umgestellte Dokument fehlt in «zu tun»."
-    assert f"unfiled:{switched.object_id}" not in keys
+    assert f"unfiled:{old.object_id}" not in keys and f"unfiled:{new.object_id}" not in keys
+    assert [d.object_id for d in docs.shown_on(db, new.object_id, staff)] == [old.object_id]
+    with pytest.raises(Invalid):
+        docs.attach(db, new, new.object_id, staff)

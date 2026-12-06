@@ -74,9 +74,6 @@ class DocumentDetail(DocumentSummary):
     #: (wer es freigegeben hat, und der Admin).
     viewers: Optional[list[ViewerOut]] = None
     may_lock: bool = False
-    #: **Die Reihe** – wie beim Artikel: wen dieses Dokument ersetzt und wer es ersetzt.
-    replaces: Optional["RecordOut"] = None
-    replaced_by: Optional["RecordOut"] = None
 
 
 class FieldOut(DocumentDetail):
@@ -274,8 +271,3 @@ class ModelOut(BaseModel):
     parts: list[str] = []
     dims: list[ModelDim] = []
     marks: list[ModelDim] = []
-
-
-#: Die Reihe nennt ``RecordOut``, das weiter unten steht.
-for _m in (DocumentDetail, FieldOut, FiledOut):
-    _m.model_rebuild()

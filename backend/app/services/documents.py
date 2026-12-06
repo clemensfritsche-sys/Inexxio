@@ -4,7 +4,6 @@
   Vorher gibt es nichts (Regel 2). Dieselbe Datei zweimal ist dasselbe Dokument (Regel 1).
 * ``attach`` / ``detach`` / ``set_field`` ändern Referenzen. Eine Referenz aus einem
   Pflichtfeld entfernt man nie hier, sondern ändert sie dort, wo das Feld steht (Regel 6).
-* ``replace`` löst ein Dokument durch ein neues ab – wie einen Artikel, ohne dass etwas wandert.
 * ``delete`` löscht, was nirgends hängt (Regel 8): Datei und Text sind weg, der Datensatz
   bleibt mit Art, Name, wer, wann, Grund.
 
@@ -68,8 +67,7 @@ def signatures_of(db: Session, doc_ids: Iterable[int]) -> dict[int, list[Documen
 def status_of(doc: Document, sigs: list[DocumentSignature]) -> str:
     return dd.status(dd.Facts(
         deleted=doc.deleted_at is not None, requested=len(sigs),
-        signed=sum(1 for s in sigs if s.signed_at), declined=sum(1 for s in sigs if s.declined_at),
-        replaced=doc.replaced_by_id is not None))
+        signed=sum(1 for s in sigs if s.signed_at), declined=sum(1 for s in sigs if s.declined_at)))
 
 
 def by_object_id(db: Session, object_id: int) -> Document:
@@ -193,7 +191,6 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
          text: Optional[str] = None,
          keywords: Optional[str] = None, facts: Optional[dict] = None,
          viewers: Optional[list[int]] = None,
-         replaces: Optional[int] = None,
          ) -> tuple[Document, bool]:
     """►►► **Freigeben – die einzige Stelle, an der ein Dokument entsteht.** ◄◄◄
 
@@ -203,21 +200,17 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
 
     Ohne ``actor`` gibt das System frei (ein Beleg, den die Partei über ihren Link auslöst;
     die Übernahme beim Start). ``viewers`` ist das Schloss (``services/viewers``): leer = offen;
-    eine Datei, die es schon gibt, behält ihres. ``replaces`` ist das Dokument, das es ersetzt
-    (``replace``) – Teil der Freigabe, kein Zwischenzustand."""
+    eine Datei, die es schon gibt, behält ihres."""
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
         raise Invalid("Ohne Art und Name lässt sich nichts freigeben.")
     if source not in dd.SOURCES:
         raise Invalid(f"Eine Quelle «{source}» gibt es nicht.")
     facts = dd.clean_facts(facts)
-    predecessor = _predecessor_for(db, replaces)
     digest = hashlib.sha256(raw or b"").hexdigest()
     same = (db.query(Document).filter(Document.sha256 == digest,
                                       Document.deleted_at.is_(None)).first())
     if same is not None:
-        if predecessor is not None:
-            replace(db, predecessor=predecessor, successor=same)
         return same, True
     refs = _check_refs(db, refs)
     mime = sniff(raw, mime)
@@ -235,96 +228,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
         db.add(DocumentRef(document_id=doc.id, object_id=r.object_id, part=r.part,
                            field=r.field))
     db.flush()
-    if predecessor is not None:
-        replace(db, predecessor=predecessor, successor=doc)
     return doc, False
-
-
-# ---------------------------------------------------------------------------
-# Ersetzen – wie ein Artikel (``services/articles``)
-# ---------------------------------------------------------------------------
-#
-# **Ein Dokument wird nicht überschrieben, es wird ersetzt.** Die eine Angabe
-# ``replaced_by_id`` (alt → neu) entsteht mit der Freigabe des Nachfolgers; «Inaktiv» ist ihre
-# Bedeutung. **Nichts wandert**: das alte Dokument behält jede Referenz, auch in Pflichtfeldern –
-# das neue steht nur dort, wohin seine Freigabe zeigt. Ein Dokument in einer Reihe wird nicht
-# gelöscht (``delete_problem``).
-
-#: Wie weit eine Reihe gelesen wird – zyklensicher und gekappt.
-MAX_CHAIN = 50
-
-
-def replaceable_problem(predecessor: Document) -> Optional[str]:
-    """►►► **Lässt sich dieses Dokument ersetzen?** ◄◄◄ ``None`` = ja. Zwei Formen derselben
-    Regel: ``assert_replaceable`` wirft und kennt dazu den Nachfolger."""
-    if predecessor.deleted_at is not None:
-        return f"Dokument {objects.obj_nr(predecessor.object_id)} ist gelöscht – es lässt sich nicht ersetzen."
-    if predecessor.replaced_by_id:
-        return (f"Dokument {objects.obj_nr(predecessor.object_id)} ist bereits ersetzt – Nachfolger ist "
-                f"{objects.obj_nr(predecessor.replaced_by_id)}. Ersetzt wird immer die neueste Fassung.")
-    return None
-
-
-def assert_replaceable(db: Session, predecessor: Document, successor: Document) -> None:
-    """Wie ``replaceable_problem`` – dazu Selbstbezug, ein zweiter Vorgänger und ein Kreis."""
-    problem = replaceable_problem(predecessor)
-    if problem:
-        raise Invalid(problem, field="replaces_object_id")
-    if predecessor.object_id == successor.object_id:
-        raise Invalid("Ein Dokument kann sich nicht selbst ersetzen – es ist dieselbe Datei.",
-                      field="replaces_object_id")
-    before = predecessor_of(db, successor)
-    if before is not None:
-        raise Invalid(f"Dokument {objects.obj_nr(successor.object_id)} ersetzt bereits "
-                      f"{objects.obj_nr(before.object_id)} – ein Dokument hat höchstens einen Vorgänger.",
-                      field="replaces_object_id")
-    if predecessor.object_id in {d.object_id for d in chain_of(db, successor)}:
-        raise Invalid(f"Dokument {objects.obj_nr(predecessor.object_id)} steht bereits in der Reihe von "
-                      f"{objects.obj_nr(successor.object_id)} – daraus entstünde ein Kreis.",
-                      field="replaces_object_id")
-
-
-def replace(db: Session, *, predecessor: Document, successor: Document) -> None:
-    """Den Vorgänger ablösen – **eine** Angabe, sonst nichts (keine Referenz wandert)."""
-    assert_replaceable(db, predecessor, successor)
-    predecessor.replaced_by_id = successor.object_id
-    db.flush()
-
-
-def _predecessor_for(db: Session, object_id: Optional[int]) -> Optional[Document]:
-    """Das zu ersetzende Dokument laden und **vor** der Nummernvergabe prüfen – gesperrt, damit
-    zwei gleichzeitige Freigaben es nicht beide ersetzen."""
-    if object_id is None:
-        return None
-    found = (db.query(Document).filter(Document.object_id == int(object_id))
-             .with_for_update().first())
-    if found is None:
-        raise Invalid(f"Ein Dokument {objects.obj_nr(int(object_id))} gibt es nicht – es kann nicht "
-                      f"ersetzt werden.", field="replaces_object_id")
-    problem = replaceable_problem(found)
-    if problem:
-        raise Invalid(problem, field="replaces_object_id")
-    return found
-
-
-def chain_of(db: Session, doc: Document) -> list[Document]:
-    """Die Reihe **ab** diesem Dokument: ``[Nachfolger … neuestes]``."""
-    out: list[Document] = []
-    seen = {doc.object_id}
-    cur = doc
-    while cur.replaced_by_id and cur.replaced_by_id not in seen and len(out) < MAX_CHAIN:
-        seen.add(cur.replaced_by_id)
-        nxt = db.query(Document).filter(Document.object_id == cur.replaced_by_id).first()
-        if nxt is None:
-            break
-        out.append(nxt)
-        cur = nxt
-    return out
-
-
-def predecessor_of(db: Session, doc: Document) -> Optional[Document]:
-    """Wen löst dieses Dokument ab? – die Gegenrichtung von ``replaced_by_id``, als Abfrage."""
-    return db.query(Document).filter(Document.replaced_by_id == doc.object_id).first()
 
 
 def viewers_of(db: Session, ids: Optional[list[int]], actor: Optional[UserProfile]
@@ -338,6 +242,8 @@ def add_refs(db: Session, doc: Document, refs: list[RefIn], actor: Optional[User
     (Regel 1) und doch dorthin gehört, wohin die zweite Freigabe zeigte."""
     have = {(r.object_id, r.part, r.field) for r in refs_of(db, [doc.id])[doc.id]}
     for r in _check_refs(db, refs):
+        if r.object_id == doc.object_id:
+            continue                    # auf sich selbst zeigt es nicht (``attach``)
         if (r.object_id, r.part, r.field) not in have:
             db.add(DocumentRef(document_id=doc.id, object_id=r.object_id, part=r.part,
                                field=r.field))
@@ -366,6 +272,8 @@ def attach(db: Session, doc: Document, object_id: int, actor: UserProfile) -> Do
     if doc.deleted_at is not None:
         raise Conflict("Ein gelöschtes Dokument hängt nirgends mehr an.")
     (ref_in,) = _check_refs(db, [RefIn(object_id=object_id)])
+    if object_id == doc.object_id:
+        raise Invalid("Ein Dokument zeigt nicht auf sich selbst.", field="object_id")
     found = (db.query(DocumentRef).filter(
         DocumentRef.document_id == doc.id, DocumentRef.object_id == object_id,
         DocumentRef.part.is_(None), DocumentRef.field.is_(None),
@@ -426,8 +334,6 @@ def delete_problem(db: Session, doc: Document) -> Optional[str]:
     """Warum sich dieses Dokument (noch) nicht löschen lässt – oder ``None``."""
     if doc.deleted_at is not None:
         return "Es ist schon gelöscht."
-    if doc.replaced_by_id or predecessor_of(db, doc) is not None:
-        return "Es steht in einer Reihe (ersetzt oder ersetzt ein anderes) – es bleibt, wie ein Artikel."
     if refs_of(db, [doc.id])[doc.id]:
         return "Erst die Referenz entfernen – gelöscht wird nur, was nirgends hängt."
     return None

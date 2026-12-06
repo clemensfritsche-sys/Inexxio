@@ -4040,7 +4040,7 @@
           "documents"
         ],
         "summary": "File Document",
-        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.\n``replaces_object_id``: das Dokument, das dieses ersetzt (wie ein Artikel – es wird\n«Inaktiv», behält aber jede Referenz).",
+        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.",
         "operationId": "file_document_api_v1_erp_documents_post",
         "security": [
           {
@@ -4087,7 +4087,7 @@
           "documents"
         ],
         "summary": "Search Targets",
-        "description": "Ein Datensatz für eine Referenz – Nummer ODER Name.",
+        "description": "Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine\nabgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf.",
         "operationId": "search_targets_api_v1_erp_documents_targets_get",
         "security": [
           {
@@ -9807,11 +9807,6 @@
             "type": "string",
             "title": "Viewers",
             "default": ""
-          },
-          "replaces_object_id": {
-            "type": "string",
-            "title": "Replaces Object Id",
-            "default": ""
           }
         },
         "type": "object",
@@ -11458,26 +11453,6 @@
             "type": "boolean",
             "title": "May Lock",
             "default": false
-          },
-          "replaces": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "replaced_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -12317,26 +12292,6 @@
             "type": "boolean",
             "title": "May Lock",
             "default": false
-          },
-          "replaces": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "replaced_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecordOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "values": {
             "additionalProperties": true,

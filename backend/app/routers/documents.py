@@ -97,18 +97,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         viewers=None if doc.viewers is None else [
             ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
         may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
-        replaces=_link(db, docs.predecessor_of(db, doc)),
-        replaced_by=_link(db, docs.chain_of(db, doc)[0] if doc.replaced_by_id else None),
     )
-
-
-def _link(db: Session, other: Optional[Document]) -> Optional[RecordOut]:
-    """Vorgänger oder Nachfolger in der Reihe – Nummer und «Art · Name»."""
-    if other is None:
-        return None
-    label = record_labels.labels(db, [other.object_id]).get(other.object_id)
-    return RecordOut(object_id=other.object_id, type="document",
-                     label=label.label if label else f"{other.art} · {other.name}")
 
 
 @router.get("", response_model=list[DocumentSummary])
@@ -121,10 +110,15 @@ def list_documents(q: str = "", limit: int = 100, offset: int = 0,
 
 @router.get("/targets", response_model=list[RecordOut])
 def search_targets(q: str = "", db: Session = DB,
-                   _: UserProfile = Depends(require_employee)):
-    """Ein Datensatz für eine Referenz – Nummer ODER Name."""
-    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
-            for r in record_labels.search(db, q)]
+                   user: UserProfile = Depends(require_employee)):
+    """Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
+    abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf."""
+    found = [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
+             for r in record_labels.search(db, q)]
+    if q.strip():
+        found += [RecordOut(object_id=d.object_id, type="document", label=f"{d.art} · {d.name}")
+                  for d in docs.search(db, user, q, limit=10)]
+    return found
 
 
 @router.get("/of/{object_id}", response_model=list[DocumentSummary])
@@ -162,7 +156,7 @@ def file_document(
     art: str = Form(...), name: str = Form(...), source: str = Form("file"),
     refs: str = Form("[]"), target: str = Form(""), signers: str = Form("[]"),
     text: str = Form(""), keywords: str = Form(""), facts: str = Form(""),
-    origin: str = Form(""), viewers: str = Form(""), replaces_object_id: str = Form(""),
+    origin: str = Form(""), viewers: str = Form(""),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
@@ -170,11 +164,8 @@ def file_document(
     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.
-    ``replaces_object_id``: das Dokument, das dieses ersetzt (wie ein Artikel – es wird
-    «Inaktiv», behält aber jede Referenz)."""
+    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss."""
     try:
-        replaces = int(replaces_object_id) if replaces_object_id.strip() else None
         wanted = [docs.RefIn(object_id=int(r["object_id"])) for r in (_json(refs, "Die Referenzen") or [])]
         aim = TargetIn(**_json(target, "Das Feld")) if target else None
         signing_ids = [int(x) for x in (_json(signers, "Die Unterzeichner") or [])]
@@ -189,7 +180,7 @@ def file_document(
     doc, existed = docs.file(db, raw=raw, filename=filename, mime=mime, art=art, name=name,
                              source=source, refs=wanted, actor=user, text=text or None,
                              keywords=keywords or None, facts=_json(facts, "Die Angaben"),
-                             viewers=lock_ids, replaces=replaces)
+                             viewers=lock_ids)
     if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise Conflict("Diese Datei gibt es schon als Dokument – du darfst es nicht sehen.")
     if existed and wanted:

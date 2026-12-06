@@ -53,12 +53,6 @@ class Document(Base, TimestampMixin):
     #: ►►► **Das Schloss** (``services/viewers``): wer es sehen darf – Objektnummern von
     #: Personal. Leer = offen (wer die Referenz sieht, sieht es); der Admin sieht immer. ◄◄◄
     viewers: Mapped[Optional[list[int]]] = mapped_column(ARRAY(BigInteger), nullable=True)
-    #: ►►► **Ersetzt wie ein Artikel** (``services/documents.replace``): die Objektnummer des
-    #: Nachfolgers, gesetzt mit dessen Freigabe. «Inaktiv» ist ihre Bedeutung; nichts wandert –
-    #: das alte Dokument behält jede Referenz. ◄◄◄
-    replaced_by_id: Mapped[Optional[int]] = mapped_column(
-        BigInteger, ForeignKey("objects.object_id", ondelete="SET NULL",
-                               name="fk_documents_replaced_by"), nullable=True, index=True)
     #: Gelöscht: der Datensatz bleibt (Art, Name, wer, wann, Grund), Datei und Text sind weg.
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)

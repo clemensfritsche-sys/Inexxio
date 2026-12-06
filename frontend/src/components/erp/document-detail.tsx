@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAction } from '@/lib/use-action';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, Clock, Download, Send, Trash2, X } from 'lucide-react';
+import { Check, Clock, Download, Send, Trash2, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { statusCfg } from '@/lib/process-status';
@@ -15,7 +15,7 @@ import { Input, TextArea } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
+import { DocumentTiles, RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
 import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
 import type { DocumentDetail as Doc } from '@/types';
 import { tell } from '@/lib/notice';
@@ -169,7 +169,6 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
           ) : (
             <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} />}>
               <ReadField label="Art" value={doc.art} />
-              <Lineage doc={doc} />
               <TodoAt part="referenz" objectId={doc.object_id}>
                 <MicroLabel>Referenz</MicroLabel>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -184,6 +183,8 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </DocumentLayout>
           )}
+          {/* Was an diesem Dokument hängt – eine abgelöste Fassung, eine Anlage (Regel 4). */}
+          {!deleted && <DocumentTiles objectId={doc.object_id} />}
           <HistoryCard objectId={doc.object_id} />
         </DetailBody>
       </div>
@@ -316,26 +317,5 @@ function DeleteDialog({ error, busy, onClose, onConfirm }: {
         Löschen
       </button>
     </Dialog>
-  );
-}
-
-
-/** **Die Reihe** – wie beim Artikel: wen dieses Dokument ersetzt und wer es ersetzt. Nur
- *  Auskunft; das ersetzte bleibt überall, wo es steht (`documents.replace`). */
-function Lineage({ doc }: { doc: Doc }) {
-  const before = doc.replaces ?? null;
-  const after = doc.replaced_by ?? null;
-  if (!before && !after) return null;
-  return (
-    <div>
-      <MicroLabel>Reihe</MicroLabel>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        {before && (<><RefChip objectId={before.object_id} label={before.label} />
-          <ArrowRight size={13} style={{ color: 'var(--fg-4)', flex: 'none' }} /></>)}
-        <span style={{ font: '700 12px var(--font-body)', color: 'var(--fg-1)' }}>dieses</span>
-        {after && (<><ArrowRight size={13} style={{ color: 'var(--fg-4)', flex: 'none' }} />
-          <RefChip objectId={after.object_id} label={after.label} /></>)}
-      </div>
-    </div>
   );
 }

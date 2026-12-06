@@ -1006,8 +1006,6 @@ class ApiClient {
     origin?: { message: number; index: number } | null;
     /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
     viewers?: number[] | null;
-    /** Welches Dokument es ersetzt (wie ein Artikel: das alte wird «Inaktiv», nichts wandert). */
-    replaces?: number | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -1022,7 +1020,6 @@ class ApiClient {
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
     if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
-    if (data.replaces) form.append('replaces_object_id', String(data.replaces));
     return this.upload('/api/v1/erp/documents', form);
   }
 
