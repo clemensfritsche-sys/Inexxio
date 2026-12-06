@@ -256,8 +256,8 @@ def test_moving_a_note_writes_both_entries_and_deletes_nothing(world):
     assert moved.body.startswith("Palette fehlt") and f"{wrong.object_id:09d}" in moved.body
     with pytest.raises(Rejected):
         comm.move_note(db, note.id, wrong.object_id, staff)      # gehört schon dorthin
-    mail = comm.create(db, MessageIn(channel="intern", about=[wrong.object_id], subject="X",
-                                     body="y"), staff)
+    mail = comm.create(db, MessageIn(channel="intern", to=[staff.object_id],
+                                     about=[wrong.object_id], subject="X", body="y"), staff)
     with pytest.raises(Rejected):
         comm.move_note(db, mail.id, right.object_id, staff)      # nur eine Notiz
 

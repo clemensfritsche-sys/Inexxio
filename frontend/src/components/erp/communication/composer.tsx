@@ -385,11 +385,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const cameIn = reply && mails.find((c) => c.key === reply.channel.key)?.key;
   // Die Mail kam in einem Postfach an, das nicht mehr verbunden ist: gewählt wird von Hand.
   const lost = mode === 'email' && !!reply?.channel.mail && !cameIn && !mailKey;
-  // Eine Notiz aus einem Vorschlag bleibt eine Notiz, solange sie an niemanden geht.
-  const noting = mode === 'internal' && !!draft.handgriff && !to.length;
+  // Intern an niemanden ist eine Notiz – das entscheidet der Server (`communication.write`).
   const channel = mode === 'email'
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
-    : (noting && channels.find((c) => c.kind === 'note')) || channels.find((c) => c.kind === mode && !c.mail);
+    : channels.find((c) => c.kind === mode && !c.mail);
   // Eine Antwort trägt den Betreff ihres Anliegens fest – so erledigt sie es. Hat die Mail
   // keinen, wird er getippt.
   const fixed = !!reply?.reply_subject;

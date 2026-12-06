@@ -111,6 +111,28 @@ def test_done_without_answer_is_a_silent_note_with_the_subject(world):
     assert not _one(db, m.id).open
 
 
+def test_internal_to_nobody_with_text_is_a_note_never_open_never_an_answer(world):
+    """**Intern an niemanden, mit Text, ist eine Notiz** – das entscheidet der Server. Sie
+    wartet auf nichts und erledigt kein Anliegen. Bug-Form (gegengeprüft): als «intern»
+    gespeichert, beantwortete sie die interne Frage, deren Absender sie betrifft."""
+    db, actor, staff = world
+    sara = _person(db, "employee")
+    ask = _send(db, actor, channel="intern", sender=sara, to=[staff], subject="Lager",
+                body="Wie viel?")
+    assert _one(db, ask.id).open
+    note = _send(db, actor, channel="intern", sender=staff, about=[sara], subject="Lager",
+                 body="3 Stück, Regal B")
+    assert note.channel == "note"
+    assert not _one(db, note.id).open
+    assert _one(db, ask.id).open, "Eine Notiz beantwortet kein Anliegen."
+    mine = _send(db, actor, channel="intern", sender=sara, subject="Merken", body="x")
+    assert mine.channel == "note" and not _one(db, mine.id).open
+    done = _send(db, actor, channel="intern", sender=staff, about=[sara], subject="Lager",
+                 body="")
+    assert done.channel == "intern", "Ohne Text bleibt es «Erledigt ohne Antwort»."
+    assert not _one(db, ask.id).open
+
+
 def test_history_is_every_message_a_person_takes_part_in(world):
     """Regel 2: Absender, An, Cc, Bcc und Betrifft – und die Firma ist ihre Personen."""
     db, actor, staff = world

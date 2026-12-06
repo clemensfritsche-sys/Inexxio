@@ -90,11 +90,14 @@ class Channel:
 
 #: Die Notiz – Wissen an einem Datensatz, keine Bitte (``docs/konzept/lernende-firma.md`` §4.2).
 NOTE = "note"
+#: Die interne Nachricht – an Mitarbeitende; **ohne Empfänger, mit Text, ist sie eine Notiz**
+#: (``services/communication.write``); ohne Text «Erledigt ohne Antwort».
+INTERN = "intern"
 
 CHANNELS: dict[str, Channel] = {
     c.key: c for c in (
         Channel("phone", "Telefon", "phone", None, outside=True, live=True),
-        Channel("intern", "Intern", "internal", None, outside=False, live=False),
+        Channel(INTERN, "Intern", "internal", None, outside=False, live=False),
         Channel(NOTE, "Notiz", "note", None, outside=False, live=False, asks=False),
     )
 }

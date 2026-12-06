@@ -278,7 +278,14 @@ def write(db: Session, msg: Message, roles: dict[str, list[int]]) -> Message:
 
     **Das Schloss erbt der Faden**: eine Nachricht ohne Schloss im Faden einer abgeschlossenen
     (dieselbe Gmail-Unterhaltung, oder dasselbe Anliegen mit einer gemeinsamen Person) trägt
-    dasselbe – die Antwort, die Mail, die darauf kommt, der Vermerk «kam nicht an»."""
+    dasselbe – die Antwort, die Mail, die darauf kommt, der Vermerk «kam nicht an».
+
+    **Intern an niemanden, mit Text, ist eine Notiz** (``dc.NOTE``): sie bittet um nichts und
+    beantwortet nichts – das entscheidet der Server, nicht die Eingabe. Ohne Text bleibt sie,
+    was sie ist: «Erledigt ohne Antwort» (``_ANSWERED``)."""
+    if (msg.channel == dc.INTERN and (msg.body or "").strip()
+            and not any(roles.get(r) for r in ("to", "cc", "bcc"))):
+        msg.channel = dc.NOTE
     if msg.viewers is None:
         msg.viewers = _inherited(db, msg, roles)
     db.add(msg)
