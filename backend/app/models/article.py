@@ -42,7 +42,6 @@ class Article(Base, TimestampMixin):
 
     # Optionale Stammdaten – nur bei Bedarf gepflegt (dynamische Feldliste im UI).
     material: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    cad_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)  # CAD-Link
     surface: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # Oberfläche
     min_order_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 3), nullable=True)  # MOQ
     safety_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 3), nullable=True)  # Sicherheitsbestand

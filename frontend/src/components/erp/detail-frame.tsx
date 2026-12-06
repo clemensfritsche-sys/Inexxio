@@ -151,7 +151,7 @@ function linkHost(href: string): string {
 }
 
 /** Read-only-Feld: kleines Symbol + Versalien-Overline + kräftiger Wert. Optional
- *  Einheit/mono, Link (Host + Pfeil – nur ins Web, sonst Text) oder ⓘ-Hinweis bei
+ *  Einheit/mono, Link (`value` oder Host + Pfeil – nur ins Web, sonst Text) oder ⓘ-Hinweis bei
  *  abgeleiteten Werten. */
 export function ReadField({ icon: Icon, label, value, unit, mono, full, autoHint, link }: {
   icon?: ElementType; label: string; value?: ReactNode; unit?: string;
@@ -173,7 +173,7 @@ export function ReadField({ icon: Icon, label, value, unit, mono, full, autoHint
         {href ? (
           <a href={href} target="_blank" rel="noreferrer"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6, font: '600 14.5px var(--font-body)', color: 'var(--accent-ink)' }}>
-            {linkHost(href)} <ExternalLink size={13} />
+            {value ?? linkHost(href)} <ExternalLink size={13} />
           </a>
         ) : (
           <div style={{ font: '600 15.5px var(--font-body)', color: 'var(--fg-1)', marginTop: 6, lineHeight: 1.35, overflowWrap: 'anywhere', ...(mono ? { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 14.5 } : null) }}>

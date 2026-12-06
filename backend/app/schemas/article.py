@@ -99,10 +99,8 @@ def _opt_qty(v: Optional[Decimal]) -> Optional[Decimal]:
 
 
 # Optionale Stammdatenfelder (dynamische Feldliste): Validatoren je Feld.
-_OPTIONAL_TEXT_FIELDS = ("material", "cad_url", "surface", "hs_code", "origin_country")
+_OPTIONAL_TEXT_FIELDS = ("material", "surface", "hs_code", "origin_country")
 _OPTIONAL_QTY_FIELDS = ("min_order_qty", "safety_stock")
-#: Ein Link ins Web: Schema ``http``/``https`` und ein Host danach.
-_WEB_LINK = re.compile(r"^https?://[^\s/]", re.IGNORECASE)
 
 
 # ─── Schemas ─────────────────────────────────────────────────────────────────
@@ -147,8 +145,6 @@ class ArticleCreate(BaseModel):
                           "wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.",
         examples=["50000"])
     material: Optional[str] = Field(None, description="Werkstoff, z. B. «S235» oder «PA6».")
-    cad_url: Optional[str] = Field(
-        None, description="Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://.")
     surface: Optional[str] = Field(None, description="Oberfläche, z. B. «verzinkt».")
     min_order_qty: Optional[Decimal] = Field(
         None, description="Mindestbestellmenge in der Mengeneinheit, ≥ 0, höchstens 3 "
@@ -201,15 +197,6 @@ class ArticleCreate(BaseModel):
     @classmethod
     def _opt_qty_clean(cls, v: Optional[Decimal]) -> Optional[Decimal]:
         return _opt_qty(v)
-
-    @field_validator("cad_url")
-    @classmethod
-    def _cad_url_web(cls, v: Optional[str]) -> Optional[str]:
-        """Ein CAD-Link führt ins Web (``http``/``https``) – das ERP setzt ihn als Link.
-        Dieselbe Regel liest die Oberfläche (``lib/web-link.webHref``)."""
-        if v is not None and not _WEB_LINK.match(v):
-            raise ValueError(f"CAD-Link «{v}» muss mit http:// oder https:// beginnen")
-        return v
 
     @field_validator("origin_country")
     @classmethod
@@ -332,7 +319,6 @@ class ArticleResponse(BaseModel):
     content: Optional[Decimal] = None
     # Optionale Stammdaten (dynamische Feldliste)
     material: Optional[str] = None
-    cad_url: Optional[str] = None
     surface: Optional[str] = None
     min_order_qty: Optional[Decimal] = None
     safety_stock: Optional[Decimal] = None

@@ -35,13 +35,13 @@ def step(data: OnshapeStepIn, user: UserProfile = Depends(require_employee)):
 
 @router.get("/number/{object_id}", response_model=OnshapeNumberOut)
 def number_state(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Steht die Artikelnummer schon am Teil in Onshape?"""
-    return OnshapeNumberOut(numbered=onshape.numbered(db, object_id))
+    """Kam der Artikel aus Onshape – wohin «In Onshape öffnen» führt, und steht die Nummer am Teil?"""
+    return OnshapeNumberOut(numbered=onshape.numbered(db, object_id), open=onshape.opening(db, object_id))
 
 
 @router.post("/number/{object_id}", response_model=OnshapeNumberOut)
 def number(object_id: int, data: OnshapeNumberIn, db: Session = DB,
            user: UserProfile = Depends(require_employee)):
     """Die Artikelnummer ans Teil in Onshape schreiben – nach der Freigabe oder «Nochmal»."""
-    problem = onshape.number_article(db, object_id, data.url, data.part)
-    return OnshapeNumberOut(numbered=problem is None, problem=problem)
+    problem = onshape.number_article(db, object_id, data.url, data.part, data.version)
+    return OnshapeNumberOut(numbered=problem is None, problem=problem, open=onshape.opening(db, object_id))

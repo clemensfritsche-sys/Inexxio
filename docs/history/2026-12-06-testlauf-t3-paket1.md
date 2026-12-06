@@ -43,3 +43,16 @@ Logik des Systems; hier nur, was in Paket 1 gebaut wurde und warum.
 | 5 · 22 | **Die Anlegemaske einer Person zeigt dieselben Abschnitte wie ihr Datensatz** (Inhaber: «einfach das, was schon vorhanden ist, beim Anlegen schon darstellen – keine Sonderregelungen»): Person (Vorname, Nachname, Telefon, Geburtsdatum, E-Mail, Sprache), Adressen, Firma mit Geschäftskonto, Rolle. Pflicht bleibt Name und E-Mail. «Anlegen» schickt alles in einem Aufruf (`PersonCreate.addresses`, über `address_book.add`); das Adressbuch hat dafür einen Entwurfsmodus (`AddressBook.draft`, eine Stelle `Book` für Dienst oder Entwurf). Ein Vorschlag der KI füllt alles vor, auch die Anschriften. |
 | 3 · 6 | **Kein «+ Neu» in Auswahlfeldern** (Inhaber: das zentrale «+» ist der eine Weg, keine Abkürzungen). Nicht gebaut. |
 
+## Paket 3 – Onshape (06.12.2026)
+
+- **Befund 8:** der CAD-Link fällt (Feld, Spalte `articles.cad_url` nach der Zwei-Deploy-Regel). Die
+  Verbindung stand schon im Log (`onshape.linked`); jetzt mit Version, daraus «In Onshape öffnen»
+  auf genau die übernommene Version – nie der Arbeitsstand, denn ein Artikel ändert sich nie.
+- **Befund 11:** das 3D-Modell wird beim Übernehmen ein Dokument (ohne Referenz), damit es im
+  Entwurf Unterlage eines Prüfschritts sein kann; die Freigabe hängt es an. Verworfen: das Modell im
+  Browser halten bis zur Freigabe (dann gibt es im Entwurf keine Nummer zum Wählen).
+- **Befund 17:** eine Baugruppe bekommt einen Satz statt «400». Die echte Übernahme (Stückliste aus
+  Onshape über die Artikelnummern, die wir ins Teil schreiben) folgt als eigenes Projekt, bald.
+- **Wunsch des Inhabers:** kein eigener Knopf oben rechts – «Onshape» ist ein Feld im bestehenden
+  «+ Feld hinzufügen», wie jedes optionale Feld.
+

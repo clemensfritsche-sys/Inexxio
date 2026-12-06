@@ -5017,7 +5017,7 @@
           "onshape"
         ],
         "summary": "Number State",
-        "description": "Steht die Artikelnummer schon am Teil in Onshape?",
+        "description": "Kam der Artikel aus Onshape – wohin «In Onshape öffnen» führt, und steht die Nummer am Teil?",
         "operationId": "number_state_api_v1_erp_onshape_number__object_id__get",
         "security": [
           {
@@ -8963,18 +8963,6 @@
             "title": "Material",
             "description": "Werkstoff, z. B. «S235» oder «PA6»."
           },
-          "cad_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cad Url",
-            "description": "Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://."
-          },
           "surface": {
             "anyOf": [
               {
@@ -9397,17 +9385,6 @@
               }
             ],
             "title": "Material"
-          },
-          "cad_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cad Url"
           },
           "surface": {
             "anyOf": [
@@ -15209,6 +15186,19 @@
             ],
             "title": "Part",
             "description": "Kennung des Teils in Onshape."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Die Version, aus der der Artikel übernommen wurde."
           }
         },
         "type": "object",
@@ -15239,6 +15229,18 @@
             ],
             "title": "Problem",
             "description": "Warum Onshape die Nummer nicht nahm."
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "«In Onshape öffnen» – genau die übernommene Version."
           }
         },
         "type": "object",

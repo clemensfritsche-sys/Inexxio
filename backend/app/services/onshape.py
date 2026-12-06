@@ -109,6 +109,7 @@ def look(url: str, version: Optional[str] = None) -> dict:
         chosen = next((v for v in versions if v["id"] == version), None) if version else versions[0]
         if chosen is None:
             raise Invalid("Diese Version gibt es im Dokument nicht.", field="version")
+        _part_studio(http, link, chosen)
         at = f"/d/{link.document}/v/{chosen['id']}/e/{link.element}"
         parts = []
         for p in _get(http, f"/api/v10/parts{at}"):
@@ -128,6 +129,28 @@ def look(url: str, version: Optional[str] = None) -> dict:
             "versions": [{"id": v["id"], "name": v.get("name") or v["id"],
                           "at": v.get("createdAt")} for v in versions],
             "version": chosen["id"], "parts": parts}
+
+
+#: Der Satz für eine Baugruppe – übernommen wird heute ein Teil (Befund T3 17).
+ASSEMBLY = ("Das ist eine Baugruppe – übernommen wird heute ein Teil aus einem Part Studio. "
+            "In Onshape das Part Studio des Teils öffnen und dessen Adresse kopieren.")
+
+
+def _part_studio(http: httpx.Client, link: Link, version: dict) -> None:
+    """►► **Zeigt der Link auf ein Part Studio – in dieser Version?** Sonst ein Satz, der sagt,
+    was es ist, statt einer Abweisung von Onshape. ◄◄"""
+    found = _get(http, f"/api/v10/documents/d/{link.document}/v/{version['id']}/elements",
+                 elementId=link.element)
+    kind = (found[0].get("elementType") if isinstance(found, list) and found else None)
+    if kind is None:
+        raise Invalid(f"In der Version «{version.get('name') or version['id']}» gibt es diesen "
+                      "Reiter noch nicht – in Onshape eine neue Version anlegen.", field="url")
+    if kind == "ASSEMBLY":
+        raise Invalid(ASSEMBLY, field="url")
+    if kind != "PARTSTUDIO":
+        raise Invalid("Der Link zeigt auf keinen Part Studio, sondern auf "
+                      f"«{found[0].get('name') or kind}» – in Onshape das Part Studio des Teils "
+                      "öffnen und dessen Adresse kopieren.", field="url")
 
 
 def _wait(http: httpx.Client, poll: str, until: float) -> dict:
@@ -212,7 +235,8 @@ def write_number(url: str, part: str, number: str) -> None:
 
 
 # ─── Am Artikel: die Nummer zurück nach Onshape ─────────────────────────────────────────
-#: Ereignisse am Artikel: aus Onshape übernommen (``url``, ``part``) · Nummer dort geschrieben.
+#: Ereignisse am Artikel: aus Onshape übernommen (``url``, ``part``, ``version``) · Nummer dort
+#: geschrieben. Die Verbindung steht nur hier – der Artikel hat kein Feld dafür.
 LINKED, NUMBERED = "onshape.linked", "onshape.numbered"
 Log_ = aliased(Log)
 
@@ -223,7 +247,7 @@ def _last_link(db: Session, article: int) -> Optional[Log]:
 
 
 def number_article(db: Session, article: int, url: Optional[str] = None,
-                   part: Optional[str] = None) -> Optional[str]:
+                   part: Optional[str] = None, version: Optional[str] = None) -> Optional[str]:
     """►► **Die Artikelnummer ans Teil schreiben** – gleich nach der Freigabe (mit ``url`` und
     ``part``: die Verbindung wird festgehalten) oder als «Nochmal» (ohne: die festgehaltene).
     Scheitert Onshape, bleibt die Verbindung stehen und ist eine Aufgabe (``pending``); der
@@ -232,7 +256,7 @@ def number_article(db: Session, article: int, url: Optional[str] = None,
         raise NotFound(f"Einen Artikel {article} gibt es nicht.")
     if url and part:
         parse(url)
-        log.event(db, LINKED, article, {"url": url, "part": part})
+        log.event(db, LINKED, article, {"url": url, "part": part, "version": version})
     else:
         last = _last_link(db, article)
         if last is None:
@@ -244,6 +268,20 @@ def number_article(db: Session, article: int, url: Optional[str] = None,
         return str(e)
     log.event(db, NUMBERED, article, {"part": part})
     return None
+
+
+def opening(db: Session, article: int) -> Optional[str]:
+    """►► **«In Onshape öffnen»** – genau die Version, aus der der Artikel stammt (eine Version
+    ändert sich nie, der Artikel auch nicht). Ohne Version (frühe Verbindungen) der Link, wie er
+    eingefügt wurde. ``None``: der Artikel kam nicht aus Onshape. ◄◄"""
+    last = _last_link(db, article)
+    if last is None:
+        return None
+    url, version = last.payload["url"], last.payload.get("version")
+    if not version:
+        return url
+    link = parse(url)
+    return f"{BASE}/documents/{link.document}/v/{version}/e/{link.element}"
 
 
 def numbered(db: Session, article: int) -> Optional[bool]:

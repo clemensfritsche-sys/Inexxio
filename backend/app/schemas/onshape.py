@@ -38,8 +38,11 @@ class OnshapeNumberIn(BaseModel):
     url: Optional[str] = Field(None, max_length=500,
                                description="Link des Part Studios – leer = die festgehaltene Verbindung (Nochmal).")
     part: Optional[str] = Field(None, max_length=40, description="Kennung des Teils in Onshape.")
+    version: Optional[str] = Field(None, max_length=24,
+                                   description="Die Version, aus der der Artikel übernommen wurde.")
 
 
 class OnshapeNumberOut(BaseModel):
     numbered: Optional[bool] = Field(description="Steht die Artikelnummer am Teil? Leer: nicht aus Onshape.")
     problem: Optional[str] = Field(None, description="Warum Onshape die Nummer nicht nahm.")
+    open: Optional[str] = Field(None, description="«In Onshape öffnen» – genau die übernommene Version.")

@@ -53,9 +53,9 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
-           Manager): «Aus Onshape übernehmen» im Artikel-Entwurf (services/onshape) liest; einzig
+           Manager): das Feld «Onshape» im Artikel-Entwurf (services/onshape) liest; einzig
            geschrieben wird die Artikelnummer ans Teil («Part number», Arbeitsstand). OPTIONAL:
-           ohne Schlüssel gibt es den Knopf, Onshape antwortet 503
+           ohne Schlüssel gibt es das Feld, Onshape antwortet 503
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -1136,15 +1136,20 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
   `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
   in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
-  (`step.summary`: Teil, Teile, Masse, weitere Angaben). **Aus Onshape übernehmen** (Knopf im Kopf der
-  Spezifikation des Artikel-Entwurfs, `components/erp/onshape-import`, `services/onshape`): Link des
-  Part Studios → Version (neueste; eine Version ändert sich nie) und Teil → Name (wenn leer),
-  Hüllmass als Abmessungen, Material, CAD-Link auf genau diese Version; das Gewicht nur
-  angekreuzt (ohne Material in Onshape keins); die STEP-Datei (AP242) wird mit der Freigabe ein
-  Dokument «3D-Modell» am Artikel (eine Abwicklung als DXF gibt es nicht – entfernt 06.12.2026).
+  (`step.summary`: Teil, Teile, Masse, weitere Angaben). **Onshape** ist ein Feld der
+  Spezifikation im Artikel-Entwurf («+ Feld hinzufügen», kein eigener Knopf – `components/erp/onshape-field`,
+  `services/onshape`): Link des Part Studios → Version (neueste; eine Version ändert sich nie) und
+  Teil → «Übernehmen»: Name (wenn leer), Hüllmass als Abmessungen, Material; das Gewicht nur
+  angekreuzt (ohne Material in Onshape keins). **Das 3D-Modell (STEP, AP242) wird sofort ein Dokument**
+  (ohne Referenz, dieselbe Datei = dasselbe Dokument) – so ist es im Entwurf schon Unterlage eines
+  Schritts; mit der Freigabe hängt es am Artikel (verworfen: «ohne Referenz» in «zu tun»). Ein Link
+  auf eine Baugruppe oder einen anderen Reiter bekommt einen Satz (`onshape._part_studio`); echte
+  Baugruppen übernehmen ist ein eigenes, nahes Projekt. **Einen CAD-Link gibt es nicht**: die
+  Verbindung steht im Log (`onshape.linked` mit Version), am Artikel «In Onshape öffnen» auf genau
+  diese Version (`onshape.opening`).
   **Nach der Freigabe geht die Artikelnummer ans Teil in Onshape** («Part number», im Arbeitsstand –
   eine Version ändert sich nie; Ereignisse `onshape.linked` · `onshape.numbered`); scheitert es, ist es
-  eine Aufgabe für die Person, die freigab (`tasks._onshape`), mit «Nochmal» am CAD-Link. Die KI
+  eine Aufgabe für die Person, die freigab (`tasks._onshape`), mit «Nochmal» unter «In Onshape öffnen». Die KI
   kennt die Onshape-Routen nicht (`handgriff`).
 - **Der Assistent** (Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für

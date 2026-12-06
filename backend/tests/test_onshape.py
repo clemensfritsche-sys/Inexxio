@@ -28,6 +28,9 @@ def _fake(request: httpx.Request) -> httpx.Response:
             {"partId": "JHD", "name": "Platte", "partNumber": "P-1", "material": {"displayName": "Stahl"},
              "bodyType": "sheet"},
             {"partId": "JKD", "name": "Lasche"}])
+    if p.endswith("/elements"):
+        kind = ELEMENT["kind"]
+        return httpx.Response(200, json=[{"id": E, "name": "Haken", "elementType": kind}] if kind else [])
     if p.endswith("/boundingboxes"):
         return httpx.Response(200, json={"lowX": 0, "lowY": -0.01, "lowZ": 0,
                                          "highX": 0.12, "highY": 0.07, "highZ": 0.015})
@@ -38,6 +41,9 @@ def _fake(request: httpx.Request) -> httpx.Response:
                                                           "hasMass": has}}})
     return _writes(request) or _exports(request) or httpx.Response(404)
 
+
+#: Worauf der Link zeigt (``elementType``) – leer: den Reiter gibt es in der Version nicht.
+ELEMENT = {"kind": "PARTSTUDIO"}
 
 #: Was Onshape nachgestellt geschrieben bekam (``Part number``) – und ob es das darf.
 STORE = {"number": "", "writable": True, "posts": 0}
@@ -74,6 +80,7 @@ def _exports(request: httpx.Request):
 
 @pytest.fixture
 def fake(monkeypatch):
+    ELEMENT["kind"] = "PARTSTUDIO"
     monkeypatch.setattr(get_settings(), "onshape_access_key", "k")
     monkeypatch.setattr(get_settings(), "onshape_secret_key", "s")
     monkeypatch.setattr(onshape, "_client", lambda: httpx.Client(
@@ -129,3 +136,23 @@ def test_the_article_number_goes_to_onshape_or_stays_a_task(db, fake):
     onshape.number_article(db, art.object_id)  # steht schon da → nichts geschrieben
     assert STORE["posts"] == 1
     assert onshape.numbered(db, article(db).object_id) is None  # nicht aus Onshape
+
+
+@pytest.mark.parametrize("kind, said", [("ASSEMBLY", "Baugruppe"), ("DRAWING", "«Haken»"),
+                                        (None, "neue Version")])
+def test_a_link_to_something_else_says_what_it_is(fake, kind, said):
+    """Befund T3 17: eine Baugruppe ist ein Satz, keine Abweisung von Onshape (400)."""
+    ELEMENT["kind"] = kind
+    with pytest.raises(Invalid) as e:
+        onshape.look(URL)
+    assert said in str(e.value) and e.value.field == "url"
+
+
+def test_open_in_onshape_is_the_version_it_came_from(db, fake):
+    """Befund T3 8: kein CAD-Link am Artikel – «In Onshape öffnen» leitet sich aus der
+    Verbindung ab und zeigt die Version, nie den Arbeitsstand, der sich weiter ändert."""
+    art = article(db)
+    assert onshape.opening(db, art.object_id) is None
+    STORE.update(number="", writable=True, posts=0)
+    onshape.number_article(db, art.object_id, URL, "JHD", V2)
+    assert onshape.opening(db, art.object_id) == f"https://cad.onshape.com/documents/{D}/v/{V2}/e/{E}"

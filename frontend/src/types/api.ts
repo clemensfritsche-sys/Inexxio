@@ -1939,7 +1939,7 @@ export interface paths {
         };
         /**
          * Number State
-         * @description Steht die Artikelnummer schon am Teil in Onshape?
+         * @description Kam der Artikel aus Onshape – wohin «In Onshape öffnen» führt, und steht die Nummer am Teil?
          */
         get: operations["number_state_api_v1_erp_onshape_number__object_id__get"];
         put?: never;
@@ -3554,11 +3554,6 @@ export interface components {
              */
             material?: string | null;
             /**
-             * Cad Url
-             * @description Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://.
-             */
-            cad_url?: string | null;
-            /**
              * Surface
              * @description Oberfläche, z. B. «verzinkt».
              */
@@ -3772,8 +3767,6 @@ export interface components {
             content?: string | null;
             /** Material */
             material?: string | null;
-            /** Cad Url */
-            cad_url?: string | null;
             /** Surface */
             surface?: string | null;
             /** Min Order Qty */
@@ -6342,6 +6335,11 @@ export interface components {
              * @description Kennung des Teils in Onshape.
              */
             part?: string | null;
+            /**
+             * Version
+             * @description Die Version, aus der der Artikel übernommen wurde.
+             */
+            version?: string | null;
         };
         /** OnshapeNumberOut */
         OnshapeNumberOut: {
@@ -6355,6 +6353,11 @@ export interface components {
              * @description Warum Onshape die Nummer nicht nahm.
              */
             problem?: string | null;
+            /**
+             * Open
+             * @description «In Onshape öffnen» – genau die übernommene Version.
+             */
+            open?: string | null;
         };
         /** OnshapePart */
         OnshapePart: {
