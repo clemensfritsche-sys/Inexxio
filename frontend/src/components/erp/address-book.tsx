@@ -44,7 +44,7 @@ function inheritedEmail(t: T, login: string | null | undefined): string {
   return login ? t('übernimmt {mail}', { mail: login }) : t('rechnung@firma.ch');
 }
 
-export function AddressBook({ owner, account, addresses, loginEmail, readOnly, mapsKey, onSaved, cards }: {
+export function AddressBook({ owner, account, addresses, loginEmail, readOnly, mapsKey, onSaved, cards, draft }: {
   /** `null` = die eigene Person (Konto), sonst ihre Objektnummer (ERP). */
   owner: number | null;
   account: Account;
@@ -52,9 +52,12 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   loginEmail: string;
   readOnly?: boolean;
   mapsKey: string | null | undefined;
-  onSaved: (u: UserProfile) => void;
+  onSaved?: (u: UserProfile) => void;
   /** Konto (Gestaltung der Website): jede Anschrift als graue Karte – dieselben Daten, dieselben Aktionen. */
   cards?: boolean;
+  /** **Im Entwurf einer neuen Person** gibt es noch keinen Datensatz: dieselbe Maske, die
+   *  Anschriften bleiben im Browser und gehen mit «Anlegen» an den Dienst (`PersonCreate.addresses`). */
+  draft?: (update: (list: AddressEntry[]) => AddressEntry[]) => void;
 }) {
   const mine = addresses.filter((a) => a.account === account);
   const main = mine.find((a) => a.is_default_billing) ?? null;
@@ -65,12 +68,13 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
   const t = useT();
-  const row = { owner, account, loginEmail, readOnly, mapsKey, onSaved, cards };
+  const book = bookOf(owner, onSaved, draft);
+  const row = { book, account, loginEmail, readOnly, mapsKey, cards };
 
   async function remove(id: number) {
     setError('');
     try {
-      onSaved(await api.removeAddress(owner, id));
+      await book.remove(id);
     } catch (e) {
       setError(errorText(e, t('Nicht möglich.')));
     }
@@ -78,7 +82,8 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
 
   if (!main) {
     if (readOnly) return <span className="text-sm text-fg-3">{t('Keine Adresse erfasst')}</span>;
-    const first = <NewAddress {...row} label={t('Rechnungsadresse')} extra={{}} onDone={() => {}} />;
+    const first = <NewAddress {...row} label={t('Rechnungsadresse')}
+      extra={{ is_default_billing: true, is_default_delivery: true }} onDone={() => {}} />;
     return cards ? <FormCard>{first}</FormCard> : first;
   }
 
@@ -164,10 +169,44 @@ function toInput(a: Address): AddressInput {
 const complete = (a: Address) => !!(a.street.trim() && a.zip.trim() && a.city.trim());
 
 interface RowProps {
-  owner: number | null; account: Account; loginEmail: string; readOnly?: boolean;
-  mapsKey: string | null | undefined; onSaved: (u: UserProfile) => void;
+  book: Book; account: Account; loginEmail: string; readOnly?: boolean;
+  mapsKey: string | null | undefined;
   /** Gestaltung des Kontos (siehe `AddressBook.cards`). */
   cards?: boolean;
+}
+
+/** **Wohin eine Änderung geht** – an den Dienst (ein Datensatz) oder in den Entwurf (noch keiner). */
+interface Book {
+  add(input: AddressInput): Promise<void>;
+  change(id: number, input: AddressInput): Promise<void>;
+  remove(id: number): Promise<void>;
+}
+
+let draftIds = 0;
+
+function bookOf(owner: number | null, onSaved: ((u: UserProfile) => void) | undefined,
+  draft: ((update: (list: AddressEntry[]) => AddressEntry[]) => void) | undefined): Book {
+  if (draft) {
+    return {
+      // Immer auf den neuesten Stand (ein Auto-Save kommt später als der nächste Eintrag).
+      add: async (input) => draft((now) => [...now, {
+        id: --draftIds, account: input.account ?? 'private', street1: input.street1 ?? '',
+        street2: input.street2 ?? null, zip: input.zip ?? '', city: input.city ?? '',
+        region: input.region ?? null, country: input.country ?? 'CH', email: input.email ?? null,
+        is_default_billing: !!input.is_default_billing, is_default_delivery: !!input.is_default_delivery,
+      }]),
+      change: async (id, input) => draft((now) => now.map((a) => (a.id === id ? {
+        ...a, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
+      } : a))),
+      remove: async (id) => draft((now) => now.filter((a) => a.id !== id)),
+    };
+  }
+  const saved = (u: UserProfile) => onSaved?.(u);
+  return {
+    add: async (input) => saved(await api.addAddress(owner, input)),
+    change: async (id, input) => saved(await api.changeAddress(owner, id, input)),
+    remove: async (id) => saved(await api.removeAddress(owner, id)),
+  };
 }
 
 /** Konto: eine neue Anschrift entsteht in derselben grauen Karte, in der sie danach steht. */
@@ -181,8 +220,8 @@ function FormCard({ children }: { children: React.ReactNode }) {
 }
 
 /** Eine bestehende Anschrift – sie speichert sich selbst. */
-function AddressRow({ owner, entry, label, email, removable, loginEmail, readOnly, mapsKey,
-  onSaved, cards }: RowProps & {
+function AddressRow({ book, entry, label, email, removable, loginEmail, readOnly, mapsKey,
+  cards }: RowProps & {
   entry: AddressEntry; label: string;
   /** Trägt diese Anschrift die Rechnungs-E-Mail? Nur im Geschäftskonto, nur die Adresse. */
   email?: boolean;
@@ -194,14 +233,13 @@ function AddressRow({ owner, entry, label, email, removable, loginEmail, readOnl
   const [error, setError] = useState('');
   const { status, errorMsg, saveNow } = useAutosaveValue(form, async (v) => {
     if (readOnly || !complete(v.address)) return;
-    onSaved(await api.changeAddress(owner, entry.id,
-      { ...toInput(v.address), ...(email ? { email: v.email.trim() || null } : {}) }));
+    await book.change(entry.id, { ...toInput(v.address), ...(email ? { email: v.email.trim() || null } : {}) });
   });
 
   async function remove() {
     setError('');
     try {
-      onSaved(await api.removeAddress(owner, entry.id));
+      await book.remove(entry.id);
     } catch (e) {
       setError(errorText(e, t('Nicht möglich.')));
     }
@@ -238,7 +276,7 @@ function AddressRow({ owner, entry, label, email, removable, loginEmail, readOnl
 }
 
 /** Eine neue Anschrift – sie entsteht, sobald Strasse, PLZ und Ort dastehen. */
-function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, onCancel, cards }: RowProps & {
+function NewAddress({ book, account, mapsKey, label, extra, onDone, onCancel, cards }: RowProps & {
   label: string;
   /** Was die neue Anschrift ausserdem ist (z. B. die Lieferadresse). */
   extra: Partial<AddressInput>;
@@ -251,8 +289,8 @@ function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, on
   const t = useT();
   // Die Rückrufe in einem Ref: ein neues Objekt je Rendern des Aufrufers soll die Pause
   // nicht neu starten – nur eine neue Eingabe tut das.
-  const call = useRef({ owner, account, extra, onSaved, onDone });
-  call.current = { owner, account, extra, onSaved, onDone };
+  const call = useRef({ book, account, extra, onDone });
+  call.current = { book, account, extra, onDone };
   // **Einmal, und erst vollständig** – ein Treffer der Adresssuche ist es sofort, eine
   // getippte Anschrift nach einer kurzen Pause (sonst entstünde sie beim ersten Buchstaben
   // des Orts).
@@ -261,8 +299,8 @@ function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, on
     const timer = setTimeout(() => {
       sent.current = true;
       const c = call.current;
-      api.addAddress(c.owner, { ...toInput(draft), ...c.extra, account: c.account })
-        .then((u) => { c.onSaved(u); c.onDone(); })
+      c.book.add({ ...toInput(draft), ...c.extra, account: c.account })
+        .then(() => c.onDone())
         .catch((e) => {
           sent.current = false;
           setError(errorText(e, t('Nicht möglich.')));

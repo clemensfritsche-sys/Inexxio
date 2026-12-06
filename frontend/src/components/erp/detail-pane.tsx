@@ -87,7 +87,7 @@ export function DetailPane({ show, creating, sel, activeRow, orderSeed, seeds, i
               onRefresh={h.onRefreshArticles} onBack={h.onCancelCreate} />
           )}
           {creating === 'person' && (
-            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} onSaved={h.onPersonCreated} onBack={h.onCancelCreate} />
+            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.body} onSaved={h.onPersonCreated} onBack={h.onCancelCreate} />
           )}
           {creating === 'company' && (
             <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} onSaved={h.onCompanyCreated} onBack={h.onCancelCreate} />

@@ -47,8 +47,8 @@ export function userInitials(name: string, email: string): string {
 // ─── Formular (Spiegel des Profils + ERP-Extras) ───────────────────────────────
 
 /** Die Sprache, in der wir der Person schreiben – automatische Mails folgen ihr. */
-type Language = NonNullable<ErpAdminUpdate['language']>;
-const LANGUAGES: Record<Language, string> = { de: 'Deutsch', fr: 'Französisch', en: 'Englisch', it: 'Italienisch' };
+export type Language = NonNullable<ErpAdminUpdate['language']>;
+export const LANGUAGES: Record<Language, string> = { de: 'Deutsch', fr: 'Französisch', en: 'Englisch', it: 'Italienisch' };
 
 interface ERPForm {
   role: UserRole;

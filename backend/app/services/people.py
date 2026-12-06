@@ -269,7 +269,7 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     """►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
 
     Minimum: Vorname, Nachname, E-Mail, Rolle; dazu, was man schon weiss (Telefon, Sprache,
-    Geburtsdatum, die Firma als Nummer – nie nebenbei angelegt). Die Objektnummer entsteht **sofort**; ein
+    Geburtsdatum, Anschriften, die Firma als Nummer – nie nebenbei angelegt). Die Objektnummer entsteht **sofort**; ein
     Anmeldekonto nicht – es entsteht bei der ersten Anmeldung, die über die bestätigte E-Mail
     genau diesen Datensatz übernimmt (``core/auth._resolve_user``). So geht beim Anlegen nichts
     nach aussen. Die E-Mail ist klein geschrieben und einmalig. Personal-Rollen vergibt nur ein
@@ -301,6 +301,9 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     user.company_object_id = fields.get("company_object_id")
     user.date_of_birth = fields.get("date_of_birth")
     db.flush()
+    from . import address_book
+    for entry in fields.get("addresses") or []:      # dieselbe Stelle wie das Adressbuch
+        address_book.add(db, user, entry, actor.id)
     return user
 
 

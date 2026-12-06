@@ -335,7 +335,9 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
   kommt». Personen werden nicht deaktiviert; Personal kann eine Person anlegen
-  (`POST /erp/records`, mit Telefon, Sprache und Geburtsdatum, wenn bekannt; das Anmeldekonto
+  (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
+  Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
+  «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
   entsteht bei der ersten Anmeldung). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
   die Person, die auf sie zeigt (bei Vorschlägen `{"$handgriff": n}`; ein Feld, das es an einer
   Handlung nicht gibt, ist `unknown_field` und wird kein Vorschlag).

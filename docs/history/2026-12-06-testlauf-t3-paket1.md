@@ -35,3 +35,11 @@ Logik des Systems; hier nur, was in Paket 1 gebaut wurde und warum.
   Onshape-Bibliothek), 15 (Nummer stand im Log als geschrieben – `onshape.numbered`), 18 (Onshape),
   23 (kein Codeweg gefunden), 36 (die KI übernahm den Text der Person).
 - Nr. 13: gemessen 56 px – kein Befund am Code.
+
+## Paket 2 – Person anlegen (06.12.2026)
+
+| Nr. | Entscheid und Umsetzung |
+|---|---|
+| 5 · 22 | **Die Anlegemaske einer Person zeigt dieselben Abschnitte wie ihr Datensatz** (Inhaber: «einfach das, was schon vorhanden ist, beim Anlegen schon darstellen – keine Sonderregelungen»): Person (Vorname, Nachname, Telefon, Geburtsdatum, E-Mail, Sprache), Adressen, Firma mit Geschäftskonto, Rolle. Pflicht bleibt Name und E-Mail. «Anlegen» schickt alles in einem Aufruf (`PersonCreate.addresses`, über `address_book.add`); das Adressbuch hat dafür einen Entwurfsmodus (`AddressBook.draft`, eine Stelle `Book` für Dienst oder Entwurf). Ein Vorschlag der KI füllt alles vor, auch die Anschriften. |
+| 3 · 6 | **Kein «+ Neu» in Auswahlfeldern** (Inhaber: das zentrale «+» ist der eine Weg, keine Abkürzungen). Nicht gebaut. |
+
