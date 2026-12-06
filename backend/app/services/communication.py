@@ -20,7 +20,7 @@ Spalte da (``messages.topic``, aus dem Betreff, der sich nie ändert) – so ist
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Callable, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -580,19 +580,28 @@ def _names(db: Session, ids: Iterable[int]) -> dict[int, str]:
     return {k: r.label for k, r in labels(db, ids).items()}
 
 
+def _roles(db: Session, ids: list[int]) -> dict[int, dict[str, list[int]]]:
+    """Die Beteiligten je Nachricht: Rolle → Nummern."""
+    out: dict[int, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+    if ids:
+        for mid, oid, role in db.query(MessageParty.message_id, MessageParty.object_id,
+                                       MessageParty.role).filter(
+                MessageParty.message_id.in_(ids)).order_by(MessageParty.id).all():
+            out[mid][role].append(oid)
+    return out
+
+
 def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> list[MessageOut]:
     """Die Nachrichten, wie die Oberfläche sie zeigt – ``viewer`` sagt, ob er das Schloss
     ändern darf (``may_lock``). Wer was sehen darf, hat der Aufrufer schon gefiltert."""
     if not ids:
         return []
     msgs = db.query(Message).filter(Message.id.in_(ids)).order_by(Message.at, Message.id).all()
-    parties = db.query(MessageParty).filter(MessageParty.message_id.in_(ids)).all()
-    people = _people(db, [m.sender_object_id for m in msgs] + [p.object_id for p in parties])
-    names = _names(db, ({p.object_id for p in parties}
-                        | {m.sender_object_id for m in msgs}) - set(people))
-    by_msg: dict[int, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
-    for p in parties:
-        by_msg[p.message_id][p.role].append(p.object_id)
+    by_msg = _roles(db, ids)
+    involved = {m.sender_object_id for m in msgs} | {
+        i for r in by_msg.values() for v in r.values() for i in v}
+    people = _people(db, involved)
+    names = _names(db, involved - set(people))
     done = answered(db, [m.id for m in msgs])
     lost = failed(db, [m.id for m in msgs])
     back = undelivered(db, [m.id for m in msgs])
@@ -669,7 +678,8 @@ def _out(m: Message, roles: dict[str, list[int]], answered: bool,
 #: «offen». Was wir selbst hinausschicken, ist nie offen; ein stiller Kanal (Gespräch,
 #: Notiz) auch nicht. Was hier steht, entscheidet danach ``_state`` – die eine Regel.
 _UNANSWERED = text(f"""{_STAFF}
-SELECT m.id, m.at, m.channel, m.sender_object_id, m.inbound, m.viewers FROM messages m
+SELECT m.id, m.at, m.channel, m.sender_object_id, m.inbound, m.viewers, m.topic
+  FROM messages m
  WHERE m.is_active AND m.at <= :now AND m.channel <> ALL(:quiet)
    AND (m.inbound
         OR m.id IN (SELECT t.message_id FROM message_parties t
@@ -677,38 +687,48 @@ SELECT m.id, m.at, m.channel, m.sender_object_id, m.inbound, m.viewers FROM mess
    AND NOT {_ANSWERED}""")
 
 
-def open_counts(db: Session) -> list[OpenCount]:
-    """**Das Zeichen im Feed**: je Person die offenen Nachrichten in ihrem Verlauf.
+@dataclass(frozen=True)
+class _Open:
+    """Eine offene Nachricht mit ihren Beteiligten (``_open_messages``)."""
+    row: Any
+    roles: dict[str, list[int]]
+    overdue: bool
+    staff: frozenset[int]
 
-    Dieselbe Regel wie im Verlauf (``_state``, ``_ANSWERED``) – gezählt wird bei **jedem**
-    Beteiligten. **Gezählt, nicht gebaut**: die Datenbank liefert nur, was an uns geht und
-    unbeantwortet ist (``_UNANSWERED``) – ein paar Zeilen statt des ganzen Bestands; erst
-    für sie werden Beteiligte geladen und ``_state`` gefragt."""
+
+def _open_messages(db: Session) -> list[_Open]:
+    """►► **Die offenen Nachrichten** – die eine Rechnung für Zeichen und Aufgaben. ◄◄ Dieselbe
+    Regel wie im Verlauf (``_state``, ``_ANSWERED``). **Gezählt, nicht gebaut**: die Datenbank
+    liefert nur, was an uns geht und unbeantwortet ist (``_UNANSWERED``) – ein paar Zeilen statt
+    des ganzen Bestands; erst für sie werden Beteiligte geladen und ``_state`` gefragt."""
     params = {**_rule_params(), "quiet": [k for k in dc.CHANNELS if dc.quiet(k)]}
     msgs = db.execute(_UNANSWERED, params).all()
     if not msgs:
         return []
-    roles: dict[int, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
-    for mid, oid, role in db.query(MessageParty.message_id, MessageParty.object_id,
-                                   MessageParty.role).filter(
-            MessageParty.message_id.in_([m.id for m in msgs])).all():
-        roles[mid][role].append(oid)
+    roles = _roles(db, [m.id for m in msgs])
     everyone = {m.sender_object_id for m in msgs} | {
-        i for r in roles.values() for ids in r.values() for i in ids}
-    staff = {oid for (oid,) in db.query(UserProfile.object_id).filter(
-        UserProfile.object_id.in_(everyone), UserProfile.role.in_(STAFF_ROLES)).all()}
+        i for r in roles.values() for v in r.values() for i in v}
+    staff = frozenset(oid for (oid,) in db.query(UserProfile.object_id).filter(
+        UserProfile.object_id.in_(everyone), UserProfile.role.in_(STAFF_ROLES)).all())
     now = params["now"]
-    counts: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    out: list[_Open] = []
     for m in msgs:
         is_open, overdue = _state(m, roles[m.id], False, staff.__contains__, now)
-        if not is_open:
-            continue
-        r = roles[m.id]
-        involved = {m.sender_object_id, *(i for k in dc.ROLES
-                                          for i in r.get(k, []))}
+        if is_open:
+            out.append(_Open(row=m, roles=roles[m.id], overdue=overdue, staff=staff))
+    return out
+
+
+def open_counts(db: Session) -> list[OpenCount]:
+    """**Das Zeichen im Feed**: je Person die offenen Nachrichten in ihrem Verlauf – gezählt
+    bei **jedem** Beteiligten (``_open_messages``)."""
+    counts: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    for o in _open_messages(db):
+        involved = {o.row.sender_object_id, *(i for k in dc.ROLES
+                                              for i in o.roles.get(k, []))}
         for oid in involved:
             counts[oid][0] += 1
-            counts[oid][1] += int(overdue)
+            counts[oid][1] += int(o.overdue)
     return [OpenCount(object_id=k, open=v[0], overdue=v[1]) for k, v in counts.items()]
 
 
@@ -728,31 +748,13 @@ def open_threads(db: Session) -> list[OpenThread]:
     """►► **Die offenen Anliegen** – dieselbe Regel wie im Verlauf und am Zeichen (``_state``).
     Von aussen: am Absender (eine fremde Person). Intern an Personal: an jeder Angesprochenen,
     nur für sie. Je Ort und Anliegen eines, mit der ältesten offenen Nachricht. ◄◄"""
-    params = {**_rule_params(), "quiet": [k for k in dc.CHANNELS if dc.quiet(k)]}
-    msgs = db.execute(_UNANSWERED, params).all()
-    if not msgs:
-        return []
-    ids = [m.id for m in msgs]
-    roles: dict[int, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
-    for mid, oid, role in db.query(MessageParty.message_id, MessageParty.object_id,
-                                   MessageParty.role).filter(
-            MessageParty.message_id.in_(ids)).all():
-        roles[mid][role].append(oid)
-    topics = dict(db.query(Message.id, Message.topic).filter(Message.id.in_(ids)).all())
-    everyone = {m.sender_object_id for m in msgs} | {
-        i for r in roles.values() for v in r.values() for i in v}
-    staff = {oid for (oid,) in db.query(UserProfile.object_id).filter(
-        UserProfile.object_id.in_(everyone), UserProfile.role.in_(STAFF_ROLES)).all()}
-    now = params["now"]
     found: dict[tuple[int, str, Optional[tuple[int, ...]]], OpenThread] = {}
-    for m in msgs:
-        is_open, _ = _state(m, roles[m.id], False, staff.__contains__, now)
-        if not is_open:
-            continue
-        topic = topics.get(m.id) or ""
+    for o in _open_messages(db):
+        m = o.row
+        topic = m.topic or ""
         locked = tuple(m.viewers) if m.viewers is not None else None
         places = ([(m.sender_object_id, None)] if m.inbound else
-                  [(i, i) for i in roles[m.id].get("to", []) if i in staff])
+                  [(i, i) for i in o.roles.get("to", []) if i in o.staff])
         for place, only in places:
             at = _aware(m.at)
             old = found.get((place, topic, locked))
