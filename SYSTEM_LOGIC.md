@@ -138,7 +138,7 @@ Zustand falsch.
 | T7c | `verbaut` | `im_prozess` | **start** | Auftragsfreigabe, verbautes Stück wird gegriffen → **Demontage**, ebenfalls eine Abweichung. |
 | T7d | `im_prozess` | `verkauft` | **end** | Das Stück passiert das Ende-Objekt, kehrt nirgends zurück und **gehört einer anderen Partei** (jüngstes nicht storniertes Zahlungsmodul: «geht an die Partei», `voucher.sold_units`). Der Ort bleibt. |
 | T7e | `verkauft` | `im_prozess` | **start** | Auftragsfreigabe, verkauftes Stück wird gegriffen – **Service** beim Kunden oder **Retoure**. Ein **regulärer Start** (`statuses.REGULAR_STARTS`), keine Abweichung; ob es danach uns gehört, sagt allein die Zahlung (T7d). |
-| T8 | `im_prozess` | `freigegeben` | **end** | Das Stück passiert das Ende-Objekt, kehrt **nirgends** zurück und gehört uns. Der Wert ist der `end_status` des Auftrags (heute immer `freigegeben`, an einer Stelle hinterlegt). |
+| T8 | `im_prozess` | `freigegeben` | **end** | Das Stück passiert das Ende-Objekt, kehrt **nirgends** zurück und gehört uns. Der Wert folgt dem Eigentum (`voucher.sold_units`, `process._finish`): geht an die Partei → `verkauft`, sonst `freigegeben`. |
 | T9 | `im_prozess` | `im_prozess` | **end** | Das Stück passiert das Ende-Objekt und **kehrt in seinen Quell-Auftrag zurück**. Es bleibt im Prozess — es ist ja in einem. |
 
 **Ereignisse ohne Statuswechsel** (sie stehen im Log, ändern aber nichts am Zustand):
@@ -408,7 +408,7 @@ Landkarte dünn ist und an denen darum getestet wird.
 | **R4 — Stichprobe und Rückkehr** | Kann ein Stück durch eine Abweichung der Prüfung entgehen? | **geprüft** (S26) — nein, das Modul ist gesperrt, solange etwas zurückkommt |
 | **R5 — Artikel inaktiv** | Lässt sich mit einem inaktiven Artikel noch etwas erzeugen? | **behoben** (S98 · S98b) — «Neu» gesperrt, «Lager» bleibt |
 | **R6 — leere Menge** | Stimmt die Mengenbilanz nach vollständiger Aussonderung? | **geprüft** (S81) — ja, die Zeilen bleiben, nur der Zustand wechselt |
-| **R7 — `units_may_leave`** | Ein künftiger Modultyp mit Aussenwirkung darf `units_may_leave = False` setzen. Dann lässt sich ein Stück vor diesem Modul **nicht** herausnehmen — und weil der Abbruch genau darüber läuft (§4.4), wäre der Ausgang zu. | **latent, ungeprüft.** Heute gibt es keinen solchen Modultyp. Wer den ersten baut, muss den Ausgang mitbeantworten. |
+| **R7 — Herausnehmen gesperrt** | Ein Modultyp, der das Herausnehmen sperrt, schlösse den Ausgang (§4.4). | **entfallen** (Dezember 2026): den Schalter `units_may_leave` gibt es nicht mehr; herausnehmen geht immer, die Oberfläche warnt nur, wenn im Modul schon begonnen wurde. |
 | **R8 — Korrektur nach dem Vorrücken** | Eine Erfassung ist falsch und fällt erst auf, wenn das Stück das Modul verlassen hat. Gibt es einen Weg? | **nein** (`docs/history/2026-07-concept-review.md` §1.6). Solange das Stück davorsteht, ersetzt das nächste Urteil das letzte (U4); danach findet `_units_at` es dort nicht mehr, und eine Ereignisart für eine Korrektur gibt es nicht. Der Docstring von `ProcessEvent` verspricht sie bereits. **Ohne sie wandert die Korrektur auf Papier — und ab da ist das System nicht mehr die Quelle.** |
 | **R9 — gleichzeitiges Bestätigen** | Zwei Personen bestätigen dieselbe Instanz am selben Modul im selben Moment. | **ungeprüft, Vermutung.** `confirm_step` nimmt keine Sperre; beide lesen dieselbe Warteliste. Erwartet wird kein kaputter Zustand, aber ein **doppelter Nachweis** (zwei Erfassungszeilen, zwei Schritt-Ereignisse). S63 prüft Nebenläufigkeit nur bei der **Freigabe**. |
 | **R10 — wer darf** | Jeder Endpunkt hängt an `require_employee`; es gibt keine Rolle je Modultyp. Wer sich anmelden kann, kann 600 Stück verschrotten. | **bewusst offen.** Die **Attribution** ist lückenlos (`actor_id` an jedem Ereignis) — damit ist die Absicht «wer es zu verantworten hat» erfüllt. Was fehlt, ist **Prävention** bei den unumkehrbaren Vorgängen. Der Ort für die Regel existiert (`Module`, neben `terminal`/`requires_verification`). |
@@ -424,7 +424,7 @@ Landkarte dünn ist und an denen darum getestet wird.
 |---|---|
 | **Teilung** (eine 6-m-Stange → 3 Stücke) | Gegenrichtung der Montage. Zusätzlich hat die Länge im Modell keinen Platz (keine Mengen-Spalte) — sie lässt sich nur als Erfassungswert führen, und neue Stücke entstehen nur in einem Erzeugungsauftrag. |
 | **Zweck eines Auftrags** | Ein Auftrag trägt Objektnummer, den daraus gebildeten Namen und den Endzustand. Warum es ihn gibt, steht nirgends — bei zwei Aufträgen mit demselben Ablauf ist es nicht einmal erschliessbar. |
-| **Termin / Soll-Dauer** | Der Auftragsstatus hat keine Zeitachse. Ein Auftrag, an dem seit sechs Wochen niemand war, ist von einem laufenden nicht unterscheidbar. |
+| **Termin / Soll-Dauer** | **Termin gebaut** (Dezember 2026: das eine Datum am Auftrag, «bis» oder «ab», `domain/order_date.py`). Eine Soll-Dauer je Modul fehlt weiter. |
 
 **Der gemeinsame Prüfstein für Zweck und Termin:** die Regel «nichts speichern, was sich
 ableiten lässt» (G3) ist richtig und bleibt. Sie hat aber auch Angaben mit entfernt, die
@@ -440,17 +440,13 @@ Diese Punkte gehören zur Grundlogik, sind aber **nicht** entschieden. Sie werde
 einzeln nachgetragen — nicht beim Bauen erraten. Ein Test darf hier nichts behaupten.
 
 1. **Darf ein Abweichungsauftrag ausgelöst werden, während in einem Modul bereits mit der
-   Eingabe begonnen wurde?** Gebaut ist die restriktivere Variante, **als Eigenschaft des
-   Modultyps**, nicht als globale Regel. Serverseitig ist das nicht erzwingbar: eine nicht
-   bestätigte Eingabe existiert nirgends.
-   Derselbe Schalter (`Module.units_may_leave`) entscheidet auch, ob sich ein Auftrag
-   noch abbrechen lässt (§4.4) — siehe Risiko R7.
+   Eingabe begonnen wurde?** Gebaut: **ja, mit Warnung** – die Oberfläche warnt, sperrt
+   nicht. Serverseitig ist es nicht erzwingbar: eine nicht bestätigte Eingabe existiert nirgends.
 2. **Stichprobenregel fehlt in einer Alt-Definition** → es gilt «alle»
    (`modules.sample_of`). Das ist ein dokumentierter Rückfall für **Historie**, kein
    Standardwert für neue Eingaben. Eine neue Definition trägt die Regel immer.
-3. **Was ein Modul mit Aussenwirkung beim Herausnehmen eines Stücks tun muss.** Heute
-   setzt keiner der fünf Modultypen `units_may_leave = False`; der Schalter steht an einer
-   Stelle.
+3. **Was ein Modul mit Aussenwirkung beim Herausnehmen eines Stücks tun muss.** Offen,
+   bis es einen solchen Modultyp gibt (den Schalter dafür gibt es nicht mehr).
 4. **Teilung** (eine 6-m-Stange in drei Stücke): die Gegenrichtung der Montage (Modul
    «Verbrauch», gebaut); sie braucht eine Antwort darauf, wie neue Stücke **ohne**
    Erzeugungsauftrag entstehen.
@@ -459,7 +455,7 @@ einzeln nachgetragen — nicht beim Bauen erraten. Ein Test darf hier nichts beh
    Ohne ihn wirft das abgeleitete Label «Abweichung» verschiedene Vorgänge zusammen
    (`docs/history/2026-07-concept-review.md` §2), und eine Sonderfreigabe hat keinen
    dokumentierten Anlass.
-6. **Termin und Soll-Dauer** (§4.6). Ohne Soll ist «hängt seit sechs Wochen» nicht von
+6. **Soll-Dauer** (§4.6; der Termin ist gebaut, `domain/order_date.py`). Ohne Soll ist «hängt seit sechs Wochen» nicht von
    «dauert eben so lange» zu unterscheiden — und zwar unabhängig davon, wie gut eine
    Auswertung gebaut wäre.
 7. **Werkzeug- und Prüfmittel-Nachweis — es gibt ihn nicht.** Einen Erfassungstyp
@@ -531,7 +527,7 @@ A4-Dokument je Stufe, per Mail mit Link (`remind`, PROCESS_CORE §9.15) – aber
 Nichts mahnt von selbst, und eine eigene Mahnliste gibt es nicht.
 
 *Nicht mehr auf dieser Liste:* das **Rechnungs-PDF**. Jedes Papier (Offerte bis Mahnung)
-ist ein A4-Dokument aus einer Vorlage (`services/document.py`), im Browser als PDF
+ist ein A4-Dokument aus einer Vorlage (`services/a4.py`), im Browser als PDF
 druckbar, mit den AGB als letzte Seiten.
 
 **Bankabgleich** (camt.053). Zahlungen werden erfasst (bar, Überweisung) oder vom

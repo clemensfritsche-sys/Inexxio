@@ -97,7 +97,6 @@
   "Rechnung per E-Mail an {mail}": "Invoice by email to {mail}",
   "Lieferung": "Delivery",
   "Standard": "Default",
-  "Anschrift": "Address",
   "Fertig": "Done",
   "Entfernen": "Remove",
   "Neue Lieferadresse": "New delivery address",
@@ -147,5 +146,9 @@
   "TT.MM.JJJJ": "DD.MM.YYYY",
   "Speichert…": "Saving…",
   "Gespeichert": "Saved",
-  "Fehler": "Error"
+  "Fehler": "Error",
+  "Enthält Zeichen, die in einer Telefonnummer nicht vorkommen.": "Contains characters that do not occur in a phone number.",
+  "Wirkt zu kurz für eine Telefonnummer.": "Seems too short for a phone number.",
+  "Wirkt zu lang – international sind max. 15 Ziffern üblich.": "Seems too long – international numbers usually have at most 15 digits.",
+  "Sieht nicht wie eine E-Mail-Adresse aus.": "Does not look like an e-mail address."
 }

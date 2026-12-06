@@ -97,7 +97,6 @@
   "Rechnung per E-Mail an {mail}": "Facture par e-mail à {mail}",
   "Lieferung": "Livraison",
   "Standard": "Par défaut",
-  "Anschrift": "Adresse",
   "Fertig": "Terminé",
   "Entfernen": "Supprimer",
   "Neue Lieferadresse": "Nouvelle adresse de livraison",
@@ -147,5 +146,9 @@
   "TT.MM.JJJJ": "JJ.MM.AAAA",
   "Speichert…": "Enregistrement…",
   "Gespeichert": "Enregistré",
-  "Fehler": "Erreur"
+  "Fehler": "Erreur",
+  "Enthält Zeichen, die in einer Telefonnummer nicht vorkommen.": "Contient des caractères qui n'apparaissent pas dans un numéro de téléphone.",
+  "Wirkt zu kurz für eine Telefonnummer.": "Semble trop court pour un numéro de téléphone.",
+  "Wirkt zu lang – international sind max. 15 Ziffern üblich.": "Semble trop long – 15 chiffres au maximum sont usuels à l'international.",
+  "Sieht nicht wie eine E-Mail-Adresse aus.": "Ne ressemble pas à une adresse e-mail."
 }

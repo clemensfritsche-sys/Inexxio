@@ -2,18 +2,18 @@
 
 import type { ReactNode } from 'react';
 import {
-  Bell, Check, CircleSlash, CreditCard, FileText, PenLine, Send as SendIcon, UserPlus, Wallet, X,
+  Bell, Check, CircleSlash, CreditCard, FileText, UserPlus, Wallet, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { day } from '@/lib/when';
 import { VOUCHER_STAGE } from '@/lib/vocab';
-import { inputCls, Label, Segmented } from '@/components/erp/controls';
-import { Input } from '@/components/form/field';
+import { Label, Segmented } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
 import { StatusDot } from '@/components/erp/fields';
 import { ACT_H, ActionButton, Steady } from '@/components/erp/module-ui';
 import { formBody, formProblem, formWord, startForm } from './forms';
 import type { Form } from './forms';
-import { may, unsigned } from './shared';
+import { gapsWord, may, paperIcon, unsigned } from './shared';
 import type { Filled, Send } from './shared';
 
 type Way = NonNullable<Filled['ways']>[number];
@@ -133,7 +133,7 @@ function primaryOf(p: FooterProps): Primary | null {
   if (d.locked) return lockedOf(d);
   switch (d.state?.primary) {
     case 'ask':
-      return { label: p.fresh > 1 ? `${d.ask_verb} (${p.fresh})` : d.ask_verb, icon: askIcon(d),
+      return { label: p.fresh > 1 ? `${d.ask_verb} (${p.fresh})` : d.ask_verb, icon: paperIcon(d, 'ask'),
                problem: d.ask_problem ?? (may(d, 'ask') ? null : gapsWord(d)),
                run: () => void p.onAction({ action: 'ask' }) };
     case 'party':
@@ -141,7 +141,7 @@ function primaryOf(p: FooterProps): Primary | null {
         ? { label: `${d.party_word} wählen`, icon: UserPlus, run: p.onPicking } : null;
     case 'bill':
       return { label: d.charge_word, icon: FileText,
-               problem: may(d, 'bill') ? null : gapsWord(d),
+               problem: d.bill_problem ?? (may(d, 'bill') ? null : gapsWord(d)),
                run: () => (d.we_quote
                  ? void p.onAction({ action: 'bill' })
                  : p.setForm(startForm('bill', d))) };
@@ -180,28 +180,13 @@ function wayOf(p: FooterProps): Primary | null {
   return null;
 }
 
-/** Fehlende Angaben sagen, wo sie fehlen – die Zeilen stehen oben im Kopf. */
-function gapsWord(d: Filled): string {
-  const g = (d.gaps ?? [])[0];
-  return g ? `Dafür fehlt ${g.field_label} bei «${g.record_label}».` : 'Geht in dieser Lage nicht.';
-}
-
-/**
- * **Das Symbol sagt, ob etwas hinausgeht**: geht mit dem ersten Schritt ein Papier an die Partei
- * (`paper_verbs` vom Server – unsere Offerte), fliegt der Papierflieger; sonst wird nur erfasst
- * (eine Anfrage an einen Lieferanten schreibt nichts hinaus) – der Stift.
- */
-function askIcon(d: Filled): LucideIcon {
-  return (d.paper_verbs ?? []).includes('ask') ? SendIcon : PenLine;
-}
-
 /**
  * **Passen die Stücke nicht mehr, bleibt nur «Stornieren»** – die gewohnte Handlung der
  * Stufe steht gesperrt da, mit dem Satz, warum.
  */
 function lockedOf(d: Filled): Primary | null {
   const why = d.locked ?? '';
-  if (d.stage === VOUCHER_STAGE.offer) return { label: d.ask_verb, icon: askIcon(d), problem: why, run: () => {} };
+  if (d.stage === VOUCHER_STAGE.offer) return { label: d.ask_verb, icon: paperIcon(d, 'ask'), problem: why, run: () => {} };
   if (d.stage === VOUCHER_STAGE.agreed) return { label: d.charge_word, icon: FileText, problem: why, run: () => {} };
   if (d.stage === VOUCHER_STAGE.billed) return { label: d.payment_word, icon: Wallet, problem: why, run: () => {} };
   return null;
@@ -238,12 +223,17 @@ function MainButton({ label, icon: Icon, busy, problem, quiet, onClick }: {
       <Icon size={16} /> {label}
     </button>
   );
-  // Der Grund hängt an einer Hülle – ein gesperrter Knopf bekommt keine Zeigerereignisse.
-  // Mehrere Gründe stehen untereinander (`data-tip-list`), einer bleibt ein Satz.
-  return problem
-    ? <span data-tip={problem} {...(problem.includes('\n') ? { 'data-tip-list': '' } : {})}
-        className="inline-flex">{button}</span>
-    : button;
+  // **Der Grund steht sichtbar unter dem Knopf** (T3 Nr. 31: im Hover allein sah ihn niemand –
+  // ein grauer Knopf ohne Satz ist eine Sackgasse). Mehrere Gründe stehen untereinander.
+  if (!problem) return button;
+  return (
+    <span className="inline-flex flex-col items-end" style={{ gap: 6, maxWidth: 420 }}>
+      {button}
+      <span className="text-[12px]" style={{ color: 'var(--fg-3)', textAlign: 'right', whiteSpace: 'pre-line' }}>
+        {problem}
+      </span>
+    </span>
+  );
 }
 
 /**
@@ -271,12 +261,9 @@ function InlineForm(p: FooterProps & { form: Form }) {
     );
   } else {
     body = (
-      <div>
-        <Label>Grund (freiwillig)</Label>
-        <Input name="note" className={inputCls} value={form.f.note ?? ''} autoFocus aria-label="Grund"
-          placeholder="z. B. Kulanz, zurückgezogen"
-          onChange={(note) => set({ note })} />
-      </div>
+      <Field name="note" label="Grund (freiwillig)" value={form.f.note ?? ''} autoFocus
+        placeholder="z. B. Kulanz, zurückgezogen"
+        onChange={(note) => set({ note })} />
     );
   }
   return (

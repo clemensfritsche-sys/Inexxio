@@ -12,7 +12,6 @@
 import { useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { InfoHint } from '@/components/erp/hints';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { dayTitle, monthTitle } from '@/lib/when';
 import type { TimeDay, TimeVocab } from '@/types';
 import { IconButton, WEEKDAYS, hm, timeIcon, weekday } from './time-ui';
@@ -89,7 +88,7 @@ export function TimeCalendar({ month, days, vocab, selected, range, onPick, onMo
         <InfoHint text={vocab.texts.calendar} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
-        {WEEKDAYS.map((w) => <span key={w} style={{ ...MICRO_LABEL, textAlign: 'center', padding: '2px 0' }}>{w}</span>)}
+        {WEEKDAYS.map((w) => <span key={w} className="ix-micro" style={{ textAlign: 'center', padding: '2px 0' }}>{w}</span>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, touchAction: 'pan-y' }}
         onPointerDown={(e) => { if (e.pointerType !== 'mouse') swipe.current = e.clientX; }}

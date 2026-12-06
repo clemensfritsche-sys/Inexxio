@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs",
+    "predev": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs && node scripts/vendor-occt.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs",
+    "prebuild": "node scripts/site-shell.mjs && node scripts/vendor-opencv.mjs && node scripts/vendor-occt.mjs",
     "build": "next build",
     "prelint": "node scripts/site-shell.mjs",
     "lint": "eslint .",
@@ -25,15 +25,18 @@
     "firebase": "^12.19.0",
     "lucide-react": "^0.460.0",
     "next": "^16.4.6",
+    "occt-import-js": "0.0.23",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/google.maps": "^3.65.1",
     "@types/node": "^22.10.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.170.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",

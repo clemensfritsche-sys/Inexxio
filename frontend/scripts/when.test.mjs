@@ -31,7 +31,7 @@ const source = readFileSync(resolve(here, '../src/lib/when.ts'), 'utf8');
 const js = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { when, whenDay, day, whenTitle, formatWhen, happened, NOTHING } =
+const { when, whenDay, day, whenTitle, formatWhen, happened, NOTHING, parseDay, typeDay } =
   await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 /** Der feste Bezugspunkt aller Prüfungen – ein Zeitpunkt, keine Uhr. */
@@ -139,4 +139,37 @@ test('whenDay() nennt den Kalendertag, nicht die Stunden (F-49)', () => {
   assert.equal(whenDay(at(2026, 8, 15, 23, 50, 0), NOW), 'Gestern');
   assert.equal(whenDay(at(2026, 8, 13, 9, 0, 0), NOW), 'vor 3 Tagen');
   assert.equal(whenDay(null, NOW), NOTHING);
+});
+
+test('parseDay liest ein Datum, wie man es tippt – immer Tag.Monat (B40)', () => {
+  // Bug-Form: nur genau «TT.MM.JJJJ» ging; «3.12» oder «031226» wiesen das Feld ab.
+  assert.equal(parseDay('3.12.2026', NOW), '2026-12-03');
+  assert.equal(parseDay('03.12.26', NOW), '2026-12-03');
+  assert.equal(parseDay('3.12', NOW), '2026-12-03');
+  assert.equal(parseDay('3.12.', NOW), '2026-12-03');
+  assert.equal(parseDay('031226', NOW), '2026-12-03');
+  assert.equal(parseDay('03122026', NOW), '2026-12-03');
+  assert.equal(parseDay('0312', NOW), '2026-12-03');
+  assert.equal(parseDay('31.02.2026', NOW), null, 'Einen Tag, den es nicht gibt, gibt es nicht.');
+  assert.equal(parseDay('12/03/2026', NOW), null);
+});
+
+test('typeDay setzt die Punkte beim Tippen, wie die Uhrzeit ihren Doppelpunkt', () => {
+  const typed = (keys) => [...keys].reduce((v, k) => typeDay(v, v + k), '');
+  assert.equal(typed('031226'), '03.12.26');
+  assert.equal(typed('03122026'), '03.12.2026');
+  assert.equal(typed('3.12'), '3.12.');
+  assert.equal(typeDay('03.12.', '03.12'), '03.12', 'Beim Löschen kommt der Punkt nicht zurück.');
+});
+
+test('jede Schreibweise eines Geburtstags wird TT.MM.JJJJ – getippt wie eingefügt', () => {
+  // Bug-Form (Rückmeldung 22.11.2026, damals «kt-section.maskDate»): «17/12/1997» wurde zu «17.121997».
+  const typed = (keys) => [...keys].reduce((v, k) => typeDay(v, v + k), '');
+  for (const raw of ['17/12/1997', '17.12.1997', '17121997', '17-12-1997', '17 12 1997']) {
+    assert.equal(typed(raw), '17.12.1997', raw);
+    assert.equal(typeDay('', raw), '17.12.1997', `eingefügt: ${raw}`);
+  }
+  assert.equal(typed('1.5.1980'), '1.5.1980');
+  assert.equal(typed('17.12.19971'), '17.12.1997', 'das Jahr hat vier Ziffern');
+  assert.equal(parseDay(typed('1/5/1980'), NOW), '1980-05-01');
 });

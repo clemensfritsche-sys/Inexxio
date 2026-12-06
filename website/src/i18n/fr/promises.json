@@ -8,7 +8,6 @@
   "Nachbessern auf unsere Kosten": "Corrections à nos frais",
   "Bedingungen: AGB, Ziffer 11": "Conditions: CGV, chiffre 11",
   "Tage": "jours",
-  "Ihre Maschine ist einsatzbereit. Ausfälle übernehmen wir.": "Votre machine est prête à l'emploi. Les pannes sont à notre charge.",
   "Sie zahlen eine fixe Monatsrate für die Einsatzbereitschaft – nicht für Ausfallzeiten und Reparaturen. Prüfung, Wartung und Ersatzteile sind inklusive, und steht die Maschine still, ist jeder Tag gratis.": "Vous payez une mensualité fixe pour la disponibilité – pas pour les temps d'arrêt et les réparations. Contrôle, entretien et pièces de rechange sont inclus, et si la machine est à l'arrêt, chaque jour est gratuit.",
   "Fixe Monatsrate für Einsatzbereitschaft": "Mensualité fixe pour la disponibilité",
   "Reparaturen und Ersatzteile übernehmen wir": "Réparations et pièces de rechange à notre charge",
@@ -29,5 +28,6 @@
   "Wie erfahre ich den Preis?": "Comment connaître le prix?",
   "Vor jeder Arbeit erhalten Sie eine verbindliche Offerte – ob Inspektion, Reparatur, neue Anlage oder Speziallösung. Auf der Rechnung steht keine Überraschung.": "Avant chaque travail, vous recevez une offre ferme – qu'il s'agisse d'une inspection, d'une réparation, d'une nouvelle installation ou d'une solution spéciale. Pas de surprise sur la facture.",
   "Fremd-Offerte erhalten – prüfen Sie sie?": "Vous avez reçu l'offre d'un autre fournisseur – la vérifiez-vous?",
-  "Ja, gratis. Schicken Sie uns die Offerte. Wir sagen Ihnen offen, was wir davon halten.": "Oui, gratuitement. Envoyez-nous l'offre. Nous vous disons franchement ce que nous en pensons."
+  "Ja, gratis. Schicken Sie uns die Offerte. Wir sagen Ihnen offen, was wir davon halten.": "Oui, gratuitement. Envoyez-nous l'offre. Nous vous disons franchement ce que nous en pensons.",
+  "Fixe Monatsrate, alles inklusive. Jeder Tag Stillstand ist gratis.": "Mensualité fixe, tout compris. Chaque jour d'arrêt est gratuit."
 }

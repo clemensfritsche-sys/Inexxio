@@ -8,7 +8,7 @@ steht nicht hier, sondern in `docs/history/` (zuletzt `2026-10-backlog-erledigt.
 
 ## Zwei-Deploy-Regel: vorgemerkte Drops
 
-`voucher_quotes.link` (entmappt 12.11.2026: «Wie bestellen?» am Modul und die Bestellnummer an der Offerte genügen) und `articles.supplier_article_number` (entmappt 12.11.2026: «Wie bestellen?» je Partner am Zahlungsmodul ersetzt sie; Drop im nächsten Deploy). Zuletzt gefallen (Aufräumen A1, Migration 182): `captures.note`, `process_steps.source_article_id`, `webauthn_credentials.transports` · `device_type`, `attachments.width` · `height`; davor die Tabelle `voucher_documents` (Migration 178, die Papiere
+`task_focus.handed_key` (Mapping weg mit dem Wegfall von «Abgeben», Inhaber 06.12.2026 – fällt mit der nächsten Migration). Zuletzt gefallen (Migration 199): `articles.cad_url` (die Verbindung zu Onshape steht im Log, T3 Befund 8), `articles.supplier_article_number` und `voucher_quotes.link`; davor `documents.replaced_by_id` (Migration 198); davor (Aufräumen A1, Migration 182): `captures.note`, `process_steps.source_article_id`, `webauthn_credentials.transports` · `device_type`, `attachments.width` · `height`; davor die Tabelle `voucher_documents` (Migration 178, die Papiere
 sind gewöhnliche Dokumente mit `document_links`); davor (Aufräumen 1, Migration 176): `is_active` an 23 Tabellen, an
 denen nie gelöscht wird; `created_by` an `attachments`, `document_refs`, `document_links`,
 `holidays`; `captures.captured_by`; `articles.process_version`, `process_steps.source_version`;
@@ -19,8 +19,8 @@ durch das Log ersetzt); davor `orders.end_status`, `user_profiles.department`, `
 Wer eine Spalte entmappt, trägt sie in `PENDING_DROP`
 (`backend/tests/test_schema_is_built_by_the_migrations.py`) **und** hier ein; der Eintrag geht mit
 dem Drop.
-Bewusst gemappt geblieben (Entscheid E7): `articles.safety_stock`, `min_order_qty`,
-`user_profiles.language`, `notification_email`,
+Bewusst gemappt geblieben (Entscheid E7): `articles.safety_stock`, `min_order_qty` (reine Info am
+Artikel, nichts rechnet damit – Inhaber 06.12.2026), `notification_email`,
 `notification_inapp`. Die beiden `notification_*` nimmt seit November 2026 keine Route mehr an
 (`docs/history/2026-11-11-erp-master-pruefung.md`) – Kandidaten für die Zwei-Deploy-Regel.
 

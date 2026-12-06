@@ -1,7 +1,7 @@
 """►►► **Eine Mail von Gmail lesen – ohne Netz, ohne Datenbank.** ◄◄◄
 
-Was ``mailbox`` aus einer Gmail-Nachricht macht: der Text (``_text``, HTML zu Text, Zitate weg –
-``_strip_quote``), die Anhänge (``_attachments``), ob es Massenpost ist (``_bulk``), was nie
+Was ``mailbox`` aus einer Gmail-Nachricht macht: Text und Zitat (``text_and_quote``, HTML zu
+Text, das Zitat abgetrennt – ``split_quote``), die Anhänge (``_attachments``), ob es Massenpost ist (``_bulk``), was nie
 gelesen wird (``NEVER``). Reine Funktionen – darum auch einzeln prüfbar.
 """
 
@@ -178,18 +178,6 @@ def bounce(payload: dict[str, Any], head: dict[str, str]) -> Optional[Bounce]:
     return Bounce(original=original, recipients=recipients.strip()[:300], reason=reason)
 
 
-def _tidy(text: str) -> str:
-    return re.sub(r"\n{3,}", "\n\n", text.replace("\r", "").replace("\xa0", " ")).strip()
-
-
-def _text(payload: dict[str, Any]) -> str:
-    """►►► **Der lesbare Text – ohne Zitat, wo das Mailprogramm es markiert hat.** ◄◄◄ Trägt
-    der HTML-Teil ein Zitat-Zeichen (``QUOTE_CLASSES`` · ``QUOTE_STOPS``), gilt sein Text ohne
-    das Zitat; sonst der Text-Teil wie bisher (und ``_strip_quote`` sucht das Zitat an seinen
-    Mustern – der Rückfall für Mails ohne Zeichen)."""
-    return text_and_quote(payload)[0]
-
-
 def text_and_quote(payload: dict[str, Any]) -> tuple[str, str]:
     """►►► **Der Text und das Zitat – getrennt, nichts geht verloren.** ◄◄◄ Der Text ist, was
     der Verlauf zeigt (ohne Zitat); das Zitat ist, was darunter stand – bei einer Weiterleitung
@@ -201,10 +189,10 @@ def text_and_quote(payload: dict[str, Any]) -> tuple[str, str]:
     if html:
         cleaned, quoted, quote = _html_text(html)
         if quoted:
-            return _strip_quote(_tidy(cleaned)), _tidy(quote)
+            return split_quote(dc.tidy(cleaned))[0], dc.tidy(quote)
         if not plain:
             plain = cleaned
-    head, quote = split_quote(_tidy(plain))
+    head, quote = split_quote(dc.tidy(plain))
     return head, quote
 
 
@@ -234,11 +222,6 @@ def split_quote(text: str) -> tuple[str, str]:
     if tail:
         quote = "\n".join([*tail, quote]).strip()
     return "\n".join(lines).strip(), quote.strip()
-
-
-def _strip_quote(text: str) -> str:
-    """Ohne den zitierten Verlauf – der steht schon als eigene Nachricht im Verlauf."""
-    return split_quote(text)[0]
 
 
 def _attachments(payload: dict[str, Any]) -> list[dict[str, Any]]:

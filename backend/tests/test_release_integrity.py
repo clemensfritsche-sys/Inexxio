@@ -209,10 +209,11 @@ def test_the_release_conditions_are_named_by_the_service(db):
     assert orders_svc.validate_draft(None, {}) == [
         "mindestens eine Einzelinstanz", "mindestens ein Prozessschrittmodul"]
 
-    spec = {"name": "X", "size": "1x1", "weight_kg": 0}
+    spec = {"name": "X", "size": "1x1", "weight_kg": 0, "hs_code": "8431.10", "origin_country": "CH"}
     capture = {"module_type": "datenerfassung", "config": {"points": [{"label": "OK", "type": "bool"}]}}
-    assert articles.validate_draft(db, {**spec, "steps": []}) == ["mindestens ein Prozessschrittmodul"]
-    assert articles.validate_draft(db, {"steps": [capture]}) == ["Artikelname", "Abmessungen", "Gewicht"]
+    assert articles.validate_draft(db, {**spec, "steps": []}) == [articles.NO_STEP]
+    assert articles.validate_draft(db, {"steps": [capture]}) == [
+        "Artikelname", "Abmessungen", "Gewicht", "Zolltarifnummer (HS)", "Ursprungsland"]
     assert articles.validate_draft(db, {**spec, "steps": [capture]}) == [], "ein Gewicht von 0 ist ein Wert"
 
     unfinished = {"module_type": "datenerfassung", "config": {"points": [{"label": "", "type": "bool"}]}}
@@ -221,29 +222,11 @@ def test_the_release_conditions_are_named_by_the_service(db):
     assert "Erfassungspunkt 1 braucht noch eine Bezeichnung" in problem   # … die Freigabe nennt ihn
 
 
-def test_a_piece_leaves_a_module_only_if_its_type_lets_it_go(monkeypatch):
-    """**Ob ein Stück ein Modul verlassen darf, sagt der Modultyp** (``units_may_leave``).
-
-    Heute lassen alle Module los; die Frage hat trotzdem ihre eine Stelle in der Freigabe. Ein
-    Modul, das nach aussen wirkt, hält sein Stück: eine Abweichung, die es greifen will, wird
-    abgewiesen und nennt das Stück.
-    """
-    import pytest
-    from app.domain import modules
-    from app.domain.errors import Rejected
-
-    w = World(session())
-    try:
-        art = w.article()
-        parent = w.produce(art, 2)
-        numbers = w.numbers(parent)
-        monkeypatch.setattr(modules.get(modules.DATENERFASSUNG), "units_may_leave", False)
-        with pytest.raises(Rejected) as refused:
-            w.take(art, numbers[:1], steps=[World.capture()], from_order=parent.object_id)
-        assert refused.value.status == 409 and numbers[0] in str(refused.value.detail)
-
-        monkeypatch.undo()
-        assert w.take(art, numbers[:1], steps=[World.capture()], from_order=parent.object_id)
-    finally:
-        w.db.rollback()
-        w.db.close()
+def test_goods_need_customs_data_and_a_service_needs_none(db):
+    """B46 · B51: Ware braucht Grösse, Gewicht, Zolltarifnummer und Ursprung zur Freigabe; eine
+    Dienstleistung nichts davon (Bug-Form: dieselben Pflichtfelder für beide)."""
+    from app.services import articles
+    goods = articles.validate_draft(db, {"name": "X", "size": "1x1", "weight_kg": 1, "steps": []})
+    assert "Zolltarifnummer (HS)" in goods and "Ursprungsland" in goods
+    service = articles.validate_draft(db, {"name": "Service", "is_service": True, "steps": []})
+    assert service == [articles.NO_STEP]

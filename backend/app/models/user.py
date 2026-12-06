@@ -55,7 +55,7 @@ class UserProfile(Base, TimestampMixin):
     # Personal extras
     date_of_birth: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     #: ►► **Was diese Person kann** (Projektakte «Aufgaben» §3) – Wörter aus
-    #: ``domain/competences``; gesetzt nur vom Admin, gelesen von der Zuteilung. ◄◄
+    #: ``domain/competences``; gesetzt nur vom Admin, gelesen von den Aufgaben (``services/tasks.may``). ◄◄
     competences: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, default=list, server_default=text("'{}'"))
 

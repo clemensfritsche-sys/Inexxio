@@ -5,6 +5,7 @@ import { Check, Loader2, ShieldCheck } from 'lucide-react';
 import type { Stripe, StripeElements, StripePaymentElement } from '@stripe/stripe-js';
 import type { PaymentSetup } from '@/types';
 import { errorText, useAction } from '@/lib/use-action';
+import { ErrorText } from '@/components/erp/hints';
 
 /**
  * **Bezahlen — in UNSERER Karte, nicht auf einer fremden Seite** (§9.13).
@@ -150,9 +151,7 @@ export function PayOnline({ orderObjectId, stepId, prepare, label, onDone, onClo
           <Loader2 size={13} className="animate-spin" /> Zahlung wird vorbereitet …
         </span>
       )}
-      {error && (
-        <span className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</span>
-      )}
+      {error && <ErrorText msg={error} />}
 
       <div className="flex items-center gap-2">
         <button type="button" className="erp-actbtn erp-actbtn-primary"
@@ -168,38 +167,33 @@ export function PayOnline({ orderObjectId, stepId, prepare, label, onDone, onClo
 }
 
 /** **Das Aussehen kommt aus unseren Tokens** (`getComputedStyle`) – die Felder des Dienstes
- *  sehen aus wie `inputCls`. */
+ *  sehen aus wie das eine Feld des ERP (`form/field`, `.kt-input`). */
 function appearance() {
   const css = getComputedStyle(document.documentElement);
   // Ohne Rückfall-Farbe: die Tokens sind immer definiert.
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
-    theme: 'stripe' as const,
-    // Die Beschriftung steht über dem Feld – wie `controls.Label`.
+    theme: 'flat' as const,
+    // Die Beschriftung steht über dem Feld – wie `form/field.FieldFrame`.
     labels: 'above' as const,
-    // Dichte Felder.
-    inputs: 'condensed' as const,
     variables: {
       colorPrimary: v('--accent'),
       colorBackground: v('--bg-1'),
       colorText: v('--fg-1'),
       colorDanger: v('--danger'),
       fontFamily: v('--font-body'),
-      // Wie `inputCls` (`rounded-ds-md` = 8 px).
-      borderRadius: '8px',
-      // Schrift und Raster wie `inputCls` (`text-sm` = 14 px, 4-px-Schritte).
-      fontSizeBase: '14px',
+      // Wie `.kt-input` (`--r-md`).
+      borderRadius: v('--r-md'),
+      fontSizeBase: '16px',
       spacingUnit: '4px',
     },
     rules: {
-      // Dieselbe Polsterung und dieselbe Zeilenhöhe wie `inputCls` (`py-2 px-3`,
-      // `text-sm` = 14/20 px → 20 ÷ 14 = 1.43).
-      '.Input': { padding: '8px 12px', lineHeight: '1.43' },
-      // Buchstabengleich `controls.Label` – 11 px, 600, Versalien, .05em, `--fg-4`.
-      '.Label': {
-        fontSize: '11px', fontWeight: '600', textTransform: 'uppercase',
-        letterSpacing: '.05em', color: v('--fg-4'), marginBottom: '4px',
-      },
+      // Wie `.kt-input`: graue Fläche ohne Rahmen, 52 px hoch, beim Tippen weiss mit dunkler Linie.
+      '.Input': { padding: '15px 16px', lineHeight: '1.25', fontWeight: '500', backgroundColor: v('--bg-2'),
+        border: '1px solid transparent', boxShadow: 'none' },
+      '.Input:focus': { backgroundColor: '#fff', borderColor: v('--fg-1'), boxShadow: 'none' },
+      // Buchstabengleich `.kt-f label` – 13 px, 500, `--fg-3`.
+      '.Label': { fontSize: '13px', fontWeight: '500', color: v('--fg-3'), marginBottom: '6px' },
     },
   };
 }

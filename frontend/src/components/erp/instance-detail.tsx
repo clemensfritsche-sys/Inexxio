@@ -1,12 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Fingerprint, Package } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { instanceName } from '@/lib/record-name';
 import { kindLabel } from '@/lib/record-status';
-import { DETAIL_PANE, DetailBody, DetailHeader, ReadField, SPEC, SpecHead } from '@/components/erp/detail-frame';
+import { Card, RecordPane, DetailBody, DetailHeader, ReadField, SPEC } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { DocumentTiles } from '@/components/erp/documents';
 import { ObjId } from '@/components/erp/obj-id';
@@ -45,15 +44,13 @@ export function InstanceDetail({ objectId, onBack }: { objectId: number; onBack?
         onBack={onBack}
       />
 
-      <div style={DETAIL_PANE}>
-        <DetailBody gap={22}>
+      <RecordPane>
+        <DetailBody>
           {/* Woher stammt diese Gruppe? Der Artikel als verlinkte Objektnummer – die
               Spezifikation liegt einen Klick entfernt. */}
-          <div style={SPEC.card}>
-            <SpecHead icon={Package} title="Herkunft" />
+          <Card title="Herkunft" jump>
             <div style={SPEC.grid}>
               <ReadField
-                icon={Package}
                 label="Artikel"
                 full
                 value={
@@ -65,16 +62,16 @@ export function InstanceDetail({ objectId, onBack }: { objectId: number; onBack?
                   </span>
                 }
               />
-              <ReadField icon={Fingerprint} label="Serialisierung" value={kindLabel(rec.kind)} />
+              <ReadField label="Serialisierung" value={kindLabel(rec.kind)} />
             </div>
-          </div>
+          </Card>
 
           {/* Dasselbe Bestandsmodul wie am Artikel, im kleineren Umfang. */}
           <StockView scope={{ kind: 'instance', record: rec }} />
           <DocumentTiles objectId={rec.object_id} />
           <HistoryCard objectId={rec.object_id} />
         </DetailBody>
-      </div>
+      </RecordPane>
     </div>
   );
 }

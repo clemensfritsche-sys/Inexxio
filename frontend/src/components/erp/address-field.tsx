@@ -8,11 +8,10 @@
  * Ohne Google-Key oder bei Ladefehler: manueller Modus mit Hinweis.
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { MapPin, Pencil, Search, CheckCircle2, LocateFixed, Loader2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Pencil, Search, CheckCircle2, LocateFixed, Loader2 } from 'lucide-react';
 import { useGoogleMaps } from '@/lib/use-google-maps';
-import { Input, Select } from '@/components/form/field';
-import { RequiredMark, inputCls } from '@/components/erp/controls';
+import { Field, SelectField } from '@/components/form/field';
 import { useT } from '@/lib/lang';
 
 export type Address = {
@@ -80,7 +79,7 @@ export function hasAddress(a: Address | null | undefined): boolean {
 
 export function AddressField({
   value, onChange, apiKey, countryOptions, showStreet2 = false, showRegion = false,
-  label, required = false, look = 'erp',
+  label, required = false,
 }: {
   value: Address;
   onChange: (a: Address) => void;
@@ -90,15 +89,12 @@ export function AddressField({
   showStreet2?: boolean;
   showRegion?: boolean;
   label?: string;
-  /** Pflichtangabe – markiert die Beschriftung, solange nichts erfasst ist (wie `Field`). */
+  /** Pflichtangabe – «· fehlt» an der Beschriftung, solange nichts erfasst ist (wie `Field`). */
   required?: boolean;
-  /** `kt` = Gestaltung des Kontos (graue Flächen, `.kt-*`) – dieselbe Logik, andere Haut. */
-  look?: 'erp' | 'kt';
 }) {
   const t = useT();
   label ??= t('Adresse');
-  const kt = look === 'kt';
-  const S = kt ? KT : ST;
+  const searchId = useId();
   const { loaded, error } = useGoogleMaps(apiKey);
   const usable = loaded && !error;
   /**
@@ -121,12 +117,11 @@ export function AddressField({
   valueRef.current = value;
 
   const missing = required && !hasAddress(value);
-  const labelNode = (
-    <span style={S.label}>
-      {label}
-      {missing && <RequiredMark />}
-    </span>
-  );
+  // Dieselbe Beschriftung wie jedes Feld (`form/field`); im Suchmodus gehört sie zum Suchfeld.
+  const mark = missing && <em> · {t('fehlt')}</em>;
+  const labelNode = (searching || !hasAddress(value)) && !manual
+    ? <label htmlFor={searchId} className="kt-f-label">{label}{mark}</label>
+    : <span className="kt-f-label">{label}{mark}</span>;
 
   /** **Standort verwenden**: GPS → Geocoder → derselbe Zweig wie ein Suchtreffer (`applyPlace`). */
   function useMyLocation() {
@@ -198,7 +193,6 @@ export function AddressField({
     return (
       <div style={S.wrap}>
         <div style={S.head}>
-          {!kt && <MapPin size={14} style={{ color: 'var(--fg-3)' }} />}
           {labelNode}
           {usable && (
             <button type="button" onClick={() => { setWantsManual(false); setSearching(true); }} style={S.link}>
@@ -210,12 +204,12 @@ export function AddressField({
           <p style={S.note}>{t('Adress-Suche nicht verfügbar (Google «Places API» nicht freigeschaltet) – bitte manuell erfassen.')}</p>
         )}
         <div style={S.grid}>
-          <Line name="street" kt={kt} label={t('Strasse und Hausnummer')} value={value.street} onChange={set('street')} wide />
-          {showStreet2 && <Line name="street2" kt={kt} label={t('Adresszusatz')} value={value.street2 ?? ''} onChange={set('street2')} wide />}
-          <Line name="zip" kt={kt} label={t('PLZ')} value={value.zip} onChange={set('zip')} />
-          <Line name="city" kt={kt} label={t('Ort')} value={value.city} onChange={set('city')} />
-          {showRegion && <Line name="region" kt={kt} label={t('Region')} value={value.region ?? ''} onChange={set('region')} />}
-          <Pick name="country" kt={kt} label={t('Land')} value={value.country} onChange={set('country')} options={countryOptions} />
+          <Line name="street" label={t('Strasse und Hausnummer')} value={value.street} onChange={set('street')} wide />
+          {showStreet2 && <Line name="street2" label={t('Adresszusatz')} value={value.street2 ?? ''} onChange={set('street2')} wide />}
+          <Line name="zip" label={t('PLZ')} value={value.zip} onChange={set('zip')} />
+          <Line name="city" label={t('Ort')} value={value.city} onChange={set('city')} />
+          {showRegion && <Line name="region" label={t('Region')} value={value.region ?? ''} onChange={set('region')} />}
+          <Pick name="country" label={t('Land')} value={value.country} onChange={set('country')} options={countryOptions} />
         </div>
       </div>
     );
@@ -226,23 +220,23 @@ export function AddressField({
     return (
       <div style={S.wrap}>
         <div style={S.head}>
-          {!kt && <MapPin size={14} style={{ color: 'var(--fg-3)' }} />}
           {labelNode}
           {hasAddress(value) && (
             <button type="button" onClick={() => setSearching(false)} style={S.link}>{t('Abbrechen')}</button>
           )}
         </div>
         <div style={{ position: 'relative' }}>
-          <Search size={kt ? 18 : 14} style={S.searchIcon} />
+          <Search size={18} style={S.searchIcon} />
           {/* eslint-disable-next-line no-restricted-syntax -- Suchfeld (Google Places): der Text sucht eine Anschrift, er ist nicht ihr Wert. */}
           <input
             ref={inputRef}
+            id={searchId}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('Adresse suchen – z. B. Musterstrasse 12, Zürich')}
             autoComplete="off"
-            className={kt ? 'kt-input' : inputCls}
-            style={kt ? S.search : { paddingLeft: 34 }}
+            className="kt-input"
+            style={S.search}
             // Enter wählt den Vorschlag, statt das Formular abzuschicken.
             onKeyDown={(e) => {
               if (e.key === 'Enter' && document.querySelector('.pac-container:not([style*="display: none"])')) {
@@ -277,13 +271,12 @@ export function AddressField({
   return (
     <div style={S.wrap}>
       <div style={S.head}>
-        {!kt && <MapPin size={14} style={{ color: 'var(--fg-3)' }} />}
         {labelNode}
         <button type="button" onClick={() => setSearching(true)} style={S.link}>
           <Pencil size={12} /> {t('Ändern')}
         </button>
       </div>
-      <div style={S.summary}>
+      <div className="kt-addr-sum" style={S.summary}>
         <CheckCircle2 size={15} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 1 }} />
         <div style={{ minWidth: 0 }}>
           <div style={S.line1}>{value.street}</div>
@@ -295,7 +288,7 @@ export function AddressField({
       </div>
       {/* Adresszusatz nur, wenn befüllt oder ausdrücklich gewünscht. */}
       {showStreet2 && (value.street2 || street2Open ? (
-        <Line name="street2" kt={kt} label={t('Adresszusatz (c/o, Postfach)')} value={value.street2 ?? ''} onChange={set('street2')} wide />
+        <Line name="street2" label={t('Adresszusatz (c/o, Postfach)')} value={value.street2 ?? ''} onChange={set('street2')} wide />
       ) : (
         <button type="button" onClick={() => setStreet2Open(true)} style={S.escape}>
           + {t('Adresszusatz')}
@@ -307,72 +300,30 @@ export function AddressField({
 
 // ─── Bausteine ────────────────────────────────────────────────────────────────────
 
-function Line({ name, label, value, onChange, wide, kt }: {
-  name: keyof Address; label: string; value: string; onChange: (v: string) => void; wide?: boolean; kt?: boolean;
+/** Eine Zeile der manuellen Erfassung – das eine Feld (`form/field`), `wide` über die ganze Breite. */
+function Line({ name, label, value, onChange, wide }: {
+  name: keyof Address; label: string; value: string; onChange: (v: string) => void; wide?: boolean;
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: kt ? 6 : 4, gridColumn: wide ? '1 / -1' : undefined }}>
-      <label style={(kt ? KT : ST).fieldLabel}>{label}</label>
-      <Input name={name} value={value} onChange={onChange}
-        className={kt ? 'kt-input' : inputCls} />
+    <div style={{ gridColumn: wide ? '1 / -1' : undefined, minWidth: 0 }}>
+      <Field name={name} label={label} value={value} onChange={onChange} />
     </div>
   );
 }
 
-function Pick({ name, label, value, onChange, options, kt }: {
-  name: keyof Address; label: string; value: string; onChange: (v: string) => void; options: [string, string][]; kt?: boolean;
+function Pick({ name, label, value, onChange, options }: {
+  name: keyof Address; label: string; value: string; onChange: (v: string) => void; options: [string, string][];
 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: kt ? 6 : 4 }}>
-      <label style={(kt ? KT : ST).fieldLabel}>{label}</label>
-      <Select name={name} value={value} onChange={onChange}
-        className={kt ? 'kt-input kt-select' : `${inputCls} cursor-pointer`}>
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </Select>
-    </div>
+    <SelectField name={name} label={label} value={value} onChange={onChange}
+      options={options.map(([v, l]) => ({ value: v, label: l }))} />
   );
 }
 
-const ST: Record<string, React.CSSProperties> = {
-  wrap: { display: 'flex', flexDirection: 'column', gap: 8 },
-  head: { display: 'flex', alignItems: 'center', gap: 7 },
-  label: { font: '600 13px var(--font-body)', color: 'var(--fg-2)' },
-  link: {
-    marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4,
-    font: '600 12px var(--font-body)', color: 'var(--accent)',
-    background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-  },
-  searchIcon: {
-    position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-    color: 'var(--fg-4)', pointerEvents: 'none',
-  },
-  escape: {
-    alignSelf: 'flex-start', font: '400 12px var(--font-body)', color: 'var(--fg-4)',
-    background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline',
-    textUnderlineOffset: 2,
-  },
-  locate: {
-    display: 'inline-flex', alignItems: 'center', gap: 5,
-    font: '600 12px var(--font-body)', color: 'var(--accent)',
-    background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-  },
-  summary: {
-    display: 'flex', gap: 9, padding: '11px 13px', borderRadius: 'var(--r-md)',
-    border: '1px solid var(--border-1)', background: 'var(--bg-2)',
-  },
-  line1: { font: '600 13.5px var(--font-body)', color: 'var(--fg-1)' },
-  line2: { font: '400 13px var(--font-body)', color: 'var(--fg-3)' },
-  note: { font: '400 12px var(--font-body)', color: 'var(--fg-4)', margin: 0 },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 },
-  fieldLabel: { font: '500 12.5px var(--font-body)', color: 'var(--fg-3)' },
-};
-
-/** Dieselben Teile in der Gestaltung des Kontos: graue Flächen ohne Rahmen, ruhige Wörter. */
-const KT: Record<string, React.CSSProperties> = {
-  ...ST,
+/** Die Teile um die Felder: ruhige Wörter, graue Flächen ohne Rahmen – wie im Konto. */
+const S: Record<string, React.CSSProperties> = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 10 },
   head: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 20 },
-  label: { font: '500 13px var(--font-body)', color: 'var(--fg-3)' },
   link: {
     marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6,
     font: '500 13px var(--font-body)', color: 'var(--fg-1)', textDecoration: 'underline',
@@ -393,10 +344,10 @@ const KT: Record<string, React.CSSProperties> = {
     borderRadius: 999, border: '1px solid var(--border-2)', background: 'var(--bg-1)',
     font: '500 13px var(--font-body)', color: 'var(--fg-1)', cursor: 'pointer',
   },
-  summary: { display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 14, background: 'var(--bg-1)' },
+  /** Die Fläche selbst setzt `.kt-addr-sum` – grau auf der Seite, weiss in einer grauen Karte. */
+  summary: { display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 14 },
   line1: { font: '500 15px var(--font-body)', color: 'var(--fg-1)' },
   line2: { font: '400 14px var(--font-body)', color: 'var(--fg-3)' },
   note: { font: '400 13px var(--font-body)', color: 'var(--fg-3)', margin: 0 },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16 },
-  fieldLabel: { font: '500 13px var(--font-body)', color: 'var(--fg-3)' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 16 },
 };

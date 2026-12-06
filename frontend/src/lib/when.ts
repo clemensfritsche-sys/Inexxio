@@ -185,12 +185,51 @@ export function monthTitle(month: string): string {
   return `${MONTHS_LONG[m - 1] ?? ''} ${y}`;
 }
 
-/** «TT.MM.JJJJ» → «JJJJ-MM-TT» (ein Tag, den es gibt), sonst `null`. */
-export function parseDay(text: string): string | null {
-  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text.trim());
+/** **Heute als «JJJJ-MM-TT»** (Kalendertag hier, nicht UTC) – z. B. die Grenze eines Datumsfelds. */
+export function today(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * ►►► **Ein Tag, wie man ihn tippt** → «JJJJ-MM-TT» (ein Tag, den es gibt), sonst `null`. ◄◄◄
+ * Reihenfolge immer Tag.Monat: «3.12.2026», «03.12.26», «3.12» (= laufendes Jahr), «031226»,
+ * «03122026», «0312» (= laufendes Jahr). Die eine Lesart für jedes Datumsfeld (B40).
+ */
+export function parseDay(text: string, now: Date = new Date()): string | null {
+  const t = text.trim().replace(/\.$/, '');
+  let m = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{2}|\d{4}))?$/.exec(t);
+  if (!m && /^\d+$/.test(t) && [4, 6, 8].includes(t.length)) {
+    m = ['', t.slice(0, 2), t.slice(2, 4), t.slice(4) || undefined] as unknown as RegExpExecArray;
+  }
   if (!m) return null;
-  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const t = new Date(Date.UTC(y, mo - 1, d));
-  if (t.getUTCDate() !== d || t.getUTCMonth() !== mo - 1 || y < 1900 || y > 2100) return null;
+  const year = m[3] == null ? now.getFullYear() : m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), year];
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  if (day.getUTCDate() !== d || day.getUTCMonth() !== mo - 1 || y < 1900 || y > 2100) return null;
   return `${y}-${pad(mo)}-${pad(d)}`;
+}
+
+/**
+ * **Die Punkte kommen von selbst** – beim Tippen eines Datums wie beim Doppelpunkt der Uhrzeit
+ * (`lib/clock.typeClock`): nach zwei Ziffern für Tag und Monat steht der Punkt da («0312» →
+ * «03.12.»); ein selbst getippter Punkt schliesst den Teil («3.» → Tag 3). Beim Löschen bleibt
+ * der Text, wie er ist.
+ */
+export function typeDay(prev: string, next: string): string {
+  if (next.length < prev.length) return next;
+  let out = '';
+  let part = 0;
+  let dots = 0;
+  // Ein anderes Trennzeichen (`/` `-` Leerschlag) gilt wie ein Punkt: «1/5/1980» ist der 1. Mai.
+  for (const ch of next.replace(/[/\s,-]/g, '.').replace(/[^\d.]/g, '')) {
+    if (ch === '.') {
+      if (part > 0 && dots < 2) { out += '.'; dots += 1; part = 0; }
+      continue;
+    }
+    if (dots < 2 && part === 2) { out += '.'; dots += 1; part = 0; }
+    if (dots === 2 && part === 4) break;
+    out += ch;
+    part += 1;
+  }
+  return dots < 2 && part === 2 ? `${out}.` : out;
 }

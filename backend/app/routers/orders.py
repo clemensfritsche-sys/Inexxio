@@ -63,7 +63,8 @@ router = APIRouter(prefix="/api/v1/erp/orders", tags=["orders"])
 
 @router.get("", response_model=list[OrderSummary])
 def list_orders(
-    limit: int = Query(200, le=500),
+    search: str | None = Query(None, description="Teil der Objektnummer"),
+    limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = DB,
     user: UserProfile = Depends(get_current_user),
@@ -76,8 +77,11 @@ def list_orders(
 
     Der Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends
     gespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.
+
+    **Seitenweise und auf dem Server durchsucht** – wie jede Liste des Feeds; der Name ist
+    «Auftrag <Nummer>», gesucht wird also die Nummer (`services/lookup`).
     """
-    query = db.query(Order)
+    query = db.query(Order).filter(lookup.matches(search or "", Order.object_id))
     involved = view.involved(db, user)
     if involved is not None:
         query = query.filter(Order.id.in_({order_id for order_id, _ in involved} or {0}))
@@ -122,16 +126,26 @@ def article_options(
         q = q.filter(lookup.matches(search or "", Article.object_id, Article.name))
     rows = q.order_by(Article.object_id.desc()).limit(limit).all()
     counts = tpl_svc.step_counts(db, [a.id for a in rows])
+    # **Gibt es überhaupt ein Stück, das sich greifen lässt?** (T3 Nr. 21) – Bestand, aber auch
+    # Verbautes und Verkauftes (Ausbau, Retoure); nur Verschrottetes nicht.
+    existing = dict(
+        db.query(Instance.article_id, func.count(InstanceUnit.id))
+        .join(InstanceUnit, InstanceUnit.instance_id == Instance.id)
+        .filter(Instance.article_id.in_([a.id for a in rows]),
+                InstanceUnit.status.notin_(st.TERMINAL_UNIT_STATUSES))
+        .group_by(Instance.article_id).all()) if rows else {}
     return [
         ArticleOption(
             object_id=a.object_id,
             name=a.name,
             serialization=a.serialization,
             unit=a.unit,
+            content=a.content,
             template_steps=counts.get(a.id, 0),
             # **Dieselbe Regel wie in der Freigabe** (``articles.may_create``) – nicht
             # nachgebaut, sondern gefragt.
             create_problem=articles_svc.may_create(a),
+            existing=existing.get(a.id, 0),
         )
         for a in rows
     ]
@@ -148,7 +162,8 @@ def module_catalog(_: UserProfile = Depends(require_employee)):
     """
     return ModuleCatalog(
         modules=[
-            ModuleTypeInfo(key=m.key, label=m.label, tone=m.tone, terminal=m.terminal)
+            ModuleTypeInfo(key=m.key, label=m.label, tone=m.tone, terminal=m.terminal,
+                           guides=m.guides, equips=m.equips)
             for m in modules.MODULES.values()
         ],
         # Keine Steuersätze im Modul-Katalog: der Satz hängt an der Sache

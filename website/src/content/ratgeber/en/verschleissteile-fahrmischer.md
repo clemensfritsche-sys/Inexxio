@@ -4,6 +4,7 @@ seoTitle: 'Wear parts on truck mixers'
 description: 'Chutes, hoppers and mixing spirals wear with every load. How to tell when a part needs replacing on your truck mixer – and when the timing is right for it.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/verschleissteile'
 kurz:
   - 'Chutes, discharge hoppers, charging hoppers and mixing spirals wear with every load – how quickly depends on the concrete, the quantity and the cleaning.'
@@ -24,7 +25,7 @@ related:
   - href: '/fahrzeugtechnik'
     label: 'Vehicles'
     text: 'Everything we do for truck mixers.'
-quelle: "81644d1189c97749"
+quelle: "6153eea88e501b22"
 ---
 
 A truck mixer wears where concrete rubs: at the charging hopper when filling, on the mixing spirals inside the drum, on the discharge hopper and chute when emptying. That is not a defect but normal operation. What matters is replacing the parts before they hinder the work or damage adjacent parts.

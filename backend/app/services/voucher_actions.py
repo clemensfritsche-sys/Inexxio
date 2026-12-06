@@ -6,14 +6,16 @@ Zusage); was ein Verb an Stammdaten braucht, in ``voucher_rules`` (``NEEDS`` →
 hereinkommt, liest ``voucher_input``.
 """
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
+
 from ..core import clock
 from ..core.config import payment_service_ready
-from ..domain import voucher as vo
+from ..domain import modules, voucher as vo
 from ..models import (
     Order, ProcessStep,
     UserProfile, Voucher,
@@ -23,10 +25,10 @@ from .voucher import (
     balance_of, changed_since_offer, deviation,
     expired, hold, inbound,
     is_billed, minus, next_reminder, of_step, parties_on,
-    quotes_of, units_problem, where_of,
+    lapsed, quotes_of, units_problem, where_of,
 )
 from .voucher_head import (
-    destination, is_export,
+    destination, proof_missing,
 )
 from .voucher_money import (
     follow_up, papers_due, refundable,
@@ -35,7 +37,7 @@ from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
 from .voucher_input import int_of
 from . import voucher_billing as billing, voucher_offer as offer
-from .voucher_billing import credit_problem, reversible
+from .voucher_billing import bill_problem, credit_problem, reversible
 from .voucher_rules import NEEDS, gaps
 
 
@@ -71,6 +73,8 @@ class Verb:
     run: Optional[Callable[..., None]] = None
     needs: tuple[str, ...] = ()
     party: str = NEVER
+    #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``).
+    paper: bool = False
 
     def allows(self, flow: vo.Direction) -> bool:
         """Darf die **Gegenpartei** dieses Verb – bei dieser Richtung?"""
@@ -83,12 +87,17 @@ class Verb:
         return False
 
 
-def next_action(row: Voucher) -> str:
+def next_action(db: Session, row: Voucher) -> str:
     """**Welche Handlung steht an dieser Stufe an?** – die, deren Lücken zählen.
 
-    Nur die Lücken, die gerade im Weg stehen – keine Mängelliste über alle Stufen.
+    Nur die Lücken, die gerade im Weg stehen – keine Mängelliste über alle Stufen. Liegt in der
+    Anfrage schon ein Angebot mit Betrag, steht die **Zusage** an: ihre Lücken nennt der gesperrte
+    Knopf (Befund B30 – vorher verschwand er ohne Grund).
     """
-    return "bill" if row.stage != vo.OFFER else "ask"
+    if row.stage != vo.OFFER:
+        return "bill"
+    priced = any(q.amount is not None and q.state != vo.DECLINED for q in quotes_of(db, row))
+    return "agree" if priced else "ask"
 
 
 def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
@@ -104,6 +113,9 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     # ►►► **Passen die Stücke nicht mehr, bleibt nur «Stornieren»** – in jeder Stufe. ◄◄◄
     if order is not None and step is not None and units_problem(db, row, order, step):
         out = [a for a in out if a == "revoke"]
+    # **Ein Beleg, der entfällt, hat nichts zu tun** (B48) – kein Knopf.
+    if order is not None and step is not None and lapsed(db, row, order, step):
+        return []
     money = balance_of(db, row)
     quotes = quotes_of(db, row)
     billed = is_billed(row)
@@ -126,10 +138,10 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     nxt = next_reminder(db, row)
     if nxt is None or nxt[1] > clock.today():
         drop.add("remind")
-    if not (billed and is_export(db, row) and not row.export_number):
+    if not (billed and proof_missing(db, row)):
         drop.add("export")
     # **Eine Gutschrift nie über den Rest ihrer Rechnung** – dieselbe Regel wie ``bill``.
-    if row.stage == vo.AGREED and credit_problem(db, row):
+    if row.stage == vo.AGREED and (credit_problem(db, row) or bill_problem(db, row)):
         drop.add("bill")
     if not reversible(db, row):
         drop.add("reverse")
@@ -236,9 +248,17 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     if run is None:
         raise Conflict(f"«{action}» ändert den Beleg nicht – diese Handlung hat ihren "
                     f"eigenen Weg.")
-    run(db, order=order, step=step, row=row, data=payload, actor=actor)
-    db.flush()
-    follow_up(db, order=order, step=step, row=row, actor=actor)
+    # **Ohne Mail** (B52): dasselbe Papier, dasselbe Dokument – nur geht nichts hinaus. Wer nicht
+    # wählt (die Partei auf ihrer Seite, das System), folgt der Vorwahl des Moduls (T3 Nr. 32/33).
+    from . import voucher_docs
+    mail = payload.get("mail")
+    if mail is None:
+        mail = modules.Beleg.mails(step.config)
+    quiet = voucher_docs.quietly() if mail is False else nullcontext()
+    with quiet:
+        run(db, order=order, step=step, row=row, data=payload, actor=actor)
+        db.flush()
+        follow_up(db, order=order, step=step, row=row, actor=actor)
     return row
 
 
@@ -257,17 +277,17 @@ VERBS: dict[str, Verb] = {
     "address": Verb(stages=(vo.OFFER,), run=offer.address),
     "ownership": Verb(stages=(vo.OFFER,), run=offer.ownership),
     "correct": Verb(stages=(vo.OFFER,), run=billing.correct),
-    "ask": Verb(stages=(vo.OFFER,), run=offer.ask, needs=NEEDS["ask"]),
+    "ask": Verb(stages=(vo.OFFER,), run=offer.ask, needs=NEEDS["ask"], paper=True),
     "unask": Verb(stages=(vo.OFFER,), run=offer.unask),
     "quote": Verb(stages=(vo.OFFER,), run=offer.quote, needs=NEEDS["quote"], party=IF_THEY_PRICE),
     "decline": Verb(stages=(vo.OFFER,), run=offer.decline, party=ALWAYS),
     "agree": Verb(stages=(vo.OFFER,), run=offer.agree, needs=NEEDS["agree"],
-                  party=IF_WE_PRICE),
+                  party=IF_WE_PRICE, paper=True),
     # **Stornieren** – ein Wort in jeder Stufe (vor der Zusage erst, wenn etwas
     # hinausging, ``can``).
-    "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke),
+    "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke, paper=True),
     # **DIE Rechnung** – eine Schwelle von ``agreed`` nach ``billed``.
-    "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"]),
+    "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"], paper=True),
     "accept": Verb(stages=(vo.BILLED,), run=billing.accept),
     # **Das Geld** – auch nach dem Storno muss es zurückgehen können.
     "pay": Verb(stages=(vo.BILLED,), run=billing.pay),
@@ -275,14 +295,18 @@ VERBS: dict[str, Verb] = {
     "writeoff": Verb(stages=(vo.BILLED,), run=billing.writeoff),
     "tip": Verb(stages=(vo.BILLED,), run=billing.tip),
     "reverse": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.reverse),
-    "remind": Verb(stages=(vo.BILLED,), run=billing.remind),
+    "remind": Verb(stages=(vo.BILLED,), run=billing.remind, paper=True),
     "export": Verb(stages=(vo.BILLED,), run=billing.export),
     # **Ein anstehendes Papier freigeben** (Auftragsbestätigung, Quittung – ``papers_due``).
-    "release": Verb(stages=(vo.AGREED, vo.BILLED), run=billing.release),
+    "release": Verb(stages=(vo.AGREED, vo.BILLED), run=billing.release, paper=True),
     # ``run=None``: **sie ändern den Beleg nicht.** Gebucht wird erst, wenn der
     # Zahlungsdienst es meldet. Eigener Weg, **dieselbe Tür** (``assert_allowed``).
     "pay_online": Verb(stages=(vo.BILLED,), party=ALWAYS),
     "refund_online": Verb(stages=(vo.BILLED, vo.CANCELLED)),
 }
+
+#: Die Verben, die ein Papier hinausgeben (``Verb.paper``) – die Karte zeigt sie mit dem
+#: Papierflieger.
+PAPER_VERBS = tuple(k for k, v in VERBS.items() if v.paper)
 
 

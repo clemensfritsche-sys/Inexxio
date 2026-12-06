@@ -21,7 +21,7 @@ from typing import Iterable, Optional
 from sqlalchemy import String, func, or_
 from sqlalchemy.orm import Session
 
-from ..domain import documents as dd
+from ..domain import documents as dd, step
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
 from . import access, attachments, objects, record_labels
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -82,7 +82,7 @@ def readable(db: Session, object_id: int, viewer: UserProfile) -> Document:
     """Ein Dokument, das ``viewer`` sehen darf – sonst 404 (wer es nicht sehen darf, erfährt
     auch nicht, dass es es gibt)."""
     doc = by_object_id(db, object_id)
-    if not access.may(viewer, refs_of(db, [doc.id])[doc.id]):
+    if not access.may(viewer, refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise NotFound(f"Ein Dokument {objects.obj_nr(object_id)} "
                                                     f"gibt es nicht.")
     return doc
@@ -167,6 +167,8 @@ def sniff(raw: bytes, mime: str) -> str:
         return "image/png"
     if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
         return "image/webp"
+    if step.is_step(raw):
+        return step.MIME
     return (mime or "application/octet-stream").split(";")[0].strip()[:100]
 
 
@@ -188,6 +190,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
          source: str, refs: list[RefIn], actor: Optional[UserProfile],
          text: Optional[str] = None,
          keywords: Optional[str] = None, facts: Optional[dict] = None,
+         viewers: Optional[list[int]] = None,
          ) -> tuple[Document, bool]:
     """►►► **Freigeben – die einzige Stelle, an der ein Dokument entsteht.** ◄◄◄
 
@@ -196,7 +199,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     der Mensch (Regel 3); die Referenz darf leer sein.
 
     Ohne ``actor`` gibt das System frei (ein Beleg, den die Partei über ihren Link auslöst;
-    die Übernahme beim Start)."""
+    die Übernahme beim Start). ``viewers`` ist das Schloss (``services/viewers``): leer = offen;
+    eine Datei, die es schon gibt, behält ihres."""
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
         raise Invalid("Ohne Art und Name lässt sich nichts freigeben.")
@@ -216,7 +220,8 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                    source=source, file_id=att.id, mime=mime, filename=filename or None,
                    byte_size=len(raw), sha256=digest, created_by=by,
                    text=(text or None) and text[:20000], keywords=(keywords or None) and keywords[:4000],
-                   facts=facts or None)
+                   facts=facts or None,
+                   viewers=viewers_of(db, viewers, actor))
     db.add(doc)
     db.flush()
     for r in refs:
@@ -226,11 +231,19 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     return doc, False
 
 
+def viewers_of(db: Session, ids: Optional[list[int]], actor: Optional[UserProfile]
+               ) -> Optional[list[int]]:
+    from . import viewers
+    return viewers.clean(db, ids, actor.object_id if actor is not None else None)
+
+
 def add_refs(db: Session, doc: Document, refs: list[RefIn], actor: Optional[UserProfile]) -> None:
     """Referenzen an ein **vorhandenes** Dokument – wenn dieselbe Datei ein zweites Mal kommt
     (Regel 1) und doch dorthin gehört, wohin die zweite Freigabe zeigte."""
     have = {(r.object_id, r.part, r.field) for r in refs_of(db, [doc.id])[doc.id]}
     for r in _check_refs(db, refs):
+        if r.object_id == doc.object_id:
+            continue                    # auf sich selbst zeigt es nicht (``attach``)
         if (r.object_id, r.part, r.field) not in have:
             db.add(DocumentRef(document_id=doc.id, object_id=r.object_id, part=r.part,
                                field=r.field))
@@ -259,6 +272,8 @@ def attach(db: Session, doc: Document, object_id: int, actor: UserProfile) -> Do
     if doc.deleted_at is not None:
         raise Conflict("Ein gelöschtes Dokument hängt nirgends mehr an.")
     (ref_in,) = _check_refs(db, [RefIn(object_id=object_id)])
+    if object_id == doc.object_id:
+        raise Invalid("Ein Dokument zeigt nicht auf sich selbst.", field="object_id")
     found = (db.query(DocumentRef).filter(
         DocumentRef.document_id == doc.id, DocumentRef.object_id == object_id,
         DocumentRef.part.is_(None), DocumentRef.field.is_(None),
@@ -398,3 +413,11 @@ def pages_to_pdf(pages: list[bytes]) -> bytes:
     buf = io.BytesIO()
     imgs[0].save(buf, format="PDF", save_all=True, append_images=imgs[1:], resolution=150)
     return buf.getvalue()
+
+
+def one_file(parts: list[tuple[bytes, str, Optional[str]]]) -> tuple[bytes, str, Optional[str]]:
+    """►► **Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden** (je Teil: Bytes,
+    Sorte, Dateiname). Die eine Stelle für den Entwurf eines Dokuments und das «+». ◄◄"""
+    if len(parts) > 1:
+        return pages_to_pdf([raw for raw, _, _ in parts]), "application/pdf", "scan.pdf"
+    return parts[0]

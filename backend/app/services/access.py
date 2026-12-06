@@ -4,8 +4,8 @@
 Downloads, Links und die KI fragen nur diese beiden; niemand entscheidet selbst. Was nicht
 erlaubt ist, ist verboten.
 
-**Regel 9: Wer die Referenz sehen darf, sieht das Dokument.** Es gibt kein Merkmal
-«vertraulich». Ein Arztzeugnis hängt am Nachweis einer Absenz (``time:<id>``); die
+**Regel 9: Wer die Referenz sehen darf, sieht das Dokument** – und, trägt es ein **Schloss**
+(``services/viewers``), nur wer darin steht (und der Admin). Ein Arztzeugnis hängt am Nachweis einer Absenz (``time:<id>``); die
 Zeiterfassung sehen nur die Person selbst und der Admin (``timekeeping.may_see``) – also
 auch das Zeugnis. Hat ein Dokument mehrere Referenzen, muss man alle sehen dürfen. Ohne
 Referenz sieht es das ganze Personal.
@@ -23,6 +23,7 @@ from sqlalchemy.orm import Query, aliased
 from ..domain import documents as dd
 from ..models import Document, DocumentRef, UserProfile
 from ..domain import policy
+from . import viewers as lock
 
 
 def _own_or_admin(viewer: UserProfile, ref: DocumentRef) -> bool:
@@ -36,9 +37,10 @@ RULES: dict[str, Callable[[UserProfile, DocumentRef], bool]] = {
 }
 
 
-def may(viewer: UserProfile | None, refs: list[DocumentRef]) -> bool:
-    """Darf ``viewer`` ein Dokument mit diesen (aktiven) Referenzen sehen?"""
-    if not policy.is_staff(viewer):
+def may(viewer: UserProfile | None, refs: list[DocumentRef], *,
+        viewers: list[int] | None) -> bool:
+    """Darf ``viewer`` ein Dokument mit diesen (aktiven) Referenzen und diesem Schloss sehen?"""
+    if not policy.is_staff(viewer) or not lock.sees(viewer, viewers):
         return False
     for ref in refs:
         rule = RULES.get(dd.part_kind(ref.part) or "")
@@ -52,6 +54,7 @@ def visible(query: Query, viewer: UserProfile | None) -> Query:
     nachträglich: eine Liste zeigt nie, was ``may`` verbieten würde."""
     if not policy.is_staff(viewer):
         return query.filter(False)
+    query = query.filter(lock.where(Document.viewers, viewer))
     if policy.is_admin(viewer):
         return query
     ref = aliased(DocumentRef)

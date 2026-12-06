@@ -1,4 +1,4 @@
-import { parseDay } from '@/lib/when';
+import { day, parseDay } from '@/lib/when';
 import type { Action, Filled } from './shared';
 import { unsigned } from './shared';
 
@@ -22,7 +22,9 @@ export const TRANSFER = 'transfer';
 export function startForm(kind: FormKind, d: Filled, method?: string): Form {
   switch (kind) {
     case 'pay':
-      return { kind, f: { amount: d.next_payment ?? '', method: method ?? CASH, iban: '' } };
+      // **Der Tag der Zahlung** (B37) – vorbelegt mit heute; ausgelegt oder bar kann er früher sein.
+      return { kind, f: { amount: d.next_payment ?? '', method: method ?? CASH, iban: '',
+                          booked_on: day(new Date()) } };
     case 'refund':
       return { kind, f: { amount: unsigned(d.open ?? ''), method: method ?? TRANSFER, iban: '' } };
     case 'bill':
@@ -60,6 +62,7 @@ export function formProblem(form: Form, d: Filled): string | null {
     case 'pay':
     case 'refund':
       if (blank('amount') || Number(f.amount) === 0) return 'Erst den Betrag eintragen.';
+      if (form.kind === 'pay' && !parseDay(f.booked_on ?? '')) return 'Erst den Tag der Zahlung eintragen (TT.MM.JJJJ).';
       if (needsIban(form, d) && blank('iban')) {
         return 'Ohne IBAN geht kein Geld zurück – sie kommt von der Zahlung oder von Hand.';
       }
@@ -94,6 +97,7 @@ export function formBody(form: Form, d: Filled): Action {
     case 'pay':
     case 'refund':
       return { action: form.kind, amount: trim('amount'), method: f.method,
+               ...(form.kind === 'pay' ? { booked_on: parseDay(f.booked_on ?? '') } : {}),
                ...(needsIban(form, d) ? { iban: trim('iban') } : {}) };
     case 'bill':
       return { action: 'bill', amount: trim('amount'), vat: f.vat, reference: trim('reference'),

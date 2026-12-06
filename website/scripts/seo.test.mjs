@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { robotsTxt } from '../src/lib/robots.mjs';
 import { site } from '../src/config/site.mjs';
-import { article, breadcrumbs, organization, webPage } from '../src/lib/seo.mjs';
+import { article, breadcrumbs, organization, owner, personId, webPage } from '../src/lib/seo.mjs';
 
 const BASE = 'https://www.example.ch';
 
@@ -68,8 +68,11 @@ test('WebPage: verknüpft Website, Firma und Brotkrumen über @id – Brotkrumen
 });
 
 test('Article: gehört zu seiner Seite, mit Bild und Sprache', () => {
-  const a = article(BASE, { title: 'T', description: 'D', path: '/ratgeber/x', published: '2026-10-01', updated: '2026-10-02', image: `${BASE}/_astro/x.webp` });
+  const a = article(BASE, { title: 'T', description: 'D', path: '/ratgeber/x', published: '2026-10-01', updated: '2026-10-02', author: { name: 'Clemens Fritsche', role: 'Geschäftsführer' }, image: `${BASE}/_astro/x.webp` });
   assert.equal(a.mainEntityOfPage['@id'], `${BASE}/ratgeber/x#webpage`);
+  // Der Autor ist dieselbe Person wie auf «Über uns» (gleiche Kennung), mit seiner Funktion.
+  assert.deepEqual(a.author, { '@type': 'Person', name: 'Clemens Fritsche', jobTitle: 'Geschäftsführer', '@id': owner(BASE)['@id'] });
+  assert.equal(personId(BASE, 'Zoë Müller-Brändli'), `${BASE}/#zoe-muller-brandli`);
   assert.deepEqual(a.image, [`${BASE}/_astro/x.webp`, `${BASE}/og/default.png`]);
   assert.equal(a.inLanguage, 'de-CH');
 });

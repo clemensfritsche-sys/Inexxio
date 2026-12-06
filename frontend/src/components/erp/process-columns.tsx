@@ -7,7 +7,7 @@ import {
   type FlowAnchor, type FlowMetrics,
 } from './process-flow';
 import { Axis, FlowColumn, PROCESS_MAXW, Stroke, type ColumnProps } from './flow-column';
-import { EMPTY_GRAPH, axisEdges, columnRows, hasJourney, journeyKeys, rowOfNode, type ColumnRow, type DiagramStep, type JourneyOrigin } from '../../lib/process-graph';
+import { EMPTY_GRAPH, axisEdges, frameOf, columnRows, hasJourney, journeyKeys, rowOfNode, type ColumnRow, type DiagramStep, type JourneyOrigin } from '../../lib/process-graph';
 import { useErpNav } from './obj-id';
 import { formatObjectId } from '@/lib/utils';
 import { FREIGEGEBEN, statusCfg } from '@/lib/process-status';
@@ -101,7 +101,7 @@ interface Wires {
 
 export function ProcessColumns({ mid: midProps, parents = [], deviations = [],
   deviationTotal = 0, journeyIn = [], journeyOut = [], origins = [], onToggleReturn,
-  loopWalked = false }: {
+  loopWalked = false, loopLine = true }: {
   /** Was in der Mitte steht – der laufende Auftrag oder der Entwurf. */
   mid: MidColumn;
   /** Übergeordnete Aufträge (links). Im Entwurf die **Vorschau** aus `/validate`. */
@@ -118,6 +118,9 @@ export function ProcessColumns({ mid: midProps, parents = [], deviations = [],
   onToggleReturn?: (parentObjectId: number) => void;
   /** **Die Schlaufe ist gegangen** – es gibt den Nachfolger (Wiederkehr §8): kräftige Linie. */
   loopWalked?: boolean;
+  /** Die Linie zurück zum Start – erst, wenn die Wiederholung eingeschaltet ist (T3 Nr. 20);
+   *  davor steht nur der Knopf an ihrer Stelle. */
+  loopLine?: boolean;
 }) {
   // Ein Auftrag, der schon als Spalte danebensteht, fehlt in der Journey-Zeile.
   const shownAside = useMemo(
@@ -221,7 +224,7 @@ export function ProcessColumns({ mid: midProps, parents = [], deviations = [],
         <>
           <Wiring columns={columns} anchors={a} metrics={m} wires={wires}
             journeyIn={journeyKeys(inStops, origins)} journeyOut={journeyKeys(outStops)} />
-          {withLoop && <LoopLine anchors={a} walked={loopWalked} />}
+          {withLoop && loopLine && <LoopLine anchors={a} walked={loopWalked} />}
         </>
       )}
     >
@@ -490,7 +493,7 @@ interface Hit {
 /** Die Module eines Auftrags, wie das Bild sie braucht — **eine Übersetzung** für Mitte und Nachbarn. */
 export function toDiagramSteps(steps: ProcessStepResponse[] | null | undefined): DiagramStep[] {
   return (steps ?? []).map((s) => ({
-    id: s.id, moduleType: s.module_type, label: s.label,
+    id: s.id, moduleType: s.module_type, label: s.label, ...frameOf(s),
     // Eigenschaften des Modultyps reisen mit dem Schritt (Registry) – nie `moduleType === …`.
     tone: s.tone, terminal: s.terminal,
     verifies: s.verifies,

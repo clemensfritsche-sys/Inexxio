@@ -97,7 +97,7 @@ def closed(d: date, today: date) -> bool:
 
 
 def closed_sentence(d: date, what: str = "Tag") -> str:
-    return (f"Der {dmy(d)} ist abgeschlossen (älter als {CORRECTION_DAYS} Tage) – {what} lässt sich "
+    return (f"Der {clock.day(d)} ist abgeschlossen (älter als {CORRECTION_DAYS} Tage) – {what} lässt sich "
             f"nicht mehr ändern. Korrigiert wird mit einer Buchung.")
 #: Ein zweiter Wisch innerhalb dieser Sekunden gilt als derselbe.
 DOUBLE_SWIPE_S = 60
@@ -253,10 +253,6 @@ def clock_minute(raw: Optional[str]) -> Optional[int]:
         h, m = s[:-2], s[-2:]
     hour, minute = int(h), int(m)
     return hour * 60 + minute if hour < 24 and minute < 60 else None
-
-
-def dmy(d: date) -> str:
-    return clock.day(d)
 
 
 def proof_from(art: Art, overrides: dict) -> Optional[int]:

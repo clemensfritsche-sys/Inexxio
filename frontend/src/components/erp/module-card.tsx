@@ -85,6 +85,7 @@ function ModuleShell({ tone, icon, label, active, lead, trail, head, body,
         {lead}
         <ModuleMark icon={icon} tone={tone.fg} bg={tone.bg} />
         {/* Der Name trägt die Display-Schrift, nicht die Modulfarbe – eine Tönung läse sich als Zustand. */}
+        {/* Nur der Name des Moduls (T3 Nr. 12) – die Anleitung steht darunter. */}
         <span className="flex-1 min-w-0 truncate" style={MODULE_TITLE}>{label}</span>
         {trail}
       </div>

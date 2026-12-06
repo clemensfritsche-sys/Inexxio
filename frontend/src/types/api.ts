@@ -741,7 +741,7 @@ export interface paths {
         };
         /**
          * List Articles
-         * @description Alle Artikel für den Feed.
+         * @description Der Artikel-Feed – seitenweise und auf dem Server durchsucht, wie jede Liste des Feeds.
          */
         get: operations["list_articles_api_v1_erp_articles_get"];
         put?: never;
@@ -870,6 +870,9 @@ export interface paths {
          *
          *     Der Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends
          *     gespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.
+         *
+         *     **Seitenweise und auf dem Server durchsucht** – wie jede Liste des Feeds; der Name ist
+         *     «Auftrag <Nummer>», gesucht wird also die Nummer (`services/lookup`).
          */
         get: operations["list_orders_api_v1_erp_orders_get"];
         put?: never;
@@ -1539,7 +1542,7 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen).
+         * @description Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds).
          */
         get: operations["list_documents_api_v1_erp_documents_get"];
         put?: never;
@@ -1549,6 +1552,8 @@ export interface paths {
          *     Datensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.
          *     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
+         *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
+         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.
          */
         post: operations["file_document_api_v1_erp_documents_post"];
         delete?: never;
@@ -1566,7 +1571,8 @@ export interface paths {
         };
         /**
          * Search Targets
-         * @description Ein Datensatz für eine Referenz – Nummer ODER Name.
+         * @description Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
+         *     abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf.
          */
         get: operations["search_targets_api_v1_erp_documents_targets_get"];
         put?: never;
@@ -1613,6 +1619,47 @@ export interface paths {
          *     Referenz vor; ohne KI kommt ein leerer Vorschlag (Absender als Referenz, wenn bekannt).
          */
         post: operations["read_draft_api_v1_erp_documents_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/documents/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Model Of Draft
+         * @description **Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern.
+         */
+        post: operations["model_of_draft_api_v1_erp_documents_model_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/documents/{object_id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Of
+         * @description ►►► **Was das ERP aus einem 3D-Modell liest** (``domain/step``): Masse mit fester
+         *     Kennung, Toleranz und Grafik – für den Betrachter und die Wahl der Prüfpunkte. ◄◄◄
+         */
+        get: operations["model_of_api_v1_erp_documents__object_id__model_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1702,6 +1749,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/documents/{object_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Viewers
+         * @description **Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
+         *     freigegeben hat, und der Admin (``services/viewers``).
+         */
+        post: operations["set_viewers_api_v1_erp_documents__object_id__viewers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/documents/{object_id}/field": {
         parameters: {
             query?: never;
@@ -1713,7 +1781,8 @@ export interface paths {
         put?: never;
         /**
          * Set Field
-         * @description Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren.
+         * @description Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren. Wartet das
+         *     Modul darauf, liest die KI die Felder ab wie bei einem neuen (`reading.values_for`).
          */
         post: operations["set_field_api_v1_erp_documents__object_id__field_post"];
         delete?: never;
@@ -1818,6 +1887,70 @@ export interface paths {
         get: operations["get_document_api_v1_erp_documents__object_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/onshape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look
+         * @description Was im Part Studio steht: Versionen, Teile mit Hüllmass und (mit Material) Gewicht.
+         */
+        get: operations["look_api_v1_erp_onshape_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/onshape/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step
+         * @description Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.
+         */
+        post: operations["step_api_v1_erp_onshape_step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/onshape/number/{object_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Number State
+         * @description Kam der Artikel aus Onshape – wohin «In Onshape öffnen» führt, und steht die Nummer am Teil?
+         */
+        get: operations["number_state_api_v1_erp_onshape_number__object_id__get"];
+        put?: never;
+        /**
+         * Number
+         * @description Die Artikelnummer ans Teil in Onshape schreiben – nach der Freigabe oder «Nochmal».
+         */
+        post: operations["number_api_v1_erp_onshape_number__object_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2113,6 +2246,27 @@ export interface paths {
          * @description Eine Mail, die nicht hinausging, neu senden – sie wartet wieder auf ihr Postfach.
          */
         post: operations["resend_api_v1_erp_messages__message_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/{message_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Viewers
+         * @description **Das Schloss ändern** – wer die Nachricht sehen darf (``null`` = offen); nur wer sie
+         *     geschrieben hat, und der Admin (``services/viewers``).
+         */
+        post: operations["set_viewers_api_v1_erp_messages__message_id__viewers_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2522,7 +2676,7 @@ export interface paths {
         };
         /**
          * Read Tasks
-         * @description Meine eine Aufgabe und die roten Zeichen, die ich sehe – teilt vorher zu (``tasks.dispatch``).
+         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).
          */
         get: operations["read_tasks_api_v1_erp_tasks_get"];
         put?: never;
@@ -2533,7 +2687,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/tasks/{key}/hand": {
+    "/api/v1/erp/tasks/{key}/take": {
         parameters: {
             query?: never;
             header?: never;
@@ -2543,10 +2697,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hand Task
-         * @description Meine Aufgabe abgeben – ohne Grund; sie geht an die nächste freie Person, die sie kann.
+         * Take Task
+         * @description Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409.
          */
-        post: operations["hand_task_api_v1_erp_tasks__key__hand_post"];
+        post: operations["take_task_api_v1_erp_tasks__key__take_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2584,7 +2738,8 @@ export interface paths {
         put?: never;
         /**
          * Release Held
-         * @description Kein Spam: die aussortierte Anfrage wird angelegt wie eben gekommen, samt Bestätigung.
+         * @description Kein Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders werden
+         *     angelegt wie eben gekommen, je samt Bestätigung; danach wird er nicht mehr von selbst aussortiert.
          */
         post: operations["release_held_api_v1_erp_inquiries_held__held_id__release_post"];
         delete?: never;
@@ -2728,7 +2883,8 @@ export interface paths {
         put?: never;
         /**
          * Add File
-         * @description Eine Datei ins Gespräch (Foto, PDF) – sie liegt im Korb, bis sie ein Dokument wird.
+         * @description Eine Datei ins Gespräch (Foto, PDF; gescannte Seiten werden ein PDF) – sie liegt im Korb,
+         *     bis sie ein Dokument wird.
          */
         post: operations["add_file_api_v1_erp_assistant_files_post"];
         delete?: never;
@@ -3043,46 +3199,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/me/mcp": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * My Grants
-         * @description Meine offenen Verbindungen mit Claude – je erlaubtem Client eine (dieselbe Liste wie am ERP-Datensatz).
-         */
-        get: operations["my_grants_api_v1_auth_me_mcp_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/me/mcp/{grant_id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke
-         * @description Eine Verbindung mit Claude trennen – ab sofort kommt dieser Client nicht mehr hinein.
-         */
-        post: operations["revoke_api_v1_auth_me_mcp__grant_id__revoke_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public/page": {
         parameters: {
             query?: never;
@@ -3289,6 +3405,15 @@ export interface components {
             /** Is Default Billing */
             is_default_billing: boolean;
         };
+        /**
+         * AidInstance
+         * @description Eine Instanz eines Hilfsmittels und wo sie liegt (``None``: kein gemeinsamer Ort).
+         */
+        AidInstance: {
+            /** Object Id */
+            object_id: number;
+            place?: components["schemas"]["PlaceRef"] | null;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** R */
@@ -3372,26 +3497,27 @@ export interface components {
             serialization?: string | null;
             /**
              * Size
-             * @description Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Pflicht zur Freigabe.
+             * @description Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              * @example 3x40x600
              */
             size?: string | null;
             /**
              * Weight Kg
-             * @description Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Pflicht zur Freigabe.
+             * @description Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              * @example 2.5
              */
             weight_kg?: number | string | null;
+            /**
+             * Content
+             * @description Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 Nachkommastellen – z. B. 50000 (mm) für eine Rolle Kordel à 50 m, 1000 (Stk) für eine Schachtel Schrauben. Leer = gewöhnliches Teil. Pflicht, wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.
+             * @example 50000
+             */
+            content?: number | string | null;
             /**
              * Material
              * @description Werkstoff, z. B. «S235» oder «PA6».
              */
             material?: string | null;
-            /**
-             * Cad Url
-             * @description Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://.
-             */
-            cad_url?: string | null;
             /**
              * Surface
              * @description Oberfläche, z. B. «verzinkt».
@@ -3419,12 +3545,12 @@ export interface components {
             is_service?: boolean | null;
             /**
              * Hs Code
-             * @description Zolltarifnummer (HS), 6 bis 8 Ziffern.
+             * @description Zolltarifnummer (HS), 6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              */
             hs_code?: string | null;
             /**
              * Origin Country
-             * @description Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland.
+             * @description Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.
              */
             origin_country?: string | null;
             /**
@@ -3492,10 +3618,17 @@ export interface components {
             serialization: string;
             /** Unit */
             unit: string;
+            /** Content */
+            content?: number | null;
             /** Template Steps */
             template_steps: number;
             /** Create Problem */
             create_problem?: string | null;
+            /**
+             * Existing
+             * @default 0
+             */
+            existing: number;
         };
         /**
          * ArticleProcess
@@ -3517,14 +3650,18 @@ export interface components {
         ArticleProcessStepResponse: {
             /** Module Type */
             module_type: string;
-            /** Id */
-            id: number;
-            /** Position */
-            position: number;
             /** Config */
             config?: {
                 [key: string]: unknown;
             } | null;
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Documents */
+            documents?: components["schemas"]["StepDocument"][];
+            /** Aids */
+            aids?: components["schemas"]["StepAid"][];
             /**
              * Label
              * @description Wie das Modul heisst – aus der Registry, nicht aus einer Spalte.
@@ -3562,6 +3699,16 @@ export interface components {
              *     Beschriftung: den Modul-Katalog lädt nur der Editor.
              */
             readonly verifies: boolean;
+            /**
+             * Guides
+             * @description **Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)
+             */
+            readonly guides: boolean;
+            /**
+             * Equips
+             * @description **Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)
+             */
+            readonly equips: boolean;
         };
         /** ArticleResponse */
         ArticleResponse: {
@@ -3581,10 +3728,10 @@ export interface components {
             size?: string | null;
             /** Weight Kg */
             weight_kg?: string | null;
+            /** Content */
+            content?: string | null;
             /** Material */
             material?: string | null;
-            /** Cad Url */
-            cad_url?: string | null;
             /** Surface */
             surface?: string | null;
             /** Min Order Qty */
@@ -3638,6 +3785,8 @@ export interface components {
             total: number;
             /** Instance Total */
             instance_total: number;
+            /** Rest */
+            rest?: string | null;
             /** Instances */
             instances: components["schemas"]["InstanceSummary"][];
         };
@@ -3651,6 +3800,8 @@ export interface components {
              * @description Was noch fehlt – leer heisst freigebbar.
              */
             missing?: string[];
+            /** Bom Weight Kg */
+            bom_weight_kg?: string | null;
         };
         /**
          * AskOut
@@ -3694,75 +3845,122 @@ export interface components {
         };
         /** Body_add_file_api_v1_erp_assistant_files_post */
         Body_add_file_api_v1_erp_assistant_files_post: {
-            /** File */
-            file: string;
+            /** Files */
+            files: string[];
         };
         /** Body_chunk_api_v1_erp_recordings__recording_id__chunks_post */
         Body_chunk_api_v1_erp_recordings__recording_id__chunks_post: {
-            /** Segment */
+            /**
+             * Segment
+             * @description Der Abschnitt (je 5 Minuten einer), ab 0.
+             */
             segment: number;
-            /** Seq */
+            /**
+             * Seq
+             * @description Das Stück im Abschnitt (je 30 s eines), ab 0.
+             */
             seq: number;
-            /** File */
+            /**
+             * File
+             * @description Der Ton des Stücks (höchstens 4 MB).
+             */
             file: string;
         };
         /** Body_file_document_api_v1_erp_documents_post */
         Body_file_document_api_v1_erp_documents_post: {
-            /** Files */
+            /**
+             * Files
+             * @description Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei.
+             */
             files: string[];
-            /** Art */
+            /**
+             * Art
+             * @description Die Art, z. B. «Lieferantenrechnung», «Visitenkarte» (höchstens 80 Zeichen).
+             */
             art: string;
-            /** Name */
+            /**
+             * Name
+             * @description Der Name, z. B. «RE-26-4471 Muster AG» (höchstens 200 Zeichen).
+             */
             name: string;
             /**
              * Source
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg).
              * @default file
              */
             source: string;
             /**
              * Refs
+             * @description Die Datensätze, an denen das Dokument hängt: Liste [{"object_id": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {"object_id": {"$handgriff": n}}.
              * @default []
              */
             refs: string;
             /**
              * Target
+             * @description Ein Pflichtfeld, das die Freigabe gleich setzt – als JSON wie bei POST …/documents/{object_id}/field.
              * @default
              */
             target: string;
             /**
              * Signers
+             * @description Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).
              * @default []
              */
             signers: string;
             /**
              * Text
+             * @description Der gelesene Text – im Vorschlag weglassen, der Entwurf liest die Datei selbst.
              * @default
              */
             text: string;
             /**
              * Keywords
+             * @description Stichworte aus dem Lesen – im Vorschlag weglassen.
              * @default
              */
             keywords: string;
             /**
              * Facts
+             * @description Die gelesenen Angaben als JSON-Objekt – im Vorschlag weglassen.
              * @default
              */
             facts: string;
             /**
              * Origin
+             * @description Der Anhang einer Mail, aus dem die Datei kommt: {"message": id, "index": n} (JSON-Text).
              * @default
              */
             origin: string;
+            /**
+             * Viewers
+             * @description Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.
+             * @default
+             */
+            viewers: string;
+        };
+        /** Body_model_of_draft_api_v1_erp_documents_model_post */
+        Body_model_of_draft_api_v1_erp_documents_model_post: {
+            /**
+             * Files
+             * @description Die STEP-Datei (AP242) des Entwurfs – eine Datei.
+             */
+            files: string[];
         };
         /** Body_read_draft_api_v1_erp_documents_read_post */
         Body_read_draft_api_v1_erp_documents_read_post: {
-            /** Files */
+            /**
+             * Files
+             * @description Die Datei – mehrere gescannte Seiten werden ein PDF.
+             */
             files: string[];
-            /** Sender */
+            /**
+             * Sender
+             * @description Objektnummer der Person, von der die Datei kam.
+             */
             sender?: number | null;
             /**
              * Hint
+             * @description Die Anforderung, aus der man kam (sie geht der Zuordnung vor).
              * @default
              */
             hint: string;
@@ -3782,7 +3980,10 @@ export interface components {
         };
         /** Body_upload_attachment_api_v1_erp_attachments_post */
         Body_upload_attachment_api_v1_erp_attachments_post: {
-            /** File */
+            /**
+             * File
+             * @description Das Bild (höchstens 20 MB; abgelegt als JPEG).
+             */
             file: string;
         };
         /** BookingOut */
@@ -4443,6 +4644,11 @@ export interface components {
              * @default []
              */
             fields: string[];
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -4481,6 +4687,13 @@ export interface components {
              * @default false
              */
             read_later: boolean;
+            /** Viewers */
+            viewers?: components["schemas"]["NamedRef"][] | null;
+            /**
+             * May Lock
+             * @default false
+             */
+            may_lock: boolean;
         };
         /**
          * DocumentEntry
@@ -4551,6 +4764,11 @@ export interface components {
              * @default []
              */
             fields: string[];
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
         };
         /**
          * DoneIn
@@ -4740,6 +4958,100 @@ export interface components {
             new?: string | null;
         };
         /**
+         * FieldOut
+         * @description Ein vorhandenes Dokument im Pflichtfeld – dazu, was die KI für das Feld ablas (B44).
+         */
+        FieldOut: {
+            /** Object Id */
+            object_id: number;
+            /** Art */
+            art: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Source */
+            source: string;
+            /** Mime */
+            mime: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Preview Url */
+            preview_url?: string | null;
+            /** Snippet */
+            snippet?: string | null;
+            /**
+             * Fields
+             * @default []
+             */
+            fields: string[];
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
+            /** File Url */
+            file_url?: string | null;
+            /** Filename */
+            filename?: string | null;
+            /**
+             * Byte Size
+             * @default 0
+             */
+            byte_size: number;
+            /** Pages */
+            pages?: number | null;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: components["schemas"]["DocumentRefOut"][];
+            /** Created By */
+            created_by?: string | null;
+            /** Deleted At */
+            deleted_at?: string | null;
+            /** Deleted By */
+            deleted_by?: string | null;
+            /** Delete Reason */
+            delete_reason?: string | null;
+            /** Delete Problem */
+            delete_problem?: string | null;
+            /**
+             * Signatures
+             * @default []
+             */
+            signatures: components["schemas"]["SignatureOut"][];
+            /** Html */
+            html?: string | null;
+            /**
+             * Read Later
+             * @default false
+             */
+            read_later: boolean;
+            /** Viewers */
+            viewers?: components["schemas"]["NamedRef"][] | null;
+            /**
+             * May Lock
+             * @default false
+             */
+            may_lock: boolean;
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: unknown;
+            };
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+        };
+        /**
          * FileRef
          * @description Eine Datei im Gespräch – sie liegt im Korb (``attachments``), bis sie ein Dokument wird.
          */
@@ -4920,6 +5232,8 @@ export interface components {
              * @default true
              */
             still_in: boolean;
+            /** Amount */
+            amount?: string | null;
         };
         /**
          * GrantOut
@@ -5218,14 +5532,14 @@ export interface components {
             object_id: number;
             /** Article Id */
             article_id: number;
-            /** Article Object Id */
-            article_object_id?: number | null;
             /** Article Name */
             article_name?: string | null;
             /** Kind */
             kind: string;
             /** Quantity */
             quantity: number;
+            /** Rest */
+            rest?: string | null;
             /**
              * States
              * @default []
@@ -5241,6 +5555,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Article Object Id */
+            article_object_id?: number | null;
         };
         /**
          * InstanceSummary
@@ -5262,6 +5578,8 @@ export interface components {
             kind: string;
             /** Quantity */
             quantity: number;
+            /** Rest */
+            rest?: string | null;
             /**
              * States
              * @default []
@@ -5298,6 +5616,8 @@ export interface components {
              * @default 0
              */
             parts_count: number;
+            /** Rest */
+            rest?: string | null;
             place?: components["schemas"]["UnitPlace"] | null;
             /**
              * Created At
@@ -5622,6 +5942,11 @@ export interface components {
              * @enum {string}
              */
             delivery: "mail" | "circular" | "newsletter";
+            /**
+             * Viewers
+             * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
+             */
+            viewers?: number[] | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -5726,6 +6051,13 @@ export interface components {
              * @default 0
              */
             recipients: number;
+            /** Viewers */
+            viewers?: components["schemas"]["PersonRef"][] | null;
+            /**
+             * May Lock
+             * @default false
+             */
+            may_lock: boolean;
         };
         /**
          * MissingField
@@ -5738,6 +6070,66 @@ export interface components {
             label: string;
             /** Section */
             section: string;
+        };
+        /**
+         * ModelDim
+         * @description Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm.
+         */
+        ModelDim: {
+            /**
+             * Id
+             * @description Die feste Kennung des Masses im CAD
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Label
+             * @description So steht das Mass überall, z. B. «Achsabstand 90 ±0.2 mm»
+             */
+            label: string;
+            /** Value */
+            value?: number | null;
+            /** Lo */
+            lo?: number | null;
+            /** Hi */
+            hi?: number | null;
+            /**
+             * Lines
+             * @description Je 6 Zahlen eine Strecke
+             */
+            lines?: number[];
+            /**
+             * Tris
+             * @description Je 9 Zahlen ein Dreieck
+             */
+            tris?: number[];
+        };
+        /**
+         * ModelOut
+         * @description Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser.
+         */
+        ModelOut: {
+            /**
+             * Product
+             * @default
+             */
+            product: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: string[];
+            /**
+             * Dims
+             * @default []
+             */
+            dims: components["schemas"]["ModelDim"][];
+            /**
+             * Marks
+             * @default []
+             */
+            marks: components["schemas"]["ModelDim"][];
         };
         /**
          * ModuleCatalog
@@ -5818,6 +6210,30 @@ export interface components {
              * @default false
              */
             terminal: boolean;
+            /**
+             * Guides
+             * @default false
+             */
+            guides: boolean;
+            /**
+             * Equips
+             * @default false
+             */
+            equips: boolean;
+        };
+        /**
+         * NamedRef
+         * @description Ein Datensatz – Objektnummer und Anzeigename (eine Person hinter dem Schloss, eine
+         *     Gegenpartei, ein Treffer der Personensuche).
+         */
+        NamedRef: {
+            /** Object Id */
+            object_id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /**
          * NeedSource
@@ -5910,6 +6326,112 @@ export interface components {
             /** Object Type */
             object_type: string;
         };
+        /** OnshapeLook */
+        OnshapeLook: {
+            /** Document */
+            document: string;
+            /** Element */
+            element: string;
+            /** Versions */
+            versions: components["schemas"]["OnshapeVersion"][];
+            /**
+             * Version
+             * @description Die gelesene Version (ohne Wahl die neueste).
+             */
+            version: string;
+            /** Parts */
+            parts: components["schemas"]["OnshapePart"][];
+        };
+        /** OnshapeNumberIn */
+        OnshapeNumberIn: {
+            /**
+             * Url
+             * @description Link des Part Studios – leer = die festgehaltene Verbindung (Nochmal).
+             */
+            url?: string | null;
+            /**
+             * Part
+             * @description Kennung des Teils in Onshape.
+             */
+            part?: string | null;
+            /**
+             * Version
+             * @description Die Version, aus der der Artikel übernommen wurde.
+             */
+            version?: string | null;
+        };
+        /** OnshapeNumberOut */
+        OnshapeNumberOut: {
+            /**
+             * Numbered
+             * @description Steht die Artikelnummer am Teil? Leer: nicht aus Onshape.
+             */
+            numbered: boolean | null;
+            /**
+             * Problem
+             * @description Warum Onshape die Nummer nicht nahm.
+             */
+            problem?: string | null;
+            /**
+             * Open
+             * @description «In Onshape öffnen» – genau die übernommene Version.
+             */
+            open?: string | null;
+        };
+        /** OnshapePart */
+        OnshapePart: {
+            /**
+             * Id
+             * @description Kennung des Teils in Onshape.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Number
+             * @description Teilenummer in Onshape, falls gesetzt.
+             */
+            number?: string | null;
+            /** Material */
+            material?: string | null;
+            /**
+             * Size
+             * @description Hüllmass x, y, z in mm.
+             */
+            size: number[];
+            /**
+             * Mass Kg
+             * @description Gewicht in kg – nur mit Material in Onshape.
+             */
+            mass_kg?: number | null;
+        };
+        /** OnshapeStepIn */
+        OnshapeStepIn: {
+            /**
+             * Url
+             * @description Link des Part Studios in Onshape.
+             */
+            url: string;
+            /**
+             * Version
+             * @description Kennung der Version.
+             */
+            version: string;
+            /**
+             * Part
+             * @description Kennung des Teils.
+             */
+            part: string;
+        };
+        /** OnshapeVersion */
+        OnshapeVersion: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** At */
+            at?: string | null;
+        };
         /**
          * OrderCreate
          * @description Der Entwurf, so wie ihn die Oberfläche schickt.
@@ -5994,6 +6516,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Is Deviation
+             * @default false
+             */
+            is_deviation: boolean;
             /** Date Kind */
             date_kind?: ("until" | "from") | null;
             /** Date On */
@@ -6016,11 +6543,6 @@ export interface components {
             journey_out?: components["schemas"]["JourneyNeighbour"][];
             /** Active Step Id */
             active_step_id?: number | null;
-            /**
-             * Is Deviation
-             * @default false
-             */
-            is_deviation: boolean;
             loop?: components["schemas"]["LoopView"] | null;
             /** Parents */
             parents?: components["schemas"]["RelatedOrder"][];
@@ -6291,9 +6813,10 @@ export interface components {
          *     später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.
          *
          *     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
-         *     statt zwei (Testlauf 29.11.2026, B12). **Eine Firma wird nie nebenbei angelegt** (B14): sie
-         *     ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die Person,
-         *     die auf sie zeigt. Anschriften sind eigene Handlungen am Adressbuch.
+         *     statt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form
+         *     und dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):
+         *     sie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die
+         *     Person, die auf sie zeigt.
          */
         PersonCreate: {
             /**
@@ -6338,6 +6861,11 @@ export interface components {
              * @description Geburtsdatum (Personal: Pflicht für die Zeiterfassung).
              */
             date_of_birth?: string | null;
+            /**
+             * Addresses
+             * @description Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- und Lieferadresse. Leer = keine.
+             */
+            addresses?: components["schemas"]["AddressIn"][];
         };
         /**
          * PersonRef
@@ -6440,14 +6968,14 @@ export interface components {
         ProcessStepResponse: {
             /** Module Type */
             module_type: string;
-            /** Id */
-            id: number;
-            /** Position */
-            position: number;
             /** Config */
             config?: {
                 [key: string]: unknown;
             } | null;
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
             /** Waiting For */
             waiting_for?: number[];
             /** Work */
@@ -6455,6 +6983,10 @@ export interface components {
             /** Needs */
             needs?: components["schemas"]["StepNeed"][];
             target?: components["schemas"]["PlaceRef"] | null;
+            /** Documents */
+            documents?: components["schemas"]["StepDocument"][];
+            /** Aids */
+            aids?: components["schemas"]["StepAid"][];
             voucher?: components["schemas"]["VoucherEmbed"] | null;
             /** Blocked */
             blocked?: string | null;
@@ -6495,6 +7027,16 @@ export interface components {
              *     Beschriftung: den Modul-Katalog lädt nur der Editor.
              */
             readonly verifies: boolean;
+            /**
+             * Guides
+             * @description **Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)
+             */
+            readonly guides: boolean;
+            /**
+             * Equips
+             * @description **Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)
+             */
+            readonly equips: boolean;
             /**
              * Action
              * @description Wie die Ausführung dieses Moduls heisst – das Verb auf dem Knopf.
@@ -6732,8 +7274,14 @@ export interface components {
              * @default true
              */
             sampled: boolean;
+            /** Name */
+            name?: string | null;
             /** Into */
             into?: string | null;
+            /** Into Name */
+            into_name?: string | null;
+            /** Amount */
+            amount?: string | null;
             /** Values */
             values?: components["schemas"]["RecordValue"][];
         };
@@ -7167,6 +7715,19 @@ export interface components {
             state: string;
         };
         /**
+         * StepAid
+         * @description ►► **Ein Hilfsmittel am Schritt** (``services/workstep.aids``) – ein Artikel mit dem Ort
+         *     seiner Instanzen. Gezeigt, nie verbraucht. ◄◄
+         */
+        StepAid: {
+            /** Article Object Id */
+            article_object_id: number;
+            /** Name */
+            name: string;
+            /** Instances */
+            instances?: components["schemas"]["AidInstance"][];
+        };
+        /**
          * StepConfirm
          * @description «Bestätigen» an einem Modul — **ein Wertesatz je Einzelinstanz**.
          *
@@ -7225,6 +7786,16 @@ export interface components {
             place?: number | null;
         };
         /**
+         * StepDocument
+         * @description Eine Unterlage am Schritt: Nummer und Name (ein abgeschlossenes heisst «vertraulich»).
+         */
+        StepDocument: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * StepNeed
          * @description Eine Zeile der Stückliste, **gegen den Bestand gehalten**.
          *
@@ -7258,6 +7829,13 @@ export interface components {
              * @default 0
              */
             here: number;
+            /**
+             * Unit
+             * @default Stk
+             */
+            unit: string;
+            /** Content */
+            content?: number | null;
             place?: components["schemas"]["PlaceRef"] | null;
             /** Sources */
             sources?: components["schemas"]["NeedSource"][];
@@ -7498,15 +8076,33 @@ export interface components {
             /** Part */
             part: string;
             /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Type */
+            type?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
              * Mine
              * @default false
              */
             mine: boolean;
             /**
+             * Offered
+             * @default false
+             */
+            offered: boolean;
+            /**
              * Orphan
              * @default false
              */
             orphan: boolean;
+            /** Holder */
+            holder?: number | null;
+            /** Holder Name */
+            holder_name?: string | null;
         };
         /** TaskOut */
         TaskOut: {
@@ -7524,8 +8120,8 @@ export interface components {
         };
         /**
          * TasksOut
-         * @description ►►► **Was eine Person sieht** – ihre eine Aufgabe und die roten Zeichen (die eigene, beim
-         *     Admin alle, bei allen die verwaisten). ◄◄◄
+         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
+         *     Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
          */
         TasksOut: {
             mine?: components["schemas"]["TaskMark"] | null;
@@ -8108,6 +8704,17 @@ export interface components {
             tax: string;
         };
         /**
+         * ViewersIn
+         * @description **Das Schloss ändern** – an einem Dokument oder einer Nachricht.
+         */
+        ViewersIn: {
+            /**
+             * Viewers
+             * @description null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
+             */
+            viewers: number[] | null;
+        };
+        /**
          * VoucherAddressing
          * @description **An wen und wohin** – die drei Wahlen am Beleg, mit dem, was gilt.
          */
@@ -8220,6 +8827,13 @@ export interface components {
             ask_verb: string;
             /** Ask Problem */
             ask_problem?: string | null;
+            /** Bill Problem */
+            bill_problem?: string | null;
+            /**
+             * Export Hint
+             * @default
+             */
+            export_hint: string;
             /**
              * We Quote
              * @default false
@@ -8475,6 +9089,11 @@ export interface components {
              * @default
              */
             fixed_hint: string;
+            /**
+             * Mail
+             * @default true
+             */
+            mail: boolean;
             /** Ownership */
             ownership?: string | null;
             /**
@@ -8485,7 +9104,7 @@ export interface components {
             /** Ownership Options */
             ownership_options?: components["schemas"]["VoucherOption"][];
             /** Allowed */
-            allowed?: components["schemas"]["VoucherParty"][];
+            allowed?: components["schemas"]["NamedRef"][];
             /** Quotes */
             quotes?: components["schemas"]["VoucherQuoteOut"][];
             /** Lines */
@@ -8738,6 +9357,13 @@ export interface components {
             net?: string | null;
             /** Weight Kg */
             weight_kg?: string | null;
+            /** Customs Value */
+            customs_value?: string | null;
+            /**
+             * Needs Customs
+             * @default false
+             */
+            needs_customs: boolean;
             /** Vat Choices */
             vat_choices?: string[];
         };
@@ -8750,19 +9376,6 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-        };
-        /**
-         * VoucherParty
-         * @description Eine Gegenpartei – Objektnummer und Anzeigename.
-         */
-        VoucherParty: {
-            /** Object Id */
-            object_id: number;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
         };
         /**
          * VoucherPrice
@@ -8812,6 +9425,11 @@ export interface components {
              * @description Gewicht je Stück in kg (für Zoll und Versand).
              */
             weight_kg?: string | null;
+            /**
+             * Customs Value
+             * @description Wert für den Zoll je Stück, in der Währung des Belegs – nur bei einer Ausfuhr ohne Preis (Garantie, Ersatz, Muster).
+             */
+            customs_value?: string | null;
         };
         /**
          * VoucherQuoteOut
@@ -9050,6 +9668,11 @@ export interface components {
              * @description pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).
              */
             booked_on?: string | null;
+            /**
+             * Mail
+             * @description Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
+             */
+            mail?: boolean | null;
             /**
              * Entry
              * @description Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.
@@ -10011,7 +10634,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VoucherParty"][];
+                    "application/json": components["schemas"]["NamedRef"][];
                 };
             };
             /** @description Validation Error */
@@ -10384,6 +11007,7 @@ export interface operations {
     list_articles_api_v1_erp_articles_get: {
         parameters: {
             query?: {
+                /** @description Teil der Objektnummer oder des Namens */
                 search?: string | null;
                 limit?: number;
                 offset?: number;
@@ -10579,6 +11203,8 @@ export interface operations {
     list_orders_api_v1_erp_orders_get: {
         parameters: {
             query?: {
+                /** @description Teil der Objektnummer */
+                search?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -11219,6 +11845,7 @@ export interface operations {
     list_instances_api_v1_erp_instances_get: {
         parameters: {
             query?: {
+                /** @description Teil der Objektnummer oder des Artikelnamens */
                 search?: string | null;
                 limit?: number;
                 offset?: number;
@@ -11510,7 +12137,8 @@ export interface operations {
     list_documents_api_v1_erp_documents_get: {
         parameters: {
             query?: {
-                q?: string;
+                /** @description Nummer, Art, Name oder ein Wort aus dem gelesenen Text */
+                search?: string;
                 limit?: number;
                 offset?: number;
             };
@@ -11668,6 +12296,70 @@ export interface operations {
             };
         };
     };
+    model_of_draft_api_v1_erp_documents_model_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_model_of_draft_api_v1_erp_documents_model_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_of_api_v1_erp_documents__object_id__model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_requirements_api_v1_erp_documents_requirements_get: {
         parameters: {
             query?: never;
@@ -11789,6 +12481,41 @@ export interface operations {
             };
         };
     };
+    set_viewers_api_v1_erp_documents__object_id__viewers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_field_api_v1_erp_documents__object_id__field_post: {
         parameters: {
             query?: never;
@@ -11810,7 +12537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentDetail"];
+                    "application/json": components["schemas"]["FieldOut"];
                 };
             };
             /** @description Validation Error */
@@ -11975,6 +12702,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_api_v1_erp_onshape_get: {
+        parameters: {
+            query: {
+                /** @description Link des Part Studios in Onshape. */
+                url: string;
+                /** @description Version – leer = die neueste. */
+                version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnshapeLook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_api_v1_erp_onshape_step_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnshapeStepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    number_state_api_v1_erp_onshape_number__object_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnshapeNumberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    number_api_v1_erp_onshape_number__object_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnshapeNumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnshapeNumberOut"];
                 };
             };
             /** @description Validation Error */
@@ -12401,6 +13261,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_viewers_api_v1_erp_messages__message_id__viewers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewersIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -13097,7 +13992,7 @@ export interface operations {
             };
         };
     };
-    hand_task_api_v1_erp_tasks__key__hand_post: {
+    take_task_api_v1_erp_tasks__key__take_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -13841,57 +14736,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApproveOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    my_grants_api_v1_auth_me_mcp_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GrantOut"][];
-                };
-            };
-        };
-    };
-    revoke_api_v1_auth_me_mcp__grant_id__revoke_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grant_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GrantOut"][];
                 };
             };
             /** @description Validation Error */

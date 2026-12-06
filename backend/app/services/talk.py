@@ -31,8 +31,9 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
-from . import ai, handgriff, log, record_labels
+from . import ai, handgriff, log, people, record_labels
 from ..domain.errors import Forbidden, Invalid, NotFound, Rejected
+from ..domain import communication as dc
 from ..domain import policy
 from ..core import report
 
@@ -48,13 +49,9 @@ TRIES = 3
 #: So gross darf eine Datei sein, die die KI liest.
 READ_LIMIT = 8 * 1024 * 1024
 
-#: Steuerzeichen, die PostgreSQL nicht aufnimmt (NUL) oder die nur stören – Tab und
-#: Zeilenumbruch bleiben (die Stecknadel liest Text aus einer Seite).
-_CONTROL = dict.fromkeys([*range(0, 9), 11, 12, *range(14, 32)])
-
-
 def clean(body: str) -> str:
-    return (body or "").translate(_CONTROL)
+    """Ohne Steuerzeichen (die Stecknadel liest Text aus einer Seite)."""
+    return dc.without_controls(body)
 
 
 FORMAT = """
@@ -134,14 +131,12 @@ def _failure(db: Session, talk_id: int) -> Optional[str]:
 
 #: «Offen» – EINE Abfrage: ein offener Handgriff im Gespräch, oder die letzte Nachricht ist von
 #: der Person (die KI hat noch nicht geantwortet).
-_OPEN = text("""
+_OPEN = text(f"""
 SELECT t.id FROM log t
  WHERE t.event = 'talk' AND t.payload ->> 'talk' IS NULL AND t.actor_id = :me
    AND (EXISTS (SELECT 1 FROM log h WHERE h.event = 'handgriff'
                   AND (h.payload ->> 'talk')::bigint = t.id
-                  AND NOT EXISTS (SELECT 1 FROM log x
-                                   WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                                     AND (x.payload ->> 'handgriff')::bigint = h.id))
+                  AND {handgriff.OPEN_SQL})
         OR (SELECT m.payload ->> 'by' FROM log m
              WHERE m.event = 'talk' AND (m.id = t.id OR (m.payload ->> 'talk')::bigint = t.id)
              ORDER BY m.id DESC LIMIT 1) = 'person')
@@ -164,11 +159,10 @@ def open_ids(db: Session, viewer: UserProfile, limit: int = 50) -> list[int]:
 # dieselbe Zahl am «+». Seine Nummer ist die der Verbindung (eine Log-Zeile, nie die eines
 # Gesprächs). ◄◄◄
 
-_CLAUDE_OPEN = text("""
+_CLAUDE_OPEN = text(f"""
 SELECT DISTINCT (h.payload ->> 'mcp')::bigint AS g FROM log h
  WHERE h.event = 'handgriff' AND h.actor_id = :me AND h.payload ->> 'mcp' IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)""")
+   AND {handgriff.OPEN_SQL}""")
 
 #: Die jüngsten Vorschläge einer Verbindung – mehr braucht der Blick zurück nicht.
 _CLAUDE_HANDGRIFFE = text("""
@@ -184,7 +178,9 @@ def claude_view(db: Session, grant: int, viewer: UserProfile) -> TalkOut:
     if g is None or not policy.may(viewer, "private", g.object_id):
         raise NotFound(f"Gespräch «{grant}» gibt es nicht.")
     ids = sorted(r.id for r in db.execute(_CLAUDE_HANDGRIFFE, {"g": grant}))
-    found = handgriff.view(db, [h for h in handgriff.load(db, ids) if not h.replaced])
+    # **Nur Offenes** (B34): ein Gespräch ohne Nachrichten hat keinen Ort, an dem Erledigtes
+    # stünde – das steht im Verlauf des Datensatzes.
+    found = handgriff.view(db, [h for h in handgriff.load(db, ids) if h.is_open])
     return TalkOut(id=grant, at=max([g.at, *(h.at for h in found)]), messages=[], handgriffe=found,
                    open=any(h.state in ("open", "waiting") for h in found), source="claude",
                    client=(g.payload or {}).get("client") or "Claude")
@@ -345,14 +341,14 @@ def past(db: Session, person: UserProfile, *, q: str = "", talk_id: int = 0, ski
         if first.actor_id != person.object_id:
             raise NotFound(f"Gespräch «{talk_id}» gibt es nicht.")
         out = view(db, talk_id)
-        lines = [f"Gespräch {talk_id} vom {out.at:%d.%m.%Y}:"]
+        lines = [f"Gespräch {talk_id} vom {clock.day(out.at)}:"]
         lines += [f"{'Person' if m.by == 'person' else 'KI'}: {m.text}" for m in out.messages]
         lines += [f"Vorschlag {h.id} ({_STATE.get(h.state, h.state)}): {h.line}" for h in out.handgriffe]
         return "\n".join(lines)
     rows = db.execute(_PAST, {"me": person.object_id or 0, "skip": skip, "q": (q or "").strip()}).all()
     if not rows:
         return "Keine früheren Gespräche" + (f" mit «{q}»." if q else ".")
-    return "\n".join(f"Gespräch {r.id} · {r.at:%d.%m.%Y} · {_short(r.first)}" for r in rows)
+    return "\n".join(f"Gespräch {r.id} · {clock.day(r.at)} · {_short(r.first)}" for r in rows)
 
 
 def past_tool(db: Session, person: UserProfile, skip: int = 0) -> ai.Tool:
@@ -379,17 +375,13 @@ def tools(db: Session, person: UserProfile, talk_id: int, home: int) -> list[ai.
         return handgriff.prepare(db, person, method=method, path=path, body=body, line=line,
                                  home=home, talk=talk_id, depends=depends)
 
-    def drop(a: dict[str, Any]) -> str:
-        h = _mine(db, talk_id, int(a.get("handgriff") or 0))
+    def drop(hid: int) -> str:
+        h = _mine(db, talk_id, hid)
         handgriff.drop(db, person, h.id, by="ai")
         return f"Handgriff {h.id} ist weggelegt."
 
     return [*ai_tools.tools_for(db), past_tool(db, person, skip=talk_id),
-            *ai_tools.erp_tools(prepare, lookup=False),
-            ai.Tool("weglegen", "Einen Vorschlag dieses Gesprächs weglegen (die Person will ihn "
-                    "nicht, oder du ersetzt ihn durch einen neuen).",
-                    {"handgriff": {"type": "integer"}}, drop, doing="legt weg: Vorschlag",
-                    reads=False)]
+            *ai_tools.erp_tools(prepare, lookup=False, drop=drop)]
 
 
 def _claim(db: Session, talk_id: int) -> bool:
@@ -436,12 +428,17 @@ def answer(db: Session, talk_id: int, person: UserProfile, *,
         return BUSY
     if not _waiting(db, talk_id):
         return None
-    content = _transcript(db, talk_id, person) if ai.available(db) else []
-    said = ai.converse(db, task="talk", actor=person,
-                       system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
-                       content=content, schema=None,
-                       tools=tools(db, person, talk_id, first.object_id),
-                       on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
+    from . import people, viewers
+    # Hinter dem Schloss sieht die KI, was die Person sieht, DER das Gespräch gehört – schreibt
+    # der Admin hinein, liest sie trotzdem nur für sie (sonst stünde Fremdes in ihrem Gespräch).
+    owner = person if first.actor_id == person.object_id else people.by_object_id(db, first.actor_id)
+    with viewers.on_behalf(owner):
+        content = _transcript(db, talk_id, person) if ai.available(db) else []
+        said = ai.converse(db, task="talk", actor=person,
+                           system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
+                           content=content, schema=None,
+                           tools=tools(db, person, talk_id, first.object_id),
+                           on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
     if said is None and ai.problem() == ai.STOPPED:
         _reply(db, person, talk_id, HALTED, first.object_id)
         return None
@@ -558,7 +555,7 @@ def catch_up(db: Session, deadline: float, limit: int = CATCH_UP) -> int:
         if time.monotonic() >= deadline or not ai.available(db):
             break
         first = _first(db, tid)
-        person = db.query(UserProfile).filter(UserProfile.object_id == first.actor_id).first()
+        person = people.by_object_id(db, first.actor_id)
         if person is None:
             continue
         trouble = answer(db, tid, person)

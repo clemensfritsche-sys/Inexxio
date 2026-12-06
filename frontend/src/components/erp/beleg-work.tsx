@@ -152,8 +152,8 @@ export function BelegWork({
         onRefundCard={() => void refundCard()} refunding={refunding} fresh={fresh}
         onAction={send} />
       {papers && (
-        <PaperSheet papers={papers.list} onCancel={() => setPapers(null)}
-          onRelease={async () => { await run(papers.body); setPapers(null); }} />
+        <PaperSheet papers={papers.list} mailFirst={d.mail} onCancel={() => setPapers(null)}
+          onRelease={async (mail) => { await run({ ...papers.body, mail }); setPapers(null); }} />
       )}
     </div>
   );

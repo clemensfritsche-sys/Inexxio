@@ -4,6 +4,7 @@ seoTitle: 'Controllo della gru in Svizzera'
 description: 'Libretto della gru, specialisti, esperti: quali controlli valgono in Svizzera per gru da capannone, per fieno, autogru e gru a torre – scadenze e fonti.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/kranservice'
 kurz:
   - 'Ogni gru ha il suo libretto della gru – su carta o digitale.'
@@ -29,7 +30,7 @@ related:
   - href: '/ratgeber/heukrananlage-planen'
     label: 'Pianificare un nuovo impianto gru per fieno'
     text: 'Tipi, spazio, iter.'
-quelle: "50fe560432bdda55"
+quelle: "167e2da5af565366"
 ---
 
 Una gru è un'attrezzatura di lavoro, e per le attrezzature di lavoro in Svizzera vale: chi le impiega provvede affinché siano sicure. Per le gru lo concretizza l'**Ordinanza sulle gru** (RS 832.312.15). Per autogru e gru a torre si aggiunge la **direttiva CFSL 6511**. Questo articolo riassume che cosa significa nella pratica quotidiana.
@@ -68,7 +69,7 @@ Per le autogru (per esempio gru mobili e grandi gru di carico su autocarro) e le
 I due termini suonano quasi uguali e vengono spesso confusi. Nel libretto della gru indicano però due controlli diversi, con scadenze diverse e requisiti diversi per la persona che controlla.
 
 - **Gli specialisti di gru** sono professionisti formati con esperienza nella costruzione, nella manutenzione o nella riparazione di gru. Verificano lo stato di sicurezza d'esercizio – per **tutte** le gru, regolarmente e secondo le indicazioni del produttore: struttura portante e vie di corsa, fune o catena e gancio, freni, finecorsa e arresto d'emergenza, comando e limitatore di carico, carrelli di traslazione.
-- **Gli esperti di gru** controllano **autogru e gru a torre** agli intervalli della tabella sopra. Devono essere riconosciuti dalla Suva; i requisiti sono disciplinati dalla direttiva CFSL 6511.
+- **Gli esperti di gru** sono controllori riconosciuti dalla Suva. Controllano **autogru e gru a torre** in aggiunta agli specialisti di gru.[^ekas]
 
 | A confronto | Specialisti di gru | Esperti di gru |
 |---|---|---|
@@ -93,3 +94,5 @@ Nel libretto della gru va tutto ciò che documenta lo stato della gru: la dichia
 La verifica e la manutenzione le assumiamo noi – con verbale di controllo per il libretto della gru. Il controllo periodico di autogru e gru a torre lo esegue un esperto di gru riconosciuto dalla Suva; questo controllo non lo offriamo.
 
 Orientamento senza impegno. Determinanti sono le indicazioni del produttore e le prescrizioni della Suva.
+
+[^ekas]: I requisiti per il riconoscimento sono disciplinati dalla direttiva CFSL 6511.

@@ -365,6 +365,10 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     part: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 4), nullable=True)
     #: **Gewicht je Stück** (Export) – der Artikel belegt vor, wie beim Zoll.
     weight_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 3), nullable=True)
+    #: ►►► **Wert für den Zoll je Stück** (T3 Nr. 34) ◄◄◄ – nur bei einer Ausfuhr und nur, wo die
+    #: Ware ohne Preis geht (Garantie, Ersatz, Muster): der Zoll will einen Wert sehen. Steht auf
+    #: der Rechnung bzw. der Proforma-Rechnung, nie in einer Summe.
+    customs_value: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 4), nullable=True)
 
     #: Die Reihenfolge auf dem Papier. Ohne sie stünden die Zeilen in der Reihenfolge, in
     #: der die Datenbank sie gerade liefert – und die ist keine.

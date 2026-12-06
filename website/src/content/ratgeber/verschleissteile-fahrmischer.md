@@ -4,6 +4,7 @@ seoTitle: 'Verschleissteile Fahrmischer'
 description: 'Rinne, Schurre und Mischspiralen verschleissen mit jeder Fuhre. Woran Sie erkennen, wann ein Teil ersetzt werden muss – und wann der Zeitpunkt passt.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/verschleissteile'
 kurz:
   - 'Rinne, Schurre, Trichter und Mischspiralen verschleissen mit jeder Fuhre – wie schnell, hängt vom Beton, von der Menge und von der Reinigung ab.'

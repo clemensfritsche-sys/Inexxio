@@ -28,9 +28,7 @@
   "Zeichnung: Kran mit roter Brücke": "Dessin: grue à pont rouge",
   "Kurve, Steigung, Versatz? Wir bauen den Kran um Ihr Gebäude herum.": "Courbe, pente, décrochement? Nous construisons la grue autour de votre bâtiment.",
   "Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung": "Treuil à câble rouge sur une palette en bois et mallette à outils rouge ouverte, derrière une halle avec pont roulant en dessin",
-  "Die erste Inspektion ist gratis. Mit INEXXIO 365 übernehmen wir die Ausfälle.": "La première inspection est gratuite. Avec INEXXIO 365, les pannes sont à notre charge.",
   "Zeichnung: Heukran mit Greifer über dem Heustock": "Dessin: grue à foin avec grappin au-dessus du tas de foin",
-  "Ohne Kabine, per Funk: Sie bleiben unten, der Greifer arbeitet.": "Sans cabine, par radiocommande: vous restez en bas, le grappin travaille.",
   "Krane für schwierige Gebäude": "Grues pour bâtiments difficiles",
   "Kurve, Steigung, Deckenversatz oder Ecke: Krane nach Mass für Scheunen und Hallen, dazu Bootskrane und Bootslifte. Kauf mit Garantie oder zur Monatsrate.": "Courbe, pente, décrochement ou angle: grues sur mesure pour granges et halles, grues à bateaux et élévateurs. À l'achat avec garantie ou en mensualité.",
   "Krantechnik · Krane nach Mass": "Technique de levage · Grues sur mesure",
@@ -237,7 +235,6 @@
   "Angepasst": "Adaptée",
   "An das Gebäude angepasst": "Adaptée au bâtiment",
   "Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).": "Voie de roulement, piliers et portée suivent le bâtiment – même autour d'angles, sur des pentes et des décrochements. Plus d'informations sous [Grues sur mesure](/krantechnik/krane-nach-mass).",
-  "Welche passt zu Ihrer Scheune?": "Laquelle convient à votre grange?",
   "Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.": "Nous le clarifions ensemble lors de la visite – en tenant compte du bâtiment, du tas de foin et de votre travail.",
   "Neuanlage anfragen": "Demander une nouvelle installation",
   "Ihre Scheune": "Votre grange",
@@ -266,5 +263,8 @@
   "Sommer: Sie lagern ein": "Été: vous engrangez",
   "Füttern": "Affourager",
   "Winter: Sie füttern": "Hiver: vous affouragez",
-  "Materiallift": "Monte-matériaux"
+  "Materiallift": "Monte-matériaux",
+  "Per Funk statt Kabine: Sie steuern den Greifer sicher vom Boden aus.": "Par radiocommande au lieu d'une cabine: vous pilotez le grappin en toute sécurité depuis le sol.",
+  "Die erste Inspektion ist gratis. Mit INEXXIO 365 zahlen Sie eine fixe Monatsrate, alles inklusive. Steht Ihr Kran still, ist jeder Tag gratis.": "La première inspection est gratuite. Avec INEXXIO 365, vous payez une mensualité fixe, tout compris. Si votre grue est à l'arrêt, chaque jour est gratuit.",
+  "Welche Anlage passt zu Ihrem Betrieb?": "Quelle installation convient à votre exploitation?"
 }

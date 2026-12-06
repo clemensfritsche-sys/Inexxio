@@ -12,6 +12,7 @@ Bug-Formen, gegen die diese Wächter stehen:
 (i) das Angeheftete fragt die KI bei jedem Öffnen.
 """
 
+from datetime import timedelta
 import json
 import random
 from contextlib import nullcontext
@@ -270,8 +271,6 @@ def test_the_pinned_knowledge_asks_the_ai_only_after_a_change(db, house, monkeyp
     boss, _staff, firm = house
     script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
     _ready(monkeypatch, script)
-    from datetime import timedelta
-    monkeypatch.setattr(pins, "QUIET", timedelta(0))      # die Ruhezeit prüft der nächste Test
     assert pins.pinned(db, firm.object_id, boss).stale
     pins.refresh(db, firm.object_id, boss)
     assert not pins.pinned(db, firm.object_id, boss).stale
@@ -298,17 +297,62 @@ def test_a_document_is_made_in_its_draft(db, house):
         handgriff.settle(db, boss, hid, None)
 
 
-def test_while_someone_types_the_knowledge_is_chosen_at_most_once_in_a_while(db, house, monkeypatch):
-    """Auto-Save ändert alle paar Sekunden etwas – die KI wählt trotzdem nur einmal je ``QUIET``
-    (Bug-Form: jeder Tastendruck kostet einen Aufruf und frisst den Deckel)."""
+def test_a_business_card_is_filed_at_the_person_made_before(db, house):
+    """**Visitenkarte** (Testlauf T3): Person anlegen → die Karte als Dokument an genau dieser
+    Person. Das Dokument wartet; erledigt werden kann es erst nach der Person (Bug-Form: «im
+    Entwurf erledigt» übersprang ``depends``), und danach trägt sein Wertesatz deren Nummer –
+    Datei, Art und Name bleiben stehen (Bug-Form: die Referenz ging verloren)."""
     boss, _staff, firm = house
-    script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
-    _ready(monkeypatch, script)
-    pins.refresh(db, firm.object_id, boss)
-    act(db, "person", boss.object_id, "ui")
-    log.event(db, "test.change", firm.object_id, {})
-    pins.refresh(db, firm.object_id, boss)
-    assert len(script.seen) == 1
+    person, out = handgriff.prepare(
+        db, boss, method="POST", path="/api/v1/erp/records", line="Person Marc anlegen",
+        body={"first_name": "Marc", "last_name": "Kaeselau",
+              "email": f"{random.randint(1, 10**9)}@example.test"}, home=firm.object_id)
+    assert person and out.ok, out.detail
+    card = {"file": "tok123", "art": "Visitenkarte", "name": "Marc Kaeselau",
+            "refs": [{"object_id": {"$handgriff": person}}]}
+    hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents", body=card,
+                                 line="Visitenkarte ablegen", home=firm.object_id, depends=[person])
+    assert hid and out.ok
+    (waiting,) = handgriff.view(db, handgriff.load(db, [hid]))
+    assert waiting.state == "waiting" and waiting.waits_for == [person]
+    assert waiting.body == card
+    with pytest.raises(Rejected, match="Wartet"):
+        handgriff.settle(db, boss, hid, 100000123)
+    handgriff.settle(db, boss, person, boss.object_id)
+    (ready,) = handgriff.view(db, handgriff.load(db, [hid]))
+    assert ready.state == "open"
+    assert ready.body == {**card, "refs": [{"object_id": boss.object_id}]}
+    assert handgriff.settle(db, boss, hid, 100000123).done["result"] == 100000123
+
+
+def test_the_document_route_says_what_a_proposal_carries():
+    """Die KI liest die Felder einer Handlung mit Datei wie jede andere (die Form) – und dort, dass
+    ein Vorschlag den Schlüssel der Datei in `file` trägt und eine Referenz warten kann."""
+    op = handgriff.operation("POST /api/v1/erp/documents")
+    props = op.schema["properties"]
+    assert "`file`" in props["files"]["description"]
+    assert "$handgriff" in props["refs"]["description"]
+    assert {"art", "name"} <= set(props)
+
+
+def test_scanned_pages_come_into_the_talk_as_one_pdf(db, api, house):
+    """Der Scanner im «+»: mehrere Seiten werden EIN PDF (dieselbe Stelle wie der Entwurf), eine
+    Seite bleibt ein Bild."""
+    import io
+    from PIL import Image
+    _boss, staff, _firm = house
+
+    def page() -> bytes:
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 60), "white").save(buf, format="JPEG")
+        return buf.getvalue()
+    two = api.as_(staff).post("/api/v1/erp/assistant/files", files=[
+        ("files", ("scan-1.jpg", page(), "image/jpeg")), ("files", ("scan-2.jpg", page(), "image/jpeg"))])
+    assert two.status_code == 200, two.text
+    assert two.json()["mime"] == "application/pdf" and two.json()["name"] == "scan.pdf"
+    one = api.as_(staff).post("/api/v1/erp/assistant/files",
+                              files=[("files", ("scan.jpg", page(), "image/jpeg"))])
+    assert one.status_code == 200 and one.json()["mime"] == "image/jpeg"
 
 
 def test_the_ai_never_executes(db, house):
@@ -324,6 +368,28 @@ def test_the_ai_never_executes(db, house):
     names |= {t.name for t in follow._tools(db, msg, boss, staff)}
     assert "vorbereiten" in names
     assert not {n for n in names if "ausf" in n or n in ("run", "execute")}
+
+
+def test_the_first_mail_of_a_new_sender_is_read_too(db, house):
+    """Die erste Mail eines neuen Absenders liest die KI auch – dort stehen Telefon und Firma nur
+    in der Signatur (Bug-Form: «nur bekannte Personen» liess genau diese Mail liegen)."""
+    from app.services import follow
+    from tests.factories import new_person
+    boss, staff, _firm = house
+    after = follow.begin(db)
+    newcomer = new_person(db, "user", first_name="Géraldine")       # eben aus der Mail entstanden
+    msg = Message(sender_object_id=newcomer.object_id, channel=f"c{boss.object_id}",
+                  subject="Versicherungen", body="Freundliche Grüsse\nT +41 58 280 85 93",
+                  gmail_id="g-new", inbound=True,
+                  at=newcomer.created_at - timedelta(minutes=5))    # geschrieben vor dem Abholen
+    out = Message(sender_object_id=staff.object_id, channel=f"c{boss.object_id}",
+                  subject="Antwort", body="x", gmail_id="g-out", inbound=False)
+    db.add_all([msg, out])
+    db.flush()
+    assert msg.id > after
+    assert follow.due(db, 50) == [msg.id]                             # die eigene nicht
+    head = follow._content(db, msg, newcomer, staff)[0]["text"]
+    assert "eben erst aus dieser Mail entstanden" in head
 
 
 def test_a_rolled_back_savepoint_keeps_the_mails_of_the_request(db):
@@ -448,24 +514,22 @@ def test_the_ai_gets_what_it_needs_up_front(db, api, house, monkeypatch):
     assert "handlungen" not in {t["name"] for t in sent["tools"]}
 
 
-def test_at_a_glance_is_ready_before_anyone_opens(db, house, monkeypatch):
-    """«Auf einen Blick» rechnet der Takt vorab – für einen Datensatz, den jemand öffnete und in
-    dessen Umfeld sich seither etwas änderte; danach ist nichts mehr fällig (Bug-Form: es wird
-    erst beim Öffnen gerechnet, oder bei jedem Lauf neu)."""
-    import time
+def test_at_a_glance_costs_nothing_until_someone_asks(db, house, monkeypatch):
+    """«Auf einen Blick» nur auf Bedarf: Lesen und der Takt fragen die KI nie (Bug-Form: der Takt
+    rechnet vorab oder das Öffnen wählt von selbst – und kostet Tokens, die niemand will)."""
+    from app.services import tick
     boss, _staff, firm = house
-    monkeypatch.setattr(pins, "QUIET", pins.timedelta(0))
-    script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
+    script = _Script(*[_answer(parsed=pins.PinAnswer(items=[]))] * 3)
     _ready(monkeypatch, script)
-    monkeypatch.setattr(pins, "_OPENED", talk.text("SELECT :o AS object_id WHERE :days > 0 AND :n > 0")
-                        .bindparams(o=firm.object_id))
-    pins.refresh(db, firm.object_id, boss)                 # jemand öffnete ihn
+    assert pins.pinned(db, firm.object_id, boss).stale
+    pins.refresh(db, firm.object_id, boss)                 # jemand fragte
     act(db, "person", boss.object_id, "ui")
     log.event(db, "test.change", firm.object_id, {})       # etwas ändert sich
-    assert pins.ahead(db, time.monotonic() + 30) == 1
-    assert pins.ahead(db, time.monotonic() + 30) == 0      # nichts mehr fällig
+    tick._ai_steps(db, __import__("time").monotonic() + 30)
+    assert len(script.seen) == 1, "der Takt fragt die KI nicht"
+    assert pins.pinned(db, firm.object_id, boss).stale     # bis jemand wieder fragt
+    pins.refresh(db, firm.object_id, boss)
     assert len(script.seen) == 2
-    assert pins.pinned(db, firm.object_id, boss).stale is False
 
 
 # ─── Frühere Gespräche (22.11.2026) ─────────────────────────────────────────────────────
@@ -527,3 +591,26 @@ def test_proposals_from_claude_stand_in_the_plus_like_a_talk(db, house):
     handgriff.drop(db, staff, hid)
     assert not [t for t in talk.open_list(db, staff) if t.source == "claude"]
     assert not [t for t in tasks._proposals(db) if t.only == staff.object_id]
+
+
+def test_claude_lists_only_what_is_open_and_drops_only_its_own(db, house):
+    """B34: im «+» stehen aus Claude nur offene Vorschläge (Bug-Form: Erledigtes bleibt stehen).
+    B11: Claude legt einen eigenen Vorschlag weg – ersetzen heisst neu vorbereiten, alten weglegen
+    –, nie einen aus einer anderen Verbindung."""
+    from app.services import log as logsvc, mcp
+    _boss, staff, firm = house
+    grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n2", "client": "Claude"})
+    other = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n3", "client": "Claude"})
+    ids = []
+    for g, text in ((grant, "Eins"), (grant, "Zwei"), (grant, "Drei"), (other, "Fremd")):
+        hid, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
+                                     body=_note(firm.object_id, text), line=text,
+                                     home=staff.object_id, mcp=g)
+        assert hid, out.detail
+        ids.append(hid)
+    drop = next(t for t in mcp.tools(db, staff, grant) if t.name == "weglegen")
+    assert "weggelegt" in drop.run({"handgriff": ids[1]})
+    with pytest.raises(Exception, match="nicht aus dieser Verbindung"):
+        drop.run({"handgriff": ids[3]})
+    handgriff.drop(db, staff, ids[0])                      # die Person legt ihn weg
+    assert [h.id for h in talk.claude_view(db, grant, staff).handgriffe] == [ids[2]]

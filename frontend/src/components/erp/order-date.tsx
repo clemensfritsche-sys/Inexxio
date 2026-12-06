@@ -1,6 +1,6 @@
 'use client';
 
-import { Input } from '@/components/form/field';
+import { DayInput } from '@/components/form/field';
 import { inputClass } from './controls';
 import { ORDER_DATE_KINDS, type OrderDateKind } from '@/lib/vocab';
 
@@ -31,11 +31,11 @@ export function OrderDateField({ which, value, onChange, readOnly = false }: {
   // Steht das Datum am anderen Ende, bleibt dieses Feld leer – und still, solange nur gelesen wird.
   if (readOnly && !mine) return null;
   return (
-    <div className="flex items-center gap-2" data-tip={TIP[kind]}
+    <div className="erp-order-date" data-tip={TIP[kind]}
       style={{ opacity: mine ? 1 : 0.6 }}>
-      <span className="text-[13px]" style={{ color: 'var(--fg-2)' }}>{ORDER_DATE_KINDS[kind]}</span>
-      <div style={{ width: 150 }}>
-        <Input name={`date.${kind}`} type="date" value={mine} readOnly={readOnly}
+      <span>{ORDER_DATE_KINDS[kind]}</span>
+      <div>
+        <DayInput name={`date.${kind}`} value={mine} readOnly={readOnly} aria-label={ORDER_DATE_KINDS[kind]}
           className={inputClass(readOnly ? 'read' : 'normal')}
           onChange={(v) => onChange(v ? { kind, on: v } : value?.kind === kind ? null : value)} />
       </div>

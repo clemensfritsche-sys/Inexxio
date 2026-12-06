@@ -1,14 +1,16 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, Clock, ExternalLink, FileCheck, Loader2, Megaphone, MoreHorizontal, Newspaper, Paperclip, Phone, Reply } from 'lucide-react';
+import { Check, Clock, ExternalLink, FileCheck, Loader2, LockKeyhole, LockKeyholeOpen, Megaphone, MoreHorizontal, Newspaper, Paperclip, Phone, Reply } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { formatWhen, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { DraftSheet } from '@/components/erp/document-draft';
+import { LockMark, LockPeople } from '@/components/erp/lock';
 import type { Message } from '@/types';
 import { DELIVERIES, ICON_BTN, Person, kindIcon, topicColor } from '@/components/erp/communication/shared';
+import { ErrorText } from '@/components/erp/hints';
 
 // ─── Die Blase einer Nachricht ──────────────────────────────────────────────
 // Der Verlauf selbst – in Seiten, mit Dokumenten und Änderungen – ist `components/erp/history.tsx`.
@@ -86,10 +88,12 @@ function details(m: Message): string {
 
 /** Was man mit einer Nachricht tun kann – beim Zeigen, an ihr selbst (`.ix-rowactions`):
  *  antworten, ohne Antwort erledigen (nur eine offene), in Gmail öffnen. */
-function MessageActions({ m, onReply, onDone }: {
+function MessageActions({ m, onReply, onDone, onLock }: {
   m: Message; onReply?: (m: Message) => void; onDone?: (m: Message) => void;
+  /** Das Schloss ändern – nur wer sie schrieb, und der Admin (`may_lock`). */
+  onLock?: () => void;
 }) {
-  if (!onReply && !m.gmail_url) return null;
+  if (!onReply && !m.gmail_url && !onLock) return null;
   return (
     <span className="ix-rowactions" style={{ display: 'inline-flex', gap: 2, flex: 'none' }}>
       {onReply && (
@@ -99,6 +103,11 @@ function MessageActions({ m, onReply, onDone }: {
       {onDone && m.open && (
         <button type="button" style={ICON_BTN} onClick={() => onDone(m)}
           data-tip="Erledigt ohne Antwort" aria-label="Erledigt ohne Antwort"><Check size={14} /></button>
+      )}
+      {onLock && (
+        <button type="button" style={ICON_BTN} onClick={onLock}
+          data-tip={m.viewers ? 'Wer sie sieht' : 'Vertraulich machen'} aria-label="Vertraulich">
+          <LockKeyhole size={14} /></button>
       )}
       {m.gmail_url && (
         <a href={m.gmail_url} target="_blank" rel="noreferrer" style={ICON_BTN}
@@ -188,6 +197,7 @@ export function Bubble({ m, mirror, named, onReply, onDone }: {
   // ►►► Intern stehen die Empfänger VORNE im Text – «@Monika Fritsche …». Sie kommen aus dem
   // «An», nicht aus dem Text: wer gefragt ist, sieht man, ohne zu zeigen. ◄◄◄
   const mentions = !m.channel.outside ? [...m.to, ...m.cc] : [];
+  const [locking, setLocking] = useState(false);
   return (
     <div className="ix-row" style={{ display: 'flex', justifyContent: m.ours ? 'flex-end' : 'flex-start' }}>
       <div style={{ maxWidth: '74%', minWidth: 0, background: bg, opacity: m.planned ? 0.65 : 1,
@@ -207,9 +217,12 @@ export function Bubble({ m, mirror, named, onReply, onDone }: {
         )}
         {(m.signature || m.quote) && <Folded signature={m.signature} quote={m.quote} />}
         <MailFoot m={m} />
+        {locking && <LockEdit m={m} onClose={() => setLocking(false)} />}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6,
           fontSize: 11, lineHeight: '16px', color: 'var(--fg-3)', marginTop: 2, minWidth: 0 }}>
-          <MessageActions m={m} onReply={onReply} onDone={onDone} />
+          <MessageActions m={m} onReply={onReply} onDone={onDone}
+            onLock={m.may_lock ? () => setLocking((v) => !v) : undefined} />
+          {m.viewers && <LockMark viewers={m.viewers} size={12} />}
           {/* Die Blase hängt an einer Hülle ohne ``overflow`` – ``truncate`` schnitte sie weg. */}
           <span data-tip={details(m)} data-tip-list="" data-tip-pos="bottom"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -220,6 +233,34 @@ export function Bubble({ m, mirror, named, onReply, onDone }: {
           <Time m={m} state={showState} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** ►►► **Das Schloss an einer Nachricht ändern** – wer sie sieht; jede Änderung gilt sofort
+ *  (und steht im Log). «Für alle öffnen» nimmt das Schloss weg. ◄◄◄ */
+function LockEdit({ m, onClose }: { m: Message; onClose: () => void }) {
+  const { busy, error, run } = useAction('Das Schloss liess sich nicht ändern.');
+  const save = (ids: number[] | null) => void run(() => api.setMessageViewers(m.id, ids))
+    .then((out) => { if (out && !out.viewers) onClose(); });
+  // Wer sie schrieb, bleibt darin (der Dienst setzt es ohnehin wieder ein).
+  const creator = m.viewers?.some((v) => v.object_id === m.sender.object_id) ? m.sender.object_id : null;
+  return (
+    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)', fontSize: 12 }}>
+      {m.viewers ? (
+        <>
+          <LockPeople value={m.viewers} creator={creator}
+            onChange={(v) => save(v.map((p) => p.object_id))} />
+          <button type="button" disabled={busy} onClick={() => save(null)}
+            style={{ ...ICON_BTN, width: 'auto', padding: '0 6px', gap: 4, marginTop: 4 }}>
+            <LockKeyholeOpen size={13} />Für alle öffnen</button>
+        </>
+      ) : (
+        <button type="button" disabled={busy} onClick={() => save([])}
+          style={{ ...ICON_BTN, width: 'auto', padding: '0 6px', gap: 4 }}>
+          <LockKeyhole size={13} />Vertraulich – nur ich (und der Admin)</button>
+      )}
+      {error && <div style={{ color: 'var(--danger)', marginTop: 4 }}>{error}</div>}
     </div>
   );
 }
@@ -257,7 +298,7 @@ function MailFoot({ m }: { m: Message }) {
                    padding: '2px 8px', borderRadius: 6, background: 'var(--bg-3)', color: 'var(--fg-1)',
                    font: 'inherit', cursor: 'pointer' }}>
           <FileCheck size={12} style={{ flex: 'none', color: 'var(--success)' }} />
-          <span className="erp-objid" style={{ flex: 'none' }}>{f.document_object_id}</span>
+          <ObjId value={f.document_object_id} still style={{ flex: 'none' }} />
           <span className="truncate">{f.document_name}</span>
         </button>
       ) : (
@@ -286,11 +327,11 @@ function MailFoot({ m }: { m: Message }) {
         <span style={{ color: 'var(--danger)', fontWeight: 600 }}
           data-tip={`Ein Rückläufer kam zurück: ${m.undelivered}`}>nicht zugestellt</span>
       )}
-      {(error || again.error) && <span style={{ color: 'var(--danger)' }}>{error || again.error}</span>}
+      {(error || again.error) && <ErrorText msg={(error || again.error)!} />}
       {draft && (
         <DraftSheet onCancel={() => setDraft(null)}
           seed={{ files: [draft.file], source: form ? 'form' : 'mail', sender: m.sender.object_id,
-                  origin: { message: m.id, index: draft.index },
+                  origin: { message: m.id, index: draft.index }, viewers: m.viewers ?? null,
                   from: `${form ? 'Aus der Anfrage' : 'Aus der Mail'} von ${m.sender.name} · ${draft.file.name}` }}
           onOpen={(id) => { setDraft(null); nav?.(id); }}
           onFiled={(doc) => { setDraft(null); nav?.(doc.object_id); }} />

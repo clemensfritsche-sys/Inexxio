@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Package, FileText, Trash2, AlertTriangle,
+  Package, Trash2, AlertTriangle,
   Ruler, Box, Square, Scale, Droplet, Fingerprint, Layers,
-  Scaling, Link2, Weight, Sparkles, Plus, Shield,
-  ClipboardPlus, ArrowRight, Blocks, Wrench, Tag,
+  Sparkles, Plus, Shield,
+  ClipboardPlus, ArrowRight, Blocks, Wrench,
 } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { qk, useDebouncedQuery } from '@/lib/queries';
@@ -19,17 +19,17 @@ import type { ModuleDraft } from '@/lib/modules';
 import { moduleFromConfig, toModulePayload } from '@/lib/modules';
 import { ARTICLE_NAME_MAX_LENGTH } from '@/types';
 import { unitLabel, serializationLabel } from '@/lib/article';
+import { quantityText } from '@/lib/quantity';
 import { articleStatus } from '@/lib/record-status';
-import type { DiagramStep } from '@/lib/process-graph';
+import { frameOf, type DiagramStep } from '@/lib/process-graph';
 import { ProcessDesigner } from '@/components/erp/process-designer';
 import { FREIGEGEBEN } from '@/lib/process-status';
 
 import { ErrorText } from '@/components/erp/hints';
-import { IconSwitch, Label, inputCls } from '@/components/erp/controls';
-import { Field, Input, Select } from '@/components/form/field';
-import { DETAIL_PANE, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecHead, SpecSection, ReadField } from '@/components/erp/detail-frame';
+import { IconSwitch, Label } from '@/components/erp/controls';
+import { Field, FieldFrame, Input, SelectField } from '@/components/form/field';
+import { Card, RecordPane, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecSection, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { DocumentTiles } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { ObjId } from '@/components/erp/obj-id';
@@ -40,42 +40,44 @@ import { useOutside } from '@/lib/use-outside';
 import { NOTHING } from '@/lib/when';
 import { articleFromProposal } from '@/lib/proposal-draft';
 import { ProposalLeft } from '@/components/erp/capture/proposal-left';
+import { OnshapeField, type FromOnshape } from '@/components/erp/onshape-field';
+import { notify } from '@/lib/notice';
+import { PRICE_THIS_ARTICLE } from '@/lib/vocab';
 
 // Artikel-Lebenszyklus: der Artikel entsteht erst mit seiner Freigabe (vollständige
 // Spezifikation UND mindestens ein Modul) und ist danach eingefroren. Ausser Betrieb geht er,
 // wenn ein Nachfolger ihn ablöst. Keine Reiter: der Bestand steht in derselben Ansicht.
 
-type OptKey = 'material' | 'cad_url' | 'surface' | 'min_order_qty' | 'safety_stock' | 'is_hazmat'
+type OptKey = 'material' | 'surface' | 'min_order_qty' | 'safety_stock' | 'is_hazmat'
   | 'hs_code' | 'origin_country';
 // Kein Ort am Artikel: ein Artikel ist eine Gattung – einen Ort hat die Einzelinstanz.
-type AddKey = OptKey;
+// **Onshape** ist ein Feld im selben Menü, aber kein Wert des Artikels: es füllt den Entwurf
+// (`onshape-field`), die Verbindung steht danach im Log.
+type AddKey = OptKey | 'onshape';
 type Form = {
   name: string; unit: string; serialization: string; size: string; weight_kg: string;
+  /** **Inhalt je Stück** (`domain/content`) – leer = gewöhnliches Teil; 50000 = Rolle à 50 m in mm. */
+  content: string;
   /** **Ware oder Dienstleistung** (`goods` · `service`) – daraus folgen im Zahlungsmodul
    *  Steuersatz und Lieferbedingung. */
   kind: string;
-  material: string; cad_url: string; surface: string; min_order_qty: string; safety_stock: string;
+  material: string; surface: string; min_order_qty: string; safety_stock: string;
   is_hazmat: string; hs_code: string; origin_country: string;
 };
 
 // Optionale Stammdaten – dynamische Feldliste. Die Beschriftung nennt die Sache, der
-// Platzhalter erklärt sie.
-const OPTIONAL_FIELDS: { key: OptKey; label: string; numeric?: boolean; boolean?: boolean; placeholder: string }[] = [
+// Platzhalter erklärt sie. Eine Zahl nimmt nur eine Zahl (`decimals`, `form/use-field`).
+// **Mindestbestellmenge und Sicherheitsbestand sind Auskunft** – nichts bestellt danach von selbst.
+const OPTIONAL_FIELDS: { key: OptKey; label: string; decimals?: boolean; boolean?: boolean; placeholder: string }[] = [
   { key: 'material', label: 'Material', placeholder: 'z. B. Stahl 1.4301' },
-  { key: 'cad_url', label: 'CAD-Link', placeholder: 'Link zur CAD-Datei/Zeichnung – https://…' },
   { key: 'surface', label: 'Oberfläche', placeholder: 'z. B. verzinkt, eloxiert' },
-  { key: 'min_order_qty', label: 'Mindestbestellmenge', numeric: true, placeholder: 'z. B. 50' },
-  { key: 'safety_stock', label: 'Sicherheitsbestand', numeric: true, placeholder: 'darunter wird automatisch nachbestellt – z. B. 20' },
+  { key: 'min_order_qty', label: 'Mindestbestellmenge', decimals: true, placeholder: 'nur zur Info – z. B. 50' },
+  { key: 'safety_stock', label: 'Sicherheitsbestand', decimals: true, placeholder: 'nur zur Info – z. B. 20' },
   { key: 'is_hazmat', label: 'Gefahrgut', boolean: true, placeholder: '' },
-  // ►►► **Zoll-Angaben** – sie stehen auf JEDEM Beleg, nicht nur im Export. ◄◄◄
-  // Die ersten sechs Stellen der Zolltarifnummer sind weltweit gleich (HS), der Rest national.
-  // Das Ursprungsland ist weder aus der Nummer noch aus dem Versandland ableitbar.
-  { key: 'hs_code', label: 'Zolltarifnummer (HS)', placeholder: '6 bis 8 Stellen – die ersten 6 gelten weltweit, z. B. 848210' },
-  { key: 'origin_country', label: 'Ursprungsland', placeholder: 'Wo die Ware hergestellt wurde – z. B. CH' },
 ];
 
-const BLANK: Form = { name: '', unit: 'Stk', serialization: 'unit', size: '', weight_kg: '', kind: 'goods',
-  material: '', cad_url: '', surface: '', min_order_qty: '', safety_stock: '',
+const BLANK: Form = { name: '', unit: 'Stk', serialization: 'unit', size: '', weight_kg: '', content: '', kind: 'goods',
+  material: '', surface: '', min_order_qty: '', safety_stock: '',
   is_hazmat: '', hs_code: '', origin_country: '' };
 /** Die Felder der Route, die die Maske führt (`fromValues`): `kind` heisst dort `is_service`. */
 const PROPOSAL_FIELDS = [...Object.keys(BLANK).filter((k) => k !== 'kind'), 'is_service'];
@@ -87,8 +89,9 @@ function seedFrom(record: Article | null, initial?: Record<string, string> | nul
     ...base,
     name: record.name, unit: record.unit, serialization: record.serialization,
     size: record.size ?? '', weight_kg: record.weight_kg != null ? String(record.weight_kg) : '',
+    content: record.content != null ? String(record.content) : '',
     kind: record.is_service ? 'service' : 'goods',
-    material: record.material ?? '', cad_url: record.cad_url ?? '', surface: record.surface ?? '',
+    material: record.material ?? '', surface: record.surface ?? '',
     min_order_qty: record.min_order_qty != null ? String(record.min_order_qty) : '',
     safety_stock: record.safety_stock != null ? String(record.safety_stock) : '',
     is_hazmat: record.is_hazmat ? 'ja' : '',
@@ -151,6 +154,16 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
     return OPTIONAL_FIELDS.filter((f) => s[f.key].trim() !== '').map((f) => f.key);
   });
 
+  // **Aus Onshape**: die Werte gehen in den Entwurf, das 3D-Modell ist schon ein Dokument;
+  // Referenz und Artikelnummer für Onshape warten auf die Freigabe.
+  const [onshape, setOnshape] = useState<FromOnshape | null>(null);
+  function fromOnshape(v: FromOnshape) {
+    setForm((p) => ({ ...p, name: p.name.trim() ? p.name : v.name, size: v.size,
+      material: v.material || p.material, weight_kg: v.weight_kg ?? p.weight_kg }));
+    if (v.material) addField('material');
+    setOnshape(v);
+  }
+
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((p) => ({ ...p, [key]: value }));
   }
@@ -158,7 +171,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
   function addField(key: AddKey) { setAdded((a) => (a.includes(key) ? a : [...a, key])); }
   function removeField(key: AddKey) {
     setAdded((a) => a.filter((k) => k !== key));
-    set(key, '');
+    if (key === 'onshape') setOnshape(null); else set(key, '');
   }
 
   // Jeder gespeicherte Artikel ist freigegeben und schreibgeschützt (Änderung = neuer Artikel).
@@ -173,8 +186,8 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
     // **Roh an den Server** – er liest die Zahl und prüft die Regel (eine Stelle).
     size: form.size.trim() || null,
     weight_kg: form.weight_kg.trim() || null,
+    content: form.content.trim() || null,
     material: form.material.trim() || null,
-    cad_url: form.cad_url.trim() || null,
     surface: form.surface.trim() || null,
     min_order_qty: form.min_order_qty.trim() || null,
     safety_stock: form.safety_stock.trim() || null,
@@ -200,7 +213,18 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
   // Feld; die Oberfläche prüft nicht daneben (eine Regel, nicht zwei).
   const rejected = check.error instanceof ApiError && check.error.fields ? check.error.fields : null;
   const errs = { name: rejected?.name ?? null, size: rejected?.size ?? null,
-                 weight: rejected?.weight_kg ?? null };
+                 weight: rejected?.weight_kg ?? null, content: rejected?.content ?? null };
+  // **Gewicht aus der Stückliste** (B22): der Server summiert die verbauten Teile. Es steht
+  // im Feld, solange niemand einen eigenen Wert tippt (Schweissnaht, Lack wiegen mit).
+  const bom = check.data?.bom_weight_kg != null ? String(Number(check.data.bom_weight_kg)) : null;
+  const bomFill = useRef<string | null>(null);
+  useEffect(() => {
+    if (bom == null) return;
+    const before = bomFill.current;
+    bomFill.current = bom;
+    setForm((p) => (p.weight_kg.trim() === '' || p.weight_kg === before) && p.weight_kg !== bom
+      ? { ...p, weight_kg: bom } : p);
+  }, [bom]);
   const missing: string[] | null = !isCreate ? null
     : check.data ? (check.data.missing ?? [])
       : rejected ? Object.values(rejected)
@@ -209,7 +233,11 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
   /** **Freigeben = Anlegen**: ein Aufruf, eine Transaktion; erst hier entstehen Datensatz und Nummer. */
   async function release() {
     await run(async () => {
-      onSaved(await api.createArticle(payload));
+      const made = await api.createArticle(payload);
+      // Das 3D-Modell hängt sich an den Artikel, die Nummer geht nach Onshape – scheitert es,
+      // steht der Artikel trotzdem (eine Meldung, eine Aufgabe).
+      if (onshape && made.object_id != null) await afterOnshape(onshape, made.object_id);
+      onSaved(made);
       // Eine Ersetzung ändert **zwei** Datensätze – der Vorgänger ist jetzt inaktiv.
       if (replaces || pendingReplaces !== null) onRefresh?.();
     // Kein Netz (Kaltstart, Funkloch) ist kein fachlicher Fehler – noch einmal geht.
@@ -257,7 +285,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
         ) : undefined}
       />
 
-      <div style={DETAIL_PANE}>
+      <RecordPane>
         <DetailBody>
             {/* Wie steht dieser Artikel im Netz der anderen? Schmaler Streifen über der
                 Spezifikation – dieselbe Stelle, an der man bei der Anlage den Vorgänger wählt. */}
@@ -273,10 +301,9 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
             {locked ? (
               <SpecRead record={record!} form={form} />
             ) : (
-              <div style={SPEC.card}>
-                {/* Karten-Kopf «Spezifikation» + «+»-Knopf (nur Entwurf) für optionale Felder. */}
-                <SpecHead icon={FileText} title="Spezifikation"
-                  right={<SectionAddButton added={added} onAdd={addField} />} />
+              <Card title="Spezifikation" jump
+                right={<SectionAddButton added={added} onAdd={addField} />}>
+                {/* Rechts unter dem Titel der «+»-Knopf (nur Entwurf) für optionale Felder. */}
                 {/* Standardmässig nur die Pflichtfelder; weitere über den «+»-Knopf. */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
                   <NameField value={form.name} onChange={(v) => set('name', v)}
@@ -286,13 +313,34 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                     <IconPick label="Mengeneinheit" required value={form.unit} onChange={(v) => set('unit', v)} options={UNIT_PICK} />
                     <IconPick label="Serialisierung" required value={form.serialization} onChange={(v) => set('serialization', v)} options={SERIAL_PICK} />
                   </div>
-                  <div style={GRID2}>
-                    <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
-                    <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null} />
-                  </div>
+                  {/* **Inhalt je Stück** – Rolle, Tafel, Schachtel: im Lager liegt das Stück, die
+                      Stückliste nennt eine Menge daraus (`domain/content`). Leer = gewöhnliches Teil. */}
+                  <Field name="content" label={`Inhalt je Stück (${unitLabel(form.unit)})`}
+                    required={form.unit !== 'Stk'} value={form.content} onChange={(v) => set('content', v)} decimals
+                    placeholder={form.unit === 'Stk' ? 'leer = gewöhnliches Teil · z. B. 1000 für eine Schachtel'
+                      : 'z. B. 50000 für eine Rolle à 50 m'}
+                    error={form.content ? errs.content : null} />
+                  {/* **Nur eine Ware** hat Masse, Gewicht, Zolltarif und Ursprung (B46, B51) –
+                      Pflicht zur Freigabe; eine Dienstleistung hat nichts davon. */}
+                  {form.kind !== 'service' && (
+                    <>
+                      <div style={GRID2}>
+                        <Field name="size" label="Abmessungen (mm)" required value={form.size} onChange={(v) => set('size', v)} placeholder="z. B. 3x40x600" error={form.size ? errs.size : null} />
+                        <Field name="weight_kg" label="Gewicht (kg)" required value={form.weight_kg} onChange={(v) => set('weight_kg', v)} decimals placeholder="z. B. 2.5" error={form.weight_kg ? errs.weight : null}
+                          hint={bom != null ? `Aus der Stückliste: ${bom} kg${form.weight_kg === bom ? '' : ' – eigener Wert steht'}` : undefined} />
+                      </div>
+                      <div style={GRID2}>
+                        <Field name="hs_code" label="Zolltarifnummer (HS)" required value={form.hs_code} onChange={(v) => set('hs_code', v)} placeholder="6 bis 8 Stellen, z. B. 848210" />
+                        <Field name="origin_country" label="Ursprungsland" required value={form.origin_country} onChange={(v) => set('origin_country', v)} placeholder="Wo die Ware hergestellt wurde – z. B. CH" />
+                      </div>
+                    </>
+                  )}
                   {/* Bei Bedarf hinzugefügte optionale Felder + abgeleitete Auto-Werte (nur wenn vorhanden). */}
                   {added.length > 0 && (
                     <div style={SPEC.grid}>
+                      {added.includes('onshape') && (
+                        <OnshapeField value={onshape} onApply={fromOnshape} onRemove={() => removeField('onshape')} />
+                      )}
                       {OPTIONAL_FIELDS.filter((f) => added.includes(f.key)).map((f) => (
                         <OptField key={f.key} f={f} form={form} onSet={set} onRemove={removeField} />
                       ))}
@@ -301,40 +349,29 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                 </div>
                 {/* Kein «Zur Freigabe fehlt …»: der ausgegraute Knopf nennt den Grund im Hover.
                     Ein echter Fehler bleibt als Meldung. */}
-                {error && (
-                  <div style={{ font: '500 12.5px var(--font-body)', color: 'var(--danger)' }}>
-                    {error}
-                  </div>
-                )}
-              </div>
+                {error && <ErrorText msg={error} />}
+              </Card>
             )}
 
             {/* Der Bestand steht zwischen Spezifikation und Prozess: was der Artikel ist, was
                 es davon gibt, wie er entsteht. Ohne Objektnummer steht hier nichts. */}
             {record?.object_id != null && (
-              <div style={{ marginTop: 22 }}>
-                <StockView scope={{ kind: 'article', objectId: record.object_id }} />
-              </div>
+              <StockView scope={{ kind: 'article', objectId: record.object_id }} />
             )}
 
             {/* Der Erzeugungsprozess direkt unter der Spezifikation – dieselbe Komponente wie im
                 Auftrag (`ProcessDesigner`), ohne den Bereich der Einzelinstanzen (PROCESS_CORE.md §8.1). */}
-            <div style={{ marginTop: 22 }}>
+            <Card title="Prozess" wide jump>
               <ArticleProcess
                 articleObjectId={record?.object_id ?? null}
                 draft={steps}
                 setDraft={setSteps}
               />
-            </div>
+            </Card>
             {record?.object_id != null && <DocumentTiles objectId={record.object_id} />}
-            {record?.object_id != null && (
-              <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <HistoryCard objectId={record.object_id} />
-              </div>
-            )}
+            {record?.object_id != null && <HistoryCard objectId={record.object_id} />}
         </DetailBody>
-
-      </div>
+      </RecordPane>
     </div>
   );
 }
@@ -360,17 +397,22 @@ function NameField({ value, onChange, error }: {
 
   return (
     <div ref={boxRef} style={{ position: 'relative' }}>
-      <Label required={!value.trim()}>Name</Label>
-      <Input
-        name="name"
-        value={value}
-        maxLength={ARTICLE_NAME_MAX_LENGTH}
-        placeholder="Artikelname eingeben…"
-        onChange={(v) => { onChange(v); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        className={inputCls}
-        style={error ? { borderColor: 'color-mix(in srgb, var(--danger) 45%, transparent)' } : undefined}
-      />
+      {/* Das eine Feld (`FieldFrame`) – mit einer Liste der Namen darunter. */}
+      <FieldFrame label="Name" mark={!value.trim() && 'missing'}>
+        {(id) => (
+          <Input
+            id={id}
+            name="name"
+            value={value}
+            error={error}
+            maxLength={ARTICLE_NAME_MAX_LENGTH}
+            placeholder="Artikelname eingeben…"
+            onChange={(v) => { onChange(v); setOpen(true); }}
+            onFocus={() => setOpen(true)}
+            className="kt-input"
+          />
+        )}
+      </FieldFrame>
       {error ? <ErrorText msg={error} /> : exact ? (
         <div style={{ marginTop: 4, fontSize: 11, color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: 4 }}>
           <AlertTriangle size={11} /> Ein Artikel mit diesem Namen besteht bereits ({exact.count}×) – ggf. wiederverwenden.
@@ -425,11 +467,12 @@ const GRID2: React.CSSProperties = {
   display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '22px 40px',
 };
 
-// Karten-Kopf und Lese-Unterabschnitt wohnen in `fields.tsx` (`SpecHead`/`SpecSection`) –
-// die Anatomie jeder Spezifikations-Karte.
+// Der Lese-Unterabschnitt wohnt in `detail-frame` (`SpecSection`).
 // Add-Menü: EIN Menü im Sektions-Kopf bietet alle noch nicht sichtbaren optionalen Felder an.
-const ADD_MENU: { key: AddKey; label: string }[] =
-  OPTIONAL_FIELDS.map((f) => ({ key: f.key as AddKey, label: f.label }));
+const ADD_MENU: { key: AddKey; label: string }[] = [
+  { key: 'onshape', label: 'Onshape' },
+  ...OPTIONAL_FIELDS.map((f) => ({ key: f.key as AddKey, label: f.label })),
+];
 
 // «Feld hinzufügen» als +-Symbol im Sektions-Kopf → Dropdown der noch nicht sichtbaren Felder.
 function SectionAddButton({ added, onAdd }: {
@@ -473,24 +516,18 @@ function SectionAddButton({ added, onAdd }: {
 function OptField({ f, form, onSet, onRemove }: {
   f: typeof OPTIONAL_FIELDS[number]; form: Form; onSet: (k: OptKey, v: string) => void; onRemove: (k: OptKey) => void;
 }) {
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Label>{f.label}</Label>
-        <button type="button" onClick={() => onRemove(f.key)} data-tip="Feld entfernen" aria-label="Feld entfernen"
-          style={{ border: 'none', background: 'none', color: 'var(--fg-4)', cursor: 'pointer', padding: 0, marginBottom: 4 }}>
-          <Trash2 size={13} />
-        </button>
-      </div>
-      {f.boolean ? (
-        <Select name={f.key} value={form[f.key] === 'ja' ? 'ja' : ''} onChange={(v) => onSet(f.key, v)} className={inputCls}>
-          <option value="">Nein</option>
-          <option value="ja">Ja</option>
-        </Select>
-      ) : (
-        <Input name={f.key} value={form[f.key]} placeholder={f.placeholder} onChange={(v) => onSet(f.key, v)} className={inputCls} />
-      )}
-    </div>
+  const remove = (
+    <button type="button" onClick={() => onRemove(f.key)} data-tip="Feld entfernen" aria-label="Feld entfernen"
+      style={{ border: 'none', background: 'none', color: 'var(--fg-4)', cursor: 'pointer', padding: 0 }}>
+      <Trash2 size={13} />
+    </button>
+  );
+  return f.boolean ? (
+    <SelectField name={f.key} label={f.label} aside={remove} value={form[f.key] === 'ja' ? 'ja' : ''}
+      onChange={(v) => onSet(f.key, v)} options={[{ value: '', label: 'Nein' }, { value: 'ja', label: 'Ja' }]} />
+  ) : (
+    <Field name={f.key} label={f.label} aside={remove} value={form[f.key]} placeholder={f.placeholder}
+      decimals={f.decimals} onChange={(v) => onSet(f.key, v)} />
   );
 }
 
@@ -504,7 +541,7 @@ function IconPick({ label, value, onChange, options, required }: {
 }) {
   return (
     <div>
-      <Label required={required && !value}>{label}</Label>
+      <Label missing={required && !value}>{label}</Label>
       <IconSwitch labelActiveOnly value={value} onChange={onChange}
         options={options.map((o) => ({ value: o.value, icon: o.icon, label: o.label }))} />
     </div>
@@ -512,37 +549,93 @@ function IconPick({ label, value, onChange, options, required }: {
 }
 
 // Read-only-Spezifikation (freigegebener Artikel) – in Sektionen gegliedert.
+/**
+ * Nach der Freigabe eines Artikels aus Onshape: das 3D-Modell (schon ein Dokument) hängt sich an
+ * den Artikel, die Artikelnummer geht ans Teil in Onshape. Scheitert etwas, steht der Artikel
+ * trotzdem – es bleibt eine Meldung (das Modell ohne Referenz ist eine Aufgabe, die Nummer auch).
+ */
+async function afterOnshape(v: FromOnshape, id: number) {
+  const why = (e: unknown) => (e instanceof Error ? e.message : 'Fehler');
+  if (v.model) {
+    await api.addDocumentRef(v.model.object_id, id)
+      .catch((e) => notify(`3D-Modell nicht am Artikel – ${why(e)}`, Date.now(), { sticky: true }));
+  }
+  await api.onshapeNumber(id, v.link)
+    .then((r) => { if (r.problem) notify(`Artikelnummer nicht in Onshape – ${r.problem}`, Date.now(), { sticky: true }); })
+    .catch((e) => notify(`Artikelnummer nicht in Onshape – ${why(e)}`, Date.now(), { sticky: true }));
+}
+
+/** **Onshape am Artikel**: «In Onshape öffnen» (genau die übernommene Version) und, solange die
+ *  Artikelnummer dort fehlt, eine Aufgabe mit «Nochmal». Nicht aus Onshape: nichts. */
+function OnshapeNumber({ id }: { id: number }) {
+  const q = useQuery({
+    queryKey: qk.onshapeNumber(id),
+    queryFn: ({ signal }) => api.onshapeNumbered(id, { signal }),
+    meta: { what: 'Onshape' },
+  });
+  if (!q.data?.open) return null;
+  return (
+    <>
+      <ReadField label="Onshape" link={q.data.open} value="In Onshape öffnen" />
+      {q.data.numbered === false && <div style={{ gridColumn: '1 / -1' }}><OnshapeTodo id={id} /></div>}
+    </>
+  );
+}
+
+function OnshapeTodo({ id }: { id: number }) {
+  const { busy, error, run } = useAction('Nicht geschrieben');
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <TodoAt part="onshape" objectId={id}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+        <span style={{ font: '400 13px var(--font-body)', color: 'var(--fg-2)', flex: 1 }}>
+          Die Artikelnummer steht noch nicht am Teil in Onshape.
+        </span>
+        <button type="button" className="erp-actbtn" disabled={busy}
+          onClick={() => run(async () => { const r = await api.onshapeNumber(id, {}); setProblem(r.problem ?? null); })}>
+          Nochmal
+        </button>
+      </div>
+      {(problem || error) && <ErrorText msg={(problem || error)!} />}
+    </TodoAt>
+  );
+}
+
 function SpecRead({ record, form }: { record: Article; form: Form }) {
   const has = (k: OptKey) => form[k].trim() !== '';
   const hasPhysical = !!record.size || record.weight_kg != null;
   // Bei wem beschafft wird, steht am Zahlungsmodul, nicht hier.
   return (
-    <div style={SPEC.card}>
-      {/* Karten-Kopf «Spezifikation» (ohne «+»-Knopf – freigegeben ist read-only). */}
-      <SpecHead icon={FileText} title="Spezifikation" />
+    <Card title="Spezifikation" jump>
+      {/* Ohne «+»-Knopf – freigegeben ist read-only. */}
       {/* Basis-Gruppe ohne eigenen Unter-Kopf – der Karten-Kopf trägt sie. */}
       <div style={{ marginBottom: 8 }}>
         <div style={{ ...SPEC.grid, paddingTop: 2 }}>
           {/* Kein «Artikelname»: der Kopf trägt ihn; im Entwurf bleibt das Feld. */}
-          <ReadField icon={Ruler} label="Mengeneinheit" value={unitLabel(record.unit)} />
-          <ReadField icon={Fingerprint} label="Serialisierung" value={serializationLabel(record.serialization)} />
-          <ReadField icon={Tag} label="Art" value={record.is_service ? 'Dienstleistung' : 'Ware'} />
-          {has('surface') && <ReadField icon={Sparkles} label="Oberfläche" value={form.surface} />}
-          {has('material') && <ReadField icon={Layers} label="Material" value={form.material} />}
-          {has('min_order_qty') && <ReadField icon={Package} label="Mindestbestellmenge" value={form.min_order_qty} mono />}
-          {has('safety_stock') && <ReadField icon={Shield} label="Sicherheitsbestand" value={form.safety_stock} mono />}
-          {has('cad_url') && <ReadField icon={Link2} label="CAD-Link" link={form.cad_url} full />}
+          <ReadField label="Mengeneinheit" value={unitLabel(record.unit)} />
+          <ReadField label="Serialisierung" value={serializationLabel(record.serialization)} />
+          {record.content != null && (
+            <ReadField label="Inhalt je Stück" value={quantityText(Number(record.content), record.unit)} mono />
+          )}
+          <ReadField label="Art" value={record.is_service ? 'Dienstleistung' : 'Ware'} />
+          {has('surface') && <ReadField label="Oberfläche" value={form.surface} />}
+          {has('material') && <ReadField label="Material" value={form.material} />}
+          {has('min_order_qty') && <ReadField label="Mindestbestellmenge" value={form.min_order_qty} mono />}
+          {has('safety_stock') && <ReadField label="Sicherheitsbestand" value={form.safety_stock} mono />}
+          {record.object_id != null && <OnshapeNumber id={record.object_id} />}
+          {has('hs_code') && <ReadField label="Zolltarifnummer (HS)" value={form.hs_code} mono />}
+          {has('origin_country') && <ReadField label="Ursprungsland" value={form.origin_country} />}
         </div>
       </div>
       {hasPhysical && (
         <SpecSection icon={Box} title="Physische Eigenschaften">
-          {record.size && <ReadField icon={Scaling} label="Abmessungen" value={record.size} unit="mm" mono />}
+          {record.size && <ReadField label="Abmessungen" value={record.size} unit="mm" mono />}
           {record.weight_kg != null && (
-            <ReadField icon={Weight} label="Gewicht" value={String(record.weight_kg)} unit="kg" mono />
+            <ReadField label="Gewicht" value={String(record.weight_kg)} unit="kg" mono />
           )}
         </SpecSection>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -555,7 +648,6 @@ const STRIP: React.CSSProperties = {
   padding: '11px 14px', marginBottom: 18,
   display: 'flex', flexDirection: 'column', gap: 11,
 };
-const STRIP_LABEL: React.CSSProperties = { ...MICRO_LABEL, fontSize: 10, flex: 'none' };
 // Innen enger als aussen: eine umgebrochene Zeile bleibt von der nächsten unterscheidbar.
 const STRIP_ROW: React.CSSProperties = {
   display: 'flex', alignItems: 'center', columnGap: 10, rowGap: 3,
@@ -603,7 +695,7 @@ function ContextStrip({ objectId }: { objectId: number | null }) {
       {/* Die Reihe – wen dieser Artikel ablöst und wer ihn ablöst. */}
       {(before || after) && (
         <div style={STRIP_ROW}>
-          <span style={STRIP_LABEL}>Reihe</span>
+          <span className="ix-micro" style={{ fontSize: 10, flex: 'none' }}>Reihe</span>
           {before && (<><LinkChip link={before} muted /><Arrow /></>)}
           <span style={{ font: '700 12px var(--font-body)', color: 'var(--fg-1)' }}
             data-tip="Dieser Artikel">dieser</span>
@@ -619,7 +711,7 @@ function ContextStrip({ objectId }: { objectId: number | null }) {
         const via = g.via ?? [];
         return (
         <div key={g.article.object_id} style={STRIP_ROW}>
-          <span style={{ ...STRIP_LABEL, color: 'var(--warning)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span className="ix-micro" style={{ fontSize: 10, flex: 'none', color: 'var(--warning)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <AlertTriangle size={12} /> Ausser Betrieb
           </span>
           <LinkChip link={g.article} />
@@ -692,6 +784,7 @@ function ReplacesPicker({ value, onChange }: {
 
 // Symbole für die optionalen Felder (im Sektions-«+»-Menü).
 const MENU_ICON: Record<string, React.ElementType> = {
+  onshape: Box,
   material: Layers, surface: Sparkles, min_order_qty: Package, safety_stock: Shield,
 };
 
@@ -726,7 +819,7 @@ function ArticleProcess({ articleObjectId, draft, setDraft }: {
   const frozen = articleObjectId !== null;
   const steps: DiagramStep[] | undefined = frozen
     ? (proc?.steps ?? []).map((s) => ({
-      id: s.id, moduleType: s.module_type, label: s.label,
+      id: s.id, moduleType: s.module_type, label: s.label, ...frameOf(s),
       tone: s.tone, terminal: s.terminal,
     }))
     : undefined;
@@ -751,6 +844,7 @@ function ArticleProcess({ articleObjectId, draft, setDraft }: {
         modules={frozen ? frozenModules : draft}
         // Eingefroren nimmt niemand eine Änderung entgegen; `fieldset[disabled]` meldet nichts.
         onChange={frozen ? NO_CHANGE : setDraft}
+        selling={frozen ? undefined : [PRICE_THIS_ARTICLE]}
         frozen={frozen}
         readOnlySteps={steps}
       />

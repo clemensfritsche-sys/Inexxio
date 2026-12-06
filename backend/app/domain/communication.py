@@ -90,11 +90,14 @@ class Channel:
 
 #: Die Notiz – Wissen an einem Datensatz, keine Bitte (``docs/konzept/lernende-firma.md`` §4.2).
 NOTE = "note"
+#: Die interne Nachricht – an Mitarbeitende; **ohne Empfänger, mit Text, ist sie eine Notiz**
+#: (``services/communication.write``); ohne Text «Erledigt ohne Antwort».
+INTERN = "intern"
 
 CHANNELS: dict[str, Channel] = {
     c.key: c for c in (
         Channel("phone", "Telefon", "phone", None, outside=True, live=True),
-        Channel("intern", "Intern", "internal", None, outside=False, live=False),
+        Channel(INTERN, "Intern", "internal", None, outside=False, live=False),
         Channel(NOTE, "Notiz", "note", None, outside=False, live=False, asks=False),
     )
 }
@@ -227,8 +230,19 @@ def is_greeting(line: str) -> bool:
 SIGNATURE_MAX = 16
 
 
+#: Steuerzeichen, die PostgreSQL nicht aufnimmt (NUL) oder die nur stören – Tab und
+#: Zeilenumbruch bleiben.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def without_controls(text: str) -> str:
+    """Der Text ohne Steuerzeichen – Tab, Zeilenumbruch und Wagenrücklauf bleiben (die eine
+    Stelle für das Formular der Website und das Gespräch)."""
+    return _CONTROL.sub("", text or "")
+
+
 def _lines(text: str) -> list[str]:
-    return [ln.rstrip() for ln in text.replace("\r", "").split("\n")]
+    return [ln.rstrip() for ln in text.replace("\r", "").replace("\xa0", " ").split("\n")]
 
 
 def tidy(text: str) -> str:

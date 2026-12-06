@@ -134,7 +134,7 @@ def test_a_partner_is_always_a_person(db):
         {"party": firm.object_id, "ref": "https://www.galaxus.ch/…"}]}}
     [why] = voucher_input.step_party_problems(db, [pay])
     assert "ist eine Firma" in why and "Person" in why
-    spec = {"name": "Satz PB 5543", "size": "36x70x200", "weight_kg": "0.327", "steps": [pay]}
+    spec = {"name": "Satz PB 5543", "size": "36x70x200", "weight_kg": "0.327", "hs_code": "8431.10", "origin_country": "CH", "steps": [pay]}
     assert articles.validate_draft(db, spec) == [why]
     pay["config"]["parties"][0]["party"] = person.object_id
     assert articles.validate_draft(db, spec) == []

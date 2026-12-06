@@ -14,12 +14,12 @@ import { canRecord } from '@/lib/use-recorder';
 import { runtime } from '@/lib/recorder';
 import { follow } from '@/lib/transcribe';
 import { PIN_UI, describePlace, pickPlace, pinHome } from '@/lib/pin-point';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjId } from '@/components/erp/obj-id';
 import { TextArea } from '@/components/form/field';
 import { HandgriffCard } from '@/components/erp/capture/handgriff-card';
 import { RecordingBar, recordingWord } from '@/components/erp/capture/recorder';
 import { Markdown } from '@/components/erp/capture/markdown';
+import { DocScanner } from '@/components/scan/doc-scanner';
 import { EMPTY_DRAFT, loadDraft, saveDraft, type Draft } from '@/lib/draft';
 import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Recording, Talk, TalkFile } from '@/types';
@@ -55,7 +55,7 @@ type Phase =
  * ►►► **«+» = der Assistent – EIN Gespräch, wie das Eingabefeld bei Claude.** ◄◄◄
  * (Projektakte, Phase 5 §7.8)
  *
- * Die Eingabe: schreiben (Enter = ab, Umschalt+Enter = neue Zeile), 📷 Foto und 📄 Datei (auch
+ * Die Eingabe: schreiben (Enter = ab, Umschalt+Enter = neue Zeile), 📷 Scannen (der Dokumentscanner; mehrere Seiten werden ein PDF) und 📄 Datei (auch
  * einfügen mit Ctrl+V oder hineinziehen; sie kommen **ins Gespräch** – die KI liest sie und bereitet
  * das Dokument vor), 📌 Stecknadel (Rückmeldung zur Software, als Chip im Feld), 🎤 Aufnehmen –
  * **das Feld bleibt stehen**, in der Leiste laufen Punkt, Zeit und Pegel; nach 30 s Stille hält es
@@ -330,22 +330,22 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
   const [uploading, setUploading] = useState(0);
   const [over, setOver] = useState(false);
   const [mic] = useState(canRecord);
-  const photo = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const idle = phase.k === 'idle';
   const recording = phase.k === 'recording';
   const ready = idle && !uploading && (!!draft.text.trim() || files.length > 0);
+  /** Eine Datei in den Korb – mehrere gescannte Seiten werden dort EIN PDF. */
+  async function upload(parts: Blob[], name: string) {
+    setUploading((n) => n + 1);
+    try {
+      const ref = await api.addTalkFile(parts, name);
+      setFiles((x) => [...x, ref]);
+    } catch (e) { tell(`Datei «${name}»`, 'Nicht angehängt')(e); }
+    finally { setUploading((n) => n - 1); }
+  }
   async function attach(list: FileList | File[] | null) {
-    const picked = Array.from(list ?? []);
-    if (!picked.length) return;
-    setUploading((n) => n + picked.length);
-    for (const f of picked) {
-      try {
-        const ref = await api.addTalkFile(f, f.name || 'Foto');
-        setFiles((x) => [...x, ref]);
-      } catch (e) { tell(`Datei «${f.name}»`, 'Nicht angehängt')(e); }
-      finally { setUploading((n) => n - 1); }
-    }
+    for (const f of Array.from(list ?? [])) await upload([f], f.name || 'Datei');
   }
   async function submit() {
     if (!ready) return;
@@ -403,13 +403,18 @@ function Composer({ phase, draft, setDraft, about, talk, transcribing, onDropPla
             onStopped={onStopped} onFailed={onMicFailed} />
         ) : (
           <>
-            <button type="button" disabled={!idle} onClick={() => photo.current?.click()} className="erp-icbtn" aria-label="Foto" data-tip="Foto – ins Gespräch"><Camera size={18} /></button>
+            <button type="button" disabled={!idle} onClick={() => setScanning(true)} className="erp-icbtn" aria-label="Scannen" data-tip="Scannen – ins Gespräch (mehrere Seiten werden ein PDF)"><Camera size={18} /></button>
             <button type="button" disabled={!idle} onClick={() => file.current?.click()} className="erp-icbtn" aria-label="Datei" data-tip="Datei – ins Gespräch (auch einfügen oder hineinziehen)"><FileText size={18} /></button>
             <button type="button" disabled={!idle} onClick={onPin} className={draft.place ? 'erp-icbtn erp-icbtn-on' : 'erp-icbtn'}
               aria-label="Stelle zeigen" data-tip="Auf eine Stelle zeigen – Rückmeldung zur Software"><MapPin size={18} /></button>
             {/* Dateiwahl: begründete Ausnahme von RAW_FIELD (eslint.config.mjs) */}
-            <input ref={photo} type="file" accept="image/*" capture="environment" hidden
-              onChange={(e) => { void attach(e.target.files); e.target.value = ''; }} />
+            {/* 📷 = derselbe Scanner wie «Dokument scannen»: Blatt finden, Ecken, Seiten. */}
+            {scanning && (
+              <DocScanner onCancel={() => setScanning(false)} onDone={(pages) => {
+                setScanning(false);
+                void upload(pages, pages.length > 1 ? 'scan.pdf' : 'scan.jpg');
+              }} />
+            )}
             <input ref={file} type="file" multiple hidden
               onChange={(e) => { void attach(e.target.files); e.target.value = ''; }} />
             <span style={{ flex: 1 }} />
@@ -463,7 +468,7 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
           <ArrowLeft size={16} />
         </button>
         <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
-        <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)', flex: 1 }}>
+        <span className="ix-micro is-quiet" style={{ flex: 1 }}>
           {talk.source === 'claude' ? `Aus ${talk.client ?? 'Claude'}` : 'Gespräch'}
           {talk.hint_object_id ? <> · <ObjId value={talk.hint_object_id} /></> : null}
         </span>
@@ -546,7 +551,7 @@ function OpenList({ current, onTalk, onFailed }: {
   if (!talks.length && !recordings.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)' }}>Offene Gespräche</span>
+      <span className="ix-micro is-quiet">Offene Gespräche</span>
       {recordings.map((r) => (
         <button key={`r${r.id}`} type="button" onClick={() => onFailed(r)} data-tip={r.problem ?? undefined}
           className="erp-capture-row erp-capture-row-warn">
@@ -579,7 +584,7 @@ function OpenList({ current, onTalk, onFailed }: {
 function CreateTiles({ onCreate }: { onCreate: (type: Creatable) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ ...MICRO_LABEL, color: 'var(--fg-3)' }}>Neu anlegen</span>
+      <span className="ix-micro is-quiet">Neu anlegen</span>
       <div className="erp-capture-create">
         {CREATE.map(({ type, record, label }) => {
           const meta = TYPE_META[record];

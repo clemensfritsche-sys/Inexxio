@@ -121,3 +121,11 @@ def money(value: Decimal, code: Any) -> str:
     Genauigkeit, die es nicht gibt.
     """
     return f"{round_to(value, code):f}"
+
+
+def shown(value: Decimal, code: Any) -> str:
+    """►►► **Ein Betrag, wie ein Mensch ihn liest** – «1'234.50», in der Stelligkeit der
+    Währung, Minus als «−» (``number.grouped``). Die eine Schreibweise auf Papier und in Sätzen.
+    ◄◄◄"""
+    from .number import grouped
+    return grouped(round_to(value, code))

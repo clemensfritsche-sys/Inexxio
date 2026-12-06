@@ -6,16 +6,16 @@ Unten im Verlauf jedes Datensatzes, zwei Teile:
   eigenen (``handgriff.open_at``);
 * **das Wissen, das jetzt zählt** – höchstens ``MAX`` Aussagen, jede mit Datum und Quelle (eine
   Notiz, ein Dokument). Gewählt von der KI, als Ereignis ``pin`` mit der **Marke des Umfelds**
-  (``surroundings.mark``). Beim Öffnen kommt sofort der letzte Stand; hat sich im Umfeld seither
-  etwas geändert (``stale``), wählt ``refresh`` neu – sonst nicht (kein Aufruf, keine Kosten), und
-  höchstens einmal je ``QUIET``. Am Deckel oder ohne KI bleibt der letzte Stand.
+  (``surroundings.mark``). **Nur auf Bedarf**: erst wenn die Person danach fragt, wählt
+  ``refresh`` – und auch dann nur, wenn sich im Umfeld seither etwas geändert hat (``stale``),
+  sonst bleibt der letzte Stand (kein Aufruf, keine Kosten). Der Takt rechnet nichts vorab. Am
+  Deckel oder ohne KI bleibt der letzte Stand.
 
 Die KI liest dafür, was jedes Personal sehen darf (``ai_tools.reader``).
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -26,15 +26,11 @@ from ..models import UserProfile
 from ..schemas.assistant import KnowledgeOut, PinnedOut
 from . import ai, handgriff, history, log, surroundings
 from ..domain.errors import Rejected
-from ..core import clock
 
 #: So viele Aussagen höchstens – «so wenig wie möglich, auch nichts».
 MAX = 3
 #: So viele Einträge des Verlaufs gehen in die Anfrage (die KI kann weiter nachschlagen).
 ENTRIES = 20
-#: Höchstens so oft wird das Wissen eines Datensatzes neu gewählt – wer tippt, ändert alle paar
-#: Sekunden etwas (Auto-Save); die KI fragt trotzdem nur einmal in dieser Zeit.
-QUIET = timedelta(minutes=15)
 
 
 class AiKnowledge(BaseModel):
@@ -95,8 +91,8 @@ def _content(db: Session, object_id: int, reader: UserProfile, entries: list[Any
 
 
 def refresh(db: Session, object_id: int, viewer: UserProfile) -> PinnedOut:
-    """►►► **Neu wählen – nur, wenn sich im Umfeld etwas geändert hat.** ◄◄◄ Ohne KI, ohne
-    Änderung oder innerhalb von ``QUIET`` bleibt der letzte Stand."""
+    """►►► **Auf Bedarf neu wählen – nur, wenn sich im Umfeld etwas geändert hat.** ◄◄◄ Ohne KI
+    oder ohne Änderung bleibt der letzte Stand."""
     history.assert_visible(db, object_id, viewer)
     problem = _choose(db, object_id, viewer)
     return pinned(db, object_id, viewer, problem=problem)
@@ -105,13 +101,13 @@ def refresh(db: Session, object_id: int, viewer: UserProfile) -> PinnedOut:
 def _choose(db: Session, object_id: int, actor: UserProfile) -> Optional[str]:
     """Das Wissen wählen, wenn es fällig ist: ein neues ``pin`` mit der Marke, auch ein leeres.
     Die KI liest den Datensatz, seinen Verlauf und sein Umfeld als ``reader``; ``actor`` handelt
-    (die Person, die öffnet – oder im Takt jedes Personal). ``None`` = gewählt oder nichts fällig,
+    (die Person, die fragt). ``None`` = gewählt oder nichts fällig,
     sonst warum nicht."""
     from . import ai_tools
     from .talk import AUFTRAG
     pin = _latest(db, object_id)
     stale, mark = _stale(db, object_id, pin)
-    if not stale or (pin is not None and clock.utcnow() - pin.at < QUIET):
+    if not stale:
         return None
     reader = ai_tools.reader()
     try:
@@ -134,41 +130,6 @@ def _choose(db: Session, object_id: int, actor: UserProfile) -> Optional[str]:
     log.event(db, "pin", object_id, {"items": items, "seen": mark}, kind="ai",
               actor=actor.object_id)
     return None
-
-
-#: So viele Datensätze rechnet der Takt je Lauf höchstens vorab – und nur solche, die in dieser
-#: Zeit jemand geöffnet hat (sie tragen ein ``pin``).
-AHEAD = 10
-AHEAD_DAYS = 30
-
-_OPENED = text("""
-SELECT object_id FROM log WHERE event = 'pin' AND at >= now() - make_interval(days => :days)
- GROUP BY object_id ORDER BY max(id) DESC LIMIT :n""")
-
-
-def ahead(db: Session, deadline: float) -> int:
-    """►►► **«Auf einen Blick» vorab rechnen** (im Takt) – für Datensätze, die jemand öffnet und
-    in deren Umfeld sich seither etwas geändert hat. Beim nächsten Öffnen steht es dann sofort da
-    (wie die Zusammenfassung bei Gemini in Gmail). Dieselbe Wahl wie beim Öffnen (``_choose``),
-    als jedes Personal; speichert je Datensatz. ◄◄◄"""
-    import time
-    from . import ai_tools
-    reader = ai_tools.reader()
-    n = 0
-    for (oid,) in db.execute(_OPENED, {"days": AHEAD_DAYS, "n": AHEAD * 3}).all():
-        if n >= AHEAD or time.monotonic() >= deadline or not ai.available(db):
-            break
-        before = _latest(db, oid)
-        try:
-            history.assert_visible(db, oid, reader)
-            _choose(db, oid, reader)
-        except Rejected:
-            continue
-        after = _latest(db, oid)
-        if after is not None and (before is None or after.id != before.id):
-            n += 1
-        db.commit()
-    return n
 
 
 def _source(body: str, entry: Any) -> dict[str, Any]:

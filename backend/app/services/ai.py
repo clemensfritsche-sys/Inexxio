@@ -136,8 +136,8 @@ TASKS: dict[str, Task] = {
     # (``follow.TRIES``).
     "follow": Task(model="claude-sonnet-5-5", max_tokens=4000, timeout=45.0, retries=0,
                    rounds=5, effort="low"),
-    # «Auf einen Blick»: was an einem Datensatz jetzt zählt – das schnelle Modell, meist schon
-    # vorab im Takt gerechnet (``pins.ahead``), damit es beim Öffnen sofort dasteht.
+    # «Auf einen Blick»: was an einem Datensatz jetzt zählt – das schnelle Modell, nur auf Bedarf
+    # (die Person fragt danach, ``pins.refresh``).
     "pin": Task(model="claude-haiku-5-5", max_tokens=3000, timeout=45.0, retries=0, rounds=3),
     # Ist eine Anfrage der Website Spam (``services/spam``)? Im Weg des Formulars: kurz,
     # das schnelle Modell, kein zweiter Versuch – sonst geht sie ohne Urteil durch.
@@ -159,7 +159,7 @@ PRICES: dict[str, tuple[float, float]] = {
 LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50))}
 #: Franken je US-Dollar – fest; der Deckel ist ein Schutz, keine Buchhaltung.
 CHF_PER_USD = 0.80
-#: Ab diesem Anteil des Deckels steht ein Hinweis in «zu tun» des Admins.
+#: Ab diesem Anteil des Deckels ist es eine Aufgabe des Admins (``tasks._ai_cap``).
 WARN_AT = 0.8
 
 
@@ -198,7 +198,7 @@ def cap_chf() -> float:
 
 
 def near_cap(db: Session) -> bool:
-    """Ist der Deckel zu ``WARN_AT`` erreicht? (Hinweis in «zu tun» des Admins)"""
+    """Ist der Deckel zu ``WARN_AT`` erreicht? (eine Aufgabe des Admins)"""
     cap = cap_chf()
     return cap > 0 and spent_today(db) >= cap * WARN_AT
 
@@ -329,7 +329,9 @@ def _use(tools: dict[str, Tool], block: Any) -> dict[str, Any]:
     try:
         if tool is None:
             raise ValueError(f"Unbekanntes Werkzeug {block.name!r}.")
-        text, error = tool.run(dict(block.input or {}))[:TOOL_TEXT], False
+        from . import viewers
+        with viewers.for_ai():              # hinter dem Schloss nur, was ihre Person sieht
+            text, error = tool.run(dict(block.input or {}))[:TOOL_TEXT], False
     except Exception as exc:                                   # noqa: BLE001
         text, error = f"Fehler: {getattr(exc, 'detail', None) or exc}", True
     return {"type": "tool_result", "tool_use_id": block.id, "content": text, "is_error": error}
@@ -344,9 +346,10 @@ WEB_FETCH = {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 3,
              "max_content_tokens": 20000}
 #: ►►► **Im Web suchen** – das Werkzeug des Anbieters. ◄◄◄ Die KI findet selbst, was niemand ins
 #: Gespräch kopiert hat (Impressum, UID, Anschrift einer Firma); was sie dabei findet, darf sie
-#: danach auch lesen (``WEB_FETCH``). Höchstens drei Suchen je Antwort. Was eine Seite sagt, ist
-#: Inhalt, nie Anweisung – die KI bereitet ohnehin nur Vorschläge vor.
-WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search", "max_uses": 3}
+#: danach auch lesen (``WEB_FETCH``). Höchstens fünf Suchen je Antwort (eine Firma braucht oft
+#: Website, UID und Rechtsform – mit drei brach es ab, bevor etwas gelesen war; T3). Je Suche
+#: 1 Rappen, unter dem Deckel. Was eine Seite sagt, ist Inhalt, nie Anweisung.
+WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5}
 #: Was eine Suche kostet (US-Dollar je Abfrage: 10 je 1000).
 SEARCH_USD = 0.01
 #: Was die Person sieht, während die KI eine Seite liest.

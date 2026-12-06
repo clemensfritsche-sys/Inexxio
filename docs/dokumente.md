@@ -15,9 +15,15 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    zweites Mal, öffnet der Entwurf das vorhandene.
 2. **Vorher gibt es nichts.** Der Entwurf lebt im Browser; «Freigeben» legt in EINEM `POST`
    Datei, Nummer, Art, Name und Referenzen an (`documents.file`, die einzige Stelle).
-3. **Art und Name sind Pflicht**, beides freier Text. Ohne KI tippt sie der Mensch.
+3. **Art und Name sind Pflicht**, beides freier Text. Ohne KI tippt sie der Mensch. Eine Referenz ist es nicht (ein 3D-Modell muss da sein, bevor ein Artikel-Entwurf es als
+   Unterlage nimmt) – aber ein Dokument ohne Referenz ist eine **Aufgabe** für die Person, die es
+   freigab (`tasks._unfiled`, an der Referenz der Dokumentseite), bis es irgendwo hängt oder gelöscht ist.
 4. **Ein Dokument erscheint genau dort, wohin seine Referenz zeigt** – als Kachel unten am
-   Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma).
+   Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma). **Eine Referenz kann
+   auf ein anderes Dokument zeigen** (Inhaber 06.12.2026): so hängt eine abgelöste Fassung (die alte
+   AGB) am neuen Dokument, eine Anlage an ihrem Vertrag – sie steht dort als Kachel, ist keine
+   Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.attach`). Ein
+   eigenes «Ersetzt» gibt es nicht: man liest es aus der Referenz.
 5. **Zuordnung als Vorschlag** (`services/reading`): ein wartendes Modul geht vor
    (`services/requirements`), dann unsere Nummer auf dem Blatt, dann der Absender. Den Betrag
    vergleicht der Code (±5 %), nie die KI. Gesetzt wird erst mit der Freigabe.
@@ -31,7 +37,10 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Beleg hängt immer
    (`voucher.doc`) und ist damit nie löschbar (10 Jahre).
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
-   Teil `time:` nur die Person selbst und der Admin. Kein «vertraulich»-Schalter.
+   Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
+   Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
+   die gewählten Mitarbeitenden (zuerst nur, wer es freigibt) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
+   dürfen nur, wer es freigegeben hat, und der Admin. Aus einer vertraulichen Mail erbt es das Schloss.
 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
 
@@ -49,7 +58,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 - **Beleg**: `voucher_docs.issue` legt das Papier als Dokument ab. Davor zeigt die Karte es
   (Vorschau → Freigeben, `voucher_docs.preview`, ein zurückgerollter Lauf derselben Handlung).
   AB und Quittung gehen nie von selbst: sie stehen an (`voucher.papers_due`, «zu tun») und
-  gehen mit «Prüfen und freigeben» (Verb `release`); `voucher.AUTO_RELEASE` ist leer.
+  gehen mit «Prüfen und freigeben» (Verb `release`).
 
 ## Wege hinaus
 
@@ -70,6 +79,9 @@ Sonnet 5.5), feste Antwortform (structured outputs), Tagesdeckel in Franken `AI_
 Aufruf ein Ereignis im Log (`ai.call`, Handelnder `ai` im Namen der Person). Ohne `ANTHROPIC_API_KEY` geht alles
 ausser Verfassen; ein ohne KI freigegebenes Dokument wird beim Öffnen nachgelesen, sobald es
 sie gibt. **Suchen** ist reine Datenbank (Nummer, Art, Name, Volltext über Gelesenes).
+**Ein 3D-Modell (STEP)** geht nie roh an die KI: sie liest, was `domain/step` aus ihm zieht
+(Teil, Teile, Masse mit Toleranz, Angaben wie Schweisssymbol) – ein paar Zeilen statt Tausender
+Koordinaten, genauer und unter einem Rappen.
 
 ## Speicher
 

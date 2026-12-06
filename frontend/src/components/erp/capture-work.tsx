@@ -6,8 +6,9 @@ import { absentOn404, api } from '@/lib/api';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
 import type { CapturePoint, PlaceRef, StepNeed, StepWork } from '@/types';
-import { MOVE_MODULE } from '@/lib/modules';
+import { MOVE_MODULE, targetText } from '@/lib/modules';
 import { needOffer } from '@/lib/need';
+import { quantityText } from '@/lib/quantity';
 import { deliveredTo, deliverySteps } from '@/lib/scan';
 import { formatObjectId } from '@/lib/utils';
 import { ObjId } from '@/components/erp/obj-id';
@@ -253,6 +254,10 @@ function NeedRow({ need, pieces, chosen, onChoose, onSupply, onHaul }: {
   const [open, setOpen] = useState(false);
   // Gerechnet wird auf **diese** Instanz: die Menge gilt je Stück.
   const mine = need.per_unit * pieces;
+  // **Material mit Inhalt** (Rolle, Schachtel): die Zahlen sind Mengen in der Einheit des Artikels,
+  // die Quellen Rollen mit ihrem Rest (`domain/content`) – sonst Stück wie immer.
+  const measured = need.content != null;
+  const n = (v: number) => (measured ? quantityText(v, need.unit ?? '') : String(v));
   const sources = need.sources ?? [];
   const plan = chosen ?? planBoxes(need, mine);
 
@@ -265,25 +270,32 @@ function NeedRow({ need, pieces, chosen, onChoose, onSupply, onHaul }: {
         <Boxes size={13} style={{ flex: 'none', color: 'var(--fg-4)' }} />
         {/* Die Zahl vorn gilt DIESER Instanz; die Deckung daneben gilt dem Modul. */}
         <span className="text-xs" style={{ color: 'var(--fg-2)', fontWeight: 600 }}
-          data-tip={`${need.per_unit} je Einzelinstanz × ${pieces} Stück dieser Instanz`}>
-          {mine}×
+          data-tip={`${n(need.per_unit)} je Einzelinstanz × ${pieces} Stück dieser Instanz`
+            + (measured ? ' – aus genau einer Rolle je Stück, die Rolle bleibt im Lager' : '')}>
+          {/* **Je Stück zuerst** – gebaut wird Stück für Stück (T3 Nr. 27); die Summe klein dahinter. */}
+          {measured ? n(need.per_unit) : `${need.per_unit}×`}
         </span>
         <span className="text-xs truncate" style={{ color: 'var(--fg-3)' }}>
-          {need.article_name}
+          {need.article_name}{pieces > 1 ? ' je Stück' : ''}
         </span>
+        {pieces > 1 && (
+          <span className="text-[11.5px]" style={{ color: 'var(--fg-4)' }}>
+            · {measured ? n(mine) : mine} für {pieces} Stück
+          </span>
+        )}
         {!enough && (
           <span className="ml-auto text-[11.5px]" style={{ color: 'var(--danger)' }}
-            data-tip={`Gebraucht an diesem Modul: ${need.per_unit} je Einzelinstanz × `
+            data-tip={`Gebraucht an diesem Modul: ${n(need.per_unit)} je Einzelinstanz × `
               + `${units} Stück`}>
-            {need.available} von {required} verfügbar
+            {n(need.available)} von {n(required)} verfügbar
           </span>
         )}
         {/* Der Ort ist das Problem, nicht die Menge: wie viel hier liegt, und wo der Rest steht. */}
         {enough && misplaced && need.place && (
           <span className="ml-auto text-[11.5px]" style={{ color: 'var(--danger)' }}
-            data-tip={`Gebraucht bei ${need.place.label} · ${need.available - here} `
+            data-tip={`Gebraucht bei ${need.place.label} · ${n(need.available - here)} `
               + `${need.available - here === 1 ? 'liegt' : 'liegen'} woanders`}>
-            {here} bei {need.place.label}
+            {n(here)} bei {need.place.label}
           </span>
         )}
       </div>
@@ -343,7 +355,7 @@ function NeedRow({ need, pieces, chosen, onChoose, onSupply, onHaul }: {
                 style={on
                   ? { background: 'var(--success-bg)', color: 'var(--success)' }
                   : { border: '1px dashed var(--border-2)', color: 'var(--fg-3)' }}>
-                {formatObjectId(s.instance_object_id)} · {s.free}
+                {formatObjectId(s.instance_object_id)} · {measured ? `noch ${n(s.free)}` : s.free}
                 {need.place && s.place ? (
                   <span style={{ opacity: 0.75 }}> · {s.place.label}</span>
                 ) : null}
@@ -454,7 +466,7 @@ function InstanceRow({ work, points, action, needs, boxes, onChoose, onSupply, o
 /** Ein Erfassungspunkt in einer Zeile – Beschriftung plus Sollwert, wo es einen gibt. */
 function labelOf(p: CapturePoint): string {
   if (p.target == null) return p.label;
-  return `${p.label} ${p.target}${p.tolerance ? ` ±${p.tolerance}` : ''}${p.unit ? ` ${p.unit}` : ''}`;
+  return `${p.label} ${targetText(p).replace(/^Soll /, '')}`;
 }
 
 /**

@@ -15,7 +15,7 @@ import { tell } from './notice';
  * - `useAutosaveSignature` – eine **Signatur** des Zustands und ein Rückruf; den Zustand
  *   meldet der Aufrufer selbst (der Beleg: `busy` und die Antwort des Servers).
  */
-export const AUTOSAVE_DELAY = 3000;
+const AUTOSAVE_DELAY = 3000;
 
 /** Wie lange «Gespeichert» stehen bleibt, bevor die Anzeige wieder verschwindet. */
 const SAVED_SHOWN = 2500;

@@ -55,7 +55,7 @@ def _article(db, name: str, *, consumes: list[tuple[int, int]] | None = None):
         })
     art = svc.create_article(
         db, {"name": name, "unit": "Stk", "serialization": "unit",
-             "size": "10x20", "weight_kg": 1, "steps": steps},
+             "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH", "steps": steps},
         actor_id=None)
     db.flush()
     return art
@@ -338,7 +338,7 @@ def test_the_successor_takes_the_predecessor_out_of_service():
         old = _article(db, "Fassung 1")
         new = svc.create_article(
             db, {"name": "Fassung 2", "unit": "Stk", "serialization": "unit",
-                 "size": "10x20", "weight_kg": 1,
+                 "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                  "steps": [{"module_type": "datenerfassung",
                             "config": {"points": [{"label": "OK", "type": "bool"}]}}],
                  "replaces_object_id": old.object_id},
@@ -382,7 +382,7 @@ def test_a_replaced_predecessor_stays_in_the_chain_and_produces_nothing():
         old = _article(db, "Fassung 1")
         new_art = svc.create_article(
             db, {"name": "Fassung 2", "unit": "Stk", "serialization": "unit",
-                 "size": "10x20", "weight_kg": 1,
+                 "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                  "steps": [{"module_type": "datenerfassung",
                             "config": {"points": [{"label": "OK", "type": "bool"}]}}],
                  "replaces_object_id": old.object_id},
@@ -435,7 +435,7 @@ def test_an_article_is_replaced_at_most_once():
         with pytest.raises(Rejected):
             svc.create_article(
                 db, {"name": "Fassung 4", "unit": "Stk", "serialization": "unit",
-                     "size": "10x20", "weight_kg": 1,
+                     "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                      "steps": [{"module_type": "datenerfassung",
                                 "config": {"points": [{"label": "OK", "type": "bool"}]}}],
                      "replaces_object_id": old.object_id},

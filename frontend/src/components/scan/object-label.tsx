@@ -70,7 +70,7 @@ export function LabelButton({ objectId, title, kind }: {
  * Öffnet direkt den Druckdialog mit dem QR-Etikett des Objekts – ohne dass das
  * Etikett auf der Seite gerendert sein muss. Genutzt von {@link LabelButton}.
  */
-export function printObjectLabel(objectId: number, title?: string | null, subtitle?: string | null, size = 120) {
+function printObjectLabel(objectId: number, title?: string | null, subtitle?: string | null, size = 120) {
   const w = window.open('', '_blank', 'width=420,height=520');
   if (!w) return;
   w.document.write(

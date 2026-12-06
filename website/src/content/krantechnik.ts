@@ -73,9 +73,9 @@ export const craneOffers = t('krantechnik', {
   title: 'Alles rund um Ihren Kran.',
   lead: 'Bauen, betreuen, modernisieren – aus einer Hand.',
   items: [
-    { id: 'heukran', illo: 'menu/heukrananlagen', alt: 'Zeichnung: Heukran mit Greifer über dem Heustock', title: 'Heukrananlagen', text: 'Ohne Kabine, per Funk: Sie bleiben unten, der Greifer arbeitet.', href: '/krantechnik/heukrananlagen' },
+    { id: 'heukran', illo: 'menu/heukrananlagen', alt: 'Zeichnung: Heukran mit Greifer über dem Heustock', title: 'Heukrananlagen', text: 'Per Funk statt Kabine: Sie steuern den Greifer sicher vom Boden aus.', href: '/krantechnik/heukrananlagen' },
     { id: 'nach-mass', illo: 'menu/krane-nach-mass', alt: 'Zeichnung: Kran mit roter Brücke', title: KNM, text: 'Kurve, Steigung, Versatz? Wir bauen den Kran um Ihr Gebäude herum.', href: '/krantechnik/krane-nach-mass' },
-    { id: 'service', illo: 'menu/kranservice', alt: 'Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung', title: 'Kranservice', text: 'Die erste Inspektion ist gratis. Mit INEXXIO 365 übernehmen wir die Ausfälle.', href: '/krantechnik/kranservice' },
+    { id: 'service', illo: 'menu/kranservice', alt: 'Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung', title: 'Kranservice', text: 'Die erste Inspektion ist gratis. Mit INEXXIO 365 zahlen Sie eine fixe Monatsrate, alles inklusive. Steht Ihr Kran still, ist jeder Tag gratis.', href: '/krantechnik/kranservice' },
   ],
 });
 
@@ -394,7 +394,7 @@ export const heukranModules = t('krantechnik', {
       { label: 'Drehkran', title: 'Drehkran, hydraulisch', photo: 'heukran-drehkran', text: 'Ein Drehturm mit Ausleger fährt längs und quer und dreht sich – der Greifer erreicht auch Ecken und Nischen.' },
       { label: 'Angepasst', title: 'An das Gebäude angepasst', photo: 'heukran-bruecke', text: 'Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).' },
     ],
-    missing: { title: 'Welche passt zu Ihrer Scheune?', text: 'Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.', cta: { label: 'Neuanlage anfragen', href: '#anfrage' } },
+    missing: { title: 'Welche Anlage passt zu Ihrem Betrieb?', text: 'Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.', cta: { label: 'Neuanlage anfragen', href: '#anfrage' } },
   },
   steps: {
     title: 'So läuft es ab.',

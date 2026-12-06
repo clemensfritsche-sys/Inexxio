@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -56,9 +56,9 @@ export function useUnfinished(): { count: number } {
 }
 
 /**
- * ►►► **Auf einen Blick** – kommt sofort mit dem letzten Stand; sagt der Server `stale` (im
- * Umfeld hat sich seither etwas geändert), wählt die KI einmal neu, still im Hintergrund. ◄◄◄
- * Sonst fragt nichts die KI – kein Aufruf, keine Kosten (`services/pins`).
+ * ►►► **Auf einen Blick** – die offenen Vorschläge kommen sofort; das **Wissen nur auf Bedarf**:
+ * erst `ask` fragt die KI, und auch dann nur, wenn sich im Umfeld seither etwas geändert hat
+ * (sonst bleibt der letzte Stand – kein Aufruf, keine Kosten, `services/pins`). ◄◄◄
  */
 export function usePinned(objectId: number) {
   const client = useContext(AssistantClient);
@@ -68,20 +68,14 @@ export function usePinned(objectId: number) {
     enabled: !!client,
     meta: { what: 'Angeheftetes' },
   }, client ?? idleClient());
-  const asked = useRef<string>('');
   const [choosing, setChoosing] = useState(false);
-  const stale = !!query.data?.stale;
-  const mark = query.data?.mark ?? 0;
-  useEffect(() => {
-    if (!client || !stale) return;
-    const key = `${objectId}:${mark}`;
-    if (asked.current === key) return;             // je Stand des Umfelds einmal – nie im Kreis
-    asked.current = key;
+  function ask() {
+    if (!client || choosing) return;
     setChoosing(true);
     api.refreshPins(objectId).then((next) => client.setQueryData(qk.pins(objectId), next),
       tell('Angeheftetes', 'Nicht neu gewählt')).finally(() => setChoosing(false));
-  }, [client, objectId, stale, mark]);
-  return { ...query, choosing };
+  }
+  return { ...query, choosing, ask };
 }
 
 /** Ein Gespräch – gelesen, solange es offen ist. */

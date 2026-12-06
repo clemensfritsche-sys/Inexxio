@@ -5,6 +5,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from .common import NamedRef
+
 
 class DocumentRefOut(BaseModel):
     id: int
@@ -42,6 +44,12 @@ class DocumentSummary(BaseModel):
     snippet: Optional[str] = None
     #: Welche Pflichtfelder des gefragten Datensatzes es füllt (nur an einem Datensatz).
     fields: list[str] = []
+    #: Hinter einem Schloss (``services/viewers``) – nur bestimmte Personen sehen es.
+    locked: bool = False
+
+
+#: Eine Person hinter dem Schloss.
+ViewerOut = NamedRef
 
 
 class DocumentDetail(DocumentSummary):
@@ -62,6 +70,16 @@ class DocumentDetail(DocumentSummary):
     html: Optional[str] = None
     #: Ohne KI freigegeben und die Datei ist lesbar: die Seite holt das Lesen nach.
     read_later: bool = False
+    #: **Das Schloss** – wer es sehen darf (``None`` = offen); ``may_lock``: darf ich es ändern
+    #: (wer es freigegeben hat, und der Admin).
+    viewers: Optional[list[ViewerOut]] = None
+    may_lock: bool = False
+
+
+class FieldOut(DocumentDetail):
+    """Ein vorhandenes Dokument im Pflichtfeld – dazu, was die KI für das Feld ablas (B44)."""
+    values: dict = {}
+    why: str = ""
 
 
 class FiledOut(BaseModel):
@@ -233,3 +251,23 @@ class SignIn(BaseModel):
 
 class DeclineIn(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
+
+
+class ModelDim(BaseModel):
+    """Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm."""
+    id: str = Field(description="Die feste Kennung des Masses im CAD")
+    kind: str
+    label: str = Field(description="So steht das Mass überall, z. B. «Achsabstand 90 ±0.2 mm»")
+    value: Optional[float] = None
+    lo: Optional[float] = None
+    hi: Optional[float] = None
+    lines: list[float] = Field(default_factory=list, description="Je 6 Zahlen eine Strecke")
+    tris: list[float] = Field(default_factory=list, description="Je 9 Zahlen ein Dreieck")
+
+
+class ModelOut(BaseModel):
+    """Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser."""
+    product: str = ""
+    parts: list[str] = []
+    dims: list[ModelDim] = []
+    marks: list[ModelDim] = []

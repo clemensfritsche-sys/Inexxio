@@ -6,11 +6,11 @@ import { Mail } from 'lucide-react';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
 import { userDisplayName } from '@/lib/utils';
-import { NOTHING, day, when } from '@/lib/when';
+import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { api } from '@/lib/api';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, TodoAt, TodoChip } from '@/components/erp/detail-frame';
+import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
 import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
@@ -18,7 +18,7 @@ import { sectionItems, todoChanged } from '@/lib/todo';
 // **ERP ist Master, das Profil ist der Spiegel** – der Profil-Teil nutzt dieselben Bausteine
 // wie das Konto (ein Formular, ein Auto-Save, Google-Adress-Suche); dazu nur die ERP-Extras
 // (Rolle, Anstellung, System).
-import { KtDate, KtField, KtSelect } from '@/components/form/kt-section';
+import { DayField, Field, SelectField } from '@/components/form/field';
 import { ChangesSwitch } from '@/components/erp/history';
 import { AddressBook } from '@/components/erp/address-book';
 import { Competences } from '@/components/erp/competences';
@@ -30,7 +30,7 @@ import type { ErpAdminUpdate, NewsletterState, Todo, UserProfile, UserRole } fro
 import { qk } from '@/lib/queries';
 import { errorText, useAction } from '@/lib/use-action';
 
-// ►►► **Eine Seite aus Abschnitten – dieselben wie im Konto** (`Card` = `.kt-sec`, Felder `KtField`). ◄◄◄
+// ►►► **Eine Seite aus Abschnitten – dieselben wie im Konto** (`Card` = `.kt-sec`, Felder `form/field`). ◄◄◄
 // Keine Reiter, keine Karten: Verlauf · Zeit · Zahlungen · Person · Adressen · Firma · Mitarbeit ·
 // Newsletter · Sicherheit · System, getrennt von Haarlinien. Was die Person im Konto sieht, sieht
 // das Personal hier genauso – dazu nur die ERP-Extras (Mitarbeit, System).
@@ -47,8 +47,8 @@ export function userInitials(name: string, email: string): string {
 // ─── Formular (Spiegel des Profils + ERP-Extras) ───────────────────────────────
 
 /** Die Sprache, in der wir der Person schreiben – automatische Mails folgen ihr. */
-type Language = NonNullable<ErpAdminUpdate['language']>;
-const LANGUAGES: Record<Language, string> = { de: 'Deutsch', fr: 'Französisch', en: 'Englisch', it: 'Italienisch' };
+export type Language = NonNullable<ErpAdminUpdate['language']>;
+export const LANGUAGES: Record<Language, string> = { de: 'Deutsch', fr: 'Französisch', en: 'Englisch', it: 'Italienisch' };
 
 interface ERPForm {
   role: UserRole;
@@ -179,41 +179,37 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
   }
   const str = (k: StrKey) => (canEdit ? (val: string) => setForm((prev) => ({ ...prev, [k]: val })) : undefined);
   // **Pflicht sagt der Server** (`people.required_fields`) – hier nur die Markierung «· fehlt».
-  const missing = (k: StrKey) => (record.required_fields ?? []).includes(k) && !form[k].trim();
+  const needed = (k: StrKey) => (record.required_fields ?? []).includes(k);
   const staff = isStaff(record.role);
 
   return (
     <>
-      <Card title="Person" anchor="person" extra={<TodoChip items={sectionItems(todo, 'person')} />}
+      <Card title="Person" anchor="person" jump extra={<TodoChip items={sectionItems(todo, 'person')} />}
         right={canEdit ? <SaveStatusIndicator status={status} errorMsg={errorMsg} /> : undefined}>
         <div className="kt-grid2">
-          <KtField name="first_name" label="Vorname" value={form.first_name} onChange={str('first_name')}
-            readOnly={ro} placeholder="Max" onEnter={saveNow} missing={missing('first_name')} />
-          <KtField name="last_name" label="Nachname" value={form.last_name} onChange={str('last_name')}
-            readOnly={ro} placeholder="Muster" onEnter={saveNow} missing={missing('last_name')} />
-          <KtField name="phone" label="Telefon" type="tel" value={form.phone} onChange={str('phone')}
-            readOnly={ro} placeholder="+41 44 000 00 00" onEnter={saveNow} missing={missing('phone')} />
-          {ro ? (
-            <KtField name="date_of_birth" label="Geburtsdatum" value={day(form.date_of_birth || null)} readOnly />
-          ) : (
-            <KtDate id={`born-${objectId}`} name="date_of_birth" label="Geburtsdatum" value={form.date_of_birth}
-              onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} missing={missing('date_of_birth')} />
-          )}
-          <KtField name="email" label="E-Mail" value={record.email} readOnly />
+          <Field name="first_name" label="Vorname" value={form.first_name} onChange={str('first_name')}
+            readOnly={ro} placeholder="Max" onEnter={saveNow} required={needed('first_name')} />
+          <Field name="last_name" label="Nachname" value={form.last_name} onChange={str('last_name')}
+            readOnly={ro} placeholder="Muster" onEnter={saveNow} required={needed('last_name')} />
+          <Field name="phone" label="Telefon" type="tel" value={form.phone} onChange={str('phone')}
+            readOnly={ro} placeholder="+41 44 000 00 00" onEnter={saveNow} required={needed('phone')} />
+          <DayField name="date_of_birth" label="Geburtsdatum" value={form.date_of_birth} readOnly={ro}
+            onChange={(v) => set('date_of_birth', v)} onEnter={saveNow} required={needed('date_of_birth')} max={today()} />
+          <ReadField label="E-Mail" value={record.email} />
           {/* Gesetzt, wenn die Person uns zum ersten Mal schreibt; automatische Mails folgen ihr. */}
           {ro ? (
-            <KtField name="language" label="Sprache" value={LANGUAGES[form.language]} readOnly />
+            <ReadField label="Sprache" value={LANGUAGES[form.language]} />
           ) : (
-            <KtSelect name="language" label="Sprache" value={form.language}
+            <SelectField name="language" label="Sprache" value={form.language}
               onChange={(x) => set('language', x as Language)}
               options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
           )}
         </div>
       </Card>
 
-      {/* Dieselbe Maske wie im Konto (`cards`). */}
-      <Card title="Adressen" anchor="adressen" extra={<TodoChip items={sectionItems(todo, 'adressen')} />}>
-        <AddressBook owner={record.object_id ?? null} account="private" cards
+      {/* Dieselbe Maske wie im Konto. */}
+      <Card title="Adressen" anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} />}>
+        <AddressBook owner={record.object_id ?? null} account="private"
           addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
           mapsKey={mapsKey} onSaved={onSaved} />
       </Card>
@@ -221,13 +217,13 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
       {/* ►►► **Das Personal ordnet zu – aus den bestehenden Firmen.** ◄◄◄ Neu angelegt wird
           über «+» im Feed. Eine fremde Firma ist nur ihre Identität; für Personal muss es eine
           unserer Gesellschaften sein (`people.assert_employment`). */}
-      <Card title="Firma">
-        <CompanyField company={record.company} readOnly={ro} search look="kt"
+      <Card title="Firma" jump>
+        <CompanyField company={record.company} readOnly={ro} search
           country={record.addresses?.[0]?.country}
           onLink={(id) => api.updateErpRecord(record.object_id as number,
             { company_object_id: id }).then(onSaved)} />
         {record.company && (
-          <AddressBook owner={record.object_id ?? null} account="business" cards
+          <AddressBook owner={record.object_id ?? null} account="business"
             addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
             mapsKey={mapsKey} onSaved={onSaved} />
         )}
@@ -237,10 +233,10 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
           ist eine Eigenschaft des Vorgangs, nicht der Person. */}
       <Card title={staff ? 'Mitarbeit' : 'Rolle'}>
         {canEdit && isAdmin ? (
-          <KtSelect name="role" label="Rolle" value={form.role} onChange={(x) => set('role', x as UserRole)}
+          <SelectField name="role" label="Rolle" value={form.role} onChange={(x) => set('role', x as UserRole)}
             options={ROLES.map((r) => ({ value: r, label: ROLE_CFG[r].label }))} />
         ) : (
-          <KtField name="role" label="Rolle" value={lookup(ROLE_CFG, form.role)?.label ?? form.role} readOnly />
+          <ReadField label="Rolle" value={lookup(ROLE_CFG, form.role)?.label ?? form.role} />
         )}
         {staff && <Competences record={record} onSaved={onSaved} />}
       </Card>
@@ -254,24 +250,24 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
       {record.may_access && record.object_id != null && (
         <Card title="Sicherheit" anchor="zugang"
           info="Wie die Person hereinkommt: ihre Passkeys und ihre Verbindungen mit Claude. Entfernen und Trennen gelten sofort.">
-          <PasskeyList owner={record.object_id} cards />
-          {staff && <ClaudeList owner={record.object_id} cards />}
+          <PasskeyList owner={record.object_id} />
+          {staff && <ClaudeList owner={record.object_id} />}
         </Card>
       )}
 
       <Card title="System">
         <div className="kt-grid2">
-          <KtField name="last_sign_in_provider" label="Anmeldung" value={signInLabel(record.last_sign_in_provider)} readOnly />
+          <ReadField label="Anmeldung" value={signInLabel(record.last_sign_in_provider)} />
           {/* Die Passkeys selbst stehen in «Sicherheit» – wer sie nicht sieht, sieht hier ihre Zahl. */}
           {!record.may_access && (
-            <KtField name="passkey_count" label="Passkeys" value={passkeyLabel(record.passkey_count)} readOnly />
+            <ReadField label="Passkeys" value={passkeyLabel(record.passkey_count)} />
           )}
-          <KtField name="last_login_at" label="Letzte Anmeldung" value={when(record.last_login_at)} readOnly />
-          <KtField name="created_at" label="Erstellt" value={when(record.created_at)} readOnly />
-          <KtField name="updated_at" label="Zuletzt geändert" value={when(record.updated_at)} readOnly />
+          <ReadField label="Letzte Anmeldung" value={when(record.last_login_at)} />
+          <ReadField label="Erstellt" value={when(record.created_at)} />
+          <ReadField label="Zuletzt geändert" value={when(record.updated_at)} />
         </div>
         {isAdmin && (
-          <KtField name="firebase_uid" label="Firebase UID" value={record.firebase_uid} readOnly />
+          <ReadField label="Firebase UID" value={record.firebase_uid} />
         )}
       </Card>
     </>
@@ -325,10 +321,10 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
         photoUrl={record.photo_url} initials={initials} todo={todo}
       />
 
-      <div style={DETAIL_PANE}>
+      <RecordPane>
         <DetailBody>
           {id != null && (
-            <Card title="Verlauf" right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+            <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
               <TodoAt part="kommunikation" objectId={id}>
                 <Communication me={me} changes={changes}
                   person={{ object_id: id, name: hasName ? name : record.email }} />
@@ -343,7 +339,7 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
           {/* ►►► **Zahlungen** – jede Zahlung, in der diese Person Partei ist; eine Ableitung, keine
               Kopie. Ohne Zahlung kein Abschnitt. */}
           {payments != null && payments.length > 0 && (
-            <Card title="Zahlungen" anchor="zahlungen" info={PAYMENTS_TIP} wide
+            <Card title="Zahlungen" anchor="zahlungen" info={PAYMENTS_TIP} wide jump
               extra={<TodoChip items={sectionItems(todo, 'zahlungen')} />}>
               <PaymentList rows={payments} />
             </Card>
@@ -351,7 +347,7 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
           <ProfileForm key={id} record={record} isAdmin={isAdmin} onSaved={onSave} todo={todo} />
           <DocumentTiles objectId={id} />
         </DetailBody>
-      </div>
+      </RecordPane>
     </div>
   );
 }

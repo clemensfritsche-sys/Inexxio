@@ -6,6 +6,7 @@ import { useDocumentsOf } from '@/lib/queries';
 import { Card } from '@/components/erp/detail-frame';
 import { Label } from '@/components/erp/controls';
 import { DocumentField } from '@/components/erp/document-field';
+import { ErrorText } from '@/components/erp/hints';
 
 /** Die zwei Rechtstexte einer Gesellschaft – Art, Pflichtfeld, Wort. */
 const TEXTS = [
@@ -55,7 +56,7 @@ export function LegalTexts({ company, isAdmin }: { company: number; isAdmin: boo
             </div>
           );
         })}
-        {error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</span>}
+        {error && <ErrorText msg={error} />}
       </div>
     </Card>
   );

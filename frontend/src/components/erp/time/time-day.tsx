@@ -15,7 +15,7 @@ import {
   Calendar, CalendarRange, Check, ChevronDown, Clock, FileCheck, LogIn, LogOut, Pencil, Plus, Undo2,
   Upload, X,
 } from 'lucide-react';
-import { ErrorText, InfoHint } from '@/components/erp/hints';
+import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { IconSwitch } from '@/components/erp/controls';
 import { Row, StatusDot } from '@/components/erp/fields';
 
@@ -24,10 +24,10 @@ const STAMP_DOT = { marginRight: 8, verticalAlign: 1 };
 import { LedgerRow, StageAction } from '@/components/erp/module-ui';
 import { api, assetUrl } from '@/lib/api';
 import { useDebouncedQuery } from '@/lib/queries';
-import { NOTHING, day as dayText, dayShort, dayTitle, parseDay } from '@/lib/when';
+import { NOTHING, day as dayText, dayShort, dayTitle } from '@/lib/when';
 import type { EntryPreview, TimeAbsence, TimeDay, TimeEntryIn, TimeStamp, TimeView } from '@/types';
 import {
-  IconBar, IconButton, Note, Pill, QuietButton, ROW_FORM, TimeField, hm,
+  IconBar, IconButton, Pill, QuietButton, ROW_FORM, TimeDate, TimeField, hm,
   parseHm, timeIcon, vacationText,
 } from './time-ui';
 
@@ -44,14 +44,14 @@ export interface Capture {
 type Preview = EntryPreview;
 
 function captureFor(day: string, what: string | null = null): Capture {
-  return { day, what, scope: 'full', time: '', dur: '', until: dayText(day) };
+  return { day, what, scope: 'full', time: '', dur: '', until: day };
 }
 
 /** Werkzeug → Eingang des Servers. */
 function captureEntry(c: Capture): TimeEntryIn | null {
   if (!c.what) return null;
   if (c.what === 'in' || c.what === 'out') return { kind: c.what, day: c.day, time: c.time.trim() };
-  const until = parseDay(c.until);
+  const until = c.until || null;
   const minutes = c.scope === 'hours' ? parseHm(c.dur) : null;
   if (!until || (c.scope === 'hours' && minutes == null)) return null;
   return { kind: 'absence', art: c.what, day: c.day, until, minutes };
@@ -101,9 +101,8 @@ function EndEdit({ a, person, onSave, onClose }: {
   a: TimeAbsence; person: number;
   onSave: (until: string) => Promise<string | null>; onClose: () => void;
 }) {
-  const [text, setText] = useState(dayText(a.until));
+  const [until, setUntil] = useState(a.until);
   const [err, setErr] = useState<string | null>(null);
-  const until = parseDay(text);
   const changed = !!until && until !== a.until;
   const preview = useDebouncedQuery({
     name: 'time-end', what: 'Vorschau der Zeiterfassung',
@@ -117,9 +116,9 @@ function EndEdit({ a, person, onSave, onClose }: {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={ROW_FORM}>
-        <TimeField id={`end-${a.id}`} name="until" label="Neues Ende" value={text}
-          onChange={(v) => { setText(v); setErr(null); }} bad={!until} placeholder="TT.MM.JJJJ" width={140}
-          info={a.end_note ?? 'Kürzer oder länger – der Beginn bleibt.'} onEnter={ready ? save : undefined} />
+        <TimeDate name="until" label="Neues Ende" required value={until}
+          onChange={(v) => { setUntil(v); setErr(null); }}
+          info={a.end_note ?? 'Kürzer oder länger – der Beginn bleibt.'} onEnter={ready ? () => void save() : undefined} />
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!ready} onClick={save}>
           <Check size={15} />Übernehmen</button>
         <IconButton icon={X} label="Abbrechen" onClick={onClose} />
@@ -199,7 +198,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
         <IconButton icon={ChevronDown} label="Schliessen" onClick={() => setCap(null)} />
       </div>
       {options.length ? <IconBar value={cap.what} options={options} onChange={(v) => set({ what: v })} />
-        : <Note>An diesem Tag lässt sich nichts erfassen.</Note>}
+        : <Quiet>An diesem Tag lässt sich nichts erfassen.</Quiet>}
       {isStamp && (
         <div style={ROW_FORM}>
           <TimeField id="cap-time" name="time" label="Uhrzeit" value={cap.time} onChange={(v) => set({ time: v })}
@@ -213,7 +212,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
         <>
           <div style={ROW_FORM}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-2)', display: 'inline-flex', gap: 5, alignItems: 'center' }}>
+              <span className="kt-f-label" style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
                 Umfang<InfoHint text={`${view.vocab.texts.scope} Tagessoll: ${hm(d.soll)} h.`} /></span>
               <IconSwitch value={cap.scope} onChange={(v) => set({ scope: v })} labelActiveOnly options={[
                 { value: 'full', label: 'Ganzer Tag', icon: Calendar }, { value: 'hours', label: 'Stunden', icon: Clock },
@@ -223,8 +222,8 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
               <TimeField id="cap-dur" name="minutes" label="Dauer pro Tag" value={cap.dur} onChange={(v) => set({ dur: v })}
                 bad={parseHm(cap.dur) == null} placeholder="H:MM" width={110} />
             )}
-            <TimeField id="cap-until" name="until" label="Bis" value={cap.until} onChange={(v) => set({ until: v })}
-              info={view.vocab.texts.until} bad={!parseDay(cap.until)} placeholder="TT.MM.JJJJ" width={140} />
+            <TimeDate name="until" label="Bis" required value={cap.until} onChange={(until) => set({ until })}
+              info={view.vocab.texts.until} />
           </div>
           {problem && <ErrorText msg={problem} />}
           {preview && !preview.problem && (
@@ -282,8 +281,8 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
           Abgeschlossen – korrigiert wird mit einer Buchung<InfoHint text={view.vocab.texts.locked} />
         </div>
       )}
-      {!d.workday && !d.stamps.length && <Note>{d.holiday ? `${d.holiday} – Feiertag am Standort.` : 'Kein Arbeitstag.'}</Note>}
-      {d.workday && d.future && !d.absence && <Note>Noch nichts erfasst.</Note>}
+      {!d.workday && !d.stamps.length && <Quiet>{d.holiday ? `${d.holiday} – Feiertag am Standort.` : 'Kein Arbeitstag.'}</Quiet>}
+      {d.workday && d.future && !d.absence && <Quiet>Noch nichts erfasst.</Quiet>}
       {(d.stamps.length > 0 || d.open || d.absence) && (
         <div style={{ display: 'grid', gap: 10 }}>
           {d.stamps.map((s) => (

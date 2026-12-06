@@ -12,14 +12,15 @@ Mensch entscheidet:
 * **Spam** (``discard``) → ``inquiry.discarded``.
 
 **Wer schon aussortiert ist, bleibt aussortiert** (``seen``, vor der KI): dieselbe E-Mail oder
-derselbe Name mit derselben Firma wie eine aussortierte Anfrage ohne «Kein Spam».
+derselbe Name mit derselben Firma wie eine aussortierte Anfrage – bis zum nächsten «Kein Spam».
 
 **Ein Absender, ein Entscheid** (Inhaber 03.12.2026 – ein Bot schickte 170 am Tag): gezeigt und als
 Aufgabe gezählt wird je **Absender** (``sender``: Name + Firma, ohne Firma die E-Mail), nicht je
 Anfrage. **«Spam» gilt für den Absender**: es schliesst alle seine offenen Anfragen, und was danach
 von ihm kommt, wird beim Eingang still verworfen (``inquiry.discarded`` mit ``auto`` – im Log,
-nie zur Prüfung). «Kein Spam» bleibt je Anfrage (sonst gingen bei einer grossen Gruppe hunderte
-Bestätigungen hinaus).
+nie zur Prüfung). **«Kein Spam» gilt ebenso für den Absender** (Inhaber 06.12.2026): alle seine
+offenen Anfragen werden angelegt, je mit Bestätigung, und ``seen`` hält ihn danach nicht mehr fest
+– bis ein späteres «Spam».
 
 Je aussortierter Anfrage genau ein Entscheid (Sperre + eindeutiger Index
 ``ix_log_inquiry_decided``). **Im Zweifel kein Spam**: fällt die KI aus, ist der Deckel erreicht
@@ -70,16 +71,29 @@ def _prompt(inq: inquiry.Inquiry) -> str:
 #: ►►► **Wer schon aussortiert ist, bleibt aussortiert** – dieselbe E-Mail oder (mit Firma)
 #: derselbe Name mit derselben Firma wie eine aussortierte Anfrage, über die niemand «Kein Spam»
 #: sagte. Eine feste Regel vor der KI: die KI urteilt nicht jedes Mal gleich, und ein Bot schickt
-#: dasselbe dutzendfach. Verloren geht nichts – die Anfrage steht unter «Aussortiert». ◄◄◄
-_SEEN = f"""SELECT h.at, EXISTS (SELECT 1 FROM log s WHERE s.event = '{DISCARDED}'
-                                 AND (s.payload ->> 'held')::bigint = h.id) FROM log h
- WHERE h.event = '{HELD}'
-   AND (lower(btrim(h.payload ->> 'email')) = :email
-        OR (:firm <> '' AND lower(regexp_replace(btrim(h.payload ->> 'company'), '\\s+', ' ', 'g')) = :firm
-            AND lower(regexp_replace(btrim(h.payload ->> 'name'), '\\s+', ' ', 'g')) = :name))
-   AND NOT EXISTS (SELECT 1 FROM log d WHERE d.event = '{RELEASED}'
-                   AND (d.payload ->> 'held')::bigint = h.id)
- ORDER BY 2 DESC, h.at DESC LIMIT 1"""
+#: dasselbe dutzendfach. Verloren geht nichts – die Anfrage steht unter «Aussortiert».
+#: **«Kein Spam» gilt für den Absender**: was vor dem jüngsten «Kein Spam» (``cleared``) aussortiert
+#: oder als Spam entschieden war, zählt nicht mehr – erst ein späteres «Spam» oder eine neue
+#: aussortierte Anfrage. ◄◄◄
+_SEEN = f"""WITH m AS (
+    SELECT h.id, h.at FROM log h
+     WHERE h.event = '{HELD}'
+       AND (lower(btrim(h.payload ->> 'email')) = :email
+            OR (:firm <> '' AND lower(regexp_replace(btrim(h.payload ->> 'company'), '\\s+', ' ', 'g')) = :firm
+                AND lower(regexp_replace(btrim(h.payload ->> 'name'), '\\s+', ' ', 'g')) = :name))
+), d AS (
+    SELECT x.id, x.event, (x.payload ->> 'held')::bigint AS held FROM log x
+     WHERE x.event IN ('{RELEASED}', '{DISCARDED}')
+       AND (x.payload ->> 'held')::bigint IN (SELECT id FROM m)
+), cleared AS (
+    SELECT coalesce(max(id), 0) AS id FROM d WHERE event = '{RELEASED}'
+)
+SELECT m.at, EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{DISCARDED}') FROM m
+ WHERE NOT EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{RELEASED}')
+   AND (m.id > (SELECT id FROM cleared)
+        OR EXISTS (SELECT 1 FROM d WHERE d.held = m.id AND d.event = '{DISCARDED}'
+                     AND d.id > (SELECT id FROM cleared)))
+ ORDER BY 2 DESC, m.at DESC LIMIT 1"""
 
 
 def _key(value: Optional[str]) -> str:
@@ -195,9 +209,19 @@ def _one(db: Session, held_id: int) -> Held:
 
 
 def release(db: Session, held_id: int) -> int:
-    """►► **Kein Spam** – die Anfrage wird angelegt wie eben gekommen, samt Bestätigung. ◄◄
-    Gibt die Nummer der Nachricht zurück."""
+    """►► **Kein Spam – für den Absender** – diese Anfrage und alle offenen desselben Absenders an
+    derselben Gesellschaft werden angelegt wie eben gekommen, je samt Bestätigung; danach hält
+    ``seen`` ihn nicht mehr fest. Gibt die Nummer der Nachricht dieser Anfrage zurück. ◄◄"""
     h = _one(db, held_id)
+    who = sender(h.payload)
+    others = [_one(db, o.id) for o in open_held(db, h.company)
+              if o.id != h.id and sender(o.payload) == who]
+    made = {g.id: _release_one(db, g) for g in sorted([h, *others], key=lambda g: (g.at, g.id))}
+    return made[h.id]
+
+
+def _release_one(db: Session, h: Held) -> int:
+    """Eine aussortierte Anfrage anlegen wie eben gekommen, samt Bestätigung."""
     p = h.payload
     inq = inquiry.Inquiry(name=p.get("name", ""), email=p.get("email", ""),
                           message=p.get("message", ""), phone=p.get("phone", ""),

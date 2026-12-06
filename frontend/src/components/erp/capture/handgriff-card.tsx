@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertCircle, ArrowRight, Check, Clock, Loader2, Sparkles, SquareArrowOutUpRight, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { HANDGRIFF_TAKEN } from '@/lib/feed';
@@ -8,6 +9,7 @@ import { useAction } from '@/lib/use-action';
 import { NOTHING, when, whenTitle } from '@/lib/when';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { draftFrom, useCapture, type CaptureActions } from '@/components/erp/capture/capture-context';
+import { noteOf, offerNote } from '@/lib/note-draft';
 import type { Handgriff } from '@/types';
 
 /**
@@ -20,6 +22,10 @@ import type { Handgriff } from '@/types';
  * - **Am Datensatz** steht, was sich ändert (`feld: alt → neu`, wie es jetzt ist) und
  *   **Übernehmen** – genau einmal, durch die echte Route, mit meinen Rechten; was nicht geht, sagt
  *   der Satz der Route an der Karte. Was einen Entwurf hat, öffnet ihn.
+ *
+ * **Öffnen führt zum Vorschlag, nicht nur zum Datensatz** (Testlauf B33): ohne Entwurf öffnet es
+ * den Datensatz, und die Karte dort scrollt sich ins Bild und leuchtet kurz (`want` ↔ `useWanted`)
+ * – es gibt keinen zweiten Ort mit «Übernehmen».
  */
 export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
   h: Handgriff;
@@ -44,10 +50,15 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
     await qc.refetchQueries({ type: 'active' });
     window.dispatchEvent(new Event(HANDGRIFF_TAKEN));
   });
-  const go = draft ?? (nav && h.object_id ? () => nav(h.object_id) : null);
+  // Eine Notiz aus dem Gespräch geht in die Eingabe ihres Datensatzes – dort ändern, «Speichern».
+  const note = at === 'talk' ? noteOf(h) : null;
+  const go = draft ?? (nav && h.object_id ? () => { if (note) offerNote(note); else want(h.id); nav(h.object_id); } : null);
+  const { ref, lit } = useWanted(h.id, at === 'record' && live);
+  // Wartet er auf einen anderen Vorschlag, hat sein Entwurf die Nummer noch nicht – erst jenen.
+  const waits = h.state === 'waiting' && (!!draft || !!note);
 
   return (
-    <div className="erp-hg" data-state={h.state}>
+    <div ref={ref} className="erp-hg" data-state={h.state} data-wanted={lit || undefined}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
         <StateIcon h={h} />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -69,7 +80,8 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
         <div className="erp-hg-actions">
           {at === 'talk' || draft ? (
             go && (
-              <button type="button" disabled={busy} onClick={() => { go(); onLeave?.(); }}
+              <button type="button" disabled={busy || waits} onClick={() => { go(); onLeave?.(); }}
+                data-tip={waits ? `Erst Vorschlag ${(h.waits_for ?? []).join(', ')} übernehmen` : undefined}
                 className="erp-actbtn erp-actbtn-primary erp-hg-btn">
                 <SquareArrowOutUpRight size={14} />{draft && at === 'record' ? 'Entwurf öffnen' : 'Öffnen'}
               </button>
@@ -89,6 +101,44 @@ export function HandgriffCard({ h, at = 'talk', onChanged, onLeave }: {
       )}
     </div>
   );
+}
+
+/** Der Vorschlag, zu dem «Öffnen» eben führte – und wann (nach 15 s gilt er nicht mehr). */
+let wanted: { id: number; at: number } | null = null;
+const WANTED = 'inexxio:handgriff-wanted';
+
+function want(id: number): void {
+  wanted = { id, at: Date.now() };
+  window.dispatchEvent(new Event(WANTED));
+}
+
+/**
+ * **Die Karte am Datensatz meldet sich**, wenn «Öffnen» zu ihr führte – sofort, wenn sie schon
+ * steht, sonst sobald sie geladen ist: ins Bild scrollen, kurz hervorheben.
+ */
+function useWanted(id: number, on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lit, setLit] = useState(false);
+  useEffect(() => {
+    if (!on) return undefined;
+    const look = () => {
+      if (!wanted || wanted.id !== id || !ref.current) return;
+      const fresh = Date.now() - wanted.at < 15_000;
+      wanted = null;
+      if (!fresh) return;
+      ref.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setLit(true);
+    };
+    look();
+    window.addEventListener(WANTED, look);
+    return () => window.removeEventListener(WANTED, look);
+  }, [id, on]);
+  useEffect(() => {
+    if (!lit) return undefined;
+    const t = window.setTimeout(() => setLit(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [lit]);
+  return { ref, lit };
 }
 
 function StateIcon({ h }: { h: Handgriff }) {

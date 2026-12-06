@@ -160,10 +160,26 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   links der Titel (28 px, ohne Untertitel, daneben ⓘ und «zu tun»), rechts die Sache, eine Haarlinie
   dazwischen (`Card` = `.kt-sec`); keine Karte in der Karte. Breiter Inhalt (Diagramme, Listen):
   Titel darüber (`Card wide`, `SectionSep`). Gestapelt wird nach der Breite des Fensters, nicht des
-  Bildschirms (Container-Abfrage `.erp-secs`). Keine Sprungleiste – man scrollt.
+  Bildschirms (Container-Abfrage `.erp-secs`). **Eine Seite, keine Reiter** (Dezember 2026, T3 Nr. 19 ·
+  40 · 41): über der Fläche mittig die Sprungleiste des Kontos (`RecordPane`, `.kt-nav.erp-jump`);
+  ihre Einträge tragen die Abschnitte selbst (`Card jump`, `SectionSep jump`). Der Abstand oben
+  gehört der Fläche (56 px), nicht dem ersten Abschnitt; ein Sprung setzt jede Überschrift genau dorthin. Das Dokument, der
+  Bestand und der Prozess stehen breit (`wide`). **Ein Entwurf ist dieselbe Seite wie der Datensatz
+  danach** (dieselbe Fläche, dieselben Abschnitte – bei der Firma derselbe Baustein); **kein
+  «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
+  über der Seite (`Sheet`) schliesst sich selbst mit ×. Wächter `frontend/scripts/record-page.test.mjs`.
+- **Am Handy (360–430 px) trägt jede Seite** (Dezember 2026): nichts ragt über den Rand, die Fläche
+  schiebt sich nie seitwärts; was breiter ist (Tabelle, Sprungleiste), wischt in seinem eigenen
+  Kasten. Zwei Regeln für alles: **jede Rasterspur `fr` ist `minmax(0, …fr)`** (eine nackte `1fr`
+  wächst mit ihrem breitesten Inhalt – eine gekürzte Zeile tief darin schob den Verlauf 160 px über
+  den Rand), eine Kachelreihe `minmax(min(100%, 240px), 1fr)`; **keine feste Breite ab 200 px ohne
+  Grenze** (`maxWidth` oder `min(100%, …)`). Was schmal anders steht, sagt eine Container-Abfrage am
+  Bauteil, nicht der Bildschirm: der Kopf eines Datensatzes (unter 560 px gehört dem Namen die ganze
+  Breite unter Eyebrow und Status, er bricht um), die Parteien eines Belegs (untereinander), das
+  Datum am Prozessbild (Wort über dem Feld). Wächter `frontend/scripts/narrow.test.mjs`.
 - **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
-  Tippen weiss mit dunkler Linie; am Personendatensatz die Konto-Felder selbst (`KtField`,
-  `KtDate`, `KtSelect`).
+  Tippen weiss mit dunkler Linie; **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
+  Pflicht «· fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.
 - **Art-Farben** (`--type-*`, je Datensatz-Art eine leise Farbe mit hellem Ton, kühl gestimmt, keine
   erinnert an Rot): im Symbol, in der Überschrift des Kopfs und als Ton der gewählten Zeile im Feed.
   Der Kopf selbst bleibt weiss.
@@ -174,12 +190,11 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   zeigen» (standardmässig aus).
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
   `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `DETAIL_PANE`, `DetailBody`, `ERP_HEAD_H`,
-  `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `form/kt-section.tsx` (`KtField`, `KtDate`,
-  `KtSelect`) · `history.tsx` (`HistoryCard`, `ChangesSwitch`) · `controls.tsx`
+  `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`, `ChangesSwitch`) · `controls.tsx`
   (`inputClass` – die eine Feldform –, `Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`,
   `MICRO_LABEL`) · `hints.tsx` (die eine Hover-Blase) · `module-ui.tsx` (`ActionButton`, `LedgerRow`,
   `Amount`, `ValueBar`) · `object-select.tsx` (jedes Referenzfeld) · `form/field.tsx` (jedes
-  Eingabefeld) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze
+  Eingabefeld: `Field` · `SelectField` · `DayField`) · `fields.tsx` `MoreButton` (mehr laden) · `hints.tsx` `ErrorText` · `Quiet` · Klasse `.ix-micro` (Kleinschrift, Token `--micro`) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze
   Liste: `frontend/CLAUDE.md`.
 
 ## 8. E-Mail

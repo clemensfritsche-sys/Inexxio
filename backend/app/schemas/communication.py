@@ -95,6 +95,8 @@ class MessageIn(BaseModel):
     #: jede Person im «An» bekommt ihre eigene Mail mit Anrede, niemand sieht die anderen.
     #: ``newsletter``: ebenso, aber nur an Angemeldete und mit Abmeldelink.
     delivery: Literal["mail", "circular", "newsletter"] = Field("mail", description="Nur E-Mail: 'mail' (alle sehen einander), 'circular' (jede Person einzeln mit Anrede), 'newsletter' (einzeln, nur Angemeldete).")
+    #: ►►► **Das Schloss** (``services/viewers``) – wer die Nachricht sehen darf. ◄◄◄
+    viewers: Optional[list[int]] = Field(None, description="Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.")
 
 
 class MessageOut(BaseModel):
@@ -145,6 +147,10 @@ class MessageOut(BaseModel):
     #: letzten, an wie viele Personen sie ging. Im Verlauf steht ein Rundschreiben einmal.
     delivery: str = "mail"
     recipients: int = 0
+    #: **Das Schloss** – wer sie sehen darf (``None`` = offen); ``may_lock``: darf ich es ändern
+    #: (wer sie geschrieben hat, und der Admin).
+    viewers: Optional[list[PersonRef]] = None
+    may_lock: bool = False
 
 
 class OpenCount(BaseModel):
@@ -153,3 +159,8 @@ class OpenCount(BaseModel):
     object_id: int
     open: int
     overdue: int
+
+
+class ViewersIn(BaseModel):
+    """**Das Schloss ändern** – an einem Dokument oder einer Nachricht."""
+    viewers: Optional[list[int]] = Field(description="null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).")

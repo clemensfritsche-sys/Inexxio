@@ -24,64 +24,38 @@ import { registerPasskey, passkeySupported, isPasskeyCancellation } from '@/lib/
 import { day, when } from '@/lib/when';
 import { useT } from '@/lib/lang';
 import { errorText, useAction } from '@/lib/use-action';
-import { ErrorText } from '@/components/erp/hints';
 import type { McpGrant, Passkey } from '@/types';
 
 interface Props {
   /** `null` = die eigene Person (Konto), sonst ihre Objektnummer (ERP). */
   owner: number | null;
-  /** Konto (Gestaltung der Website): jede Zeile als graue Karte – dieselben Daten, dieselben Aktionen. */
-  cards?: boolean;
 }
 
 const keyOf = (owner: number | null, what: 'passkeys' | 'mcp') =>
   owner == null ? ['me', what] as const : qk.access(owner, what);
 
-/** Eine Zeile: Symbol, Wort, Angaben – und die eine Aktion. Konto als Karte, ERP an Haarlinien. */
-function Row({ icon: Icon, tag, title, meta, action, onAct, actIcon: ActIcon, cards, first }: {
+/** Eine Zeile als graue Karte (Gestaltung des Kontos, auch im ERP): Symbol, Wort, Angaben – und
+ *  die eine Aktion. */
+function Row({ icon: Icon, tag, title, meta, action, onAct, actIcon: ActIcon }: {
   icon: ElementType; tag: string; title: ReactNode; meta: string; action: string;
-  onAct: () => void; actIcon: ElementType; cards?: boolean; first: boolean;
+  onAct: () => void; actIcon: ElementType;
 }) {
-  const button = (
-    <button type="button" className={cards ? 'kt-round' : 'erp-actbtn erp-actbtn-icon'}
-      onClick={onAct} aria-label={action} data-tip={action}>
-      <ActIcon size={cards ? 16 : 14} />
-    </button>
-  );
-  if (cards) {
-    return (
-      <div className="kt-card">
-        <span className="kt-card-ic is-red"><Icon aria-hidden /></span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <span className="kt-card-tag">{tag}</span>
-          <div className="kt-card-text">{title}<small>{meta}</small></div>
-        </div>
-        {button}
-      </div>
-    );
-  }
   return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0',
-      borderTop: first ? 'none' : '1px solid var(--border-1)' }}>
-      <Icon size={16} aria-hidden style={{ color: 'var(--fg-3)', flexShrink: 0 }} />
+    <div className="kt-card">
+      <span className="kt-card-ic is-red"><Icon aria-hidden /></span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ font: '500 13.5px/20px var(--font-body)', color: 'var(--fg-1)' }}>
-          {title} <span style={{ fontWeight: 400, color: 'var(--fg-3)' }}>· {tag}</span>
-        </div>
-        <div className="tabular-nums" style={{ fontSize: 12, color: 'var(--fg-3)' }}>{meta}</div>
+        <span className="kt-card-tag">{tag}</span>
+        <div className="kt-card-text">{title}<small>{meta}</small></div>
       </div>
-      {button}
+      <button type="button" className="kt-round" onClick={onAct} aria-label={action} data-tip={action}>
+        <ActIcon size={16} />
+      </button>
     </div>
   );
 }
 
-function Note({ cards, children }: { cards?: boolean; children: ReactNode }) {
-  return cards ? <p className="kt-note">{children}</p>
-    : <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--fg-3)' }}>{children}</p>;
-}
-
 /** ►► **Die Passkeys einer Person.** ◄◄ Im Konto dazu «Passkey hinzufügen» (nur auf dem eigenen Gerät). */
-export function PasskeyList({ owner, cards }: Props) {
+export function PasskeyList({ owner }: Props) {
   const qc = useQueryClient();
   const key = keyOf(owner, 'passkeys');
   const query = useQuery({ queryKey: key, queryFn: () => api.listPasskeys(owner), meta: { what: 'Passkeys' } });
@@ -117,9 +91,9 @@ export function PasskeyList({ owner, cards }: Props) {
   const empty = !query.isPending && passkeys.length === 0;
   return (
     <>
-      {error && (cards ? <p className="kt-note is-error">{error}</p> : <ErrorText msg={error} />)}
-      {query.isPending ? <Note cards={cards}>{t('Passkeys werden geladen…')}</Note>
-        : empty ? (cards ? (
+      {error && <p className="kt-note is-error">{error}</p>}
+      {query.isPending ? <p className="kt-note">{t('Passkeys werden geladen…')}</p>
+        : empty ? (
           <div className="kt-card">
             <span className="kt-card-ic is-red"><Fingerprint aria-hidden /></span>
             <div className="kt-card-text" style={{ flex: 1 }}>
@@ -127,19 +101,17 @@ export function PasskeyList({ owner, cards }: Props) {
               <small>{t('Melden Sie sich mit Face ID, Touch ID oder Windows Hello an – ohne E-Mail-Link. Ein Passkey verlässt Ihr Gerät nie.')}</small>
             </div>
           </div>
-        ) : <Note>Kein Passkey eingerichtet.</Note>)
-        : passkeys.map((pk, i) => (
-          <Row key={pk.id} icon={Fingerprint} first={i === 0} cards={cards}
+        )
+        : passkeys.map((pk) => (
+          <Row key={pk.id} icon={Fingerprint}
             tag={pk.backed_up ? t('Passkey · synchronisiert') : 'Passkey'} title={pk.device_name || 'Passkey'}
-            // Im Konto ein Tag (in jeder Sprache lesbar), im ERP die Auskunft «vor 3 Tagen».
-            meta={cards
-              ? t('Hinzugefügt am {tag}', { tag: day(pk.created_at) })
-                + (pk.last_used_at ? ` · ${t('zuletzt benutzt am {tag}', { tag: day(pk.last_used_at) })}` : '')
-              : `Hinzugefügt ${when(pk.created_at)}${pk.last_used_at ? ` · zuletzt benutzt ${when(pk.last_used_at)}` : ''}`}
+            // Ein Tag – in jeder Sprache des Kontos lesbar.
+            meta={t('Hinzugefügt am {tag}', { tag: day(pk.created_at) })
+              + (pk.last_used_at ? ` · ${t('zuletzt benutzt am {tag}', { tag: day(pk.last_used_at) })}` : '')}
             action={t('Passkey entfernen')} actIcon={Trash2} onAct={() => void remove(pk.id)} />
         ))}
       {!self ? (
-        <Note cards={cards}>Einen Passkey richtet die Person selbst im Konto ein – auf ihrem Gerät, das ihn nie verlässt.</Note>
+        <p className="kt-note">Einen Passkey richtet die Person selbst im Konto ein – auf ihrem Gerät, das ihn nie verlässt.</p>
       ) : !supported ? (
         <p className="kt-note">{t('Dieser Browser unterstützt keine Passkeys. Bitte einen aktuellen Browser verwenden.')}</p>
       ) : empty ? (
@@ -156,15 +128,15 @@ export function PasskeyList({ owner, cards }: Props) {
 }
 
 /** ►► **Die Verbindungen einer Person mit Claude** – je erlaubtem Client eine, mit «Trennen». ◄◄
- *  Im Konto davor die Adresse, mit der man Claude verbindet. */
-export function ClaudeList({ owner, cards }: Props) {
+ *  Im Konto (`self`) davor die Adresse, mit der man Claude verbindet. Gelesen wird immer am
+ *  Datensatz der Person (`owner` = ihre Objektnummer), auch im Konto. */
+export function ClaudeList({ owner, self = false }: { owner: number; self?: boolean }) {
   const qc = useQueryClient();
-  const key = keyOf(owner, 'mcp');
+  const key = qk.access(owner, 'mcp');
   const grants: McpGrant[] = useQuery({
     queryKey: key, queryFn: () => api.mcpGrants(owner), meta: { what: 'Verbindungen mit Claude' },
   }).data ?? [];
   const [error, setError] = useState('');
-  const self = owner == null;
 
   const cut = async (id: number) => {
     setError('');
@@ -173,7 +145,7 @@ export function ClaudeList({ owner, cards }: Props) {
 
   return (
     <>
-      {self && cards && (
+      {self && (
         <div className="kt-card">
           <span className="kt-card-ic"><Sparkles aria-hidden /></span>
           <div className="kt-card-text" style={{ flex: 1, minWidth: 0 }}>
@@ -182,16 +154,13 @@ export function ClaudeList({ owner, cards }: Props) {
           </div>
         </div>
       )}
-      {error && (cards ? <p className="kt-note is-error">{error}</p> : <ErrorText msg={error} />)}
-      {grants.map((g, i) => (
-        <Row key={g.id} icon={Sparkles} first={i === 0} cards={cards} tag="Verbunden" title={g.client}
+      {error && <p className="kt-note is-error">{error}</p>}
+      {grants.map((g) => (
+        <Row key={g.id} icon={Sparkles} tag="Verbunden" title={g.client}
           meta={`Erlaubt ${when(g.at)} · zuletzt benutzt ${when(g.used)}`}
           action="Trennen" actIcon={Unlink} onAct={() => void cut(g.id)} />
       ))}
-      {!self && grants.length === 0 && <Note>Kein Claude verbunden.</Note>}
-      {!cards && grants.length > 0 && (
-        <Note>Trennt jemand in Claude selbst, erfährt das ERP es nicht – nach 30 Tagen ohne Benutzung verschwindet die Verbindung von selbst.</Note>
-      )}
+      {!self && grants.length === 0 && <p className="kt-note">Kein Claude verbunden.</p>}
     </>
   );
 }

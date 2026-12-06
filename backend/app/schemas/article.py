@@ -6,7 +6,8 @@ from typing import Optional
 from pydantic import (BaseModel, ConfigDict, Field, field_validator,
                       model_validator)
 
-from .process import ModuleFacts, ModuleInput
+from ..domain import hs
+from .process import ModuleFacts, ModuleInput, StepAid, StepDocument
 
 # ─── Erlaubte Werte ──────────────────────────────────────────────────────────
 
@@ -98,10 +99,8 @@ def _opt_qty(v: Optional[Decimal]) -> Optional[Decimal]:
 
 
 # Optionale Stammdatenfelder (dynamische Feldliste): Validatoren je Feld.
-_OPTIONAL_TEXT_FIELDS = ("material", "cad_url", "surface", "hs_code", "origin_country")
+_OPTIONAL_TEXT_FIELDS = ("material", "surface", "hs_code", "origin_country")
 _OPTIONAL_QTY_FIELDS = ("min_order_qty", "safety_stock")
-#: Ein Link ins Web: Schema ``http``/``https`` und ein Host danach.
-_WEB_LINK = re.compile(r"^https?://[^\s/]", re.IGNORECASE)
 
 
 # ─── Schemas ─────────────────────────────────────────────────────────────────
@@ -131,14 +130,21 @@ class ArticleCreate(BaseModel):
                           "'batch' = eine Charge (leer = unit).")
     size: Optional[str] = Field(
         None, description="Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x "
-                          "gross), getrennt durch 'x', ohne Einheit. Pflicht zur Freigabe.",
+                          "gross), getrennt durch 'x', ohne Einheit. Bei Ware Pflicht zur Freigabe, bei einer "
+                          "Dienstleistung nicht.",
         json_schema_extra={"pattern": SIZE_PATTERN}, examples=["3x40x600"])
     weight_kg: Optional[Decimal] = Field(
         None, description="Gewicht eines Stücks in kg, grösser als 0, höchstens 3 "
-                          "Nachkommastellen. Pflicht zur Freigabe.", examples=["2.5"])
+                          "Nachkommastellen. Bei Ware Pflicht zur Freigabe, bei einer "
+                          "Dienstleistung nicht.", examples=["2.5"])
+    #: ►►► **Inhalt je Stück** – leer = gewöhnliches Teil (``domain/content``). ◄◄◄
+    content: Optional[Decimal] = Field(
+        None, description="Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 "
+                          "Nachkommastellen – z. B. 50000 (mm) für eine Rolle Kordel à 50 m, 1000 "
+                          "(Stk) für eine Schachtel Schrauben. Leer = gewöhnliches Teil. Pflicht, "
+                          "wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.",
+        examples=["50000"])
     material: Optional[str] = Field(None, description="Werkstoff, z. B. «S235» oder «PA6».")
-    cad_url: Optional[str] = Field(
-        None, description="Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://.")
     surface: Optional[str] = Field(None, description="Oberfläche, z. B. «verzinkt».")
     min_order_qty: Optional[Decimal] = Field(
         None, description="Mindestbestellmenge in der Mengeneinheit, ≥ 0, höchstens 3 "
@@ -154,11 +160,12 @@ class ArticleCreate(BaseModel):
                           "Lieferbedingung.")
     #: ►►► **Zolltarifnummer (HS)** – 6 bis 8 Stellen. ◄◄◄ Die ersten sechs sind weltweit
     #: identisch, der Rest national.
-    hs_code: Optional[str] = Field(None, description="Zolltarifnummer (HS), 6 bis 8 Ziffern.")
+    hs_code: Optional[str] = Field(None, description="Zolltarifnummer (HS), " + hs.RULE + ". Bei Ware "
+                                   "Pflicht zur Freigabe, bei einer Dienstleistung nicht.")
     #: **Ursprungsland** (ISO-2) – eine eigene Angabe, nicht das Versandland.
     origin_country: Optional[str] = Field(
         None, description="Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das "
-                          "Versandland.")
+                          "Versandland. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.")
     #: Der Erzeugungsprozess. **Pflicht** – ein Artikel ohne ihn kann nichts erzeugen.
     steps: list[ModuleInput] = Field(
         default_factory=list,
@@ -178,19 +185,18 @@ class ArticleCreate(BaseModel):
     def _opt_text_clean(cls, v: Optional[str]) -> Optional[str]:
         return _opt_text(v)
 
+    @field_validator("hs_code")
+    @classmethod
+    def _hs_tidy(cls, v: Optional[str]) -> Optional[str]:
+        wrong = hs.problem(v)
+        if wrong:
+            raise ValueError(wrong)
+        return hs.tidy(v)
+
     @field_validator(*_OPTIONAL_QTY_FIELDS)
     @classmethod
     def _opt_qty_clean(cls, v: Optional[Decimal]) -> Optional[Decimal]:
         return _opt_qty(v)
-
-    @field_validator("cad_url")
-    @classmethod
-    def _cad_url_web(cls, v: Optional[str]) -> Optional[str]:
-        """Ein CAD-Link führt ins Web (``http``/``https``) – das ERP setzt ihn als Link.
-        Dieselbe Regel liest die Oberfläche (``lib/web-link.webHref``)."""
-        if v is not None and not _WEB_LINK.match(v):
-            raise ValueError(f"CAD-Link «{v}» muss mit http:// oder https:// beginnen")
-        return v
 
     @field_validator("origin_country")
     @classmethod
@@ -227,6 +233,18 @@ class ArticleCreate(BaseModel):
         if v is None:
             return v
         return normalize_size(v)
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _content_valid(cls, v: object) -> Optional[Decimal]:
+        """Eine Menge nach ``domain/content`` – dieselbe Regel wie in der Stückliste."""
+        from ..domain import content
+        if v is None or v == "":
+            return None
+        problem = content.amount_problem(v)
+        if problem:
+            raise ValueError(problem)
+        return content.number(v)
 
     @field_validator("weight_kg", mode="before")
     @classmethod
@@ -297,9 +315,10 @@ class ArticleResponse(BaseModel):
     serialization: str
     size: Optional[str] = None
     weight_kg: Optional[Decimal] = None
+    #: Inhalt je Stück (``domain/content``); leer = gewöhnliches Teil.
+    content: Optional[Decimal] = None
     # Optionale Stammdaten (dynamische Feldliste)
     material: Optional[str] = None
-    cad_url: Optional[str] = None
     surface: Optional[str] = None
     min_order_qty: Optional[Decimal] = None
     safety_stock: Optional[Decimal] = None
@@ -330,6 +349,8 @@ class ArticleValidation(BaseModel):
         default_factory=list,
         description="Was noch fehlt – leer heisst freigebbar.",
     )
+    #: Das Gewicht aus der Stückliste (``articles.bom_weight``), je Produkt-Stück – oder ``None``.
+    bom_weight_kg: Optional[Decimal] = None
 
 
 class ArticleNameSuggestion(BaseModel):
@@ -357,6 +378,10 @@ class ArticleProcessStepResponse(ModuleFacts):
     id: int
     position: int
     config: Optional[dict] = None
+    #: **Die Hilfsmittel** (``services/workstep.aids``) – wie im Auftrag.
+    #: **Die Unterlagen** mit Namen (``services/workstep.documents``).
+    documents: list[StepDocument] = Field(default_factory=list)
+    aids: list[StepAid] = Field(default_factory=list)
 
 
 class ArticleProcess(BaseModel):

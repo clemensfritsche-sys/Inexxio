@@ -247,6 +247,9 @@ def test_the_consumption_record_says_into_which_piece():
         assert {e.into for e in built} == products, (
             "Die Ziel-Nummern stimmen nicht mit den Erzeugnissen überein."
         )
+        # T3 Nr. 28: eine Nummer allein sagt dem Menschen nichts – der Name steht daneben.
+        assert {e.name for e in built} == {part.name}
+        assert {e.into_name for e in built} == {product.name}
     finally:
         w.db.close()
 

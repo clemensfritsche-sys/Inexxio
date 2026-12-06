@@ -6,11 +6,12 @@ import type { RecordEntry, RecordValue } from '@/types';
 import { statusCfg } from '@/lib/process-status';
 import { UnitNumber } from '@/components/erp/unit-number';
 import { NOTHING, when, whenTitle } from '@/lib/when';
-import { MICRO_LABEL, StatusDot } from '@/components/erp/fields';
+import { StatusDot } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 import { errorText } from '@/lib/use-action';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/lib/queries';
+import { ErrorText } from '@/components/erp/hints';
 
 /**
  * ►►► **Ein abgeschlossenes Modul zeigt lückenlos, was in ihm passiert ist** ◄◄◄ – für alle
@@ -30,7 +31,7 @@ export function StepRecord({ orderObjectId, stepId }: {
   const total = query.data?.total ?? 0;
   const err = query.error ? errorText(query.error) : null;
 
-  if (err) return <p className="text-xs" style={{ color: 'var(--danger)' }}>{err}</p>;
+  if (err) return <ErrorText msg={err} />;
   if (rows === null) {
     return <Skeleton lines={2} label="Protokoll wird geladen" />;
   }
@@ -46,7 +47,7 @@ export function StepRecord({ orderObjectId, stepId }: {
     <div className="flex flex-col">
       {/* ►►► **Die Liste sagt, WAS sie ist** ◄◄◄ – der Nachweis des Moduls, mit Gesamtzahl. */}
       <div className="flex items-baseline gap-2" style={{ marginBottom: 4 }}>
-        <span style={MICRO_LABEL}>Was hier passiert ist</span>
+        <span className="ix-micro">Was hier passiert ist</span>
         <span className="ix-tnum text-[11px]" style={{ color: 'var(--fg-4)' }}
           data-tip="Ein Eintrag ist ein Vorgang, kein Stück – ein Stück kann dasselbe
                     Modul mehrfach passieren.">
@@ -66,7 +67,8 @@ export function StepRecord({ orderObjectId, stepId }: {
 /** Ein Vorgang: **wer, wann, womit bestätigt** – und darunter jede erfasste Angabe. */
 function Row({ entry, first }: { entry: RecordEntry; first: boolean }) {
   // **Nur eine Änderung ist eine Aussage** – gefragt wird nach den Daten, nicht dem Modultyp.
-  const changed = !!entry.status_after && entry.status_after !== entry.status_before;
+  // Eine Entnahme aus einer Rolle ist die Aussage – dass die Rolle wieder frei ist, nicht.
+  const changed = !entry.amount && !!entry.status_after && entry.status_after !== entry.status_before;
   const cfg = changed && entry.status_after ? statusCfg(entry.status_after) : null;
   const values = entry.values ?? [];
   return (
@@ -74,6 +76,7 @@ function Row({ entry, first }: { entry: RecordEntry; first: boolean }) {
       style={first ? undefined : { borderTop: '1px solid var(--border-1)' }}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <UnitNumber value={entry.number} />
+        {entry.name && <span className="text-[12px]" style={{ color: 'var(--fg-2)' }}>{entry.name}</span>}
         {/* **Wie bestätigt wurde** (Kamera oder Tastatur), sagt ein Symbol (§4.4). */}
         {entry.verification === 'scan' && (
           <ScanLine size={12} style={{ color: 'var(--fg-4)' }} data-tip="Gescannt" />
@@ -98,7 +101,8 @@ function Row({ entry, first }: { entry: RecordEntry; first: boolean }) {
         )}
         {entry.into && (
           <span className="text-[11.5px]" style={{ color: 'var(--fg-3)' }}>
-            verbaut in <UnitNumber value={entry.into} />
+            {entry.amount ? `${entry.amount} entnommen für` : 'verbaut in'}{' '}
+            <UnitNumber value={entry.into} />{entry.into_name ? ` ${entry.into_name}` : ''}
           </span>
         )}
         {cfg && (

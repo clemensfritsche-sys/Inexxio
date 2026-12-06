@@ -221,10 +221,11 @@ def _order_number(db: Session, order_id: int) -> Optional[int]:
 
 
 def steps_of(db: Session, order: Order) -> list[ProcessStep]:
+    """Die Schritte eines Auftrags in ihrer Reihenfolge – die eine Lesestelle."""
     return (
         db.query(ProcessStep)
         .filter(ProcessStep.order_id == order.id)
-        .order_by(ProcessStep.position)
+        .order_by(ProcessStep.position, ProcessStep.id)
         .all()
     )
 

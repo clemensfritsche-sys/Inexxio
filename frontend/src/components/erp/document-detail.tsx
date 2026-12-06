@@ -8,22 +8,24 @@ import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { statusCfg } from '@/lib/process-status';
 import { when } from '@/lib/when';
-import { DETAIL_PANE, DetailBody, DetailHeader, ReadField } from '@/components/erp/detail-frame';
+import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
-import { Dialog, inputCls } from '@/components/erp/controls';
-import { Input, TextArea } from '@/components/form/field';
+import { Dialog, Label } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
+import { DocumentTiles, RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
+import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
 import type { DocumentDetail as Doc } from '@/types';
 import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
+import { ModelView } from '@/components/erp/model-view';
+import { isStep } from '@/lib/model';
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
-export interface TargetOption { object_id: number; name: string }
+interface TargetOption { object_id: number; name: string }
 
-export const findTargets = (q: string): Promise<TargetOption[]> =>
+const findTargets = (q: string): Promise<TargetOption[]> =>
   api.documentTargets(q).then((rows) => rows.map((r) => ({ object_id: r.object_id, name: r.label })));
 
 /**
@@ -31,11 +33,17 @@ export const findTargets = (q: string): Promise<TargetOption[]> =>
  * Verfasstes) als HTML in einem abgeschirmten Rahmen, ein PDF im Betrachter des Browsers, ein
  * Bild als Bild; alles andere als Kachel zum Herunterladen.
  */
-export function DocumentPaper({ url, mime, html, filename }: {
+export function DocumentPaper({ url, mime, html, filename, objectId, file, wide }: {
   url: string | null; mime: string; html?: string | null; filename?: string | null;
+  /** Gespeichert: die Nummer – ein 3D-Modell holt damit seine Masse vom Server. */
+  objectId?: number;
+  /** Im Entwurf die Datei selbst (für das 3D-Modell). */
+  file?: Blob;
+  /** Auf der Seite des Dokuments: grosszügig breit statt neben den Angaben. */
+  wide?: boolean;
 }) {
   const box: React.CSSProperties = {
-    width: '100%', maxWidth: 440, border: '1px solid var(--border-1)', borderRadius: 4,
+    width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 4,
     background: '#fff', boxShadow: '0 1px 2px rgba(10,10,11,.06), 0 12px 40px rgba(10,10,11,.10)',
   };
   if (html) {
@@ -48,6 +56,7 @@ export function DocumentPaper({ url, mime, html, filename }: {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={url} alt={filename ?? ''} style={{ ...box, display: 'block', height: 'auto' }} />;
   }
+  if (url && isStep(mime, filename)) return <ModelView url={url} file={file} objectId={objectId} />;
   if (url && mime.startsWith('video/')) {
     return <video src={url} controls style={{ ...box, display: 'block' }} />;
   }
@@ -62,19 +71,29 @@ export function DocumentPaper({ url, mime, html, filename }: {
   );
 }
 
-/** Die zwei Spalten einer Dokumentseite: Papier links, Angaben rechts – schmal untereinander. */
-export function DocumentLayout({ paper, children }: { paper: React.ReactNode; children: React.ReactNode }) {
+/**
+ * ►►► **Die Referenzen eines Dokuments – EIN Block** im Entwurf und auf der Dokumentseite:
+ * die Chips (`children`), darunter das Feld für einen weiteren Datensatz, darunter `after`.
+ */
+export function RefEditor({ count, onAdd, children, after }: {
+  /** Wie viele schon da sind – das Feld sagt dann «Weiterer Datensatz». */
+  count: number;
+  onAdd: (objectId: number, label: string) => void;
+  children?: React.ReactNode;
+  after?: React.ReactNode;
+}) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                  gap: 32, alignItems: 'start' }}>
-      <div style={{ display: 'flex', justifyContent: 'center' }}>{paper}</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>{children}</div>
+    <div>
+      <Label>Referenz</Label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {children}
+        <ObjectSelect<TargetOption> value={null} find={findTargets}
+          placeholder={count ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
+          onChange={(id, opt) => { if (id) onAdd(id, opt?.name ?? String(id)); }} />
+        {after}
+      </div>
     </div>
   );
-}
-
-export function MicroLabel({ children }: { children: React.ReactNode }) {
-  return <div style={{ ...MICRO_LABEL, marginBottom: 6 }}>{children}</div>;
 }
 
 /**
@@ -141,8 +160,8 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
             </button>
           </>
         )} />
-      <div style={DETAIL_PANE}>
-        <DetailBody gap={22}>
+      <RecordPane>
+        <DetailBody>
           {error && <ErrorText msg={error} />}
           {deleted ? (
             <>
@@ -153,30 +172,39 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                   {when(doc.deleted_at)}{doc.deleted_by ? ` von ${doc.deleted_by}` : ''} · Grund: «{doc.delete_reason}»
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 22 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 22 }}>
                 <ReadField label="Art" value={doc.art} />
                 <ReadField label="Name" value={doc.name} />
               </div>
             </>
           ) : (
-            <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} />}>
+            <>
+            {/* ►►► **Das Dokument breit** (T3 Nr. 19) – Papier, Bild oder 3D-Modell über die
+                ganze Seite; darunter, woran es hängt. */}
+            <Card title="Dokument" wide jump>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} wide />
+              </div>
+            </Card>
+            <Card title="Bezug" jump>
               <ReadField label="Art" value={doc.art} />
-              <div>
-                <MicroLabel>Referenz</MicroLabel>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <TodoAt part="referenz" objectId={doc.object_id}>
+                <RefEditor count={doc.refs?.length ?? 0}
+                  onAdd={(id) => act(() => api.addDocumentRef(doc.object_id, id))}>
                   <RefChips refs={doc.refs ?? []}
                     onRemove={(refId) => act(() => api.removeDocumentRef(doc.object_id, refId))} />
-                  <ObjectSelect<TargetOption> value={null} find={findTargets}
-                    placeholder={doc.refs?.length ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
-                    onChange={(id) => { if (id) act(() => api.addDocumentRef(doc.object_id, id)); }} />
-                </div>
-              </div>
+                </RefEditor>
+              </TodoAt>
               <Signatures doc={doc} />
-            </DocumentLayout>
+              <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
+            </Card>
+            </>
           )}
+          {/* Was an diesem Dokument hängt – eine abgelöste Fassung, eine Anlage (Regel 4). */}
+          {!deleted && <DocumentTiles objectId={doc.object_id} />}
           <HistoryCard objectId={doc.object_id} />
         </DetailBody>
-      </div>
+      </RecordPane>
       {sending && (
         <SendDialog doc={doc} error={failed} busy={busy} onClose={() => { setSending(false); setError(null); }}
           onSend={(to, sign, note) => act(() => api.sendDocument(doc.object_id, to, sign, note))
@@ -191,13 +219,42 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
   );
 }
 
+/** **Vertraulich** – wer es sieht (das Schloss, `components/erp/lock`); ändern nur, wer es
+ *  freigegeben hat, und der Admin (`may_lock`) – jede Änderung gilt sofort und steht im Log. */
+function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | null) => void }) {
+  const people = (doc.viewers ?? []).map((v) => ({ object_id: v.object_id, name: v.name ?? '' }));
+  if (!doc.may_lock) {
+    if (!doc.viewers) return null;
+    return (
+      <div>
+        <Label>Vertraulich</Label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--fg-2)' }}>
+          <LockMark viewers={doc.viewers} />{people.map((p) => p.name).join(', ')}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Label>Vertraulich</Label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <LockButton value={doc.viewers ? people : null} me={null} size={32}
+          onChange={(v) => onChange(v === null ? null : [])} />
+        {doc.viewers
+          ? <LockPeople value={people} creator={null} onChange={(v) => onChange(v.map((p) => p.object_id))} />
+          : <span style={{ fontSize: 13, color: 'var(--fg-3)' }} data-tip={LOCK_TIP}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>}
+      </div>
+    </div>
+  );
+}
+
 /** Wer unterschreiben soll, und wer es getan hat – sichtbar ist die Unterschrift im Papier. */
 function Signatures({ doc }: { doc: Doc }) {
   const sigs = doc.signatures ?? [];
   if (!sigs.length) return null;
   return (
     <div>
-      <MicroLabel>Unterschriften</MicroLabel>
+      <Label>Unterschriften</Label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, font: '500 13.5px var(--font-body)' }}>
         {sigs.map((s) => (
           <span key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6,
@@ -226,7 +283,7 @@ function SendDialog({ doc, error, busy, onClose, onSend }: {
   return (
     <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={MICRO_LABEL}>An</span>
+        <Label missing={!to.length}>An</Label>
         {to.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {to.map((x) => (
@@ -243,11 +300,8 @@ function SendDialog({ doc, error, busy, onClose, onSend }: {
         <input type="checkbox" checked={sign} onChange={(e) => setSign(e.target.checked)} />
         Sie sollen unterschreiben
       </label>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={MICRO_LABEL}>Ein Satz dazu</span>
-        <TextArea name="note" className={inputCls} rows={3} maxLength={1000} value={note} onChange={setNote}
-          placeholder="z. B. Bitte bis Freitag unterschreiben." />
-      </label>
+      <Field name="note" label="Ein Satz dazu" rows={3} maxLength={1000} value={note} onChange={setNote}
+        placeholder="z. B. Bitte bis Freitag unterschreiben." />
       {error && <ErrorText msg={error} />}
       <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !to.length}
         style={{ height: 42, justifyContent: 'center' }} onClick={() => onSend(to.map((x) => x.object_id), sign, note.trim())}>
@@ -266,11 +320,8 @@ function DeleteDialog({ error, busy, onClose, onConfirm }: {
       <div style={{ background: 'var(--warning-bg)', color: 'var(--warning)', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>
         Nicht umkehrbar: Datei und Text sind danach weg. Der Datensatz bleibt mit Art und Name.
       </div>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={MICRO_LABEL}>Grund</span>
-        <Input name="reason" className={inputCls} value={reason} autoFocus maxLength={300}
-          onChange={setReason} placeholder="Warum wird es gelöscht?" />
-      </label>
+      <Field name="reason" label="Grund" required value={reason} autoFocus maxLength={300}
+        onChange={setReason} placeholder="Warum wird es gelöscht?" />
       {error && <ErrorText msg={error} />}
       <button type="button" className="erp-actbtn erp-actbtn-danger" disabled={busy || !reason.trim()}
         style={{ height: 42, justifyContent: 'center' }} onClick={() => onConfirm(reason.trim())}>

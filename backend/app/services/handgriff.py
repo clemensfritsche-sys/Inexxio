@@ -108,25 +108,34 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
         methods = set(c.methods or ()) - {"HEAD"}
         if not isinstance(route, APIRoute) or not methods or (methods <= {"GET"}) != reading:
             continue
-        # Das Gespräch selbst, die Anmeldung von Claude und der Zugang einer Person (Passkeys,
-        # Verbindungen) sind keine Handlungen der KI.
+        # Das Gespräch selbst, die Anmeldung von Claude, der Zugang einer Person (Passkeys,
+        # Verbindungen) und Onshape (liefert die rohe STEP-Datei – die KI liest nur die
+        # Zusammenfassung eines Dokuments) sind keine Handlungen der KI.
         if route.endpoint.__module__.endswith(("routers.assistant", "routers.mcp", "routers.access",
-                                               "routers.passkey")):
+                                               "routers.passkey", "routers.onshape")):
             continue
         calls = _calls(route.dependant)
         # Lesen darf die KI, was jedes Personal darf – nur Admin ist für sie nicht lesbar. Eine
         # lesende Route für JEDE angemeldete Person (der Auftrag: ein Partner sieht sein Modul)
         # zeigt dem Personal erst recht alles – sie zählt mit (Testlauf 29.11.2026, B26: Claude
         # fand den Auftrag, konnte ihn aber nicht öffnen).
+        # Schreiben ebenso (B29): eine ERP-Route, die jede angemeldete Person ruft (die Handlung am
+        # Beleg – auch die Gegenpartei handelt dort, `can` ist das Tor), kann das Personal erst
+        # recht; ausgeführt wird sie ohnehin mit den Rechten der Person. Die Selbstbedienung
+        # (`/auth/…`) bleibt aussen vor – sie ist die eigene Sache der Person.
+        open_to_all = get_current_user in calls and require_admin not in calls
         staff = require_employee in calls or (
-            reading and get_current_user in calls and require_admin not in calls)
+            open_to_all and (reading or c.path.startswith("/api/v1/erp/")))
         if not staff and (reading or require_admin not in calls):
             continue
         method = sorted(methods)[0]
         op = spec["paths"].get(c.path, {}).get(method.lower(), {})
         content = (op.get("requestBody") or {}).get("content") or {}
+        # Mit Datei (multipart): die Felder der Form – sie sagen selbst, was ein Vorschlag trägt
+        # (statt der Bytes den Schlüssel der Datei im Korb).
+        body = content.get("application/json") or content.get("multipart/form-data") or {}
         schema = (_resolve({"parameters": op.get("parameters") or []}, spec) if reading else
-                  _resolve((content.get("application/json") or {}).get("schema") or {}, spec))
+                  _resolve(body.get("schema") or {}, spec))
         found.append(Operation(
             name=route.name, method=method, path=c.path,
             summary=_first_sentence(route.endpoint.__doc__ or op.get("summary") or ""),
@@ -402,9 +411,8 @@ def call(person_id: int, steps: list[Step], *, probe: bool, results: Optional[di
 def _taken(db: Session, hid: int) -> bool:
     """Sperre auf diesen Handgriff (bis zum Ende der Transaktion), dann: ist er noch offen?"""
     locks.xact(db, locks.HANDGRIFF, hid)
-    return bool(db.execute(text(
-        "SELECT EXISTS (SELECT 1 FROM log WHERE event IN ('handgriff.done', 'handgriff.dropped') "
-        "AND (payload ->> 'handgriff')::bigint = :h)"), {"h": hid}).scalar())
+    return bool(db.execute(text(f"SELECT NOT {OPEN_SQL} FROM (SELECT CAST(:h AS bigint) AS id) h"),
+                           {"h": hid}).scalar())
 
 
 def release(db: Session) -> None:
@@ -466,6 +474,13 @@ class Handgriff:
     @property
     def is_open(self) -> bool:
         return self.done is None and not self.dropped
+
+
+#: ►► **Offen und privat als SQL** – dieselben Regeln wie ``Handgriff.is_open`` und
+#: ``Handgriff.private``, für Abfragen über die Log-Zeile ``h`` eines Handgriffs. ◄◄
+OPEN_SQL = """NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
+                     AND (x.payload ->> 'handgriff')::bigint = h.id)"""
+PRIVATE_SQL = "(h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)"
 
 
 _LOAD = text("""
@@ -559,8 +574,11 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
     # Worauf er wartet, muss die Person sehen dürfen – sonst gäbe es keine Kette, nur ein Leck.
     mine = [d for d in load(db, [int(x) for x in depends or []]) if may(d, person)]
     deps = [d.id for d in mine]
-    before = [d for d in mine if d.is_open]
-    known = {d.id: int(d.done.get("result")) for d in mine if d.done and d.done.get("result")}
+    # **Die ganze Kette läuft im Probelauf mit** (B43): wartet ein Vorschlag davor selbst auf
+    # einen, läuft auch der mit – zuerst der tiefste.
+    chain = _chain(db, person, mine)
+    before = [d for d in chain if d.is_open]
+    known = {d.id: int(d.done.get("result")) for d in chain if d.done and d.done.get("result")}
     steps = [Step(d.payload["method"], d.payload["path"], d.payload.get("body"), d.id)
              for d in before] + [Step(method, path, body)]
     out = Outcome(200) if op.hand else call(person.id, steps, probe=True, results=known)
@@ -581,6 +599,25 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
         payload["mcp"] = mcp
     hid = log.event(db, "handgriff", target, payload, kind="ai", actor=person.object_id)
     return hid, out
+
+
+def _chain(db: Session, person: UserProfile, first: list[Handgriff],
+           depth: int = 8) -> list[Handgriff]:
+    """Die Vorschläge, auf die ``first`` wartet, **mit allem, worauf diese warten** – in der
+    Reihenfolge, in der sie laufen müssen (das Tiefste zuerst), jeder einmal."""
+    out: list[Handgriff] = []
+    seen: set[int] = set()
+
+    def visit(items: list[Handgriff], level: int) -> None:
+        for d in items:
+            if d.id in seen or level > depth:
+                continue
+            seen.add(d.id)
+            below = [x for x in load(db, d.depends) if may(x, person)] if d.is_open else []
+            visit(below, level + 1)
+            out.append(d)
+    visit(first, 0)
+    return out
 
 
 def incomplete(out: Outcome) -> bool:
@@ -649,6 +686,10 @@ def settle(db: Session, viewer: UserProfile, hid: int, result: Optional[int]) ->
     h = get(db, hid)
     if not h.is_open:
         raise Conflict(f"Handgriff «{hid}» ist nicht mehr offen.")
+    # Wie «Übernehmen»: was auf einen anderen Vorschlag wartet, ist erst nach ihm erledigt.
+    _known, waiting = _results(db, h.depends)
+    if waiting:
+        raise Conflict(f"Wartet auf Vorschlag {', '.join(map(str, waiting))}.")
     log.event(db, "handgriff.done", h.object_id, {"handgriff": h.id, "result": result,
                                                  "draft": True})
     db.flush()
@@ -725,19 +766,18 @@ def _mail_sources(db: Session, ids: list[int]) -> dict[int, str]:
     from ..models import Message
     if not ids:
         return {}
-    out = {}
-    for m in db.query(Message).filter(Message.id.in_(ids)).all():
-        sender = db.query(UserProfile).filter(UserProfile.object_id == m.sender_object_id).first()
-        out[m.id] = f"Mail von {sender.display_name if sender else '?'}: {m.subject or ''}"[:200]
-    return out
+    msgs = db.query(Message).filter(Message.id.in_(ids)).all()
+    names = {u.object_id: u.display_name for u in db.query(UserProfile).filter(
+        UserProfile.object_id.in_({m.sender_object_id for m in msgs})).all()}
+    return {m.id: f"Mail von {names.get(m.sender_object_id) or '?'}: {m.subject or ''}"[:200]
+            for m in msgs}
 
 
-_OPEN_AT = text("""
+_OPEN_AT = text(f"""
 SELECT h.id FROM log h
  WHERE h.event = 'handgriff' AND h.object_id = :o
-   AND ((h.payload ->> 'talk' IS NULL AND h.payload ->> 'mcp' IS NULL) OR h.actor_id = :me)
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+   AND (NOT {PRIVATE_SQL} OR h.actor_id = :me)
+   AND {OPEN_SQL}
  ORDER BY h.id""")
 
 
@@ -748,11 +788,10 @@ def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
     return view(db, load(db, ids))
 
 
-_OPEN_MAIL_COUNTS = text("""
+_OPEN_MAIL_COUNTS = text(f"""
 SELECT h.object_id, count(*) AS n FROM log h
  WHERE h.event = 'handgriff' AND h.payload ->> 'mail' IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+   AND {OPEN_SQL}
  GROUP BY h.object_id""")
 
 
@@ -761,12 +800,11 @@ def open_mail_counts(db: Session) -> dict[int, int]:
     return {r.object_id: int(r.n) for r in db.execute(_OPEN_MAIL_COUNTS)}
 
 
-_OPEN_PRIVATE = text("""
+_OPEN_PRIVATE = text(f"""
 SELECT h.object_id, h.actor_id, min(h.at) AS since FROM log h
  WHERE h.event = 'handgriff' AND h.actor_id IS NOT NULL
-   AND (h.payload ->> 'talk' IS NOT NULL OR h.payload ->> 'mcp' IS NOT NULL)
-   AND NOT EXISTS (SELECT 1 FROM log x WHERE x.event IN ('handgriff.done', 'handgriff.dropped')
-                     AND (x.payload ->> 'handgriff')::bigint = h.id)
+   AND {PRIVATE_SQL}
+   AND {OPEN_SQL}
  GROUP BY h.object_id, h.actor_id""")
 
 

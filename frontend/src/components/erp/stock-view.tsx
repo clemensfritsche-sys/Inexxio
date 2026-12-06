@@ -2,16 +2,18 @@
 
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { AlertTriangle, Boxes, ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { Instance, InstanceSummary, StockState } from '@/types';
 import { statusCfg } from '@/lib/process-status';
-import { SPEC, SpecHead } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
+import { MoreButton } from '@/components/erp/fields';
 import { ObjId } from '@/components/erp/obj-id';
 import { StockBar } from '@/components/erp/stock-bar';
 import { UnitNumbers } from '@/components/erp/unit-numbers';
 import { Skeleton } from './skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 const PAGE = 50;
 
@@ -56,11 +58,13 @@ export function StockView({ scope }: { scope: StockScope }) {
 
   const states = scope.kind === 'article' ? stock?.states : scope.record.states;
   const total = scope.kind === 'article' ? stock?.total : scope.record.quantity;
+  // **Material mit Inhalt**: der Rest über die Stücke im Bestand, lesbar (`domain/content`).
+  const rest = scope.kind === 'article' ? stock?.rest : scope.record.rest;
 
   if (err) {
     return (
       <StockCard>
-        <p className="text-sm" style={{ color: 'var(--danger)' }}>{err}</p>
+        <ErrorText msg={err} />
       </StockCard>
     );
   }
@@ -85,6 +89,12 @@ export function StockView({ scope }: { scope: StockScope }) {
       {/* ►►► **Die Leiste IST das Bedienelement** ◄◄◄ – mit Beschriftungen, darunter genau
           **ein** Ausschnitt. Welche Zustände es gibt, sagt `states` vom Server (Reihenfolge
           des `CATALOG`); zwei gleichzeitig offen gibt es nicht. */}
+      {rest != null && (
+        <p className="pb-2 text-sm ix-tnum text-fg-2"
+          data-tip="Inhalt minus alle Entnahmen der Stücke im Bestand – gerechnet, nicht gemessen">
+          Noch {rest}
+        </p>
+      )}
       <StockBar states={states} height={10} onPick={toggle} active={picked} />
 
       {unknown.length > 0 && (
@@ -106,14 +116,8 @@ export function StockView({ scope }: { scope: StockScope }) {
                 .filter((r) => r.states.some((x) => x.status === open.status))
                 .map((r) => <InstanceRow key={r.id} row={r} status={open.status} />)}
               {stock != null && rows.length < stock.instance_total && (
-                <button
-                  type="button"
-                  onClick={() => void query.fetchNextPage()}
-                  disabled={busy}
-                  className="mt-2 self-start text-[12.5px] text-fg-3 hover:text-fg-1 disabled:opacity-50"
-                >
-                  {busy ? 'lädt …' : `weitere ${stock.instance_total - rows.length} Instanzen`}
-                </button>
+                <MoreButton left={stock.instance_total - rows.length} noun="Instanzen" busy={busy}
+                  onMore={() => void query.fetchNextPage()} />
               )}
             </>
           )}
@@ -125,13 +129,12 @@ export function StockView({ scope }: { scope: StockScope }) {
 
 const sum = (states: StockState[]) => states.reduce((n, s) => n + s.quantity, 0);
 
-/** Die Karte – wie die Spezifikation; **ohne eine Gesamtzahl** (sie zählte auch Historie). */
+/** Der Abschnitt – breit, Titel darüber; **ohne eine Gesamtzahl** (sie zählte auch Historie). */
 function StockCard({ children }: { children: React.ReactNode }) {
   return (
-    <div style={SPEC.card}>
-      <SpecHead icon={Boxes} title="Bestand" />
+    <Card title="Bestand" wide jump>
       <div className="flex flex-col">{children}</div>
-    </div>
+    </Card>
   );
 }
 

@@ -234,6 +234,14 @@ def _places_of_instances(db: Session, object_ids: list[int]) -> dict[int, Place]
     return {o: p for o, ps in found.items() if (p := one_place(ps)) is not None}
 
 
+def where_instances(db: Session, object_ids: list[int]) -> dict[int, Station]:
+    """►► **Wo liegen diese Instanzen?** – je Instanz die Station ihres Orts (eine Abfrage je
+    Art); ohne gemeinsamen Ort keine Antwort. ◄◄"""
+    found = _places_of_instances(db, object_ids)
+    named = describe_all(db, found.values())
+    return {o: named[p] for o, p in found.items() if p in named}
+
+
 def _places_of_units(db: Session, unit_ids: list[int]) -> dict[int, Place]:
     """**Wo liegen diese Träger-Stücke?** — die Fortsetzung der Kette über ein Stück."""
     if not unit_ids:

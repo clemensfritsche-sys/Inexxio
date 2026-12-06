@@ -367,6 +367,11 @@ def assert_ownership(value: Any) -> Optional[str]:
 #: bei jedem Versand (``services/a4``); nur, wo **wir** den Beleg stellen.
 OFFER_DOC, CONFIRM_DOC, INVOICE_DOC = "offer", "confirmation", "invoice"
 RECEIPT_DOC, STORNO_DOC, CREDIT_DOC, REMINDER_DOC = "receipt", "storno", "credit", "reminder"
+#: ►►► **Die Proforma-Rechnung** (T3 Nr. 34) ◄◄◄ – statt der Rechnung, wenn Ware ohne Preis ins
+#: Ausland geht: nichts ist geschuldet, aber der Zoll braucht einen Wert.
+PROFORMA_DOC = "proforma"
+#: Die Papiere ab der Rechnung – sie tragen die Rechnungsnummer und das Leistungsdatum.
+BILLED_PAPERS = frozenset({INVOICE_DOC, RECEIPT_DOC, REMINDER_DOC, CREDIT_DOC, PROFORMA_DOC})
 DOCUMENTS: dict[str, str] = {
     OFFER_DOC: "Offerte",
     CONFIRM_DOC: "Auftragsbestätigung",
@@ -375,7 +380,17 @@ DOCUMENTS: dict[str, str] = {
     STORNO_DOC: "Stornierung",
     CREDIT_DOC: "Gutschrift",
     REMINDER_DOC: "Mahnung",
+    PROFORMA_DOC: "Proforma-Rechnung",
 }
+
+#: ►►► **Abgeben ohne Preis** (T3 Nr. 34) – die Wörter an einer Stelle. ◄◄◄
+CUSTOMS_LABEL = "Wert für den Zoll"
+FREE_NOTE = "Lieferung ohne Berechnung – Wert nur für Zollzwecke."
+FREE_CLOSE = "Ohne Rechnung abschliessen"
+PROFORMA_ISSUE = "Proforma-Rechnung stellen"
+#: Was der Ausfuhrnachweis ist und woher er kommt – derselbe Satz an Karte und Leiste.
+EXPORT_PROOF = ("Ausfuhrnachweis: die Nummer der Veranlagungsverfügung Export und ihr PDF – "
+                "beides vom Spediteur bzw. aus Passar.")
 
 #: ►►► **Die Mahnstufen** – drei, je zehn Tage Abstand, nichts geht von selbst. ◄◄◄ Die
 #: Stufe ist die Zahl der gesendeten Mahnungen (Papiere im Feld ``voucher.doc``), keine Spalte.
@@ -614,6 +629,9 @@ VAT_RATES: tuple[VatRate, ...] = (
             "Steuerschuldnerschaft des Leistungsempfängers"),
     VatRate("outside", "0.00", "Nicht im Inland steuerbar",
             "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"),
+    #: Nur auf der Rechnung eines Lieferanten: ein Lieferant im Ausland oder einer ohne
+    #: MWST-Pflicht stellt keine Schweizer MWST (Einfuhr- bzw. Bezugsteuer kommen separat).
+    VatRate("none", "0.00", "Ohne MWST"),
 )
 
 _BY_KEY: dict[str, VatRate] = {v.key: v for v in VAT_RATES}
@@ -641,6 +659,20 @@ def abroad(country: Optional[str]) -> bool:
     unbekannte Anschrift macht niemanden zum Exporteur."""
     code = (country or "").strip().upper()
     return bool(code) and code not in HOME_COUNTRIES
+
+
+NONE_VAT = "none"
+
+
+def purchase_vat_choices(supplier_country: Optional[str]) -> tuple[str, ...]:
+    """►►► **Welche Sätze auf der Rechnung eines Lieferanten stehen können** (B31). ◄◄◄
+
+    Abgeschrieben wird, was auf *seinem* Papier steht – also entscheidet **sein** Sitz, nicht
+    unsere Adresse: ein Lieferant im Ausland stellt keine Schweizer MWST (die Einfuhrsteuer
+    kommt vom Zoll bzw. Kurier, auf eine Dienstleistung rechnen wir die Bezugsteuer selbst ab);
+    im Inland die drei Sätze oder «ohne MWST» (ein Lieferant unter der Umsatzgrenze). Die Sätze
+    unseres Verkaufs (Export, Reverse Charge …) gehören nicht hierher."""
+    return (NONE_VAT,) if abroad(supplier_country) else DOMESTIC_VAT + (NONE_VAT,)
 
 
 def vat_choices(*, service: bool, delivery_country: Optional[str],
@@ -846,8 +878,11 @@ class Balance:
 
     @property
     def settled(self) -> bool:
-        """**Ist bezahlt, was zugesagt wurde?** – die Frage der Vorauszahlung; gemessen an der
-        Zusage, nicht am offenen Betrag (ohne Rechnung wäre der null)."""
+        """**Ist bezahlt, was geschuldet ist?** – die Frage der Vorauszahlung. Vor der Rechnung
+        gilt die Zusage (der offene Betrag wäre null); **mit Rechnung gilt die Rechnung** – auch
+        nach einer angenommenen Abweichung (Befund B47)."""
+        if self.charged > 0:
+            return self.open <= SETTLED_TOLERANCE
         return self.paid + SETTLED_TOLERANCE >= (self.agreed or Decimal("0"))
 
 

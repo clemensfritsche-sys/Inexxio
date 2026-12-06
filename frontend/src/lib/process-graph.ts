@@ -1,13 +1,25 @@
 import { chainProblems } from '@/lib/modules';
 import { statusLabel } from '@/lib/process-status';
 import { whenTitle } from '@/lib/when';
-import type { GraphEdge, GraphNode, JourneyStop, ProcessEventResponse, ProcessGraph } from '@/types';
+import type { GraphEdge, GraphNode, JourneyStop, ProcessEventResponse, ProcessGraph, StepAid, StepDocument } from '@/types';
 
 /**
  * ►►► **Das Prozessbild als reine Funktionen** – Graph eines Entwurfs, Zeilenfolge einer
  * Spalte, Historie am Prozessobjekt, Herkunft/Verbleib. Ohne React, darum allein prüfbar
  * (`scripts/process-graph.test.mjs`); gezeichnet wird in `components/erp/flow-column.tsx`. ◄◄◄
  */
+
+/** **Der Arbeitsschritt aus der Antwort des Servers** – Anleitung, Unterlagen, Hilfsmittel;
+ *  eine Übersetzung für Auftrag und Artikel. */
+export function frameOf(s: { config?: Record<string, unknown> | null;
+  documents?: StepDocument[]; aids?: StepAid[] }): Pick<DiagramStep, 'guide' | 'documents' | 'aids'> {
+  const guide = s.config?.guide;
+  return {
+    guide: Array.isArray(guide) ? guide.filter((p): p is string => typeof p === 'string') : [],
+    documents: s.documents ?? [],
+    aids: s.aids ?? [],
+  };
+}
 
 export interface DiagramStep {
   /**
@@ -18,6 +30,10 @@ export interface DiagramStep {
   moduleType: string;
   /** Wie das Modul heisst – aus seinem Typ abgeleitet, nicht eingegeben. */
   label: string;
+  /** **Der Arbeitsschritt** (`services/workstep`): Anleitung, Unterlagen, Hilfsmittel. */
+  guide?: string[];
+  documents?: StepDocument[];
+  aids?: StepAid[];
   /** **Die Farbfamilie – am Schritt**, damit sie nirgends weitergegeben werden muss. */
   tone: string | null;
   /**

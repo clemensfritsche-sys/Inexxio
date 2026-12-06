@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from ..domain import hs
 from ..domain import incoterms as inc
 from ..domain import modules
 from ..domain import uid as uid_fmt
@@ -175,6 +176,14 @@ def destination(db: Session, row: Voucher) -> tuple[Optional[str], Optional[str]
     return delivery, seat
 
 
+def their_vat(db: Session, row: Voucher) -> tuple[str, ...]:
+    """**Die Sätze, die auf der Rechnung dieses Lieferanten stehen können** – sein Sitz
+    entscheidet (``vo.purchase_vat_choices``); ohne Lieferant gilt das Inland."""
+    number = party_of(db, row) or addressee_of(db, row)
+    who = billing_of(db, row, number) if number is not None else {}
+    return vo.purchase_vat_choices((who.get("address") or {}).get("country"))
+
+
 def recipient_business(db: Session, row: Voucher) -> bool:
     """Ist der Leistungsempfänger eine **Firma** (die Rechnung geht an sie)? Dann rechnet sie die
     Steuer im Ausland selbst ab (Reverse Charge, ihre MWST-Nr. ist Pflicht); eine Privatperson
@@ -222,9 +231,23 @@ def is_done(db: Session, row: Voucher) -> bool:
     Ausfuhr, der Nachweis da. ◄◄◄"""
     if row.stage != vo.BILLED:
         return False
-    if is_export(db, row) and not row.export_number:
+    if proof_missing(db, row):
         return False
     return balance_of(db, row).even
+
+
+def proof_missing(db: Session, row: Voucher) -> bool:
+    """►►► **Fehlt der Ausfuhrnachweis?** – die eine Regel (erledigt, Verb, Ansicht, «zu tun»).
+    ◄◄◄ Eine Ausfuhr, und es fehlt die Nummer der Veranlagungsverfügung oder ihr Dokument im
+    Feld ``voucher.export`` des Moduls."""
+    if not is_export(db, row):
+        return False
+    if not row.export_number:
+        return True
+    from . import documents
+    order = db.query(Order).filter(Order.id == row.order_id).first()
+    return order is None or documents.field_document(
+        db, order.object_id, "voucher.export", f"step:{row.step_id}") is None
 
 
 def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
@@ -251,6 +274,7 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
     delivery, seat = destination(db, row)
     business = recipient_business(db, row)
     fixed = preset_prices(db, row)
+    export = is_export(db, row)
     out: list[dict[str, Any]] = []
     for ln in rows:
         art = found.get(ln.article_id) if ln.article_id is not None else None
@@ -273,6 +297,10 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
             "net": amount_text(net, row.currency) if ln.price is not None else None,
             "weight_kg": f"{weight:.3f}".rstrip("0").rstrip(".") if weight is not None
             else None,
+            "customs_value": amount_text(ln.customs_value, row.currency),
+            # **Ware ohne Preis über die Grenze** – der Zoll braucht einen Wert (T3 Nr. 34).
+            "needs_customs": (not service and ln.price is not None and ln.price == 0
+                              and export),
             # **Was an dieser Position wählbar ist** – die Anschrift entscheidet.
             "vat_choices": list(vo.vat_choices(service=service, delivery_country=delivery,
                                                seat_country=seat, business=business)),
@@ -283,7 +311,7 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
             "article_name": (frozen.get(str(ln.article_id))
                              or (art.name if art else "")),
             "quantity": ln.quantity,
-            "hs_code": ln.hs_code or (art.hs_code if art else None) or None,
+            "hs_code": hs.tidy(ln.hs_code or (art.hs_code if art else None)),
             "origin_country": (ln.origin_country
                                or (art.origin_country if art else None) or None),
             # **Ein Betrag verlässt den Dienst in der Stelligkeit seiner Währung** – die
@@ -358,7 +386,7 @@ def billing_of(db: Session, row: Voucher,
         return empty
 
     def derive() -> dict[str, Any]:
-        u = db.query(UserProfile).filter(UserProfile.object_id == number).first()
+        u = people.by_object_id(db, number)
         if u is None:
             return empty
         account = account_for(u, row)
@@ -617,7 +645,7 @@ def choices_of(db: Session, row: Voucher, party_id: int,
     """
     if row.stage != vo.OFFER or row.head or party_id != addressee_of(db, row):
         return None
-    u = db.query(UserProfile).filter(UserProfile.object_id == party_id).first()
+    u = people.by_object_id(db, party_id)
     if u is None:
         return None
     return {

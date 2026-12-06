@@ -50,6 +50,12 @@ KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku
            («Der Assistent» unten)
 Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.js
            ausgeliefert, geladen erst beim Scannen)
+3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
+           ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
+Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
+           Manager): das Feld «Onshape» im Artikel-Entwurf (services/onshape) liest; einzig
+           geschrieben wird die Artikelnummer ans Teil («Part number», Arbeitsstand). OPTIONAL:
+           ohne Schlüssel gibt es das Feld, Onshape antwortet 503
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -65,7 +71,7 @@ inexxio/
 ├── backend/          ← FastAPI – backend/CLAUDE.md
 │   └── app/{core,domain,models,schemas,routers,services}/, alembic/, scripts/, tests/
 ├── firebase.json     ← Hosting, Rewrites, Security-Header, Weiterleitungen alter Pfade
-├── .github/workflows ← quality.yml (das Gate), deploy-dev.yml (develop), deploy-prod.yml (main)
+├── .github/workflows ← quality.yml (das Gate), deploy.yml (der eine Ablauf), deploy-dev.yml (develop), deploy-prod.yml (main)
 ├── infra/README.md   ← Infrastruktur, wie sie eingerichtet ist (Umgebungen, Kosten, Rollback)
 ├── scripts/          ← check-schema.sh (nach jedem Deploy) · dump-db.sh · reset-dev-db.sql ·
 │                       same-code.mjs (hat sich nur Text geändert, nie Code? – Prüfung für
@@ -87,6 +93,12 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
                           eigener Status, Nummer = <Instanznr>-<Suffix> (nicht aus
                           object_id_seq), Ort als Zeiger.
 ```
+- **Material mit Inhalt** (`domain/content`, `articles.content`, Bauplan 03.12.2026): ein Artikel
+  kann einen **Inhalt je Stück** tragen (Rolle Kordel 50'000 mm, Schachtel 1'000 Schrauben; eine
+  Einheit ausser «Stk» verlangt ihn, nur einzeln serialisiert). Im Lager liegt das Stück, in der
+  Stückliste steht eine **Menge** daraus (`amount`, bis 3 Nachkommastellen, höchstens der Inhalt).
+  **Charge oder Inhalt?** Hat jedes Teil eine eigene Geschichte → Charge; sonst ist die Schachtel
+  bzw. Rolle das Stück. Je Auftragszeile höchstens 1'000 neue Stücke (`content.MAX_NEW`).
 - **Einzelinstanz-Regel:** im Prozess wird ausschliesslich mit Einzelinstanzen gearbeitet.
   Jede Ansicht höherer Ebene (Instanz, Artikel, Bestand) ist Filterung/Summierung, nie eine
   eigene Datenquelle. Eine Einzelinstanz zieht **keine** Objektnummer – es kann für sie gar
@@ -116,10 +128,25 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
 - **Dokument** (`docs/dokumente.md`): Datei + Art + Name + Referenz(en), eigene
   Objektnummer. Neun Regeln; die wichtigsten: dieselbe Datei ist dasselbe Dokument, vorher gibt
   es nichts (Entwurf im Browser, «Freigeben» legt an), es erscheint genau dort, wohin seine
-  Referenz zeigt, ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
+  Referenz zeigt – **auch an einem anderen Dokument** (die abgelöste Fassung am neuen, die Anlage
+  an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
   angefragt · Abgelehnt · Gelöscht.
+- **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
+  tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
+  Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
+  Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
+  steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
+  und der Admin (`policy` «lock»). **Die KI sieht, was ihre Person sieht** (Inhaber 06.12.2026):
+  im Gespräch im «+» gilt das Schloss der Person, der das Gespräch gehört, in Claude über MCP das
+  der angemeldeten Person (`viewers.on_behalf`); wo andere die Antwort sehen – Vorschläge aus Mails,
+  «Auf einen Blick», das Wissen – liest sie für niemanden, nur Offenes (`viewers.blind`; ein
+  Werkzeug ohne gebundene Person ebenso, `ai._use` → `viewers.for_ai`). Eine Nachricht
+  ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
+  erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
+  abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
+  in Entwurf, Eingabe, Dokumentseite, Kachel und Blase.
 - **Status** (`domain/statuses.py`, `CATALOG`): ein Eintrag trägt Beschriftung, Ampelton,
   Achsen, Bestand ↔ Historie (`stock`) und Endgültigkeit (`terminal`); ein Stück-Status ohne
   `stock` lässt die App nicht starten. Das Frontend **bekommt** den Katalog generiert
@@ -160,6 +187,12 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   an uns» (ohne Zahlungsmodul: uns). Gelesen wird es nur am Ziel (`process._finish`): an die
   Partei → **Verkauft**, sonst **Freigegeben**. Ein Storno wirkt damit von selbst; zurück in
   den Bestand kommt Verkauftes nur über eine Retoure «an uns».
+- **Pflicht zur Freigabe eines Artikels** (`articles.missing_for_release`): der Name; bei **Ware**
+  dazu Abmessungen, Gewicht, Zolltarifnummer (HS – **eine Form** «8306.29», eingegeben mit oder ohne
+  Punkt, `domain/hs`, an Artikel und Belegzeile) und Ursprungsland – eine Dienstleistung braucht
+  nichts davon. **Das Gewicht einer Baugruppe rechnet die Stückliste vor** (`articles.bom_weight`,
+  `ArticleValidation.bom_weight_kg`: Gewicht × Menge, bei Inhalt der Anteil; fehlt eines, nichts) –
+  der Entwurf füllt es, solange niemand einen eigenen Wert schrieb.
 - **Artikel-Lebenszyklus**: keine Versionierung – Änderung = neuer Artikel, der den alten
   **ersetzt** (`replaces_object_id` bei der Anlage → `replaced_by_id`). «Inaktiv» ist eine
   **Projektion** von `replaced_by_id`, kein Schalter. Nur ein freigegebener Artikel erzeugt
@@ -184,6 +217,17 @@ Erfassungstypen `CaptureType.FIELDS`, `sampling.SCHEMA`); daraus beschreibt sich
 nimmt – die KI liest es über `handlung`. Wächter `test_module_config_schema`: was `clean_config`
 liest, ist beschrieben, und umgekehrt.
 
+**Der Arbeitsschritt** (Testlauf B4/B23/B50, `services/workstep.py`, `components/erp/step-frame.tsx`):
+zum Rahmen jedes Schritts (`clean_step`) gehören, wo das Modul es sagt, **Anleitung** (`guide`,
+nur `Module.guides` = Verbrauch: Schritt für Schritt, je Punkt ≤ 120 Zeichen, höchstens 20 – bei der
+Datenerfassung SIND die Erfassungspunkte die Anleitung), **Unterlagen** (`documents`) und
+**Hilfsmittel** (`aids`, beide nur `Module.equips` = Verbrauch und Datenerfassung; je höchstens 10
+Nummern). Der Kopf eines Schritts trägt nur den Namen des Moduls (T3 Nr. 12). Eine Unterlage ist ein Dokument und hängt mit dem Schritt am Datensatz
+(Artikel bzw. Auftrag, Teil `step:<id>`, Pflichtfeld `step.document`: Schloss, nicht abzulösen,
+nicht zu löschen). Ein Hilfsmittel ist ein gewöhnlicher Artikel – **nie verbraucht, nie
+reserviert, nicht gescannt**; der Schritt zeigt seine Instanzen mit Ort (`workstep.aids`). Bewegen,
+Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51: ein Laser ist Ware).
+
 - **Datenerfassung** (PROCESS_CORE §4.4/§4.5/§9.0–§9.5, `capture-work.tsx`): **Ein Vorgang
   ist EINE Instanz** – Charge = 1 Scan, Einzelserialisierung = n Scans. Ohne Verifikation
   400; die Tastatur ist die Alternative im Scan-Dialog und wird als `verification='manual'`
@@ -195,8 +239,14 @@ liest, ist beschrieben, und umgekehrt.
   Erfassungspunkten beim Erreichen, zufällig, eingefroren als `sample`-Ereignis. **Bestätigt
   wird nur, was gezogen ist** (`process._drawn_only`); der ungeprüfte Rest läuft erst, wenn die
   Stichprobe durch und bestanden ist (`process.carry_on`). Erfassungspunkte: Text · Ja/Nein · Bild (nur
-  Kamera, genau eine Aufnahme je Stück) · Signatur · Soll-Ist (mit Einheit) – je Typ eine
-  Datei in `domain/capture_types/`.
+  Kamera, genau eine Aufnahme je Stück) · Signatur · Soll-Ist (mit Einheit; Toleranz ± oder nach
+  unten anders, `below`) – je Typ eine Datei in `domain/capture_types/`. **Masse aus dem 3D-Modell**
+  (`components/erp/model-points`): hängt ein Modell als Unterlage am Schritt, klickt man im Editor
+  Masse an – nur, was man wählt, wird ein Soll-Ist-Punkt mit Bezug `model` (Dokument + Kennung des
+  Masses), Toleranz aus dem Modell, sonst **ISO 2768-m** (`step.ISO_2768_M`, generiert); der Server
+  prüft, dass das Modell Unterlage desselben Schritts ist und das Mass darin steht
+  (`workstep._model_problems`). Beim Erfassen steht das Modell über den Punkten, das Mass des
+  Punkts, an dem man ist, leuchtet.
 - **Aussondern** (§9.4): Verschrotten (`Verschrottet`, endgültig) ↔ Sperren (`Gesperrt`)
   ist ein **Parameter** (`config.mode`), der Zustand wird abgeleitet (`exit_status_for`).
   Ein **Ausgang**. Der **Grund ist Pflicht beim Modellieren** (`config.reason`), zur Laufzeit
@@ -209,7 +259,12 @@ liest, ist beschrieben, und umgekehrt.
   liegen, wo das Produkt liegt (`material_place`, «am Ort» heisst in der Halter-Kette).
   **Aus welchen Kisten genommen wird, sagt der Server** (`StepNeed.plan`: älteste zuerst, am
   Ort, wenn verlangt; dazu `missing` · `misplaced`) – die Oberfläche rechnet nicht nach.
-  `Verbaut` ist nicht terminal (Demontage = Greifen). Kein Ausgang.
+  `Verbaut` ist nicht terminal (Demontage = Greifen). Kein Ausgang. **Aus einem Stück mit Inhalt
+  wird entnommen** (`consumption._draw`, `process._draw_from`): je Produkt aus genau einer Rolle
+  mit genug Rest (angebrochene zuerst, am Ort; reicht keine, ein Satz – wie bei jedem Teil); die
+  Rolle tritt ein und gleich wieder aus («Freigegeben», gleicher Ort), das Log hält `into` und
+  `amount`. **Der Rest ist eine Ableitung** (`consumption.rests`), gezeigt umgerechnet («noch
+  23 m», `content.show` ↔ `lib/quantity`); leer ist eine Rolle erst, wenn ein Aussondern sie nimmt.
 - **Bewegen** (§9.8): setzt den Ort, ändert keinen Status. Das **Ziel ist optional**:
   definiert → der Scan verifiziert, offen → der Scan wählt. **Ware zuerst, Ziel zuletzt**
   (der Ziel-Scan ist die Quittung der Ablage). Eine Spedition ist ein Einkauf, also ein
@@ -227,11 +282,16 @@ liest, ist beschrieben, und umgekehrt.
   passieren das Modul von selbst** – mit der Zusage, bei Vorauszahlung mit dem Geld
   (`process.carry_on` – die eine Stelle, die auch die Stichprobe fragt). **Preise** gibt das Modul
   bei einer Einnahme je Artikel vor, wenn gewünscht (`Beleg.PRICES`, netto, Hauswährung; am
-  Beleg fest, `voucher_head.preset_prices`; den Steuersatz entscheidet die Anschrift).
+  Beleg fest, `voucher_head.preset_prices`; den Steuersatz entscheidet die Anschrift) – die Liste
+  sind genau die Artikel, die ankommen (Auftrag: seine Zeilen; Artikel-Vorlage: «Dieser Artikel»
+  = `Beleg.THIS`, die Kopie im Auftrag setzt die Nummer ein), je Zeile nur der Preis.
   **Eigentum** «geht an die Partei · geht an uns» ist eine
   **Pflichtwahl ohne Vorbelegung** (`ownership_problem`: ohne Wahl kein Anbieten, keine
   Zusage), eingefroren mit der Zusage; am Ziel macht sie aus dem Stück Verkauft oder
-  Freigegeben. **Der Beleg IST die Rechnung – eine je Modul**; ein
+  Freigegeben. **Unsere MWST-Nummer verlangt nur ein Papier, das wir stellen**
+  (Einnahme; bei einer Ausgabe stellt die Partei aus, `voucher_rules.gaps`). **Entfällt**: im
+  Entwurf, nichts ging hinaus und der Auftrag hat kein Stück mehr (`voucher.lapsed`) – kein Knopf,
+  keine Aufgabe, nichts zu stornieren. **Der Beleg IST die Rechnung – eine je Modul**; ein
   **Wort für den Storno** («Stornieren»), nach der Rechnung entsteht die Gutschrift über die
   ganze Rechnung von selbst; «Rechnung zurücknehmen» gibt es nicht. Passen die Stücke nicht
   mehr (`units_problem`), bleibt nur «Stornieren». Geld-Zeilen: Zahlung · Ausbuchung (mit
@@ -241,24 +301,39 @@ liest, ist beschrieben, und umgekehrt.
   Lieferadresse, Dienstleistung: Sitz; Ausland fest Export bzw. Reverse Charge), Fremdwährung,
   Zoll und den Ort der Lieferbedingung; die eigene Gesellschaft ist nie Gegenpartei.
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
-  `voucher.original`, die Werte liest die KI vor); Abweichung → «So annehmen» mit
-  Grund. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
+  `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
+  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
+  Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
+  Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
+  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; `voucher_billing._free`, T3 Nr. 34): eine
+  Einnahme über null hat keine Rechnung – im Inland «Ohne Rechnung abschliessen» (danach erledigt),
+  ins Ausland «Proforma-Rechnung stellen» (`vo.PROFORMA_DOC`, Summe 0, «Wert für Zollzwecke»,
+  erledigt mit dem Ausfuhrnachweis). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
+  verlangt nur eine Warenzeile über null ins Ausland (`needs_customs`) – ohne ihn keine Anfrage und
+  kein Papier; auf jedem Papier steht er unter der Zeile. Eine Zeile über 0.00 steht trotzdem auf
+  dem Papier, bei Export mit Zolltarif, Ursprung und Gewicht. Proforma für eine Ausgabe (Ware zum
+  Lieferanten ins Ausland) ist nicht gebaut. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
   `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
-  (Offerte, AB, Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
+  (Offerte, AB, Rechnung, Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
   `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
   Stufe in seinen Angaben, je Partei ein gewöhnlicher Link `document_links`; ausgestellt ist es mit dem ersten Link, «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
   AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
-  hinausgibt (`voucher.PAPER_VERBS`), zeigt die Karte vorher (`voucher_docs.preview`,
+  hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`), zeigt die Karte vorher (`voucher_docs.preview`,
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
-  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst. Es geht
+  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst;
+  beim Freigeben wählt er «Mail an Partei senden» (Standard) oder «Nur ablegen» (`mail: false`,
+  das Papier entsteht, keine Mail – `voucher_docs.quietly`). **Was ohne Freigabe hinausgeht**
+  (Offerte, Rechnung, Papiere aus der Handlung der Partei) folgt der Einstellung des Moduls
+  «Papiere an die Partei: Per Mail senden · Nur ablegen» (`Beleg.mails`, `config.mail`, Standard
+  Mail; eine Ausgabe sendet nie); dieselbe Wahl ist die Vorbelegung beim Freigeben. Es geht
   mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
   Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
   je Vorgang**. Drei Wege zum Geld: bar · Überweisung (Swiss QR-Rechnung) · Karte (Stripe,
   gebucht nur vom Webhook; zurück auf die Karte nur, was geschuldet ist).
 - **Zahlungen-Liste** (`services/payment_list.py`, `GET /erp/payments`): eine Ableitung an
-  jeder Person (Abschnitt) und an jeder eigenen Gesellschaft (Reiter); Überfälliges zählt in
+  jeder Person und an jeder eigenen Gesellschaft (je ein Abschnitt); Überfälliges zählt in
   «zu tun».
 
 Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (alt)» – siehe
@@ -273,8 +348,11 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Mitarbeitende nur der Admin (`person.edit` · `person.staff`; die Oberfläche fragt `may_edit`). **Lieferant ↔ Kunde ist eine Eigenschaft des Vorgangs**, nicht
   der Person. **Admin wird nur `initial_admin_email`** (beim Login), nie «wer zuerst
   kommt». Personen werden nicht deaktiviert; Personal kann eine Person anlegen
-  (`POST /erp/records`, mit Telefon, Sprache und Geburtsdatum, wenn bekannt; das Anmeldekonto
-  entsteht bei der ersten Anmeldung). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
+  (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
+  Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
+  «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
+  entsteht bei der ersten Anmeldung; eine neue Firma zeigt denselben Abschnitt «Allgemeine Angaben»
+  wie ihr Datensatz, `organization-detail.CompanyIdentity`). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
   die Person, die auf sie zeigt (bei Vorschlägen `{"$handgriff": n}`; ein Feld, das es an einer
   Handlung nicht gibt, ist `unknown_field` und wird kein Vorschlag).
 - **Der Zugang einer Person** (Abschnitt «Sicherheit» am Personendatensatz, `components/erp/person-access`
@@ -315,7 +393,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. Verlauf einer Firma = der ihrer
   Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
-  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Eine Heimat**; gehört sie woandershin, wird
+  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; gehört sie woandershin, wird
   korrigiert, nicht gelöscht (`communication.move_note`: Vermerk «ungültig – gehört zu …» am
   falschen, Inhalt mit «verschoben von …» am richtigen Datensatz; eine Oberfläche dafür gibt es
   noch nicht).
@@ -426,19 +504,20 @@ Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick`
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
 (`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Wiederholungen anlegen (`loop`) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
-«Auf einen Blick» vorbereiten, Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
+Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
 Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm). Getanes steht im Log
 (`tick.<name>`), Leerlauf nicht. Anmeldung: Google-Token (OIDC) des Dienstkontos `inexxio-tick@`, geprüft
 in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingerichtet im Deploy
 (Job «Takt»), einmal je Projekt `infra/setup-takt.sh` (Dienstkonto, Rechte, Alarm per Mail).
 
-## Der Assistent (Phase 5, Projektakte `docs/konzept/lernende-firma.md`, Bauplan `docs/konzept/phase5-bauplan.md`)
+## Der Assistent (Bauplan-Phase 5 – nicht der Phasenplan unten –, Projektakte `docs/konzept/lernende-firma.md`, Bauplan `docs/konzept/phase5-bauplan.md`)
 
 - **Zwei Dinge: Gespräch und Vorschlag.** Im «+» sagt die Person, was ist (Text, Sprache, Foto,
   Datei, Stecknadel); die KI redet mit und bereitet **Vorschläge** vor (im Code: Handgriff) – alles,
   was das ERP kann. **Die KI führt nie aus.** Im Gespräch hat ein Vorschlag nur **Öffnen** (zum
-  Entwurf, überall, wo es «Neu anlegen» gibt, sonst zum Datensatz) und **✕**; der Entwurf bekommt
+  Entwurf, überall, wo es «Neu anlegen» gibt, sonst zum Datensatz – dort scrollt die Karte in «Auf
+  einen Blick» ins Bild und leuchtet kurz) und **✕**; der Entwurf bekommt
   den **ganzen** Wertesatz (Auftrag: alle Zeilen, Schritte mit Einstellungen, Wiederholung; Artikel:
   Felder, Schritte, Vorgänger – `lib/proposal-draft`), was er nicht darstellen kann, nennt er oben; entschieden wird
   **am Datensatz** in «Auf einen Blick»: was sich ändert (`feld: alt → neu`, wie es jetzt ist,
@@ -447,8 +526,11 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 - **Ein Vorschlag ist die echte Route** (`services/handgriff.py`): Methode, Pfad, Werte; übernommen
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
-  (`handgriff.operations`: schreibt, verlangt Personal, nimmt JSON; mit Datei → nur von Hand; nichts
-  aus `routers/assistant`) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
+  (`handgriff.operations`: schreibt, verlangt Personal – auch eine ERP-Route, die jede angemeldete
+  Person nimmt, wie die Zahlung –, nimmt JSON; mit Datei → nur von Hand; nichts aus
+  `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor;
+  was die KI weiss und ein Feld hat, gehört gleich hinein, mit Quelle in der Zeile – so sagt es
+  «vorbereiten» selbst, für «+», Mails und Claude) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
@@ -466,7 +548,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   `talk.stop`, `pin`. **Offen ist abgeleitet.** Ein Gespräch ist **privat** (wer es führt, und der Admin), offen,
   solange ein Handgriff offen ist oder die KI nicht geantwortet hat; abgeschlossen wird es nicht
   mehr gezeigt. Was die KI selbst weglegt (einen Handgriff ersetzt), steht nicht im Gespräch –
-  die Person sieht nur das Ergebnis. Diese Ereignisse stehen nicht im Verlauf (`history.HIDDEN_EVENTS`).
+  die Person sieht nur das Ergebnis. Diese Ereignisse stehen nicht im Verlauf (`domain/log.EVENTS_HIDDEN`, EINE Liste).
 - **Das «+»** (`components/erp/capture/capture-sheet.tsx`): Eingabe wie bei Claude – **das Feld
   bleibt immer stehen** (Stecknadel und Anhänge als Chips darin; Dateien auch mit Ctrl+V oder
   hineinziehen); **vor dem Senden gibt es nichts am Server**, was im Feld steht, ist der Entwurf
@@ -480,9 +562,16 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   60 s; begrenzt durch Schritte, Deckel und «Stopp», die Uhr (240 s, Cloud Run 300 s) ist nur das
   Netz. Die KI liest auch die früheren Gespräche der Person (`gespraeche`, nur die eigenen).
   Die KI arbeitet in eigenem Faden und eigener Sitzung; reisst die Leitung, arbeitet sie zu
-  Ende. Eine Sperre je Gespräch: Stream und Takt antworten nie beide. 📷/📄 legen die Datei in den Korb und hängen sie an die Nachricht – die KI liest sie
-  und bereitet das Dokument vor («Öffnen» öffnet den Dokument-Entwurf mit der Datei; mit
-  der Freigabe ist der Vorschlag erledigt, `…/done`). Die Zahl am «+» = meine offenen Gespräche (im ERP und aus Claude) und
+  Ende. Eine Sperre je Gespräch: Stream und Takt antworten nie beide. 📷 ist der Dokumentscanner
+  (derselbe wie «Dokument scannen»; mehrere Seiten werden EIN PDF, `documents.one_file`), 📄 eine
+  Datei – beide legen sie in den Korb und hängen sie an die Nachricht; die KI liest sie und bereitet
+  das Dokument vor: die Felder der Route mit Datei (die Form) sagen, dass der Vorschlag den Schlüssel
+  der Datei in `file` trägt, dazu Art, Name und `refs` (auch `{"$handgriff": n}` – Visitenkarte:
+  Firma → Person → Dokument an ihr). «Öffnen» öffnet den Dokument-Entwurf mit Datei, Art, Name und
+  den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Wartet** ein Vorschlag
+  mit Entwurf auf einen anderen, ist «Öffnen» gesperrt, und «erledigt» weist ab (`handgriff.settle`
+  wie «Übernehmen»). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
+  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche (im ERP und aus Claude) und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
@@ -499,7 +588,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
   privat (`payload.mcp`) und wird in «Auf einen Blick» am Datensatz übernommen – nie über MCP. **Im «+»
-  steht er wie einer aus einem Gespräch**: je Verbindung ein «Gespräch» ohne Nachrichten (`talk.claude_view`,
+  steht er wie einer aus einem Gespräch**: je Verbindung ein «Gespräch» ohne Nachrichten, nur die
+  offenen Vorschläge (`talk.claude_view`; Claude legt eigene weg oder ersetzt sie mit «weglegen»,
   in derselben Liste `talk.open_list`, dieselbe Zahl am «+»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
@@ -508,21 +598,21 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Anfrage) – trennt jemand in Claude selbst, fällt sie so von selbst weg. Gesehen und getrennt im
   Konto (Sicherheit) und am ERP-Datensatz (Abschnitt «Sicherheit», selbst · Admin). Erlauben auf `/erp/verbinden`; das Hosting leitet
   `/.well-known/oauth-*` an den Dienst. Protokoll: JSON-RPC über einen `POST`, ohne SDK. **Jedes Werkzeug sagt, ob es nur liest**
-  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten»; keines ändert etwas
+  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten» und «weglegen»; keines ändert etwas
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
-- **Vorschläge aus Mails** (`services/follow.py`): eine neue Mail einer bekannten Person liest die
-  KI im Takt und bereitet Vorschläge am Datensatz vor (Probelauf mit den Rechten der Person, die
+- **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
+  Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,
+  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor (Probelauf mit den Rechten der Person, die
   das Postfach verbunden hat); sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
   öffnet, entscheidet. Ein Fehlschlag zählt (`mail.follow_failed`), nach dem dritten gilt die Mail
   als geprüft.
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
   Vorschläge (aus Mails für jedes Personal, aus Gesprächen nur die eigenen), dann **das Wissen, das
-  jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle). Neu gewählt **nur, wenn sich im
-  Umfeld etwas geändert hat** (`services/surroundings`: was in denselben Handlungen geschah und
-  worauf die eigenen Zeilen zeigen, eine Stufe, höchstens 50; die Marke ist die jüngste Log-Id) –
-  beim Öffnen kommt sofort der letzte Stand, die Oberfläche fragt je Stand des Umfelds höchstens
-  einmal neu. **Vorbereitet im Takt** (`pins.ahead`, schnelles Modell): zuletzt geöffnete Datensätze
-  (30 Tage, je Lauf höchstens 10), deren Umfeld sich änderte. Am Deckel bleibt der letzte Stand.
+  jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf
+  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich im Umfeld etwas geändert
+  hat (`services/surroundings`: was in denselben Handlungen geschah und worauf die eigenen Zeilen
+  zeigen, eine Stufe, höchstens 50; die Marke ist die jüngste Log-Id) – sonst kommt der letzte
+  Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
 - **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
@@ -536,8 +626,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   jede Anfrage über das Hosting unter 60 s). Der Auftrag steht wörtlich in `backend/app/assets/ai/auftrag.md`.
   Fällt die KI aus, bleibt das Gespräch Text; der Takt antwortet nach (`talk.catch_up`).
 - **Deckel in Franken** (`AI_DAILY_CAP_CHF`, 10 je Schweizer Tag, Preise in `ai.PRICES`); ab 80 %
-  ein Hinweis für den Admin (rotes Zeichen am Betreiber, `tasks._hints`).
-- **Sprache** (Phase 4, `docs/konzept/phase4-bauplan.md`, `services/recordings.py`,
+  eine Aufgabe für den Admin am Betreiber (`tasks._ai_cap`, Schlüssel `ai-cap:<Betreiber>`).
+- **Sprache** (Bauplan-Phase 4, `docs/konzept/phase4-bauplan.md`, `services/recordings.py`,
   `components/erp/capture/recorder.tsx`): «Aufnehmen» im «+» – dezent in der Leiste der Eingabe
   (Punkt, Zeit, Pegel von rechts nach links, ■; Bildschirm bleibt an); **30 s Stille halten von
   selbst an** (`lib/recorder.silence`). Der Browser schickt **alle 30 s ein Stück**, je **5 Minuten ein Abschnitt** (eine
@@ -602,8 +692,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
   Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
   Anfragen der Website (`spam.open_held`, an der Gesellschaft) · Wiederholung ·
-  Vorschläge aus Mails · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
-  Rechtstexte (Admin). Der KI-Deckel ist ein **Hinweis** (nie zugeteilt, nur der Admin sieht ihn).
+  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
+  Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
 - **Kompetenz** (`domain/competences`, acht: Kommunizieren · Verrechnen · Bewegen · Bauen ·
@@ -615,18 +705,22 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
   «Kompetenzen» der Stammdaten (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
-- **Zuteilung** (`tasks.dispatch`, unter `locks.TASKS`, beim Lesen und im Takt): wer da und frei
-  ist – wer am längsten frei ist zuerst – bekommt die Aufgabe mit dem **frühesten Datum**, die er
-  darf und kann (Arztpraxis-Modell). **Eine Person, eine Aufgabe; eine Aufgabe, eine Person**
-  (`task_focus`: eine Zeile je Person, `task_key` eindeutig). **Anwesenheit in drei Sätzen**
-  (`tasks.presence`, aus der Zeiterfassung): Neues nur eingestempelt (ohne Vertrag: da); was man
-  hat, bleibt; ausser bei einer Absenz. **Abgeben** (`POST /erp/tasks/{key}/hand`) ohne Grund; die
-  Aufgabe kommt erst nach einer anderen zurück (`handed_key`).
-- **Was man sieht** (`GET /erp/tasks`, `tasks.view`): die eigene Aufgabe zuoberst im Feed (ohne
-  Filter und Suche, `FeedPanel.mine`); das **rote Zeichen** am Symbol und an der Stelle (`TodoChip`,
-  `TodoAt`, am Schritt `useTodoAt`) – Hover nur «Zu tun»; an meiner Aufgabe wird es «Abgeben».
-  Der Admin sieht das Zeichen an jedem Datensatz mit Aufgaben; alle sehen «!», wo niemand
-  Anwesendes es kann. Woran andere arbeiten, steht nirgends (nur im Log).
+- **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
+  Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
+  Rechtliches nur der Admin), **das früheste Datum zuerst** (Arztpraxis-Modell). **Wer eine nimmt,
+  hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe;
+  eine Aufgabe, eine Person** (`task_focus`: eine Zeile je Person, `task_key` eindeutig) – eine
+  neue ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
+  kommt), eine erledigte gibt sich selbst frei (`tasks._holders`, beim Lesen). Sicher bei
+  Gleichzeitigkeit: unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
+  ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
+- **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
+  Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
+  mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
+  Inhaber 06.12.2026); das
+  **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`, am Schritt `useTodoAt`) –
+  Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
+  «!», wo **niemand im Personal** sie kann (keine Kompetenz).
 - **Das eine Datum am Auftrag** (`domain/order_date.py`, `orders.date_kind` · `date_on`): «bis» X
   (fertig bis, am Ende des Prozessbilds) oder «ab» X (nicht vor, am Start) – nie beide, leer = so
   schnell wie möglich. Gesetzt im Entwurf, verschoben mit `POST /erp/orders/{nr}/date` (solange im
@@ -655,7 +749,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Auswertung ist eine Ableitung. **Die Quelle wird beim Lesen benannt** (`site_sources.source_of`:
   Suchmaschinen, KI-Assistenten, soziale Medien, Mail, Kampagne) – **was keine Regel kennt, heisst
   wie sein Rechnername** (Verweis); eine Anfrage ohne gezählten Besuch ist «Ohne gezählten Besuch».
-- **Gezeigt** im Reiter «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
+- **Gezeigt** im Abschnitt «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
   `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote · Newsletter mit
   Vorzeitraum, Verlauf, Quellen, Weltkarte (`components/erp/geo-map.tsx`, dieselbe wie die
   Gebietskarte; Ausschnitt Welt · Europa),
@@ -746,7 +840,9 @@ Oberfläche und Dienst garantiert dasselbe.
 - Max. Funktionslänge 80 Zeilen · TypeScript strict, kein `any` · ESLint `no-unused-vars`.
 - **Autosave** überall (`lib/use-autosave.ts`, debounced 3 s, Enter sofort, Rückmeldung im
   Karten-Kopf). Kein Speichern-Knopf – Ausnahme: das Anlegen eines Prozessschritts.
-- **Datum** nur über `lib/when.ts` (`when` = Auskunft, `day` = Tag auf dem Papier).
+- **Datum** nur über `lib/when.ts` (`when` = Auskunft, `day` = Tag auf dem Papier); eingegeben
+  wird es mit oder ohne Punkte («3.12.26», «031226», «3.12» = dieses Jahr – `parseDay`), beim
+  Tippen kommen die Punkte von selbst (`typeDay`).
 - **Nummernkreis**: universell 9-stellig, 100'000'001–999'999'999, für ALLE Objekte;
   Registry `objects` (hält auch Nummern entfernter Typen). Einzelinstanz-Nummern und
   Rechnungsnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. Rechnung
@@ -755,7 +851,8 @@ Oberfläche und Dienst garantiert dasselbe.
   Nummer und Datum.
 - **MWST CH** (`domain/voucher.VAT_RATES`): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
   0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
-  Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg.
+  Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg;
+  dazu «Ohne MWST» nur für eine Lieferantenrechnung.
 
 ## Design System (VERBINDLICH)
 Grundlage ALLER Oberflächen (Website, Konto, ERP, E-Mail, Papiere). Regeln, wie sie gebaut sind:
@@ -769,7 +866,7 @@ der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise St
 Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), nie im ERP. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
 Schatten), **ein Datensatz ist eine weisse Seite aus denselben Abschnitten wie das Konto** (`Card` =
-`.kt-sec`, Felder grau ohne Rahmen), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
+`.kt-sec`, Felder grau ohne Rahmen; keine Reiter, die Sprungleiste des Kontos mittig darüber), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
 gewählte Feed-Zeile), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
 Infotexte im Hover, 8-px-Raster, Inter / Inter Tight. **Die Alt-Palette ist weg** (`slate-*`,
 `blue-*`, `gray-*`, `brand-*`, `#2563eb`: 0 Vorkommen), ebenso Dunkelmodus und die v4-Mockups.
@@ -876,6 +973,10 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   A4-Dokument aus derselben Vorlage wie jeder Beleg (`services/a4.py`), **in echte
   A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x/n» sagt; die Schrift
   steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
+- **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
+  `src/lib/whole.mjs` über `src/middleware.ts`; `check-site` prüft es). Ein Ratgeber-Artikel nennt im
+  Kopf «Name, Funktion · Datum» (`author:` in den Kopfangaben → `site.people`), Belege als Fussnote
+  (`[^name]`).
 - **Keine Beispielbilder, kein Bildnachweis**: ein fehlendes Foto ist der graue Rahmen «Foto
   fehlt» (`Photo.astro`).
 - **Kopf-Menü = Mobil-Menü**: Hauptzeile Fahrzeugtechnik · Krantechnik · Speziallösungen · Service ·
@@ -898,12 +999,12 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Bestätigung trägt «Angekommen – Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
   **Spam erzeugt nichts**: Honigtopf, Mindestzeit, 5/h je Absender – und dann **liest die KI**
   (`services/spam`, schnelles Modell; davor die feste Regel `spam.seen`: **wer schon aussortiert ist, bleibt es** – gleiche E-Mail oder gleicher Name mit gleicher Firma, ohne «Kein Spam»): Spam wird **aussortiert** (`inquiry.held` im Log, keine Person,
-  keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Reiter «Verlauf» unter
+  keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Abschnitt «Verlauf» unter
   «Aussortiert» und in «zu tun», bis jemand «Kein Spam» (wird angelegt wie eben gekommen, samt
   Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`).
   **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma die E-Mail);
   **«Spam» gilt für den Absender** – alle seine offenen Anfragen, und was danach von ihm kommt,
-  verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log); «Kein Spam» je Anfrage. Ohne KI
+  verwirft der Eingang still (`inquiry.discarded` mit `auto`, nur im Log); ebenso gilt «Kein Spam» für den Absender (alle seine aussortierten Anfragen; wer danach wieder aussortiert wird, steht neu da). Ohne KI
   geht jede Anfrage durch. Bei einem
   Tippfehler in der Domain eines grossen Anbieters fragt es «Meinten Sie …@gmail.com?»
   (`src/lib/mail-typo.mjs`, nur ein Hinweis).
@@ -942,7 +1043,7 @@ setzt ihn statt `*.a.run.app` ein – dort läuft das Gespräch mit der KI live;
 Passkeys serverseitig (`services/passkey.py`); Secrets nur im Google Secret Manager. **Jede
 Änderung** steht im Log (`log`, von der Datenbank selbst geschrieben, mit Handelndem und
 Vorgang), jeder KI-Aufruf auch (`ai.call`, Handelnder `ai` im Namen der Person); geöffnete
-Dokumente (`document.read`, `document.viewed`, `voucher.viewed`) ebenso. Das Log ist
+Dokumente (`document.read`, `document.viewed`) ebenso. Das Log ist
 unveränderlich und je Tag versiegelt; Schwärzen (Datenschutz) nur über `log.redact`. Hochgeladene Dateien, die nicht Bild oder PDF sind, kommen mit
 `Content-Security-Policy: sandbox`.
 **Vorgemerkt, nicht gebaut:** TOTP-MFA für Admins, Session-Timeout, Brute-Force-Sperre.
@@ -1013,7 +1114,7 @@ cd backend && alembic upgrade head
   Go-live; mehr Instanzen erst ab Cloud SQL `db-g1-small`).
 - Erster Besuch nach einem Deploy: einmal Hard-Refresh (Ctrl+Shift+R).
 
-## Status (Stand November 2026) – aktuell halten
+## Status (Stand Dezember 2026) – aktuell halten
 Phase 1 · Deployment develop → https://inexxio-dev.web.app
 
 **Was heute steht** (Einzelheiten in den Abschnitten oben)
@@ -1034,7 +1135,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Artikel · Aufträge · Instanzen
-  · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. Ist
+  · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. **Jeder
+  Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein Sprung
+  bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
 - **Artikel** mit Spezifikation, Bestand in drei Ebenen, Reihe und gemeldeter Stückliste.
@@ -1054,18 +1157,40 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   fremde Firmen als Identität) und **CRM** mit Kommunikation und Gmail; Versandarten Mail ·
   Rundschreiben · Newsletter, Einwilligung als Nachweis.
 - **Dokumente** (`docs/dokumente.md`): eine Ablage für jede Datei; Entwurf mit Scannen
-  (Blatterkennung, mehrere Seiten → PDF) · Datei · Verfassen (KI); Lesen, Stichworte und
+  (Blatterkennung, mehrere Seiten → PDF) · Datei · Verfassen (KI); Lesen (jedes Feld einer Anforderung mit seinem Leser: Datum,
+  Betrag, MWST-Nr. in der Form der Maske, `reading.clean`), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument`.
-- **Der Assistent** (Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
+  **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
+  ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
+  (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:
+  feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
+  `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
+  in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
+  (`step.summary`: Teil, Teile, Masse, weitere Angaben). **Onshape** ist ein Feld der
+  Spezifikation im Artikel-Entwurf («+ Feld hinzufügen», kein eigener Knopf – `components/erp/onshape-field`,
+  `services/onshape`): Link des Part Studios → Version (neueste; eine Version ändert sich nie) und
+  Teil → «Übernehmen»: Name (wenn leer), Hüllmass als Abmessungen, Material; das Gewicht nur
+  angekreuzt (ohne Material in Onshape keins). **Das 3D-Modell (STEP, AP242) wird sofort ein Dokument**
+  (ohne Referenz, dieselbe Datei = dasselbe Dokument) – so ist es im Entwurf schon Unterlage eines
+  Schritts; mit der Freigabe hängt es am Artikel (verworfen: «ohne Referenz» in «zu tun»). Ein Link
+  auf eine Baugruppe oder einen anderen Reiter bekommt einen Satz (`onshape._part_studio`); echte
+  Baugruppen übernehmen ist ein eigenes, nahes Projekt. **Einen CAD-Link gibt es nicht**: die
+  Verbindung steht im Log (`onshape.linked` mit Version), am Artikel «In Onshape öffnen» auf genau
+  diese Version (`onshape.opening`).
+  **Nach der Freigabe geht die Artikelnummer ans Teil in Onshape** («Part number», im Arbeitsstand –
+  eine Version ändert sich nie; Ereignisse `onshape.linked` · `onshape.numbered`); scheitert es, ist es
+  eine Aufgabe für die Person, die freigab (`tasks._onshape`), mit «Nochmal» unter «In Onshape öffnen». Die KI
+  kennt die Onshape-Routen nicht (`handgriff`).
+- **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; Vorschläge aus Mails am
-  Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (im Takt vorbereitet); im Wissen
+  Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
   als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
-- **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Reiter «Website» am Betreiber:
+- **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
   was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, Formular, Ladezeit.
 - **Speichern an einer Stelle**: jede Anfrage speichert einmal, am Ende (`core/database.get_db`,
   ganz oder gar nicht); was nach aussen geht (Mails, Dateien, Zahlung, KI), geschieht erst danach
@@ -1073,7 +1198,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 
 **Nicht vorhanden** (entfernt, nicht abgeschaltet – `docs/attic.md`): Shop, Module
 Beschaffen/Verkauf/Ausliefern, «Zahlung (alt)», das alte Dokumentmodul (neu gebaut, siehe
-oben), KI-Assistent, Versand-Anbindung, Ereignis-Strom, Feature-Schalter, Kontotyp,
+oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindung, Ereignis-Strom, Feature-Schalter, Kontotyp,
 Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buchhaltung, HR.
 
 **Offen**

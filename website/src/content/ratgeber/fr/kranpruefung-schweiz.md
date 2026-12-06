@@ -4,6 +4,7 @@ seoTitle: 'Contrôle de grue en Suisse'
 description: 'Carnet de la grue, spécialistes, experts: quels contrôles s''appliquent en Suisse aux grues de halle, à foin, mobiles et à tour – délais et sources.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/kranservice'
 kurz:
   - 'Chaque grue a son carnet de la grue – sur papier ou numérique.'
@@ -29,7 +30,7 @@ related:
   - href: '/ratgeber/heukrananlage-planen'
     label: 'Planifier une installation de grue à foin'
     text: 'Types, place, déroulement.'
-quelle: "50fe560432bdda55"
+quelle: "167e2da5af565366"
 ---
 
 Une grue est un équipement de travail, et pour les équipements de travail, la règle en Suisse est la suivante: qui les utilise veille à ce qu'ils soient sûrs. Pour les grues, l'**Ordonnance sur les grues** (RS 832.312.15) concrétise cette obligation. Pour les grues mobiles et les grues à tour s'ajoute la **directive CFST 6511**. Cet article résume ce que cela signifie au quotidien.
@@ -68,7 +69,7 @@ Pour les grues mobiles (par exemple les grues automotrices et les grandes grues 
 Les deux termes se ressemblent et sont souvent confondus. Dans le carnet de la grue, ils désignent pourtant deux contrôles différents, avec des délais différents et des exigences différentes envers la personne qui contrôle.
 
 - Les **spécialistes en grues** sont des professionnels formés, expérimentés dans la construction, l'entretien ou la réparation de grues. Ils vérifient l'état de sécurité – sur **toutes** les grues, régulièrement et selon les indications du fabricant: structure porteuse et chemin de roulement, câble ou chaîne et crochet, freins, interrupteurs de fin de course et arrêt d'urgence, commande et limiteur de charge, mécanismes de translation.
-- Les **experts en grues** contrôlent les **grues mobiles et les grues à tour** aux intervalles du tableau ci-dessus. Ils doivent être reconnus par la Suva; les conditions sont fixées dans la directive CFST 6511.
+- Les **experts en grues** sont des contrôleurs reconnus par la Suva. Ils contrôlent les **grues mobiles et les grues à tour** en plus des spécialistes en grues.[^ekas]
 
 | En comparaison | Spécialistes en grues | Experts en grues |
 |---|---|---|
@@ -93,3 +94,5 @@ Le carnet de la grue contient tout ce qui atteste l'état de la grue: la déclar
 Nous nous chargeons de la vérification et de l'entretien – avec un procès-verbal de contrôle pour le carnet de la grue. Le contrôle périodique des grues mobiles et des grues à tour est effectué par un expert en grues reconnu par la Suva; nous ne proposons pas ce contrôle.
 
 Orientation sans engagement. Les indications du fabricant et les prescriptions de la Suva font foi.
+
+[^ekas]: Les conditions de la reconnaissance sont fixées dans la directive CFST 6511.

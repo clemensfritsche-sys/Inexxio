@@ -131,6 +131,10 @@ def gaps(db: Session, row: Voucher, *, action: str,
                 continue
             if field == "uid" and side == "party" and not reverse:
                 continue
+            # **Unsere MWST-Nummer braucht nur ein Papier, das WIR ausstellen** (der Empfänger
+            # zieht damit die Vorsteuer ab) – beim Einkauf stellt der Lieferant aus (B30).
+            if field == "uid" and side == "us" and not flow.collects:
+                continue
             if field == "iban":
                 # **Die IBAN der Gesellschaft, die den Beleg stellt** – nicht die des
                 # Betreibers: überwiesen wird an den Aussteller.
@@ -188,6 +192,10 @@ def ask_problem(db: Session, row: Voucher, step: ProcessStep,
                                          ("origin_country", vo.ORIGIN_LABEL),
                                          ("weight_kg", vo.WEIGHT_LABEL))
                 if not str(ln.get(key) or "").strip()]
+        # **Ohne Preis über die Grenze** (T3 Nr. 34): der Zoll braucht trotzdem einen Wert.
+        if ln.get("needs_customs") and not ln.get("customs_value"):
+            found.append(f"{what}: «{vo.CUSTOMS_LABEL}» fehlt – die Ware geht ohne Preis ins "
+                         f"Ausland, der Zoll braucht trotzdem einen Wert (je Stück).")
         if gaps:
             found.append(f"{what}: {' · '.join(f'«{g}»' for g in gaps)} fehlt – eine "
                          f"Ausfuhr braucht es. Am Artikel hinterlegt, steht es auf jedem "

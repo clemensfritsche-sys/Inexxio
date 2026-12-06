@@ -35,10 +35,13 @@ class Article(Base, TimestampMixin):
     serialization: Mapped[str] = mapped_column(String(20), default="unit", server_default="unit", nullable=False)  # unit | batch
     size: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)  # z. B. 3x40x600 (optional)
     weight_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 3), nullable=True)  # optional
+    #: ►►► **Inhalt je Stück** – leer = gewöhnliches Teil. Gesetzt (in der Einheit des Artikels,
+    #: z. B. 50'000 mm für eine Rolle Kordel) heisst: im Lager liegt das Stück, in der Stückliste
+    #: steht eine Menge daraus; der Rest ist eine Ableitung (``consumption.rests``). ◄◄◄
+    content: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 3), nullable=True)
 
     # Optionale Stammdaten – nur bei Bedarf gepflegt (dynamische Feldliste im UI).
     material: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    cad_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)  # CAD-Link
     surface: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)  # Oberfläche
     min_order_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 3), nullable=True)  # MOQ
     safety_stock: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 3), nullable=True)  # Sicherheitsbestand

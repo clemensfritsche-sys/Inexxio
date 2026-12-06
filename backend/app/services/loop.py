@@ -33,6 +33,7 @@ from ..domain import loop as dl
 from ..domain import statuses as st
 from ..models import Article, Log, Order, OrderLine, OrderUnit, ProcessStep, UserProfile
 from . import log as log_svc
+from .order_state import steps_of
 from ..domain.errors import Conflict, Invalid, Rejected
 
 SET = "loop.set"
@@ -170,8 +171,7 @@ def _draft(db: Session, order: Order, loop: dict[str, Any]) -> tuple[dict[str, A
                       "origin": ln.origin, "returns": True,
                       "units": [{"number": n, "from_order": None} for n in units]})
     steps = [{"module_type": s.module_type, "config": dict(s.config or {})}
-             for s in db.query(ProcessStep).filter(ProcessStep.order_id == order.id)
-             .order_by(ProcessStep.position).all()]
+             for s in steps_of(db, order)]
     return {"lines": lines, "steps": steps}, short
 
 
@@ -285,7 +285,7 @@ def _term(db: Session, order: Order) -> date:
     row = _event(db, NEXT, order.object_id)
     if row is not None and row.payload and row.payload.get("on"):
         return date.fromisoformat(str(row.payload["on"]))
-    return order.created_at.astimezone(clock.ZONE).date()
+    return clock.local_day(order.created_at)
 
 
 def _next_date(db: Session, order: Order, term: date) -> Optional[dict[str, Any]]:

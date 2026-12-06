@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -50,6 +50,9 @@ class Document(Base, TimestampMixin):
     facts: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     #: Wer freigegeben hat (``user_profiles.id``).
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    #: ►►► **Das Schloss** (``services/viewers``): wer es sehen darf – Objektnummern von
+    #: Personal. Leer = offen (wer die Referenz sieht, sieht es); der Admin sieht immer. ◄◄◄
+    viewers: Mapped[Optional[list[int]]] = mapped_column(ARRAY(BigInteger), nullable=True)
     #: Gelöscht: der Datensatz bleibt (Art, Name, wer, wann, Grund), Datei und Text sind weg.
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)

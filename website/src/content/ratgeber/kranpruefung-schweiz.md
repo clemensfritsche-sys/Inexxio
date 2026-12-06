@@ -4,6 +4,7 @@ seoTitle: 'Kranprüfung in der Schweiz'
 description: 'Kranbuch, Kranfachleute, Kranexperte: welche Prüfungen für Hallen-, Heu-, Fahrzeug- und Turmdrehkrane in der Schweiz gelten – mit Fristen und Quellen.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/kranservice'
 kurz:
   - 'Zu jedem Kran gehört ein Kranbuch – auf Papier oder digital.'
@@ -65,7 +66,7 @@ Für Fahrzeugkrane (zum Beispiel Mobilkrane und grosse Lastwagen-Ladekrane) und 
 Die beiden Begriffe klingen fast gleich und werden oft verwechselt. Im Kranbuch stehen sie aber für zwei verschiedene Prüfungen, mit verschiedenen Fristen und verschiedenen Anforderungen an die Person, die prüft.
 
 - **Kranfachleute** sind ausgebildete Fachpersonen mit Erfahrung im Bau, in der Wartung oder in der Reparatur von Kranen. Sie überprüfen den betriebssicheren Zustand – bei **allen** Kranen, regelmässig und nach den Angaben des Herstellers: Tragwerk und Kranbahn, Seil oder Kette und Haken, Bremsen, Endschalter und Not-Halt, Steuerung und Überlastsicherung, Fahrwerke.
-- **Kranexperten** kontrollieren **Fahrzeug- und Turmdrehkrane** in den Abständen der Tabelle oben. Sie müssen von der Suva anerkannt sein; die Voraussetzungen regelt die EKAS-Richtlinie 6511.
+- **Kranexperten** sind von der Suva anerkannte Prüfer. Sie prüfen **Fahrzeug- und Turmdrehkrane** zusätzlich zu den Kranfachleuten.[^ekas]
 
 | Im Vergleich | Kranfachleute | Kranexperten |
 |---|---|---|
@@ -90,3 +91,5 @@ Ins Kranbuch gehört alles, was den Zustand des Krans belegt: die Konformitätse
 Die Überprüfung und die Wartung übernehmen wir – mit Prüfprotokoll für das Kranbuch. Die periodische Kontrolle von Fahrzeug- und Turmdrehkranen macht ein von der Suva anerkannter Kranexperte; diese Kontrolle bieten wir nicht an.
 
 Unverbindliche Orientierung. Massgebend sind die Angaben des Herstellers und die Vorgaben der Suva.
+
+[^ekas]: Die Voraussetzungen für die Anerkennung regelt die EKAS-Richtlinie 6511.

@@ -171,8 +171,8 @@ def test_a_private_part_is_seen_only_by_the_person_and_the_admin(world):
     docs.set_field(db, document_object_id=doc.object_id, object_id=owner.object_id,
                    part="time:42", field="time.proof", actor=owner)
     refs = docs.refs_of(db, [doc.id])[doc.id]
-    assert access.may(owner, refs) and access.may(admin, refs)
-    assert not access.may(colleague, refs)
+    assert access.may(owner, refs, viewers=None) and access.may(admin, refs, viewers=None)
+    assert not access.may(colleague, refs, viewers=None)
     q = db.query(Document).filter(Document.id == doc.id)
     assert access.visible(q, colleague).count() == 0
     assert access.visible(q, owner).count() == 1
@@ -185,7 +185,7 @@ def test_a_private_part_is_seen_only_by_the_person_and_the_admin(world):
 def test_customers_see_no_documents_in_the_erp(world):
     customer = _person(world.db, "user")
     doc, _ = _file(world.db, world.staff)
-    assert not access.may(customer, [])
+    assert not access.may(customer, [], viewers=None)
     assert access.visible(world.db.query(Document).filter(Document.id == doc.id),
                           customer).count() == 0
 
@@ -330,10 +330,26 @@ def test_the_code_decides_whether_an_amount_fits():
     req = reading.Requirement(key="k", label="Lieferantenrechnung fehlt", sentence="", fields=(
         "Gesamtbetrag",), object_id=1, part=None, field="voucher.original",
         expected={"amount": "4790.00"})
-    assert reading.check(req, {"Gesamtbetrag": "CHF 4'812.60"})[0]
-    ok, why = reading.check(req, {"Gesamtbetrag": "CHF 6'000.00"})
+    assert reading.check(req, reading.clean({"Gesamtbetrag": "CHF 4'812.60"}))[0]
+    ok, why = reading.check(req, reading.clean({"Gesamtbetrag": "CHF 6'000.00"}))
     assert not ok and "weicht ab" in why
     assert not reading.check(req, {})[0]
+
+
+def test_each_read_value_takes_the_form_of_its_field():
+    """B39 · B41 · UID: Datum, Betrag und MWST-Nummer kommen in der Form der Maske – was der
+    Leser nicht versteht, fehlt, statt falsch vorzubelegen."""
+    got = reading.clean({"Rechnungsdatum": "2026-12-03", "Gesamtbetrag": "CHF 1'234,50",
+                         "MWST-Nummer": "CHE-116.281.710 MWST", "Rechnungsnummer": " RE-4471 ",
+                         "Fälligkeit": "zahlbar in 30 Tagen"})
+    assert got == {"billed_on": "03.12.2026", "amount": "1234.50",
+                   "party_uid": "CHE-116.281.710", "reference": "RE-4471"}
+    assert reading.clean({"Rechnungsdatum": "3.12.26"})["billed_on"] == "03.12.2026"
+    assert reading.clean({"MWST-Nummer": "CHE-123.456.789"}) == {}   # Prüfziffer falsch
+    prompt = reading._prompt([reading.Requirement(
+        key="k", label="", sentence="S.", fields=("Rechnungsdatum",), object_id=1, part=None,
+        field="voucher.original")], [], hint="k")
+    assert "JJJJ-MM-TT" in prompt and "Anforderung 1" in prompt
 
 
 def test_files_the_ai_cannot_read_need_no_call():
@@ -420,3 +436,26 @@ def test_an_attachment_filed_from_a_mail_shows_as_its_document(world):
             "origin": json.dumps({"message": msg.id, "index": 7})},
             files=[("files", ("z.png", _png((9, 9, 9)), "image/png"))])
     assert e.value.status == 400 and "Anhang" in e.value.detail
+
+
+def test_a_chosen_document_brings_its_values_like_a_new_one(world, monkeypatch):
+    """B44: wer eine schon freigegebene Rechnung ins Feld wählt, bekommt dieselben Werte wie aus
+    dem Entwurf – und den Satz, wenn der Betrag nicht passt. Ohne offene Anforderung kein Lesen."""
+    doc, _ = _file(world.db, world.staff)
+    req = reading.Requirement(key="voucher.original:7", label="Lieferantenrechnung fehlt",
+                              sentence="Die Rechnung", fields=("Rechnungsnummer", "Gesamtbetrag"),
+                              object_id=world.staff.object_id, part="step:7",
+                              field="voucher.original", expected={"amount": "100.00"})
+    monkeypatch.setattr(reading, "open_for", lambda db, actor: [req])
+    calls = []
+    read = _reading(requirement=1, values=[reading.Fact(label="Rechnungsnummer", value="RE-1"),
+                                           reading.Fact(label="Gesamtbetrag", value="250.00")])
+    monkeypatch.setattr(ai, "ready", lambda: True)
+    monkeypatch.setattr(ai, "spent_today", lambda db: 0.0)
+    monkeypatch.setattr(ai, "_client", lambda *a: calls.append(1) or _FakeClient(read))
+    values, why = reading.values_for(world.db, doc, field="voucher.original", part="step:7",
+                                     actor=world.staff)
+    assert values == {"reference": "RE-1", "amount": "250.00"} and "weicht ab" in why
+    assert reading.values_for(world.db, doc, field="voucher.export", part="step:7",
+                              actor=world.staff) == ({}, "")
+    assert len(calls) == 1

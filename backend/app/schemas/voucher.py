@@ -14,6 +14,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
+from .common import NamedRef
+
 from ..domain import voucher as _vo
 
 
@@ -28,11 +30,8 @@ class VoucherStage(BaseModel):
     active: bool = False
 
 
-class VoucherParty(BaseModel):
-    """Eine Gegenpartei – Objektnummer und Anzeigename."""
-
-    object_id: int
-    name: str = ""
+#: Eine Gegenpartei – Objektnummer und Anzeigename.
+VoucherParty = NamedRef
 
 
 class VoucherQuoteOut(BaseModel):
@@ -163,6 +162,9 @@ class VoucherLineOut(BaseModel):
     full: Optional[str] = None
     net: Optional[str] = None
     weight_kg: Optional[str] = None
+    #: **Wert für den Zoll je Stück** – nur bei einer Ausfuhr ohne Preis (``needs_customs``).
+    customs_value: Optional[str] = None
+    needs_customs: bool = False
     #: **Welche Sätze hier wählbar sind** – die Anschrift entscheidet (Ausland: einer).
     vat_choices: list[str] = Field(default_factory=list)
 
@@ -185,6 +187,7 @@ class VoucherPrice(BaseModel):
     #: ``null`` (gesendet) heisst «Vollbetrag».
     part: Optional[str] = Field(None, description="Teilbetrag netto dieser Position; null = Vollbetrag.")
     weight_kg: Optional[str] = Field(None, description="Gewicht je Stück in kg (für Zoll und Versand).")
+    customs_value: Optional[str] = Field(None, description="Wert für den Zoll je Stück, in der Währung des Belegs – nur bei einer Ausfuhr ohne Preis (Garantie, Ersatz, Muster).")
 
 
 class VoucherInvoice(BaseModel):
@@ -236,7 +239,7 @@ class VoucherCorrects(BaseModel):
     amount: Optional[str] = None
 
 
-class VoucherCorrectable(BaseModel):
+class VoucherCorrectable(VoucherCorrects):
     """**Ein Beleg, den dieser hier mindern könnte** – die Auswahl der Korrektur.
 
     Er steht in der Regel in einem **anderen Auftrag**; darum reist dessen Objektnummer
@@ -244,10 +247,6 @@ class VoucherCorrectable(BaseModel):
     und niemand wüsste, welche gemeint ist.
     """
 
-    id: int
-    number: Optional[str] = None
-    billed_on: Optional[date] = None
-    amount: Optional[str] = None
     currency: str = "CHF"
     order_object_id: Optional[int] = None
 
@@ -433,6 +432,10 @@ class VoucherEmbed(BaseModel):
     ask_verb: str = ""
     #: Warum «Anbieten» gesperrt ist (``voucher.ask_problem``) – oder ``None``.
     ask_problem: Optional[str] = None
+    #: Warum es keine Rechnung gibt (``voucher_billing.bill_problem``, Beleg über null) – oder ``None``.
+    bill_problem: Optional[str] = None
+    #: **Was der Ausfuhrnachweis ist und woher er kommt** (``vo.EXPORT_PROOF``).
+    export_hint: str = ""
     we_quote: bool = False
     ref_label: Optional[str] = None
     #: **Mindert dieser Beleg?** (Gutschrift, ``corrects``).
@@ -521,6 +524,8 @@ class VoucherEmbed(BaseModel):
     #: Was das Modul vorgibt (Schlüssel der Felder) – fest, punktiert, Grund im Hover.
     fixed: list[str] = Field(default_factory=list)
     fixed_hint: str = ""
+    #: **Die Vorwahl des Moduls** beim Freigeben eines Papiers: per Mail (``True``) oder nur ablegen.
+    mail: bool = True
     #: ``party`` · ``us`` – ``None``, solange niemand gewählt hat (Pflicht vor Anbieten/Zusage).
     ownership: Optional[str] = None
     ownership_label: str = ""
@@ -623,6 +628,9 @@ class VoucherUpdate(BaseModel):
     reference: Optional[str] = Field(None, description="Referenz einer Zahlung (Bank, Quittung) – eine Referenz gehört zu genau einer Zahlung; bill: die Rechnungsnummer des Lieferanten.")
     note: Optional[str] = Field(None, description="Vermerk (einer Zahlung, einer angenommenen Abweichung).")
     booked_on: Optional[date] = Field(None, description="pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).")
+    #: ►►► **Mail an die Partei** (B52) – Standard an. Aus: das Papier entsteht und liegt als
+    #: Dokument ab, nur die Mail entfällt (z. B. ein Geschenk, persönlich übergeben).
+    mail: Optional[bool] = Field(None, description="Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.")
     #: Welche **Karten-Zahlung** erstattet wird (``refund_online``).
     entry: Optional[int] = Field(None, description="Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.")
     #: Das **Rechnungsdatum** (``bill``) – vorbelegt mit heute.

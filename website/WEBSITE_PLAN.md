@@ -188,6 +188,14 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   (Weisung 21.11.2026; die frühere Regel «erste Nennung = INEXXIO (ehemals HS Steiner)» ist aufgehoben).
   `check-site` bricht ab, wenn Titel oder Beschreibung ihn nennen. Die Kontakt-E-Mail kommt aus dem ERP
   (Postfach der Betreiber-Gesellschaft); ohne Angabe dort steht info@inexxio.com.
+- **137 · INEXXIO bricht nie; Ratgeber-Kopf mit Autor und einem Datum; Fussnoten** (Inhaber,
+  06.12.2026): Fliesstext trennt automatisch, Safari trennte dabei «IN-EXXIO». Jedes sichtbare INEXXIO
+  steht darum beim Bauen in `<ix-brand>` mit `hyphens: manual` (`src/lib/whole.mjs` über
+  `src/middleware.ts`, Regel in `global.css`; `check-site` bricht ab, fehlt es irgendwo). Ein
+  Ratgeber-Artikel nennt im Kopf «Name, Funktion · Datum» – die Person wählt `author: <schlüssel>` in den
+  Kopfangaben aus `site.people`, das Datum ist das jüngste (`updated`); im JSON-LD ist der Autor dieselbe
+  Person wie auf «Über uns». Belege, die den Satz stören, stehen als Fussnote (`Satz.[^name]` und
+  `[^name]: …` am Ende des Markdown, `lib/ratgeber.ts`).
 - **131 · Eine Regel für Überschriften** (Entscheid 24.10.2026): Das grosse Wort im Kopf nennt den
   Bereich; die H1 ist ein Nutzen-Satz und wiederholt es nie. Aussagen enden mit Punkt (oder
   Fragezeichen), reine Rubriken nicht («Häufige Fragen», «Katalog», «Bauformen», «Artikel», «Mehr

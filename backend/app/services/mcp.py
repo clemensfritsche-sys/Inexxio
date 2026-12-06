@@ -46,9 +46,9 @@ from sqlalchemy.orm import Session
 from ..core import clock, signed
 from ..core.config import get_settings
 from ..models import UserProfile
-from . import ai, ai_tools, handgriff, log, talk
+from . import ai, ai_tools, handgriff, log, people, talk
 from ..domain import policy
-from ..domain.errors import NotFound
+from ..domain.errors import Forbidden, NotFound
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26")
 SCOPE = "erp"
@@ -296,7 +296,7 @@ def _refresh(db: Session, form: dict[str, str]) -> dict[str, Any]:
 
 
 def _person(db: Session, object_id: int) -> UserProfile:
-    person = db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+    person = people.by_object_id(db, object_id)
     if person is None or not policy.is_staff(person):
         raise Problem("invalid_grant", "Das ERP ist nur für Mitarbeitende.")
     return person
@@ -377,8 +377,15 @@ def tools(db: Session, person: UserProfile, grant: int) -> list[ai.Tool]:
         h = handgriff.get(db, hid)
         return f" Die Person führt ihn im ERP aus: {base()}/erp?open={h.object_id}"
 
+    def drop(hid: int) -> str:
+        h = handgriff.get(db, hid)
+        if h.payload.get("mcp") != grant:
+            raise Forbidden(f"Vorschlag «{hid}» kommt nicht aus dieser Verbindung.")
+        handgriff.drop(db, person, h.id, by="ai")
+        return f"Vorschlag {h.id} ist weggelegt."
+
     return [*ai_tools.tools_for(db, person), talk.past_tool(db, person),
-            *ai_tools.erp_tools(prepare, person, where)]
+            *ai_tools.erp_tools(prepare, person, where, drop=drop)]
 
 
 def _schema(t: ai.Tool) -> dict[str, Any]:
@@ -422,7 +429,8 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
             return _error(rid, -32602, f"Das Werkzeug «{params.get('name')}» gibt es nicht.")
         args = params.get("arguments") or {}
         try:
-            with db.begin_nested():
+            from . import viewers
+            with db.begin_nested(), viewers.on_behalf(person):   # Schloss: was die Person sieht
                 out = found.run(args if isinstance(args, dict) else {})
             failed = False
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz

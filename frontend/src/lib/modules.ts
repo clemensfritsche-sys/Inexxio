@@ -17,7 +17,8 @@ import { emptyLine, type DefinitionLine } from '@/components/erp/definition-line
 import {
   DISPOSAL_ACTIONS, VOUCHER_DIRECTIONS, VOUCHER_PRESET_LABELS, lookup,
   type CaptureKey, type Competence, type DisposalMode, type ModuleKey, type ModuleTone, type VoucherDirectionKey,
-  type VoucherPresetKey,
+  type VoucherPresetKey, type PointModel,
+  PRICE_THIS_ARTICLE,
 } from '@/lib/vocab';
 
 /** Erfassungspunkt-Typen (`domain/capture_types/`). */
@@ -144,6 +145,15 @@ export const MOVE_MODULE = 'bewegen';
 /** Der Erfassungspunkt-Typ, der in der Definition einen **Sollwert** braucht (`Measure.clean`). */
 export const NEEDS_TARGET = 'measure';
 
+/** «Soll 90 ±0.2 mm» · «Soll 18 +0.1/−0.05 mm» – der Sollwert eines Soll-Ist-Punkts, überall gleich. */
+export function targetText(p: { target?: number | null; tolerance?: number | null;
+                                below?: number | null; unit?: string | null }): string {
+  if (p.target == null) return '';
+  const up = p.tolerance ?? 0;
+  const tol = p.below != null && p.below !== up ? ` +${up}/−${p.below}` : up ? ` ±${up}` : '';
+  return `Soll ${p.target}${tol}${p.unit ? ` ${p.unit}` : ''}`;
+}
+
 /**
  * **Hinter einem Ausgang kann kein Modul mehr stehen** (wie `domain/chain`, nur früher). Ein
  * dahinter gezogenes Modul bleibt sichtbar (zum Löschen), das Bild sagt, dass so nichts läuft.
@@ -180,7 +190,7 @@ export const SAMPLE_PRESETS: { value: SampleMode; label: string; percent?: numbe
 const SAMPLE_ALL: SampleDraft = { mode: 'all', value: '' };
 
 /** Entwurfsform → das eine Feld des Servers. Ein frei getippter Anteil geht unverändert hinaus. */
-export function samplePayload(s: SampleDraft): { percent: string | number } {
+function samplePayload(s: SampleDraft): { percent: string | number } {
   const preset = SAMPLE_PRESETS.find((p) => p.value === s.mode)?.percent;
   return { percent: preset ?? s.value };
 }
@@ -196,6 +206,10 @@ export interface PointDraft {
   tolerance?: string;
   /** Worin gemessen wird – nur beim Soll-Ist (mm · kg · °C …); ein freies Wort, nur angezeigt. */
   unit?: string;
+  /** Abweichung nach unten, nur wenn anders als nach oben (leer = gleich). */
+  below?: string;
+  /** Das Mass im 3D-Modell, das dieser Punkt prüft (`domain/step`). */
+  model?: PointModel | null;
 }
 
 /**
@@ -248,10 +262,22 @@ export interface ModuleDraft {
    * `name` nur für die Anzeige.
    */
   prices: PricePreset[];
+  /** Nur «Zahlung», nur bei einer Einnahme: **Papiere per Mail an die Partei** (Vorwahl beim
+   *  Freigeben) – oder nur ablegen (`Beleg.MAIL`, T3 Nr. 32/33). */
+  mail: boolean;
+  /** **Anleitung** – Schritt für Schritt, je Punkt ein kurzer Satz (nur wo `MODULE_GUIDES`). */
+  guide: string[];
+  /** **Unterlagen** – Dokumente (Nummer, Name zur Anzeige), nur wo `MODULE_EQUIPS`. */
+  documents: RefDraft[];
+  /** **Hilfsmittel** – Artikel (Nummer, Name zur Anzeige), nur wo `MODULE_EQUIPS`. */
+  aids: RefDraft[];
 }
 
+/** Ein Verweis im Editor: die Nummer, dazu der Name nur für die Anzeige. */
+export interface RefDraft { object_id: number; name: string }
+
 /** Ein vorgegebener Preis im Editor: Artikel (Nummer, Name zur Anzeige) und Einzelpreis. */
-export interface PricePreset { article: number | null; name: string; price: string }
+export interface PricePreset { article: number | typeof PRICE_THIS_ARTICLE; name: string; price: string }
 
 /** **Die Ausprägungen des Aussonderns** – Schlüssel und Verb aus dem Backend (`Aussondern.ACTIONS`,
  *  generiert), den Zielzustand sagt der Server; hier steht nur der Hover. */
@@ -278,18 +304,22 @@ const MONEY_FORM = {
     })).filter((r) => Number.isFinite(r.party)),
     instruction: String(c.instruction ?? ''),
     presets: presetsDraft(c),
-    prices: asRows(c.prices).map((r) => ({
-      article: Number.isFinite(Number(r.article)) ? Number(r.article) : null,
-      name: '', price: String(r.price ?? ''),
-    })),
+    mail: c.mail !== false,
+    prices: asRows(c.prices).flatMap((r): PricePreset[] => {
+      const price = String(r.price ?? '');
+      if (r.article === PRICE_THIS_ARTICLE) return [{ article: PRICE_THIS_ARTICLE, name: '', price }];
+      const nr = Number(r.article);
+      return Number.isFinite(nr) ? [{ article: nr, name: '', price }] : [];
+    }),
   }),
   config: (m: ModuleDraft) => ({
     direction: m.direction,
     parties: m.parties.map((r) => ({ party: r.party, ref: r.ref.trim() })),
     instruction: m.instruction.trim(),
-    // Ein Preis ohne Artikel oder Betrag ist noch keine Vorgabe – er geht nicht hinaus.
+    mail: m.mail,
+    // Ein Preis ohne Betrag ist noch keine Vorgabe – er geht nicht hinaus.
     prices: voucherDirection(m.direction).weQuote
-      ? m.prices.filter((p) => p.article !== null && p.price.trim() !== '')
+      ? m.prices.filter((p) => p.price.trim() !== '')
         .map((p) => ({ article: p.article, price: p.price.trim() }))
       : [],
     // Leer geht als `null` hinaus; eine Zahl unverändert – ob sie gilt, sagt der Server.
@@ -330,6 +360,8 @@ const MODULE_FORM: Record<ModuleKey, {
         target: p.target == null ? '' : String(p.target),
         tolerance: p.tolerance == null ? '' : String(p.tolerance),
         unit: p.unit == null ? '' : String(p.unit),
+        below: p.below == null ? '' : String(p.below),
+        model: pointModel(p.model),
       })),
       sample: sampleDraft(c.sample),
     }),
@@ -341,6 +373,9 @@ const MODULE_FORM: Record<ModuleKey, {
         tolerance: p.type === NEEDS_TARGET && p.tolerance !== '' ? Number(p.tolerance) : null,
         // Die Einheit gehört zum Sollwert.
         unit: p.type === NEEDS_TARGET ? (p.unit ?? '').trim() : null,
+        // Nur, wo es sie gibt – ein Punkt ohne Modell sieht aus wie vorher.
+        ...(p.type === NEEDS_TARGET && p.below ? { below: Number(p.below) } : {}),
+        ...(p.type === NEEDS_TARGET && p.model ? { model: p.model } : {}),
       })),
       sample: samplePayload(m.sample),
     }),
@@ -364,17 +399,29 @@ const MODULE_FORM: Record<ModuleKey, {
       lines: asRows(c.lines).map((r, i) => ({
         ...emptyLine(i + 1),
         articleObjectId: Number(r.article),
-        quantity: Number(r.quantity ?? 1),
+        // Eine Menge aus dem Inhalt (`amount`, Text) – oder ganze Stück.
+        quantity: Number(r.amount ?? r.quantity ?? 1),
+        measured: r.amount != null,
       })).filter((l) => Number.isFinite(l.articleObjectId as number)),
     }),
-    // Zwei Angaben je Zeile, beide Pflicht: welcher Artikel und wie viele je Einzelinstanz.
+    // Zwei Angaben je Zeile, beide Pflicht: welcher Artikel und wie viele je Einzelinstanz –
+    // Stück, oder bei einem Artikel mit Inhalt die Menge daraus (`amount`, `domain/content`).
     config: (m) => ({
       lines: m.lines
         .filter((l) => l.articleObjectId !== null)
-        .map((l) => ({ article: l.articleObjectId as number, quantity: l.quantity })),
+        .map((l) => (l.measured
+          ? { article: l.articleObjectId as number, amount: String(l.quantity) }
+          : { article: l.articleObjectId as number, quantity: l.quantity })),
     }),
   },
 };
+
+/** Der Bezug aufs 3D-Modell aus der gespeicherten Form – sonst keiner. */
+function pointModel(value: unknown): PointModel | null {
+  const v = value as { document?: unknown; dim?: unknown } | null;
+  return v && typeof v.document === 'number' && typeof v.dim === 'string'
+    ? { document: v.document, dim: v.dim } : null;
+}
 
 /** Eine gespeicherte Liste als Zeilen lesen (sie kommt aus JSONB) – was keine Zeile ist, fällt weg. */
 function asRows(value: unknown): Record<string, unknown>[] {
@@ -395,7 +442,33 @@ export function moduleFromConfig(id: number, moduleType: string,
                                  config: Record<string, unknown> | null | undefined): ModuleDraft {
   return { ...blankModule(id, moduleType),
            ...(lookup(MODULE_FORM, moduleType)?.draft(config ?? {}) ?? {}),
-           competence: typeof config?.competence === 'string' ? config.competence : '' };
+           competence: typeof config?.competence === 'string' ? config.competence : '',
+           ...frameDraft(config) };
+}
+
+/** Der Rahmen eines Schritts zurück in die Eingabeform – Anleitung, Unterlagen, Hilfsmittel
+ *  (`Module.clean_step`). Namen kennt die Konfiguration nicht: bis zur Suche die Nummer. */
+function frameDraft(config: Record<string, unknown> | null | undefined):
+    Pick<ModuleDraft, 'guide' | 'documents' | 'aids'> {
+  const refs = (v: unknown): RefDraft[] => (Array.isArray(v) ? v : [])
+    .filter((n): n is number => typeof n === 'number')
+    .map((n) => ({ object_id: n, name: '' }));
+  return {
+    guide: (Array.isArray(config?.guide) ? config.guide : [])
+      .filter((p): p is string => typeof p === 'string'),
+    documents: refs(config?.documents),
+    aids: refs(config?.aids),
+  };
+}
+
+/** Der Rahmen eines Schritts als Nutzlast – leere Punkte fallen weg, leere Listen auch. */
+function framePayload(m: ModuleDraft) {
+  const guide = m.guide.map((p) => p.trim()).filter(Boolean);
+  return {
+    ...(guide.length ? { guide } : {}),
+    ...(m.documents.length ? { documents: m.documents.map((d) => d.object_id) } : {}),
+    ...(m.aids.length ? { aids: m.aids.map((a) => a.object_id) } : {}),
+  };
 }
 
 /** Ein frischer Entwurf dieses Modultyps – mit den Vorgaben, die das Backend kennt. */
@@ -404,7 +477,8 @@ export function blankModule(id: number, moduleType: string): ModuleDraft {
     id, moduleType, competence: '', points: [], sample: { ...SAMPLE_ALL }, mode: 'scrap', reason: '',
     lines: [], target: '',
     // Die Vorgabe ist die Einnahme; der Server verlangt die Richtung (`Beleg.clean_config`).
-    direction: 'in', parties: [], instruction: '', presets: blankPresets(), prices: [],
+    direction: 'in', parties: [], instruction: '', presets: blankPresets(), prices: [], mail: true,
+    guide: [], documents: [], aids: [],
   };
 }
 
@@ -413,5 +487,6 @@ export function blankModule(id: number, moduleType: string): ModuleDraft {
 export function toModulePayload(m: ModuleDraft) {
   return { module_type: m.moduleType as ModuleKey,
            config: { ...(lookup(MODULE_FORM, m.moduleType)?.config(m) ?? {}),
-                     ...(m.competence ? { competence: m.competence as Competence } : {}) } };
+                     ...(m.competence ? { competence: m.competence as Competence } : {}),
+                     ...framePayload(m) } };
 }

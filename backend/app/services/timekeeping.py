@@ -21,6 +21,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from ..core import clock as _clock
 from ..core.clock import ZONE
 from ..domain import timekeeping as tk
 from ..models import CompanySettings, Holiday, TimeContract, TimeEntry, UserProfile
@@ -211,12 +212,12 @@ def sequence_problem(stamps: list[TimeEntry]) -> Optional[str]:
     for s in _ordered(stamps):
         if s.kind == "in":
             if cur is not None and reaches(cur, s.at):
-                return (f"Am {tk.dmy(cur.day)} um {clock(cur.at)} ist schon «Kommen» erfasst – "
+                return (f"Am {_clock.day(cur.day)} um {clock(cur.at)} ist schon «Kommen» erfasst – "
                         f"dazwischen fehlt «Gehen».")
             cur = s
         else:
             if cur is None or not reaches(cur, s.at):
-                return f"Vor «Gehen» am {tk.dmy(local(s.at).date())} um {clock(s.at)} fehlt «Kommen»."
+                return f"Vor «Gehen» am {_clock.day(local(s.at).date())} um {clock(s.at)} fehlt «Kommen»."
             if s.at <= cur.at:
                 return f"«Gehen» um {clock(s.at)} liegt nicht nach «Kommen» um {clock(cur.at)}."
             cur = None
@@ -494,16 +495,16 @@ def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, s
         d = today - timedelta(days=back)
         blocks = by_day.get(d, [])
         if any(b.end is None and not is_running(b, now) for b in blocks):
-            out.append(("open", d, f"«Gehen» fehlt am {tk.dmy(d)}"))
+            out.append(("open", d, f"«Gehen» fehlt am {_clock.day(d)}"))
         elif not blocks and soll(book, d) > 0 and absence_on(book, d) is None:
-            out.append(("empty", d, f"Zeit fehlt am {tk.dmy(d)}"))
+            out.append(("empty", d, f"Zeit fehlt am {_clock.day(d)}"))
         elif pause_missing([b for b in blocks if b.end is not None]):
-            out.append(("pause", d, f"Pause fehlt am {tk.dmy(d)}"))
+            out.append(("pause", d, f"Pause fehlt am {_clock.day(d)}"))
     for a in absences(book):
         due = proof_due(book, a)
         if due is not None and due <= today and not a.proof_url:
             art = tk.ART_BY_KEY[a.art]
-            out.append(("proof", due, f"{art.proof} fehlt ({art.label} ab {tk.dmy(a.day)})"))
+            out.append(("proof", due, f"{art.proof} fehlt ({art.label} ab {_clock.day(a.day)})"))
     return sorted(out, key=lambda t: t[1])
 
 
@@ -519,12 +520,8 @@ def may_see(actor: UserProfile, person: UserProfile) -> bool:
 Problem = tuple[int, str]
 
 
-def _minute(raw: Optional[str]) -> Optional[int]:
-    return tk.clock_minute(raw)
-
-
 def _no_contract(d: date) -> Problem:
-    return 400, f"Am {tk.dmy(d)} besteht kein Vertrag – Eintritt und Austritt pflegt die Administration."
+    return 400, f"Am {_clock.day(d)} besteht kein Vertrag – Eintritt und Austritt pflegt die Administration."
 
 
 def _locked(d: date) -> Problem:
@@ -534,7 +531,7 @@ def _locked(d: date) -> Problem:
 def _full_day(book: Book, d: date) -> Optional[Problem]:
     a = absence_on(book, d)
     if a is not None and a.minutes is None:
-        return 400, (f"Am {tk.dmy(d)} ist «{tk.ART_BY_KEY[a.art].label}» als ganzer Tag erfasst – "
+        return 400, (f"Am {_clock.day(d)} ist «{tk.ART_BY_KEY[a.art].label}» als ganzer Tag erfasst – "
                      f"zuerst die Absenz zurücknehmen, ihr Ende ändern oder sie auf Stunden "
                      f"erfassen.")
     return None
@@ -583,11 +580,11 @@ def _stamp(book: Book, actor: UserProfile, data, now: datetime
             return None, (400, "Ein Stempel wechselt den Tag nicht – zurücknehmen und am "
                                "richtigen Tag neu erfassen.")
     kind = old.kind if old is not None else data.kind
-    d, minute = data.day or (old.day if old else None), _minute(data.time)
+    d, minute = data.day or (old.day if old else None), tk.clock_minute(data.time)
     if d is None or minute is None:
         return None, (400, "Uhrzeit angeben, z. B. 13:40 oder 1340.")
     if not exists(d, minute):
-        return None, (400, f"{data.time} gibt es am {tk.dmy(d)} nicht (Zeitumstellung).")
+        return None, (400, f"{data.time} gibt es am {_clock.day(d)} nicht (Zeitumstellung).")
     candidates: list[datetime] = []
     for off in ((0, 1, -1) if kind == "out" else (0,)):
         x = d + timedelta(days=off)
@@ -615,13 +612,13 @@ def _absence(book: Book, actor: UserProfile, data, now: datetime
         return None, (400, "Für eine Absenz fehlt der Tag.")
     d, until, today = data.day, data.until or data.day, local(now).date()
     if until < d:
-        return None, (400, f"«Bis» liegt vor dem {tk.dmy(d)}.")
+        return None, (400, f"«Bis» liegt vor dem {_clock.day(d)}.")
     if (until - d).days > 366:
         return None, (400, "Eine Absenz dauert höchstens ein Jahr – bitte aufteilen.")
     if tk.closed(d, today):
         return None, _locked(d)
     if not is_workday(book, d):
-        return None, (400, f"Der {tk.dmy(d)} ist kein Arbeitstag.")
+        return None, (400, f"Der {_clock.day(d)} ist kein Arbeitstag.")
     if data.minutes is not None and data.minutes <= 0:
         return None, (400, "Dauer als H:MM, grösser als 0:00.")
     span = _span_problem(book, data.minutes, d, until)
@@ -642,9 +639,9 @@ def _span_problem(book: Book, per_day: Optional[int], a: date, b: date) -> Optio
             return _no_contract(x)
         if is_workday(book, x):
             if per_day is not None and per_day > soll(book, x):
-                return 400, f"Mehr als ein ganzer Tag ({tk.hm(soll(book, x))} h) am {tk.dmy(x)}."
+                return 400, f"Mehr als ein ganzer Tag ({tk.hm(soll(book, x))} h) am {_clock.day(x)}."
             if per_day is None and x in stamped:
-                return 400, f"Am {tk.dmy(x)} gibt es Stempel – «Stunden» wählen."
+                return 400, f"Am {_clock.day(x)} gibt es Stempel – «Stunden» wählen."
         x += timedelta(days=1)
     return None
 
@@ -682,15 +679,15 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
     if until == was:
         return None, None                       # unverändert = keine Änderung
     if until < old.day:
-        return None, (400, f"Das Ende liegt vor dem Beginn ({tk.dmy(old.day)}).")
+        return None, (400, f"Das Ende liegt vor dem Beginn ({_clock.day(old.day)}).")
     if (until - old.day).days > 366:
         return None, (400, "Eine Absenz dauert höchstens ein Jahr – bitte aufteilen.")
     earliest = end_from(old, today)
     if earliest is None:
-        return None, (409, tk.closed_sentence(was, f"«{_label(old)}» bis {tk.dmy(was)}"))
+        return None, (409, tk.closed_sentence(was, f"«{_label(old)}» bis {_clock.day(was)}"))
     if until < earliest:
         return None, (409, tk.closed_sentence(until + timedelta(days=1), "die Absenz an diesem Tag")
-                      + f" Frühestes Ende: {tk.dmy(earliest)}.")
+                      + f" Frühestes Ende: {_clock.day(earliest)}.")
     if until > was:
         span = _span_problem(book, old.minutes, was + timedelta(days=1), until)
         if span is not None:
@@ -709,9 +706,9 @@ def _void_problem(old: TimeEntry, today: date) -> Optional[Problem]:
     earliest = end_from(old, today) if old.kind == "absence" else None
     if earliest is None:
         return _locked(old.day)
-    return 409, (f"«{_label(old)}» begann am {tk.dmy(old.day)} – das ist abgeschlossen. "
+    return 409, (f"«{_label(old)}» begann am {_clock.day(old.day)} – das ist abgeschlossen. "
                  f"Zurückgenommen wird nur der offene Teil: «Ende ändern» auf den "
-                 f"{tk.dmy(earliest)}.")
+                 f"{_clock.day(earliest)}.")
 
 
 def _other(book: Book, actor: UserProfile, data, now: datetime
@@ -915,9 +912,9 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data) -> Optio
     if tk.closed(data.valid_from, today):
         return 409, tk.closed_sentence(data.valid_from, "ein Vertrag ab diesem Tag") + (
             " Ein neuer Vertrag gilt frühestens ab "
-            f"{tk.dmy(today - timedelta(days=tk.CORRECTION_DAYS))}.")
+            f"{_clock.day(today - timedelta(days=tk.CORRECTION_DAYS))}.")
     if any(c.valid_from == data.valid_from for c in book.contracts):
-        return 409, f"Für den {tk.dmy(data.valid_from)} gibt es schon einen Vertrag."
+        return 409, f"Für den {_clock.day(data.valid_from)} gibt es schon einen Vertrag."
     if data.weekly_minutes == 0:
         before = [c for c in book.contracts if c.valid_from < data.valid_from]
         if not before or before[-1].weekly_minutes == 0:

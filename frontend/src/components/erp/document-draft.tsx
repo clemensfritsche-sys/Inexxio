@@ -1,22 +1,24 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload } from 'lucide-react';
+import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
-import { MICRO_LABEL } from '@/components/erp/fields';
-import { inputCls } from '@/components/erp/controls';
-import { Input } from '@/components/form/field';
+import { Label } from '@/components/erp/controls';
+import { Field } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
+import { LockButton, LockPeople } from '@/components/erp/lock';
+import type { Person } from '@/components/erp/communication/shared';
 import {
-  DocumentLayout, DocumentPaper, MicroLabel, findTargets, type TargetOption,
+  DocumentPaper, RefEditor,
 } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { NOTHING } from '@/lib/when';
@@ -49,6 +51,8 @@ export interface DraftSeed {
   refs?: { object_id: number; label: string }[];
   /** «+» → 📷: der Entwurf beginnt gleich mit der Kamera (Blatterkennung, sonst Foto). */
   start?: 'scan';
+  /** Das Schloss der Mail, aus der die Datei kommt – das Dokument erbt es. */
+  viewers?: Person[] | null;
 }
 
 /** Eine Referenz im Entwurf: ganzer Datensatz oder (vom Vorschlag) ein Pflichtfeld. */
@@ -85,6 +89,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   const [existing, setExisting] = useState<DocumentDetail | null>(null);
   /** Wer unterschreiben soll – beim Verfassen von der KI vorgeschlagen, sonst von Hand. */
   const [signers, setSigners] = useState<SignerRef[]>([]);
+  // Das Schloss: wer es sehen darf – `null` = offen (wer den Datensatz sieht, sieht es).
+  const [viewers, setViewers] = useState<Person[] | null>(seed?.viewers ?? null);
   /** Das verfasste Papier (Quelle «Verfassen») – es ist die Datei. */
   const [composed, setComposed] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -136,6 +142,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         facts: proposal?.facts as Record<string, unknown> | undefined,
         signers: signers.map((x) => x.object_id),
         origin: seed?.origin ?? null,
+        viewers: viewers ? viewers.map((p) => p.object_id) : null,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
       // gesetzt), ohne Feld bietet die Seite das vorhandene Dokument an.
@@ -154,18 +161,17 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
       <DetailHeader type="document" title={art || name ? `${art || '…'} · ${name || '…'}` : null}
         placeholder="Neues Dokument" objectIdText={NOTHING} objectIdHint="Die Nummer entsteht mit der Freigabe."
         onBack={onCancel}
-        actions={<>
-          <HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />
-          <HeaderAction label="Verwerfen" tone="neutral" onClick={onCancel} />
-        </>} />
-      <div className="flex-1 overflow-y-auto" style={{ background: 'var(--bg-2)', padding: '24px clamp(14px, 4vw, 28px) 88px' }}>
-        <DetailBody gap={22}>
+        actions={<HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />} />
+      {/* Dieselbe Seite wie das Dokument danach (`document-detail`): Fläche, Abschnitt «Dokument»
+          breit, Abschnitt «Bezug» – kein eigener Rahmen für den Entwurf. */}
+      <div style={DETAIL_PANE}>
+        <DetailBody>
           {error && <ErrorText msg={error} />}
           {existing && (
             <div style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
                           padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <FileText size={20} style={{ color: 'var(--accent)' }} />
-              <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
                 <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
                 <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{existing.art} · {existing.name}</div>
               </div>
@@ -181,62 +187,57 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
             }} />
           )}
           {!source && (
-            <SourceTiles onScan={() => setScanning(true)} onFile={() => picker.current?.click()}
-              onCompose={() => setSource('compose')} />
+            <Card title="Dokument" wide>
+              <SourceTiles onScan={() => setScanning(true)} onFile={() => picker.current?.click()}
+                onCompose={() => setSource('compose')} />
+            </Card>
           )}
-          {(files.length > 0 || source === 'compose') && (
-            <DocumentLayout paper={source === 'compose'
-              ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} /> : <ComposeHint />)
-              : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
-                ? <Pages files={files} />
-                : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} />}>
+          {(files.length > 0 || source === 'compose') && (<>
+            <Card title="Dokument" wide>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                {source === 'compose'
+                  ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} wide /> : <ComposeHint />)
+                  : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
+                    ? <Pages files={files} />
+                    : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} wide />}
+              </div>
+            </Card>
+            <Card title="Bezug">
               {seed?.from && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{seed.from}</div>}
               {source !== 'compose' && (
                 <ReadState reading={reading} proposal={proposal} error={readError} />
               )}
-              <label style={{ display: 'flex', flexDirection: 'column' }}>
-                <MicroLabel>Art *</MicroLabel>
-                <Input name="art" className={inputCls} value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
-                  onChange={setArt} />
-              </label>
-              <label style={{ display: 'flex', flexDirection: 'column' }}>
-                <MicroLabel>Name *</MicroLabel>
-                <Input name="name" className={inputCls} value={name} maxLength={200}
-                  placeholder="was es von anderen derselben Art unterscheidet"
-                  onChange={setName} />
-              </label>
-              <div>
-                <MicroLabel>Referenz</MicroLabel>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {refs.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {refs.map((r) => (
-                        <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
-                          proposed={r.proposed} lockTip={lockOf(r)}
-                          onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
-                      ))}
-                    </div>
-                  )}
-                  <ObjectSelect<TargetOption> value={null} find={findTargets}
-                    placeholder={refs.length ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
-                    onChange={(id, opt) => {
-                      if (id && !refs.some((r) => r.object_id === id)) {
-                        setRefs((rs) => [...rs, { object_id: id, label: opt?.name ?? String(id) }]);
-                      }
-                    }} />
-                  {!reading && proposal?.why && (
-                    <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
-                                   color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
-                      <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
-                      <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
+              <Field name="art" label="Art" required value={art} maxLength={80} placeholder="z. B. Lieferantenrechnung"
+                onChange={setArt} />
+              <Field name="name" label="Name" required value={name} maxLength={200}
+                placeholder="was es von anderen derselben Art unterscheidet"
+                onChange={setName} />
+              <RefEditor count={refs.length}
+                onAdd={(id, label) => {
+                  if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
+                }}
+                after={!reading && proposal?.why && (
+                  <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
+                                 color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
+                    <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
+                    <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
+                  </span>
+                )}>
+                {refs.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {refs.map((r) => (
+                      <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
+                        proposed={r.proposed} lockTip={lockOf(r)}
+                        onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
+                    ))}
+                  </div>
+                )}
+              </RefEditor>
               <Signers signers={signers} onChange={setSigners} />
+              <Confidential value={viewers} onChange={setViewers} />
               {source === 'compose' && (
                 <div>
-                  <MicroLabel>Verfassen</MicroLabel>
+                  <Label>Verfassen</Label>
                   <ComposeChat onPaper={(p) => {
                     setComposed(p.html);
                     setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
@@ -246,9 +247,31 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   }} />
                 </div>
               )}
-            </DocumentLayout>
-          )}
+            </Card>
+          </>)}
         </DetailBody>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * **Vertraulich** – das Schloss (`components/erp/lock`): offen sieht es, wer den Datensatz sieht;
+ * abgeschlossen nur die gewählten Mitarbeitenden, dazu der Admin – die KI nie.
+ */
+function Confidential({ value, onChange }: { value: Person[] | null; onChange: (v: Person[] | null) => void }) {
+  const me = useQuery({ queryKey: ['me'], queryFn: () => api.getMe(), staleTime: Infinity,
+    meta: { what: 'Profil' } }).data;
+  const mine = me?.object_id
+    ? { object_id: me.object_id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') } : null;
+  return (
+    <div>
+      <Label>Vertraulich</Label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <LockButton value={value} onChange={onChange} me={mine} size={32} />
+        {value === null
+          ? <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>
+          : <LockPeople value={value} onChange={onChange} creator={mine?.object_id ?? null} />}
       </div>
     </div>
   );
@@ -264,7 +287,7 @@ interface SignerRef { object_id: number; name: string }
 function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: SignerRef[]) => void }) {
   return (
     <div>
-      <MicroLabel>Unterschreiben</MicroLabel>
+      <Label>Unterschreiben</Label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {signers.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -332,7 +355,7 @@ function Pages({ files }: { files: Blob[] }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={u} alt="" style={{ width: 120, aspectRatio: '210 / 297', objectFit: 'cover', objectPosition: 'top',
                                        border: '1px solid var(--border-2)', borderRadius: 4, background: '#fff' }} />
-          <span style={{ ...MICRO_LABEL, position: 'absolute', left: 6, bottom: 4, color: 'var(--fg-3)' }}>{i + 1}</span>
+          <span className="ix-micro is-quiet" style={{ position: 'absolute', left: 6, bottom: 4 }}>{i + 1}</span>
         </div>
       ))}
     </div>
@@ -350,7 +373,8 @@ export function DraftSheet(props: React.ComponentProps<typeof DocumentDraft>) {
 }
 
 /** **Ein Blatt über der ganzen Seite** – Entwurf, Vorschau eines Papiers. Ein Dialog wie jeder
- *  (`lib/use-dialog`): Escape schliesst, der Fokus geht hinein und zurück. */
+ *  (`lib/use-dialog`): Escape schliesst, der Fokus geht hinein und zurück. **Das Blatt schliesst
+ *  sich selbst** (× oben rechts) – darum trägt kein Datensatz darin einen Knopf «Abbrechen». */
 export function Sheet({ label, onClose, children }: {
   label: string; onClose: () => void; children: React.ReactNode;
 }) {
@@ -359,7 +383,12 @@ export function Sheet({ label, onClose, children }: {
     <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label={label}
       tabIndex={-1}
       style={{ position: 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column', outline: 'none',
-               background: 'var(--bg-2)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+               background: 'var(--bg-1)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <button type="button" className="erp-idbtn" onClick={onClose} aria-label="Schliessen"
+        data-tip="Schliessen" data-tip-pos="left"
+        style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
+        <X size={15} />
+      </button>
       {children}
     </div>,
     document.body,

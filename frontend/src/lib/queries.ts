@@ -25,6 +25,8 @@ export const qk = {
   correctable: (order: number, step: number) => key('order', order, 'correctable', step),
   instance: (id: number) => key('instance', id),
   article: (id: number) => key('article', id),
+  /** Steht die Artikelnummer am Teil in Onshape? – unter dem Artikel. */
+  onshapeNumber: (id: number) => key('article', id, 'onshape'),
   articleProcess: (id: number) => key('articleProcess', id),
   stock: (id: number) => key('stock', id),
   units: (id: number, statuses: readonly string[]) => key('units', id, statuses),
@@ -32,6 +34,8 @@ export const qk = {
   unitOptions: (opts: object) => key('unitOptions', opts),
   document: (id: number) => key('document', id),
   documentsOf: (id: number) => key('documentsOf', id),
+  /** Ein 3D-Modell: die Datei und was der Server aus ihr liest (gespeichert unter der Nummer). */
+  model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
   payments: (scope: Scope) => key('payments', scope),
   /** Mit oder ohne Änderungen aus dem Log – zwei Abfragen, je nur, was gezeigt wird. */
   history: (objectId: number, changes = false) => key('history', objectId, changes),

@@ -2,15 +2,14 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, FolderOpen, Star, Pencil, Ban, RotateCcw, MessagesSquare, HandCoins, BarChart3 } from 'lucide-react';
+import { Star, Pencil, Ban, RotateCcw } from 'lucide-react';
 import { Communication } from '@/components/erp/communication';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { DetailTabs } from '@/components/erp/detail-tabs';
-import { DetailBody, Card, DETAIL_PANE, DetailHeader, SectionSep, TodoAt } from '@/components/erp/detail-frame';
+import { DetailBody, Card, RecordPane, DetailHeader, ReadField, SectionSep, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
 import { ChangesSwitch } from '@/components/erp/history';
-import { Segmented, inputCls } from '@/components/erp/controls';
+import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyTime } from '@/components/erp/time/company-time';
@@ -20,7 +19,7 @@ import { organizationName } from '@/lib/record-name';
 import { AddressField, type Address, hasAddress, toIso2 } from '@/components/erp/address-field';
 import { legalForms } from '@/lib/legal-forms';
 import { useMapsApiKey } from '@/lib/use-maps-key';
-import { Field as AField, Select } from '@/components/form/field';
+import { Field, SelectField } from '@/components/form/field';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { TerritoryMap } from '@/components/erp/territory-map';
@@ -28,8 +27,10 @@ import { ObjId } from '@/components/erp/obj-id';
 import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
 import { HeldInquiries } from '@/components/erp/held-inquiries';
 import { useAction } from '@/lib/use-action';
+import { NOTHING } from '@/lib/when';
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 // Die Statistik lädt erst, wenn der Reiter offen ist (Karte und Diagramme).
 const SiteStats = dynamic(() => import('@/components/erp/site-stats').then((m) => m.SiteStats),
@@ -100,7 +101,45 @@ function splitStreet(line: string): [string, string] {
   return m ? [m[1].trim(), m[2]] : [line.trim(), ''];
 }
 
-type OrgTab = 'stamm' | 'pay' | 'site' | 'docs' | 'comm';
+
+/**
+ * ►►► **Wer die Firma ist – EIN Baustein für Anlegen und Datensatz.** ◄◄◄ Extern ↔ Eigen, Name,
+ * Rechtsform, UID: dieselben Felder in derselben Form, ob die Firma erst entsteht (`NewCompany`)
+ * oder schon da ist (`OrganizationDetail`). So kann die Anlegemaske nicht vom Datensatz abweichen.
+ */
+export function CompanyIdentity({ country, isAdmin, ownBusy, onEnter, name, onName, legalForm, onLegalForm,
+  uid, onUid, own, onOwn, extra }: {
+  country?: string; isAdmin: boolean; ownBusy?: boolean; onEnter?: () => void;
+  name: string; onName: (v: string) => void; legalForm: string; onLegalForm: (v: string) => void;
+  uid: string; onUid: (v: string) => void; own: boolean; onOwn: (own: boolean) => void;
+  /** Weiteres neben der UID (die MWST-Nummer einer eigenen Gesellschaft). */
+  extra?: React.ReactNode;
+}) {
+  const forms = legalForms(country);
+  const ids = taxIds(country);
+  return (
+    <>
+      {/* «Extern ↔ Eigen» – eine Admin-Entscheidung; alle anderen sehen sie gesperrt. */}
+      <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin || ownBusy}
+        tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
+        onChange={(v) => onOwn(v === 'own')} options={OWN_OPTIONS} />
+      <Field name="company_name" label="Unternehmensname" value={name} onChange={onName}
+        placeholder="Inexxio AG" required onEnter={onEnter} />
+      {/* Rechtsform: Freitext mit Vorschlägen aus dem Land. */}
+      <Field name="legal_form" label="Rechtsform" value={legalForm} onChange={onLegalForm}
+        placeholder={forms[0] ?? 'AG'} required onEnter={onEnter} list="legal-forms" />
+      <datalist id="legal-forms">
+        {forms.map((f) => <option key={f} value={f} />)}
+      </datalist>
+      {/* Die Kennungen gehören zur Rechtsperson – gefragt wird, was es im Land gibt. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field name="uid_number" label={ids.uid.label} value={uid} onChange={onUid}
+          placeholder={ids.uid.ph} required={own} onEnter={onEnter} />
+        {extra}
+      </div>
+    </>
+  );
+}
 
 /** Das Formular – nur die Felder, die es noch gibt (alles String, wie im Konto). */
 interface OrgForm {
@@ -164,8 +203,6 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
   }).data;
   const setBase = (c: CompanySettings) => qc.setQueryData(qk.company(objectId), c);
   const [form, setForm] = useState<OrgForm>(() => buildForm(record));
-  // Wartet Aussortiertes auf einen Entscheid, öffnet die Gesellschaft dort (Kommunikation).
-  const [tab, setTab] = useState<OrgTab>(() => (sectionItems(todo, 'aussortiert').length ? 'comm' : 'stamm'));
   // Eigen ↔ fremd, Betreiber, Schliessen: eine Handlung zur Zeit, ein Satz bei einem Fehler.
   const { busy: opBusy, error: opError, run } = useAction('Nicht möglich');
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -239,7 +276,6 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
     street: [form.street, form.street_nr].filter(Boolean).join(' '),
     zip: form.zip_code, city: form.city, country: form.country,
   };
-  const forms = legalForms(form.country);
   const ids = taxIds(form.country);
   const derivedCurrency = suggestCurrency(form.country);
   const saveIndicator = <SaveStatusIndicator status={status} errorMsg={errorMsg} />;
@@ -284,57 +320,29 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
             </button>
           ))}
         </>}
-        tabs={<DetailTabs<OrgTab> active={tab} onChange={setTab} tabs={[
-          { key: 'stamm', label: 'Stammdaten', icon: Building2 },
-          ...(own ? [{ key: 'pay' as const, label: 'Zahlungen', icon: HandCoins }] : []),
-          // Die Statistik der Website steht am Betreiber – er betreibt sie.
-          ...(isOperator ? [{ key: 'site' as const, label: 'Website', icon: BarChart3 }] : []),
-          { key: 'docs', label: 'Dokumente', icon: FolderOpen },
-          { key: 'comm', label: 'Verlauf', icon: MessagesSquare },
-        ]} />}
       />
 
 
-      {/* Content */}
-      <div style={DETAIL_PANE}>
-        {tab === 'comm' && record.object_id != null && (
-          <DetailBody><CompanyHistory company={record.object_id} own={own} /></DetailBody>
-        )}
-        {tab === 'site' && isOperator && <SiteStats />}
-        {tab === 'pay' && own && record.object_id != null && (
+      {/* ►►► **EINE Seite** (T3 Nr. 40): Verlauf · Zahlungen · Firma · Dokumente · Website –
+          Abschnitte untereinander, die Sprungleiste darüber; keine Reiter. */}
+      <RecordPane>
+        <DetailBody>
+        {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
+        {own && record.object_id != null && (
           <CompanyPayments company={record.object_id} name={organizationName(base)} />
         )}
-        {tab === 'stamm' && (
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <DetailBody>
           {/* ── 1. Allgemeine Angaben ────────────────────────────────────────── */}
-          <Card title="Allgemeine Angaben" right={saveIndicator}>
-            {/* «Extern ↔ Eigen» – eine Admin-Entscheidung; alle anderen sehen sie gesperrt. */}
-            <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin || opBusy}
-              tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
-              onChange={(v) => void setOwn(v === 'own')}
-              options={OWN_OPTIONS} />
-            <AField name="company_name" label="Unternehmensname" value={form.company_name} onChange={str('company_name')}
-              placeholder="Inexxio AG" required onEnter={saveNow} />
-
-            {/* Rechtsform: Freitext mit Vorschlägen aus dem Land. */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <AField name="legal_form" label="Rechtsform" value={form.legal_form} onChange={str('legal_form')}
-                placeholder={forms[0] ?? 'AG'} required onEnter={saveNow} list="legal-forms" />
-              <datalist id="legal-forms">
-                {forms.map((f) => <option key={f} value={f} />)}
-              </datalist>
-            </div>
-
-            {/* Die Kennungen gehören zur Rechtsperson – gefragt wird, was es im Land gibt. */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AField name="uid_number" label={ids.uid.label} value={form.uid_number} onChange={str('uid_number')}
-                placeholder={ids.uid.ph} required={own} onEnter={saveNow} />
-              {own && ids.vat && (
-                <AField name="vat_number" label={ids.vat.label} value={form.vat_number} onChange={str('vat_number')}
+          <Card title="Allgemeine Angaben" right={saveIndicator} jump="Firma">
+            <CompanyIdentity country={form.country} isAdmin={isAdmin} ownBusy={opBusy} onEnter={saveNow}
+              name={form.company_name} onName={str('company_name')}
+              legalForm={form.legal_form} onLegalForm={str('legal_form')}
+              uid={form.uid_number} onUid={str('uid_number')}
+              own={own} onOwn={(v) => void setOwn(v)}
+              extra={own && ids.vat ? (
+                <Field name="vat_number" label={ids.vat.label} value={form.vat_number} onChange={str('vat_number')}
                   placeholder={ids.vat.ph} required onEnter={saveNow} />
-              )}
-            </div>
+              ) : null} />
             {/* Anschrift, Kontakt und Bank nur an einer EIGENEN Gesellschaft. */}
             {own && <div>
               <AddressField value={address} onChange={applyCompanyAddress} apiKey={mapsKey}
@@ -349,26 +357,18 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
 
             {/* Währung – abgeleitet aus dem Land; erst «Ändern» macht daraus ein Feld. */}
             {own && (currencyOpen ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>Währung</label>
-                <Select name="currency" value={form.currency} onChange={str('currency')}
-                  className={`${inputCls} cursor-pointer`}>
-                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </Select>
-              </div>
+              <SelectField name="currency" label="Währung" value={form.currency} onChange={str('currency')}
+                options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>Währung</div>
-                  <div style={{ font: '600 14px var(--font-body)', color: 'var(--fg-1)', marginTop: 2 }}>
-                    {form.currency}
-                    {derivedCurrency === form.currency && (
-                      <span style={{ font: '500 12px var(--font-body)', color: 'var(--fg-4)', marginLeft: 8 }}>
-                        aus dem Land
-                      </span>
-                    )}
-                  </div>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+                <ReadField label="Währung" value={<>
+                  {form.currency}
+                  {derivedCurrency === form.currency && (
+                    <span style={{ font: '500 12px var(--font-body)', color: 'var(--fg-4)', marginLeft: 8 }}>
+                      aus dem Land
+                    </span>
+                  )}
+                </>} />
                 <button type="button" onClick={() => setCurrencyOpen(true)}
                   style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4,
                            font: '600 12px var(--font-body)', color: 'var(--accent)',
@@ -378,31 +378,29 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
               </div>
             ))}
 
-            {opError && (
-              <p style={{ font: '500 12px var(--font-body)', color: 'var(--danger)', margin: 0 }}>{opError}</p>
-            )}
+            {opError && <ErrorText msg={opError} />}
           </Card>
 
           {/* ── 2. Kontakt ───────────────────────────────────────────────────── */}
           {own && <Card title="Kontakt">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Die Kontakt-E-Mail IST das Postfach: gesetzt durch «Verbinden», geleert durch «Trennen». */}
-              <AField name="email" label="E-Mail" value={base.email ?? ''} readOnly
-                placeholder="Postfach unter «Kommunikation» verbinden" />
+              <ReadField label="E-Mail" value={base.email || (
+                <span style={{ color: 'var(--fg-4)' }}>Postfach unter «Kommunikation» verbinden</span>)} />
               {own && (
-                <AField name="phone" label="Telefon" value={form.phone} onChange={str('phone')} type="tel"
+                <Field name="phone" label="Telefon" value={form.phone} onChange={str('phone')} type="tel"
                   placeholder="+41 44 000 00 00" required onEnter={saveNow} />
               )}
             </div>
             {/* Website: abgeleitet aus dem Deployment, nicht editierbar. */}
-            {own && <AField name="website" label="Website" value={base.website ?? ''} readOnly />}
+            {own && <ReadField label="Website" link={base.website ?? undefined} value={base.website ? undefined : NOTHING} />}
           </Card>}
 
           {/* ── 4. Bankverbindung ────────────────────────────────────────────── */}
           {/* EINE Zahl: die IBAN (liest auch die QR-Rechnung, `services/qrbill`). */}
           {own && (<>
           <Card title="Bankverbindung">
-            <AField name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
+            <Field name="iban" label="IBAN" value={form.iban} onChange={str('iban')}
               placeholder="CH00 0000 0000 0000 0000 0"
               required onEnter={saveNow} />
           </Card>
@@ -421,7 +419,7 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
 
           {/* ►►► **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der
               Person; gepflegt wird sie dort. */}
-          <Card title="Personen">
+          <Card title="Personen" jump>
             {(base.people ?? []).length === 0 ? (
               <span className="text-sm text-fg-3">Keine Personen zugeordnet.</span>
             ) : (
@@ -437,21 +435,21 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
               </div>
             )}
           </Card>
-          <DocumentTiles objectId={record.object_id} />
-        </DetailBody>
         </fieldset>
+        {/* ►►► **Zeiterfassung der Gesellschaft** – nur für eine eigene und nur für den Admin
+            (Feiertage, Nachweise, Regeln). */}
+        {own && isAdmin && record.object_id != null && (
+          <CompanyTime company={record.object_id} todo={sectionItems(todo, 'feiertage')} />
         )}
-        {/* ►►► **Zeiterfassung der Gesellschaft** – ganz unten in den Stammdaten, nur für
-            eine eigene und nur für den Admin (Feiertage, Nachweise, Regeln). */}
-        {tab === 'stamm' && own && isAdmin && record.object_id != null && (
-          <DetailBody>
-            {/* Nicht der erste Abschnitt des Behälters – die Haarlinie zum vorigen bleibt. */}
-            <div>
-              <CompanyTime company={record.object_id} todo={sectionItems(todo, 'feiertage')} />
-            </div>
-          </DetailBody>
-        )}
-      </div>
+        <DocumentTiles objectId={record.object_id} />
+        {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
+            wenn man zu ihr hinunterscrollt. */}
+        {isOperator && <>
+          <SectionSep label="Website" jump />
+          <WhenSeen><SiteStats /></WhenSeen>
+        </>}
+        </DetailBody>
+      </RecordPane>
     </div>
   );
 }
@@ -464,7 +462,7 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
   return (
     <>
       {own && <HeldInquiries company={company} />}
-      <Card title="Verlauf" right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+      <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
         <Communication company={company} ownCompany={own} changes={changes} />
       </Card>
     </>
@@ -478,8 +476,7 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
 function CompanyPayments({ company, name }: { company: number; name: string | null }) {
   const rows = usePayments({ company });
   return (
-    <DetailBody gap={16}>
-      <SectionSep label={name ? `Alle Zahlungen der ${name}` : 'Alle Zahlungen'} tip={PAYMENTS_TIP} />
+    <Card title={name ? `Alle Zahlungen der ${name}` : 'Alle Zahlungen'} info={PAYMENTS_TIP} wide jump="Zahlungen">
       {rows == null ? null : rows.length > 0 ? (
         <PaymentList rows={rows} withParty />
       ) : (
@@ -487,6 +484,6 @@ function CompanyPayments({ company, name }: { company: number; name: string | nu
           Noch keine Zahlungen in ihrem Namen.
         </p>
       )}
-    </DetailBody>
+    </Card>
   );
 }

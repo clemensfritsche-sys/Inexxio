@@ -149,6 +149,28 @@ def states(db: Session, instance_ids: Iterable[int]) -> dict[int, dict[str, int]
     return out
 
 
+def summaries(db: Session, rows: list[Instance]) -> list:
+    """►► **Die Zeilen der Instanzen, wie Feed, Bestand und Detail sie zeigen** – Aufstellung,
+    Menge, Rest und Name des Artikels, je eine Abfrage für alle (``InstanceSummary``). ◄◄"""
+    from ..schemas.instance import InstanceSummary, stock_states
+    from . import consumption
+    ids = [i.id for i in rows]
+    by_instance = states(db, ids)
+    rests = consumption.shown_rests(db, ids) if ids else {}
+    names = {a.id: a.name for a in db.query(Article).filter(
+        Article.id.in_({i.article_id for i in rows})).all()} if rows else {}
+    return [
+        InstanceSummary(
+            id=i.id, object_id=i.object_id, article_id=i.article_id,
+            article_name=names.get(i.article_id), kind=i.kind,
+            quantity=sum(by_instance.get(i.id, {}).values()), rest=rests.get(i.id),
+            states=stock_states(by_instance.get(i.id, {})),
+            created_at=i.created_at, updated_at=i.updated_at,
+        )
+        for i in rows
+    ]
+
+
 def quantities(db: Session, instance_ids: Iterable[int]) -> dict[int, int]:
     """Mengen für viele Instanzen in EINER Abfrage (Feed/Listen, kein N+1)."""
     return {i: sum(by_status.values()) for i, by_status in states(db, instance_ids).items()}

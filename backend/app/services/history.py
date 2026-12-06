@@ -31,7 +31,7 @@ from typing import Any, Optional
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
-from ..domain.log import TABLE_WORDS
+from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
 from ..models import Document, DocumentRef, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
                                HistoryPage, LogRow)
@@ -45,21 +45,9 @@ from ..domain.errors import Invalid, NotFound
 #: * ``webauthn_challenges`` – je Anmeldung eine Wegwerf-Frage: Rauschen.
 #: ``documents``/``document_refs`` stehen im Log an der Nummer des **Dokuments** (nicht am
 #: Datensatz, an dem es hängt) – dort sind sie seine eigenen Änderungen, keine Doppelung.
-#: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``HIDDEN_EVENTS``).
+#: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
 HIDDEN = frozenset({"messages", "message_parties", "objects", "webauthn_challenges", "task_focus"})
-#: ►► **Die Ereignisse des Assistenten stehen nicht im Verlauf** – sie haben ihren eigenen Ort:
-#:    ein Gespräch im «+» (privat), ein Handgriff und das Wissen im Angehefteten; was ein
-#:    Handgriff tut, steht danach als gewöhnliche Änderung oder Notiz da. Im Verlauf wären sie
-#:    dieselbe Sache ein zweites Mal – und die Worte eines Gesprächs für jeden lesbar. ◄◄
-HIDDEN_EVENTS = frozenset({"talk", "talk.failed", "talk.stop", "handgriff", "handgriff.done",
-                           "handgriff.dropped", "pin", "mail.followed", "mail.follow_failed",
-                           "follow.start",
-                           # Phase 4: eine Aufnahme ist privat, wie das Gespräch, in das sie
-                           # geht – ihre Abschrift stünde sonst für jeden da.
-                           "recording.start", "recording.stop", "recording.segment",
-                           "recording.segment_failed", "recording.done", "recording.failed",
-                           "recording.dismissed"})
-_EVENTS = sorted(HIDDEN_EVENTS)
+_EVENTS = sorted(EVENTS_HIDDEN)
 #: Die Zeiterfassung einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts"})
 
@@ -213,10 +201,11 @@ def _documents(db: Session, oid: int, viewer: UserProfile, before: Optional[Key]
             for r in rows]
 
 
-def _messages(db: Session, oid: int, before: Optional[Key], n: int) -> list[HistoryEntry]:
+def _messages(db: Session, oid: int, viewer: UserProfile, before: Optional[Key], n: int
+              ) -> list[HistoryEntry]:
     found, sizes = communication.page(db, communication.scope(db, oid),
-                                      _bound(before, "message"), n)
-    built = {m.id: m for m in communication.load(db, [i for i, _ in found])}
+                                      _bound(before, "message"), n, viewer)
+    built = {m.id: m for m in communication.load(db, [i for i, _ in found], viewer)}
     out = []
     for i, at in found:
         m = built[i]
@@ -226,10 +215,8 @@ def _messages(db: Session, oid: int, before: Optional[Key], n: int) -> list[Hist
 
 
 def _names(db: Session, ids: set[int]) -> dict[int, str]:
-    people = {u.object_id: u.display_name for u in
-              db.query(UserProfile).filter(UserProfile.object_id.in_(ids)).all()} if ids else {}
-    rest = record_labels.labels(db, ids - set(people))
-    return {**people, **{k: r.label for k, r in rest.items()}}
+    return {k: r.name if r.type == "user" else r.label
+            for k, r in record_labels.labels(db, ids).items()}
 
 
 # ─── Die Seite ─────────────────────────────────────────────────────────────────────────
@@ -244,7 +231,7 @@ def assert_visible(db: Session, oid: int, viewer: UserProfile) -> Optional[UserP
         doc = db.query(Document).filter(Document.object_id == oid).one()
         refs = db.query(DocumentRef).filter(DocumentRef.document_id == doc.id,
                                             DocumentRef.is_active.is_(True)).all()
-        if not access.may(viewer, refs):
+        if not access.may(viewer, refs, viewers=doc.viewers):
             raise NotFound(f"Datensatz «{oid}» gibt es nicht.")
     if found.type == "user":
         return db.query(UserProfile).filter(UserProfile.object_id == oid).one()
@@ -270,7 +257,7 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     n = limit + 1
     merged = ((_changes(db, oid, sorted(hidden), cursor, n) if changes else [])
               + _documents(db, oid, viewer, cursor, n)
-              + _messages(db, oid, cursor, n))
+              + _messages(db, oid, viewer, cursor, n))
     merged.sort(key=lambda e: (e.at, RANK[e.kind], int(e.key.rsplit("~", 1)[1])), reverse=True)
     shown = merged[:limit]
     return HistoryPage(entries=shown,

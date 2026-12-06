@@ -63,7 +63,7 @@ def test_a_claude_client_connects_asks_refreshes_and_is_cut_off(db, make_person)
     # Liest es nur, sagt das Werkzeug es dem Client – sonst fragt er bei jedem Aufruf nach. Nur der
     # Vorschlag schreibt (ein Ereignis), und auch er ändert nichts unwiderruflich.
     hints = {t["name"]: t["annotations"] for t in listed}
-    assert {n for n, h in hints.items() if not h["readOnlyHint"]} == {"vorbereiten"}
+    assert {n for n, h in hints.items() if not h["readOnlyHint"]} == {"vorbereiten", "weglegen"}
     assert not any(h["destructiveHint"] for h in hints.values())
     assert "ausfuehren" not in names                       # ausgeführt wird im ERP
     found = mcp.handle(db, who, grant, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",

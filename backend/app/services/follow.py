@@ -4,8 +4,10 @@ Die Kundin schreibt, unten in der Signatur steht eine neue Telefonnummer – die
 **Handgriff** vor (``ai.converse``, Aufgabe ``follow``, im Takt). Geprüft wird nur, was:
 
 * **von aussen an uns** kam (abgeglichen aus dem Postfach einer eigenen Gesellschaft),
-* **von einer bekannten Person** (die es schon gab, als die Mail ankam – ein neuer Absender
-  entsteht erst beim Abgleich aus der Mail; Massenpost legt der Abgleich gar nicht erst an),
+* **von einer Person** – auch die **erste Mail eines neuen Absenders** (der Abgleich legt ihn
+  eben erst an, mit Name und E-Mail; Telefon, Firma und Funktion stehen nur in der Signatur –
+  genau dort lohnt das Lesen am meisten); Massenpost legt der Abgleich gar nicht erst an,
+  Spam der Website ist vorher aussortiert,
 * **nach der Einführung** – der Startpunkt ist ein Ereignis (``follow.start``, die höchste
   Nachrichtennummer beim ersten Lauf), keine Spalte; ältere Mails bleiben, wie sie sind,
 * **je Mail einmal** – Ereignis ``mail.followed`` (mit der Nummer der Nachricht), geschrieben
@@ -22,6 +24,7 @@ darf (``ai_tools.reader``).
 from __future__ import annotations
 
 import time
+from datetime import timedelta
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -29,13 +32,15 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..models import Message, UserProfile
-from . import ai, handgriff, log
+from . import ai, handgriff, log, people
 from ..domain import policy
 
 #: So viele Mails je Lauf des Takts.
 PER_RUN = 5
 #: So oft wird eine Mail höchstens versucht – danach gilt sie als geprüft (mit dem Grund).
 TRIES = 3
+#: So knapp vor der Mail angelegt, gilt eine Person als «aus dieser Mail entstanden».
+NEW_WITHIN = timedelta(minutes=1)
 
 
 class FollowAnswer(BaseModel):
@@ -66,8 +71,9 @@ _CANDIDATES = text("""
 SELECT m.id FROM messages m
   JOIN user_profiles u ON u.object_id = m.sender_object_id
  WHERE m.id > :after AND m.is_active AND m.created_by IS NULL AND m.gmail_id IS NOT NULL
+   AND m.viewers IS NULL
    AND m.channel ~ '^c[0-9]+$' AND NOT m.outgoing
-   AND m.inbound AND u.created_at < m.at
+   AND m.inbound
    AND NOT EXISTS (SELECT 1 FROM log l WHERE l.event = 'mail.followed'
                      AND l.object_id = m.sender_object_id
                      AND (l.payload ->> 'message')::bigint = m.id)
@@ -89,7 +95,7 @@ def _reader(db: Session, msg: Message) -> Optional[UserProfile]:
     mb = mailbox.active(db, msg.channel)
     if mb is None:
         return None
-    person = db.query(UserProfile).filter(UserProfile.object_id == mb.owner_object_id).first()
+    person = people.by_object_id(db, mb.owner_object_id)
     return person if policy.is_staff(person) else None
 
 
@@ -102,30 +108,22 @@ def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
     cases = memory.as_prompt(memory.search(db, body, actor=reader, kinds=("handgriff",)))
     head = (f"Eine Mail an uns von {sender.display_name} ({sender.object_id}), "
             f"am {msg.at.isoformat(timespec='minutes')}.")
+    if sender.created_at and msg.created_at and sender.created_at >= msg.created_at - NEW_WITHIN:
+        head += (" Die Person ist eben erst aus dieser Mail entstanden – bekannt sind nur Name und "
+                 "E-Mail. Was ihre Signatur sagt (Telefon, Funktion, Firma), bereite vor.")
     return [{"type": "text", "text": head + ("\n\n" + cases if cases else "") + "\n\n" + body}]
 
 
 def _tools(db: Session, msg: Message, sender: UserProfile, reader: UserProfile) -> list[ai.Tool]:
     """Lesen, nachschlagen, vorbereiten – ohne Weglegen und Ausführen: aus einer Mail wird nur
-    vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet)."""
-    from . import talk
-    keep = ("find", "record", "history", "wissen", "handlung", "abrufen")
-    tools = [t for t in talk.tools(db, reader, 0, sender.object_id) if t.name in keep]
+    vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet). Dieselben
+    Werkzeuge wie das «+» (``ai_tools``)."""
+    from . import ai_tools
 
-    def prepare(a: dict[str, Any]) -> str:
-        import json
-        method, _, path = str(a.get("handlung") or "").partition(" ")
-        try:
-            body = json.loads(a.get("werte_json") or "null")
-        except ValueError as exc:
-            return f"Die Werte sind kein JSON: {exc}"
-        hid, out = handgriff.prepare(db, reader, method=method, path=str(a.get("pfad") or path),
-                                     body=body, line=str(a.get("zeile") or ""),
-                                     home=sender.object_id, mail=msg.id,
-                                     depends=list(a.get("wartet_auf") or []))
-        return f"Vorbereitet als Handgriff {hid}." if hid else f"Geht nicht ({out.status}): {out.detail}"
-    spec = next(t for t in talk.tools(db, reader, 0, sender.object_id) if t.name == "vorbereiten")
-    return [*tools, ai.Tool(spec.name, spec.description, spec.properties, prepare)]
+    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
+        return handgriff.prepare(db, reader, method=method, path=path, body=body, line=line,
+                                 home=sender.object_id, mail=msg.id, depends=depends)
+    return [*ai_tools.tools_for(db), *ai_tools.erp_tools(prepare, lookup=False)]
 
 
 def failures(db: Session, message_id: int) -> int:
@@ -140,7 +138,7 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     ``None``, wenn die KI gerade nicht da ist (dann kommt die Mail im nächsten Lauf wieder). Ein
     Fehlschlag zählt; erst der ``TRIES``-te schliesst die Mail ab. ◄◄◄"""
     msg = db.get(Message, message_id)
-    sender = db.query(UserProfile).filter(UserProfile.object_id == msg.sender_object_id).first()
+    sender = people.by_object_id(db, msg.sender_object_id)
     reader = _reader(db, msg)
     if reader is None or sender is None:
         log.event(db, "mail.followed", msg.sender_object_id,

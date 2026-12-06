@@ -4,6 +4,7 @@ seoTitle: 'Planning a hay crane system'
 description: 'Monorail crane, overhead travelling crane or slewing crane: which hay crane system suits which barn, how much space it needs and how the planning works.'
 published: 2026-10-04
 updated: 2026-10-04
+author: owner
 illo: 'menu/heukrananlagen'
 kurz:
   - 'The building and the work decide which design fits: a monorail crane for long, narrow barns, an overhead travelling crane for wide ones, a slewing crane for a round working area.'
@@ -26,7 +27,7 @@ related:
   - href: '/ratgeber/kranpruefung-schweiz'
     label: 'Crane inspection in Switzerland'
     text: 'What applies after commissioning.'
-quelle: "d896596376c8c407"
+quelle: "74681389ca685e4c"
 ---
 
 A hay crane system works for twenty, thirty years and longer. That is why it pays to clarify thoroughly before building how it fits the building and the work on the farm. This article summarises which designs there are, how much space the system needs and how the planning works.

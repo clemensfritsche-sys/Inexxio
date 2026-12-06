@@ -17,7 +17,8 @@ import { LogOut, Mail, Pencil } from 'lucide-react';
 import type { UserProfile } from '@/types';
 import { api } from '@/lib/api';
 import { logout, reauthenticate, updateEmailAddress } from '@/lib/firebase';
-import { KtField, KtSection } from '@/components/form/kt-section';
+import { KtSection } from '@/components/form/kt-section';
+import { Field } from '@/components/form/field';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
 import { isStaff } from '@/lib/record-status';
 import { errorText, useAction } from '@/lib/use-action';
@@ -90,7 +91,7 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
 
           {step === 'form' && (
             <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 16 }}>
-              <KtField id="kt-new-mail" name="email" label={t('Neue E-Mail-Adresse')} type="email" value={email}
+              <Field id="kt-new-mail" name="email" label={t('Neue E-Mail-Adresse')} type="email" value={email}
                 onChange={setEmail} placeholder={t('name@beispiel.ch')} autoComplete="email" />
               <p className="kt-note">
                 {t('Wir schicken einen Bestätigungslink an die neue Adresse. Erst mit dem Klick gilt sie – danach melden Sie sich mit ihr an.')}
@@ -132,9 +133,9 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
       </div>
 
       {/* Dasselbe Bauteil wie am ERP-Datensatz («Zugang») – hier mit dem Einrichten. */}
-      <PasskeyList owner={null} cards />
+      <PasskeyList owner={null} />
 
-      {isStaff(profile.role) && <ClaudeList owner={null} cards />}
+      {isStaff(profile.role) && profile.object_id != null && <ClaudeList owner={profile.object_id} self />}
 
       <a className="kt-out" href={withLang('/abmelden')}><LogOut size={18} aria-hidden />{t('Abmelden')}</a>
     </KtSection>

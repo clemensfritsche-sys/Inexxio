@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..models import CompanySettings, UserProfile
 from . import lookup, sites
 from . import phone as tel
-from ..domain.errors import Conflict, Forbidden, Invalid
+from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..domain import policy
 
 #: Wer im Haus arbeitet – und damit für **eine** unserer Gesellschaften.
@@ -231,6 +231,21 @@ def normalize_email(email: Optional[str]) -> str:
     return (email or "").strip().lower()
 
 
+def by_object_id(db: Session, object_id: Optional[int]) -> Optional[UserProfile]:
+    """Die Person zu einer Objektnummer – oder ``None``."""
+    if object_id is None:
+        return None
+    return db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+
+
+def get(db: Session, object_id: int) -> UserProfile:
+    """Die Person zu einer Objektnummer – sonst ``NotFound``."""
+    person = by_object_id(db, object_id)
+    if person is None:
+        raise NotFound(f"Person «{object_id}» gibt es nicht.")
+    return person
+
+
 def by_email(db: Session, email: Optional[str]) -> Optional[UserProfile]:
     """Die Person zu dieser E-Mail – ohne Rücksicht auf Gross-/Kleinschreibung."""
     key = normalize_email(email)
@@ -269,7 +284,7 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     """►►► **Eine Person anlegen** – ohne dass sie sich je angemeldet hat. ◄◄◄
 
     Minimum: Vorname, Nachname, E-Mail, Rolle; dazu, was man schon weiss (Telefon, Sprache,
-    Geburtsdatum, die Firma als Nummer – nie nebenbei angelegt). Die Objektnummer entsteht **sofort**; ein
+    Geburtsdatum, Anschriften, die Firma als Nummer – nie nebenbei angelegt). Die Objektnummer entsteht **sofort**; ein
     Anmeldekonto nicht – es entsteht bei der ersten Anmeldung, die über die bestätigte E-Mail
     genau diesen Datensatz übernimmt (``core/auth._resolve_user``). So geht beim Anlegen nichts
     nach aussen. Die E-Mail ist klein geschrieben und einmalig. Personal-Rollen vergibt nur ein
@@ -301,6 +316,9 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
     user.company_object_id = fields.get("company_object_id")
     user.date_of_birth = fields.get("date_of_birth")
     db.flush()
+    from . import address_book
+    for entry in fields.get("addresses") or []:      # dieselbe Stelle wie das Adressbuch
+        address_book.add(db, user, entry, actor.id)
     return user
 
 

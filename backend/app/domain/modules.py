@@ -9,7 +9,7 @@ gibt es nicht (``Module.exit_status_for`` sagt, was beim Hinausgehen geschieht).
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
-from . import capture_types, competences, sampling, statuses as st
+from . import capture_types, competences, content, sampling, statuses as st
 from . import voucher as vo
 from .errors import Invalid
 
@@ -26,13 +26,61 @@ BEWEGEN = "bewegen"
 BELEG = "beleg"
 
 
+#: ►► **Die Schlüssel des Rahmens** – an jedem Schritt gleich, geprüft in ``clean_step``. ◄◄
+GUIDE, DOCUMENTS, AIDS = "guide", "documents", "aids"
+#: Grenzen: so viele Punkte, so lang ein Punkt, so viele Unterlagen bzw. Hilfsmittel.
+GUIDE_MAX, POINT_MAX, REFS_MAX = 20, 120, 10
+_NUMBER_MIN, _NUMBER_MAX = 100_000_001, 999_999_999
+
+
+def _guide(value: Any) -> list[str]:
+    """Die Anleitung, wie sie gespeichert wird: Punkte, getrimmt. Ein leerer oder zu langer
+    Punkt wird abgewiesen, nie still gekürzt."""
+    if not isinstance(value, list) or not all(isinstance(p, str) for p in value):
+        raise Invalid("Die Anleitung ist eine Liste von Punkten (Text).", field=GUIDE)
+    if len(value) > GUIDE_MAX:
+        raise Invalid(f"Die Anleitung hat höchstens {GUIDE_MAX} Punkte.", field=GUIDE)
+    out: list[str] = []
+    for n, point in enumerate(value, start=1):
+        text = point.strip()
+        if not text:
+            raise Invalid(f"Punkt {n} der Anleitung ist leer.", field=GUIDE)
+        if len(text) > POINT_MAX:
+            raise Invalid(f"Punkt {n} der Anleitung ist zu lang (höchstens {POINT_MAX} "
+                          "Zeichen) – Längeres gehört in eine Unterlage.", field=GUIDE)
+        out.append(text)
+    return out
+
+
+def _numbers(value: Any, what: str, key: str) -> list[int]:
+    """Objektnummern, wie sie gespeichert werden – jede einmal. Ob es sie gibt, prüft der
+    Dienst (``services/workstep``); hier nur die Form."""
+    if not isinstance(value, list):
+        raise Invalid(f"{what} sind eine Liste von Objektnummern.", field=key)
+    if len(value) > REFS_MAX:
+        raise Invalid(f"Höchstens {REFS_MAX} {what} je Schritt.", field=key)
+    out: list[int] = []
+    for item in value:
+        try:
+            number = int(item)
+        except (TypeError, ValueError):
+            raise Invalid(f"«{item}» ist keine Objektnummer ({what}).", field=key)
+        if isinstance(item, bool) or not _NUMBER_MIN <= number <= _NUMBER_MAX:
+            raise Invalid(f"«{item}» ist keine Objektnummer ({what}).", field=key)
+        if number in out:
+            raise Invalid(f"{number} steht zweimal unter {what}.", field=key)
+        out.append(number)
+    return out
+
+
+def _word(which: Any) -> str:
+    """Die Module, die etwas tragen, als Wort («Verbrauch und Datenerfassung»)."""
+    labels = [f"«{m.label}»" for m in MODULES.values() if which(m)]
+    return " und ".join(labels)
+
+
 class Module:
     """Ein Modultyp. Was ihn ausmacht: sein Übergang und die Form seiner Konfiguration."""
-
-    #: **Darf ein Stück diesen Modultyp verlassen, während davor gearbeitet wird?**
-    #: Bewusster Haken (SYSTEM_LOGIC R7), gelesen nur in ``release._assert_may_leave``; wer
-    #: ``False`` setzt, beantwortet den Abbruch-Ausgang (§4.4) mit.
-    units_may_leave: bool = True
 
     #: **Muss die Instanz vor der Eingabe verifiziert werden?** (Scan-Pflicht) Global;
     #: abschaltbar nur für einen Modultyp ohne physischen Bezug.
@@ -61,6 +109,18 @@ class Module:
     #: der Prozess die Stücke weiter, sobald das Modul es erlaubt (``process.carry_on``).
     #: Eine Eigenschaft wie ``terminal``: der Kern fragt sie, nie den Modultyp.
     passes_itself: Optional[str] = None
+
+    #: ►► **Trägt ein Schritt eine Anleitung?** (``guide``: Schritt für Schritt, je Punkt ein
+    #: kurzer Satz) ◄◄ Nur, wo der Inhalt nicht schon sagt, was zu tun ist: beim Verbrauch
+    #: (bauen). Die Datenerfassung hat ihre Erfassungspunkte, Bewegen sein Ziel, Aussondern
+    #: seinen Grund, die Zahlung ihre Felder (Testlauf B23/B50, Inhaber 05.12.2026).
+    guides: bool = False
+
+    #: ►► **Unterlagen und Hilfsmittel am Schritt?** ◄◄ Unterlagen (``documents``) sind
+    #: Dokumente mit Nummer – Gravurdatei, 3D-Modell, Foto «so soll es aussehen»; Hilfsmittel
+    #: (``aids``) sind Artikel – Laser, Schablone, Messschieber –, gezeigt mit dem Ort ihrer
+    #: Instanzen, nie verbraucht. Wo von Hand gearbeitet wird: Verbrauch und Datenerfassung.
+    equips: bool = False
 
     def __init__(self, key: str, label: str, tone: str, competence: Optional[str] = None,
                  choosable: bool = False):
@@ -91,10 +151,33 @@ class Module:
         chosen = competences.clean(rest.pop("competence", None))
         if chosen and chosen != self.competence and not self.choosable:
             raise Invalid(f"Bei «{self.label}» steht fest, wer es kann: {self.competence}.")
+        frame = self._clean_frame(rest)
         config = self.clean_config(rest or None)
         if chosen and chosen != self.competence:
-            config = {**(config or {}), "competence": chosen}
-        return config
+            frame["competence"] = chosen
+        return {**(config or {}), **frame} if frame else config
+
+    def _clean_frame(self, rest: dict[str, Any]) -> dict[str, Any]:
+        """►► **Anleitung, Unterlagen, Hilfsmittel** – für jedes Modul gleich geprüft, angeboten
+        nur, wo das Modul sie trägt (``guides`` · ``equips``). Nimmt die Schlüssel aus ``rest``;
+        leer heisst nicht gespeichert. ◄◄"""
+        out: dict[str, Any] = {}
+        guide = rest.pop(GUIDE, None)
+        if guide not in (None, []):
+            if not self.guides:
+                raise Invalid(f"Eine Anleitung gibt es nur beim {_word(lambda m: m.guides)} – "
+                              f"bei «{self.label}» sagt der Inhalt selbst, was zu tun ist.",
+                              field=GUIDE)
+            out[GUIDE] = _guide(guide)
+        for key, what in ((DOCUMENTS, "Unterlagen"), (AIDS, "Hilfsmittel")):
+            value = rest.pop(key, None)
+            if value in (None, []):
+                continue
+            if not self.equips:
+                raise Invalid(f"{what} gibt es nur bei {_word(lambda m: m.equips)} – "
+                              f"nicht bei «{self.label}».", field=key)
+            out[key] = _numbers(value, what, key)
+        return out
 
     def competence_of(self, config: Optional[dict[str, Any]]) -> Optional[str]:
         """Welche Kompetenz ein Schritt mit dieser Konfiguration braucht – wo sie feststeht, die
@@ -159,6 +242,9 @@ class Datenerfassung(Module):
     **Durchläufer** (``Im Prozess`` → ``Im Prozess``). Ein «nicht bestanden» ist eine
     Aussage über die Messung, kein Ereignis im Prozess (PROCESS_CORE.md §12.5).
     """
+
+    #: Unterlagen («so soll es aussehen») und Messmittel – die Anleitung sind die Punkte.
+    equips = True
 
     def clean_config(self, raw: Optional[dict[str, Any]]) -> dict[str, Any]:
         return {
@@ -251,8 +337,16 @@ class Verbrauch(Module):
     #: Höchstmenge je Zeile – mehr ist ein Tippfehler oder das falsche Modul.
     MAX_PER_UNIT = 1000
 
+    #: **Menge aus dem Inhalt** eines Artikels (``domain/content``) – statt ``quantity``. Als
+    #: Text gespeichert («540», «0.375»), damit die Zahl genau bleibt.
+    AMOUNT = "amount"
+
     #: Das Verb auf dem Knopf – erfasst wird nichts, der Scan ist die Bestätigung.
     action = "Verbauen"
+
+    #: Hier wird gebaut: wie (Anleitung), wonach (Unterlagen), womit (Hilfsmittel).
+    guides = True
+    equips = True
 
     #: **Die Komponenten müssen dort liegen, wo das Produkt liegt.**
     material_place = AT_PRODUCT
@@ -261,16 +355,17 @@ class Verbrauch(Module):
         found = (raw or {}).get(self.LINES) or []
         if not isinstance(found, (list, tuple)):
             raise Invalid("«Verbrauch» erwartet eine Liste aus Artikel und Menge.")
-        lines: list[dict[str, int]] = []
+        lines: list[dict[str, Any]] = []
         seen: set[int] = set()
         for row in found:
-            article, quantity = self._one(row)
+            line = self._one(row)
+            article = line["article"]
             if article in seen:
                 raise Invalid(f"Artikel {article} steht zweimal in der Stückliste. Zwei Zeilen "
                         f"für denselben Artikel sind eine Menge, die man addieren muss – "
                         f"und zwei Stellen, an denen sie auseinanderlaufen kann.")
             seen.add(article)
-            lines.append({"article": article, "quantity": quantity})
+            lines.append(line)
         if not lines:
             raise Invalid("«Verbrauch» braucht mindestens eine Zeile – sonst gibt es nichts zu "
                     "verbauen, und das Modul wäre ein Durchgang, der so aussieht wie "
@@ -282,24 +377,44 @@ class Verbrauch(Module):
         return _schema({
             self.LINES: {"type": "array", "minItems": 1, "description":
                          "Die Stückliste: je Zeile ein Artikel, jeder Artikel höchstens einmal",
-                         "items": {"type": "object", "required": ["article", "quantity"],
+                         "items": {"type": "object", "required": ["article"],
                                    "properties": {
                                        "article": _object_id("Der Artikel, der verbaut wird"),
                                        "quantity": {"type": "integer", "minimum": 1,
                                                     "maximum": self.MAX_PER_UNIT,
-                                                    "description": "Menge je Produkt-Stück"}}}},
+                                                    "description": "Stück je Produkt-Stück – "
+                                                    "für einen Artikel ohne Inhalt"},
+                                       self.AMOUNT: {"type": "string",
+                                                     "pattern": r"^\d+(\.\d{1,3})?$",
+                                                     "description": "Menge je Produkt-Stück in "
+                                                     "der Einheit des Artikels, höchstens 3 "
+                                                     "Nachkommastellen – nur für einen Artikel mit "
+                                                     "Inhalt (z. B. «540» mm Kordel aus einer "
+                                                     "Rolle); höchstens der Inhalt eines Stücks"}}}},
         }, required=[self.LINES],
-            examples=[{self.LINES: [{"article": 100000101, "quantity": 4}]}])
+            examples=[{self.LINES: [{"article": 100000101, "quantity": 4}]},
+                      {self.LINES: [{"article": 100000102, self.AMOUNT: "540"}]}])
 
     @staticmethod
-    def _one(row: Any) -> tuple[int, int]:
-        """Eine Zeile prüfen: **Artikel + Menge pro Stück**, beide Pflicht."""
+    def _one(row: Any) -> dict[str, Any]:
+        """Eine Zeile prüfen: **Artikel + Stück je Produkt** (``quantity``, ganze Zahl) **oder
+        Artikel + Menge je Produkt** (``amount``, aus einem Artikel mit Inhalt – 540 mm Kordel,
+        ``domain/content``). Welches von beiden zum Artikel passt, prüft der Dienst gegen den
+        Artikel (``consumption.line_problems``)."""
         if not isinstance(row, dict):
             raise Invalid(f"«{row}» ist keine Stücklisten-Zeile (Artikel und Menge).")
         try:
             article = int(row.get("article"))
         except (TypeError, ValueError):
             raise Invalid(f"«{row.get('article')}» ist keine Artikel-Objektnummer.")
+        has_amount = row.get(Verbrauch.AMOUNT) not in (None, "")
+        has_quantity = row.get("quantity") not in (None, "")
+        if has_amount and has_quantity:
+            raise Invalid(f"Artikel {article}: entweder Stück («quantity») oder Menge aus dem "
+                          f"Inhalt («amount») – nicht beides.")
+        if has_amount:
+            amount = content.assert_amount(row.get(Verbrauch.AMOUNT), f"Artikel {article}")
+            return {"article": article, Verbrauch.AMOUNT: format(amount.normalize(), "f")}
         try:
             quantity = int(row.get("quantity"))
         except (TypeError, ValueError):
@@ -308,7 +423,7 @@ class Verbrauch(Module):
         if not 1 <= quantity <= Verbrauch.MAX_PER_UNIT:
             raise Invalid(f"Artikel {article}: die Menge muss zwischen 1 und "
                     f"{Verbrauch.MAX_PER_UNIT} liegen.")
-        return article, quantity
+        return {"article": article, "quantity": quantity}
 
     def exit_status_for(self, config: Optional[dict[str, Any]]) -> Optional[str]:
         """Der Zustand der **Komponenten**, die dieses Modul zieht.
@@ -414,6 +529,11 @@ class Beleg(Module):
     DIRECTION = "direction"
     PARTIES = "parties"
     INSTRUCTION = "instruction"
+    #: ►►► **Papiere per Mail an die Partei – oder nur ablegen** (T3 Nr. 32/33). ◄◄◄ Die Vorwahl
+    #: für jedes Papier dieses Moduls (Offerte, AB, Rechnung, Quittung, Mahnung, Storno,
+    #: Gutschrift); ein Mensch ändert sie beim Freigeben, was ohne ihn hinausginge, folgt ihr
+    #: (``voucher_actions.act``). Nur bei einer Einnahme – bei einer Ausgabe geht nie ein Papier hinaus.
+    MAIL = "mail"
     #: Die beiden Schlüssel **einer Zeile** der Freigabe-Liste.
     PARTY = "party"
     REF = "ref"
@@ -442,6 +562,11 @@ class Beleg(Module):
         return "Zieht von selbst weiter"
 
     @classmethod
+    def mails(cls, config: Optional[dict[str, Any]]) -> bool:
+        """**Gehen die Papiere per Mail hinaus?** Ohne Angabe ja (so war es immer)."""
+        return (config or {}).get(cls.MAIL) is not False
+
+    @classmethod
     def presets_of(cls, config: Optional[dict[str, Any]]) -> dict[str, Any]:
         """**Die Vorgaben des Moduls** – nur, was wirklich gesetzt ist."""
         data = config or {}
@@ -451,6 +576,9 @@ class Beleg(Module):
     #: Nur bei einer Einnahme; ohne Preis setzt ihn der Mensch in der Offerte. Den
     #: Steuersatz entscheidet die Anschrift (``voucher_head.fit_to_address``).
     PRICES = "prices"
+    #: ►►► **«Dieser Artikel»** – in der Vorlage eines Artikels hat er vor der Freigabe noch keine
+    #: Nummer. Die Kopie in einen Auftrag setzt sie ein (``article_process.mirror``). ◄◄◄
+    THIS = "self"
     #: Mehr ist keine Vorgabe mehr, sondern eine Preisliste.
     MAX_PRICES = 50
 
@@ -459,7 +587,8 @@ class Beleg(Module):
         """**Die vorgegebenen Preise** – Objektnummer des Artikels → Einzelpreis (netto).
 
         Gelesen tolerant (geschrieben wurde streng, ``_clean_prices``): eine Zeile, die sich
-        nicht lesen lässt, gibt keinen Preis vor – sie macht ihn nicht zu null.
+        nicht lesen lässt, gibt keinen Preis vor – sie macht ihn nicht zu null. «Dieser Artikel»
+        (``THIS``) gilt erst in der Kopie, wo er seine Nummer hat.
         """
         out: dict[int, Decimal] = {}
         for row in (config or {}).get(cls.PRICES) or []:
@@ -486,17 +615,19 @@ class Beleg(Module):
         seen: set[int] = set()
         for entry in value:
             raw = entry if isinstance(entry, dict) else {}
-            number = self._object_id(raw.get("article"))
+            number = self.THIS if raw.get("article") == self.THIS else self._object_id(raw.get("article"))
             if number is None:
                 raise Invalid("Zu einem vorgegebenen Preis gehört ein Artikel.")
             if number in seen:
-                raise Invalid(f"Artikel {number} hat schon einen vorgegebenen Preis.")
+                raise Invalid("Dieser Artikel hat schon einen vorgegebenen Preis." if number == self.THIS
+                              else f"Artikel {number} hat schon einen vorgegebenen Preis.")
             try:
                 price = vo.amount(raw.get("price"), cur.DEFAULT)
             except ValueError as e:
                 raise Invalid(str(e))
             if price is None:
-                raise Invalid(f"Zu Artikel {number} fehlt der Preis.")
+                raise Invalid("Zu diesem Artikel fehlt der Preis." if number == self.THIS
+                              else f"Zu Artikel {number} fehlt der Preis.")
             seen.add(number)
             rows.append({"article": number, "price": str(price)})
         return rows
@@ -537,6 +668,7 @@ class Beleg(Module):
             self.DIRECTION: direction,
             self.PARTIES: self._clean_parties(data.get(self.PARTIES), flow),
             self.INSTRUCTION: self._clean_instruction(data.get(self.INSTRUCTION)),
+            self.MAIL: self._clean_mail(data.get(self.MAIL), flow),
             **self._clean_presets(data),
             self.PRICES: self._clean_prices(data.get(self.PRICES), flow),
             "points": [], "sample": dict(sampling.DEFAULT),
@@ -557,6 +689,9 @@ class Beleg(Module):
                                           "description": f"{vo.ORDER_REF} ({vo.ORDER_REF_HINT}) "
                                           f"– gilt für jede Bestellung bei diesem Partner; "
                                           f"Pflicht und nur bei {vo.OUT}"}}}},
+            self.MAIL: {"type": "boolean", "default": True, "description":
+                        "Papiere an die Partei: true = per Mail (Vorwahl beim Freigeben), false = nur "
+                        f"ablegen, es geht keine Mail hinaus – nur bei {vo.IN}"},
             self.INSTRUCTION: {"type": "string", "maxLength": vo.MAX_TASK,
                                "description": f"{vo.TASK} – freiwillig; leer = gemäss Spezifikation"},
             "payment_days": {**days, "description": f"Vorgabe {vo.PAYMENT_TERM_LABEL} in Tagen "
@@ -573,7 +708,9 @@ class Beleg(Module):
                           f"Vorgegebene Einzelpreise je Artikel, netto – nur bei {vo.IN}",
                           "items": {"type": "object", "required": ["article", "price"],
                                     "properties": {
-                                        "article": _object_id("Der Artikel"),
+                                        "article": {"type": ["integer", "string"], "description":
+                                                    f"Der Artikel (Objektnummer) – oder «{self.THIS}» = "
+                                                    "der Artikel, dessen Prozess das ist"},
                                         "price": {"type": ["string", "number"],
                                                   "description": "Einzelpreis netto, Hauswährung"}}}},
         }, required=[self.DIRECTION], examples=[
@@ -584,6 +721,16 @@ class Beleg(Module):
             {self.DIRECTION: vo.OUT,
              self.PARTIES: [{self.PARTY: 100000202, self.REF: "Art.-Nr. 4711"}]},
         ])
+
+    def _clean_mail(self, value: Any, flow: "vo.Direction") -> bool:
+        """Ja oder nein – nichts dazwischen; bei einer Ausgabe immer ja (es geht ohnehin nichts
+        hinaus, ``Direction.collects``)."""
+        if value is None:
+            return True
+        if not isinstance(value, bool):
+            raise Invalid("«Papiere» ist ja (per Mail an die Partei) oder nein (nur ablegen).",
+                          field=self.MAIL)
+        return value or not flow.collects
 
     def _clean_instruction(self, value: Any) -> str:
         """**Was ist zu tun?** – freiwillig, in beiden Richtungen, am Modul; leer heisst
@@ -716,13 +863,33 @@ def config_schemas() -> dict[str, dict[str, Any]]:
 
 
 def _with_competence(m: Module) -> dict[str, Any]:
-    """Die Beschreibung eines Moduls, dazu – wo sie wählbar ist – ``competence`` (``clean_step``)."""
+    """Die Beschreibung eines Moduls, dazu der Rahmen (``clean_step``), wo das Modul ihn trägt:
+    ``competence`` (wählbar), ``guide`` (Anleitung), ``documents`` · ``aids``."""
     schema = m.config_schema()
     props = dict(schema.get("properties") or {})
     if m.choosable:
         props["competence"] = {
             "type": "string", "enum": list(competences.COMPETENCES),
             "description": f"Wer kann das? Leer = Vorgabe des Moduls ({m.competence})."}
+    if m.guides:
+        props[GUIDE] = {
+            "type": "array", "maxItems": GUIDE_MAX,
+            "items": {"type": "string", "minLength": 1, "maxLength": POINT_MAX},
+            "description": "Anleitung Schritt für Schritt – je Punkt ein kurzer Satz, kein "
+                           "Fliesstext; der erste Punkt ist der Name des Schritts. Längeres "
+                           "gehört in eine Unterlage.",
+            "examples": [["Kordel 540 mm zuschneiden", "Durch beide Löcher fädeln"]]}
+    if m.equips:
+        number = {"type": "integer", "minimum": _NUMBER_MIN, "maximum": _NUMBER_MAX}
+        props[DOCUMENTS] = {
+            "type": "array", "maxItems": REFS_MAX, "uniqueItems": True, "items": number,
+            "description": "Unterlagen: Objektnummern von Dokumenten (Gravurdatei, 3D-Modell, "
+                           "Foto «so soll es aussehen») – sie hängen dann am Datensatz und "
+                           "stehen an diesem Schritt."}
+        props[AIDS] = {
+            "type": "array", "maxItems": REFS_MAX, "uniqueItems": True, "items": number,
+            "description": "Hilfsmittel: Objektnummern von Artikeln (Laser, Schablone, "
+                           "Messschieber) – gezeigt mit dem Ort ihrer Instanzen, nie verbraucht."}
     return {"description": m.label, **schema, "properties": props}
 
 LABELS: dict[str, str] = {k: m.label for k, m in MODULES.items()}
@@ -760,13 +927,17 @@ def reason_of(config: Optional[dict[str, Any]]) -> str:
     return str((config or {}).get("reason") or "")
 
 
-def lines_of(config: Optional[dict[str, Any]]) -> list[dict[str, int]]:
-    """Die **Stückliste** eines Moduls — je Zeile Artikel und Menge pro Stück (nur
-    Verbrauch; sonst leer)."""
-    return [
-        {"article": int(row["article"]), "quantity": int(row["quantity"])}
-        for row in (config or {}).get(Verbrauch.LINES) or []
-    ]
+def lines_of(config: Optional[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Die **Stückliste** eines Moduls — je Zeile Artikel und Stück je Produkt (``quantity``)
+    oder Menge aus dem Inhalt je Produkt (``amount``, ``Decimal``; ``quantity`` dann 0). Nur
+    Verbrauch; sonst leer."""
+    out: list[dict[str, Any]] = []
+    for row in (config or {}).get(Verbrauch.LINES) or []:
+        amount = content.number(row.get(Verbrauch.AMOUNT))
+        out.append({"article": int(row["article"]),
+                    "quantity": 0 if amount is not None else int(row["quantity"]),
+                    Verbrauch.AMOUNT: amount})
+    return out
 
 
 def sample_of(config: Optional[dict[str, Any]]) -> dict[str, Any]:

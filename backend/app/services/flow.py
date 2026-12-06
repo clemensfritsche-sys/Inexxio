@@ -50,7 +50,7 @@ from sqlalchemy.orm import Session
 
 from . import order_state
 from ..domain import modules
-from ..models import InstanceUnit, Order, OrderUnit, ProcessEvent, ProcessStep
+from ..models import InstanceUnit, Order, OrderUnit, ProcessEvent
 from ..models.process_event import (
     KIND_END, KIND_HANDOVER, KIND_RETURN, KIND_START, KIND_STEP,
 )
@@ -403,12 +403,7 @@ def build(db: Session, order: Order, *, planned: Optional[list[Planned]] = None)
     passiert ist: ``fork``, wo je ein Stück ausscherte; ``join``, wo je eines zurückkam
     **oder** noch unterwegs ist. Was einmal passiert ist, bleibt im Bild.
     """
-    steps = (
-        db.query(ProcessStep)
-        .filter(ProcessStep.order_id == order.id)
-        .order_by(ProcessStep.position, ProcessStep.id)
-        .all()
-    )
+    steps = order_state.steps_of(db, order)
     tally = _tally(db, order.id)
     # ►► **Wer hier hinausging, ist nicht weitergelaufen.** ◄◄ ``passed`` zählt auch, wer
     # den Auftrag am Modul verlässt (z. B. verbrauchte Komponenten).

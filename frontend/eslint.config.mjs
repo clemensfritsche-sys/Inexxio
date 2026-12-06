@@ -81,6 +81,7 @@ const RAW_FIELD_ALLOWED = [
   'src/components/erp/search-select.tsx',           // Suchtext des Auswahlfelds – der Wert ist die Wahl
   'src/components/erp/territory-map.tsx',           // Ländersuche der Gebietskarte
   'src/components/erp/communication/composer.tsx',  // Eingabe einer Nachricht (eigener Entwurf `Draft`)
+  'src/components/erp/communication/people.tsx',    // Chip-Feld «An» und Schloss: tippen sucht Personen
   'src/components/erp/compose-chat.tsx',            // Eingabe im Chat «Verfassen» (KI)
 ];
 

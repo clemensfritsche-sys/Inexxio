@@ -23,7 +23,7 @@ from .domain import timekeeping as timekeeping_domain
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    instances, mcp, newsletter, orders, passkey, payments, payments_list, places,
+    instances, mcp, newsletter, onshape, orders, passkey, payments, payments_list, places,
     public_documents, recordings, site_stats, spam, tasks, timekeeping,
 )
 from .core import report
@@ -186,6 +186,10 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         detail = (f"Pflichtangabe «{column}» fehlt." if column
                   else "Eine Pflichtangabe fehlt.")
     elif "unique" in raw.lower():
+        # **Welche Angabe** doppelt ist, sagt Postgres in «Key (…)» – genannt wird die Spalte,
+        # nie ihr Inhalt (T3 Nr. 25: «Dieser Wert ist bereits vergeben» sagte nicht, welcher).
+        key = re.search(r"Key \((.+?)\)=", raw)
+        column = column or (key.group(1) if key else None)
         detail = (f"«{column}» ist bereits vergeben." if column
                   else "Dieser Wert ist bereits vergeben.")
     else:
@@ -313,6 +317,7 @@ app.include_router(instances.router)
 app.include_router(places.router)
 app.include_router(attachments.router)
 app.include_router(documents.router)
+app.include_router(onshape.router)
 app.include_router(public_documents.router)
 app.include_router(payments.router)
 app.include_router(legal.router)

@@ -2,10 +2,10 @@
  * ►►► **Aufgaben – das rote Zeichen** (Backend `services/tasks`, Projektakte
  * `docs/konzept/aufgaben.md`). ◄◄◄
  *
- * Der Server teilt zu und sagt, was ich sehe: meine eine Aufgabe, beim Admin jede, bei allen die
- * verwaisten («!»). Hier steht nur, wie es sich zeigt: das rote Zeichen am Symbol (Feed und
- * Kopf), an der Stelle (`data-todo` = `part`) und der Sprung dorthin. Kein Satz – was zu tun
- * ist, sieht man an der Stelle.
+ * Der Server sagt, was ich sehe: meine Aufgabe, jede, die ich nehmen kann (frei, ich darf und
+ * kann sie), beim Admin jede, bei allen die verwaisten («!»). Hier steht nur, wie es sich zeigt:
+ * das rote Zeichen am Symbol (Feed und Kopf), an der Stelle (`data-todo` = `part`) und der
+ * Sprung dorthin. Kein Satz – was zu tun ist, sieht man an der Stelle.
  */
 import { createContext, useContext } from 'react';
 import type { Todo, TodoItem } from '@/types';
@@ -32,11 +32,12 @@ export function sectionItems(todo: Todo | null | undefined, ...sections: string[
   return (todo?.items ?? []).filter((i) => sections.includes(i.part));
 }
 
-/** Der Hover: «Zu tun» – oder, wenn niemand eingestempelt ist, der es kann, das. Sonst nichts.
- *  «Da» heisst eingestempelt (`tasks.presence`), nicht «hat die Kompetenz» – das Wort sagt es. */
+/** Der Hover: «Zu tun» – oder, wenn niemand im Personal es kann (Recht und Kompetenz), das. Der
+ *  Admin sieht dazu, wer sie genommen hat (`holder_name` kommt nur zu ihm). */
 export function todoTip(items: TodoItem[]): string {
-  return items.length && items.every((i) => i.orphan && !i.mine)
-    ? 'Niemand eingestempelt, der das kann' : 'Zu tun';
+  if (items.length && items.every((i) => i.orphan && !i.mine)) return 'Niemand im Personal kann das';
+  const who = [...new Set(items.map((i) => i.holder_name).filter(Boolean))];
+  return who.length ? `Zu tun · genommen von ${who.join(', ')}` : 'Zu tun';
 }
 
 /** Zur Stelle springen – zuerst meine Aufgabe; steht eine nicht auf der Seite, die nächste. */

@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { PenLine, Send as SendIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { SearchSelect } from '@/components/erp/search-select';
 import { Select } from '@/components/form/field';
 import type { VoucherEmbed } from '@/types';
@@ -47,15 +48,30 @@ export function may(d: Filled, action: string): boolean {
 }
 
 /**
+ * **Das Symbol sagt, ob etwas hinausgeht** (B28, B35): gibt dieses Verb ein Papier an die Partei
+ * hinaus (`paper_verbs` vom Server), fliegt der Papierflieger; sonst wird nur erfasst – der Stift.
+ * Die eine Stelle für jeden Knopf am Beleg, der nach «senden» aussehen könnte.
+ */
+export function paperIcon(d: Filled, verb: string): LucideIcon {
+  return (d.paper_verbs ?? []).includes(verb) ? SendIcon : PenLine;
+}
+
+/** **Was fehlt, damit der Knopf kann** – die erste Lücke vom Server (`gaps`), als Satz; ohne
+ *  Lücke `fallback`. Der eine Wortlaut für jeden gesperrten Beleg-Knopf. */
+export function gapsWord<F extends string | null = string>(
+  d: Filled, fallback: F = 'Geht in dieser Lage nicht.' as F,
+): string | F {
+  const g = (d.gaps ?? [])[0];
+  return g ? `Dafür fehlt ${g.field_label} bei «${g.record_label}».` : fallback;
+}
+
+/**
  * **Gibt das Modul diesen Wert vor?** (`fixed`) – dann steht er fest, punktiert, mit dem
  * Grund im Hover (`fixed_hint`). Das Modul ist Master.
  */
 export function isFixed(d: Filled, field: string): boolean {
   return (d.fixed ?? []).includes(field);
 }
-
-/** Die Beschriftung über einem Wert – die eine Form (`fields.MICRO_LABEL`). */
-export const LABEL = MICRO_LABEL;
 
 /**
  * **Ein Feld auf dem Beleg sieht aus wie der Beleg**: kein Rahmen, keine Fläche – was es
@@ -231,7 +247,7 @@ export function DocFind({ on, text, value, options, placeholder, emptyOption, fa
   }
   return (
     <div ref={focus} style={{ minWidth: 0 }}>
-      <Editable as="div" style={{ minWidth: 220 }}>
+      <Editable as="div" style={{ minWidth: 'min(100%, 220px)' }}>
         <SearchSelect value={value} options={options} placeholder={placeholder}
           emptyOption={emptyOption} search={search}
           onChange={(v) => { setOpen(false); onChange(v); }} />
@@ -275,7 +291,7 @@ export function Section({ title, aside, first, children }: {
 export function Stacked({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col" style={{ gap: 2, minWidth: 0 }}>
-      <span style={LABEL}>{label}</span>
+      <span className="ix-micro">{label}</span>
       {children}
     </div>
   );
@@ -283,7 +299,7 @@ export function Stacked({ label, children }: { label: string; children: ReactNod
 
 /** Eine Pflichtangabe, die fehlt – klein, rot, an ihrer Stelle. Erfunden wird nichts. */
 export function Missing({ what }: { what: string }) {
-  return <span style={{ ...LABEL, color: 'var(--danger)' }}>{what} fehlt</span>;
+  return <span className="ix-micro" style={{ color: 'var(--danger)' }}>{what} fehlt</span>;
 }
 
 /**
@@ -313,7 +329,7 @@ export function FieldBox({ children, tone }: {
   tone?: 'warning';
 }) {
   return (
-    <div className="flex flex-col" style={{
+    <div className="flex flex-col kt-on-grey" style={{
       gap: 10, padding: '10px 12px', borderRadius: 'var(--r-md)', minWidth: 0,
       background: tone ? 'var(--warning-bg)' : 'var(--bg-2)',
       border: tone ? '1px solid var(--warning)' : '1px solid var(--border-1)',

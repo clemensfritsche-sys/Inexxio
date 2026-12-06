@@ -6,6 +6,7 @@ Die Freigabebedingungen stehen **an dieser einen Stelle**; die Oberfläche fragt
 (``POST /erp/articles/validate``).
 """
 
+from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -21,8 +22,15 @@ from ..domain.errors import Invalid, Rejected
 #: Pflichtfelder der Spezifikation (Feldname → Beschriftung) – geprüft hier, nicht im Formular.
 _REQUIRED = (
     ("name", "Artikelname"),
+)
+#: ►►► **Was nur eine Ware braucht** – Masse und Gewicht (Versand, Etikett) und Zolltarif und
+#: Ursprung (jeder Beleg ins Ausland, B51). Eine Dienstleistung (Fracht, Paketsteuer, Montage) hat
+#: nichts davon – Platzhalter dort stünden später falsch in Listen und Gewichten (B46). ◄◄◄
+_REQUIRED_GOODS = (
     ("size", "Abmessungen"),
     ("weight_kg", "Gewicht"),
+    ("hs_code", "Zolltarifnummer (HS)"),
+    ("origin_country", "Ursprungsland"),
 )
 
 #: Wie weit einer Ersetzungskette gefolgt wird – ein Netz gegen Kreise.
@@ -49,34 +57,75 @@ def may_create(article: Article) -> Optional[str]:
     return None
 
 
+#: Was fehlt, wenn der Artikel noch keinen Prozess hat – neutral, ohne einen Weg vorzugeben
+#: (Testlauf T3 Nr. 1: «Prozessschrittmodul» sagte nicht, worum es geht).
+NO_STEP = "ein Prozessschritt – wie entsteht der Artikel?"
+
+
 def missing_for_release(draft: dict[str, Any]) -> list[str]:
     """Was fehlt diesem Artikel-Entwurf noch zur Freigabe? Leere Liste = freigebbar.
 
-    1. alle Pflichtfelder der Spezifikation,
+    1. alle Pflichtfelder der Spezifikation – bei Ware dazu Masse, Gewicht, Zolltarif und
+       Ursprung, bei einer Dienstleistung nicht,
     2. mindestens ein Prozessschrittmodul im Erzeugungsprozess.
     """
     # Geprüft auf «nicht gesetzt», nicht auf «unwahr» – ein Gewicht von 0 ist ein Wert.
+    wanted = _REQUIRED + (() if draft.get("is_service") else _REQUIRED_GOODS)
     missing = [
-        label for key, label in _REQUIRED
+        label for key, label in wanted
         if draft.get(key) is None or str(draft.get(key)).strip() == ""
     ]
     if not list(draft.get("steps") or []):
-        missing.append("mindestens ein Prozessschrittmodul")
+        missing.append(NO_STEP)
     return missing
 
 
 def validate_draft(db: Session, draft: dict[str, Any]) -> list[str]:
     """Wäre dieser Entwurf freigebbar? Prüft **dieselben** Bedingungen wie die Anlage, dazu
     die Modul-Definitionen durch ihre echte Prüfung – Fehler fallen vor «Freigeben» auf."""
-    from .voucher_input import step_party_problems
+    from ..domain import content
     missing = missing_for_release(draft)
     if missing:
         return missing
+    wrong = content.article_problem(draft.get("unit"), draft.get("content"),
+                                    draft.get("serialization"))
+    if wrong:
+        return [wrong]
     try:
         steps = _clean_steps(list(draft.get("steps") or []))
     except Rejected as e:
         return [str(e.detail)]
-    return step_party_problems(db, steps)
+    from .article_process import step_problems
+    return step_problems(db, steps)
+
+
+def bom_weight(db: Session, steps: list[dict[str, Any]]) -> Optional[Decimal]:
+    """►►► **Das Gewicht aus der Stückliste** (B22) – die Summe der verbauten Teile je
+    Produkt-Stück. ◄◄◄ Ein Teil mit Inhalt zählt mit seinem Anteil (540 mm aus einer Rolle
+    von 50'000 mm = 540/50'000 ihres Gewichts), eine Dienstleistung wiegt nichts. Fehlt einem
+    Teil das Gewicht, gibt es keine Summe (eine halbe wäre falsch). Ohne Verbrauch: ``None``."""
+    from ..domain import modules
+    lines = [ln for s in steps if isinstance(modules.MODULES.get(s.get("module_type") or ""),
+                                             modules.Verbrauch)
+             for ln in ((s.get("config") or {}).get(modules.Verbrauch.LINES) or [])]
+    if not lines:
+        return None
+    ids = {ln.get("article") for ln in lines}
+    found = {a.object_id: a for a in db.query(Article).filter(Article.object_id.in_(ids)).all()}
+    total = Decimal(0)
+    for ln in lines:
+        art = found.get(ln.get("article"))
+        if art is None:
+            return None
+        if art.is_service:
+            continue
+        if art.weight_kg is None:
+            return None
+        if ln.get(modules.Verbrauch.AMOUNT) not in (None, "") and art.content:
+            total += art.weight_kg * Decimal(str(ln[modules.Verbrauch.AMOUNT])) / art.content
+        else:
+            total += art.weight_kg * int(ln.get("quantity") or 1)
+    return total.quantize(Decimal("0.001"))
 
 
 def _clean_steps(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -103,6 +152,8 @@ def create_article(db: Session, draft: dict[str, Any], *, actor_id: int | None) 
     missing = missing_for_release({**draft, "steps": steps})
     if missing:
         raise Invalid("Der Artikel ist noch nicht freigebbar – es fehlt: " + ", ".join(missing) + ".")
+    from ..domain import content
+    content.assert_article(draft.get("unit"), draft.get("content"), draft.get("serialization"))
     _clean_steps(steps)
     predecessor = _predecessor_for(db, replaces)
 

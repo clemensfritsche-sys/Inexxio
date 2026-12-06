@@ -28,17 +28,19 @@ from .voucher import (
     credited, delivery_date, deviation, documents_of, due_days_of, entries_of, expired,
     inbound, is_billed, lead_days_of, minus, named, next_reminder, of_step, overdue,
     ownership_of, party_of, possible_parties, priced_dicts, public_link, quotes_of,
-    reached, reading, remindable, reminders, standing, units_problem, valid_days_of, valid_until, Paper,
+    lapsed, reached, reading, remindable, reminders, standing, units_problem, valid_days_of, valid_until, Paper,
 )
 from .voucher_head import (
     billing_of, document_head, embed_lines, has_goods, incoterm_place_of, is_done,
-    is_export, issuer_company, sync_lines, their_side,
+    is_export, issuer_company, proof_missing, sync_lines, their_side, their_vat,
 )
 from .voucher_money import (
-    PAPER_VERBS, papers_due, refundable,
+    papers_due, refundable,
 )
-from .voucher_actions import can, next_action
-from .voucher_billing import correction_problem, credit_problem, reversible
+from .voucher_actions import PAPER_VERBS, can, next_action
+from .voucher_billing import (
+    bill_problem, charge_word, correction_problem, credit_problem, free, reversible,
+)
 from .voucher_rules import ask_problem, gaps
 from ..domain import policy
 
@@ -73,6 +75,9 @@ def situation(db: Session, row: Voucher, *, order: Order,
     if problem:
         return _state("locked", "Die Stücke passen nicht mehr", "danger", problem,
                       primary="revoke", ours=True)
+    if lapsed(db, row, order, step):
+        return _state("lapsed", "Entfällt", "neutral",
+                      "Der Auftrag hat keine Stücke mehr – es ging nichts hinaus")
     if row.stage == vo.OFFER:
         return _offer_state(db, row, flow)
     if row.stage == vo.AGREED:
@@ -82,7 +87,13 @@ def situation(db: Session, row: Voucher, *, order: Order,
                           primary="revoke", ours=True)
         if vo.CONFIRM_DOC in papers_due(db, row):
             return _paper_state(vo.CONFIRM_DOC)
-        verb = vo.charge_word(collects=flow.collects, minus=minus(row))
+        verb = charge_word(db, row)
+        problem = bill_problem(db, row)
+        if problem:
+            return _state("agreed", "Zugesagt", "pending", problem, primary="bill", ours=True)
+        if flow.collects and free(db, row):
+            return _state("agreed", "Zugesagt – ohne Preis", "pending", f"Sie sind dran: {verb}",
+                          primary="bill", ours=True)
         if not flow.collects:
             return _state("agreed", "Bestellt", "pending",
                           "Sie sind dran: Rechnung erfassen, sobald sie da ist",
@@ -167,10 +178,10 @@ def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
         return _state("deviation", "Rechnung weicht ab", "danger",
                       f"{sign}{amount_text(abs(gap), row.currency)} zur Zusage – Sie sind dran",
                       primary="accept", ours=True)
-    export_open = is_export(db, row) and not row.export_number
+    export_open = proof_missing(db, row)
     if money.even:
         if export_open:
-            return _state("proof", "Bezahlt", "pending",
+            return _state("proof", "Bezahlt" if row.amount else "Ohne Berechnung", "pending",
                           "Ausfuhrnachweis fehlt – erst damit erledigt", primary="export",
                           ours=True)
         if vo.RECEIPT_DOC in papers_due(db, row):
@@ -232,7 +243,7 @@ def _done_text(db: Session, row: Voucher) -> str:
     rows = entries_of(db, row)
     last = rows[-1] if rows else None
     if last is None:
-        return "nichts mehr zu tun"
+        return "ohne Berechnung – nichts mehr zu tun" if not row.amount else "nichts mehr zu tun"
     amount = amount_text(abs(last.amount), row.currency)
     if last.kind == vo.WRITEOFF:
         return f"{amount} ausgebucht ({vo.reason_label(last.reason) or ''})".replace(" ()", "")
@@ -342,6 +353,8 @@ def embed_data(db: Session, *, order: Order, step: ProcessStep,
 def _embed_words(v: _View) -> dict[str, Any]:
     """**Die Wörter** – Abschnitte, Kataloge und Beschriftungen, aus ``domain/voucher``."""
     flow, row = v.flow, v.row
+    theirs = ([r.key for r in vo.VAT_RATES if r.key != vo.NONE_VAT] if flow.collects
+              else list(their_vat(v.db, row)))
     return {
         "direction": row.direction, "label": flow.label, "party_word": vo.PARTY,
         "we_quote": flow.quoted_by == vo.BY_US, "ref_label": flow.reference,
@@ -349,16 +362,18 @@ def _embed_words(v: _View) -> dict[str, Any]:
         "parties_title": vo.PARTIES_TITLE, "goods_title": vo.GOODS_TITLE,
         "terms_title": vo.TERMS_TITLE, "quotes_title": vo.QUOTES_TITLE,
         "invoice_title": vo.INVOICE_TITLE, "docs_title": vo.DOCS_TITLE,
+        # Bei einer Ausgabe nur, was auf der Rechnung des Lieferanten stehen kann (B31).
         "vat_rates": [{"key": r.key, "rate": r.rate, "label": r.label, "note": r.note}
-                      for r in vo.VAT_RATES],
-        "vat_rate": vo.DEFAULT_VAT, "vat_label": vo.VAT_LABEL,
+                      for r in vo.VAT_RATES if r.key in theirs],
+        "vat_rate": theirs[0] if not flow.collects else vo.DEFAULT_VAT, "vat_label": vo.VAT_LABEL,
         "service_date_label": vo.SERVICE_DATE_LABEL,
         "incoterm_label": inc.LABEL, "incoterm_place_label": inc.PLACE_LABEL,
         "incoterms": [{"key": t.key, "label": t.label, "hint": t.hint}
                       for t in inc.INCOTERMS],
         "currencies": [{"code": c, "label": cur.label(c)} for c in cur.CURRENCIES],
         "issuer_label": vo.ISSUER_LABEL,
-        "charge_word": vo.charge_word(collects=flow.collects, minus=minus(row)),
+        "charge_word": charge_word(v.db, row),
+        "export_hint": vo.EXPORT_PROOF,
         "payment_word": vo.payment_word(minus=minus(row)),
         "sent_word": vo.SENT_WORD, "taken_word": vo.TAKEN_WORD,
         "cancelled_word": vo.CANCELLED_WORD, "pay_online_word": vo.PAY_ONLINE_WORD,
@@ -398,7 +413,7 @@ def _embed_bar(v: _View) -> dict[str, Any]:
         # **Was ein Papier hinausgibt, zeigt die Karte vorher** (Vorschau → Freigeben).
         "paper_verbs": list(PAPER_VERBS) if (v.internal and flow.collects) else [],
         "paper_due": (papers_due(db, row) or [None])[0] if v.internal else None,
-        "gaps": gaps(db, row, action=next_action(row)) if v.internal else [],
+        "gaps": gaps(db, row, action=next_action(db, row)) if v.internal else [],
     }
 
 
@@ -412,12 +427,15 @@ def _embed_goods(v: _View) -> dict[str, Any]:
     place = incoterm_place_of(db, row)
     return {
         "lines": lines,
+        "bill_problem": bill_problem(db, row),
         "ask_problem": (ask_problem(db, row, v.step, lines=lines)
                         if "ask" in v.allowed or row.stage == vo.OFFER else None),
         "net": sums["net"] if v.won else None,
         "tax": sums["tax"] if v.won else None,
         #: Brutto unserer Positionen – gerechnet hier, nie im Browser.
-        "total": sums["gross"] if (v.won and split) else None,
+        #: Stehen alle Preise (auch 0.00 – ein Geschenk), ist die Summe eine Zahl, kein «—» (T3 Nr. 30).
+        "total": sums["gross"] if (v.won and (split or (lines and all(
+            ln.get("price") is not None for ln in lines)))) else None,
         "vat_split": split if v.won else [],
         "export": is_export(db, row),
         "incoterm": row.incoterm,
@@ -443,6 +461,7 @@ def _embed_terms(v: _View) -> dict[str, Any]:
         "expired": expired(db, row),
         "changed": changed_since_offer(db, row),
         "fixed": sorted(modules.Beleg.presets_of(v.step.config)),
+        "mail": modules.Beleg.mails(v.step.config),
         "ownership": ownership_of(row),
         "due_days": due_days_of(db, row) if won else None,
         "lead_days": lead_days_of(db, row) if won else None,

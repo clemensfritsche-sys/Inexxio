@@ -51,9 +51,10 @@ test('hinter einem Ausgang meldet der Editor jedes weitere Modul', () => {
 });
 
 test('die Stichprobe ist eine Zahl – ein halb getippter Anteil geht unverändert hinaus', () => {
-  assert.deepEqual(m.samplePayload({ mode: 'all', value: '' }), { percent: 100 });
-  assert.deepEqual(m.samplePayload({ mode: 'half', value: '7' }), { percent: 50 });
-  assert.deepEqual(m.samplePayload({ mode: 'free', value: '12,' }), { percent: '12,' },
+  const sent = (sample) => m.toModulePayload({ ...m.blankModule(1, 'datenerfassung'), sample }).config.sample;
+  assert.deepEqual(sent({ mode: 'all', value: '' }), { percent: 100 });
+  assert.deepEqual(sent({ mode: 'half', value: '7' }), { percent: 50 });
+  assert.deepEqual(sent({ mode: 'free', value: '12,' }), { percent: '12,' },
     'die Oberfläche deutet keinen halben Wert zu «alle» um – der Server prüft');
 });
 

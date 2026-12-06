@@ -11,6 +11,7 @@ Freigeben eines Auftrags, und ausschliesslich für Definitionszeilen mit der Her
 
 from sqlalchemy.orm import Session
 
+from ..domain import content
 from ..models import Article, InstanceUnit
 from ..models.instance import KINDS
 from .instances import create_instances
@@ -47,6 +48,14 @@ def plan(serialization: str, quantity: int) -> tuple[int, int]:
                 f"Instanzen entstehen.")
     if quantity < 1:
         raise Invalid("Die Menge muss mindestens 1 sein – eine Zeile ohne Stück erzeugt nichts.")
+    # ►► **Nie mehr als ``content.MAX_NEW`` neue Stücke je Zeile** – jedes ist eine eigene Zeile
+    # mit Geschichte; 50'000 dauerten 114 s und brachen ab. Für Material ohne eigene Geschichte
+    # je Teil gibt es den Inhalt (Rolle, Schachtel). ◄◄
+    if quantity > content.MAX_NEW:
+        raise Invalid(f"{quantity:,} neue Stück in einer Zeile sind zu viele (höchstens "
+                      f"{content.MAX_NEW:,}) – jedes wird ein eigener Datensatz. Für Kleinteile und "
+                      f"Meterware einen Artikel mit «Inhalt je Stück» wählen (Schachtel, Rolle)."
+                      .replace(",", "'"))
     if serialization == BATCH:
         return 1, quantity
     return quantity, 1

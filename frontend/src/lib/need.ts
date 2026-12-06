@@ -34,7 +34,8 @@ interface NeedOffer {
 }
 
 export function needOffer(
-  need: Pick<StepNeed, 'required' | 'per_unit' | 'available' | 'here' | 'missing' | 'misplaced'>,
+  need: Pick<StepNeed, 'required' | 'per_unit' | 'available' | 'here' | 'missing' | 'misplaced'>
+    & Partial<Pick<StepNeed, 'content'>>,
 ): NeedOffer {
   // «Fehlt» und «liegt woanders» rechnet der Server (`consumption.Need`) – hier wird nur
   // entschieden, was davon die Zeile anbietet.
@@ -46,7 +47,8 @@ export function needOffer(
   return {
     required, units, here: need.here ?? 0, enough, misplaced,
     choose: misplaced || (!enough && !empty),
-    haul: misplaced ? need.misplaced ?? 0 : 0,
+    // Bei Material mit Inhalt ist die Zahl eine Menge (mm) – geholt wird ein Stück, die Rolle.
+    haul: misplaced ? (need.content != null ? 1 : need.misplaced ?? 0) : 0,
     supply: empty,
   };
 }

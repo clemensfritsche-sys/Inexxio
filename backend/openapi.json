@@ -1221,7 +1221,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VoucherParty"
+                    "$ref": "#/components/schemas/NamedRef"
                   },
                   "title": "Response Search People Api V1 Erp People Get"
                 }
@@ -1854,7 +1854,7 @@
           "articles"
         ],
         "summary": "List Articles",
-        "description": "Alle Artikel für den Feed.",
+        "description": "Der Artikel-Feed – seitenweise und auf dem Server durchsucht, wie jede Liste des Feeds.",
         "operationId": "list_articles_api_v1_erp_articles_get",
         "security": [
           {
@@ -1875,8 +1875,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Teil der Objektnummer oder des Namens",
               "title": "Search"
-            }
+            },
+            "description": "Teil der Objektnummer oder des Namens"
           },
           {
             "name": "limit",
@@ -1885,7 +1887,8 @@
             "schema": {
               "type": "integer",
               "maximum": 500,
-              "default": 200,
+              "minimum": 1,
+              "default": 100,
               "title": "Limit"
             }
           },
@@ -2194,7 +2197,7 @@
           "orders"
         ],
         "summary": "List Orders",
-        "description": "Der Feed – **ohne** Schritte, Stücke und Historie (die kommen mit dem Detail).\n\n**Eine Gegenpartei sieht die Aufträge, an denen sie beteiligt ist** – dieselbe eine\nFrage wie im Detail (``involved``), damit Liste und Datensatz nicht auseinanderlaufen\nkönnen.\n\nDer Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends\ngespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.",
+        "description": "Der Feed – **ohne** Schritte, Stücke und Historie (die kommen mit dem Detail).\n\n**Eine Gegenpartei sieht die Aufträge, an denen sie beteiligt ist** – dieselbe eine\nFrage wie im Detail (``involved``), damit Liste und Datensatz nicht auseinanderlaufen\nkönnen.\n\nDer Status wird für alle Zeilen in **einer** Abfrage abgeleitet: er steht nirgends\ngespeichert, und ihn je Zeile einzeln zu holen wäre ein N+1 über den ganzen Feed.\n\n**Seitenweise und auf dem Server durchsucht** – wie jede Liste des Feeds; der Name ist\n«Auftrag <Nummer>», gesucht wird also die Nummer (`services/lookup`).",
         "operationId": "list_orders_api_v1_erp_orders_get",
         "security": [
           {
@@ -2203,13 +2206,32 @@
         ],
         "parameters": [
           {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Teil der Objektnummer",
+              "title": "Search"
+            },
+            "description": "Teil der Objektnummer"
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "maximum": 500,
-              "default": 200,
+              "minimum": 1,
+              "default": 100,
               "title": "Limit"
             }
           },
@@ -3468,8 +3490,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Teil der Objektnummer oder des Artikelnamens",
               "title": "Search"
-            }
+            },
+            "description": "Teil der Objektnummer oder des Artikelnamens"
           },
           {
             "name": "limit",
@@ -3478,6 +3502,7 @@
             "schema": {
               "type": "integer",
               "maximum": 500,
+              "minimum": 1,
               "default": 100,
               "title": "Limit"
             }
@@ -3969,7 +3994,7 @@
           "documents"
         ],
         "summary": "List Documents",
-        "description": "Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen).",
+        "description": "Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds).",
         "operationId": "list_documents_api_v1_erp_documents_get",
         "security": [
           {
@@ -3978,14 +4003,16 @@
         ],
         "parameters": [
           {
-            "name": "q",
+            "name": "search",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
+              "description": "Nummer, Art, Name oder ein Wort aus dem gelesenen Text",
               "default": "",
-              "title": "Q"
-            }
+              "title": "Search"
+            },
+            "description": "Nummer, Art, Name oder ein Wort aus dem gelesenen Text"
           },
           {
             "name": "limit",
@@ -3993,6 +4020,8 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "default": 100,
               "title": "Limit"
             }
@@ -4003,6 +4032,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 0,
               "default": 0,
               "title": "Offset"
             }
@@ -4040,7 +4070,7 @@
           "documents"
         ],
         "summary": "File Document",
-        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.",
+        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.",
         "operationId": "file_document_api_v1_erp_documents_post",
         "security": [
           {
@@ -4087,7 +4117,7 @@
           "documents"
         ],
         "summary": "Search Targets",
-        "description": "Ein Datensatz für eine Referenz – Nummer ODER Name.",
+        "description": "Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine\nabgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf.",
         "operationId": "search_targets_api_v1_erp_documents_targets_get",
         "security": [
           {
@@ -4231,6 +4261,101 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/documents/model": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Model Of Draft",
+        "description": "**Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern.",
+        "operationId": "model_of_draft_api_v1_erp_documents_model_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_model_of_draft_api_v1_erp_documents_model_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/documents/{object_id}/model": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Model Of",
+        "description": "►►► **Was das ERP aus einem 3D-Modell liest** (``domain/step``): Masse mit fester\nKennung, Toleranz und Grafik – für den Betrachter und die Wahl der Prüfpunkte. ◄◄◄",
+        "operationId": "model_of_api_v1_erp_documents__object_id__model_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/erp/documents/requirements": {
@@ -4416,13 +4541,71 @@
         ]
       }
     },
+    "/api/v1/erp/documents/{object_id}/viewers": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Set Viewers",
+        "description": "**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es\nfreigegeben hat, und der Admin (``services/viewers``).",
+        "operationId": "set_viewers_api_v1_erp_documents__object_id__viewers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/documents/{object_id}/field": {
       "post": {
         "tags": [
           "documents"
         ],
         "summary": "Set Field",
-        "description": "Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren.",
+        "description": "Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren. Wartet das\nModul darauf, liest die KI die Felder ab wie bei einem neuen (`reading.values_for`).",
         "operationId": "set_field_api_v1_erp_documents__object_id__field_post",
         "security": [
           {
@@ -4456,7 +4639,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentDetail"
+                  "$ref": "#/components/schemas/FieldOut"
                 }
               }
             }
@@ -4726,6 +4909,225 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/onshape": {
+      "get": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Look",
+        "description": "Was im Part Studio steht: Versionen, Teile mit Hüllmass und (mit Material) Gewicht.",
+        "operationId": "look_api_v1_erp_onshape_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Link des Part Studios in Onshape.",
+              "title": "Url"
+            },
+            "description": "Link des Part Studios in Onshape."
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 24
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version – leer = die neueste.",
+              "title": "Version"
+            },
+            "description": "Version – leer = die neueste."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnshapeLook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/onshape/step": {
+      "post": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Step",
+        "description": "Die STEP-Datei eines Teils aus einer Version – für den Dokument-Entwurf, nicht gespeichert.",
+        "operationId": "step_api_v1_erp_onshape_step_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnshapeStepIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/onshape/number/{object_id}": {
+      "get": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Number State",
+        "description": "Kam der Artikel aus Onshape – wohin «In Onshape öffnen» führt, und steht die Nummer am Teil?",
+        "operationId": "number_state_api_v1_erp_onshape_number__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnshapeNumberOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "onshape"
+        ],
+        "summary": "Number",
+        "description": "Die Artikelnummer ans Teil in Onshape schreiben – nach der Freigabe oder «Nochmal».",
+        "operationId": "number_api_v1_erp_onshape_number__object_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnshapeNumberIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnshapeNumberOut"
                 }
               }
             }
@@ -5404,6 +5806,64 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/messages/{message_id}/viewers": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Set Viewers",
+        "description": "**Das Schloss ändern** – wer die Nachricht sehen darf (``null`` = offen); nur wer sie\ngeschrieben hat, und der Admin (``services/viewers``).",
+        "operationId": "set_viewers_api_v1_erp_messages__message_id__viewers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewersIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -6616,7 +7076,7 @@
           "tasks"
         ],
         "summary": "Read Tasks",
-        "description": "Meine eine Aufgabe und die roten Zeichen, die ich sehe – teilt vorher zu (``tasks.dispatch``).",
+        "description": "Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).",
         "operationId": "read_tasks_api_v1_erp_tasks_get",
         "responses": {
           "200": {
@@ -6637,14 +7097,14 @@
         ]
       }
     },
-    "/api/v1/erp/tasks/{key}/hand": {
+    "/api/v1/erp/tasks/{key}/take": {
       "post": {
         "tags": [
           "tasks"
         ],
-        "summary": "Hand Task",
-        "description": "Meine Aufgabe abgeben – ohne Grund; sie geht an die nächste freie Person, die sie kann.",
-        "operationId": "hand_task_api_v1_erp_tasks__key__hand_post",
+        "summary": "Take Task",
+        "description": "Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409.",
+        "operationId": "take_task_api_v1_erp_tasks__key__take_post",
         "security": [
           {
             "HTTPBearer": []
@@ -6745,7 +7205,7 @@
           "communication"
         ],
         "summary": "Release Held",
-        "description": "Kein Spam: die aussortierte Anfrage wird angelegt wie eben gekommen, samt Bestätigung.",
+        "description": "Kein Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders werden\nangelegt wie eben gekommen, je samt Bestätigung; danach wird er nicht mehr von selbst aussortiert.",
         "operationId": "release_held_api_v1_erp_inquiries_held__held_id__release_post",
         "security": [
           {
@@ -7024,7 +7484,7 @@
           "assistent"
         ],
         "summary": "Add File",
-        "description": "Eine Datei ins Gespräch (Foto, PDF) – sie liegt im Korb, bis sie ein Dokument wird.",
+        "description": "Eine Datei ins Gespräch (Foto, PDF; gescannte Seiten werden ein PDF) – sie liegt im Korb,\nbis sie ein Dokument wird.",
         "operationId": "add_file_api_v1_erp_assistant_files_post",
         "requestBody": {
           "content": {
@@ -7785,89 +8245,6 @@
         ]
       }
     },
-    "/api/v1/auth/me/mcp": {
-      "get": {
-        "tags": [
-          "mcp"
-        ],
-        "summary": "My Grants",
-        "description": "Meine offenen Verbindungen mit Claude – je erlaubtem Client eine (dieselbe Liste wie am ERP-Datensatz).",
-        "operationId": "my_grants_api_v1_auth_me_mcp_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/GrantOut"
-                  },
-                  "type": "array",
-                  "title": "Response My Grants Api V1 Auth Me Mcp Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/auth/me/mcp/{grant_id}/revoke": {
-      "post": {
-        "tags": [
-          "mcp"
-        ],
-        "summary": "Revoke",
-        "description": "Eine Verbindung mit Claude trennen – ab sofort kommt dieser Client nicht mehr hinein.",
-        "operationId": "revoke_api_v1_auth_me_mcp__grant_id__revoke_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "grant_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Grant Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/GrantOut"
-                  },
-                  "title": "Response Revoke Api V1 Auth Me Mcp  Grant Id  Revoke Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/public/page": {
       "post": {
         "tags": [
@@ -8297,6 +8674,30 @@
         ],
         "title": "AddressOut"
       },
+      "AidInstance": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "AidInstance",
+        "description": "Eine Instanz eines Hilfsmittels und wo sie liegt (``None``: kein gemeinsamer Ort)."
+      },
       "ApproveIn": {
         "properties": {
           "r": {
@@ -8456,7 +8857,7 @@
             ],
             "pattern": "^\\d+(\\.\\d+)?x\\d+(\\.\\d+)?x\\d+(\\.\\d+)?$",
             "title": "Size",
-            "description": "Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Pflicht zur Freigabe.",
+            "description": "Abmessungen in mm: genau drei Masse, aufsteigend (klein x mittel x gross), getrennt durch 'x', ohne Einheit. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.",
             "examples": [
               "3x40x600"
             ]
@@ -8474,9 +8875,27 @@
               }
             ],
             "title": "Weight Kg",
-            "description": "Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Pflicht zur Freigabe.",
+            "description": "Gewicht eines Stücks in kg, grösser als 0, höchstens 3 Nachkommastellen. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht.",
             "examples": [
               "2.5"
+            ]
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content",
+            "description": "Inhalt je Stück in der Einheit des Artikels, grösser als 0, höchstens 3 Nachkommastellen – z. B. 50000 (mm) für eine Rolle Kordel à 50 m, 1000 (Stk) für eine Schachtel Schrauben. Leer = gewöhnliches Teil. Pflicht, wenn die Einheit nicht «Stk» ist; nur mit Einzelserialisierung.",
+            "examples": [
+              "50000"
             ]
           },
           "material": {
@@ -8490,18 +8909,6 @@
             ],
             "title": "Material",
             "description": "Werkstoff, z. B. «S235» oder «PA6»."
-          },
-          "cad_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cad Url",
-            "description": "Link zur CAD-Zeichnung im Web – beginnt mit http:// oder https://."
           },
           "surface": {
             "anyOf": [
@@ -8579,7 +8986,7 @@
               }
             ],
             "title": "Hs Code",
-            "description": "Zolltarifnummer (HS), 6 bis 8 Ziffern."
+            "description": "Zolltarifnummer (HS), 6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht."
           },
           "origin_country": {
             "anyOf": [
@@ -8591,7 +8998,7 @@
               }
             ],
             "title": "Origin Country",
-            "description": "Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland."
+            "description": "Ursprungsland als ISO-Code mit 2 Buchstaben (z. B. CH) – nicht das Versandland. Bei Ware Pflicht zur Freigabe, bei einer Dienstleistung nicht."
           },
           "steps": {
             "items": {
@@ -8693,6 +9100,17 @@
             "type": "string",
             "title": "Unit"
           },
+          "content": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
           "template_steps": {
             "type": "integer",
             "title": "Template Steps"
@@ -8707,6 +9125,11 @@
               }
             ],
             "title": "Create Problem"
+          },
+          "existing": {
+            "type": "integer",
+            "title": "Existing",
+            "default": 0
           }
         },
         "type": "object",
@@ -8740,14 +9163,6 @@
             "type": "string",
             "title": "Module Type"
           },
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
           "config": {
             "anyOf": [
               {
@@ -8759,6 +9174,28 @@
               }
             ],
             "title": "Config"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/StepDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "aids": {
+            "items": {
+              "$ref": "#/components/schemas/StepAid"
+            },
+            "type": "array",
+            "title": "Aids"
           },
           "label": {
             "type": "string",
@@ -8789,6 +9226,18 @@
             "title": "Verifies",
             "description": "**Muss die Instanz vor der Eingabe gescannt werden?**\n\nEin Scan beantwortet «habe ich das richtige physische Ding vor mir» – er gilt dem\nEtikett am Ding, bevor jemand etwas **damit** tut. Ein Modul ohne physischen\nBezug (ein reiner Rechenschritt, eine Freigabe am Schreibtisch) tut mit dem Stück\ngar nichts; dort wäre der Scan eine Geste ohne Aussage.\n\nDurchgesetzt wird es serverseitig (``process._verified_instance``) – diese Angabe\nist die **freundliche Hälfte**: sie sagt der Oberfläche, ob sie ein Scan-Tor oder\nschlicht eine Bestätigung zeigt. Sie reist **mit dem Schritt**, wie Farbe und\nBeschriftung: den Modul-Katalog lädt nur der Editor.",
             "readOnly": true
+          },
+          "guides": {
+            "type": "boolean",
+            "title": "Guides",
+            "description": "**Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)",
+            "readOnly": true
+          },
+          "equips": {
+            "type": "boolean",
+            "title": "Equips",
+            "description": "**Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -8800,7 +9249,9 @@
           "tone",
           "terminal",
           "moves",
-          "verifies"
+          "verifies",
+          "guides",
+          "equips"
         ],
         "title": "ArticleProcessStepResponse",
         "description": "Ein Modul der Vorlage. Dieselbe Form wie im Auftrag – es ist derselbe Prozess,\nnur bevor er läuft.\n\nBeschriftung, Farbfamilie und «Ausgang?» kommen aus ``ModuleFacts`` – derselben\nAbleitung wie im Auftrag. Zwei Wege dorthin wären zwei Stände."
@@ -8860,6 +9311,17 @@
             ],
             "title": "Weight Kg"
           },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
           "material": {
             "anyOf": [
               {
@@ -8870,17 +9332,6 @@
               }
             ],
             "title": "Material"
-          },
-          "cad_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cad Url"
           },
           "surface": {
             "anyOf": [
@@ -9029,6 +9480,17 @@
             "type": "integer",
             "title": "Instance Total"
           },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
+          },
           "instances": {
             "items": {
               "$ref": "#/components/schemas/InstanceSummary"
@@ -9056,6 +9518,17 @@
             "type": "array",
             "title": "Missing",
             "description": "Was noch fehlt – leer heisst freigebbar."
+          },
+          "bom_weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bom Weight Kg"
           }
         },
         "type": "object",
@@ -9160,15 +9633,18 @@
       },
       "Body_add_file_api_v1_erp_assistant_files_post": {
         "properties": {
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
           }
         },
         "type": "object",
         "required": [
-          "file"
+          "files"
         ],
         "title": "Body_add_file_api_v1_erp_assistant_files_post"
       },
@@ -9176,16 +9652,19 @@
         "properties": {
           "segment": {
             "type": "integer",
-            "title": "Segment"
+            "title": "Segment",
+            "description": "Der Abschnitt (je 5 Minuten einer), ab 0."
           },
           "seq": {
             "type": "integer",
-            "title": "Seq"
+            "title": "Seq",
+            "description": "Das Stück im Abschnitt (je 30 s eines), ab 0."
           },
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "Der Ton des Stücks (höchstens 4 MB)."
           }
         },
         "type": "object",
@@ -9204,54 +9683,71 @@
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
-            "title": "Files"
+            "title": "Files",
+            "description": "Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei."
           },
           "art": {
             "type": "string",
-            "title": "Art"
+            "title": "Art",
+            "description": "Die Art, z. B. «Lieferantenrechnung», «Visitenkarte» (höchstens 80 Zeichen)."
           },
           "name": {
             "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "description": "Der Name, z. B. «RE-26-4471 Muster AG» (höchstens 200 Zeichen)."
           },
           "source": {
             "type": "string",
             "title": "Source",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg).",
             "default": "file"
           },
           "refs": {
             "type": "string",
             "title": "Refs",
+            "description": "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst an: {\"object_id\": {\"$handgriff\": n}}.",
             "default": "[]"
           },
           "target": {
             "type": "string",
             "title": "Target",
+            "description": "Ein Pflichtfeld, das die Freigabe gleich setzt – als JSON wie bei POST …/documents/{object_id}/field.",
             "default": ""
           },
           "signers": {
             "type": "string",
             "title": "Signers",
+            "description": "Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).",
             "default": "[]"
           },
           "text": {
             "type": "string",
             "title": "Text",
+            "description": "Der gelesene Text – im Vorschlag weglassen, der Entwurf liest die Datei selbst.",
             "default": ""
           },
           "keywords": {
             "type": "string",
             "title": "Keywords",
+            "description": "Stichworte aus dem Lesen – im Vorschlag weglassen.",
             "default": ""
           },
           "facts": {
             "type": "string",
             "title": "Facts",
+            "description": "Die gelesenen Angaben als JSON-Objekt – im Vorschlag weglassen.",
             "default": ""
           },
           "origin": {
             "type": "string",
             "title": "Origin",
+            "description": "Der Anhang einer Mail, aus dem die Datei kommt: {\"message\": id, \"index\": n} (JSON-Text).",
+            "default": ""
+          },
+          "viewers": {
+            "type": "string",
+            "title": "Viewers",
+            "description": "Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.",
             "default": ""
           }
         },
@@ -9263,6 +9759,24 @@
         ],
         "title": "Body_file_document_api_v1_erp_documents_post"
       },
+      "Body_model_of_draft_api_v1_erp_documents_model_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Die STEP-Datei (AP242) des Entwurfs – eine Datei."
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_model_of_draft_api_v1_erp_documents_model_post"
+      },
       "Body_read_draft_api_v1_erp_documents_read_post": {
         "properties": {
           "files": {
@@ -9271,7 +9785,8 @@
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
-            "title": "Files"
+            "title": "Files",
+            "description": "Die Datei – mehrere gescannte Seiten werden ein PDF."
           },
           "sender": {
             "anyOf": [
@@ -9282,11 +9797,13 @@
                 "type": "null"
               }
             ],
-            "title": "Sender"
+            "title": "Sender",
+            "description": "Objektnummer der Person, von der die Datei kam."
           },
           "hint": {
             "type": "string",
             "title": "Hint",
+            "description": "Die Anforderung, aus der man kam (sie geht der Zuordnung vor).",
             "default": ""
           }
         },
@@ -9317,7 +9834,8 @@
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "Das Bild (höchstens 20 MB; abgelegt als JPEG)."
           }
         },
         "type": "object",
@@ -10733,6 +11251,11 @@
             "title": "Fields",
             "default": []
           },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "default": false
+          },
           "file_url": {
             "anyOf": [
               {
@@ -10857,6 +11380,25 @@
           "read_later": {
             "type": "boolean",
             "title": "Read Later",
+            "default": false
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NamedRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "may_lock": {
+            "type": "boolean",
+            "title": "May Lock",
             "default": false
           }
         },
@@ -11050,6 +11592,11 @@
             "type": "array",
             "title": "Fields",
             "default": []
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "default": false
           }
         },
         "type": "object",
@@ -11482,6 +12029,242 @@
         "title": "FieldChange",
         "description": "``feld: alt → neu`` – roh, der Feldname bleibt, wie er in der Tabelle heisst. Bei einer\nneuen Zeile fehlt ``old``, bei einer gelöschten ``new``."
       },
+      "FieldOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "art": {
+            "type": "string",
+            "title": "Art"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "mime": {
+            "type": "string",
+            "title": "Mime"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields",
+            "default": []
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "default": false
+          },
+          "file_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Url"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "byte_size": {
+            "type": "integer",
+            "title": "Byte Size",
+            "default": 0
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRefOut"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted By"
+          },
+          "delete_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Reason"
+          },
+          "delete_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Problem"
+          },
+          "signatures": {
+            "items": {
+              "$ref": "#/components/schemas/SignatureOut"
+            },
+            "type": "array",
+            "title": "Signatures",
+            "default": []
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html"
+          },
+          "read_later": {
+            "type": "boolean",
+            "title": "Read Later",
+            "default": false
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NamedRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "may_lock": {
+            "type": "boolean",
+            "title": "May Lock",
+            "default": false
+          },
+          "values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Values",
+            "default": {}
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "art",
+          "name",
+          "status",
+          "source",
+          "mime",
+          "created_at"
+        ],
+        "title": "FieldOut",
+        "description": "Ein vorhandenes Dokument im Pflichtfeld – dazu, was die KI für das Feld ablas (B44)."
+      },
       "FileRef": {
         "properties": {
           "token": {
@@ -11764,6 +12547,17 @@
             "type": "boolean",
             "title": "Still In",
             "default": true
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
           }
         },
         "type": "object",
@@ -12307,17 +13101,6 @@
             "type": "integer",
             "title": "Article Id"
           },
-          "article_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article Object Id"
-          },
           "article_name": {
             "anyOf": [
               {
@@ -12337,6 +13120,17 @@
             "type": "integer",
             "title": "Quantity"
           },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
+          },
           "states": {
             "items": {
               "$ref": "#/components/schemas/StockState"
@@ -12354,6 +13148,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "article_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Object Id"
           }
         },
         "type": "object",
@@ -12401,6 +13206,17 @@
           "quantity": {
             "type": "integer",
             "title": "Quantity"
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
           },
           "states": {
             "items": {
@@ -12467,6 +13283,17 @@
             "type": "integer",
             "title": "Parts Count",
             "default": 0
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
           },
           "place": {
             "anyOf": [
@@ -13159,6 +13986,21 @@
             "title": "Delivery",
             "description": "Nur E-Mail: 'mail' (alle sehen einander), 'circular' (jede Person einzeln mit Anrede), 'newsletter' (einzeln, nur Angemeldete).",
             "default": "mail"
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers",
+            "description": "Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss."
           }
         },
         "type": "object",
@@ -13341,6 +14183,25 @@
             "type": "integer",
             "title": "Recipients",
             "default": 0
+          },
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PersonRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers"
+          },
+          "may_lock": {
+            "type": "boolean",
+            "title": "May Lock",
+            "default": false
           }
         },
         "type": "object",
@@ -13376,6 +14237,117 @@
         ],
         "title": "MissingField",
         "description": "Eine fehlende Pflichtangabe: welches Feld, wie es heisst, wo es steht."
+      },
+      "ModelDim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Die feste Kennung des Masses im CAD"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "So steht das Mass überall, z. B. «Achsabstand 90 ±0.2 mm»"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi"
+          },
+          "lines": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Je 6 Zahlen eine Strecke"
+          },
+          "tris": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Tris",
+            "description": "Je 9 Zahlen ein Dreieck"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "title": "ModelDim",
+        "description": "Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm."
+      },
+      "ModelOut": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "default": ""
+          },
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parts",
+            "default": []
+          },
+          "dims": {
+            "items": {
+              "$ref": "#/components/schemas/ModelDim"
+            },
+            "type": "array",
+            "title": "Dims",
+            "default": []
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/ModelDim"
+            },
+            "type": "array",
+            "title": "Marks",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "ModelOut",
+        "description": "Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser."
       },
       "ModuleCatalog": {
         "properties": {
@@ -13518,6 +14490,11 @@
                     "maxItems": 10,
                     "type": "array"
                   },
+                  "mail": {
+                    "default": true,
+                    "description": "Papiere an die Partei: true = per Mail (Vorwahl beim Freigeben), false = nur ablegen, es geht keine Mail hinaus – nur bei in",
+                    "type": "boolean"
+                  },
                   "instruction": {
                     "description": "Leistungsbeschreibung – freiwillig; leer = gemäss Spezifikation",
                     "maxLength": 400,
@@ -13571,8 +14548,11 @@
                     "items": {
                       "properties": {
                         "article": {
-                          "description": "Der Artikel (Objektnummer)",
-                          "type": "integer"
+                          "description": "Der Artikel (Objektnummer) – oder «self» = der Artikel, dessen Prozess das ist",
+                          "type": [
+                            "integer",
+                            "string"
+                          ]
                         },
                         "price": {
                           "description": "Einzelpreis netto, Hauswährung",
@@ -13638,7 +14618,12 @@
                         "type": "signature"
                       },
                       {
+                        "below": 0.05,
                         "label": "Soll-Ist-Vergleich",
+                        "model": {
+                          "dim": "DIAMETER.gH9Vh6IU6xXwTcDv",
+                          "document": 100000001
+                        },
                         "target": 12.5,
                         "tolerance": 0.1,
                         "type": "measure",
@@ -13684,6 +14669,31 @@
                           "description": "Einheit, ein kurzes Wort (mm, °C, bar …); leer = ohne – nur bei Typ measure",
                           "maxLength": 8,
                           "type": "string"
+                        },
+                        "below": {
+                          "description": "Erlaubte Abweichung nach unten, nur wenn sie anders ist als nach oben (z. B. +0.1/−0.05: tolerance 0.1, below 0.05); leer = gleich wie tolerance – nur bei Typ measure",
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "model": {
+                          "additionalProperties": false,
+                          "description": "Das Mass im 3D-Modell, das hier geprüft wird – es leuchtet beim Prüfen im Modell; leer = ohne Modell – nur bei Typ measure",
+                          "properties": {
+                            "document": {
+                              "description": "Nummer des 3D-Modells (ein Dokument, das als Unterlage am Schritt hängt)",
+                              "type": "integer"
+                            },
+                            "dim": {
+                              "description": "Die Kennung des Masses im Modell (GET …/documents/{nr}/model, Feld id)",
+                              "maxLength": 200,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "dim"
+                          ],
+                          "type": "object"
                         }
                       },
                       "required": [
@@ -13720,6 +14730,28 @@
                       "Kranprüfung"
                     ],
                     "type": "string"
+                  },
+                  "documents": {
+                    "description": "Unterlagen: Objektnummern von Dokumenten (Gravurdatei, 3D-Modell, Foto «so soll es aussehen») – sie hängen dann am Datensatz und stehen an diesem Schritt.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "aids": {
+                    "description": "Hilfsmittel: Objektnummern von Artikeln (Laser, Schablone, Messschieber) – gezeigt mit dem Ort ihrer Instanzen, nie verbraucht.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
                 "required": [
@@ -13737,6 +14769,14 @@
                         "quantity": 4
                       }
                     ]
+                  },
+                  {
+                    "lines": [
+                      {
+                        "amount": "540",
+                        "article": 100000102
+                      }
+                    ]
                   }
                 ],
                 "properties": {
@@ -13749,15 +14789,19 @@
                           "type": "integer"
                         },
                         "quantity": {
-                          "description": "Menge je Produkt-Stück",
+                          "description": "Stück je Produkt-Stück – für einen Artikel ohne Inhalt",
                           "maximum": 1000,
                           "minimum": 1,
                           "type": "integer"
+                        },
+                        "amount": {
+                          "description": "Menge je Produkt-Stück in der Einheit des Artikels, höchstens 3 Nachkommastellen – nur für einen Artikel mit Inhalt (z. B. «540» mm Kordel aus einer Rolle); höchstens der Inhalt eines Stücks",
+                          "pattern": "^\\d+(\\.\\d{1,3})?$",
+                          "type": "string"
                         }
                       },
                       "required": [
-                        "article",
-                        "quantity"
+                        "article"
                       ],
                       "type": "object"
                     },
@@ -13777,6 +14821,44 @@
                       "Kranprüfung"
                     ],
                     "type": "string"
+                  },
+                  "guide": {
+                    "description": "Anleitung Schritt für Schritt – je Punkt ein kurzer Satz, kein Fliesstext; der erste Punkt ist der Name des Schritts. Längeres gehört in eine Unterlage.",
+                    "examples": [
+                      [
+                        "Kordel 540 mm zuschneiden",
+                        "Durch beide Löcher fädeln"
+                      ]
+                    ],
+                    "items": {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "documents": {
+                    "description": "Unterlagen: Objektnummern von Dokumenten (Gravurdatei, 3D-Modell, Foto «so soll es aussehen») – sie hängen dann am Datensatz und stehen an diesem Schritt.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "aids": {
+                    "description": "Hilfsmittel: Objektnummern von Artikeln (Laser, Schablone, Messschieber) – gezeigt mit dem Ort ihrer Instanzen, nie verbraucht.",
+                    "items": {
+                      "maximum": 999999999,
+                      "minimum": 100000001,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
                 "required": [
@@ -13812,6 +14894,16 @@
             "type": "boolean",
             "title": "Terminal",
             "default": false
+          },
+          "guides": {
+            "type": "boolean",
+            "title": "Guides",
+            "default": false
+          },
+          "equips": {
+            "type": "boolean",
+            "title": "Equips",
+            "default": false
           }
         },
         "type": "object",
@@ -13823,6 +14915,25 @@
         "title": "ModuleTypeInfo",
         "description": "Ein wählbarer Modultyp – für die Oberfläche, damit sie die Liste nicht nachbaut.\n\n``tone`` ist die **Farbfamilie** des Modultyps (``domain/modules``). Sie kommt mit,\nweil sie zum Modul gehört: ein neuer Typ soll ein Eintrag in der Registry sein und\nkein Eingriff in die Oberfläche.\n\n``terminal`` sagt, dass hinter diesem Modul nichts mehr stehen kann – es ist ein\n**Ausgang**, kein Durchgang. Es ist dieselbe Eigenschaft, aus der die Freigabe ihren\nFehler zieht (``domain/chain``) und das Prozessbild sein Ende; die Oberfläche bietet\ndaraufhin gar nicht erst an, etwas dahinter zu setzen. Eine Regel, drei Wirkungen –\nein neuer Modultyp erbt alle drei, ohne eine Zeile dafür."
       },
+      "NamedRef": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "NamedRef",
+        "description": "Ein Datensatz – Objektnummer und Anzeigename (eine Person hinter dem Schloss, eine\nGegenpartei, ein Treffer der Personensuche)."
+      },
       "NeedSource": {
         "properties": {
           "instance_object_id": {
@@ -13830,11 +14941,11 @@
             "title": "Instance Object Id"
           },
           "free": {
-            "type": "integer",
+            "type": "number",
             "title": "Free"
           },
           "here": {
-            "type": "integer",
+            "type": "number",
             "title": "Here",
             "default": 0
           },
@@ -14005,6 +15116,257 @@
         "title": "ObjectResolution",
         "description": "Auflösung einer universellen Objektnummer auf ihren Typ (für Scan/Quer-Refs)."
       },
+      "OnshapeLook": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": "Document"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/OnshapeVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Die gelesene Version (ohne Wahl die neueste)."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/OnshapePart"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "element",
+          "versions",
+          "version",
+          "parts"
+        ],
+        "title": "OnshapeLook"
+      },
+      "OnshapeNumberIn": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Link des Part Studios – leer = die festgehaltene Verbindung (Nochmal)."
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "Kennung des Teils in Onshape."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Die Version, aus der der Artikel übernommen wurde."
+          }
+        },
+        "type": "object",
+        "title": "OnshapeNumberIn"
+      },
+      "OnshapeNumberOut": {
+        "properties": {
+          "numbered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numbered",
+            "description": "Steht die Artikelnummer am Teil? Leer: nicht aus Onshape."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum Onshape die Nummer nicht nahm."
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "«In Onshape öffnen» – genau die übernommene Version."
+          }
+        },
+        "type": "object",
+        "required": [
+          "numbered"
+        ],
+        "title": "OnshapeNumberOut"
+      },
+      "OnshapePart": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Kennung des Teils in Onshape."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "Teilenummer in Onshape, falls gesetzt."
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Size",
+            "description": "Hüllmass x, y, z in mm."
+          },
+          "mass_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mass Kg",
+            "description": "Gewicht in kg – nur mit Material in Onshape."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "title": "OnshapePart"
+      },
+      "OnshapeStepIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url",
+            "description": "Link des Part Studios in Onshape."
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 24,
+            "title": "Version",
+            "description": "Kennung der Version."
+          },
+          "part": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Part",
+            "description": "Kennung des Teils."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "version",
+          "part"
+        ],
+        "title": "OnshapeStepIn"
+      },
+      "OnshapeVersion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OnshapeVersion"
+      },
       "OrderCreate": {
         "properties": {
           "lines": {
@@ -14173,6 +15535,11 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "is_deviation": {
+            "type": "boolean",
+            "title": "Is Deviation",
+            "default": false
+          },
           "date_kind": {
             "anyOf": [
               {
@@ -14253,11 +15620,6 @@
               }
             ],
             "title": "Active Step Id"
-          },
-          "is_deviation": {
-            "type": "boolean",
-            "title": "Is Deviation",
-            "default": false
           },
           "loop": {
             "anyOf": [
@@ -14881,6 +16243,14 @@
             ],
             "title": "Date Of Birth",
             "description": "Geburtsdatum (Personal: Pflicht für die Zeiterfassung)."
+          },
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/AddressIn"
+            },
+            "type": "array",
+            "title": "Addresses",
+            "description": "Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- und Lieferadresse. Leer = keine."
           }
         },
         "additionalProperties": false,
@@ -14891,7 +16261,7 @@
           "email"
         ],
         "title": "PersonCreate",
-        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12). **Eine Firma wird nie nebenbei angelegt** (B14): sie\nist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die Person,\ndie auf sie zeigt. Anschriften sind eigene Handlungen am Adressbuch."
+        "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):\nsie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die\nPerson, die auf sie zeigt."
       },
       "PersonRef": {
         "properties": {
@@ -15100,14 +16470,6 @@
             "type": "string",
             "title": "Module Type"
           },
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
           "config": {
             "anyOf": [
               {
@@ -15119,6 +16481,14 @@
               }
             ],
             "title": "Config"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
           },
           "waiting_for": {
             "items": {
@@ -15150,6 +16520,20 @@
                 "type": "null"
               }
             ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/StepDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "aids": {
+            "items": {
+              "$ref": "#/components/schemas/StepAid"
+            },
+            "type": "array",
+            "title": "Aids"
           },
           "voucher": {
             "anyOf": [
@@ -15202,6 +16586,18 @@
             "description": "**Muss die Instanz vor der Eingabe gescannt werden?**\n\nEin Scan beantwortet «habe ich das richtige physische Ding vor mir» – er gilt dem\nEtikett am Ding, bevor jemand etwas **damit** tut. Ein Modul ohne physischen\nBezug (ein reiner Rechenschritt, eine Freigabe am Schreibtisch) tut mit dem Stück\ngar nichts; dort wäre der Scan eine Geste ohne Aussage.\n\nDurchgesetzt wird es serverseitig (``process._verified_instance``) – diese Angabe\nist die **freundliche Hälfte**: sie sagt der Oberfläche, ob sie ein Scan-Tor oder\nschlicht eine Bestätigung zeigt. Sie reist **mit dem Schritt**, wie Farbe und\nBeschriftung: den Modul-Katalog lädt nur der Editor.",
             "readOnly": true
           },
+          "guides": {
+            "type": "boolean",
+            "title": "Guides",
+            "description": "**Trägt dieser Schritt eine Anleitung?** (``Module.guides``, heute der Verbrauch)",
+            "readOnly": true
+          },
+          "equips": {
+            "type": "boolean",
+            "title": "Equips",
+            "description": "**Unterlagen und Hilfsmittel?** (``Module.equips``, Verbrauch und Datenerfassung)",
+            "readOnly": true
+          },
           "action": {
             "type": "string",
             "title": "Action",
@@ -15243,6 +16639,8 @@
           "terminal",
           "moves",
           "verifies",
+          "guides",
+          "equips",
           "action",
           "sample",
           "reason",
@@ -15647,6 +17045,17 @@
             "title": "Sampled",
             "default": true
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "into": {
             "anyOf": [
               {
@@ -15657,6 +17066,28 @@
               }
             ],
             "title": "Into"
+          },
+          "into_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Into Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
           },
           "values": {
             "items": {
@@ -16747,6 +18178,32 @@
         ],
         "title": "StationOut"
       },
+      "StepAid": {
+        "properties": {
+          "article_object_id": {
+            "type": "integer",
+            "title": "Article Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "instances": {
+            "items": {
+              "$ref": "#/components/schemas/AidInstance"
+            },
+            "type": "array",
+            "title": "Instances"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article_object_id",
+          "name"
+        ],
+        "title": "StepAid",
+        "description": "►► **Ein Hilfsmittel am Schritt** (``services/workstep.aids``) – ein Artikel mit dem Ort\nseiner Instanzen. Gezeigt, nie verbraucht. ◄◄"
+      },
       "StepConfirm": {
         "properties": {
           "values": {
@@ -16807,6 +18264,25 @@
         "title": "StepConfirm",
         "description": "«Bestätigen» an einem Modul — **ein Wertesatz je Einzelinstanz**.\n\n``values`` ist zweistufig: **Nummer der Einzelinstanz** → (Punkt-``key`` → Wert).\nErwartet wird genau ein Satz je **gezogenem** Stück; zu viele oder zu wenige werden\nabgewiesen (``process._captures_for``).\n\n**Der Scan verifiziert die Instanz, die Erfassung gilt der Einzelinstanz.** Beides\nhier nebeneinander zu haben ist der ganze Punkt: ``instance_object_id`` ist die\nverifizierte Instanz (eine – das Etikett klebt am physischen Ding),\n``values`` sind ihre n Messungen. Wäre es ein flacher Satz, entstünden aus einer\nMessung n gleiche Zeilen, und der Nachweis behauptete Messungen, die niemand gemacht\nhat.\n\nEin Modul ohne Erfassungspunkte (Aussondern) bekommt einen **leeren** Satz – dort ist\nder Scan die Bestätigung, und ein Wert wäre ein Nachweis über nichts.\n\n``verification`` sagt **wie** verifiziert wurde – gescannt oder von Hand eingegeben.\nBeides ist eine Bestätigung, und beides steht im Log; ohne den Vermerk wäre die\nTastatur eine stille Umgehung der Scan-Pflicht statt ihrer Alternative.\n\n``sources`` sind die Instanzen, aus denen ein **Verbrauchsmodul** nehmen soll – die\nKisten, die der Lagerist gescannt hat. Es ist bewusst **keine Mengenangabe**: wie\nviel gebraucht wird, sagt die Stückliste des Moduls, und eine zweite Stelle dafür\nwäre ein zweiter Massstab. Leer heisst «der ganze freie Bestand, älteste zuerst»."
       },
+      "StepDocument": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name"
+        ],
+        "title": "StepDocument",
+        "description": "Eine Unterlage am Schritt: Nummer und Name (ein abgeschlossenes heisst «vertraulich»)."
+      },
       "StepNeed": {
         "properties": {
           "article_object_id": {
@@ -16818,21 +18294,37 @@
             "title": "Article Name"
           },
           "per_unit": {
-            "type": "integer",
+            "type": "number",
             "title": "Per Unit"
           },
           "required": {
-            "type": "integer",
+            "type": "number",
             "title": "Required"
           },
           "available": {
-            "type": "integer",
+            "type": "number",
             "title": "Available"
           },
           "here": {
-            "type": "integer",
+            "type": "number",
             "title": "Here",
             "default": 0
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": "Stk"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
           },
           "place": {
             "anyOf": [
@@ -16852,12 +18344,12 @@
             "title": "Sources"
           },
           "missing": {
-            "type": "integer",
+            "type": "number",
             "title": "Missing",
             "default": 0
           },
           "misplaced": {
-            "type": "integer",
+            "type": "number",
             "title": "Misplaced",
             "default": 0
           },
@@ -17274,22 +18766,77 @@
             "type": "string",
             "title": "Part"
           },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "mine": {
             "type": "boolean",
             "title": "Mine",
+            "default": false
+          },
+          "offered": {
+            "type": "boolean",
+            "title": "Offered",
             "default": false
           },
           "orphan": {
             "type": "boolean",
             "title": "Orphan",
             "default": false
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "holder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Name"
           }
         },
         "type": "object",
         "required": [
           "key",
           "object_id",
-          "part"
+          "part",
+          "since"
         ],
         "title": "TaskMark",
         "description": "►► **Eine Aufgabe, wie man sie sieht** – kein Satz: was zu tun ist, zeigt die Stelle. ◄◄"
@@ -17348,7 +18895,7 @@
           "visible"
         ],
         "title": "TasksOut",
-        "description": "►►► **Was eine Person sieht** – ihre eine Aufgabe und die roten Zeichen (die eigene, beim\nAdmin alle, bei allen die verwaisten). ◄◄◄"
+        "description": "►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste\nDatum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"
       },
       "TemplateIn": {
         "properties": {
@@ -18557,6 +20104,31 @@
         "title": "VatShare",
         "description": "Eine Zeile der Steuer-Aufteilung – **je Katalogzeile**, nicht je Zahl."
       },
+      "ViewersIn": {
+        "properties": {
+          "viewers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewers",
+            "description": "null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "viewers"
+        ],
+        "title": "ViewersIn",
+        "description": "**Das Schloss ändern** – an einem Dokument oder einer Nachricht."
+      },
       "VoucherAddressing": {
         "properties": {
           "company": {
@@ -18810,6 +20382,22 @@
               }
             ],
             "title": "Ask Problem"
+          },
+          "bill_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Problem"
+          },
+          "export_hint": {
+            "type": "string",
+            "title": "Export Hint",
+            "default": ""
           },
           "we_quote": {
             "type": "boolean",
@@ -19272,6 +20860,11 @@
             "title": "Fixed Hint",
             "default": ""
           },
+          "mail": {
+            "type": "boolean",
+            "title": "Mail",
+            "default": true
+          },
           "ownership": {
             "anyOf": [
               {
@@ -19297,7 +20890,7 @@
           },
           "allowed": {
             "items": {
-              "$ref": "#/components/schemas/VoucherParty"
+              "$ref": "#/components/schemas/NamedRef"
             },
             "type": "array",
             "title": "Allowed"
@@ -20151,6 +21744,22 @@
             ],
             "title": "Weight Kg"
           },
+          "customs_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customs Value"
+          },
+          "needs_customs": {
+            "type": "boolean",
+            "title": "Needs Customs",
+            "default": false
+          },
           "vat_choices": {
             "items": {
               "type": "string"
@@ -20184,25 +21793,6 @@
         ],
         "title": "VoucherOption",
         "description": "Eine Wahl mit Schlüssel und Wort (Eigentum, Grund einer Ausbuchung)."
-      },
-      "VoucherParty": {
-        "properties": {
-          "object_id": {
-            "type": "integer",
-            "title": "Object Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "object_id"
-        ],
-        "title": "VoucherParty",
-        "description": "Eine Gegenpartei – Objektnummer und Anzeigename."
       },
       "VoucherPrice": {
         "properties": {
@@ -20294,6 +21884,18 @@
             ],
             "title": "Weight Kg",
             "description": "Gewicht je Stück in kg (für Zoll und Versand)."
+          },
+          "customs_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customs Value",
+            "description": "Wert für den Zoll je Stück, in der Währung des Belegs – nur bei einer Ausfuhr ohne Preis (Garantie, Ersatz, Muster)."
           }
         },
         "type": "object",
@@ -20794,6 +22396,18 @@
             ],
             "title": "Booked On",
             "description": "pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute)."
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail",
+            "description": "Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus."
           },
           "entry": {
             "anyOf": [

@@ -34,8 +34,11 @@ def open_recordings(db: Session = DB, user: UserProfile = Depends(require_employ
 
 
 @router.post("/recordings/{recording_id}/chunks", response_model=Recording)
-def chunk(recording_id: int, segment: int = Form(...), seq: int = Form(...),
-          file: UploadFile = File(...), db: Session = DB,
+def chunk(recording_id: int,
+          segment: int = Form(..., description="Der Abschnitt (je 5 Minuten einer), ab 0."),
+          seq: int = Form(..., description="Das Stück im Abschnitt (je 30 s eines), ab 0."),
+          file: UploadFile = File(..., description="Der Ton des Stücks (höchstens 4 MB)."),
+          db: Session = DB,
           user: UserProfile = Depends(require_employee)):
     """**Ein Stück** (alle 30 s) – höchstens 4 MB; dasselbe Stück zweimal ersetzt es."""
     raw = file.file.read(recordings.MAX_CHUNK + 1)

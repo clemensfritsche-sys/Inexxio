@@ -14,7 +14,7 @@
  *    Markenrot steht nur als Token, die Warnfarbe nie als Rohtoken (F-20/F-50/F-51). Die
  *    Gebietskarte trägt bewusst eine eigene kategoriale Palette.
  * 4. **Ein Zustand ist Punkt + Wort über `fields.StatusDot`** – kein selbst gebauter Punkt.
- * 5. **Das Mikro-Label steht einmal** (`fields.MICRO_LABEL`) – keine Versalien daneben (F-43).
+ * 5. **Das Mikro-Label steht einmal** (Klasse `.ix-micro`) – keine Versalien daneben (F-43).
  * 6. **Ein Dialog hat einen Namen, ein Reiter sagt, ob er gewählt ist** (Bildschirmleser).
  * 7. **Jedes Token wird gelesen** – im Frontend (`var()`, Tailwind), von der Website
  *    (`website/scripts/tokens.mjs`) oder von einem anderen Token. Ein Token, das niemand liest, ist
@@ -150,7 +150,7 @@ function uppercase(sf) {
 test('das Mikro-Label steht einmal – keine Versalien daneben', () => {
   const bad = files().filter((r) => !UPPERCASE_HOME.has(r))
     .flatMap((rel) => uppercase(parse(rel)).map((f) => `${rel}:${f}`));
-  assert.deepEqual(bad, [], `Beschriftung über fields.MICRO_LABEL / Label:\n${bad.join('\n')}`);
+  assert.deepEqual(bad, [], `Beschriftung über die Klasse .ix-micro / Label:\n${bad.join('\n')}`);
 });
 
 // ─── 6. Bildschirmleser ──────────────────────────────────────────────────────

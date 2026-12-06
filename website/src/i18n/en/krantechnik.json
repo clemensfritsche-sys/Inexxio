@@ -28,9 +28,7 @@
   "Zeichnung: Kran mit roter Brücke": "Drawing: crane with a red bridge",
   "Kurve, Steigung, Versatz? Wir bauen den Kran um Ihr Gebäude herum.": "Curve, slope, offset? We build the crane around your building.",
   "Rote Seilwinde auf einer Holzpalette und ein offener roter Werkzeugkoffer, dahinter eine Kranhalle als Zeichnung": "Red rope winch on a wooden pallet and an open red tool case, behind them a crane hall as a drawing",
-  "Die erste Inspektion ist gratis. Mit INEXXIO 365 übernehmen wir die Ausfälle.": "The first inspection is free. With INEXXIO 365 we cover breakdowns.",
   "Zeichnung: Heukran mit Greifer über dem Heustock": "Drawing: hay crane with grab above the hay mow",
-  "Ohne Kabine, per Funk: Sie bleiben unten, der Greifer arbeitet.": "Without a cab, by radio: you stay below, the grab does the work.",
   "Krane für schwierige Gebäude": "Cranes for difficult buildings",
   "Kurve, Steigung, Deckenversatz oder Ecke: Krane nach Mass für Scheunen und Hallen, dazu Bootskrane und Bootslifte. Kauf mit Garantie oder zur Monatsrate.": "Curve, slope, ceiling offset or corner: custom cranes for barns and halls, plus boat cranes and boat lifts. Buy with a guarantee or pay a monthly rate.",
   "Krantechnik · Krane nach Mass": "Crane technology · Custom cranes",
@@ -237,7 +235,6 @@
   "Angepasst": "Adapted",
   "An das Gebäude angepasst": "Adapted to the building",
   "Fahrbahn, Stützen und Spannweite folgen dem Bau – auch um Ecken, über Steigungen und Versätze. Mehr unter [Krane nach Mass](/krantechnik/krane-nach-mass).": "Runway, columns and span follow the building – even round corners, up slopes and over offsets. More under [Custom cranes](/krantechnik/krane-nach-mass).",
-  "Welche passt zu Ihrer Scheune?": "Which one suits your barn?",
   "Das klären wir bei der Besichtigung gemeinsam – mit Blick auf Gebäude, Heustock und Ihre Arbeit.": "We work that out together during the site visit – looking at the building, the hay mow and your work.",
   "Neuanlage anfragen": "Enquire about a new system",
   "Ihre Scheune": "Your barn",
@@ -266,5 +263,8 @@
   "Sommer: Sie lagern ein": "Summer: you store",
   "Füttern": "Feeding",
   "Winter: Sie füttern": "Winter: you feed",
-  "Materiallift": "Material lift"
+  "Materiallift": "Material lift",
+  "Per Funk statt Kabine: Sie steuern den Greifer sicher vom Boden aus.": "Radio remote control instead of a cab: you operate the grab safely from the ground.",
+  "Die erste Inspektion ist gratis. Mit INEXXIO 365 zahlen Sie eine fixe Monatsrate, alles inklusive. Steht Ihr Kran still, ist jeder Tag gratis.": "The first inspection is free. With INEXXIO 365 you pay a set monthly rate, everything included. If your crane is down, every day is free.",
+  "Welche Anlage passt zu Ihrem Betrieb?": "Which system suits your farm?"
 }

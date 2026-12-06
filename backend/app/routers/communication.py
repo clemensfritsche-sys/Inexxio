@@ -14,7 +14,7 @@ from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.communication import (ChannelOut, MailboxOut, MessageIn, MessageOut,
-                                     SyncOut)
+                                     SyncOut, ViewersIn)
 from ..services import communication as svc
 from ..services import mailbox, portrait
 from ..core import signed
@@ -59,7 +59,19 @@ def disconnect(channel: str, db: Session = DB,
 def resend(message_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
     """Eine Mail, die nicht hinausging, neu senden – sie wartet wieder auf ihr Postfach."""
     msg = svc.resend(db, message_id, user)
-    return svc.load(db, [msg.id])[0]
+    return svc.load(db, [msg.id], user)[0]
+
+
+@router.post("/{message_id}/viewers", response_model=MessageOut)
+def set_viewers(message_id: int, data: ViewersIn, db: Session = DB,
+                user: UserProfile = Depends(require_employee)):
+    """**Das Schloss ändern** – wer die Nachricht sehen darf (``null`` = offen); nur wer sie
+    geschrieben hat, und der Admin (``services/viewers``)."""
+    from ..services import viewers
+    msg = svc.readable(db, message_id, user)
+    viewers.change(db, msg, data.viewers, user)
+    db.flush()
+    return svc.load(db, [msg.id], user)[0]
 
 
 @callback_router.post("/push", status_code=204, include_in_schema=False,
@@ -125,14 +137,11 @@ def portrait_image(name: str) -> Response:
 
 @router.get("/{message_id}/attachments/{index}")
 def attachment(message_id: int, index: int, db: Session = DB,
-               _: UserProfile = Depends(require_employee)) -> Response:
+               user: UserProfile = Depends(require_employee)) -> Response:
     """**Ein Anhang zum Öffnen im Entwurf** – die Datei, wie sie kam (``mailbox.attachment``).
     Ausgeliefert als Download in einem Sandkasten: angezeigt wird sie im Entwurf."""
     from urllib.parse import quote
-    from ..models import Message
-    msg = db.query(Message).filter(Message.id == message_id, Message.is_active.is_(True)).first()
-    if msg is None:
-        raise NotFound("Diese Nachricht gibt es nicht.")
+    msg = svc.readable(db, message_id, user)
     raw, mime, name = mailbox.attachment(db, msg, index)
     db.flush()
     return Response(content=raw, media_type=mime, headers={
@@ -153,4 +162,4 @@ def create(
     """Eine Nachricht anlegen – Mail, Rundschreiben, Newsletter, Anruf, intern, Notiz oder Erinnerung; eine Mail geht nach dem Speichern hinaus."""
     msg = svc.create(db, data, user)
     db.flush()
-    return next(m for m in svc.load(db, [msg.id]))
+    return next(m for m in svc.load(db, [msg.id], user))

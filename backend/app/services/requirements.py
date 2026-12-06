@@ -13,14 +13,15 @@ offene Anforderung zählt ins «zu tun» des Datensatzes, an dem sie steht.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from ..domain import currency as cur
 from ..domain import voucher as vo
 from ..models import Order, UserProfile, Voucher
 from . import documents, record_labels, timekeeping
+from ..core import clock
 from ..domain import policy
 
 
@@ -69,28 +70,16 @@ FIELD_KEYS = {
 }
 
 
-def _money(value: Optional[Decimal]) -> str:
-    if value is None:
-        return "–"
-    whole, _, cents = f"{value:.2f}".partition(".")
-    groups = []
-    while len(whole) > 3:
-        groups.insert(0, whole[-3:])
-        whole = whole[:-3]
-    return "’".join([whole, *groups]) + "." + cents
-
-
 def of_vouchers(db: Session) -> list[Requirement]:
     """Was die Zahlungsmodule erwarten (Lieferantenrechnung, Ausfuhrnachweis) – auch für «zu tun»."""
     from . import voucher as vs
     from . import voucher_head as vh
     out: list[Requirement] = []
     # **Nur, wo etwas fehlen kann**: eine bestellte Ausgabe (Lieferantenrechnung) oder eine
-    # gestellte Einnahme ohne Ausfuhrnachweis – ob es wirklich fehlt, sagt die Schleife.
+    # gestellte Einnahme (Ausfuhrnachweis) – ob es wirklich fehlt, sagt die Schleife.
     rows = (db.query(Voucher).filter(
         ((Voucher.direction == vo.OUT) & (Voucher.stage == vo.AGREED))
-        | ((Voucher.direction == vo.IN) & (Voucher.stage == vo.BILLED)
-           & Voucher.export_number.is_(None))).all())
+        | ((Voucher.direction == vo.IN) & (Voucher.stage == vo.BILLED))).all())
     orders = {o.id: o for o in db.query(Order).filter(
         Order.id.in_({r.order_id for r in rows})).all()} if rows else {}
     for row in rows:
@@ -110,11 +99,11 @@ def of_vouchers(db: Session) -> list[Requirement]:
                 key=f"voucher.original:{row.step_id}", label=f"{art} fehlt",
                 sentence=text.format(party=party_name, reference=(quote.reference if quote and
                                      quote.reference else "–"), currency=row.currency,
-                                     amount=_money(amount)),
+                                     amount=(cur.shown(amount, row.currency)
+                                             if amount is not None else "–")),
                 fields=fields, object_id=order.object_id, part=part, field="voucher.original",
                 party_object_id=party, expected={"amount": str(amount) if amount else None}))
-        if (row.stage == vo.BILLED and not row.export_number and vh.is_export(db, row)
-                and documents.field_document(db, order.object_id, "voucher.export", part) is None):
+        if row.stage == vo.BILLED and vh.proof_missing(db, row):
             art, text, fields = SENTENCES["voucher.export"]
             out.append(Requirement(
                 key=f"voucher.export:{row.step_id}", label=f"{art} fehlt",
@@ -142,7 +131,7 @@ def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
             out.append(Requirement(
                 key=f"time.proof:{a.id}", label=f"{kind.proof} fehlt",
                 sentence=text.format(proof=kind.proof, party=person.display_name or "",
-                                     art=kind.label, day=tk.dmy(a.day)),
+                                     art=kind.label, day=clock.day(a.day)),
                 fields=fields, object_id=person.object_id, part=f"time:{a.id}",
                 field="time.proof", party_object_id=person.object_id))
     return out

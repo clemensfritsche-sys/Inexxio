@@ -1,18 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CircleSlash, ClipboardList, Send as SendIcon, X } from 'lucide-react';
+import { Check, CircleSlash, ClipboardList, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { NOTHING, happened } from '@/lib/when';
 import { QUOTE_STATE, VOUCHER_STAGE } from '@/lib/vocab';
 import { ObjId } from '@/components/erp/obj-id';
-import { numericInputProps, numericOnly } from '@/components/erp/controls';
 import { Input } from '@/components/form/field';
 import { ACT_H, ActionButton, Amount, Steady } from '@/components/erp/module-ui';
 import type { VoucherParty, VoucherQuoteOut, VoucherSide } from '@/types';
 import { Term } from './terms';
 import {
-  DOC_FIELD, DocRef, Editable, FieldBox, LABEL, Note, Section, Stacked, may,
+  DOC_FIELD, DocRef, Editable, FieldBox, Note, Section, Stacked, gapsWord, may, paperIcon,
 } from './shared';
 import type { Filled, Send } from './shared';
 
@@ -78,7 +77,7 @@ function Attn({ text }: { text: string }) {
 
 /** «Im Kopf» – die Zeile, deren Anschrift der Belegkopf gerade zeigt. */
 function InHead() {
-  return <span style={{ ...LABEL, color: 'var(--accent-ink)', flex: 'none' }}>Im Kopf</span>;
+  return <span className="ix-micro" style={{ color: 'var(--accent-ink)', flex: 'none' }}>Im Kopf</span>;
 }
 
 /**
@@ -104,7 +103,7 @@ function Candidate({ d, side, busy, inHead, onShow, onAction }: {
         <span style={{ flex: 'none' }}><ObjId value={number} /></span>
       </span>
       {inHead && <InHead />}
-      <span style={{ ...LABEL, flex: 'none' }}>
+      <span className="ix-micro" style={{ flex: 'none' }}>
         {d.we_quote ? 'Noch nicht angeboten' : 'Noch nicht angefragt'}
       </span>
       {/* In einer umbrechenden Zeile klappt der Name NICHT aus (#1224: der Knopf wurde
@@ -180,7 +179,7 @@ function QuoteRow({ q, d, busy, onAction }: {
           <span style={{ flex: 'none' }}><ObjId value={q.party_object_id} /></span>
         </span>
         {taken && <Note tip={taken.title} color="var(--success)">{taken.text}</Note>}
-        {word && <span style={{ ...LABEL, color: look.color, flex: 'none' }}>{word}</span>}
+        {word && <span className="ix-micro" style={{ color: look.color, flex: 'none' }}>{word}</span>}
         {q.amount != null && !declined && (
           <Amount value={q.amount} currency={d.currency} decimals={d.currency_decimals}
             size={15} weight={400} />
@@ -238,6 +237,7 @@ function QuoteWork({ q, d, busy, onAction }: {
     reference: f.reference.trim() || null,
   });
   if (!canQuote && !showAgree && !canDecline) return null;
+  const QuoteIcon = paperIcon(d, 'quote');
   return (
     <>
       {canQuote && <QuoteForm d={d} f={f} setF={setF} />}
@@ -251,14 +251,14 @@ function QuoteWork({ q, d, busy, onAction }: {
           </button>
         )}
         {canQuote && (priced ? (
-          <ActionButton icon={SendIcon} label={QUOTE_WORD} tone="primary" height={ACT_H.main}
+          <ActionButton icon={QuoteIcon} label={QUOTE_WORD} tone="primary" height={ACT_H.main}
             square disabled={busy || f.amount.trim() === ''} onClick={sendQuote} />
         ) : (
           <button type="button" className="erp-actbtn erp-actbtn-primary"
             disabled={busy || f.amount.trim() === ''} style={{ height: ACT_H.main, fontSize: 12.5 }}
             {...(f.amount.trim() === '' ? { 'data-tip': 'Erst den Betrag seiner Offerte eintragen' } : {})}
             onClick={sendQuote}>
-            <SendIcon size={14} /> {QUOTE_WORD}
+            <QuoteIcon size={14} /> {QUOTE_WORD}
           </button>
         ))}
         {canDecline && (
@@ -276,7 +276,8 @@ function agreeProblem(d: Filled): string | null {
   if (d.locked) return d.locked;
   if (d.expired) return 'Die Offerte ist abgelaufen – erst erneut anbieten, dann annehmen.';
   if (d.changed) return 'Die gesendete Offerte ist überholt – erst erneut anbieten.';
-  return null;
+  // **Fehlt eine Angabe, steht der Knopf gesperrt mit dem Grund da** – nie still weg (B30).
+  return gapsWord(d, null);
 }
 
 type QuoteDraft = { amount: string; pay: string; lead: string; reference: string };
@@ -300,8 +301,8 @@ function QuoteForm({ d, f, setF }: {
         <Stacked label="Betrag">
           <Editable missing={f.amount.trim() === ''} title="Betrag seiner Offerte">
             <Amount currency={d.currency} size={13}>
-              <Input name="amount" {...numericInputProps} value={f.amount} aria-label="Betrag"
-                onChange={(v) => set({ amount: numericOnly(v, { decimals: d.currency_decimals }) })}
+              <Input name="amount" decimals={d.currency_decimals} value={f.amount} aria-label="Betrag"
+                onChange={(amount) => set({ amount })}
                 style={{ ...DOC_FIELD, width: 92, textAlign: 'right', fontSize: 13,
                          fontVariantNumeric: 'tabular-nums' }} />
             </Amount>

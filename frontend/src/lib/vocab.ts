@@ -41,6 +41,20 @@ export const MODULE_COMPETENCES = {
 export const MODULE_COMPETENCE_CHOOSABLE = ["datenerfassung", "verbrauch"] as const;
 export type ChoosableModule = (typeof MODULE_COMPETENCE_CHOOSABLE)[number];
 
+/** Module mit Anleitung am Schritt (`Module.guides`). */
+export const MODULE_GUIDES = ["verbrauch"] as const;
+export type GuidedModule = (typeof MODULE_GUIDES)[number];
+
+/** Module mit Unterlagen und Hilfsmitteln am Schritt (`Module.equips`). */
+export const MODULE_EQUIPS = ["datenerfassung", "verbrauch"] as const;
+export type EquippedModule = (typeof MODULE_EQUIPS)[number];
+
+/** Grenzen der Anleitung und der Listen am Schritt (`domain/modules`). */
+export const STEP_LIMITS = { guide: 20, point: 120, refs: 10 } as const;
+
+/** Allgemeintoleranz ISO 2768-m: [bis mm, ± mm] (`domain/step.ISO_2768_M`). */
+export const ISO_2768_M: readonly (readonly [number, number])[] = [[6, 0.1], [30, 0.2], [120, 0.3], [400, 0.5], [1000, 0.8], [2000, 1.2], [4000, 2.0]] as const;
+
 /** Erfassungspunkt-Typen (`domain/capture_types.KEYS`). */
 export const CAPTURE_KEYS = ["text", "bool", "photo", "signature", "measure"] as const;
 export type CaptureKey = (typeof CAPTURE_KEYS)[number];
@@ -62,8 +76,19 @@ export type VoucherDirectionKey = keyof typeof VOUCHER_DIRECTIONS;
 /** Die Gegenpartei – in beiden Richtungen gleich (`voucher.PARTY`). */
 export const VOUCHER_PARTY = "Partner";
 
+/** Wie eine Menge mit Inhalt gezeigt wird (`content.SHOWN`): Einheit → [grössere Einheit, Faktor] – 23'000 mm → 23 m. */
+export const CONTENT_SHOWN = {
+  "mm": ["m", 1000],
+} as const;
+
+/** So fein darf eine Menge sein (`content.DECIMALS`). */
+export const CONTENT_DECIMALS = 3;
+
 /** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */
 export const VOUCHER_TASK = "Leistungsbeschreibung";
+
+/** «Dieser Artikel» als vorgegebener Preis in der Vorlage (`Beleg.THIS`). */
+export const PRICE_THIS_ARTICLE = "self";
 
 /** Stufen und Ausgänge eines Geldvorgangs (`voucher.STAGES`, `DONE`, `CANCELLED`) – Schlüssel, keine Wörter. */
 export const VOUCHER_STAGE = {
@@ -164,6 +189,12 @@ export type StaffRole = (typeof STAFF_ROLES)[number];
 /** Wie ein Entwurf im Prozessbild heisst (`schemas/order.DRAFT_OBJECT_ID`). */
 export const DRAFT_OBJECT_ID = 0;
 
+/** `app.schemas.process.PointModel` */
+export interface PointModel {
+  document: number;
+  dim: string;
+}
+
 /** `app.schemas.process.CapturePoint` */
 export interface CapturePoint {
   key: string;
@@ -172,6 +203,8 @@ export interface CapturePoint {
   target?: number | null;
   tolerance?: number | null;
   unit?: string | null;
+  below?: number | null;
+  model?: PointModel | null;
 }
 
 /** Ein Eintrag einer Tabelle zu einem Schlüssel, der von aussen kommt (Antwort, Entwurf)

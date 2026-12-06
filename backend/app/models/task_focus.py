@@ -1,9 +1,9 @@
 """►►► **Wer woran ist** (Projektakte «Aufgaben» `docs/konzept/aufgaben.md` §6, §8). ◄◄◄
 
-**Eine Zeile je Person**, die je etwas zugeteilt bekam. ``task_key`` leer = frei; ``since`` =
-seit wann so (daraus «wer am längsten frei ist»). Eine Aufgabe hat höchstens eine Person
-(``task_key`` eindeutig, wo nicht leer) – eine Doppelvergabe ist unmöglich, nicht verboten.
-``handed_key`` = die zuletzt abgegebene Aufgabe; sie kommt erst nach einer anderen wieder.
+**Eine Zeile je Person**, die je eine Aufgabe nahm (``services/tasks.take``). ``task_key`` leer =
+frei; ``since`` = seit wann so. Eine Aufgabe hat höchstens eine Person (``task_key`` eindeutig, wo
+nicht leer) – eine Doppelvergabe ist unmöglich, nicht verboten. (Die Spalte ``handed_key`` ist
+seit dem Wegfall von «Abgeben» ohne Mapping und fällt mit der nächsten Migration – Zwei-Deploy-Regel.)
 
 Die Aufgabe selbst ist nicht gespeichert – sie ist eine Ableitung (``services/tasks.collect``).
 Geschrieben nur von ``services/tasks``; das Log schreibt die Datenbank selbst.
@@ -28,4 +28,3 @@ class TaskFocus(Base, TimestampMixin):
     task_key: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     since: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
                                             nullable=False)
-    handed_key: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)

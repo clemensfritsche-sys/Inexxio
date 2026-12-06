@@ -1,15 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
+import { Hand, Loader2, Plus, ScanLine, Search, X } from 'lucide-react';
 import { cn, formatObjectId } from '@/lib/utils';
 import { FILTER_TYPES, TYPE_META } from '@/lib/erp-record';
 import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
 import { useUnfinished } from '@/lib/assistant';
 import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
+import { ActionButton } from '@/components/erp/module-ui';
 import { userInitials } from '@/components/erp/user-detail';
-import type { ErpRecordType, Todo } from '@/types';
+import { api } from '@/lib/api';
+import { tell } from '@/lib/notice';
+import { todoChanged } from '@/lib/todo';
+import { useAction } from '@/lib/use-action';
+import { when } from '@/lib/when';
+import type { ErpRecordType, Todo, TodoItem } from '@/types';
 import { Skeleton } from './skeleton';
 import { Haltung } from './haltung';
 
@@ -21,16 +27,16 @@ const CHUNK = 50;
 
 // ─── Feed item ───────────────────────────────────────────────────────────────
 
-function FeedItem({ row, sel, onClick, todo, mine }: {
+function FeedItem({ row, sel, onClick, todo, after }: {
   row: Row; sel: boolean; onClick: () => void;
   /** Was zu tun ist – das rote Zeichen am Symbol (`lib/todo`). */
   todo?: Todo | null;
-  /** **Meine eine Aufgabe** – die Zeile steht zuoberst, mit einer Linie darunter. */
-  mine?: boolean;
+  /** Rechts neben der Zeile (die Aufgabe zuoberst: «Nehmen»). */
+  after?: React.ReactNode;
 }) {
   const title = rowTitle(row);
   const badge = rowStatus(row);
-  return (
+  const item = (
     <button
       type="button"
       onClick={onClick}
@@ -40,7 +46,6 @@ function FeedItem({ row, sel, onClick, todo, mine }: {
         // Liste); die gewählte liegt auf dem hellen Ton ihrer Art – derselbe Ton wie ihr Symbol.
         'w-full flex items-center gap-3 px-5 py-3 text-left transition-colors',
         !sel && 'hover:bg-bg-2',
-        mine && 'border-b border-border-1',
       )}
       style={sel ? { background: TYPE_META[row.type].bg } : undefined}
       aria-current={sel || undefined}
@@ -68,6 +73,55 @@ function FeedItem({ row, sel, onClick, todo, mine }: {
       </div>
     </button>
   );
+  if (!after) return item;
+  return (
+    <div className="flex items-center pr-5" style={sel ? { background: TYPE_META[row.type].bg } : undefined}>
+      <div className="min-w-0 flex-1">{item}</div>
+      {after}
+    </div>
+  );
+}
+
+// ─── Aufgaben ─────────────────────────────────────────────────────────────────
+
+const isRecordType = (t: string | null | undefined): t is ErpRecordType => !!t && t in TYPE_META;
+
+/** ►► **Die eine Aufgabe zuoberst, wenn ihr Datensatz (noch) nicht in der Liste steht** – Symbol,
+ *  Name, Datum und «Nehmen». Steht er darin, rückt seine eigene Zeile nach oben (keine Kopie). ◄◄ */
+function TaskItem({ task, sel, onOpen }: {
+  task: TodoItem; sel: boolean; onOpen: (type: ErpRecordType, objectId: number) => void;
+}) {
+  const type = isRecordType(task.type) ? task.type : null;
+  return (
+    <div className={cn('flex items-center gap-3 px-5 py-2.5', !sel && 'hover:bg-bg-2')}
+      style={sel && type ? { background: TYPE_META[type].bg } : undefined}>
+      <button type="button" className="min-w-0 flex-1 flex items-center gap-3 text-left"
+        onClick={() => { if (type) onOpen(type, task.object_id); }} aria-current={sel || undefined}>
+        {type && (
+          <RecordIcon type={type} size={28}
+            initials={type === 'user' ? userInitials(task.name ?? '', '') : undefined}
+            todo={{ object_id: task.object_id, count: 1, orphan: false, items: [task] }} />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold truncate text-fg-1">{task.name || formatObjectId(task.object_id)}</div>
+          <div className="flex items-center gap-2.5 mt-1 text-fg-4" style={{ font: 'var(--mono-sm)' }}>
+            <span className="tabular-nums">{formatObjectId(task.object_id)}</span>
+            <span>{when(task.since)}</span>
+          </div>
+        </div>
+      </button>
+      {task.offered && <TakeButton task={task} />}
+    </div>
+  );
+}
+
+/** «Nehmen» – wer nimmt, hat sie; eine neue ersetzt meine bisherige (`tasks.take`). */
+function TakeButton({ task }: { task: TodoItem }) {
+  const { busy, run } = useAction();
+  const take = async () => {
+    if (await run(() => api.takeTask(task.key), tell('Aufgabe', 'Nicht genommen'))) todoChanged();
+  };
+  return <ActionButton icon={Hand} label="Nehmen" square height={30} disabled={busy} onClick={take} />;
 }
 
 /** Suche + Scan – die eine Eingabe über der Liste: eine graue Fläche wie die Felder im Konto,
@@ -121,7 +175,6 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
             aria-label={`Nur ${meta.label} zeigen (${count(t)})`}
             aria-pressed={active}
             data-tip={`${meta.label} · ${count(t)}`}
-            data-tip-pos="bottom"
             {...(active ? { 'data-tip-hidden': '' } : {})}
             className={cn(
               'h-10 rounded-ds-md flex items-center justify-center gap-1.5 transition-colors',
@@ -181,7 +234,7 @@ function CaptureButton({ onCapture }: { onCapture: () => void }) {
  * Instanzen dazugehören – die nächste Seite vom Server (`onMore`).
  */
 export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, rows, count, loading,
-  more, onMore, isSelected, onSelect, todos, mine, staff, onScan, onCapture }: {
+  more, onMore, isSelected, onSelect, todos, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
   /** Schmal ist entweder die Liste oder das Detail zu sehen. */
   show: boolean;
   search: string; onSearch: (q: string) => void;
@@ -195,17 +248,25 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
   isSelected: (row: Row) => boolean;
   onSelect: (row: Row) => void;
   todos: Map<number, Todo>;
-  /** Der Datensatz meiner einen Aufgabe – ohne Filter und Suche zuoberst (`services/tasks`). */
-  mine: number | null;
+  /** Meine Aufgabe und die, die ich nehmen kann – ohne Filter und Suche zuoberst (`services/tasks`). */
+  mine: TodoItem | null;
+  offered: TodoItem[];
+  /** Der offene Datensatz (Nummer) – hebt seine Aufgabe hervor. */
+  selected: number | null;
+  /** Den Datensatz einer Aufgabe öffnen. */
+  onOpen: (type: ErpRecordType, objectId: number) => void;
   staff: boolean;
   onScan: () => void;
   /** «+» – das Blatt «Erfassen». */
   onCapture: () => void;
 }) {
   const [visible, setVisible] = useState(CHUNK);
-  // **Meine Aufgabe zuoberst** – nur ohne Filter und Suche; darunter der Feed wie immer.
-  const top = !typeFilter && !search && mine != null ? rows.find((r) => r.objectId === mine) ?? null : null;
-  const rest = top ? rows.filter((r) => r !== top) : rows;
+  // ►► **EINE Aufgabe zuoberst** (Inhaber 06.12.2026) – meine, sonst die früheste, die ich nehmen
+  //    kann; nur ohne Filter und Suche. Ihr Datensatz rückt mit SEINER Zeile nach oben und steht
+  //    darunter nicht noch einmal – ein Datensatz, eine Zeile. ◄◄
+  const top = !typeFilter && !search ? mine ?? offered[0] ?? null : null;
+  const topRow = top ? rows.find((r) => r.objectId === top.object_id) ?? null : null;
+  const list = topRow ? rows.filter((r) => r.key !== topRow.key) : rows;
   // Wechselt die Suche oder der Filter, beginnt die Liste wieder oben.
   useEffect(() => { setVisible(CHUNK); }, [typeFilter, search]);
   const next = useRef(() => {});
@@ -247,14 +308,18 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
             sie den leeren Detailbereich) – nur ohne Suche und Filter. */}
         {!search && !typeFilter && <div className="md:hidden"><Haltung compact /></div>}
         {top && (
-          <FeedItem key={`mine-${top.key}`} row={top} sel={isSelected(top)} onClick={() => onSelect(top)}
-            todo={todos.get(top.objectId!)} mine />
+          <div className="border-b border-border-1">
+            {topRow ? (
+              <FeedItem row={topRow} sel={isSelected(topRow)} onClick={() => onSelect(topRow)}
+                todo={todos.get(top.object_id)} after={top.offered ? <TakeButton task={top} /> : undefined} />
+            ) : <TaskItem task={top} sel={selected === top.object_id} onOpen={onOpen} />}
+          </div>
         )}
-        {rest.slice(0, visible).map((r) => (
+        {list.slice(0, visible).map((r) => (
           <FeedItem key={r.key} row={r} sel={isSelected(r)} onClick={() => onSelect(r)}
             todo={r.objectId != null ? todos.get(r.objectId) : null} />
         ))}
-        {(visible < rest.length || more) && (
+        {(visible < list.length || more) && (
           <div ref={sentinel} className="flex items-center justify-center gap-2 p-3.5 text-fg-4 text-xs">
             <Loader2 size={15} className="animate-spin" />
             <span>Weitere werden geladen…</span>

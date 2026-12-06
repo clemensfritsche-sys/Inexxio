@@ -14,12 +14,12 @@ router = APIRouter(prefix="/api/v1/erp", tags=["tasks"])
 
 @router.get("/tasks", response_model=TasksOut)
 def read_tasks(db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Meine eine Aufgabe und die roten Zeichen, die ich sehe – teilt vorher zu (``tasks.dispatch``)."""
+    """Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``)."""
     return tasks.view(db, actor)
 
 
-@router.post("/tasks/{key}/hand", response_model=TasksOut)
-def hand_task(key: str, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Meine Aufgabe abgeben – ohne Grund; sie geht an die nächste freie Person, die sie kann."""
-    tasks.hand(db, actor, key)
+@router.post("/tasks/{key}/take", response_model=TasksOut)
+def take_task(key: str, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409."""
+    tasks.take(db, actor, key)
     return tasks.view(db, actor)

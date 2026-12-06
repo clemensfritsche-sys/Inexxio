@@ -11,17 +11,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/form/field';
 import { Check, ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { StageAction } from '@/components/erp/module-ui';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { NOTHING, dayShort, parseDay } from '@/lib/when';
+import { NOTHING, dayShort } from '@/lib/when';
 import { todoChanged } from '@/lib/todo';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { useAction } from '@/lib/use-action';
 import type { CompanyTimeView, HolidayOut, TodoItem } from '@/types';
-import { HR, IconButton, Note, QuietButton, ROW_FORM, Sect, TimeField, timeIcon } from './time-ui';
+import { HR, IconButton, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, timeIcon } from './time-ui';
 import { Skeleton } from '../skeleton';
 
 const GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))', gap: '8px 20px' } as const;
@@ -76,7 +76,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
   const year = onYear;
   const picked = prop?.filter((h) => h.on && !h.taken && !h.closed) ?? [];
   const n = picked.length;
-  const iso = add ? parseDay(add.d) : null;
+  const iso = add?.d || null;
   return (
     <Sect title={<>Feiertage{canton ? ` · ${canton[1]}` : ''}<TodoChip items={todo} /></>}
       info={v.vocab.texts.holidays}
@@ -107,7 +107,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
           ))}
         </div>
       )}
-      {!v.holidays.length && !prop && <Note>Noch keine Feiertage für {v.year}.</Note>}
+      {!v.holidays.length && !prop && <Quiet>Noch keine Feiertage für {v.year}.</Quiet>}
       {v.can_edit && !prop && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <QuietButton icon={Download} label={`Vorschlag${canton ? ` für Kanton ${canton[0]}` : ''} laden`}
@@ -130,7 +130,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
               </label>
             ))}
           </div>
-          {!prop.length && <Note>Der Vorschlag ist leer – Feiertage lassen sich von Hand eintragen.</Note>}
+          {!prop.length && <Quiet>Der Vorschlag ist leer – Feiertage lassen sich von Hand eintragen.</Quiet>}
           <StageAction icon={Check} label={`Übernehmen (${n})`} disabled={!n || busy}
             onClick={() => run(() => api.addHolidays(company, picked
               .map((h) => ({ day: h.day, name: h.name })), v.year))} />
@@ -138,7 +138,7 @@ function Holidays({ v, company, onView, onYear, todo }: {
       )}
       {add && (
         <div style={ROW_FORM}>
-          <TimeField id="nh-d" name="day" label="Datum" value={add.d} onChange={(d) => setAdd({ ...add, d })} bad={!iso} placeholder="TT.MM.JJJJ" width={140} />
+          <TimeDate name="day" label="Datum" required value={add.d} onChange={(d) => setAdd({ ...add, d })} />
           <TimeField id="nh-n" name="name" label="Bezeichnung" value={add.n} onChange={(x) => setAdd({ ...add, n: x })} placeholder="z. B. Ortsfeiertag" width={220} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!iso || !add.n.trim() || busy}
             onClick={() => iso && run(() => api.addHolidays(company, [{ day: iso, name: add.n.trim() }], v.year))}>

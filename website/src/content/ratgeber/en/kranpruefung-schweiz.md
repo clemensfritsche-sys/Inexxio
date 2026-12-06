@@ -4,6 +4,7 @@ seoTitle: 'Crane inspection in Switzerland'
 description: 'Crane logbook, crane specialists, crane experts: which inspections apply to hall, hay, mobile and tower cranes in Switzerland – with intervals and sources.'
 published: 2026-10-03
 updated: 2026-10-04
+author: owner
 illo: 'menu/kranservice'
 kurz:
   - 'Every crane has a crane logbook – on paper or digital.'
@@ -29,7 +30,7 @@ related:
   - href: '/ratgeber/heukrananlage-planen'
     label: 'Planning a new hay crane system'
     text: 'Designs, space, process.'
-quelle: "50fe560432bdda55"
+quelle: "167e2da5af565366"
 ---
 
 A crane is work equipment, and in Switzerland the rule for work equipment is: whoever uses it makes sure it is safe. For cranes, this is set out in detail in the **Crane Ordinance** (SR 832.312.15). For mobile and tower cranes, **FCOS Guideline 6511** also applies (FCOS: Federal Coordination Commission for Occupational Safety). This article summarises what that means in everyday work.
@@ -68,7 +69,7 @@ For mobile cranes (for example mobile cranes on their own chassis and large lorr
 The two terms sound almost the same in German and are often confused. In the crane logbook, however, they stand for two different inspections, with different intervals and different requirements for the person who inspects.
 
 - **Crane specialists** are trained professionals with experience in building, maintaining or repairing cranes. They inspect the safe operating condition – on **all** cranes, regularly and according to the manufacturer's instructions: structure and crane runway, rope or chain and hook, brakes, limit switches and emergency stop, controls and overload protection, travel units.
-- **Crane experts** examine **mobile and tower cranes** at the intervals in the table above. They must be recognised by Suva; the requirements are set out in FCOS Guideline 6511.
+- **Crane experts** are inspectors recognised by Suva. They examine **mobile and tower cranes** in addition to the crane specialists.[^ekas]
 
 | Comparison | Crane specialists | Crane experts |
 |---|---|---|
@@ -93,3 +94,5 @@ The crane logbook contains everything that documents the condition of the crane:
 We take care of the inspection and maintenance – with an inspection report for the crane logbook. The periodic examination of mobile and tower cranes is carried out by a crane expert recognised by Suva; we do not offer this examination.
 
 Non-binding guidance. The manufacturer's instructions and the requirements of Suva are decisive.
+
+[^ekas]: The requirements for recognition are set out in FCOS Guideline 6511.

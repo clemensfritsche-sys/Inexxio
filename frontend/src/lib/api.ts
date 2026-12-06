@@ -351,19 +351,16 @@ class ApiClient {
         { path: { object_id: owner, passkey_id: id } });
   }
 
-  /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen). */
-  mcpGrants(owner: number | null) {
-    return owner == null
-      ? this.call('get', '/api/v1/auth/me/mcp')
-      : this.call('get', '/api/v1/erp/records/{object_id}/mcp', { path: { object_id: owner } });
+  /** Die offenen Verbindungen mit Claude (zuletzt benutzt vor höchstens 30 Tagen) – auch im
+   *  Konto über den eigenen Datensatz (`policy` «person.access» lässt sie selbst zu). */
+  mcpGrants(owner: number) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/mcp', { path: { object_id: owner } });
   }
 
   /** Eine Verbindung trennen – die Antwort sind die übrigen. */
-  revokeMcpGrant(owner: number | null, id: number) {
-    return owner == null
-      ? this.call('post', '/api/v1/auth/me/mcp/{grant_id}/revoke', { path: { grant_id: id } })
-      : this.call('post', '/api/v1/erp/records/{object_id}/mcp/{grant_id}/revoke',
-        { path: { object_id: owner, grant_id: id } });
+  revokeMcpGrant(owner: number, id: number) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/mcp/{grant_id}/revoke',
+      { path: { object_id: owner, grant_id: id } });
   }
 
   /** Den Anmeldelink im Kleid des Hauses schicken lassen; `sent=false` → über Firebase schicken. */
@@ -599,13 +596,14 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages', { body });
   }
 
-  /** Je Datensatz, was zu tun ist – die Zahl am Symbol in Feed und Kopf. */
+  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');
   }
 
-  handTask(key: string) {
-    return this.call('post', '/api/v1/erp/tasks/{key}/hand', { path: { key } });
+  /** Eine Aufgabe nehmen – sie ersetzt meine bisherige (`tasks.take`). */
+  takeTask(key: string) {
+    return this.call('post', '/api/v1/erp/tasks/{key}/take', { path: { key } });
   }
 
   // ─── Phase 5 · Der Assistent: Gespräch, Handgriff, Angeheftet (docs/konzept/phase5-bauplan.md) ──
@@ -681,10 +679,11 @@ class ApiClient {
     return this.call('get', '/api/v1/erp/assistant/talks/{talk_id}', { path: { talk_id: id } }, req);
   }
 
-  /** Eine Datei (Foto, PDF) ins Gespräch – sie liegt im Korb, bis sie ein Dokument wird. */
-  addTalkFile(file: Blob, name: string) {
+  /** Eine Datei (Foto, PDF) ins Gespräch – sie liegt im Korb, bis sie ein Dokument wird. Mehrere
+   *  gescannte Seiten werden dort EIN PDF (dieselbe Stelle wie die Freigabe eines Dokuments). */
+  addTalkFile(parts: Blob[], name: string) {
     const form = new FormData();
-    form.append('file', file, name);
+    parts.forEach((p, i) => form.append('files', p, parts.length > 1 ? `seite-${i + 1}.jpg` : name));
     return this.upload('/api/v1/erp/assistant/files', form);
   }
 
@@ -860,6 +859,18 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages/{message_id}/resend', { path: { message_id: id } });
   }
 
+  /** **Das Schloss einer Nachricht** – wer sie sehen darf (`null` = offen). */
+  setMessageViewers(id: number, viewers: number[] | null) {
+    return this.call('post', '/api/v1/erp/messages/{message_id}/viewers',
+      { path: { message_id: id }, body: { viewers } });
+  }
+
+  /** **Das Schloss eines Dokuments** – wer es sehen darf (`null` = offen). */
+  setDocumentViewers(objectId: number, viewers: number[] | null) {
+    return this.call('post', '/api/v1/erp/documents/{object_id}/viewers',
+      { path: { object_id: objectId }, body: { viewers } });
+  }
+
   // ─── Aussortierte Anfragen der Website (Spam, `services/spam`) ────────────────
   heldInquiries(company: number, req?: Req) {
     return this.call('get', '/api/v1/erp/inquiries/held', { query: { company } }, req);
@@ -899,8 +910,9 @@ class ApiClient {
   // ─── ERP Articles ──────────────────────────────────────────────────────────
 
   /** Der Artikel-Feed; `search` sucht im Namen. */
-  getArticles(search?: string, limit?: number) {
-    return this.call('get', '/api/v1/erp/articles', { query: { search: search?.trim() || undefined, limit: limit || undefined } });
+  getArticles(search?: string, limit?: number, offset = 0) {
+    return this.call('get', '/api/v1/erp/articles',
+      { query: { search: search?.trim() || undefined, limit: limit || undefined, offset: offset || undefined } });
   }
 
   getArticle(objectId: number, req?: Req) {
@@ -926,8 +938,8 @@ class ApiClient {
 
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen). */
-  getDocuments(q = '', limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/documents', { query: { q, limit, offset } });
+  getDocuments(search = '', limit = 100, offset = 0) {
+    return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
   }
 
   getDocument(objectId: number, req?: Req) {
@@ -953,6 +965,36 @@ class ApiClient {
     return this.upload('/api/v1/erp/documents/read', form);
   }
 
+  /** **Onshape** – was im Part Studio steht (Versionen, Teile, Hüllmass, Gewicht mit Material). */
+  onshapeLook(url: string, version?: string | null, req?: Req) {
+    return this.call('get', '/api/v1/erp/onshape', { query: { url, version: version || undefined } }, req);
+  }
+
+  /** **Onshape** – die STEP-Datei eines Teils aus einer Version (nicht gespeichert). */
+  async onshapeStep(body: In<'post', '/api/v1/erp/onshape/step'>, name: string): Promise<File> {
+    const route: Route<'post'> = '/api/v1/erp/onshape/step';
+    const blob = await this.request<Blob>(fill(route, {}), { method: 'POST', body: JSON.stringify(body) }, 'blob');
+    return new File([blob], name, { type: 'model/step' });
+  }
+  onshapeNumbered(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/onshape/number/{object_id}', { path: { object_id: objectId } }, req);
+  }
+  onshapeNumber(objectId: number, body: In<'post', '/api/v1/erp/onshape/number/{object_id}'>) {
+    return this.call('post', '/api/v1/erp/onshape/number/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  /** **Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik (`domain/step`), nichts gespeichert. */
+  modelOfDraft(file: Blob) {
+    const form = new FormData();
+    form.append('files', file, file instanceof File ? file.name : 'modell.step');
+    return this.upload('/api/v1/erp/documents/model', form);
+  }
+
+  /** **Was das ERP aus einem 3D-Modell liest** – Masse mit fester Kennung, Toleranz, Grafik. */
+  documentModel(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/documents/{object_id}/model', { path: { object_id: objectId } }, req);
+  }
+
   /** **Freigeben** – das Dokument entsteht erst hier (eine Datei oder mehrere Seiten). */
   fileDocument(files: Blob[], data: {
     art: string; name: string; source: string; refs: number[];
@@ -962,6 +1004,8 @@ class ApiClient {
     signers?: number[];
     /** Der Anhang einer Mail, aus dem die Datei kam – die Mail zeigt danach das Dokument. */
     origin?: { message: number; index: number } | null;
+    /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
+    viewers?: number[] | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -975,6 +1019,7 @@ class ApiClient {
     if (data.keywords) form.append('keywords', data.keywords);
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
+    if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
     return this.upload('/api/v1/erp/documents', form);
   }
 
@@ -1043,8 +1088,9 @@ class ApiClient {
   // ─── Auftrag ───────────────────────────────────────────────────────────────
   // Kein Entwurfs-Endpunkt: der Entwurf lebt im Browser, erst `createOrder` legt ihn an.
 
-  getOrders(limit = 0, offset = 0) {
-    return this.call('get', '/api/v1/erp/orders', { query: { limit: limit || undefined, offset: offset || undefined } });
+  getOrders(limit = 0, offset = 0, search = '') {
+    return this.call('get', '/api/v1/erp/orders',
+      { query: { limit: limit || undefined, offset: offset || undefined, search: search || undefined } });
   }
 
   getOrder(objectId: number, req?: Req) {

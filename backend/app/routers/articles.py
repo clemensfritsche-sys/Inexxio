@@ -26,13 +26,15 @@ from ..schemas.article import (
     ArticleCreate, ArticleNameSuggestion, ArticleResponse, ArticleValidation,
     RetiredInput,
 )
-from ..schemas.instance import ArticleStock, InstanceSummary, stock_states
+from ..schemas.instance import ArticleStock, stock_states
 from ..services import article_names
+from ..services import consumption
 from ..services import article_process as tpl_svc
 from ..services import articles as articles_svc
 from ..services import bom as bom_svc
 from ..services import instances as inst_svc
 from ..services import lookup
+from ..services import workstep
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/articles", tags=["articles"])
@@ -106,13 +108,13 @@ def name_suggestions(
 
 @router.get("", response_model=list[ArticleResponse])
 def list_articles(
-    search: str | None = Query(None),
-    limit: int = Query(200, le=500),
+    search: str | None = Query(None, description="Teil der Objektnummer oder des Namens"),
+    limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = DB,
     _: UserProfile = Depends(require_employee),
 ):
-    """Alle Artikel für den Feed."""
+    """Der Artikel-Feed – seitenweise und auf dem Server durchsucht, wie jede Liste des Feeds."""
     # **Nummer ODER Name** – die eine Suchbedingung des Hauses (`services/lookup`).
     q = db.query(Article).filter(lookup.matches(search or "", Article.object_id, Article.name))
     rows = q.order_by(Article.object_id.desc()).limit(limit).offset(offset).all()
@@ -130,8 +132,10 @@ def validate_article(
     Die Oberfläche fragt hier, statt die Regel nachzuformulieren: sonst gäbe es zwei
     Massstäbe für dieselbe Frage, und der schwächere entschiede, ob der Knopf leuchtet.
     """
-    missing = articles_svc.validate_draft(db, data.model_dump())
-    return ArticleValidation(missing=missing)
+    draft = data.model_dump()
+    missing = articles_svc.validate_draft(db, draft)
+    return ArticleValidation(missing=missing,
+                             bom_weight_kg=articles_svc.bom_weight(db, list(draft.get("steps") or [])))
 
 
 @router.post("", response_model=ArticleResponse, status_code=201)
@@ -197,22 +201,13 @@ def article_stock(
         .offset(offset)
         .all()
     )
-    by_instance = inst_svc.states(db, [i.id for i in rows])
     counts = inst_svc.article_states(db, article_id=article.id)
     return ArticleStock(
         states=stock_states(counts),
         total=sum(counts.values()),
         instance_total=int(total_instances),
-        instances=[
-            InstanceSummary(
-                id=i.id, object_id=i.object_id, article_id=i.article_id,
-                article_name=article.name, kind=i.kind,
-                quantity=sum(by_instance.get(i.id, {}).values()),
-                states=stock_states(by_instance.get(i.id, {})),
-                created_at=i.created_at, updated_at=i.updated_at,
-            )
-            for i in rows
-        ],
+        rest=consumption.article_rest(db, article),
+        instances=inst_svc.summaries(db, rows),
     )
 
 
@@ -231,7 +226,9 @@ def get_process(
     article = _get(db, object_id)
     return ArticleProcess(
         steps=[
-            ArticleProcessStepResponse.model_validate(s)
+            ArticleProcessStepResponse.model_validate(s).model_copy(
+                update={"aids": workstep.aids(db, s.config),
+                      "documents": workstep.named_documents(db, s.config)})
             for s in tpl_svc.steps_of(db, article)
         ],
     )

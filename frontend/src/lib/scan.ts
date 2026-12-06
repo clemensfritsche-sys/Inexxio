@@ -116,7 +116,7 @@ export interface ScanRequest {
 }
 
 /** Bewertet einen gescannten/eingegebenen Code gegen einen Schritt. */
-export function validateForStep(objectId: number, step: ScanStep): boolean {
+function validateForStep(objectId: number, step: ScanStep): boolean {
   if (step.expected != null) return matchesExpected(objectId, step.expected);
   if (step.restrict && step.candidates) return step.candidates.some((c) => c.objectId === objectId);
   return true;   // freier Lookup: jede gültige Objektnummer zählt

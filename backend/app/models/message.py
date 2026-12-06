@@ -3,7 +3,8 @@
 Keine Objektnummer (eine technische Id genügt – man druckt kein Etikett für eine Mail),
 kein Status, kein Typ. Was sie ist, sagen ihre Angaben; ob sie offen ist, ist eine
 **Ableitung** (``services/communication``). Nach dem Speichern wird nichts mehr geändert
-– die Geschichte bleibt, wie sie war; weg kommt eine Nachricht nur per Soft-Delete.
+– die Geschichte bleibt, wie sie war; weg kommt eine Nachricht nur per Soft-Delete. Einzige
+Ausnahme ist das **Schloss** (``viewers``, ``services/viewers``): wer sie sehen darf.
 
 * ``message_parties`` – An · Cc · Bcc · Betrifft, je Datensatz eine Zeile (``object_id``:
   An/Cc/Bcc sind immer Personen, «Betrifft» darf **jeder Datensatz** sein – die Notiz am
@@ -23,7 +24,7 @@ from typing import Optional
 from typing import Any
 
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String, Text, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from ..core.database import Base
@@ -53,6 +54,9 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
                                          default=utcnow, index=True)
     #: Wer sie erfasst hat (``user_profiles.id``) – nicht zwingend der Absender.
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: ►►► **Das Schloss** (``services/viewers``): wer sie sehen darf – Objektnummern von
+    #: Personal. Leer = offen; der Admin sieht immer. ◄◄◄
+    viewers: Mapped[Optional[list[int]]] = mapped_column(ARRAY(BigInteger), nullable=True)
     #: ►►► **Kam sie von aussen zu uns?** ◄◄◄ Die Richtung ist eine Tatsache der Nachricht,
     #: nicht der Person: schreibt ein Mitarbeiter von seiner privaten Adresse an das
     #: Postfach, kam die Mail von aussen; schickt die Gesellschaft selbst (Bestätigung,

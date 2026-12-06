@@ -31,6 +31,7 @@ from ..services import journey as journey_svc
 from ..services import loop as loop_svc
 from ..services import order_state
 from ..services import people
+from ..services import workstep
 from ..services.instances import find_units, unit_number, unit_numbers
 from ..domain.errors import NotFound
 
@@ -83,6 +84,7 @@ def steps_view(db: Session, order: Order, *, viewer: Optional[UserProfile] = Non
                 article_object_id=n.article_object_id, article_name=n.article_name,
                 per_unit=n.per_unit, required=n.required, available=n.available,
                 here=n.here, place=PlaceRef.of(named.get(n.place) if n.place else None),
+                unit=n.unit, content=n.content,
                 sources=[NeedSource(
                     instance_object_id=src.instance_object_id, free=src.free,
                     here=src.here,
@@ -92,6 +94,9 @@ def steps_view(db: Session, order: Order, *, viewer: Optional[UserProfile] = Non
             )
             for n in needs
         ]
+        # **Womit** – die Hilfsmittel mit dem Ort ihrer Instanzen (``services/workstep``).
+        row.aids = workstep.aids(db, s.config)
+        row.documents = workstep.named_documents(db, s.config)
         # **Wohin es geht** – aufgelöst zum Namen des Halters.
         row.target = place_ref(db, (s.config or {}).get("target"))
         # **Der Beleg** (nur Modul «Zahlung»). Eine Gegenpartei sieht nur ihre eigene

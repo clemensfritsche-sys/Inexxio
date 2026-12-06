@@ -422,6 +422,28 @@ def test_a_person_is_created_without_ever_logging_in():
         db.close()
 
 
+def test_a_person_comes_with_her_addresses_in_one_go(db, make_person, make_firm):
+    """**Beim Anlegen kommt mit, was man weiss – auch die Anschriften**, durch dieselbe Stelle
+    wie das Adressbuch (``address_book.add``). Bug-Formen: (a) die Anschriften fallen weg;
+    (b) die erste eines Kontos ist nicht Standard; (c) ein Geschäftskonto ohne Firma geht durch."""
+    from app.schemas.admin import PersonCreate
+    from app.services import address_book
+    admin = make_person(role="admin")
+    firm = make_firm("Muster")
+    home = {"account": "private", "street1": "Weg 1", "zip": "8000", "city": "Zürich", "country": "CH"}
+    work = {"account": "business", "street1": "Gasse 2", "zip": "1010", "city": "Wien", "country": "AT"}
+    u = people.create_person(db, PersonCreate(first_name="Eva", last_name="Beispiel",
+                                              email="eva@beispiel.at", company_object_id=firm.object_id,
+                                              addresses=[home, work]), admin)
+    got = {(a.account, a.city) for a in address_book.of(db, u)}
+    assert got == {("private", "Zürich"), ("business", "Wien")}, "(a)"
+    for acc in ("private", "business"):
+        assert address_book.default(db, u.id, "billing", acc) is not None, "(b)"
+    with pytest.raises(Rejected):
+        people.create_person(db, PersonCreate(first_name="X", last_name="Y", email="x@y.ch",
+                                              addresses=[work]), admin)
+
+
 def test_a_foreign_company_never_acts_as_ours():
     """**Belegsteller, Betreiber, Gebiet – nur eigene.** Bug-Form: ein Filter fehlt, und
     die IBAN eines Kunden landet im Einzahlungsschein."""

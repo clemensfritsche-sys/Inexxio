@@ -275,29 +275,46 @@
 .kt-nav a[aria-current='true'] { background: #fff; color: var(--fg-1); box-shadow: 0 2px 8px rgba(10, 10, 11, 0.08); }
 
 .kt-wrap { max-width: 1104px; margin: 0 auto; padding: 0 32px 96px; }
-.kt-sec { display: grid; grid-template-columns: 4fr 8fr; gap: 64px; padding: 56px 0; border-top: 1px solid var(--border-1); scroll-margin-top: calc(var(--site-header-h, 64px) + 80px); }
+.kt-sec { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 64px; padding: 56px 0; border-top: 1px solid var(--border-1); scroll-margin-top: var(--kt-jump); }
+/* **Ein Sprung landet unter Kopf und Sprungleiste** (77 px) – ein Abschnitt mit seiner Überschrift
+   56 px darunter (sein eigener Abstand), jedes andere Sprungziel (ein Feld) 24 px darunter. */
+.kt-wrap { --kt-jump: calc(var(--site-header-h, 64px) + 77px); }
+.kt-wrap [id]:not(.kt-sec) { scroll-margin-top: calc(var(--kt-jump) + 24px); }
 .kt-wrap > .kt-sec:first-child, .kt-wrap > div:first-child > .kt-sec:first-child { border-top: 0; }
 .kt-sec-h h2 { margin: 0; font: 600 28px/1.1 var(--font-display); letter-spacing: -0.03em; }
 .kt-sec-h p { margin: 10px 0 0; max-width: 22em; font-size: 14px; line-height: 1.5; color: var(--fg-3); }
 .kt-sec-h > div { margin-top: 14px; }
-.kt-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.kt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
 .kt-body > .kt-add, .kt-body > .kt-pill, .kt-body > .kt-out { justify-self: start; }
 .kt-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.kt-f { display: grid; gap: 6px; }
-.kt-f label { font-size: 13px; font-weight: 500; color: var(--fg-3); }
-.kt-f label em { font-style: normal; color: var(--inexxio-red); }
+.kt-f { display: grid; gap: 6px; min-width: 0; }
+.kt-f label, .kt-f-label { font-size: 13px; font-weight: 500; color: var(--fg-3); }
+.kt-f label em, .kt-f-label em { font-style: normal; color: var(--inexxio-red); }
+/* Die Beschriftung und ihr ⓘ in einer Zeile; darunter das Feld, darunter höchstens eine Meldung. */
+.kt-f-h { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kt-f-note { margin: 0; font-size: 12px; line-height: 1.4; }
+/* Ein Wert nur zum Lesen (`ReadField`) – derselbe Text wie ein Feld mit `readOnly`. */
+.kt-read { min-height: 24px; padding-top: 2px; font: 500 16px/1.35 var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
+.kt-read-unit { margin-left: 3px; font-size: 13px; color: var(--fg-3); }
 .kt-input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--bg-2);
   font: 500 16px/1 var(--font-body); color: var(--fg-1); outline: 0; transition: background 0.2s, border-color 0.2s; }
 .kt-input:focus { background: #fff; border-color: var(--fg-1); }
 .kt-input::placeholder { color: var(--fg-4); }
 .kt-input:read-only { color: var(--fg-2); }
-/* In einer grauen Karte (Anschrift bearbeiten) ist das Feld weiss. */
-.kt-card .kt-input { background: #fff; }
+/* Was nicht stimmt (Format, Abweisung): die Linie sagt es, der Satz darunter warum. */
+.kt-input[aria-invalid='true'] { border-color: var(--warning); }
+textarea.kt-input { height: auto; min-height: 52px; padding: 14px 16px; line-height: 1.5; resize: vertical; }
+select.kt-input:disabled { color: var(--fg-2); cursor: default; }
+/* In einer grauen Karte (Anschrift bearbeiten, Formular einer Zahlung – `.kt-on-grey`) ist das
+   Feld weiss – ebenso die gefundene Anschrift. */
+.kt-card .kt-input, .kt-on-grey .kt-input { background: #fff; }
+.kt-addr-sum { background: var(--bg-2); }
+.kt-card .kt-addr-sum { background: #fff; }
 /* Nur lesen sieht aus wie Text, nicht wie ein Feld: keine Fläche, kein Rahmen, kein Fokus
    (nur `input` – eine Auswahl gilt dem Browser ebenfalls als «read-only»). */
-input.kt-input:read-only, .kt-card input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0;
+input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only, .kt-on-grey input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
   background: transparent; border-color: transparent; color: var(--fg-1); cursor: default; }
-input.kt-input:read-only:focus { background: transparent; border-color: transparent; }
+input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: transparent; border-color: transparent; }
 .kt-select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 16px center; }
@@ -340,9 +357,9 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
   .kt-todo { font-size: 13px; }
   .kt-nav { justify-content: flex-start; }
   .kt-wrap { padding: 0 16px 64px; }
-  .kt-sec { grid-template-columns: 1fr; gap: 20px; padding: 40px 0; }
+  .kt-sec { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 40px 0; }
   .kt-sec-h h2 { font-size: 24px; }
-  .kt-grid2 { grid-template-columns: 1fr; }
+  .kt-grid2 { grid-template-columns: minmax(0, 1fr); }
   .kt-card { padding: 18px; }
 }
 
@@ -352,17 +369,77 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
    (`components/erp/detail-frame`) rendern diese Form; `DetailBody` ist der Behälter (`.erp-secs`).
    Gestapelt wird nach der Breite des Fensters, nicht des Bildschirms – neben dem Feed ist das
    Detail schmaler als der Bildschirm (Container-Abfrage). */
+/* Die Sprungleiste eines Datensatzes (`detail-frame.RecordPane`) – die des Kontos, über der
+   Fläche statt klebend, etwas flacher; mittig, solange sie passt, sonst links und wischbar. */
+.kt-nav.erp-jump { position: relative; top: auto; flex: none; padding: 8px 16px; background: var(--bg-1); }
+.kt-nav.erp-jump > div { margin-inline: auto; }
+.kt-nav.erp-jump a { height: 34px; padding: 0 14px; font-size: 13.5px; }
+/* Was ein Feld übernimmt (Onshape): eine kurze Liste, Wort grau links, Wert rechts. */
+.erp-take { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 24px; padding: 12px 0;
+  border-top: 1px solid var(--border-1); border-bottom: 1px solid var(--border-1); font-size: 13.5px; color: var(--fg-1); }
+.erp-take dt { color: var(--fg-3); }
+.erp-take dd { margin: 0; min-width: 0; }
 .erp-secs { container-type: inline-size; }
-.erp-secs > .kt-sec:first-child, .erp-secs > .erp-sep:first-child { border-top: 0; }
+/* Der Abstand oben gehört der Fläche (`DETAIL_PANE`), nicht dem ersten Abschnitt. */
+.erp-secs > .kt-sec:first-child, .erp-secs > .erp-sep:first-child { border-top: 0; padding-top: 0; }
 .erp-sec .kt-sec-h h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .erp-sec .kt-body { gap: 20px; }
 .erp-sec--wide { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.erp-sep { display: flex; align-items: center; gap: 8px; padding-top: 56px; border-top: 1px solid var(--border-1); scroll-margin-top: 16px; }
+.erp-sep { display: flex; align-items: center; gap: 8px; padding-top: 56px; border-top: 1px solid var(--border-1); }
 .erp-sep h2 { margin: 0; font: 600 28px/1.1 var(--font-display); letter-spacing: -0.03em; color: var(--fg-1); }
 @container (max-width: 760px) {
   .erp-sec { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 40px 0; }
   .erp-sec .kt-sec-h h2, .erp-sep h2 { font-size: 24px; }
   .erp-sep { padding-top: 40px; }
+}
+
+/* ── Der Kopf eines Datensatzes (`detail-frame.DetailHeader`) ──────────────────
+   ►►► Symbol links über drei Zeilen (Eyebrow · Name · Nummer mit Aktionen), der Status oben
+   rechts. ◄◄◄ Breit steht der Status als eigene Spalte neben allem, der Name in einer Zeile.
+   **Schmal (Container unter 560 px – das Handy) gehört dem Namen die ganze Breite unter
+   Eyebrow und Status**, er bricht um (höchstens zwei Zeilen); die Aktionen ebenso. Vorher kürzte
+   der Status den Namen auf ein paar Buchstaben («Anna-Katharin…»). */
+.erp-head { container-type: inline-size; }
+.erp-head-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon eye right" "icon title right" "icon sub right";
+  column-gap: clamp(10px, 3vw, 16px); align-items: start; }
+.erp-head-icon { grid-area: icon; grid-row: 1 / span 3; }
+.erp-head-text { display: contents; }
+.erp-head-eyebrow { grid-area: eye; margin-bottom: 6px; }
+.erp-head-title { grid-area: title; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erp-head-sub { grid-area: sub; margin-top: 9px; }
+.erp-head-right { grid-area: right; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+@container (max-width: 560px) {
+  .erp-head-top { grid-template-areas: "icon eye right" "icon title title" "icon sub sub"; }
+  .erp-head-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+}
+
+/* ── Die Parteien eines Belegs (`beleg/parties`) – «Von» und «An» ─────────────────
+   Breit nebeneinander, Zeile für Zeile auf gleicher Höhe (subgrid); im schmalen Beleg (Handy)
+   untereinander, getrennt durch eine Haarlinie – zwei Spalten zu je 140 px brachen jede Anschrift. */
+.erp-parties-box { container-type: inline-size; min-width: 0; }
+.erp-parties { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: repeat(var(--side-rows), auto); min-width: 0; }
+.erp-party { display: grid; grid-row: span var(--side-rows); grid-template-rows: subgrid; row-gap: 4px;
+  min-width: 0; align-content: start; padding-right: 24px; }
+.erp-party.is-second { padding: 0 0 0 24px; border-left: 1px solid var(--border-1); }
+@container (max-width: 420px) {
+  .erp-parties { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 16px; }
+  .erp-party { grid-row: auto; grid-template-rows: none; padding: 0; }
+  .erp-party.is-second { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border-1); }
+}
+
+/* ── Das Datum am Prozessbild (`order-date`) – «ab»/«bis» neben dem Kreis ──────
+   Breit Wort und Feld nebeneinander; schmal das Wort über dem Feld und das Feld so schmal, wie
+   ein Datum es braucht – sonst ragte es neben dem Kreis über den Rand (390 px: bis 408). */
+.erp-order-date { display: flex; align-items: center; gap: 8px; }
+.erp-order-date > span { font-size: 13px; color: var(--fg-2); }
+.erp-order-date > div { width: 150px; }
+@media (max-width: 560px) {
+  .erp-order-date { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .erp-order-date > span { font-size: 12px; }
+  .erp-order-date > div { width: 112px; }
+  .erp-order-date .kt-input { padding-inline: 12px; }
 }
 
 /* ── Kopf und Fuss des Konto-/ERP-Bereichs ────────────────────
@@ -498,18 +575,11 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
   display: inline-flex; align-items: center; justify-content: center; color: var(--fg-3);
   cursor: pointer; padding: 0; transition: background .15s, color .15s;
 }
+/* Im Feld (52 px) sitzt die Aktion mit demselben Rand wie der Text. */
+.kt-f .erp-fieldaction { right: 12px; width: 30px; height: 30px; }
 .erp-fieldaction:hover { background: var(--bg-3); color: var(--fg-1); }
 .erp-fieldaction:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .erp-fieldaction:disabled, .erp-fieldaction:disabled:hover { background: transparent; color: var(--fg-4); cursor: not-allowed; }
-
-/* ── Reiter (Tabs) ── */
-.erp-tab {
-  display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px;
-  font: 600 13.5px var(--font-body); color: var(--fg-3); background: none; border: none;
-  border-bottom: 2px solid transparent; cursor: pointer; transition: color .15s, border-color .15s; white-space: nowrap;
-}
-.erp-tab:hover { color: var(--fg-1); }
-.erp-tab-active { color: var(--inexxio-red); border-bottom-color: var(--inexxio-red); }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    ►►► EIN WERT, DEN MAN ÄNDERN KANN — die eine Auszeichnung (Testnotiz #922)
@@ -693,8 +763,11 @@ fieldset:disabled .ix-editable.is-missing {
   border: 1px solid var(--border-1); background: var(--bg-1); font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
 .erp-composer-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
 .erp-hg { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; min-width: 0;
-  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r-md); }
+  background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--r-md);
+  outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .4s; }
 .erp-hg[data-state="done"], .erp-hg[data-state="dropped"] { background: transparent; }
+/* «Öffnen» führte hierher (B33): kurz hervorgehoben, dann ruhig. */
+.erp-hg[data-wanted] { outline-color: var(--accent); }
 .erp-hg[data-state="dropped"] .erp-hg-line { color: var(--fg-3); text-decoration: line-through; }
 .erp-hg-line { font: 600 13px var(--font-body); color: var(--fg-1); overflow-wrap: anywhere; }
 .erp-hg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--fg-3); min-width: 0; }
@@ -762,7 +835,7 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-haltung-stage { width: 100%; max-width: 940px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: center; }
 .erp-haltung-text { display: grid; gap: 14px; }
 .erp-haltung-tabs { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--border-2); }
-.erp-haltung-tabs button { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; width: 100%; padding: 12px 0; text-align: left; border-bottom: 1px solid var(--border-2); cursor: pointer; }
+.erp-haltung-tabs button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 0; text-align: left; border-bottom: 1px solid var(--border-2); cursor: pointer; }
 .erp-haltung-tabs button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .erp-haltung-tabs .erp-haltung-word { color: var(--fg-4); transition: color .3s; }
 .erp-haltung-tabs .erp-haltung-line { grid-column: 1; max-height: 0; overflow: hidden; opacity: 0; transition: max-height .4s, opacity .4s; }
@@ -778,7 +851,7 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-haltung-mob { display: grid; gap: 6px; padding: 18px 16px 8px; border-bottom: 1px solid var(--border-1); background: var(--bg-2); }
 .erp-haltung-mob .erp-haltung-motto { font-size: 26px; }
 .erp-haltung-list { list-style: none; margin: 4px 0 0; padding: 0; }
-.erp-haltung-list li { position: relative; display: grid; grid-template-columns: 88px 1fr; gap: 0 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--border-2); cursor: pointer; animation: erp-haltung-in .5s ease both; }
+.erp-haltung-list li { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--border-2); cursor: pointer; animation: erp-haltung-in .5s ease both; }
 .erp-haltung-list li:nth-child(2) { animation-delay: .12s; } .erp-haltung-list li:nth-child(3) { animation-delay: .24s; }
 .erp-haltung-list li:first-child { border-top: 0; }
 .erp-haltung-list img { grid-row: span 2; width: 88px; height: 88px; display: block; transform: scale(.88); transition: transform .6s ease; }
@@ -791,7 +864,7 @@ fieldset:disabled .ix-editable.is-missing {
 @keyframes erp-haltung-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes erp-haltung-run { to { right: 0; } }
 @keyframes erp-haltung-bar { to { width: 100%; } }
-@media (max-width: 1100px) { .erp-haltung-stage { grid-template-columns: 1fr; } .erp-haltung-pic { order: -1; max-width: 320px; justify-self: center; } }
+@media (max-width: 1100px) { .erp-haltung-stage { grid-template-columns: minmax(0, 1fr); } .erp-haltung-pic { order: -1; max-width: 320px; justify-self: center; } }
 @media (prefers-reduced-motion: reduce) { .erp-haltung-list li { animation: none; } .erp-haltung-list li[data-on]::after { animation: none; right: 0; } .erp-haltung-pic img { transition: none; } .erp-haltung-tabs [aria-pressed="true"]::after { animation: none; width: 100%; } }
 /* Skeleton: die Form des Ergebnisses, grau, mit leisem Schimmer. */
 .erp-skel {
@@ -801,10 +874,6 @@ fieldset:disabled .ix-editable.is-missing {
 }
 @keyframes erp-skel { to { background-position: -200% 0; } }
 /* Die Zahl am «+»: was nicht abgelegt ist (wie «zu tun» am Symbol). */
-/* Das rote Zeichen meiner Aufgabe: beim Darüberfahren wird es «Abgeben» (`TodoChip`). */
-.erp-todo-give .erp-todo-u { display: none; }
-.erp-todo-give:hover .erp-todo-n, .erp-todo-give:focus-visible .erp-todo-n { display: none; }
-.erp-todo-give:hover .erp-todo-u, .erp-todo-give:focus-visible .erp-todo-u { display: block; }
 .erp-fab-count {
   position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center; color: #fff; font: 700 11px/1 var(--font-body);
@@ -845,6 +914,15 @@ html[data-embed] .ix-shell { display: none !important; }
 .erp-objid:hover, .erp-objid:focus-visible {
   color: var(--accent); text-decoration: underline;
 }
+
+/* ►►► Das Mikro-Label – Versalien, klein, gedämpft: die eine Beschriftung, mit der das ERP eine
+   Angabe benennt, ohne sie zu überschreien. Werte aus den Tokens (`--micro`,
+   `--tracking-overline`); `is-quiet` eine Stufe heller im Ton (Köpfe im «+», «Auf einen Blick»). */
+.ix-micro {
+  font: var(--micro); text-transform: uppercase;
+  letter-spacing: var(--tracking-overline); color: var(--fg-4);
+}
+.ix-micro.is-quiet { color: var(--fg-3); }
 /* Touch kennt kein Hover – dort ist der Fingerdruck die Probe, und eine dauerhaft
    unterstrichene Nummer wäre wieder die Linkliste von oben. */
 

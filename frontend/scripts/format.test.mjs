@@ -7,7 +7,7 @@
  *   ist das gerade `'` – das ICU liefert je nach Laufzeit `’` oder `'`, und zwei Texte an
  *   derselben Stelle sind ein Hydrations-Fehler; die Stellen kommen von der Währung (JPY null,
  *   KWD drei), nicht aus einer festen 2.
- * - **Was man tippen kann, ist die Stelligkeit der Währung** (`controls.numericOnly`, #931).
+ * - **Was man tippen kann, ist die Stelligkeit der Währung** (`form/use-field.numericOnly`, #931).
  * - **Eine Firma heisst überall «Name Rechtsform»** – fertig vom Server (`sites.legal_name`,
  *   #910/#984); `organizationName` liest ihn, statt ihn zu bauen.
  * - **Eine Methode des Clients behält ihr `this`** (`search={api.searchPeople}`, #927).
@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
 const { formatAmount } = await load('lib/utils.ts');
-const { numericOnly } = await load('components/erp/controls.tsx');
+const { numericOnly } = await load('components/form/use-field.ts');
 const { organizationName } = await load('lib/record-name.ts');
 const { api } = await load('lib/api.ts', { '@/lib/feed': "export const DATA_CHANGED = 'data-changed';" });
 

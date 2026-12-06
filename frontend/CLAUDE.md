@@ -85,6 +85,7 @@ src/lib/       ← api.ts · modules.ts · scan.ts · when.ts (auch `NOTHING`) �
                  zu Ende abschreiben lassen, auch wenn das «+» zu ist) · assistant.ts (Gespräche,
                  Aufnahmen, «Auf einen Blick» – die Queries des Assistenten) · pin-point.ts (die
                  Stecknadel: auf eine Stelle zeigen, «Stelle: …», Artikel «ERP»/«Website») ·
+                 note-draft.ts (eine Notiz aus einem Vorschlag bis in die Eingabe ihres Datensatzes) ·
                  proposal-draft.ts (ein Vorschlag ganz als Entwurf: Auftrag und Artikel mit allen
                  Zeilen, Schritten, Wiederholung; Rest in `left` – `scripts/proposal-draft.test.mjs`)
                  … und **alle Hooks** als `use-*.ts`
@@ -100,8 +101,8 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 |---|---|
 | `skeleton.tsx` | **Laden = die graue Form dessen, was kommt**: `Skeleton` (`lines` · `rows` · `block`) und `DetailSkeleton` (ganzes Fenster) – an jeder Stelle, die auf den Server wartet; kein «Lädt …», kein Kreisel. Der Schimmer ist `.erp-skel` (still bei «weniger Bewegung») |
 | `fields.tsx` | Grundtöne: `MICRO_LABEL`, `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
-| `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand da, der es kann), `TodoChip` (das Zeichen an der Stelle; an meiner Aufgabe «Abgeben»), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `Card` (`info`, `extra`, `unclipped`, `anchor`), `SPEC`, `SpecHead`, `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
-| `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht = `RequiredMark`, ein `*` in `--warning`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `Palette`, `numericOnly`, `FieldAction` |
+| `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `anchor`, `wide`, `jump`), `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
+| `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «· fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `Tooltip`, `InfoHint`, `ErrorText` |
 | `feed-panel.tsx`, `detail-pane.tsx` | Die zwei Hälften der Feed-Seite: Liste (Suche, Typ-Filter, Zeilen, «+») · Detail (was angelegt wird oder ausgewählt ist, im `ErrorBoundary`; **jede Ansicht und das «+» laden erst beim Öffnen**, `next/dynamic` mit `DetailSkeleton`) |
 | `haltung.tsx` | **Unsere Haltung** – «Qualität in allem, was wir tun.» mit Funktioniert · Einfach · Günstig, Bilder freigestellt `public/brand/haltung-<art>-<prüfsumme>.webp` (neue Fassung = neuer Name, sonst zeigt der Browser bis zu 8 Tage die alte): im leeren Detailbereich eine **Bühne** (links Satz und Grundsätze, rechts EIN Bild, alle 6 s der nächste, Klick wählt); am Handy oben in der Liste alles auf einmal (`compact`: drei Zeilen, Bild links, derselbe Takt hebt eine nach der anderen hervor; nur ohne Suche und Filter) |
@@ -111,27 +112,31 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `company-field.tsx` | Firmenzuordnung einer Person (Konto und ERP) |
 | `person-access.tsx` | **Der Zugang einer Person** (Konto «Sicherheit» und ERP-Abschnitt «Sicherheit», `owner` und `cards` wie `AddressBook`): `PasskeyList` (entfernen; einrichten nur im Konto) · `ClaudeList` (erlaubt, zuletzt benutzt, trennen); Schlüssel `qk.access` |
 | `history.tsx` | **Der Verlauf** – EINE Komponente an jeder Detailansicht (Person, Firma, Auftrag, Artikel, Instanz, Dokument): `useHistory` (`useInfiniteQuery`, Seiten vom Server, «ältere laden» beim Rollen), Nachrichten als Blasen, Dokumente als Zeile, Änderungen je Handlung technisch (`feld: alt → neu`, Festbreite) – **nur mit «Änderungen zeigen»** (`ChangesSwitch`, standardmässig aus; ohne ihn fragt `useHistory` den Server ohne Änderungen, `qk.history(nr, changes)` – sonst blätterte der Beobachter durch Seiten voller Verborgenem); der Abschnitt «Verlauf» mit Schalter für jeden Datensatz ohne Eingabe: `HistoryCard` |
-| `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Reiter «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die Blase einer Nachricht, Tagestrenner, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig») · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
+| `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die Blase einer Nachricht, Tagestrenner, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt eine Notiz aus einem Vorschlag – «aus Vorschlag – mit «Speichern» erledigt») · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
 | `user-detail.tsx`, `organization-detail.tsx`, `article-detail.tsx`, `instance-detail.tsx`, `order-detail.tsx` | Die Detail-Ansichten der fünf Datensatztypen |
-| `new-record.tsx` | Person und Firma anlegen (Entwurf; `initial` = vorausgefüllt aus einem Handgriff) |
-| `capture/` | **«+» = der Assistent – EIN Gespräch wie bei Claude** (Phase 5): `capture-sheet` (die Eingabe: **das Feld bleibt immer stehen**, Enter = senden; 📷/📄 hängen die Datei an die Nachricht (Korb), auch mit Ctrl+V oder hineinziehen; 📌 Stecknadel als Chip «📍 …» (`lib/pin-point`); 🎤 Aufnahme dezent in der Leiste (`RecordingBar`), der abgeschriebene Text kommt ans Ende des Feldes (`useDictation`, «schreibt ab …» im Feld), gesendet von der Person (`api.say({recordings})`); was im Feld steht, ist der Entwurf `lib/draft` (nur im Browser, bleibt beim Schliessen) – **vor dem Senden entsteht nichts**; darüber das Gespräch – Blasen (die KI als Markdown, `markdown.tsx`) und Vorschlag-Karten; während die KI antwortet, live jeder ihrer Schritte, dann ihr Text Wort für Wort, und ➤ wird zum Stopp (`api.stopTalk`); «←» zurück zur Übersicht: «Offene Gespräche» (Aufnahmen nur, wenn sie nicht abgeschrieben werden konnten) und «Neu anlegen»; während einer Aufnahme nicht schliessbar; `host` = wo die Stecknadel zeigt) · `handgriff-card` (**ein Vorschlag** – Zeile, Datensatz, Quelle; im Gespräch nur **Öffnen** (Entwurf über `DRAFTS`, sonst der Datensatz über `useErpNav`) und ✕; am Datensatz (`at="record"`) was sich ändert, alt → neu, und **Übernehmen** bzw. «Entwurf öffnen») · `recorder` (`RecordingBar`: Punkt, Zeit, Pegel, ■; `recordingWord`) · `markdown` (Markdown als React-Elemente, nie HTML; Wächter `scripts/markdown.test.mjs`) · `capture-context` (`openDraft` – der Entwurf, gehalten von der Feed-Seite bzw. `/erp/erfassen`) · `proposal-left` (was aus einem Vorschlag nicht in den Entwurf passte, oben im Entwurf) |
-| `pinned.tsx` | **Auf einen Blick** unten im Verlauf (`History`): offene Vorschläge (dieselbe Karte, hier mit alt → neu und «Übernehmen»), dann das Wissen, das jetzt zählt (Datum, Quelle); meist im Takt vorbereitet, sonst neu gewählt still im Hintergrund, wenn sich im Umfeld etwas änderte (`lib/assistant.usePinned`); Sprungziel `data-todo="handgriffe"` |
+| `new-record.tsx` | Person und Firma anlegen (Entwurf; `initial` = vorausgefüllt aus einem Handgriff). Die Person mit **denselben Abschnitten wie ihr Datensatz** (Person · Adressen · Firma · Rolle); das Adressbuch läuft im Entwurf (`AddressBook.draft`: dieselbe Maske, die Anschriften bleiben im Browser bis «Anlegen») |
+| `capture/` | **«+» = der Assistent – EIN Gespräch wie bei Claude** (Phase 5): `capture-sheet` (die Eingabe: **das Feld bleibt immer stehen**, Enter = senden; 📷 = der Dokumentscanner (`DocScanner`; mehrere Seiten → EIN PDF am Server), 📄 eine Datei – beide hängen sie an die Nachricht (Korb), auch mit Ctrl+V oder hineinziehen; 📌 Stecknadel als Chip «📍 …» (`lib/pin-point`); 🎤 Aufnahme dezent in der Leiste (`RecordingBar`), der abgeschriebene Text kommt ans Ende des Feldes (`useDictation`, «schreibt ab …» im Feld), gesendet von der Person (`api.say({recordings})`); was im Feld steht, ist der Entwurf `lib/draft` (nur im Browser, bleibt beim Schliessen) – **vor dem Senden entsteht nichts**; darüber das Gespräch – Blasen (die KI als Markdown, `markdown.tsx`) und Vorschlag-Karten; während die KI antwortet, live jeder ihrer Schritte, dann ihr Text Wort für Wort, und ➤ wird zum Stopp (`api.stopTalk`); «←» zurück zur Übersicht: «Offene Gespräche» (Aufnahmen nur, wenn sie nicht abgeschrieben werden konnten) und «Neu anlegen»; während einer Aufnahme nicht schliessbar; `host` = wo die Stecknadel zeigt) · `handgriff-card` (**ein Vorschlag** – Zeile, Datensatz, Quelle; im Gespräch nur **Öffnen** (Entwurf über `DRAFTS` – ein Dokument mit Datei, Art, Name und Referenzen; eine Notiz in die Eingabe ihres Datensatzes, `lib/note-draft`; sonst der Datensatz über `useErpNav` – die Karte dort scrollt ins Bild und leuchtet, `want` ↔ `useWanted`; wartet er auf einen anderen Vorschlag, ist Öffnen gesperrt) und ✕; am Datensatz (`at="record"`) was sich ändert, alt → neu, und **Übernehmen** bzw. «Entwurf öffnen») · `recorder` (`RecordingBar`: Punkt, Zeit, Pegel, ■; `recordingWord`) · `markdown` (Markdown als React-Elemente, nie HTML; Wächter `scripts/markdown.test.mjs`) · `capture-context` (`openDraft` – der Entwurf, gehalten von der Feed-Seite bzw. `/erp/erfassen`) · `proposal-left` (was aus einem Vorschlag nicht in den Entwurf passte, oben im Entwurf) |
+| `pinned.tsx` | **Auf einen Blick** unten im Verlauf (`History`): offene Vorschläge (dieselbe Karte, hier mit alt → neu und «Übernehmen»), dann das Wissen, das jetzt zählt (Datum, Quelle) – nur auf Bedarf: der Knopf «Anzeigen» fragt die KI (`usePinned.ask`), nur bei Änderung im Umfeld, sonst der letzte Stand; Sprungziel `data-todo="handgriffe"` |
 | `process-designer.tsx`, `definition-lines.tsx` | Prozess-Editor (Artikel-Vorlage, Auftragsentwurf) · Bedarf/Stückliste |
 | `order-date.tsx` | **Das eine Datum** neben Start («ab») und Ende («bis») des Prozessbilds (`FlowColumn.dates`): im Entwurf ein Wert, am laufenden Auftrag `api.setOrderDate`; nach dem Prozess nur gelesen |
 | `loop-card.tsx` | **Die Wiederholung** unter dem Ende: im Entwurf einschalten und einstellen (`LoopDraftCard`, Nutzlast `loopPayload`), am laufenden Auftrag Zustand + Satz + «Beenden» (`LoopRunCard`, `api.endLoop`); die Linie links zurück zum Start ist `process-columns.LoopLine` (Zeile `loop` in `columnRows`) |
 | `flow-column.tsx`, `module-card.tsx`, `process-columns.tsx`, `process-flow.tsx` | Prozessbild: die Spalte (`FlowColumn`, Achse, Zustände, Herkunft) · die Modul-Karte (`ModuleShell`, `StepCard`, `ModuleMark`) · drei Spuren · **ein** Liniengenerator (`polyPath`); die reinen Funktionen in `lib/process-graph.ts` (Wächter `scripts/process-graph.test.mjs`) |
+| `step-frame.tsx` | **Der Arbeitsschritt**: `StepFrameFields` (im Editor Anleitung, Unterlagen, Hilfsmittel – wo `MODULE_GUIDES` · `MODULE_EQUIPS` es sagen) · `StepFrame` (am Schritt: nummerierte Anleitung, Unterlagen und Hilfsmittel mit Nummer, beim Hilfsmittel der Ort seiner Instanzen) |
 | `capture-work.tsx`, `capture-form.tsx`, `photo-capture.tsx`, `signature-pad.tsx` | Ausführung von Datenerfassung, Aussondern, Verbrauch, Bewegen |
 | `beleg-work.tsx`, `beleg/`, `pay-online.tsx` | Modul «Zahlung»: der Einstieg (gemeinsamer Zustand, Vorschau → Freigeben) · die Abschnitte (`stages`, `parties`, `goods`, `terms`, `quotes`, `invoice`, `documents`, `footer`, `shared`, `forms`, `paper-sheet`) · die eigene Bezahlkarte |
 | `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (Senden, Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen, auch als `DraftSheet` über einem Modul) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
-| `held-inquiries.tsx` | **Aussortiert** – Spam aus dem Formular der Website im Reiter «Verlauf» einer eigenen Gesellschaft, getrennt über dem Verlauf, mit «Kein Spam» · «Spam» (`qk.held`, Sprungziel `data-todo="aussortiert"`; wartet etwas, öffnet die Gesellschaft dort) |
-| `payment-list.tsx` | **Zahlungen** einer Person (Abschnitt) oder eigenen Gesellschaft (Reiter) – eine Liste, Zeile öffnet den Auftrag |
+| `model-view.tsx`, `lib/model.ts`, `lib/model-scene.ts`, `lib/model-controls.ts` | **3D-Betrachter** (STEP; Szene ohne React, wiederverwendbar), Navigation wie im CAD (drehen um den angefassten Punkt, schieben mit rechter Taste/Shift/zwei Fingern, zoomen zum Zeiger, «Einpassen» und Doppelklick), Höhe folgt der Breite: Körper aus OpenCascade (`/vendor/occt-import-js-<Version>/`, `scripts/vendor-occt.mjs`, geladen beim ersten Modell), Masse vom Server (`documentModel` · `modelOfDraft`, nie im Browser gelesen), anklickbar im Modell und in der Liste (`picked`, `glow`, `onPick`), Hüllmass; in `DocumentPaper` für jedes 3D-Modell; `model-points.tsx`: Masse anklicken → Soll-Ist-Punkte (Editor der Datenerfassung), beim Erfassen leuchtet das Mass (`capture-form`) |
+| `onshape-field.tsx` | **Onshape** – ein Feld der Spezifikation im Artikel-Entwurf («+ Feld hinzufügen»): Link → Version, Teil → «Übernehmen»: Name, Abmessungen (aufsteigend), Material, Gewicht nur angekreuzt; das 3D-Modell wird gleich ein Dokument ohne Referenz (Unterlage im Entwurf); nach der Anlage hängt `article-detail.afterOnshape` es an den Artikel und schreibt die Artikelnummer nach Onshape (`api.onshapeLook` · `onshapeStep` · `onshapeNumber`); am Artikel «In Onshape öffnen» (die Version) und, solange die Nummer fehlt, «Nochmal» als Aufgabe (`OnshapeNumber`) |
+| `lock.tsx` | **Das Schloss** (`services/viewers`): `LockButton` (abschliessen – zuerst nur ich – ↔ öffnen), `LockPeople` (wer es sieht, nur Personal; über `communication/people.People`), `LockMark` (das Zeichen, im Hover wer) – in Dokument-Entwurf, Eingabe einer Nachricht, Dokumentseite, Kachel und Blase |
+| `held-inquiries.tsx` | **Aussortiert** – Spam aus dem Formular der Website über dem Verlauf einer eigenen Gesellschaft, mit «Kein Spam» · «Spam» (`qk.held`, Sprungziel `data-todo="aussortiert"`) |
+| `payment-list.tsx` | **Zahlungen** einer Person (Abschnitt) oder eigenen Gesellschaft (je ein Abschnitt) – eine Liste, Zeile öffnet den Auftrag |
 | `step-record.tsx` | Modul-Protokoll (eine Komponente für alle Modultypen) |
 | `stock-view.tsx`, `stock-bar.tsx`, `unit-number(s).tsx` | Bestand (Artikel- und Instanz-Umfang) · Leiste · Stücknummern |
 | `place-trail.tsx`, `obj-id.tsx` | Ortskette eines Stücks · Objektnummer als Kennung (`.erp-objid`) |
 | `time/` | **Zeiterfassung**: `time-card` (die Karte im Personendatensatz), `time-swipe` (Kommen ↔ Gehen), `time-calendar` (Monat, abgeschlossene Tage blass), `time-day` (Tag + «Erfassen», Vorschau vom Server), `time-contracts` (Verträge, Buchungen), `company-time` (Feiertage, Absenzarten, Regeln an der Gesellschaft), `time-ui` (Formate in Minuten, Symbole – getippt gegen `TimeIconName`) |
 | `geo-map.tsx`, `territory-map.tsx` | **Die eine Weltkarte** (`lib/world-map.ts`, erzeugt von `scripts/world-map.py` aus Natural Earth 1:50m, Equal Earth; Ausschnitt Welt · Europa): Länder als Umrisse, Farbe/Hover/Klick je Land vom Aufrufer · die Gebietskarte darauf (jedes Land in der Farbe der Gesellschaft, die es fakturiert; Klick wählt seine Region) |
-| `site-stats.tsx` | **Website-Statistik** – Reiter «Website» am Betreiber (lädt erst beim Öffnen): Kennzahlen mit Vorzeitraum, Verlauf, Quellen, Weltkarte (`geo-map.tsx`, umschaltbar auf Europa), Seiten, Formular, Gerät, Ladezeit, Anfragen; `qk.siteStats` |
-| `detail-tabs.tsx`, `error-boundary.tsx` | Hilfen |
+| `site-stats.tsx` | **Website-Statistik** – Abschnitt «Website» am Betreiber (lädt erst, wenn er ins Bild kommt): Kennzahlen mit Vorzeitraum, Verlauf, Quellen, Weltkarte (`geo-map.tsx`, umschaltbar auf Europa), Seiten, Formular, Gerät, Ladezeit, Anfragen; `qk.siteStats` |
+| `error-boundary.tsx` | Hilfe |
 
 ## Design System (VERBINDLICH)
 Alle UI baut auf dem Inexxio Design System – Regeln: **`../docs/design-system/README.md`**,
@@ -145,10 +150,16 @@ Skill `inexxio-design-system`.
 - **ERP**: Haarlinien + Weissraum statt Schatten; Status mit Wort (Etikett `fields.StatusBadge`, in
   Zeilen `StatusDot`); ein Eingabefeld hat EINE Form (`controls.inputClass` – grau ohne Rahmen wie
   `.kt-input`); Lucide-Symbole; 8-px-Raster.
-- **Ein Datensatz = weisse Fläche (`DETAIL_PANE`) mit Abschnitten wie im Konto**: `Card` rendert
+- **Ein Datensatz = EINE weisse Seite (`RecordPane`) mit Abschnitten wie im Konto**: `Card` rendert
   `.kt-sec` (Titel links, Sache rechts, Haarlinie; `wide` = Titel darüber), `SectionSep` einen Titel
   über voller Breite; `DetailBody` ist der Behälter `.erp-secs` (Container-Abfrage: schmal gestapelt).
-  Keine Karte in der Karte, kein Untertitel, keine Sprungleiste. Eine Detail-Ansicht hat **eine**
+  **Keine Reiter**: über der Fläche mittig die Sprungleiste (`.kt-nav.erp-jump`, wischbar, wenn sie
+  nicht passt); ihre Einträge stehen an den Abschnitten (`Card jump` · `SectionSep jump` →
+  `data-jump`), `RecordPane` findet sie – kein zweites Verzeichnis. **Abstand oben gehört der
+  Fläche** (`DETAIL_PANE`, `PAGE_TOP` 56 px), der erste Abschnitt trägt oben nichts; ein Sprung
+  scrollt nur die Fläche (nie `scrollIntoView` – das schöbe das Fenster mit) und setzt die Überschrift
+  genau dorthin. Teures weit unten lädt erst im
+  Bild (`WhenSeen`, die Statistik der Website). Keine Karte in der Karte, kein Untertitel. Eine Detail-Ansicht hat **eine**
   Breite (`detail-frame.DETAIL_MAXW`, 1040 = Konto); eine Kürzungsgrenze an einer Zeile ist etwas
   anderes. Kopf des Feeds und Kopf des Datensatzes sind gleich hoch (`ERP_HEAD_H`).
 - **Art-Farben** (`--type-*`, gelesen nur über `lib/erp-record.TYPE_META`): Symbol, Überschrift im
@@ -160,6 +171,14 @@ Skill `inexxio-design-system`.
   prüft es). Nach einer Farbänderung hinsehen, nicht nur bauen.
 - **Scrollbalken sind unsichtbar** (`*`-Regel in `globals.css`); seitwärts scrollen ist
   verboten.
+- **Am Handy trägt jede Seite** (360–430 px, gemessen in Chromium): **jede Rasterspur `fr` ist
+  `minmax(0, …fr)`**, eine Kachelreihe `repeat(auto-fit, minmax(min(100%, Npx), 1fr))`, und
+  **keine feste Breite ab 200 px ohne `maxWidth` bzw. `min(100%, …)`** (auch `w-[…px]` nur mit
+  Breakpoint) – Wächter `scripts/narrow.test.mjs`, in TSX und CSS. Ein Raster ohne Vorlage hat eine
+  `auto`-Spur, die ebenso mit dem Inhalt wächst – `.kt-body` trägt darum `minmax(0, 1fr)`. Was schmal
+  anders steht, entscheidet eine Container-Abfrage in `globals.css` (`.erp-head-*` Kopf eines
+  Datensatzes, `.erp-parties` Parteien des Belegs, `.erp-order-date` Datum am Prozessbild), keine
+  Weiche im Bauteil.
 
 ## Typen und generierte Quellen
 - `src/types/api.ts` – aus `backend/openapi.json` (`npm run generate:types`). Gelesen wird er
@@ -197,10 +216,9 @@ Skill `inexxio-design-system`.
   das ERP vom Server liest, ist eine Query – **die einzige Datenquelle**; ein `api.…` in einem
   `useEffect` gibt es nur für Handlungen, öffentliche Seiten und die Anmeldung, je mit Grund
   (Wächter `scripts/queries.test.mjs`, für das ganze Frontend).
-- **Feed** (`app/(erp)/erp/page.tsx` → `lib/use-feed-lists.ts`): `['feed', 'people' |
-  'articles' | 'orders' | 'companies' | 'todo']`, mit der Suche `['feed', 'instances', q]`
-  (seitenweise, `useInfiniteQuery`, 100 je Seite) und `['feed', 'documents', q]`; dazu
-  `['me']`. Firmen, Dokumente und Aufgaben (`GET /erp/tasks`, Schlüssel `todo`; `mine` = meine eine Aufgabe, zuoberst im Feed) fragen erst, wenn die Rolle feststeht. Die Suche ist
+- **Feed** (`app/(erp)/erp/page.tsx` → `lib/use-feed-lists.ts`): **alle Listen seitenweise** (`useInfiniteQuery`, `lib/feed.FEED_PAGE` = 100, `nextOffset`;
+  «Mehr laden» = `fields.MoreButton`), der Suchparameter heisst überall `search`; dazu `['me']` und
+  die Aufgaben `todo`. Firmen, Dokumente und Aufgaben (`GET /erp/tasks`, Schlüssel `todo`; `mine` = meine Aufgabe, `offered` = die ich nehmen kann – zuoberst im Feed EINE davon – meine, sonst die früheste –, als die eigene Zeile ihres Datensatzes, nicht als Kopie) fragen erst, wenn die Rolle feststeht. Die Suche ist
   entprellt (300 ms) und Teil des Schlüssels.
 - **Detailansichten**: Schlüssel aus `lib/queries.qk` (`[<Bereich>, …]`, Bereiche in
   `feed.DETAILS`): Auftrag, Instanz, Dokument, Artikel (Umfeld), Erzeugungsprozess, Bestand
@@ -462,7 +480,7 @@ Zentriert über `margin: auto` an der Karte. Wächter: `scripts/login-target.tes
   achten (`await import('@zxing/browser')` ist echte Nutzung).
 - Rechtliches: AGB, Datenschutz und Impressum hier (`/agb`, `/datenschutz`, `/impressum`, eine
   Komponente `components/beleg/legal-page.tsx`, Text vom Server `api.publicLegal`). Kein
-  Cookie-Dialog; die Statistik der Website ist eigen (ohne Cookies, Reiter «Website», `site-stats.tsx`).
+  Cookie-Dialog; die Statistik der Website ist eigen (ohne Cookies, Abschnitt «Website», `site-stats.tsx`).
 
 ## Aufnehmen (Phase 4, `docs/konzept/phase4-bauplan.md`)
 - **Logik ohne Browser** in `lib/recorder.ts`: Stück alle 30 s (`MediaRecorder.start(30000)`),

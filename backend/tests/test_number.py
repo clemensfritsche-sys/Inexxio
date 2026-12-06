@@ -35,3 +35,16 @@ def test_a_measured_value_reads_like_every_number():
     assert measure.missing(point, "1’252") is False
     assert measure.verdict(point, "1’252") is True
     assert measure.verdict(point, "1 260") is False
+
+
+def test_one_way_to_write_a_number():
+    """Betrag und Menge schreiben Zahlen gleich: «'» als Tausender, «−» als Minus, die
+    Stellen der Währung (``currency.shown`` · ``content.show`` über ``number.grouped``).
+
+    Bug-Form: drei Formatierer mit verschiedenem Apostroph und verschiedener Stelligkeit."""
+    from app.domain import content, currency
+    assert currency.shown(Decimal("1234.5"), "CHF") == "1'234.50"
+    assert currency.shown(Decimal("-1234567.891"), "KWD") == "−1'234'567.891"
+    assert currency.shown(Decimal("1234.5"), "JPY") == "1'235"
+    assert content.show(Decimal("1500000"), "mm") == "1'500 m"
+    assert content.show(Decimal("1234.500"), "Stk") == "1'234.5 Stk"

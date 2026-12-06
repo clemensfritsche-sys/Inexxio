@@ -693,7 +693,7 @@ der Ort der Lieferbedingung (Incoterms 2020). **Lieferantenrechnung** mit Dokume
 Jedes Papier (`DOCUMENTS`) entsteht aus **einer A4-Vorlage** (`services/a4.py`), nennt die
 Seriennummern (`serials_of`), trägt die AGB und ist ein **Dokument** (`voucher.doc`, nie löschbar).
 **Vorschau → Freigeben** (`PAPER_VERBS`, `voucher_docs.preview`); Auftragsbestätigung und Quittung
-**stehen an** (`papers_due`) und gehen nie von selbst (`AUTO_RELEASE` leer). Hinaus per Mail mit
+**stehen an** (`papers_due`) und gehen nie von selbst. Hinaus per Mail mit
 Link `/dokument?t=…`. Die Zahlungen-Liste (`services/payment_list.py`) ist eine Ableitung.
 Offen: `docs/backlog.md`.
 
@@ -876,10 +876,9 @@ stehen; `return_to_order_id` entsteht nur für die geliehenen.
 
 ### 12.7 Wann darf ein Stück ein Modul verlassen?
 
-**Offen** (§13, Punkt 2). Gebaut ist die restriktive Variante: wurde in einem Modul mit der
-Eingabe begonnen, ist der Auslöser gesperrt. Die Regel ist eine **Eigenschaft des Modultyps**
-(`Module.units_may_leave`, gelesen in `release._assert_may_leave`); die Sperre sitzt in der
-Oberfläche, weil eine unbestätigte Eingabe weder in der Datenbank noch im Log existiert.
+**Offen** (§13, Punkt 2). Gebaut: ein Stück darf immer heraus; wurde im Modul mit der
+Eingabe begonnen, **warnt** die Oberfläche am Auslöser (Hover), sie sperrt nicht – eine
+unbestätigte Eingabe existiert weder in der Datenbank noch im Log.
 
 ### 12.8 Darstellung — drei Spalten, eine Komponente
 

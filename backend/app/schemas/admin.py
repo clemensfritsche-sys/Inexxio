@@ -334,9 +334,10 @@ class PersonCreate(BaseModel):
     später mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.
 
     **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag
-    statt zwei (Testlauf 29.11.2026, B12). **Eine Firma wird nie nebenbei angelegt** (B14): sie
-    ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die Person,
-    die auf sie zeigt. Anschriften sind eigene Handlungen am Adressbuch."""
+    statt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form
+    und dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):
+    sie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die
+    Person, die auf sie zeigt."""
     first_name: str = Field(description="Vorname. Ein Shop ohne Menschen heisst nach der Rolle, z. B. «Bestellung».")
     last_name: str = Field(description="Nachname. Bei einem Shop der Shop, z. B. «Galaxus».")
     email: str = Field(description="E-Mail – mit ihr meldet sie sich an und bekommt Belege.")
@@ -349,4 +350,8 @@ class PersonCreate(BaseModel):
     phone: Optional[str] = Field(None, max_length=50, description=UserProfileUpdate.model_fields["phone"].description)
     language: Optional[Language] = Field(None, description=LANGUAGE_HELP)
     date_of_birth: Optional[date] = Field(None, description=UserProfileUpdate.model_fields["date_of_birth"].description)
+    addresses: list[AddressIn] = Field(default_factory=list, description=(
+        "Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder "
+        "'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- "
+        "und Lieferadresse. Leer = keine."))
     model_config = ConfigDict(extra="forbid")

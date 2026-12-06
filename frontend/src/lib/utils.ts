@@ -22,6 +22,11 @@ export function formatAmount(v: string | number | null | undefined,
   return swiss(Number(v), decimals, decimals);
 }
 
+/** Eine Menge mit so vielen Nachkommastellen, wie sie hat (höchstens ``max``) – «540», «0.375». */
+export function formatQuantityNumber(v: number, max: number): string {
+  return swiss(v, 0, max);
+}
+
 /** Die eine Stelle, an der eine Zahl ihre Schweizer Schreibweise bekommt. */
 function swiss(n: number, min: number, max: number): string {
   return n

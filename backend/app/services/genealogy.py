@@ -30,7 +30,7 @@ Der Auftrag steht immer dabei – als Herkunft der Zuordnung.
 
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..domain import statuses as st
@@ -51,9 +51,19 @@ def _orders_of(db: Session, unit_ids: list[int]) -> dict[int, set[int]]:
     return out
 
 
+#: **Ein Eintrag zählt als «ging hinein»**, wenn er verbaut hat – oder eine Menge aus einem Stück
+#: mit Inhalt entnahm (``amount``: die Rolle blieb, 540 mm gingen ins Produkt).
+def _went_in():
+    return or_(ProcessEvent.status_after == st.VERBAUT,
+               ProcessEvent.payload.has_key(_AMOUNT))
+
+
+_AMOUNT = "amount"
+
+
 def _consumed_in(db: Session, order_ids: set[int]) -> dict[int, list[tuple[int, int]]]:
-    """Je Auftrag die Stücke, die ihn als ``Verbaut`` verlassen haben – **und worin**
-    (``into``, die Nummer des Produkt-Stücks aus dem Log)."""
+    """Je Auftrag die Stücke, die ihn als ``Verbaut`` verlassen haben oder aus denen eine Menge
+    entnommen wurde – **und worin** (``into``, die Nummer des Produkt-Stücks aus dem Log)."""
     if not order_ids:
         return {}
     out: dict[int, list[tuple[int, int]]] = {}
@@ -63,14 +73,27 @@ def _consumed_in(db: Session, order_ids: set[int]) -> dict[int, list[tuple[int, 
             ProcessEvent.instance_unit_id,
             ProcessEvent.payload["into"].astext,
         )
-        .where(
-            ProcessEvent.order_id.in_(order_ids),
-            ProcessEvent.status_after == st.VERBAUT,
-        )
+        .where(ProcessEvent.order_id.in_(order_ids), _went_in(),
+               ProcessEvent.payload.has_key("into"))
         .distinct()
     ).all():
         out.setdefault(int(oid), []).append((int(uid), int(into)))
     return out
+
+
+def _amounts(db: Session, order_ids: set[int]) -> dict[tuple[int, int, int], str]:
+    """Die entnommenen Mengen je (Auftrag, Stück, Produkt) – «540» aus Rolle A in Geschenk 17."""
+    if not order_ids:
+        return {}
+    return {
+        (int(oid), int(uid), int(into)): amount
+        for oid, uid, into, amount in db.execute(
+            select(ProcessEvent.order_id, ProcessEvent.instance_unit_id,
+                   ProcessEvent.payload["into"].astext,
+                   ProcessEvent.payload[_AMOUNT].astext)
+            .where(ProcessEvent.order_id.in_(order_ids), ProcessEvent.payload.has_key(_AMOUNT))
+        ).all()
+    }
 
 
 def _parts_in(consumed: dict[int, list[tuple[int, int]]],
@@ -102,7 +125,7 @@ def _describe(db: Session, unit_ids: list[int]) -> dict[int, dict]:
     rows = db.execute(
         select(
             InstanceUnit.id, InstanceUnit.suffix, InstanceUnit.status,
-            Instance.object_id, Article.name, Article.object_id,
+            Instance.object_id, Article.name, Article.object_id, Article.unit,
         )
         .join(Instance, Instance.id == InstanceUnit.instance_id)
         .join(Article, Article.id == Instance.article_id)
@@ -115,8 +138,9 @@ def _describe(db: Session, unit_ids: list[int]) -> dict[int, dict]:
             "status": status,
             "article_name": name,
             "article_object_id": int(art_nr) if art_nr else None,
+            "unit": unit,
         }
-        for uid, suffix, status, inst_nr, name, art_nr in rows
+        for uid, suffix, status, inst_nr, name, art_nr, unit in rows
     }
 
 
@@ -137,11 +161,17 @@ def parts_of(db: Session, unit: InstanceUnit) -> list[dict]:
     ]
     facts = _describe(db, [uid for _, uid in pairs])
     numbers = _order_numbers(db, {oid for oid, _ in pairs})
-    return [
-        {**facts[uid], "order_object_id": numbers.get(oid),
-         "still_in": facts[uid]["status"] == st.VERBAUT}
-        for oid, uid in pairs if uid in facts
-    ]
+    amounts = _amounts(db, {oid for oid, _ in pairs})
+    out = []
+    for oid, uid in pairs:
+        if uid not in facts:
+            continue
+        amount = amounts.get((oid, uid, unit.id))
+        # Eine Entnahme ist nie «noch drin» – die Menge ist im Produkt, das Stück im Regal.
+        out.append({**facts[uid], "order_object_id": numbers.get(oid),
+                    "amount": _shown(amount, facts[uid]["unit"]),
+                    "still_in": amount is None and facts[uid]["status"] == st.VERBAUT})
+    return out
 
 
 def built_into(db: Session, unit: InstanceUnit) -> list[dict]:
@@ -149,28 +179,38 @@ def built_into(db: Session, unit: InstanceUnit) -> list[dict]:
 
     Je Auftrag **genau ein** Stück – das, das der Log nennt (``into``).
     """
-    built = sorted(_left_as_built(db, unit.id).items())
+    built = _left_as_built(db, unit.id)
+    own_unit = _describe(db, [unit.id]).get(unit.id, {}).get("unit") or ""
     # Alles in zwei Abfragen – nicht zwei je Auftrag.
-    facts = _describe(db, [into for _, into in built])
-    numbers = _order_numbers(db, {oid for oid, _ in built})
+    facts = _describe(db, [into for into, _ in (p for ps in built.values() for p in ps)])
+    numbers = _order_numbers(db, set(built))
     return [{"order_object_id": numbers.get(oid),
-             "products": [facts[into]] if into in facts else []}
-            for oid, into in built]
+             "products": [{**facts[into], "amount": _shown(amount, own_unit)}
+                          for into, amount in built[oid] if into in facts]}
+            for oid in sorted(built)]
 
 
-def _left_as_built(db: Session, unit_id: int) -> dict[int, int]:
-    """Die Aufträge, die dieses Stück als ``Verbaut`` verlassen hat — **und worin**."""
-    return {
-        int(oid): int(into)
-        for oid, into in db.execute(
-            select(ProcessEvent.order_id, ProcessEvent.payload["into"].astext)
-            .where(
-                ProcessEvent.instance_unit_id == unit_id,
-                ProcessEvent.status_after == st.VERBAUT,
-            )
-            .distinct()
-        ).all()
-    }
+def _left_as_built(db: Session, unit_id: int) -> dict[int, list[tuple[int, Optional[str]]]]:
+    """Die Aufträge, in denen dieses Stück verbaut wurde (genau ein Produkt) oder Mengen
+    abgab (eine Rolle: ein Produkt je Entnahme) — **worin** und wie viel."""
+    out: dict[int, list[tuple[int, Optional[str]]]] = {}
+    for oid, into, amount in db.execute(
+        select(ProcessEvent.order_id, ProcessEvent.payload["into"].astext,
+               ProcessEvent.payload[_AMOUNT].astext)
+        .where(ProcessEvent.instance_unit_id == unit_id, _went_in(),
+               ProcessEvent.payload.has_key("into"))
+        .order_by(ProcessEvent.id)
+    ).all():
+        out.setdefault(int(oid), []).append((int(into), amount))
+    return out
+
+
+def _shown(amount: Optional[str], unit: str) -> Optional[str]:
+    """Eine entnommene Menge, wie ein Mensch sie liest (``domain/content.show``)."""
+    from decimal import Decimal
+
+    from ..domain import content
+    return None if amount is None else content.show(Decimal(amount), unit)
 
 
 def _order_numbers(db: Session, order_ids: set[int]) -> dict[int, Optional[int]]:

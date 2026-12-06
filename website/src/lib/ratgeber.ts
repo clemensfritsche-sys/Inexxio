@@ -9,9 +9,14 @@
 import { processHtml } from './text.mjs';
 import type { LinkItem } from '../content/types';
 import { SOURCE, currentLang } from '../config/languages.mjs';
+import { site } from '../config/site.mjs';
+import { t } from '../i18n/t.mjs';
 
 export interface Source { label: string; href: string }
 export interface Heading { depth: number; slug: string; text: string }
+/** Wer den Artikel schreibt – Name und Funktion aus `site.people` (eine Quelle), gewählt in den
+    Kopfangaben mit `author: <schlüssel>` (z. B. `owner`). */
+export interface Author { key: string; name: string; role: string }
 
 export interface Article {
   slug: string;
@@ -23,6 +28,7 @@ export interface Article {
   /** JJJJ-MM-TT */
   published: string;
   updated: string;
+  author: Author;
   kurz: string[];
   /** Zeichnung (Schlüssel in src/assets/illustrations) – auf der Übersicht und im Kopf des Artikels. */
   illo: string;
@@ -71,6 +77,14 @@ const list = <T>(file: string, fm: Record<string, unknown>, key: string, check: 
   return v as T[];
 };
 
+const PEOPLE = site.people as unknown as Record<string, { name?: string; role?: string }>;
+const author = (file: string, fm: Record<string, unknown>): Author => {
+  const key = text(file, fm, 'author');
+  const p = PEOPLE[key];
+  if (!p?.name || !p.role) fail(file, `«author: ${key}» – diese Person mit Name und Funktion gibt es in site.people nicht.`);
+  return { key, name: p!.name!, role: p!.role! };
+};
+
 const isText = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
 const isSource = (x: unknown): x is Source =>
   !!x && typeof x === 'object' && isText((x as Source).label) && /^https:\/\//.test(String((x as Source).href));
@@ -95,6 +109,7 @@ function load(): Article[] {
       description: text(file, fm, 'description'),
       published,
       updated,
+      author: author(file, fm),
       kurz: list(file, fm, 'kurz', isText),
       illo: text(file, fm, 'illo'),
       sources: list(file, fm, 'sources', isSource),
@@ -117,11 +132,22 @@ export function article(slug: string): Article {
   return a;
 }
 
-/** Der Artikel mit fertigem HTML (Werte eingesetzt). */
+/**
+ * Fussnoten: im Markdown `Satz.[^name]` und am Ende `[^name]: Text.` (GFM). Der Parser setzt die
+ * Hochzahl und den Abschnitt am Ende des Texts; hier bekommen nur seine englischen Wörter die
+ * Sprache der Seite, und der Titel des Abschnitts ist nur für Screenreader da.
+ */
+const FN = t('ui', { label: 'Fussnoten', back: 'Zurück zur Stelle {n}' });
+const footnotes = (html: string): string =>
+  html
+    .replace(/<h2 class="sr-only" id="footnote-label">[^<]*<\/h2>/g, `<h2 class="visually-hidden" id="footnote-label">${FN.label}</h2>`)
+    .replace(/aria-label="Back to reference ([\w-]+)"/g, (_, n) => `aria-label="${FN.back.replace('{n}', n)}"`);
+
+/** Der Artikel mit fertigem HTML (Werte eingesetzt, Fussnoten in der Sprache der Seite). */
 export async function withBody(slug: string): Promise<Article> {
   const a = article(slug);
   const mod = modules[`../content/ratgeber/${slug}.md`];
-  return { ...a, html: processHtml(await mod.compiledContent()) };
+  return { ...a, html: footnotes(processHtml(await mod.compiledContent())) };
 }
 
 const DATE = new Intl.DateTimeFormat(LANG.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

@@ -49,3 +49,18 @@ def lenient(text: Any) -> Optional[Decimal]:
         return decimal(found.group(0).strip(" .,"))
     except ValueError:
         return None
+
+
+def grouped(value: Decimal) -> str:
+    """►► **Eine Zahl, wie ein Mensch sie liest** – Tausender mit «'» (ASCII), Minus als «−»,
+    die Nachkommastellen, wie ``value`` sie trägt. Die eine Schreibweise für Beträge
+    (``currency.shown``) und Mengen (``content.show``). ◄◄"""
+    whole, _, frac = f"{value:f}".partition(".")
+    sign = "−" if whole.startswith("-") else ""
+    whole = whole.lstrip("-")
+    groups = []
+    while len(whole) > 3:
+        groups.insert(0, whole[-3:])
+        whole = whole[:-3]
+    groups.insert(0, whole)
+    return sign + "'".join(groups) + (f".{frac}" if frac else "")

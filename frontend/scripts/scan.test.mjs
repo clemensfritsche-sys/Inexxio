@@ -5,7 +5,7 @@
  * - **«Erkannt» heisst «gibt es»** – ein freier Lookup fragt nach; eine fremde, formal
  *   gültige Nummer kommt nicht still durch, und ein Ausfall der Frage ist nicht «nicht im ERP».
  * - **Die Vorschlagsquelle macht nichts gültig** – was ein Schritt annimmt, sagt allein
- *   `validateForStep`; `suggest` wird dort nicht gelesen.
+ *   seine Prüfung (`objectCodes.check`); `suggest` wird dort nicht gelesen.
  * - **Ware zuerst, Ziel zuletzt** – der Ziel-Scan ist die Quittung der Ablage, und das Ziel wird
  *   dort gelesen, wo die Sequenz es hinstellt (auch im Sammel-Scan: EIN Ziel am Ende).
  *
@@ -30,11 +30,10 @@ test('ein freier Lookup fragt, ob es die Nummer gibt – und trennt «nein» vom
 test('eine Verifikation nimmt nur ihr Ziel – Vorschläge ändern daran nichts', async () => {
   const suggest = async () => [{ objectId: 100000001, label: 'X' }];
   const step = { expected: N, suggest };
-  assert.equal(scan.validateForStep(N, step), true);
-  assert.equal(scan.validateForStep(100000001, step), false, 'ein Vorschlag wird gültig');
-  assert.match(await scan.objectCodes.check(100000001, step), /nicht das erwartete Objekt/);
+  assert.equal(await scan.objectCodes.check(N, step), null);
+  assert.match(await scan.objectCodes.check(100000001, step), /nicht das erwartete Objekt/, 'ein Vorschlag wird gültig');
   const restricted = { restrict: true, candidates: [{ objectId: N, label: 'A' }], suggest };
-  assert.equal(scan.validateForStep(100000001, restricted), false);
+  assert.match(await scan.objectCodes.check(100000001, restricted), /steht hier nicht zur Wahl/);
 });
 
 test('ein Schritt bietet an, was er annimmt – ohne dass der Aufrufer eine Liste mitgibt', () => {

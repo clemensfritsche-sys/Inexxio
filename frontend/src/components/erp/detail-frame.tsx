@@ -1,22 +1,19 @@
 'use client';
 
-import type { ElementType, ReactNode } from 'react';
-import { ArrowLeft, GitBranch, Home, Sparkles, ExternalLink, Undo2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
+import { ArrowLeft, GitBranch, Home, ExternalLink } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
-import { jumpToTodo, todoChanged, todoTip, useTodoAt } from '@/lib/todo';
-import { api } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
-import { tell } from '@/lib/notice';
+import { jumpToTodo, todoTip, useTodoAt } from '@/lib/todo';
 import { formatObjectId } from '@/lib/utils';
 import { webHref } from '@/lib/web-link';
 import { InfoHint } from '@/components/erp/hints';
-import { MICRO_LABEL, StatusBadge } from '@/components/erp/fields';
+import { StatusBadge } from '@/components/erp/fields';
 
 // ►►► **Die Anatomie eines Datensatz-Fensters** – Kopf (`DetailHeader`, `RecordIcon`), Breite
-// (`DetailBody`), Karten (`Card`, `SPEC`, `SpecHead`, `SpecSection`, `ReadField`) und
-// Abschnitte (`SectionSep`, `TodoChip`). ◄◄◄
+// (`DetailBody`), Seite (`RecordPane` mit Sprungleiste), Abschnitte (`Card`, `SectionSep`),
+// Werte (`SPEC`, `SpecSection`, `ReadField`) und Aufgaben (`TodoChip`). ◄◄◄
 
 // ─── Abschnitt: die Einheit einer Datensatz-Seite ─────────────────────────────
 
@@ -26,8 +23,10 @@ import { MICRO_LABEL, StatusBadge } from '@/components/erp/fields';
  * Sache; eine Haarlinie trennt ihn vom vorigen. Kein Kasten, kein Symbol, kein Untertitel. Ist die
  * Sache breit (Diagramme, Tabellen), steht der Titel darüber (`wide`).
  */
-export function Card({ title, right, children, info, extra, anchor, wide }: {
+export function Card({ title, right, children, info, extra, anchor, wide, jump }: {
   title: string; right?: ReactNode; children: ReactNode;
+  /** **Ein Eintrag der Sprungleiste** (`RecordPane`): `true` = der Titel, sonst das kurze Wort. */
+  jump?: boolean | string;
   /** ⓘ neben dem Titel – die Erklärung im Hover. */
   info?: string;
   /** Neben dem Titel, z. B. die Zahl «zu tun» (`TodoChip`). */
@@ -39,6 +38,7 @@ export function Card({ title, right, children, info, extra, anchor, wide }: {
 }) {
   return (
     <section data-todo={anchor} aria-label={title} style={{ scrollMarginTop: 16 }}
+      data-jump={jump ? (jump === true ? title : jump) : undefined}
       className={wide ? 'kt-sec erp-sec erp-sec--wide' : 'kt-sec erp-sec'}>
       <div className="kt-sec-h">
         <h2>{title}{info && <InfoHint text={info} />}{extra}</h2>
@@ -49,8 +49,7 @@ export function Card({ title, right, children, info, extra, anchor, wide }: {
   );
 }
 
-// ─── Spezifikations-Karte: die Lese-Ansicht eines Datensatzes ────────────────
-// Karte + Werteraster + Lesefeld – dieselbe Anatomie für Artikel und Auftrag.
+// ─── Breite, Fläche, Seite ──────────────────────────────────────────────────
 
 /**
  * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ Ausnahme ist das
@@ -86,42 +85,122 @@ export function DetailBody({ children, gap, style }: {
 }
 
 /**
+ * ►►► **Der Abstand über einer Überschrift – EINE Zahl.** ◄◄◄ So weit steht die erste Überschrift
+ * unter dem Kopf bzw. der Sprungleiste, und genau dorthin bringt ein Sprung jeden Abschnitt
+ * (`RecordPane`) – gleich viel wie der Abstand zwischen zwei Abschnitten (`.kt-sec`, 56 px).
+ */
+const PAGE_TOP = 56;
+
+/**
  * ►►► **Die Fläche eines Datensatzes – weiss, eine für alle.** ◄◄◄ Der scrollende Bereich unter dem
- * Kopf; darin `DetailBody` mit den Abschnitten.
+ * Kopf; darin `DetailBody` mit den Abschnitten. **Der Abstand oben gehört der Fläche, nicht dem
+ * ersten Abschnitt** – was immer zuoberst steht (Abschnitt, Streifen, Feld), steht gleich weit vom
+ * Kopf bzw. von der Sprungleiste; der erste Abschnitt trägt darum oben nichts (`.erp-secs`).
  */
 export const DETAIL_PANE: React.CSSProperties = {
   flex: 1, overflowY: 'auto', background: 'var(--bg-1)',
-  padding: '0 clamp(16px, 4vw, 32px) 96px',
+  padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
 };
 
+/**
+ * ►►► **Die Seite eines Datensatzes – Sprungleiste und Fläche.** ◄◄◄ Jeder Datensatz ist EINE
+ * Seite aus Abschnitten (keine Reiter); über der Fläche steht mittig die Sprungleiste wie im
+ * Konto (`.kt-nav`). Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`,
+ * `SectionSep.jump` → `data-jump`) und werden hier gefunden – kein zweites Verzeichnis, das
+ * vom Inhalt abweichen kann. Unter zwei Einträgen bleibt die Leiste weg.
+ */
+export function RecordPane({ children, label = 'Abschnitte', style }: {
+  children: ReactNode; label?: string;
+  /** Abweichende Fläche – nur das Prozessbild des Auftrags misst seine Breite selbst. */
+  style?: React.CSSProperties;
+}) {
+  const pane = useRef<HTMLDivElement>(null);
+  const { marks, active } = useJumpMarks(pane);
+  const go = (i: number) => { const el = marks[i]?.el; if (pane.current && el) jumpTo(pane.current, el); };
+  return (
+    <>
+      {marks.length > 1 && (
+        <nav className="kt-nav erp-jump" aria-label={label}>
+          <div>
+            {marks.map((m, i) => (
+              <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
+                onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
+            ))}
+          </div>
+        </nav>
+      )}
+      <div ref={pane} style={{ ...DETAIL_PANE, ...style }}>{children}</div>
+    </>
+  );
+}
+
+/** **Erst laden, wenn es ins Bild kommt** – was teuer fragt und weit unten steht (die
+ *  Statistik der Website), fragt erst, wenn man hinscrollt; bis dahin hält es seinen Platz. */
+export function WhenSeen({ children, height = 480 }: { children: ReactNode; height?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setSeen(true); }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  return <div ref={box} style={seen ? undefined : { minHeight: height }}>{seen && children}</div>;
+}
+
+/** ►►► **Ein Sprung bewegt nur die Fläche** – nie das Fenster (`scrollIntoView` schöbe jeden
+ *  scrollenden Vorfahren mit, beim letzten Abschnitt das ganze ERP unter den Kopf der Website).
+ *  Die Überschrift landet {@link PAGE_TOP} unter der Leiste – wie die erste in Ruhe; was der
+ *  Abschnitt selbst oben an Abstand trägt, zählt mit. */
+function jumpTo(root: HTMLElement, el: HTMLElement) {
+  const own = parseFloat(getComputedStyle(el).paddingTop) || 0;
+  const top = root.scrollTop + el.getBoundingClientRect().top - root.getBoundingClientRect().top
+    - Math.max(0, PAGE_TOP - own);
+  root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
+type JumpMark = { label: string; el: HTMLElement };
+
+/** Die Abschnitte mit `data-jump` in der Fläche – neu gelesen, wenn sich der Inhalt ändert –
+ *  und welcher gerade oben steht (am Ende der letzte). */
+function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
+  const [marks, setMarks] = useState<JumpMark[]>([]);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const root = pane.current;
+    if (!root) return;
+    const read = () => {
+      const next = [...root.querySelectorAll<HTMLElement>('[data-jump]')]
+        .map((el) => ({ label: el.dataset.jump ?? '', el }));
+      setMarks((prev) => (prev.length === next.length && prev.every((m, i) => m.el === next[i].el && m.label === next[i].label)
+        ? prev : next));
+    };
+    const spot = () => {
+      const els = [...root.querySelectorAll<HTMLElement>('[data-jump]')];
+      if (!els.length) return;
+      const top = root.getBoundingClientRect().top + 96;
+      const end = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
+      let i = 0;
+      els.forEach((el, k) => { if (el.getBoundingClientRect().top <= top) i = k; });
+      setActive(end ? els.length - 1 : i);
+    };
+    read(); spot();
+    const mo = new MutationObserver(() => { read(); spot(); });
+    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jump'] });
+    root.addEventListener('scroll', spot, { passive: true });
+    return () => { mo.disconnect(); root.removeEventListener('scroll', spot); };
+  }, [pane]);
+  return { marks, active };
+}
+
 export const SPEC = {
-  card: {
-    background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-lg)',
-    boxShadow: 'var(--shadow-sm)', padding: 'clamp(16px, 4vw, 30px)',
-  } as React.CSSProperties,
   /** auto-fit-Werteraster; `min(100%, …)` kollabiert auf Mobile sauber. */
   grid: {
     display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
     gap: '22px clamp(18px, 4vw, 40px)',
   } as React.CSSProperties,
 };
-
-/** **Der Kopf einer Spezifikations-Karte**: getöntes Symbol + Titel + rechter Slot. */
-export function SpecHead({ icon: Icon, title, right }: {
-  icon: ElementType; title: string; right?: ReactNode;
-}) {
-  // Auf jede Überschrift folgt eine Haarlinie.
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12,
-      paddingBottom: 14, marginBottom: 22, borderBottom: '1px solid var(--border-1)',
-    }}>
-      <span style={SPEC_ICO}><Icon size={17} /></span>
-      <h2 style={{ font: '700 18px var(--font-display)', letterSpacing: '-.01em', margin: 0, flex: 1, color: 'var(--fg-1)' }}>{title}</h2>
-      {right && <span style={{ flex: 'none' }}>{right}</span>}
-    </div>
-  );
-}
 
 /**
  * Unterabschnitt einer Spezifikations-Karte: 32-px-Symbol + Titel über einer Haarlinie,
@@ -150,37 +229,35 @@ function linkHost(href: string): string {
   try { return new URL(href).hostname.replace(/^www\./, ''); } catch { return href; }
 }
 
-/** Read-only-Feld: kleines Symbol + Versalien-Overline + kräftiger Wert. Optional
- *  Einheit/mono, Link (Host + Pfeil – nur ins Web, sonst Text) oder ⓘ-Hinweis bei
- *  abgeleiteten Werten. */
-export function ReadField({ icon: Icon, label, value, unit, mono, full, autoHint, link }: {
-  icon?: ElementType; label: string; value?: ReactNode; unit?: string;
+/**
+ * ►►► **Ein Wert, der nur gelesen wird – die Lese-Form des Feldes** (`form/field`). ◄◄◄
+ * Dieselbe Beschriftung wie jedes Feld (13 px, `fg-3`), darunter der Wert wie ein Feld mit
+ * `readOnly` (Text ohne Fläche) – so sehen Artikel, Instanz, Dokument, Person und Firma gleich
+ * aus, ob ein Wert änderbar ist oder nicht. Dazu, was ein Feld nicht kann: Einheit, Festbreite
+ * (`mono`), ein Link (`value` oder Host + Pfeil – nur ins Web, sonst Text), ⓘ bei abgeleiteten
+ * Werten (`autoHint`).
+ */
+export function ReadField({ label, value, unit, mono, full, autoHint, link }: {
+  label: string; value?: ReactNode; unit?: string;
   mono?: boolean; full?: boolean; autoHint?: string; link?: string;
 }) {
   const href = webHref(link);
   return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', gridColumn: full ? '1 / -1' : undefined }}>
-      {Icon && (
-        <span style={{ width: 22, height: 22, color: 'var(--fg-4)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', marginTop: 2 }}>
-          <Icon size={18} />
-        </span>
-      )}
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ ...MICRO_LABEL, display: 'flex', alignItems: 'center', gap: 5 }}>
-          {label}
-          {autoHint && <span style={{ display: 'inline-flex', color: 'var(--fg-4)', cursor: 'help' }} data-tip={autoHint}><Sparkles size={12} /></span>}
-        </div>
-        {href ? (
-          <a href={href} target="_blank" rel="noreferrer"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 6, font: '600 14.5px var(--font-body)', color: 'var(--accent-ink)' }}>
-            {linkHost(href)} <ExternalLink size={13} />
-          </a>
-        ) : (
-          <div style={{ font: '600 15.5px var(--font-body)', color: 'var(--fg-1)', marginTop: 6, lineHeight: 1.35, overflowWrap: 'anywhere', ...(mono ? { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', fontSize: 14.5 } : null) }}>
-            {value ?? link}{unit && <span style={{ font: '500 13px var(--font-body)', color: 'var(--fg-3)', marginLeft: 3 }}>{unit}</span>}
-          </div>
-        )}
+    <div className="kt-f" style={{ gridColumn: full ? '1 / -1' : undefined }}>
+      <div className="kt-f-h">
+        <span className="kt-f-label">{label}</span>
+        {autoHint && <InfoHint text={autoHint} />}
       </div>
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" className="kt-read"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent-ink)' }}>
+          {value ?? linkHost(href)} <ExternalLink size={13} />
+        </a>
+      ) : (
+        <div className={mono ? 'kt-read ix-tnum' : 'kt-read'}>
+          {value ?? link}{unit && <span className="kt-read-unit">{unit}</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -214,10 +291,9 @@ function IconMark({ corner, size, bg, tip, children, list, onClick }: {
 }
 
 /** ►►► **Das rote Zeichen an der Stelle** – dieselbe Form wie am Symbol, nur inline: am
- *  Abschnitt, am Prozessschritt. Ohne Aufgabe steht nichts da. Ist es **meine** Aufgabe, ist
- *  das Zeichen der Knopf «Abgeben» (beim Darüberfahren) – ein Klick, ohne Grund. ◄◄◄ */
+ *  Abschnitt, am Prozessschritt. Ohne Aufgabe steht nichts da; Hover «Zu tun». Genommen wird
+ *  eine Aufgabe in der Liste des Feeds. ◄◄◄ */
 export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: number }) {
-  const { busy, run } = useAction();
   const n = items.length;
   if (!n) return null;
   const mine = items.find((i) => i.mine);
@@ -228,19 +304,7 @@ export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: numbe
     background: 'var(--inexxio-red)', font: `700 ${Math.round(size * 0.66)}px/1 var(--font-body)`,
   };
   const text = orphan ? '!' : n > 9 ? '9+' : n;
-  if (!mine) {
-    return <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
-  }
-  const give = async () => {
-    if (await run(() => api.handTask(mine.key), tell('Aufgabe', 'Nicht abgegeben'))) todoChanged();
-  };
-  return (
-    <button type="button" className="tabular-nums erp-todo-give" data-tip="Abgeben" aria-label="Zu tun – abgeben"
-      disabled={busy} onClick={give} style={{ ...style, cursor: 'pointer' }}>
-      <span className="erp-todo-n">{text}</span>
-      <Undo2 className="erp-todo-u" size={Math.round(size * 0.7)} aria-hidden />
-    </button>
-  );
+  return <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
 }
 
 /** ►► **Eine Stelle mit Sprungziel und rotem Zeichen** – für Bauteile, die selbst keinen Kopf
@@ -263,13 +327,16 @@ export function TodoAt({ part, objectId, children }: {
 
 /** ►►► **Hier beginnt ein Bereich** – Haarlinie und Titel wie ein Abschnitt (`Card`), die Sache
  *  folgt darunter in voller Breite (Verlauf, Zahlungen, Dokumente); daneben die Zahl «zu tun». */
-export function SectionSep({ label, todo, anchor, tip }: {
+export function SectionSep({ label, todo, anchor, tip, jump }: {
   label: string; todo?: TodoItem[]; anchor?: string;
+  /** Ein Eintrag der Sprungleiste – wie `Card.jump`. */
+  jump?: boolean | string;
   /** Was der Bereich ist – im Hover am Wort, nicht als Zeile darunter. */
   tip?: string;
 }) {
   return (
-    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}>
+    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}
+      data-jump={jump ? (jump === true ? label : jump) : undefined}>
       <h2 {...(tip ? { 'data-tip': tip } : {})}>{label}</h2>
       {todo && <TodoChip items={todo} />}
     </div>
@@ -345,7 +412,7 @@ export function RecordIcon({ type, size, photoUrl, initials, deviation, own, tod
  */
 export function DetailHeader({
   type, photoUrl, initials, deviation, own, todo, title, placeholder = 'Ohne Bezeichnung',
-  objectId, objectIdText, objectIdHint, actions, status, right, onBack, children, tabs,
+  objectId, objectIdText, objectIdHint, actions, status, right, onBack, children,
 }: {
   /** **Der Datensatztyp — und sonst nichts**: Symbol, Farbe und Eyebrow aus `TYPE_META`. */
   type: ErpRecordType;
@@ -371,18 +438,15 @@ export function DetailHeader({
   actions?: ReactNode;
   /** Der Zustand – **immer** als `StatusBadge`, überall gleich. */
   status?: StatusCfg;
-  /** Rechte Spalte NEBEN dem Status (Speicher-Anzeige, «Abbrechen» beim Anlegen). */
+  /** Rechte Spalte NEBEN dem Status (Speicher-Anzeige). */
   right?: ReactNode;
   onBack?: () => void;
   /** Banner unter der Kopfzeile. */
   children?: ReactNode;
-  /** Die **Reiter-Zeile** – ein eigener Slot: mit Reitern liegt der Aktiv-Balken auf der
-   *  Kopf-Haarlinie, ohne setzt der Kopf seinen Fussabstand selbst. */
-  tabs?: ReactNode;
 }) {
   const meta = TYPE_META[type];
   return (
-    <div style={DH.head}>
+    <div className="erp-head" style={DH.head}>
       {/* Das Band ist so hoch wie der Kopf des Feeds (`ERP_HEAD_H`); der Inhalt steht in der Mitte. */}
       <div style={DH.band}>
       {onBack && (
@@ -390,14 +454,18 @@ export function DetailHeader({
           <ArrowLeft size={15} /> Zurück
         </button>
       )}
-      <div style={DH.top}>
-        <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
-          deviation={deviation} own={own} todo={todo}
-          onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...DH.eyebrow, color: meta.fg }}>{meta.label}</div>
-          <h1 style={{ ...DH.title, ...(title ? null : DH.titleEmpty) }}>{title ?? placeholder}</h1>
-          <div style={DH.sub}>
+      {/* Die Anordnung (Symbol · Eyebrow · Status · Name · Nummer) steht in `globals.css`
+          (`.erp-head-top`): schmal bekommt der Name die ganze Breite und bricht um. */}
+      <div className="erp-head-top">
+        <div className="erp-head-icon">
+          <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
+            deviation={deviation} own={own} todo={todo}
+            onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
+        </div>
+        <div className="erp-head-text">
+          <div className="erp-head-eyebrow" style={{ ...DH.eyebrow, color: meta.fg }}>{meta.label}</div>
+          <h1 className="erp-head-title" style={{ ...DH.title, ...(title ? null : DH.titleEmpty) }}>{title ?? placeholder}</h1>
+          <div className="erp-head-sub" style={DH.sub}>
             <span style={DH.subN} data-tip={objectIdHint} data-tip-pos="bottom">
               {objectIdText ?? formatObjectId(objectId)}
             </span>
@@ -405,18 +473,15 @@ export function DetailHeader({
           </div>
         </div>
         {(right || status) && (
-          <div style={DH.right}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {right}
-              {/* Etwas grösser als im Feed: eine der drei Hauptaussagen des Kopfs. */}
-              {status && <StatusBadge cfg={status} size={11.5} />}
-            </div>
+          <div className="erp-head-right">
+            {right}
+            {/* Etwas grösser als im Feed: eine der drei Hauptaussagen des Kopfs. */}
+            {status && <StatusBadge cfg={status} size={11.5} />}
           </div>
         )}
       </div>
       {children}
       </div>
-      {tabs && <div>{tabs}</div>}
     </div>
   );
 }
@@ -442,32 +507,29 @@ export function HeaderSep() {
   return <span style={DH.idsep} />;
 }
 
-export const DH: Record<string, React.CSSProperties> = {
+const DH: Record<string, React.CSSProperties> = {
   head: {
     // Weiss mit Haarlinie; mit Reitern liegt ihr Aktiv-Balken auf dieser Linie.
-    padding: '0 clamp(14px, 4vw, 28px)', borderBottom: '1px solid var(--border-1)',
+    padding: '0 clamp(16px, 4vw, 32px)', borderBottom: '1px solid var(--border-1)',
     background: 'var(--bg-1)', flexShrink: 0,
   },
   band: {
     minHeight: ERP_HEAD_H - 1, padding: '14px 0', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', justifyContent: 'center',
   },
-  top: { display: 'flex', alignItems: 'flex-start', gap: 'clamp(10px, 3vw, 16px)', flexWrap: 'wrap' },
   eyebrow: {
     font: 'var(--overline)', letterSpacing: 'var(--tracking-overline)',
     // Die Farbe ist die der Datensatz-Art (`TYPE_META.fg`) – Rot steht nie in einer Überschrift.
-    textTransform: 'uppercase', marginBottom: 6,
+    textTransform: 'uppercase',
   },
   title: {
     // **Einzelangaben, KEINE `font`-Kurzschreibweise**: fällt die Überschreibung `titleEmpty`
     // weg, setzt React die Longhand auf `''` – aus einer Kurzschreibweise käme der Wert nicht zurück.
     fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 26,
-    letterSpacing: '-.03em', margin: 0, lineHeight: 1.05,
-    color: 'var(--fg-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    letterSpacing: '-.03em', margin: 0, lineHeight: 1.05, color: 'var(--fg-1)',
   },
   titleEmpty: { color: 'var(--fg-4)', fontStyle: 'italic', fontWeight: 700 },
-  sub: { display: 'flex', alignItems: 'center', gap: 9, marginTop: 9, flexWrap: 'wrap' },
+  sub: { display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', minWidth: 0 },
   subN: { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--fg-3)', fontSize: 13 },
   idsep: { width: 1, height: 16, background: 'var(--border-2)', margin: '0 2px' },
-  right: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, flex: 'none' },
 };

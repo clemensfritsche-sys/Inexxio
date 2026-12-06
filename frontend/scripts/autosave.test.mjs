@@ -28,7 +28,7 @@ for (const name of ['saver', 'notice', 'use-autosave']) {
   writeFileSync(resolve(out, `${name}.mjs`), js);
 }
 const { createSaver } = await import(pathToFileURL(resolve(out, 'saver.mjs')).href);
-const { useAutosaveValue, useAutosaveSignature, AUTOSAVE_DELAY } =
+const { useAutosaveValue, useAutosaveSignature } =
   await import(pathToFileURL(resolve(out, 'use-autosave.mjs')).href);
 const notice = await import(pathToFileURL(resolve(out, 'notice.mjs')).href);
 const React = (await import('react')).default;
@@ -151,5 +151,4 @@ test('ein gescheitertes Auto-Save steht unten rechts', async () => {
   await tick(); await tick();
   off();
   assert.ok(seen.includes('Nicht gespeichert: Änderung – HTTP 409'), seen.join(' | '));
-  assert.ok(AUTOSAVE_DELAY >= 1000);
 });

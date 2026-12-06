@@ -75,6 +75,7 @@ import { Sending } from '@/components/erp/communication/timeline';
 import { Composer, Target } from '@/components/erp/communication/composer';
 import { Mailboxes } from '@/components/erp/communication/mailboxes';
 import { errorText } from '@/lib/use-action';
+import { ErrorText } from '@/components/erp/hints';
 
 // ─── Die Ansicht ────────────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ export function Communication({ person, company, ownCompany, me, changes = false
 
   return (
     <div>
-      {error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
+      {error && <ErrorText msg={error} />}
       <Mailboxes boxes={mailboxes} />
       {/* Kein eigener `key` für Verlauf und Eingabe: ein Datensatz ist ein Bauteil – das
           Detail darüber ist je Datensatz geschlüsselt (`detail-pane`). Zwei Geschwister mit

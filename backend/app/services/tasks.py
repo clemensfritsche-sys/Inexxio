@@ -6,11 +6,10 @@ Stelle darin), die Kompetenz, die sie braucht, und ein Datum. **Die Kompetenz fo
 (§3.1): am Prozessschritt die des Schritts, an einer fremden Person «Kommunizieren», an mir nur
 ich, an der eigenen Gesellschaft der Admin.
 
-**Zuteilung** (``dispatch``, eine Schleife unter einer Sperre): wer frei und da ist – wer am
-längsten frei ist zuerst – bekommt die Aufgabe mit dem frühesten Datum, die er darf und kann
-(das Arztpraxis-Modell, §5). Eine Person hat höchstens eine, eine Aufgabe höchstens eine Person
-(``task_focus``, zwei eindeutige Schlüssel). **Anwesenheit** in drei Sätzen (§6): Neues nur, wer
-eingestempelt ist (ohne Zeiterfassung: da); was ich habe, bleibt bei mir; ausser bei einer Absenz.
+**Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, ``view``): jede Person sieht jede Aufgabe, die
+sie darf und kann, das früheste Datum zuerst (das Arztpraxis-Modell, §5). **Wer eine nimmt, hat
+sie** (``take``): eine Person hat höchstens eine, eine Aufgabe höchstens eine Person
+(``task_focus``, zwei eindeutige Schlüssel); eine erledigte gibt sich selbst frei (``_holders``).
 
 Gespeichert wird nur ``task_focus`` (wer woran ist) und ``user_profiles.competences`` (wer was
 kann); das Log schreibt die Datenbank selbst.
@@ -24,12 +23,13 @@ from datetime import date, datetime, timedelta
 from typing import Iterable, Optional
 
 from sqlalchemy import any_, func, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import competences as comp
 from ..domain import modules, order_date, policy
-from ..domain.errors import Conflict, Invalid
+from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import (CompanySettings, ObjectRef, Order, OrderUnit, ProcessStep, TaskFocus,
                       TimeContract, UserProfile, Voucher)
 from ..schemas.tasks import TaskMark, TasksOut
@@ -56,8 +56,8 @@ class Task:
     only: Optional[int] = None
     #: Das nötige Recht (``domain/policy``).
     rule: str = "erp"
-    #: Ein Hinweis, keine Aufgabe: nie zugeteilt, nur der Admin sieht das Zeichen.
-    hint: bool = False
+    #: Hinter einem Schloss (``services/viewers``): nur diese Personen – ``None``: offen.
+    viewers: Optional[tuple[int, ...]] = None
 
 
 def _at(d: date) -> datetime:
@@ -88,9 +88,11 @@ def _messages(db: Session) -> list[Task]:
     from . import communication
     out: list[Task] = []
     for t in communication.open_threads(db):
-        out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}", object_id=t.place,
+        locked = "" if t.viewers is None else ":" + _hash(",".join(map(str, t.viewers)))
+        out.append(Task(key=f"msg:{t.place}:{_hash(t.topic)}{locked}", object_id=t.place,
                         part="kommunikation", since=t.at,
-                        competence=None if t.only else comp.KOMMUNIZIEREN, only=t.only))
+                        competence=None if t.only else comp.KOMMUNIZIEREN, only=t.only,
+                        viewers=t.viewers))
     return out
 
 
@@ -221,6 +223,33 @@ def _proposals(db: Session) -> list[Task]:
     return mail + own
 
 
+def _unfiled(db: Session) -> list[Task]:
+    """Ein Dokument ohne Zuordnung (hängt an keinem Datensatz, nicht gelöscht) – Aufgabe nur für
+    die Person, die es freigab, an der Referenz des Dokuments. Freigeben ohne Referenz bleibt
+    möglich (ein 3D-Modell muss da sein, bevor der Artikel-Entwurf es als Unterlage nimmt), aber
+    nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht.
+
+    Eine abgelöste Fassung (die alte AGB) hängt am neuen Dokument – eine Referenz wie jede
+    andere, dann ist sie keine Aufgabe (T3 Nr. 37)."""
+    from ..models import Document, DocumentRef
+    hanging = (db.query(DocumentRef.id).filter(DocumentRef.document_id == Document.id,
+                                               DocumentRef.is_active.is_(True)).exists())
+    rows = (db.query(Document.object_id, UserProfile.object_id, Document.created_at, Document.viewers)
+            .join(UserProfile, UserProfile.id == Document.created_by)
+            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging).all())
+    return [Task(key=f"unfiled:{oid}", object_id=oid, part="referenz", since=at, competence=None,
+                 only=by, viewers=tuple(v) if v is not None else None)
+            for oid, by, at, v in rows]
+
+
+def _onshape(db: Session) -> list[Task]:
+    """Die Artikelnummer steht noch nicht am Teil in Onshape (Onshape nahm sie nicht) – Aufgabe
+    nur für die Person, die das Teil übernahm, am Artikel («Nochmal»)."""
+    from . import onshape
+    return [Task(key=f"onshape:{oid}", object_id=oid, part="onshape", since=at, competence=None,
+                 only=by) for oid, by, at in onshape.pending(db)]
+
+
 def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
     """Was nur die Person selbst kann: ihre Zeiterfassung («Gehen» fehlt, Nachweis) und ihre
     Pflichtangaben. Angaben eines Kunden sind keine Aufgabe – sie fehlen erst dort, wo etwas sie
@@ -273,16 +302,17 @@ def _companies(db: Session) -> list[Task]:
     return out
 
 
-def _hints(db: Session) -> list[Task]:
-    """Hinweise ohne Handlung – heute einer: der Deckel der KI ist nahe (am Betreiber)."""
+def _ai_cap(db: Session) -> list[Task]:
+    """Der Deckel der KI ist nahe (ab 80 % des Tages) – eine Aufgabe für den Admin, am Betreiber,
+    wie Feiertage und Rechtstexte."""
     from . import ai, sites
     if not ai.near_cap(db):
         return []
     op = sites.find_operator(db)
     if op is None or not op.object_id:
         return []
-    return [Task(key="hint:ai-cap", object_id=op.object_id, part="ki", since=clock.utcnow(),
-                 competence=None, rule="admin", hint=True)]
+    return [Task(key=f"ai-cap:{op.object_id}", object_id=op.object_id, part="ki",
+                 since=_at(clock.today()), competence=None, rule="admin")]
 
 
 def _staff(db: Session) -> list[UserProfile]:
@@ -296,18 +326,19 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     staff = _staff(db) if staff is None else staff
     now = clock.utcnow()
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
-             + _own_people(db, staff, now) + _companies(db) + _hints(db))
+             + _unfiled(db) + _onshape(db)
+             + _own_people(db, staff, now) + _companies(db) + _ai_cap(db))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)
     return list(unique.values())
 
 
-# ─── Wer darf und kann, wer ist da ─────────────────────────────────────────────────────
+# ─── Wer darf und kann ─────────────────────────────────────────────────────────────────
 
 def may(person: UserProfile, task: Task) -> bool:
-    """►► **Darf und kann diese Person die Aufgabe?** – Recht (Tor) und Kompetenz (Zuteilung). ◄◄"""
-    if task.hint:
+    """►► **Darf und kann diese Person die Aufgabe?** – Recht (Tor) und Kompetenz. ◄◄"""
+    if task.viewers is not None and person.object_id not in task.viewers:
         return False
     if task.only is not None:
         return person.object_id == task.only
@@ -316,114 +347,94 @@ def may(person: UserProfile, task: Task) -> bool:
     return task.competence is None or task.competence in (person.competences or [])
 
 
-@dataclass(frozen=True)
-class Presence:
-    #: Neues bekommt nur, wer da ist (Satz 1).
-    here: bool
-    #: Eine Absenz heute – dann geht auch, was man hat, weiter (Satz 3).
-    absent: bool
-
-
-def presence(db: Session, person: UserProfile, now: datetime) -> Presence:
-    """►► **Die Anwesenheit in drei Sätzen** (Akte §6), gelesen aus der Zeiterfassung. ◄◄
-    Ohne Vertrag: da. Ein Vertrag mit 0 Stunden (Austritt) oder keiner, der heute gilt: nicht da."""
-    from . import timekeeping
-    book = timekeeping.load(db, person)
-    if not book.contracts:
-        return Presence(here=True, absent=False)
-    today = timekeeping.local(now).date()
-    current = timekeeping.contract_on(book, today)
-    if current is None or not current.weekly_minutes:
-        return Presence(here=False, absent=True)
-    if timekeeping.covering(book, today) is not None:
-        return Presence(here=False, absent=True)
-    return Presence(here=timekeeping.running(book, now) is not None, absent=False)
-
-
-# ─── Zuteilung ─────────────────────────────────────────────────────────────────────────
-
 def _order(tasks: Iterable[Task]) -> list[Task]:
     """Das Arztpraxis-Modell: das früheste Datum zuerst (gleich alt: nach Schlüssel)."""
     return sorted(tasks, key=lambda t: (t.since, t.key))
 
 
-def dispatch(db: Session, now: Optional[datetime] = None) -> list[Task]:
-    """►►► **Die Zuteilung – eine Schleife.** ◄◄◄ Aufräumen (erledigt · nicht mehr berechtigt
-    · Absenz), dann die Freien, wer am längsten frei ist zuerst; jede nimmt die Aufgabe mit dem
-    frühesten Datum, die sie darf und kann. Gibt alle Aufgaben zurück (für die Ansicht)."""
-    now = now or clock.utcnow()
+# ─── Wer woran ist ─────────────────────────────────────────────────────────────────────
+
+def _holders(db: Session, by_key: dict[str, Task], staff: list[UserProfile]) -> dict[str, int]:
+    """►► **Wer welche Aufgabe hat** – und was sich selbst erledigt hat, gibt frei: die Aufgabe
+    gibt es nicht mehr (erledigt), oder die Person darf oder kann sie nicht mehr. Unter
+    ``locks.TASKS`` (der Aufrufer hält sie). ◄◄"""
+    people = {p.object_id: p for p in staff}
+    out: dict[str, int] = {}
+    for row in db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all():
+        task, person = by_key.get(row.task_key), people.get(row.person_object_id)
+        if task is None or person is None or not may(person, task):
+            row.task_key, row.since = None, clock.utcnow()
+            continue
+        out[row.task_key] = row.person_object_id
+    db.flush()
+    return out
+
+
+def take(db: Session, actor: UserProfile, key: str) -> None:
+    """►►► **Nehmen** – wer eine Aufgabe nimmt, hat sie. ◄◄◄ Eine Person hat höchstens eine:
+    eine neue ersetzt die bisherige. Eine Aufgabe hat höchstens eine Person – wer sie schon hat,
+    behält sie (409). Unter ``locks.TASKS``; der eindeutige Schlüssel an ``task_focus.task_key``
+    macht eine Doppelvergabe auch ohne die Sperre unmöglich."""
+    locks.xact(db, locks.TASKS)
+    staff = _staff(db)
+    by_key = {t.key: t for t in collect(db, staff)}
+    holders = _holders(db, by_key, staff)
+    task = by_key.get(key)
+    if task is None or (task.viewers is not None and actor.object_id not in task.viewers):
+        raise NotFound("Diese Aufgabe gibt es nicht mehr – sie ist erledigt.")
+    if not may(actor, task):
+        raise Forbidden("Diese Aufgabe können Sie nicht nehmen – es fehlt das Recht oder die "
+                        "Kompetenz.")
+    holder = holders.get(key)
+    taken = Conflict("Diese Aufgabe hat schon jemand anderes genommen.", code="task_taken")
+    if holder is not None and holder != actor.object_id:
+        raise taken
+    point = db.begin_nested()
+    try:
+        row = db.get(TaskFocus, actor.object_id)
+        if row is None:
+            row = TaskFocus(person_object_id=actor.object_id)
+            db.add(row)
+        row.task_key, row.since = key, clock.utcnow()
+        db.flush()
+    except IntegrityError:          # der eindeutige Schlüssel: jemand war schneller
+        point.rollback()
+        raise taken from None
+    point.commit()
+
+
+# ─── Was man sieht ─────────────────────────────────────────────────────────────────────
+
+def view(db: Session, actor: UserProfile) -> TasksOut:
+    """►►► **Was diese Person sieht** ◄◄◄ – ihre Aufgabe, dazu jede, die sie nehmen kann (frei,
+    sie darf und kann), das früheste Datum zuerst; beim Admin jede, mit wem sie hat; bei allen das
+    «!» an einer Aufgabe, die niemand im Personal kann."""
+    from . import record_labels
     locks.xact(db, locks.TASKS)
     staff = _staff(db)
     tasks = collect(db, staff)
-    by_key = {t.key: t for t in tasks if not t.hint}
-    rows = {r.person_object_id: r for r in db.query(TaskFocus).all()}
-    seen = {p.object_id: presence(db, p, now) for p in staff}
-    people = {p.object_id: p for p in staff}
-    for oid, row in rows.items():
-        if row.task_key is None:
-            continue
-        task, person = by_key.get(row.task_key), people.get(oid)
-        if task is None or person is None or not may(person, task) or seen[oid].absent:
-            row.task_key, row.since = None, now
-    db.flush()
-    taken = {r.task_key for r in rows.values() if r.task_key}
-    pool = [t for t in _order(by_key.values()) if t.key not in taken]
-    epoch = datetime.min.replace(tzinfo=now.tzinfo)
-    free = [p for p in staff if seen[p.object_id].here
-            and not (rows.get(p.object_id) and rows[p.object_id].task_key)]
-    free.sort(key=lambda p: (rows[p.object_id].since if p.object_id in rows else epoch,
-                             p.object_id))
-    for person in free:
-        row = rows.get(person.object_id)
-        handed = row.handed_key if row else None
-        task = next((t for t in pool if may(person, t) and t.key != handed), None)
-        if task is None:
-            continue
-        pool.remove(task)
-        if row is None:
-            row = TaskFocus(person_object_id=person.object_id)
-            db.add(row)
-            rows[person.object_id] = row
-        row.task_key, row.since, row.handed_key = task.key, now, None
-    db.flush()
-    return tasks
-
-
-def hand(db: Session, actor: UserProfile, key: str) -> None:
-    """►► **Abgeben** – ein Klick, ohne Grund. Die Aufgabe ist wieder frei; wer abgab, bekommt
-    sie erst nach einer anderen wieder (``handed_key``). ◄◄"""
-    row = db.query(TaskFocus).filter(TaskFocus.person_object_id == actor.object_id).first()
-    if row is None or row.task_key != key:
-        raise Conflict("Diese Aufgabe ist nicht bei Ihnen.")
-    row.task_key, row.handed_key, row.since = None, key, clock.utcnow()
-    db.flush()
-    dispatch(db)
-
-
-def view(db: Session, actor: UserProfile) -> TasksOut:
-    """►► **Was diese Person sieht** – ihre eine Aufgabe; die Zeichen: die eigene, beim Admin
-    jede, bei allen die Aufgaben, die niemand Anwesendes kann («!»). ◄◄"""
-    now = clock.utcnow()
-    tasks = dispatch(db, now)
-    holder = {r.task_key: r.person_object_id
-              for r in db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all()}
-    staff = _staff(db)
-    here = [p for p in staff if presence(db, p, now).here]
+    holders = _holders(db, {t.key: t for t in tasks}, staff)
     admin = policy.may(actor, "overview")
-    mine: Optional[TaskMark] = None
-    visible: list[TaskMark] = []
+    shown: list[tuple[Task, bool, bool, bool, Optional[int]]] = []
     for t in _order(tasks):
-        is_mine = holder.get(t.key) == actor.object_id
-        orphan = (not t.hint and t.key not in holder and t.only is None
-                  and not any(may(p, t) for p in here))
-        if not (is_mine or admin or orphan):
-            continue
-        out = TaskMark(key=t.key, object_id=t.object_id, part=t.part, mine=is_mine,
-                      orphan=orphan)
-        visible.append(out)
-        if is_mine:
-            mine = out
-    return TasksOut(mine=mine, visible=visible)
+        holder = holders.get(t.key)
+        mine = holder == actor.object_id
+        offered = holder is None and may(actor, t)
+        orphan = (holder is None and t.only is None and t.viewers is None
+                  and not any(may(p, t) for p in staff))
+        if mine or offered or orphan or admin:
+            shown.append((t, mine, offered, orphan, holder if admin else None))
+    names = record_labels.labels(db, {t.object_id for t, *_ in shown}
+                                 | {h for *_, h in shown if h is not None})
+    out: list[TaskMark] = []
+    for t, mine, offered, orphan, holder in shown:
+        record = names.get(t.object_id)
+        out.append(TaskMark(key=t.key, object_id=t.object_id, part=t.part, since=t.since,
+                            type=record.type if record else None,
+                            name=record.name if record else None,
+                            mine=mine, offered=offered, orphan=orphan, holder=holder,
+                            holder_name=names[holder].name if holder in names else None))
+    return TasksOut(mine=next((m for m in out if m.mine), None), visible=out)
 
 
 # ─── Kompetenzen setzen ────────────────────────────────────────────────────────────────

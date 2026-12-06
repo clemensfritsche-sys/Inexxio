@@ -9,10 +9,11 @@ import { VERBAUT } from '@/lib/status-catalog';
 import type { Genealogy, GenealogyPart, InstanceUnit } from '@/types';
 import { statusCfg } from '@/lib/process-status';
 import { ObjId } from '@/components/erp/obj-id';
-import { StatusDot } from '@/components/erp/fields';
+import { MoreButton, StatusDot } from '@/components/erp/fields';
 import { UnitNumber } from '@/components/erp/unit-number';
 import { PlaceTrail } from '@/components/erp/place-trail';
 import { Skeleton } from './skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 const PAGE = 60;
 
@@ -36,6 +37,8 @@ function GenealogyView({ data }: { data: Genealogy }) {
     <div key={p.unit_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
       <UnitNumber value={p.number} />
       <span className="text-[12.5px] text-fg-3">{p.article_name}</span>
+      {/* **Eine Entnahme** aus einem Stück mit Inhalt: die Rolle blieb, die Menge ging hinein. */}
+      {p.amount ? <span className="text-[12.5px] ix-tnum text-fg-2">{p.amount}</span> : null}
       {p.order_object_id ? <ObjId value={p.order_object_id} /> : null}
       {gone && (
         <span className="ml-auto text-[12.5px] text-fg-4"
@@ -54,7 +57,7 @@ function GenealogyView({ data }: { data: Genealogy }) {
       {data.parts.length > 0 && (
         <div>
           <p className="ix-eyebrow text-fg-4">Stückliste</p>
-          {data.parts.map((p) => line(p, !p.still_in))}
+          {data.parts.map((p) => line(p, !p.still_in && !p.amount))}
         </div>
       )}
       {data.built_into.map((host, i) => (
@@ -140,7 +143,7 @@ export function UnitNumbers({ objectId, statuses, quantity, dense }: {
   // Genealogie eines Stücks ist je Stück eine eigene Abfrage über den Log.
   const [open, setOpen] = useState<number | null>(null);
 
-  if (err) return <p className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{err}</p>;
+  if (err) return <ErrorText msg={err} />;
   if (rows.length === 0 && query.isPending) {
     return <Skeleton lines={3} label="Nummern werden geladen" />;
   }
@@ -156,7 +159,8 @@ export function UnitNumbers({ objectId, statuses, quantity, dense }: {
         // (`parts_count`, für die ganze Seite in zwei Abfragen ermittelt) oder es steckt
         // selbst in etwas (`verbaut`). Ein Pfeil an jeder von 5000 Zeilen, hinter dem
         // nichts liegt, wäre ein Versprechen, das die Liste nicht halten kann.
-        const linked = u.parts_count > 0 || u.status === VERBAUT;
+        // Ein Stück mit Inhalt (Rolle) gab Mengen ab – auch dahinter liegt etwas.
+        const linked = u.parts_count > 0 || u.status === VERBAUT || u.rest != null;
         const isOpen = open === u.id;
         return (
           <div key={u.id} className={`border-t border-border-1 ${dense ? 'py-1' : 'py-1.5'}`}>
@@ -176,6 +180,12 @@ export function UnitNumbers({ objectId, statuses, quantity, dense }: {
                 </button>
               ) : null}
               <UnitNumber value={u.number} />
+              {u.rest != null && (
+                <span className="text-[12.5px] ix-tnum text-fg-3"
+                  data-tip="Rest dieses Stücks: Inhalt minus alle Entnahmen – gerechnet, nicht gemessen">
+                  noch {u.rest}
+                </span>
+              )}
               {u.order_object_id ? (
                 <span className="flex items-center gap-1.5 text-[12.5px] text-fg-3">
                   <span className="text-fg-4">in</span>
@@ -206,14 +216,8 @@ export function UnitNumbers({ objectId, statuses, quantity, dense }: {
       })}
 
       {rows.length < total && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); void query.fetchNextPage(); }}
-          disabled={busy}
-          className="mt-1 self-start text-[12.5px] text-fg-3 hover:text-fg-1 disabled:opacity-50"
-        >
-          {busy ? 'lädt …' : `weitere ${total - rows.length} Nummern`}
-        </button>
+        <MoreButton left={total - rows.length} noun="Nummern" busy={busy}
+          onMore={() => void query.fetchNextPage()} />
       )}
     </div>
   );

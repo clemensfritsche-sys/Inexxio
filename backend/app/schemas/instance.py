@@ -32,6 +32,8 @@ class InstanceUnitResponse(BaseModel):
     #: **Wie viele Teile stecken darin?** Nur die Zahl – die Liste kommt auf Klick
     #: (``GET …/units/{suffix}/genealogy``).
     parts_count: int = 0
+    #: **Rest** eines Stücks mit Inhalt, lesbar («noch 23 m» → «23 m»); ``None`` = gewöhnliches Teil.
+    rest: Optional[str] = None
     #: **Wo dieses Stück liegt** – Halter plus Kette (``services/places``). ``None`` heisst
     #: standortlos, ein regulärer Zustand.
     place: Optional[UnitPlace] = None
@@ -68,32 +70,6 @@ def stock_states(counts: Mapping[str, int]) -> list["StockState"]:
     ]
 
 
-class InstanceResponse(BaseModel):
-    """Instanz – die Gruppe, mit ihrer Menge und ihrer Aufstellung.
-
-    ``quantity`` ist **gezählt**, nicht gespeichert – die Instanz hat keine Mengen-Spalte.
-
-    Einen ``status`` trägt sie nicht: eine Gruppe hat keinen Zustand, nur ihre Stücke
-    haben einen (Testnotiz #675). ``states`` zählt darum auf, statt zu behaupten.
-
-    **Die Nummern der Stücke stehen nicht drin.** Sie kommen seitenweise über
-    ``GET /erp/instances/{id}/units`` – eine 5000er-Charge hier vollständig mitzuliefern
-    hiesse, jedes Öffnen der Instanz so teuer zu machen wie die ganze Charge, und die
-    Oberfläche müsste 5000 Zeilen auf einmal zeichnen.
-    """
-
-    id: int
-    object_id: int
-    article_id: int
-    article_object_id: Optional[int] = None
-    article_name: Optional[str] = None
-    kind: str
-    quantity: int
-    states: list[StockState] = []
-    created_at: datetime
-    updated_at: datetime
-
-
 class InstanceSummary(BaseModel):
     """Feed-Zeile: ohne die Einzelinstanzen, aber mit ihrer Anzahl **und Aufstellung**.
 
@@ -107,9 +83,28 @@ class InstanceSummary(BaseModel):
     article_name: Optional[str] = None
     kind: str
     quantity: int
+    #: **Rest** im Bestand bei einem Artikel mit Inhalt, lesbar («23 m»); sonst ``None``.
+    rest: Optional[str] = None
     states: list[StockState] = []
     created_at: datetime
     updated_at: datetime
+
+
+class InstanceResponse(InstanceSummary):
+    """Instanz – die Gruppe, mit ihrer Menge und ihrer Aufstellung.
+
+    ``quantity`` ist **gezählt**, nicht gespeichert – die Instanz hat keine Mengen-Spalte.
+
+    Einen ``status`` trägt sie nicht: eine Gruppe hat keinen Zustand, nur ihre Stücke
+    haben einen (Testnotiz #675). ``states`` zählt darum auf, statt zu behaupten.
+
+    **Die Nummern der Stücke stehen nicht drin.** Sie kommen seitenweise über
+    ``GET /erp/instances/{id}/units`` – eine 5000er-Charge hier vollständig mitzuliefern
+    hiesse, jedes Öffnen der Instanz so teuer zu machen wie die ganze Charge, und die
+    Oberfläche müsste 5000 Zeilen auf einmal zeichnen.
+    """
+
+    article_object_id: Optional[int] = None
 
 
 class UnitPage(BaseModel):
@@ -136,6 +131,9 @@ class GenealogyPart(BaseModel):
     #: In welchem Auftrag wurde es verbaut (die genauere Aussage bei mehreren Erzeugnissen).
     order_object_id: Optional[int] = None
     still_in: bool = True
+    #: **Entnommene Menge** aus einem Stück mit Inhalt, lesbar («540 mm») – dann ist das Stück
+    #: die Rolle und blieb im Lager. ``None`` = ein ganzes verbautes Teil.
+    amount: Optional[str] = None
 
 
 class GenealogyHost(BaseModel):
@@ -165,5 +163,7 @@ class ArticleStock(BaseModel):
     states: list[StockState]
     total: int
     instance_total: int
+    #: **Rest über alle Stücke** bei einem Artikel mit Inhalt, lesbar («73 m»); sonst ``None``.
+    rest: Optional[str] = None
     instances: list[InstanceSummary]
 

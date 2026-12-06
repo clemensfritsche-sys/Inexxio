@@ -1,11 +1,12 @@
 'use client';
 
+import { LockMark } from '@/components/erp/lock';
 import { File, FileSpreadsheet, FileText, Film, Image as ImageIcon, Lock, X } from 'lucide-react';
 import { assetUrl } from '@/lib/api';
 import { useDocumentsOf } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
 import { SectionSep } from '@/components/erp/detail-frame';
-import { useErpNav } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import type { DocumentRefOut, DocumentSummary } from '@/types';
 
 /**
@@ -24,7 +25,7 @@ export function DocumentTiles({ objectId }: { objectId: number | null | undefine
   if (!docs.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
-      <SectionSep label="Dokumente" />
+      <SectionSep label="Dokumente" jump />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '18px 12px', padding: '6px 0 4px' }}>
         {docs.map((d) => <DocumentTile key={d.object_id} doc={d} />)}
       </div>
@@ -56,6 +57,10 @@ function DocumentTile({ doc }: { doc: DocumentSummary }) {
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={assetUrl(doc.preview_url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
           : <Icon size={22} />}
+        {doc.locked && (
+          <span style={{ position: 'absolute', right: 3, bottom: 3, borderRadius: 4, padding: 2,
+                         background: 'var(--bg-1)', display: 'inline-flex' }}><LockMark size={12} /></span>
+        )}
       </span>
       <span style={{ font: '600 11.5px/1.25 var(--font-body)', color: 'var(--fg-2)', textAlign: 'center',
                      overflowWrap: 'anywhere' }}>{doc.art}</span>
@@ -82,9 +87,7 @@ export function RefChip({ objectId, label, lockTip, proposed, onRemove }: {
       <button type="button" onClick={() => nav?.(objectId)} disabled={!nav}
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, background: 'none',
                  border: 'none', padding: 0, cursor: nav ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
-        <span className="erp-objid" style={{ font: '500 13px var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
-          {formatObjectId(objectId)}
-        </span>
+        <ObjId value={objectId} still />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       </button>
       {lockTip

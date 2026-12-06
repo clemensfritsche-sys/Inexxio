@@ -100,7 +100,8 @@ def test_every_capture_type_describes_exactly_what_it_reads():
     for t in capture_types.ALL:
         seen: set[str] = set()
         t.clean(_Read({"label": t.label, "type": t.key, **t.EXAMPLE}, seen))
-        assert seen - {"label", "type"} == set(t.FIELDS), t.key
+        # Auch verschachtelt (Soll-Ist: «model.dim») – jeder Pfad gelesen und beschrieben.
+        assert seen - {"label", "type"} == _described({"properties": t.FIELDS}), t.key
         assert set(t.REQUIRED) <= set(t.FIELDS), t.key
 
 

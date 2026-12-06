@@ -78,7 +78,7 @@ function Body({ s }: { s: Stats }) {
       <Sources s={s} />
       <Countries s={s} />
       <Pages s={s} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
         <Funnel s={s} />
         <Devices s={s} />
       </div>
@@ -114,7 +114,7 @@ function Kpi({ icon: Icon, label, value, delta, strong, tip }: {
 function Kpis({ s }: { s: Stats }) {
   const t = s.totals, p = s.previous;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 12 }}>
       <Kpi icon={Inbox} strong label="Anfragen" value={n(t.inquiries)} delta={<Delta now={t.inquiries} before={p.inquiries} />}
         tip="Gesendete Anfragen über das Formular – jede ist eine Nachricht im Verlauf der Person." />
       <Kpi icon={Phone} label="Anrufe" value={n(t.calls)} delta={<Delta now={t.calls} before={p.calls} />}
@@ -229,7 +229,7 @@ function Countries({ s }: { s: Stats }) {
   const list = s.countries.slice(0, 8);
   return (
     <Card wide title="Woher – auf der Karte" info="Je Land: je dunkler, desto mehr Besuche; ein roter Punkt zeigt die Anfragen. Das Land kommt aus der Adresse (gespeichert wird nur das Land). Oben rechts: Welt oder Europa.">
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ borderRadius: 'var(--r-lg)', overflow: 'hidden', gridColumn: '1 / -1' }}>
           <GeoMap label="Weltkarte der Besuche" zoomable
             fill={(code) => (by[code]?.visits ? 'var(--accent)' : 'var(--bg-4)')}

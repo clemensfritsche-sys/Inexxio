@@ -84,7 +84,6 @@ def words(lang: str) -> dict:
     (mit dem Wortlaut der Einwilligung) und die Seiten der Website, auf die er führt."""
     over = VOCAB.get("languages", {}).get(lang_of(lang), {})
     return {part: {**VOCAB[part], **over.get(part, {})} for part in WORD_PARTS}
-CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 FIELDS = ("message", "name", "company", "phone", "email")
 
 
@@ -124,7 +123,7 @@ def clean(raw: object, multiline: bool = False) -> str:
     """Text bereinigen: Steuerzeichen weg, Zeilenenden vereinheitlicht, einzeilige Felder
     ohne Umbruch (sie landen im Betreff einer E-Mail)."""
     text = raw if isinstance(raw, str) else ""
-    text = CONTROL_RE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
+    text = dc.without_controls(text.replace("\r\n", "\n").replace("\r", "\n"))
     if not multiline:
         text = " ".join(text.split())
     return text.strip()

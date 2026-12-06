@@ -195,7 +195,7 @@ def valid_from_of(doc: Any) -> date:
     try:
         return date.fromisoformat(str((doc.facts or {}).get("valid_from")))
     except ValueError:
-        return doc.created_at.date()
+        return clock.local_day(doc.created_at)
 
 
 def text_of(db, company: Any, kind: str = AGB) -> Optional[Text]:

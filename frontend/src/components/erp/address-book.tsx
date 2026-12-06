@@ -3,13 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Field as AField } from '@/components/form/field';
+import { Field } from '@/components/form/field';
 import { AddressField, type Address } from '@/components/erp/address-field';
 import { ErrorText } from '@/components/erp/hints';
-import { MICRO_LABEL } from '@/components/erp/fields';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
-import { KtField } from '@/components/form/kt-section';
 import type { AddressEntry, AddressInput, UserProfile } from '@/types';
 import { errorText } from '@/lib/use-action';
 import { useT, type T } from '@/lib/lang';
@@ -44,7 +42,7 @@ function inheritedEmail(t: T, login: string | null | undefined): string {
   return login ? t('übernimmt {mail}', { mail: login }) : t('rechnung@firma.ch');
 }
 
-export function AddressBook({ owner, account, addresses, loginEmail, readOnly, mapsKey, onSaved, cards }: {
+export function AddressBook({ owner, account, addresses, loginEmail, readOnly, mapsKey, onSaved, draft }: {
   /** `null` = die eigene Person (Konto), sonst ihre Objektnummer (ERP). */
   owner: number | null;
   account: Account;
@@ -52,9 +50,10 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   loginEmail: string;
   readOnly?: boolean;
   mapsKey: string | null | undefined;
-  onSaved: (u: UserProfile) => void;
-  /** Konto (Gestaltung der Website): jede Anschrift als graue Karte – dieselben Daten, dieselben Aktionen. */
-  cards?: boolean;
+  onSaved?: (u: UserProfile) => void;
+  /** **Im Entwurf einer neuen Person** gibt es noch keinen Datensatz: dieselbe Maske, die
+   *  Anschriften bleiben im Browser und gehen mit «Anlegen» an den Dienst (`PersonCreate.addresses`). */
+  draft?: (update: (list: AddressEntry[]) => AddressEntry[]) => void;
 }) {
   const mine = addresses.filter((a) => a.account === account);
   const main = mine.find((a) => a.is_default_billing) ?? null;
@@ -65,21 +64,23 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
   const t = useT();
-  const row = { owner, account, loginEmail, readOnly, mapsKey, onSaved, cards };
+  const book = bookOf(owner, onSaved, draft);
+  const row = { book, account, loginEmail, readOnly, mapsKey };
 
   async function remove(id: number) {
     setError('');
     try {
-      onSaved(await api.removeAddress(owner, id));
+      await book.remove(id);
     } catch (e) {
       setError(errorText(e, t('Nicht möglich.')));
     }
   }
 
   if (!main) {
-    if (readOnly) return <span className="text-sm text-fg-3">{t('Keine Adresse erfasst')}</span>;
-    const first = <NewAddress {...row} label={t('Rechnungsadresse')} extra={{}} onDone={() => {}} />;
-    return cards ? <FormCard>{first}</FormCard> : first;
+    if (readOnly) return <p className="kt-note">{t('Keine Adresse erfasst')}</p>;
+    const first = <NewAddress {...row} label={t('Rechnungsadresse')}
+      extra={{ is_default_billing: true, is_default_delivery: true }} onDone={() => {}} />;
+    return <FormCard>{first}</FormCard>;
   }
 
   // **Eine Liste, eine Zeile je Anschrift** – oben die Rechnungsadresse, darunter die
@@ -93,57 +94,47 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: cards ? 12 : 0 }}>
-      {lines.map(({ a, tag, note, removable }, i) => (
-        <div key={a.id} className={cards ? 'kt-card' : undefined}
-          style={cards ? undefined : { display: 'flex', gap: 16, padding: '14px 0', alignItems: 'flex-start',
-            borderTop: i ? '1px solid var(--border-1)' : 'none' }}>
-          {cards ? <span className="kt-card-ic"><MapPin aria-hidden /></span> : (
-            <div style={{ width: 112, flexShrink: 0, paddingTop: 1 }}>
-              <span style={{ ...MICRO_LABEL, display: 'inline-block', color: i ? 'var(--fg-3)' : 'var(--fg-2)',
-                background: i ? 'var(--bg-2)' : 'var(--bg-3)', borderRadius: 4, padding: '3px 7px' }}>{tag}</span>
-            </div>
-          )}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {lines.map(({ a, tag, note, removable }) => (
+        <div key={a.id} className="kt-card">
+          <span className="kt-card-ic"><MapPin aria-hidden /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            {cards && editing !== a.id && <span className="kt-card-tag">{tag}</span>}
+            {editing !== a.id && <span className="kt-card-tag">{tag}</span>}
             {editing === a.id ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <AddressRow entry={a} label={cards ? tag : t('Anschrift')} email={business && a.id === main.id} {...row} />
-                <button type="button" className={cards ? 'kt-pill kt-pill--ghost' : 'self-start text-xs text-accent hover:underline'}
-                  style={cards ? { alignSelf: 'flex-start' } : undefined}
+                <AddressRow entry={a} label={tag} email={business && a.id === main.id} {...row} />
+                <button type="button" className="kt-pill kt-pill--ghost" style={{ alignSelf: 'flex-start' }}
                   onClick={() => setEditing(null)}>{t('Fertig')}</button>
               </div>
             ) : (
-              <div className={cards ? 'kt-card-text' : undefined}
-                style={cards ? undefined : { font: '400 13.5px/20px var(--font-body)', color: 'var(--fg-2)' }}>
-                <div style={cards ? undefined : { fontWeight: 600, color: 'var(--fg-1)' }}>{a.street1}</div>
+              <div className="kt-card-text">
+                <div>{a.street1}</div>
                 {a.street2 && <div>{a.street2}</div>}
                 <div>{[a.zip, a.city].filter(Boolean).join(' ')} · {countries(t).find(([c]) => c === a.country)?.[1] ?? a.country}</div>
-                {note && <small style={cards ? undefined : { display: 'block', fontSize: 12, color: 'var(--fg-4)', marginTop: 2 }}>{note}</small>}
+                {note && <small>{note}</small>}
               </div>
             )}
           </div>
           {!readOnly && editing !== a.id && (
-            <div style={{ display: 'flex', gap: cards ? 6 : 2, flexShrink: 0 }}>
-              <button type="button" className={cards ? 'kt-round' : 'erp-actbtn erp-actbtn-icon'} data-tip={t('Ändern')} aria-label={t('Ändern')}
-                onClick={() => setEditing(a.id)}><Pencil size={cards ? 16 : 14} /></button>
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              <button type="button" className="kt-round" data-tip={t('Ändern')} aria-label={t('Ändern')}
+                onClick={() => setEditing(a.id)}><Pencil size={16} /></button>
               {removable && (
-                <button type="button" className={cards ? 'kt-round' : 'erp-actbtn erp-actbtn-icon'} data-tip={t('Entfernen')} aria-label={t('Entfernen')}
-                  onClick={() => void remove(a.id)}><Trash2 size={cards ? 16 : 14} /></button>
+                <button type="button" className="kt-round" data-tip={t('Entfernen')} aria-label={t('Entfernen')}
+                  onClick={() => void remove(a.id)}><Trash2 size={16} /></button>
               )}
             </div>
           )}
         </div>
       ))}
-      {!readOnly && (adding ? (() => {
-        const add = <NewAddress {...row} label={t('Neue Lieferadresse')} extra={{ is_default_delivery: !delivery }}
-          onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />;
-        return cards ? <FormCard>{add}</FormCard> : add;
-      })() : (
-        <button type="button" onClick={() => setAdding(true)}
-          className={cards ? 'kt-add' : 'self-start inline-flex items-center gap-1.5 text-sm text-accent hover:underline'}
-          style={cards ? undefined : { marginTop: 4 }}>
-          <Plus size={cards ? 16 : 13} /> {t('Lieferadresse hinzufügen')}
+      {!readOnly && (adding ? (
+        <FormCard>
+          <NewAddress {...row} label={t('Neue Lieferadresse')} extra={{ is_default_delivery: !delivery }}
+            onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
+        </FormCard>
+      ) : (
+        <button type="button" onClick={() => setAdding(true)} className="kt-add">
+          <Plus size={16} /> {t('Lieferadresse hinzufügen')}
         </button>
       ))}
       {error && <ErrorText msg={error} />}
@@ -164,13 +155,45 @@ function toInput(a: Address): AddressInput {
 const complete = (a: Address) => !!(a.street.trim() && a.zip.trim() && a.city.trim());
 
 interface RowProps {
-  owner: number | null; account: Account; loginEmail: string; readOnly?: boolean;
-  mapsKey: string | null | undefined; onSaved: (u: UserProfile) => void;
-  /** Gestaltung des Kontos (siehe `AddressBook.cards`). */
-  cards?: boolean;
+  book: Book; account: Account; loginEmail: string; readOnly?: boolean;
+  mapsKey: string | null | undefined;
 }
 
-/** Konto: eine neue Anschrift entsteht in derselben grauen Karte, in der sie danach steht. */
+/** **Wohin eine Änderung geht** – an den Dienst (ein Datensatz) oder in den Entwurf (noch keiner). */
+interface Book {
+  add(input: AddressInput): Promise<void>;
+  change(id: number, input: AddressInput): Promise<void>;
+  remove(id: number): Promise<void>;
+}
+
+let draftIds = 0;
+
+function bookOf(owner: number | null, onSaved: ((u: UserProfile) => void) | undefined,
+  draft: ((update: (list: AddressEntry[]) => AddressEntry[]) => void) | undefined): Book {
+  if (draft) {
+    return {
+      // Immer auf den neuesten Stand (ein Auto-Save kommt später als der nächste Eintrag).
+      add: async (input) => draft((now) => [...now, {
+        id: --draftIds, account: input.account ?? 'private', street1: input.street1 ?? '',
+        street2: input.street2 ?? null, zip: input.zip ?? '', city: input.city ?? '',
+        region: input.region ?? null, country: input.country ?? 'CH', email: input.email ?? null,
+        is_default_billing: !!input.is_default_billing, is_default_delivery: !!input.is_default_delivery,
+      }]),
+      change: async (id, input) => draft((now) => now.map((a) => (a.id === id ? {
+        ...a, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
+      } : a))),
+      remove: async (id) => draft((now) => now.filter((a) => a.id !== id)),
+    };
+  }
+  const saved = (u: UserProfile) => onSaved?.(u);
+  return {
+    add: async (input) => saved(await api.addAddress(owner, input)),
+    change: async (id, input) => saved(await api.changeAddress(owner, id, input)),
+    remove: async (id) => saved(await api.removeAddress(owner, id)),
+  };
+}
+
+/** Eine neue Anschrift entsteht in derselben grauen Karte, in der sie danach steht. */
 function FormCard({ children }: { children: React.ReactNode }) {
   return (
     <div className="kt-card">
@@ -181,27 +204,24 @@ function FormCard({ children }: { children: React.ReactNode }) {
 }
 
 /** Eine bestehende Anschrift – sie speichert sich selbst. */
-function AddressRow({ owner, entry, label, email, removable, loginEmail, readOnly, mapsKey,
-  onSaved, cards }: RowProps & {
+function AddressRow({ book, entry, label, email, removable, loginEmail, readOnly, mapsKey }: RowProps & {
   entry: AddressEntry; label: string;
   /** Trägt diese Anschrift die Rechnungs-E-Mail? Nur im Geschäftskonto, nur die Adresse. */
   email?: boolean;
   removable?: boolean;
 }) {
-  const BillField = cards ? KtField : AField;
   const t = useT();
   const [form, setForm] = useState({ address: toAddress(entry), email: entry.email ?? '' });
   const [error, setError] = useState('');
   const { status, errorMsg, saveNow } = useAutosaveValue(form, async (v) => {
     if (readOnly || !complete(v.address)) return;
-    onSaved(await api.changeAddress(owner, entry.id,
-      { ...toInput(v.address), ...(email ? { email: v.email.trim() || null } : {}) }));
+    await book.change(entry.id, { ...toInput(v.address), ...(email ? { email: v.email.trim() || null } : {}) });
   });
 
   async function remove() {
     setError('');
     try {
-      onSaved(await api.removeAddress(owner, entry.id));
+      await book.remove(entry.id);
     } catch (e) {
       setError(errorText(e, t('Nicht möglich.')));
     }
@@ -212,10 +232,10 @@ function AddressRow({ owner, entry, label, email, removable, loginEmail, readOnl
       <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
         className="flex flex-col gap-3">
         <AddressField value={form.address} apiKey={mapsKey} countryOptions={countries(t)}
-          showStreet2 showRegion label={label} look={cards ? 'kt' : 'erp'}
+          showStreet2 showRegion label={label}
           onChange={(a) => setForm((p) => ({ ...p, address: a }))} />
         {email && (
-          <BillField name="email" label={t('Rechnungs-E-Mail')} type="email" value={form.email} readOnly={readOnly}
+          <Field name="email" label={t('Rechnungs-E-Mail')} type="email" value={form.email} readOnly={readOnly}
             placeholder={inheritedEmail(t, loginEmail)} onEnter={saveNow}
             onChange={(v) => setForm((p) => ({ ...p, email: v }))} />
         )}
@@ -238,7 +258,7 @@ function AddressRow({ owner, entry, label, email, removable, loginEmail, readOnl
 }
 
 /** Eine neue Anschrift – sie entsteht, sobald Strasse, PLZ und Ort dastehen. */
-function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, onCancel, cards }: RowProps & {
+function NewAddress({ book, account, mapsKey, label, extra, onDone, onCancel }: RowProps & {
   label: string;
   /** Was die neue Anschrift ausserdem ist (z. B. die Lieferadresse). */
   extra: Partial<AddressInput>;
@@ -251,8 +271,8 @@ function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, on
   const t = useT();
   // Die Rückrufe in einem Ref: ein neues Objekt je Rendern des Aufrufers soll die Pause
   // nicht neu starten – nur eine neue Eingabe tut das.
-  const call = useRef({ owner, account, extra, onSaved, onDone });
-  call.current = { owner, account, extra, onSaved, onDone };
+  const call = useRef({ book, account, extra, onDone });
+  call.current = { book, account, extra, onDone };
   // **Einmal, und erst vollständig** – ein Treffer der Adresssuche ist es sofort, eine
   // getippte Anschrift nach einer kurzen Pause (sonst entstünde sie beim ersten Buchstaben
   // des Orts).
@@ -261,8 +281,8 @@ function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, on
     const timer = setTimeout(() => {
       sent.current = true;
       const c = call.current;
-      api.addAddress(c.owner, { ...toInput(draft), ...c.extra, account: c.account })
-        .then((u) => { c.onSaved(u); c.onDone(); })
+      c.book.add({ ...toInput(draft), ...c.extra, account: c.account })
+        .then(() => c.onDone())
         .catch((e) => {
           sent.current = false;
           setError(errorText(e, t('Nicht möglich.')));
@@ -273,11 +293,10 @@ function NewAddress({ owner, account, mapsKey, onSaved, label, extra, onDone, on
 
   return (
     <div className="flex flex-col gap-3">
-      <AddressField value={draft} onChange={setDraft} apiKey={mapsKey} look={cards ? 'kt' : 'erp'}
+      <AddressField value={draft} onChange={setDraft} apiKey={mapsKey}
         countryOptions={countries(t)} showStreet2 showRegion label={label} />
       {onCancel && (
-        <button type="button" className={cards ? 'kt-pill kt-pill--ghost' : 'self-start text-xs text-fg-3 hover:underline'}
-          style={cards ? { alignSelf: 'flex-start' } : undefined} onClick={onCancel}>
+        <button type="button" className="kt-pill kt-pill--ghost" style={{ alignSelf: 'flex-start' }} onClick={onCancel}>
           {t('Abbrechen')}
         </button>
       )}

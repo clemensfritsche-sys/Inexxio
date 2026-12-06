@@ -4,6 +4,7 @@ seoTitle: 'Pianificare un impianto gru per fieno'
 description: 'Gru monorotaia, carroponte o gru girevole: quale impianto gru per fieno si adatta a quale fienile, lo spazio che richiede e come si svolge il progetto.'
 published: 2026-10-04
 updated: 2026-10-04
+author: owner
 illo: 'menu/heukrananlagen'
 kurz:
   - 'Il tipo adatto lo decidono l''edificio e il lavoro: gru monorotaia per fienili lunghi e stretti, carroponte per quelli larghi, gru girevole per una zona di lavoro circolare.'
@@ -26,7 +27,7 @@ related:
   - href: '/ratgeber/kranpruefung-schweiz'
     label: 'Controllo della gru in Svizzera'
     text: 'Che cosa vale dopo la messa in servizio.'
-quelle: "d896596376c8c407"
+quelle: "74681389ca685e4c"
 ---
 
 Un impianto gru per fieno lavora venti, trent'anni e più. Per questo conviene chiarire a fondo, prima di costruire, come si adatta all'edificio e al lavoro dell'azienda agricola. Questo articolo riassume quali tipi esistono, quanto spazio richiede l'impianto e come si svolge la pianificazione.

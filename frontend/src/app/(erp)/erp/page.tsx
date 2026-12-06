@@ -12,7 +12,7 @@ import type { ScanCandidate } from '@/lib/scan';
 import type { OrderSeed } from '@/components/erp/order-detail';
 import { qk } from '@/lib/queries';
 import { tell } from '@/lib/notice';
-import { type Row, feedMatch, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
+import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { useMailSync } from '@/lib/use-mail-sync';
 import { TodoContext } from '@/lib/todo';
 import { useUrlParams } from '@/lib/use-url-params';
@@ -55,7 +55,7 @@ export default function ErpPage() {
   }, [search]);
   const current = query === search.trim();
   const feed = useFeedLists(query);
-  const { rows, staff, isAdmin, me, todos, mine, patchList } = feed;
+  const { rows, staff, isAdmin, me, todos, mine, offered, patchList, patchPaged } = feed;
 
   const [typeFilter, setTypeFilter] = useState<ErpRecordType | null>(null);
   const [sel, setSel] = useState<{ type: ErpRecordType; objectId: number } | null>(null);
@@ -97,12 +97,12 @@ export default function ErpPage() {
     acc[r.type] = (acc[r.type] ?? 0) + 1;
     return acc;
   }, {});
-  const count = (t: ErpRecordType): number => (t === 'instance' ? feed.instanceCount : (counts[t] ?? 0));
+  const count = (t: ErpRecordType): number => counts[t] ?? 0;
   const filtered = rows.filter((r) => {
     if (typeFilter && r.type !== typeFilter) return false;
-    // Instanzen und Dokumente sind auf dem Server durchsucht – aber nur, wenn sie zu
-    // DIESER Suche gehören.
-    if (r.type === 'instance' || r.type === 'document') return current;
+    // Artikel, Aufträge, Instanzen und Dokumente sind auf dem Server durchsucht – aber nur,
+    // wenn sie zu DIESER Suche gehören.
+    if (isPaged(r.type)) return current;
     return !search || feedMatch(r, search.toLowerCase());
   });
 
@@ -119,9 +119,9 @@ export default function ErpPage() {
   const activeRow: Row | null = selectedRow ?? (navId != null && navArticle
     ? { type: 'article', key: `a${navArticle.id}`, objectId: navId, data: navArticle } : null);
 
-  // Instanzen nur nachladen, wenn sie sichtbar sind (Feed «alle» oder «Instanzen»).
-  const more = (typeFilter === null || typeFilter === 'instance') && !feed.instancesDone;
-  const loadMore = () => { if (!feed.instanceLoadingMore && current) feed.fetchMoreInstances(); };
+  // Nachgeladen wird nur, was sichtbar ist (Feed «alle» oder der gewählte Typ).
+  const more = feed.hasMore(typeFilter);
+  const loadMore = () => { if (current) feed.fetchMore(typeFilter); };
 
   // Klick/Scan auf eine Objektnummer → Datensatz öffnen. Ist er nicht im geladenen Feed,
   // wird der Typ auf dem Server aufgelöst; was nichts öffnet, sagt warum.
@@ -138,25 +138,29 @@ export default function ErpPage() {
 
   /**
    * **Die Suche des Feeds – für den Scanner.** Derselbe Aufruf, nicht nachgebaut: die
-   * geladenen Zeilen durch `feedMatch`, die Instanzen durch dieselbe Server-Suche.
+   * geladenen Zeilen durch `feedMatch`, Artikel, Aufträge und Instanzen durch dieselbe
+   * Server-Suche wie die Liste.
    */
   async function suggestFromFeed(q: string): Promise<ScanCandidate[]> {
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
     const local = rows
-      .filter((r) => r.objectId != null && r.type !== 'instance' && r.type !== 'document' && feedMatch(r, needle))
+      .filter((r) => r.objectId != null && !isPaged(r.type) && feedMatch(r, needle))
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
-    // Fällt die Abfrage aus, bleiben die lokalen Treffer – gemeldet.
-    const found = await api.getInstances(SUGGEST_LIMIT, 0, needle)
-      .catch((e: unknown) => { tell('Instanzen')(e); return []; });
-    return [
-      ...local,
-      ...found.map((i): ScanCandidate => ({
-        objectId: i.object_id,
-        label: `${TYPE_META.instance.label} · ${i.article_name ?? 'Ohne Bezeichnung'}`,
-      })),
+    // Fällt eine Abfrage aus, bleibt der Rest – gemeldet.
+    const ask = <T,>(what: string, p: Promise<T[]>) => p.catch((e: unknown) => { tell(what)(e); return [] as T[]; });
+    const [articles, orders, instances] = await Promise.all([
+      ask('Artikel', api.getArticles(needle, SUGGEST_LIMIT)),
+      ask('Aufträge', api.getOrders(SUGGEST_LIMIT, 0, needle)),
+      ask('Instanzen', api.getInstances(SUGGEST_LIMIT, 0, needle)),
+    ]);
+    const found: Row[] = [
+      ...articles.map((a): Row => ({ type: 'article', key: `a${a.id}`, objectId: a.object_id, data: a })),
+      ...orders.map((o): Row => ({ type: 'order', key: `o${o.id}`, objectId: o.object_id, data: o })),
+      ...instances.map((i): Row => ({ type: 'instance', key: `i${i.id}`, objectId: i.object_id, data: i })),
     ];
+    return [...local, ...found.map(toCandidate)];
   }
 
   /**
@@ -195,7 +199,8 @@ export default function ErpPage() {
   /** «Entwurf öffnen» aus einem Handgriff – der Anlege-Entwurf des ERP mit dem **ganzen**
    *  Vorschlag: Person und Firma mit ihren Werten, ein Artikel mit Werten und Schritten, ein
    *  Auftrag mit allen Zeilen, Schritten und der Wiederholung (`lib/proposal-draft`; was nicht
-   *  passt, nennt der Entwurf), ein Dokument mit der Datei aus dem Gespräch (`values.file`). */
+   *  passt, nennt der Entwurf), ein Dokument mit der Datei aus dem Gespräch (`values.file`), Art,
+   *  Name und seinen Referenzen (`refs`, auch die Nummer, die ein Vorschlag davor anlegte). */
   async function openDraft(d: DraftFromHandgriff) {
     if (d.kind === 'order') {
       startCreate('order', { proposal: orderFromProposal(d.body) }, { handgriff: d.handgriff });
@@ -206,12 +211,18 @@ export default function ErpPage() {
       startCreate(type, undefined, { record: d.values, handgriff: d.handgriff, body: d.body });
       return;
     }
-    const file = d.values.file ? await api.attachmentBlob(d.values.file).catch((e: unknown) => {
-      tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
-      return null;
-    }) : null;
+    const [file, refs] = await Promise.all([
+      d.values.file ? api.attachmentBlob(d.values.file).catch((e: unknown) => {
+        tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
+        return null;
+      }) : null,
+      // Die Referenzen mit ihrem Namen – dieselbe Suche wie das Feld im Entwurf (Nummer ODER Name).
+      Promise.all(d.refs.map((id) => api.documentTargets(String(id)).then(
+        (found) => ({ object_id: id, label: found.find((r) => r.object_id === id)?.label ?? String(id) }),
+        (e: unknown) => { tell(`Datensatz ${id}`, 'Nicht geladen')(e); return { object_id: id, label: String(id) }; }))),
+    ]);
     startCreate('document', undefined, { handgriff: d.handgriff, draft: {
-      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name,
+      ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs,
     } });
   }
   /** Der Entwurf eines Handgriffs ist freigegeben – der Handgriff ist erledigt. */
@@ -229,20 +240,17 @@ export default function ErpPage() {
     setSeeds((x) => (x.handgriff ? { ...x, handgriff: null } : x));
     if (s.objectId != null) setSel({ type: s.type, objectId: s.objectId });
   };
-  const replace = <T extends { id: number }>(x: T) => (list: T[]) =>
-    (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x]);
-
   const handlers: DetailHandlers = {
     onArticleSaved: (a: Article) => {
       settle(a.object_id);
-      patchList<Article>('articles', replace(a));
+      patchPaged<Article>('articles', a);
       select({ type: 'article', objectId: a.object_id });
     },
     // Erst hier existiert der Auftrag: die Anlage liefert ihn samt frisch vergebener
     // Objektnummer zurück, und der Feed übernimmt ihn ohne Nachladen.
     onOrderSaved: (o: Order) => {
       settle(o.object_id);
-      patchList<OrderSummary>('orders', replace<OrderSummary>(o));
+      patchPaged<OrderSummary>('orders', o);
       select({ type: 'order', objectId: o.object_id });
     },
     onUserSaved: (u: UserProfile) => patchList<UserProfile>('people', (list) => list.map((x) => (x.id === u.id ? u : x))),
@@ -286,7 +294,8 @@ export default function ErpPage() {
               loading={feed.loading} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
               onSelect={(r) => { if (r.objectId != null) open(r.type, r.objectId); }}
-              todos={todos} mine={mine?.object_id ?? null} staff={staff} onScan={openScanner}
+              todos={todos} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
+              onOpen={open} staff={staff} onScan={openScanner}
               onCapture={() => setCapture(true)} />
             <DetailPane show={mobileView !== 'list'} creating={creating} sel={sel} activeRow={activeRow}
               orderSeed={orderSeed} seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />

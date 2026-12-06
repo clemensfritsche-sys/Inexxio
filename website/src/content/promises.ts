@@ -45,7 +45,7 @@ export const promises = t('promises', {
       figure: '365',
       unit: 'Tage',
       label: 'INEXXIO 365',
-      title: 'Ihre Maschine ist einsatzbereit. Ausfälle übernehmen wir.',
+      title: 'Fixe Monatsrate, alles inklusive. Jeder Tag Stillstand ist gratis.',
       text: 'Sie zahlen eine fixe Monatsrate für die Einsatzbereitschaft – nicht für Ausfallzeiten und Reparaturen. Prüfung, Wartung und Ersatzteile sind inklusive, und steht die Maschine still, ist jeder Tag gratis.',
       checks: ['Fixe Monatsrate für Einsatzbereitschaft', 'Reparaturen und Ersatzteile übernehmen wir', 'Keine Mindestlaufzeit'],
       link: { href: '/krantechnik/kranservice#inexxio-365', label: 'So funktioniert INEXXIO 365' },

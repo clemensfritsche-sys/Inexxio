@@ -1,119 +1,129 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { api } from '@/lib/api';
-import { legalForms } from '@/lib/legal-forms';
-import { Field as AField, SelectField } from '@/components/form/field';
-import { Card, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { DayField, Field, SelectField } from '@/components/form/field';
+import { AddressBook } from '@/components/erp/address-book';
+import { CompanyField } from '@/components/erp/company-field';
+import { LANGUAGES, type Language } from '@/components/erp/user-detail';
+import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
-import { Segmented } from '@/components/erp/controls';
-import { OWN_OPTIONS } from '@/components/erp/organization-detail';
-import { ObjectSelect } from '@/components/erp/object-select';
-import type { CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
+import { CompanyIdentity } from '@/components/erp/organization-detail';
+import type { AddressEntry, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
 import { useAction } from '@/lib/use-action';
-import { NOTHING } from '@/lib/when';
+import { NOTHING, today } from '@/lib/when';
 import { ROLES } from '@/lib/vocab';
-import { isStaff } from '@/lib/record-status';
+import { ROLE_CFG, isStaff } from '@/lib/record-status';
 
 /**
- * ►►► **Eine Person anlegen – ohne dass sie sich je angemeldet hat** (CRM Schritt 1). ◄◄◄
+ * ►►► **Eine Person anlegen – dieselbe Seite wie danach** (T3, Inhaber 06.12.2026). ◄◄◄
  *
- * Das Minimum ist Vorname, Nachname, E-Mail und Rolle; die Firma kann gleich mit. Wie bei
- * jedem Entwurf im Haus lebt sie bis zum Anlegen im Browser – erst dann entstehen
- * Objektnummer und Anmeldekonto (`people.create_person`). Meldet sich die Person später mit
- * dieser E-Mail an, ist sie **dieser** Datensatz. Personal-Rollen vergibt nur ein Admin –
- * der Dienst prüft es, die Auswahl bietet sie darum nur einem Admin an.
+ * Dieselben Abschnitte wie am Datensatz (`user-detail.ProfileForm`): Person · Adressen · Firma
+ * (mit dem Geschäftskonto) · Rolle. Pflicht ist, was immer Pflicht ist (Vorname, Nachname,
+ * E-Mail); alles andere ist freiwillig und kommt mit «Anlegen» in EINEM Aufruf mit
+ * (`people.create_person`, die Anschriften über `address_book.add`). Bis dahin lebt der Entwurf
+ * im Browser – erst dann entstehen Objektnummer und Datensatz. Ein Vorschlag der KI füllt alles
+ * vor; jedes Feld bleibt änderbar. Personal-Rollen vergibt nur ein Admin.
  */
-export function NewPerson({ isAdmin, initial, onSaved, onBack }: {
+export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
   isAdmin: boolean; onSaved: (u: UserProfile) => void; onBack: () => void;
   /** Vorausgefüllt aus einem Vorschlag («Entwurf öffnen») – Spaltennamen wie die API. */
   initial?: Record<string, string> | null;
+  /** Der ganze Vorschlag – für die Anschriften (eine Liste, kein Text). */
+  proposal?: Record<string, unknown> | null;
 }) {
   const [first, setFirst] = useState(initial?.first_name ?? '');
   const [last, setLast] = useState(initial?.last_name ?? '');
   const [email, setEmail] = useState(initial?.email ?? '');
+  const [phone, setPhone] = useState(initial?.phone ?? '');
+  const [born, setBorn] = useState(initial?.date_of_birth ?? '');
+  const [language, setLanguage] = useState<Language>(
+    (initial?.language && initial.language in LANGUAGES ? initial.language : 'de') as Language);
   // Rolle und Firma kommen mit, wenn der Vorschlag sie nennt – Personal-Rollen nur für einen Admin.
   const [role, setRole] = useState<UserRole>(roleOf(initial?.role, isAdmin));
+  const [company, setCompany] = useState<CompanyRef | null>(null);
   const [companyId, setCompanyId] = useState<number | null>(
     Number(initial?.company_object_id) > 0 ? Number(initial?.company_object_id) : null);
-  // Der Name der gewählten Firma (aus der Suche); vorausgefüllt zeigt das Feld ihre Nummer.
-  const [company, setCompany] = useState<CompanyRef | null>(null);
-  // Die zuletzt gezeigten Vorschläge – die Wahl gibt nur die Nummer zurück.
-  const found = useRef<CompanyRef[]>([]);
+  const [addresses, setAddresses] = useState<AddressEntry[]>(() => addressesOf(proposal));
+  const mapsKey = useMapsApiKey();
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
 
   const missing = [!first.trim() && 'Vorname', !last.trim() && 'Nachname',
                    !email.trim() && 'E-Mail'].filter(Boolean) as string[];
 
-  // **Was der Vorschlag schon weiss, kommt mit** (Telefon, Sprache, Geburtsdatum) – gezeigt unten
-  // zur Kontrolle, gepflegt danach am Datensatz. Der Entwurf selbst bleibt kurz.
-  const extras = EXTRAS.filter((x) => initial?.[x.key]);
+  // Das Geschäftskonto gibt es nur mit Firma – wie am Datensatz.
+  const sent = addresses.filter((a) => companyId != null || a.account !== 'business');
   const create = () => run(async () => onSaved(await api.createErpRecord({
-    first_name: first, last_name: last, email, role,
-    company_object_id: companyId,
-    ...Object.fromEntries(extras.map((x) => [x.key, initial?.[x.key]])),
+    first_name: first, last_name: last, email, role, company_object_id: companyId,
+    phone: phone.trim() || null, language, date_of_birth: born || null,
+    addresses: sent.map(({ id: _id, ...a }) => a),
   })));
 
-  const roles = [{ value: 'user', label: 'Benutzer' },
-                 ...(isAdmin ? [{ value: 'employee', label: 'Mitarbeiter' },
-                                { value: 'admin', label: 'Admin' }] : [])];
+  const roles = ROLES.filter((r) => isAdmin || !isStaff(r))
+    .map((r) => ({ value: r, label: ROLE_CFG[r].label }));
   const title = `${first} ${last}`.trim();
+  const book = { owner: null, loginEmail: email, mapsKey, draft: setAddresses, addresses };
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="user" title={title || null} placeholder="Neue Person"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
         onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
-          onClick={() => void create()} />}
-        right={<button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onBack}>Abbrechen</button>} />
-      <DetailBody>
-        <Card title="Person">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <AField name="first_name" label="Vorname" value={first} onChange={setFirst} required placeholder="Max" />
-            <AField name="last_name" label="Nachname" value={last} onChange={setLast} required placeholder="Muster" />
-            <AField name="email" label="E-Mail" value={email} onChange={setEmail} required type="email"
-              placeholder="max.muster@firma.ch" />
-            <SelectField name="role" label="Rolle" value={role} onChange={(v) => setRole(v as UserRole)}
-              options={roles} />
-            <div className="sm:col-span-2">
-              <ObjectSelect<{ object_id: number; name: string }>
-                label="Firma" value={companyId} kind="company" scanLabel="Firma"
-                emptyOption="Keine – Privatperson"
-                selected={company && company.object_id === companyId
-                  ? { object_id: company.object_id, name: company.legal_name } : null}
-                find={async (q) => {
-                  const rows = await api.searchCompanies(q);
-                  found.current = rows;
-                  return rows.map((c) => ({ object_id: c.object_id, name: c.legal_name }));
-                }}
-                onChange={(id) => {
-                  setCompanyId(id);
-                  setCompany(id == null ? null : found.current.find((c) => c.object_id === id) ?? null);
-                }} />
-            </div>
-          </div>
-          {extras.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              {extras.map((x) => (
-                <AField key={x.key} name={x.key} label={x.label} value={initial?.[x.key] ?? ''} readOnly />
-              ))}
-            </div>
-          )}
+          onClick={() => void create()} />} />
+      <div style={DETAIL_PANE}>
+        <DetailBody>
           {error && <ErrorText msg={error} />}
-        </Card>
-      </DetailBody>
+          <Card title="Person">
+            <div className="kt-grid2">
+              <Field name="first_name" label="Vorname" required value={first} onChange={setFirst} placeholder="Max" />
+              <Field name="last_name" label="Nachname" required value={last} onChange={setLast} placeholder="Muster" />
+              <Field name="phone" label="Telefon" type="tel" value={phone} onChange={setPhone}
+                placeholder="+41 44 000 00 00" />
+              <DayField name="date_of_birth" label="Geburtsdatum" value={born} onChange={setBorn} max={today()} />
+              <Field name="email" label="E-Mail" required type="email" value={email} onChange={setEmail}
+                placeholder="max.muster@firma.ch" />
+              <SelectField name="language" label="Sprache" value={language}
+                onChange={(x) => setLanguage(x as Language)}
+                options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))} />
+            </div>
+          </Card>
+          <Card title="Adressen">
+            <AddressBook {...book} account="private" />
+          </Card>
+          <Card title="Firma">
+            <CompanyField company={company && company.object_id === companyId ? company : null} search
+              country={addresses[0]?.country}
+              onLink={async (id) => {
+                setCompanyId(id);
+                setCompany(id == null ? null : (await api.searchCompanies(String(id)))
+                  .find((c) => c.object_id === id) ?? null);
+              }} />
+            {companyId != null && <AddressBook {...book} account="business" />}
+          </Card>
+          <Card title="Rolle">
+            <SelectField name="role" label="Rolle" value={role} onChange={(x) => setRole(x as UserRole)} options={roles} />
+          </Card>
+        </DetailBody>
+      </div>
     </div>
   );
 }
 
-/** Was ein Vorschlag beim Anlegen einer Person zusätzlich mitgeben kann (`PersonCreate`). */
-const EXTRAS = [
-  { key: 'phone', label: 'Telefon' },
-  { key: 'language', label: 'Sprache' },
-  { key: 'date_of_birth', label: 'Geburtsdatum' },
-] as const;
+/** Die Anschriften aus einem Vorschlag – dieselbe Form wie im Adressbuch (`AddressIn`). */
+function addressesOf(proposal: Record<string, unknown> | null | undefined): AddressEntry[] {
+  const raw = Array.isArray(proposal?.addresses) ? proposal.addresses : [];
+  return raw.filter((a): a is Record<string, unknown> => !!a && typeof a === 'object')
+    .map((a, i) => ({
+      id: -1 - i, account: a.account === 'business' ? 'business' : 'private',
+      street1: String(a.street1 ?? ''), street2: a.street2 ? String(a.street2) : null,
+      zip: String(a.zip ?? ''), city: String(a.city ?? ''), region: a.region ? String(a.region) : null,
+      country: String(a.country ?? 'CH'), email: a.email ? String(a.email) : null,
+      is_default_billing: !!a.is_default_billing, is_default_delivery: !!a.is_default_delivery,
+    }));
+}
 
 /** Die Rolle aus einem Vorschlag – nur eine, die es gibt und die diese Person vergeben darf. */
 function roleOf(raw: string | undefined, isAdmin: boolean): UserRole {
@@ -136,7 +146,6 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
   const [uid, setUid] = useState(initial?.uid_number ?? '');
   const [own, setOwn] = useState(false);
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
-  const forms = legalForms('CH');
   const missing = [!name.trim() && 'Firmenname', !form.trim() && 'Rechtsform']
     .filter(Boolean) as string[];
 
@@ -145,34 +154,24 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
   })));
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="organization" title={name.trim() || null} placeholder="Neue Firma"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
         onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
-          onClick={() => void create()} />}
-        right={<button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onBack}>Abbrechen</button>} />
-      <DetailBody>
-        <Card title="Firma">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <AField name="company_name" label="Firmenname" value={name} onChange={setName} required placeholder="Muster" />
-            <div>
-              <AField name="legal_form" label="Rechtsform" value={form} onChange={setForm} required list="new-company-forms"
-                placeholder={forms[0] ?? 'AG'} />
-              <datalist id="new-company-forms">
-                {forms.map((f) => <option key={f} value={f} />)}
-              </datalist>
-            </div>
-            <AField name="uid_number" label="UID-Nummer" value={uid} onChange={setUid} placeholder="CHE-123.456.789" />
-            {/* Vorgewählt: extern. «Eigen» setzt nur ein Admin. */}
-            <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin}
-              tip={isAdmin ? undefined : 'Eine eigene Gesellschaft legt nur ein Admin an.'}
-              onChange={(v) => setOwn(v === 'own')} options={OWN_OPTIONS} />
-          </div>
-          {error && <ErrorText msg={error} />}
-        </Card>
-      </DetailBody>
+          onClick={() => void create()} />} />
+      <div style={DETAIL_PANE}>
+        <DetailBody>
+          {/* Derselbe Abschnitt wie am Datensatz (`CompanyIdentity`) – alles Weitere danach dort. */}
+          <Card title="Allgemeine Angaben">
+            <CompanyIdentity isAdmin={isAdmin} own={own} onOwn={setOwn}
+              name={name} onName={setName} legalForm={form} onLegalForm={setForm}
+              uid={uid} onUid={setUid} />
+            {error && <ErrorText msg={error} />}
+          </Card>
+        </DetailBody>
+      </div>
     </div>
   );
 }

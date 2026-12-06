@@ -37,6 +37,7 @@ FIELDS: dict[str, str] = {
     "voucher.doc": "Beleg des Zahlungsmoduls",
     "time.proof": "Nachweis einer Absenz",
     "capture.photo": "Bild der Datenerfassung",
+    "step.document": "Unterlage eines Arbeitsschritts",
     "company.agb": "AGB der Gesellschaft",
     "company.privacy": "Datenschutzerklärung der Gesellschaft",
 }

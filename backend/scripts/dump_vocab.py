@@ -21,11 +21,11 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from app.domain import capture_types, communication, competences, incoterms, loop  # noqa: E402
-from app.domain import modules, order_date, policy, timekeeping, voucher  # noqa: E402
+from app.domain import capture_types, communication, competences, content, incoterms, loop  # noqa: E402
+from app.domain import modules, order_date, policy, step, timekeeping, voucher  # noqa: E402
 from app.models.instance import KINDS  # noqa: E402
 from app.schemas.order import DRAFT_OBJECT_ID  # noqa: E402
-from app.schemas.process import CapturePoint  # noqa: E402
+from app.schemas.process import CapturePoint, PointModel  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
@@ -67,8 +67,10 @@ def _interface(model: Any) -> list[str]:
     lines = [f"/** `{model.__module__}.{model.__name__}` */",
              f"export interface {model.__name__} {{"]
     for field, spec in schema["properties"].items():
-        kinds = [s["type"] for s in spec.get("anyOf", [spec])]
-        ts = " | ".join(_TS_TYPES[k] if k != "null" else "null" for k in kinds)
+        kinds = [s["$ref"].rsplit("/", 1)[-1] if "$ref" in s else s["type"]
+                 for s in spec.get("anyOf", [spec])]
+        # Ein eingebettetes Modell heisst wie seine eigene Schnittstelle (vorher erzeugt).
+        ts = " | ".join(_TS_TYPES.get(k, k) if k != "null" else "null" for k in kinds)
         lines.append(f"  {field}{'' if field in required else '?'}: {ts};")
     return lines + ["}", ""]
 
@@ -90,6 +92,17 @@ def build() -> str:
     lines += _list("MODULE_COMPETENCE_CHOOSABLE", "Module, an deren Schritt die Kompetenz "
                    "wählbar ist (`Module.choosable`); sonst steht sie fest.",
                    [k for k, m in modules.MODULES.items() if m.choosable], "ChoosableModule")
+    lines += _list("MODULE_GUIDES", "Module mit Anleitung am Schritt (`Module.guides`).",
+                   [k for k, m in modules.MODULES.items() if m.guides], "GuidedModule")
+    lines += _list("MODULE_EQUIPS", "Module mit Unterlagen und Hilfsmitteln am Schritt "
+                   "(`Module.equips`).",
+                   [k for k, m in modules.MODULES.items() if m.equips], "EquippedModule")
+    lines.append("/** Grenzen der Anleitung und der Listen am Schritt (`domain/modules`). */")
+    lines.append(f"export const STEP_LIMITS = {{ guide: {modules.GUIDE_MAX}, point: "
+                 f"{modules.POINT_MAX}, refs: {modules.REFS_MAX} }} as const;\n")
+    lines.append("/** Allgemeintoleranz ISO 2768-m: [bis mm, ± mm] (`domain/step.ISO_2768_M`). */")
+    lines.append("export const ISO_2768_M: readonly (readonly [number, number])[] = "
+                 + json.dumps([[u, t] for u, t in step.ISO_2768_M]) + " as const;\n")
     lines += _list("CAPTURE_KEYS", "Erfassungspunkt-Typen (`domain/capture_types.KEYS`).",
                    list(capture_types.KEYS), "CaptureKey")
     lines += _map("DISPOSAL_ACTIONS", "Aussondern: Ausprägung → Verb (`Aussondern.ACTIONS`).",
@@ -101,8 +114,15 @@ def build() -> str:
                       for k, d in voucher.DIRECTIONS.items()}, "VoucherDirectionKey")
     lines.append("/** Die Gegenpartei – in beiden Richtungen gleich (`voucher.PARTY`). */")
     lines.append(f"export const VOUCHER_PARTY = {_ts(voucher.PARTY)};\n")
+    lines += _map("CONTENT_SHOWN", "Wie eine Menge mit Inhalt gezeigt wird (`content.SHOWN`): "
+                  "Einheit → [grössere Einheit, Faktor] – 23'000 mm → 23 m.",
+                  {k: list(v) for k, v in content.SHOWN.items()})
+    lines.append("/** So fein darf eine Menge sein (`content.DECIMALS`). */")
+    lines.append(f"export const CONTENT_DECIMALS = {content.DECIMALS};\n")
     lines.append("/** Das eine Wort für die Leistung – am Modul und am Beleg (`voucher.TASK`). */")
     lines.append(f"export const VOUCHER_TASK = {_ts(voucher.TASK)};\n")
+    lines.append("/** «Dieser Artikel» als vorgegebener Preis in der Vorlage (`Beleg.THIS`). */")
+    lines.append(f"export const PRICE_THIS_ARTICLE = {_ts(modules.Beleg.THIS)};\n")
     stages = [*voucher.STAGES, voucher.DONE, voucher.CANCELLED]
     lines += _map("VOUCHER_STAGE", "Stufen und Ausgänge eines Geldvorgangs (`voucher.STAGES`, "
                   "`DONE`, `CANCELLED`) – Schlüssel, keine Wörter.", {s: s for s in stages},
@@ -143,6 +163,7 @@ def build() -> str:
                    "`record-status.isStaff`.", list(policy.STAFF_ROLES), "StaffRole")
     lines.append("/** Wie ein Entwurf im Prozessbild heisst (`schemas/order.DRAFT_OBJECT_ID`). */")
     lines.append(f"export const DRAFT_OBJECT_ID = {_ts(DRAFT_OBJECT_ID)};\n")
+    lines += _interface(PointModel)
     lines += _interface(CapturePoint)
     lines += [
         "/** Ein Eintrag einer Tabelle zu einem Schlüssel, der von aussen kommt (Antwort, Entwurf)",

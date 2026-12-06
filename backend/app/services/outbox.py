@@ -24,6 +24,7 @@ from ..domain import communication as dc
 from ..domain import policy
 from ..models import Message, MessageParty, UserProfile
 from . import mail_layout as layout
+from . import people
 
 
 def firm(db: Session, channel: str) -> layout.Firm:
@@ -42,7 +43,7 @@ def signer(db: Session, msg: Message) -> Optional[layout.Signer]:
     unterschreibt das Unternehmen (``None``)."""
     if msg.created_by is None:
         return None
-    person = db.query(UserProfile).filter(UserProfile.object_id == msg.sender_object_id).first()
+    person = people.by_object_id(db, msg.sender_object_id)
     return layout.as_signer(person) if policy.is_staff(person) else None
 
 

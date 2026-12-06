@@ -1,24 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
-  Columns2, Grid2x2, Layers, Lock, Percent, Plus, Trash2,
+  Box, Columns2, Grid2x2, Layers, Lock, Percent, Trash2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { ArticleOption, ModuleCatalog, VoucherParty } from '@/types';
+import type { ModuleCatalog, VoucherParty } from '@/types';
 import {
   CAPTURE_ICON, VOUCHER_DIRECTION, VOUCHER_ORDER_REF, VOUCHER_ORDER_REF_HINT, VOUCHER_ORDER_REF_TIP,
   VOUCHER_TASK_HINT, voucherDirection,
   VOUCHER_PRESETS, VOUCHER_PRESET_OPEN, VOUCHER_PRESETS_HINT,
   DISPOSAL_MODES, moduleIcon, NEEDS_TARGET,
   SAMPLE_PRESETS, blankModule, moduleTone,
-  type ModuleDraft, type PointDraft, type PricePreset, type SampleDraft,
+  type ModuleDraft, type PointDraft, type SampleDraft,
   type SampleMode,
 } from '@/lib/modules';
 import {
   COMPETENCES, DRAFT_OBJECT_ID, INCOTERMS, MODULE_COMPETENCE_CHOOSABLE, MODULE_COMPETENCES, VOUCHER_OWNERSHIP, VOUCHER_PARTY, VOUCHER_TASK, lookup,
   type DisposalMode, type ModuleKey, type VoucherPresetKey,
+  PRICE_THIS_ARTICLE,
 } from '@/lib/vocab';
 
 /** Symbol je Kurzweg. Die Wörter stehen daneben – ein Anteil hat kein Bild. */
@@ -30,11 +31,12 @@ import { ProcessColumns } from '@/components/erp/process-columns';
 import { ObjId } from '@/components/erp/obj-id';
 import { END_BEFORE } from '@/lib/process-status';
 import type { RelatedOrder } from '@/types';
-import { IconSwitch, Label, inputCls, numericInputProps, numericOnly } from '@/components/erp/controls';
+import { IconSwitch, Segmented, inputClass, inputCls } from '@/components/erp/controls';
 import { InfoHint } from '@/components/erp/hints';
-import { Input, Select } from '@/components/form/field';
-import { MICRO_LABEL } from '@/components/erp/fields';
+import { Field, Input, SelectField } from '@/components/form/field';
 import { DefinitionLines, emptyLine } from '@/components/erp/definition-lines';
+import { StepFrame, StepFrameFields } from '@/components/erp/step-frame';
+import { ModelPointsButton } from '@/components/erp/model-points';
 import { ObjectSelect } from '@/components/erp/object-select';
 import type { PlaceRef } from '@/types';
 import { RUNTIME_CHOICE } from '@/lib/scan';
@@ -50,9 +52,12 @@ import { qk } from '@/lib/queries';
  * heisst löschen und neu anlegen. Nach der Freigabe ist die Struktur eingefroren (`frozen`):
  * keine Palette, kein Mülleimer, kein Ziehen.
  */
-export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head, loop, dates,
-  parents, onToggleReturn }: {
+export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head, loop, loopOn = true, dates,
+  parents, onToggleReturn, selling }: {
   modules: ModuleDraft[];
+  /** **Was am Zahlungsmodul ankommt** – die Zeilen der Preisliste (T3 Nr. 29): im Auftrag die
+   *  Artikel seiner Zeilen, in der Vorlage eines Artikels er selbst (`PRICE_THIS_ARTICLE`). */
+  selling?: Selling[];
   onChange: (m: ModuleDraft[]) => void;
   frozen?: boolean;
   /** Eingefrorener Stand (freigegebener Artikel/Auftrag) – dann wird nur gezeigt. */
@@ -61,6 +66,8 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
   head?: React.ReactNode;
   /** Die Karte «Wiederholen» unter dem Ende – nur im Auftragsentwurf. */
   loop?: React.ReactNode;
+  /** Ist die Wiederholung eingeschaltet? Sonst steht nur ihr Knopf da, ohne Linie. */
+  loopOn?: boolean;
   /** Das Datum neben Start und Ende – nur im Auftragsentwurf. */
   dates?: { start?: React.ReactNode; end?: React.ReactNode };
   /** Die Quell-Aufträge des Entwurfs (Auftrag §2), vom Server vorausberechnet. */
@@ -114,7 +121,9 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
   }
 
   return (
+    <SellingContext.Provider value={selling ?? null}>
     <ProcessColumns
+      loopLine={loopOn}
       mid={{
         objectId: DRAFT_OBJECT_ID,
         // Der Graph eines Entwurfs ist seine Definition.
@@ -152,6 +161,8 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
                   <Fields module={m} types={catalog?.capture_types ?? []}
                     onChange={(next) => patch(m.id, next)} />
                 )}
+                {frozen ? <StepFrame step={step} />
+                  : <StepFrameFields module={m} onChange={(next) => patch(m.id, next)} />}
                 {(MODULE_COMPETENCE_CHOOSABLE as readonly string[]).includes(m.moduleType) && (
                   <WhoCan module={m} onChange={(competence) => patch(m.id, { competence })} />
                 )}
@@ -168,6 +179,7 @@ export function ProcessDesigner({ modules, onChange, frozen, readOnlySteps, head
       parents={parents}
       onToggleReturn={onToggleReturn}
     />
+    </SellingContext.Provider>
   );
 }
 
@@ -224,9 +236,8 @@ function DisposalFields({ module: m, onChange }: {
           label: o.label, hint: o.hint,
         }))}
       />
-      <Input name="reason" className={inputCls} value={m.reason} maxLength={200}
-        placeholder="Grund, z. B. Ausschuss aus der Sichtprüfung"
-        aria-label="Grund der Aussonderung"
+      <Field name="reason" label="Grund" required value={m.reason} maxLength={200}
+        placeholder="z. B. Ausschuss aus der Sichtprüfung"
         onChange={(reason) => onChange({ reason })} />
     </div>
   );
@@ -383,7 +394,9 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
             }}>{known[row.party] ?? ''}</span>
             {/* Die Bestellangabe gibt es nur, wo wir bestellen (`partyRef`). */}
             {voucherDirection(m.direction).partyRef && (
-              <Input name="parties.ref" className={inputCls} value={row.ref} maxLength={200} required
+              // **Pflicht, und man sieht es** (T3 Nr. 14): leer in Warnfarbe.
+              <Input name="parties.ref" className={inputClass(row.ref.trim() ? 'normal' : 'warn')}
+                value={row.ref} maxLength={200} required
                 aria-label={VOUCHER_ORDER_REF} placeholder={VOUCHER_ORDER_REF_HINT}
                 data-tip={VOUCHER_ORDER_REF_TIP}
                 style={{ flex: '1 1 160px', minWidth: 0 }}
@@ -400,69 +413,80 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
         ))}
       </div>
       {/* Leistungsbeschreibung – ein freiwilliger Satz am Modul; leer heisst «gemäss Spezifikation». */}
-      <div>
-        <Label>{VOUCHER_TASK}</Label>
-        <Input name="instruction" className={inputCls} value={m.instruction} maxLength={400}
-          aria-label={VOUCHER_TASK} placeholder={VOUCHER_TASK_HINT}
-          onChange={(v) => onChange({ instruction: v })} />
-      </div>
+      <Field name="instruction" label={VOUCHER_TASK} value={m.instruction} maxLength={400}
+        placeholder={VOUCHER_TASK_HINT} onChange={(v) => onChange({ instruction: v })} />
+      {/* **Papiere: per Mail oder nur ablegen** (T3 Nr. 32/33) – die Vorwahl für jedes Papier
+          an die Partei; beim Freigeben änderbar, was ohne Menschen hinausginge, folgt ihr. */}
+      {voucherDirection(m.direction).weQuote && (
+        <div className="flex flex-col gap-1.5">
+          <span className="ix-micro inline-flex items-center gap-1.5">
+            Papiere an die Partei
+            <InfoHint text="Offerte, Auftragsbestätigung, Rechnung, Quittung, Mahnung – vorgewählt beim Freigeben, dort änderbar. «Nur ablegen»: das Papier entsteht als Dokument, es geht keine Mail hinaus." />
+          </span>
+          <Segmented value={m.mail ? 'mail' : 'file'} onChange={(v) => onChange({ mail: v === 'mail' })}
+            options={[{ value: 'mail', label: 'Per Mail senden' }, { value: 'file', label: 'Nur ablegen' }]} />
+        </div>
+      )}
       <MoneyPresets module={m} onChange={onChange} />
       {voucherDirection(m.direction).weQuote && <PricePresets module={m} onChange={onChange} />}
     </div>
   );
 }
 
+/** Ein Artikel, der am Zahlungsmodul ankommt – seine Nummer oder «dieser Artikel». */
+export type Selling = number | typeof PRICE_THIS_ARTICLE;
+const SellingContext = createContext<Selling[] | null>(null);
+
 /**
  * **Vorgegebene Preise** – je Artikel ein Einzelpreis, netto, in der Hauswährung
  * (`Beleg.PRICES`). Nur bei einer Einnahme: bei einer Ausgabe nennt die Partei den Preis.
- * Was hier steht, steht im Beleg fest; ein Artikel ohne Vorgabe wird in der Offerte bepreist.
- * Den **Steuersatz** gibt es hier nicht – ihn entscheidet die Anschrift.
+ * **Die Zeilen sind die Artikel, die ankommen** (T3 Nr. 29) – nichts hinzufügen, nichts
+ * entfernen, nur der Preis; leer heisst «wird in der Offerte gesetzt». Den **Steuersatz** gibt es
+ * hier nicht – ihn entscheidet die Anschrift.
  */
 function PricePresets({ module: m, onChange }: {
   module: ModuleDraft; onChange: (next: Partial<ModuleDraft>) => void;
 }) {
-  const rows = m.prices;
-  const set = (i: number, next: Partial<PricePreset>) =>
-    onChange({ prices: rows.map((r, j) => (j === i ? { ...r, ...next } : r)) });
-  const find = useCallback(
-    (q: string) => api.getArticleOptions({ search: q, limit: 20 }), []);
+  const given = useContext(SellingContext);
+  // Ohne Angabe (eingefrorener Stand): was vorgegeben ist.
+  const selling: Selling[] = given ?? m.prices.map((p) => p.article);
+  const priceOf = (a: Selling) => m.prices.find((p) => p.article === a)?.price ?? '';
+  const set = (a: Selling, price: string) => onChange({
+    prices: selling.map((x) => ({ article: x, name: '', price: x === a ? price : priceOf(x) }))
+      .filter((p) => p.price.trim() !== ''),
+  });
+  if (selling.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
+      <span className="ix-micro inline-flex items-center gap-1.5">
         Preise
-        <InfoHint text="Ein Einzelpreis je Artikel, netto – steht im Beleg fest. Ohne Vorgabe wird der Preis in der Offerte gesetzt. Den Steuersatz bestimmt die Anschrift." />
+        <InfoHint text="Ein Einzelpreis je Artikel, der hier ankommt, netto – steht im Beleg fest. Leer: der Preis wird in der Offerte gesetzt. Den Steuersatz bestimmt die Anschrift." />
       </span>
-      {rows.map((r, i) => (
-        <div key={i} className="flex items-center gap-2" style={{ minWidth: 0 }}>
-          <div className="flex-1" style={{ minWidth: 0 }}>
-            <ObjectSelect<ArticleOption>
-              value={r.article}
-              selected={r.article !== null
-                ? { object_id: r.article, name: r.name } as ArticleOption : null}
-              find={find}
-              kind="article"
-              scanLabel="Artikel"
-              onChange={(nr, opt) => set(i, { article: nr, name: opt?.name ?? '' })}
-            />
+      {selling.map((a) => (
+        <div key={String(a)} className="flex items-center gap-2" style={{ minWidth: 0 }}>
+          <div className="flex-1 flex items-center gap-2" style={{ minWidth: 0 }}>
+            {a === PRICE_THIS_ARTICLE
+              ? <span className="text-[13px]" style={{ color: 'var(--fg-2)' }}>Dieser Artikel</span>
+              : <><ObjId value={a} /><ArticleName nr={a} /></>}
           </div>
-          <div className="flex items-center gap-1.5" style={{ flex: 'none' }}>
-            <Input name={`prices.${i}`} className={inputCls} value={r.price} {...numericInputProps}
-              aria-label="Einzelpreis, netto" placeholder="Preis"
-              style={{ width: 110, textAlign: 'right' }}
-              onChange={(v) => set(i, { price: numericOnly(v, { decimals: 2 }) })} />
-          </div>
-          <RowDelete label="Preis entfernen"
-            onClick={() => onChange({ prices: rows.filter((_, j) => j !== i) })} />
+          <Input name={`prices.${a}`} className={inputCls} value={priceOf(a)} decimals={2}
+            aria-label="Einzelpreis, netto" placeholder="in der Offerte"
+            style={{ width: 130, textAlign: 'right', flex: 'none' }}
+            onChange={(v) => set(a, v)} />
         </div>
       ))}
-      <button type="button"
-        onClick={() => onChange({ prices: [...rows, { article: null, name: '', price: '' }] })}
-        className="self-start inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full"
-        style={{ border: '1px dashed var(--border-2)', color: 'var(--fg-3)' }}>
-        <Plus size={12} /> Preis vorgeben
-      </button>
     </div>
   );
+}
+
+function ArticleName({ nr }: { nr: number }) {
+  const name = useQuery({
+    queryKey: qk.article(nr),
+    queryFn: ({ signal }) => api.getArticle(nr, { signal }),
+    staleTime: Infinity,
+    meta: { what: 'Artikel' },
+  }).data?.name ?? '';
+  return <span className="text-[12.5px] truncate" style={{ color: 'var(--fg-3)', minWidth: 0 }}>{name}</span>;
 }
 
 /**
@@ -480,7 +504,7 @@ function MoneyPresets({ module: m, onChange }: {
     : VOUCHER_OWNERSHIP);
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
+      <span className="ix-micro inline-flex items-center gap-1.5">
         Vorgaben an den Beleg <InfoHint text={VOUCHER_PRESETS_HINT} />
       </span>
       <div style={{
@@ -488,24 +512,15 @@ function MoneyPresets({ module: m, onChange }: {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
       }}>
         {VOUCHER_PRESETS.map((p) => (
-          <div key={p.key} data-tip={p.hint} style={{ minWidth: 0 }}>
-            <Label>{p.label}</Label>
-            {p.days ? (
-              <div className="flex items-center gap-1.5">
-                <Input name={`presets.${p.key}`} className={inputCls} value={m.presets[p.key]} {...numericInputProps}
-                  aria-label={p.label} placeholder={VOUCHER_PRESET_OPEN}
-                  onChange={(v) => set(p.key, numericOnly(v, { decimals: false }))} />
-                <span className="text-xs" style={{ color: 'var(--fg-4)', flex: 'none' }}>Tage</span>
-              </div>
-            ) : (
-              <Select name={`presets.${p.key}`} className={inputCls} value={m.presets[p.key]} aria-label={p.label}
-                style={{ color: m.presets[p.key] ? undefined : 'var(--fg-4)' }}
-                onChange={(v) => set(p.key, v)}>
-                <option value="">{VOUCHER_PRESET_OPEN}</option>
-                {options(p.key).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-            )}
-          </div>
+          p.days ? (
+            <Field key={p.key} name={`presets.${p.key}`} label={`${p.label} (Tage)`} info={p.hint}
+              value={m.presets[p.key]} decimals={false} placeholder={VOUCHER_PRESET_OPEN}
+              onChange={(v) => set(p.key, v)} />
+          ) : (
+            <SelectField key={p.key} name={`presets.${p.key}`} label={p.label} info={p.hint}
+              value={m.presets[p.key]} onChange={(v) => set(p.key, v)}
+              options={[{ value: '', label: VOUCHER_PRESET_OPEN }, ...options(p.key)]} />
+          )
         ))}
       </div>
     </div>
@@ -541,7 +556,7 @@ function SampleRow({ value, onChange }: {
   return (
     // Die Beschriftung steht über den Knöpfen – daneben las sie sich wie eine Option.
     <div className="flex flex-col gap-1">
-      <span style={MICRO_LABEL}>Stichprobe</span>
+      <span className="ix-micro">Stichprobe</span>
       <div className="flex flex-wrap items-center gap-2">
         <IconSwitch
           value={value.mode}
@@ -558,8 +573,8 @@ function SampleRow({ value, onChange }: {
         {value.mode === 'free' && (
           <>
             <Input name="sample" className={inputCls} style={{ width: 80 }} value={value.value}
-              {...numericInputProps} placeholder="z. B. 10"
-              onChange={(v) => onChange({ ...value, value: numericOnly(v) })} />
+              decimals placeholder="z. B. 10" aria-label="Anteil in Prozent"
+              onChange={(v) => onChange({ ...value, value: v })} />
             <span className="text-xs" style={{ color: 'var(--fg-4)' }}>%</span>
           </>
         )}
@@ -600,17 +615,27 @@ function ModuleFields({ module: m, types, onChange }: {
           <div key={i} className="flex flex-wrap gap-1.5 items-center">
             {/* Die Art ist das Symbol der Zeile, kein Feld; umentscheiden heisst löschen und neu anlegen. */}
             <PointIcon type={p.type} types={types} />
+            {p.model && (
+              <span className="flex items-center flex-none" style={{ color: 'var(--accent)' }}
+                data-tip="Mass aus dem 3D-Modell – es leuchtet beim Prüfen"><Box size={14} /></span>
+            )}
             <Input name="points.label" className={inputCls} style={{ flex: 1, minWidth: 120 }} value={p.label}
               maxLength={120} placeholder="Erfassungspunkt, z. B. Gratfrei"
               onChange={(label) => setPoint(i, { label })} />
             {p.type === NEEDS_TARGET && (
               <>
                 <Input name="points.target" className={inputCls} style={{ width: 76 }} value={p.target ?? ''}
-                  {...numericInputProps} placeholder="Soll"
-                  onChange={(v) => setPoint(i, { target: numericOnly(v, { decimals: true }) })} />
+                  decimals placeholder="Soll" aria-label="Soll"
+                  onChange={(target) => setPoint(i, { target })} />
                 <Input name="points.tolerance" className={inputCls} style={{ width: 76 }} value={p.tolerance ?? ''}
-                  {...numericInputProps} placeholder="± Tol."
-                  onChange={(v) => setPoint(i, { tolerance: numericOnly(v, { decimals: true }) })} />
+                  decimals placeholder={p.below ? '+ Tol.' : '± Tol.'} aria-label="Toleranz"
+                  onChange={(tolerance) => setPoint(i, { tolerance })} />
+                {/* Nach unten anders als nach oben – nur, wo es so ist (meist aus dem Modell). */}
+                {!!p.below && (
+                  <Input name="points.below" className={inputCls} style={{ width: 76 }} value={p.below}
+                    decimals placeholder="− Tol." data-tip="Abweichung nach unten" aria-label="Toleranz nach unten"
+                    onChange={(below) => setPoint(i, { below })} />
+                )}
                 {/* Worin gemessen wird – ein freies, kurzes Wort. */}
                 <Input name="points.unit" className={inputCls} style={{ width: 62 }} value={p.unit ?? ''}
                   maxLength={8} placeholder="Einheit" data-tip="mm · kg · °C …"
@@ -639,6 +664,7 @@ function ModuleFields({ module: m, types, onChange }: {
             </button>
           );
         })}
+        <ModelPointsButton module={m} onChange={onChange} />
       </div>
     </div>
   );
@@ -654,13 +680,8 @@ function ModuleFields({ module: m, types, onChange }: {
 function WhoCan({ module: m, onChange }: { module: ModuleDraft; onChange: (c: string) => void }) {
   const preset = lookup(MODULE_COMPETENCES, m.moduleType);
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label>Wer kann das?</Label>
-      <Select name="competence" className={inputCls} value={m.competence} aria-label="Wer kann das?"
-        onChange={onChange}>
-        <option value="">{preset ? `${preset} (Vorgabe)` : 'Vorgabe des Moduls'}</option>
-        {COMPETENCES.filter((c) => c !== preset).map((c) => <option key={c} value={c}>{c}</option>)}
-      </Select>
-    </div>
+    <SelectField name="competence" label="Wer kann das?" value={m.competence} onChange={onChange}
+      options={[{ value: '', label: preset ? `${preset} (Vorgabe)` : 'Vorgabe des Moduls' },
+        ...COMPETENCES.filter((c) => c !== preset).map((c) => ({ value: c, label: c }))]} />
   );
 }

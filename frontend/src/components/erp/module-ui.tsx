@@ -10,10 +10,10 @@ import { NOTHING } from '@/lib/when';
 /**
  * **Die Bauteile, aus denen ein Prozessschrittmodul besteht** – Fläche, Kopf, Zeile, Betrag,
  * Leiste. Kein eigenes Design-System: die Regeln aus `docs/design-system/README.md`, hier
- * **einmal** angewendet (Vorlage `detail-frame.SPEC`).
+ * **einmal** angewendet (Vorlage `detail-frame.Card`).
  */
 
-/** **Die Fläche einer Modul-Karte** – wie `SPEC.card`, schmaler gepolstert; die Modulfarbe
+/** **Die Fläche einer Modul-Karte** – weiss mit Haarlinie, schmal gepolstert; die Modulfarbe
  *  lebt in der Marke, nicht in der Fläche. */
 export const MODULE_CARD: CSSProperties = {
   background: 'var(--bg-1)',
@@ -23,7 +23,7 @@ export const MODULE_CARD: CSSProperties = {
   padding: '16px 18px',
 };
 
-/** **Der Name des Moduls** – `SpecHead` eine Nummer kleiner. */
+/** **Der Name des Moduls** – ruhig, eine Nummer kleiner als ein Abschnitt. */
 export const MODULE_TITLE: CSSProperties = {
   font: '700 16px var(--font-display)',
   letterSpacing: '-.01em',

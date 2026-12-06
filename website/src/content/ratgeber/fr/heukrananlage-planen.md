@@ -4,6 +4,7 @@ seoTitle: 'Planifier une grue à foin'
 description: 'Monorail, pont roulant ou grue pivotante: quelle installation de grue à foin convient à quelle grange, la place qu''elle exige et le déroulement du projet.'
 published: 2026-10-04
 updated: 2026-10-04
+author: owner
 illo: 'menu/heukrananlagen'
 kurz:
   - 'Le bâtiment et le travail déterminent le type qui convient: grue monorail pour les granges longues et étroites, pont roulant pour les granges larges, grue pivotante pour une zone de travail circulaire.'
@@ -26,7 +27,7 @@ related:
   - href: '/ratgeber/kranpruefung-schweiz'
     label: 'Contrôle de grue en Suisse'
     text: 'Ce qui s''applique après la mise en service.'
-quelle: "d896596376c8c407"
+quelle: "74681389ca685e4c"
 ---
 
 Une installation de grue à foin travaille vingt, trente ans et plus. Il vaut donc la peine de clarifier soigneusement, avant de construire, comment elle s'adapte au bâtiment et au travail de l'exploitation. Cet article résume les types de construction existants, la place nécessaire et le déroulement de la planification.

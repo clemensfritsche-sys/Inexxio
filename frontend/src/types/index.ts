@@ -140,7 +140,7 @@ export type VoucherQuoteOut = components['schemas']['VoucherQuoteOut'];
 /** **Ein Beleg, den dieser hier mindern könnte** – meist aus einem anderen Auftrag. */
 export type VoucherCorrectable = components['schemas']['VoucherCorrectable'];
 /** Eine wählbare Gegenpartei – dieselbe Form wie jede Referenz (`ObjectSelect`). */
-export type VoucherParty = components['schemas']['VoucherParty'];
+export type VoucherParty = components['schemas']['NamedRef'];
 /** **Eine Partei des Belegkopfs** – Leistungserbringer bzw. -empfänger (MWSTG Art. 26). */
 export type VoucherSide = components['schemas']['VoucherSide'];
 /**
@@ -148,6 +148,8 @@ export type VoucherSide = components['schemas']['VoucherSide'];
  * Halter einer Einzelinstanz und jede Station ihrer Kette.
  */
 export type PlaceRef = components['schemas']['PlaceRef'];
+export type StepAid = components['schemas']['StepAid'];
+export type StepDocument = components['schemas']['StepDocument'];
 /**
  * **Wo ein Stück liegt** – `chain` von innen nach aussen, mit dem Halter als erstem Element
  * (`holder`). Leer heisst standortlos – ein regulärer Zustand.
@@ -163,6 +165,8 @@ export type ErpRecordType = 'user' | 'article' | 'order' | 'instance' | 'organiz
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];
 export type DocumentDetail = components['schemas']['DocumentDetail'];
+export type ModelOut = components['schemas']['ModelOut'];
+export type ModelDim = components['schemas']['ModelDim'];
 export type DocumentRefOut = components['schemas']['DocumentRefOut'];
 export type DocumentProposal = components['schemas']['ProposalOut'];
 export type DocumentTarget = components['schemas']['TargetIn'];

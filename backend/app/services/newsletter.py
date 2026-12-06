@@ -29,10 +29,10 @@ from ..core import signed
 from ..core.config import get_settings
 from ..domain import communication as dc
 from ..domain import newsletter as dn
-from ..models import Message, NewsletterConsent, UserProfile
+from ..models import Message, NewsletterConsent
 from . import mail_layout
 from .inquiry import VOCAB as _SITE, hello, lang_of, words
-from .people import is_email, normalize_email
+from .people import by_object_id, is_email, normalize_email
 from ..domain.errors import Conflict, NotFound, Unavailable
 from ..core import clock
 
@@ -226,7 +226,7 @@ def invite(db: Session, oid: int, source: str, channel: Optional[str] = None, *,
     if oid in subscribed(db, [oid]):
         raise Conflict("Diese Person ist schon angemeldet.")
     channel, _ = _box(db, channel)
-    person = db.query(UserProfile).filter(UserProfile.object_id == oid).first()
+    person = by_object_id(db, oid)
     if person is None:
         raise NotFound(f"Person «{oid}» gibt es nicht.")
     lang = lang or person.language or "de"      # aus dem ERP: in der Sprache der Person

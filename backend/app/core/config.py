@@ -98,6 +98,10 @@ class Settings(BaseSettings):
     #: **Leer heisst: es gibt keine KI** – alles geht trotzdem: Art und Name tippt der
     #: Mensch, gesucht wird in der Datenbank. Aus dem Secret Manager, nie aus dem Repo.
     anthropic_api_key: str = ""
+    #: **Onshape** (``services/onshape``): API-Schlüssel des Unternehmenskontos, HTTP-Basic –
+    #: leer = kein «Aus Onshape übernehmen».
+    onshape_access_key: str = ""
+    onshape_secret_key: str = ""
     #: **Der Deckel in Franken** – so viel dürfen alle KI-Aufrufe eines Tages (Europe/Zurich)
     #: zusammen kosten; ab 80 % ein Hinweis, am Deckel kein Aufruf mehr (die Eingabe bleibt roh
     #: und wird nachgeholt). 0 = kein Deckel.

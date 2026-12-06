@@ -15,20 +15,25 @@ export function useErpNav(): ((objectId: number) => void) | null {
  * (ERP-Feed) und ist die Nummer vorhanden, wird sie zum klickbaren Link, der den
  * referenzierten Datensatz öffnet.
  */
-export function ObjId({ value, mono = true, label }: {
+export function ObjId({ value, mono = true, label, still = false, style }: {
   value: number | null | undefined;
   mono?: boolean;
   /** **Wie die Nummer heisst**, wenn sie genauer ist als der Datensatz (Einzelinstanz
    *  `100000123-3` → geöffnet wird die Instanz). */
   label?: string;
+  /** Die Zeile darum ist schon der Weg zum Datensatz – die Nummer ist nur Kennung (kein Knopf
+   *  im Knopf), sieht aber gleich aus und leuchtet mit der Zeile (`.erp-objid`). */
+  still?: boolean;
+  style?: React.CSSProperties;
 }) {
   const nav = useErpNav();
   const text = label ?? formatObjectId(value);
   // **Eine Objektnummer sieht überall gleich aus**: feste Grösse, Ziffern tabellarisch.
   const baseStyle: React.CSSProperties = {
     fontFamily: mono ? 'var(--font-mono), monospace' : undefined,
-    fontSize: 12.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', lineHeight: 1.4,
+    fontSize: 12.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', lineHeight: 1.4, ...style,
   };
+  if (still) return <span className="erp-objid" style={baseStyle}>{text}</span>;
   if (!nav || value == null) {
     return <span style={baseStyle}>{text}</span>;
   }

@@ -10,11 +10,12 @@ import type {
   RelatedOrder, StepWork,
 } from '@/types';
 import { orderStatus } from '@/lib/record-status';
-import { DetailBody, DetailHeader, HeaderAction, TodoAt } from '@/components/erp/detail-frame';
+import { DetailBody, DetailHeader, HeaderAction, RecordPane, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LabelButton } from '@/components/scan/object-label';
-import { EMPTY_GRAPH, definitionGraph, type DiagramStep, type JourneyOrigin } from '@/lib/process-graph';
+import { StepFrame } from '@/components/erp/step-frame';
+import { EMPTY_GRAPH, definitionGraph, frameOf, type DiagramStep, type JourneyOrigin } from '@/lib/process-graph';
 import { DRAFT_OBJECT_ID, lookup } from '@/lib/vocab';
 import { PROCESS_MAXW } from '@/components/erp/flow-column';
 import { StepCard } from '@/components/erp/module-card';
@@ -30,7 +31,7 @@ import { PlaceTrail } from '@/components/erp/place-trail';
 import { RUNTIME_CHOICE } from '@/lib/scan';
 import { moduleIcon } from '@/lib/modules';
 import { StepRecord } from '@/components/erp/step-record';
-import { CAPTURE_ICON, blankModule, toModulePayload, type ModuleDraft } from '@/lib/modules';
+import { CAPTURE_ICON, targetText, blankModule, toModulePayload, type ModuleDraft } from '@/lib/modules';
 import { LoopDraftCard, LoopRunCard, loopPayload, type LoopDraft } from '@/components/erp/loop-card';
 import { OrderDateField, type OrderDate } from '@/components/erp/order-date';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -201,7 +202,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
   const loadError = !live && orderQuery.error ? orderQuery.error.message : null;
 
   return (
-    <div className="flex flex-col h-full overflow-auto">
+    <div className="flex flex-col h-full">
       <DetailHeader
         type="order"
         // Die Abweichung ist ein Zeichen am Symbol – dieselbe Komponente wie im Feed.
@@ -228,7 +229,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         onBack={onBack}
       />
 
-      <div className="flex-1 p-5" style={{ background: 'var(--bg-1)' }}>
+      <RecordPane style={{ padding: '20px 20px 40px' }}>
         {(error ?? loadError) && (
           <p className="mb-3 text-sm max-w-[880px] mx-auto px-3 py-2 rounded-ds-lg"
             style={{ color: 'var(--danger)', background: 'var(--danger-bg)' }}>
@@ -238,10 +239,12 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
 
         {isDraft && <ProposalLeft left={seed?.proposal?.left ?? []} />}
         {/* Kein Mass von hier: jedes Prozessbild bringt seines mit. */}
+        {/* Das Prozessbild ist die Sache des Auftrags – der erste Eintrag der Sprungleiste. */}
+        <div data-jump="Prozess">
         {isDraft ? (
           <DraftView lines={lines} setLines={setLines} steps={steps} setSteps={setSteps}
             refreshKey={refreshKey} parents={preview}
-            loop={<LoopDraftCard loop={loop} onChange={setLoop} lines={lines} />}
+            loop={<LoopDraftCard loop={loop} onChange={setLoop} lines={lines} />} loopOn={!!loop}
             dates={datesAt(date, setDate)} />
         ) : live ? (
           <RunView order={live} busy={busy} onConfirm={confirmStep}
@@ -250,14 +253,16 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         ) : (
           loadError ? null : <div style={{ maxWidth: 880, margin: '0 auto' }}><Skeleton block={140} lines={5} label="Auftrag wird geladen" /></div>
         )}
+        </div>
         {!isDraft && live?.object_id != null && (
-          <DetailBody gap={22} style={{ paddingBottom: 40 }}>
+          // Unter dem Prozessbild: der erste Abschnitt trägt oben nichts (`.erp-secs`), der Abstand
+          // gehört hierher.
+          <DetailBody style={{ marginTop: 56 }}>
             <DocumentTiles objectId={live.object_id} />
             <HistoryCard objectId={live.object_id} />
           </DetailBody>
         )}
-
-      </div>
+      </RecordPane>
     </div>
   );
 }
@@ -280,7 +285,7 @@ function datesAt(value: OrderDate | null, onChange: (next: OrderDate | null) => 
   };
 }
 
-function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop, dates }: {
+function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop, loopOn, dates }: {
   lines: DefinitionLine[]; setLines: (l: DefinitionLine[]) => void;
   steps: ModuleDraft[]; setSteps: (s: ModuleDraft[]) => void;
   /** Hochgezählt, wenn die Freigabe an einer veralteten Auswahl scheitert. */
@@ -289,6 +294,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
   parents: RelatedOrder[];
   /** Die Karte «Wiederholen» – unter dem Ende, im Editor wie bei einer Vorlage. */
   loop: React.ReactNode;
+  loopOn: boolean;
   /** Das Datum neben Start und Ende. */
   dates: { start?: React.ReactNode; end?: React.ReactNode };
 }) {
@@ -310,7 +316,7 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
   const mirrored: DiagramStep[] | null = useMemo(() => {
     if (!template) return null;
     return (template.steps ?? []).map((s) => ({
-      id: s.id, moduleType: s.module_type, label: s.label,
+      id: s.id, moduleType: s.module_type, label: s.label, ...frameOf(s),
       tone: s.tone, terminal: s.terminal,
     }));
   }, [template]);
@@ -349,15 +355,17 @@ function DraftView({ lines, setLines, steps, setSteps, refreshKey, parents, loop
           }}
           parents={parents}
           onToggleReturn={toggleReturn}
+          loopLine={loopOn}
         />
       ) : (
         <ProcessDesigner
           modules={steps}
           onChange={setSteps}
+          selling={[...new Set(lines.flatMap((l) => (l.articleObjectId !== null ? [l.articleObjectId] : [])))]}
           parents={parents}
           onToggleReturn={toggleReturn}
           head={head}
-          loop={loop}
+          loop={loop} loopOn={loopOn}
           dates={dates}
         />
       )}
@@ -388,10 +396,8 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
   const steps: DiagramStep[] = toDiagramSteps(order.steps);
   // Die einzelnen Nummern kommen erst beim Aufklappen.
   /**
-   * ►►► Die **restriktivere Variante** zur offenen Frage (Abweichungsauftrag §5) ◄◄◄
-   * Solange im aktiven Modul erfasst wird, lässt sich keine Abweichung auslösen. Der Server
-   * kann das nicht prüfen (eine begonnene Erfassung ist nirgends gespeichert). Die dauerhafte
-   * Regel gehört an den Modultyp (`domain/modules.units_may_leave`).
+   * Wird im aktiven Modul gerade erfasst, **warnt** der Auslöser einer Abweichung nur: eine
+   * begonnene Erfassung ist nirgends gespeichert, sie geht mit dem Wechsel verloren.
    */
   const [entryStarted, setEntryStarted] = useState(false);
 
@@ -464,6 +470,7 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
     return (
     <div className="flex flex-col gap-2.5">
       <Reason text={stepInfo(order, step.id)?.reason} />
+      {internal && <StepFrame step={step} />}
       {paper ? (
         <BelegWork voucher={paper} busy={busy} active={isActive}
           orderObjectId={order.object_id} stepId={step.id}
@@ -506,8 +513,8 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
           onDeviate: onDeviate
             ? (unitNumber) => { void startDeviation(unitNumber, order.object_id, onDeviate); }
             : undefined,
-          deviateBlocked: entryStarted
-            ? 'Im aktiven Modul wurde bereits erfasst. Erst bestätigen – oder das Fenster neu laden, dann ist die Eingabe verworfen.'
+          deviateWarning: entryStarted
+            ? 'An diesem Schritt wird gerade erfasst – was nicht bestätigt ist, geht verloren.'
             : undefined,
           // Die Historie steht am Objekt (§5) – nur in der Mitte, Nachbarn haben sie nicht geladen.
           events: order.events ?? [],
@@ -610,9 +617,7 @@ function PointList({ points, sample, action, reason, moduleType, target }: {
             <Icon size={13} style={{ color: 'var(--fg-4)' }} />
             <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--fg-2)' }}>{p.label}</span>
             {p.target != null && (
-              <span className="ix-tnum">
-                Soll {p.target}{p.tolerance ? ` ± ${p.tolerance}` : ''}
-              </span>
+              <span className="ix-tnum">{targetText(p)}</span>
             )}
           </div>
         );

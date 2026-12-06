@@ -7,22 +7,24 @@ Referenzen. Davor gibt es nichts: der Entwurf lebt im Browser.
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from ..core.auth import require_employee
 from ..core.database import DB
-from ..domain import documents as dd
+from ..domain import documents as dd, step
 from ..models import Document, UserProfile
 from ..schemas.documents import (
-    DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FiledOut, ProposalOut,
+    DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FieldOut, FiledOut, ProposalOut,
     ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
-    TemplateIn, ComposeIn, ComposeOut,
+    TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim,
 )
+from ..schemas.communication import ViewersIn
 from ..services import log
 from ..services import (access, ai, communication, composing, a4, documents as docs, fields, legal,
                         people, reading, record_labels, signing, sites)
 from ..services import requirements as reqs
+from ..services import viewers as lock
 from ..domain.errors import Conflict, Invalid
 from ..domain import policy
 
@@ -35,13 +37,24 @@ def _preview_url(doc: Document, url: Optional[str]) -> Optional[str]:
     return f"{url}/preview"
 
 
+def _refs_out(refs: list, names: dict) -> list[DocumentRefOut]:
+    """Die Referenzen eines Dokuments mit Typ und Name des Datensatzes."""
+    return [DocumentRefOut(
+        id=r.id, object_id=r.object_id, part=r.part, field=r.field,
+        field_label=dd.FIELDS.get(r.field) if r.field else None,
+        type=names[r.object_id].type if r.object_id in names else None,
+        label=names[r.object_id].label if r.object_id in names else str(r.object_id))
+        for r in refs]
+
+
 def summary(db: Session, doc: Document, status: str, q: str = "", *,
             urls: Optional[dict[int, str]] = None) -> DocumentSummary:
     url = (urls if urls is not None else docs.file_urls(db, [doc])).get(doc.id)
     return DocumentSummary(object_id=doc.object_id, art=doc.art, name=doc.name, status=status,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
                            preview_url=_preview_url(doc, url),
-                           snippet=docs.snippet(doc, q) if q else None)
+                           snippet=docs.snippet(doc, q) if q else None,
+                           locked=doc.viewers is not None)
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:
@@ -63,7 +76,7 @@ def _legal_html(db: Session, doc: Document) -> Optional[str]:
     return a4.standalone(text, sender=legal.sender_line(values))
 
 
-def detail(db: Session, doc: Document) -> DocumentDetail:
+def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
     refs = docs.refs_of(db, [doc.id])[doc.id]
     sigs = docs.signatures_of(db, [doc.id])[doc.id]
     names = docs.label_refs(db, refs)
@@ -72,15 +85,9 @@ def detail(db: Session, doc: Document) -> DocumentDetail:
         raw = docs.raw_of(db, doc)
     base = summary(db, doc, docs.status_of(doc, sigs))
     return DocumentDetail(
-        **base.model_dump(),
+        **base.model_dump(), refs=_refs_out(refs, names),
         file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
         pages=docs.pdf_pages(raw) if raw and doc.mime == "application/pdf" else None,
-        refs=[DocumentRefOut(
-            id=r.id, object_id=r.object_id, part=r.part, field=r.field,
-            field_label=dd.FIELDS.get(r.field) if r.field else None,
-            type=names[r.object_id].type if r.object_id in names else None,
-            label=names[r.object_id].label if r.object_id in names else str(r.object_id))
-            for r in refs],
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),
@@ -91,23 +98,35 @@ def detail(db: Session, doc: Document) -> DocumentDetail:
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),
         read_later=(docs.unread(doc) and ai.ready()
                     and (doc.mime in ai.IMAGE_TYPES or doc.mime == "application/pdf")),
+        viewers=None if doc.viewers is None else [
+            ViewerOut(object_id=i, name=n) for i, n in lock.names(db, doc.viewers)],
+        may_lock=viewer is not None and lock.change_problem(db, viewer, doc.created_by) is None,
     )
 
 
 @router.get("", response_model=list[DocumentSummary])
-def list_documents(q: str = "", limit: int = 100, offset: int = 0,
-                   db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen)."""
-    found = docs.search(db, user, q, limit=max(1, min(limit, 200)), offset=max(0, offset))
-    return summaries(db, found, q)
+def list_documents(
+    search: str = Query("", description="Nummer, Art, Name oder ein Wort aus dem gelesenen Text"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = DB, user: UserProfile = Depends(require_employee),
+):
+    """Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds)."""
+    found = docs.search(db, user, search, limit=limit, offset=offset)
+    return summaries(db, found, search)
 
 
 @router.get("/targets", response_model=list[RecordOut])
 def search_targets(q: str = "", db: Session = DB,
-                   _: UserProfile = Depends(require_employee)):
-    """Ein Datensatz für eine Referenz – Nummer ODER Name."""
-    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
-            for r in record_labels.search(db, q)]
+                   user: UserProfile = Depends(require_employee)):
+    """Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
+    abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf."""
+    found = [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
+             for r in record_labels.search(db, q)]
+    if q.strip():
+        found += [RecordOut(object_id=d.object_id, type="document", label=f"{d.art} · {d.name}")
+                  for d in docs.search(db, user, q, limit=10)]
+    return found
 
 
 @router.get("/of/{object_id}", response_model=list[DocumentSummary])
@@ -131,40 +150,67 @@ def _json(raw: str, what: str):
 
 
 def _upload(files: list[UploadFile]) -> tuple[bytes, str, Optional[str]]:
-    """Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden (die Handler sind
-    ``def``: gelesen wird synchron aus der gepufferten Datei, im Threadpool)."""
-    raws = [f.file.read() for f in files]
-    if len(raws) > 1:
-        return docs.pages_to_pdf(raws), "application/pdf", "scan.pdf"
-    return raws[0], files[0].content_type or "", files[0].filename
+    """Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden (``docs.one_file``; die
+    Handler sind ``def``: gelesen wird synchron aus der gepufferten Datei, im Threadpool)."""
+    return docs.one_file([(f.file.read(), f.content_type or "", f.filename) for f in files])
+
+
+#: **Die Datei eines Entwurfs** – im Vorschlag der KI steht statt der Bytes ihr Schlüssel im Korb.
+FILES = ("Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen "
+         "`file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie "
+         "im Entwurf frei.")
 
 
 @router.post("", response_model=FiledOut, status_code=201)
 def file_document(
-    files: list[UploadFile] = File(...),
-    art: str = Form(...), name: str = Form(...), source: str = Form("file"),
-    refs: str = Form("[]"), target: str = Form(""), signers: str = Form("[]"),
-    text: str = Form(""), keywords: str = Form(""), facts: str = Form(""),
-    origin: str = Form(""),
+    files: list[UploadFile] = File(..., description=FILES),
+    art: str = Form(..., description=f"Die Art, z. B. «Lieferantenrechnung», «Visitenkarte» "
+                                     f"(höchstens {dd.ART_MAX} Zeichen)."),
+    name: str = Form(..., description=f"Der Name, z. B. «RE-26-4471 Muster AG» "
+                                      f"(höchstens {dd.NAME_MAX} Zeichen)."),
+    source: str = Form("file", description="Woher die Datei kommt: " + ", ".join(
+        f"'{k}' ({v})" for k, v in dd.SOURCES.items()) + "."),
+    refs: str = Form("[]", description=(
+        "Die Datensätze, an denen das Dokument hängt: Liste [{\"object_id\": Objektnummer}] (in der "
+        "Form als JSON-Text, im Vorschlag als Liste). Legt ein anderer Vorschlag den Datensatz erst "
+        "an: {\"object_id\": {\"$handgriff\": n}}.")),
+    target: str = Form("", description="Ein Pflichtfeld, das die Freigabe gleich setzt – als "
+                                       "JSON wie bei POST …/documents/{object_id}/field."),
+    signers: str = Form("[]", description="Wer unterschreiben soll: Liste von Objektnummern "
+                                          "von Personen (JSON-Text)."),
+    text: str = Form("", description="Der gelesene Text – im Vorschlag weglassen, der Entwurf "
+                                     "liest die Datei selbst."),
+    keywords: str = Form("", description="Stichworte aus dem Lesen – im Vorschlag weglassen."),
+    facts: str = Form("", description="Die gelesenen Angaben als JSON-Objekt – im Vorschlag "
+                                      "weglassen."),
+    origin: str = Form("", description="Der Anhang einer Mail, aus dem die Datei kommt: "
+                                       "{\"message\": id, \"index\": n} (JSON-Text)."),
+    viewers: str = Form("", description="Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen."),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
     Datensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.
     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
-    ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam."""
+    ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
+    ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
+    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss."""
     try:
         wanted = [docs.RefIn(object_id=int(r["object_id"])) for r in (_json(refs, "Die Referenzen") or [])]
         aim = TargetIn(**_json(target, "Das Feld")) if target else None
         signing_ids = [int(x) for x in (_json(signers, "Die Unterzeichner") or [])]
         came = _json(origin, "Die Herkunft") if origin else None
         came = (int(came["message"]), int(came["index"])) if came else None
+        lock_ids = [int(x) for x in _json(viewers, "Das Schloss")] if viewers else None
     except (KeyError, TypeError, ValueError):
         raise Invalid("Die Referenzen sind unlesbar.")
+    if came is not None and lock_ids is None:
+        lock_ids = communication.readable(db, came[0], user).viewers
     raw, mime, filename = _upload(files)
     doc, existed = docs.file(db, raw=raw, filename=filename, mime=mime, art=art, name=name,
                              source=source, refs=wanted, actor=user, text=text or None,
-                             keywords=keywords or None, facts=_json(facts, "Die Angaben"))
-    if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id]):
+                             keywords=keywords or None, facts=_json(facts, "Die Angaben"),
+                             viewers=lock_ids)
+    if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise Conflict("Diese Datei gibt es schon als Dokument – du darfst es nicht sehen.")
     if existed and wanted:
         docs.add_refs(db, doc, wanted, user)
@@ -176,13 +222,14 @@ def file_document(
     if came is not None:
         communication.note_origin(db, doc.object_id, *came)
     db.flush()
-    return FiledOut(document=detail(db, doc), existed=existed)
+    return FiledOut(document=detail(db, doc, user), existed=existed)
 
 
 @router.post("/read", response_model=ProposalOut)
 def read_draft(
-    files: list[UploadFile] = File(...),
-    sender: Optional[int] = Form(None), hint: str = Form(""),
+    files: list[UploadFile] = File(..., description="Die Datei – mehrere gescannte Seiten werden ein PDF."),
+    sender: Optional[int] = Form(None, description="Objektnummer der Person, von der die Datei kam."),
+    hint: str = Form("", description="Die Anforderung, aus der man kam (sie geht der Zuordnung vor)."),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Einen Entwurf lesen – ohne ihn zu speichern.** ◄◄◄ Die KI schlägt Art, Name und
@@ -195,6 +242,33 @@ def read_draft(
                        refs=[ProposedRef(**r.__dict__) for r in p.refs], why=p.why, read=p.read,
                        ai=ai.ready(), ai_problem="" if p.read else ai.problem(),
                        values=p.values, requirement=p.requirement)
+
+
+def _model(raw: bytes) -> ModelOut:
+    if not step.is_step(raw):
+        raise Invalid("Das ist kein 3D-Modell (STEP).", field="files")
+    m = step.parse(raw.decode("utf-8", "replace"))
+
+    def out(d: step.Dim) -> ModelDim:
+        return ModelDim(id=d.id, kind=d.kind, label=step.label(d) if d.value is not None else d.kind,
+                        value=d.value, lo=d.lo, hi=d.hi, lines=d.lines, tris=d.tris)
+    return ModelOut(product=m.product, parts=m.parts, dims=[out(d) for d in m.dims],
+                    marks=[out(d) for d in m.marks])
+
+
+@router.post("/model", response_model=ModelOut)
+def model_of_draft(files: list[UploadFile] = File(..., description="Die STEP-Datei (AP242) des Entwurfs – eine Datei."),
+                   user: UserProfile = Depends(require_employee)):
+    """**Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik, ohne etwas zu speichern."""
+    return _model(_upload(files)[0])
+
+
+@router.get("/{object_id}/model", response_model=ModelOut)
+def model_of(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
+    """►►► **Was das ERP aus einem 3D-Modell liest** (``domain/step``): Masse mit fester
+    Kennung, Toleranz und Grafik – für den Betrachter und die Wahl der Prüfpunkte. ◄◄◄"""
+    doc = docs.readable(db, object_id, user)
+    return _model(docs.raw_of(db, doc) or b"")
 
 
 @router.get("/requirements", response_model=list[RequirementOut])
@@ -238,7 +312,7 @@ def send(object_id: int, data: SendIn, db: Session = DB,
         signing.request(db, doc, data.to, user)
     signing.send(db, doc, data.to, data.note, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/template", response_model=DocumentDetail)
@@ -250,18 +324,31 @@ def from_template(data: TemplateIn, db: Session = DB,
     company = sites.require_own(db, data.company)
     doc = legal.from_template(db, company, data.kind, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
-@router.post("/{object_id}/field", response_model=DocumentDetail)
+@router.post("/{object_id}/viewers", response_model=DocumentDetail)
+def set_viewers(object_id: int, data: ViewersIn, db: Session = DB,
+                user: UserProfile = Depends(require_employee)):
+    """**Das Schloss ändern** – wer das Dokument sehen darf (``null`` = offen); nur wer es
+    freigegeben hat, und der Admin (``services/viewers``)."""
+    doc = docs.readable(db, object_id, user)
+    lock.change(db, doc, data.viewers, user)
+    db.flush()
+    return detail(db, doc, user)
+
+
+@router.post("/{object_id}/field", response_model=FieldOut)
 def set_field(object_id: int, data: TargetIn, db: Session = DB,
               user: UserProfile = Depends(require_employee)):
-    """Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren."""
+    """Ein schon freigegebenes Dokument in ein Pflichtfeld – ändern, nie leeren. Wartet das
+    Modul darauf, liest die KI die Felder ab wie bei einem neuen (`reading.values_for`)."""
     doc = docs.readable(db, object_id, user)
+    values, why = reading.values_for(db, doc, field=data.field, part=data.part, actor=user)
     fields.apply(db, actor=user, doc=doc, object_id=data.object_id, part=data.part,
                  field=data.field, extra=data.extra)
     db.flush()
-    return detail(db, doc)
+    return FieldOut(**detail(db, doc, user).model_dump(), values=values, why=why)
 
 
 @router.post("/{object_id}/read", response_model=DocumentDetail)
@@ -271,14 +358,14 @@ def read_later(object_id: int, db: Session = DB,
     Text, Stichworte und Angaben; Art, Name und Referenz bleiben, wie der Mensch sie setzte."""
     doc = docs.readable(db, object_id, user)
     if not docs.unread(doc):
-        return detail(db, doc)
+        return detail(db, doc, user)
     raw = docs.raw_of(db, doc)
     p = reading.propose(db, raw=raw, mime=doc.mime, actor=user)
     if p.read:
         # ``""`` statt ``None``: auch ein Lesen ohne Text ist ein Lesen (``docs.unread``).
         doc.text, doc.keywords, doc.facts = p.text, p.keywords or None, p.facts or None
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/{object_id}/refs", response_model=DocumentDetail)
@@ -288,7 +375,7 @@ def add_ref(object_id: int, data: RefIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.attach(db, doc, data.object_id, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.delete("/{object_id}/refs/{ref_id}", response_model=DocumentDetail)
@@ -298,7 +385,7 @@ def remove_ref(object_id: int, ref_id: int, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.detach(db, doc, ref_id, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 @router.post("/{object_id}/delete", response_model=DocumentDetail)
@@ -308,7 +395,7 @@ def delete_document(object_id: int, data: DeleteIn, db: Session = DB,
     doc = docs.readable(db, object_id, user)
     docs.delete(db, doc, data.reason, user)
     db.flush()
-    return detail(db, doc)
+    return detail(db, doc, user)
 
 
 # Zuletzt: «/{object_id}» fängt sonst «/requirements» ab.
@@ -318,7 +405,7 @@ def get_document(object_id: int, db: Session = DB,
     """Ein Dokument lesen – **wer welches Dokument geöffnet hat, steht im Log**
     (``document.read``)."""
     doc = docs.readable(db, object_id, user)
-    out = detail(db, doc)
+    out = detail(db, doc, user)
     log.event(db, "document.read", doc.object_id)
     db.flush()
     return out

@@ -1,100 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownUp, Check, ChevronDown, Clock, Lock, Mail, Reply, Send, X } from 'lucide-react';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
-import { useSearch } from '@/lib/use-search';
 import { useOutside } from '@/lib/use-outside';
-import type { Message, MessageChannel, MessageIn, VoucherParty } from '@/types';
+import type { Message, MessageChannel, MessageIn } from '@/types';
 import { notify, tell } from '@/lib/notice';
 import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor } from '@/components/erp/communication/shared';
 import { Sending } from '@/components/erp/communication/timeline';
+import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
+import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
+import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
-
-/** Ein Chip – die eine Form für «Von» und «An». */
-const CHIP = { display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 10px',
-  borderRadius: 13, background: 'var(--bg-3)', fontSize: 13, maxWidth: '100%', minWidth: 0,
-  color: 'var(--fg-1)' } as const;
-/** Die Vorschlagsliste unter einem Chip-Feld – für «An» wie für «Von». */
-const LIST = { position: 'absolute', top: '100%', left: 0, zIndex: 30, marginTop: 4,
-  background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 8,
-  boxShadow: 'var(--shadow-md)', minWidth: 240, maxWidth: '100%', padding: 4 } as const;
-const HIT = { display: 'flex', gap: 10, width: '100%', textAlign: 'left', border: 0,
-  padding: '6px 8px', borderRadius: 6, cursor: 'pointer', fontSize: 13, color: 'var(--fg-1)' } as const;
-
-function PersonChip({ children, onRemove, onMove, moveTip, tip }: {
-  children: ReactNode; onRemove?: () => void; onMove?: () => void; moveTip?: string; tip?: string;
-}) {
-  return (
-    <span data-tip={tip} style={{ ...CHIP, padding: onRemove || onMove ? '0 4px 0 10px' : '0 10px' }}>
-      <span className="truncate">{children}</span>
-      {onMove && (
-        <button type="button" onClick={onMove} aria-label={moveTip} data-tip={moveTip}
-          style={{ border: 0, background: 'none', padding: 2, cursor: 'pointer', color: 'var(--fg-3)',
-            display: 'flex' }}><ArrowDownUp size={13} /></button>
-      )}
-      {onRemove && (
-        <button type="button" onClick={onRemove} aria-label="Entfernen"
-          style={{ border: 0, background: 'none', padding: 2, cursor: 'pointer', color: 'var(--fg-3)',
-            display: 'flex' }}><X size={13} /></button>
-      )}
-    </span>
-  );
-}
-
-/** «An»-Feld wie in einem Mailprogramm: Chips, und tippen sucht (Nummer oder Name). */
-function People({ value, onChange, placeholder, locked, onMove, moveTip, max, staff, autoFocus,
-  onLeave }: {
-  value: Person[]; onChange: (v: Person[]) => void; placeholder?: string;
-  /** Beim Aufklappen gleich ins Feld (Cc/Bcc). */
-  autoFocus?: boolean;
-  /** Das Feld verlassen, ohne jemanden zu wählen – dann klappt Cc/Bcc wieder zu (Gmail). */
-  onLeave?: () => void;
-  /** Nur Mitarbeiter anbieten – die Empfänger einer internen Nachricht. */
-  staff?: boolean;
-  /** Wer nicht entfernt werden kann – der Absender der Nachricht, auf die ich antworte.
-   *  Er lässt sich nur zwischen «An» und «Cc» verschieben (``onMove``). */
-  locked?: ReadonlySet<number>; onMove?: (p: Person) => void; moveTip?: string;
-  /** Höchstens so viele (ein Anrufer ist einer). */
-  max?: number;
-}) {
-  const [q, setQ] = useState('');
-  const find = useCallback((text: string) => api.searchPeople(text, 8, staff), [staff]);
-  const { hits } = useSearch<VoucherParty>(q, find, { delay: 200, minLength: 2 });
-  const add = (p: VoucherParty) => {
-    onChange([...value.filter((v) => v.object_id !== p.object_id), { object_id: p.object_id, name: p.name }]);
-    setQ('');
-  };
-  return (
-    <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap',
-      gap: 6, alignItems: 'center', minHeight: 28 }}>
-      {value.map((p) => locked?.has(p.object_id)
-        ? <PersonChip key={p.object_id} onMove={onMove && (() => onMove(p))} moveTip={moveTip}
-            tip="Eine Antwort geht an den, der geschrieben hat – wer frei schreiben will, beginnt eine neue Nachricht">{p.name}</PersonChip>
-        : <PersonChip key={p.object_id} onRemove={() => onChange(value.filter((v) => v !== p))}>{p.name}</PersonChip>)}
-      {(max === undefined || value.length < max) && <input value={q} onChange={(e) => setQ(e.target.value)}
-        autoFocus={autoFocus} placeholder={value.length ? '' : placeholder}
-        onBlur={() => { if (!value.length && !q.trim()) onLeave?.(); }}
-        style={{ border: 0, outline: 'none', font: 'inherit', fontSize: 13, flex: 1, minWidth: 140,
-          background: 'transparent' }} />}
-      {hits.length > 0 && (
-        <div style={LIST}>
-          {hits.map((h) => (
-            <button key={h.object_id} type="button" onClick={() => add(h)} style={HIT}
-              onMouseDown={(e) => e.preventDefault()}
-              className="bg-transparent hover:bg-bg-2">
-              <span className="tabular-nums" style={{ color: 'var(--fg-3)' }}>{h.object_id}</span>
-              <span className="truncate">{h.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function ComposerRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -165,13 +85,16 @@ function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }
 /** ►►► **Die Anrede steht IN der Nachricht, wie sie hinausgeht** – fest, nicht änderbar. ◄◄◄
  *  Der Name ist ein Platzhalter, je Person eingesetzt (``domain.greeting``); im Hover die
  *  echten Anreden. */
+/** Das Wort der Anrede – dasselbe wie `domain/communication.greeting` am Server. */
+const GREETING = 'Guten Tag';
+
 function Greeting({ to }: { to: Person[] }) {
-  const names = to.slice(0, 4).map((p) => `Guten Tag ${p.name}`).join('\n')
+  const names = to.slice(0, 4).map((p) => `${GREETING} ${p.name}`).join('\n')
     + (to.length > 4 ? `\n… und ${to.length - 4} weitere` : '');
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', paddingTop: 10,
       fontSize: 14, lineHeight: '20px', cursor: 'default', userSelect: 'none' }}>
-      <span>Guten Tag</span>
+      <span>{GREETING}</span>
       <span data-tip={to.length ? `Wird je Person eingesetzt:\n${names}` : 'Wird je Person eingesetzt'}
         style={{ background: 'var(--bg-3)', color: 'var(--fg-2)', borderRadius: 4, padding: '0 6px' }}>
         Vorname Name</span>
@@ -379,6 +302,10 @@ const MODE_OF: Record<string, Mode> = { email: 'email', phone: 'phone', internal
  *  dieselbe Nachricht ein zweites Mal wirkt. */
 export type Target = { m: Message; n: number; quiet?: boolean };
 
+/** Der Vorschlag, aus dem eine gespeicherte Notiz kam, ist erledigt (`…/done`). */
+const settle = (handgriff: number) =>
+  void api.handgriffDone(handgriff, null).catch(tell(`Vorschlag ${handgriff}`, 'Nicht als erledigt vermerkt'));
+
 /** Wie lange «Rückgängig» steht, bevor eine Mail wirklich hinausgeht. */
 const UNDO_MS = 3000;
 
@@ -388,6 +315,10 @@ type Draft = {
   to: Person[]; cc: Person[]; bcc: Person[]; showCc: boolean; showBcc: boolean; subject: string;
   reply: Message | null; mailKey?: string; body: string; later: string | null;
   delivery: Delivery;
+  /** Das Schloss: wer sie sehen darf – `null` = offen. */
+  viewers: Person[] | null;
+  /** Aus einem Vorschlag «Notiz schreiben» (`lib/note-draft`) – mit «Speichern» erledigt. */
+  handgriff?: number;
 };
 
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
@@ -395,7 +326,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
   return {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
-    later: null, delivery: 'mail',
+    later: null, delivery: 'mail', viewers: null, handgriff: undefined,
   };
 }
 
@@ -418,7 +349,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery } = draft;
+    delivery, viewers } = draft;
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
   const setBcc: Set<Person[]> = (v) => patch({ bcc: v });
@@ -437,7 +368,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Die Mail, die gleich hinausgeht – mit allem, was «Rückgängig» wiederherstellt.
   const [held, setHeld] = useState<Draft | null>(null);
-  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; payload: MessageIn } | null>(null);
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; payload: MessageIn; handgriff?: number } | null>(null);
   const sent = useRef(onSent);
   sent.current = onSent;
 
@@ -454,6 +385,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const cameIn = reply && mails.find((c) => c.key === reply.channel.key)?.key;
   // Die Mail kam in einem Postfach an, das nicht mehr verbunden ist: gewählt wird von Hand.
   const lost = mode === 'email' && !!reply?.channel.mail && !cameIn && !mailKey;
+  // Intern an niemanden ist eine Notiz – das entscheidet der Server (`communication.write`).
   const channel = mode === 'email'
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
     : channels.find((c) => c.kind === mode && !c.mail);
@@ -465,8 +397,24 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // ►►► «Antworten»: fester Betreff, alle Beteiligten – wie «Allen antworten». ◄◄◄ Wer im
   // «Cc» stand, bleibt im «Cc»; ich selbst falle heraus – ausser die Mail kam von mir von
   // aussen (meine private Adresse): dann geht die Antwort an mich.
+  // ►►► **Eine Notiz aus einem Vorschlag** – «Öffnen» legt sie hierher (`lib/note-draft`): Intern,
+  // an niemanden, Betreff und Text zum Ändern; «Speichern» erledigt den Vorschlag. ◄◄◄
+  useEffect(() => {
+    const take = () => {
+      const n = takeNote(person.object_id);
+      if (!n) return;
+      setEdit(false); setError(null); setOpen(true);
+      setDraft({ ...blank(person, 'internal'), subject: n.subject, body: n.body, handgriff: n.handgriff });
+    };
+    take();
+    window.addEventListener(NOTE_OFFERED, take);
+    return () => window.removeEventListener(NOTE_OFFERED, take);
+  }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!target) return;
+    // Die stille Vorbelegung beim Öffnen weicht einer Notiz aus einem Vorschlag.
+    if (target.quiet && draft.handgriff) return;
     const m = target.m;
     const next = MODE_OF[m.channel.kind] ?? 'email';
     const all = m.reply_all.filter((p) => p.object_id !== me.object_id
@@ -479,6 +427,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!target.quiet) setOpen(true);
     patch({
       reply: m, mailKey: undefined, incoming: false, delivery: 'mail',
+      // Eine Antwort im Faden einer vertraulichen Nachricht bleibt vertraulich (der Dienst
+      // erbt das Schloss ohnehin – hier sieht man es vorher).
+      viewers: m.viewers ? m.viewers.map((v) => ({ object_id: v.object_id, name: v.name })) : null,
       mode: inside ? 'internal' : next,
       to: inside ? [] : all.filter((p) => !inCc.has(p.object_id)),
       cc: inside ? [] : all.filter((p) => inCc.has(p.object_id)),
@@ -526,9 +477,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // Leer – die Art bleibt, wie sie gewählt war.
   const clear = () => { setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
-  const post = async (payload: MessageIn, draft?: Draft) => {
+  const post = async (payload: MessageIn, draft?: Draft, handgriff?: number) => {
     const ok = await run(async () => {
       await api.createMessage(payload);
+      if (handgriff) settle(handgriff);
       sent.current();
       // Ein Rundschreiben geht über den Abgleich hinaus – gleich jetzt, nicht erst beim
       // nächsten Lauf (je Lauf eine Handvoll; der Rest folgt im Hintergrund).
@@ -547,7 +499,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     pending.current = null;
     const draft = held ?? undefined;
     setHeld(null);
-    void post(p.payload, draft);
+    void post(p.payload, draft, p.handgriff);
   };
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -556,7 +508,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!p) return;
     clearTimeout(p.timer);
     // Die Ansicht ist weg – scheitert es, bleibt die Meldung stehen, samt Text.
-    void api.createMessage(p.payload).then(() => sent.current()).catch((e: unknown) => {
+    void api.createMessage(p.payload).then(() => {
+      if (p.handgriff) settle(p.handgriff);
+      sent.current();
+    }).catch((e: unknown) => {
       const why = errorText(e, 'Unbekannter Fehler');
       notify(`Nachricht «${p.payload.subject ?? ''}» wurde NICHT gespeichert (${why}). `
         + `Text: ${p.payload.body}`, Date.now(), { sticky: true });
@@ -588,9 +543,12 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       to: toP.map((p) => p.object_id), cc: ccP.map((p) => p.object_id),
       bcc: bccP.map((p) => p.object_id),
       about: named.has(person.object_id) || kind !== 'mail' ? [] : [person.object_id],
-      subject: theSubject.trim() || null, body,
+      subject: theSubject.trim() || null,
+      // Ein Rundschreiben setzt die Anrede je Person selbst – eine getippte fällt weg.
+      body: kind === 'mail' ? body : body.replace(new RegExp(`^${GREETING} [^\n]*\n+`), ''),
       at: later ? LATER.find((l) => l.key === later)!.at().toISOString() : null,
       incoming: calledIn, delivery: kind,
+      viewers: viewers ? viewers.map((p) => p.object_id) : null,
     };
     // ►►► Jede Nachricht wartet drei Sekunden – Mail, Anruf, Intern; «Rückgängig» holt
     // sie genau so zurück. Eine Regel für alle Wege. ◄◄◄
@@ -598,7 +556,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     clear();
     setError(null);
     setHeld(kept);
-    pending.current = { payload, timer: setTimeout(() => flushRef.current(), UNDO_MS) };
+    pending.current = { payload, handgriff: kept.handgriff, timer: setTimeout(() => flushRef.current(), UNDO_MS) };
   };
   // Die Sekunden an der wartenden Mail – sie steht im Verlauf, nicht hier.
   const [left, setLeft] = useState(0);
@@ -690,9 +648,17 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           delivery={kind} spread={spread} setDelivery={(v) => patch({ delivery: v })} />
       )}
       {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
+      {viewers !== null && (
+        <ComposerRow label="Vertraulich">
+          <LockPeople value={viewers} onChange={(v) => patch({ viewers: v })} creator={me.object_id} />
+        </ComposerRow>
+      )}
       {mode === 'email' && kind !== 'mail' && <Greeting to={to} />}
       <label htmlFor="msg-body" className="sr-only">Text</label>
       <textarea id="msg-body" ref={textRef} value={body} onChange={(e) => patch({ body: e.target.value })} rows={3}
+        // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; den
+        // Gruss am Schluss setzt die Mail selbst (`mail_layout.closing`).
+        onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: `${GREETING} ${to[0].name}\n\n` }); }}
         placeholder={held ? 'Wird gesendet …' : mode === 'phone' ? 'Was wurde besprochen?'
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
@@ -713,6 +679,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             background: later ? 'var(--fg-1)' : 'transparent', color: later ? 'var(--bg-1)' : 'var(--fg-3)' }}>
           <Clock size={16} />
         </button>
+        <LockButton value={viewers} onChange={(v) => patch({ viewers: v })} me={me} />
+        {draft.handgriff && (
+          <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>aus Vorschlag – mit «Speichern» erledigt</span>
+        )}
         <span style={{ flex: 1 }} />
         <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />
       </div>

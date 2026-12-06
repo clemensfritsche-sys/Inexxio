@@ -9,6 +9,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import currency as cur
+from ..domain import hs
 from ..domain import incoterms as inc
 from ..domain import modules
 from ..domain import voucher as vo
@@ -16,7 +17,7 @@ from ..models import (
     Order, OrderUnit, ProcessStep,
     UserProfile, Voucher, VoucherQuote,
 )
-from . import address_book, sites
+from . import address_book, people, sites
 from .voucher import (
     addressee_of, fingerprint, lines_of, parties_on,
     priced_dicts, quotes_of,
@@ -109,7 +110,7 @@ def address(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     Felder wirken, ``null`` heisst «die Vorgabe». Eine fremde Anschrift wird abgewiesen.
     """
     number = addressee_of(db, row)
-    u = (db.query(UserProfile).filter(UserProfile.object_id == number).first()
+    u = (people.by_object_id(db, number)
          if number is not None else None)
     if u is None:
         raise Invalid(f"An wen der Beleg geht, steht noch nicht fest – gewählt wird, sobald genau "
@@ -178,6 +179,8 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                 found.price = price
             if "part" in raw:
                 found.part = amount_of(raw.get("part"), row.currency)
+            if "customs_value" in raw:
+                found.customs_value = amount_of(raw.get("customs_value"), row.currency)
             if "vat" in raw:
                 try:
                     key = vo.assert_vat(raw.get("vat") or vo.DEFAULT_VAT)
@@ -193,7 +196,10 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
         if "text" in raw:
             found.text = text_of(raw.get("text"), 300)
         if "hs_code" in raw:
-            found.hs_code = text_of(raw.get("hs_code"), 12)
+            wrong = hs.problem(raw.get("hs_code"))
+            if wrong:
+                raise Invalid(wrong, field="hs_code")
+            found.hs_code = hs.tidy(text_of(raw.get("hs_code"), 12))
         if "origin_country" in raw:
             found.origin_country = text_of(raw.get("origin_country"), 60)
         if "weight_kg" in raw:
