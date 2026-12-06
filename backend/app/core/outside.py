@@ -57,6 +57,18 @@ def probe() -> Iterator[None]:
         _PROBING.reset(token)
 
 
+@contextmanager
+def errand() -> Iterator[None]:
+    """**Eine Besorgung mitten im Probelauf**, die nichts tut, was zurückzunehmen wäre: die KI
+    liest eine Seite ab, eine eigene Sitzung speichert das Gelesene (eine Ableitung der Datei –
+    gleich, ob die Handlung danach verworfen wird). Nur dafür (``services/pages``)."""
+    token = _PROBING.set(False)
+    try:
+        yield
+    finally:
+        _PROBING.reset(token)
+
+
 def now(what: str) -> None:
     """Gleich geht etwas nach aussen (``what``: in Worten der Oberfläche). Im Probelauf nicht."""
     if _PROBING.get():

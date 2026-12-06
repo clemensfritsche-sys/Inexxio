@@ -10,7 +10,8 @@ Dokument 100000147). **Den ganzen Text schreibt diese Stelle ab, Seite für Seit
 Der Text eines Dokuments trägt dann je Seite eine Marke ``[Seite n von m]`` – **sie ist der Stand**:
 eine Seite, die noch fehlt, heisst ``[Seite n von m: noch nicht gelesen]``. Der Takt holt nach, was fehlt (``catch_up``, je
 Lauf so viele Seiten, wie die Zeit reicht); die KI liest jede Seite jederzeit über die Route
-``GET …/documents/{nr}/pages/{n}`` (``page_text``) – auch eine, die noch fehlt.
+``GET …/documents/{nr}/pages/{n}`` (``page_text``) – eine, die noch fehlt, wird dabei gelesen
+und gespeichert (``read_now``).
 """
 
 from __future__ import annotations
@@ -18,11 +19,13 @@ from __future__ import annotations
 import io
 import re
 import time
-from typing import Optional
+from contextlib import contextmanager
+from typing import Iterator, Optional
 
 from sqlalchemy import text as sql
 from sqlalchemy.orm import Session
 
+from ..core import outside
 from ..domain.errors import Invalid
 from ..models import Document
 from . import ai, documents as docs
@@ -146,7 +149,8 @@ def catch_up(db: Session, deadline: float, limit: int = 5) -> int:
 
 def page_text(db: Session, doc: Document, n: int) -> tuple[int, str, str]:
     """►► **Eine Seite für die KI** – ``(seiten, vermerk, text)``: gelesen aus dem gespeicherten
-    Text, sonst jetzt (``read_page``) – geschrieben wird dabei nichts, der Takt holt es nach. ◄◄"""
+    Text, sonst **jetzt** (``read_now``: gelesen und gleich gespeichert). Geht das nicht (Deckel,
+    Netz), sagt der Vermerk warum und dass der Takt sie nachholt. ◄◄"""
     raw = docs.raw_of(db, doc)
     counted = docs.pdf_pages(raw) if raw and doc.mime == PDF else None
     of = counted or 1
@@ -158,5 +162,34 @@ def page_text(db: Session, doc: Document, n: int) -> tuple[int, str, str]:
     have = (split(doc.text) or {}).get(n)
     if have is not None and have[0] != MISSING:
         return of, have[0], have[1]
-    note, said = read_page(db, raw, n, of)
+    note, said = read_now(doc.id, raw, n, of)
+    if note == MISSING:
+        why = ai.problem() or "Die KI hat nicht geantwortet."
+        note = f"{MISSING} – {why} Der Takt liest sie in den nächsten Minuten nach."
     return of, note, said
+
+
+def read_now(doc_id: int, raw: bytes, n: int, of: int) -> tuple[str, str]:
+    """**Eine fehlende Seite jetzt lesen und speichern** – in eigener Sitzung, auch wenn die
+    Anfrage ein Probelauf ist (die KI liest über ``abrufen``): das Gelesene ist eine Ableitung der
+    Datei, der Aufruf zählt unter dem Deckel. So wird jede Seite höchstens einmal bezahlt."""
+    with outside.errand(), _own() as db:
+        note, said = read_page(db, raw, n, of)
+        if note != MISSING:
+            doc = db.get(Document, doc_id, with_for_update=True)
+            pages = split(doc.text) or {}
+            pages[n] = (note, said)
+            doc.text = join(pages, of)
+        db.commit()                 # auch der Aufruf (``ai.call``) – der Deckel zählt ihn
+        return note, said
+
+
+@contextmanager
+def _own() -> Iterator[Session]:
+    """Die eigene Sitzung für ``read_now`` (das System, ``job``)."""
+    from ..core.actor import system_session
+    db = system_session("job")
+    try:
+        yield db
+    finally:
+        db.close()

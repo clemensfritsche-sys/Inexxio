@@ -356,7 +356,7 @@ def page_of(object_id: int, page: int, db: Session = DB,
             user: UserProfile = Depends(require_employee)):
     """**Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze
     Text als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie
-    jetzt (ein Scan), ohne zu speichern (``pages.page_text``)."""
+    jetzt (ein Scan) und speichert sie (``pages.page_text``)."""
     doc = docs.readable(db, object_id, user)
     if doc.deleted_at is not None:
         raise Invalid(f"Dokument {object_id} ist gelöscht – seine Datei ist weg.")

@@ -1802,7 +1802,7 @@ export interface paths {
          * Page Of
          * @description **Eine Seite eines Dokuments ganz als Text** (PDF: Seite 1 … Seitenzahl; anderes: der ganze
          *     Text als Seite 1). Gelesen aus dem gespeicherten Text – fehlt die Seite noch, liest die KI sie
-         *     jetzt (ein Scan), ohne zu speichern (``pages.page_text``).
+         *     jetzt (ein Scan) und speichert sie (``pages.page_text``).
          */
         get: operations["page_of_api_v1_erp_documents__object_id__pages__page__get"];
         put?: never;

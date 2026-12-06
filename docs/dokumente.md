@@ -87,7 +87,7 @@ Name und Angaben vor; den ganzen Text schreibt danach der Takt ab, **Seite für 
 der Seite selbst, wenn sie einen trägt (ohne KI), sonst liest Haiku ihr Bild (Aufgabe `page`). Der
 Text trägt je Seite die Marke `[Seite n von m]`; was noch fehlt, heisst `…: noch nicht gelesen]` und
 wird nachgeholt. Die KI (auch über MCP) liest jede Seite jederzeit über
-`GET /erp/documents/{nr}/pages/{n}` – fehlt sie noch, liest sie sie gleich (ohne zu speichern).
+`GET /erp/documents/{nr}/pages/{n}` – fehlt sie noch, wird sie gleich gelesen und gespeichert (auch im Probelauf von «abrufen»: `outside.errand`, das Gelesene ist eine Ableitung der Datei); geht das nicht (Deckel, Netz), sagt der Vermerk warum. Sofort beim Hochladen alle Seiten geht nicht: 15 Seiten brauchen über eine Minute, das Hosting gibt 60 s – darum der Takt (≤ 5 Min.).
 
 ## Speicher
 
