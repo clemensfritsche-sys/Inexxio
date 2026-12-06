@@ -227,6 +227,17 @@ def is_greeting(line: str) -> bool:
 SIGNATURE_MAX = 16
 
 
+#: Steuerzeichen, die PostgreSQL nicht aufnimmt (NUL) oder die nur stören – Tab und
+#: Zeilenumbruch bleiben.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def without_controls(text: str) -> str:
+    """Der Text ohne Steuerzeichen – Tab, Zeilenumbruch und Wagenrücklauf bleiben (die eine
+    Stelle für das Formular der Website und das Gespräch)."""
+    return _CONTROL.sub("", text or "")
+
+
 def _lines(text: str) -> list[str]:
     return [ln.rstrip() for ln in text.replace("\r", "").replace("\xa0", " ").split("\n")]
 

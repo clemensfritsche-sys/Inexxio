@@ -33,6 +33,7 @@ from ..models import UserProfile
 from ..schemas.assistant import FileRef, TalkMessage, TalkOut
 from . import ai, handgriff, log, people, record_labels
 from ..domain.errors import Forbidden, Invalid, NotFound, Rejected
+from ..domain import communication as dc
 from ..domain import policy
 from ..core import report
 
@@ -48,13 +49,9 @@ TRIES = 3
 #: So gross darf eine Datei sein, die die KI liest.
 READ_LIMIT = 8 * 1024 * 1024
 
-#: Steuerzeichen, die PostgreSQL nicht aufnimmt (NUL) oder die nur stören – Tab und
-#: Zeilenumbruch bleiben (die Stecknadel liest Text aus einer Seite).
-_CONTROL = dict.fromkeys([*range(0, 9), 11, 12, *range(14, 32)])
-
-
 def clean(body: str) -> str:
-    return (body or "").translate(_CONTROL)
+    """Ohne Steuerzeichen (die Stecknadel liest Text aus einer Seite)."""
+    return dc.without_controls(body)
 
 
 FORMAT = """
