@@ -425,7 +425,7 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
           an die Partei; beim Freigeben änderbar, was ohne Menschen hinausginge, folgt ihr. */}
       {voucherDirection(m.direction).weQuote && (
         <div className="flex flex-col gap-1.5">
-          <span className="inline-flex items-center gap-1.5" style={MICRO_LABEL}>
+          <span className="ix-micro inline-flex items-center gap-1.5">
             Papiere an die Partei
             <InfoHint text="Offerte, Auftragsbestätigung, Rechnung, Quittung, Mahnung – vorgewählt beim Freigeben, dort änderbar. «Nur ablegen»: das Papier entsteht als Dokument, es geht keine Mail hinaus." />
           </span>
