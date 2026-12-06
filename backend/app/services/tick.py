@@ -141,15 +141,6 @@ def _loop(db, deadline: float) -> dict[str, int]:
     return done
 
 
-def _tasks(db, deadline: float) -> dict[str, int]:
-    """**Aufgaben zuteilen** (``services/tasks.dispatch``) – auch, wenn kein ERP offen ist:
-    wer einstempelt oder frei wird, bekommt die nächste. Nach den Mails, die neue Aufgaben
-    bringen können. Kein eigenes Ereignis: wer etwas bekam, schreibt das Log an ``task_focus``."""
-    from . import tasks
-    tasks.dispatch(db)
-    return {}
-
-
 def _site(db, deadline: float) -> dict[str, int]:
     """**Website-Statistik aufräumen** (``site_stats.prune``): der Schlüssel vergangener Tage
     geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch."""
@@ -171,7 +162,6 @@ TASKS: tuple[Task, ...] = (
     Task("site", _site),
     Task("loop", _loop),
     Task("mail", _mail),
-    Task("tasks", _tasks),
     Task("voice", _voice),
     Task("ai", _ai),
 )

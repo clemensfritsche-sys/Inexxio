@@ -1,5 +1,6 @@
 """Aufgaben – was die Oberfläche bekommt (``services/tasks.view``)."""
 
+from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel
@@ -12,14 +13,26 @@ class TaskMark(BaseModel):
     object_id: int
     #: Die Stelle darin (``data-todo``): ein Abschnitt oder ``step:<id>``.
     part: str
-    #: Meine Aufgabe (die eine, die zuoberst steht).
+    #: Ihr Datum (Arztpraxis-Modell): seit wann zu tun, am Auftrag sein Datum.
+    since: datetime
+    #: Die Art des Datensatzes (``objects.TYPES``) – für das Symbol in der Liste.
+    type: Optional[str] = None
+    #: Der Name des Datensatzes (``record_labels``; den Typ sagt das Symbol).
+    name: Optional[str] = None
+    #: Meine Aufgabe (die eine, die ich genommen habe).
     mine: bool = False
-    #: Niemand, der da ist, kann sie – das «!» für alle.
+    #: Frei, und ich darf und kann sie – «Nehmen».
+    offered: bool = False
+    #: Niemand im Personal kann sie (Recht und Kompetenz) – das «!» für alle.
     orphan: bool = False
+    #: Wer sie hat (Objektnummer) – nur für den Admin.
+    holder: Optional[int] = None
+    #: Sein Name – nur für den Admin.
+    holder_name: Optional[str] = None
 
 
 class TasksOut(BaseModel):
-    """►►► **Was eine Person sieht** – ihre eine Aufgabe und die roten Zeichen (die eigene, beim
-    Admin alle, bei allen die verwaisten). ◄◄◄"""
+    """►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
+    Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"""
     mine: Optional[TaskMark] = None
     visible: list[TaskMark]

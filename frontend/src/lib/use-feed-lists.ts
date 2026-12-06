@@ -24,9 +24,9 @@ import type {
  * Zeile kommen aus den EINEN Ableitungen (`lib/record-name`, `lib/record-status`).
  */
 
-/** «zu tun» je Objektnummer – die Zahl am Symbol. */
-/** Die Aufgaben, die ich sehe, je Datensatz – und meine eine (zuoberst im Feed). */
-function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | null } {
+/** Die Aufgaben, die ich sehe, je Datensatz (die Zahl am Symbol) – dazu meine und die, die ich
+ *  nehmen kann (die Liste zuoberst im Feed, in der Reihenfolge des Servers: früheste zuerst). */
+function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | null; offered: TodoItem[] } {
   const marks = new Map<number, Todo>();
   for (const i of t.visible) {
     const row = marks.get(i.object_id) ?? { object_id: i.object_id, count: 0, orphan: true, items: [] };
@@ -35,7 +35,7 @@ function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | nu
     row.orphan = row.orphan && !!i.orphan && !i.mine;
     marks.set(i.object_id, row);
   }
-  return { marks, mine: t.mine ?? null };
+  return { marks, mine: t.mine ?? null, offered: t.visible.filter((i) => i.offered) };
 }
 
 /**
@@ -44,6 +44,8 @@ function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | nu
  */
 const PAGED = ['article', 'order', 'instance', 'document'] as const;
 type Paged = (typeof PAGED)[number];
+const NO_TASKS: TodoItem[] = [];
+
 export const isPaged = (t: ErpRecordType): t is Paged => (PAGED as readonly string[]).includes(t);
 
 /** Eine Seite kann sich mit der nächsten überschneiden, wenn dazwischen etwas dazukam. */
@@ -190,8 +192,9 @@ export function useFeedLists(query: string) {
       orders: rowsOf(paged.order.data), instances: rowsOf(paged.instance.data), documents: rowsOf(paged.document.data),
     }),
     todos: todo.data?.marks ?? new Map<number, Todo>(),
-    /** **Meine eine Aufgabe** – ihr Datensatz steht ohne Filter zuoberst im Feed. */
+    /** **Meine Aufgabe** und **die, die ich nehmen kann** – ohne Filter zuoberst im Feed. */
     mine: todo.data?.mine ?? null,
+    offered: todo.data?.offered ?? NO_TASKS,
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
     loading: users.isPending || paged.article.isPending || paged.order.isPending,
     /** Hat eine gezeigte Liste noch eine Seite? */

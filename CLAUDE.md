@@ -502,7 +502,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 
 Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick` – was nicht
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
-(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Wiederholungen anlegen (`loop`) · Mails holen und senden · Aufgaben zuteilen (`tasks`, `tasks.dispatch`) · Aufnahmen
+(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Wiederholungen anlegen (`loop`) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
 Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
@@ -705,18 +705,21 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
   «Kompetenzen» der Stammdaten (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
-- **Zuteilung** (`tasks.dispatch`, unter `locks.TASKS`, beim Lesen und im Takt): wer da und frei
-  ist – wer am längsten frei ist zuerst – bekommt die Aufgabe mit dem **frühesten Datum**, die er
-  darf und kann (Arztpraxis-Modell). **Eine Person, eine Aufgabe; eine Aufgabe, eine Person**
-  (`task_focus`: eine Zeile je Person, `task_key` eindeutig). **Anwesenheit in drei Sätzen**
-  (`tasks.presence`, aus der Zeiterfassung): Neues nur eingestempelt (ohne Vertrag: da); was man
-  hat, bleibt; ausser bei einer Absenz. **Abgeben** (`POST /erp/tasks/{key}/hand`) ohne Grund; die
-  Aufgabe kommt erst nach einer anderen zurück (`handed_key`).
-- **Was man sieht** (`GET /erp/tasks`, `tasks.view`): die eigene Aufgabe zuoberst im Feed (ohne
-  Filter und Suche, `FeedPanel.mine`); das **rote Zeichen** am Symbol und an der Stelle (`TodoChip`,
-  `TodoAt`, am Schritt `useTodoAt`) – Hover nur «Zu tun»; an meiner Aufgabe wird es «Abgeben».
-  Der Admin sieht das Zeichen an jedem Datensatz mit Aufgaben; alle sehen «!», wo niemand
-  Anwesendes es kann. Woran andere arbeiten, steht nirgends (nur im Log).
+- **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
+  Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
+  Rechtliches nur der Admin), **das früheste Datum zuerst** (Arztpraxis-Modell). **Wer eine nimmt,
+  hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe;
+  eine Aufgabe, eine Person** (`task_focus`: eine Zeile je Person, `task_key` eindeutig) – eine
+  neue ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
+  kommt), eine erledigte gibt sich selbst frei (`tasks._holders`, beim Lesen). Sicher bei
+  Gleichzeitigkeit: unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
+  ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
+- **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche,
+  `feed-panel.TaskList`) «Meine Aufgabe», darunter «Zu tun» – die Aufgaben, die ich nehmen kann
+  (Symbol und Name des Datensatzes, Datum, «Nehmen»; drei, der Rest hinter «Alle zeigen»); das
+  **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`, am Schritt `useTodoAt`) –
+  Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
+  «!», wo **niemand im Personal** sie kann (keine Kompetenz).
 - **Das eine Datum am Auftrag** (`domain/order_date.py`, `orders.date_kind` · `date_on`): «bis» X
   (fertig bis, am Ende des Prozessbilds) oder «ab» X (nicht vor, am Start) – nie beide, leer = so
   schnell wie möglich. Gesetzt im Entwurf, verschoben mit `POST /erp/orders/{nr}/date` (solange im

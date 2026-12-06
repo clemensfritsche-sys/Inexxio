@@ -1,8 +1,10 @@
 # Projektakte «Aufgaben» – wer macht was
 
-> **Kopfstatus:** Fassung 13 · **Runde 1 und 2 gebaut** (11.11.2026, Berichte
-> `docs/history/2026-11-11-aufgaben-runde1.md` · `…-runde2.md`) · Lead: Claude · Entscheid: Clemens
-> Fritsche · seit 10.11.2026 · zuletzt 11.11.2026 · Umsetzung in zwei Runden (§12)
+> **Kopfstatus:** Fassung 14 · **Runde 1 und 2 gebaut** (11.11.2026, Berichte
+> `docs/history/2026-11-11-aufgaben-runde1.md` · `…-runde2.md`) · **Zuteilung ersetzt durch eine
+> Liste** (Entscheid des Inhabers 06.12.2026, gebaut, Bericht `docs/history/2026-12-06-aufgaben-liste.md`:
+> §0, §6, §7, §8 neu; Anwesenheit und Abgeben entfallen) · Lead: Claude · Entscheid: Clemens
+> Fritsche · seit 10.11.2026 · zuletzt 06.12.2026 · Umsetzung in zwei Runden (§12, Stand 11.11.)
 > Bild (das ERP, wie es damit aussieht – 1:1, klickbar): https://claude.ai/artifact/4CpZXNTBtdTzuArnDSHY4r
 > Diese Akte ist die **eine** Quelle für Ziel, Regeln, Entscheide und Plan des Projekts «Aufgaben». Was
 > hier nicht steht, ist nicht entschieden. Der Weg dahin (Fassungen 1–11, verworfene Anläufe) steht in
@@ -15,10 +17,10 @@
    abgehakt. Erledigt ist sie, wenn die Sache erledigt ist; solange man wartet, gibt es sie nicht.
 2. **Jede Aufgabe hat zwei Angaben, beide abgeleitet:** eine **Kompetenz** (folgt dem Ort, §3) und ein
    **Datum** (§5).
-3. **Wer frei wird, bekommt die Aufgabe mit dem frühesten Datum, die er darf und kann.** Eine Person hat
-   genau eine Aufgabe, eine Aufgabe genau eine Person.
-4. **Man sieht nur die eigene:** zuoberst im Feed, und im Datensatz das rote Zeichen an der Stelle. Der
-   Admin sieht zusätzlich das rote Zeichen an jedem Datensatz, an dem es etwas zu tun gibt.
+3. **Jede Person sieht jede Aufgabe, die sie darf und kann – das früheste Datum zuerst. Wer eine nimmt,
+   hat sie** (06.12.2026). Eine Person hat höchstens eine Aufgabe, eine Aufgabe höchstens eine Person.
+4. **Man sieht:** zuoberst im Feed die eigene und die, die man nehmen kann, im Datensatz das rote Zeichen an
+   der Stelle. Der Admin sieht jede Aufgabe, dazu wer sie genommen hat.
 5. **Gespeichert wird nur dreierlei:** wer was kann, wer woran ist, und am Auftrag ein Datum.
 
 ## 1 · Problem und Ziel
@@ -137,7 +139,21 @@ Karte. Im Entwurf je ein Datumsfeld – wer das eine füllt, leert das andere. V
 Tage, setzt der Mensch «bis» früher oder wählt «ab». Später kann das System die Dauer selbst abziehen
 (aus dem Log, eher über die KI) – die Regel bleibt, nur das Datum wird «bis minus Dauer».
 
-## 6 · Zuteilung und Anwesenheit
+## 6 · Die Liste: wer nimmt, hat sie (Entscheid 06.12.2026)
+
+**Gilt seit 06.12.2026** (`services/tasks.view` · `take`, Bericht `docs/history/2026-12-06-aufgaben-liste.md`):
+1. **Jede Person sieht jede Aufgabe, die sie darf und kann** (Recht und Kompetenz, §3.1; Eigenes nur die
+   Person, Admin-Rechtliches nur der Admin), **das früheste Datum zuerst** (§5).
+2. **Wer eine nimmt, hat sie** («Nehmen», `POST /erp/tasks/{key}/take`). Eine neue ersetzt die bisherige;
+   eine genommene wird anderen nicht mehr angeboten (wer zu spät kommt: 409); eine erledigte gibt sich
+   selbst frei, ebenso eine, die die Person nicht mehr darf oder kann (beim Lesen).
+3. **«!»** heisst: niemand im Personal darf und kann sie (keine Kompetenz) – nicht mehr «niemand
+   eingestempelt».
+4. Sicher bei Gleichzeitigkeit: Sperre `locks.TASKS` und der eindeutige Schlüssel an `task_focus`.
+5. **Entfallen:** die Zuteilung (`dispatch`), die Anwesenheit aus der Zeiterfassung, «Abgeben» (`handed_key`),
+   die Aufgabe des Takts.
+
+Bis 06.12.2026 galt (zur Geschichte):
 
 **Zuteilung – eine Schleife** (`services/tasks.dispatch`, unter einer Sperre aus `core/locks`):
 1. Aufräumen: gibt es die Aufgabe einer Person nicht mehr → erledigt. Fehlt der Person Recht oder
@@ -161,10 +177,10 @@ wieder, nachdem er eine andere hatte (keine Uhr). **Dringendes unterbricht nicht
 
 | Stelle | Neu |
 |---|---|
-| Feed ohne Filter | zuoberst **eine** Zeile: der Datensatz meiner Aufgabe, wie jede Zeile, mit rotem Zeichen und Rahmen. Darunter der Feed wie heute, nach Nummer. |
+| Feed ohne Filter | zuoberst «Meine Aufgabe», darunter «Zu tun»: jede Aufgabe, die ich nehmen kann, früheste zuerst, mit «Nehmen» (seit 06.12.2026). Darunter der Feed wie heute, nach Nummer. |
 | Feed mit Filter | unverändert |
 | Symbol eines Datensatzes | rotes Zeichen, wenn meine Aufgabe hier ist. **Admin:** rotes Zeichen an jedem Datensatz mit Aufgaben. **Alle:** «!» an einer Aufgabe, die niemand Anwesendes kann. |
-| Im Datensatz | rotes Zeichen an der Stelle (Schritt, Nachricht, Abschnitt). Hover: «Zu tun» bzw. «Niemand eingestempelt, der das kann»; am Zeichen der Stelle «Abgeben». |
+| Im Datensatz | rotes Zeichen an der Stelle (Schritt, Nachricht, Abschnitt). Hover: «Zu tun» bzw. «Niemand im Personal kann das»; beim Admin dazu, wer sie genommen hat. (Seit 06.12.2026: kein «Abgeben»; genommen wird in der Liste des Feeds.) |
 | Personendatensatz | Feld «Kompetenzen» in den Stammdaten (Admin klickt) |
 | Prozess-Editor | «Wer kann das?» |
 | Auftrag | ein Datum: «ab» am Start oder «bis» am Ende |
@@ -177,9 +193,9 @@ keiner ist zuständig».
 ```
 user_profiles.competences  TEXT[]          -- wer was kann (Wörter aus domain/competences)
 task_focus                 person_object_id (Schlüssel), task_key (eindeutig, wo nicht leer),
-                           since, handed_key, created_at, updated_at
-                           -- eine Zeile je Person: task_key leer = frei, since = seit wann so,
-                           -- handed_key = zuletzt abgegeben (gilt bis zur nächsten Aufgabe)
+                           since, created_at, updated_at
+                           -- eine Zeile je Person: task_key leer = frei, since = seit wann so
+                           -- (handed_key: seit 06.12.2026 ohne Mapping, fällt mit der nächsten Migration)
 orders.date_on             DATE NULL
 orders.date_kind           TEXT NULL       -- 'until' (bis) | 'from' (ab)
 Schritt-Konfig             competence (Wahl aus der Liste; leer = Vorgabe des Moduls)

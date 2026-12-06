@@ -2676,7 +2676,7 @@ export interface paths {
         };
         /**
          * Read Tasks
-         * @description Meine eine Aufgabe und die roten Zeichen, die ich sehe – teilt vorher zu (``tasks.dispatch``).
+         * @description Meine Aufgabe und jede, die ich nehmen kann – das früheste Datum zuerst (``tasks.view``).
          */
         get: operations["read_tasks_api_v1_erp_tasks_get"];
         put?: never;
@@ -2687,7 +2687,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/tasks/{key}/hand": {
+    "/api/v1/erp/tasks/{key}/take": {
         parameters: {
             query?: never;
             header?: never;
@@ -2697,10 +2697,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hand Task
-         * @description Meine Aufgabe abgeben – ohne Grund; sie geht an die nächste freie Person, die sie kann.
+         * Take Task
+         * @description Eine Aufgabe nehmen – sie ersetzt meine bisherige; hat sie schon jemand, 409.
          */
-        post: operations["hand_task_api_v1_erp_tasks__key__hand_post"];
+        post: operations["take_task_api_v1_erp_tasks__key__take_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8076,15 +8076,33 @@ export interface components {
             /** Part */
             part: string;
             /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Type */
+            type?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
              * Mine
              * @default false
              */
             mine: boolean;
             /**
+             * Offered
+             * @default false
+             */
+            offered: boolean;
+            /**
              * Orphan
              * @default false
              */
             orphan: boolean;
+            /** Holder */
+            holder?: number | null;
+            /** Holder Name */
+            holder_name?: string | null;
         };
         /** TaskOut */
         TaskOut: {
@@ -8102,8 +8120,8 @@ export interface components {
         };
         /**
          * TasksOut
-         * @description ►►► **Was eine Person sieht** – ihre eine Aufgabe und die roten Zeichen (die eigene, beim
-         *     Admin alle, bei allen die verwaisten). ◄◄◄
+         * @description ►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste
+         *     Datum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄
          */
         TasksOut: {
             mine?: components["schemas"]["TaskMark"] | null;
@@ -13974,7 +13992,7 @@ export interface operations {
             };
         };
     };
-    hand_task_api_v1_erp_tasks__key__hand_post: {
+    take_task_api_v1_erp_tasks__key__take_post: {
         parameters: {
             query?: never;
             header?: never;

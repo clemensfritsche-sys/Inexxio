@@ -596,13 +596,14 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages', { body });
   }
 
-  /** Je Datensatz, was zu tun ist – die Zahl am Symbol in Feed und Kopf. */
+  /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');
   }
 
-  handTask(key: string) {
-    return this.call('post', '/api/v1/erp/tasks/{key}/hand', { path: { key } });
+  /** Eine Aufgabe nehmen – sie ersetzt meine bisherige (`tasks.take`). */
+  takeTask(key: string) {
+    return this.call('post', '/api/v1/erp/tasks/{key}/take', { path: { key } });
   }
 
   // ─── Phase 5 · Der Assistent: Gespräch, Handgriff, Angeheftet (docs/konzept/phase5-bauplan.md) ──

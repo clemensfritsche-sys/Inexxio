@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
-import { ArrowLeft, GitBranch, Home, ExternalLink, Undo2 } from 'lucide-react';
+import { ArrowLeft, GitBranch, Home, ExternalLink } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
-import { jumpToTodo, todoChanged, todoTip, useTodoAt } from '@/lib/todo';
-import { api } from '@/lib/api';
-import { useAction } from '@/lib/use-action';
-import { tell } from '@/lib/notice';
+import { jumpToTodo, todoTip, useTodoAt } from '@/lib/todo';
 import { formatObjectId } from '@/lib/utils';
 import { webHref } from '@/lib/web-link';
 import { InfoHint } from '@/components/erp/hints';
@@ -294,10 +291,9 @@ function IconMark({ corner, size, bg, tip, children, list, onClick }: {
 }
 
 /** ►►► **Das rote Zeichen an der Stelle** – dieselbe Form wie am Symbol, nur inline: am
- *  Abschnitt, am Prozessschritt. Ohne Aufgabe steht nichts da. Ist es **meine** Aufgabe, ist
- *  das Zeichen der Knopf «Abgeben» (beim Darüberfahren) – ein Klick, ohne Grund. ◄◄◄ */
+ *  Abschnitt, am Prozessschritt. Ohne Aufgabe steht nichts da; Hover «Zu tun». Genommen wird
+ *  eine Aufgabe in der Liste des Feeds. ◄◄◄ */
 export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: number }) {
-  const { busy, run } = useAction();
   const n = items.length;
   if (!n) return null;
   const mine = items.find((i) => i.mine);
@@ -308,19 +304,7 @@ export function TodoChip({ items, size = 16 }: { items: TodoItem[]; size?: numbe
     background: 'var(--inexxio-red)', font: `700 ${Math.round(size * 0.66)}px/1 var(--font-body)`,
   };
   const text = orphan ? '!' : n > 9 ? '9+' : n;
-  if (!mine) {
-    return <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
-  }
-  const give = async () => {
-    if (await run(() => api.handTask(mine.key), tell('Aufgabe', 'Nicht abgegeben'))) todoChanged();
-  };
-  return (
-    <button type="button" className="tabular-nums erp-todo-give" data-tip="Abgeben" aria-label="Zu tun – abgeben"
-      disabled={busy} onClick={give} style={{ ...style, cursor: 'pointer' }}>
-      <span className="erp-todo-n">{text}</span>
-      <Undo2 className="erp-todo-u" size={Math.round(size * 0.7)} aria-hidden />
-    </button>
-  );
+  return <span className="tabular-nums" data-tip={todoTip(items)} aria-label={todoTip(items)} style={style}>{text}</span>;
 }
 
 /** ►► **Eine Stelle mit Sprungziel und rotem Zeichen** – für Bauteile, die selbst keinen Kopf

@@ -55,7 +55,7 @@ export default function ErpPage() {
   }, [search]);
   const current = query === search.trim();
   const feed = useFeedLists(query);
-  const { rows, staff, isAdmin, me, todos, mine, patchList, patchPaged } = feed;
+  const { rows, staff, isAdmin, me, todos, mine, offered, patchList, patchPaged } = feed;
 
   const [typeFilter, setTypeFilter] = useState<ErpRecordType | null>(null);
   const [sel, setSel] = useState<{ type: ErpRecordType; objectId: number } | null>(null);
@@ -294,7 +294,8 @@ export default function ErpPage() {
               loading={feed.loading} more={more} onMore={loadMore}
               isSelected={(r) => !creating && !!sel && sel.type === r.type && sel.objectId === r.objectId}
               onSelect={(r) => { if (r.objectId != null) open(r.type, r.objectId); }}
-              todos={todos} mine={mine?.object_id ?? null} staff={staff} onScan={openScanner}
+              todos={todos} mine={mine} offered={offered} selected={creating ? null : sel?.objectId ?? null}
+              onOpen={open} staff={staff} onScan={openScanner}
               onCapture={() => setCapture(true)} />
             <DetailPane show={mobileView !== 'list'} creating={creating} sel={sel} activeRow={activeRow}
               orderSeed={orderSeed} seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />

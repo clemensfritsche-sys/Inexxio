@@ -251,3 +251,23 @@ mit Migration `167` (Zwei-Deploy-Regel).
 
 **Die Entscheidung darin:** protokolliert wird unter der Anwendung, nicht in ihr – eine neue
 Tabelle, ein neuer Dienst, ein neues Feature hinterlassen ihre Spur von selbst.
+
+## Die Zuteilung der Aufgaben, die Anwesenheit und «Abgeben» (Dezember 2026)
+
+`services/tasks.dispatch` (eine Schleife unter `locks.TASKS`: wer frei und eingestempelt ist, wer am
+längsten frei ist zuerst, bekommt die Aufgabe mit dem frühesten Datum) · `tasks.presence` (die
+Anwesenheit in drei Sätzen aus der Zeiterfassung) · `tasks.hand` mit `POST /erp/tasks/{key}/hand`
+und `task_focus.handed_key` («Abgeben», die Aufgabe kam erst nach einer anderen zurück) · die
+Aufgabe `tasks` im Takt · am Zeichen meiner Aufgabe der Knopf «Abgeben».
+
+**Was sie konnten.** Jede Person bekam genau eine Aufgabe zugeteilt, ohne zu wählen; wer nicht
+eingestempelt war, bekam nichts Neues, eine Absenz gab ab.
+
+**Warum sie weg sind.** Entscheid des Inhabers 06.12.2026: eine **Liste** statt einer Zuteilung –
+jede Person sieht jede Aufgabe, die sie darf und kann, das früheste Datum zuerst, und **wer eine
+nimmt, hat sie** (`tasks.take`, Bericht `docs/history/2026-12-06-aufgaben-liste.md`). Kompetenzen,
+Datum, das rote Zeichen und `task_focus` (eine Person, eine Aufgabe) bleiben.
+
+**Die Entscheidung darin:** der Mensch wählt, das System ordnet – ein Zuteilen, das Anwesenheit
+aus Stempeln erraten muss, ist eine Regel mehr, als zehn Leute brauchen. Wer ein Zuteilen wieder
+will, beginnt bei der Frage, woraus «da» folgt, nicht bei der alten Schleife.

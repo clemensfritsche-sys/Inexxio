@@ -4,29 +4,26 @@ Gefahren über den echten Dienst (``services/tasks``) gegen echtes PostgreSQL. J
 nennt seine Bug-Form:
 
 - eine Aufgabe bei zwei Personen · eine Person mit zwei Aufgaben (unmöglich, nicht verboten)
-- zugeteilt ohne Kompetenz · eine Kompetenz ohne Person
+- angeboten ohne Kompetenz · eine Kompetenz ohne Person
 - nicht das früheste Datum zuerst (Arztpraxis-Modell)
 - die Kompetenz folgt nicht dem Ort
-- Anwesenheit: Neues ohne Einstempeln · Absenz behält die Aufgabe
-- Abgeben: dieselbe Aufgabe kommt sofort zurück
-- Sichtbarkeit: fremde Aufgaben für Mitarbeitende, verwaiste ohne «!»
+- Nehmen: eine genommene Aufgabe wird anderen weiter angeboten · zwei nehmen zugleich
+- eine erledigte Aufgabe hält ihren Platz
+- Sichtbarkeit: verwaiste ohne «!»
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import text
 
 from app.domain import competences as comp
 from app.domain import modules
-from app.domain.errors import Conflict, Invalid
+from app.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from app.models import TaskFocus, UserProfile
 from app.schemas.communication import MessageIn
-from app.schemas.timekeeping import EntryIn
 from app.services import communication, people, tasks
-from app.services import timekeeping as tk
 from tests.factories import new_person, post_office
-from tests.test_timekeeping import NOW, TODAY, _admin, _company, _contract, _stamp
 
 TALK = comp.KOMMUNIZIEREN
 
@@ -125,91 +122,150 @@ def test_a_mail_from_outside_is_a_task_at_the_customer_for_whoever_can_communica
     assert task.part == "kommunikation" and task.competence == TALK and task.only is None
 
 
-# ─── Zuteilung ─────────────────────────────────────────────────────────────────────────
+# ─── Die Liste: jede sieht, was sie kann – wer nimmt, hat ──────────────────────────────
 
-def test_one_task_per_person_one_person_per_task_earliest_first(office):
-    """Bug-Formen: zwei Personen an einer Aufgabe; eine Person mit zweien; die jüngere zuerst;
-    jemand ohne Kompetenz bekommt sie."""
+def _keys(view, flag: str) -> list[str]:
+    return [m.key for m in view.visible if getattr(m, flag)]
+
+
+def test_everyone_sees_what_they_can_do_earliest_first(office):
+    """Bug-Formen: eine Mitarbeiterin ohne die Kompetenz bekommt sie angeboten; jemand mit der
+    Kompetenz sieht sie nicht; die jüngere steht zuerst; ohne Nehmen hat sie schon jemand."""
     db = office
-    lea, marco, nico = _staff(db, TALK), _staff(db, TALK), _staff(db)
+    lea, marco, nico = _staff(db, TALK), _staff(db, TALK), _staff(db, "Kranprüfung")
     _only(db, lea, marco, nico)
     old = _mail(db, lea, minutes_ago=90, subject="Alt")
     new = _mail(db, lea, minutes_ago=10, subject="Neu")
-    tasks.dispatch(db)
-    focus = _focus(db)
-    assert nico.object_id not in focus
-    keys = [focus.get(lea.object_id), focus.get(marco.object_id)]
-    assert sorted(k.split(":")[1] for k in keys) == sorted(
-        [str(old.object_id), str(new.object_id)])
-    assert len(set(keys)) == 2
-    first = min((lea, marco), key=lambda p: p.object_id)       # gleich lange frei
-    assert focus[first.object_id].startswith(f"msg:{old.object_id}:")
+    for person in (lea, marco):
+        view = tasks.view(db, person)
+        offered = [m.object_id for m in view.visible if m.offered]
+        assert offered == [old.object_id, new.object_id], "Das früheste Datum zuerst."
+        assert view.mine is None, "Niemand hat etwas, bevor er nimmt."
+        first = next(m for m in view.visible if m.object_id == old.object_id)
+        assert first.type == "user" and first.name and first.since
+    assert not [m for m in tasks.view(db, nico).visible
+                if m.object_id in (old.object_id, new.object_id)]
+    assert _focus(db) == {}
+
+
+def test_whoever_takes_it_has_it_and_others_no_longer_see_it(office):
+    """Bug-Formen: eine genommene Aufgabe wird anderen weiter angeboten; zwei Personen an einer;
+    eine Person mit zweien (die neue ersetzt die alte nicht); der Admin sieht nicht, wer sie hat;
+    ohne Kompetenz lässt sie sich nehmen."""
+    db = office
+    lea, marco, nico = _staff(db, TALK), _staff(db, TALK), _staff(db)
+    admin = _staff(db, TALK, role="admin")
+    _only(db, lea, marco, nico, admin)
+    a = _mail(db, lea, minutes_ago=60, subject="Eins")
+    b = _mail(db, lea, minutes_ago=30, subject="Zwei")
+    key_a = next(m.key for m in tasks.view(db, lea).visible if m.object_id == a.object_id)
+    key_b = next(m.key for m in tasks.view(db, lea).visible if m.object_id == b.object_id)
+    tasks.take(db, lea, key_a)
+    mine = tasks.view(db, lea)
+    assert mine.mine is not None and mine.mine.key == key_a and not mine.mine.offered
+    assert key_a not in [m.key for m in tasks.view(db, marco).visible], "Lea hat sie."
+    seen = next(m for m in tasks.view(db, admin).visible if m.key == key_a)
+    assert seen.holder == lea.object_id and seen.holder_name and not seen.offered
+    with pytest.raises(Conflict):
+        tasks.take(db, marco, key_a)
+    with pytest.raises(Forbidden):
+        tasks.take(db, nico, key_b)
+    tasks.take(db, lea, key_b)
+    assert _focus(db) == {lea.object_id: key_b}, "Eine Person, eine Aufgabe – die neue ersetzt."
+    assert key_a in _keys(tasks.view(db, marco), "offered"), "Die alte ist wieder frei."
     with pytest.raises(Exception):
-        db.add(TaskFocus(person_object_id=nico.object_id, task_key=keys[0],
+        db.add(TaskFocus(person_object_id=marco.object_id, task_key=key_b,
                          since=datetime.now(timezone.utc)))
         db.flush()
 
 
-def test_handing_back_gives_it_to_the_next_and_not_back_at_once(office):
+def test_a_done_task_frees_itself(office):
+    """Bug-Form: eine erledigte Aufgabe hält ihren Platz (der Schlüssel bliebe vergeben)."""
     db = office
-    lea, marco = _staff(db, TALK), _staff(db, TALK)
-    _only(db, lea, marco)
-    _mail(db, lea, minutes_ago=30, subject="Eins")
-    tasks.dispatch(db)
-    holder = next(p for p in (lea, marco) if p.object_id in _focus(db))
-    other = marco if holder is lea else lea
-    key = _focus(db)[holder.object_id]
-    tasks.hand(db, holder, key)
-    focus = _focus(db)
-    assert focus.get(other.object_id) == key and holder.object_id not in focus
-    with pytest.raises(Conflict):
-        tasks.hand(db, holder, key)
+    lea = _staff(db, TALK)
+    _only(db, lea)
+    customer = _mail(db, lea, minutes_ago=20, subject="Frage")
+    key = next(m.key for m in tasks.view(db, lea).visible if m.object_id == customer.object_id)
+    tasks.take(db, lea, key)
+    sender = db.query(UserProfile).filter(UserProfile.object_id == lea.object_id).one()
+    communication.create(db, MessageIn(channel="c999999990", subject="Frage", body="Antwort",
+                                       to=[customer.object_id]), sender)
+    view = tasks.view(db, lea)
+    assert view.mine is None and _focus(db) == {}
+    with pytest.raises(NotFound):
+        tasks.take(db, lea, key)
 
 
-def test_a_task_that_nobody_present_can_do_shows_to_everyone(office):
-    """Bug-Formen: eine verwaiste Aufgabe ist unsichtbar; eine Mitarbeiterin sieht fremde."""
+def test_a_task_that_nobody_can_do_shows_to_everyone(office):
+    """«!» heisst: niemand im Personal hat die Kompetenz (Anwesenheit zählt nicht mehr).
+    Bug-Formen: eine verwaiste Aufgabe ist unsichtbar; eine, die jemand kann, trägt «!»."""
     db = office
     lea = _staff(db, TALK)
     nico = _staff(db, "Kranprüfung")
-    admin = _staff(db, "Kranprüfung", role="admin")
-    _only(db, lea, nico, admin)
+    _only(db, lea, nico)
     customer = _mail(db, lea, minutes_ago=5, subject="Frage")
-    view = tasks.view(db, nico)
-    assert not [m for m in view.visible if m.object_id == customer.object_id], (
-        "Die Mail hat Lea – Nico sieht sie nicht.")
-    assert [m for m in tasks.view(db, admin).visible if m.object_id == customer.object_id]
-    mine = tasks.view(db, lea)
-    assert mine.mine is not None and mine.mine.object_id == customer.object_id
-    lea.competences = []
-    nico.competences = ["Kranprüfung", TALK]
-    tasks.dispatch(db)
-    nico.competences = ["Kranprüfung"]
+    assert not [m for m in tasks.view(db, nico).visible if m.object_id == customer.object_id]
+    tasks.set_competences(db, nico, ["Kranprüfung", TALK])
+    tasks.set_competences(db, lea, [])
+    nico.competences = ["Kranprüfung"]          # am Wächter vorbei: niemand kann es mehr
     db.flush()
-    tasks.hand(db, nico, f"msg:{customer.object_id}:" + _focus(db)[nico.object_id].split(":")[2])
     orphan = [m for m in tasks.view(db, nico).visible if m.object_id == customer.object_id]
-    assert orphan and orphan[0].orphan, "Niemand da kann sie – «!» für alle."
+    assert orphan and orphan[0].orphan and not orphan[0].offered
 
 
-# ─── Anwesenheit in drei Sätzen ────────────────────────────────────────────────────────
+def test_taking_at_the_same_moment_gives_it_to_exactly_one(db, monkeypatch):
+    """**Zwei nehmen zugleich** (zwei Sitzungen): die erste hat genommen, aber noch nicht
+    gespeichert, da nimmt die zweite. Genau eine hat sie, die andere bekommt 409. Bug-Formen: beide
+    «haben» sie, oder der eindeutige Schlüssel scheitert als 500 (``IntegrityError``)."""
+    import threading
+    import time
+    from types import SimpleNamespace
 
-def test_presence_in_three_sentences(db, monkeypatch):
-    """Satz 1: ohne Einstempeln nichts Neues (ohne Zeiterfassung: da). Satz 2: was man hat,
-    bleibt. Satz 3: ausser bei einer Absenz."""
-    monkeypatch.setattr(tk, "now_utc", lambda: NOW)
-    co = _company(db)
-    admin = _admin(db, co)
-    lena = new_person(db, "employee", company=co, date_of_birth=date(1990, 6, 11))
-    now = NOW.astimezone(timezone.utc)
-    assert tasks.presence(db, admin, now).here, "Ohne Zeiterfassung gilt man als da."
-    _contract(db, admin, lena, date(2026, 10, 1))
-    seen = tasks.presence(db, lena, now)
-    assert not seen.here and not seen.absent, "Nicht eingestempelt: nichts Neues, nichts weg."
-    _stamp(db, lena, lena, TODAY, "07:30")
-    assert tasks.presence(db, lena, now).here
-    ill = new_person(db, "employee", company=co, date_of_birth=date(1991, 2, 3))
-    _contract(db, admin, ill, date(2026, 10, 1))
-    tk.record(db, ill, ill, EntryIn(kind="absence", art="krank", day=TODAY))
-    assert tasks.presence(db, ill, now).absent, "Absenz: was sie hat, geht weiter."
+    from app.services import ai, sites
+    from tests.runner import session
+
+    # Der Betreiber nur als Nummer – gespeichert wird hier nichts als die zwei Personen.
+    operator = SimpleNamespace(object_id=999_999_901)
+    monkeypatch.setattr(sites, "find_operator", lambda _db: operator)
+    monkeypatch.setattr(ai, "near_cap", lambda _db: True)
+    first, second = _staff(db, role="admin"), _staff(db, role="admin")
+    ids = [first.id, second.id]
+    db.commit()
+    key = f"ai-cap:{operator.object_id}"
+    outcome: list[str] = []
+
+    def late() -> None:
+        s = session()
+        try:
+            tasks.take(s, s.get(UserProfile, ids[1]), key)
+            s.commit()
+            outcome.append("ok")
+        except Conflict:
+            outcome.append("conflict")
+        except Exception as exc:                               # noqa: BLE001
+            outcome.append(type(exc).__name__)
+        finally:
+            s.rollback()
+            s.close()
+
+    early = session()
+    try:
+        tasks.take(early, early.get(UserProfile, ids[0]), key)
+        other = threading.Thread(target=late)
+        other.start()
+        time.sleep(1.0)                 # die zweite steht jetzt an der Sperre bzw. am Schlüssel
+        early.commit()
+        other.join(timeout=60)
+        assert outcome == ["conflict"], outcome
+        holders = db.execute(text("SELECT person_object_id FROM task_focus WHERE task_key = :k"),
+                             {"k": key}).scalars().all()
+        assert holders == [first.object_id]
+    finally:
+        early.close()
+        db.rollback()
+        db.execute(text("UPDATE task_focus SET task_key = NULL WHERE task_key = :k"), {"k": key})
+        db.execute(text("UPDATE user_profiles SET role = 'user' WHERE id = ANY(:ids)"), {"ids": ids})
+        db.commit()
 
 
 def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
@@ -233,8 +289,8 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
 
 def test_the_ai_cap_is_an_ordinary_task_for_the_admin(db, own_company, monkeypatch):
     """Ab 80 % des Deckels ist es eine Aufgabe am Betreiber mit dem Recht «admin» – wie Feiertage
-    und Rechtstexte: zugeteilt wie jede, nie an Mitarbeitende. Bug-Form: ein «Hinweis», den nie
-    jemand bekam und der in der Zuteilung eigene Ausnahmen brauchte."""
+    und Rechtstexte: angeboten wie jede, nie Mitarbeitenden. Bug-Form: ein «Hinweis», den nie
+    jemand bekam und der in der Liste eigene Ausnahmen brauchte."""
     from app.services import ai, sites
     monkeypatch.setattr(sites, "find_operator", lambda _db: own_company)
     monkeypatch.setattr(ai, "near_cap", lambda _db: False)
