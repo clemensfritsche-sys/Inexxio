@@ -52,7 +52,7 @@ export const STATUS_CATALOG: readonly StatusEntry[] = [
   { value: VERSCHROTTET, label: "Verschrottet", tone: "danger", axes: ["unit"], stock: "history", terminal: true },
   { value: ABGESCHLOSSEN, label: "Abgeschlossen", tone: "done", axes: ["order"], stock: null, terminal: false },
   { value: ABGEBROCHEN, label: "Abgebrochen", tone: "danger", axes: ["order"], stock: null, terminal: false },
-  { value: INAKTIV, label: "Inaktiv", tone: "danger", axes: ["article"], stock: null, terminal: false },
+  { value: INAKTIV, label: "Inaktiv", tone: "danger", axes: ["article", "document"], stock: null, terminal: false },
   { value: UNTERSCHRIFT_ANGEFRAGT, label: "Unterschrift angefragt", tone: "pending", axes: ["document"], stock: null, terminal: false },
   { value: ABGELEHNT, label: "Abgelehnt", tone: "danger", axes: ["document"], stock: null, terminal: false },
   { value: GELOESCHT, label: "Gelöscht", tone: "danger", axes: ["document"], stock: null, terminal: false },

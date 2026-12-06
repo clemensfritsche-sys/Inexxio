@@ -131,7 +131,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Referenz zeigt, ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
-  angefragt · Abgelehnt · Gelöscht.
+  angefragt · Abgelehnt · Inaktiv · Gelöscht. **Ersetzt wird wie ein Artikel**
+  (`documents.replace`, `replaced_by_id`, Migration 197): das alte wird «Inaktiv» und behält jede
+  Referenz – nichts wandert; ein Dokument in einer Reihe wird nicht gelöscht und ist keine Aufgabe.
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
   tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
   Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
@@ -668,7 +670,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
   Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
   Anfragen der Website (`spam.open_held`, an der Gesellschaft) · Wiederholung ·
-  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; was in einem Pflichtfeld abgelöst wurde, wie die alte AGB, zählt nicht) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
+  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; ein ersetztes zählt nicht) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ist ein **Hinweis** (nie zugeteilt, nur der Admin sieht ihn).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.

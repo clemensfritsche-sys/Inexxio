@@ -231,17 +231,25 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
     assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
 
 
-def test_a_document_replaced_in_a_field_is_no_task(db, own_company):
-    """T3 Nr. 37: die alte AGB verliert ihre Referenz, wenn die neue ins Feld kommt – sie ist
-    abgelegt, kein «zu tun» (Fehlerform: jede abgelöste AGB wird eine Aufgabe)."""
+def test_a_replaced_document_is_no_task_a_switched_one_is(db, own_company):
+    """T3 Nr. 37: eine **ersetzte** AGB ist Geschichte, kein «zu tun»; wer das Feld nur auf ein
+    anderes Dokument umstellt, korrigiert – das alte hängt nirgends und ist eine Aufgabe.
+    (Fehlerformen: jede abgelöste AGB wird eine Aufgabe · ein bloss umgestelltes Feld versteckt
+    das alte Dokument.)"""
     from app.services import documents as docs
     staff = _staff(db)
-    old, _ = docs.file(db, raw=b"%PDF-1.4 alt", filename="a.pdf", mime="application/pdf",
-                       art="AGB", name="Alt", source="file", refs=[], actor=staff)
-    new, _ = docs.file(db, raw=b"%PDF-1.4 neu", filename="n.pdf", mime="application/pdf",
-                       art="AGB", name="Neu", source="file", refs=[], actor=staff)
-    for doc in (old, new):
+
+    def pdf(raw, name, replaces=None):
+        doc, _ = docs.file(db, raw=raw, filename="a.pdf", mime="application/pdf", art="AGB",
+                           name=name, source="file", refs=[], actor=staff, replaces=replaces)
         docs.set_field(db, document_object_id=doc.object_id, object_id=own_company.object_id,
                        part=None, field="company.agb", actor=staff)
+        return doc
+
+    old = pdf(b"%PDF-1.4 alt", "Alt")
+    new = pdf(b"%PDF-1.4 neu", "Neu", replaces=old.object_id)
+    switched = pdf(b"%PDF-1.4 korrigiert", "Korrigiert")
     keys = {t.key for t in tasks.collect(db)}
-    assert f"unfiled:{old.object_id}" not in keys and f"unfiled:{new.object_id}" not in keys
+    assert f"unfiled:{old.object_id}" not in keys, "Die ersetzte AGB ist eine Aufgabe."
+    assert f"unfiled:{new.object_id}" in keys, "Das bloss umgestellte Dokument fehlt in «zu tun»."
+    assert f"unfiled:{switched.object_id}" not in keys

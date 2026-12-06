@@ -94,6 +94,7 @@ class Facts:
     requested: int     # verlangte Unterschriften
     signed: int
     declined: int
+    replaced: bool = False     # ein Nachfolger löst es ab (wie ein Artikel)
 
 
 def status(f: Facts) -> str:
@@ -101,6 +102,8 @@ def status(f: Facts) -> str:
     wenn alle verlangten Unterschriften da sind (Regel 7)."""
     if f.deleted:
         return st.GELOESCHT
+    if f.replaced:
+        return st.INAKTIV
     if f.declined:
         return st.ABGELEHNT
     if f.signed < f.requested:

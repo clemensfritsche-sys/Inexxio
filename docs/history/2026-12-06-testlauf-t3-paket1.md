@@ -26,7 +26,7 @@ Logik des Systems; hier nur, was in Paket 1 gebaut wurde und warum.
 | 28 | Protokoll am Modul mit Namen und «540 mm entnommen für …» (`RecordEntry.name` · `into_name` · `amount`) |
 | 30 | Zolltarifnummer in einer Form «8306.29» (`domain/hs`, Migration 196 zieht nach); Summe 0.00 statt «—»; Leistungsbeschreibung nicht abgeschnitten |
 | 31 | Gesperrter Hauptknopf der Zahlung nennt den Grund sichtbar darunter |
-| 37 | Eine in einem Pflichtfeld abgelöste Datei (alte AGB) ist keine Aufgabe mehr |
+| 37 | **Dokumente werden ersetzt wie Artikel** (Inhaber: «die Logik vom Artikel übernehmen»): «Ersetzt ein Dokument» im Entwurf, das alte wird «Inaktiv» (`replaced_by_id`, Migration 197), **nichts wandert** (Inhaber: heikel, eingefrorene Nachweise bleiben, wie sie sind), Reihe auf der Dokumentseite, nicht löschbar, keine Aufgabe; «Aus Vorlage übernehmen» ersetzt die bisherige AGB. Verworfen: der erste Flicken (abgelöst im Pflichtfeld = keine Aufgabe) und «abgelöst durch / frühere Fassungen am Feld» |
 | 38 | Zeiterfassung: Wisch zählt ab 60 % |
 | 39 | Mail an eine Person: «Guten Tag Vorname Name» steht beim ersten Klick im Text |
 

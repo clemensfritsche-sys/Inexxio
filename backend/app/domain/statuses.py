@@ -34,7 +34,7 @@ ABGESCHLOSSEN = "abgeschlossen"
 #: Das Ziel ist nicht mehr erreichbar (**Auftrag**) – roter Ton.
 ABGEBROCHEN = "abgebrochen"
 
-#: Ausser Betrieb (**Artikel**): von einem Nachfolger abgelöst (``Article.status``).
+#: Ausser Betrieb (**Artikel**, **Dokument**): von einem Nachfolger abgelöst (``replaced_by_id``).
 INAKTIV = "inaktiv"
 
 #: **Dokument**: freigegeben, aber es fehlt noch mindestens eine verlangte Unterschrift.
@@ -120,7 +120,7 @@ CATALOG: tuple[Status, ...] = (
     Status(VERSCHROTTET, "Verschrottet", "danger", (UNIT,), stock=HISTORY, terminal=True),
     Status(ABGESCHLOSSEN, "Abgeschlossen", "done", (ORDER,)),
     Status(ABGEBROCHEN, "Abgebrochen", "danger", (ORDER,)),
-    Status(INAKTIV, "Inaktiv", "danger", (ARTICLE,)),
+    Status(INAKTIV, "Inaktiv", "danger", (ARTICLE, DOCUMENT)),
     Status(UNTERSCHRIFT_ANGEFRAGT, "Unterschrift angefragt", "pending", (DOCUMENT,)),
     Status(ABGELEHNT, "Abgelehnt", "danger", (DOCUMENT,)),
     Status(GELOESCHT, "Gelöscht", "danger", (DOCUMENT,)),

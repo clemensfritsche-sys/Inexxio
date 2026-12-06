@@ -1551,6 +1551,8 @@ export interface paths {
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
          *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
          *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.
+         *     ``replaces_object_id``: das Dokument, das dieses ersetzt (wie ein Artikel – es wird
+         *     «Inaktiv», behält aber jede Referenz).
          */
         post: operations["file_document_api_v1_erp_documents_post"];
         delete?: never;
@@ -3951,6 +3953,11 @@ export interface components {
              * @default
              */
             viewers: string;
+            /**
+             * Replaces Object Id
+             * @default
+             */
+            replaces_object_id: string;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -4695,6 +4702,8 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            replaces?: components["schemas"]["RecordOut"] | null;
+            replaced_by?: components["schemas"]["RecordOut"] | null;
         };
         /**
          * DocumentEntry
@@ -5039,6 +5048,8 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+            replaces?: components["schemas"]["RecordOut"] | null;
+            replaced_by?: components["schemas"]["RecordOut"] | null;
             /**
              * Values
              * @default {}

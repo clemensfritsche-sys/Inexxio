@@ -231,15 +231,16 @@ def _unfiled(db: Session) -> list[Task]:
     möglich (ein 3D-Modell muss da sein, bevor der Artikel-Entwurf es als Unterlage nimmt), aber
     nichts geht still verloren. Vom System Abgelegtes (ohne ``created_by``) zählt nicht.
 
-    Ein Dokument, das einmal in einem Pflichtfeld stand und dort abgelöst wurde (die alte AGB),
-    ist abgelegt, nicht vergessen – keine Aufgabe (T3 Nr. 37)."""
+    Ein **ersetztes** Dokument ist Geschichte, nicht vergessen – keine Aufgabe (T3 Nr. 37). Wer
+    ein Pflichtfeld nur auf ein anderes Dokument umstellt, korrigiert: das alte hängt dann
+    nirgends und ist wieder eine Aufgabe."""
     from ..models import Document, DocumentRef
-    hanging = (db.query(DocumentRef.id).filter(
-        DocumentRef.document_id == Document.id,
-        DocumentRef.is_active.is_(True) | DocumentRef.field.isnot(None)).exists())
+    hanging = (db.query(DocumentRef.id).filter(DocumentRef.document_id == Document.id,
+                                               DocumentRef.is_active.is_(True)).exists())
     rows = (db.query(Document.object_id, UserProfile.object_id, Document.created_at, Document.viewers)
             .join(UserProfile, UserProfile.id == Document.created_by)
-            .filter(Document.deleted_at.is_(None), UserProfile.object_id.isnot(None), ~hanging).all())
+            .filter(Document.deleted_at.is_(None), Document.replaced_by_id.is_(None),
+                    UserProfile.object_id.isnot(None), ~hanging).all())
     return [Task(key=f"unfiled:{oid}", object_id=oid, part="referenz", since=at, competence=None,
                  only=by, viewers=tuple(v) if v is not None else None)
             for oid, by, at, v in rows]

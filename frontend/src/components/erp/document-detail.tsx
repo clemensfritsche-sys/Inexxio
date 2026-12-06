@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAction } from '@/lib/use-action';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Download, Send, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, Clock, Download, Send, Trash2, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { statusCfg } from '@/lib/process-status';
@@ -169,6 +169,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
           ) : (
             <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} />}>
               <ReadField label="Art" value={doc.art} />
+              <Lineage doc={doc} />
               <TodoAt part="referenz" objectId={doc.object_id}>
                 <MicroLabel>Referenz</MicroLabel>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -315,5 +316,26 @@ function DeleteDialog({ error, busy, onClose, onConfirm }: {
         Löschen
       </button>
     </Dialog>
+  );
+}
+
+
+/** **Die Reihe** – wie beim Artikel: wen dieses Dokument ersetzt und wer es ersetzt. Nur
+ *  Auskunft; das ersetzte bleibt überall, wo es steht (`documents.replace`). */
+function Lineage({ doc }: { doc: Doc }) {
+  const before = doc.replaces ?? null;
+  const after = doc.replaced_by ?? null;
+  if (!before && !after) return null;
+  return (
+    <div>
+      <MicroLabel>Reihe</MicroLabel>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        {before && (<><RefChip objectId={before.object_id} label={before.label} />
+          <ArrowRight size={13} style={{ color: 'var(--fg-4)', flex: 'none' }} /></>)}
+        <span style={{ font: '700 12px var(--font-body)', color: 'var(--fg-1)' }}>dieses</span>
+        {after && (<><ArrowRight size={13} style={{ color: 'var(--fg-4)', flex: 'none' }} />
+          <RefChip objectId={after.object_id} label={after.label} /></>)}
+      </div>
+    </div>
   );
 }

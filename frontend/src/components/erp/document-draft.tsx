@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload } from 'lucide-react';
+import { FileText, Loader2, PenLine, Plus, ScanLine, Sparkles, TriangleAlert, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
@@ -96,6 +96,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   const [composed, setComposed] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(seed?.start === 'scan');
+  /** Welches Dokument dieses ersetzt – wie beim Artikel (`documents.replace`). */
+  const [replaces, setReplaces] = useState<TargetOption | null>(null);
 
   // **Lesen, sobald es eine Datei gibt** – einmal je Entwurf. Gespeichert wird dabei nichts.
   // Ein verfasstes Papier liest niemand nach: die KI hat es eben geschrieben.
@@ -144,6 +146,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         signers: signers.map((x) => x.object_id),
         origin: seed?.origin ?? null,
         viewers: viewers ? viewers.map((p) => p.object_id) : null,
+        replaces: replaces?.object_id ?? null,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
       // gesetzt), ohne Feld bietet die Seite das vorhandene Dokument an.
@@ -241,6 +244,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   )}
                 </div>
               </div>
+              <ReplacesPicker value={replaces} onChange={setReplaces} />
               <Signers signers={signers} onChange={setSigners} />
               <Confidential value={viewers} onChange={setViewers} />
               {source === 'compose' && (
@@ -439,5 +443,41 @@ function ReadState({ reading, proposal, error }: {
       <TriangleAlert size={14} style={{ flex: 'none', marginTop: 2, color: 'var(--warning)' }} />
       <span>{why} Art und Name bitte selbst eintragen.</span>
     </span>
+  );
+}
+
+
+/** Ersetzen bietet nur an, was noch ersetzt werden kann (`documents.replaceable_problem`). */
+const findReplaceable = (q: string): Promise<TargetOption[]> =>
+  api.getDocuments(q, 20).then((rows) => rows
+    .filter((d) => d.status !== 'inaktiv' && d.status !== 'geloescht')
+    .map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+
+/** **Welches Dokument löst dieses ab?** – wie beim Artikel, nur bei der Freigabe. Das alte wird
+ *  «Inaktiv» und **behält jede Referenz**; das neue steht nur dort, wohin seine Referenz zeigt. */
+function ReplacesPicker({ value, onChange }: {
+  value: TargetOption | null; onChange: (d: TargetOption | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open && !value) {
+    return (
+      <button type="button" onClick={() => setOpen(true)}
+        style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none',
+                 background: 'none', padding: 0, cursor: 'pointer', font: '600 12px var(--font-body)', color: 'var(--accent)' }}
+        data-tip="Das ersetzte Dokument wird «Inaktiv». Es bleibt überall, wo es steht – auch in Pflichtfeldern und Belegen.">
+        <Plus size={13} /> Ersetzt ein Dokument
+      </button>
+    );
+  }
+  return (
+    <div>
+      <MicroLabel>Ersetzt</MicroLabel>
+      <ObjectSelect<TargetOption> value={value?.object_id ?? null} selected={value} find={findReplaceable}
+        placeholder="Dokument – Nummer oder Name" emptyOption="Ohne Vorgänger freigeben"
+        onChange={(_id, opt) => { onChange(opt); if (!opt) setOpen(false); }} />
+      <span style={{ display: 'block', marginTop: 6, font: '500 11.5px var(--font-body)', color: 'var(--fg-4)' }}>
+        Das ersetzte Dokument wird mit der Freigabe «Inaktiv». Es bleibt überall, wo es steht.
+      </span>
+    </div>
   );
 }
