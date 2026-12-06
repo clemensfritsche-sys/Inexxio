@@ -180,6 +180,10 @@ class ComposeIn(BaseModel):
         "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, "
         "Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand "
         "(leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."))
+    signers: Optional[list[int]] = Field(None, max_length=10, description=(
+        "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie "
+        "unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die "
+        "Namen im Papier."))
 
 
 class SignerOut(BaseModel):

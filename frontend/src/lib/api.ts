@@ -527,8 +527,9 @@ class ApiClient {
 
   /** **Eine Runde Verfassen** – gespeichert wird nichts. */
   composeDocument(turns: In<'post', '/api/v1/erp/documents/compose'>['turns'],
-                  current: In<'post', '/api/v1/erp/documents/compose'>['current']) {
-    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current } });
+                  current: In<'post', '/api/v1/erp/documents/compose'>['current'],
+                  signers?: number[]) {
+    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers } });
   }
 
   /** **Senden** – je Empfänger ein Link und eine Mail; `sign`: sie sollen unterschreiben. */

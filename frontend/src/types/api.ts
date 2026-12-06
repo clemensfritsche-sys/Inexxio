@@ -4354,6 +4354,11 @@ export interface components {
             turns?: components["schemas"]["TurnIn"][];
             /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
             current?: components["schemas"]["Paper"] | null;
+            /**
+             * Signers
+             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Namen im Papier.
+             */
+            signers?: number[] | null;
         };
         /**
          * ComposeOut

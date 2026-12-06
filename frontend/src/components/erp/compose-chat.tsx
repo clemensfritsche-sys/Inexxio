@@ -27,18 +27,27 @@ export interface ComposeSeed { turns: Turn[]; current: Paper }
  * steht sofort links im Entwurf, Art und Name in ihren Feldern. Gespeichert wird nichts – ein
  * Dokument entsteht erst mit «Freigeben».
  */
-export function ComposeChat({ seed, onPaper }: { seed?: ComposeSeed; onPaper: (paper: ComposedPaper) => void }) {
+export function ComposeChat({ seed, signers, onPaper }: {
+  seed?: ComposeSeed;
+  /** Wer im Feld «Unterschreiben» steht – das Feld ist der Meister; die KI weiss es. */
+  signers: number[];
+  onPaper: (paper: ComposedPaper) => void;
+}) {
   const [turns, setTurns] = useState<Turn[]>(seed?.turns ?? []);
   const [text, setText] = useState('');
   const { busy, run } = useAction();
   const current = useRef<Paper>(seed?.current ?? null);
+  const key = signers.join(',');
+  /** Welche Unterzeichner das Papier gerade trägt – nur eine Änderung im Feld setzt neu. */
+  const shown = useRef(key);
 
   /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
-  const round = (next: Turn[]) => run(async () => {
-    const r = await api.composeDocument(next, current.current);
-    if (r.reply || next.length) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
+  const round = (next: Turn[], who: number[] | undefined = signers, talk = next.length > 0) => run(async () => {
+    const r = await api.composeDocument(next, current.current, who);
+    if (talk && (r.reply || next.length)) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
     if (r.paper && r.html) {
       current.current = r.paper as Paper;
+      shown.current = (r.signers ?? []).map((x) => x.object_id).join(',');
       onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [] });
     }
   }, (e) => setTurns((t) => [...t, { who: 'ai', text: errorText(e) }]));
@@ -48,8 +57,15 @@ export function ComposeChat({ seed, onPaper }: { seed?: ComposeSeed; onPaper: (p
   useEffect(() => {
     if (started.current || !seed || (!seed.turns.length && !seed.current)) return;
     started.current = true;
-    void round(seed.turns);
+    void round(seed.turns, undefined, true);   // ein Vorschlag: es gelten die Namen im Papier
   }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ändert sich das Feld, setzt der Server das Papier neu – ohne KI, nur die Blöcke.
+  useEffect(() => {
+    if (shown.current === key || !current.current) return;
+    shown.current = key;
+    void round([]);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function say() {
     const said = text.trim();

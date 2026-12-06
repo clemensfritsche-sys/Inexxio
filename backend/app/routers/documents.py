@@ -291,12 +291,12 @@ def compose(data: ComposeIn, db: Session = DB,
         paper = data.current
     else:
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                                  current=data.current)
+                                  current=data.current, chosen=composing.chosen(db, data.signers))
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
             "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
-    signers = composing.signers_of(db, paper.signers)
+    signers = composing.who_signs(db, paper, data.signers, asked=bool(data.turns))
     return ComposeOut(reply=paper.reply, paper=paper.model_dump(), art=paper.art, name=paper.name,
                       html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])

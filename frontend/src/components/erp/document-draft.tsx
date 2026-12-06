@@ -241,12 +241,12 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
               {source === 'compose' && (
                 <div>
                   <Label>Verfassen</Label>
-                  <ComposeChat seed={seed?.compose} onPaper={(p) => {
+                  <ComposeChat seed={seed?.compose} signers={signers.map((x) => x.object_id)} onPaper={(p) => {
                     setComposed(p.html);
                     setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
                     if (p.art) setArt(p.art);
                     if (p.name) setName(p.name);
-                    setSigners((have) => [...have, ...p.signers.filter((x) => !have.some((h) => h.object_id === x.object_id))]);
+                    setSigners(p.signers);
                   }} />
                 </div>
               )}

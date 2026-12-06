@@ -76,15 +76,19 @@ SYSTEM = (
 
 
 def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
-            current: Optional[Paper]) -> Optional[Paper]:
+            current: Optional[Paper], chosen: Optional[list[UserProfile]] = None) -> Optional[Paper]:
     """Eine Runde: Verlauf + letzter Stand rein, das neue Papier raus – oder ``None`` (keine
-    KI, Deckel, Ausfall)."""
+    KI, Deckel, Ausfall). ``chosen`` = wer im Feld «Unterschreiben» steht – die KI weiss es."""
     firm = legal.values_of(sites.find_operator(db)).get("firma") or "INEXXIO"
     talk = "\n".join(f"{'Mensch' if t.who == 'user' else 'Du'}: {t.text}" for t in turns[-20:])
     content = [{"type": "text", "text": f"Das Gespräch bisher:\n{talk}"}]
     if current is not None:
         content.append({"type": "text", "text": "Der letzte Stand des Papiers (JSON):\n"
                                                  + current.model_dump_json()})
+    if chosen:
+        content.append({"type": "text", "text": "Im Entwurf gewählt – diese Personen unterschreiben "
+                        "(nimm sie so in signers auf, ergänze Partei, Firma und Funktion, wenn du sie "
+                        "kennst): " + "; ".join(_person_line(db, u) for u in chosen)})
     return ai.ask(db, task="compose", actor=actor, system=SYSTEM.format(firma=firm),
                   content=content, schema=Paper)
 
@@ -105,6 +109,37 @@ def signers_of(db: Session, signers: list[Signatory]) -> list[dict]:
             out.append({"object_id": found[0].object_id, "name": found[0].display_name or name,
                         "party": s.party.strip(), "firm": s.firm.strip(), "function": s.function.strip()})
     return out
+
+
+def _person_line(db: Session, u: UserProfile) -> str:
+    firm = sites.by_object_id(db, u.company_object_id) if u.company_object_id else None
+    return f"{u.display_name} ({u.object_id}{', ' + sites.legal_name(firm) if firm else ''})"
+
+
+def chosen(db: Session, ids: Optional[list[int]]) -> list[UserProfile]:
+    """Die Personen im Feld «Unterschreiben» – eine unbekannte Nummer ist keine Person."""
+    return [u for i in dict.fromkeys(ids or []) if (u := people.by_object_id(db, i)) is not None]
+
+
+def who_signs(db: Session, paper: Paper, ids: Optional[list[int]], *, asked: bool) -> list[dict]:
+    """►►► **Wer unterschreibt – das Feld ist der Meister.** ◄◄◄ Die Personen im Feld
+    «Unterschreiben» bekommen je einen Block, Partei, Firma und Funktion aus dem Papier (gleicher
+    Name). Nennt die KI in einer Runde jemanden dazu, kommt er hinzu; wird nur neu gesetzt (ohne
+    Gespräch, nach einer Änderung im Feld), gilt allein das Feld. Ohne Feld (ein Vorschlag aus
+    Claude) gelten die Namen im Papier."""
+    named = signers_of(db, paper.signers)
+    if ids is None:
+        return named
+    by_name = {" ".join(s.name.lower().split()): s for s in paper.signers}
+    out = []
+    for u in chosen(db, ids):
+        s = by_name.get(" ".join((u.display_name or "").lower().split()))
+        out.append({"object_id": u.object_id, "name": u.display_name or str(u.object_id),
+                    "party": s.party.strip() if s else "", "firm": s.firm.strip() if s else "",
+                    "function": s.function.strip() if s else ""})
+    if asked:
+        out += [x for x in named if all(x["object_id"] != o["object_id"] for o in out)]
+    return out[:10]
 
 
 def render(db: Session, paper: Paper, signers: list[dict]) -> str:

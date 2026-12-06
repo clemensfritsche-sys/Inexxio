@@ -155,3 +155,23 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     shown = signing.view(db, link)["html"]
     assert f"Nr. {doc.object_id} · " in shown and a4.NR_MARK not in shown, "(d)"
     assert ".paper{zoom:" in html and ".sheet:not(.paper){min-height:0" in html, "(e)"
+
+
+def test_the_field_unterschreiben_is_the_master_and_the_ai_knows_it(db, monkeypatch):
+    """Befund 06.12.2026 (Störungsmeldung): zwei Personen im Feld «Unterschreiben», die KI fragte
+    nach ihren Namen. Bug-Formen: (a) die KI erfährt nicht, wer im Feld steht; (b) eine Person im
+    Feld bekommt keinen Block bzw. keine Funktion aus dem Papier; (c) wer im Feld entfernt wird,
+    bleibt auf dem Papier; (d) ohne Feld (Vorschlag aus Claude) gelten die Namen im Papier nicht."""
+    staff, lea, hans = _person(db), _person(db, "user", "Leandra"), _person(db, "user", "Hansjakob")
+    seen = []
+    monkeypatch.setattr(composing.ai, "ask", lambda db, **kw: seen.append(kw["content"]) or composing.Paper(
+        art="Anleitung", name="x", title="x", signers=[{"name": lea.display_name, "function": "Leiterin"}]))
+    paper = composing.compose(db, actor=staff, turns=[composing.Turn(who="user", text="zwei unterschreiben")],
+                              current=None, chosen=composing.chosen(db, [lea.object_id, hans.object_id]))
+    assert any(hans.display_name in c["text"] for c in seen[0]), "(a)"
+    out = composing.who_signs(db, paper, [lea.object_id, hans.object_id], asked=True)
+    assert [x["object_id"] for x in out] == [lea.object_id, hans.object_id], "(b)"
+    assert out[0]["function"] == "Leiterin", "(b) Funktion aus dem Papier"
+    again = composing.who_signs(db, paper, [hans.object_id], asked=False)
+    assert [x["object_id"] for x in again] == [hans.object_id], "(c)"
+    assert [x["object_id"] for x in composing.who_signs(db, paper, None, asked=False)] == [lea.object_id], "(d)"
