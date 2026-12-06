@@ -446,7 +446,7 @@ export function DetailHeader({
 }) {
   const meta = TYPE_META[type];
   return (
-    <div style={DH.head}>
+    <div className="erp-head" style={DH.head}>
       {/* Das Band ist so hoch wie der Kopf des Feeds (`ERP_HEAD_H`); der Inhalt steht in der Mitte. */}
       <div style={DH.band}>
       {onBack && (
@@ -454,14 +454,18 @@ export function DetailHeader({
           <ArrowLeft size={15} /> Zurück
         </button>
       )}
-      <div style={DH.top}>
-        <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
-          deviation={deviation} own={own} todo={todo}
-          onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...DH.eyebrow, color: meta.fg }}>{meta.label}</div>
-          <h1 style={{ ...DH.title, ...(title ? null : DH.titleEmpty) }}>{title ?? placeholder}</h1>
-          <div style={DH.sub}>
+      {/* Die Anordnung (Symbol · Eyebrow · Status · Name · Nummer) steht in `globals.css`
+          (`.erp-head-top`): schmal bekommt der Name die ganze Breite und bricht um. */}
+      <div className="erp-head-top">
+        <div className="erp-head-icon">
+          <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
+            deviation={deviation} own={own} todo={todo}
+            onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
+        </div>
+        <div className="erp-head-text">
+          <div className="erp-head-eyebrow" style={{ ...DH.eyebrow, color: meta.fg }}>{meta.label}</div>
+          <h1 className="erp-head-title" style={{ ...DH.title, ...(title ? null : DH.titleEmpty) }}>{title ?? placeholder}</h1>
+          <div className="erp-head-sub" style={DH.sub}>
             <span style={DH.subN} data-tip={objectIdHint} data-tip-pos="bottom">
               {objectIdText ?? formatObjectId(objectId)}
             </span>
@@ -469,12 +473,10 @@ export function DetailHeader({
           </div>
         </div>
         {(right || status) && (
-          <div style={DH.right}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {right}
-              {/* Etwas grösser als im Feed: eine der drei Hauptaussagen des Kopfs. */}
-              {status && <StatusBadge cfg={status} size={11.5} />}
-            </div>
+          <div className="erp-head-right">
+            {right}
+            {/* Etwas grösser als im Feed: eine der drei Hauptaussagen des Kopfs. */}
+            {status && <StatusBadge cfg={status} size={11.5} />}
           </div>
         )}
       </div>
@@ -508,29 +510,26 @@ export function HeaderSep() {
 const DH: Record<string, React.CSSProperties> = {
   head: {
     // Weiss mit Haarlinie; mit Reitern liegt ihr Aktiv-Balken auf dieser Linie.
-    padding: '0 clamp(14px, 4vw, 28px)', borderBottom: '1px solid var(--border-1)',
+    padding: '0 clamp(16px, 4vw, 32px)', borderBottom: '1px solid var(--border-1)',
     background: 'var(--bg-1)', flexShrink: 0,
   },
   band: {
     minHeight: ERP_HEAD_H - 1, padding: '14px 0', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', justifyContent: 'center',
   },
-  top: { display: 'flex', alignItems: 'flex-start', gap: 'clamp(10px, 3vw, 16px)', flexWrap: 'wrap' },
   eyebrow: {
     font: 'var(--overline)', letterSpacing: 'var(--tracking-overline)',
     // Die Farbe ist die der Datensatz-Art (`TYPE_META.fg`) – Rot steht nie in einer Überschrift.
-    textTransform: 'uppercase', marginBottom: 6,
+    textTransform: 'uppercase',
   },
   title: {
     // **Einzelangaben, KEINE `font`-Kurzschreibweise**: fällt die Überschreibung `titleEmpty`
     // weg, setzt React die Longhand auf `''` – aus einer Kurzschreibweise käme der Wert nicht zurück.
     fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 26,
-    letterSpacing: '-.03em', margin: 0, lineHeight: 1.05,
-    color: 'var(--fg-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    letterSpacing: '-.03em', margin: 0, lineHeight: 1.05, color: 'var(--fg-1)',
   },
   titleEmpty: { color: 'var(--fg-4)', fontStyle: 'italic', fontWeight: 700 },
-  sub: { display: 'flex', alignItems: 'center', gap: 9, marginTop: 9, flexWrap: 'wrap' },
+  sub: { display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', minWidth: 0 },
   subN: { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--fg-3)', fontSize: 13 },
   idsep: { width: 1, height: 16, background: 'var(--border-2)', margin: '0 2px' },
-  right: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, flex: 'none' },
 };

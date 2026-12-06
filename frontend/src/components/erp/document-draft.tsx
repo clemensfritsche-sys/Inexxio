@@ -171,7 +171,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
             <div style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
                           padding: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <FileText size={20} style={{ color: 'var(--accent)' }} />
-              <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
                 <div style={{ font: '700 15px var(--font-body)', color: 'var(--fg-1)' }}>Diese Datei gibt es schon</div>
                 <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{existing.art} · {existing.name}</div>
               </div>

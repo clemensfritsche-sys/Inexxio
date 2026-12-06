@@ -168,6 +168,15 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   danach** (dieselbe Fläche, dieselben Abschnitte – bei der Firma derselbe Baustein); **kein
   «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
   über der Seite (`Sheet`) schliesst sich selbst mit ×. Wächter `frontend/scripts/record-page.test.mjs`.
+- **Am Handy (360–430 px) trägt jede Seite** (Dezember 2026): nichts ragt über den Rand, die Fläche
+  schiebt sich nie seitwärts; was breiter ist (Tabelle, Sprungleiste), wischt in seinem eigenen
+  Kasten. Zwei Regeln für alles: **jede Rasterspur `fr` ist `minmax(0, …fr)`** (eine nackte `1fr`
+  wächst mit ihrem breitesten Inhalt – eine gekürzte Zeile tief darin schob den Verlauf 160 px über
+  den Rand), eine Kachelreihe `minmax(min(100%, 240px), 1fr)`; **keine feste Breite ab 200 px ohne
+  Grenze** (`maxWidth` oder `min(100%, …)`). Was schmal anders steht, sagt eine Container-Abfrage am
+  Bauteil, nicht der Bildschirm: der Kopf eines Datensatzes (unter 560 px gehört dem Namen die ganze
+  Breite unter Eyebrow und Status, er bricht um), die Parteien eines Belegs (untereinander), das
+  Datum am Prozessbild (Wort über dem Feld). Wächter `frontend/scripts/narrow.test.mjs`.
 - **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
   Tippen weiss mit dunkler Linie; **ein Feld für alles** (`form/field.tsx`: `Field`, `SelectField`, `DayField`, Rahmen `FieldFrame`;
   Pflicht «· fehlt» nur solange leer). Wächter `frontend/scripts/field.test.mjs`.

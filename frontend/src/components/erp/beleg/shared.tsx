@@ -247,7 +247,7 @@ export function DocFind({ on, text, value, options, placeholder, emptyOption, fa
   }
   return (
     <div ref={focus} style={{ minWidth: 0 }}>
-      <Editable as="div" style={{ minWidth: 220 }}>
+      <Editable as="div" style={{ minWidth: 'min(100%, 220px)' }}>
         <SearchSelect value={value} options={options} placeholder={placeholder}
           emptyOption={emptyOption} search={search}
           onChange={(v) => { setOpen(false); onChange(v); }} />

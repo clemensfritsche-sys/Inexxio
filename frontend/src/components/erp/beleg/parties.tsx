@@ -45,14 +45,14 @@ export function Parties({ d, shown, orderObjectId, stepId, onAction }: {
       <div className="flex flex-col" style={{ gap: 14, minWidth: 0 }}>
         <Correction d={d} orderObjectId={orderObjectId} stepId={stepId}
           onAction={onAction} />
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-          gridTemplateRows: `repeat(${SIDE_ROWS}, auto)`, minWidth: 0,
-        }}>
-          {sides.map((s, i) => (
-            <Side key={i} side={s ?? null} role={roleOf(d, i)} d={d}
-              second={i === 1} onAction={onAction} />
-          ))}
+        {/* Nebeneinander, schmal untereinander (`.erp-parties`, Container-Abfrage). */}
+        <div className="erp-parties-box">
+          <div className="erp-parties" style={{ '--side-rows': SIDE_ROWS } as CSSProperties}>
+            {sides.map((s, i) => (
+              <Side key={i} side={s ?? null} role={roleOf(d, i)} d={d}
+                second={i === 1} onAction={onAction} />
+            ))}
+          </div>
         </div>
         <Gaps rows={d.gaps ?? []} />
       </div>
@@ -76,13 +76,7 @@ function Side({ side, role, d, second, onAction }: {
   second: boolean; onAction: Send;
 }) {
   return (
-    <div style={{
-      display: 'grid', gridRow: `span ${SIDE_ROWS}`, gridTemplateRows: 'subgrid',
-      rowGap: 4, minWidth: 0, alignContent: 'start',
-      ...(second
-        ? { paddingLeft: 24, borderLeft: '1px solid var(--border-1)' }
-        : { paddingRight: 24 }),
-    }}>
+    <div className={second ? 'erp-party is-second' : 'erp-party'}>
       <span className="ix-micro" {...(role.hint ? { 'data-tip': role.hint } : {})}>{role.label}</span>
       <span className="flex items-baseline" style={{ gap: 8, minWidth: 0 }}>
         <SideName side={side} d={d} onAction={onAction} />
@@ -145,7 +139,7 @@ function Addresses({ side, onAction }: { side: VoucherSide | null; onAction: Sen
   }
   return (
     <div style={{
-      display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+      display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 110px), 1fr))',
       gap: 12, marginTop: 6, minWidth: 0,
     }}>
       <Anschrift label={side.address_label} lines={side.address ?? []} side={side}

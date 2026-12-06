@@ -117,7 +117,7 @@
   .stage { --wb: min(96px, 22vw); height: calc(var(--ws) + 64px); }
   .word { top: 24px; }
   .wrap { padding: 0 16px; }
-  .way { grid-template-columns: 1fr; gap: 12px; margin-top: 32px; }
+  .way { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 32px; }
   .st { flex-direction: row; gap: 12px; }
   .top { align-items: flex-start; }
   .node { width: 44px; height: 44px; }

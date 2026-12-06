@@ -171,6 +171,14 @@ Skill `inexxio-design-system`.
   prüft es). Nach einer Farbänderung hinsehen, nicht nur bauen.
 - **Scrollbalken sind unsichtbar** (`*`-Regel in `globals.css`); seitwärts scrollen ist
   verboten.
+- **Am Handy trägt jede Seite** (360–430 px, gemessen in Chromium): **jede Rasterspur `fr` ist
+  `minmax(0, …fr)`**, eine Kachelreihe `repeat(auto-fit, minmax(min(100%, Npx), 1fr))`, und
+  **keine feste Breite ab 200 px ohne `maxWidth` bzw. `min(100%, …)`** (auch `w-[…px]` nur mit
+  Breakpoint) – Wächter `scripts/narrow.test.mjs`, in TSX und CSS. Ein Raster ohne Vorlage hat eine
+  `auto`-Spur, die ebenso mit dem Inhalt wächst – `.kt-body` trägt darum `minmax(0, 1fr)`. Was schmal
+  anders steht, entscheidet eine Container-Abfrage in `globals.css` (`.erp-head-*` Kopf eines
+  Datensatzes, `.erp-parties` Parteien des Belegs, `.erp-order-date` Datum am Prozessbild), keine
+  Weiche im Bauteil.
 
 ## Typen und generierte Quellen
 - `src/types/api.ts` – aus `backend/openapi.json` (`npm run generate:types`). Gelesen wird er

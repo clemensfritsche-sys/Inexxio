@@ -172,7 +172,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                   {when(doc.deleted_at)}{doc.deleted_by ? ` von ${doc.deleted_by}` : ''} · Grund: «{doc.delete_reason}»
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 22 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 22 }}>
                 <ReadField label="Art" value={doc.art} />
                 <ReadField label="Name" value={doc.name} />
               </div>

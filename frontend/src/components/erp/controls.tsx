@@ -46,13 +46,14 @@ export function IconSwitch<T extends string>({ value, onChange, options, labelAc
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const wrapRef = useRef<HTMLDivElement>(null);
   // Der Reiter wird **gemessen** – die Optionen sind unterschiedlich breit.
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  // Auch Höhe und Lage: am Handy bricht der Regler um, der Reiter gehört dann in seine Zeile.
+  const [thumb, setThumb] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const measure = () => {
       const el = wrap.querySelector<HTMLElement>(`[data-ix-idx="${index}"]`);
-      if (el) setThumb({ left: el.offsetLeft, width: el.offsetWidth });
+      if (el) setThumb({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -65,13 +66,13 @@ export function IconSwitch<T extends string>({ value, onChange, options, labelAc
     <div ref={wrapRef} style={{
       position: 'relative', display: labelActiveOnly ? 'inline-flex' : 'flex',
       alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap',
-      padding: 3, borderRadius: 999, background: 'var(--bg-2)', border: '1px solid var(--border-1)',
+      padding: 3, borderRadius: 20, background: 'var(--bg-2)', border: '1px solid var(--border-1)',
     }}>
       <span aria-hidden style={{
-        position: 'absolute', top: 3, bottom: 3,
+        position: 'absolute', top: thumb ? thumb.top : 3, height: thumb ? thumb.height : 0,
         left: thumb ? thumb.left : 3, width: thumb ? thumb.width : 0,
         opacity: thumb ? 1 : 0,
-        transition: 'left .18s cubic-bezier(.4,0,.2,1), width .18s cubic-bezier(.4,0,.2,1)',
+        transition: 'left .18s cubic-bezier(.4,0,.2,1), top .18s cubic-bezier(.4,0,.2,1), width .18s cubic-bezier(.4,0,.2,1)',
         borderRadius: 999, background: 'var(--bg-1)', boxShadow: '0 1px 2px rgba(0,0,0,.12)',
       }} />
       {options.map((o, i) => {
