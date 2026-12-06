@@ -100,6 +100,47 @@ function splitStreet(line: string): [string, string] {
 }
 
 
+/**
+ * ►►► **Wer die Firma ist – EIN Baustein für Anlegen und Datensatz.** ◄◄◄ Extern ↔ Eigen, Name,
+ * Rechtsform, UID: dieselben Felder in derselben Form, ob die Firma erst entsteht (`NewCompany`)
+ * oder schon da ist (`OrganizationDetail`). So kann die Anlegemaske nicht vom Datensatz abweichen.
+ */
+export function CompanyIdentity({ country, isAdmin, ownBusy, onEnter, name, onName, legalForm, onLegalForm,
+  uid, onUid, own, onOwn, extra }: {
+  country?: string; isAdmin: boolean; ownBusy?: boolean; onEnter?: () => void;
+  name: string; onName: (v: string) => void; legalForm: string; onLegalForm: (v: string) => void;
+  uid: string; onUid: (v: string) => void; own: boolean; onOwn: (own: boolean) => void;
+  /** Weiteres neben der UID (die MWST-Nummer einer eigenen Gesellschaft). */
+  extra?: React.ReactNode;
+}) {
+  const forms = legalForms(country);
+  const ids = taxIds(country);
+  return (
+    <>
+      {/* «Extern ↔ Eigen» – eine Admin-Entscheidung; alle anderen sehen sie gesperrt. */}
+      <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin || ownBusy}
+        tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
+        onChange={(v) => onOwn(v === 'own')} options={OWN_OPTIONS} />
+      <AField name="company_name" label="Unternehmensname" value={name} onChange={onName}
+        placeholder="Inexxio AG" required onEnter={onEnter} />
+      {/* Rechtsform: Freitext mit Vorschlägen aus dem Land. */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <AField name="legal_form" label="Rechtsform" value={legalForm} onChange={onLegalForm}
+          placeholder={forms[0] ?? 'AG'} required onEnter={onEnter} list="legal-forms" />
+        <datalist id="legal-forms">
+          {forms.map((f) => <option key={f} value={f} />)}
+        </datalist>
+      </div>
+      {/* Die Kennungen gehören zur Rechtsperson – gefragt wird, was es im Land gibt. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <AField name="uid_number" label={ids.uid.label} value={uid} onChange={onUid}
+          placeholder={ids.uid.ph} required={own} onEnter={onEnter} />
+        {extra}
+      </div>
+    </>
+  );
+}
+
 /** Das Formular – nur die Felder, die es noch gibt (alles String, wie im Konto). */
 interface OrgForm {
   company_name: string;
@@ -235,7 +276,6 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
     street: [form.street, form.street_nr].filter(Boolean).join(' '),
     zip: form.zip_code, city: form.city, country: form.country,
   };
-  const forms = legalForms(form.country);
   const ids = taxIds(form.country);
   const derivedCurrency = suggestCurrency(form.country);
   const saveIndicator = <SaveStatusIndicator status={status} errorMsg={errorMsg} />;
@@ -294,32 +334,15 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           {/* ── 1. Allgemeine Angaben ────────────────────────────────────────── */}
           <Card title="Allgemeine Angaben" right={saveIndicator} jump="Firma">
-            {/* «Extern ↔ Eigen» – eine Admin-Entscheidung; alle anderen sehen sie gesperrt. */}
-            <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin || opBusy}
-              tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
-              onChange={(v) => void setOwn(v === 'own')}
-              options={OWN_OPTIONS} />
-            <AField name="company_name" label="Unternehmensname" value={form.company_name} onChange={str('company_name')}
-              placeholder="Inexxio AG" required onEnter={saveNow} />
-
-            {/* Rechtsform: Freitext mit Vorschlägen aus dem Land. */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <AField name="legal_form" label="Rechtsform" value={form.legal_form} onChange={str('legal_form')}
-                placeholder={forms[0] ?? 'AG'} required onEnter={saveNow} list="legal-forms" />
-              <datalist id="legal-forms">
-                {forms.map((f) => <option key={f} value={f} />)}
-              </datalist>
-            </div>
-
-            {/* Die Kennungen gehören zur Rechtsperson – gefragt wird, was es im Land gibt. */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AField name="uid_number" label={ids.uid.label} value={form.uid_number} onChange={str('uid_number')}
-                placeholder={ids.uid.ph} required={own} onEnter={saveNow} />
-              {own && ids.vat && (
+            <CompanyIdentity country={form.country} isAdmin={isAdmin} ownBusy={opBusy} onEnter={saveNow}
+              name={form.company_name} onName={str('company_name')}
+              legalForm={form.legal_form} onLegalForm={str('legal_form')}
+              uid={form.uid_number} onUid={str('uid_number')}
+              own={own} onOwn={(v) => void setOwn(v)}
+              extra={own && ids.vat ? (
                 <AField name="vat_number" label={ids.vat.label} value={form.vat_number} onChange={str('vat_number')}
                   placeholder={ids.vat.ph} required onEnter={saveNow} />
-              )}
-            </div>
+              ) : null} />
             {/* Anschrift, Kontakt und Bank nur an einer EIGENEN Gesellschaft. */}
             {own && <div>
               <AddressField value={address} onChange={applyCompanyAddress} apiKey={mapsKey}

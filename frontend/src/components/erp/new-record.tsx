@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { legalForms } from '@/lib/legal-forms';
-import { Field as AField } from '@/components/form/field';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { KtDate, KtField, KtSelect } from '@/components/form/kt-section';
 import { AddressBook } from '@/components/erp/address-book';
@@ -11,8 +9,7 @@ import { CompanyField } from '@/components/erp/company-field';
 import { LANGUAGES, type Language } from '@/components/erp/user-detail';
 import { useMapsApiKey } from '@/lib/use-maps-key';
 import { ErrorText } from '@/components/erp/hints';
-import { Segmented } from '@/components/erp/controls';
-import { OWN_OPTIONS } from '@/components/erp/organization-detail';
+import { CompanyIdentity } from '@/components/erp/organization-detail';
 import type { AddressEntry, CompanySettings, CompanyRef, UserProfile, UserRole } from '@/types';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
@@ -75,8 +72,7 @@ export function NewPerson({ isAdmin, initial, proposal, onSaved, onBack }: {
         onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
-          onClick={() => void create()} />}
-        right={<button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onBack}>Abbrechen</button>} />
+          onClick={() => void create()} />} />
       <div style={DETAIL_PANE}>
         <DetailBody>
           {error && <ErrorText msg={error} />}
@@ -150,7 +146,6 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
   const [uid, setUid] = useState(initial?.uid_number ?? '');
   const [own, setOwn] = useState(false);
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
-  const forms = legalForms('CH');
   const missing = [!name.trim() && 'Firmenname', !form.trim() && 'Rechtsform']
     .filter(Boolean) as string[];
 
@@ -159,35 +154,23 @@ export function NewCompany({ isAdmin, initial, onSaved, onBack }: {
   })));
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="organization" title={name.trim() || null} placeholder="Neue Firma"
         objectIdText={NOTHING} objectIdHint="Die Objektnummer entsteht beim Anlegen."
         onBack={onBack}
         actions={<HeaderAction label="Anlegen" disabled={busy || missing.length > 0}
           hint={missing.length ? `Es fehlt: ${missing.join(', ')}.` : undefined}
-          onClick={() => void create()} />}
-        right={<button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onBack}>Abbrechen</button>} />
+          onClick={() => void create()} />} />
       <div style={DETAIL_PANE}>
-      <DetailBody>
-        <Card title="Firma">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <AField name="company_name" label="Firmenname" value={name} onChange={setName} required placeholder="Muster" />
-            <div>
-              <AField name="legal_form" label="Rechtsform" value={form} onChange={setForm} required list="new-company-forms"
-                placeholder={forms[0] ?? 'AG'} />
-              <datalist id="new-company-forms">
-                {forms.map((f) => <option key={f} value={f} />)}
-              </datalist>
-            </div>
-            <AField name="uid_number" label="UID-Nummer" value={uid} onChange={setUid} placeholder="CHE-123.456.789" />
-            {/* Vorgewählt: extern. «Eigen» setzt nur ein Admin. */}
-            <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin}
-              tip={isAdmin ? undefined : 'Eine eigene Gesellschaft legt nur ein Admin an.'}
-              onChange={(v) => setOwn(v === 'own')} options={OWN_OPTIONS} />
-          </div>
-          {error && <ErrorText msg={error} />}
-        </Card>
-      </DetailBody>
+        <DetailBody>
+          {/* Derselbe Abschnitt wie am Datensatz (`CompanyIdentity`) – alles Weitere danach dort. */}
+          <Card title="Allgemeine Angaben">
+            <CompanyIdentity isAdmin={isAdmin} own={own} onOwn={setOwn}
+              name={name} onName={setName} legalForm={form} onLegalForm={setForm}
+              uid={uid} onUid={setUid} />
+            {error && <ErrorText msg={error} />}
+          </Card>
+        </DetailBody>
       </div>
     </div>
   );

@@ -115,3 +115,21 @@ Entwurf als Artefakt «Paket 5 – Datensatz-Seite», vom Inhaber freigegeben (�
 - **Befund 35:** eine Notiz aus dem Gespräch öffnet in der Eingabe ihres Datensatzes (Intern, an
   niemanden), dort ändern, «Speichern» erledigt den Vorschlag (`lib/note-draft`). Nur an der
   Person – nur sie hat eine Eingabe; an anderen Datensätzen bleibt «Übernehmen» in «Auf einen Blick».
+
+### Nachtrag – Entwürfe in derselben Form (Inhaber)
+
+- **Befund:** «Neue Firma» wich ab – eigene graue Fläche ohne Abstand, Felder in zwei Spalten statt
+  wie am Datensatz, und ein Knopf «Abbrechen» oben rechts, den kein Datensatz hat. **Wie es dazu
+  kam:** die Maske stammt vom 11.10.2026 (CRM Schritt 1), vor den Konto-Abschnitten (22.11.2026);
+  dieser Umbau zog die Datensätze nach, die Anlegemasken nicht. Die Person-Maske (Paket 2) übernahm
+  den Knopf von ihr. Der Dokument-Entwurf (graue Fläche, «Verwerfen») und die Vorschau eines
+  Papiers («Abbrechen») ebenso. Die Regel stand nur in Worten; kein Wächter prüfte sie.
+- **Gebaut:** die Firma zeigt beim Anlegen denselben Baustein wie am Datensatz
+  (`CompanyIdentity`); der Dokument-Entwurf hat die Abschnitte «Dokument» (breit) und «Bezug» wie
+  das Dokument danach (`DocumentLayout` entfernt); jeder Kopf ohne «Abbrechen»/«Verwerfen»; das
+  Blatt über der Seite (`Sheet`) schliesst sich selbst (×, Escape). Wächter
+  `frontend/scripts/record-page.test.mjs`: Kopf → die eine Fläche; kein «Abbrechen» im Kopf –
+  gegengeprüft am alten Stand (schlägt an).
+- **Websuche der KI** (Visitenkarte): mit drei Suchen brach sie ab, bevor sie eine Seite gelesen
+  hatte. Jetzt fünf (je 1 Rappen), und der Auftrag sagt, wo UID und Rechtsform stehen (UID-Register,
+  Zefix, Impressum) – gezielt suchen, dann lesen.

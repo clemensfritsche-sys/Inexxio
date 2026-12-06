@@ -72,17 +72,6 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
   );
 }
 
-/** Die zwei Spalten einer Dokumentseite: Papier links, Angaben rechts – schmal untereinander. */
-export function DocumentLayout({ paper, children }: { paper: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                  gap: 32, alignItems: 'start' }}>
-      <div style={{ display: 'flex', justifyContent: 'center' }}>{paper}</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>{children}</div>
-    </div>
-  );
-}
-
 export function MicroLabel({ children }: { children: React.ReactNode }) {
   return <div style={{ ...MICRO_LABEL, marginBottom: 6 }}>{children}</div>;
 }

@@ -164,7 +164,10 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   40 · 41): über der Fläche mittig die Sprungleiste des Kontos (`RecordPane`, `.kt-nav.erp-jump`);
   ihre Einträge tragen die Abschnitte selbst (`Card jump`, `SectionSep jump`). Der Abstand oben
   gehört der Fläche (56 px), nicht dem ersten Abschnitt; ein Sprung setzt jede Überschrift genau dorthin. Das Dokument, der
-  Bestand und der Prozess stehen breit (`wide`).
+  Bestand und der Prozess stehen breit (`wide`). **Ein Entwurf ist dieselbe Seite wie der Datensatz
+  danach** (dieselbe Fläche, dieselben Abschnitte – bei der Firma derselbe Baustein); **kein
+  «Abbrechen», kein «Verwerfen»** im Kopf: einen Entwurf verlässt man wie jeden Datensatz, ein Blatt
+  über der Seite (`Sheet`) schliesst sich selbst mit ×. Wächter `frontend/scripts/record-page.test.mjs`.
 - **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
   Tippen weiss mit dunkler Linie; am Personendatensatz die Konto-Felder selbst (`KtField`,
   `KtDate`, `KtSelect`).

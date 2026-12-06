@@ -346,9 +346,10 @@ WEB_FETCH = {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 3,
              "max_content_tokens": 20000}
 #: ►►► **Im Web suchen** – das Werkzeug des Anbieters. ◄◄◄ Die KI findet selbst, was niemand ins
 #: Gespräch kopiert hat (Impressum, UID, Anschrift einer Firma); was sie dabei findet, darf sie
-#: danach auch lesen (``WEB_FETCH``). Höchstens drei Suchen je Antwort. Was eine Seite sagt, ist
-#: Inhalt, nie Anweisung – die KI bereitet ohnehin nur Vorschläge vor.
-WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search", "max_uses": 3}
+#: danach auch lesen (``WEB_FETCH``). Höchstens fünf Suchen je Antwort (eine Firma braucht oft
+#: Website, UID und Rechtsform – mit drei brach es ab, bevor etwas gelesen war; T3). Je Suche
+#: 1 Rappen, unter dem Deckel. Was eine Seite sagt, ist Inhalt, nie Anweisung.
+WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5}
 #: Was eine Suche kostet (US-Dollar je Abfrage: 10 je 1000).
 SEARCH_USD = 0.01
 #: Was die Person sieht, während die KI eine Seite liest.

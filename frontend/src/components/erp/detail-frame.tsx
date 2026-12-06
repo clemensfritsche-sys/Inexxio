@@ -456,7 +456,7 @@ export function DetailHeader({
   actions?: ReactNode;
   /** Der Zustand – **immer** als `StatusBadge`, überall gleich. */
   status?: StatusCfg;
-  /** Rechte Spalte NEBEN dem Status (Speicher-Anzeige, «Abbrechen» beim Anlegen). */
+  /** Rechte Spalte NEBEN dem Status (Speicher-Anzeige). */
   right?: ReactNode;
   onBack?: () => void;
   /** Banner unter der Kopfzeile. */

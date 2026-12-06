@@ -348,7 +348,8 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   (`POST /erp/records`; die Anlegemaske hat **dieselben Abschnitte wie der Datensatz** – Person,
   Adressen, Firma mit Geschäftskonto, Rolle –, Pflicht nur Name und E-Mail, alles andere kommt mit
   «Anlegen» in einem Aufruf, die Anschriften über `address_book.add`; das Anmeldekonto
-  entsteht bei der ersten Anmeldung). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
+  entsteht bei der ersten Anmeldung; eine neue Firma zeigt denselben Abschnitt «Allgemeine Angaben»
+  wie ihr Datensatz, `organization-detail.CompanyIdentity`). **Eine Firma entsteht nie nebenbei**: zuerst die Firma, dann
   die Person, die auf sie zeigt (bei Vorschlägen `{"$handgriff": n}`; ein Feld, das es an einer
   Handlung nicht gibt, ist `unknown_field` und wird kein Vorschlag).
 - **Der Zugang einer Person** (Abschnitt «Sicherheit» am Personendatensatz, `components/erp/person-access`

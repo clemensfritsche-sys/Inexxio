@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload } from 'lucide-react';
+import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { inputCls } from '@/components/erp/controls';
@@ -19,7 +19,7 @@ import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import type { Person } from '@/components/erp/communication/shared';
 import {
-  DocumentLayout, DocumentPaper, MicroLabel, findTargets, type TargetOption,
+  DocumentPaper, MicroLabel, findTargets, type TargetOption,
 } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { NOTHING } from '@/lib/when';
@@ -162,12 +162,11 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
       <DetailHeader type="document" title={art || name ? `${art || '…'} · ${name || '…'}` : null}
         placeholder="Neues Dokument" objectIdText={NOTHING} objectIdHint="Die Nummer entsteht mit der Freigabe."
         onBack={onCancel}
-        actions={<>
-          <HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />
-          <HeaderAction label="Verwerfen" tone="neutral" onClick={onCancel} />
-        </>} />
-      <div className="flex-1 overflow-y-auto" style={{ background: 'var(--bg-2)', padding: '24px clamp(14px, 4vw, 28px) 88px' }}>
-        <DetailBody gap={22}>
+        actions={<HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={!ready} hint={why} onClick={release} />} />
+      {/* Dieselbe Seite wie das Dokument danach (`document-detail`): Fläche, Abschnitt «Dokument»
+          breit, Abschnitt «Bezug» – kein eigener Rahmen für den Entwurf. */}
+      <div style={DETAIL_PANE}>
+        <DetailBody>
           {error && <ErrorText msg={error} />}
           {existing && (
             <div style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
@@ -189,15 +188,22 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
             }} />
           )}
           {!source && (
-            <SourceTiles onScan={() => setScanning(true)} onFile={() => picker.current?.click()}
-              onCompose={() => setSource('compose')} />
+            <Card title="Dokument" wide>
+              <SourceTiles onScan={() => setScanning(true)} onFile={() => picker.current?.click()}
+                onCompose={() => setSource('compose')} />
+            </Card>
           )}
-          {(files.length > 0 || source === 'compose') && (
-            <DocumentLayout paper={source === 'compose'
-              ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} /> : <ComposeHint />)
-              : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
-                ? <Pages files={files} />
-                : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} />}>
+          {(files.length > 0 || source === 'compose') && (<>
+            <Card title="Dokument" wide>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                {source === 'compose'
+                  ? (composed ? <DocumentPaper url={null} mime="text/html" html={composed} wide /> : <ComposeHint />)
+                  : files.length > 1 && files.every((f) => f.type.startsWith('image/'))
+                    ? <Pages files={files} />
+                    : <DocumentPaper url={preview} mime={mime} filename={(files[0] as File).name} file={files[0]} wide />}
+              </div>
+            </Card>
+            <Card title="Bezug">
               {seed?.from && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{seed.from}</div>}
               {source !== 'compose' && (
                 <ReadState reading={reading} proposal={proposal} error={readError} />
@@ -255,8 +261,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   }} />
                 </div>
               )}
-            </DocumentLayout>
-          )}
+            </Card>
+          </>)}
         </DetailBody>
       </div>
     </div>
@@ -381,7 +387,8 @@ export function DraftSheet(props: React.ComponentProps<typeof DocumentDraft>) {
 }
 
 /** **Ein Blatt über der ganzen Seite** – Entwurf, Vorschau eines Papiers. Ein Dialog wie jeder
- *  (`lib/use-dialog`): Escape schliesst, der Fokus geht hinein und zurück. */
+ *  (`lib/use-dialog`): Escape schliesst, der Fokus geht hinein und zurück. **Das Blatt schliesst
+ *  sich selbst** (× oben rechts) – darum trägt kein Datensatz darin einen Knopf «Abbrechen». */
 export function Sheet({ label, onClose, children }: {
   label: string; onClose: () => void; children: React.ReactNode;
 }) {
@@ -390,7 +397,12 @@ export function Sheet({ label, onClose, children }: {
     <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label={label}
       tabIndex={-1}
       style={{ position: 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column', outline: 'none',
-               background: 'var(--bg-2)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+               background: 'var(--bg-1)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <button type="button" className="erp-idbtn" onClick={onClose} aria-label="Schliessen"
+        data-tip="Schliessen" data-tip-pos="left"
+        style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
+        <X size={15} />
+      </button>
       {children}
     </div>,
     document.body,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentPaper } from '@/components/erp/document-detail';
@@ -36,15 +36,12 @@ export function PaperSheet({ papers, onCancel, onRelease, mailFirst }: {
     <Sheet label={title} onClose={onCancel}>
       <DetailHeader type="document" title={title} objectIdText={NOTHING}
         objectIdHint="Die Nummer entsteht mit der Freigabe." onBack={onCancel}
-        actions={<>
-          <HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={busy}
-            hint={mail
-              ? (papers.length > 1 ? `${papers.length} Papiere gehen per Mail hinaus` : 'Wird ein Dokument und geht per Mail hinaus')
-              : 'Wird ein Dokument und liegt ab – es geht keine Mail hinaus'}
-            onClick={() => void release()} />
-          <HeaderAction label="Abbrechen" tone="neutral" onClick={onCancel} />
-        </>} />
-      <div className="flex-1 overflow-y-auto" style={{ padding: '24px clamp(14px, 4vw, 28px) 88px' }}>
+        actions={<HeaderAction label={busy ? 'Freigeben…' : 'Freigeben'} disabled={busy}
+          hint={mail
+            ? (papers.length > 1 ? `${papers.length} Papiere gehen per Mail hinaus` : 'Wird ein Dokument und geht per Mail hinaus')
+            : 'Wird ein Dokument und liegt ab – es geht keine Mail hinaus'}
+          onClick={() => void release()} />} />
+      <div style={DETAIL_PANE}>
         <DetailBody gap={18}>
           {error && <ErrorText msg={error} />}
           <Segmented value={mail ? 'mail' : 'file'} onChange={(v) => setMail(v === 'mail')}
