@@ -545,7 +545,14 @@ class LoopView(BaseModel):
     may_end: bool = False
 
 
-class OrderResponse(BaseModel):
+class OrderSummary(BaseModel):
+    """Feed-Zeile. Ohne Schritte, Stücke und Historie – die kommen mit dem Detail.
+
+    Genau deshalb lädt das Detailfenster seinen Auftrag **selbst** nach: was hier fehlt,
+    kann es nicht anzeigen, und eine Feed-Zeile als Detail zu rendern hiess, einen
+    laufenden Prozess als leer darzustellen.
+    """
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -556,6 +563,12 @@ class OrderResponse(BaseModel):
     status: str
     created_at: datetime
     updated_at: datetime
+    #: Kleines Label neben dem Zustand – **abgeleitet**: «Abweichung» ist eine Auskunft aus dem
+    #: Log (§2), kein Feld und kein Auftragstyp.
+    is_deviation: bool = False
+
+
+class OrderResponse(OrderSummary):
     #: **Das eine Datum** (``domain/order_date``): ``until`` «bis» · ``from`` «ab» · leer.
     date_kind: Optional[Literal["until", "from"]] = None
     date_on: Optional[date] = None
@@ -579,7 +592,6 @@ class OrderResponse(BaseModel):
     # ── Struktur: übergeordnete Aufträge ↔ Abweichungen ──────────────────────
     #
     # «Abweichung» ist eine Auskunft aus dem Log (§2), kein Feld und kein Auftragstyp.
-    is_deviation: bool = False
     #: **Die Schlaufe** (Wiederkehr) – ``None``, wenn sich der Auftrag nicht wiederholt.
     loop: Optional[LoopView] = None
     #: Links: die Aufträge, aus denen dieser hier Stücke übernommen hat.
@@ -588,26 +600,6 @@ class OrderResponse(BaseModel):
     #: ``RELATED_LIMIT``, die wahre Zahl in ``deviation_total``.
     deviations: list[RelatedOrder] = Field(default_factory=list)
     deviation_total: int = 0
-
-
-class OrderSummary(BaseModel):
-    """Feed-Zeile. Ohne Schritte, Stücke und Historie – die kommen mit dem Detail.
-
-    Genau deshalb lädt das Detailfenster seinen Auftrag **selbst** nach: was hier fehlt,
-    kann es nicht anzeigen, und eine Feed-Zeile als Detail zu rendern hiess, einen
-    laufenden Prozess als leer darzustellen.
-    """
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    object_id: int
-    name: str
-    status: str
-    created_at: datetime
-    updated_at: datetime
-    #: Kleines Label neben dem Zustand – **abgeleitet**, siehe ``OrderResponse``.
-    is_deviation: bool = False
 
 
 class ArticleOption(BaseModel):

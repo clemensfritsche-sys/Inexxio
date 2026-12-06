@@ -4727,7 +4727,7 @@ export interface components {
              */
             read_later: boolean;
             /** Viewers */
-            viewers?: components["schemas"]["ViewerOut"][] | null;
+            viewers?: components["schemas"]["NamedRef"][] | null;
             /**
              * May Lock
              * @default false
@@ -5071,7 +5071,7 @@ export interface components {
              */
             read_later: boolean;
             /** Viewers */
-            viewers?: components["schemas"]["ViewerOut"][] | null;
+            viewers?: components["schemas"]["NamedRef"][] | null;
             /**
              * May Lock
              * @default false
@@ -5571,8 +5571,6 @@ export interface components {
             object_id: number;
             /** Article Id */
             article_id: number;
-            /** Article Object Id */
-            article_object_id?: number | null;
             /** Article Name */
             article_name?: string | null;
             /** Kind */
@@ -5596,6 +5594,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Article Object Id */
+            article_object_id?: number | null;
         };
         /**
          * InstanceSummary
@@ -6261,6 +6261,20 @@ export interface components {
             equips: boolean;
         };
         /**
+         * NamedRef
+         * @description Ein Datensatz – Objektnummer und Anzeigename (eine Person hinter dem Schloss, eine
+         *     Gegenpartei, ein Treffer der Personensuche).
+         */
+        NamedRef: {
+            /** Object Id */
+            object_id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /**
          * NeedSource
          * @description Eine Instanz, aus der genommen werden könnte — und wie viel dort frei liegt.
          */
@@ -6541,6 +6555,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Is Deviation
+             * @default false
+             */
+            is_deviation: boolean;
             /** Date Kind */
             date_kind?: ("until" | "from") | null;
             /** Date On */
@@ -6563,11 +6582,6 @@ export interface components {
             journey_out?: components["schemas"]["JourneyNeighbour"][];
             /** Active Step Id */
             active_step_id?: number | null;
-            /**
-             * Is Deviation
-             * @default false
-             */
-            is_deviation: boolean;
             loop?: components["schemas"]["LoopView"] | null;
             /** Parents */
             parents?: components["schemas"]["RelatedOrder"][];
@@ -8711,19 +8725,6 @@ export interface components {
             tax: string;
         };
         /**
-         * ViewerOut
-         * @description Eine Person hinter dem Schloss.
-         */
-        ViewerOut: {
-            /** Object Id */
-            object_id: number;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-        };
-        /**
          * ViewersIn
          * @description **Das Schloss ändern** – an einem Dokument oder einer Nachricht.
          */
@@ -9124,7 +9125,7 @@ export interface components {
             /** Ownership Options */
             ownership_options?: components["schemas"]["VoucherOption"][];
             /** Allowed */
-            allowed?: components["schemas"]["VoucherParty"][];
+            allowed?: components["schemas"]["NamedRef"][];
             /** Quotes */
             quotes?: components["schemas"]["VoucherQuoteOut"][];
             /** Lines */
@@ -9396,19 +9397,6 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-        };
-        /**
-         * VoucherParty
-         * @description Eine Gegenpartei – Objektnummer und Anzeigename.
-         */
-        VoucherParty: {
-            /** Object Id */
-            object_id: number;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
         };
         /**
          * VoucherPrice
@@ -10667,7 +10655,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VoucherParty"][];
+                    "application/json": components["schemas"]["NamedRef"][];
                 };
             };
             /** @description Validation Error */

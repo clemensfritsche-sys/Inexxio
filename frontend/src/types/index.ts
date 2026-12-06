@@ -140,7 +140,7 @@ export type VoucherQuoteOut = components['schemas']['VoucherQuoteOut'];
 /** **Ein Beleg, den dieser hier mindern könnte** – meist aus einem anderen Auftrag. */
 export type VoucherCorrectable = components['schemas']['VoucherCorrectable'];
 /** Eine wählbare Gegenpartei – dieselbe Form wie jede Referenz (`ObjectSelect`). */
-export type VoucherParty = components['schemas']['VoucherParty'];
+export type VoucherParty = components['schemas']['NamedRef'];
 /** **Eine Partei des Belegkopfs** – Leistungserbringer bzw. -empfänger (MWSTG Art. 26). */
 export type VoucherSide = components['schemas']['VoucherSide'];
 /**

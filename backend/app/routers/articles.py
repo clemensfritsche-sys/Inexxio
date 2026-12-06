@@ -26,7 +26,7 @@ from ..schemas.article import (
     ArticleCreate, ArticleNameSuggestion, ArticleResponse, ArticleValidation,
     RetiredInput,
 )
-from ..schemas.instance import ArticleStock, InstanceSummary, stock_states
+from ..schemas.instance import ArticleStock, stock_states
 from ..services import article_names
 from ..services import consumption
 from ..services import article_process as tpl_svc
@@ -201,24 +201,13 @@ def article_stock(
         .offset(offset)
         .all()
     )
-    by_instance = inst_svc.states(db, [i.id for i in rows])
     counts = inst_svc.article_states(db, article_id=article.id)
-    rests = consumption.shown_rests(db, [i.id for i in rows])
     return ArticleStock(
         states=stock_states(counts),
         total=sum(counts.values()),
         instance_total=int(total_instances),
         rest=consumption.article_rest(db, article),
-        instances=[
-            InstanceSummary(
-                id=i.id, object_id=i.object_id, article_id=i.article_id,
-                article_name=article.name, kind=i.kind,
-                quantity=sum(by_instance.get(i.id, {}).values()), rest=rests.get(i.id),
-                states=stock_states(by_instance.get(i.id, {})),
-                created_at=i.created_at, updated_at=i.updated_at,
-            )
-            for i in rows
-        ],
+        instances=inst_svc.summaries(db, rows),
     )
 
 

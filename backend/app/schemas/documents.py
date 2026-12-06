@@ -5,6 +5,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from .common import NamedRef
+
 
 class DocumentRefOut(BaseModel):
     id: int
@@ -46,10 +48,8 @@ class DocumentSummary(BaseModel):
     locked: bool = False
 
 
-class ViewerOut(BaseModel):
-    """Eine Person hinter dem Schloss."""
-    object_id: int
-    name: str = ""
+#: Eine Person hinter dem Schloss.
+ViewerOut = NamedRef
 
 
 class DocumentDetail(DocumentSummary):

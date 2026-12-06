@@ -1221,7 +1221,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VoucherParty"
+                    "$ref": "#/components/schemas/NamedRef"
                   },
                   "title": "Response Search People Api V1 Erp People Get"
                 }
@@ -11469,7 +11469,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ViewerOut"
+                  "$ref": "#/components/schemas/NamedRef"
                 },
                 "type": "array"
               },
@@ -12308,7 +12308,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ViewerOut"
+                  "$ref": "#/components/schemas/NamedRef"
                 },
                 "type": "array"
               },
@@ -13184,17 +13184,6 @@
             "type": "integer",
             "title": "Article Id"
           },
-          "article_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Article Object Id"
-          },
           "article_name": {
             "anyOf": [
               {
@@ -13242,6 +13231,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "article_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article Object Id"
           }
         },
         "type": "object",
@@ -14998,6 +14998,25 @@
         "title": "ModuleTypeInfo",
         "description": "Ein wählbarer Modultyp – für die Oberfläche, damit sie die Liste nicht nachbaut.\n\n``tone`` ist die **Farbfamilie** des Modultyps (``domain/modules``). Sie kommt mit,\nweil sie zum Modul gehört: ein neuer Typ soll ein Eintrag in der Registry sein und\nkein Eingriff in die Oberfläche.\n\n``terminal`` sagt, dass hinter diesem Modul nichts mehr stehen kann – es ist ein\n**Ausgang**, kein Durchgang. Es ist dieselbe Eigenschaft, aus der die Freigabe ihren\nFehler zieht (``domain/chain``) und das Prozessbild sein Ende; die Oberfläche bietet\ndaraufhin gar nicht erst an, etwas dahinter zu setzen. Eine Regel, drei Wirkungen –\nein neuer Modultyp erbt alle drei, ohne eine Zeile dafür."
       },
+      "NamedRef": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "NamedRef",
+        "description": "Ein Datensatz – Objektnummer und Anzeigename (eine Person hinter dem Schloss, eine\nGegenpartei, ein Treffer der Personensuche)."
+      },
       "NeedSource": {
         "properties": {
           "instance_object_id": {
@@ -15599,6 +15618,11 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "is_deviation": {
+            "type": "boolean",
+            "title": "Is Deviation",
+            "default": false
+          },
           "date_kind": {
             "anyOf": [
               {
@@ -15679,11 +15703,6 @@
               }
             ],
             "title": "Active Step Id"
-          },
-          "is_deviation": {
-            "type": "boolean",
-            "title": "Is Deviation",
-            "default": false
           },
           "loop": {
             "anyOf": [
@@ -20113,25 +20132,6 @@
         "title": "VatShare",
         "description": "Eine Zeile der Steuer-Aufteilung – **je Katalogzeile**, nicht je Zahl."
       },
-      "ViewerOut": {
-        "properties": {
-          "object_id": {
-            "type": "integer",
-            "title": "Object Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "object_id"
-        ],
-        "title": "ViewerOut",
-        "description": "Eine Person hinter dem Schloss."
-      },
       "ViewersIn": {
         "properties": {
           "viewers": {
@@ -20918,7 +20918,7 @@
           },
           "allowed": {
             "items": {
-              "$ref": "#/components/schemas/VoucherParty"
+              "$ref": "#/components/schemas/NamedRef"
             },
             "type": "array",
             "title": "Allowed"
@@ -21821,25 +21821,6 @@
         ],
         "title": "VoucherOption",
         "description": "Eine Wahl mit Schlüssel und Wort (Eigentum, Grund einer Ausbuchung)."
-      },
-      "VoucherParty": {
-        "properties": {
-          "object_id": {
-            "type": "integer",
-            "title": "Object Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "object_id"
-        ],
-        "title": "VoucherParty",
-        "description": "Eine Gegenpartei – Objektnummer und Anzeigename."
       },
       "VoucherPrice": {
         "properties": {

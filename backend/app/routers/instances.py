@@ -19,7 +19,7 @@ from ..domain import statuses as st
 from ..models import Article, Instance, InstanceUnit, UserProfile
 from ..schemas.instance import (
     Genealogy, GenealogyHost, GenealogyPart, InstanceResponse, InstanceSummary,
-    InstanceUnitResponse, UnitPage, stock_states,
+    InstanceUnitResponse, UnitPage,
 )
 from ..schemas.place import PlaceRef, UnitPlace
 from ..services import (consumption, genealogy, instances as inst_svc, lookup,
@@ -59,20 +59,8 @@ def _unit_out(instance: Instance, unit: InstanceUnit,
 
 def _detail(db: Session, instance: Instance) -> InstanceResponse:
     article = _article(db, instance)
-    by_status = inst_svc.states(db, [instance.id]).get(instance.id, {})
-    return InstanceResponse(
-        id=instance.id,
-        object_id=instance.object_id,
-        article_id=instance.article_id,
-        article_object_id=article.object_id if article else None,
-        article_name=article.name if article else None,
-        kind=instance.kind,
-        quantity=sum(by_status.values()),
-        rest=consumption.shown_rests(db, [instance.id]).get(instance.id),
-        states=stock_states(by_status),
-        created_at=instance.created_at,
-        updated_at=instance.updated_at,
-    )
+    return InstanceResponse(**inst_svc.summaries(db, [instance])[0].model_dump(),
+                            article_object_id=article.object_id if article else None)
 
 
 def _get(db: Session, object_id: int) -> Instance:
@@ -105,22 +93,7 @@ def list_instances(
     )
     rows = q.order_by(Instance.object_id.desc()).limit(limit).offset(offset).all()
 
-    by_instance = inst_svc.states(db, [i.id for i in rows])
-    rests = consumption.shown_rests(db, [i.id for i in rows])
-    names = {
-        a.id: a.name
-        for a in db.query(Article).filter(Article.id.in_([i.article_id for i in rows])).all()
-    } if rows else {}
-    return [
-        InstanceSummary(
-            id=i.id, object_id=i.object_id, article_id=i.article_id,
-            article_name=names.get(i.article_id), kind=i.kind,
-            quantity=sum(by_instance.get(i.id, {}).values()), rest=rests.get(i.id),
-            states=stock_states(by_instance.get(i.id, {})),
-            created_at=i.created_at, updated_at=i.updated_at,
-        )
-        for i in rows
-    ]
+    return inst_svc.summaries(db, rows)
 
 
 @router.get("/{object_id}", response_model=InstanceResponse)

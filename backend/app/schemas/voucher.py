@@ -14,6 +14,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
+from .common import NamedRef
+
 from ..domain import voucher as _vo
 
 
@@ -28,11 +30,8 @@ class VoucherStage(BaseModel):
     active: bool = False
 
 
-class VoucherParty(BaseModel):
-    """Eine Gegenpartei – Objektnummer und Anzeigename."""
-
-    object_id: int
-    name: str = ""
+#: Eine Gegenpartei – Objektnummer und Anzeigename.
+VoucherParty = NamedRef
 
 
 class VoucherQuoteOut(BaseModel):
@@ -240,7 +239,7 @@ class VoucherCorrects(BaseModel):
     amount: Optional[str] = None
 
 
-class VoucherCorrectable(BaseModel):
+class VoucherCorrectable(VoucherCorrects):
     """**Ein Beleg, den dieser hier mindern könnte** – die Auswahl der Korrektur.
 
     Er steht in der Regel in einem **anderen Auftrag**; darum reist dessen Objektnummer
@@ -248,10 +247,6 @@ class VoucherCorrectable(BaseModel):
     und niemand wüsste, welche gemeint ist.
     """
 
-    id: int
-    number: Optional[str] = None
-    billed_on: Optional[date] = None
-    amount: Optional[str] = None
     currency: str = "CHF"
     order_object_id: Optional[int] = None
 
