@@ -349,11 +349,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                 </div>
                 {/* Kein «Zur Freigabe fehlt …»: der ausgegraute Knopf nennt den Grund im Hover.
                     Ein echter Fehler bleibt als Meldung. */}
-                {error && (
-                  <div style={{ font: '500 12.5px var(--font-body)', color: 'var(--danger)' }}>
-                    {error}
-                  </div>
-                )}
+                {error && <ErrorText msg={error} />}
               </Card>
             )}
 

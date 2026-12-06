@@ -196,11 +196,6 @@ export function IconButton({ icon: Icon, label, onClick, height = 26 }: {
   );
 }
 
-/** Ein leiser Satz, wo sonst nichts steht. */
-export function Note({ children }: { children: ReactNode }) {
-  return <p style={{ fontSize: 13, color: 'var(--fg-3)', margin: 0 }}>{children}</p>;
-}
-
 /** Ein leiser Knopf mit Symbol und Wort («Erfassen», «Neuer Vertrag») – dieselbe Form wie
  *  «Lieferadresse hinzufügen» im Konto (`.kt-add`). */
 export function QuietButton({ icon: Icon, label, onClick, disabled, tip }: {

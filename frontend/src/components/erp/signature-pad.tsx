@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Eraser, Check, Loader2, PenLine } from 'lucide-react';
 import { api, attachmentUrl } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
+import { ErrorText } from '@/components/erp/hints';
 
 /**
  * Digitale Unterschrift: auf die Fläche zeichnen (Maus/Finger), «Übernehmen» lädt sie als
@@ -124,7 +125,7 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Übernehmen
         </button>
       </div>
-      {err && <span style={{ fontSize: 11.5, color: 'var(--danger)' }}>{err}</span>}
+      {err && <ErrorText msg={err} />}
     </div>
   );
 }

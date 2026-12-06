@@ -19,6 +19,7 @@ import { GeoMap, WORLD } from '@/components/erp/geo-map';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 import { errorText, useAction } from '@/lib/use-action';
+import { ErrorText } from '@/components/erp/hints';
 
 // Kategoriale Identitäts-Farben (KEINE Ampel): Farbe = «welche Gesellschaft». Drei Stärken
 // je Ton: `dot` (Punkt/Kontur), `land` (Landfläche), `bg` (Chips und Zeilen).
@@ -59,7 +60,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
     await run(async () => { setData(await api.assignTerritory(area, companyObjectId)); setSelected(null); });
   }, [busy, run]);
 
-  if (error && !data) return <div style={{ padding: 16, fontSize: 13, color: 'var(--danger)' }}>{error}</div>;
+  if (error && !data) return <ErrorText msg={error} />;
   if (!data) return <Skeleton block={240} label="Gebietskarte wird geladen" style={{ padding: 16 }} />;
 
   const operatorId = data.operator_object_id ?? null;
@@ -244,7 +245,7 @@ export function TerritoryMap({ highlight, embedded }: { highlight?: number | nul
         )}
       </div>
 
-      {error && <div style={{ fontSize: 12, color: 'var(--danger)' }}>{error}</div>}
+      {error && <ErrorText msg={error} />}
 
     </div>
   );

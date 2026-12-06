@@ -13,6 +13,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { StockBar } from '@/components/erp/stock-bar';
 import { UnitNumbers } from '@/components/erp/unit-numbers';
 import { Skeleton } from './skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 const PAGE = 50;
 
@@ -63,7 +64,7 @@ export function StockView({ scope }: { scope: StockScope }) {
   if (err) {
     return (
       <StockCard>
-        <p className="text-sm" style={{ color: 'var(--danger)' }}>{err}</p>
+        <ErrorText msg={err} />
       </StockCard>
     );
   }

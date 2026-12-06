@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { StatusDot } from '@/components/erp/fields';
 import type { Mailbox } from '@/types';
 import { errorText } from '@/lib/use-action';
+import { ErrorText } from '@/components/erp/hints';
 
 /** Das Postfach dieses Datensatzes – mit Zustand und, wo ich darf, Verbinden/Trennen.
  *  Ohne Anbindung (kein OAuth-Client) steht hier nichts: dann wird eine Mail erfasst. */
@@ -36,7 +37,7 @@ export function Mailboxes({ boxes }: { boxes: Mailbox[] }) {
                 {b.problem ? 'Neu verbinden' : 'Verbinden'}</button>)}
         </span>
       ))}
-      {error && <span style={{ color: 'var(--danger)' }}>{error}</span>}
+      {error && <ErrorText msg={error} />}
     </div>
   );
 }

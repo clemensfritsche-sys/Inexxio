@@ -5,6 +5,7 @@ import { Check, Loader2, ShieldCheck } from 'lucide-react';
 import type { Stripe, StripeElements, StripePaymentElement } from '@stripe/stripe-js';
 import type { PaymentSetup } from '@/types';
 import { errorText, useAction } from '@/lib/use-action';
+import { ErrorText } from '@/components/erp/hints';
 
 /**
  * **Bezahlen — in UNSERER Karte, nicht auf einer fremden Seite** (§9.13).
@@ -150,9 +151,7 @@ export function PayOnline({ orderObjectId, stepId, prepare, label, onDone, onClo
           <Loader2 size={13} className="animate-spin" /> Zahlung wird vorbereitet …
         </span>
       )}
-      {error && (
-        <span className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{error}</span>
-      )}
+      {error && <ErrorText msg={error} />}
 
       <div className="flex items-center gap-2">
         <button type="button" className="erp-actbtn erp-actbtn-primary"

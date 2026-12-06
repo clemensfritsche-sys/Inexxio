@@ -11,6 +11,7 @@ import { Skeleton } from './skeleton';
 import { errorText } from '@/lib/use-action';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/lib/queries';
+import { ErrorText } from '@/components/erp/hints';
 
 /**
  * ►►► **Ein abgeschlossenes Modul zeigt lückenlos, was in ihm passiert ist** ◄◄◄ – für alle
@@ -30,7 +31,7 @@ export function StepRecord({ orderObjectId, stepId }: {
   const total = query.data?.total ?? 0;
   const err = query.error ? errorText(query.error) : null;
 
-  if (err) return <p className="text-xs" style={{ color: 'var(--danger)' }}>{err}</p>;
+  if (err) return <ErrorText msg={err} />;
   if (rows === null) {
     return <Skeleton lines={2} label="Protokoll wird geladen" />;
   }

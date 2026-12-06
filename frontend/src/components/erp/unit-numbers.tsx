@@ -13,6 +13,7 @@ import { MoreButton, StatusDot } from '@/components/erp/fields';
 import { UnitNumber } from '@/components/erp/unit-number';
 import { PlaceTrail } from '@/components/erp/place-trail';
 import { Skeleton } from './skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 const PAGE = 60;
 
@@ -142,7 +143,7 @@ export function UnitNumbers({ objectId, statuses, quantity, dense }: {
   // Genealogie eines Stücks ist je Stück eine eigene Abfrage über den Log.
   const [open, setOpen] = useState<number | null>(null);
 
-  if (err) return <p className="text-[12.5px]" style={{ color: 'var(--danger)' }}>{err}</p>;
+  if (err) return <ErrorText msg={err} />;
   if (rows.length === 0 && query.isPending) {
     return <Skeleton lines={3} label="Nummern werden geladen" />;
   }

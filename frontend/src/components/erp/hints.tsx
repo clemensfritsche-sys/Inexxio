@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { AlertCircle, Info } from 'lucide-react';
 
 // ►►► **Was erklärt oder meldet** – Hover-Blase (`data-tip` · `Tooltip`), ⓘ (`InfoHint`),
-// Fehlerzeile (`ErrorText`). Erklärungen gehören in den Hover, nicht in die Fläche. ◄◄◄
+// Fehlerzeile (`ErrorText`), leiser Satz (`Quiet`). Erklärungen gehören in den Hover, nicht in die Fläche. ◄◄◄
 
 /**
  * ►►► **EINE Hover-Blase für die ganze App** – wer etwas erklärt, setzt `data-tip="…"` an das
@@ -143,6 +143,12 @@ export function InfoHint({ text }: { text: string }) {
   );
 }
 
+/** **Ein leiser Satz, wo sonst nichts steht** («Keine Buchungen.», «Noch kein Vertrag …»). */
+export function Quiet({ children }: { children: ReactNode }) {
+  return <p style={{ fontSize: 13, color: 'var(--fg-3)', margin: 0 }}>{children}</p>;
+}
+
+/** **Ein Fehler als Zeile** – rot mit Zeichen, der Satz des Servers. */
 export function ErrorText({ msg }: { msg: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, fontSize: 11, color: 'var(--danger)' }}>

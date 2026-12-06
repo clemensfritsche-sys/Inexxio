@@ -10,14 +10,14 @@
  */
 import { useState } from 'react';
 import { Check, Plus } from 'lucide-react';
-import { ErrorText } from '@/components/erp/hints';
+import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { useErpNav } from '@/components/erp/obj-id';
 import { day as dayText, parseDay } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
-  Note, Pill, QuietButton, ROW_FORM, Sect, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
+  Pill, QuietButton, ROW_FORM, Sect, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
   sgn, vacationText,
 } from './time-ui';
 
@@ -168,7 +168,7 @@ export function TimeContracts({ view, onContract, onEntry, startNew, onCancel }:
   if (!view.contracts.length) {
     return view.is_admin
       ? <NewContract view={view} onCancel={onCancel} onSave={onContract} />
-      : <Note>Noch kein Vertrag – ohne Vertrag gibt es kein Soll.</Note>;
+      : <Quiet>Noch kein Vertrag – ohne Vertrag gibt es kein Soll.</Quiet>;
   }
   return (
     <div style={{ display: 'grid', gap: 24 }}>
@@ -195,7 +195,7 @@ export function TimeContracts({ view, onContract, onEntry, startNew, onCancel }:
             );
           })}
         </div>
-      ) : <Note>Keine Buchungen.</Note>}
+      ) : <Quiet>Keine Buchungen.</Quiet>}
       {view.is_admin && (newB
         ? <NewBooking view={view} onSave={onEntry} />
         : <QuietButton icon={Plus} label="Neue Buchung" onClick={() => setNewB(true)} />)}

@@ -15,7 +15,7 @@ import {
   Calendar, CalendarRange, Check, ChevronDown, Clock, FileCheck, LogIn, LogOut, Pencil, Plus, Undo2,
   Upload, X,
 } from 'lucide-react';
-import { ErrorText, InfoHint } from '@/components/erp/hints';
+import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { IconSwitch } from '@/components/erp/controls';
 import { Row, StatusDot } from '@/components/erp/fields';
 
@@ -27,7 +27,7 @@ import { useDebouncedQuery } from '@/lib/queries';
 import { NOTHING, day as dayText, dayShort, dayTitle, parseDay } from '@/lib/when';
 import type { EntryPreview, TimeAbsence, TimeDay, TimeEntryIn, TimeStamp, TimeView } from '@/types';
 import {
-  IconBar, IconButton, Note, Pill, QuietButton, ROW_FORM, TimeField, hm,
+  IconBar, IconButton, Pill, QuietButton, ROW_FORM, TimeField, hm,
   parseHm, timeIcon, vacationText,
 } from './time-ui';
 
@@ -199,7 +199,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
         <IconButton icon={ChevronDown} label="Schliessen" onClick={() => setCap(null)} />
       </div>
       {options.length ? <IconBar value={cap.what} options={options} onChange={(v) => set({ what: v })} />
-        : <Note>An diesem Tag lässt sich nichts erfassen.</Note>}
+        : <Quiet>An diesem Tag lässt sich nichts erfassen.</Quiet>}
       {isStamp && (
         <div style={ROW_FORM}>
           <TimeField id="cap-time" name="time" label="Uhrzeit" value={cap.time} onChange={(v) => set({ time: v })}
@@ -282,8 +282,8 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
           Abgeschlossen – korrigiert wird mit einer Buchung<InfoHint text={view.vocab.texts.locked} />
         </div>
       )}
-      {!d.workday && !d.stamps.length && <Note>{d.holiday ? `${d.holiday} – Feiertag am Standort.` : 'Kein Arbeitstag.'}</Note>}
-      {d.workday && d.future && !d.absence && <Note>Noch nichts erfasst.</Note>}
+      {!d.workday && !d.stamps.length && <Quiet>{d.holiday ? `${d.holiday} – Feiertag am Standort.` : 'Kein Arbeitstag.'}</Quiet>}
+      {d.workday && d.future && !d.absence && <Quiet>Noch nichts erfasst.</Quiet>}
       {(d.stamps.length > 0 || d.open || d.absence) && (
         <div style={{ display: 'grid', gap: 10 }}>
           {d.stamps.map((s) => (

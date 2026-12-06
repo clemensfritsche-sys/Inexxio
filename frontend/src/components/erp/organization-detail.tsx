@@ -29,6 +29,7 @@ import { HeldInquiries } from '@/components/erp/held-inquiries';
 import { useAction } from '@/lib/use-action';
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 // Die Statistik lädt erst, wenn der Reiter offen ist (Karte und Diagramme).
 const SiteStats = dynamic(() => import('@/components/erp/site-stats').then((m) => m.SiteStats),
@@ -386,9 +387,7 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
               </div>
             ))}
 
-            {opError && (
-              <p style={{ font: '500 12px var(--font-body)', color: 'var(--danger)', margin: 0 }}>{opError}</p>
-            )}
+            {opError && <ErrorText msg={opError} />}
           </Card>
 
           {/* ── 2. Kontakt ───────────────────────────────────────────────────── */}

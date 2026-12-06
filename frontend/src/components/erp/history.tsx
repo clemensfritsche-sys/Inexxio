@@ -38,6 +38,7 @@ import { Pinned } from '@/components/erp/pinned';
 import { Card } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 /** Die Seiten des Verlaufs – eine Query je Nummer; dieselbe für den Verlauf und die
  *  Kommunikation darüber (React Query fragt nur einmal). */
@@ -186,7 +187,7 @@ export function History({ objectId, mirror = true, personId, meId, onReply, onDo
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (!q.data && q.error) {
-    return <p style={{ color: 'var(--danger)', fontSize: 13 }}>{q.error.message || 'Konnte nicht geladen werden.'}</p>;
+    return <ErrorText msg={q.error.message || 'Konnte nicht geladen werden.'} />;
   }
   if (!q.data) return <Skeleton rows={3} label="Verlauf wird geladen" />;
   const entries = entriesOf(q.data.pages).reverse();

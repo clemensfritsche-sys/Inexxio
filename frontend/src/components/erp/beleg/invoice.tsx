@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { AlertTriangle, RotateCcw, X } from 'lucide-react';
+import { RotateCcw, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { TONE } from '@/lib/status-tone';
 import { NOTHING, day, typeDay, when } from '@/lib/when';
@@ -19,6 +19,7 @@ import type { Filled, Send } from './shared';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/lib/queries';
 import { Skeleton } from '../skeleton';
+import { ErrorText } from '@/components/erp/hints';
 
 type Entry = Filled['entries'][number];
 type Way = NonNullable<Filled['ways']>[number];
@@ -526,9 +527,7 @@ function Transfer({ orderObjectId, stepId }: { orderObjectId: number; stepId: nu
 
   if (failed) {
     return (
-      <span className="flex items-center" style={{ gap: 6, fontSize: 12, color: 'var(--danger)' }}>
-        <AlertTriangle size={12} /> Die Angaben zur Überweisung sind gerade nicht abrufbar.
-      </span>
+      <ErrorText msg="Die Angaben zur Überweisung sind gerade nicht abrufbar." />
     );
   }
   if (!info) {

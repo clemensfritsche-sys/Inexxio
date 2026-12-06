@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Clock, Plus } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
-import { ErrorText, InfoHint } from '@/components/erp/hints';
+import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { parseDay } from '@/lib/when';
@@ -25,7 +25,7 @@ import { TimeCalendar } from './time-calendar';
 import { TimeContracts } from './time-contracts';
 import { type Capture, TimeDayDetail, usePreview } from './time-day';
 import { TimeSwipe } from './time-swipe';
-import { Note, daysLabel, hours, sgn, vacationText } from './time-ui';
+import { daysLabel, hours, sgn, vacationText } from './time-ui';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
 import { Skeleton } from '../skeleton';
@@ -184,7 +184,7 @@ export function TimeCard({ person, todo }: {
       )}
       {/* Unter dem Knopf – und auch ohne ihn (nach dem Austritt), damit kein Fehler still bleibt. */}
       {swipeErr && <ErrorText msg={swipeErr} />}
-      {notice && !swipeErr && <Note>{notice}</Note>}
+      {notice && !swipeErr && <Quiet>{notice}</Quiet>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '20px 24px' }}>
         <Figure label="Stundenkonto" info={view.vocab.texts.account}
           color={view.account < 0 ? 'var(--danger)' : undefined}>{sgn(view.account)} h</Figure>
@@ -213,7 +213,7 @@ export function TimeCard({ person, todo }: {
               {selDay
                 ? <TimeDayDetail key={selDay.day} view={view} d={selDay} cap={cap} setCap={setCap} preview={preview}
                     onEntry={entry} onProof={setProofFor} />
-                : <Note>Einen Tag wählen.</Note>}
+                : <Quiet>Einen Tag wählen.</Quiet>}
             </div>
           </div>
         </>

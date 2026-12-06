@@ -10,6 +10,7 @@ import { DraftSheet } from '@/components/erp/document-draft';
 import { LockMark, LockPeople } from '@/components/erp/lock';
 import type { Message } from '@/types';
 import { DELIVERIES, ICON_BTN, Person, kindIcon, topicColor } from '@/components/erp/communication/shared';
+import { ErrorText } from '@/components/erp/hints';
 
 // ─── Die Blase einer Nachricht ──────────────────────────────────────────────
 // Der Verlauf selbst – in Seiten, mit Dokumenten und Änderungen – ist `components/erp/history.tsx`.
@@ -326,7 +327,7 @@ function MailFoot({ m }: { m: Message }) {
         <span style={{ color: 'var(--danger)', fontWeight: 600 }}
           data-tip={`Ein Rückläufer kam zurück: ${m.undelivered}`}>nicht zugestellt</span>
       )}
-      {(error || again.error) && <span style={{ color: 'var(--danger)' }}>{error || again.error}</span>}
+      {(error || again.error) && <ErrorText msg={(error || again.error)!} />}
       {draft && (
         <DraftSheet onCancel={() => setDraft(null)}
           seed={{ files: [draft.file], source: form ? 'form' : 'mail', sender: m.sender.object_id,
