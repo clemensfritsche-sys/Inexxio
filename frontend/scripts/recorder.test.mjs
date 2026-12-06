@@ -25,6 +25,8 @@ const js = ts.transpileModule(readFileSync(resolve(here, '../src/lib/recorder.ts
 const R = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 const tick = () => new Promise((r) => setImmediate(r));
+/** Die Takte der Aufnahme – vorher notiert (`lib/recorder` hält sie für sich). */
+const CHUNK_MS = 30_000, SEGMENT_MS = 300_000, MAX_MS = 3 * 3600_000, SILENCE_MS = 30_000;
 
 /** Ein Recorder zum Anfassen: `emit` liefert ein Stück, `stop` liefert das letzte und meldet sich. */
 function fakeRecorder(log) {
@@ -68,11 +70,9 @@ function setup({ send } = {}) {
 test('Stücke alle 30 s, ein neuer Abschnitt alle 5 Minuten – die Zählung beginnt bei 0', async () => {
   const { session, sent, recorders, timers } = setup();
   session.start();
-  assert.equal(recorders[0].slice, R.CHUNK_MS);
-  assert.equal(R.CHUNK_MS, 30_000);
-  assert.equal(R.SEGMENT_MS, 300_000);
+  assert.equal(recorders[0].slice, CHUNK_MS);
   recorders[0].emit('a'); recorders[0].emit('b');
-  timers.fire(R.SEGMENT_MS);            // Abschnitt 1 beginnt sofort, Abschnitt 0 liefert noch sein letztes Stück
+  timers.fire(SEGMENT_MS);            // Abschnitt 1 beginnt sofort, Abschnitt 0 liefert noch sein letztes Stück
   assert.equal(recorders.length, 2);
   assert.ok(recorders[0].stopped);
   await tick();
@@ -110,8 +110,7 @@ test('nach 3 Stunden hält die Aufnahme von selbst an', async () => {
     ...timers, onLimit: () => { limited = true; },
   });
   session.start();
-  assert.equal(R.MAX_MS, 3 * 3600_000);
-  timers.fire(R.MAX_MS);
+  timers.fire(MAX_MS);
   assert.ok(limited);
   assert.ok(recorders[0].stopped);
   assert.equal(session.active, false);
@@ -161,7 +160,6 @@ test('ein hängender Versuch wird nach der Zeitgrenze abgebrochen und wiederholt
   queue.push({ segment: 0, seq: 0, blob: 'x' });
   await queue.drain();
   assert.equal(n, 2);
-  assert.equal(R.UPLOAD_TIMEOUT_MS, 30_000);
   assert.equal(queue.state.uploadedSeconds, 30);
 });
 
@@ -231,7 +229,6 @@ test('der Stopp wartet auf das stop-Ereignis, nicht auf eine kurze Frist', async
   rec.onstop({});                                // … dann das stop-Ereignis
   await stopped;
   assert.deepEqual(sent, ['jetzt', 'letztes']);
-  assert.equal(R.STOP_WAIT_MS, 60_000);
 });
 
 test('30 s Stille halten an – jeder Laut beginnt die Stille neu, Raumrauschen nicht', () => {
@@ -240,6 +237,5 @@ test('30 s Stille halten an – jeder Laut beginnt die Stille neu, Raumrauschen 
   assert.equal(q.hear(0.6, 29_950), false, 'ein Laut');
   assert.equal(q.hear(0.2, 59_900), false, 'seit dem Laut keine 30 s');
   assert.equal(q.hear(0.2, 59_950), true, 'jetzt 30 s Stille');
-  assert.equal(R.silence(0).hear(0, R.SILENCE_MS - 1), false);
-  assert.equal(R.SILENCE_MS, 30_000);
+  assert.equal(R.silence(0).hear(0, SILENCE_MS - 1), false);
 });

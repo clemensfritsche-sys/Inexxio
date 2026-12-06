@@ -523,7 +523,7 @@ export function HeaderSep() {
   return <span style={DH.idsep} />;
 }
 
-export const DH: Record<string, React.CSSProperties> = {
+const DH: Record<string, React.CSSProperties> = {
   head: {
     // Weiss mit Haarlinie; mit Reitern liegt ihr Aktiv-Balken auf dieser Linie.
     padding: '0 clamp(14px, 4vw, 28px)', borderBottom: '1px solid var(--border-1)',

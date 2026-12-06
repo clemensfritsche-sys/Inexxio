@@ -17,7 +17,7 @@ import { Segmented } from '@/components/erp/controls';
 
 export { WORLD };
 
-export type GeoView = keyof typeof WORLD.views;
+type GeoView = keyof typeof WORLD.views;
 
 export function GeoMap({ fill, opacity, stroke, tip, onSelect, label, zoomable = false, initial = 'world', children }: {
   /** Fläche je Land (ISO-2); ein Land ohne Angabe ist neutral. */

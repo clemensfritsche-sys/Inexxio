@@ -19,7 +19,9 @@ import assert from 'node:assert/strict';
 import { load } from './lib/source.mjs';
 
 const mod = await load('lib/login-target.ts');
-const { startPage, isSafeTarget, loginTarget, REDIRECT_KEY } = mod;
+const { isSafeTarget, loginTarget } = mod;
+/** Wo die Anmeldung ein Ziel über den Umweg zu Google merkt – vorher notiert. */
+const REDIRECT_KEY = 'inexxio_login_redirect';
 
 /** Ein Browser in zwei Angaben: die Adresszeile und der Speicher. */
 function browser(search = '', stored = {}) {
@@ -34,10 +36,10 @@ function browser(search = '', stored = {}) {
 }
 
 test('Startplatz: ins ERP, wer dort arbeitet – sonst ins Konto', () => {
-  assert.equal(startPage('admin'), '/erp');
-  assert.equal(startPage('employee'), '/erp');
-  assert.equal(startPage('user'), '/konto');
-  assert.equal(startPage(null), '/konto');
+  for (const [role, page] of [['admin', '/erp'], ['employee', '/erp'], ['user', '/konto'], [null, '/konto']]) {
+    browser();
+    assert.equal(loginTarget(role), page, String(role));
+  }
 });
 
 test('Nie «/», nie zurück zur Anmeldung, nie eine fremde Adresse', () => {

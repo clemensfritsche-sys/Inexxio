@@ -82,7 +82,7 @@ export function statusLabel(status: string): string {
  * (`statuses.is_terminal`): ein Tippfehler in den Daten darf keine Sperre sein, die
  * niemand mehr aufheben kann. Er wird gemeldet, nicht eingemauert.
  */
-export function isTerminal(status: string | null | undefined): boolean {
+function isTerminal(status: string | null | undefined): boolean {
   return CATALOG_BY_VALUE[status ?? '']?.terminal ?? false;
 }
 

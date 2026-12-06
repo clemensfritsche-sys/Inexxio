@@ -13,10 +13,10 @@ import { isStaff } from './record-status';
  * nachgelagerten Seitennavigation, die eine zweite, spätere Navigation überholt (genau so
  * landete der Login auf der Website statt im ERP).
  */
-export const REDIRECT_KEY = 'inexxio_login_redirect';
+const REDIRECT_KEY = 'inexxio_login_redirect';
 
 /** Startplatz einer Rolle. */
-export function startPage(role: string | null | undefined): string {
+function startPage(role: string | null | undefined): string {
   return isStaff(role) ? '/erp' : '/konto';
 }
 

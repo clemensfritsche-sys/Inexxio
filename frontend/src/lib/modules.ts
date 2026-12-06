@@ -190,7 +190,7 @@ export const SAMPLE_PRESETS: { value: SampleMode; label: string; percent?: numbe
 const SAMPLE_ALL: SampleDraft = { mode: 'all', value: '' };
 
 /** Entwurfsform → das eine Feld des Servers. Ein frei getippter Anteil geht unverändert hinaus. */
-export function samplePayload(s: SampleDraft): { percent: string | number } {
+function samplePayload(s: SampleDraft): { percent: string | number } {
   const preset = SAMPLE_PRESETS.find((p) => p.value === s.mode)?.percent;
   return { percent: preset ?? s.value };
 }
