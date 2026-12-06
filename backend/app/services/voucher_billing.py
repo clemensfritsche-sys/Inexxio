@@ -26,7 +26,7 @@ from .voucher_money import (
 )
 from ..domain.errors import Conflict, Invalid
 from .voucher_head import embed_lines, is_export, their_vat
-from .voucher_input import day_of, iban_of, int_of, our_number, text_of, amount_of
+from .voucher_input import day_of, iban_of, int_of, mail_of, our_number, text_of, amount_of
 
 
 def reversible(db: Session, row: Voucher) -> list[VoucherEntry]:
@@ -69,7 +69,7 @@ def revoke(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     db.flush()
     for party in told:
         voucher_docs.issue(db, row=row, kind=vo.CREDIT_DOC if credit else vo.STORNO_DOC,
-                           actor=actor, party_id=party)
+                           actor=actor, party_id=party, mail=mail_of(data))
 
 
 def _told(db: Session, row: Voucher) -> list[int]:
@@ -91,6 +91,13 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     **Wo WIR den Preis nennen**, ist die Summe der Positionen die Rechnung (Teilbeträge
     eingeschlossen; eine Position mit null steht nicht darauf). Die Nummer vergeben wir.
 
+    **Eine Rechnung über null** (T3 Nr. 34: Garantie, Ersatz, Muster) ist eine Rechnung wie jede
+    andere – erledigt ist sie mit Saldo null (``is_done``), bei einer Ausfuhr mit dem
+    Ausfuhrnachweis. **Im Inland entsteht kein Papier** (und keine Nummer): es ist nichts
+    geschuldet und nichts zu verzollen. **Ins Ausland** geht das gewöhnliche Rechnungspapier, das
+    sich dann «Proforma-Rechnung» nennt und unten den Wert für den Zoll trägt
+    (``vo.is_proforma``).
+
     **Wo die Gegenpartei ihn nennt**, schreiben wir ihre Rechnung ab – so, wie sie auf
     dem Papier steht: Betrag, Satz, **Rechnungsnummer**, **Rechnungsdatum** und **ihre
     MWST-Nummer** (ohne sie kein Vorsteuerabzug, MWSTG Art. 28). Das **Foto** der Rechnung
@@ -100,26 +107,26 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     from . import voucher_docs
     flow = vo.of(row.direction)
     gross, split = _our_sum(db, row, flow) if flow.collects else _their_sum(db, row, data)
-    if gross == 0 and flow.collects and not minus(row):
-        _free(db, step=step, row=row, actor=actor)
-        return
-    if gross == 0:
+    if gross == 0 and not (flow.collects and not minus(row)):
         raise Invalid("Eine Rechnung über null ist keine.")
     if minus(row):
         # **Nie mehr gutschreiben, als die Rechnung trägt** – geprüft mit dem Betrag, der jetzt
         # feststeht (die Rechnung kann inzwischen storniert oder gemindert sein).
         _assert_correction(db, row, corrects(db, row), amount=gross)
+    # **Ein Papier geht nur hinaus, wo wir stellen – über null nur ins Ausland** (der Zoll).
+    paper = flow.collects and (gross != 0 or is_export(db, row))
     # **Unsere Rechnung trägt unsere Nummer und den Tag, an dem sie gestellt wird** – nie ein
     # anderes Datum (sonst fiele sie in eine schon abgerechnete MWST-Periode). Eine
     # Lieferantenrechnung trägt Nummer und Datum ihres Papiers.
     if flow.collects:
-        row.number = row.number or our_number(db, row)
+        row.number = row.number or (our_number(db, row) if paper else None)
         booked = clock.today()
     else:
         row.number = row.number or _their_number(data, flow)
         booked = day_of(data.get("billed_on")) or clock.today()
     row.billed_on = booked
-    row.due_on = days_after(booked, due_days_of(db, row))
+    # Über null ist nichts geschuldet – also auch nichts fällig.
+    row.due_on = days_after(booked, due_days_of(db, row)) if gross != 0 else None
     row.amount = gross
     row.vat = split
     # **Das Leistungsdatum kommt aus dem PROZESS** – der Tag, an dem die Stücke dieses
@@ -127,45 +134,9 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     row.service_date = service_day(db, step) or booked
     row.stage = vo.BILLED
     db.flush()
-    if flow.collects:
-        voucher_docs.issue(db, row=row,
-                           kind=vo.CREDIT_DOC if minus(row) else vo.INVOICE_DOC, actor=actor)
-
-
-def _free(db: Session, *, step: ProcessStep, row: Voucher,
-          actor: Optional[UserProfile]) -> None:
-    """►►► **Abgeben ohne Preis** (T3 Nr. 34: Garantie, Ersatz, Muster) – nichts ist
-    geschuldet, also keine Rechnung. ◄◄◄ Im Inland ist der Beleg damit erledigt. **Geht die Ware
-    ins Ausland**, entsteht statt der Rechnung die **Proforma-Rechnung** mit dem Wert für den
-    Zoll; erledigt ist der Beleg dann, wie jede Ausfuhr, mit dem Ausfuhrnachweis."""
-    from . import voucher_docs
-    export = is_export(db, row)
-    if export:
-        row.number = row.number or our_number(db, row)
-    row.billed_on = clock.today()
-    row.due_on = None
-    row.amount = Decimal("0")
-    row.vat = []
-    row.service_date = service_day(db, step) or row.billed_on
-    row.stage = vo.BILLED
-    db.flush()
-    if export:
-        voucher_docs.issue(db, row=row, kind=vo.PROFORMA_DOC, actor=actor)
-
-
-def free(db: Session, row: Voucher) -> bool:
-    """**Geht es ohne Preis?** – eine Einnahme, keine Gutschrift, und alle Positionen null."""
-    return (vo.of(row.direction).collects and not minus(row)
-            and not any(vo.line_net(ln, row.currency) != 0 for ln in priced_dicts(db, row)))
-
-
-def charge_word(db: Session, row: Voucher) -> str:
-    """**Das Wort des Knopfs** – «Rechnung stellen», ohne Preis «Ohne Rechnung abschliessen»
-    bzw. bei einer Ausfuhr «Proforma-Rechnung stellen»."""
-    flow = vo.of(row.direction)
-    if row.stage == vo.AGREED and free(db, row):
-        return vo.PROFORMA_ISSUE if is_export(db, row) else vo.FREE_CLOSE
-    return vo.charge_word(collects=flow.collects, minus=minus(row))
+    if paper:
+        voucher_docs.issue(db, row=row, kind=vo.CREDIT_DOC if minus(row) else vo.INVOICE_DOC,
+                           actor=actor, mail=mail_of(data))
 
 
 def bill_problem(db: Session, row: Voucher) -> Optional[str]:
@@ -422,7 +393,8 @@ def remind(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     step_no, _when = next_reminder(db, row) or (None, None)
     if step_no is None:
         raise Conflict("Hier ist keine Mahnung fällig.")
-    voucher_docs.issue(db, row=row, kind=vo.REMINDER_DOC, actor=actor, level=step_no)
+    voucher_docs.issue(db, row=row, kind=vo.REMINDER_DOC, actor=actor, level=step_no,
+                       mail=mail_of(data))
 
 
 def export(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
@@ -446,7 +418,7 @@ def release(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     kind = text_of(data.get("kind"), 16)
     if kind not in papers_due(db, row):
         raise Conflict(f"«{vo.DOCUMENTS.get(kind or '', kind or '–')}» steht hier nicht an.")
-    voucher_docs.issue(db, row=row, kind=kind, actor=actor)
+    voucher_docs.issue(db, row=row, kind=kind, actor=actor, mail=mail_of(data))
 
 
 def _module_document(db: Session, row: Voucher, data: dict[str, Any], field: str,

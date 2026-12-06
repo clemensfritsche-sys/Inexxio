@@ -9214,11 +9214,6 @@ export interface components {
              * @default
              */
             fixed_hint: string;
-            /**
-             * Mail
-             * @default true
-             */
-            mail: boolean;
             /** Ownership */
             ownership?: string | null;
             /**
@@ -9795,7 +9790,7 @@ export interface components {
             booked_on?: string | null;
             /**
              * Mail
-             * @description Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
+             * @description Nur für Handlungen, die ein Papier ausgeben (ask, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
              */
             mail?: boolean | null;
             /**

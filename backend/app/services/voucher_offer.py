@@ -27,7 +27,9 @@ from .voucher_head import (
     preset_prices, recipient_business, services_of, sync_lines,
 )
 from ..domain.errors import Conflict, Invalid
-from .voucher_input import assert_terms, days_of, int_of, checked_party, target_quote, text_of, weight_of, amount_of
+from .voucher_input import (
+    assert_terms, days_of, int_of, checked_party, mail_of, target_quote, text_of, weight_of, amount_of,
+)
 from .voucher_rules import assert_ask, assert_ownership_chosen
 
 
@@ -255,7 +257,8 @@ def ask(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if flow.collects:
         row.offered_hash = fingerprint(db, row)
         for number in sent:
-            voucher_docs.issue(db, row=row, kind=vo.OFFER_DOC, actor=actor, party_id=number)
+            voucher_docs.issue(db, row=row, kind=vo.OFFER_DOC, actor=actor, party_id=number,
+                               mail=mail_of(data))
 
 
 def _freeze_units(db: Session, row: Voucher, order: Order) -> None:

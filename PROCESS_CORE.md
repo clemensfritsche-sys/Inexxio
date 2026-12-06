@@ -694,7 +694,9 @@ Jedes Papier (`DOCUMENTS`) entsteht aus **einer A4-Vorlage** (`services/a4.py`),
 Seriennummern (`serials_of`), trägt die AGB und ist ein **Dokument** (`voucher.doc`, nie löschbar).
 **Vorschau → Freigeben** (`PAPER_VERBS`, `voucher_docs.preview`); Auftragsbestätigung und Quittung
 **stehen an** (`papers_due`) und gehen nie von selbst. Hinaus per Mail mit
-Link `/dokument?t=…`. Die Zahlungen-Liste (`services/payment_list.py`) ist eine Ableitung.
+Link `/dokument?t=…` – oder, gewählt beim Freigeben, «Nur ablegen» (`mail: false`). Eine
+Rechnung über null ist eine gewöhnliche Rechnung: im Inland ohne Papier, ins Ausland als
+«Proforma-Rechnung» mit dem Wert für Zollzwecke. Die Zahlungen-Liste (`services/payment_list.py`) ist eine Ableitung.
 Offen: `docs/backlog.md`.
 
 ## 10. Darstellung

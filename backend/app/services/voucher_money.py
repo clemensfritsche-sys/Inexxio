@@ -9,14 +9,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import voucher as vo
 from ..models import (
-    Document, DocumentRef, Order, ProcessStep, UserProfile, Voucher, VoucherEntry,
+    Order, ProcessStep, UserProfile, Voucher, VoucherEntry,
 )
 from . import qrbill
 from .voucher import (
@@ -111,26 +110,6 @@ def papers_due(db: Session, row: Voucher) -> list[str]:
             and balance_of(db, row).paid > 0 and not documents_of(db, row, vo.RECEIPT_DOC)):
         out.append(vo.RECEIPT_DOC)
     return out
-
-
-def paper_candidates(db: Session) -> list[tuple[Voucher, int]]:
-    """►►► **Welche Belege überhaupt ein Papier anstehen haben KÖNNTEN** – in SQL vorgefiltert:
-    wir stellen sie, zugesagt oder gestellt, und es fehlt die Auftragsbestätigung bzw. (gestellt)
-    die Quittung. Ob es wirklich ansteht, sagt ``papers_due`` – die Regel steht nur dort. ◄◄◄"""
-    def missing(kind: str):
-        return ~(db.query(DocumentRef.id)
-                 .join(Document, Document.id == DocumentRef.document_id)
-                 .filter(DocumentRef.field == "voucher.doc",
-                         DocumentRef.part == func.concat("step:", Voucher.step_id),
-                         Document.facts["kind"].astext == kind)
-                 .exists())
-    rows = (db.query(Voucher, Order.object_id).join(Order, Order.id == Voucher.order_id)
-            .filter(Voucher.direction == vo.IN,
-                    Voucher.stage.in_((vo.AGREED, vo.BILLED)),
-                    missing(vo.CONFIRM_DOC)
-                    | ((Voucher.stage == vo.BILLED) & missing(vo.RECEIPT_DOC)))
-            .all())
-    return [(r, int(oid)) for r, oid in rows]
 
 
 # ---------------------------------------------------------------------------

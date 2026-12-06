@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..core.actor import act
 from ..domain import loop as dl
+from ..domain import modules
 from ..domain import statuses as st
 from ..models import Article, Log, Order, OrderLine, OrderUnit, ProcessStep, UserProfile
 from . import log as log_svc
@@ -318,15 +319,15 @@ def _carry_agreement(db: Session, prev: Order, new: Order) -> None:
     """►► **Offerte → Zusage, durch das System – gestützt auf die Zusage zur Schlaufe.** ◄◄
 
     Je Zahlungsmodul: hat die Partei beim Vorgänger zugesagt und sind **alle** Preise vom
-    Modul vorgegeben, führt das System ``ask`` und ``agree`` aus (dieselben Verben, nichts
-    geht hinaus, ``voucher_docs.quietly``); sonst bleibt der Beleg bei der Offerte stehen
-    (O1, O21). Dazu ``loop.agreed`` mit der ursprünglichen Zusage."""
+    Modul vorgegeben, führt das System ``ask`` und ``agree`` aus (dieselben Verben; die Offerte
+    entsteht als Dokument, hinaus geht nichts – ``mail: False``); sonst bleibt der Beleg bei
+    der Offerte stehen (O1, O21). Dazu ``loop.agreed`` mit der ursprünglichen Zusage."""
     from ..domain import voucher as vo
-    from . import voucher as vs, voucher_actions, voucher_docs, voucher_head
+    from . import voucher as vs, voucher_actions, voucher_head
     before = {s.position: s for s in db.query(ProcessStep).filter(
-        ProcessStep.order_id == prev.id, ProcessStep.module_type == "beleg").all()}
+        ProcessStep.order_id == prev.id, ProcessStep.module_type == modules.BELEG).all()}
     for step in (db.query(ProcessStep).filter(ProcessStep.order_id == new.id,
-                                              ProcessStep.module_type == "beleg")
+                                              ProcessStep.module_type == modules.BELEG)
                  .order_by(ProcessStep.position).all()):
         old = before.get(step.position)
         old_row = vs.of_step(db, old.id) if old is not None else None
@@ -341,11 +342,11 @@ def _carry_agreement(db: Session, prev: Order, new: Order) -> None:
         basis = _basis(db, prev, old.position, old_row)
         point = db.begin_nested()
         try:
-            with voucher_docs.quietly():
-                voucher_actions.apply(db, order=new, step=step, action="ask",
-                                      payload={"parties": [party]})
-                voucher_actions.apply(db, order=new, step=step, action="agree",
-                                      payload={"party": party})
+            # **Nichts geht von selbst hinaus** (Wiederkehr O1) – ausdrücklich, wie «Nur ablegen».
+            voucher_actions.apply(db, order=new, step=step, action="ask",
+                                  payload={"parties": [party], "mail": False})
+            voucher_actions.apply(db, order=new, step=step, action="agree",
+                                  payload={"party": party})
             point.commit()
         except Rejected:
             point.rollback()

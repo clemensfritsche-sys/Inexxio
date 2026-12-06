@@ -14568,11 +14568,6 @@
                     "maxItems": 10,
                     "type": "array"
                   },
-                  "mail": {
-                    "default": true,
-                    "description": "Papiere an die Partei: true = per Mail (Vorwahl beim Freigeben), false = nur ablegen, es geht keine Mail hinaus – nur bei in",
-                    "type": "boolean"
-                  },
                   "instruction": {
                     "description": "Leistungsbeschreibung – freiwillig; leer = gemäss Spezifikation",
                     "maxLength": 400,
@@ -21048,11 +21043,6 @@
             "title": "Fixed Hint",
             "default": ""
           },
-          "mail": {
-            "type": "boolean",
-            "title": "Mail",
-            "default": true
-          },
           "ownership": {
             "anyOf": [
               {
@@ -22595,7 +22585,7 @@
               }
             ],
             "title": "Mail",
-            "description": "Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus."
+            "description": "Nur für Handlungen, die ein Papier ausgeben (ask, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus."
           },
           "entry": {
             "anyOf": [

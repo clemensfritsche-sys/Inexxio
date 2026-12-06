@@ -1,6 +1,6 @@
 """►►► **Was eine Handlung am Beleg hereinbekommt – gelesen an EINER Stelle.** ◄◄◄
 
-Zahl (``int_of``), Betrag (``amount_of``), Frist (``days_of``), Tag (``day_of``), Text
+Mail oder nur ablegen (``mail_of``), Zahl (``int_of``), Betrag (``amount_of``), Frist (``days_of``), Tag (``day_of``), Text
 (``text_of``), Gewicht (``weight_of``), IBAN (``iban_of``), die gemeinte Angebotszeile
 (``target_quote``) und die Gegenpartei (``checked_party``); dazu die Regel der Konditionen in
 ihren zwei Formen (``terms_problem`` ↔ ``assert_terms``) und die eigene Rechnungsnummer
@@ -38,6 +38,14 @@ def weight_of(value: Any) -> Optional[Decimal]:
     if found < 0 or found > Decimal("999999"):
         raise Invalid(f"«{value}» ist kein Gewicht.")
     return found.quantize(Decimal("0.001"))
+
+
+def mail_of(data: dict[str, Any]) -> bool:
+    """►►► **Geht das Papier per Mail an die Partei – oder liegt es nur ab?** ◄◄◄ Gewählt beim
+    Freigeben (``mail``, vorgewählt «Mail an Partei senden»); nur ein ausdrückliches ``false``
+    heisst «nur ablegen». Wer nicht wählt (die Partei auf ihrer Seite), bekommt die Mail. Eine
+    Ausgabe gibt ohnehin kein Papier hinaus (``voucher_docs.issue``)."""
+    return data.get("mail") is not False
 
 
 def iban_of(value: Any) -> Optional[str]:

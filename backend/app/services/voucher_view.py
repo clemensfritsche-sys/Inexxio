@@ -39,7 +39,7 @@ from .voucher_money import (
 )
 from .voucher_actions import PAPER_VERBS, can, next_action
 from .voucher_billing import (
-    bill_problem, charge_word, correction_problem, credit_problem, free, reversible,
+    bill_problem, correction_problem, credit_problem, reversible,
 )
 from .voucher_rules import ask_problem, gaps
 from ..domain import policy
@@ -87,13 +87,10 @@ def situation(db: Session, row: Voucher, *, order: Order,
                           primary="revoke", ours=True)
         if vo.CONFIRM_DOC in papers_due(db, row):
             return _paper_state(vo.CONFIRM_DOC)
-        verb = charge_word(db, row)
+        verb = vo.charge_word(collects=flow.collects, minus=minus(row))
         problem = bill_problem(db, row)
         if problem:
             return _state("agreed", "Zugesagt", "pending", problem, primary="bill", ours=True)
-        if flow.collects and free(db, row):
-            return _state("agreed", "Zugesagt – ohne Preis", "pending", f"Sie sind dran: {verb}",
-                          primary="bill", ours=True)
         if not flow.collects:
             return _state("agreed", "Bestellt", "pending",
                           "Sie sind dran: Rechnung erfassen, sobald sie da ist",
@@ -346,7 +343,7 @@ def embed_data(db: Session, *, order: Order, step: ProcessStep,
                   allowed=can(db, row, viewer))
         return {**_embed_words(v), **_embed_bar(v), **_embed_goods(v), **_embed_terms(v),
                 **_embed_parties(v), **_embed_invoice(v), **_embed_money(v),
-                "documents": ([_document_out(d) for d in documents_of(db, row)]
+                "documents": ([_document_out(d, row) for d in documents_of(db, row)]
                               if won else [])}
 
 
@@ -372,7 +369,7 @@ def _embed_words(v: _View) -> dict[str, Any]:
                       for t in inc.INCOTERMS],
         "currencies": [{"code": c, "label": cur.label(c)} for c in cur.CURRENCIES],
         "issuer_label": vo.ISSUER_LABEL,
-        "charge_word": charge_word(v.db, row),
+        "charge_word": vo.charge_word(collects=v.flow.collects, minus=minus(row)),
         "export_hint": vo.EXPORT_PROOF,
         "payment_word": vo.payment_word(minus=minus(row)),
         "sent_word": vo.SENT_WORD, "taken_word": vo.TAKEN_WORD,
@@ -461,7 +458,6 @@ def _embed_terms(v: _View) -> dict[str, Any]:
         "expired": expired(db, row),
         "changed": changed_since_offer(db, row),
         "fixed": sorted(modules.Beleg.presets_of(v.step.config)),
-        "mail": modules.Beleg.mails(v.step.config),
         "ownership": ownership_of(row),
         "due_days": due_days_of(db, row) if won else None,
         "lead_days": lead_days_of(db, row) if won else None,
@@ -563,9 +559,9 @@ def _entry_out(e: VoucherEntry, row: Voucher, *, refundable: bool,
     }
 
 
-def _document_out(d: Paper) -> dict[str, Any]:
+def _document_out(d: Paper, row: Voucher) -> dict[str, Any]:
     """Ein Dokument in der Liste der Karte – Art, Wort, Nummer, Zeitpunkt, Link."""
-    word = vo.document_word(d.kind, d.level)
+    word = vo.document_word(d.kind, d.level, amount=row.amount)
     return {"id": d.id, "kind": d.kind, "label": word, "number": d.number,
             "sent_at": d.created_at, "url": public_link(d.token)}
 

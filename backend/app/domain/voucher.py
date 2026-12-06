@@ -367,11 +367,8 @@ def assert_ownership(value: Any) -> Optional[str]:
 #: bei jedem Versand (``services/a4``); nur, wo **wir** den Beleg stellen.
 OFFER_DOC, CONFIRM_DOC, INVOICE_DOC = "offer", "confirmation", "invoice"
 RECEIPT_DOC, STORNO_DOC, CREDIT_DOC, REMINDER_DOC = "receipt", "storno", "credit", "reminder"
-#: ►►► **Die Proforma-Rechnung** (T3 Nr. 34) ◄◄◄ – statt der Rechnung, wenn Ware ohne Preis ins
-#: Ausland geht: nichts ist geschuldet, aber der Zoll braucht einen Wert.
-PROFORMA_DOC = "proforma"
 #: Die Papiere ab der Rechnung – sie tragen die Rechnungsnummer und das Leistungsdatum.
-BILLED_PAPERS = frozenset({INVOICE_DOC, RECEIPT_DOC, REMINDER_DOC, CREDIT_DOC, PROFORMA_DOC})
+BILLED_PAPERS = frozenset({INVOICE_DOC, RECEIPT_DOC, REMINDER_DOC, CREDIT_DOC})
 DOCUMENTS: dict[str, str] = {
     OFFER_DOC: "Offerte",
     CONFIRM_DOC: "Auftragsbestätigung",
@@ -380,14 +377,17 @@ DOCUMENTS: dict[str, str] = {
     STORNO_DOC: "Stornierung",
     CREDIT_DOC: "Gutschrift",
     REMINDER_DOC: "Mahnung",
-    PROFORMA_DOC: "Proforma-Rechnung",
 }
 
 #: ►►► **Abgeben ohne Preis** (T3 Nr. 34) – die Wörter an einer Stelle. ◄◄◄
 CUSTOMS_LABEL = "Wert für den Zoll"
 FREE_NOTE = "Lieferung ohne Berechnung – Wert nur für Zollzwecke."
-FREE_CLOSE = "Ohne Rechnung abschliessen"
-PROFORMA_ISSUE = "Proforma-Rechnung stellen"
+#: ►►► **Die Proforma-Rechnung** ◄◄◄ – keine eigene Papierart: die Rechnung über null, wenn Ware
+#: ohne Preis ins Ausland geht (im Inland entsteht kein Papier, ``voucher_billing.bill``). Zu
+#: bezahlen ist nichts; die Summe unten ist der Wert für den Zoll.
+PROFORMA_WORD = "Proforma-Rechnung"
+PROFORMA_DUE = "Rechnungsbetrag"
+PROFORMA_TOTAL = "Wert für Zollzwecke"
 #: Was der Ausfuhrnachweis ist und woher er kommt – derselbe Satz an Karte und Leiste.
 EXPORT_PROOF = ("Ausfuhrnachweis: die Nummer der Veranlagungsverfügung Export und ihr PDF – "
                 "beides vom Spediteur bzw. aus Passar.")
@@ -403,10 +403,19 @@ def remind_word(level: int) -> str:
     return REMIND_LEVELS[max(1, min(level, len(REMIND_LEVELS))) - 1]
 
 
-def document_word(kind: str, level: Optional[int] = None) -> str:
-    """**Das Wort eines Papiers** – «Rechnung», bei einer Mahnung die ihrer Stufe."""
+def is_proforma(kind: str, amount: Optional[Decimal]) -> bool:
+    """**Ist dieses Papier eine Proforma-Rechnung?** – die Rechnung eines Belegs über null."""
+    return kind == INVOICE_DOC and amount is not None and amount == 0
+
+
+def document_word(kind: str, level: Optional[int] = None, *,
+                  amount: Optional[Decimal] = None) -> str:
+    """**Das Wort eines Papiers** – «Rechnung», bei einer Mahnung die ihrer Stufe, die Rechnung
+    über null (``amount`` des Belegs) «Proforma-Rechnung»."""
     if kind == REMINDER_DOC:
         return remind_word(level or 1)
+    if is_proforma(kind, amount):
+        return PROFORMA_WORD
     return DOCUMENTS.get(kind, "Beleg")
 
 # ---------------------------------------------------------------------------

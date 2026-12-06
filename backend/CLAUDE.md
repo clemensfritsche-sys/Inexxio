@@ -132,7 +132,7 @@ scripts/
 |---|---|
 | Prozess-Engine | `release.py` (Freigabe: `_checked` – dieselbe Prüfung für den Entwurf –, `pick_problem` ↔ `unpickable`, Übernahme), `process.py` (Laufzeit-Schreibweg: `_pass`, `confirm_step`, `advance_payments`, Durchlauf, Ende, Rückkehr; `lock_orders`), `order_state.py` (nur Ableitungen: Auftragsstatus, Rückführungskette, Halt, Arbeitsliste, Abweichung, Log-Seiten), `orders.py` (Entwurf prüfen, anlegen), `order_view.py` (wie ein Auftrag gezeigt wird: `steps_view`, wer was sieht `involved` · `visible_steps`, `response`, Nachbarn `related`, FIFO und Stückwahl für den Entwurf – hinter `routers/orders`), `materialize.py`, `loop.py` (die Wiederholung: `freeze` bei der Freigabe, `problem` = warum gerade kein Nachfolger, `create_next` über `orders.create_order`, `end`, `view`, `todo_items`; Kalender und Wahl in `domain/loop.py`) |
 | Prozessbild, Protokoll, Journey, Genealogie | `flow.py`, `record.py`, `journey.py`, `genealogy.py` |
-| Module | `capture.py`, `sampling.py`, `consumption.py`, `places.py`, Beleg: `voucher.py` (Kern: lesen, Ableitungen, Anlage, Rahmen) → `voucher_head.py` (Belegkopf, Anschrift, Positionen) → `voucher_money.py` (Geld-Zeilen, Erstattung, QR, anstehende Papiere) → `voucher_rules.py` (`REQUIRED_FOR` · `NEEDS` → `gaps`, Eigentum und Anfrage als Grund ↔ Tor) → `voucher_input.py` (was hereinkommt: Zahl, Betrag, Frist, Tag, Text, Partei) → `voucher_offer.py` (Verben bis zur Zusage) · `voucher_billing.py` (Verben ab der Zusage: Rechnung, Geld, Papiere, Storno) → `voucher_actions.py` (`VERBS`, `can`, `assert_allowed`, `apply`) → `voucher_view.py` (`embed_data`) (+ `voucher_docs.py`, `a4.py` (die A4-Vorlage jedes Papiers), `legal.py`, `payment_list.py`, `stripe_pay.py`, `qrbill.py`) |
+| Module | `capture.py`, `sampling.py`, `consumption.py`, `places.py`, Beleg: `voucher.py` (Kern: lesen, Ableitungen, Anlage, Rahmen) → `voucher_head.py` (Belegkopf, Anschrift, Positionen) → `voucher_money.py` (Geld-Zeilen, Erstattung, QR, anstehende Papiere) → `voucher_rules.py` (`REQUIRED_FOR` · `NEEDS` → `gaps`, Eigentum und Anfrage als Grund ↔ Tor) → `voucher_input.py` (was hereinkommt: Mail oder nur ablegen, Zahl, Betrag, Frist, Tag, Text, Partei) → `voucher_offer.py` (Verben bis zur Zusage) · `voucher_billing.py` (Verben ab der Zusage: Rechnung, Geld, Papiere, Storno) → `voucher_actions.py` (`VERBS`, `can`, `assert_allowed`, `apply`) → `voucher_view.py` (`embed_data`) (+ `voucher_docs.py`, `a4.py` (die A4-Vorlage jedes Papiers), `legal.py`, `payment_list.py`, `stripe_pay.py`, `qrbill.py`) |
 | Arbeitsschritt | `workstep.py` (Unterlagen und Hilfsmittel am Schritt: `problems` (gibt es sie?), `link` (Unterlage → Referenz mit Pflichtfeld `step.document` am Artikel bzw. Auftrag), `aids` (Instanzen mit Ort), `named_documents`); Form und Ort im Kern `domain/modules` (`guides` · `equips`, `clean_step`); geprüft über `article_process.step_problems` (eine Stelle für Vorlage, Entwurf und Freigabe) |
 | Artikel, Instanzen, Bestand, Stückliste | `articles.py`, `article_process.py`, `article_names.py`, `instances.py`, `bom.py` |
 | Personen, Adressen, Firmen | `people.py`, `address.py`, `address_book.py`, `sites.py`, `geography.py`, `geoip.py`, `phone.py` |
@@ -244,7 +244,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | POST | `/api/v1/public/document/{token}/agree` · `/reject` · `/payment` | – (Token) | Ist es ein Papier eines Belegs (`deal`: Stationen, Hinweis überholt/abgelaufen/storniert, Handlungen aus `can` der Partei): Offerte annehmen / ablehnen / Kartenzahlung vorbereiten (`voucher_docs.public_act`); sonst 409 |
 | GET | `/api/v1/attachments/{token}/preview` | – | Vorschaubild der ersten Seite (PDF, Bild), abgeleitet |
 | GET | `/api/v1/erp/messages/{id}/attachments/{index}` | staff | Ein Anhang für den Entwurf – aus Gmail geholt bzw. aus dem Korb (`mailbox.attachment`) |
-| POST | `…/steps/{step_id}/voucher/preview` | staff | **Vorschau → Freigeben**: die Papiere, die diese Handlung hinausgäbe (zurückgerollter Lauf, `voucher_docs.preview`) |
+| POST | `…/steps/{step_id}/voucher/preview` | staff | **Vorschau → Freigeben**: die Papiere, die diese Handlung hinausgäbe (zurückgerollter Lauf, `voucher_docs.preview`); freigegeben mit `mail` (Standard ja, `false` = nur ablegen) |
 | GET | `/api/v1/public/legal/{kind}?country=` | – | AGB (der Gesellschaft zum Land des Besuchers) · Datenschutz · Impressum (des Betreibers) als A4-Dokument oder als Link auf die Datei (`legal.for_visitor`) |
 | GET | `/api/v1/erp/payments?person=\|company=` | staff | **Zahlungen** einer Person oder eigenen Gesellschaft (Ableitung, `services/payment_list`) |
 | GET | `/api/v1/attachments/{token}` | – | Bild ausliefern (unerratbarer Token) |
@@ -313,7 +313,10 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
   entsteht, was dazugehört (Quittung), und die Stücke ziehen weiter
   (`process.carry_on` → `advance_payments` → `confirm_step(auto=True)`; nur `carry_on` fragt, was von selbst weiterzieht – Wächter `test_carry_on`). Ein Dokument entsteht nur über
   `voucher_docs.issue` (ein Dokument im Feld `voucher.doc` mit Link je Partei, Mail im Postfach der
-  Gesellschaft, gesendet nach dem Commit über `send_pending`).
+  Gesellschaft, gesendet nach dem Commit über `send_pending`; `mail=False` = «Nur ablegen», gewählt
+  beim Freigeben und von jedem Papier-Verb aus der Nutzlast gelesen, `voucher_input.mail_of` – eine
+  Einstellung am Modul gibt es nicht). Eine Rechnung über null ist eine gewöhnliche Rechnung: im
+  Inland ohne Papier und Nummer, ins Ausland als «Proforma-Rechnung» (`vo.is_proforma`).
 - **Ein Lesepfad, der schreibt, behält**: die Positionen werden beim Anzeigen aus dem
   Prozess nachgezogen (`voucher.sync_lines`); committet wird an der Transaktionsgrenze
   (`routers/orders._steps`), nicht im Dienst.
