@@ -19,7 +19,7 @@ import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import type { Person } from '@/components/erp/communication/shared';
 import {
-  DocumentPaper, MicroLabel, findTargets, type TargetOption,
+  DocumentPaper, MicroLabel, RefEditor,
 } from '@/components/erp/document-detail';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
 import { NOTHING } from '@/lib/when';
@@ -219,34 +219,27 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   placeholder="was es von anderen derselben Art unterscheidet"
                   onChange={setName} />
               </label>
-              <div>
-                <MicroLabel>Referenz</MicroLabel>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {refs.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {refs.map((r) => (
-                        <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
-                          proposed={r.proposed} lockTip={lockOf(r)}
-                          onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
-                      ))}
-                    </div>
-                  )}
-                  <ObjectSelect<TargetOption> value={null} find={findTargets}
-                    placeholder={refs.length ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
-                    onChange={(id, opt) => {
-                      if (id && !refs.some((r) => r.object_id === id)) {
-                        setRefs((rs) => [...rs, { object_id: id, label: opt?.name ?? String(id) }]);
-                      }
-                    }} />
-                  {!reading && proposal?.why && (
-                    <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
-                                   color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
-                      <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
-                      <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
+              <RefEditor count={refs.length}
+                onAdd={(id, label) => {
+                  if (!refs.some((r) => r.object_id === id)) setRefs((rs) => [...rs, { object_id: id, label }]);
+                }}
+                after={!reading && proposal?.why && (
+                  <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, lineHeight: 1.45,
+                                 color: 'var(--fg-2)', background: 'var(--warning-bg)', borderRadius: 8, padding: '8px 10px' }}>
+                    <Sparkles size={14} style={{ color: 'var(--warning)', flex: 'none', marginTop: 2 }} />
+                    <span><b style={{ color: 'var(--fg-1)' }}>Vorschlag{proposal.read ? ' der KI' : ''}.</b> {proposal.why}</span>
+                  </span>
+                )}>
+                {refs.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {refs.map((r) => (
+                      <RefChip key={`${r.object_id}-${r.target?.field ?? ''}`} objectId={r.object_id} label={r.label}
+                        proposed={r.proposed} lockTip={lockOf(r)}
+                        onRemove={() => setRefs((rs) => rs.filter((x) => x !== r))} />
+                    ))}
+                  </div>
+                )}
+              </RefEditor>
               <Signers signers={signers} onChange={setSigners} />
               <Confidential value={viewers} onChange={setViewers} />
               {source === 'compose' && (

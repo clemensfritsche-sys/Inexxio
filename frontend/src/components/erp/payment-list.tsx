@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { PaymentRow } from '@/types';
 import { Amount } from '@/components/erp/module-ui';
-import { useErpNav } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { NOTHING } from '@/lib/when';
 import type { VoucherStateKey } from '@/lib/vocab';
 
@@ -69,10 +69,7 @@ function PaymentLine({ row, withParty, first }: {
         background: 'none', border: 0, borderTop: first ? 0 : '1px solid var(--border-1)',
         cursor: order != null ? 'pointer' : 'default', font: 'inherit', color: 'inherit',
       }}>
-      <span className="erp-objid" style={{
-        flex: 'none', minWidth: 104, fontFamily: 'var(--font-mono), monospace', fontSize: 12.5,
-        fontWeight: 600, fontVariantNumeric: 'tabular-nums',
-      }}>{paperNo}</span>
+      <ObjId value={order} label={paperNo} still style={{ flex: 'none', minWidth: 104 }} />
       {/* Art und Partei – breit nebeneinander, schmal untereinander (kein Seitwärts-Scrollen). */}
       <span className="flex flex-1 flex-col sm:flex-none sm:flex-row sm:items-center sm:gap-3"
         style={{ minWidth: 0 }}>

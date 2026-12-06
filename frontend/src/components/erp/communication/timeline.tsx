@@ -297,7 +297,7 @@ function MailFoot({ m }: { m: Message }) {
                    padding: '2px 8px', borderRadius: 6, background: 'var(--bg-3)', color: 'var(--fg-1)',
                    font: 'inherit', cursor: 'pointer' }}>
           <FileCheck size={12} style={{ flex: 'none', color: 'var(--success)' }} />
-          <span className="erp-objid" style={{ flex: 'none' }}>{f.document_object_id}</span>
+          <ObjId value={f.document_object_id} still style={{ flex: 'none' }} />
           <span className="truncate">{f.document_name}</span>
         </button>
       ) : (

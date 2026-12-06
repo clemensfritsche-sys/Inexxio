@@ -6,7 +6,7 @@ import { assetUrl } from '@/lib/api';
 import { useDocumentsOf } from '@/lib/queries';
 import { formatObjectId } from '@/lib/utils';
 import { SectionSep } from '@/components/erp/detail-frame';
-import { useErpNav } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import type { DocumentRefOut, DocumentSummary } from '@/types';
 
 /**
@@ -87,9 +87,7 @@ export function RefChip({ objectId, label, lockTip, proposed, onRemove }: {
       <button type="button" onClick={() => nav?.(objectId)} disabled={!nav}
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, background: 'none',
                  border: 'none', padding: 0, cursor: nav ? 'pointer' : 'default', color: 'inherit', font: 'inherit' }}>
-        <span className="erp-objid" style={{ font: '500 13px var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
-          {formatObjectId(objectId)}
-        </span>
+        <ObjId value={objectId} still />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       </button>
       {lockTip

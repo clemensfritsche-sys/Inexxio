@@ -77,6 +77,31 @@ export function MicroLabel({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * ►►► **Die Referenzen eines Dokuments – EIN Block** im Entwurf und auf der Dokumentseite:
+ * die Chips (`children`), darunter das Feld für einen weiteren Datensatz, darunter `after`.
+ */
+export function RefEditor({ count, onAdd, children, after }: {
+  /** Wie viele schon da sind – das Feld sagt dann «Weiterer Datensatz». */
+  count: number;
+  onAdd: (objectId: number, label: string) => void;
+  children?: React.ReactNode;
+  after?: React.ReactNode;
+}) {
+  return (
+    <div>
+      <MicroLabel>Referenz</MicroLabel>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {children}
+        <ObjectSelect<TargetOption> value={null} find={findTargets}
+          placeholder={count ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
+          onChange={(id, opt) => { if (id) onAdd(id, opt?.name ?? String(id)); }} />
+        {after}
+      </div>
+    </div>
+  );
+}
+
+/**
  * ►►► **Die Seite eines Dokuments.** ◄◄◄ Fest sind Datei, Art und Name; ändern lassen sich nur
  * die Referenzen. «Löschen» steht erst da, wenn das Dokument nirgends mehr hängt – vorher
  * nennt der Hover den Grund (Regel 8, `can` als Satz vom Server).
@@ -169,14 +194,11 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
             <Card title="Bezug" jump>
               <ReadField label="Art" value={doc.art} />
               <TodoAt part="referenz" objectId={doc.object_id}>
-                <MicroLabel>Referenz</MicroLabel>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <RefEditor count={doc.refs?.length ?? 0}
+                  onAdd={(id) => act(() => api.addDocumentRef(doc.object_id, id))}>
                   <RefChips refs={doc.refs ?? []}
                     onRemove={(refId) => act(() => api.removeDocumentRef(doc.object_id, refId))} />
-                  <ObjectSelect<TargetOption> value={null} find={findTargets}
-                    placeholder={doc.refs?.length ? 'Weiterer Datensatz – Nummer oder Name' : 'Datensatz – Nummer oder Name'}
-                    onChange={(id) => { if (id) act(() => api.addDocumentRef(doc.object_id, id)); }} />
-                </div>
+                </RefEditor>
               </TodoAt>
               <Signatures doc={doc} />
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
