@@ -417,7 +417,11 @@ def pages_to_pdf(pages: list[bytes]) -> bytes:
 
 def one_file(parts: list[tuple[bytes, str, Optional[str]]]) -> tuple[bytes, str, Optional[str]]:
     """►► **Eine Datei – oder mehrere gescannte Seiten, die EIN PDF werden** (je Teil: Bytes,
-    Sorte, Dateiname). Die eine Stelle für den Entwurf eines Dokuments und das «+». ◄◄"""
+    Sorte, Dateiname). Die eine Stelle für den Entwurf eines Dokuments und das «+» – darum prüft
+    sie auch die Grösse: was nicht freigegeben werden kann, wird gar nicht erst gelesen. ◄◄"""
     if len(parts) > 1:
-        return pages_to_pdf([raw for raw, _, _ in parts]), "application/pdf", "scan.pdf"
-    return parts[0]
+        out = pages_to_pdf([raw for raw, _, _ in parts]), "application/pdf", "scan.pdf"
+    else:
+        out = parts[0]
+    attachments.assert_size(out[0])
+    return out

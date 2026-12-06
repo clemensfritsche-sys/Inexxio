@@ -303,7 +303,8 @@ def erp_tools(prepare: Prepare, viewer: Optional[UserProfile] = None,
               "wartet_auf": int_list}, prepared, doing="bereitet vor:", shows="zeile", reads=False),
         *([] if drop is None else [Tool(
             "weglegen", "Einen eigenen Vorschlag weglegen – die Person will ihn nicht, oder du "
-            "ersetzt ihn: zuerst den neuen vorbereiten, dann den alten weglegen.",
+            "ersetzt ihn: zuerst den neuen vorbereiten, dann den alten weglegen. Was auf den alten wartet "
+            "(`wartet_auf`), geht mit – bereite es neu vor, auf den neuen.",
             {"handgriff": {"type": "integer"}}, lambda a: drop(int(a.get("handgriff") or 0)),
             doing="legt weg: Vorschlag", reads=False)]),
     ]

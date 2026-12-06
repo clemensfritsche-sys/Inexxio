@@ -381,8 +381,9 @@ def tools(db: Session, person: UserProfile, grant: int) -> list[ai.Tool]:
         h = handgriff.get(db, hid)
         if h.payload.get("mcp") != grant:
             raise Forbidden(f"Vorschlag «{hid}» kommt nicht aus dieser Verbindung.")
+        also = handgriff.waiting_on(db, h.id)
         handgriff.drop(db, person, h.id, by="ai")
-        return f"Vorschlag {h.id} ist weggelegt."
+        return f"Vorschlag {h.id} ist weggelegt." + handgriff.also_text(also)
 
     return [*ai_tools.tools_for(db, person), talk.past_tool(db, person),
             *ai_tools.erp_tools(prepare, person, where, drop=drop)]

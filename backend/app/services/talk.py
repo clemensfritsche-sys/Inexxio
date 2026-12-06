@@ -377,8 +377,9 @@ def tools(db: Session, person: UserProfile, talk_id: int, home: int) -> list[ai.
 
     def drop(hid: int) -> str:
         h = _mine(db, talk_id, hid)
+        also = handgriff.waiting_on(db, h.id)
         handgriff.drop(db, person, h.id, by="ai")
-        return f"Handgriff {h.id} ist weggelegt."
+        return f"Handgriff {h.id} ist weggelegt." + handgriff.also_text(also)
 
     return [*ai_tools.tools_for(db), past_tool(db, person, skip=talk_id),
             *ai_tools.erp_tools(prepare, lookup=False, drop=drop)]
