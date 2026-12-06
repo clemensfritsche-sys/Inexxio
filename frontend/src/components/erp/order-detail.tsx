@@ -10,7 +10,7 @@ import type {
   RelatedOrder, StepWork,
 } from '@/types';
 import { orderStatus } from '@/lib/record-status';
-import { DetailBody, DetailHeader, HeaderAction, TodoAt } from '@/components/erp/detail-frame';
+import { DetailBody, DetailHeader, HeaderAction, RecordPane, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LabelButton } from '@/components/scan/object-label';
@@ -202,7 +202,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
   const loadError = !live && orderQuery.error ? orderQuery.error.message : null;
 
   return (
-    <div className="flex flex-col h-full overflow-auto">
+    <div className="flex flex-col h-full">
       <DetailHeader
         type="order"
         // Die Abweichung ist ein Zeichen am Symbol – dieselbe Komponente wie im Feed.
@@ -229,7 +229,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         onBack={onBack}
       />
 
-      <div className="flex-1 p-5" style={{ background: 'var(--bg-1)' }}>
+      <RecordPane style={{ padding: '20px 20px 40px' }}>
         {(error ?? loadError) && (
           <p className="mb-3 text-sm max-w-[880px] mx-auto px-3 py-2 rounded-ds-lg"
             style={{ color: 'var(--danger)', background: 'var(--danger-bg)' }}>
@@ -239,6 +239,8 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
 
         {isDraft && <ProposalLeft left={seed?.proposal?.left ?? []} />}
         {/* Kein Mass von hier: jedes Prozessbild bringt seines mit. */}
+        {/* Das Prozessbild ist die Sache des Auftrags – der erste Eintrag der Sprungleiste. */}
+        <div data-jump="Prozess" style={{ scrollMarginTop: 16 }}>
         {isDraft ? (
           <DraftView lines={lines} setLines={setLines} steps={steps} setSteps={setSteps}
             refreshKey={refreshKey} parents={preview}
@@ -251,14 +253,14 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
         ) : (
           loadError ? null : <div style={{ maxWidth: 880, margin: '0 auto' }}><Skeleton block={140} lines={5} label="Auftrag wird geladen" /></div>
         )}
+        </div>
         {!isDraft && live?.object_id != null && (
-          <DetailBody gap={22} style={{ paddingBottom: 40 }}>
+          <DetailBody>
             <DocumentTiles objectId={live.object_id} />
             <HistoryCard objectId={live.object_id} />
           </DetailBody>
         )}
-
-      </div>
+      </RecordPane>
     </div>
   );
 }

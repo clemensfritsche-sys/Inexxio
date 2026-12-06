@@ -10,7 +10,7 @@ import { NOTHING, day, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
 import { api } from '@/lib/api';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, TodoAt, TodoChip } from '@/components/erp/detail-frame';
+import { Card, RecordPane, DetailBody, DetailHeader, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
 import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
@@ -184,7 +184,7 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
 
   return (
     <>
-      <Card title="Person" anchor="person" extra={<TodoChip items={sectionItems(todo, 'person')} />}
+      <Card title="Person" anchor="person" jump extra={<TodoChip items={sectionItems(todo, 'person')} />}
         right={canEdit ? <SaveStatusIndicator status={status} errorMsg={errorMsg} /> : undefined}>
         <div className="kt-grid2">
           <KtField name="first_name" label="Vorname" value={form.first_name} onChange={str('first_name')}
@@ -212,7 +212,7 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
       </Card>
 
       {/* Dieselbe Maske wie im Konto (`cards`). */}
-      <Card title="Adressen" anchor="adressen" extra={<TodoChip items={sectionItems(todo, 'adressen')} />}>
+      <Card title="Adressen" anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} />}>
         <AddressBook owner={record.object_id ?? null} account="private" cards
           addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
           mapsKey={mapsKey} onSaved={onSaved} />
@@ -221,7 +221,7 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
       {/* ►►► **Das Personal ordnet zu – aus den bestehenden Firmen.** ◄◄◄ Neu angelegt wird
           über «+» im Feed. Eine fremde Firma ist nur ihre Identität; für Personal muss es eine
           unserer Gesellschaften sein (`people.assert_employment`). */}
-      <Card title="Firma">
+      <Card title="Firma" jump>
         <CompanyField company={record.company} readOnly={ro} search look="kt"
           country={record.addresses?.[0]?.country}
           onLink={(id) => api.updateErpRecord(record.object_id as number,
@@ -325,10 +325,10 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
         photoUrl={record.photo_url} initials={initials} todo={todo}
       />
 
-      <div style={DETAIL_PANE}>
+      <RecordPane>
         <DetailBody>
           {id != null && (
-            <Card title="Verlauf" right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+            <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
               <TodoAt part="kommunikation" objectId={id}>
                 <Communication me={me} changes={changes}
                   person={{ object_id: id, name: hasName ? name : record.email }} />
@@ -343,7 +343,7 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
           {/* ►►► **Zahlungen** – jede Zahlung, in der diese Person Partei ist; eine Ableitung, keine
               Kopie. Ohne Zahlung kein Abschnitt. */}
           {payments != null && payments.length > 0 && (
-            <Card title="Zahlungen" anchor="zahlungen" info={PAYMENTS_TIP} wide
+            <Card title="Zahlungen" anchor="zahlungen" info={PAYMENTS_TIP} wide jump
               extra={<TodoChip items={sectionItems(todo, 'zahlungen')} />}>
               <PaymentList rows={payments} />
             </Card>
@@ -351,7 +351,7 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
           <ProfileForm key={id} record={record} isAdmin={isAdmin} onSaved={onSave} todo={todo} />
           <DocumentTiles objectId={id} />
         </DetailBody>
-      </div>
+      </RecordPane>
     </div>
   );
 }

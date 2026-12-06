@@ -151,7 +151,7 @@ export function ChangesSwitch({ on, onChange }: { on: boolean; onChange: (on: bo
 export function HistoryCard({ objectId }: { objectId: number }) {
   const [changes, setChanges] = useState(false);
   return (
-    <Card title="Verlauf" right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+    <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
       <History objectId={objectId} changes={changes} />
     </Card>
   );

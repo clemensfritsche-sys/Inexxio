@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Package, FileText, Trash2, AlertTriangle,
+  Package, Trash2, AlertTriangle,
   Ruler, Box, Square, Scale, Droplet, Fingerprint, Layers,
   Scaling, Weight, Sparkles, Plus, Shield,
   ClipboardPlus, ArrowRight, Blocks, Wrench, Tag,
@@ -28,7 +28,7 @@ import { FREIGEGEBEN } from '@/lib/process-status';
 import { ErrorText } from '@/components/erp/hints';
 import { IconSwitch, Label, inputCls } from '@/components/erp/controls';
 import { Field, Input, Select } from '@/components/form/field';
-import { DETAIL_PANE, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecHead, SpecSection, ReadField, TodoAt } from '@/components/erp/detail-frame';
+import { Card, RecordPane, DetailBody, DetailHeader, HeaderAction, HeaderSep, SPEC, SpecSection, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { MICRO_LABEL } from '@/components/erp/fields';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -285,7 +285,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
         ) : undefined}
       />
 
-      <div style={DETAIL_PANE}>
+      <RecordPane>
         <DetailBody>
             {/* Wie steht dieser Artikel im Netz der anderen? Schmaler Streifen über der
                 Spezifikation – dieselbe Stelle, an der man bei der Anlage den Vorgänger wählt. */}
@@ -301,10 +301,9 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
             {locked ? (
               <SpecRead record={record!} form={form} />
             ) : (
-              <div style={SPEC.card}>
-                {/* Karten-Kopf «Spezifikation» + «+»-Knopf (nur Entwurf) für optionale Felder. */}
-                <SpecHead icon={FileText} title="Spezifikation"
-                  right={<SectionAddButton added={added} onAdd={addField} />} />
+              <Card title="Spezifikation" jump
+                right={<SectionAddButton added={added} onAdd={addField} />}>
+                {/* Rechts unter dem Titel der «+»-Knopf (nur Entwurf) für optionale Felder. */}
                 {/* Standardmässig nur die Pflichtfelder; weitere über den «+»-Knopf. */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
                   <NameField value={form.name} onChange={(v) => set('name', v)}
@@ -355,35 +354,28 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
                     {error}
                   </div>
                 )}
-              </div>
+              </Card>
             )}
 
             {/* Der Bestand steht zwischen Spezifikation und Prozess: was der Artikel ist, was
                 es davon gibt, wie er entsteht. Ohne Objektnummer steht hier nichts. */}
             {record?.object_id != null && (
-              <div style={{ marginTop: 22 }}>
-                <StockView scope={{ kind: 'article', objectId: record.object_id }} />
-              </div>
+              <StockView scope={{ kind: 'article', objectId: record.object_id }} />
             )}
 
             {/* Der Erzeugungsprozess direkt unter der Spezifikation – dieselbe Komponente wie im
                 Auftrag (`ProcessDesigner`), ohne den Bereich der Einzelinstanzen (PROCESS_CORE.md §8.1). */}
-            <div style={{ marginTop: 22 }}>
+            <Card title="Prozess" wide jump>
               <ArticleProcess
                 articleObjectId={record?.object_id ?? null}
                 draft={steps}
                 setDraft={setSteps}
               />
-            </div>
+            </Card>
             {record?.object_id != null && <DocumentTiles objectId={record.object_id} />}
-            {record?.object_id != null && (
-              <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <HistoryCard objectId={record.object_id} />
-              </div>
-            )}
+            {record?.object_id != null && <HistoryCard objectId={record.object_id} />}
         </DetailBody>
-
-      </div>
+      </RecordPane>
     </div>
   );
 }
@@ -474,8 +466,7 @@ const GRID2: React.CSSProperties = {
   display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '22px 40px',
 };
 
-// Karten-Kopf und Lese-Unterabschnitt wohnen in `fields.tsx` (`SpecHead`/`SpecSection`) –
-// die Anatomie jeder Spezifikations-Karte.
+// Der Lese-Unterabschnitt wohnt in `detail-frame` (`SpecSection`).
 // Add-Menü: EIN Menü im Sektions-Kopf bietet alle noch nicht sichtbaren optionalen Felder an.
 const ADD_MENU: { key: AddKey; label: string }[] = [
   { key: 'onshape', label: 'Onshape' },
@@ -620,9 +611,8 @@ function SpecRead({ record, form }: { record: Article; form: Form }) {
   const hasPhysical = !!record.size || record.weight_kg != null;
   // Bei wem beschafft wird, steht am Zahlungsmodul, nicht hier.
   return (
-    <div style={SPEC.card}>
-      {/* Karten-Kopf «Spezifikation» (ohne «+»-Knopf – freigegeben ist read-only). */}
-      <SpecHead icon={FileText} title="Spezifikation" />
+    <Card title="Spezifikation" jump>
+      {/* Ohne «+»-Knopf – freigegeben ist read-only. */}
       {/* Basis-Gruppe ohne eigenen Unter-Kopf – der Karten-Kopf trägt sie. */}
       <div style={{ marginBottom: 8 }}>
         <div style={{ ...SPEC.grid, paddingTop: 2 }}>
@@ -650,7 +640,7 @@ function SpecRead({ record, form }: { record: Article; form: Form }) {
           )}
         </SpecSection>
       )}
-    </div>
+    </Card>
   );
 }
 

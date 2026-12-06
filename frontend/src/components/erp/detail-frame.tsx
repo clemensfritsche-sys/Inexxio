@@ -1,6 +1,6 @@
 'use client';
 
-import type { ElementType, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
 import { ArrowLeft, GitBranch, Home, Sparkles, ExternalLink, Undo2 } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
@@ -15,8 +15,8 @@ import { InfoHint } from '@/components/erp/hints';
 import { MICRO_LABEL, StatusBadge } from '@/components/erp/fields';
 
 // ►►► **Die Anatomie eines Datensatz-Fensters** – Kopf (`DetailHeader`, `RecordIcon`), Breite
-// (`DetailBody`), Karten (`Card`, `SPEC`, `SpecHead`, `SpecSection`, `ReadField`) und
-// Abschnitte (`SectionSep`, `TodoChip`). ◄◄◄
+// (`DetailBody`), Seite (`RecordPane` mit Sprungleiste), Abschnitte (`Card`, `SectionSep`),
+// Werte (`SPEC`, `SpecSection`, `ReadField`) und Aufgaben (`TodoChip`). ◄◄◄
 
 // ─── Abschnitt: die Einheit einer Datensatz-Seite ─────────────────────────────
 
@@ -26,8 +26,10 @@ import { MICRO_LABEL, StatusBadge } from '@/components/erp/fields';
  * Sache; eine Haarlinie trennt ihn vom vorigen. Kein Kasten, kein Symbol, kein Untertitel. Ist die
  * Sache breit (Diagramme, Tabellen), steht der Titel darüber (`wide`).
  */
-export function Card({ title, right, children, info, extra, anchor, wide }: {
+export function Card({ title, right, children, info, extra, anchor, wide, jump }: {
   title: string; right?: ReactNode; children: ReactNode;
+  /** **Ein Eintrag der Sprungleiste** (`RecordPane`): `true` = der Titel, sonst das kurze Wort. */
+  jump?: boolean | string;
   /** ⓘ neben dem Titel – die Erklärung im Hover. */
   info?: string;
   /** Neben dem Titel, z. B. die Zahl «zu tun» (`TodoChip`). */
@@ -39,6 +41,7 @@ export function Card({ title, right, children, info, extra, anchor, wide }: {
 }) {
   return (
     <section data-todo={anchor} aria-label={title} style={{ scrollMarginTop: 16 }}
+      data-jump={jump ? (jump === true ? title : jump) : undefined}
       className={wide ? 'kt-sec erp-sec erp-sec--wide' : 'kt-sec erp-sec'}>
       <div className="kt-sec-h">
         <h2>{title}{info && <InfoHint text={info} />}{extra}</h2>
@@ -49,8 +52,7 @@ export function Card({ title, right, children, info, extra, anchor, wide }: {
   );
 }
 
-// ─── Spezifikations-Karte: die Lese-Ansicht eines Datensatzes ────────────────
-// Karte + Werteraster + Lesefeld – dieselbe Anatomie für Artikel und Auftrag.
+// ─── Breite, Fläche, Seite ──────────────────────────────────────────────────
 
 /**
  * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ Ausnahme ist das
@@ -94,34 +96,94 @@ export const DETAIL_PANE: React.CSSProperties = {
   padding: '0 clamp(16px, 4vw, 32px) 96px',
 };
 
+/**
+ * ►►► **Die Seite eines Datensatzes – Sprungleiste und Fläche.** ◄◄◄ Jeder Datensatz ist EINE
+ * Seite aus Abschnitten (keine Reiter); über der Fläche steht mittig die Sprungleiste wie im
+ * Konto (`.kt-nav`). Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`,
+ * `SectionSep.jump` → `data-jump`) und werden hier gefunden – kein zweites Verzeichnis, das
+ * vom Inhalt abweichen kann. Unter zwei Einträgen bleibt die Leiste weg.
+ */
+export function RecordPane({ children, label = 'Abschnitte', style }: {
+  children: ReactNode; label?: string;
+  /** Abweichende Fläche – nur das Prozessbild des Auftrags misst seine Breite selbst. */
+  style?: React.CSSProperties;
+}) {
+  const pane = useRef<HTMLDivElement>(null);
+  const { marks, active } = useJumpMarks(pane);
+  const go = (i: number) => marks[i]?.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return (
+    <>
+      {marks.length > 1 && (
+        <nav className="kt-nav erp-jump" aria-label={label}>
+          <div>
+            {marks.map((m, i) => (
+              <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
+                onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
+            ))}
+          </div>
+        </nav>
+      )}
+      <div ref={pane} style={{ ...DETAIL_PANE, ...style }}>{children}</div>
+    </>
+  );
+}
+
+/** **Erst laden, wenn es ins Bild kommt** – was teuer fragt und weit unten steht (die
+ *  Statistik der Website), fragt erst, wenn man hinscrollt; bis dahin hält es seinen Platz. */
+export function WhenSeen({ children, height = 480 }: { children: ReactNode; height?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setSeen(true); }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  return <div ref={box} style={seen ? undefined : { minHeight: height }}>{seen && children}</div>;
+}
+
+type JumpMark = { label: string; el: HTMLElement };
+
+/** Die Abschnitte mit `data-jump` in der Fläche – neu gelesen, wenn sich der Inhalt ändert –
+ *  und welcher gerade oben steht (am Ende der letzte). */
+function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
+  const [marks, setMarks] = useState<JumpMark[]>([]);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const root = pane.current;
+    if (!root) return;
+    const read = () => {
+      const next = [...root.querySelectorAll<HTMLElement>('[data-jump]')]
+        .map((el) => ({ label: el.dataset.jump ?? '', el }));
+      setMarks((prev) => (prev.length === next.length && prev.every((m, i) => m.el === next[i].el && m.label === next[i].label)
+        ? prev : next));
+    };
+    const spot = () => {
+      const els = [...root.querySelectorAll<HTMLElement>('[data-jump]')];
+      if (!els.length) return;
+      const top = root.getBoundingClientRect().top + 96;
+      const end = root.scrollTop + root.clientHeight >= root.scrollHeight - 4;
+      let i = 0;
+      els.forEach((el, k) => { if (el.getBoundingClientRect().top <= top) i = k; });
+      setActive(end ? els.length - 1 : i);
+    };
+    read(); spot();
+    const mo = new MutationObserver(() => { read(); spot(); });
+    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jump'] });
+    root.addEventListener('scroll', spot, { passive: true });
+    return () => { mo.disconnect(); root.removeEventListener('scroll', spot); };
+  }, [pane]);
+  return { marks, active };
+}
+
 export const SPEC = {
-  card: {
-    background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-lg)',
-    boxShadow: 'var(--shadow-sm)', padding: 'clamp(16px, 4vw, 30px)',
-  } as React.CSSProperties,
   /** auto-fit-Werteraster; `min(100%, …)` kollabiert auf Mobile sauber. */
   grid: {
     display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
     gap: '22px clamp(18px, 4vw, 40px)',
   } as React.CSSProperties,
 };
-
-/** **Der Kopf einer Spezifikations-Karte**: getöntes Symbol + Titel + rechter Slot. */
-export function SpecHead({ icon: Icon, title, right }: {
-  icon: ElementType; title: string; right?: ReactNode;
-}) {
-  // Auf jede Überschrift folgt eine Haarlinie.
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12,
-      paddingBottom: 14, marginBottom: 22, borderBottom: '1px solid var(--border-1)',
-    }}>
-      <span style={SPEC_ICO}><Icon size={17} /></span>
-      <h2 style={{ font: '700 18px var(--font-display)', letterSpacing: '-.01em', margin: 0, flex: 1, color: 'var(--fg-1)' }}>{title}</h2>
-      {right && <span style={{ flex: 'none' }}>{right}</span>}
-    </div>
-  );
-}
 
 /**
  * Unterabschnitt einer Spezifikations-Karte: 32-px-Symbol + Titel über einer Haarlinie,
@@ -263,13 +325,16 @@ export function TodoAt({ part, objectId, children }: {
 
 /** ►►► **Hier beginnt ein Bereich** – Haarlinie und Titel wie ein Abschnitt (`Card`), die Sache
  *  folgt darunter in voller Breite (Verlauf, Zahlungen, Dokumente); daneben die Zahl «zu tun». */
-export function SectionSep({ label, todo, anchor, tip }: {
+export function SectionSep({ label, todo, anchor, tip, jump }: {
   label: string; todo?: TodoItem[]; anchor?: string;
+  /** Ein Eintrag der Sprungleiste – wie `Card.jump`. */
+  jump?: boolean | string;
   /** Was der Bereich ist – im Hover am Wort, nicht als Zeile darunter. */
   tip?: string;
 }) {
   return (
-    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}>
+    <div className="erp-sep" role="separator" aria-label={label} data-todo={anchor}
+      data-jump={jump ? (jump === true ? label : jump) : undefined}>
       <h2 {...(tip ? { 'data-tip': tip } : {})}>{label}</h2>
       {todo && <TodoChip items={todo} />}
     </div>
@@ -345,7 +410,7 @@ export function RecordIcon({ type, size, photoUrl, initials, deviation, own, tod
  */
 export function DetailHeader({
   type, photoUrl, initials, deviation, own, todo, title, placeholder = 'Ohne Bezeichnung',
-  objectId, objectIdText, objectIdHint, actions, status, right, onBack, children, tabs,
+  objectId, objectIdText, objectIdHint, actions, status, right, onBack, children,
 }: {
   /** **Der Datensatztyp — und sonst nichts**: Symbol, Farbe und Eyebrow aus `TYPE_META`. */
   type: ErpRecordType;
@@ -376,9 +441,6 @@ export function DetailHeader({
   onBack?: () => void;
   /** Banner unter der Kopfzeile. */
   children?: ReactNode;
-  /** Die **Reiter-Zeile** – ein eigener Slot: mit Reitern liegt der Aktiv-Balken auf der
-   *  Kopf-Haarlinie, ohne setzt der Kopf seinen Fussabstand selbst. */
-  tabs?: ReactNode;
 }) {
   const meta = TYPE_META[type];
   return (
@@ -416,7 +478,6 @@ export function DetailHeader({
       </div>
       {children}
       </div>
-      {tabs && <div>{tabs}</div>}
     </div>
   );
 }

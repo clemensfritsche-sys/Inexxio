@@ -160,7 +160,10 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
   links der Titel (28 px, ohne Untertitel, daneben ⓘ und «zu tun»), rechts die Sache, eine Haarlinie
   dazwischen (`Card` = `.kt-sec`); keine Karte in der Karte. Breiter Inhalt (Diagramme, Listen):
   Titel darüber (`Card wide`, `SectionSep`). Gestapelt wird nach der Breite des Fensters, nicht des
-  Bildschirms (Container-Abfrage `.erp-secs`). Keine Sprungleiste – man scrollt.
+  Bildschirms (Container-Abfrage `.erp-secs`). **Eine Seite, keine Reiter** (Dezember 2026, T3 Nr. 19 ·
+  40 · 41): über der Fläche mittig die Sprungleiste des Kontos (`RecordPane`, `.kt-nav.erp-jump`);
+  ihre Einträge tragen die Abschnitte selbst (`Card jump`, `SectionSep jump`). Das Dokument, der
+  Bestand und der Prozess stehen breit (`wide`).
 - **Felder wie im Konto:** die eine Feldform (`inputClass`) ist eine graue Fläche ohne Rahmen, beim
   Tippen weiss mit dunkler Linie; am Personendatensatz die Konto-Felder selbst (`KtField`,
   `KtDate`, `KtSelect`).

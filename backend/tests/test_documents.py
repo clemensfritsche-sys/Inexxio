@@ -114,6 +114,17 @@ def test_document_appears_exactly_where_its_reference_points(world):
     assert [t["object_id"] for t in tiles] == [doc.object_id]
 
 
+def test_the_list_names_what_each_document_hangs_on(world):
+    """T3 Nr. 16: die Liste «Dokumente» sagt je Zeile, woran es hängt – Nummer und Name."""
+    db, staff = world.db, world.staff
+    a = _person(db, "user")
+    doc, _ = _file(db, staff, refs=[docs.RefIn(a.object_id)], name=f"Bezug {random.random()}")
+    loose, _ = _file(db, staff, name=f"Lose {random.random()}")
+    rows = {r["object_id"]: r for r in world.client.get("/api/v1/erp/documents?limit=200").json()}
+    assert [(r["object_id"], bool(r["label"])) for r in rows[doc.object_id]["refs"]] == [(a.object_id, True)]
+    assert rows[loose.object_id]["refs"] == []
+
+
 # ─── Regel 6: Pflichtfeld ──────────────────────────────────────────────────────
 
 def test_mandatory_field_is_changed_never_emptied(world):

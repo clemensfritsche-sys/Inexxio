@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { AlertTriangle, Boxes, ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { Instance, InstanceSummary, StockState } from '@/types';
 import { statusCfg } from '@/lib/process-status';
-import { SPEC, SpecHead } from '@/components/erp/detail-frame';
+import { Card } from '@/components/erp/detail-frame';
 import { ObjId } from '@/components/erp/obj-id';
 import { StockBar } from '@/components/erp/stock-bar';
 import { UnitNumbers } from '@/components/erp/unit-numbers';
@@ -133,13 +133,12 @@ export function StockView({ scope }: { scope: StockScope }) {
 
 const sum = (states: StockState[]) => states.reduce((n, s) => n + s.quantity, 0);
 
-/** Die Karte – wie die Spezifikation; **ohne eine Gesamtzahl** (sie zählte auch Historie). */
+/** Der Abschnitt – breit, Titel darüber; **ohne eine Gesamtzahl** (sie zählte auch Historie). */
 function StockCard({ children }: { children: React.ReactNode }) {
   return (
-    <div style={SPEC.card}>
-      <SpecHead icon={Boxes} title="Bestand" />
+    <Card title="Bestand" wide jump>
       <div className="flex flex-col">{children}</div>
-    </div>
+    </Card>
   );
 }
 

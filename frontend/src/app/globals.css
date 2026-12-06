@@ -352,6 +352,16 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
    (`components/erp/detail-frame`) rendern diese Form; `DetailBody` ist der Behälter (`.erp-secs`).
    Gestapelt wird nach der Breite des Fensters, nicht des Bildschirms – neben dem Feed ist das
    Detail schmaler als der Bildschirm (Container-Abfrage). */
+/* Die Sprungleiste eines Datensatzes (`detail-frame.RecordPane`) – die des Kontos, über der
+   Fläche statt klebend, etwas flacher; mittig, solange sie passt, sonst links und wischbar. */
+.kt-nav.erp-jump { position: relative; top: auto; flex: none; padding: 8px 16px; background: var(--bg-1); }
+.kt-nav.erp-jump > div { margin-inline: auto; }
+.kt-nav.erp-jump a { height: 34px; padding: 0 14px; font-size: 13.5px; }
+/* Was ein Feld übernimmt (Onshape): eine kurze Liste, Wort grau links, Wert rechts. */
+.erp-take { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; padding: 12px 0;
+  border-top: 1px solid var(--border-1); border-bottom: 1px solid var(--border-1); font-size: 13.5px; color: var(--fg-1); }
+.erp-take dt { color: var(--fg-3); }
+.erp-take dd { margin: 0; min-width: 0; }
 .erp-secs { container-type: inline-size; }
 .erp-secs > .kt-sec:first-child, .erp-secs > .erp-sep:first-child { border-top: 0; }
 .erp-sec .kt-sec-h h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -501,15 +511,6 @@ input.kt-input:read-only:focus { background: transparent; border-color: transpar
 .erp-fieldaction:hover { background: var(--bg-3); color: var(--fg-1); }
 .erp-fieldaction:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .erp-fieldaction:disabled, .erp-fieldaction:disabled:hover { background: transparent; color: var(--fg-4); cursor: not-allowed; }
-
-/* ── Reiter (Tabs) ── */
-.erp-tab {
-  display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px;
-  font: 600 13.5px var(--font-body); color: var(--fg-3); background: none; border: none;
-  border-bottom: 2px solid transparent; cursor: pointer; transition: color .15s, border-color .15s; white-space: nowrap;
-}
-.erp-tab:hover { color: var(--fg-1); }
-.erp-tab-active { color: var(--inexxio-red); border-bottom-color: var(--inexxio-red); }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    ►►► EIN WERT, DEN MAN ÄNDERN KANN — die eine Auszeichnung (Testnotiz #922)

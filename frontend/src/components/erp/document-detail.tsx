@@ -8,7 +8,7 @@ import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { statusCfg } from '@/lib/process-status';
 import { when } from '@/lib/when';
-import { DETAIL_PANE, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
+import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Dialog, inputCls } from '@/components/erp/controls';
 import { Input, TextArea } from '@/components/form/field';
@@ -34,15 +34,17 @@ export const findTargets = (q: string): Promise<TargetOption[]> =>
  * Verfasstes) als HTML in einem abgeschirmten Rahmen, ein PDF im Betrachter des Browsers, ein
  * Bild als Bild; alles andere als Kachel zum Herunterladen.
  */
-export function DocumentPaper({ url, mime, html, filename, objectId, file }: {
+export function DocumentPaper({ url, mime, html, filename, objectId, file, wide }: {
   url: string | null; mime: string; html?: string | null; filename?: string | null;
   /** Gespeichert: die Nummer – ein 3D-Modell holt damit seine Masse vom Server. */
   objectId?: number;
   /** Im Entwurf die Datei selbst (für das 3D-Modell). */
   file?: Blob;
+  /** Auf der Seite des Dokuments: grosszügig breit statt neben den Angaben. */
+  wide?: boolean;
 }) {
   const box: React.CSSProperties = {
-    width: '100%', maxWidth: 440, border: '1px solid var(--border-1)', borderRadius: 4,
+    width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 4,
     background: '#fff', boxShadow: '0 1px 2px rgba(10,10,11,.06), 0 12px 40px rgba(10,10,11,.10)',
   };
   if (html) {
@@ -149,8 +151,8 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
             </button>
           </>
         )} />
-      <div style={DETAIL_PANE}>
-        <DetailBody gap={22}>
+      <RecordPane>
+        <DetailBody>
           {error && <ErrorText msg={error} />}
           {deleted ? (
             <>
@@ -167,7 +169,15 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               </div>
             </>
           ) : (
-            <DocumentLayout paper={<DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} />}>
+            <>
+            {/* ►►► **Das Dokument breit** (T3 Nr. 19) – Papier, Bild oder 3D-Modell über die
+                ganze Seite; darunter, woran es hängt. */}
+            <Card title="Dokument" wide jump>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <DocumentPaper url={url} mime={doc.mime} html={doc.html} filename={doc.filename} objectId={doc.object_id} wide />
+              </div>
+            </Card>
+            <Card title="Bezug" jump>
               <ReadField label="Art" value={doc.art} />
               <TodoAt part="referenz" objectId={doc.object_id}>
                 <MicroLabel>Referenz</MicroLabel>
@@ -181,13 +191,14 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               </TodoAt>
               <Signatures doc={doc} />
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
-            </DocumentLayout>
+            </Card>
+            </>
           )}
           {/* Was an diesem Dokument hängt – eine abgelöste Fassung, eine Anlage (Regel 4). */}
           {!deleted && <DocumentTiles objectId={doc.object_id} />}
           <HistoryCard objectId={doc.object_id} />
         </DetailBody>
-      </div>
+      </RecordPane>
       {sending && (
         <SendDialog doc={doc} error={failed} busy={busy} onClose={() => { setSending(false); setError(null); }}
           onSend={(to, sign, note) => act(() => api.sendDocument(doc.object_id, to, sign, note))

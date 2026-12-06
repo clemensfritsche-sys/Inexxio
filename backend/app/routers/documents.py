@@ -37,21 +37,35 @@ def _preview_url(doc: Document, url: Optional[str]) -> Optional[str]:
     return f"{url}/preview"
 
 
+def _refs_out(refs: list, names: dict) -> list[DocumentRefOut]:
+    """Die Referenzen eines Dokuments mit Typ und Name des Datensatzes."""
+    return [DocumentRefOut(
+        id=r.id, object_id=r.object_id, part=r.part, field=r.field,
+        field_label=dd.FIELDS.get(r.field) if r.field else None,
+        type=names[r.object_id].type if r.object_id in names else None,
+        label=names[r.object_id].label if r.object_id in names else str(r.object_id))
+        for r in refs]
+
+
 def summary(db: Session, doc: Document, status: str, q: str = "", *,
-            urls: Optional[dict[int, str]] = None) -> DocumentSummary:
+            urls: Optional[dict[int, str]] = None,
+            refs: Optional[list[DocumentRefOut]] = None) -> DocumentSummary:
     url = (urls if urls is not None else docs.file_urls(db, [doc])).get(doc.id)
     return DocumentSummary(object_id=doc.object_id, art=doc.art, name=doc.name, status=status,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
                            preview_url=_preview_url(doc, url),
                            snippet=docs.snippet(doc, q) if q else None,
-                           locked=doc.viewers is not None)
+                           locked=doc.viewers is not None, refs=refs or [])
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:
-    """Die Kacheln – Unterschriften und Datei-Links je in EINER Abfrage für alle."""
+    """Die Kacheln – Unterschriften, Datei-Links und Referenzen je in EINER Abfrage für alle."""
     sigs = docs.signatures_of(db, (d.id for d in found))
     urls = docs.file_urls(db, found)
-    return [summary(db, d, docs.status_of(d, sigs[d.id]), q, urls=urls) for d in found]
+    refs = docs.refs_of(db, (d.id for d in found))
+    names = docs.label_refs(db, [r for rs in refs.values() for r in rs])
+    return [summary(db, d, docs.status_of(d, sigs[d.id]), q, urls=urls,
+                    refs=_refs_out(refs[d.id], names)) for d in found]
 
 
 def _legal_html(db: Session, doc: Document) -> Optional[str]:
@@ -73,17 +87,11 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     raw = None
     if doc.file_id is not None and (doc.mime == "text/html" or doc.mime == "application/pdf"):
         raw = docs.raw_of(db, doc)
-    base = summary(db, doc, docs.status_of(doc, sigs))
+    base = summary(db, doc, docs.status_of(doc, sigs), refs=_refs_out(refs, names))
     return DocumentDetail(
         **base.model_dump(),
         file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
         pages=docs.pdf_pages(raw) if raw and doc.mime == "application/pdf" else None,
-        refs=[DocumentRefOut(
-            id=r.id, object_id=r.object_id, part=r.part, field=r.field,
-            field_label=dd.FIELDS.get(r.field) if r.field else None,
-            type=names[r.object_id].type if r.object_id in names else None,
-            label=names[r.object_id].label if r.object_id in names else str(r.object_id))
-            for r in refs],
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),

@@ -8,7 +8,8 @@ import { Label, inputCls } from '@/components/erp/controls';
 import { Input, Select } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { useAction } from '@/lib/use-action';
-import { when } from '@/lib/when';
+import { NOTHING, when } from '@/lib/when';
+import { Skeleton } from '@/components/erp/skeleton';
 import type { components } from '@/types/api';
 
 type Part = components['schemas']['OnshapePart'];
@@ -30,7 +31,6 @@ export type FromOnshape = {
 
 const LINK = /\/documents\/[0-9a-f]{24}\/[wvm]\/[0-9a-f]{24}\/e\/[0-9a-f]{24}/;
 const mm = (n: number) => String(Math.round(n * 10) / 10);
-const QUIET: React.CSSProperties = { font: '400 12.5px var(--font-body)', color: 'var(--fg-3)' };
 
 /**
  * ►►► **Onshape – ein Feld der Spezifikation** (T3 Befunde 8, 11, 17). ◄◄◄
@@ -102,12 +102,9 @@ export function OnshapeField({ value, onApply, onRemove }: {
         </button>
       </div>
       {value && (
-        <span style={{ font: '500 13.5px var(--font-body)', color: 'var(--fg-1)' }}>
-          {value.said}
-          <span style={QUIET}>
-            {value.model ? ` · 3D-Modell ${value.model.object_id} hängt mit der Freigabe am Artikel` : ''}
-            {' · danach steht die Artikelnummer am Teil in Onshape'}
-          </span>
+        <span style={{ font: '500 13.5px var(--font-body)', color: 'var(--fg-1)' }}
+          data-tip="Mit der Freigabe hängt das 3D-Modell am Artikel, und die Artikelnummer steht am Teil in Onshape.">
+          Übernommen: {value.said}
         </span>
       )}
       {value?.modelProblem && <ErrorText msg={`Kein 3D-Modell – ${value.modelProblem}`} />}
@@ -115,7 +112,7 @@ export function OnshapeField({ value, onApply, onRemove }: {
         onChange={(v) => { setUrl(v); setVersion(null); setPartId(null); }}
         placeholder={value ? 'anderes Teil: Link des Part Studios' : 'Link des Part Studios – https://cad.onshape.com/documents/…'} />
       {url.trim() && !link && <ErrorText msg="Das ist kein Link auf ein Part Studio – die Adresse kopieren, während es in Onshape offen ist." />}
-      {link && look.isLoading && <span style={QUIET}>liest Onshape …</span>}
+      {link && look.isLoading && <Skeleton lines={1} label="liest Onshape" />}
       {look.error && <ErrorText msg={look.error.message} />}
       {data && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
@@ -136,16 +133,21 @@ export function OnshapeField({ value, onApply, onRemove }: {
       {data && parts.length === 0 && <ErrorText msg="In dieser Version gibt es kein Teil." />}
       {part && (
         <>
-          <span style={QUIET}>
-            {[data!.document, `Hüllmass ${part.size.map(mm).join(' × ')} mm`, part.material ? `Material ${part.material}` : 'ohne Material']
-              .join(' · ')}
-          </span>
-          {part.mass_kg != null && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--fg-1)' }}>
-              <input type="checkbox" checked={weight} onChange={(e) => setWeight(e.target.checked)} />
-              Gewicht {part.mass_kg} kg übernehmen (aus dem Material in Onshape – bitte prüfen)
-            </label>
-          )}
+          {/* ►►► **Was übernommen wird – eine kurze Liste, kein Satz** (T3 Nr. 9). */}
+          <dl className="erp-take">
+            <dt>Name</dt><dd>{part.name}</dd>
+            <dt>Abmessungen</dt><dd className="ix-tnum">{[...part.size].sort((x, y) => x - y).map(mm).join(' × ')} mm</dd>
+            <dt>Material</dt><dd>{part.material || NOTHING}</dd>
+            {part.mass_kg != null && <>
+              <dt>Gewicht</dt>
+              <dd><label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                data-tip="Aus dem Material in Onshape – bitte prüfen">
+                <input type="checkbox" checked={weight} onChange={(e) => setWeight(e.target.checked)} />
+                <span className="ix-tnum">{part.mass_kg} kg</span> übernehmen
+              </label></dd>
+            </>}
+            <dt>3D-Modell</dt><dd>wird ein Dokument</dd>
+          </dl>
           <div>
             <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy} onClick={apply}>
               {busy ? 'holt das 3D-Modell aus Onshape …' : 'Übernehmen'}

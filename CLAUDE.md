@@ -330,7 +330,7 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   je Vorgang**. Drei Wege zum Geld: bar · Überweisung (Swiss QR-Rechnung) · Karte (Stripe,
   gebucht nur vom Webhook; zurück auf die Karte nur, was geschuldet ist).
 - **Zahlungen-Liste** (`services/payment_list.py`, `GET /erp/payments`): eine Ableitung an
-  jeder Person (Abschnitt) und an jeder eigenen Gesellschaft (Reiter); Überfälliges zählt in
+  jeder Person und an jeder eigenen Gesellschaft (je ein Abschnitt); Überfälliges zählt in
   «zu tun».
 
 Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (alt)» – siehe
@@ -734,7 +734,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Auswertung ist eine Ableitung. **Die Quelle wird beim Lesen benannt** (`site_sources.source_of`:
   Suchmaschinen, KI-Assistenten, soziale Medien, Mail, Kampagne) – **was keine Regel kennt, heisst
   wie sein Rechnername** (Verweis); eine Anfrage ohne gezählten Besuch ist «Ohne gezählten Besuch».
-- **Gezeigt** im Reiter «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
+- **Gezeigt** im Abschnitt «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
   `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote · Newsletter mit
   Vorzeitraum, Verlauf, Quellen, Weltkarte (`components/erp/geo-map.tsx`, dieselbe wie die
   Gebietskarte; Ausschnitt Welt · Europa),
@@ -851,7 +851,7 @@ der eine laute Akzent** (nie in Überschriften), **Slate (`accent`) die leise St
 Anfrage, Glas nur, was schwebt (Kopfleiste, Handy-Leiste, Knöpfe auf Fotos), nie im ERP. Wörter: kein
 «Fixpreis», keine «Werkstatt». ERP: Struktur vor Fläche (Haarlinien statt
 Schatten), **ein Datensatz ist eine weisse Seite aus denselben Abschnitten wie das Konto** (`Card` =
-`.kt-sec`, Felder grau ohne Rahmen), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
+`.kt-sec`, Felder grau ohne Rahmen; keine Reiter, die Sprungleiste des Kontos mittig darüber), **Art-Farben** `--type-*` (Symbol, Überschrift des Kopfs,
 gewählte Feed-Zeile), Status als Etikett mit Wort, Lucide-Symbole statt Text, tabellarische Zahlen,
 Infotexte im Hover, 8-px-Raster, Inter / Inter Tight. **Die Alt-Palette ist weg** (`slate-*`,
 `blue-*`, `gray-*`, `brand-*`, `#2563eb`: 0 Vorkommen), ebenso Dunkelmodus und die v4-Mockups.
@@ -980,7 +980,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Bestätigung trägt «Angekommen – Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
   **Spam erzeugt nichts**: Honigtopf, Mindestzeit, 5/h je Absender – und dann **liest die KI**
   (`services/spam`, schnelles Modell; davor die feste Regel `spam.seen`: **wer schon aussortiert ist, bleibt es** – gleiche E-Mail oder gleicher Name mit gleicher Firma, ohne «Kein Spam»): Spam wird **aussortiert** (`inquiry.held` im Log, keine Person,
-  keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Reiter «Verlauf» unter
+  keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Abschnitt «Verlauf» unter
   «Aussortiert» und in «zu tun», bis jemand «Kein Spam» (wird angelegt wie eben gekommen, samt
   Bestätigung) oder «Spam» wählt – je Anfrage genau ein Entscheid (`ix_log_inquiry_decided`).
   **Je Absender eine Karte und eine Aufgabe** (`spam.sender`: Name + Firma, ohne Firma die E-Mail);
@@ -1116,7 +1116,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
 - **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Artikel · Aufträge · Instanzen
-  · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. Ist
+  · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. **Jeder
+  Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`); die
+  Liste «Dokumente» nennt unter dem Namen, woran ein Dokument hängt (`DocumentSummary.refs`). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
 - **Artikel** mit Spezifikation, Bestand in drei Ebenen, Reihe und gemeldeter Stückliste.
@@ -1169,7 +1171,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
   als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
-- **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Reiter «Website» am Betreiber:
+- **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
   was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, Formular, Ladezeit.
 - **Speichern an einer Stelle**: jede Anfrage speichert einmal, am Ende (`core/database.get_db`,
   ganz oder gar nicht); was nach aussen geht (Mails, Dateien, Zahlung, KI), geschieht erst danach

@@ -134,7 +134,7 @@ export function TimeCard({ person, todo }: {
   const extra = todo ? <TodoChip items={todo} /> : undefined;
   if (!view) {
     return (
-      <Card title={title} anchor="zeiterfassung" extra={extra}>
+      <Card title={title} anchor="zeiterfassung" jump="Zeit" extra={extra}>
         {loadErr ? <ErrorText msg={loadErr} /> : <Skeleton block={180} lines={3} label="Zeiterfassung wird geladen" />}
       </Card>
     );
@@ -157,7 +157,7 @@ export function TimeCard({ person, todo }: {
   // ersten Vertrag gleich hier an. ◄◄◄
   if (!view.contracts.length) {
     return (
-      <Card title={title} anchor="zeiterfassung" extra={extra} info={view.vocab.texts.card}>
+      <Card title={title} anchor="zeiterfassung" jump="Zeit" extra={extra} info={view.vocab.texts.card}>
         <div className="kt-card">
           <span className="kt-card-ic"><Clock aria-hidden /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -174,7 +174,7 @@ export function TimeCard({ person, todo }: {
     );
   }
   return (
-    <Card title={title} anchor="zeiterfassung" extra={extra} info={view.vocab.texts.card}>
+    <Card title={title} anchor="zeiterfassung" jump="Zeit" extra={extra} info={view.vocab.texts.card}>
       {view.can_stamp && (
         <div style={{ display: 'grid', gap: 4 }}>
           <TimeSwipe present={!!view.present_since} since={view.present_since ?? null}

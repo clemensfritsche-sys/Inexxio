@@ -73,3 +73,29 @@ Logik des Systems; hier nur, was in Paket 1 gebaut wurde und warum.
   einzelnen Zeilen über null nennt dort ebenfalls den Zollwert. Vorauszahlung brauchte nichts
   Neues: die Rechnung nach der Zusage trägt den QR. **Nicht gebaut:** Proforma für eine Ausgabe
   (Ware zum Lieferanten ins Ausland) – erst, wenn der Fall auftritt.
+
+
+## Paket 5 – Datensatz-Seite (06.12.2026)
+
+Entwurf als Artefakt «Paket 5 – Datensatz-Seite», vom Inhaber freigegeben («alle Empfehlungen: Ja»).
+
+- **Befunde 19 · 40 · 41: EINE Seitenform für jeden Datensatz.** Vorher zwei Formen (Konto-Abschnitte
+  bei Person und Firma, alte Kästen `SPEC.card`/`SpecHead` bei Artikel, Instanz, Dokument) und Reiter
+  nur an der Firma. Jetzt: Kopf, mittig die Sprungleiste des Kontos (`RecordPane`), Abschnitte
+  (`Card`). Die Einträge der Leiste stehen am Abschnitt (`jump` → `data-jump`), die Leiste findet
+  sie – ein zweites Verzeichnis könnte vom Inhalt abweichen. Breit (`wide`): Dokument, Bestand,
+  Prozess, Zahlungen. Die Firma ohne Reiter: Verlauf · Zahlungen · Firma · Personen · Dokumente ·
+  Website; die Statistik fragt erst, wenn sie ins Bild kommt (`WhenSeen`). Entfernt:
+  `detail-tabs.tsx`, `.erp-tab`, `SPEC.card`, `SpecHead`, der Slot `tabs` am Kopf.
+- **Bestand:** unverändert in der Sache (Leiste, ein Zustand offen, Instanzen seitenweise, Nummern
+  auf Klick), nur als breiter Abschnitt. Die Farben kommen aus dem Katalog (Ampelton) – «Verkauft»
+  ist grün; das Grau stand nur im Entwurf.
+- **Befund 16:** die Liste «Dokumente» nennt unter dem Namen, woran ein Dokument hängt (erste
+  Referenz mit Nummer und Name, «+n»), sonst «ohne Bezug». Der Server liefert die Referenzen mit
+  (`DocumentSummary.refs`, je Liste in einer Abfrage). Der Abschnitt «Kachel mit Bezug» des Entwurfs
+  ist verworfen: an einem Datensatz steht eine Kachel ohnehin an ihrem Bezug.
+- **Befund 9:** Onshape schlicht – Link, Version, Teil, dann eine kurze Liste, was übernommen wird
+  (Name, Abmessungen, Material, Gewicht zum Ankreuzen, 3D-Modell), ein Knopf. Die grauen Sätze
+  zwischen den Feldern sind weg.
+- **Nicht geprüft im Browser** (Anmeldung über Firebase): Typen, Lint, Tests grün; das Aussehen
+  prüft der Inhaber auf Staging.

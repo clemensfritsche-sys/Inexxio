@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, FolderOpen, Star, Pencil, Ban, RotateCcw, MessagesSquare, HandCoins, BarChart3 } from 'lucide-react';
+import { Star, Pencil, Ban, RotateCcw } from 'lucide-react';
 import { Communication } from '@/components/erp/communication';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { CompanySettings, CompanySettingsUpdate, Todo } from '@/types';
-import { DetailTabs } from '@/components/erp/detail-tabs';
-import { DetailBody, Card, DETAIL_PANE, DetailHeader, SectionSep, TodoAt } from '@/components/erp/detail-frame';
+import { DetailBody, Card, RecordPane, DetailHeader, SectionSep, TodoAt, WhenSeen } from '@/components/erp/detail-frame';
 import { ChangesSwitch } from '@/components/erp/history';
 import { Segmented, inputCls } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
@@ -100,7 +99,6 @@ function splitStreet(line: string): [string, string] {
   return m ? [m[1].trim(), m[2]] : [line.trim(), ''];
 }
 
-type OrgTab = 'stamm' | 'pay' | 'site' | 'docs' | 'comm';
 
 /** Das Formular – nur die Felder, die es noch gibt (alles String, wie im Konto). */
 interface OrgForm {
@@ -164,8 +162,6 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
   }).data;
   const setBase = (c: CompanySettings) => qc.setQueryData(qk.company(objectId), c);
   const [form, setForm] = useState<OrgForm>(() => buildForm(record));
-  // Wartet Aussortiertes auf einen Entscheid, öffnet die Gesellschaft dort (Kommunikation).
-  const [tab, setTab] = useState<OrgTab>(() => (sectionItems(todo, 'aussortiert').length ? 'comm' : 'stamm'));
   // Eigen ↔ fremd, Betreiber, Schliessen: eine Handlung zur Zeit, ein Satz bei einem Fehler.
   const { busy: opBusy, error: opError, run } = useAction('Nicht möglich');
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -284,31 +280,20 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
             </button>
           ))}
         </>}
-        tabs={<DetailTabs<OrgTab> active={tab} onChange={setTab} tabs={[
-          { key: 'stamm', label: 'Stammdaten', icon: Building2 },
-          ...(own ? [{ key: 'pay' as const, label: 'Zahlungen', icon: HandCoins }] : []),
-          // Die Statistik der Website steht am Betreiber – er betreibt sie.
-          ...(isOperator ? [{ key: 'site' as const, label: 'Website', icon: BarChart3 }] : []),
-          { key: 'docs', label: 'Dokumente', icon: FolderOpen },
-          { key: 'comm', label: 'Verlauf', icon: MessagesSquare },
-        ]} />}
       />
 
 
-      {/* Content */}
-      <div style={DETAIL_PANE}>
-        {tab === 'comm' && record.object_id != null && (
-          <DetailBody><CompanyHistory company={record.object_id} own={own} /></DetailBody>
-        )}
-        {tab === 'site' && isOperator && <SiteStats />}
-        {tab === 'pay' && own && record.object_id != null && (
+      {/* ►►► **EINE Seite** (T3 Nr. 40): Verlauf · Zahlungen · Firma · Dokumente · Website –
+          Abschnitte untereinander, die Sprungleiste darüber; keine Reiter. */}
+      <RecordPane>
+        <DetailBody>
+        {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
+        {own && record.object_id != null && (
           <CompanyPayments company={record.object_id} name={organizationName(base)} />
         )}
-        {tab === 'stamm' && (
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <DetailBody>
           {/* ── 1. Allgemeine Angaben ────────────────────────────────────────── */}
-          <Card title="Allgemeine Angaben" right={saveIndicator}>
+          <Card title="Allgemeine Angaben" right={saveIndicator} jump="Firma">
             {/* «Extern ↔ Eigen» – eine Admin-Entscheidung; alle anderen sehen sie gesperrt. */}
             <Segmented value={own ? 'own' : 'foreign'} disabled={!isAdmin || opBusy}
               tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
@@ -421,7 +406,7 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
 
           {/* ►►► **Wer gehört zu dieser Firma?** – abgeleitet aus der Zuordnung an der
               Person; gepflegt wird sie dort. */}
-          <Card title="Personen">
+          <Card title="Personen" jump>
             {(base.people ?? []).length === 0 ? (
               <span className="text-sm text-fg-3">Keine Personen zugeordnet.</span>
             ) : (
@@ -437,21 +422,21 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
               </div>
             )}
           </Card>
-          <DocumentTiles objectId={record.object_id} />
-        </DetailBody>
         </fieldset>
+        {/* ►►► **Zeiterfassung der Gesellschaft** – nur für eine eigene und nur für den Admin
+            (Feiertage, Nachweise, Regeln). */}
+        {own && isAdmin && record.object_id != null && (
+          <CompanyTime company={record.object_id} todo={sectionItems(todo, 'feiertage')} />
         )}
-        {/* ►►► **Zeiterfassung der Gesellschaft** – ganz unten in den Stammdaten, nur für
-            eine eigene und nur für den Admin (Feiertage, Nachweise, Regeln). */}
-        {tab === 'stamm' && own && isAdmin && record.object_id != null && (
-          <DetailBody>
-            {/* Nicht der erste Abschnitt des Behälters – die Haarlinie zum vorigen bleibt. */}
-            <div>
-              <CompanyTime company={record.object_id} todo={sectionItems(todo, 'feiertage')} />
-            </div>
-          </DetailBody>
-        )}
-      </div>
+        <DocumentTiles objectId={record.object_id} />
+        {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
+            wenn man zu ihr hinunterscrollt. */}
+        {isOperator && <>
+          <SectionSep label="Website" jump />
+          <WhenSeen><SiteStats /></WhenSeen>
+        </>}
+        </DetailBody>
+      </RecordPane>
     </div>
   );
 }
@@ -464,7 +449,7 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
   return (
     <>
       {own && <HeldInquiries company={company} />}
-      <Card title="Verlauf" right={<ChangesSwitch on={changes} onChange={setChanges} />}>
+      <Card title="Verlauf" jump right={<ChangesSwitch on={changes} onChange={setChanges} />}>
         <Communication company={company} ownCompany={own} changes={changes} />
       </Card>
     </>
@@ -478,8 +463,7 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
 function CompanyPayments({ company, name }: { company: number; name: string | null }) {
   const rows = usePayments({ company });
   return (
-    <DetailBody gap={16}>
-      <SectionSep label={name ? `Alle Zahlungen der ${name}` : 'Alle Zahlungen'} tip={PAYMENTS_TIP} />
+    <Card title={name ? `Alle Zahlungen der ${name}` : 'Alle Zahlungen'} info={PAYMENTS_TIP} wide jump="Zahlungen">
       {rows == null ? null : rows.length > 0 ? (
         <PaymentList rows={rows} withParty />
       ) : (
@@ -487,6 +471,6 @@ function CompanyPayments({ company, name }: { company: number; name: string | nu
           Noch keine Zahlungen in ihrem Namen.
         </p>
       )}
-    </DetailBody>
+    </Card>
   );
 }
