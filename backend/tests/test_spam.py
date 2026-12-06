@@ -198,3 +198,56 @@ def test_spam_for_one_sender_leaves_another_open(world, monkeypatch):
     spam.discard(world.db, _bot_held(world)[0].id)
     left = [h for h in spam.open_held(world.db, FIRM) if h.payload["email"] == other["email"]]
     assert len(left) == 1
+
+
+def test_no_spam_counts_for_the_sender(world, monkeypatch):
+    """«Kein Spam» einmal – alle offenen Anfragen dieses Absenders werden angelegt, je mit
+    Bestätigung, je genau ein Entscheid. Bug-Form: «Kein Spam» galt nur für eine Anfrage – der
+    Rest blieb unter «Aussortiert» und in «zu tun»."""
+    monkeypatch.setattr(spam, "sites", SimpleNamespace(
+        by_object_id=lambda _db, oid: SimpleNamespace(object_id=oid)))
+    sent = len(world.sent)
+    _bot(world, monkeypatch, 3)
+    held = _bot_held(world)
+    message = spam.release(world.db, held[0].id)
+    after_save(world.db)
+    assert _bot_held(world) == []
+    made = [m for e in (h.payload["email"] for h in held) for m in inquiries(world.db, e)]
+    assert len(made) == 3 and message in {m.id for m in made}
+    assert len(world.sent) - sent == 3, "je Anfrage eine Bestätigung"
+    from sqlalchemy import text
+    decided = world.db.execute(text(
+        "SELECT count(*) FROM log WHERE event = 'inquiry.released' "
+        "AND (payload ->> 'held')::bigint = ANY(:ids)"), {"ids": [h.id for h in held]}).scalar()
+    assert decided == 3, "je Anfrage genau ein Entscheid"
+    for h in held:
+        with pytest.raises(Conflict):
+            spam.release(world.db, h.id)
+
+
+def test_no_spam_clears_a_sender_who_was_spam_and_spam_flips_it_back(world, monkeypatch):
+    """Wer als Spam entschieden war und dann «Kein Spam» bekommt, wird wieder von der KI beurteilt;
+    ein späteres «Spam» hält ihn wieder fest. Bug-Form: ``seen`` fand die alte Spam-Entscheidung und
+    verwarf jede weitere Anfrage des Absenders still – für immer."""
+    monkeypatch.setattr(spam, "sites", SimpleNamespace(
+        by_object_id=lambda _db, oid: SimpleNamespace(object_id=oid)))
+    _bot(world, monkeypatch, 1)
+    spam.discard(world.db, _bot_held(world)[0].id)
+    probe = svc.Inquiry(name="Robertattaw", company="google", email="neu@example.ch", message="x")
+    assert spam.seen(world.db, probe).auto
+    # Die KI irrte – derselbe Absender schreibt echt, landet unter «Aussortiert»; ein Mensch sagt
+    # «Kein Spam».
+    with monkeypatch.context() as m:
+        m.setattr(spam, "seen", lambda _db, _inq: None)
+        _post(world, name="Robertattaw", company="google")
+    (open_one,) = _bot_held(world)
+    spam.release(world.db, open_one.id)
+    assert spam.seen(world.db, probe) is None, "nach «Kein Spam» nicht mehr festgehalten"
+    monkeypatch.setattr(ai, "ask", lambda *a, **k: spam.Verdict(spam=False, reason="Kunde"))
+    later = _post(world, name="Robertattaw", company="google")
+    assert len(inquiries(world.db, later["email"])) == 1
+    # Ein späteres «Spam» hält ihn wieder fest.
+    _bot(world, monkeypatch, 1)
+    spam.discard(world.db, _bot_held(world)[0].id)
+    found = spam.seen(world.db, probe)
+    assert found is not None and found.auto

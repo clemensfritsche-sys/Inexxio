@@ -33,7 +33,8 @@ def read_held(company: int = Query(..., description="Objektnummer der eigenen Ge
 
 @router.post("/held/{held_id}/release", response_model=ReleasedOut)
 def release_held(held_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Kein Spam: die aussortierte Anfrage wird angelegt wie eben gekommen, samt Bestätigung."""
+    """Kein Spam – für den Absender: diese und alle offenen Anfragen desselben Absenders werden
+    angelegt wie eben gekommen, je samt Bestätigung; danach wird er nicht mehr von selbst aussortiert."""
     return ReleasedOut(message=spam.release(db, held_id))
 
 

@@ -8,9 +8,10 @@
  * getrennt vom Verlauf und als Aufgabe («zu tun»), bis jemand entscheidet.
  *
  * **Je Absender eine Karte** (Name + Firma, ohne Firma die E-Mail – ein Bot schickt hunderte):
- * **Spam** gilt für den Absender – alle seine offenen Anfragen, und was danach von ihm kommt, wird
- * still verworfen (im Log). **Kein Spam** gilt je Anfrage und legt sie an wie eben gekommen, samt
- * Bestätigung. Ohne Aussortiertes steht hier nichts.
+ * beide Entscheide gelten für den Absender. **Spam** – alle seine offenen Anfragen, und was danach
+ * von ihm kommt, wird still verworfen (im Log). **Kein Spam** – alle seine offenen Anfragen werden
+ * angelegt wie eben gekommen, je samt Bestätigung, und er wird nicht mehr von selbst aussortiert.
+ * Ohne Aussortiertes steht hier nichts.
  */
 import { useQuery } from '@tanstack/react-query';
 import { Check, ShieldAlert, Trash2 } from 'lucide-react';
@@ -34,8 +35,9 @@ export function HeldInquiries({ company }: { company: number }) {
     <TodoAt part="aussortiert" objectId={company}>
       <Card title="Aussortiert" info={'Die KI hält diese Anfragen der Website für Spam: es gibt '
         + 'keine Person, keine Nachricht und keine Bestätigung. Je Absender eine Karte. «Spam» gilt '
-        + 'für den Absender – auch für alles, was später von ihm kommt. «Kein Spam» legt eine '
-        + 'Anfrage an wie eben gekommen – mit Bestätigung an die Person.'}>
+        + 'für den Absender – auch für alles, was später von ihm kommt. «Kein Spam» gilt ebenso für '
+        + 'den Absender: seine Anfragen werden angelegt wie eben gekommen – mit Bestätigung an die '
+        + 'Person.'}>
         <div style={{ display: 'grid', gap: 16 }}>
           {groups.map((g, i) => <Group key={g.key} g={g} last={i === groups.length - 1} />)}
         </div>
@@ -69,13 +71,13 @@ function Group({ g, last }: { g: HeldGroup; last: boolean }) {
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-        {!many && (
-          <button type="button" className="kt-add" disabled={busy}
-            data-tip="Die Anfrage anlegen wie eben gekommen – mit Bestätigung an die Person."
-            onClick={() => void run(() => api.releaseHeld(h.id))}>
-            <Check size={16} aria-hidden />Kein Spam
-          </button>
-        )}
+        <button type="button" className="kt-add" disabled={busy}
+          data-tip={many
+            ? `Alle ${g.count} Anfragen dieses Absenders anlegen wie eben gekommen – je mit Bestätigung an die Person.`
+            : 'Die Anfrage anlegen wie eben gekommen – mit Bestätigung an die Person.'}
+          onClick={() => void run(() => api.releaseHeld(h.id))}>
+          <Check size={16} aria-hidden />{many ? `Kein Spam (alle ${g.count})` : 'Kein Spam'}
+        </button>
         <button type="button" className="kt-add" disabled={busy}
           data-tip={many
             ? `Alle ${g.count} Anfragen dieses Absenders sind entschieden – und was später von ihm kommt, wird still verworfen. Alles bleibt im Log.`
@@ -106,7 +108,7 @@ function Message({ h }: { h: HeldInquiry }) {
   );
 }
 
-/** Die einzelnen Anfragen eines Absenders – erst auf Klick; «Kein Spam» gilt je Anfrage. */
+/** Die einzelnen Anfragen eines Absenders – erst auf Klick; entschieden wird für den Absender. */
 function Items({ items }: { items: HeldInquiry[] }) {
   return (
     <details style={{ marginTop: 4 }}>
@@ -121,7 +123,6 @@ function Items({ items }: { items: HeldInquiry[] }) {
 }
 
 function Item({ h }: { h: HeldInquiry }) {
-  const { busy, error, run } = useAction('Nicht gespeichert');
   return (
     <div style={{ display: 'grid', gap: 4, paddingLeft: 12, borderLeft: '2px solid var(--border-1)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
@@ -130,14 +131,6 @@ function Item({ h }: { h: HeldInquiry }) {
         <span data-tip={formatWhen(h.at)} style={MUTED}>{when(h.at)}</span>
       </div>
       <Message h={h} />
-      <div>
-        <button type="button" className="kt-add" disabled={busy}
-          data-tip="Nur diese Anfrage anlegen wie eben gekommen – mit Bestätigung an die Person."
-          onClick={() => void run(() => api.releaseHeld(h.id))}>
-          <Check size={16} aria-hidden />Kein Spam
-        </button>
-      </div>
-      {error && <ErrorText msg={error} />}
     </div>
   );
 }
