@@ -73,6 +73,8 @@ class Verb:
     run: Optional[Callable[..., None]] = None
     needs: tuple[str, ...] = ()
     party: str = NEVER
+    #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``).
+    paper: bool = False
 
     def allows(self, flow: vo.Direction) -> bool:
         """Darf die **Gegenpartei** dieses Verb – bei dieser Richtung?"""
@@ -275,17 +277,17 @@ VERBS: dict[str, Verb] = {
     "address": Verb(stages=(vo.OFFER,), run=offer.address),
     "ownership": Verb(stages=(vo.OFFER,), run=offer.ownership),
     "correct": Verb(stages=(vo.OFFER,), run=billing.correct),
-    "ask": Verb(stages=(vo.OFFER,), run=offer.ask, needs=NEEDS["ask"]),
+    "ask": Verb(stages=(vo.OFFER,), run=offer.ask, needs=NEEDS["ask"], paper=True),
     "unask": Verb(stages=(vo.OFFER,), run=offer.unask),
     "quote": Verb(stages=(vo.OFFER,), run=offer.quote, needs=NEEDS["quote"], party=IF_THEY_PRICE),
     "decline": Verb(stages=(vo.OFFER,), run=offer.decline, party=ALWAYS),
     "agree": Verb(stages=(vo.OFFER,), run=offer.agree, needs=NEEDS["agree"],
-                  party=IF_WE_PRICE),
+                  party=IF_WE_PRICE, paper=True),
     # **Stornieren** – ein Wort in jeder Stufe (vor der Zusage erst, wenn etwas
     # hinausging, ``can``).
-    "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke),
+    "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke, paper=True),
     # **DIE Rechnung** – eine Schwelle von ``agreed`` nach ``billed``.
-    "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"]),
+    "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"], paper=True),
     "accept": Verb(stages=(vo.BILLED,), run=billing.accept),
     # **Das Geld** – auch nach dem Storno muss es zurückgehen können.
     "pay": Verb(stages=(vo.BILLED,), run=billing.pay),
@@ -293,14 +295,18 @@ VERBS: dict[str, Verb] = {
     "writeoff": Verb(stages=(vo.BILLED,), run=billing.writeoff),
     "tip": Verb(stages=(vo.BILLED,), run=billing.tip),
     "reverse": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.reverse),
-    "remind": Verb(stages=(vo.BILLED,), run=billing.remind),
+    "remind": Verb(stages=(vo.BILLED,), run=billing.remind, paper=True),
     "export": Verb(stages=(vo.BILLED,), run=billing.export),
     # **Ein anstehendes Papier freigeben** (Auftragsbestätigung, Quittung – ``papers_due``).
-    "release": Verb(stages=(vo.AGREED, vo.BILLED), run=billing.release),
+    "release": Verb(stages=(vo.AGREED, vo.BILLED), run=billing.release, paper=True),
     # ``run=None``: **sie ändern den Beleg nicht.** Gebucht wird erst, wenn der
     # Zahlungsdienst es meldet. Eigener Weg, **dieselbe Tür** (``assert_allowed``).
     "pay_online": Verb(stages=(vo.BILLED,), party=ALWAYS),
     "refund_online": Verb(stages=(vo.BILLED, vo.CANCELLED)),
 }
+
+#: Die Verben, die ein Papier hinausgeben (``Verb.paper``) – die Karte zeigt sie mit dem
+#: Papierflieger.
+PAPER_VERBS = tuple(k for k, v in VERBS.items() if v.paper)
 
 

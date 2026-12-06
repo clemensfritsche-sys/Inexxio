@@ -91,10 +91,6 @@ def book(db: Session, row: Voucher, entry: VoucherEntry) -> None:
 # ►► DIE PAPIERE, DIE ANSTEHEN
 # ---------------------------------------------------------------------------
 
-#: Die Verben, die ein Papier hinausgeben – die Karte zeigt es vorher (``voucher_docs.preview``).
-PAPER_VERBS = ("ask", "agree", "bill", "revoke", "remind", "release")
-
-
 def papers_due(db: Session, row: Voucher) -> list[str]:
     """►►► **Welches Papier jetzt ansteht** – abgeleitet, nie gespeichert. ◄◄◄
 

@@ -35,9 +35,9 @@ from .voucher_head import (
     is_export, issuer_company, proof_missing, sync_lines, their_side, their_vat,
 )
 from .voucher_money import (
-    PAPER_VERBS, papers_due, refundable,
+    papers_due, refundable,
 )
-from .voucher_actions import can, next_action
+from .voucher_actions import PAPER_VERBS, can, next_action
 from .voucher_billing import (
     bill_problem, charge_word, correction_problem, credit_problem, free, reversible,
 )
