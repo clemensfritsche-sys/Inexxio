@@ -51,6 +51,10 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   werden beim Freigeben ein PDF. Ohne OpenCV bleibt es ein Fotoapparat.
 - **Verfassen** (`compose-chat.tsx`, `services/composing.py`): im Gespräch mit der KI, gesetzt
   in der Vorlage (`document.written`), Linien für die Unterzeichner. Ohne KI kein Verfassen.
+  **Ein fertiges Papier** (ohne Gespräch, nur `current`: Art, Name, Titel, Einleitung, Abschnitte,
+  Unterzeichner) setzt dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
+  Vertrag vor. Ein solcher Vorschlag öffnet den Dokument-Entwurf mit dem Papier; «Übernehmen» gibt es
+  nicht (die Route speichert nichts, `x-draft` → `handgriff.Operation.draft`), angelegt wird mit «Freigeben».
 - **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).

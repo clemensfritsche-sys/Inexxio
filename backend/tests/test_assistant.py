@@ -366,6 +366,29 @@ def test_a_document_is_made_in_its_draft(db, house):
         handgriff.settle(db, boss, hid, None)
 
 
+def test_a_composed_paper_is_made_in_its_draft_not_taken_over(db, house):
+    """Befund 06.12.2026: ein Arbeitsvertrag aus Claude (Verfassen, fertiger Text) wurde
+    «übernommen» – die Route speichert nichts, es entstand nichts, niemand sagte es. Ein fertiges
+    Papier wird ohne KI geprobt (ohne Gespräch nur gesetzt), «Übernehmen» weist mit «Entwurf
+    öffnen» ab, «im Entwurf erledigt» schliesst ihn."""
+    boss, _staff, firm = house
+    paper = {"art": "Vertrag", "name": "Arbeitsvertrag Muster", "title": "Arbeitsvertrag",
+             "intro": ["Zwischen der Firma und Hans Muster."],
+             "sections": [{"title": "1. Beginn", "paragraphs": ["Ab 1. Januar 2027."]}]}
+    assert handgriff.operation("POST /api/v1/erp/documents/compose").in_draft
+    hid, out = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents/compose",
+                                 body={"current": paper}, line="Arbeitsvertrag verfassen",
+                                 home=firm.object_id, talk=None)
+    assert hid and out.ok and "Ab 1. Januar 2027." in out.data["html"], out.detail
+    with pytest.raises(Rejected) as no:
+        handgriff.run(db, boss, hid)
+    assert no.value.code == "in_draft" and "Entwurf öffnen" in no.value.detail
+    assert handgriff.settle(db, boss, hid, 100000124).done["result"] == 100000124
+    _, bad = handgriff.prepare(db, boss, method="POST", path="/api/v1/erp/documents/compose",
+                               body={}, line="leer", home=firm.object_id, talk=None)
+    assert bad.status in (400, 422) and "current" in (bad.detail or "")
+
+
 def test_a_business_card_is_filed_at_the_person_made_before(db, house):
     """**Visitenkarte** (Testlauf T3): Person anlegen → die Karte als Dokument an genau dieser
     Person. Das Dokument wartet; erledigt werden kann es erst nach der Person (Bug-Form: «im

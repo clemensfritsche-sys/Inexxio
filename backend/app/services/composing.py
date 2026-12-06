@@ -29,13 +29,13 @@ class Section(BaseModel):
 
 class Paper(BaseModel):
     """Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."""
-    reply: str = Field(description="Ein bis drei Sätze an den Menschen: was du geschrieben oder "
+    reply: str = Field("", description="Ein bis drei Sätze an den Menschen: was du geschrieben oder "
                                    "geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.")
     art: str = Field(description="Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»")
     name: str = Field(description="Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»")
     title: str = Field(description="Der Titel auf dem Papier")
     intro: list[str] = Field(default_factory=list, description="Einleitende Absätze vor den Abschnitten")
-    sections: list[Section] = Field(default_factory=list)
+    sections: list[Section] = Field(default_factory=list, description="Die Abschnitte des Papiers, in ihrer Reihenfolge")
     signers: list[str] = Field(default_factory=list,
                                description="Vor- und Nachname jeder Person, die unterschreiben soll – "
                                            "leer, wenn niemand unterschreibt")

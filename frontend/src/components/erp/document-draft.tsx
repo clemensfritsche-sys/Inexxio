@@ -13,7 +13,7 @@ import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
-import { ComposeChat } from '@/components/erp/compose-chat';
+import { ComposeChat, type ComposeSeed } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import type { Person } from '@/components/erp/communication/shared';
@@ -53,6 +53,8 @@ export interface DraftSeed {
   start?: 'scan';
   /** Das Schloss der Mail, aus der die Datei kommt – das Dokument erbt es. */
   viewers?: Person[] | null;
+  /** Ein Vorschlag «Verfassen» (Gespräch und/oder fertiges Papier) – der Entwurf beginnt damit. */
+  compose?: ComposeSeed;
 }
 
 /** Eine Referenz im Entwurf: ganzer Datensatz oder (vom Vorschlag) ein Pflichtfeld. */
@@ -75,7 +77,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   onOpen?: (objectId: number) => void;
 }) {
   const [files, setFiles] = useState<Blob[]>(seed?.files ?? []);
-  const [source, setSource] = useState<DraftSource | null>(seed?.files?.length ? (seed.source ?? 'file') : null);
+  const [source, setSource] = useState<DraftSource | null>(seed?.compose ? 'compose'
+    : seed?.files?.length ? (seed.source ?? 'file') : null);
   const [art, setArt] = useState(seed?.art ?? '');
   const [name, setName] = useState(seed?.name ?? '');
   const [refs, setRefs] = useState<DraftRef[]>(seed?.target
@@ -238,7 +241,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
               {source === 'compose' && (
                 <div>
                   <Label>Verfassen</Label>
-                  <ComposeChat onPaper={(p) => {
+                  <ComposeChat seed={seed?.compose} onPaper={(p) => {
                     setComposed(p.html);
                     setFiles([new File([p.html], `${p.art || 'Dokument'}.html`, { type: 'text/html' })]);
                     if (p.art) setArt(p.art);

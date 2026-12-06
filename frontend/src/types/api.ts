@@ -1697,8 +1697,9 @@ export interface paths {
         put?: never;
         /**
          * Compose
-         * @description **Eine Runde Verfassen** (``services/composing``) – gespeichert wird nichts; nur der
-         *     Aufruf der KI steht im Log.
+         * @description **Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges
+         *     Papier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den
+         *     Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``).
          */
         post: operations["compose_api_v1_erp_documents_compose_post"];
         delete?: never;
@@ -4342,21 +4343,17 @@ export interface components {
         };
         /**
          * ComposeIn
-         * @description Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser).
+         * @description Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
+         *     Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI).
          */
         ComposeIn: {
             /**
              * Turns
-             * @description Das Gespräch bisher, älteste zuerst.
+             * @description Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort.
              */
-            turns: components["schemas"]["TurnIn"][];
-            /**
-             * Current
-             * @description Der letzte Stand des Papiers (wie die vorige Runde ihn lieferte), leer beim ersten Mal.
-             */
-            current?: {
-                [key: string]: unknown;
-            } | null;
+            turns?: components["schemas"]["TurnIn"][];
+            /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
+            current?: components["schemas"]["Paper"] | null;
         };
         /**
          * ComposeOut
@@ -6674,6 +6671,48 @@ export interface components {
             text: string;
         };
         /**
+         * Paper
+         * @description Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt.
+         */
+        Paper: {
+            /**
+             * Reply
+             * @description Ein bis drei Sätze an den Menschen: was du geschrieben oder geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.
+             * @default
+             */
+            reply: string;
+            /**
+             * Art
+             * @description Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»
+             */
+            art: string;
+            /**
+             * Name
+             * @description Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»
+             */
+            name: string;
+            /**
+             * Title
+             * @description Der Titel auf dem Papier
+             */
+            title: string;
+            /**
+             * Intro
+             * @description Einleitende Absätze vor den Abschnitten
+             */
+            intro?: string[];
+            /**
+             * Sections
+             * @description Die Abschnitte des Papiers, in ihrer Reihenfolge
+             */
+            sections?: components["schemas"]["Section"][];
+            /**
+             * Signers
+             * @description Vor- und Nachname jeder Person, die unterschreiben soll – leer, wenn niemand unterschreibt
+             */
+            signers?: string[];
+        };
+        /**
          * PaperOut
          * @description Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML.
          */
@@ -7511,6 +7550,24 @@ export interface components {
             handgriff: components["schemas"]["HandgriffOut"];
             /** Data */
             data?: unknown;
+        };
+        /** Section */
+        Section: {
+            /**
+             * Title
+             * @description Überschrift des Abschnitts, z. B. «1. Gegenstand»
+             */
+            title: string;
+            /**
+             * Paragraphs
+             * @description Absätze, je ein Eintrag
+             */
+            paragraphs?: string[];
+            /**
+             * Bullets
+             * @description Aufzählungspunkte nach den Absätzen
+             */
+            bullets?: string[];
         };
         /**
          * SendIn

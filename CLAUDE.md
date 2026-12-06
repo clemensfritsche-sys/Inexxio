@@ -545,7 +545,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   den Werten (im Pfad `{$handgriff:n}`), der Vorschlag wartet, das ERP setzt die Nummer ein; ein
   Vorschlag mit Platzhalter im Pfad steht an dem Datensatz, den der andere anlegt, sobald es ihn gibt
   (`handgriff.PLACE_SQL`). **Was auf einen weggelegten wartet, geht mit** (`handgriff.waiting_on`) –
-  nie bleibt ein Platzhalter still leer; ein Vorgänger ohne Nummer heisst «wartet … weggelegt».
+  nie bleibt ein Platzhalter still leer; ein Vorgänger ohne Nummer heisst «wartet … weggelegt». **Was im Entwurf entsteht** (mit Datei, oder `x-draft` an der Route wie
+  Verfassen – sie speichert nichts) hat kein «Übernehmen» (409 `in_draft`), nur «Entwurf öffnen»;
+  ein fertiges Papier (Vertrag) bringt Claude als `POST …/documents/compose` mit `current`.
 - **Alles sind Ereignisse im Log**, keine Tabelle: `talk` (eine Nachricht, `by` person · ai; die
   erste IST das Gespräch), `handgriff`, `handgriff.done`, `handgriff.dropped`, `talk.failed`,
   `talk.stop`, `pin`. **Offen ist abgeleitet.** Ein Gespräch ist **privat** (wer es führt, und der Admin), offen,

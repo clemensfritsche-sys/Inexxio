@@ -279,19 +279,19 @@ def open_requirements(db: Session = DB, user: UserProfile = Depends(require_empl
             for r in reqs.open_for(db, user)]
 
 
-@router.post("/compose", response_model=ComposeOut)
+@router.post("/compose", response_model=ComposeOut, openapi_extra={"x-draft": True})
 def compose(data: ComposeIn, db: Session = DB,
             user: UserProfile = Depends(require_employee)):
-    """**Eine Runde Verfassen** (``services/composing``) – gespeichert wird nichts; nur der
-    Aufruf der KI steht im Log."""
-    current = None
-    if data.current:
-        try:
-            current = composing.Paper(**data.current)
-        except ValueError:
-            current = None
-    paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                              current=current)
+    """**Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges
+    Papier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den
+    Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``)."""
+    if not data.turns:
+        if data.current is None:
+            raise Invalid("Ohne Gespräch braucht es das fertige Papier in «current».", field="current")
+        paper = data.current
+    else:
+        paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
+                                  current=data.current)
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (

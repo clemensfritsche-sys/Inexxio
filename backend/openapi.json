@@ -4395,7 +4395,7 @@
           "documents"
         ],
         "summary": "Compose",
-        "description": "**Eine Runde Verfassen** (``services/composing``) – gespeichert wird nichts; nur der\nAufruf der KI steht im Log.",
+        "description": "**Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges\nPapier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den\nDokument-Entwurf, wo die Person prüft und freigibt (``services/composing``).",
         "operationId": "compose_api_v1_erp_documents_compose_post",
         "requestBody": {
           "content": {
@@ -4433,7 +4433,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "x-draft": true
       }
     },
     "/api/v1/erp/documents/{object_id}/send": {
@@ -10659,30 +10660,24 @@
             },
             "type": "array",
             "maxItems": 40,
-            "minItems": 1,
             "title": "Turns",
-            "description": "Das Gespräch bisher, älteste zuerst."
+            "description": "Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."
           },
           "current": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/Paper"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Current",
-            "description": "Der letzte Stand des Papiers (wie die vorige Runde ihn lieferte), leer beim ersten Mal."
+            "description": "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."
           }
         },
         "type": "object",
-        "required": [
-          "turns"
-        ],
         "title": "ComposeIn",
-        "description": "Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser)."
+        "description": "Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne\nGespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."
       },
       "ComposeOut": {
         "properties": {
@@ -15890,6 +15885,63 @@
         "title": "PageOut",
         "description": "**Eine Seite eines Dokuments als Text** (``services/pages``)."
       },
+      "Paper": {
+        "properties": {
+          "reply": {
+            "type": "string",
+            "title": "Reply",
+            "description": "Ein bis drei Sätze an den Menschen: was du geschrieben oder geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.",
+            "default": ""
+          },
+          "art": {
+            "type": "string",
+            "title": "Art",
+            "description": "Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Der Titel auf dem Papier"
+          },
+          "intro": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Intro",
+            "description": "Einleitende Absätze vor den Abschnitten"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "Die Abschnitte des Papiers, in ihrer Reihenfolge"
+          },
+          "signers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signers",
+            "description": "Vor- und Nachname jeder Person, die unterschreiben soll – leer, wenn niemand unterschreibt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "art",
+          "name",
+          "title"
+        ],
+        "title": "Paper",
+        "description": "Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."
+      },
       "PaperOut": {
         "properties": {
           "word": {
@@ -17592,6 +17644,36 @@
           "handgriff"
         ],
         "title": "RunOut"
+      },
+      "Section": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Überschrift des Abschnitts, z. B. «1. Gegenstand»"
+          },
+          "paragraphs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paragraphs",
+            "description": "Absätze, je ein Eintrag"
+          },
+          "bullets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bullets",
+            "description": "Aufzählungspunkte nach den Absätzen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "Section"
       },
       "SendIn": {
         "properties": {

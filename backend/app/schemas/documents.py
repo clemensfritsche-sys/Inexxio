@@ -5,6 +5,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from ..services.composing import Paper
 from .common import NamedRef
 
 
@@ -170,9 +171,15 @@ class TurnIn(BaseModel):
 
 
 class ComposeIn(BaseModel):
-    """Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser)."""
-    turns: list[TurnIn] = Field(min_length=1, max_length=40, description="Das Gespräch bisher, älteste zuerst.")
-    current: Optional[dict] = Field(None, description="Der letzte Stand des Papiers (wie die vorige Runde ihn lieferte), leer beim ersten Mal.")
+    """Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
+    Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."""
+    turns: list[TurnIn] = Field(default_factory=list, max_length=40, description=(
+        "Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn "
+        "`current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."))
+    current: Optional[Paper] = Field(None, description=(
+        "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, "
+        "Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand "
+        "(leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."))
 
 
 class SignerOut(BaseModel):

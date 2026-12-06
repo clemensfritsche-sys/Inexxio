@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Send } from 'lucide-react';
 import { api } from '@/lib/api';
 import { errorText, useAction } from '@/lib/use-action';
@@ -15,6 +15,11 @@ interface ComposedPaper {
 }
 
 type Turn = { who: 'user' | 'ai'; text: string };
+type Paper = Parameters<typeof api.composeDocument>[1];
+
+/** Ein Vorschlag «Verfassen» (aus dem «+» oder aus Claude): das Gespräch bisher und/oder das
+ *  fertige Papier. Der Entwurf setzt es gleich – ein fertiges Papier ohne KI. */
+export interface ComposeSeed { turns: Turn[]; current: Paper }
 
 /**
  * ►►► **Verfassen im Gespräch** – der Mensch sagt, was er braucht, die KI schreibt das Papier
@@ -22,11 +27,29 @@ type Turn = { who: 'user' | 'ai'; text: string };
  * steht sofort links im Entwurf, Art und Name in ihren Feldern. Gespeichert wird nichts – ein
  * Dokument entsteht erst mit «Freigeben».
  */
-export function ComposeChat({ onPaper }: { onPaper: (paper: ComposedPaper) => void }) {
-  const [turns, setTurns] = useState<Turn[]>([]);
+export function ComposeChat({ seed, onPaper }: { seed?: ComposeSeed; onPaper: (paper: ComposedPaper) => void }) {
+  const [turns, setTurns] = useState<Turn[]>(seed?.turns ?? []);
   const [text, setText] = useState('');
   const { busy, run } = useAction();
-  const current = useRef<Record<string, unknown> | null>(null);
+  const current = useRef<Paper>(seed?.current ?? null);
+
+  /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
+  const round = (next: Turn[]) => run(async () => {
+    const r = await api.composeDocument(next, current.current);
+    if (r.reply || next.length) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
+    if (r.paper && r.html) {
+      current.current = r.paper as Paper;
+      onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [] });
+    }
+  }, (e) => setTurns((t) => [...t, { who: 'ai', text: errorText(e) }]));
+
+  // Der Vorschlag: gleich setzen (fertiges Papier) bzw. schreiben (Gespräch) – einmal.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !seed || (!seed.turns.length && !seed.current)) return;
+    started.current = true;
+    void round(seed.turns);
+  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function say() {
     const said = text.trim();
@@ -34,15 +57,7 @@ export function ComposeChat({ onPaper }: { onPaper: (paper: ComposedPaper) => vo
     const next: Turn[] = [...turns, { who: 'user', text: said }];
     setTurns(next);
     setText('');
-    // Ein Fehler ist eine Antwort im Gespräch – dort, wo die Antwort gestanden hätte.
-    await run(async () => {
-      const r = await api.composeDocument(next, current.current);
-      setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
-      if (r.paper && r.html) {
-        current.current = r.paper as Record<string, unknown>;
-        onPaper({ html: r.html, art: r.art ?? '', name: r.name ?? '', signers: r.signers ?? [] });
-      }
-    }, (e) => setTurns((t) => [...t, { who: 'ai', text: errorText(e) }]));
+    await round(next);
   }
 
   return (
