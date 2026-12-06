@@ -14,18 +14,17 @@ import { NOTHING } from '@/lib/when';
  * ►►► **Die Vorschau eines Papiers – vor der Freigabe.** ◄◄◄ Genau das Papier, das die
  * Handlung hinausgäbe (vom Server in einem zurückgerollten Lauf gerechnet). «Freigeben» führt
  * die Handlung aus: das Papier wird ein Dokument und geht per Mail an die Partei – oder, mit
- * «Nur ablegen», liegt es nur ab (B52). Gehen mehrere
+ * «Nur ablegen», liegt es nur ab (B52). **Nur hier wird das gewählt**, für jedes Papier gleich,
+ * vorgewählt «Mail an Partei senden». Gehen mehrere
  * (eine Offerte an zwei Kunden), stehen sie als Wahl nebeneinander.
  */
-export function PaperSheet({ papers, onCancel, onRelease, mailFirst }: {
+export function PaperSheet({ papers, onCancel, onRelease }: {
   papers: PaperOut[]; onCancel: () => void;
-  /** **Die Vorwahl des Moduls** (`Beleg.MAIL`, T3 Nr. 32/33) – hier änderbar. */
-  mailFirst: boolean;
   /** `mail`: geht es per Mail an die Partei (Standard), oder liegt es nur ab (B52)? */
   onRelease: (mail: boolean) => Promise<void>;
 }) {
   const [at, setAt] = useState(0);
-  const [mail, setMail] = useState(mailFirst);
+  const [mail, setMail] = useState(true);
   const { busy, error, run } = useAction();
   const shown = papers[Math.min(at, papers.length - 1)];
   const title = `${shown.word}${shown.number ? ` ${shown.number}` : ''}`;

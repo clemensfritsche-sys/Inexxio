@@ -168,7 +168,8 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
   «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die
   Zahlung geht jedes Mal Offerte → Zusage → Rechnung; mit Zusage des Vorgängers und allen Preisen
-  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`). Zustand abgeleitet:
+  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte mit `mail: false`
+  wie «Nur ablegen»). Zustand abgeleitet:
   läuft · wartet · geht nicht mehr · beendet · abgeschlossen · weiter im Nachfolger.
 - **Abweichungen sind ganz gewöhnliche Aufträge** (PROCESS_CORE §12): wer Stücke greift, die
   nicht regulär starten (`statuses.REGULAR_STARTS`: `Freigegeben`, `Verkauft`), ist
@@ -305,28 +306,31 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
   Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
   Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
-  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; `voucher_billing._free`, T3 Nr. 34): eine
-  Einnahme über null hat keine Rechnung – im Inland «Ohne Rechnung abschliessen» (danach erledigt),
-  ins Ausland «Proforma-Rechnung stellen» (`vo.PROFORMA_DOC`, Summe 0, «Wert für Zollzwecke»,
-  erledigt mit dem Ausfuhrnachweis). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
+  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; T3 Nr. 34): eine Einnahme über null ist eine
+  Rechnung wie jede andere («Rechnung stellen», `voucher_billing.bill`), erledigt wie jede mit Saldo
+  0 (`is_done`, bei Export mit Ausfuhrnachweis) – **im Inland entsteht kein Papier und keine
+  Nummer**, ins Ausland das gewöhnliche Rechnungspapier, das «Proforma-Rechnung» heisst
+  (`vo.is_proforma`: Rechnungsbetrag 0, unten «Wert für Zollzwecke», keine Zahlungsfrist, kein
+  Einzahlungsschein, eigene Mail). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
   verlangt nur eine Warenzeile über null ins Ausland (`needs_customs`) – ohne ihn keine Anfrage und
   kein Papier; auf jedem Papier steht er unter der Zeile. Eine Zeile über 0.00 steht trotzdem auf
   dem Papier, bei Export mit Zolltarif, Ursprung und Gewicht. Proforma für eine Ausgabe (Ware zum
   Lieferanten ins Ausland) ist nicht gebaut. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
   `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
-  (Offerte, AB, Rechnung, Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
+  (Offerte, AB, Rechnung bzw. Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
   `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
   Stufe in seinen Angaben, je Partei ein gewöhnlicher Link `document_links`; ausgestellt ist es mit dem ersten Link, «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
   AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
-  hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`), zeigt die Karte vorher (`voucher_docs.preview`,
+  hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`: anbieten, Rechnung,
+  Storno, Mahnung, `release` – die Zusage gibt keines aus), zeigt die Karte vorher (`voucher_docs.preview`,
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
-  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst;
-  beim Freigeben wählt er «Mail an Partei senden» (Standard) oder «Nur ablegen» (`mail: false`,
-  das Papier entsteht, keine Mail – `voucher_docs.quietly`). **Was ohne Freigabe hinausgeht**
-  (Offerte, Rechnung, Papiere aus der Handlung der Partei) folgt der Einstellung des Moduls
-  «Papiere an die Partei: Per Mail senden · Nur ablegen» (`Beleg.mails`, `config.mail`, Standard
-  Mail; eine Ausgabe sendet nie); dieselbe Wahl ist die Vorbelegung beim Freigeben. Es geht
+  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst.
+  **Mail oder nur ablegen wird nur beim Freigeben gewählt** (Inhaber 06.12.2026, keine
+  Einstellung am Modul): bei jedem Papier dieselbe Wahl «Mail an Partei senden» (vorgewählt) ·
+  «Nur ablegen» (Nutzlast `mail: false`, `voucher_input.mail_of` → `voucher_docs.issue(mail=…)`:
+  das Papier entsteht mit Link, keine Mail); ohne Angabe geht die Mail, eine Ausgabe sendet nie.
+  Es geht
   mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
   Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung

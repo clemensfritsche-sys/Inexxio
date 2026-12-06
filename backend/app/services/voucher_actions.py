@@ -6,7 +6,6 @@ Zusage); was ein Verb an Stammdaten braucht, in ``voucher_rules`` (``NEEDS`` →
 hereinkommt, liest ``voucher_input``.
 """
 
-from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -15,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..core.config import payment_service_ready
-from ..domain import modules, voucher as vo
+from ..domain import voucher as vo
 from ..models import (
     Order, ProcessStep,
     UserProfile, Voucher,
@@ -73,7 +72,8 @@ class Verb:
     run: Optional[Callable[..., None]] = None
     needs: tuple[str, ...] = ()
     party: str = NEVER
-    #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``).
+    #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``) und fragt
+    #: dort «Mail an Partei senden» · «Nur ablegen» (Nutzlast ``mail``, ``voucher_input.mail_of``).
     paper: bool = False
 
     def allows(self, flow: vo.Direction) -> bool:
@@ -248,17 +248,11 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     if run is None:
         raise Conflict(f"«{action}» ändert den Beleg nicht – diese Handlung hat ihren "
                     f"eigenen Weg.")
-    # **Ohne Mail** (B52): dasselbe Papier, dasselbe Dokument – nur geht nichts hinaus. Wer nicht
-    # wählt (die Partei auf ihrer Seite, das System), folgt der Vorwahl des Moduls (T3 Nr. 32/33).
-    from . import voucher_docs
-    mail = payload.get("mail")
-    if mail is None:
-        mail = modules.Beleg.mails(step.config)
-    quiet = voucher_docs.quietly() if mail is False else nullcontext()
-    with quiet:
-        run(db, order=order, step=step, row=row, data=payload, actor=actor)
-        db.flush()
-        follow_up(db, order=order, step=step, row=row, actor=actor)
+    # **Mail oder nur ablegen** (B52) liest jedes Verb, das ein Papier ausgibt, aus der Nutzlast
+    # (``voucher_input.mail_of``) – gewählt beim Freigeben, sonst per Mail.
+    run(db, order=order, step=step, row=row, data=payload, actor=actor)
+    db.flush()
+    follow_up(db, order=order, step=step, row=row, actor=actor)
     return row
 
 
@@ -281,8 +275,10 @@ VERBS: dict[str, Verb] = {
     "unask": Verb(stages=(vo.OFFER,), run=offer.unask),
     "quote": Verb(stages=(vo.OFFER,), run=offer.quote, needs=NEEDS["quote"], party=IF_THEY_PRICE),
     "decline": Verb(stages=(vo.OFFER,), run=offer.decline, party=ALWAYS),
+    # **Die Zusage gibt kein Papier aus** – die Auftragsbestätigung steht danach an
+    # (``papers_due``) und geht mit «release» hinaus.
     "agree": Verb(stages=(vo.OFFER,), run=offer.agree, needs=NEEDS["agree"],
-                  party=IF_WE_PRICE, paper=True),
+                  party=IF_WE_PRICE),
     # **Stornieren** – ein Wort in jeder Stufe (vor der Zusage erst, wenn etwas
     # hinausging, ``can``).
     "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke, paper=True),

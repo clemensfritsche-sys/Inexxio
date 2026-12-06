@@ -3346,13 +3346,20 @@ def test_a_paper_can_be_filed_without_a_mail(db):
     assert links and links[0].message_id is None
 
 
-def test_the_module_says_file_only_and_whoever_does_not_choose_follows_it(db):
-    """T3 Nr. 32/33: «Nur ablegen» am Modul – wer nicht wählt (Partei, System), schickt keine
-    Mail; ein Mensch, der «per Mail» wählt, schon (Bug-Form: die Vorwahl würde übergangen)."""
+def test_mail_or_file_is_chosen_only_when_releasing(db):
+    """Inhaber (C1): «Per Mail senden · Nur ablegen» gibt es nur beim Freigeben – keine
+    Einstellung am Modul. Ein altes «mail: false» in der Konfiguration wirkt nicht mehr und
+    verschwindet beim Prüfen; wer nicht wählt, schickt die Mail; die Karte kennt keine Vorwahl.
+
+    Bug-Form: eine zweite Stelle (das Modul) entschiede still, dass keine Mail hinausgeht."""
+    from app.domain import modules
     from app.models import DocumentLink
-    from app.services import voucher_actions
+    from app.services import voucher_actions, voucher_view
+    beleg = modules.get("beleg")
+    assert "mail" not in beleg.clean_config({"direction": "in", "mail": False})
+    assert "mail" not in beleg.config_schema()["properties"]
     order, step, row, _w, _a = _scene(db, direction="in")
-    step.config = {**step.config, "mail": False}
+    step.config = {**step.config, "mail": False}      # so stand es früher gespeichert
     db.flush()
     _price(db, order, step, row)
     voucher_actions.apply(db, order=order, step=step, action="terms",
@@ -3360,17 +3367,16 @@ def test_the_module_says_file_only_and_whoever_does_not_choose_follows_it(db):
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     db.flush()
     link = db.query(DocumentLink).order_by(DocumentLink.id.desc()).first()
-    assert link is not None and link.message_id is None
-    from app.services import voucher_view
-    assert voucher_view.embed_data(db, order=order, step=step)["mail"] is False
+    assert link is not None and link.message_id is not None
+    assert "mail" not in voucher_view.embed_data(db, order=order, step=step)
 
 
-def test_the_mail_setting_is_yes_or_no(db):
-    from app.domain import modules
-    from app.domain.errors import Invalid
-    beleg = modules.get("beleg")
-    assert beleg.clean_config({"direction": "in"})["mail"] is True
-    assert beleg.clean_config({"direction": "in", "mail": False})["mail"] is False
-    assert beleg.clean_config({"direction": "out", "mail": False})["mail"] is True
-    with pytest.raises(Invalid):
-        beleg.clean_config({"direction": "in", "mail": "nein"})
+def test_every_paper_verb_takes_the_choice_and_agree_issues_none(db):
+    """Jedes Verb, das ein Papier ausgibt (``PAPER_VERBS``), nimmt «Nur ablegen» an
+    (``voucher_input.mail_of``); die Zusage gibt keines aus und steht darum nicht in der Liste
+    (sonst zeigte die Karte eine leere Vorschau und den Papierflieger).
+
+    Bug-Form: ein Papier-Verb, das die Wahl überginge, oder «agree» mit ``paper=True``."""
+    from app.services import voucher_actions as va
+    assert "agree" not in va.PAPER_VERBS
+    assert set(va.PAPER_VERBS) == {"ask", "revoke", "bill", "remind", "release"}
