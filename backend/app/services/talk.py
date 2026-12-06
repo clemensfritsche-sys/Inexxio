@@ -148,59 +148,11 @@ def open_ids(db: Session, viewer: UserProfile, limit: int = 50) -> list[int]:
     return [r.id for r in db.execute(_OPEN, {"me": viewer.object_id or 0, "n": limit})]
 
 
-# ---------------------------------------------------------------------------
-# Aus Claude – je Verbindung ein Gespräch im «+»
-# ---------------------------------------------------------------------------
-#
-# ►►► **Ein Vorschlag aus Claude steht im «+» wie einer aus einem Gespräch** (Rückmeldung
-# 22.11.2026). Das Gespräch selbst führt die Person in Claude; im ERP gibt es nur seine Vorschläge.
-# Darum ist je Verbindung mit Claude (``mcp.grant``) ein «Gespräch» da: ohne Nachrichten, mit den
-# Vorschlägen dieser Verbindung, offen, solange einer offen ist – dieselbe Liste, dieselbe Karte,
-# dieselbe Zahl am «+». Seine Nummer ist die der Verbindung (eine Log-Zeile, nie die eines
-# Gesprächs). ◄◄◄
-
-_CLAUDE_OPEN = text(f"""
-SELECT DISTINCT (h.payload ->> 'mcp')::bigint AS g FROM log h
- WHERE h.event = 'handgriff' AND h.actor_id = :me AND h.payload ->> 'mcp' IS NOT NULL
-   AND {handgriff.OPEN_SQL}""")
-
-#: Die jüngsten Vorschläge einer Verbindung – mehr braucht der Blick zurück nicht.
-_CLAUDE_HANDGRIFFE = text("""
-SELECT id FROM log WHERE event = 'handgriff' AND (payload ->> 'mcp')::bigint = :g
- ORDER BY id DESC LIMIT 30""")
-
-_GRANT = text("SELECT id, at, object_id, payload FROM log WHERE id = :g AND event = 'mcp.grant'")
-
-
-def claude_view(db: Session, grant: int, viewer: UserProfile) -> TalkOut:
-    """►► **Die Vorschläge einer Verbindung mit Claude, als Gespräch** – privat wie jedes. ◄◄"""
-    g = db.execute(_GRANT, {"g": grant}).first()
-    if g is None or not policy.may(viewer, "private", g.object_id):
-        raise NotFound(f"Gespräch «{grant}» gibt es nicht.")
-    ids = sorted(r.id for r in db.execute(_CLAUDE_HANDGRIFFE, {"g": grant}))
-    # **Nur Offenes** (B34): ein Gespräch ohne Nachrichten hat keinen Ort, an dem Erledigtes
-    # stünde – das steht im Verlauf des Datensatzes.
-    found = handgriff.view(db, [h for h in handgriff.load(db, ids) if h.is_open])
-    return TalkOut(id=grant, at=max([g.at, *(h.at for h in found)]), messages=[], handgriffe=found,
-                   open=any(h.state in ("open", "waiting") for h in found), source="claude",
-                   client=(g.payload or {}).get("client") or "Claude")
-
-
 def open_list(db: Session, viewer: UserProfile) -> list[TalkOut]:
-    """►►► **Was im «+» offen ist** – Gespräche im ERP und Verbindungen mit Claude mit offenem
-    Vorschlag, eine Liste, die neuesten zuerst (die Zahl am «+»). ◄◄◄"""
-    talks = [view(db, t) for t in open_ids(db, viewer)]
-    claude = [claude_view(db, r.g, viewer) for r in db.execute(_CLAUDE_OPEN, {"me": viewer.object_id or 0})]
-    return sorted([*talks, *claude], key=lambda t: t.at, reverse=True)
-
-
-def any_view(db: Session, talk_id: int, viewer: UserProfile) -> TalkOut:
-    """Ein Gespräch im ERP – oder die Vorschläge einer Verbindung mit Claude."""
-    try:
-        assert_may(db, talk_id, viewer)
-    except NotFound:
-        return claude_view(db, talk_id, viewer)
-    return view(db, talk_id)
+    """►►► **Was im «+» offen ist** – meine offenen Gespräche, die neuesten zuerst (die Zahl am
+    «+»). Ein Vorschlag aus Claude steht nicht hier, sondern am Datensatz («Auf einen Blick») und
+    als meine Aufgabe (``tasks._proposals``). ◄◄◄"""
+    return [view(db, t) for t in open_ids(db, viewer)]
 
 
 # ---------------------------------------------------------------------------
@@ -254,9 +206,10 @@ def _reply(db: Session, person: UserProfile, talk_id: int, body: str, home: int)
 # Die KI
 # ---------------------------------------------------------------------------
 
-def _transcript(db: Session, talk_id: int, person: UserProfile) -> list[dict[str, Any]]:
-    """Das Gespräch, wie die KI es liest – der offene Datensatz gleich dabei (wie ihn jedes
-    Personal sieht), die Dateien als Bild bzw. PDF."""
+def _transcript(db: Session, talk_id: int, person: UserProfile, owner: UserProfile
+                ) -> list[dict[str, Any]]:
+    """Das Gespräch, wie die KI es liest – der offene Datensatz gleich dabei (wie ihn ``owner``
+    sieht, dem das Gespräch gehört), die Dateien als Bild bzw. PDF."""
     from . import ai_tools, attachments, memory
     first = _first(db, talk_id)
     hint = (first.payload or {}).get("hint")
@@ -266,7 +219,7 @@ def _transcript(db: Session, talk_id: int, person: UserProfile) -> list[dict[str
     if hint:
         rec = record_labels.labels(db, [hint]).get(hint)
         head.append(f"Offen war der Datensatz {hint}" + (f" ({rec.type}: {rec.name})." if rec else ".")
-                    + "\n" + ai_tools.record(db, ai_tools.reader(), hint))
+                    + "\n" + ai_tools.record(db, owner, hint))
     blocks: list[dict[str, Any]] = [{"type": "text", "text": "\n".join(head)}]
     t = view(db, talk_id)
     said = " ".join(m.text for m in t.messages if m.by == "person")[-4000:]
@@ -296,15 +249,6 @@ def _transcript(db: Session, talk_id: int, person: UserProfile) -> list[dict[str
         lines += [f"- [{h.id}] {h.state}: {h.line} ({h.method} {h.path})" for h in t.handgriffe]
         blocks.append({"type": "text", "text": "\n".join(lines)})
     return blocks
-
-
-def _mine(db: Session, talk_id: int, hid: int) -> handgriff.Handgriff:
-    """Ein Handgriff **dieses** Gesprächs – die KI greift nie nach einem anderen (einer Mail,
-    einem fremden Gespräch)."""
-    h = handgriff.get(db, hid)
-    if h.talk != talk_id:
-        raise Forbidden(f"Handgriff «{hid}» gehört nicht zu diesem Gespräch.")
-    return h
 
 
 def _last_said(db: Session, talk_id: int) -> int:
@@ -364,25 +308,16 @@ def past_tool(db: Session, person: UserProfile, skip: int = 0) -> ai.Tool:
         doing="liest frühere Gespräche")
 
 
-def tools(db: Session, person: UserProfile, talk_id: int, home: int) -> list[ai.Tool]:
-    """Lesen wie jedes Personal (``ai_tools``), dazu die Handlungen des ERP: Felder nachlesen,
-    abrufen, vorbereiten (mit Probelauf), weglegen. **Ausführen gibt es nicht** – die Person
-    übernimmt jeden Vorschlag selbst, dort, wo er wirkt. Die Liste der Handlungen steht im Auftrag
-    (``ai_tools.catalog``), darum fehlt das Nachschlagen nach Stichwörtern."""
+def tools(db: Session, owner: UserProfile, talk_id: int, home: int) -> list[ai.Tool]:
+    """Lesen als die Person, der das Gespräch gehört (``ai_tools``), dazu die Handlungen des ERP:
+    Felder nachlesen, abrufen, vorbereiten (mit Probelauf), weglegen – alles als ``owner``.
+    **Ausführen gibt es nicht** – die Person übernimmt jeden Vorschlag selbst, dort, wo er wirkt.
+    Die Liste der Handlungen steht im Auftrag (``ai_tools.catalog``), darum fehlt das Nachschlagen
+    nach Stichwörtern."""
     from . import ai_tools
-
-    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
-        return handgriff.prepare(db, person, method=method, path=path, body=body, line=line,
-                                 home=home, talk=talk_id, depends=depends)
-
-    def drop(hid: int) -> str:
-        h = _mine(db, talk_id, hid)
-        also = handgriff.waiting_on(db, h.id)
-        handgriff.drop(db, person, h.id, by="ai")
-        return f"Handgriff {h.id} ist weggelegt." + handgriff.also_text(also)
-
-    return [*ai_tools.tools_for(db), past_tool(db, person, skip=talk_id),
-            *ai_tools.erp_tools(prepare, lookup=False, drop=drop)]
+    return [*ai_tools.tools_for(db, owner), past_tool(db, owner, skip=talk_id),
+            *ai_tools.erp_tools(db, owner, home=home, source=("talk", talk_id), lookup=False,
+                                drops=True)]
 
 
 def _claim(db: Session, talk_id: int) -> bool:
@@ -429,17 +364,17 @@ def answer(db: Session, talk_id: int, person: UserProfile, *,
         return BUSY
     if not _waiting(db, talk_id):
         return None
-    from . import people, viewers
-    # Hinter dem Schloss sieht die KI, was die Person sieht, DER das Gespräch gehört – schreibt
-    # der Admin hinein, liest sie trotzdem nur für sie (sonst stünde Fremdes in ihrem Gespräch).
+    from . import people
+    # Die KI arbeitet für die Person, DER das Gespräch gehört – schreibt der Admin hinein, liest
+    # und bereitet sie trotzdem als sie vor (sonst stünde Fremdes in ihrem Gespräch).
     owner = person if first.actor_id == person.object_id else people.by_object_id(db, first.actor_id)
-    with viewers.on_behalf(owner):
-        content = _transcript(db, talk_id, person) if ai.available(db) else []
-        said = ai.converse(db, task="talk", actor=person,
-                           system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
-                           content=content, schema=None,
-                           tools=tools(db, person, talk_id, first.object_id),
-                           on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
+    if owner is None:
+        return "Die Person dieses Gesprächs gibt es nicht."
+    content = _transcript(db, talk_id, person, owner) if ai.available(db) else []
+    said = ai.converse(db, task="talk", actor=person,
+                       system=AUFTRAG + "\n" + FORMAT + "\n" + ai_tools.catalog(),
+                       content=content, schema=None, tools=tools(db, owner, talk_id, first.object_id),
+                       on_step=on_step, on_text=on_text, stopped=lambda: _stopped(db, talk_id))
     if said is None and ai.problem() == ai.STOPPED:
         _reply(db, person, talk_id, HALTED, first.object_id)
         return None

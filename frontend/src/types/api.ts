@@ -2863,7 +2863,7 @@ export interface paths {
         };
         /**
          * Open Talks
-         * @description Meine offenen Gespräche – im ERP und aus Claude, die neuesten zuerst (die Zahl am «+»).
+         * @description Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»).
          */
         get: operations["open_talks_api_v1_erp_assistant_talks_open_get"];
         put?: never;
@@ -2883,7 +2883,7 @@ export interface paths {
         };
         /**
          * Get Talk
-         * @description Ein Gespräch (oder die Vorschläge einer Verbindung mit Claude) – nur, wer es führt, und der Admin.
+         * @description Ein Gespräch – nur, wer es führt, und der Admin.
          */
         get: operations["get_talk_api_v1_erp_assistant_talks__talk_id__get"];
         put?: never;
@@ -7397,8 +7397,6 @@ export interface components {
             seconds: number;
             /** Text */
             text?: string | null;
-            /** Talk */
-            talk?: number | null;
             /** Context */
             context?: string | null;
             /** Problem */
@@ -7425,11 +7423,6 @@ export interface components {
              * @description Die Stecknadel: Stelle, an der die Aufnahme ansetzt.
              */
             context?: string | null;
-            /**
-             * Talk
-             * @description Das offene Gespräch, in das der Text gehört.
-             */
-            talk?: number | null;
         };
         /** RefIn */
         RefIn: {
@@ -8068,14 +8061,6 @@ export interface components {
             waiting: boolean;
             /** Problem */
             problem?: string | null;
-            /**
-             * Source
-             * @default erp
-             * @enum {string}
-             */
-            source: "erp" | "claude";
-            /** Client */
-            client?: string | null;
         };
         /**
          * TargetIn

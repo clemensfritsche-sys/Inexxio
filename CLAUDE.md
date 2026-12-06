@@ -138,11 +138,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
   Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
-  und der Admin (`policy` «lock»). **Die KI sieht, was ihre Person sieht** (Inhaber 06.12.2026):
-  im Gespräch im «+» gilt das Schloss der Person, der das Gespräch gehört, in Claude über MCP das
-  der angemeldeten Person (`viewers.on_behalf`); wo andere die Antwort sehen – Vorschläge aus Mails,
-  «Auf einen Blick», das Wissen – liest sie für niemanden, nur Offenes (`viewers.blind`; ein
-  Werkzeug ohne gebundene Person ebenso, `ai._use` → `viewers.for_ai`). Eine Nachricht
+  und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
+  (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
+  gespeichert wird («Auf einen Blick», das Wissen), liest nur Offenes (`ai_tools.reader`). Eine Nachricht
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
@@ -534,8 +532,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
-  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als `ai_tools.reader`, in eigener
-  Sitzung, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
+  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als die Person, für die sie arbeitet,
+  hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
   Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`), wird es trotzdem ein Vorschlag –
@@ -574,7 +572,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Wartet** ein Vorschlag
   mit Entwurf auf einen anderen, ist «Öffnen» gesperrt, und «erledigt» weist ab (`handgriff.settle`
   wie «Übernehmen»). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
-  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche (im ERP und aus Claude) und
+  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
@@ -590,10 +588,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   `erp_tools`, dazu `gespraeche` = ihre früheren Gespräche im «+», `talk.past`), aber mit ihren Rechten. Der Server
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
-  privat (`payload.mcp`) und wird in «Auf einen Blick» am Datensatz übernommen – nie über MCP. **Im «+»
-  steht er wie einer aus einem Gespräch**: je Verbindung ein «Gespräch» ohne Nachrichten, nur die
-  offenen Vorschläge (`talk.claude_view`; Claude legt eigene weg oder ersetzt sie mit «weglegen»,
-  in derselben Liste `talk.open_list`, dieselbe Zahl am «+»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
+  privat (`payload.mcp`) und steht **nur am Datensatz**: in «Auf einen Blick», dort übernommen – nie
+  über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht (Claude
+  legt eigene weg oder ersetzt sie mit «weglegen»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
   **Offen** ist eine Verbindung, solange sie nicht getrennt und zuletzt (Erlauben oder jüngste
@@ -620,8 +617,15 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
   sehen darf. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
-- **Die KI liest, was jedes Personal sehen darf** (`ai_tools.reader`: Rolle `employee`, ohne eigene
-  Nummer) – auch wenn ein Admin spricht. **Einen Datensatz liest sie über die Route, die ihn einem
+- **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026): ihre
+  Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
+  `erp_tools(db, person, home=…, source=…)` – Lesen, Abrufen, Probelauf, Weglegen aus EINER Stelle),
+  mit ihren Rechten und ihrem Schloss: im «+» wem das Gespräch gehört (auch wenn der Admin
+  hineinschreibt), in Claude die angemeldete Person, bei einer Mail wer das Postfach verbunden hat.
+  Nur was ohne Person für alle gespeichert wird – das Wissen in «Auf einen Blick» und der Index des
+  Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
+  Werkzeug ohne Person ebenso, nie «alles». Wächter `test_schloss` (`…reads_exactly_as_its_person`,
+  `…every_door_binds…`). **Einen Datensatz liest sie über die Route, die ihn einem
   Menschen zeigt** (`ai_tools.ROUTES` → `handgriff.look`): dieselben Felder, dieselben Rechte; ein
   Dokument dazu mit seinem gelesenen Text (nach `access`). Eine Tür: `services/ai.py` (`converse` mit Werkzeugen,
   Aufgaben `talk` · `follow` · `pin` · `read` · `compose`, je Zug ein `ai.call` mit Kosten und Dauer

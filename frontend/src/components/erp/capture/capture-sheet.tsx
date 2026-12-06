@@ -124,9 +124,7 @@ export function CaptureSheet({ hint, onClose, onCreate, host }: {
     setDraft(EMPTY_DRAFT);
     setPhase({ k: 'working', steps: [] });
     setProblem('');
-    // Die Vorschläge aus Claude sind kein Gespräch im ERP (geführt wird es in Claude): wer dort
-    // schreibt, beginnt ein neues.
-    const into = talkId && client.getQueryData<Talk>(qk.talk(talkId))?.source !== 'claude' ? talkId : null;
+    const into = talkId || null;
     let id = into;                                // ein neues Gespräch hat seine Nummer ab der ersten Zeile
     try {
       await api.say(sent.place ? `${sent.place}\n\n${text}` : text, {
@@ -469,13 +467,10 @@ function TalkView({ talk, phase, onBack, onLeave, onChanged }: {
         </button>
         <MessageSquare size={14} aria-hidden style={{ color: 'var(--fg-3)' }} />
         <span className="ix-micro is-quiet" style={{ flex: 1 }}>
-          {talk.source === 'claude' ? `Aus ${talk.client ?? 'Claude'}` : 'Gespräch'}
+          Gespräch
           {talk.hint_object_id ? <> · <ObjId value={talk.hint_object_id} /></> : null}
         </span>
       </div>
-      {talk.source === 'claude' && (
-        <p className="erp-capture-hint">Das Gespräch dazu führen Sie in Claude – hier stehen seine Vorschläge.</p>
-      )}
       {items.map((x) => x.el)}
       {working && <Skeleton steps={steps} said={said} />}
       {pending.map(card)}
@@ -567,7 +562,7 @@ function OpenList({ current, onTalk, onFailed }: {
           <button key={`t${t.id}`} type="button" onClick={() => onTalk(t)} className="erp-capture-row">
             <MessageSquare size={15} style={{ flex: 'none', color: 'var(--fg-3)' }} />
             <span className="truncate" style={{ flex: 1, minWidth: 0 }}>
-              {t.source === 'claude' ? `Aus ${t.client ?? 'Claude'}` : t.messages[0]?.text || 'Gespräch'}
+              {t.messages[0]?.text || 'Gespräch'}
             </span>
             <span className="tabular-nums erp-capture-when">
               {open ? `${open} Vorschl${open === 1 ? 'ag' : 'äge'} · ` : t.waiting ? 'wartet · ' : ''}{when(t.at)}

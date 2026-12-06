@@ -142,7 +142,7 @@ def test_the_ai_reads_every_module_and_its_settings_from_the_route(key):
     """Die KI bekommt die Felder einer Handlung über das Werkzeug ``handlung`` – aus der Route.
     Darin stehen alle Modultypen und je Typ, was er braucht."""
     from app.services import ai_tools
-    tool = next(t for t in ai_tools.erp_tools(lambda *a: (None, None)) if t.name == "handlung")
+    tool = next(t for t in ai_tools.erp_tools(None, ai_tools.reader(), home=0, source=("talk", 0)) if t.name == "handlung")
     text = tool.run({"handlung": key})
     schema = json.loads(text.split("Werte (JSON-Schema): ", 1)[1])
     step = schema["properties"]["steps"]["items"]
@@ -164,7 +164,7 @@ def test_the_ai_reads_the_allowed_origin_and_loop_values_from_the_route():
     from app.domain import loop as loop_rules
     from app.models.order_line import ORIGINS
     from app.services import ai_tools
-    tool = next(t for t in ai_tools.erp_tools(lambda *a: (None, None)) if t.name == "handlung")
+    tool = next(t for t in ai_tools.erp_tools(None, ai_tools.reader(), home=0, source=("talk", 0)) if t.name == "handlung")
     schema = json.loads(tool.run({"handlung": "POST /api/v1/erp/orders"})
                         .split("Werte (JSON-Schema): ", 1)[1])
     line = schema["properties"]["lines"]["items"]

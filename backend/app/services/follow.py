@@ -17,8 +17,8 @@ Die Kundin schreibt, unten in der Signatur steht eine neue Telefonnummer – die
 
 Ergebnis sind Handgriffe mit der Mail als Quelle (``services/handgriff``, Probelauf mit den
 Rechten der Person, die das Postfach verbunden hat). Sie stehen am Datensatz und zählen dort in
-«zu tun»; ausgeführt wird erst, wenn ein Mensch es tippt. Gelesen wird, was jedes Personal sehen
-darf (``ai_tools.reader``).
+«zu tun»; ausgeführt wird erst, wenn ein Mensch es tippt. Gelesen wird als dieselbe Person – ihre
+Rechte, ihr Schloss (EINE Regel, ``ai_tools``).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..models import Message, UserProfile
-from . import ai, handgriff, log, people
+from . import ai, log, people
 from ..domain import policy
 
 #: So viele Mails je Lauf des Takts.
@@ -117,13 +117,12 @@ def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
 def _tools(db: Session, msg: Message, sender: UserProfile, reader: UserProfile) -> list[ai.Tool]:
     """Lesen, nachschlagen, vorbereiten – ohne Weglegen und Ausführen: aus einer Mail wird nur
     vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet). Dieselben
-    Werkzeuge wie das «+» (``ai_tools``)."""
+    Werkzeuge wie das «+» (``ai_tools``), als die Person, die das Postfach verbunden hat – mit
+    ihren Rechten läuft auch der Probelauf; keine Sonderregel."""
     from . import ai_tools
-
-    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
-        return handgriff.prepare(db, reader, method=method, path=path, body=body, line=line,
-                                 home=sender.object_id, mail=msg.id, depends=depends)
-    return [*ai_tools.tools_for(db), *ai_tools.erp_tools(prepare, lookup=False)]
+    return [*ai_tools.tools_for(db, reader),
+            *ai_tools.erp_tools(db, reader, home=sender.object_id, source=("mail", msg.id),
+                                lookup=False)]
 
 
 def failures(db: Session, message_id: int) -> int:

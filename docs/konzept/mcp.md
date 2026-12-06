@@ -16,10 +16,11 @@ das ERP wird damit ein «Connector».
 - **Die Werkzeuge** sind die des «+» (`ai_tools.tools_for` · `ai_tools.erp_tools`): `find`,
   `record`, `history`, `wissen`, `handlungen`, `handlung`, `abrufen`, `vorbereiten`. Ein neues
   Werkzeug dort ist ein neues Werkzeug hier.
-- **Wer handelt**: die Person. Claude liest mit **ihren** Rechten (das Ergebnis bleibt bei ihr) –
-  anders als die KI im «+», die als gemeinsamer Betrachter liest, weil ihr Ergebnis alle sehen.
+- **Wer handelt**: die Person. Claude liest mit **ihren** Rechten und hinter dem Schloss, was sie
+  sieht – wie jede KI, die für eine Person arbeitet (EINE Regel, `ai_tools`, Inhaber 06.12.2026).
 - **Ändern = vorbereiten.** Ein Handgriff aus Claude ist privat wie ein Gespräch (`payload.mcp`)
-  und steht im Angehefteten am Datensatz; ausgeführt wird er dort von der Person (Quelle
+  und steht nur am Datensatz («Auf einen Blick», dazu eine Aufgabe nur für die Person – nicht im
+  «+»); ausgeführt wird er dort von der Person (Quelle
   «Claude»). Claude bekommt den Link `…/erp?open=<Nummer>`.
 
 ## Anmelden (OAuth 2.1, ohne Tabelle)

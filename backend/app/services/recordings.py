@@ -97,8 +97,6 @@ class Rec:
     actor_id: Optional[int]
     hint: Optional[int]
     mime: str
-    #: Das Gespräch, in dem gesprochen wurde – der Text geht dorthin (sonst beginnt er eines).
-    talk: Optional[int] = None
     #: Wo die Aufnahme ansetzt (die Stecknadel: Seite und Element) – steht vor dem Text.
     context: str = ""
     stop: Optional[dict[str, Any]] = None
@@ -141,8 +139,7 @@ def load(db: Session, rec_id: int) -> Rec:
         raise NotFound(f"Aufnahme «{rec_id}» gibt es nicht.")
     p = r.payload or {}
     rec = Rec(id=r.id, at=r.at, object_id=r.object_id, actor_id=r.actor_id, hint=p.get("hint"),
-              mime=str(p.get("mime") or ""), context=str(p.get("context") or ""),
-              talk=p.get("talk"))
+              mime=str(p.get("mime") or ""), context=str(p.get("context") or ""))
     for e in db.execute(_EVENTS, {"i": rec_id}):
         body = e.payload or {}
         if e.event == "recording.stop" and rec.stop is None:
@@ -204,7 +201,7 @@ def view(db: Session, rec: Rec, viewer: UserProfile, *, problem: Optional[str] =
     return Recording(id=rec.id, at=rec.at, hint_object_id=rec.hint, mime=rec.mime, state=state,
                      segments=rec.segments, transcribed=len(rec.texts),
                      seconds=sum(rec.seconds_of(s) for s in range(rec.segments)),
-                     text=said, talk=rec.talk, context=rec.context or None,
+                     text=said, context=rec.context or None,
                      problem=(problem or None) if state != "done" else None)
 
 
@@ -236,19 +233,15 @@ def open_for(db: Session, actor: UserProfile, limit: int = 20) -> list[Recording
 # ─── Aufnehmen ─────────────────────────────────────────────────────────────────────────
 
 def start(db: Session, hint: Optional[int], mime: str, actor: UserProfile,
-          context: str = "", in_talk: Optional[int] = None) -> Rec:
+          context: str = "") -> Rec:
     """►► **Eine Aufnahme beginnt** – ``recording.start`` am offenen Datensatz, sonst an der
-    Person; ``context`` (die Stecknadel) steht später vor dem abgeschriebenen Text; ``in_talk`` =
-    das offene Gespräch, in das der Text geht (wie getippt). ◄◄"""
+    Person; ``context`` (die Stecknadel) steht später vor dem abgeschriebenen Text. ◄◄"""
     mime = (mime or "").strip()
     if not mime.lower().startswith("audio/"):
         raise Invalid(f"«{mime[:60]}» ist keine Tonaufnahme.")
     if hint is not None and record_labels.labels(db, [hint]).get(hint) is None:
         raise Invalid(f"Datensatz «{hint}» gibt es nicht.")
     payload: dict[str, Any] = {"hint": hint, "mime": mime}
-    if in_talk is not None:
-        talk.assert_may(db, in_talk, actor)
-        payload["talk"] = in_talk
     if talk.clean(context or "").strip():
         payload["context"] = talk.clean(context).strip()
     rid = log.event(db, "recording.start", hint or actor.object_id, payload)

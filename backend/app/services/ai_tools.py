@@ -1,26 +1,33 @@
-"""►►► **Die Lese-Werkzeuge der KI – sie liest, was jedes Personal sehen darf: nie mehr als die
-Person, nie Privates.** ◄◄◄ (Projektakte «Die lernende Firma» §4.3, Schritt 3.1)
+"""►►► **Die Lese-Werkzeuge der KI – sie liest genau als die Person, für die sie arbeitet.** ◄◄◄
+(Projektakte «Die lernende Firma» §4.3; Inhaber 06.12.2026: EINE Regel)
 
-Was die KI findet, wird ein Vorschlag oder Hinweis – und den sieht **jedes** Personal. Darum
-liest sie nie mit den Rechten der Person, für die sie gerade arbeitet (oft ein Admin oder wer das
-Postfach verbunden hat), sondern immer als ``reader``: ein gemeinsamer Betrachter mit der Rolle
-``employee`` und **ohne eigene Nummer** – also ohne eigene Zeiterfassung und ohne private
-Dokumentteile (``access.may``, ``history.page`` filtern das). Wer handelt, steht trotzdem im Log
-(``ai.call`` mit Kosten, Vorschlag und Hinweis im Namen der Person).
+Jedes Werkzeug bekommt **einen Betrachter ausdrücklich** (``tools_for(db, viewer)``) – mit
+dessen Rechten und dessen Schloss (``services/viewers``) liest es:
 
-Vier Werkzeuge, alle **nur lesend** und alle mit ``reader`` als Betrachter (``tools_for``):
+* im **«+»** die Person, der das Gespräch gehört (``talk.answer``);
+* in **Claude über MCP** die angemeldete Person (``mcp.tools``);
+* bei einer **Mail** die Person, die das Postfach verbunden hat – mit ihren Rechten läuft auch
+  der Probelauf (``follow``); keine Sonderregel.
+
+Nur was **ohne Person für alle gespeichert** wird – das Wissen in «Auf einen Blick» (``pins``) und
+der Index des Wissens (``memory``) – liest als ``reader``: Rolle ``employee``, **ohne eigene
+Nummer**, also nichts «Eigenes» und hinter einem Schloss nichts (nur Offenes). Fehlt der
+Betrachter, gilt ``reader`` – nie «alles». Wer handelt, steht trotzdem im Log (``ai.call``).
+
+Vier Werkzeuge, alle **nur lesend** (``tools_for``):
 
 * ``find`` – «welchen Datensatz meinst du?»: Nummer ODER Name (``record_labels.search``, dieselbe
   Suche wie jedes Referenzfeld);
-* ``record`` – das Wichtigste eines Datensatzes: seine Angaben (ohne Geheimes und Technisches),
-  bei einem Dokument Text und Stichworte – nur, wenn der Akteur es sehen darf
-  (``access.may``);
-* ``history`` – die neuesten Einträge seines Verlaufs (``history.page`` mit dem Akteur als
-  Betrachter: Dokumente nach ``access``, die Zeiterfassung nur selbst/Admin);
-* ``wissen`` – im Wissen suchen, nach Bedeutung (``memory.search``: Notizen, Dokumente, Fälle).
+* ``record`` – das Wichtigste eines Datensatzes über die Route, die ihn einem Menschen zeigt;
+  bei einem Dokument Text und Stichworte – nur, wenn der Betrachter es sehen darf (``access.may``);
+* ``history`` – die neuesten Einträge seines Verlaufs (``history.page`` mit dem Betrachter:
+  Dokumente nach ``access``, die Zeiterfassung nur selbst/Admin);
+* ``wissen`` – im Wissen suchen, nach Bedeutung (``memory.search``: Notizen, Dokumente, Fälle –
+  der Index hält nur Offenes).
 
-Es gibt keinen eigenen Weg an den Regeln vorbei: jedes Werkzeug fragt dieselben Dienste wie die
-Oberfläche. Was ``reader`` nicht sehen darf, gibt es für die KI nicht («nicht gefunden»).
+Dazu ``erp_tools``: nachschlagen, abrufen, vorbereiten, weglegen – EINE Stelle für das «+», Claude
+und die Mail. Es gibt keinen eigenen Weg an den Regeln vorbei: jedes Werkzeug fragt dieselben
+Dienste wie die Oberfläche. Was der Betrachter nicht sehen darf, gibt es für die KI nicht.
 """
 
 from __future__ import annotations
@@ -36,7 +43,7 @@ from sqlalchemy.orm import Session
 from ..models import (Document, DocumentRef, UserProfile)
 from . import access, record_labels
 from .ai import Tool
-from ..domain.errors import Rejected
+from ..domain.errors import Forbidden, Rejected
 from ..domain import policy
 
 #: ►► **Wo die KI einen Datensatz liest: die Route, die ihn auch einem Menschen zeigt** – mit
@@ -185,10 +192,8 @@ def reader() -> UserProfile:
 
 
 def tools_for(db: Session, viewer: Optional[UserProfile] = None) -> list[Tool]:
-    """►►► **Die Werkzeuge für einen Aufruf** – gebunden an ``reader()``, nie an die Person, in
-    deren Namen die KI arbeitet (ihr Ergebnis sehen alle). Nur wo das Ergebnis allein bei der
-    Person bleibt (ihr eigener Claude über MCP, ``services/mcp``), liest sie mit deren Rechten
-    (``viewer``). ◄◄◄"""
+    """►►► **Die Lese-Werkzeuge für einen Aufruf** – mit den Rechten und dem Schloss von
+    ``viewer``, der Person, für die die KI arbeitet; ohne Person ``reader`` (nur Offenes). ◄◄◄"""
     viewer = viewer or reader()
     return [
         Tool("find", "Sucht Datensätze (Personen, Firmen, Aufträge, Artikel, Instanzen) nach "
@@ -211,10 +216,6 @@ def tools_for(db: Session, viewer: Optional[UserProfile] = None) -> list[Tool]:
     ]
 
 
-#: Vorbereiten: (Methode, Pfad, Werte, Zeile, wartet auf) → (Handgriff oder None, Ergebnis).
-Prepare = Callable[[str, str, Any, str, list[int]], tuple[Optional[int], Any]]
-
-
 def _op_line(o: Any) -> str:
     return (f"{o.key} – {o.summary}" + (" (lesen: `abrufen`)" if o.method == "GET" else "")
             + (" (nur Admin)" if o.admin else "") + (" (mit Datei: im Entwurf)" if o.hand else ""))
@@ -231,17 +232,32 @@ def catalog() -> str:
             + "\n".join(_op_line(o) for o in (*handgriff.operations(), *handgriff.reads())))
 
 
-def erp_tools(prepare: Prepare, viewer: Optional[UserProfile] = None,
-              where: Callable[[int], str] = lambda hid: "", *, lookup: bool = True,
-              drop: Optional[Callable[[int], str]] = None) -> list[Tool]:
-    """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP): nachschlagen,
-    abrufen (eine lesende Route mit den Rechten von ``viewer``, sonst ``reader``), vorbereiten
-    (Probelauf, dann ein Vorschlag; ``prepare`` sagt, wo er hingehört; ``where`` hängt an, wo ihn
-    die Person findet). Ausführen gehört nicht hierher – das tut die Person. ``lookup=False``:
-    die Liste der Handlungen steht schon im Auftrag (``catalog``), nachschlagen entfällt. ``drop``
-    legt einen **eigenen** Vorschlag weg (ersetzen = neu vorbereiten, den alten weglegen; B11) –
-    wessen eigener, sagt der Aufrufer (dieses Gespräch, diese Verbindung). ◄◄◄"""
+def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str, int],
+              lookup: bool = True, drops: bool = False,
+              where: Callable[[int], str] = lambda hid: "") -> list[Tool]:
+    """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP, die Mail):
+    nachschlagen, abrufen (eine lesende Route mit den Rechten von ``person``), vorbereiten
+    (Probelauf als ``person``, dann ein Vorschlag am Datensatz; ``home`` = wo er ohne eigenes Ziel
+    steht, ``source`` = woher – ``("talk", id)`` · ``("mcp", grant)`` · ``("mail", id)``; ``where``
+    hängt an, wo ihn die Person findet). Ausführen gehört nicht hierher – das tut die Person.
+    ``lookup=False``: die Liste der Handlungen steht schon im Auftrag (``catalog``). ``drops``
+    legt einen **eigenen** Vorschlag weg – aus derselben Quelle (ersetzen = neu vorbereiten, den
+    alten weglegen; B11). ◄◄◄"""
     from . import handgriff
+    key, origin = source
+
+    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
+        return handgriff.prepare(db, person, method=method, path=path, body=body, line=line,
+                                 home=home, depends=depends, **{key: origin})
+
+    def drop(hid: int) -> str:
+        h = handgriff.get(db, hid)
+        if h.payload.get(key) != origin:
+            raise Forbidden(f"Vorschlag «{hid}» stammt nicht von hier – weglegen kannst du nur "
+                            f"einen eigenen.")
+        also = handgriff.waiting_on(db, h.id)
+        handgriff.drop(db, person, h.id, by="ai")
+        return f"Vorschlag {h.id} ist weggelegt." + handgriff.also_text(also)
 
     def find_ops(a: dict[str, Any]) -> str:
         found = handgriff.find(str(a.get("woerter") or ""))
@@ -253,7 +269,7 @@ def erp_tools(prepare: Prepare, viewer: Optional[UserProfile] = None,
         except ValueError as exc:
             return f"Die Abfrage ist kein JSON: {exc}"
         out = handgriff.look(str(a.get("pfad") or ""), params if isinstance(params, dict) else {},
-                             viewer=viewer)
+                             viewer=person, db=db)
         if not out.ok:
             return f"Geht nicht ({out.status}): {out.detail}"
         return json.dumps(out.data, ensure_ascii=False, default=str)
@@ -304,7 +320,7 @@ def erp_tools(prepare: Prepare, viewer: Optional[UserProfile] = None,
              {"handlung": {"type": "string"}, "pfad": {"type": "string"},
               "werte_json": {"type": "string"}, "zeile": {"type": "string"},
               "wartet_auf": int_list}, prepared, doing="bereitet vor:", shows="zeile", reads=False),
-        *([] if drop is None else [Tool(
+        *([] if not drops else [Tool(
             "weglegen", "Einen eigenen Vorschlag weglegen – die Person will ihn nicht, oder du "
             "ersetzt ihn: zuerst den neuen vorbereiten, dann den alten weglegen. Was auf den alten wartet "
             "(`wartet_auf`), geht mit – bereite es neu vor, auf den neuen.",
