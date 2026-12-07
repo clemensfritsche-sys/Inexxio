@@ -129,12 +129,11 @@ def search_targets(q: str = "", db: Session = DB,
                    user: UserProfile = Depends(require_employee)):
     """Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
     abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf."""
-    found = [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
-             for r in record_labels.search(db, q)]
+    found = record_labels.numbers(db, q)
     if q.strip():
-        found += [RecordOut(object_id=d.object_id, type="document", label=f"{d.art} · {d.name}")
-                  for d in docs.search(db, user, q, limit=10)]
-    return found
+        found += [d.object_id for d in docs.search(db, user, q, limit=10)]
+    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
+            for r in record_labels.named(db, found)]
 
 
 @router.get("/of/{object_id}", response_model=list[DocumentSummary])

@@ -18,12 +18,12 @@ import io
 from dataclasses import dataclass
 from typing import Iterable, Optional
 
-from sqlalchemy import String, func, or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..domain import documents as dd, step
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
-from . import access, attachments, objects, record_labels
+from . import access, attachments, lookup, objects, record_labels
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..core import clock
 
@@ -127,11 +127,9 @@ def search(db: Session, viewer: UserProfile, q: str = "", *, limit: int = 100,
     query = access.visible(db.query(Document), viewer)
     q = (q or "").strip()
     if q:
-        like = f"%{q.lower()}%"
         words = " & ".join(w for w in "".join(c if c.isalnum() else " " for c in q).split())
-        tests = [func.cast(Document.object_id, String).like(f"%{q}%"),
-                 func.lower(Document.art).like(like), func.lower(Document.name).like(like),
-                 func.lower(func.coalesce(Document.keywords, "")).like(like)]
+        tests = [lookup.matches(q, Document.object_id, Document.art, Document.name,
+                                Document.keywords)]
         if words:
             tests.append(func.to_tsvector("simple", func.coalesce(Document.text, "") + " " +
                                           func.coalesce(Document.keywords, ""))
