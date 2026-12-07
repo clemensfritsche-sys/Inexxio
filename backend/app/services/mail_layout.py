@@ -56,7 +56,9 @@ BRAND = "INEXXIO"
 #: (``inexxio-horizontal-tagline-*``, Design System; Inhaber 07.12.2026), 200 px breit, als PNG in
 #: doppelter Auflösung, hell und dunkel. ``logo.png``, ``kopf.png`` und ``ehemals.png`` bleiben im
 #: Ordner liegen: frühere Mails zeigen sie.
-LOGO, LOGO_DARK = "/mail/unterzeile.png", "/mail/unterzeile-dark.png"
+#: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
+#: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
+LOGO, LOGO_DARK = "/mail/unterzeile-43474396.png", "/mail/unterzeile-43474396-dark.png"
 LOGO_W, LOGO_H = 200, 30
 LOGO_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service"
 FONT = "Inter, Arial, Helvetica, sans-serif"

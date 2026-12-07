@@ -201,7 +201,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026):
 **Briefkopf** – INEXXIO mit Unterzeile «Kranbau · Fahrzeugbau · Service»
-(`inexxio-horizontal-tagline-*`, 200 × 30 px, `frontend/public/mail/unterzeile.png` · `unterzeile-dark.png`;
+(`inexxio-horizontal-tagline-*`, 200 × 30 px, `frontend/public/mail/unterzeile-43474396.png` · `-dark.png`, neue Fassung = neuer Name;
 die früheren Bilder bleiben liegen, gesendete Mails zeigen sie), eine Haarlinie · Betreff als Überschrift
 (Inter Tight 700, 28 px) · Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px,
 Ink) · eine Haarlinie · **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
