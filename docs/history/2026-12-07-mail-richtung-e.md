@@ -61,3 +61,8 @@ der letzte Blick.
   Modus gleich, keine helle/dunkle Fassung, keine Outlook-Weichen im Kopf mehr. Einfacher als vorher.
 
 - Danach (Inhaber: «wirkt unscharf»): die Bilder der Mail werden **dreifach** gerechnet (Handys zeigen 3 Pixel je Punkt), das Bild unten als JPEG 90 – `uebergabe-2-*`. Die Schrift bleibt im Bild: als Text würde Gmail dunkel sie umfärben, Outlook am PC zeigt kein Hintergrundbild.
+
+## Nachtrag: Linie unter dem Kopf
+- Probe im Artefakt «Mail-Vorlage heute», dann «übernehmen»: unter dem Briefkopf eine Haarlinie so breit
+  wie der Text (trennt im hellen Modus Kopf und Inhalt auf derselben weissen Fläche); der kurze Strich
+  unter dem Gruss ist weg, die Unterschrift rückt näher (14 px statt Strich und 22 px).

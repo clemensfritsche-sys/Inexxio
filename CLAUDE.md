@@ -457,8 +457,8 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
-  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; in jedem Modus lesbar) · Betreff als Überschrift · Inhalt und
-  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift** · ein kurzer Strich · **Unterschrift**
+  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · Inhalt und
+  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
   (Bild rund, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
   · unten **ein Bild randlos** als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;

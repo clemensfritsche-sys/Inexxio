@@ -21,14 +21,14 @@ Die übrigen Regeln:
   Postfachs. Telefon
   und E-Mail sind die der Gesellschaft – keine Funktion, keine Direktnummer, nie «Ihr Team».
 * **Wie ein Brief** (Inhaber 28.11.2026, Artefakt «Mail-Layout INEXXIO»): der Gruss («Beste
-  Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, erst danach trennt eine
-  Haarlinie die **Unterschrift** ab: das Bild rund (``services/portrait``: Profilbild, sonst
+  Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, gleich darunter die
+  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild rund (``services/portrait``: Profilbild, sonst
   Initialen), daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
 * **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
   Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
   gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
 * **Leicht** (Richtung E): eine weisse Karte mit 8 px Radius und Haarlinie auf hellem Grau,
-  kein Kasten im Kasten; vor der Unterschrift ein kurzer Strich, nicht bis zum Rand.
+  kein Kasten im Kasten; unter dem Briefkopf eine Haarlinie, so breit wie der Text.
 * **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
 * **Unten ein Bild, randlos** (``letter.promo`` in ``website/src/config/inquiry.mjs``): Stichwort
   und Titel stehen **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt im dunklen
@@ -72,8 +72,8 @@ DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
 #: leise = Grau-600, Haarlinie = Grau-200.
 INK, TEXT_2, TEXT_3, LINE = "#0A0A0B", "#44464A", "#5E6064", "#E3E4E7"
-#: Der Grund um die Karte – Grau-100; die Haarlinie des kurzen Strichs Grau-300.
-GROUND, SHORT_LINE = "#EEEFF1", "#D0D2D6"
+#: Der Grund um die Karte – Grau-100; die Linie unter dem Briefkopf Grau-300.
+GROUND, RULE = "#EEEFF1", "#D0D2D6"
 
 
 @dataclass
@@ -396,7 +396,7 @@ def _avatar(firm: Firm, signer: Optional[Signer]) -> str:
 
 def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de") -> str:
     """►►► **Wie ein Brief** – der Gruss gehört zum Text (gleiche Schrift, gleiche Farbe), dann
-    ein kurzer Strich (48 px, nicht bis zum Rand), darunter das Bild rund und daneben Name,
+    gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild rund und daneben Name,
     E-Mail des Postfachs, Telefon. ◄◄◄"""
     link = f'class="ix-t2" style="color:{TEXT_2};text-decoration:none"'
     lines = [f'<div class="ix-ink" style="font-size:16px;line-height:22px;font-weight:600;'
@@ -412,11 +412,8 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
            f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:14px;'
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')
-    greeting = "" if greeted(body) else _p(escape(closing(firm, lang)))
-    cut = (f'<table role="presentation" width="48" cellpadding="0" cellspacing="0" style="width:48px">'
-           f'<tr><td class="ix-line" style="border-top:1px solid {SHORT_LINE};font-size:0;'
-           f'line-height:0;height:20px">&nbsp;</td></tr></table>')
-    return greeting + cut + who
+    greeting = "" if greeted(body) else _p(escape(closing(firm, lang)), extra="margin-bottom:14px")
+    return greeting + who
 
 
 #: Das Bild unten – randlos, 600 × 200 (doppelt gerechnet); am Handy schmaler, gleiches Format.
@@ -451,6 +448,15 @@ _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dar
          f'.ix-line{{border-color:{_DARK_LINE}!important}}.ix-fill{{background:{_DARK_LINE}!important}}'
          '.ix-ok{background:#46B176!important}.ix-ring{border-color:#EDEBE7!important}'
          '.ix-btn{background:#EDEBE7!important;color:#111111!important}}</style>')
+
+
+def _rule() -> str:
+    """►► **Die Linie unter dem Briefkopf** (Inhaber 07.12.2026): eine Haarlinie, so breit wie der
+    Text – nicht bis zum Rand; im hellen Modus trennt sie Kopf und Inhalt auf derselben weissen
+    Fläche. ◄◄"""
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td class="ix-line" style="border-top:1px solid {RULE};font-size:0;line-height:0;'
+            f'height:24px">&nbsp;</td></tr></table>')
 
 
 def _letterhead(base: str) -> str:
@@ -494,7 +500,7 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
     title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 24px;font-family:{DISPLAY};'
              f'font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
-    body = (f'<tr><td class="ix-pad" style="padding:22px {PAD}px 34px">{title}'
+    body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px 34px">{_rule()}{title}'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang)}</td></tr>')
     return (
         f'<!doctype html><html lang="{escape(lang)}"><head><meta charset="utf-8">'

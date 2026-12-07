@@ -179,9 +179,9 @@ def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
     right = im.crop((im.width // 2, 0, im.width, im.height)).convert("L")
     assert right.getextrema()[0] < 80, "«ehemals HS Steiner» steht rechts"
 
-def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
+def test_the_greeting_belongs_to_the_text_then_the_signature():
     """►►► **Wie ein Brief** (Inhaber 28.11.2026): der Gruss steht in der Schrift des Textes,
-    dann ein **kurzer Strich** (Richtung E, nicht bis zum Rand), dann die Unterschrift; darunter
+    gleich darunter die Unterschrift – **ohne Strich** (Inhaber 07.12.2026); darunter
     **das Bild randlos** in der Sprache der Mail – Stichwort und Titel im Bild, der Satz im
     ``alt`` –, ganz unten unter der Karte die Fusszeile mit der Anschrift, einmal. Bug-Form: ein
     blasser, abgetrennter Gruss wirkte automatisch; ein Bild, das nur deutsch spricht. ◄◄◄"""
@@ -189,9 +189,8 @@ def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
     after = html.split("<!--/inhalt-->", 1)[1]
     greet, rest = after.split("Beste Grüsse aus Tuttwil", 1)
     assert 'class="ix-ink"' in greet[-300:] and "font-size:17px" in greet[-300:]
-    line, sign = rest.split(f"border-top:1px solid {layout.SHORT_LINE}", 1)
-    assert 'width="48"' in line[-200:], "der Strich ist kurz"
-    assert "Clemens Fritsche" not in line and "Clemens Fritsche" in sign
+    assert "border-top" not in rest.split("Clemens Fritsche", 1)[0], "kein Strich vor der Unterschrift"
+    sign = rest
     assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-2-de.jpg")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
     foot = sign.split("/mail/uebergabe-2-de.jpg", 1)[1]
@@ -217,6 +216,9 @@ def test_the_letterhead_carries_the_brand_and_the_former_name():
     assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]
     assert "Kranbau" in layout.HEAD_ALT and "ehemals HS Steiner" in layout.HEAD_ALT
     assert "ix-logo" not in html and "-dark.png" not in html
+    # Unter dem Kopf eine Haarlinie, so breit wie der Text (im Innenabstand, nicht bis zum Rand).
+    between = top.split(layout.HEAD, 1)[1]
+    assert f"border-top:1px solid {layout.RULE}" in between and f"padding:0 {layout.PAD}px" in between
     assert '<!--[if mso]><table role="presentation" width="600"' in html
 
 def test_every_link_opens_a_new_window():
