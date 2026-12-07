@@ -181,13 +181,12 @@ const nn = (s: string): string | null => (s.trim() === '' ? null : s);
  * derselbe Feldsatz (kein «Hauptsitz»). **Wenige Felder, dafür Pflicht**: nur was ein Beleg,
  * das Impressum oder eine Regel nennt; die Währung folgt dem Land, die Website dem Deployment.
  */
-export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
+export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
   record: CompanySettings;
   /** Was zu tun ist – die Zahl am Symbol (fehlende Feiertage). */
   todo?: Todo | null;
   /** Eine **eigene** Gesellschaft ändert nur ein Admin; eine fremde jedes Personal. */
   isAdmin: boolean;
-  onSaved: (s: CompanySettings) => void;
   onBack: () => void;
 }) {
   // ►►► **Der Datensatz ist eine Query, das Formular nicht** – es wird EINMAL befüllt; ein
@@ -234,9 +233,7 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
           iban: nn(v.iban), currency: v.currency,
         });
       }
-      const updated = await api.updateCompany(record.object_id, data);
-      setBase(updated);
-      onSaved(updated);
+      setBase(await api.updateCompany(record.object_id, data));
     },
   );
 
@@ -259,8 +256,9 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
     if (id == null) return;
     return run(async () => {
       const updated = await call(id);
+      // Die Liste lädt `lib/use-feed` nach (`DATA_CHANGED`) – ein früherer Betreiber verliert so
+      // seinen Titel.
       setBase(updated);
-      onSaved(updated);   // Eltern-Feed lädt die Liste neu → alter Betreiber verliert den Titel
     });
   };
   const setOwn = (next: boolean) => apply((id) => api.updateCompany(id, { is_own: next }));

@@ -238,6 +238,11 @@ Skill `inexxio-design-system`.
   `lib/feed.ts`, erster Treffer gilt, `*` = ein Pfadteil; **unbekannt → alle**,
   Prüfen/Lesen/leerer Abgleich/ein Stück einer Aufnahme → keine). Neue Nachrichten (`MESSAGES_CHANGED`) laden «zu tun», Personen und den Verlauf,
   `TODO_CHANGED` «zu tun». Wächter: `scripts/feed.test.mjs`.
+  **Kein Patchen von Hand daneben**: nach einer Anlage ruft das Bauteil nur `onCreated(type, id)`
+  (`detail-pane.DetailHandlers`: Handgriff erledigt, Datensatz gewählt); bis die Liste die Zeile
+  bringt, steht die graue Form, ein Artikel oder Auftrag ausserhalb der Liste (andere Suche) wird
+  über seinen Detail-Schlüssel geholt. Ein Schreibpfad, der eine Liste nicht auffrischt, wird in
+  `TOUCHES` ergänzt, nie an der Aufrufstelle.
 - **Query-Daten treiben nie ein Formular**: ein Formular mit Auto-Save (Person,
   Gesellschaft, Konto) wird einmal befüllt; ein anderer Datensatz ist ein neues Bauteil
   (`key`). Was am Server gleich bleibt, behält seine Identität (`structuralSharing`) – darum

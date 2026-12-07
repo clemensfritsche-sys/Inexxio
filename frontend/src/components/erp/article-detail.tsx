@@ -106,16 +106,16 @@ function fromValues(base: Form, v: Record<string, string>): Form {
     ...(v.is_hazmat === 'true' ? { is_hazmat: 'ja' } : v.is_hazmat === 'false' ? { is_hazmat: '' } : {}) };
 }
 
-export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRefresh, onCreateOrder }: {
+export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onCreateOrder }: {
   record: Article | null;          // null ⇒ Anlage-Modus
   /** Anlage aus einem Handgriff: die Werte, die die KI kannte. */
   initial?: Record<string, string> | null;
   /** …und ihr ganzer Wertesatz – Schritte, Vorgänger (`lib/proposal-draft`). */
   proposal?: Record<string, unknown> | null;
-  onSaved: (a: Article) => void;
+  /** Der Artikel ist angelegt (nur im Anlage-Modus). Die Listen – auch der abgelöste Vorgänger –
+   *  lädt `lib/use-feed` nach (`DATA_CHANGED`). */
+  onSaved?: (a: Article) => void;
   onBack: () => void;
-  /** Den Feed neu laden: eine Ersetzung ändert zwei Datensätze, `onSaved` meldet nur einen. */
-  onRefresh?: () => void;
   /** Shortcut «Auftrag»: öffnet den Auftragsentwurf mit diesem Artikel vorgewählt. */
   onCreateOrder?: (articleObjectId: number) => void;
 }) {
@@ -237,9 +237,7 @@ export function ArticleDetail({ record, initial, proposal, onSaved, onBack, onRe
       // Das 3D-Modell hängt sich an den Artikel, die Nummer geht nach Onshape – scheitert es,
       // steht der Artikel trotzdem (eine Meldung, eine Aufgabe).
       if (onshape && made.object_id != null) await afterOnshape(onshape, made.object_id);
-      onSaved(made);
-      // Eine Ersetzung ändert **zwei** Datensätze – der Vorgänger ist jetzt inaktiv.
-      if (replaces || pendingReplaces !== null) onRefresh?.();
+      onSaved?.(made);
     // Kein Netz (Kaltstart, Funkloch) ist kein fachlicher Fehler – noch einmal geht.
     }, (e) => { if (e instanceof ApiError && e.code === 'offline') setError(`${e.message} – bitte erneut versuchen.`); });
   }

@@ -79,7 +79,8 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
   record: OrderSummary | Order | null;
   /** Nur beim Entwurf: eine vorgewählte Einzelinstanz. */
   seed?: OrderSeed | null;
-  onSaved: (o: Order) => void;
+  /** Der Auftrag ist angelegt (nur im Entwurf). */
+  onSaved?: (o: Order) => void;
   /** Ein Stück im Prozess soll eine Abweichung bekommen – die Seite öffnet den Entwurf. */
   onDeviate?: (seed: OrderSeed) => void;
   onBack?: () => void;
@@ -160,7 +161,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
       // Auswahl wird nachgezogen.
       if (e instanceof ApiError && e.code === 'pick_stale') setRefreshKey((n) => n + 1);
     });
-    if (made) onSaved(made);
+    if (made) onSaved?.(made);
   }
 
   /** **Eine Handlung am Auftrag**: ein Befehl, die Antwort IST der neue Auftrag (in den Cache). */
