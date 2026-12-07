@@ -77,7 +77,7 @@ export default function VerifyPage() {
       className="ix-login-scrim" role="dialog" aria-modal="true" aria-labelledby="ix-verify-title">
       <div className="ix-login-card">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/inexxio-ehemals-hs-steiner.svg" alt="INEXXIO (ehemals HS Steiner)" className="ix-verify-logo" />
+        <img src="/brand/inexxio-horizontal-light.svg" alt="INEXXIO" className="ix-verify-logo" />
 
         {status === 'loading' && (
           <>

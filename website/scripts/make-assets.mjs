@@ -32,10 +32,11 @@ function loadPlaywright() {
 
 const fontUrl = pathToFileURL(resolve(root, 'src/assets/fonts/inter-latin-wght-normal.woff2')).href;
 const favicon = readFileSync(pub('favicon.svg'), 'utf8');
-// Das gestapelte Logo trägt «ehemals HS Steiner» selbst – eine Unterzeile daneben wäre doppelt.
-const lockup = readFileSync(pub('logo/inexxio-ehemals-hs-steiner.svg'), 'utf8')
-  .replace(/\s(width|height)="[^"]*"/g, '')
-  .replace(/<title>[\s\S]*?<\/title>/, '');
+const bare = (svg) => svg.replace(/\s(width|height)="[^"]*"/g, '').replace(/<title>[\s\S]*?<\/title>/, '');
+// Vorschaubild: Wortmarke mit Unterzeile (Design System, Inhaber 07.12.2026); Suchmaschinen: die
+// Wortmarke allein – Google zeigt das Logo klein, eine Unterzeile wäre dort unlesbar.
+const tagline = bare(readFileSync(resolve(root, '../docs/design-system/reference/assets/logo/inexxio-horizontal-tagline-light.svg'), 'utf8'));
+const wordmark = bare(readFileSync(pub('logo/inexxio-horizontal-light.svg'), 'utf8'));
 
 const base = `
   @font-face { font-family: Inter; src: url('${fontUrl}') format('woff2'); font-weight: 100 900; }
@@ -60,14 +61,14 @@ function ogHtml({ eyebrow, title }) {
       -webkit-mask-image: radial-gradient(ellipse at 85% 30%, #000 0%, transparent 65%); }
     .rail { position: absolute; left: 72px; right: 72px; bottom: 170px; height: 1px; background: #D0D2D6; }
     .foot { position: absolute; left: 72px; right: 72px; bottom: 64px; display: flex; align-items: center; justify-content: space-between; }
-    .lock svg { display: block; height: 86px; width: auto; }
+    .lock svg { display: block; height: 60px; width: auto; }
     .tel { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
   </style></head><body>
     <div class="dots"></div>
     <div class="pad"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>
     <div class="rail"></div>
     <div class="foot">
-      <div class="lock">${lockup}</div>
+      <div class="lock">${tagline}</div>
       <span class="tel">${site.phone.display}</span>
     </div>
   </body></html>`;
@@ -81,7 +82,7 @@ const iconHtml = (size, pad, bg) => `<!doctype html><html><head><style>${base}
 const logoHtml = `<!doctype html><html><head><style>${base}
   body { width: 1200px; height: 600px; background: #FFFFFF; display: grid; place-items: center; }
   svg { width: 1040px; height: auto; }
-</style></head><body>${lockup}</body></html>`;
+</style></head><body>${wordmark}</body></html>`;
 
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -119,7 +120,7 @@ function ico(pngs) {
 
 if (!process.argv.includes('--icons')) {
   for (const og of OG) await shot(ogHtml(og), 1200, 630, og.file, true);
-  await shot(logoHtml, 1200, 600, 'logo/inexxio-ehemals-hs-steiner.png');
+  await shot(logoHtml, 1200, 600, 'logo/inexxio-horizontal-light.png');
 }
 await shot(iconHtml(32, 0, 'transparent'), 32, 32, 'favicon-32.png');
 await shot(iconHtml(180, 30, '#FFFFFF'), 180, 180, 'apple-touch-icon.png');

@@ -52,17 +52,13 @@ from ..domain import communication as dc
 from . import portrait
 
 BRAND = "INEXXIO"
-#: Der Briefkopf: links die Wortmarke mit Unterzeile «Kranbau · Fahrzeugbau · Service»
-#: (``inexxio-horizontal-tagline-*``, Design System, Logo v5 «F1»), rechts «ehemals HS Steiner»
-#: (unterste Zeile von ``inexxio-stacked-tagline-*``, so gross, dass es mittig zur Wortmarke
-#: lesbar steht). Je als PNG in doppelter Auflösung, hell und dunkel. ``logo.png`` bleibt im
-#: Ordner liegen: frühere Mails zeigen es.
-LOGO, LOGO_DARK = "/mail/kopf.png", "/mail/kopf-dark.png"
-LOGO_W, LOGO_H = 176, 64
+#: Der Briefkopf: die Wortmarke mit Unterzeile «Kranbau · Fahrzeugbau · Service»
+#: (``inexxio-horizontal-tagline-*``, Design System; Inhaber 07.12.2026), 200 px breit, als PNG in
+#: doppelter Auflösung, hell und dunkel. ``logo.png``, ``kopf.png`` und ``ehemals.png`` bleiben im
+#: Ordner liegen: frühere Mails zeigen sie.
+LOGO, LOGO_DARK = "/mail/unterzeile.png", "/mail/unterzeile-dark.png"
+LOGO_W, LOGO_H = 200, 30
 LOGO_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service"
-FORMER, FORMER_DARK = "/mail/ehemals.png", "/mail/ehemals-dark.png"
-FORMER_W, FORMER_H = 157, 12
-FORMER_ALT = "ehemals HS Steiner"
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
@@ -454,13 +450,11 @@ def _promo(lang: str = "de", unsubscribe: Optional[Unsubscribe] = None) -> str:
 
 #: Der dunkle Modus – dort, wo der Client ihn meldet (Apple Mail, Outlook, iOS). Gmail
 #: liest ihn nicht und kehrt die Farben selbst um; darum hängt nichts an einer Fläche.
-#: Am Handy rutscht «ehemals HS Steiner» unter die Wortmarke (``.ix-col``).
 _DARK_BG, _DARK_LINE = "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
          'padding-right:24px!important}.ix-h1{font-size:23px!important;line-height:29px!important}'
-         '.ix-col{display:block!important;width:100%!important;text-align:left!important}'
-         '.ix-former{padding:12px 0 0!important}}'
+         '}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}'
          '.ix-ink{color:#EDEBE7!important}.ix-t2{color:#C4C0BA!important}'
@@ -480,15 +474,10 @@ def _pair(base: str, light: str, dark: str, w: int, h: int, alt: str) -> str:
 
 
 def _letterhead(base: str) -> str:
-    """►► **Der Briefkopf** – INEXXIO mit Unterzeile links, «ehemals HS Steiner» rechts, mittig
-    zur Wortmarke; darunter eine Haarlinie. Am Handy steht «ehemals» unter der Wortmarke. ◄◄"""
+    """►► **Der Briefkopf** – INEXXIO mit Unterzeile links; darunter eine Haarlinie. ◄◄"""
     brand = _pair(base, LOGO, LOGO_DARK, LOGO_W, LOGO_H, LOGO_ALT)
-    former = _pair(base, FORMER, FORMER_DARK, FORMER_W, FORMER_H, FORMER_ALT)
     return (f'<tr><td class="ix-pad ix-line" style="padding:26px {PAD}px 22px;border-bottom:1px '
-            f'solid {LINE}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
-            f'<tr><td class="ix-col" valign="middle" style="text-align:left">{brand}</td>'
-            f'<td class="ix-col ix-former" valign="middle" align="right" style="text-align:right">'
-            f'<div style="display:inline-block">{former}</div></td></tr></table></td></tr>')
+            f'solid {LINE}">{brand}</td></tr>')
 
 
 def _footer(firm: Firm) -> str:

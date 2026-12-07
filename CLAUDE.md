@@ -455,8 +455,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Versand geben – Beleg, Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026):
-  **Briefkopf** (INEXXIO mit «Kranbau · Fahrzeugbau · Service» links, 176 px, «ehemals HS Steiner»
-  rechts mittig – am Handy darunter –, eine Haarlinie) · Betreff als Überschrift · Inhalt und
+  **Briefkopf** (INEXXIO mit «Kranbau · Fahrzeugbau · Service», 200 px, eine Haarlinie) · Betreff als Überschrift · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift** · eine Haarlinie · **Unterschrift**
   (Bild rund, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
@@ -990,8 +989,9 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   (`VIDEO_MOTION`); der Knopf der Bühne folgt dem echten Zustand des Videos (▶ auch, wenn der
   Browser das Abspielen verweigert, und auf Abruf). Schemata (Garantie, 365, Weg, Puls) spielen
   erst, wenn sie im Bild sind (`[data-play]`, `scripts/play.ts`). Der
-  Bildrückfall ist WebP. Das Logo steht je Seite einmal als `<symbol id="ix-logo">`
-  (`<use>` in Kopf, Menü, Fuss). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  Bildrückfall ist WebP. Das Logo (`components/Logo.astro`) steht je Seite einmal als
+  `<symbol>` (`<use>` in Kopf und Menü – die Wortmarke, 30 px –, im Fuss mit Unterzeile und
+  «ehemals HS Steiner»). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
   das Budget zählt das Video mit.
 - **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
   ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,

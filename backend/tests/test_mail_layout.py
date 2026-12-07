@@ -193,16 +193,16 @@ def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
     assert "betrifft Ihr Konto" not in html
 
 
-def test_the_letterhead_carries_brand_and_former_name():
-    """Briefkopf: links INEXXIO mit «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS
-    Steiner», darunter eine Haarlinie; die Überschrift (= Betreff) steht darunter in eigener Zeile.
-    Am Handy rutscht «ehemals» unter die Wortmarke (``.ix-col``)."""
+def test_the_letterhead_carries_the_brand_with_its_line():
+    """Briefkopf: INEXXIO mit «Kranbau · Fahrzeugbau · Service» (Inhaber 07.12.2026: ohne
+    «ehemals HS Steiner»), darunter eine Haarlinie; die Überschrift (= Betreff) steht darunter.
+    Bug-Form: ein zweites Bild im Kopf, ein Logo, das breiter als 200 px dasteht."""
     html = layout.compose("Angekommen – Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split("<h1", 1)[0]
-    assert top.index(layout.LOGO) < top.index(layout.FORMER) and "border-bottom:1px solid" in top
-    assert ".ix-col{display:block!important" in html
-    assert "Kranbau" in layout.LOGO_ALT and "ehemals HS Steiner" == layout.FORMER_ALT
-    assert layout.LOGO_W <= 176, "dezent (Inhaber 28.11.2026)"
+    assert layout.LOGO in top and "border-bottom:1px solid" in top
+    assert top.count("<img") == 2, "eine Wortmarke, hell und dunkel"
+    assert "Kranbau" in layout.LOGO_ALT and "ehemals" not in top
+    assert layout.LOGO_W <= 200
 
 
 def test_every_link_opens_a_new_window():

@@ -147,7 +147,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `CallPanel` | Dunkle Karte für den direkten Weg (Notfall, Bewerbung). |
 | `Footer` | Dunkel: Logo oben links, je Menüpunkt eine Spalte, unten der grosse Schriftzug. |
 | `MobileBar` | Schmal unten: «Anrufen» · «Anfrage», sobald der Kopf aus dem Bild ist. |
-| `Media` · `Photo` · `Icon` · `Lockup` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>` – Grösse nur über `--lk-h`, die Breite rechnet es selbst (Höhe × Verhältnis des viewBox); nie nur `height` + `aspect-ratio` (Safari: 300 px breit, Wächter `website/scripts/lockup.test.mjs`). |
+| `Media` · `Photo` · `Icon` · `Logo` | Bild oder Video · ein Foto aus der Fotoliste · Lucide inline (Strich 1.75) · das Logo als `<symbol>` (`wordmark` · `ehemals`, Ton `light` · `dark`) – Grösse nur über `--logo-h`, die Breite rechnet es selbst (Höhe × Verhältnis des viewBox); nie nur `height` + `aspect-ratio` (Safari: 300 px breit, Wächter `website/scripts/logo.test.mjs`). |
 
 ## 7. Konto und ERP
 
@@ -200,10 +200,9 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 ## 8. E-Mail
 
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026):
-**Briefkopf** – links INEXXIO mit Unterzeile «Kranbau · Fahrzeugbau · Service»
-(`inexxio-horizontal-tagline-*`, 176 × 64 px, `frontend/public/mail/kopf.png` · `kopf-dark.png`),
-rechts «ehemals HS Steiner» mittig dazu (unterste Zeile von `inexxio-stacked-tagline-*`, 157 × 12 px,
-`ehemals.png` · `ehemals-dark.png`; am Handy darunter), eine Haarlinie · Betreff als Überschrift
+**Briefkopf** – INEXXIO mit Unterzeile «Kranbau · Fahrzeugbau · Service»
+(`inexxio-horizontal-tagline-*`, 200 × 30 px, `frontend/public/mail/unterzeile.png` · `unterzeile-dark.png`;
+die früheren Bilder bleiben liegen, gesendete Mails zeigen sie), eine Haarlinie · Betreff als Überschrift
 (Inter Tight 700, 28 px) · Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px,
 Ink) · eine Haarlinie · **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Streifen als kleine Werbefläche (Bild, Stichwort in
@@ -211,7 +210,7 @@ Grau-600, Titel, Satz, Link) · unter der Karte die **Fusszeile** (Gesellschaft,
 Website; 12 px, Grau-600). Farben nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600,
 Haarlinie Grau-200); kein Rot ausser im Logo. Kästen 8 px, Knöpfe 6 px in Ink; Links öffnen ein neues
 Fenster; hell und dunkel. Gruss und Streifen stehen in `website/src/config/inquiry.mjs` (`letter`, je
-Sprache). **Mindestbreite** des Logos mit Unterzeile in der Mail: 176 px (sonst 240 px, §10).
+Sprache). **Breite** des Logos mit Unterzeile in der Mail: 200 px.
 
 ## 9. Papier (A4)
 
@@ -219,7 +218,7 @@ Sprache). **Mindestbreite** des Logos mit Unterzeile in der Mail: 176 px (sonst 
 Quittung, Stornierung, Gutschrift, Mahnung, verfasstes Papier, AGB, Datenschutz, Impressum) – **ein
 Standard für alle, nie je Papier** (Inhaber 07.12.2026): A4, Ränder 20 mm. **Der Kopf steht auf jeder
 Seite** (`a4._head`): das Wort gross und blass (56 px für jedes Papier; nur ein Wort über 19 Zeichen wird im Verhältnis kleiner), das
-Logo (26 mm) rechts, darunter «Nr. · Datum» (Rechtstext «Gültig ab …») auf einer Haarlinie. Links die
+Logo mit Unterzeile (39 mm, Vektor `backend/app/assets/logo-unterzeile.svg`) rechts, darunter «Nr. · Datum» (Rechtstext «Gültig ab …») auf einer Haarlinie. Links die
 Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten); Positionen mit Seriennummer,
 Köpfe einzeilig, Beträge rechtsbündig und tabellarisch; die Summe endet mit «Total CHF» fett über
 einer Linie. **Der Absender steht einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n).
@@ -236,14 +235,14 @@ Rechteck. **Nie umfärben, verzerren, nachbauen** – eine Änderung geht über 
 
 | Datei | Wo |
 |---|---|
-| `inexxio-stacked-light` · `-dark` | **Im Einsatz auf Website, Konto und ERP:** Kopf, Mobil-Menü, Fuss (`Lockup.astro`, Kopie `website/public/logo/inexxio-ehemals-hs-steiner*.svg`), Anmeldung, Vorschaubild. 60 % INEXXIO : 40 % «ehemals HS Steiner». |
-| `inexxio-horizontal-light` · `-dark` | Wortmarke allein: Papiere (`backend/app/assets/logo.png`), Laufkatze der Kran-Szenen, der Schriftzug im Fuss (`schriftzug-fuss.svg`). |
+| `inexxio-horizontal-light` · `-dark` | **Wortmarke allein:** Website-Kopf und Mobil-Menü (30 px, auch über dem Bild in Weiss; `Logo.astro`, Kopie `website/public/logo/inexxio-horizontal-*.svg`), Anmeldung (28 px, Kopie `frontend/public/brand/`), Suchmaschinen (`inexxio-horizontal-light.png`, JSON-LD), Laufkatze der Kran-Szenen, Schriftzug im Fuss (`schriftzug-fuss.svg`). |
+| `inexxio-horizontal-tagline-*` | Mit «Kranbau · Fahrzeugbau · Service»: Mail (200 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). |
+| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel). |
 | `inexxio-symbol-red` | **Favicon** (Website `favicon.svg`, ERP `app/icon.svg`, PNG-Abzüge `make-assets.mjs`). |
 | `inexxio-*-mono` | Einfarbig Ink: Gravur, Typenschild, Stempel. |
-| `inexxio-symbol*`, `inexxio-app-icon`, `inexxio-*-red` | Symbol auf bekanntem Grund, App-Icon, auf Logo-Rot. |
-| mit Unterzeile «Kranbau · Fahrzeugbau · Service» | Nur im Artefakt (Gruppe «Logos»); daraus das Logo der Mail. |
+| `inexxio-*-red`, `inexxio-symbol-on-red` | Auf Logo-Rot. |
 
-Schutzraum rundum ≈ ¼ der Versalhöhe; Mindestbreite Wortmarke 96 px, gestapelt 120 px, mit Unterzeile 240 px (in der Mail 176 px, §8), Symbol
+Schutzraum rundum ≈ ¼ der Versalhöhe; Mindestbreite Wortmarke 96 px, mit Unterzeile 196 px (Papier 39 mm ≈ 147 px am Bildschirm, gedruckt scharf), Symbol
 16 px; nur auf Weiss, hellem Grau, Ink oder Logo-Rot. Kein zweiter Schwung neben dem Logo.
 
 ## 11. Schreiben

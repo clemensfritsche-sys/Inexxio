@@ -2,7 +2,7 @@
 Stornierung, Gutschrift, Mahnung, die AGB: immer derselbe Aufbau. ◄◄◄
 
 A4, Ränder 20 mm, rechte Spalte ab 118 mm. Seite 1: der Dokumenttyp gross und blass oben
-links, das Logo (32 mm) oben rechts, darunter links die Anschrift (Fensterkuvert), rechts die
+links, das Logo mit Unterzeile (39 mm) oben rechts, darunter links die Anschrift (Fensterkuvert), rechts die
 Fakten. Positionen, Summe, Konditionen inklusive Lieferadresse, der AGB-Satz. **Der Absender
 steht an EINER Stelle**: in der Fusszeile (Name, Sitz, MWST-Nummer, Seitenzahl). Bei einer
 Rechnung darunter der Schweizer Zahlteil. Die AGB folgen als letzte Seite – dieselbe Vorlage.
@@ -23,7 +23,9 @@ from typing import Optional
 from . import legal
 
 _ASSETS = Path(__file__).resolve().parent.parent / "assets"
-_LOGO = base64.b64encode((_ASSETS / "logo.png").read_bytes()).decode()
+#: Die Wortmarke mit «Kranbau · Fahrzeugbau · Service» (Design System, Inhaber 07.12.2026), als
+#: Vektor im Papier – scharf in jeder Grösse und im Druck.
+_LOGO = base64.b64encode((_ASSETS / "logo-unterzeile.svg").read_bytes()).decode()
 
 
 def _font(family: str, weight: str, file: str) -> str:
@@ -57,7 +59,7 @@ box-shadow:0 1px 2px rgba(10,10,11,.06),0 12px 40px rgba(10,10,11,.10);border-ra
 .top{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .word{font:600 var(--size,64px)/1.05 var(--display);letter-spacing:-.045em;color:var(--soft);
 white-space:nowrap;padding-bottom:4px}
-.logo{width:26mm;height:auto;flex:0 0 auto}
+.logo{width:39mm;height:auto;flex:0 0 auto}
 .meta{margin:4px 0 0;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--fg-3)}
 .head{margin-top:12mm;display:grid;grid-template-columns:98mm 1fr}
 .to{padding-right:8mm;font-size:13.5px;line-height:1.55}
@@ -280,7 +282,7 @@ def _head(word: str, meta: str) -> str:
     size = WORD_PX if len(word) <= WORD_FITS else max(28, WORD_PX * WORD_FITS // len(word))
     return (f'<div class="top"><div class="word" aria-hidden="true" '
             f'style="--size:{size}px">{escape(word)}</div>'
-            f'<img class="logo" alt="INEXXIO" src="data:image/png;base64,{_LOGO}"></div>'
+            f'<img class="logo" alt="INEXXIO" src="data:image/svg+xml;base64,{_LOGO}"></div>'
             f'<p class="meta num">{meta}</p>')
 
 
