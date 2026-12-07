@@ -1512,7 +1512,7 @@ def test_a_recipient_carries_its_own_address(db):
     other = address_book.add(db, one, {"account": "business",
                                        "street1": "Rechnungsweg 9", "zip": "9000",
                                        "city": "St. Gallen", "country": "CH",
-                                       "is_default_billing": True}, None)
+                                       "is_default_billing": True})
     db.flush()
     both = next(r for r in voucher_view.embed_data(db, order=order, step=step,
                                          viewer=staff)["recipients"]
@@ -1527,7 +1527,7 @@ def test_a_recipient_carries_its_own_address(db):
 
     # (e) Und ist sie gleich, steht sie trotzdem unter beiden Beschriftungen – die
     # Frage «wohin die Ware» hat dann eben dieselbe Antwort (#975).
-    address_book.change(db, one, first.id, {"is_default_billing": True}, None)
+    address_book.change(db, one, first.id, {"is_default_billing": True})
     assert other.is_default_billing is False
     db.flush()
     same = next(r for r in voucher_view.embed_data(db, order=order, step=step,
@@ -2911,9 +2911,9 @@ def test_a_firm_is_the_invoice_recipient(db):
     address_book.add(db, u, {"account": "business", "street1": "Rechnungsweg 9",
                              "zip": "3000", "city": "Bern",
                              "email": "Buchhaltung@Muster.test",
-                             "is_default_billing": True}, None)
+                             "is_default_billing": True})
     address_book.add(db, u, {"street1": "Wohnweg 1", "zip": "8000", "city": "Zürich",
-                             "email": "privat@muster.test"}, None)
+                             "email": "privat@muster.test"})
     db.flush()
     b = voucher_head.billing_of(db, SimpleNamespace(head=None, bill_to_company=None,
                                            billing_address_id=None,
@@ -2942,9 +2942,9 @@ def test_a_closed_company_can_be_reopened(db):
     from app.services import sites
     firm = _party(db, "Zuliefer").company
     db.commit = db.flush  # die Szene wird am Ende verworfen
-    sites.deactivate(db, firm, None)
+    sites.deactivate(db, firm)
     assert firm.is_active is False
-    sites.reopen(db, firm, None)
+    sites.reopen(db, firm)
     assert firm.is_active is True
 
 
@@ -2993,8 +2993,8 @@ def test_the_head_is_frozen_by_the_agreement(db):
     address_book.add(db, who, {"account": "business", "street1": "Neuweg 1",
                                "zip": "3000", "city": "Bern",
                                "is_default_billing": True,
-                               "is_default_delivery": True}, None)
-    address_book.remove(db, who, old.id, None)
+                               "is_default_delivery": True})
+    address_book.remove(db, who, old.id)
     who.company.company_name = "Umbenannt"
     street_before = house.street
     house.street = "Andere Strasse"
@@ -3037,7 +3037,7 @@ def test_the_document_chooses_firm_and_addresses_before_the_agreement(db):
               payload={"lead_days": 0, "payment_days": 30})
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     site = address_book.add(db, who, {"street1": "Baustelle 5", "zip": "6000",
-                                      "city": "Luzern"}, None)
+                                      "city": "Luzern"})
     seen = voucher_view.embed_data(db, order=order, step=step)
     choice = seen["customer"]["choice"]
     assert choice and choice["company"] == "Firma GmbH" and choice["bill_to_company"], "(a)"

@@ -398,7 +398,7 @@ def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4
         facts={"kind": kind, "number": doc.number, "level": level,
                "agb": doc.terms_of.key if doc.terms_of else None})
     if existed:
-        documents.add_refs(db, paper, refs, None)
+        documents.add_refs(db, paper, refs)
     return paper
 
 

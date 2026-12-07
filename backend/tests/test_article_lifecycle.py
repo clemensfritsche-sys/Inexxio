@@ -55,8 +55,7 @@ def _article(db, name: str, *, consumes: list[tuple[int, int]] | None = None):
         })
     art = svc.create_article(
         db, {"name": name, "unit": "Stk", "serialization": "unit",
-             "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH", "steps": steps},
-        actor_id=None)
+             "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH", "steps": steps})
     db.flush()
     return art
 
@@ -341,8 +340,7 @@ def test_the_successor_takes_the_predecessor_out_of_service():
                  "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                  "steps": [{"module_type": "datenerfassung",
                             "config": {"points": [{"label": "OK", "type": "bool"}]}}],
-                 "replaces_object_id": old.object_id},
-            actor_id=None)
+                 "replaces_object_id": old.object_id})
         db.flush()
 
         assert old.replaced_by_id == new.object_id, "Die Kante zeigt alt → neu."
@@ -385,8 +383,7 @@ def test_a_replaced_predecessor_stays_in_the_chain_and_produces_nothing():
                  "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                  "steps": [{"module_type": "datenerfassung",
                             "config": {"points": [{"label": "OK", "type": "bool"}]}}],
-                 "replaces_object_id": old.object_id},
-            actor_id=None)
+                 "replaces_object_id": old.object_id})
         db.flush()
         assert old.replaced_by_id == new_art.object_id
         assert old.status == st.INAKTIV, "Der Zustand folgt der Reihe – ohne zweite Angabe."
@@ -432,8 +429,7 @@ def test_an_article_is_replaced_at_most_once():
                      "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                      "steps": [{"module_type": "datenerfassung",
                                 "config": {"points": [{"label": "OK", "type": "bool"}]}}],
-                     "replaces_object_id": old.object_id},
-                actor_id=None)
+                     "replaces_object_id": old.object_id})
         assert str(new.object_id) in str(e.value.detail), (
             "Die Ablehnung nennt den bestehenden Nachfolger – sonst sucht ihn der Mensch."
         )
@@ -472,7 +468,7 @@ def test_two_replacements_at_the_same_moment_give_exactly_one_successor():
     def late() -> None:
         s = session()
         try:
-            svc.create_article(s, draft("Gleichzeitig B", old_id), actor_id=None)
+            svc.create_article(s, draft("Gleichzeitig B", old_id))
             s.commit()
             outcome.append("ok")
         except Rejected:
@@ -485,7 +481,7 @@ def test_two_replacements_at_the_same_moment_give_exactly_one_successor():
 
     early = session()
     try:
-        first = svc.create_article(early, draft("Gleichzeitig A", old_id), actor_id=None)
+        first = svc.create_article(early, draft("Gleichzeitig A", old_id))
         first_id = first.object_id
         other = threading.Thread(target=late)
         other.start()

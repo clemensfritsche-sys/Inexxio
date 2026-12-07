@@ -237,7 +237,7 @@ def viewers_of(db: Session, ids: Optional[list[int]], actor: Optional[UserProfil
     return viewers.clean(db, ids, actor.object_id if actor is not None else None)
 
 
-def add_refs(db: Session, doc: Document, refs: list[RefIn], actor: Optional[UserProfile]) -> None:
+def add_refs(db: Session, doc: Document, refs: list[RefIn]) -> None:
     """Referenzen an ein **vorhandenes** Dokument – wenn dieselbe Datei ein zweites Mal kommt
     (Regel 1) und doch dorthin gehört, wohin die zweite Freigabe zeigte."""
     have = {(r.object_id, r.part, r.field) for r in refs_of(db, [doc.id])[doc.id]}
@@ -267,7 +267,7 @@ def raw_of(db: Session, doc: Optional[Document]) -> Optional[bytes]:
     return attachments.bytes_of(att) if att is not None else None
 
 
-def attach(db: Session, doc: Document, object_id: int, actor: UserProfile) -> DocumentRef:
+def attach(db: Session, doc: Document, object_id: int) -> DocumentRef:
     """**Eine Referenz von Hand** – auf einen ganzen Datensatz. Teile setzt nur ein Feld."""
     if doc.deleted_at is not None:
         raise Conflict("Ein gelöschtes Dokument hängt nirgends mehr an.")
@@ -286,7 +286,7 @@ def attach(db: Session, doc: Document, object_id: int, actor: UserProfile) -> Do
     return ref
 
 
-def detach(db: Session, doc: Document, ref_id: int, actor: UserProfile) -> None:
+def detach(db: Session, doc: Document, ref_id: int) -> None:
     """Eine Referenz entfernen – ausser ihr Datensatz braucht sie (Regel 6)."""
     ref = (db.query(DocumentRef).filter(DocumentRef.id == ref_id, DocumentRef.document_id == doc.id,
                                         DocumentRef.is_active.is_(True)).first())
@@ -300,7 +300,7 @@ def detach(db: Session, doc: Document, ref_id: int, actor: UserProfile) -> None:
 
 
 def set_field(db: Session, *, document_object_id: int, object_id: int, part: Optional[str],
-              field: str, actor: Optional[UserProfile]) -> Document:
+              field: str) -> Document:
     """►►► **Ein Pflichtfeld setzen oder ändern – nie leeren.** ◄◄◄ Das Feld zeigt danach auf
     dieses Dokument; ein vorheriges verliert die Referenz (und lässt sich dann löschen)."""
     doc = by_object_id(db, document_object_id)

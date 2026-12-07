@@ -97,7 +97,7 @@ def link(db: Session, owner_object_id: int, rows: Iterable[Any]) -> None:
             Document.object_id.in_(numbers))}
         for n in numbers:
             documents.add_refs(db, found[n], [documents.RefIn(
-                object_id=owner_object_id, part=f"step:{row.id}", field=FIELD)], None)
+                object_id=owner_object_id, part=f"step:{row.id}", field=FIELD)])
 
 
 def aids(db: Session, config: Optional[dict[str, Any]]) -> list[StepAid]:

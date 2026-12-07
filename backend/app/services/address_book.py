@@ -119,8 +119,7 @@ def _assert_complete(a: Address) -> None:
         raise Invalid(f"«{a.email}» ist keine E-Mail-Adresse.")
 
 
-def _set_default(db: Session, a: Address, kind: str, actor_id: Optional[int],
-                 object_id: Optional[int]) -> None:
+def _set_default(db: Session, a: Address, kind: str) -> None:
     """Diese Anschrift wird **der** Standard dieser Art in ihrem Konto – die bisherige
     gibt ihn ab. Zuerst abgeben, dann setzen (``flush`` dazwischen): sonst stünden für
     einen Augenblick zwei Standards da, und der Unique-Index wiese den Wechsel ab."""
@@ -136,8 +135,7 @@ def _owner(db: Session, owner_id: int) -> UserProfile:
     return db.query(UserProfile).filter(UserProfile.id == owner_id).one()
 
 
-def add(db: Session, owner: UserProfile, data: dict[str, Any],
-        actor_id: Optional[int]) -> Address:
+def add(db: Session, owner: UserProfile, data: dict[str, Any]) -> Address:
     """Eine Anschrift hinzufügen. **Die erste eines Kontos wird beides** – Liefer- und
     Rechnungsadresse –, sonst gilt, was ``is_default_*`` sagt. Committet nicht.
 
@@ -153,7 +151,7 @@ def add(db: Session, owner: UserProfile, data: dict[str, Any],
     db.flush()
     for kind, col in KINDS.items():
         if data.get(col) or default(db, owner.id, kind, account) is None:
-            _set_default(db, a, kind, actor_id, owner.object_id)
+            _set_default(db, a, kind)
     db.flush()
     return a
 
@@ -168,8 +166,7 @@ def _own(db: Session, owner: UserProfile, address_id: int) -> Address:
     return a
 
 
-def change(db: Session, owner: UserProfile, address_id: int, data: dict[str, Any],
-           actor_id: Optional[int]) -> Address:
+def change(db: Session, owner: UserProfile, address_id: int, data: dict[str, Any]) -> Address:
     """Eine Anschrift ändern – oder zum Standard machen. **Einen Standard nimmt man nicht
     weg, man gibt ihn einer anderen**: ``is_default_*: false`` ist keine Handlung. Das
     **Konto** einer Anschrift ändert sich nie. Committet nicht."""
@@ -180,13 +177,12 @@ def change(db: Session, owner: UserProfile, address_id: int, data: dict[str, Any
     _assert_complete(a)
     for kind, col in KINDS.items():
         if data.get(col) and not getattr(a, col):
-            _set_default(db, a, kind, actor_id, owner.object_id)
+            _set_default(db, a, kind)
     db.flush()
     return a
 
 
-def remove(db: Session, owner: UserProfile, address_id: int,
-           actor_id: Optional[int]) -> None:
+def remove(db: Session, owner: UserProfile, address_id: int) -> None:
     """Eine Anschrift entfernen (Soft-Delete). **Ein Beleg, der sie trägt, behält sie** –
     er hat sie mit der Zusage eingefroren.
 
@@ -204,5 +200,5 @@ def remove(db: Session, owner: UserProfile, address_id: int,
         if held and rest:
             other = "billing" if kind == "delivery" else "delivery"
             heir = default(db, owner.id, other, a.account) or rest[0]
-            _set_default(db, heir, kind, actor_id, owner.object_id)
+            _set_default(db, heir, kind)
     db.flush()

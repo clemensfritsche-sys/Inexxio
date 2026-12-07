@@ -440,5 +440,5 @@ def _module_document(db: Session, row: Voucher, data: dict[str, Any], field: str
     if doc is None:
         raise Invalid(message)
     documents.set_field(db, document_object_id=doc.object_id, object_id=order.object_id,
-                        part=part, field=field, actor=None)
+                        part=part, field=field)
     return doc.object_id

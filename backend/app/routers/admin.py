@@ -119,7 +119,7 @@ def create_company(
     own = bool(fields.pop("is_own", False))
     if own:
         policy.require(current_user, "company.own")
-    company = sites.create(db, fields, current_user.id, own=own)
+    company = sites.create(db, fields, own=own)
     return _company_response(db, company)
 
 
@@ -133,7 +133,7 @@ def update_company(
     """Felder einer Firma ändern – **derselbe Pfad für jede** (auch den
     Betreiber): Name, Anschrift, Währung, Rechtsidentität, Bank, MWST (``sites.apply_update``)."""
     company = sites.require(db, object_id)
-    sites.apply_update(db, company, data.model_dump(exclude_unset=True), current_user.id,
+    sites.apply_update(db, company, data.model_dump(exclude_unset=True),
                        admin=policy.may(current_user, "company.own"))
     return _company_response(db, company)
 
@@ -149,7 +149,7 @@ def set_company_operator(
     Genau EINE Gesellschaft trägt den Titel; das Setzen nimmt ihn allen anderen ab. Damit
     ist die Rolle **wählbar** (nicht mehr starr «das älteste»)."""
     company = sites.require(db, object_id)
-    sites.set_operator(db, company, current_user.id)
+    sites.set_operator(db, company)
     return _company_response(db, company)
 
 
@@ -164,7 +164,7 @@ def deactivate_company(
     company = sites.require(db, object_id)
     if company.is_own:
         policy.require(current_user, "company.own")
-    sites.deactivate(db, company, current_user.id)
+    sites.deactivate(db, company)
     return _company_response(db, company)
 
 
@@ -179,7 +179,7 @@ def reopen_company(
     company = sites.require(db, object_id)
     if company.is_own:
         policy.require(current_user, "company.own")
-    sites.reopen(db, company, current_user.id)
+    sites.reopen(db, company)
     return _company_response(db, company)
 
 
@@ -234,6 +234,6 @@ def assign_territory(
     """Ein **Gebiet** einer Gesellschaft zuweisen (Weltkarte): eine Region («EUR») oder – als
     Ausnahme – ein einzelnes Land («LI»). ``null`` bzw. die ohnehin zuständige Gesellschaft =
     Standard wiederherstellen. Genau EINE Gesellschaft je Gebiet."""
-    sites.set_territory(db, area, data.company_object_id, current_user.id)
+    sites.set_territory(db, area, data.company_object_id)
     return _territory_map_response(db)
 

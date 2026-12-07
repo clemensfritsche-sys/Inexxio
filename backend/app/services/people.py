@@ -131,8 +131,7 @@ def assert_employment(db: Session, user: UserProfile, fields: dict[str, Any]) ->
     sites.require_own(db, company, what=f" – «{user.display_name}» arbeitet als {who}")
 
 
-def _company_fields(db: Session, fields: dict[str, Any], actor_id: Optional[int], *,
-                    staff: bool) -> None:
+def _company_fields(db: Session, fields: dict[str, Any], *, staff: bool) -> None:
     """►►► **Die Firma einer Person: genannt, nicht gesucht.** ◄◄◄
 
     Eine **genannte** Firma (``new_company`` – UID, sonst Name und Rechtsform) wird erkannt
@@ -145,8 +144,7 @@ def _company_fields(db: Session, fields: dict[str, Any], actor_id: Optional[int]
     if not staff and fields.get("company_object_id") is not None:
         raise Forbidden("Die eigene Firma nennt man über ihre UID – bzw. Firmenname und Rechtsform.")
     if new:
-        fields["company_object_id"] = sites.resolve(
-            db, new, actor_id, allow_own=staff).object_id
+        fields["company_object_id"] = sites.resolve(db, new, allow_own=staff).object_id
     oid = fields.get("company_object_id")
     if oid is not None:
         company = sites.by_object_id(db, oid)
@@ -154,8 +152,7 @@ def _company_fields(db: Session, fields: dict[str, Any], actor_id: Optional[int]
             raise Invalid(f"«{oid}» ist keine Firma.")
 
 
-def apply_profile_update(db: Session, user: UserProfile, data, actor_id: int, *,
-                         staff: bool) -> UserProfile:
+def apply_profile_update(db: Session, user: UserProfile, data, *, staff: bool) -> UserProfile:
     """Profil-Felder schreiben – **EIN** Pfad für beide Oberflächen.
 
     Denselben Datensatz beschreiben zwei Wege: der ERP-Benutzer-Datensatz (Personal)
@@ -174,7 +171,7 @@ def apply_profile_update(db: Session, user: UserProfile, data, actor_id: int, *,
     if "competences" in fields:
         from . import tasks
         tasks.set_competences(db, user, fields.pop("competences"))
-    _company_fields(db, fields, actor_id, staff=staff)
+    _company_fields(db, fields, staff=staff)
     assert_employment(db, user, fields)
     if fields.get("phone"):
         fields["phone"] = tidy_phone(user, fields["phone"])
@@ -307,18 +304,18 @@ def create_person(db: Session, data, actor: UserProfile) -> UserProfile:
         raise Conflict(f"«{email}» gehört bereits {taken.object_id} "
                                         f"{taken.display_name}.")
     probe = UserProfile(first_name=first, last_name=last, email=email, role="user")
-    _company_fields(db, fields, actor.id, staff=True)
+    _company_fields(db, fields, staff=True)
     assert_employment(db, probe, {"role": role, **fields})
     # **Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – durch
     # dieselben Stellen wie jede neue Person (``ensure``: Telefon international).
     user = ensure(db, email, phone=fields.get("phone") or "", role=role, first=first, last=last,
-                  actor_id=actor.id, language=fields.get("language"))
+                  language=fields.get("language"))
     user.company_object_id = fields.get("company_object_id")
     user.date_of_birth = fields.get("date_of_birth")
     db.flush()
     from . import address_book
     for entry in fields.get("addresses") or []:      # dieselbe Stelle wie das Adressbuch
-        address_book.add(db, user, entry, actor.id)
+        address_book.add(db, user, entry)
     return user
 
 
@@ -346,7 +343,7 @@ def split_name(name: str) -> Optional[tuple[str, str]]:
 def ensure(db: Session, email: str, name: str = "", phone: str = "", *,
            uid: Optional[str] = None, role: str = "user", first: Optional[str] = None,
            last: Optional[str] = None, photo_url: Optional[str] = None,
-           actor_id: Optional[int] = None, language: Optional[str] = None) -> UserProfile:
+           language: Optional[str] = None) -> UserProfile:
     """►►► **Die Person zu dieser E-Mail – angelegt, wenn es sie nicht gibt.** ◄◄◄ Die EINE
     Stelle, an der eine Person entsteht (Anmeldung, Personal, Mail, Anfrage, Newsletter).
 

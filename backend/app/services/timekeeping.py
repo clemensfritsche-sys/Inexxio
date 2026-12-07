@@ -576,7 +576,7 @@ def _live_row(book: Book, rid: Optional[int], kinds: tuple[str, ...]) -> Optiona
     return next((r for r in book.live if r.id == rid and r.kind in kinds), None)
 
 
-def stamp_problem(book: Book, actor: UserProfile, kind: str, at: datetime, now: datetime,
+def stamp_problem(book: Book, kind: str, at: datetime, now: datetime,
                   old: Optional[TimeEntry] = None) -> Optional[Problem]:
     """Darf dieser Stempel so stehen? Gemeinsam für Wisch, Nachtrag und Korrektur."""
     d, today = local(at).date(), local(now).date()
@@ -600,7 +600,7 @@ def stamp_problem(book: Book, actor: UserProfile, kind: str, at: datetime, now: 
     return None
 
 
-def _stamp(book: Book, actor: UserProfile, data, now: datetime
+def _stamp(book: Book, data, now: datetime
            ) -> tuple[Optional[TimeEntry], Optional[Problem]]:
     """Ein Stempel von Hand – nachgetragen oder korrigiert. Die Uhrzeit wird dem Tag
     zugeordnet, an dem sie Sinn ergibt: ein «Gehen» darf nach Mitternacht (Folgetag) oder,
@@ -630,7 +630,7 @@ def _stamp(book: Book, actor: UserProfile, data, now: datetime
         return None, None                       # unverändert = keine Änderung
     first: Optional[Problem] = None
     for at in candidates:
-        problem = stamp_problem(book, actor, kind, at, now, old)
+        problem = stamp_problem(book, kind, at, now, old)
         if problem is None:
             return TimeEntry(kind=kind, day=local(at).date(), at=at, source="manual",
                              replaces_id=old.id if old is not None else None), None
@@ -638,7 +638,7 @@ def _stamp(book: Book, actor: UserProfile, data, now: datetime
     return None, first
 
 
-def _absence(book: Book, actor: UserProfile, data, now: datetime
+def _absence(book: Book, data, now: datetime
              ) -> tuple[Optional[TimeEntry], Optional[Problem]]:
     art = tk.ART_BY_KEY.get(data.art or "")
     if art is None:
@@ -787,11 +787,11 @@ def entry_problem(book: Book, actor: UserProfile, data, now: datetime
         return None, (403, f"Die Zeiterfassung von «{book.person.display_name}» führt nur "
                            f"sie selbst oder die Administration.")
     if data.kind in tk.STAMPS:
-        return _stamp(book, actor, data, now)
+        return _stamp(book, data, now)
     if data.kind == "absence":
         if data.replaces_id is not None:
             return _end(book, data, now)
-        return _absence(book, actor, data, now)
+        return _absence(book, data, now)
     return _other(book, actor, data, now)
 
 
@@ -897,7 +897,7 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
     swiped = [r.at for r in book.live if r.kind in tk.STAMPS and r.source == "swipe"]
     if swiped and now - max(swiped) < timedelta(seconds=tk.DOUBLE_SWIPE_S):
         return "Eben gestempelt – ein zweiter Wisch innert einer Minute zählt nicht."
-    problem = stamp_problem(book, actor, direction, now, now)
+    problem = stamp_problem(book, direction, now, now)
     if problem is not None:
         raise rejected(problem[0], problem[1])
     _write(db, actor, person, TimeEntry(

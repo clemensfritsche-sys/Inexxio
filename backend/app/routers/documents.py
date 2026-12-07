@@ -218,7 +218,7 @@ def file_document(
     if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise Conflict("Diese Datei gibt es schon als Dokument – du darfst es nicht sehen.")
     if existed and wanted:
-        docs.add_refs(db, doc, wanted, user)
+        docs.add_refs(db, doc, wanted)
     if aim is not None:
         fields.apply(db, actor=user, doc=doc, object_id=aim.object_id, part=aim.part,
                      field=aim.field, extra=aim.extra)
@@ -393,7 +393,7 @@ def add_ref(object_id: int, data: RefIn, db: Session = DB,
             user: UserProfile = Depends(require_employee)):
     """Ein Dokument an einen weiteren Datensatz hängen (Referenz setzen)."""
     doc = docs.readable(db, object_id, user)
-    docs.attach(db, doc, data.object_id, user)
+    docs.attach(db, doc, data.object_id)
     db.flush()
     return detail(db, doc, user)
 
@@ -403,7 +403,7 @@ def remove_ref(object_id: int, ref_id: int, db: Session = DB,
                user: UserProfile = Depends(require_employee)):
     """Ein Dokument von einem Datensatz lösen (Referenz entfernen) – ein Pflichtfeld nie."""
     doc = docs.readable(db, object_id, user)
-    docs.detach(db, doc, ref_id, user)
+    docs.detach(db, doc, ref_id)
     db.flush()
     return detail(db, doc, user)
 

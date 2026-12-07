@@ -86,7 +86,7 @@ def test_legal_texts_come_from_the_company_field(db):
                             mime="application/pdf", art="AGB", name="AGB 2027",
                             source="file", refs=[], actor=None)
     documents.set_field(db, document_object_id=pdf.object_id, object_id=house.object_id,
-                        part=None, field="company.agb", actor=None)
+                        part=None, field="company.agb")
     text = legal.text_of(db, house, legal.AGB)
     assert not text.sections and "AGB 2027" in text.intro[0], "(b)"
     _t, url, _v = legal.for_visitor(db, legal.AGB, "CH")

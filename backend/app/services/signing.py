@@ -68,7 +68,7 @@ def request(db: Session, doc: Document, person_ids: list[int], actor: UserProfil
         person = recipient(db, oid)
         db.add(DocumentSignature(document_id=doc.id, person_object_id=oid,
                                  name=person.display_name or person.email or str(oid)))
-        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)], actor)
+        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)])
     db.flush()
 
 
@@ -88,7 +88,7 @@ def send(db: Session, doc: Document, person_ids: list[int], note: str,
         db.flush()
         msg = _mail(db, doc, person, link, note, actor)
         link.message_id = msg.id if msg is not None else None
-        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)], actor)
+        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)])
         out.append(link)
     db.flush()
     return out

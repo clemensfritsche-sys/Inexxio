@@ -279,9 +279,9 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
     found = [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
     assert len(found) == 1 and found[0].part == "referenz"
     assert tasks.may(staff, found[0]) and not tasks.may(other, found[0])
-    ref = docs.attach(db, doc, other.object_id, staff)
+    ref = docs.attach(db, doc, other.object_id)
     assert not [t for t in tasks.collect(db) if t.key.startswith("unfiled:")]
-    docs.detach(db, doc, ref.id, staff)
+    docs.detach(db, doc, ref.id)
     assert [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
     docs.delete(db, doc, "falsch", staff)
     assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
@@ -316,11 +316,11 @@ def test_an_old_version_hangs_on_the_new_document(db, own_company):
                        art="AGB", name="Neu", source="file", refs=[], actor=staff)
     for doc in (old, new):
         docs.set_field(db, document_object_id=doc.object_id, object_id=own_company.object_id,
-                       part=None, field="company.agb", actor=staff)
+                       part=None, field="company.agb")
     assert f"unfiled:{old.object_id}" in {t.key for t in tasks.collect(db)}
-    docs.attach(db, old, new.object_id, staff)
+    docs.attach(db, old, new.object_id)
     keys = {t.key for t in tasks.collect(db)}
     assert f"unfiled:{old.object_id}" not in keys and f"unfiled:{new.object_id}" not in keys
     assert [d.object_id for d in docs.shown_on(db, new.object_id, staff)] == [old.object_id]
     with pytest.raises(Invalid):
-        docs.attach(db, new, new.object_id, staff)
+        docs.attach(db, new, new.object_id)

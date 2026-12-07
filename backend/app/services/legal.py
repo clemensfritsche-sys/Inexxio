@@ -296,8 +296,7 @@ def adopt_templates(db) -> int:
                 continue
             doc = _file_template(db, company, kind, found, found[0], None)
             documents.set_field(db, document_object_id=doc.object_id,
-                                object_id=company.object_id, part=None, field=field_key,
-                                actor=None)
+                                object_id=company.object_id, part=None, field=field_key)
             count += 1
     db.flush()
     return count

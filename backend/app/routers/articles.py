@@ -151,7 +151,7 @@ def create_article(
     halten kann. Jetzt entsteht er erst, wenn **beides** da ist.
     """
     article = articles_svc.create_article(
-        db, data.model_dump(exclude_unset=True), actor_id=user.id)
+        db, data.model_dump(exclude_unset=True))
     # Die Ersetzung steht im Log beim **Vorgänger** (``replaced_by_id``).
     db.flush()
     db.refresh(article)

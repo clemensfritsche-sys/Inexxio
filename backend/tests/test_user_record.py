@@ -136,46 +136,46 @@ def test_the_address_book_has_exactly_one_default_of_each_kind():
     try:
         u = _user(db, uid="ab-1", email="ab1@x.ch")
         other = _user(db, uid="ab-2", email="ab2@x.ch")
-        home = book.add(db, u, {"street1": "Weg 1", "zip": "8000", "city": "Zürich"}, 1)
+        home = book.add(db, u, {"street1": "Weg 1", "zip": "8000", "city": "Zürich"})
         assert home.is_default_delivery and home.is_default_billing, "(a)"
-        extra = book.add(db, u, {"street1": "Lager 5", "zip": "8000", "city": "Zürich"}, 1)
+        extra = book.add(db, u, {"street1": "Lager 5", "zip": "8000", "city": "Zürich"})
         assert not extra.is_default_delivery and not extra.is_default_billing
         office = book.add(db, u, {"street1": "Büro 2", "zip": "8400", "city": "Winterthur",
                                   "email": "rechnung@privat.ch",
-                                  "is_default_billing": True}, 1)
+                                  "is_default_billing": True})
         db.refresh(home)
         assert office.is_default_billing and not home.is_default_billing, "(b)"
         assert office.email is None, "(g)"
         assert book.pick(db, u.id, None, "billing", book.PRIVATE).id == office.id
         assert book.pick(db, u.id, None, "delivery", book.PRIVATE).id == home.id
-        book.change(db, u, office.id, {"is_default_billing": False}, 1)
+        book.change(db, u, office.id, {"is_default_billing": False})
         assert office.is_default_billing, "Einen Standard nimmt man nicht weg."
-        book.remove(db, u, office.id, 1)
+        book.remove(db, u, office.id)
         db.refresh(home)
         db.refresh(extra)
         assert home.is_default_billing and not extra.is_default_billing, "(c)"
         # Und spiegelbildlich: «abweichende Lieferadresse aus» gibt den Liefer-Standard an
         # die Hauptadresse zurück, nicht an eine weitere Lieferadresse.
         ship = book.add(db, u, {"street1": "Rampe 9", "zip": "8400", "city": "Winterthur",
-                                "is_default_delivery": True}, 1)
-        book.remove(db, u, ship.id, 1)
+                                "is_default_delivery": True})
+        book.remove(db, u, ship.id)
         db.refresh(home)
         db.refresh(extra)
         assert home.is_default_delivery and not extra.is_default_delivery, "(c)"
         with pytest.raises(Rejected):
-            book.add(db, u, {"street1": "Weg 3", "zip": "", "city": "Bern"}, 1)  # (d)
+            book.add(db, u, {"street1": "Weg 3", "zip": "", "city": "Bern"})  # (d)
         with pytest.raises(Rejected) as e:
-            book.change(db, other, home.id, {"city": "Basel"}, 1)
+            book.change(db, other, home.id, {"city": "Basel"})
         assert e.value.status == 404, "(e)"
         assert book.pick(db, other.id, home.id, "billing", book.PRIVATE) is None, "(e)"
         with pytest.raises(Rejected):
             book.add(db, u, {"account": "business", "street1": "X", "zip": "1",
-                             "city": "Y"}, 1)  # (h)
+                             "city": "Y"})  # (h)
         u.company_object_id = _firm(db, "Acc").object_id
         db.flush()
         db.refresh(u)
         biz = book.add(db, u, {"account": "business", "street1": "Werk 1", "zip": "8400",
-                               "city": "Winterthur", "email": "Rechnung@Firma.CH"}, 1)
+                               "city": "Winterthur", "email": "Rechnung@Firma.CH"})
         db.refresh(home)
         assert biz.is_default_delivery and biz.is_default_billing, "(i)"
         assert home.is_default_delivery and home.is_default_billing, "(i)"
@@ -251,28 +251,28 @@ def test_a_named_company_is_found_before_it_is_created():
         c = _user(db, uid="m-3", email="m3@x.ch")
         d = _user(db, uid="m-4", email="m4@x.ch")
         people.apply_profile_update(db, a, UserProfileUpdate(new_company={
-            "company_name": "Zahnrad  Werke", "legal_form": "GmbH"}), 1, staff=False)
+            "company_name": "Zahnrad  Werke", "legal_form": "GmbH"}), staff=False)
         people.apply_profile_update(db, b, UserProfileUpdate(new_company={
-            "company_name": "zahnrad werke GmbH", "legal_form": "G.m.b.H."}), 1, staff=False)
+            "company_name": "zahnrad werke GmbH", "legal_form": "G.m.b.H."}), staff=False)
         assert a.company_object_id == b.company_object_id, "(a)"
         # (f) mit Nummer genannt: die UID-lose Firma bekommt sie.
         people.apply_profile_update(db, c, UserProfileUpdate(new_company={
             "company_name": "Zahnrad Werke", "legal_form": "GmbH",
-            "uid_number": known.lower().replace("-", "") + " mwst"}), 1, staff=False)
+            "uid_number": known.lower().replace("-", "") + " mwst"}), staff=False)
         assert c.company_object_id == a.company_object_id, "(f)"
         db.refresh(a)
         assert a.company.uid_number == known and not a.company.is_own, "(c)"
         # Bekannte UID, anderer Name: dieselbe Firma.
         people.apply_profile_update(db, d, UserProfileUpdate(new_company={
             "company_name": "Ganz anders", "legal_form": "AG",
-            "uid_number": known}), 1, staff=False)
+            "uid_number": known}), staff=False)
         assert d.company_object_id == a.company_object_id, "(a)"
         for bad in ({"company_name": "Neu", "legal_form": " "},                     # (b)
                     {"company_name": "Neu", "legal_form": "AG",
                      "uid_number": "CHE-123.456.789"},                               # (d)
                     {"uid_number": _uid()}):                                         # (e)
             with pytest.raises(Rejected):
-                people.apply_profile_update(db, a, UserProfileUpdate(new_company=bad), 1,
+                people.apply_profile_update(db, a, UserProfileUpdate(new_company=bad),
                                             staff=False)
     finally:
         db.rollback()
@@ -293,19 +293,19 @@ def test_a_firm_exists_once_even_without_the_service():
     known = _uid()
     try:
         first = sites.create(db, {"company_name": "Einmal Zufall " + known, "legal_form": "AG",
-                                  "uid_number": known}, None)
+                                  "uid_number": known})
         with pytest.raises(Exception):
             with db.begin_nested():
                 twin = CompanySettings(company_name="Zweimal", legal_form="AG",
                                        uid_key=first.uid_key, name_key="zweimal|ag")
                 db.add(twin)
                 db.flush()
-        other = sites.create(db, {"company_name": "Anders " + known, "legal_form": "AG"}, None)
+        other = sites.create(db, {"company_name": "Anders " + known, "legal_form": "AG"})
         with pytest.raises(Rejected) as e:
-            sites.apply_update(db, other, {"uid_number": known}, None, admin=True)
+            sites.apply_update(db, other, {"uid_number": known}, admin=True)
         assert e.value.status == 409 and str(first.object_id) in e.value.detail, "(b)"
         same_name = sites.create(db, {"company_name": "Einmal Zufall " + known,
-                                      "legal_form": "AG"}, None)
+                                      "legal_form": "AG"})
         assert same_name.id != first.id, "(c) – mit UID ist es eine andere Rechtsperson."
     finally:
         db.rollback()
@@ -340,15 +340,15 @@ def test_a_customer_names_its_firm_and_never_picks_or_edits_one():
         u = _user(db, uid="cn-1", email="cn1@x.ch")
         with pytest.raises(Rejected) as e:
             people.apply_profile_update(db, u, UserProfileUpdate(
-                company_object_id=foreign.object_id), 1, staff=False)
+                company_object_id=foreign.object_id), staff=False)
         assert e.value.status == 403, "(b)"
         with pytest.raises(Rejected) as e:
             people.apply_profile_update(db, u, UserProfileUpdate(new_company={
-                "uid_number": ours}), 1, staff=False)
+                "uid_number": ours}), staff=False)
         assert "unserer Gesellschaften" in e.value.detail, "(c)"
         with pytest.raises(Rejected):
-            sites.apply_update(db, foreign, {"city": "Bern"}, None, admin=True)   # (d)
-        people.apply_profile_update(db, u, UserProfileUpdate(company_object_id=None), 1,
+            sites.apply_update(db, foreign, {"city": "Bern"}, admin=True)   # (d)
+        people.apply_profile_update(db, u, UserProfileUpdate(company_object_id=None),
                                     staff=False)
     finally:
         db.rollback()
@@ -377,12 +377,10 @@ def test_staff_needs_one_of_our_companies():
         u = _user(db, uid="s-1", email="s1@x.ch", first_name="A", last_name="B")
         with pytest.raises(Rejected) as e:
             people.apply_profile_update(
-                db, u, ErpAdminUpdate(role="employee", company_object_id=foreign.object_id),
-                actor_id=1, staff=True)
+                db, u, ErpAdminUpdate(role="employee", company_object_id=foreign.object_id), staff=True)
         assert "unserer Gesellschaften" in e.value.detail
         people.apply_profile_update(
-            db, u, ErpAdminUpdate(role="employee", company_object_id=own.object_id),
-            actor_id=1, staff=True)
+            db, u, ErpAdminUpdate(role="employee", company_object_id=own.object_id), staff=True)
         assert u.role == "employee"
     finally:
         db.rollback()
@@ -455,7 +453,7 @@ def test_a_foreign_company_never_acts_as_ours():
             sites.require_own(db, foreign.object_id)
         assert foreign not in sites.selectable_companies(db)
         with pytest.raises(Rejected):
-            sites.set_territory(db, "EUR", foreign.object_id, None)
+            sites.set_territory(db, "EUR", foreign.object_id)
     finally:
         db.rollback()
         db.close()

@@ -41,7 +41,7 @@ def update_me(
     """Mein Profil ändern – derselbe Weg wie im ERP (``people.apply_profile_update``), nur für die eigenen Angaben."""
     # Selbstbedienung auf die EIGENEN Daten – derselbe Datensatz, derselbe Schreibpfad
     # wie am ERP-Benutzer-Datensatz (inkl. Audit-Log; Akteur ist die Person selbst).
-    people.apply_profile_update(db, current_user, data, current_user.id, staff=False)
+    people.apply_profile_update(db, current_user, data, staff=False)
     db.flush()
     db.refresh(current_user)
     return current_user
@@ -69,7 +69,7 @@ def add_my_address(
     db: Session = DB,
 ):
     """Eine Anschrift in mein Adressbuch aufnehmen."""
-    address_book.add(db, current_user, data.model_dump(exclude_unset=True), current_user.id)
+    address_book.add(db, current_user, data.model_dump(exclude_unset=True))
     db.flush()
     db.refresh(current_user)
     return current_user
@@ -83,8 +83,7 @@ def change_my_address(
     db: Session = DB,
 ):
     """Eine Anschrift in meinem Adressbuch ändern."""
-    address_book.change(db, current_user, address_id, data.model_dump(exclude_unset=True),
-                        current_user.id)
+    address_book.change(db, current_user, address_id, data.model_dump(exclude_unset=True))
     db.flush()
     db.refresh(current_user)
     return current_user
@@ -97,7 +96,7 @@ def remove_my_address(
     db: Session = DB,
 ):
     """Eine Anschrift aus meinem Adressbuch entfernen."""
-    address_book.remove(db, current_user, address_id, current_user.id)
+    address_book.remove(db, current_user, address_id)
     db.flush()
     db.refresh(current_user)
     return current_user

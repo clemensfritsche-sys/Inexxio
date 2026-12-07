@@ -168,7 +168,7 @@ def is_operator(db: Session, company: CompanySettings) -> bool:
     return bool(op and op.id == company.id)
 
 
-def set_operator(db: Session, company: CompanySettings, actor_id: int | None) -> CompanySettings:
+def set_operator(db: Session, company: CompanySettings) -> CompanySettings:
     """Diese Gesellschaft zum **Betreiber** machen – genau EINE trägt den Titel (alle
     anderen werden ausdrücklich false, der Wechsel ist atomar)."""
     require_own(db, company.object_id)
@@ -180,7 +180,7 @@ def set_operator(db: Session, company: CompanySettings, actor_id: int | None) ->
     return company
 
 
-def deactivate(db: Session, company: CompanySettings, actor_id: int | None) -> CompanySettings:
+def deactivate(db: Session, company: CompanySettings) -> CompanySettings:
     """Ein Unternehmen **schliessen** – Soft-Delete, **umkehrbar** (``reopen``).
 
     Die Objektnummer bleibt auflösbar; geschlossen heisst: in keiner Auswahl mehr. Nie
@@ -206,7 +206,7 @@ def deactivate(db: Session, company: CompanySettings, actor_id: int | None) -> C
 
 
 
-def reopen(db: Session, company: CompanySettings, actor_id: int | None) -> CompanySettings:
+def reopen(db: Session, company: CompanySettings) -> CompanySettings:
     """Ein geschlossenes Unternehmen **wieder öffnen** – die Gegenhandlung zu
     ``deactivate``. Ist inzwischen eine andere Firma mit demselben Schlüssel offen, wird
     sie genannt."""
@@ -291,8 +291,7 @@ def _default_owner_id(db: Session, area: str) -> int | None:
     return op.id
 
 
-def set_territory(db: Session, area: str, company_object_id: int | None,
-                  actor_id: int | None) -> None:
+def set_territory(db: Session, area: str, company_object_id: int | None) -> None:
     """Ein **Gebiet** (Region «EUR» oder als Ausnahme ein Land «LI») einer Gesellschaft
     zuweisen. Die Tabelle hält **nur Abweichungen**: fiele es ihr ohnehin zu, wird die
     Zeile entfernt; sonst upsert, genau eine Gesellschaft je Gebiet."""
@@ -322,8 +321,7 @@ _NOT_NULL_TEXT = ("company_name", "legal_form", "country", "email")
 _KEEP_IF_NONE = ("currency",)
 
 
-def _apply_entity_fields(company: CompanySettings, data: dict, db: Session,
-                         actor_id: int | None) -> None:
+def _apply_entity_fields(company: CompanySettings, data: dict, db: Session) -> None:
     """Entitäts-Felder (inkl. IBAN) auf die Gesellschaft schreiben + auditieren; was nicht in
     ``ENTITY_FIELDS`` steht, schreibt diese Stelle nicht."""
     from ..domain import uid
@@ -452,7 +450,7 @@ def search(db: Session, query: str, limit: int = 8) -> list[CompanySettings]:
     )
 
 
-def _new(db: Session, data: dict, actor_id: int | None, *, own: bool) -> CompanySettings:
+def _new(db: Session, data: dict, *, own: bool) -> CompanySettings:
     """Eine Firma anlegen – **ohne** zu committen. **Name und Rechtsform sind Pflicht**; eine
     fremde Firma ist nur ihre Identität (``EXTERNAL_FIELDS``)."""
     name = (data.get("company_name") or "").strip()
@@ -468,8 +466,7 @@ def _new(db: Session, data: dict, actor_id: int | None, *, own: bool) -> Company
     company = CompanySettings(company_name=name, legal_form=form, is_own=own,
                               email="", country="")
     _apply_entity_fields(company, {k: v for k, v in data.items()
-                                   if k not in ("company_name", "legal_form")},
-                         db, actor_id)
+                                   if k not in ("company_name", "legal_form")}, db)
     if own:
         op = find_operator(db)
         if not company.country and op is not None:
@@ -492,20 +489,18 @@ def _assert_external(data: dict) -> None:
             "gehören den Personen, die für sie bestellen.")
 
 
-def create(db: Session, data: dict, actor_id: int | None, *,
-           own: bool = False) -> CompanySettings:
+def create(db: Session, data: dict, *, own: bool = False) -> CompanySettings:
     """Neue Firma anlegen und festschreiben. ``own`` setzt nur ein Admin (Router). Die Id
     kommt aus der Sequenz, nie ``max(id) + 1``."""
     op = operator(db)
     db.query(CompanySettings).filter(CompanySettings.id == op.id).with_for_update().first()
-    company = _new(db, data, actor_id, own=own)
+    company = _new(db, data, own=own)
     db.flush()
     db.refresh(company)
     return company
 
 
-def resolve(db: Session, data: dict, actor_id: int | None, *,
-            allow_own: bool) -> CompanySettings:
+def resolve(db: Session, data: dict, *, allow_own: bool) -> CompanySettings:
     """►►► **Die Firma, die eine Person nennt** – erkannt oder neu angelegt. ◄◄◄
 
     Jeder darf eine Firma anlegen; **der Schlüssel entscheidet**, nie ein Mensch:
@@ -520,7 +515,7 @@ def resolve(db: Session, data: dict, actor_id: int | None, *,
     name = (data.get("company_name") or "").strip()
     form = (data.get("legal_form") or "").strip()
     for attempt in (1, 2):
-        found = _recognize(db, data.get("uid_number"), name, form, actor_id)
+        found = _recognize(db, data.get("uid_number"), name, form)
         if found is not None:
             if found.is_own and not allow_own:
                 raise Invalid(f"«{legal_name(found)}» ist eine unserer Gesellschaften – die "
@@ -533,15 +528,14 @@ def resolve(db: Session, data: dict, actor_id: int | None, *,
             with db.begin_nested():
                 return _new(db, {"company_name": name, "legal_form": form,
                                  "uid_number": data.get("uid_number") or None},
-                            actor_id, own=False)
+                            own=False)
         except IntegrityError:
             if attempt == 2:
                 raise
     raise Conflict("Die Firma liess sich nicht anlegen.")
 
 
-def _recognize(db: Session, raw_uid: str | None, name: str, form: str,
-               actor_id: int | None) -> CompanySettings | None:
+def _recognize(db: Session, raw_uid: str | None, name: str, form: str) -> CompanySettings | None:
     """Die bekannte Firma zu dieser Angabe – UID zuerst, dann Name und Rechtsform."""
     from ..domain import uid
     if uid_key_of(raw_uid):
@@ -558,8 +552,7 @@ def _recognize(db: Session, raw_uid: str | None, name: str, form: str,
     return by_name(db, name, form)
 
 
-def apply_update(db: Session, company: CompanySettings, data: dict, actor_id: int | None,
-                 *, admin: bool) -> CompanySettings:
+def apply_update(db: Session, company: CompanySettings, data: dict, *, admin: bool) -> CompanySettings:
     """Felder einer Firma ändern – **derselbe Pfad für jede**.
 
     * Eine eigene Gesellschaft ändert nur ein Admin; eine fremde jeder Mitarbeiter (nur
@@ -589,7 +582,7 @@ def apply_update(db: Session, company: CompanySettings, data: dict, actor_id: in
     _assert_unique(db, company, data)
     if own != company.is_own:
         company.is_own = own
-    _apply_entity_fields(company, data, db, actor_id)
+    _apply_entity_fields(company, data, db)
     db.flush()
     db.refresh(company)
     return company

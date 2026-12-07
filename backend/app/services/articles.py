@@ -139,7 +139,7 @@ def _clean_steps(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return raw
 
 
-def create_article(db: Session, draft: dict[str, Any], *, actor_id: int | None) -> Article:
+def create_article(db: Session, draft: dict[str, Any]) -> Article:
     """Aus einem Entwurf einen freigegebenen Artikel machen. **Eine Transaktion.**
 
     Erst prüfen, **dann** die Objektnummer ziehen (kein Loch im Nummernkreis). **Ersetzen

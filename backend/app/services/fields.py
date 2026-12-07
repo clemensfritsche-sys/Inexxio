@@ -131,4 +131,4 @@ def apply(db: Session, *, actor: UserProfile, doc: Document, object_id: int,
         raise Invalid(f"Das Feld «{field}» setzt man hier nicht.")
     part = handler(db, actor, doc, object_id, part, extra or {}) or part
     return documents.set_field(db, document_object_id=doc.object_id, object_id=object_id,
-                               part=part, field=field, actor=actor)
+                               part=part, field=field)
