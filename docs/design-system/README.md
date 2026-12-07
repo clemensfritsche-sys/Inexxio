@@ -218,7 +218,7 @@ Sprache). **Mindestbreite** des Logos mit Unterzeile in der Mail: 176 px (sonst 
 **Eine Vorlage für jedes Papier** (`a4.py`: Offerte, Auftragsbestätigung, Rechnung, Proforma-Rechnung,
 Quittung, Stornierung, Gutschrift, Mahnung, verfasstes Papier, AGB, Datenschutz, Impressum) – **ein
 Standard für alle, nie je Papier** (Inhaber 07.12.2026): A4, Ränder 20 mm. **Der Kopf steht auf jeder
-Seite** (`a4._head`): das Wort gross und blass (64 px, lange Wörter 48/40 px statt abgeschnitten), das
+Seite** (`a4._head`): das Wort gross und blass (56 px für jedes Papier; nur ein Wort über 19 Zeichen wird im Verhältnis kleiner), das
 Logo (26 mm) rechts, darunter «Nr. · Datum» (Rechtstext «Gültig ab …») auf einer Haarlinie. Links die
 Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten); Positionen mit Seriennummer,
 Köpfe einzeilig, Beträge rechtsbündig und tabellarisch; die Summe endet mit «Total CHF» fett über

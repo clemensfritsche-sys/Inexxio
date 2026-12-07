@@ -265,14 +265,19 @@ def _html(title: str, sheets: str) -> str:
             f'<body><div class="sheets">{sheets}</div></body></html>')
 
 
+WORD_PX = 56     # die Grösse des Worts im Kopf
+WORD_FITS = 19   # so viele Zeichen passen in dieser Grösse neben das Logo
+
+
 def _head(word: str, meta: str) -> str:
     """►►► **Der Kopf jeder Seite jedes Papiers** (Inhaber 07.12.2026: der Kopf des verfassten
     Papiers gilt für alle) – das Wort gross und blass, das Logo rechts, darunter eine Zeile
     (Nummer · Datum, bei einem Rechtstext «Gültig ab …») auf einer Haarlinie. ◄◄◄ ``meta`` ist
     fertiges HTML (eine Marke darf darin stehen, ``NR_MARK``)."""
-    # **Ein langes Wort wird kleiner, nicht abgeschnitten** – «Zahlungserinnerung» muss neben
-    # dem Logo Platz haben.
-    size = 64 if len(word) <= 12 else (48 if len(word) <= 16 else 40)
+    # **Eine Grösse für jedes Papier** (56 px – «Auftragsbestätigung», das längste Wort eines
+    # Belegs, passt neben das Logo); nur ein längeres Wort eines verfassten Papiers wird im
+    # Verhältnis kleiner, nie abgeschnitten.
+    size = WORD_PX if len(word) <= WORD_FITS else max(28, WORD_PX * WORD_FITS // len(word))
     return (f'<div class="top"><div class="word" aria-hidden="true" '
             f'style="--size:{size}px">{escape(word)}</div>'
             f'<img class="logo" alt="INEXXIO" src="data:image/png;base64,{_LOGO}"></div>'
