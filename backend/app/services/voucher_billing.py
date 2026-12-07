@@ -122,7 +122,7 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
         booked = clock.today()
     else:
         row.number = row.number or _their_number(data, flow)
-        booked = day_of(data.get("billed_on")) or clock.today()
+        booked = day_of(data.get("billed_on"), "billed_on") or clock.today()
     row.billed_on = booked
     # Über null ist nichts geschuldet – also auch nichts fällig.
     row.due_on = days_after(booked, due_days_of(db, row)) if gross != 0 else None
@@ -300,7 +300,7 @@ def _entry(db: Session, row: Voucher, *, amount: Decimal, kind: str = vo.PAYMENT
     data = data or {}
     entry = VoucherEntry(
         voucher_id=row.id, amount=amount, kind=kind,
-        booked_on=day_of(data.get("booked_on")) or clock.today(),
+        booked_on=day_of(data.get("booked_on"), "booked_on") or clock.today(),
         reference=text_of(data.get("reference"), 120),
         note=text_of(data.get("note"), 200), method=method, reason=reason,
         reverses_id=reverses, iban=iban_of(data.get("iban")),

@@ -182,15 +182,12 @@ def assert_terms(lead: Optional[int], days: Optional[int]) -> None:
         raise Invalid(problem)
 
 
-def day_of(value: Any) -> Optional[date]:
-    if value in (None, ""):
-        return None
-    if isinstance(value, date):
-        return value
+def day_of(value: Any, field: str) -> Optional[date]:
+    """Ein Tag aus der Nutzlast (``number.date_of``) – unlesbar ist ein 400 an ``field``."""
     try:
-        return date.fromisoformat(str(value)[:10])
-    except ValueError:
-        raise Invalid(f"«{value}» ist kein Datum.")
+        return number.date_of(value)
+    except ValueError as e:
+        raise Invalid(str(e), field=field)
 
 
 def text_of(value: Any, limit: int) -> Optional[str]:
