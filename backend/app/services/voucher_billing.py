@@ -415,7 +415,8 @@ def release(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     from . import voucher_docs
     kind = text_of(data.get("kind"), 16)
     if kind not in papers_due(db, row):
-        raise Conflict(f"«{vo.DOCUMENTS.get(kind or '', kind or '–')}» steht hier nicht an.")
+        raise Conflict(f"«{vo.document_word(kind) if kind in vo.PAPERS else kind or '–'}» steht "
+                       f"hier nicht an.")
     voucher_docs.issue(db, row=row, kind=kind, actor=actor, mail=mail_of(data))
 
 

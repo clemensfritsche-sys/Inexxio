@@ -50,47 +50,6 @@ WAY = (("Sie", "Offerte", "Sie prüfen die Positionen und nehmen die Offerte an.
 
 #: Die Stationen, die die Partei sieht – in der Mail quer, auf der Seite als Weg (``WAY``).
 STATIONS = tuple(title for _who, title, _text in WAY)
-#: Wo eine Mail auf dem Weg steht – je Dokumentart.
-AT = {vo.OFFER_DOC: 0, vo.CONFIRM_DOC: 1, vo.INVOICE_DOC: 2, vo.RECEIPT_DOC: 3}
-
-#: ►►► **Die Sätze der Mails** – immer derselbe kurze Text je Art; das Papier sagt den Rest.
-#: Der Storno nennt keinen Grund (der bleibt intern). ◄◄◄
-LEADS = {
-    vo.OFFER_DOC: ("Ihre Offerte", "Herzlichen Dank für Ihr Interesse. Gerne unterbreiten wir "
-                   "Ihnen unsere Offerte – alle Einzelheiten finden Sie online. Haben Sie Fragen, "
-                   "sind wir gerne für Sie da."),
-    vo.CONFIRM_DOC: ("Ihre Auftragsbestätigung", "Herzlichen Dank für Ihren Auftrag – wir "
-                     "freuen uns sehr darüber. Gerne bestätigen wir Ihnen die Bestellung, wie "
-                     "besprochen."),
-    vo.INVOICE_DOC: ("Ihre Rechnung", "Wir hoffen, Sie sind mit unserer Leistung zufrieden. Gerne "
-                     "senden wir Ihnen die Rechnung{due} – bequem mit Karte oder mit der "
-                     "QR-Rechnung."),
-    vo.RECEIPT_DOC: ("Ihre Quittung", "Ihre Zahlung ist bei uns eingegangen – herzlichen Dank. "
-                     "Es war uns eine Freude, für Sie zu arbeiten."),
-    vo.STORNO_DOC: ("Ihre Stornierung", "Wir bestätigen Ihnen die Stornierung. Es ist nichts "
-                    "mehr geschuldet. Haben Sie Fragen, sind wir gerne für Sie da."),
-    vo.CREDIT_DOC: ("Ihre Gutschrift", "Gerne senden wir Ihnen die Gutschrift. Was Sie bereits "
-                    "bezahlt haben, erstatten wir Ihnen. Haben Sie Fragen, sind wir gerne für "
-                    "Sie da."),
-}
-#: Die Mail zur Rechnung über null ins Ausland (``vo.is_proforma``).
-PROFORMA_LEAD = ("Ihre Proforma-Rechnung", "Gerne senden wir Ihnen die Proforma-Rechnung zu Ihrer "
-                 "Lieferung ohne Berechnung – sie begleitet die Ware durch den Zoll. Zu bezahlen "
-                 "ist nichts.")
-REMINDER_LEADS = (
-    "Im Alltag geht schnell einmal etwas unter. Unsere Rechnung {number} war am {due} fällig – "
-    "dürfen wir Sie freundlich bitten, den offenen Betrag in den nächsten 10 Tagen zu "
-    "begleichen? Hat sich Ihre Zahlung mit dieser Erinnerung gekreuzt, betrachten Sie sie "
-    "bitte als gegenstandslos.",
-    "Unsere Rechnung {number} vom {billed} ist trotz unserer Erinnerung noch offen. Wir bitten "
-    "Sie, den offenen Betrag innert 10 Tagen zu begleichen. Haben Sie Fragen zur Rechnung, "
-    "melden Sie sich bitte – wir finden gemeinsam eine Lösung.",
-    "Unsere Rechnung {number} ist trotz zweier Mahnungen noch offen. Wir bitten Sie, den "
-    "offenen Betrag innert 10 Tagen zu begleichen. Danach müssten wir die Betreibung einleiten "
-    "– das möchten wir Ihnen und uns gerne ersparen.",
-)
-
-
 def _money(value: Optional[Decimal], code: str) -> str:
     """Ein Betrag auf dem Papier (``currency.shown``); nichts → leer."""
     return "" if value is None else cur.shown(value, code)
@@ -150,7 +109,7 @@ def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
     eine Gutschrift aus einem Storno trägt ihre eigene."""
     if kind == vo.CREDIT_DOC and row.credit_number:
         return row.credit_number
-    if kind in vo.BILLED_PAPERS and row.number:
+    if vo.PAPERS[kind].billed and row.number:
         return row.number
     return str(order.object_id) if order is not None else str(row.id)
 
@@ -163,7 +122,7 @@ def _facts(db: Session, row: Voucher, kind: str, party: int,
         facts.append(("Gültig bis", clock.day(vs.valid_until(db, row))))
     if row.agreed_on and kind != vo.OFFER_DOC:
         facts.append(("Bestellt", clock.day(row.agreed_on)))
-    if row.billed_on and kind in vo.BILLED_PAPERS:
+    if row.billed_on and vo.PAPERS[kind].billed:
         facts.append(("Leistungsdatum", clock.day(row.service_date)))
         if row.due_on and kind != vo.CREDIT_DOC:
             facts.append(("Zahlbar bis", clock.day(row.due_on)))
@@ -375,7 +334,7 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
 
 def _reminder_text(row: Voucher, level: Optional[int], number: str) -> str:
     """**Der Satz einer Mahnung** – derselbe auf dem Papier und in der Mail."""
-    return REMINDER_LEADS[min(level or 1, len(REMINDER_LEADS)) - 1].format(
+    return vo.REMINDER_LEADS[min(level or 1, len(vo.REMINDER_LEADS)) - 1].format(
         number=number, due=clock.day(row.due_on), billed=clock.day(row.billed_on))
 
 
@@ -422,18 +381,19 @@ def _mail(db: Session, *, row: Voucher, token: str, doc: a4.Doc, kind: str,
     if person is None:
         return None
     channel = dc.company(company.object_id)
+    kind_of = vo.paper_kind(kind, row.amount)
+    label = kind_of.subject
     if kind == vo.REMINDER_DOC:
         title = f"{vo.remind_word(level or 1)} zur Rechnung {doc.number}"
         lead = _reminder_text(row, level, doc.number)
-        label = "Ihre Rechnung"
     else:
-        label, lead = PROFORMA_LEAD if vo.is_proforma(kind, row.amount) else LEADS[kind]
+        lead = kind_of.lead
         title = f"{label} {doc.number}"
         due = f", zahlbar bis {clock.day(row.due_on)}" if row.due_on else ""
         lead = lead.replace("{due}", due)
     body = f"{dc.greeting(person.display_name)}\n\n{lead}"
     paper = mail_layout.Paper(
-        stations=list(STATIONS), at=AT.get(kind),
+        stations=list(STATIONS), at=kind_of.station,
         rows=[(ln.qty, ln.name, ln.amount) for ln in doc.lines],
         total_label=f"{doc.total_label} {doc.currency}", total=doc.total,
         label=label, url=vs.public_link(token),

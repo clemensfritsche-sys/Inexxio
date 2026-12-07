@@ -367,17 +367,6 @@ def assert_ownership(value: Any) -> Optional[str]:
 #: bei jedem Versand (``services/a4``); nur, wo **wir** den Beleg stellen.
 OFFER_DOC, CONFIRM_DOC, INVOICE_DOC = "offer", "confirmation", "invoice"
 RECEIPT_DOC, STORNO_DOC, CREDIT_DOC, REMINDER_DOC = "receipt", "storno", "credit", "reminder"
-#: Die Papiere ab der Rechnung – sie tragen die Rechnungsnummer und das Leistungsdatum.
-BILLED_PAPERS = frozenset({INVOICE_DOC, RECEIPT_DOC, REMINDER_DOC, CREDIT_DOC})
-DOCUMENTS: dict[str, str] = {
-    OFFER_DOC: "Offerte",
-    CONFIRM_DOC: "Auftragsbestätigung",
-    INVOICE_DOC: "Rechnung",
-    RECEIPT_DOC: "Quittung",
-    STORNO_DOC: "Stornierung",
-    CREDIT_DOC: "Gutschrift",
-    REMINDER_DOC: "Mahnung",
-}
 
 #: ►►► **Abgeben ohne Preis** (T3 Nr. 34) – die Wörter an einer Stelle. ◄◄◄
 CUSTOMS_LABEL = "Wert für den Zoll"
@@ -388,6 +377,60 @@ FREE_NOTE = "Lieferung ohne Berechnung – Wert nur für Zollzwecke."
 PROFORMA_WORD = "Proforma-Rechnung"
 PROFORMA_DUE = "Rechnungsbetrag"
 PROFORMA_TOTAL = "Wert für Zollzwecke"
+
+
+@dataclass(frozen=True)
+class PaperKind:
+    """►►► **Eine Papierart** – alles über sie in einer Zeile von ``PAPERS``. ◄◄◄"""
+
+    #: Das Wort auf dem Papier («Rechnung»).
+    word: str
+    #: Ab der Rechnung: trägt die Rechnungsnummer und das Leistungsdatum.
+    billed: bool = False
+    #: Der Betreff der Mail («Ihre Rechnung» + Nummer) – zugleich die Überschrift der Karte darin.
+    subject: str = ""
+    #: Der Satz der Mail – immer derselbe kurze Text je Art; das Papier sagt den Rest. Der Storno
+    #: nennt keinen Grund (der bleibt intern). ``{due}`` setzt die Fälligkeit ein.
+    lead: str = ""
+    #: Wo die Mail auf dem Weg der Partei steht (``voucher_docs.WAY``) – ``None`` = nicht darauf.
+    station: Optional[int] = None
+
+
+#: ►►► **DIE EINE TABELLE DER PAPIERARTEN.** ◄◄◄ Wer eine Art hinzufügt, schreibt eine Zeile.
+PAPERS: dict[str, PaperKind] = {
+    OFFER_DOC: PaperKind(
+        "Offerte", subject="Ihre Offerte", station=0,
+        lead="Herzlichen Dank für Ihr Interesse. Gerne unterbreiten wir Ihnen unsere Offerte – "
+             "alle Einzelheiten finden Sie online. Haben Sie Fragen, sind wir gerne für Sie da."),
+    CONFIRM_DOC: PaperKind(
+        "Auftragsbestätigung", subject="Ihre Auftragsbestätigung", station=1,
+        lead="Herzlichen Dank für Ihren Auftrag – wir freuen uns sehr darüber. Gerne bestätigen "
+             "wir Ihnen die Bestellung, wie besprochen."),
+    INVOICE_DOC: PaperKind(
+        "Rechnung", billed=True, subject="Ihre Rechnung", station=2,
+        lead="Wir hoffen, Sie sind mit unserer Leistung zufrieden. Gerne senden wir Ihnen die "
+             "Rechnung{due} – bequem mit Karte oder mit der QR-Rechnung."),
+    RECEIPT_DOC: PaperKind(
+        "Quittung", billed=True, subject="Ihre Quittung", station=3,
+        lead="Ihre Zahlung ist bei uns eingegangen – herzlichen Dank. Es war uns eine Freude, "
+             "für Sie zu arbeiten."),
+    STORNO_DOC: PaperKind(
+        "Stornierung", subject="Ihre Stornierung",
+        lead="Wir bestätigen Ihnen die Stornierung. Es ist nichts mehr geschuldet. Haben Sie "
+             "Fragen, sind wir gerne für Sie da."),
+    CREDIT_DOC: PaperKind(
+        "Gutschrift", billed=True, subject="Ihre Gutschrift",
+        lead="Gerne senden wir Ihnen die Gutschrift. Was Sie bereits bezahlt haben, erstatten "
+             "wir Ihnen. Haben Sie Fragen, sind wir gerne für Sie da."),
+    # Der Satz einer Mahnung hängt an ihrer Stufe (``REMINDER_LEADS``).
+    REMINDER_DOC: PaperKind("Mahnung", billed=True, subject="Ihre Rechnung"),
+}
+#: Die Rechnung über null ins Ausland (``is_proforma``) – keine eigene Art, eine Lesart der
+#: Rechnung: anderes Wort, andere Mail, derselbe Platz auf dem Weg.
+PROFORMA = PaperKind(
+    PROFORMA_WORD, billed=True, subject="Ihre Proforma-Rechnung", station=2,
+    lead="Gerne senden wir Ihnen die Proforma-Rechnung zu Ihrer Lieferung ohne Berechnung – sie "
+         "begleitet die Ware durch den Zoll. Zu bezahlen ist nichts.")
 #: Was der Ausfuhrnachweis ist und woher er kommt – derselbe Satz an Karte und Leiste.
 EXPORT_PROOF = ("Ausfuhrnachweis: die Nummer der Veranlagungsverfügung Export und ihr PDF – "
                 "beides vom Spediteur bzw. aus Passar.")
@@ -396,6 +439,19 @@ EXPORT_PROOF = ("Ausfuhrnachweis: die Nummer der Veranlagungsverfügung Export u
 #: Stufe ist die Zahl der gesendeten Mahnungen (Papiere im Feld ``voucher.doc``), keine Spalte.
 REMIND_DAYS = 10
 REMIND_LEVELS: tuple[str, ...] = ("Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung")
+#: Der Satz einer Mahnung je Stufe – derselbe auf dem Papier und in der Mail.
+REMINDER_LEADS: tuple[str, ...] = (
+    "Im Alltag geht schnell einmal etwas unter. Unsere Rechnung {number} war am {due} fällig – "
+    "dürfen wir Sie freundlich bitten, den offenen Betrag in den nächsten 10 Tagen zu "
+    "begleichen? Hat sich Ihre Zahlung mit dieser Erinnerung gekreuzt, betrachten Sie sie "
+    "bitte als gegenstandslos.",
+    "Unsere Rechnung {number} vom {billed} ist trotz unserer Erinnerung noch offen. Wir bitten "
+    "Sie, den offenen Betrag innert 10 Tagen zu begleichen. Haben Sie Fragen zur Rechnung, "
+    "melden Sie sich bitte – wir finden gemeinsam eine Lösung.",
+    "Unsere Rechnung {number} ist trotz zweier Mahnungen noch offen. Wir bitten Sie, den "
+    "offenen Betrag innert 10 Tagen zu begleichen. Danach müssten wir die Betreibung einleiten "
+    "– das möchten wir Ihnen und uns gerne ersparen.",
+)
 
 
 def remind_word(level: int) -> str:
@@ -408,15 +464,21 @@ def is_proforma(kind: str, amount: Optional[Decimal]) -> bool:
     return kind == INVOICE_DOC and amount is not None and amount == 0
 
 
+def paper_kind(kind: str, amount: Optional[Decimal] = None) -> PaperKind:
+    """**Die Art eines Papiers** – die Rechnung über null (``amount`` des Belegs) als
+    Proforma-Rechnung gelesen."""
+    return PROFORMA if is_proforma(kind, amount) else PAPERS[kind]
+
+
 def document_word(kind: str, level: Optional[int] = None, *,
                   amount: Optional[Decimal] = None) -> str:
     """**Das Wort eines Papiers** – «Rechnung», bei einer Mahnung die ihrer Stufe, die Rechnung
     über null (``amount`` des Belegs) «Proforma-Rechnung»."""
     if kind == REMINDER_DOC:
         return remind_word(level or 1)
-    if is_proforma(kind, amount):
-        return PROFORMA_WORD
-    return DOCUMENTS.get(kind, "Beleg")
+    if kind not in PAPERS:
+        return "Beleg"
+    return paper_kind(kind, amount).word
 
 # ---------------------------------------------------------------------------
 # ►►► DER ZUSTAND EINER FORDERUNG — abgeleitet, nie gespeichert
