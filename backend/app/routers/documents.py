@@ -314,9 +314,7 @@ def send(object_id: int, data: SendIn, db: Session = DB,
     """**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
     unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``)."""
     doc = docs.readable(db, object_id, user)
-    if data.sign:
-        signing.request(db, doc, data.to, user)
-    signing.send(db, doc, data.to, data.note, user)
+    signing.send(db, doc, data.to, data.note, user, sign=data.sign)
     db.flush()
     return detail(db, doc, user)
 

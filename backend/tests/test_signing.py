@@ -56,10 +56,8 @@ def _composed(db, staff, signer):
 
 
 def _ask(db, doc, people, staff):
-    """«Senden» mit «sollen unterschreiben» – wie die Route: erst bitten, dann senden."""
-    ids = [p.object_id for p in people]
-    signing.request(db, doc, ids, staff)
-    return signing.send(db, doc, ids, "", staff)
+    """«Senden» mit «sollen unterschreiben» – wie die Route."""
+    return signing.send(db, doc, [p.object_id for p in people], "", staff, sign=True)
 
 
 def test_compose_goes_through_the_gate_and_sets_the_paper(db, monkeypatch):
@@ -89,9 +87,8 @@ def test_send_sign_and_the_signature_stands_on_the_paper(db):
     dem Papier; (c) zweimal unterschreiben geht; (d) der Link läuft ab."""
     staff, signer = _person(db), _person(db, "user", "Hans")
     doc = _composed(db, staff, signer)
-    signing.request(db, doc, [signer.object_id], staff)
+    (link,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff, sign=True)
     assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) == st.UNTERSCHRIFT_ANGEFRAGT, "(a)"
-    (link,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff)
     assert db.query(Message).filter(Message.id == link.message_id).first() is not None
     assert signing.view(db, link)["actions"] == ["sign", "decline"]
     signing.sign(db, link, _png())

@@ -3,7 +3,7 @@
 * **Senden** (``send``): je Empfänger ein Link (``document_links``), **ohne Ablauf**, und eine
   Mail im Verlauf der Person – über das Postfach des Betreibers, wie jede Mail des Hauses
   (ohne Postfach wird sie nur erfasst).
-* **Um eine Unterschrift gebeten wird nur mit «Senden»** (``sign`` → ``request``, die EINE Stelle,
+* **Um eine Unterschrift gebeten wird nur mit «Senden»** (``send(…, sign=True)`` → ``_ask``, die EINE Stelle,
   die ``DocumentSignature`` anlegt) – nie bei der Freigabe. Wer keine E-Mail hat, bekommt weder
   Link noch Bitte (``recipient``). Ein verfasstes Papier schlägt die Personen seiner Blöcke vor
   (``a4.signers_on``).
@@ -58,39 +58,38 @@ def recipient(db: Session, oid: int) -> UserProfile:
     return person
 
 
-def request(db: Session, doc: Document, person_ids: list[int], actor: UserProfile) -> None:
-    """**Wer unterschreiben soll** – die EINE Stelle, die darum bittet; gerufen nur von «Senden»
-    (``sign``), mit denselben Empfängern. Wer schon gebeten ist, bleibt es."""
+def _ask(db: Session, doc: Document, people_: list[UserProfile]) -> None:
+    """**Wer unterschreiben soll** – die EINE Stelle, die darum bittet; nur aus «Senden»
+    (``send(…, sign=True)``), mit denselben Empfängern. Wer schon gebeten ist, bleibt es."""
     have = {s.person_object_id for s in documents.signatures_of(db, [doc.id])[doc.id]}
-    for oid in dict.fromkeys(person_ids):
-        if oid in have:
-            continue
-        person = recipient(db, oid)
-        db.add(DocumentSignature(document_id=doc.id, person_object_id=oid,
-                                 name=person.display_name or person.email or str(oid)))
-        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)])
-    db.flush()
+    for person in people_:
+        if person.object_id not in have:
+            db.add(DocumentSignature(document_id=doc.id, person_object_id=person.object_id,
+                                     name=person.display_name or person.email
+                                     or str(person.object_id)))
 
 
 def send(db: Session, doc: Document, person_ids: list[int], note: str,
-         actor: UserProfile) -> list[DocumentLink]:
-    """►►► **Senden** – je Empfänger ein Link und eine Mail. ◄◄◄"""
+         actor: UserProfile, *, sign: bool = False) -> list[DocumentLink]:
+    """►►► **Senden** – je Empfänger ein Link und eine Mail, und das Dokument hängt an ihm.
+    Mit ``sign`` sollen sie unterschreiben – erst hier wird darum gebeten (``_ask``). ◄◄◄"""
     if doc.deleted_at is not None:
         raise Conflict("Ein gelöschtes Dokument geht nicht hinaus.")
     if not person_ids:
         raise Invalid("An wen soll es gehen?")
+    people_ = [recipient(db, oid) for oid in dict.fromkeys(person_ids)]
+    if sign:
+        _ask(db, doc, people_)
     out = []
-    for oid in dict.fromkeys(person_ids):
-        person = recipient(db, oid)
+    for person in people_:
         link = DocumentLink(token=secrets.token_urlsafe(24), document_id=doc.id,
-                            person_object_id=oid)
+                            person_object_id=person.object_id)
         db.add(link)
         db.flush()
         msg = _mail(db, doc, person, link, note, actor)
         link.message_id = msg.id if msg is not None else None
-        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)])
         out.append(link)
-    db.flush()
+    documents.add_refs(db, doc, [documents.RefIn(object_id=p.object_id) for p in people_])
     return out
 
 

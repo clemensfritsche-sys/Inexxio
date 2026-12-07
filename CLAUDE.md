@@ -133,7 +133,7 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
   angefragt · Abgelehnt · Gelöscht. **Um eine Unterschrift gebeten wird nur mit «Senden»**
-  (`signing.request`, nur mit E-Mail – dieselbe Prüfung wie der Link); ein verfasstes Papier schlägt
+  (`signing.send(…, sign=True)`, nur mit E-Mail – dieselbe Prüfung wie der Link); ein verfasstes Papier schlägt
   dort die Personen seiner Unterschriftsblöcke vor (`a4.signers_on` → `signers_on_paper`). Beim
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person.

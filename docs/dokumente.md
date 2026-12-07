@@ -22,7 +22,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma). **Eine Referenz kann
    auf ein anderes Dokument zeigen** (Inhaber 06.12.2026): so hängt eine abgelöste Fassung (die alte
    AGB) am neuen Dokument, eine Anlage an ihrem Vertrag – sie steht dort als Kachel, ist keine
-   Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.attach`). Ein
+   Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.add_refs`, die eine Schreibstelle einer Referenz). Ein
    eigenes «Ersetzt» gibt es nicht: man liest es aus der Referenz.
 5. **Zuordnung als Vorschlag** (`services/reading`): ein wartendes Modul geht vor
    (`services/requirements`), dann unsere Nummer auf dem Blatt, dann der Absender. Den Betrag
@@ -79,7 +79,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 
 - **Senden** (`services/signing.send`): je Empfänger ein Link `/dokument?t=…` **ohne Ablauf**
   und eine Mail im Verlauf (Postfach des Betreibers). Optional «sollen unterschreiben» – **die
-  einzige Stelle, die um eine Unterschrift bittet** (`signing.request`). Bei einem verfassten Papier
+  einzige Stelle, die um eine Unterschrift bittet** (`signing.send(…, sign=True)` → `_ask`). Bei einem verfassten Papier
   schlägt «Senden» die Personen seiner Blöcke vor, «sollen unterschreiben» angekreuzt
   (`DocumentDetail.signers_on_paper`, aus den Marken `<!--sig:…-->`, `a4.signers_on`) – die Blöcke
   SIND die Liste, keine zweite daneben.
