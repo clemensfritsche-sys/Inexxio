@@ -64,7 +64,7 @@ BRAND = "INEXXIO"
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = "/mail/briefkopf-96a047d5.png"
+HEAD = "/mail/briefkopf-19ecc597.png"
 HEAD_W, HEAD_H = 600, 104
 HEAD_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service – ehemals HS Steiner"
 FONT = "Inter, Arial, Helvetica, sans-serif"

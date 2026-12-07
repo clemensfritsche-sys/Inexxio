@@ -59,3 +59,5 @@ der letzte Blick.
   schwarz auf dunkel kaum lesbar. Idee des Inhabers: **der Kopf als weisses Band, randlos – wie das
   Bild unten, nur weiss**. Gebaut als EIN Bild (`briefkopf-<Prüfsumme>.png`, 600 × 104): in jedem
   Modus gleich, keine helle/dunkle Fassung, keine Outlook-Weichen im Kopf mehr. Einfacher als vorher.
+
+- Danach (Inhaber: «wirkt unscharf»): die Bilder der Mail werden **dreifach** gerechnet (Handys zeigen 3 Pixel je Punkt), das Bild unten als JPEG 90 – `uebergabe-2-*`. Die Schrift bleibt im Bild: als Text würde Gmail dunkel sie umfärben, Outlook am PC zeigt kein Hintergrundbild.

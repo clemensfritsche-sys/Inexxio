@@ -26,8 +26,8 @@ dem Artefakt «INEXXIO Design System» (Gruppe «Logos») und liegen unveränder
 | `website/public/favicon.svg`, `frontend/src/app/icon.svg` | `inexxio-symbol-red.svg` |
 | `website/src/assets/brand/schriftzug-fuss.svg` | `inexxio-horizontal-light.svg`, Ink → `#1E1F21`, ohne Titel und Masse |
 | `backend/app/assets/logo-unterzeile.svg` (Papiere) | `inexxio-horizontal-tagline-light.svg` |
-| `frontend/public/mail/briefkopf-<Prüfsumme>.png` (1200 × 208, in der Mail 600 × 104) | weisses Band: `inexxio-horizontal-tagline-light` (36 px) links, untere Zeile von `inexxio-horizontal-tagline-ehemals-light` (viewBox `0 200 1040 93.4`, 21 px) rechts – `make-assets.mjs --mail` |
-| `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.jpg` (1200 × 400) | Foto `uebergabe-funk.jpg` mit Stichwort und Titel aus `inquiry.letter.promo` – ebenso |
+| `frontend/public/mail/briefkopf-<Prüfsumme>.png` (1800 × 312, in der Mail 600 × 104) | weisses Band: `inexxio-horizontal-tagline-light` (36 px) links, untere Zeile von `inexxio-horizontal-tagline-ehemals-light` (viewBox `0 200 1040 93.4`, 21 px) rechts – `make-assets.mjs --mail` |
+| `frontend/public/mail/uebergabe-<Nummer>-<Sprache>.jpg` (1800 × 600, JPEG 90) | Foto `uebergabe-funk.jpg` mit Stichwort und Titel aus `inquiry.letter.promo` – ebenso |
 | `frontend/public/mail/kopf*.png` · `ehemals.png` · `logo*.png` · `unterzeile-*` · `ehemals-*` · `nachfolge.jpg` | nicht mehr in Gebrauch – bleiben liegen, weil gesendete Mails sie zeigen |
 
 Ändert sich das Seitenverhältnis: nichts in `Logo.astro` (es liest den viewBox), `Footer.astro`

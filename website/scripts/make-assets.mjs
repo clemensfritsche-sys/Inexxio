@@ -137,13 +137,14 @@ function ico(pngs) {
 const MAIL = resolve(root, '../frontend/public/mail');
 const LOGO_DIR = resolve(root, '../docs/design-system/reference/assets/logo');
 
+// ►► Dreifach und JPEG 90 (Inhaber 07.12.2026: «wirkt unscharf») – Handys zeigen 3 Pixel je Punkt. ◄◄
 async function mailShot(html, w, h, type = 'png') {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 3 });
   const file = resolve(tmp, `mail-${w}-${h}-${Math.random().toString(36).slice(2)}.html`);
   writeFileSync(file, html);
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
-  const buf = await page.screenshot(type === 'png' ? { omitBackground: true } : { type, quality: 78 });
+  const buf = await page.screenshot(type === 'png' ? { omitBackground: true } : { type, quality: 90 });
   await page.close();
   return buf;
 }

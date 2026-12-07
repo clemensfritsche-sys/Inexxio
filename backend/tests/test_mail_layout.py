@@ -169,12 +169,12 @@ def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
     assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
     im = Image.open(Path(__file__).resolve().parents[2] / "frontend" / "public"
                     / layout.HEAD.lstrip("/")).convert("RGBA")
-    assert im.width == 2 * layout.HEAD_W and im.height == 2 * layout.HEAD_H
+    assert im.width == 3 * layout.HEAD_W and im.height == 3 * layout.HEAD_H, "dreifach: scharf am Handy"
     for xy in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
         assert im.getpixel(xy) == (255, 255, 255, 255), "weiss und deckend bis an den Rand"
     # Der Trennstrich zwischen Wortmarke und Unterzeile ist da (Wortmarke 36 px hoch ab x = 40;
     # Strich bei viewBox x = 654 von 1098.1) – Bug-Form 07.12.2026: beim Umrechnen fiel er weg.
-    x = round(2 * (40 + 36 * 1098.1 / 167 * 654 / 1098.1))
+    x = round(3 * (40 + 36 * 1098.1 / 167 * 654 / 1098.1))
     assert min(min(im.getpixel((x + d, im.height // 2))[:3]) for d in (-2, -1, 0, 1, 2)) < 80
     right = im.crop((im.width // 2, 0, im.width, im.height)).convert("L")
     assert right.getextrema()[0] < 80, "«ehemals HS Steiner» steht rechts"
@@ -192,16 +192,16 @@ def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
     line, sign = rest.split(f"border-top:1px solid {layout.SHORT_LINE}", 1)
     assert 'width="48"' in line[-200:], "der Strich ist kurz"
     assert "Clemens Fritsche" not in line and "Clemens Fritsche" in sign
-    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-1-de.jpg")
+    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-2-de.jpg")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
-    foot = sign.split("/mail/uebergabe-1-de.jpg", 1)[1]
+    foot = sign.split("/mail/uebergabe-2-de.jpg", 1)[1]
     assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
-    assert "/mail/uebergabe-1-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
+    assert "/mail/uebergabe-2-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html
     pub = Path(__file__).resolve().parents[2] / "frontend" / "public" / "mail"
     for lang in ("de", "fr", "en", "it"):
-        assert (pub / f"uebergabe-1-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
+        assert (pub / f"uebergabe-2-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
     nowhere = layout.Firm(name="INEXXIO AG")
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html
