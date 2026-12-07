@@ -37,7 +37,7 @@ from ..schemas.tasks import TaskMark, TasksOut
 
 #: Seit wann eine Zahlung im Blick bleibt, deren Geld ausgeglichen scheint (Papiere,
 #: Ausfuhrnachweis, Erstattung nach einer späten Zahlung) – ein Vorfilter, die Regel ist
-#: ``voucher_view.situation``.
+#: ``voucher_view.lage``.
 _RECENT = timedelta(days=120)
 
 
@@ -159,11 +159,11 @@ SELECT v.id FROM vouchers v
 
 
 def _payments(db: Session) -> list[Task]:
-    """**Die Zahlung sagt «wir sind dran»** (``voucher_view.situation`` → ``ours``) – Offerte,
+    """**Die Zahlung sagt «wir sind dran»** (``voucher_view.lage`` → ``ours``) – Offerte,
     Rechnung, Papier, Ausfuhrnachweis, Mahnen, Bezahlen, Erstatten: eine Quelle. In SQL
-    vorgefiltert auf, was offen sein kann; entschieden hat ``situation``."""
+    vorgefiltert auf, was offen sein kann; entschieden hat ``lage``."""
     from . import voucher as vs
-    from .voucher_view import situation
+    from .voucher_view import lage
     ids = [r for (r,) in db.execute(_PAYMENT_CANDIDATES,
                                     {"recent": clock.utcnow() - _RECENT,
                                      "tol": vo.SETTLED_TOLERANCE}).all()]
@@ -180,7 +180,7 @@ def _payments(db: Session) -> list[Task]:
             order, step = orders.get(row.order_id), steps.get(row.step_id)
             if order is None or step is None:
                 continue
-            if not situation(db, row, order=order, step=step).get("ours"):
+            if not lage(db, row, order=order, step=step).get("ours"):
                 continue
             since = _dated(order, _at(row.due_on) if row.stage == "billed" and row.due_on
                            else row.updated_at)

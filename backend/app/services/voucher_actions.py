@@ -100,6 +100,36 @@ def next_action(db: Session, row: Voucher) -> str:
     return "agree" if priced else "ask"
 
 
+#: ►►► **Der eine Knopf der Leiste** – je Lage (``voucher_view.situation``, ihr Schlüssel) die
+#: Verben in ihrer Vorrangfolge; es gilt das erste, das ``can`` führt. ◄◄◄ Keine Lage ohne
+#: Zeile; eine leere Folge heisst: kein Knopf (die andere Seite ist dran, oder es ist zu Ende).
+PRIMARY: dict[str, tuple[str, ...]] = {
+    "draft": ("ask",), "expired": ("ask",), "changed": ("ask",), "declined": ("party",),
+    "sent": (), "lapsed": (), "locked": ("revoke",),
+    "agreed": ("bill",), "paper": ("release",),
+    "deviation": ("accept",), "proof": ("export",), "done": (),
+    "overpaid": ("refund",), "short": ("writeoff",), "open": ("pay",),
+    "overdue": ("remind", "pay"), "cancelled": ("refund",),
+}
+#: Die Verben, deren Knopf auch dasteht, wenn ``can`` sie (noch) nicht führt – **gesperrt, mit
+#: dem Grund** (fehlende Angaben, ``ask_problem``, ``bill_problem``): «noch nicht» statt «nie».
+SHOWN_LOCKED = frozenset({"ask", "bill"})
+
+
+def primary_of(key: str, allowed: Callable[[], list[str]]) -> Optional[str]:
+    """**Welcher Knopf steht in der Leiste?** – das erste Verb der Lage, das ``can`` führt;
+    sonst ihr erstes, wenn es gesperrt dastehen darf (``SHOWN_LOCKED``). ``allowed`` wird nur
+    gefragt, wo die Lage überhaupt einen Knopf kennt."""
+    order = PRIMARY[key]
+    if not order:
+        return None
+    have = allowed()
+    found = next((verb for verb in order if verb in have), None)
+    if found is None and order[0] in SHOWN_LOCKED:
+        return order[0]
+    return found
+
+
 def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     """►►► **Was darf DIESER Betrachter an DIESEM Beleg tun?** ◄◄◄
 
