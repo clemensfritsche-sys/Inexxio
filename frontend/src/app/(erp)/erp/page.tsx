@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
-import type { Article, CompanySettings, ErpRecordType, Order, OrderSummary, UserProfile } from '@/types';
+import type { ErpRecordType } from '@/types';
 import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
@@ -33,7 +33,8 @@ const SUGGEST_LIMIT = 8;
 /**
  * ►►► **Der ERP-Feed** – Master-Detail auf EINER Route: die Liste (`FeedPanel`), das Detail
  * (`DetailPane`), dazwischen die Auswahl. Die Listen hält `lib/use-feed-lists`; was nach
- * einer Anlage oder Änderung im Feed passiert, steht hier an EINER Stelle (`handlers`). ◄◄◄
+ * einer Anlage passiert, steht hier an EINER Stelle (`handlers.onCreated`); nach einer Änderung lädt
+ * `lib/use-feed` die Listen nach (`DATA_CHANGED`). ◄◄◄
  */
 /** Was ein Entwurf mitbringt (aus «+» oder einem Handgriff). */
 interface Seeds {
@@ -55,7 +56,7 @@ export default function ErpPage() {
   }, [search]);
   const current = query === search.trim();
   const feed = useFeedLists(query);
-  const { rows, staff, isAdmin, me, todos, mine, offered, patchList, patchPaged } = feed;
+  const { rows, staff, isAdmin, me, todos, mine, offered } = feed;
 
   const [typeFilter, setTypeFilter] = useState<ErpRecordType | null>(null);
   const [sel, setSel] = useState<{ type: ErpRecordType; objectId: number } | null>(null);
@@ -107,17 +108,28 @@ export default function ErpPage() {
   });
 
   const selectedRow = sel ? rows.find((r) => r.type === sel.type && r.objectId === sel.objectId) ?? null : null;
-  // Ein Artikel, der (noch) nicht im Feed steht (Sprung aus einem anderen Datensatz), wird
-  // geholt – derselbe Schlüssel wie das Umfeld im Artikel, EIN Abruf.
-  const navId = sel && !selectedRow && sel.type === 'article' ? sel.objectId : null;
+  // Ein Artikel oder Auftrag, der (noch) nicht im Feed steht (Sprung aus einem anderen
+  // Datensatz, eben angelegt, nicht in der laufenden Suche), wird geholt – derselbe Schlüssel wie
+  // im Detail, EIN Abruf.
+  const navArticleId = sel && !selectedRow && sel.type === 'article' ? sel.objectId : null;
+  const navOrderId = sel && !selectedRow && sel.type === 'order' ? sel.objectId : null;
   const navArticle = useQuery({
-    queryKey: qk.article(navId ?? 0),
-    queryFn: ({ signal }) => api.getArticle(navId!, { signal }),
-    enabled: navId != null,
+    queryKey: qk.article(navArticleId ?? 0),
+    queryFn: ({ signal }) => api.getArticle(navArticleId!, { signal }),
+    enabled: navArticleId != null,
     meta: { what: 'Artikel' },
   }).data;
-  const activeRow: Row | null = selectedRow ?? (navId != null && navArticle
-    ? { type: 'article', key: `a${navArticle.id}`, objectId: navId, data: navArticle } : null);
+  const navOrder = useQuery({
+    queryKey: qk.order(navOrderId ?? 0),
+    queryFn: ({ signal }) => api.getOrder(navOrderId!, { signal }),
+    enabled: navOrderId != null,
+    meta: { what: 'Auftrag' },
+  }).data;
+  const activeRow: Row | null = selectedRow
+    ?? (navArticleId != null && navArticle
+      ? { type: 'article', key: `a${navArticle.id}`, objectId: navArticleId, data: navArticle } : null)
+    ?? (navOrderId != null && navOrder
+      ? { type: 'order', key: `o${navOrder.id}`, objectId: navOrderId, data: navOrder } : null);
 
   // Nachgeladen wird nur, was sichtbar ist (Feed «alle» oder der gewählte Typ).
   const more = feed.hasMore(typeFilter);
@@ -244,39 +256,13 @@ export default function ErpPage() {
     if (s.objectId != null) setSel({ type: s.type, objectId: s.objectId });
   };
   const handlers: DetailHandlers = {
-    onArticleSaved: (a: Article) => {
-      settle(a.object_id);
-      patchPaged<Article>('articles', a);
-      select({ type: 'article', objectId: a.object_id });
-    },
-    // Erst hier existiert der Auftrag: die Anlage liefert ihn samt frisch vergebener
-    // Objektnummer zurück, und der Feed übernimmt ihn ohne Nachladen.
-    onOrderSaved: (o: Order) => {
-      settle(o.object_id);
-      patchPaged<OrderSummary>('orders', o);
-      select({ type: 'order', objectId: o.object_id });
-    },
-    onUserSaved: (u: UserProfile) => patchList<UserProfile>('people', (list) => list.map((x) => (x.id === u.id ? u : x))),
-    onCompanySaved: (s: CompanySettings) => {
-      patchList<CompanySettings>('companies', (list) => list.map((x) => (x.object_id === s.object_id ? s : x)));
-      // Betreiber gewechselt: die ganze Liste neu, damit der frühere seinen Titel verliert.
-      if (s.is_operator) feed.refresh('companies');
-    },
-    onPersonCreated: (u: UserProfile) => {
-      settle(u.object_id);
-      patchList<UserProfile>('people', (list) => [...list, u]);
-      select({ type: 'user', objectId: u.object_id });
-    },
-    onCompanyCreated: (c: CompanySettings) => {
-      settle(c.object_id);
-      patchList<CompanySettings>('companies', (list) => [...list, c]);
-      select({ type: 'organization', objectId: c.object_id ?? null });
-    },
-    onDocumentFiled: (objectId: number) => {
+    // **Nach einer Anlage nur EIN Weg**: der Handgriff ist erledigt, der neue Datensatz gewählt.
+    // Die Listen lädt `lib/use-feed` nach (`DATA_CHANGED` → `lib/feed.TOUCHES`) – hier wird
+    // nichts von Hand in den Cache geschrieben.
+    onCreated: (type: ErpRecordType, objectId: number | null | undefined) => {
       settle(objectId);
-      select({ type: 'document', objectId });
+      select({ type, objectId: objectId ?? null });
     },
-    onRefreshArticles: () => feed.refresh('articles'),
     onCreate: startCreate,
     onOpen: select,
     onCancelCreate: () => { setCreating(null); setMobileView('list'); },

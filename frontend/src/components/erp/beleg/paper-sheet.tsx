@@ -50,11 +50,7 @@ export function PaperSheet({ papers, onCancel, onRelease }: {
             <Segmented value={String(at)} onChange={(v) => setAt(Number(v))}
               options={papers.map((p, i) => ({ value: String(i), label: `${p.word} ${i + 1}` }))} />
           )}
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div style={{ width: '100%', maxWidth: 640 }}>
-              <DocumentPaper url={null} mime="text/html" html={shown.html} />
-            </div>
-          </div>
+          <DocumentPaper url={null} mime="text/html" html={shown.html} />
         </DetailBody>
       </div>
     </Sheet>

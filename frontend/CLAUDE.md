@@ -100,7 +100,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | Datei | Rolle |
 |---|---|
 | `skeleton.tsx` | **Laden = die graue Form dessen, was kommt**: `Skeleton` (`lines` · `rows` · `block`) und `DetailSkeleton` (ganzes Fenster) – an jeder Stelle, die auf den Server wartet; kein «Lädt …», kein Kreisel. Der Schimmer ist `.erp-skel` (still bei «weniger Bewegung») |
-| `fields.tsx` | Grundtöne: `MICRO_LABEL`, `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
+| `fields.tsx` | Grundtöne (das Mikro-Label ist die Klasse `.ix-micro`): `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
 | `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `anchor`, `wide`, `jump`), `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
 | `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «· fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `Tooltip`, `InfoHint`, `ErrorText` |
@@ -190,13 +190,16 @@ Skill `inexxio-design-system`.
   mehr liest, fällt weg.
 - `src/lib/status-catalog.ts` – aus `backend/app/domain/statuses.py`
   (`python -m scripts.dump_statuses`). Eine **Quelle, kein Spiegel**: Beschriftung,
-  Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort. `lib/process-status.ts`
-  trägt nur das **Symbol** und `isPickable`.
+  Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort; jeder Wert auch als Typ
+  `Status`. `lib/process-status.ts` trägt nur das **Symbol** (`Record<Status, …>`) und `isPickable`.
 - `src/lib/vocab.ts` – Schlüssel und Wörter aus `backend/app/domain/…`
   (`python -m scripts.dump_vocab`): Instanz-Arten, Modulschlüssel und Farbfamilien,
   Erfassungstypen, `CapturePoint`, Aussondern-Modi, Geld-Richtungen/-Stufen/-Vorgaben,
   Eigentum, Incoterms, Angebotszustände, Versandarten, Kanal-Arten, Symbole der Zeiterfassung,
-  Takte der Wiederholung, `DRAFT_OBJECT_ID`, Rollen (`ROLES`, `STAFF_ROLES` – gelesen von `isStaff`). **Keine Spiegel von Hand**: was die Oberfläche
+  Takte der Wiederholung, `DRAFT_OBJECT_ID`, Rollen (`ROLES`, `STAFF_ROLES` – gelesen von `isStaff`),
+  **Länder** (`domain/countries`: `COMPANY_COUNTRIES` – Klarname der Firma –, `ADDRESS_COUNTRIES`,
+  `COUNTRY_ALIASES` → `address-field.toIso2`, `COUNTRY_CURRENCY`, `TAX_IDS`), Anrede `GREETING` und
+  `REPLY_PREFIX` («Re:» …, `composer.bare`). **Keine Spiegel von Hand**: was die Oberfläche
   selbst hält (Symbol, Farbwert, Hover-Satz), ist gegen die Schlüssel getippt
   (`MODULE_ICON: Record<ModuleKey, LucideIcon>`, `MODULE_FORM`, `MODULE_FIELDS`,
   `MODULE_TONE`, `CAPTURE_ICON`, `KIND_LABEL`, `TIME_ICONS`, …) – ein neuer oder entfernter
@@ -238,6 +241,11 @@ Skill `inexxio-design-system`.
   `lib/feed.ts`, erster Treffer gilt, `*` = ein Pfadteil; **unbekannt → alle**,
   Prüfen/Lesen/leerer Abgleich/ein Stück einer Aufnahme → keine). Neue Nachrichten (`MESSAGES_CHANGED`) laden «zu tun», Personen und den Verlauf,
   `TODO_CHANGED` «zu tun». Wächter: `scripts/feed.test.mjs`.
+  **Kein Patchen von Hand daneben**: nach einer Anlage ruft das Bauteil nur `onCreated(type, id)`
+  (`detail-pane.DetailHandlers`: Handgriff erledigt, Datensatz gewählt); bis die Liste die Zeile
+  bringt, steht die graue Form, ein Artikel oder Auftrag ausserhalb der Liste (andere Suche) wird
+  über seinen Detail-Schlüssel geholt. Ein Schreibpfad, der eine Liste nicht auffrischt, wird in
+  `TOUCHES` ergänzt, nie an der Aufrufstelle.
 - **Query-Daten treiben nie ein Formular**: ein Formular mit Auto-Save (Person,
   Gesellschaft, Konto) wird einmal befüllt; ein anderer Datensatz ist ein neues Bauteil
   (`key`). Was am Server gleich bleibt, behält seine Identität (`structuralSharing`) – darum
@@ -414,7 +422,11 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   `refundVoucherPayment` · `paymentsOf`. Vorgaben des Moduls im Editor:
   `MONEY_FORM` in `lib/modules.ts` (Schlüssel und Wörter aus `lib/vocab`).
 - **Die eine Seite nach aussen** (`app/(public)/dokument`, `components/beleg/document-page.tsx`):
-  jedes Dokument über seinen Link – das Papier (A4-HTML in einem `iframe srcdoc`, PDF, Bild),
+  jedes Dokument über seinen Link – das Papier (A4-HTML im **einen Betrachter**
+  `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
+  PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
+  ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau eines Belegs, speichern nur
+  mit Nummer –, PDF, Bild),
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`) oder Ablehnen; ist es ein
   Papier eines Belegs (`view.deal`), darüber die Stationen und die Handlungen der Partei
   (`components/beleg/deal.tsx`; `api.agreeDocument` · `rejectDocument` ·

@@ -13,6 +13,7 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
+import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
 
@@ -85,9 +86,6 @@ function KindBar({ value, onPick }: { value: string; onPick: (k: Kind) => void }
 /** ►►► **Die Anrede steht IN der Nachricht, wie sie hinausgeht** – fest, nicht änderbar. ◄◄◄
  *  Der Name ist ein Platzhalter, je Person eingesetzt (``domain.greeting``); im Hover die
  *  echten Anreden. */
-/** Das Wort der Anrede – dasselbe wie `domain/communication.greeting` am Server. */
-const GREETING = 'Guten Tag';
-
 function Greeting({ to }: { to: Person[] }) {
   const names = to.slice(0, 4).map((p) => `${GREETING} ${p.name}`).join('\n')
     + (to.length > 4 ? `\n… und ${to.length - 4} weitere` : '');
@@ -330,9 +328,10 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
   };
 }
 
-/** Der Betreff ohne «Re:», «AW:» … – wie das Anliegen dasteht (``domain.title``). */
-export const bare = (subject: string) =>
-  subject.replace(/^\s*((re|aw|antw|fw|fwd|wg|sv|vs|tr)\s*(\[\d+\])?\s*:\s*)+/i, '').trim();
+/** Der Betreff ohne «Re:», «AW:» … – wie das Anliegen dasteht (``domain.title``, dasselbe
+ *  Muster aus `lib/vocab`). */
+const REPLY = new RegExp(REPLY_PREFIX, 'i');
+export const bare = (subject: string) => subject.replace(REPLY, '').replace(/\s+/g, ' ').trim();
 
 export function Composer({ person, me, channels, target, topics, onSent, onSending }: {
   person: Person; me: Person; channels: MessageChannel[]; target: Target | null;

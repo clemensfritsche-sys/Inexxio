@@ -16,7 +16,7 @@ import en from '@/i18n/en.json';
 import it from '@/i18n/it.json';
 
 /** Die Sprachen – dieselben wie die der Website (Wächter `scripts/i18n.test.mjs`). */
-export type Lang = 'de' | 'fr' | 'en' | 'it';
+type Lang = 'de' | 'fr' | 'en' | 'it';
 const DICTS: Record<Exclude<Lang, 'de'>, Record<string, string>> = { fr, en, it };
 const isLang = (l: string | undefined): l is Exclude<Lang, 'de'> => !!l && l in DICTS;
 

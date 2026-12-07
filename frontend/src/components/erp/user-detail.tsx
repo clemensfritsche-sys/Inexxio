@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
-import { userDisplayName } from '@/lib/utils';
+import { nn, userDisplayName } from '@/lib/utils';
 import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
@@ -71,8 +71,6 @@ function buildForm(p: UserProfile): ERPForm {
     phone: p.phone ?? '',
   };
 }
-
-const nn = (s: string): string | null => (s.trim() === '' ? null : s);
 
 /**
  * Form → Update-Payload. Eintritt, Pensum und Austritt stehen im Vertrag der Zeiterfassung
@@ -152,8 +150,8 @@ function NewsletterConsent({ person }: { person: number }) {
  * System. **Ein Formular, ein Auto-Save** für Person und Rolle (der Stand steht unter «Person»);
  * Adressen, Firma, Kompetenzen und Newsletter speichern selbst.
  */
-function ProfileForm({ record, isAdmin, onSaved, todo }: {
-  record: UserProfile; isAdmin: boolean; onSaved: (u: UserProfile) => void; todo?: Todo | null;
+function ProfileForm({ record, isAdmin, todo }: {
+  record: UserProfile; isAdmin: boolean; todo?: Todo | null;
 }) {
   // Ändern darf, wem der Server es sagt (`may_edit`, `domain/policy`): Kunden jedes Personal,
   // Mitarbeitende nur der Admin. Die Rolle vergibt nur der Admin.
@@ -168,8 +166,8 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
     form,
     async (v) => {
       if (!canEdit || !objectId) return;
-      const updated = await api.updateErpRecord(objectId, mapUpdate(v));
-      onSaved(updated);
+      // Die Liste lädt `lib/use-feed` nach (`DATA_CHANGED`) – der neue `record` kommt von dort.
+      await api.updateErpRecord(objectId, mapUpdate(v));
       todoChanged();
     },
   );
@@ -211,7 +209,7 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
       <Card title="Adressen" anchor="adressen" jump extra={<TodoChip items={sectionItems(todo, 'adressen')} />}>
         <AddressBook owner={record.object_id ?? null} account="private"
           addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
-          mapsKey={mapsKey} onSaved={onSaved} />
+          mapsKey={mapsKey} />
       </Card>
 
       {/* ►►► **Das Personal ordnet zu – aus den bestehenden Firmen.** ◄◄◄ Neu angelegt wird
@@ -221,11 +219,11 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
         <CompanyField company={record.company} readOnly={ro} search
           country={record.addresses?.[0]?.country}
           onLink={(id) => api.updateErpRecord(record.object_id as number,
-            { company_object_id: id }).then(onSaved)} />
+            { company_object_id: id }).then(() => undefined)} />
         {record.company && (
           <AddressBook owner={record.object_id ?? null} account="business"
             addresses={record.addresses ?? []} loginEmail={record.email} readOnly={ro}
-            mapsKey={mapsKey} onSaved={onSaved} />
+            mapsKey={mapsKey} />
         )}
       </Card>
 
@@ -238,7 +236,7 @@ function ProfileForm({ record, isAdmin, onSaved, todo }: {
         ) : (
           <ReadField label="Rolle" value={lookup(ROLE_CFG, form.role)?.label ?? form.role} />
         )}
-        {staff && <Competences record={record} onSaved={onSaved} />}
+        {staff && <Competences record={record} />}
       </Card>
 
       <Card title="Newsletter">
@@ -290,9 +288,8 @@ function passkeyLabel(count: number | null | undefined): string {
   return n === 0 ? 'Keiner eingerichtet' : `${n} Gerät${n === 1 ? '' : 'e'}`;
 }
 
-export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
+export function UserDetail({ record, isAdmin, onBack, me, todo }: {
   record: UserProfile;
-  onSave: (u: UserProfile) => void;
   isAdmin: boolean;
   onBack: () => void;
   /** Wer gerade arbeitet – Absender einer neuen Nachricht. */
@@ -344,7 +341,7 @@ export function UserDetail({ record, onSave, isAdmin, onBack, me, todo }: {
               <PaymentList rows={payments} />
             </Card>
           )}
-          <ProfileForm key={id} record={record} isAdmin={isAdmin} onSaved={onSave} todo={todo} />
+          <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo} />
           <DocumentTiles objectId={id} />
         </DetailBody>
       </RecordPane>

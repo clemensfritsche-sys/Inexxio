@@ -107,6 +107,9 @@ app/
 │   ├── timekeeping.py← Zeiterfassung: Absenzarten (je EINE Wirkung), Regeln CH (ArG/OR),
 │   │                   Hinweise, Reglement-Texte (ⓘ), append-only-Trigger
 │   ├── uid.py        ← UID-Normalform und Prüfziffer (eCH-0097)
+│   ├── countries.py  ← die Länder: Namen → ISO-2 (`ALIASES`, `address.iso2`), Währung je Land
+│   │                   (`CURRENCY`, `sites.currency_for_country`), die Wahl für Firma und
+│   │                   Adressbuch, Steuerkennungen je Land – generiert nach `lib/vocab.ts`
 │   ├── policy.py     ← wer darf was: `RULES` (staff · admin · self), `may` ↔ `require`, Rollen;
 │   │                   `SELF_SERVICE` (jede Konto-Route → Gegenstück im ERP oder `SelfOnly`)
 │   ├── errors.py     ← jede Abweisung: Invalid · Forbidden · NotFound · Conflict · Gone · …

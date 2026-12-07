@@ -10,8 +10,8 @@ import { formatQuantityNumber } from '@/lib/utils';
 import { ISO_2768_M } from '@/lib/vocab';
 
 /** Wo OpenCascade liegt – die Version im Namen (Cache); derselbe Name in `scripts/vendor-occt.mjs`. */
-export const OCCT = '/vendor/occt-import-js-0.0.23/';
-export const STEP_MIME = 'model/step';
+const OCCT = '/vendor/occt-import-js-0.0.23/';
+const STEP_MIME = 'model/step';
 
 /** Ist das ein 3D-Modell? Gespeichert sagt es die Sorte, im Entwurf der Name der Datei. */
 export const isStep = (mime: string, filename?: string | null) =>

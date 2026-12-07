@@ -3,22 +3,6 @@
 import type { StatusCfg } from '@/lib/status-tone';
 
 /**
- * ►►► **Das Mikro-Label** – Versalien, klein, gedämpft: die eine Beschriftung, mit der
- * das ERP eine Angabe benennt, ohne sie zu überschreien.
- *
- * Sie stand als Inline-Stil an jeder Stelle, an der jemand sie brauchte – mit leicht
- * verschiedenen Werten (11 ↔ 11.5 px, 600 ↔ 700, .05 ↔ .07 em). Das ist genau die Form,
- * in der eine Gestaltungsregel auseinanderläuft, ohne dass es jemandem auffällt: jede
- * Fassung sieht für sich richtig aus. Eine Sache, eine Stelle: **die Klasse `.ix-micro`**
- * (`globals.css`, Werte aus den Tokens; `is-quiet` heller). Dieser Stil ist ihre Inline-Fassung
- * mit denselben Tokens – nur noch für das Adressbuch; neue Stellen nehmen die Klasse.
- */
-export const MICRO_LABEL: React.CSSProperties = {
-  font: 'var(--micro)', textTransform: 'uppercase',
-  letterSpacing: 'var(--tracking-overline)', color: 'var(--fg-4)',
-};
-
-/**
  * ►►► **Der Punkt eines Zustands** – 6 px in der Farbe des Tons, das Wort steht daneben
  * (Design-System: «Status als Punkt + Wort»). EIN Bauteil für jeden Zustandspunkt. ◄◄◄
  */

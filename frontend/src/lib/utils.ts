@@ -54,3 +54,9 @@ export function formatObjectId(id: number | null | undefined): string {
   if (!id) return NOTHING;
   return String(id).padStart(9, '0');
 }
+
+/** **Leer heisst `null`** – was ein Formular als Text hält, geht leer als `null` an den Dienst
+ *  (ein absichtlich gelöschtes Feld, nicht «unverändert»). */
+export function nn(s: string): string | null {
+  return s.trim() === '' ? null : s;
+}

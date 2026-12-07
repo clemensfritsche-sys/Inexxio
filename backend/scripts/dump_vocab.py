@@ -21,7 +21,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from app.domain import capture_types, communication, competences, content, incoterms, loop  # noqa: E402
+from app.domain import capture_types, communication, competences, content, countries, incoterms, loop  # noqa: E402
 from app.domain import modules, order_date, policy, step, timekeeping, voucher  # noqa: E402
 from app.models.instance import KINDS  # noqa: E402
 from app.schemas.order import DRAFT_OBJECT_ID  # noqa: E402
@@ -142,6 +142,11 @@ def build() -> str:
                    [{"key": t.key, "label": t.label} for t in incoterms.INCOTERMS], "Incoterm")
     lines += _map("DELIVERY_LABELS", "Versandarten einer E-Mail (`communication.DELIVERIES`).",
                   communication.DELIVERIES, "DeliveryKey")
+    lines.append("/** Das Wort der Anrede einer Mail (`communication.GREETING`). */")
+    lines.append(f"export const GREETING = {_ts(communication.GREETING)};\n")
+    lines.append("/** «Re:», «AW:», «Fwd:» … vor einem Betreff – ein Muster, gelesen mit `i` "
+                 "(`communication.REPLY_PREFIX`). */")
+    lines.append(f"export const REPLY_PREFIX = {_ts(communication.REPLY_PREFIX)};\n")
     kinds = list(dict.fromkeys([*(c.kind for c in communication.CHANNELS.values()),
                                 communication.channel(communication.company(1)).kind]))
     lines += _list("CHANNEL_KINDS", "Arten eines Kanals (`communication.CHANNELS` + Postfach).",
@@ -157,6 +162,23 @@ def build() -> str:
     lines += _map("ORDER_DATE_KINDS", "Das eine Datum am Auftrag (`order_date.KINDS`): Wort im "
                   "Prozessbild.", {k: word for k, (word, _paper) in order_date.KINDS.items()},
                   "OrderDateKind")
+    tax = lambda t: {"uid": {"label": t.uid.label, "example": t.uid.example},  # noqa: E731
+                     "vat": t.vat and {"label": t.vat.label, "example": t.vat.example}}
+    lines += _list("COMPANY_COUNTRIES", "Das Land einer Firma – die Wahl, gespeichert als "
+                   "Klarname (`countries.COMPANY_COUNTRIES`).",
+                   [{"iso2": c.iso2, "name": c.name} for c in countries.COMPANY_COUNTRIES],
+                   "CompanyCountry")
+    lines += _list("ADDRESS_COUNTRIES", "Das Land einer Anschrift im Adressbuch, als ISO-2 "
+                   "(`countries.ADDRESS_COUNTRIES`).", list(countries.ADDRESS_COUNTRIES),
+                   "AddressCountry")
+    lines += _map("COUNTRY_ALIASES", "Ländername (klein) → ISO-2 – was der Dienst kennt "
+                  "(`countries.ALIASES`, `services/address.iso2`).", countries.ALIASES)
+    lines += _map("COUNTRY_CURRENCY", "ISO-2 → Funktionswährung, der Vorschlag beim Land "
+                  "(`countries.CURRENCY`, `sites.currency_for_country`).", countries.CURRENCY)
+    lines += _map("TAX_IDS", "Steuerliche Kennungen je Land – `vat: null`: keine MWST "
+                  "(`countries.TAX_IDS`).", {k: tax(t) for k, t in countries.TAX_IDS.items()})
+    lines.append("/** Ohne Eintrag in `TAX_IDS` (`countries.TAX_IDS_DEFAULT`). */")
+    lines.append(f"export const TAX_IDS_DEFAULT = {_ts(tax(countries.TAX_IDS_DEFAULT))} as const;\n")
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

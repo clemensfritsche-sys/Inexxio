@@ -42,6 +42,9 @@ export const UNTERSCHRIFT_ANGEFRAGT = "unterschrift_angefragt";
 export const ABGELEHNT = "abgelehnt";
 export const GELOESCHT = "geloescht";
 
+/** Jeder Wert als Typ – was die Oberfläche je Status hält (Symbol), tippt sie dagegen (`Record<Status, …>`). */
+export type Status = typeof FREIGEGEBEN | typeof IM_PROZESS | typeof GESPERRT | typeof VERBAUT | typeof VERKAUFT | typeof VERSCHROTTET | typeof ABGESCHLOSSEN | typeof ABGEBROCHEN | typeof INAKTIV | typeof UNTERSCHRIFT_ANGEFRAGT | typeof ABGELEHNT | typeof GELOESCHT;
+
 /** Der Katalog. Reihenfolge = Anzeige-Reihenfolge (Leiste, Legende).*/
 export const STATUS_CATALOG: readonly StatusEntry[] = [
   { value: FREIGEGEBEN, label: "Freigegeben", tone: "done", axes: ["unit", "article", "document"], stock: "live", terminal: false },

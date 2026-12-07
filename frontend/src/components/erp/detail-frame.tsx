@@ -55,7 +55,7 @@ export function Card({ title, right, children, info, extra, anchor, wide, jump }
  * ►►► **Die Breite eines Datensatz-Fensters — EINE Zahl für alle.** ◄◄◄ Ausnahme ist das
  * Prozessbild mit seinen drei Spuren – es misst seine Breite selbst.
  */
-export const DETAIL_MAXW = 1040;
+const DETAIL_MAXW = 1040;
 
 /**
  * ►►► **Die Höhe des Kopfs – EINE Zahl für Feed und Datensatz.** ◄◄◄ Der Kopf des Feeds (Suche,

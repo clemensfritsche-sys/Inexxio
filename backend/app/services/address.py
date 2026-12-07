@@ -23,21 +23,12 @@ Heute liest die **Anschrift des Unternehmens** (Impressum, Halter-Kette) und die
 
 from typing import Optional
 
+from ..domain import countries
+
 # Ländername → ISO-2 (tolerant). Die Gebietskarte und die Währung je Gesellschaft
-# rechnen mit Codes; eingetippt wird «Schweiz».
-_COUNTRY_ISO2 = {
-    "schweiz": "CH", "switzerland": "CH", "suisse": "CH", "svizzera": "CH", "ch": "CH",
-    "deutschland": "DE", "germany": "DE", "de": "DE",
-    "österreich": "AT", "oesterreich": "AT", "austria": "AT", "at": "AT",
-    "frankreich": "FR", "france": "FR", "fr": "FR",
-    "italien": "IT", "italy": "IT", "it": "IT",
-    "liechtenstein": "LI", "li": "LI",
-    "usa": "US", "vereinigte staaten": "US", "united states": "US", "us": "US",
-    "grossbritannien": "GB", "united kingdom": "GB", "uk": "GB", "gb": "GB",
-    "niederlande": "NL", "netherlands": "NL", "nl": "NL",
-    "belgien": "BE", "belgium": "BE", "be": "BE",
-    "spanien": "ES", "spain": "ES", "es": "ES",
-}
+# rechnen mit Codes; eingetippt wird «Schweiz». EINE Tabelle in der Fachschicht
+# (``domain/countries.ALIASES``), dieselbe liest die Oberfläche (``lib/vocab``).
+_COUNTRY_ISO2 = countries.ALIASES
 
 #: Platzhalter für «keine Strasse hinterlegt» – ein Adressfeld bleibt damit belegt,
 #: und ``has_content`` erkennt es als *nicht* ausgefüllt.
