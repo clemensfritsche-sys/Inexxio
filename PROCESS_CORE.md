@@ -278,9 +278,11 @@ Artikel-Vorlagen (`article_process_steps.config.lines`, JSONB `@>`).
 #### Ersetzen ist eine Angabe an der Anlage des NACHFOLGERS
 
 Kein Versionieren: eine Änderung ist ein anderer Artikel, der den alten **ersetzt**
-(`ArticleCreate.replaces_object_id` setzt `replaced_by_id`, in einer Transaktion). Abgewiesen
-(`articles.assert_replaceable`): sich selbst ersetzen · Vorgänger bereits ersetzt (mit Nennung des
-Nachfolgers) · Kreis. Die Kette wird zyklensicher und gekappt gelesen (`chain_of`, `MAX_CHAIN`),
+(`ArticleCreate.replaces_object_id` setzt `replaced_by_id`, in einer Transaktion). Der Vorgänger
+wird **gesperrt** geladen und einmal geprüft (`articles._predecessor_for`, `FOR UPDATE`): ist er
+bereits ersetzt, wird abgewiesen, mit Nennung des Nachfolgers (`replaceable_problem`) – ersetzen
+zwei zugleich, wartet die zweite und wird abgewiesen. Selbstbezug und Kreis kann es nicht geben:
+der Nachfolger ist neu. Die Kette wird zyklensicher und gekappt gelesen (`chain_of`, `MAX_CHAIN`),
 die Gegenrichtung ist eine Abfrage (`predecessor_of`).
 
 #### Darstellung

@@ -425,24 +425,82 @@ def test_an_article_is_replaced_at_most_once():
         svc.apply_replacement(db, predecessor=old, successor=new)
         db.flush()
 
-        third = _article(db, "Fassung 3")
+        # Die Regel gibt es genau EINMAL: bei der Anlage, am gesperrten Vorgänger.
         with pytest.raises(Rejected) as e:
-            svc.apply_replacement(db, predecessor=old, successor=third)
-        assert str(new.object_id) in str(e.value.detail), (
-            "Die Ablehnung nennt den bestehenden Nachfolger – sonst sucht ihn der Mensch."
-        )
-        # Und die Regel gibt es genau EINMAL: die Anlage stellt dieselbe Frage.
-        with pytest.raises(Rejected):
             svc.create_article(
-                db, {"name": "Fassung 4", "unit": "Stk", "serialization": "unit",
+                db, {"name": "Fassung 3", "unit": "Stk", "serialization": "unit",
                      "size": "10x20", "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
                      "steps": [{"module_type": "datenerfassung",
                                 "config": {"points": [{"label": "OK", "type": "bool"}]}}],
                      "replaces_object_id": old.object_id},
                 actor_id=None)
+        assert str(new.object_id) in str(e.value.detail), (
+            "Die Ablehnung nennt den bestehenden Nachfolger – sonst sucht ihn der Mensch."
+        )
     finally:
         db.rollback()
         db.close()
+
+
+def test_two_replacements_at_the_same_moment_give_exactly_one_successor():
+    """**Zwei ersetzen zugleich** (zwei Sitzungen): die erste hat den Vorgänger ersetzt, aber
+    noch nicht gespeichert, da ersetzt die zweite. Die zweite wartet an der Sperre und wird
+    dann abgewiesen. Bug-Form: beide bestehen, die zweite überschreibt ``replaced_by_id``
+    still – und der Nachfolger der ersten hängt an nichts mehr."""
+    import threading
+    import time
+
+    from app.domain.errors import Rejected
+    from app.models import Article
+    from app.services import articles as svc
+
+    def draft(name: str, replaces: int) -> dict:
+        return {"name": name, "unit": "Stk", "serialization": "unit", "size": "10x20",
+                "weight_kg": 1, "hs_code": "8431.10", "origin_country": "CH",
+                "steps": [{"module_type": "datenerfassung",
+                           "config": {"points": [{"label": "OK", "type": "bool"}]}}],
+                "replaces_object_id": replaces}
+
+    setup = session()
+    try:
+        old_id = _article(setup, "Gleichzeitig alt").object_id
+        setup.commit()
+    finally:
+        setup.close()
+    outcome: list[str] = []
+
+    def late() -> None:
+        s = session()
+        try:
+            svc.create_article(s, draft("Gleichzeitig B", old_id), actor_id=None)
+            s.commit()
+            outcome.append("ok")
+        except Rejected:
+            outcome.append("rejected")
+        except Exception as exc:                               # noqa: BLE001
+            outcome.append(type(exc).__name__)
+        finally:
+            s.rollback()
+            s.close()
+
+    early = session()
+    try:
+        first = svc.create_article(early, draft("Gleichzeitig A", old_id), actor_id=None)
+        first_id = first.object_id
+        other = threading.Thread(target=late)
+        other.start()
+        time.sleep(1.0)                 # die zweite steht jetzt an der Sperre
+        early.commit()
+        other.join(timeout=60)
+        assert outcome == ["rejected"], outcome
+        check = session()
+        try:
+            old = check.query(Article).filter(Article.object_id == old_id).one()
+            assert old.replaced_by_id == first_id
+        finally:
+            check.close()
+    finally:
+        early.close()
 
 
 def test_the_replacement_chain_survives_a_cycle():
@@ -466,37 +524,6 @@ def test_the_replacement_chain_survives_a_cycle():
             "Die Kette wird **vor** dem zweiten Besuch gekappt – ein Artikel steht in "
             "seiner eigenen Kette genau einmal, nämlich am Anfang."
         )
-        # …und der Kreis wird abgewiesen, wenn ihn jemand über den Dienstpfad zöge:
-        # C ersetzt B, aber B führt über seine Kette schon zu C zurück.
-        from app.domain.errors import Rejected
-        b.replaced_by_id = None
-        c = _article(db, "Kette C")
-        svc.apply_replacement(db, predecessor=b, successor=c)
-        b.replaced_by_id = None          # B wieder frei – der Kreis läge allein in C→…→B
-        c.replaced_by_id = b.object_id
-        db.flush()
-        with pytest.raises(Rejected) as e:
-            svc.assert_replaceable(db, b, c)
-        assert "Kreis" in str(e.value.detail), (
-            "Gefragt wird VORWÄRTS ab dem Nachfolger – die Kette des Vorgängers ist "
-            "definitionsgemäss leer, dort zu suchen träfe nie zu."
-        )
-    finally:
-        db.rollback()
-        db.close()
-
-
-def test_an_article_never_replaces_itself():
-    """Eine Kette, die auf sich selbst zeigt, hat keinen neuesten Stand."""
-    from app.domain.errors import Rejected
-    from app.services import articles as svc
-
-    db = session()
-    try:
-        a = _article(db, "Ich selbst")
-        with pytest.raises(Rejected) as e:
-            svc.assert_replaceable(db, a, a)
-        assert "selbst" in str(e.value.detail)
     finally:
         db.rollback()
         db.close()
