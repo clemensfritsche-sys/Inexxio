@@ -94,6 +94,9 @@ def test_send_sign_and_the_signature_stands_on_the_paper(db):
     signing.sign(db, link, _png())
     view = signing.view(db, link)
     assert view["status"] == st.FREIGEGEBEN and "data:image/png;base64" in view["html"], "(b)"
+    # Inhaber 07.12.2026: online unterschrieben steht das Datum in EINER Zeile vor der Unterschrift.
+    at = view["html"].index('alt="Unterschrift"')
+    assert '<span style="white-space:nowrap">' in view["html"][at - 80:at], "(b) Datum in einer Zeile davor"
     with pytest.raises(Rejected) as e:
         signing.sign(db, link, _png())
     assert e.value.status == 409, "(c)"
@@ -142,7 +145,8 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     n = html.count('class="sheet legal a4 paper"')
     assert n >= 2 and f"Seite 1 von {n}" in html and f"Seite {n} von {n}" in html, "(a)"
     assert html.count(a4.NR_MARK) == n and html.count('class="meta num"') == n, "(b)"
-    assert "Arbeitnehmer" in html and "Servicemechaniker" in html and "Ort, Datum" in html, "(c)"
+    assert "Arbeitnehmer" in html and "Servicemechaniker" in html and "Datum, Unterschrift" in html, "(c)"
+    assert "Ort" not in html.split("Unterschriften")[-1], "(c) kein Ort am Block"
     doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
                             name=f"AV {random.random()}", source="compose", refs=[], actor=staff)
     (link,) = _ask(db, doc, [signer], staff)

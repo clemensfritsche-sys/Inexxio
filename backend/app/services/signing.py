@@ -141,9 +141,10 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     for s in sigs:
         mark = a4.SIG_MARK.format(s.person_object_id)
         if s.signed_at and s.image:
-            day = clock.stamp(s.signed_at)
-            put = (f'<img alt="Unterschrift" src="data:image/png;base64,'
-                   f'{base64.b64encode(s.image).decode("ascii")}"><span>{escape(day)}</span>')
+            # Das Datum zuerst, in einer Zeile, dann die Unterschrift – auf derselben Linie.
+            day = clock.day(s.signed_at)
+            put = (f'<span style="white-space:nowrap">{escape(day)}</span><img alt="Unterschrift" '
+                   f'src="data:image/png;base64,{base64.b64encode(s.image).decode("ascii")}">')
         elif s.declined_at:
             put = f'<span class="bad">abgelehnt: {escape(s.reason or "")}</span>'
         else:

@@ -105,9 +105,8 @@ grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
 gap:8px;font-size:10.5px;color:var(--fg-3)}
 .legal .sigline img{max-height:20mm;max-width:60%}
 .sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
-.sigs .row{display:grid;grid-template-columns:34% 1fr;gap:6px 10px;margin-top:9mm}
-.sigs .place{border-bottom:1px solid var(--fg-3)}
-.sigs .sigline{height:12mm}
+.sigs .row{display:grid;gap:6px;margin-top:9mm}
+.sigs .sigline{height:12mm;gap:14px}.sigs .sigline span{white-space:nowrap}
 .sigs .small{font-size:10.5px;color:var(--fg-3)}
 .sigs .name{font-size:11px;font-weight:500}.sigs .name span{font-weight:400;color:var(--fg-3)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
@@ -239,7 +238,7 @@ class Writing:
 def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
     """►►► **Ein verfasstes Dokument** – Vertrag, Bestätigung, Brief: dieselbe Vorlage, echte
     A4-Seiten, **auf jeder Seite derselbe Kopf** (das Wort, das Logo, Nummer und Datum); am Ende
-    je Unterzeichner ein Block: wofür, Ort und Datum, Unterschrift, Name, Funktion. ◄◄◄"""
+    je Unterzeichner ein Block: wofür, Datum und Unterschrift auf einer Linie, Name, Funktion. ◄◄◄"""
     sig = legal.Section(title="Unterschriften", blocks=[("sig", str(i)) for i in range(len(signers))])
     text = Writing(word=w.word, title=w.title, day=w.day, intro=[w.title, *w.intro],
                    sections=[*w.sections, *([sig] if signers else [])], signers=list(signers))
@@ -250,14 +249,14 @@ def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
 
 
 def _sign(s: Sign) -> str:
-    """Ein Unterschriftsblock (Variante 1, Inhaber 06.12.2026): oben wofür und für welche Firma,
-    darunter auf einer Linie «Ort, Datum» und die Unterschrift – die Marke steht auf der Linie."""
+    """Ein Unterschriftsblock (Inhaber 07.12.2026): oben wofür und für welche Firma, darunter EINE
+    Linie für Datum und Unterschrift (kein Ort) – die Marke steht auf der Linie; online unterschrieben
+    steht dort das Datum in einer Zeile, dann die Unterschrift (``signing.signed_html``)."""
     head = " · ".join(x for x in (s.party, s.firm) if x)
     role = f' <span>· {escape(s.function)}</span>' if s.function else ""
     return (f'<div>{f"""<div class="lbl">{escape(head)}</div>""" if head else ""}'
-            f'<div class="row"><div class="place"></div>'
-            f'<div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
-            f'<div class="small">Ort, Datum</div><div class="name">{escape(s.name)}{role}</div></div></div>')
+            f'<div class="row"><div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
+            f'<div class="small">Datum, Unterschrift</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
 
 def _html(title: str, sheets: str) -> str:
