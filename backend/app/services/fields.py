@@ -57,7 +57,7 @@ def _original(db: Session, actor: UserProfile, doc: Document, object_id: int,
     if row.stage == vo.BILLED:
         note = " ".join(str(extra.get("note") or "").split())[:200]
         amount = extra.get("amount")
-        if amount is not None and row.amount is not None and va.amount_of(amount, row.currency) != row.amount:
+        if amount is not None and row.amount is not None and va.amount_of(amount, row.currency, field="amount") != row.amount:
             if not note:
                 raise Invalid("Der Betrag weicht vom gebuchten ab – so annehmen geht nur mit Grund.")
             row.deviation_note = note
@@ -72,16 +72,20 @@ def _export(db: Session, actor: UserProfile, doc: Document, object_id: int,
 
 
 def _proof(db: Session, actor: UserProfile, doc: Document, object_id: int,
-           part: Optional[str], extra: dict[str, Any]) -> None:
-    """Der Nachweis einer Absenz – über die EINE Schreibstelle der Zeiterfassung."""
-    from ..schemas.timekeeping import EntryIn
+           part: Optional[str], extra: dict[str, Any]) -> str:
+    """Der Nachweis einer Absenz: nur das Dokument, keine zweite Ablage. Die Referenz zeigt auf
+    die **Wurzel der Ersatzkette** (``time:<Id>``) – «Ende ändern» schreibt die Absenz neu,
+    der Nachweis bleibt. Ein Nachweis lässt sich jederzeit nachreichen (auch abgeschlossen)."""
     from . import timekeeping
     absence = _id_of(part, "time")
     person = people.by_object_id(db, object_id)
     if person is None or not timekeeping.may_see(actor, person):
         raise NotFound("Diese Zeiterfassung gibt es nicht.")
-    timekeeping.record(db, actor, person, EntryIn(
-        kind="proof", replaces_id=absence, proof_url=documents.file_url(db, doc)))
+    book = timekeeping.load(db, person)
+    row = next((a for a in timekeeping.absences(book) if a.id == absence), None)
+    if row is None:
+        raise NotFound(f"Die Absenz «{absence}» gibt es nicht (mehr).")
+    return f"{timekeeping.PROOF_PART}{book.root(row)}"
 
 
 def _photo(db: Session, actor: UserProfile, doc: Document, object_id: int,
@@ -102,7 +106,10 @@ def _company(db: Session, actor: UserProfile, doc: Document, object_id: int,
     sites.require_own(db, object_id)
 
 
-Handler = Callable[[Session, UserProfile, Document, int, Optional[str], dict[str, Any]], None]
+#: Ein Handler prüft und löst aus; gibt er einen Teil zurück, steht die Referenz dort (der
+#: Nachweis an der Wurzel seiner Absenz), sonst am gegebenen.
+Handler = Callable[[Session, UserProfile, Document, int, Optional[str], dict[str, Any]],
+                   Optional[str]]
 
 #: ►►► **Was ein Pflichtfeld am Datensatz auslöst.** ◄◄◄ ``voucher.doc`` setzt nur das
 #: Zahlungsmodul selbst (``voucher_docs``) – von aussen gibt es dafür keinen Weg.
@@ -122,6 +129,6 @@ def apply(db: Session, *, actor: UserProfile, doc: Document, object_id: int,
     handler = HANDLERS.get(field)
     if handler is None:
         raise Invalid(f"Das Feld «{field}» setzt man hier nicht.")
-    handler(db, actor, doc, object_id, part, extra or {})
+    part = handler(db, actor, doc, object_id, part, extra or {}) or part
     return documents.set_field(db, document_object_id=doc.object_id, object_id=object_id,
-                               part=part, field=field, actor=actor)
+                               part=part, field=field)

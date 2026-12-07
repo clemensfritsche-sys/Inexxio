@@ -48,7 +48,7 @@ from ..core.config import get_settings
 from ..models import UserProfile
 from . import ai, ai_tools, handgriff, log, people, talk
 from ..domain import policy
-from ..domain.errors import Forbidden, NotFound
+from ..domain.errors import NotFound
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26")
 SCOPE = "erp"
@@ -366,27 +366,16 @@ def revoke(db: Session, person: UserProfile, grant: int) -> None:
 # ---------------------------------------------------------------------------
 
 def tools(db: Session, person: UserProfile, grant: int) -> list[ai.Tool]:
-    """Dieselben Werkzeuge wie im «+» – gelesen mit den Rechten der Person; ein Handgriff gehört
-    ihr allein (``mcp``) und steht am Datensatz, den er betrifft."""
-
-    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
-        return handgriff.prepare(db, person, method=method, path=path, body=body, line=line,
-                                 home=person.object_id, mcp=grant, depends=depends)
+    """Dieselben Werkzeuge wie im «+» – gelesen als die Person (ihre Rechte, ihr Schloss); ein
+    Handgriff gehört ihr allein (``mcp``) und steht am Datensatz, den er betrifft."""
 
     def where(hid: int) -> str:
         h = handgriff.get(db, hid)
         return f" Die Person führt ihn im ERP aus: {base()}/erp?open={h.object_id}"
 
-    def drop(hid: int) -> str:
-        h = handgriff.get(db, hid)
-        if h.payload.get("mcp") != grant:
-            raise Forbidden(f"Vorschlag «{hid}» kommt nicht aus dieser Verbindung.")
-        also = handgriff.waiting_on(db, h.id)
-        handgriff.drop(db, person, h.id, by="ai")
-        return f"Vorschlag {h.id} ist weggelegt." + handgriff.also_text(also)
-
     return [*ai_tools.tools_for(db, person), talk.past_tool(db, person),
-            *ai_tools.erp_tools(prepare, person, where, drop=drop)]
+            *ai_tools.erp_tools(db, person, home=person.object_id, source=("mcp", grant),
+                                drops=True, where=where)]
 
 
 def _schema(t: ai.Tool) -> dict[str, Any]:
@@ -430,8 +419,7 @@ def handle(db: Session, person: UserProfile, grant: int, msg: Any) -> Optional[d
             return _error(rid, -32602, f"Das Werkzeug «{params.get('name')}» gibt es nicht.")
         args = params.get("arguments") or {}
         try:
-            from . import viewers
-            with db.begin_nested(), viewers.on_behalf(person):   # Schloss: was die Person sieht
+            with db.begin_nested():
                 out = found.run(args if isinstance(args, dict) else {})
             failed = False
         except Exception as e:      # ein Werkzeug scheitert als Antwort, nie als Absturz

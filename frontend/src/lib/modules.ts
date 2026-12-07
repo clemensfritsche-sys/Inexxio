@@ -262,9 +262,6 @@ export interface ModuleDraft {
    * `name` nur für die Anzeige.
    */
   prices: PricePreset[];
-  /** Nur «Zahlung», nur bei einer Einnahme: **Papiere per Mail an die Partei** (Vorwahl beim
-   *  Freigeben) – oder nur ablegen (`Beleg.MAIL`, T3 Nr. 32/33). */
-  mail: boolean;
   /** **Anleitung** – Schritt für Schritt, je Punkt ein kurzer Satz (nur wo `MODULE_GUIDES`). */
   guide: string[];
   /** **Unterlagen** – Dokumente (Nummer, Name zur Anzeige), nur wo `MODULE_EQUIPS`. */
@@ -277,7 +274,7 @@ export interface ModuleDraft {
 export interface RefDraft { object_id: number; name: string }
 
 /** Ein vorgegebener Preis im Editor: Artikel (Nummer, Name zur Anzeige) und Einzelpreis. */
-export interface PricePreset { article: number | typeof PRICE_THIS_ARTICLE; name: string; price: string }
+interface PricePreset { article: number | typeof PRICE_THIS_ARTICLE; name: string; price: string }
 
 /** **Die Ausprägungen des Aussonderns** – Schlüssel und Verb aus dem Backend (`Aussondern.ACTIONS`,
  *  generiert), den Zielzustand sagt der Server; hier steht nur der Hover. */
@@ -304,7 +301,6 @@ const MONEY_FORM = {
     })).filter((r) => Number.isFinite(r.party)),
     instruction: String(c.instruction ?? ''),
     presets: presetsDraft(c),
-    mail: c.mail !== false,
     prices: asRows(c.prices).flatMap((r): PricePreset[] => {
       const price = String(r.price ?? '');
       if (r.article === PRICE_THIS_ARTICLE) return [{ article: PRICE_THIS_ARTICLE, name: '', price }];
@@ -316,7 +312,6 @@ const MONEY_FORM = {
     direction: m.direction,
     parties: m.parties.map((r) => ({ party: r.party, ref: r.ref.trim() })),
     instruction: m.instruction.trim(),
-    mail: m.mail,
     // Ein Preis ohne Betrag ist noch keine Vorgabe – er geht nicht hinaus.
     prices: voucherDirection(m.direction).weQuote
       ? m.prices.filter((p) => p.price.trim() !== '')
@@ -477,7 +472,7 @@ export function blankModule(id: number, moduleType: string): ModuleDraft {
     id, moduleType, competence: '', points: [], sample: { ...SAMPLE_ALL }, mode: 'scrap', reason: '',
     lines: [], target: '',
     // Die Vorgabe ist die Einnahme; der Server verlangt die Richtung (`Beleg.clean_config`).
-    direction: 'in', parties: [], instruction: '', presets: blankPresets(), prices: [], mail: true,
+    direction: 'in', parties: [], instruction: '', presets: blankPresets(), prices: [],
     guide: [], documents: [], aids: [],
   };
 }

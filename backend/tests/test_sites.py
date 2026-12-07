@@ -167,10 +167,10 @@ def test_a_company_never_loses_its_name():
     Standort-Anzeige leer, die auf sie zeigt. Anlegen prüfte das schon immer; Ändern nicht."""
     from app.services import sites
 
-    for fn in (sites._new, sites.apply_update):
-        code = _code(fn)
-        assert "company_name" in code and "Invalid(" in code, \
-            f"{fn.__name__} muss einen leeren Namen ablehnen"
+    # Anlegen (alles) und Ändern (nur, was kommt) fragen dieselbe Regel (``assert_identity``).
+    assert sites.identity_problem({"legal_form": "AG"}, own=True) == "Name des Unternehmens fehlt"
+    assert sites.identity_problem({"company_name": " "}, own=True, partial=True) == \
+        "Name des Unternehmens fehlt"
 
 
 def test_platform_config_is_never_editable_per_company():
@@ -331,3 +331,58 @@ def test_a_company_is_named_with_its_legal_form_everywhere(db, make_firm):
     assert names.get(firm.object_id) == want, "(a) Gebietskarte"
     found = {s.object_id: s.label for s in places.search(db, f"Werk{tag}")}
     assert found.get(firm.object_id) == want, "(a) Halter-Suche"
+
+
+def test_every_reader_of_the_territories_asks_the_one_rule(db, make_firm):
+    """**Land ≻ Region ≻ Betreiber** steht einmal (``sites.owners``) – Rechnungssteller, Karte
+    der Regionen, Karte der Länder und die Aufräum-Regel antworten gleich. Bug-Form: eine der
+    drei früheren Abschriften antwortet anders (etwa die Karte ohne die Land-Ausnahme)."""
+    from app.models import CompanyTerritory
+    from app.services import geography, sites
+
+    op = sites.operator(db)
+    eu, li = make_firm(own=True), make_firm(own=True)
+    region = geography.region_of_country("LI")
+    sites.set_territory(db, region, eu.object_id)
+    sites.set_territory(db, "LI", li.object_id)
+    assert sites.company_for_country(db, "LI").id == li.id
+    assert sites.company_for_country(db, "Liechtenstein").id == li.id
+    neighbour = next(c for c, r in geography.COUNTRY_REGION.items() if r == region and c != "LI")
+    assert sites.company_for_country(db, neighbour).id == eu.id
+    assert sites.company_for_country(db, "").id == op.id
+    assert sites.territory_map(db)[region] == eu.object_id
+    countries = sites.country_map(db)
+    assert countries["LI"] == li.object_id and countries[neighbour] == eu.object_id
+    # Zurück an den Besitzer der Region: die Zeile geht, statt eine wirkungslose zu bleiben.
+    sites.set_territory(db, "LI", eu.object_id)
+    assert db.query(CompanyTerritory).filter(CompanyTerritory.region == "LI").first() is None
+    assert sites.company_for_country(db, "LI").id == eu.id
+
+
+def test_the_identity_of_a_company_is_one_rule_in_two_forms():
+    """**Name, Rechtsform, UID, fremd nur Identität** – ``identity_problem`` ↔ ``assert_identity``
+    (Anlegen, Ändern, Nennen fragen dieselbe Regel). Bug-Form: eine der Stellen prüfte eine Regel
+    nicht mit (etwa das Ändern die Anschrift einer fremden Firma)."""
+    import pytest
+
+    from app.domain.errors import Rejected
+    from app.services import sites
+
+    cases = [
+        ({"legal_form": "AG"}, False, False, "Name"),
+        ({"company_name": "Muster"}, False, False, "Rechtsform"),
+        ({"company_name": "Muster", "legal_form": "AG", "uid_number": "CHE-123"},
+         False, False, "UID"),
+        ({"company_name": "Muster", "legal_form": "AG", "iban": "CH93"}, False, False, "Bank"),
+        ({"city": "Bern"}, False, True, "fremde Firma"),
+        ({"legal_form": ""}, True, True, "Rechtsform"),
+    ]
+    for data, own, partial, word in cases:
+        problem = sites.identity_problem(data, own=own, partial=partial, label="Muster AG")
+        assert problem and word in problem, (data, problem)
+        with pytest.raises(Rejected) as e:
+            sites.assert_identity(data, own=own, partial=partial, label="Muster AG")
+        assert e.value.detail == problem
+    assert sites.identity_problem({"company_name": "Muster", "legal_form": "AG",
+                                   "iban": "CH93"}, own=True) is None
+    assert sites.identity_problem({"city": "Bern"}, own=True, partial=True) is None

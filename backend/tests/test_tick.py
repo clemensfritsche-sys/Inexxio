@@ -320,3 +320,79 @@ def test_sending_stops_at_the_deadline(monkeypatch):
     finally:
         db.rollback()
         db.close()
+
+
+def test_a_broken_mail_costs_only_itself_and_gives_up_after_its_tries(monkeypatch):
+    """►► **Ein kaputter Eintrag blockiert den Takt nicht** (``tick.each``): wirft das Prüfen
+    von Mail 1, wird Mail 2 trotzdem geprüft; Mail 1 zählt je Lauf einen Fehlschlag und ist nach
+    ``follow.TRIES`` erledigt (mit Grund) – sie steht nicht ewig vorne. Bug-Form: eine Schleife
+    ohne Schutz – die Ausnahme bricht die ganze Aufgabe ab, Mail 2 kommt nie dran. ◄◄"""
+    import time
+
+    from app.models import Message
+    from app.services import follow, log
+    from tests.factories import new_person
+    db = session()
+    try:
+        db.commit = db.flush
+        person = new_person(db, "user")
+        one, two = (Message(sender_object_id=person.object_id, channel="c999999975",
+                            subject=s, body="x", inbound=True) for s in ("Kaputt", "Gut"))
+        db.add_all([one, two])
+        db.flush()
+
+        def followed(mid: int) -> bool:
+            return log.tries(db, "mail.followed", "message", mid) > 0
+
+        def check(db, mid):
+            if mid == one.id:
+                raise RuntimeError("kaputt")
+            log.event(db, "mail.followed", person.object_id, {"message": mid, "handgriffe": 1})
+            return 1
+
+        monkeypatch.setattr(follow, "due", lambda db, limit=5: [
+            m for m in (one.id, two.id) if not followed(m)])
+        monkeypatch.setattr(follow, "follow_one", check)
+        assert follow.run(db, time.monotonic() + 30) == (2, 1)
+        assert followed(two.id), "Mail 2 hinter der kaputten wurde nicht geprüft"
+        assert log.tries(db, "mail.follow_failed", "message", one.id) == 1
+        assert not followed(one.id)
+        for _ in range(follow.TRIES - 1):
+            follow.run(db, time.monotonic() + 30)
+        assert followed(one.id), "die kaputte Mail gibt nie auf"
+        assert follow.due(db) == []
+    finally:
+        db.rollback()
+        db.close()
+
+
+def test_a_broken_entry_is_counted_and_left_after_its_tries():
+    """Der gewöhnliche Fehlschlag eines Eintrags (``tick.item_failed``): je Ausnahme einer, der
+    Nachbar läuft, ``STOP`` endet den Lauf und behält das Getane, nach ``TRIES`` ist er
+    aufgegeben. Bug-Form: ein Fehlschlag, der nicht zählt."""
+    import time
+    db = session()
+    try:
+        db.commit = db.flush
+        what = _name("probe")
+        seen: list[int] = []
+
+        def step(db, item):
+            if item == 1:
+                raise ValueError("kaputt")
+            if item == 3:
+                return tick.STOP
+            seen.append(item)
+            return item
+
+        ran = tick.each(db, [1, 2, 3, 4], step, time.monotonic() + 30, what=what,
+                        failed=tick.item_failed(what))
+        assert (ran.done, ran.failed, ran.stopped, seen) == ([2], 1, True, [2])
+        assert not tick.gave_up(db, what, 1)
+        for _ in range(tick.TRIES - 1):
+            tick.each(db, [1], step, time.monotonic() + 30, what=what, failed=tick.item_failed(what))
+        assert tick.gave_up(db, what, 1) and not tick.gave_up(db, what, 2)
+        assert tick.each(db, [2], step, 0.0, what=what).done == [], "nach der Zeitgrenze nichts"
+    finally:
+        db.rollback()
+        db.close()

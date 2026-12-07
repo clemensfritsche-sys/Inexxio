@@ -265,8 +265,8 @@ def said(detail: Any) -> str:
 def look(path: str, params: Optional[dict[str, Any]] = None,
          viewer: Optional[UserProfile] = None, db: Optional[Session] = None) -> Outcome:
     """►►► **Lesen, was das ERP zeigt** – eine lesende Route, durch dieselbe Tür wie ein Klick,
-    mit den Rechten, die jedes Personal hat (``ai_tools.reader``) – oder mit denen von ``viewer``,
-    wenn das Ergebnis allein bei ihm bleibt (MCP). In eigener Sitzung – oder in ``db`` hinter
+    als ``viewer`` – die Person, für die die KI arbeitet (ihre Rechte, ihr Schloss); ohne sie als
+    ``ai_tools.reader`` (nur Offenes), nie mit mehr. In eigener Sitzung – oder in ``db`` hinter
     einem Sicherungspunkt (sieht, was diese Sitzung sieht) –, danach verworfen und ohne Weg
     nach aussen: ein Lesepfad, der nebenbei schreibt, hinterlässt nichts. ◄◄◄"""
     from ..core.auth import ACTING
@@ -855,27 +855,17 @@ def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
     return view(db, load(db, ids))
 
 
-_OPEN_MAIL_COUNTS = text(f"""
-SELECT {PLACE_SQL} AS object_id, count(*) AS n FROM log h
- WHERE h.event = 'handgriff' AND h.payload ->> 'mail' IS NOT NULL
+_OPEN_WHERE = text(f"""
+SELECT {PLACE_SQL} AS object_id, CASE WHEN {PRIVATE_SQL} THEN h.actor_id END AS only,
+       min(h.at) AS since FROM log h
+ WHERE h.event = 'handgriff'
+   AND (h.payload ->> 'mail' IS NOT NULL OR ({PRIVATE_SQL} AND h.actor_id IS NOT NULL))
    AND {OPEN_SQL}
- GROUP BY 1""")
+ GROUP BY 1, 2""")
 
 
-def open_mail_counts(db: Session) -> dict[int, int]:
-    """Offene Handgriffe aus Mails je Datensatz – sie zählen dort in «zu tun» (EINE Abfrage)."""
-    return {r.object_id: int(r.n) for r in db.execute(_OPEN_MAIL_COUNTS)}
-
-
-_OPEN_PRIVATE = text(f"""
-SELECT {PLACE_SQL} AS object_id, h.actor_id, min(h.at) AS since FROM log h
- WHERE h.event = 'handgriff' AND h.actor_id IS NOT NULL
-   AND {PRIVATE_SQL}
-   AND {OPEN_SQL}
- GROUP BY 1, h.actor_id""")
-
-
-def open_private(db: Session) -> list[Any]:
-    """►► **Offene eigene Vorschläge je Datensatz und Person** (aus dem «+» oder aus Claude) – sie
-    sind eine Aufgabe nur für die Person, die sie vorbereiten liess (EINE Abfrage). ◄◄"""
-    return list(db.execute(_OPEN_PRIVATE))
+def open_where(db: Session) -> list[Any]:
+    """►► **Wo offene Vorschläge stehen** – je Datensatz (``object_id``) und, bei privaten, je
+    Person (``only``; aus Mails ``None`` = jedes Personal), mit dem ältesten (``since``). Sie
+    zählen dort in «zu tun» (EINE Abfrage). ◄◄"""
+    return list(db.execute(_OPEN_WHERE))

@@ -8,7 +8,7 @@ import { NOTHING, day, parseDay, when } from '@/lib/when';
 import { VOUCHER_STAGE } from '@/lib/vocab';
 import { PayOnline } from '@/components/erp/pay-online';
 import { DocLink, DocumentField, readValue } from '@/components/erp/document-field';
-import { Segmented, Label } from '@/components/erp/controls';
+import { Segmented } from '@/components/erp/controls';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ACT_H, ActionButton, Amount, FIELD_GAP, LedgerRow, Steady } from '@/components/erp/module-ui';
 import type { TransferInfo } from '@/types';
@@ -260,19 +260,21 @@ function ExportProof({ d, busy, form, setForm, orderObjectId, stepId }: {
         {d.export_hint && <span style={{ display: 'block', marginTop: 4, color: 'var(--fg-2)' }}>{d.export_hint}</span>}
       </span>
       {open ? (
-        <div className="flex flex-wrap items-start" style={{ gap: FIELD_GAP }}>
-          <Cell>
+        // Zwei Felder derselben Form nebeneinander (schmal untereinander); Abbrechen am Ende der Zeile.
+        <div className="flex flex-wrap items-end" style={{ gap: FIELD_GAP }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <Field name="reference" label="Nr. der Veranlagungsverfügung" required value={form.f.reference ?? ''} autoFocus
               onChange={(reference) => set({ reference })} />
-          </Cell>
-          <FormField label="Veranlagungsverfügung" missing={!form.f.original}>
+          </div>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <DocumentField value={form.f.original ? Number(form.f.original) : null} label="Veranlagungsverfügung"
+              field="Ihr Dokument"
               target={{ object_id: orderObjectId, part: `step:${stepId}`, field: 'voucher.export', extra: {},
                         label: 'Zahlungsmodul', lock: 'Ausfuhrnachweis' }}
               seed={{ hint: `voucher.export:${stepId}` }}
               onChange={(doc, p) => set({ original: String(doc.object_id),
                                           reference: form.f.reference || readValue(p, 'reference') })} />
-          </FormField>
+          </div>
           <Cancel onClick={() => setForm(null)} />
         </div>
       ) : may(d, 'export') && (
@@ -360,10 +362,11 @@ function DecisionButton({ primary, busy, label, onClick }: {
 
 /** **Abbrechen** – leise, als Quadrat; abgeschickt wird in der Leiste. */
 function Cancel({ onClick }: { onClick: () => void }) {
+  // So hoch wie das Feld daneben (`.kt-input`, 52 px), unten bündig – nie allein darüber.
   return (
-    <span className="inline-flex" style={{ alignSelf: 'flex-start' }}>
+    <span className="inline-flex" style={{ alignSelf: 'flex-end' }}>
       <Steady>
-        <ActionButton icon={X} label="Abbrechen" height={ACT_H.main} square onClick={onClick} />
+        <ActionButton icon={X} label="Abbrechen" height={52} square onClick={onClick} />
       </Steady>
     </span>
   );
@@ -373,16 +376,6 @@ function Cancel({ onClick }: { onClick: () => void }) {
 function Cell({ grow, width, children }: { grow?: boolean; width?: number; children: ReactNode }) {
   return (
     <div style={{ minWidth: 0, ...(grow ? { flex: '1 1 180px' } : { flex: 'none', width }) }}>{children}</div>
-  );
-}
-
-/** **Ein Dokument als Pflichtfeld** – dieselbe Beschriftung wie jedes Feld, «· fehlt», solange keines gewählt ist. */
-function FormField({ label, missing, children }: { label: string; missing?: boolean; children: ReactNode }) {
-  return (
-    <div className="flex flex-col" style={{ minWidth: 0 }}>
-      <Label missing={missing}>{label}</Label>
-      {children}
-    </div>
   );
 }
 
@@ -484,8 +477,8 @@ function BillPaper({ d, form, set, orderObjectId, stepId }: {
             placeholder="CHE-123.456.789 MWST" onChange={(party_uid) => set({ party_uid })} />
         </Cell>
       </div>
-      <FormField label="Originalbeleg" missing={!form.f.original}>
-        <DocumentField value={form.f.original ? Number(form.f.original) : null} label="Rechnung"
+      <div className="flex flex-col" style={{ minWidth: 0 }}>
+        <DocumentField value={form.f.original ? Number(form.f.original) : null} label="Rechnung" field="Originalbeleg"
           target={{ object_id: orderObjectId, part: `step:${stepId}`, field: 'voucher.original', extra: {},
                     label: 'Zahlungsmodul', lock: 'Originalbeleg' }}
           seed={{ hint: `voucher.original:${stepId}` }}
@@ -498,7 +491,7 @@ function BillPaper({ d, form, set, orderObjectId, stepId }: {
           Die Rechnung, wie sie gekommen ist – Pflicht für den Vorsteuerabzug
           und 10 Jahre aufbewahrt.
         </span>
-      </FormField>
+      </div>
     </>
   );
 }

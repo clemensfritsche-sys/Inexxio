@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { formatObjectId } from '@/lib/utils';
 import { ObjectSelect } from '@/components/erp/object-select';
+import { FieldFrame } from '@/components/form/field';
 import { useErpNav } from '@/components/erp/obj-id';
 import { DraftSheet, type DraftSeed } from '@/components/erp/document-draft';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
@@ -26,10 +27,13 @@ const findDocuments = (q: string): Promise<DocumentOption[]> =>
  * als Referenz mit Schloss. Gesetzt wird das Feld vom Dienst, in derselben Transaktion wie die
  * Freigabe; die Werte, die die KI abgelesen hat, reichen wir an das Modul weiter.
  */
-export function DocumentField({ value, label, target, seed, disabled, onChange }: {
+export function DocumentField({ value, label, field, target, seed, disabled, onChange }: {
   value: number | null | undefined;
   /** Was im Feld steht – «Rechnung», «AGB» … */
   label: string;
+  /** **Die Beschriftung in einem Formular** – dann hat das Feld die Form jedes Feldes daneben
+   *  (`.kt-input`, «· fehlt», solange leer); ohne steht es als Zelle in einer Zeile. */
+  field?: string;
   target: DocumentTarget & { label?: string; lock?: string };
   seed?: Omit<DraftSeed, 'target'>;
   disabled?: boolean;
@@ -55,9 +59,10 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
     });
   }
 
-  return (
+  const chosen = value && !changing;
+  const body = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-      {value && !changing ? (
+      {chosen ? (
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" onClick={() => nav?.(value)} disabled={!nav}
             data-tip={`Pflichtfeld – ändern ja, leeren nie`}
@@ -78,17 +83,18 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
           )}
         </span>
       ) : (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', minWidth: 0 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', minWidth: 0 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <ObjectSelect<DocumentOption> value={null} find={findDocuments} disabled={disabled}
-              placeholder="Dokument – Nummer oder Name" onChange={(id) => { if (id) pick(id); }} />
+              label={field} required={!!field}
+              placeholder={field ? 'Nummer oder Name' : 'Dokument – Nummer oder Name'} onChange={(id) => { if (id) pick(id); }} />
           </div>
           <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={disabled}
-            style={{ height: 36, flex: 'none' }} onClick={() => setDrafting(true)}>
+            style={{ height: field ? 52 : 36, flex: 'none' }} onClick={() => setDrafting(true)}>
             <FilePlus2 size={14} /> Neu
           </button>
           {changing && (
-            <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ height: 36, flex: 'none' }}
+            <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ height: field ? 52 : 36, flex: 'none' }}
               onClick={() => setChanging(false)}>Abbrechen</button>
           )}
         </div>
@@ -104,6 +110,8 @@ export function DocumentField({ value, label, target, seed, disabled, onChange }
       )}
     </div>
   );
+  // Gewählt steht die Beschriftung darüber wie bei jedem Feld; leer trägt die Suche sie selbst.
+  return field && chosen ? <FieldFrame label={field}>{() => body}</FieldFrame> : body;
 }
 
 /**

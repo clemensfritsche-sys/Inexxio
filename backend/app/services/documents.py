@@ -2,7 +2,8 @@
 
 * ``file`` gibt frei: Datei in den Korb, Nummer, Art, Name, Referenzen – in einem Schritt.
   Vorher gibt es nichts (Regel 2). Dieselbe Datei zweimal ist dasselbe Dokument (Regel 1).
-* ``attach`` / ``detach`` / ``set_field`` ändern Referenzen. Eine Referenz aus einem
+* ``add_refs`` (auch ``attach``) / ``detach`` / ``set_field`` ändern Referenzen – ``add_refs`` ist
+  die eine Stelle, die eine gewöhnliche Referenz anlegt. Eine Referenz aus einem
   Pflichtfeld entfernt man nie hier, sondern ändert sie dort, wo das Feld steht (Regel 6).
 * ``delete`` löscht, was nirgends hängt (Regel 8): Datei und Text sind weg, der Datensatz
   bleibt mit Art, Name, wer, wann, Grund.
@@ -18,12 +19,12 @@ import io
 from dataclasses import dataclass
 from typing import Iterable, Optional
 
-from sqlalchemy import String, func, or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..domain import documents as dd, step
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
-from . import access, attachments, objects, record_labels
+from . import access, attachments, lookup, objects, record_labels
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..core import clock
 
@@ -127,11 +128,9 @@ def search(db: Session, viewer: UserProfile, q: str = "", *, limit: int = 100,
     query = access.visible(db.query(Document), viewer)
     q = (q or "").strip()
     if q:
-        like = f"%{q.lower()}%"
         words = " & ".join(w for w in "".join(c if c.isalnum() else " " for c in q).split())
-        tests = [func.cast(Document.object_id, String).like(f"%{q}%"),
-                 func.lower(Document.art).like(like), func.lower(Document.name).like(like),
-                 func.lower(func.coalesce(Document.keywords, "")).like(like)]
+        tests = [lookup.matches(q, Document.object_id, Document.art, Document.name,
+                                Document.keywords)]
         if words:
             tests.append(func.to_tsvector("simple", func.coalesce(Document.text, "") + " " +
                                           func.coalesce(Document.keywords, ""))
@@ -174,12 +173,13 @@ def sniff(raw: bytes, mime: str) -> str:
 
 def _check_refs(db: Session, refs: list[RefIn]) -> list[RefIn]:
     out: list[RefIn] = []
+    known = objects.types_of(db, (r.object_id for r in refs))     # eine Abfrage für alle
     for r in refs:
         if r.part is not None and not dd.PART.match(r.part):
             raise Invalid(f"«{r.part}» ist kein Teil eines Datensatzes.")
         if r.field is not None and r.field not in dd.FIELDS:
             raise Invalid(f"Ein Pflichtfeld «{r.field}» gibt es nicht.")
-        if objects.resolve_object_type(db, r.object_id) is None:
+        if r.object_id not in known:
             raise Invalid(f"Einen Datensatz {objects.obj_nr(r.object_id)} gibt es nicht.")
         if r not in out:
             out.append(r)
@@ -237,17 +237,27 @@ def viewers_of(db: Session, ids: Optional[list[int]], actor: Optional[UserProfil
     return viewers.clean(db, ids, actor.object_id if actor is not None else None)
 
 
-def add_refs(db: Session, doc: Document, refs: list[RefIn], actor: Optional[UserProfile]) -> None:
-    """Referenzen an ein **vorhandenes** Dokument – wenn dieselbe Datei ein zweites Mal kommt
-    (Regel 1) und doch dorthin gehört, wohin die zweite Freigabe zeigte."""
-    have = {(r.object_id, r.part, r.field) for r in refs_of(db, [doc.id])[doc.id]}
+def add_refs(db: Session, doc: Document, refs: list[RefIn]) -> list[DocumentRef]:
+    """►►► **Referenzen an ein vorhandenes Dokument – die EINE Schreibstelle.** ◄◄◄ Von Hand
+    (``attach``), beim Senden (an die Empfänger), wenn dieselbe Datei ein zweites Mal kommt
+    (Regel 1) und doch dorthin gehört, wohin die zweite Freigabe zeigte. Was schon hängt, bleibt
+    (eine Zeile je Referenz); nie auf sich selbst, nie an ein gelöschtes. Gibt je Eingang die
+    Referenz zurück."""
+    if doc.deleted_at is not None:
+        raise Conflict("Ein gelöschtes Dokument hängt nirgends mehr an.")
+    have = {(r.object_id, r.part, r.field): r for r in refs_of(db, [doc.id])[doc.id]}
+    out: list[DocumentRef] = []
     for r in _check_refs(db, refs):
         if r.object_id == doc.object_id:
-            continue                    # auf sich selbst zeigt es nicht (``attach``)
-        if (r.object_id, r.part, r.field) not in have:
-            db.add(DocumentRef(document_id=doc.id, object_id=r.object_id, part=r.part,
-                               field=r.field))
+            raise Invalid("Ein Dokument zeigt nicht auf sich selbst.", field="object_id")
+        key = (r.object_id, r.part, r.field)
+        if key not in have:
+            have[key] = DocumentRef(document_id=doc.id, object_id=r.object_id, part=r.part,
+                                    field=r.field)
+            db.add(have[key])
+        out.append(have[key])
     db.flush()
+    return out
 
 
 def unread(doc: Document) -> bool:
@@ -267,26 +277,13 @@ def raw_of(db: Session, doc: Optional[Document]) -> Optional[bytes]:
     return attachments.bytes_of(att) if att is not None else None
 
 
-def attach(db: Session, doc: Document, object_id: int, actor: UserProfile) -> DocumentRef:
-    """**Eine Referenz von Hand** – auf einen ganzen Datensatz. Teile setzt nur ein Feld."""
-    if doc.deleted_at is not None:
-        raise Conflict("Ein gelöschtes Dokument hängt nirgends mehr an.")
-    (ref_in,) = _check_refs(db, [RefIn(object_id=object_id)])
-    if object_id == doc.object_id:
-        raise Invalid("Ein Dokument zeigt nicht auf sich selbst.", field="object_id")
-    found = (db.query(DocumentRef).filter(
-        DocumentRef.document_id == doc.id, DocumentRef.object_id == object_id,
-        DocumentRef.part.is_(None), DocumentRef.field.is_(None),
-        DocumentRef.is_active.is_(True)).first())
-    if found is not None:
-        return found
-    ref = DocumentRef(document_id=doc.id, object_id=object_id)
-    db.add(ref)
-    db.flush()
-    return ref
+def attach(db: Session, doc: Document, object_id: int) -> DocumentRef:
+    """**Eine Referenz von Hand** – auf einen ganzen Datensatz (``add_refs``). Teile setzt nur
+    ein Feld."""
+    return add_refs(db, doc, [RefIn(object_id=object_id)])[0]
 
 
-def detach(db: Session, doc: Document, ref_id: int, actor: UserProfile) -> None:
+def detach(db: Session, doc: Document, ref_id: int) -> None:
     """Eine Referenz entfernen – ausser ihr Datensatz braucht sie (Regel 6)."""
     ref = (db.query(DocumentRef).filter(DocumentRef.id == ref_id, DocumentRef.document_id == doc.id,
                                         DocumentRef.is_active.is_(True)).first())
@@ -299,18 +296,22 @@ def detach(db: Session, doc: Document, ref_id: int, actor: UserProfile) -> None:
     db.flush()
 
 
+def _field_refs(db: Session, object_id: int, field: str, part: Optional[str]):
+    """Die gültigen Referenzen eines Pflichtfelds an einem Datensatz (ohne Teil: der ganze)."""
+    q = db.query(DocumentRef).filter(DocumentRef.object_id == object_id,
+                                     DocumentRef.field == field, DocumentRef.is_active.is_(True))
+    return q.filter(DocumentRef.part == part) if part else q.filter(DocumentRef.part.is_(None))
+
+
 def set_field(db: Session, *, document_object_id: int, object_id: int, part: Optional[str],
-              field: str, actor: Optional[UserProfile]) -> Document:
+              field: str) -> Document:
     """►►► **Ein Pflichtfeld setzen oder ändern – nie leeren.** ◄◄◄ Das Feld zeigt danach auf
     dieses Dokument; ein vorheriges verliert die Referenz (und lässt sich dann löschen)."""
     doc = by_object_id(db, document_object_id)
     if doc.deleted_at is not None:
         raise Conflict(f"Dokument {objects.obj_nr(doc.object_id)} ist gelöscht.")
     _check_refs(db, [RefIn(object_id=object_id, part=part, field=field)])
-    old = (db.query(DocumentRef).filter(
-        DocumentRef.object_id == object_id, DocumentRef.field == field,
-        (DocumentRef.part == part) if part else DocumentRef.part.is_(None),
-        DocumentRef.is_active.is_(True)).all())
+    old = _field_refs(db, object_id, field, part).all()
     if any(r.document_id == doc.id for r in old):
         return doc
     for r in old:
@@ -323,11 +324,8 @@ def set_field(db: Session, *, document_object_id: int, object_id: int, part: Opt
 def field_document(db: Session, object_id: int, field: str,
                    part: Optional[str] = None) -> Optional[Document]:
     """Welches Dokument steht in diesem Pflichtfeld?"""
-    q = (db.query(Document).join(DocumentRef, DocumentRef.document_id == Document.id)
-         .filter(DocumentRef.object_id == object_id, DocumentRef.field == field,
-                 DocumentRef.is_active.is_(True)))
-    q = q.filter(DocumentRef.part == part) if part else q.filter(DocumentRef.part.is_(None))
-    return q.order_by(DocumentRef.id.desc()).first()
+    ref = _field_refs(db, object_id, field, part).order_by(DocumentRef.id.desc()).first()
+    return db.get(Document, ref.document_id) if ref is not None else None
 
 
 def delete_problem(db: Session, doc: Document) -> Optional[str]:

@@ -5,7 +5,8 @@ Quittung, Stornierung, Gutschrift, Mahnung), entsteht **ein Dokument**: das Papi
 einen Vorlage (``services/a4``), eingefroren in der Ablage (Pflichtfeld ``voucher.doc``,
 10 Jahre; was es ist, steht in ``facts``), mit **einem gewöhnlichen Link** an die Partei
 (``document_links`` – derselbe wie für jedes gesendete Dokument, Seite ``/dokument``) und **eine
-Mail** über das Postfach der Gesellschaft. Die Mail steht im Verlauf der Person wie jede andere.
+Mail** über das Postfach der Gesellschaft – ausser der Mensch wählt beim Freigeben «Nur ablegen»
+(``issue(mail=False)``). Die Mail steht im Verlauf der Person wie jede andere.
 
 Nur, wo **wir** den Beleg stellen (``Direction.collects``): eine Lieferantenrechnung schreibt
 niemand für den Lieferanten.
@@ -16,11 +17,9 @@ Ohne verbundenes Postfach wird die Mail **nur erfasst** – wie jede andere Mail
 
 import logging
 import secrets
-from contextlib import contextmanager
-from contextvars import ContextVar
 from decimal import Decimal
 from html import escape
-from typing import Any, Iterator, Optional
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -35,6 +34,7 @@ from . import voucher as vs
 from . import voucher_actions as va
 from . import voucher_head as vh
 from . import voucher_money as vm
+from .voucher_input import our_number
 from ..domain.errors import Conflict
 from ..domain import policy
 
@@ -51,46 +51,6 @@ WAY = (("Sie", "Offerte", "Sie prüfen die Positionen und nehmen die Offerte an.
 
 #: Die Stationen, die die Partei sieht – in der Mail quer, auf der Seite als Weg (``WAY``).
 STATIONS = tuple(title for _who, title, _text in WAY)
-#: Wo eine Mail auf dem Weg steht – je Dokumentart.
-AT = {vo.OFFER_DOC: 0, vo.CONFIRM_DOC: 1, vo.INVOICE_DOC: 2, vo.RECEIPT_DOC: 3}
-
-#: ►►► **Die Sätze der Mails** – immer derselbe kurze Text je Art; das Papier sagt den Rest.
-#: Der Storno nennt keinen Grund (der bleibt intern). ◄◄◄
-LEADS = {
-    vo.OFFER_DOC: ("Ihre Offerte", "Herzlichen Dank für Ihr Interesse. Gerne unterbreiten wir "
-                   "Ihnen unsere Offerte – alle Einzelheiten finden Sie online. Haben Sie Fragen, "
-                   "sind wir gerne für Sie da."),
-    vo.CONFIRM_DOC: ("Ihre Auftragsbestätigung", "Herzlichen Dank für Ihren Auftrag – wir "
-                     "freuen uns sehr darüber. Gerne bestätigen wir Ihnen die Bestellung, wie "
-                     "besprochen."),
-    vo.INVOICE_DOC: ("Ihre Rechnung", "Wir hoffen, Sie sind mit unserer Leistung zufrieden. Gerne "
-                     "senden wir Ihnen die Rechnung{due} – bequem mit Karte oder mit der "
-                     "QR-Rechnung."),
-    vo.RECEIPT_DOC: ("Ihre Quittung", "Ihre Zahlung ist bei uns eingegangen – herzlichen Dank. "
-                     "Es war uns eine Freude, für Sie zu arbeiten."),
-    vo.STORNO_DOC: ("Ihre Stornierung", "Wir bestätigen Ihnen die Stornierung. Es ist nichts "
-                    "mehr geschuldet. Haben Sie Fragen, sind wir gerne für Sie da."),
-    vo.CREDIT_DOC: ("Ihre Gutschrift", "Gerne senden wir Ihnen die Gutschrift. Was Sie bereits "
-                    "bezahlt haben, erstatten wir Ihnen. Haben Sie Fragen, sind wir gerne für "
-                    "Sie da."),
-    vo.PROFORMA_DOC: ("Ihre Proforma-Rechnung", "Gerne senden wir Ihnen die Proforma-Rechnung zu "
-                      "Ihrer Lieferung ohne Berechnung – sie begleitet die Ware durch den Zoll. "
-                      "Zu bezahlen ist nichts."),
-}
-REMINDER_LEADS = (
-    "Im Alltag geht schnell einmal etwas unter. Unsere Rechnung {number} war am {due} fällig – "
-    "dürfen wir Sie freundlich bitten, den offenen Betrag in den nächsten 10 Tagen zu "
-    "begleichen? Hat sich Ihre Zahlung mit dieser Erinnerung gekreuzt, betrachten Sie sie "
-    "bitte als gegenstandslos.",
-    "Unsere Rechnung {number} vom {billed} ist trotz unserer Erinnerung noch offen. Wir bitten "
-    "Sie, den offenen Betrag innert 10 Tagen zu begleichen. Haben Sie Fragen zur Rechnung, "
-    "melden Sie sich bitte – wir finden gemeinsam eine Lösung.",
-    "Unsere Rechnung {number} ist trotz zweier Mahnungen noch offen. Wir bitten Sie, den "
-    "offenen Betrag innert 10 Tagen zu begleichen. Danach müssten wir die Betreibung einleiten "
-    "– das möchten wir Ihnen und uns gerne ersparen.",
-)
-
-
 def _money(value: Optional[Decimal], code: str) -> str:
     """Ein Betrag auf dem Papier (``currency.shown``); nichts → leer."""
     return "" if value is None else cur.shown(value, code)
@@ -122,9 +82,9 @@ def build(db: Session, *, row: Voucher, kind: str, party: int,
                                              if y), ours.get("uid") or "") if x and x != "—")
     to = [theirs.get("name") or "", theirs.get("attn") or "",
           *[x for x in (theirs.get("address") or []) if x not in HOME_LINES]]
-    word = vo.document_word(kind, level)
+    word = vo.document_word(kind, level, amount=row.amount)
     doc = a4.Doc(
-        word=word, number=_number(row, kind, order), to=to,
+        word=word, number=_number(row, kind, order), to=to, day=clock.day(clock.today()),
         facts=_facts(db, row, kind, party, actor, theirs),
         currency=row.currency, sender=sender,
         terms_of=legal.text_of(db, company, legal.AGB),
@@ -146,24 +106,25 @@ def _storno_credit(row: Voucher, kind: str) -> bool:
 
 
 def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
-    """Die Nummer auf dem Papier: bis zur Rechnung die des Auftrags, danach die Rechnung;
-    eine Gutschrift aus einem Storno trägt ihre eigene."""
+    """Die Nummer auf dem Papier: **die Nummer des Belegs** (``<Auftrag>-<n>``, gezogen mit dem
+    ersten Papier, ``issue``) – Offerte, AB, Rechnung, Quittung, Mahnung tragen dieselbe; eine
+    Gutschrift ihre eigene. Ohne Nummer (Vorschau ohne Lauf) die des Auftrags."""
     if kind == vo.CREDIT_DOC and row.credit_number:
         return row.credit_number
-    if kind in vo.BILLED_PAPERS and row.number:
+    if row.number:
         return row.number
     return str(order.object_id) if order is not None else str(row.id)
 
 
 def _facts(db: Session, row: Voucher, kind: str, party: int,
            actor: Optional[UserProfile], theirs: dict[str, Any]) -> list[tuple[str, str]]:
-    order = db.query(Order).filter(Order.id == row.order_id).first()
-    facts = [("Nummer", escape(_number(row, kind, order))), ("Datum", clock.day(clock.today()))]
+    # Nummer und Datum stehen im Kopf jeder Seite (``a4._head``), nicht noch einmal hier.
+    facts: list[tuple[str, str]] = []
     if kind == vo.OFFER_DOC and vs.valid_until(db, row):
         facts.append(("Gültig bis", clock.day(vs.valid_until(db, row))))
     if row.agreed_on and kind != vo.OFFER_DOC:
         facts.append(("Bestellt", clock.day(row.agreed_on)))
-    if row.billed_on and kind in vo.BILLED_PAPERS:
+    if row.billed_on and vo.PAPERS[kind].billed:
         facts.append(("Leistungsdatum", clock.day(row.service_date)))
         if row.due_on and kind != vo.CREDIT_DOC:
             facts.append(("Zahlbar bis", clock.day(row.due_on)))
@@ -223,9 +184,6 @@ def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
             price=_money(Decimal(ln["price"]), code), amount=_money(net, code)))
     if any(ln.get("needs_customs") for ln in vh.embed_lines(db, row)):
         doc.notes.append(vo.FREE_NOTE)
-    if kind == vo.PROFORMA_DOC:
-        _proforma_sums(db, row, doc)
-        return
     if _storno_credit(row, kind):
         # **Der Storno schreibt nur gut, was Gutschriften nicht schon minderten.**
         rows = vs.storno_split(db, row)
@@ -240,17 +198,15 @@ def _lines(db: Session, row: Voucher, kind: str, doc: a4.Doc) -> None:
          f"{_money(Decimal(r['net']), code)}", _money(Decimal(r["tax"]), code)) for r in rows]
     doc.notes = [r["note"] for r in rows if r.get("note")] + doc.notes
     doc.total = _money(Decimal(totals["gross"]), code)
-
-
-def _proforma_sums(db: Session, row: Voucher, doc: a4.Doc) -> None:
-    """►►► **Die Proforma-Rechnung** – keine Steuer, nichts geschuldet; die Summe ist der Wert
-    für den Zoll (je Stück × Menge), der Satz «ohne Berechnung» steht dabei. ◄◄◄"""
-    code = row.currency
-    value = sum((Decimal(ln["customs_value"]) * ln["quantity"] for ln in vh.embed_lines(db, row)
-                 if ln.get("needs_customs") and ln.get("customs_value")), Decimal("0"))
-    doc.sums = [("Rechnungsbetrag", _money(Decimal("0"), code))]
-    doc.total_label = "Wert für Zollzwecke"
-    doc.total = _money(value, code)
+    if vo.is_proforma(kind, row.amount):
+        # **Die Proforma-Rechnung**: zu bezahlen ist nichts; die Summe unten ist der Wert für den
+        # Zoll (je Stück × Menge), der Satz «ohne Berechnung» steht schon bei den Notizen.
+        doc.sums = [(vo.PROFORMA_DUE, doc.total)]
+        doc.total_label = vo.PROFORMA_TOTAL
+        doc.total = _money(sum((Decimal(ln["customs_value"]) * ln["quantity"]
+                                for ln in vh.embed_lines(db, row)
+                                if ln.get("needs_customs") and ln.get("customs_value")),
+                               Decimal("0")), code)
 
 
 def _terms(db: Session, row: Voucher, theirs: dict[str, Any],
@@ -260,7 +216,7 @@ def _terms(db: Session, row: Voucher, theirs: dict[str, Any],
     from . import loop
     out = [("Zahlungsfrist", _days_word(vs.due_days_of(db, row), lead=False)),
            ("Lieferfrist", _days_word(vs.lead_days_of(db, row), lead=True))]
-    if kind == vo.PROFORMA_DOC:
+    if vo.is_proforma(kind, row.amount):
         out = out[1:]   # nichts ist geschuldet – keine Zahlungsfrist
     order = db.query(Order).filter(Order.id == row.order_id).first()
     # **Das Datum des Auftrags** auf Offerte und Zusage – gespeichert ist es nur am Auftrag.
@@ -351,38 +307,32 @@ def _payslip(db: Session, row: Voucher, theirs: dict[str, Any]) -> Optional[a4.P
 # Ausgeben: einfrieren und mailen
 # ---------------------------------------------------------------------------
 
-#: ►► **Leise ausgeben** – das Papier entsteht als Dokument, eine Mail nicht. ◄◄ Für die
-#: Wiederholung (``services/loop._carry_agreement``): das System führt Anbieten und Zusagen aus,
-#: aber hinaus geht nichts von selbst (Projektakte Wiederkehr O1).
-_QUIET: ContextVar[bool] = ContextVar("voucher_docs_quiet", default=False)
-
-
-@contextmanager
-def quietly() -> Iterator[None]:
-    token = _QUIET.set(True)
-    try:
-        yield
-    finally:
-        _QUIET.reset(token)
-
-
 def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] = None,
-          party_id: Optional[int] = None, level: Optional[int] = None
+          party_id: Optional[int] = None, level: Optional[int] = None, mail: bool = True
           ) -> Optional[vs.Paper]:
     """►►► **Ein Dokument hinausgeben** – Papier einfrieren, Link, Mail. ◄◄◄ Nur, wo wir den
-    Beleg stellen; ohne Adressaten (mehrere angefragt, niemand gewählt) gibt es keinen."""
+    Beleg stellen; ohne Adressaten (mehrere angefragt, niemand gewählt) gibt es keinen.
+
+    ``mail=False`` («Nur ablegen», gewählt beim Freigeben – ``voucher_input.mail_of``; die
+    Wiederholung gibt es ausdrücklich mit): dasselbe Papier, dasselbe Dokument, derselbe Link –
+    nur geht keine Mail hinaus."""
     if not vo.of(row.direction).collects:
         return None
     party = party_id or vs.party_of(db, row) or vs.addressee_of(db, row)
     if party is None:
         return None
+    # **Eine Nummer je Beleg ab dem ersten Papier** (Inhaber 07.12.2026): zwei Zahlungsmodule
+    # im selben Auftrag sind -1 und -2, und die Offerte heisst wie die Rechnung, die aus ihr wird.
+    # Dieselbe Zählung wie Rechnung und Gutschrift (``our_number``, unter der Sperre des Auftrags).
+    if not row.number:
+        row.number = our_number(db, row)
     doc = build(db, row=row, kind=kind, party=party, actor=actor, level=level)
     paper = _file(db, row=row, kind=kind, level=level, doc=doc, party=party, actor=actor)
     link = DocumentLink(token=secrets.token_urlsafe(24), document_id=paper.id,
                         person_object_id=party)
     db.add(link)
     db.flush()
-    msg = None if _QUIET.get() else _mail(db, row=row, token=link.token, doc=doc, kind=kind,
+    msg = None if not mail else _mail(db, row=row, token=link.token, doc=doc, kind=kind,
                                           party=party, actor=actor, level=level)
     link.message_id = msg.id if msg is not None else None
     db.flush()
@@ -391,7 +341,7 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
 
 def _reminder_text(row: Voucher, level: Optional[int], number: str) -> str:
     """**Der Satz einer Mahnung** – derselbe auf dem Papier und in der Mail."""
-    return REMINDER_LEADS[min(level or 1, len(REMINDER_LEADS)) - 1].format(
+    return vo.REMINDER_LEADS[min(level or 1, len(vo.REMINDER_LEADS)) - 1].format(
         number=number, due=clock.day(row.due_on), billed=clock.day(row.billed_on))
 
 
@@ -402,7 +352,7 @@ def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4
     from . import documents
     order = db.query(Order).filter(Order.id == row.order_id).first()
     person = people.by_object_id(db, party)
-    word = vo.document_word(kind, level)
+    word = vo.document_word(kind, level, amount=row.amount)
     name = " · ".join(x for x in (doc.number, person.display_name if person else None) if x)
     refs = [documents.RefIn(object_id=order.object_id, part=f"step:{row.step_id}",
                             field="voucher.doc"),
@@ -414,7 +364,7 @@ def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4
         facts={"kind": kind, "number": doc.number, "level": level,
                "agb": doc.terms_of.key if doc.terms_of else None})
     if existed:
-        documents.add_refs(db, paper, refs, None)
+        documents.add_refs(db, paper, refs)
     return paper
 
 
@@ -438,18 +388,19 @@ def _mail(db: Session, *, row: Voucher, token: str, doc: a4.Doc, kind: str,
     if person is None:
         return None
     channel = dc.company(company.object_id)
+    kind_of = vo.paper_kind(kind, row.amount)
+    label = kind_of.subject
     if kind == vo.REMINDER_DOC:
         title = f"{vo.remind_word(level or 1)} zur Rechnung {doc.number}"
         lead = _reminder_text(row, level, doc.number)
-        label = "Ihre Rechnung"
     else:
-        label, lead = LEADS[kind]
+        lead = kind_of.lead
         title = f"{label} {doc.number}"
         due = f", zahlbar bis {clock.day(row.due_on)}" if row.due_on else ""
         lead = lead.replace("{due}", due)
     body = f"{dc.greeting(person.display_name)}\n\n{lead}"
     paper = mail_layout.Paper(
-        stations=list(STATIONS), at=AT.get(kind),
+        stations=list(STATIONS), at=kind_of.station,
         rows=[(ln.qty, ln.name, ln.amount) for ln in doc.lines],
         total_label=f"{doc.total_label} {doc.currency}", total=doc.total,
         label=label, url=vs.public_link(token),
@@ -473,9 +424,10 @@ def preview(db: Session, *, order: Order, step: Any, action: str, payload: dict[
         with attachments.in_database():       # zurückgerollt: nichts in den Bucket
             va.apply(db, order=order, step=step, action=action, payload=payload, actor=actor)
             db.flush()
-            return [{"word": vo.document_word(d.kind, d.level), "number": d.number,
-                     "html": paper_of(db, d)}
-                    for d in vs.documents_of(db, vs.of_step(db, step.id)) if d.id not in before]
+            after = vs.of_step(db, step.id)
+            return [{"word": vo.document_word(d.kind, d.level, amount=after.amount),
+                     "number": d.number, "html": paper_of(db, d)}
+                    for d in vs.documents_of(db, after) if d.id not in before]
     finally:
         sp.rollback()
         db.expire_all()
@@ -561,8 +513,10 @@ def public_view(db: Session, row: Voucher, rec: vs.Paper) -> dict[str, Any]:
     if gone:
         note = {"kind": "cancelled", "title": gone[0], "text": gone[1], "link": None}
         actions = []
-    paid = vh.is_done(db, row) and shown.kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC)
-    word = "Bezahlt" if paid else vo.document_word(shown.kind, shown.level)
+    # Eine Proforma-Rechnung wurde nie bezahlt – sie bleibt, was sie ist.
+    paid = (vh.is_done(db, row) and shown.kind in (vo.INVOICE_DOC, vo.RECEIPT_DOC)
+            and not vo.is_proforma(shown.kind, row.amount))
+    word = "Bezahlt" if paid else vo.document_word(shown.kind, shown.level, amount=row.amount)
     money = vs.balance_of(db, row)
     return {
         "token": shown.token, "kind": shown.kind, "word": word, "number": shown.number,

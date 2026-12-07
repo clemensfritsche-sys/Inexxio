@@ -50,7 +50,7 @@ def test_a_colleague_writing_from_a_private_address_writes_to_us(world, monkeypa
     # im «An» = eine Bitte an uns) – und stand in «zu tun».
     mine = comm.load(db, [reply.id])[0]
     assert mine.ours and not mine.open
-    assert not any(c.object_id == staff.object_id and c.open for c in comm.open_counts(db))
+    assert not any(t.place == staff.object_id for t in comm.open_threads(db))
 
 
 def test_what_a_colleague_writes_in_the_erp_is_ours(world):

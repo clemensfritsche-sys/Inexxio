@@ -62,6 +62,12 @@ class PageOut(BaseModel):
     text: str = ""
 
 
+class SignerOut(BaseModel):
+    """Eine Person, die unterschreibt – Objektnummer und Name."""
+    object_id: int
+    name: str
+
+
 class DocumentDetail(DocumentSummary):
     file_url: Optional[str] = None
     filename: Optional[str] = None
@@ -75,6 +81,9 @@ class DocumentDetail(DocumentSummary):
     #: Warum «Löschen» (noch) nicht geht – leer heisst: es geht. ``can`` als Satz.
     delete_problem: Optional[str] = None
     signatures: list[SignatureOut] = []
+    #: **Wer auf dem Papier einen Unterschriftsblock hat** (``a4.signers_on``) – «Senden» schlägt
+    #: genau sie vor, mit «sollen unterschreiben»; die Oberfläche liest kein HTML.
+    signers_on_paper: list[SignerOut] = []
     #: Ist die Datei ein Papier aus unserer Vorlage (Beleg, Verfasstes)? Dann zeigt die
     #: Seite es als HTML in einem abgeschirmten Rahmen.
     html: Optional[str] = None
@@ -178,17 +187,14 @@ class ComposeIn(BaseModel):
         "`current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort."))
     current: Optional[Paper] = Field(None, description=(
         "Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, "
-        "Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand "
-        "(leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."))
+        "Aufzählung), wer unterschreibt (`signers`: je Person ihre Objektnummer `object_id`, dazu "
+        "Partei, Firma, Funktion). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne "
+        "Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."))
     signers: Optional[list[int]] = Field(None, max_length=10, description=(
-        "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie "
-        "unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die "
-        "Namen im Papier."))
-
-
-class SignerOut(BaseModel):
-    object_id: int
-    name: str
+        "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie "
+        "bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. "
+        "Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift "
+        "gebeten wird erst mit «Senden»."))
 
 
 class ComposeOut(BaseModel):

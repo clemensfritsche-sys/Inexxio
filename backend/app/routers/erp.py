@@ -147,7 +147,7 @@ def update_erp_record(
     ERP-Zugang; Rollen und Mitarbeitende nur der Admin (``domain/policy``)."""
     user = _person(db, object_id)
     _may_edit(current_user, user, "role" in data.model_fields_set)
-    people.apply_profile_update(db, user, data, current_user.id, staff=True)
+    people.apply_profile_update(db, user, data, staff=True)
     db.flush()
     db.refresh(user)
     return _record(user, _passkey_counts(db, [user.id]).get(user.id, 0), current_user)
@@ -181,7 +181,7 @@ def add_record_address(
     """Eine Anschrift ins Adressbuch einer Person aufnehmen."""
     user = _person(db, object_id)
     _may_edit(current_user, user)
-    address_book.add(db, user, data.model_dump(exclude_unset=True), current_user.id)
+    address_book.add(db, user, data.model_dump(exclude_unset=True))
     return _done(db, user, current_user)
 
 
@@ -197,8 +197,7 @@ def change_record_address(
     """Eine Anschrift im Adressbuch einer Person ändern."""
     user = _person(db, object_id)
     _may_edit(current_user, user)
-    address_book.change(db, user, address_id, data.model_dump(exclude_unset=True),
-                        current_user.id)
+    address_book.change(db, user, address_id, data.model_dump(exclude_unset=True))
     return _done(db, user, current_user)
 
 
@@ -213,5 +212,5 @@ def remove_record_address(
     """Eine Anschrift aus dem Adressbuch einer Person entfernen."""
     user = _person(db, object_id)
     _may_edit(current_user, user)
-    address_book.remove(db, user, address_id, current_user.id)
+    address_book.remove(db, user, address_id)
     return _done(db, user, current_user)

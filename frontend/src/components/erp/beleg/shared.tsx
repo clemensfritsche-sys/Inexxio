@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useState } from 'react';
-import { PenLine, Send as SendIcon } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, PenLine, Send as SendIcon } from 'lucide-react';
+import { useOutside } from '@/lib/use-outside';
 import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { SearchSelect } from '@/components/erp/search-select';
-import { Select } from '@/components/form/field';
-import type { VoucherEmbed } from '@/types';
+import type { VoucherEmbed, VoucherUpdate } from '@/types';
 
 /**
  * **Die Bausteine des Belegs** – die Formen, die jeder Abschnitt der Karte teilt
@@ -36,7 +37,8 @@ export function filled(v: VoucherEmbed): Filled {
   };
 }
 
-export type Action = { action: string } & Record<string, unknown>;
+/** Eine Handlung am Beleg – `action` ist eines der Verben (`VERBS`, generiert). */
+export type Action = { action: VoucherUpdate['action'] } & Record<string, unknown>;
 export type Send = (body: Action) => Promise<unknown> | void;
 
 /**
@@ -126,10 +128,13 @@ export function FixedValue({ hint, face, children }: {
 
 /**
  * **Der gedruckte Wert IST das Bedienelement**: sichtbar ein `<span>` in der Schrift, die
- * dort ohnehin steht, bedienbar ein unsichtbares `<select>` darüber.
+ * dort ohnehin steht, bedienbar über **die Liste des Hauses** (dieselbe wie jede Suche,
+ * `search-select`): ein Klick öffnet sie unter dem Wert, die gewählte Zeile ist hell, Pfeile und
+ * Enter wählen, Escape oder ein Klick daneben schliessen. Keine Liste des Browsers – die sah in
+ * jedem Browser anders aus und nie wie der Beleg.
  */
-export function DocPick({ name, on, value, text, options, face, tip, aria, missing, onChange }: {
-  /** API-Schlüssel des Wertes (`useField`). */
+export function DocPick({ on, value, text, options, face, tip, aria, missing, onChange }: {
+  /** API-Schlüssel des Wertes – wie an jedem Feld (für die Stelle, an der eine Abweisung steht). */
   name: string;
   on: boolean;
   value: string;
@@ -144,18 +149,79 @@ export function DocPick({ name, on, value, text, options, face, tip, aria, missi
   const shown = <span aria-hidden style={{ whiteSpace: 'pre-line', ...face }}>{text}</span>;
   if (!on) return shown;
   return (
-    <Editable title={tip} missing={missing}
-      style={{ position: 'relative', minWidth: MIN_PICK, maxWidth: '100%' }}>
-      {shown}
-      <Select name={name} value={value} aria-label={aria}
-        onChange={onChange}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
-                 opacity: 0, cursor: 'pointer' }}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </Select>
+    <Editable title={tip} missing={missing} style={{ maxWidth: '100%' }}>
+      <PickList value={value} options={options} aria={aria} onChange={onChange}>{shown}</PickList>
     </Editable>
+  );
+}
+
+/** Die Liste hinter einem gedruckten Wert – am `body` (kein Vorfahr schneidet sie ab). */
+function PickList({ value, options, aria, onChange, children }: {
+  value: string; options: { value: string; label: string }[]; aria: string;
+  onChange: (value: string) => void; children: ReactNode;
+}) {
+  const [at, setAt] = useState<number | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ left?: number; right?: number; top: number; minWidth: number } | null>(null);
+  const open = at !== null;
+  const close = () => setAt(null);
+  useOutside(open, close, [button, list]);
+  function show() {
+    const r = button.current?.getBoundingClientRect();
+    if (!r) return;
+    // Unter dem Wert; steht er weit rechts (die Währung an der Summe), bündig an seinem rechten Rand.
+    const minWidth = Math.max(r.width + 4, 200);
+    const side = r.left + 360 > window.innerWidth
+      ? { right: Math.max(8, window.innerWidth - r.right - 2) } : { left: Math.max(8, r.left - 2) };
+    setBox({ ...side, top: r.bottom + 6, minWidth });
+    setAt(Math.max(0, options.findIndex((o) => o.value === value)));
+  }
+  function pick(v: string) { close(); button.current?.focus(); if (v !== value) onChange(v); }
+  function key(e: React.KeyboardEvent) {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); }
+      return;
+    }
+    // Nur die Liste – nicht auch den Dialog, in dem der Beleg steht (`lib/use-dialog`).
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setAt((at + 1) % options.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((at - 1 + options.length) % options.length); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const o = options[at]; if (o) pick(o.value); }
+    else if (e.key === 'Tab') close();
+  }
+  return (
+    <>
+      <button ref={button} type="button" aria-label={aria} aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => (open ? close() : show())} onKeyDown={key}
+        style={{ ...DOC_FIELD, cursor: 'pointer', textAlign: 'left', maxWidth: '100%', minWidth: 24 }}>
+        {children}
+      </button>
+      {open && box && createPortal(
+        <div ref={list} role="listbox" aria-label={aria}
+          style={{ position: 'fixed', zIndex: 70, left: box.left, right: box.right, top: box.top, minWidth: box.minWidth,
+                   maxWidth: 'min(360px, calc(100vw - 16px))', maxHeight: 320, overflowY: 'auto', padding: 4,
+                   background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-md)',
+                   boxShadow: 'var(--shadow-lg)' }}>
+          {options.map((o, i) => {
+            const chosen = o.value === value;
+            return (
+              <button key={o.value} type="button" role="option" aria-selected={chosen}
+                onMouseEnter={() => setAt(i)} onClick={() => pick(o.value)}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
+                         padding: '7px 10px', border: 'none', borderRadius: 'var(--r-sm)', fontSize: 13,
+                         cursor: 'pointer', color: chosen ? 'var(--accent-ink)' : 'var(--fg-1)',
+                         fontWeight: chosen ? 600 : 400,
+                         background: i === at ? 'var(--bg-2)' : chosen ? 'var(--accent-soft)' : 'transparent' }}>
+                <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }}>{o.label}</span>
+                {chosen && <Check size={14} />}
+              </button>
+            );
+          })}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

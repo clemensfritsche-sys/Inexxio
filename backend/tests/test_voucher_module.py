@@ -106,9 +106,9 @@ def _original(db) -> int:
 def _price(db, order, step, row, *, price: str = "100.00", vat: str = "normal"):
     """Jede Position bepreisen – das ist ein **eigenes** Verb (`price`), kein `ask`."""
     from app.services import voucher_actions, voucher_head
-    lines = voucher_head.sync_lines(db, row, order)
+    lines = voucher_head.lines_of(db, row)
     voucher_actions.apply(db, order=order, step=step, action="price",
-              payload={"lines": [{"id": ln.id, "price": price, "vat": vat}
+              payload={"lines": [{"article_id": ln.article_id, "price": price, "vat": vat}
                                  for ln in lines]})
     db.flush()
 
@@ -176,6 +176,30 @@ def test_a_verb_is_declared_in_exactly_one_place():
             assert stage in ("offer", "agreed", "billed", "cancelled"), (
                 f"«{key}» nennt die Stufe «{stage}», die es nicht gibt (b)."
             )
+
+
+def test_every_verb_says_what_it_does_and_which_fields_it_reads():
+    """►►► **Jedes Verb nennt, was es tut und welche Felder es liest** (``Verb.does`` ·
+    ``Verb.inputs``) – daraus beschreibt sich ``VoucherUpdate.action`` für Mensch und KI. ◄◄◄
+
+    Bug-Formen: (a) ein Verb ohne Satz; (b) ein Verb nennt ein Feld, das die Tür nicht kennt
+    (Pydantic verwirft es still); (c) ein Feld der Tür gehört keinem Verb; (d) ``action``
+    nimmt ein Verb nicht an, das es gibt, oder eines, das es nicht gibt.
+    """
+    import typing
+    from app.schemas.voucher import VoucherUpdate
+    from app.services import voucher_actions
+    door = set(VoucherUpdate.model_fields) - {"action"}
+    used: set[str] = set()
+    for key, verb in voucher_actions.VERBS.items():
+        assert verb.does, f"«{key}» sagt nicht, was es tut (a)."
+        unknown = set(verb.inputs) - door
+        assert not unknown, f"«{key}» liest {sorted(unknown)} – die Tür kennt sie nicht (b)."
+        used |= set(verb.inputs)
+    assert door <= used, f"{sorted(door - used)} gehören keinem Verb (c)."
+    action = VoucherUpdate.model_fields["action"].annotation
+    assert set(typing.get_args(action)) == set(voucher_actions.VERBS), "action ≠ VERBS (d)."
+    assert "pay_online" in VoucherUpdate.model_fields["action"].description
 
 
 def test_who_may_act_follows_from_who_names_the_price():
@@ -273,9 +297,9 @@ def test_a_position_exists_in_exactly_one_form(db):
     """►►► **Die Position gibt es einmal — und die STUFE friert sie ein.** ◄◄◄
 
     Beim Vorgänger dreimal: abgeleitet · je Angebot kopiert · eingefroren. Hier ist es
-    eine Tabelle, und ``sync_lines`` läuft nur, solange nichts zugesagt ist.
+    eine Tabelle; bis zur Zusage sind die Positionen gerechnet (``lines_of``).
 
-    Bug-Formen: (a) ``agreed_lines`` ist zurück; (b) ``sync_lines`` zieht auch nach der
+    Bug-Formen: (a) ``agreed_lines`` ist zurück; (b) die Positionen folgen auch nach der
     Zusage nach – dann ändert sich ein zugesagter Beleg, weil der Auftrag Stücke verliert;
     (c) ein getippter Preis geht beim Nachziehen verloren.
     """
@@ -288,11 +312,11 @@ def test_a_position_exists_in_exactly_one_form(db):
         "Die eingefrorene Kopie der Positionen ist zurück (a)."
     )
     order, step, row, who, _art = _scene(db, quantity=4)
-    lines = voucher_head.sync_lines(db, row, order)
+    lines = voucher_head.lines_of(db, row)
     assert len(lines) == 1 and lines[0].quantity == 4
     # (c) **Was ein Mensch eingetragen hat, überlebt das Nachziehen.**
     _price(db, order, step, row, price="25.00")
-    again = voucher_head.sync_lines(db, row, order)
+    again = voucher_head.lines_of(db, row)
     assert again[0].price == Decimal("25.0000"), (
         f"Der Preis ist beim Nachziehen verloren gegangen (c): {again[0].price}."
     )
@@ -317,12 +341,99 @@ def test_a_position_exists_in_exactly_one_form(db):
         "Der Auftrag hat seine Stücke nicht verloren – dann misst der Wächter nichts."
     )
     before = [(l.article_id, l.quantity) for l in svc.lines_of(db, row)]
-    voucher_head.sync_lines(db, row, order)
+    voucher_head.lines_of(db, row)
     db.flush()
     after = [(l.article_id, l.quantity) for l in svc.lines_of(db, row)]
     assert before == after == [(_art.id, 4)], (
         f"Die zugesagten Positionen ziehen weiter nach (b): {before} → {after}."
     )
+
+
+def test_the_lines_are_computed_until_agreed_and_reading_writes_nothing(db):
+    """►►► **Bis zur Zusage sind die Positionen gerechnet – sie folgen dem Auftrag, ohne dass
+    jemand nachführt, und das Lesen schreibt nie** (``voucher.lines_of``). ◄◄◄
+
+    Bug-Formen: (a) ein neuer Beleg hat keine Positionen, bis ihn jemand anzeigt; (b) nimmt
+    eine Abweichung ein Stück aus dem Auftrag, steht die Menge erst nach einer Anzeige
+    richtig; (c) die Anzeige (``embed_data``) schreibt wieder.
+    """
+    from app.models import InstanceUnit, Log, OrderUnit
+    from app.services import instances, release as release_svc, voucher as svc, voucher_view
+
+    order, step, row, _who, art = _scene(db, quantity=3)
+    # (a) **Vom Anlegen an** – keine Anzeige dazwischen.
+    assert [(ln.article_id, ln.quantity) for ln in svc.lines_of(db, row)] == [(art.id, 3)], (
+        "Der neue Beleg hat seine Positionen nicht (a)."
+    )
+    # (b) **Eine Abweichung nimmt ein Stück** – die Menge folgt sofort.
+    open_rows = (db.query(OrderUnit).filter(OrderUnit.order_id == order.id,
+                                            OrderUnit.released_at.is_(None)).all())
+    unit = db.get(InstanceUnit, open_rows[0].instance_unit_id)
+    number = instances.unit_numbers(db, [unit])[unit.id]
+    release_svc.release(
+        db, lines=[{"article_object_id": art.object_id, "quantity": 1, "origin": "lager",
+                    "returns": False,
+                    "units": [{"number": number, "from_order": order.object_id}]}],
+        steps=[{"module_type": "datenerfassung",
+                "config": {"points": [{"label": "OK", "type": "bool"}]}}],
+        actor_id=None)
+    db.flush()
+    db.expire_all()
+    assert [(ln.article_id, ln.quantity) for ln in svc.lines_of(db, row)] == [(art.id, 2)], (
+        "Die Positionen folgen der Abweichung erst beim Anzeigen (b)."
+    )
+    # (c) **Die Anzeige schreibt nichts** – kein Eintrag im Log, nichts Offenes in der Sitzung.
+    before = db.query(Log).count()
+    voucher_view.embed_data(db, order=order, step=step)
+    assert not db.new and not any(db.is_modified(o) for o in db.dirty), (
+        "Die Anzeige des Belegs ändert etwas (c)."
+    )
+    db.flush()
+    assert db.query(Log).count() == before, "Die Anzeige des Belegs schreibt (c)."
+
+
+def test_only_what_a_person_entered_is_stored_until_the_agreement(db):
+    """►►► **Im Angebot ist gespeichert, was ein Mensch je Artikel eintrug – sonst nichts;
+    die Zusage schreibt die Positionen fest** (``line_input`` · ``settle_lines``). ◄◄◄
+
+    Bug-Formen: (a) ein neuer Beleg speichert Positionen (zweite Wahrheit neben dem Auftrag);
+    (b) ein Eintrag zu einem Artikel, der nicht auf dem Beleg steht, wird angenommen; (c) nach
+    der Zusage stehen Menge oder Preis nicht in der Tabelle.
+    """
+    from app.domain.errors import Invalid
+    from app.services import voucher as svc, voucher_actions
+    order, step, row, who, art = _scene(db, quantity=3)
+    assert svc.stored_lines(db, row) == [], "(a) – der neue Beleg speichert Positionen."
+    with pytest.raises(Invalid):
+        voucher_actions.apply(db, order=order, step=step, action="price",
+                              payload={"lines": [{"article_id": art.id + 999_999, "price": "1"}]})
+    _price(db, order, step, row, price="25.00")
+    entered = svc.stored_lines(db, row)
+    assert [(ln.article_id, ln.price) for ln in entered] == [(art.id, Decimal("25.0000"))], "(b)"
+    # **Danach verlässt ein Stück den Auftrag** – die Menge der Eingabe (3) gilt nicht mehr.
+    from app.models import InstanceUnit, OrderUnit
+    from app.services import instances, release as release_svc
+    first = (db.query(OrderUnit).filter(OrderUnit.order_id == order.id,
+                                        OrderUnit.released_at.is_(None)).first())
+    unit = db.get(InstanceUnit, first.instance_unit_id)
+    release_svc.release(
+        db, lines=[{"article_object_id": art.object_id, "quantity": 1, "origin": "lager",
+                    "returns": False, "units": [{"number": instances.unit_numbers(db, [unit])[unit.id],
+                                                 "from_order": order.object_id}]}],
+        steps=[{"module_type": "datenerfassung",
+                "config": {"points": [{"label": "OK", "type": "bool"}]}}],
+        actor_id=None)
+    db.flush()
+    voucher_actions.apply(db, order=order, step=step, action="terms",
+                          payload={"lead_days": 5, "payment_days": 30})
+    voucher_actions.apply(db, order=order, step=step, action="ask",
+                          payload={"parties": [who[0].object_id], "mail": False})
+    voucher_actions.apply(db, order=order, step=step, action="agree",
+                          payload={"party": who[0].object_id})
+    db.flush()
+    db.expire_all()
+    fixed = [(ln.article_id, ln.quantity, ln.price) for ln in svc.stored_lines(db, row)]
+    assert fixed == [(art.id, 2, Decimal("25.0000"))], f"(c) {fixed}"
 
 
 def test_three_columns_became_derivations(db):
@@ -421,7 +532,7 @@ def test_an_expense_lets_the_other_side_name_the_price(db):
     # schreibt bei einer Ausgabe zu Recht nichts. Ohne sie wäre die Bug-Form gar nicht
     # herstellbar, und der Wächter prüfte nichts: **wer den Preis nennt, sagt die
     # Richtung**, nicht der Zufall, dass gerade keiner dasteht.
-    for ln in voucher_head.sync_lines(db, row, order):
+    for ln in voucher_head.lines_of(db, row):
         ln.price = Decimal("40.00")
     db.flush()
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
@@ -798,7 +909,7 @@ def test_a_correction_may_live_in_another_order(db):
     aber dort, wo das Geschehen ist, soll ich es auch abwickeln können.»*
 
     Und das Modell wird dadurch **kleiner**: die Positionen der Gutschrift entstehen von
-    selbst aus den Stücken, die zurückkommen (``sync_lines``). Die **Warenlogik ist die
+    selbst aus den Stücken, die zurückkommen (``lines_of``). Die **Warenlogik ist die
     Mengenkontrolle des Geldes** – man kann nicht mehr zurücknehmen, als geliefert wurde.
 
     Bug-Form: der Dienst weist einen Beleg aus einem fremden Auftrag ab.
@@ -1049,7 +1160,6 @@ def test_prepayment_is_the_payment_term_not_a_switch(db):
               payload={"party": who[0].object_id})
     db.flush()
     assert svc.pass_problem(db, step=step), "Die Vorauszahlung hält nicht an (a)."
-    assert not svc.passable(db, row), "Die Stücke dürfen trotz offener Vorauszahlung weiter."
     # (b) **Dieselbe Szene mit 30 Tagen läuft durch.**
     order2, step2, row2, who2, _a2 = _scene(db, quantity=1)
     _price(db, order2, step2, row2, price="10.00")
@@ -1134,57 +1244,39 @@ def test_a_price_leaves_the_service_in_the_scale_of_its_currency(db):
 # ►► §5 – WAS EINE ANSICHT SCHREIBT, BLEIBT (Testnotizen #937 · #939 · #945)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def test_a_view_that_writes_its_lines_also_keeps_them(db):
-    """►►► **Der getippte Preis kam nicht an – und der Grund lag im Lesepfad.** ◄◄◄
+def test_a_view_writes_no_line_and_a_price_reaches_its_article(db):
+    """►►► **Der getippte Preis kam nicht an** (Testnotiz #937) – heute schreibt die Ansicht gar
+    keine Zeile mehr. ◄◄◄
 
-    Gemeldet (#937): *«Wenn ich 30 eingebe und warte, wird Auto-Save ausgelöst, aber der
-    Wert wird nicht übernommen – nur mit Enter funktioniert es.»*
+    Früher legte die Anzeige die Positionen an, und der Browser hielt Ids, die es nicht gab.
+    Heute sind die Positionen bis zur Zusage gerechnet (``lines_of``) und heissen nach ihrem
+    Artikel; ein Preis geht an den Artikel (``line_input``).
 
-    Die Oberfläche war unschuldig. ``sync_lines`` legt die Positionszeilen beim **Anzeigen**
-    an; ``get_db`` committete damals nie, und ein blosses ``flush`` fiel beim Schliessen der
-    Sitzung zurück (heute speichert jede Anfrage am Ende, Phase 5). Der Browser bekam damit Ids, **die es nicht gibt** – und ``price``
-    findet seine Zeile nicht und schreibt nichts. Dass es «mit Enter ging», war schlicht
-    der **zweite** Versuch: der erste ``POST`` legt die Zeilen an und committet sie.
-
-    Bug-Formen: (a) die Ansicht behält ihre Zeilen nicht; (b) sie vergibt bei jedem Aufruf
-    neue Ids; (c) ein Preis auf die eben gezeigte Id kommt nicht an.
+    Bug-Formen: (a) die Ansicht schreibt Zeilen; (b) ein Preis auf den gezeigten Artikel kommt
+    nicht an; (c) die nächste Ansicht zeigt ihn nicht.
     """
     from app.models import VoucherLine
     from app.services import order_view as router
     from app.services import voucher_actions, voucher_head
     _house(db)
     order, step, row, _who, _art = _scene(db)
+    db.query(VoucherLine).filter(VoucherLine.voucher_id == row.id).delete()
+    db.flush()
 
     shown = router.steps_view(db, order)
     paper = next((s.voucher for s in shown if s.voucher is not None), None)
-    assert paper is not None, "Die Ansicht zeigt keinen Beleg."
-    ids = [ln.id for ln in paper.lines]
-    assert ids, "Die Ansicht zeigt keine Position."
-
-    # ►►► **Die Anfrage endet** – ``get_db`` speichert, was die Ansicht schrieb.
-    db.commit()
-    kept = db.query(VoucherLine).filter(VoucherLine.id.in_(ids)).count()
-    assert kept == len(ids), (
-        f"{kept} von {len(ids)} Positionen haben die Anzeige überlebt (a) – der "
-        f"Browser hält damit Ids, die es in der Datenbank nicht gibt."
-    )
-
-    # (b) **Dieselbe Ansicht noch einmal: dieselben Ids.** Neue wären dasselbe
-    # Problem mit einem Schritt Verzögerung.
-    again = next(s.voucher for s in router.steps_view(db, order) if s.voucher is not None)
-    assert [ln.id for ln in again.lines] == ids, (
-        "Die zweite Anzeige vergibt andere Ids (b) – dann zeigt jede Ansicht auf "
-        "Zeilen, die die nächste nicht mehr kennt."
-    )
-
-    # (c) **Und der Preis kommt an** – auf die Id, die dastand.
-    voucher_actions.apply(db, order=order, step=step, action="price",
-              payload={"lines": [{"id": ids[0], "price": "30", "vat": "normal"}]})
+    assert paper is not None and paper.lines, "Die Ansicht zeigt keine Position."
+    article = paper.lines[0].article_id
     db.flush()
-    assert voucher_head.embed_lines(db, row)[0]["price"] == "30.00", (
-        "Der Preis auf die eben gezeigte Id kommt nicht an (c) – genau die gemeldete "
-        "Form: der Auto-Save läuft, und es passiert nichts."
-    )
+    assert db.query(VoucherLine).filter(VoucherLine.voucher_id == row.id).count() == 0, (
+        "Die Ansicht hat Zeilen geschrieben (a) – das Lesen schreibt nie.")
+
+    voucher_actions.apply(db, order=order, step=step, action="price",
+              payload={"lines": [{"article_id": article, "price": "30", "vat": "normal"}]})
+    db.flush()
+    assert voucher_head.embed_lines(db, row)[0]["price"] == "30.00", "(b)"
+    again = next(s.voucher for s in router.steps_view(db, order) if s.voucher is not None)
+    assert again.lines[0].price == "30.00", "(c)"
 
 
 def test_the_addressee_is_the_one_we_asked(db):
@@ -1512,7 +1604,7 @@ def test_a_recipient_carries_its_own_address(db):
     other = address_book.add(db, one, {"account": "business",
                                        "street1": "Rechnungsweg 9", "zip": "9000",
                                        "city": "St. Gallen", "country": "CH",
-                                       "is_default_billing": True}, None)
+                                       "is_default_billing": True})
     db.flush()
     both = next(r for r in voucher_view.embed_data(db, order=order, step=step,
                                          viewer=staff)["recipients"]
@@ -1527,7 +1619,7 @@ def test_a_recipient_carries_its_own_address(db):
 
     # (e) Und ist sie gleich, steht sie trotzdem unter beiden Beschriftungen – die
     # Frage «wohin die Ware» hat dann eben dieselbe Antwort (#975).
-    address_book.change(db, one, first.id, {"is_default_billing": True}, None)
+    address_book.change(db, one, first.id, {"is_default_billing": True})
     assert other.is_default_billing is False
     db.flush()
     same = next(r for r in voucher_view.embed_data(db, order=order, step=step,
@@ -1767,11 +1859,11 @@ def test_what_to_do_becomes_the_service_line_of_each_position(db):
     _house(db)
     who = _party(db, "Muster AG", "customer")
     order, step, row, _who, _art = _scene(db, parties=[who])
-    lines = voucher_head.sync_lines(db, row, order, step)
+    lines = voucher_head.lines_of(db, row)
     assert lines and all(ln.text == "Härten auf 58 HRC" for ln in lines), (
         "Der Auftrag erreicht die Positionen nicht (a).")
     voucher_actions.apply(db, order=order, step=step, action="price",
-              payload={"lines": [{"id": lines[0].id, "text": "Härten auf 60 HRC"}]})
+              payload={"lines": [{"article_id": lines[0].article_id, "text": "Härten auf 60 HRC"}]})
     assert voucher_head.embed_lines(db, row)[0]["text"] == "Härten auf 60 HRC", "(b)"
     # (c) **Leer bleibt leer** – ein Modul ohne Satz.
     art = _article(db, f"Welle {uuid.uuid4().hex[:6]}",
@@ -1779,7 +1871,7 @@ def test_what_to_do_becomes_the_service_line_of_each_position(db):
     order2, steps2 = _order(db, quantity=1, article=art)
     step2 = next(x for x in steps2 if x.module_type == "beleg")
     row2 = svc.of_step(db, step2.id)
-    assert all(ln.text in (None, "") for ln in voucher_head.sync_lines(db, row2, order2, step2)), (
+    assert all(ln.text in (None, "") for ln in voucher_head.lines_of(db, row2)), (
         "Ein leerer Auftrag wird zu einem Wert (c).")
 
 
@@ -2911,9 +3003,9 @@ def test_a_firm_is_the_invoice_recipient(db):
     address_book.add(db, u, {"account": "business", "street1": "Rechnungsweg 9",
                              "zip": "3000", "city": "Bern",
                              "email": "Buchhaltung@Muster.test",
-                             "is_default_billing": True}, None)
+                             "is_default_billing": True})
     address_book.add(db, u, {"street1": "Wohnweg 1", "zip": "8000", "city": "Zürich",
-                             "email": "privat@muster.test"}, None)
+                             "email": "privat@muster.test"})
     db.flush()
     b = voucher_head.billing_of(db, SimpleNamespace(head=None, bill_to_company=None,
                                            billing_address_id=None,
@@ -2942,9 +3034,9 @@ def test_a_closed_company_can_be_reopened(db):
     from app.services import sites
     firm = _party(db, "Zuliefer").company
     db.commit = db.flush  # die Szene wird am Ende verworfen
-    sites.deactivate(db, firm, None)
+    sites.deactivate(db, firm)
     assert firm.is_active is False
-    sites.reopen(db, firm, None)
+    sites.reopen(db, firm)
     assert firm.is_active is True
 
 
@@ -2976,7 +3068,7 @@ def test_the_head_is_frozen_by_the_agreement(db):
     db.flush()
     _price(db, order, step, row)
     voucher_actions.apply(db, order=order, step=step, action="price",
-              payload={"lines": [{"id": ln.id, "hs_code": "848210"}
+              payload={"lines": [{"article_id": ln.article_id, "hs_code": "848210"}
                                  for ln in svc.lines_of(db, row)]})
     voucher_actions.apply(db, order=order, step=step, action="terms",
               payload={"lead_days": 0, "payment_days": 30})
@@ -2993,8 +3085,8 @@ def test_the_head_is_frozen_by_the_agreement(db):
     address_book.add(db, who, {"account": "business", "street1": "Neuweg 1",
                                "zip": "3000", "city": "Bern",
                                "is_default_billing": True,
-                               "is_default_delivery": True}, None)
-    address_book.remove(db, who, old.id, None)
+                               "is_default_delivery": True})
+    address_book.remove(db, who, old.id)
     who.company.company_name = "Umbenannt"
     street_before = house.street
     house.street = "Andere Strasse"
@@ -3037,7 +3129,7 @@ def test_the_document_chooses_firm_and_addresses_before_the_agreement(db):
               payload={"lead_days": 0, "payment_days": 30})
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     site = address_book.add(db, who, {"street1": "Baustelle 5", "zip": "6000",
-                                      "city": "Luzern"}, None)
+                                      "city": "Luzern"})
     seen = voucher_view.embed_data(db, order=order, step=step)
     choice = seen["customer"]["choice"]
     assert choice and choice["company"] == "Firma GmbH" and choice["bill_to_company"], "(a)"
@@ -3098,29 +3190,23 @@ def test_a_firm_number_and_the_creditor_address_have_one_form(db):
     assert "of_company" in body and "getattr" not in body, "(c)"
 
 
-def test_two_simultaneous_views_do_not_collide_on_a_new_line():
-    """►►► **Zwei gleichzeitige Anzeigen legen dieselbe Position nicht zweimal an**
-    (Cleanup B-37). ◄◄◄ ``sync_lines`` schreibt auf dem Lesepfad (#937). Sieht der Beleg
-    eine neue Position und laufen zwei Anzeigen gleichzeitig, wartet die zweite am
-    Eindeutigkeits-Index auf die erste – und lief danach mit einem ``IntegrityError`` auf
-    (gemessen: ``UniqueViolation`` auf ``uq_voucher_lines_article``, an der Tür ein 409
-    auf einem **GET**).
-
-    Gefahren mit zwei echten Sitzungen: die erste legt die Zeile an und hält ihre
-    Transaktion offen, die zweite läuft in einem eigenen Faden dagegen. Bug-Form: ein
-    gewöhnliches ``add`` statt ``ON CONFLICT DO NOTHING`` → die zweite scheitert."""
+def test_two_simultaneous_entries_do_not_collide_on_a_new_line():
+    """►►► **Zwei gleichzeitige Einträge zum selben Artikel legen die Zeile nicht zweimal an**
+    (Cleanup B-37). ◄◄◄ Die erste legt die Eingabe an und hält ihre Transaktion offen, die
+    zweite läuft in einem eigenen Faden dagegen und wartet am Eindeutigkeits-Index. Bug-Form:
+    ein gewöhnliches ``add`` statt ``ON CONFLICT DO NOTHING`` → die zweite scheitert."""
     import threading
     import time
     from app.core.database import SessionLocal
-    from app.models import Order, Voucher, VoucherLine
+    from app.models import Voucher, VoucherLine
     from app.services import voucher_head
 
     db = session()                # festgeschrieben: zwei Sitzungen müssen die Szene sehen
     _house(db)
-    order, _step, row, _who, _art = _scene(db)
+    _order, _step, row, _who, art = _scene(db)
     db.query(VoucherLine).filter(VoucherLine.voucher_id == row.id).delete()
-    db.commit()           # beide Sitzungen müssen die Szene sehen
-    vid, oid = row.id, order.id
+    db.commit()
+    vid, aid = row.id, art.id
     db.close()
 
     first, second = acting(SessionLocal()), acting(SessionLocal())
@@ -3128,14 +3214,14 @@ def test_two_simultaneous_views_do_not_collide_on_a_new_line():
 
     def other():
         try:
-            voucher_head.sync_lines(second, second.get(Voucher, vid), second.get(Order, oid))
+            voucher_head.line_input(second, second.get(Voucher, vid), aid)
             second.commit()
         except Exception as exc:                      # noqa: BLE001 – genau das prüfen wir
             failed.append(f"{type(exc).__name__}: {str(exc).splitlines()[0]}")
             second.rollback()
 
     try:
-        voucher_head.sync_lines(first, first.get(Voucher, vid), first.get(Order, oid))
+        voucher_head.line_input(first, first.get(Voucher, vid), aid)
         runner = threading.Thread(target=other)
         runner.start()
         time.sleep(0.5)                               # die zweite wartet jetzt am Index
@@ -3146,8 +3232,8 @@ def test_two_simultaneous_views_do_not_collide_on_a_new_line():
     finally:
         first.close()
         second.close()
-    assert not failed, f"Die zweite Anzeige ist gescheitert: {failed[0]}"
-    assert lines == 1, f"Eine Position steht {lines}-mal auf dem Beleg."
+    assert not failed, f"Der zweite Eintrag ist gescheitert: {failed[0]}"
+    assert lines == 1, f"Eine Eingabe steht {lines}-mal am Beleg."
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -3346,13 +3432,20 @@ def test_a_paper_can_be_filed_without_a_mail(db):
     assert links and links[0].message_id is None
 
 
-def test_the_module_says_file_only_and_whoever_does_not_choose_follows_it(db):
-    """T3 Nr. 32/33: «Nur ablegen» am Modul – wer nicht wählt (Partei, System), schickt keine
-    Mail; ein Mensch, der «per Mail» wählt, schon (Bug-Form: die Vorwahl würde übergangen)."""
+def test_mail_or_file_is_chosen_only_when_releasing(db):
+    """Inhaber (C1): «Per Mail senden · Nur ablegen» gibt es nur beim Freigeben – keine
+    Einstellung am Modul. Ein altes «mail: false» in der Konfiguration wirkt nicht mehr und
+    verschwindet beim Prüfen; wer nicht wählt, schickt die Mail; die Karte kennt keine Vorwahl.
+
+    Bug-Form: eine zweite Stelle (das Modul) entschiede still, dass keine Mail hinausgeht."""
+    from app.domain import modules
     from app.models import DocumentLink
-    from app.services import voucher_actions
+    from app.services import voucher_actions, voucher_view
+    beleg = modules.get("beleg")
+    assert "mail" not in beleg.clean_config({"direction": "in", "mail": False})
+    assert "mail" not in beleg.config_schema()["properties"]
     order, step, row, _w, _a = _scene(db, direction="in")
-    step.config = {**step.config, "mail": False}
+    step.config = {**step.config, "mail": False}      # so stand es früher gespeichert
     db.flush()
     _price(db, order, step, row)
     voucher_actions.apply(db, order=order, step=step, action="terms",
@@ -3360,17 +3453,16 @@ def test_the_module_says_file_only_and_whoever_does_not_choose_follows_it(db):
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     db.flush()
     link = db.query(DocumentLink).order_by(DocumentLink.id.desc()).first()
-    assert link is not None and link.message_id is None
-    from app.services import voucher_view
-    assert voucher_view.embed_data(db, order=order, step=step)["mail"] is False
+    assert link is not None and link.message_id is not None
+    assert "mail" not in voucher_view.embed_data(db, order=order, step=step)
 
 
-def test_the_mail_setting_is_yes_or_no(db):
-    from app.domain import modules
-    from app.domain.errors import Invalid
-    beleg = modules.get("beleg")
-    assert beleg.clean_config({"direction": "in"})["mail"] is True
-    assert beleg.clean_config({"direction": "in", "mail": False})["mail"] is False
-    assert beleg.clean_config({"direction": "out", "mail": False})["mail"] is True
-    with pytest.raises(Invalid):
-        beleg.clean_config({"direction": "in", "mail": "nein"})
+def test_every_paper_verb_takes_the_choice_and_agree_issues_none(db):
+    """Jedes Verb, das ein Papier ausgibt (``PAPER_VERBS``), nimmt «Nur ablegen» an
+    (``voucher_input.mail_of``); die Zusage gibt keines aus und steht darum nicht in der Liste
+    (sonst zeigte die Karte eine leere Vorschau und den Papierflieger).
+
+    Bug-Form: ein Papier-Verb, das die Wahl überginge, oder «agree» mit ``paper=True``."""
+    from app.services import voucher_actions as va
+    assert "agree" not in va.PAPER_VERBS
+    assert set(va.PAPER_VERBS) == {"ask", "revoke", "bill", "remind", "release"}

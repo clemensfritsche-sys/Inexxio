@@ -25,7 +25,7 @@ const ALLOWED = new Map([
   ['lib/use-maps-key.ts · getMapsKey', 'auch ausserhalb eines Query-Clients (Konto, Website-Rahmen); ein Merker je Seite'],
   ['components/erp/document-detail.tsx · readDocumentLater', 'eine Handlung: die KI liest nach'],
   ['components/erp/document-draft.tsx · readDraft', 'eine Handlung: die KI liest den Entwurf'],
-  ['lib/use-mail-sync.ts · syncMail', 'der Abgleich der Postfächer (Handlung im Takt der Seite)'],
+  ['lib/use-mail-sync.ts · latestMessage', 'kein Zustand: im Takt der Seite fragen, ob etwas Neues da ist – dann MESSAGES_CHANGED'],
   ['components/erp/communication/composer.tsx · createMessage', 'eine Handlung: die Nachricht senden'],
   ['lib/use-recorder.ts · startRecording', 'eine Handlung: die Aufnahme beginnen'],
   ['lib/use-recorder.ts · stopRecording', 'eine Handlung: die Aufnahme beenden (auch beim Verlassen)'],

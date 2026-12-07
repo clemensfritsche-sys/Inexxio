@@ -41,7 +41,7 @@ def _queries(products: int) -> int:
 
 
 def test_an_order_response_does_not_grow_with_its_log():
-    """Die Antwort committet, was ``sync_lines`` beim Anzeigen schreibt (``_keep``,
+    """Die Antwort committete früher, was die Anzeige schrieb (``_keep``,
     #937). Mit dem Standard ``expire_on_commit`` war danach jedes schon geladene Objekt
     abgelaufen – die Log-Einträge, die nach den Modulen in die Antwort gehen, wurden
     **einzeln** nachgeladen: eine Abfrage je Eintrag, bis ``EVENT_LIMIT`` (gemessen: 312

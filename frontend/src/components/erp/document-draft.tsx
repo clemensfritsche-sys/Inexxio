@@ -7,7 +7,7 @@ import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, 
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
@@ -90,7 +90,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
   const [readError, setReadError] = useState('');
   const { busy, error, run } = useAction();
   const [existing, setExisting] = useState<DocumentDetail | null>(null);
-  /** Wer unterschreiben soll – beim Verfassen von der KI vorgeschlagen, sonst von Hand. */
+  /** Verfassen: wer einen Unterschriftsblock auf dem Papier bekommt – um die Unterschrift
+   *  gebeten wird erst mit «Senden». */
   const [signers, setSigners] = useState<SignerRef[]>([]);
   // Das Schloss: wer es sehen darf – `null` = offen (wer den Datensatz sieht, sieht es).
   const [viewers, setViewers] = useState<Person[] | null>(seed?.viewers ?? null);
@@ -143,7 +144,6 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         refs: refs.filter((r) => !r.target).map((r) => r.object_id), target,
         text: proposal?.text, keywords: proposal?.keywords,
         facts: proposal?.facts as Record<string, unknown> | undefined,
-        signers: signers.map((x) => x.object_id),
         origin: seed?.origin ?? null,
         viewers: viewers ? viewers.map((p) => p.object_id) : null,
       });
@@ -236,8 +236,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
                   </div>
                 )}
               </RefEditor>
-              <Signers signers={signers} onChange={setSigners} />
               <Confidential value={viewers} onChange={setViewers} />
+              {source === 'compose' && <Signers signers={signers} onChange={setSigners} />}
               {source === 'compose' && (
                 <div>
                   <Label>Verfassen</Label>
@@ -260,7 +260,8 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
 
 /**
  * **Vertraulich** – das Schloss (`components/erp/lock`): offen sieht es, wer den Datensatz sieht;
- * abgeschlossen nur die gewählten Mitarbeitenden, dazu der Admin – die KI nie.
+ * abgeschlossen nur die gewählten Mitarbeitenden, dazu der Admin – die KI nur, wenn sie für eine
+ * dieser Personen arbeitet (sie sieht, was ihre Person sieht).
  */
 function Confidential({ value, onChange }: { value: Person[] | null; onChange: (v: Person[] | null) => void }) {
   const me = useQuery({ queryKey: ['me'], queryFn: () => api.getMe(), staleTime: Infinity,
@@ -284,8 +285,9 @@ function Confidential({ value, onChange }: { value: Person[] | null; onChange: (
 interface SignerRef { object_id: number; name: string }
 
 /**
- * **Wer unterschreiben soll** – mit der Freigabe verlangt; hinaus geht die Bitte mit «Senden».
- * Beim Verfassen steht für jeden eine Linie auf dem Papier.
+ * **Wer unterschreibt** (nur beim Verfassen) – je Person ein Block auf dem Papier; das Feld ist der
+ * Meister, die KI ergänzt nur Partei, Firma und Funktion. Gebeten wird erst mit «Senden», das genau
+ * diese Personen vorschlägt.
  */
 function Signers({ signers, onChange }: { signers: SignerRef[]; onChange: (s: SignerRef[]) => void }) {
   return (
@@ -324,7 +326,7 @@ function ComposeHint() {
 function SourceTiles({ onScan, onFile, onCompose }: {
   onScan: () => void; onFile: () => void; onCompose: () => void;
 }) {
-  const tiles: Array<[string, string, React.ElementType, (() => void) | undefined]> = [
+  const tiles: Array<[string, string, React.ElementType, () => void]> = [
     ['Scannen', 'Kamera, mehrere Seiten', ScanLine, onScan],
     ['Datei', 'PDF, Bild, Excel, Video …', Upload, onFile],
     ['Verfassen', 'im Chat mit der KI', PenLine, onCompose],
@@ -332,11 +334,10 @@ function SourceTiles({ onScan, onFile, onCompose }: {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
       {tiles.map(([label, sub, Icon, run]) => (
-        <button key={label} type="button" onClick={run} disabled={!run}
-          data-tip={run ? undefined : 'Verfassen braucht die KI'}
+        <button key={label} type="button" onClick={run}
           style={{ border: '1px solid var(--border-1)', background: 'var(--bg-1)', borderRadius: 'var(--r-md)',
                    padding: '18px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-                   textAlign: 'center', cursor: run ? 'pointer' : 'not-allowed', opacity: run ? 1 : 0.5,
+                   textAlign: 'center', cursor: 'pointer',
                    boxShadow: 'var(--shadow-sm)' }}>
           <span style={{ width: 40, height: 40, borderRadius: 'var(--r-md)', display: 'grid', placeItems: 'center',
                          background: '#EEEAF4', color: '#6B5A8E' }}><Icon size={19} /></span>
@@ -375,26 +376,30 @@ export function DraftSheet(props: React.ComponentProps<typeof DocumentDraft>) {
   return <Sheet label="Neues Dokument" onClose={props.onCancel}><DocumentDraft {...props} /></Sheet>;
 }
 
-/** **Ein Blatt über der ganzen Seite** – Entwurf, Vorschau eines Papiers. Ein Dialog wie jeder
- *  (`lib/use-dialog`): Escape schliesst, der Fokus geht hinein und zurück. **Das Blatt schliesst
- *  sich selbst** (× oben rechts) – darum trägt kein Datensatz darin einen Knopf «Abbrechen». */
+/** **Ein Blatt im einen Fenster** – Entwurf, Vorschau eines Papiers. ◄◄◄ Es liegt genau dort, wo
+ *  jeder Datensatz steht (im Detailfenster des Feeds, `DETAIL_HOST`), nie über der ganzen Seite:
+ *  der Datensatz darunter bleibt, wie er war, und kommt mit dem Schliessen zurück. Ohne
+ *  Detailfenster (eine Seite ohne Feed) über der Seite. Ein Dialog wie jeder (`lib/use-dialog`):
+ *  Escape schliesst, der Fokus geht hinein und zurück. **Das Blatt schliesst sich selbst**
+ *  (× oben rechts) – darum trägt kein Datensatz darin einen Knopf «Abbrechen». */
 export function Sheet({ label, onClose, children }: {
   label: string; onClose: () => void; children: React.ReactNode;
 }) {
   const dialog = useDialog(onClose);
+  const host = document.getElementById(DETAIL_HOST);
   return createPortal(
     <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label={label}
       tabIndex={-1}
-      style={{ position: 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column', outline: 'none',
-               background: 'var(--bg-1)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      style={{ position: host ? 'absolute' : 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column',
+               outline: 'none', background: 'var(--bg-1)', paddingTop: host ? 0 : 'env(safe-area-inset-top, 0px)' }}>
       <button type="button" className="erp-idbtn" onClick={onClose} aria-label="Schliessen"
         data-tip="Schliessen" data-tip-pos="left"
-        style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
+        style={{ position: 'absolute', top: host ? 12 : 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
         <X size={15} />
       </button>
       {children}
     </div>,
-    document.body,
+    host ?? document.body,
   );
 }
 

@@ -12,19 +12,20 @@ from zoneinfo import ZoneInfo
 ZONE = ZoneInfo("Europe/Zurich")
 
 
+def utcnow() -> datetime:
+    """Jetzt in UTC – so wird gespeichert. Die eine Quelle der Zeit: «jetzt» und «heute»
+    fragen sie (ein Test setzt die Uhr hier)."""
+    return datetime.now(timezone.utc)
+
+
 def now() -> datetime:
     """Jetzt, in Europe/Zurich (mit Zone)."""
-    return datetime.now(ZONE)
+    return utcnow().astimezone(ZONE)
 
 
 def today() -> date:
     """Der heutige Tag in Europe/Zurich."""
-    return now().date()
-
-
-def utcnow() -> datetime:
-    """Jetzt in UTC – so wird gespeichert."""
-    return datetime.now(timezone.utc)
+    return local_day(utcnow())
 
 
 def local_day(value: datetime) -> date:

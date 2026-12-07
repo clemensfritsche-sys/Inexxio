@@ -9,7 +9,7 @@
 import type { ModelDim } from '@/types';
 import type { Body } from '@/lib/model';
 
-export type Colors = { body: string; edge: string; dim: string; pick: string; bg: string };
+type Colors = { body: string; edge: string; dim: string; pick: string; bg: string };
 export type Scene = {
   body: (b: Body) => { x: number; y: number; z: number };
   dims: (list: ModelDim[], marks: ModelDim[]) => void;

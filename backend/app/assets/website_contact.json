@@ -112,7 +112,7 @@
       "label": "Zur Übergabe",
       "alt": "Der Funksender wechselt die Hand",
       "href": "/ueber-uns#uebergabe",
-      "src": "/mail/nachfolge.jpg"
+      "src": "/mail/uebergabe-2-{lang}.jpg"
     }
   },
   "newsletter": {
@@ -188,7 +188,7 @@
           "label": "Lire la suite",
           "alt": "La radiocommande change de main",
           "href": "/fr/a-propos#uebergabe",
-          "src": "/mail/nachfolge.jpg"
+          "src": "/mail/uebergabe-2-{lang}.jpg"
         }
       },
       "newsletter": {
@@ -264,7 +264,7 @@
           "label": "Read more",
           "alt": "The radio remote changes hands",
           "href": "/en/about-us#uebergabe",
-          "src": "/mail/nachfolge.jpg"
+          "src": "/mail/uebergabe-2-{lang}.jpg"
         }
       },
       "newsletter": {
@@ -340,7 +340,7 @@
           "label": "Scopri di più",
           "alt": "Il radiocomando passa di mano",
           "href": "/it/chi-siamo#uebergabe",
-          "src": "/mail/nachfolge.jpg"
+          "src": "/mail/uebergabe-2-{lang}.jpg"
         }
       },
       "newsletter": {

@@ -65,7 +65,7 @@ EINE Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
 | `kind` | Bedeutung | Felder |
 |---|---|---|
 | `in` / `out` | Kommen / Gehen | `at` (Zeitpunkt, UTC), `source` = `swipe` · `manual` |
-| `absence` | Absenz | `art`, `day` … `until`, `minutes` je Tag (leer = **ganzer Tag** = Tagessoll), `note`, `proof_url` |
+| `absence` | Absenz | `art`, `day` … `until`, `minutes` je Tag (leer = **ganzer Tag** = Tagessoll), `note` |
 | `booking` | Buchung (nur Admin) | `day`, `minutes` (Stundenkonto ±), `vacation_minutes` (Ferien ±), `note` (Grund, Pflicht) |
 | `void` | Rücknahme eines Eintrags | `replaces_id` |
 
@@ -74,6 +74,11 @@ EINE Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
 - `created_by` hält fest, wer erfasst hat; `idem_key` macht einen Wisch idempotent – **je
   Person** (Unique-Index auf Person + Schlüssel; derselbe Schlüssel einer anderen Person ist ein
   anderer Wisch).
+- **Der Nachweis einer Absenz ist kein Eintrag**, sondern ein Dokument im Pflichtfeld
+  `time.proof` an der Person, Teil `time:<Id der Wurzel>` – der ersten Zeile der Ersatzkette
+  (`Book.root`): «Ende ändern» schreibt die Absenz neu, der Nachweis bleibt. «Nachweis da» ist
+  abgeleitet (`timekeeping.has_proof`); gesetzt wird er über `fields._proof`. Die Spalte
+  `proof_url` ist ohne Mapping (fällt nach der Zwei-Deploy-Regel, `docs/backlog.md`).
 - **DB-Trigger** `trg_time_entries_append_only` / `trg_time_contracts_append_only`: kein
   UPDATE, kein DELETE – auch nicht von Hand.
 
@@ -187,7 +192,7 @@ offenen Ende ändern (§5.2, «Ende ändern»), ihr abgeschlossener Teil nicht.
 kein Feiertag älter als 7 Tage; ein Vertrag ändert sich nur durch einen neuen Vertrag. So
 ändert sich ein schon abgerechneter Monat nie mehr still. Die Vergangenheit korrigiert eine
 **Buchung** im offenen Zeitraum. Ein **Nachweis** lässt sich jederzeit nachreichen (er ändert
-keine Zahl). (Änderungsakte U17)
+keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungsakte U17)
 
 ### 5.4 Vertrag und Buchungen (Admin)
 Unter «Vertrag» (aufklappbar): die Verträge (Eintritt/ab/Austritt, «42 h/Woche · Mo–Fr ·

@@ -77,7 +77,7 @@ function Picker({ module: m, onChange, onClose }: {
 }
 
 /** Ein Mass als Prüfpunkt: «Achsabstand 90», Soll, Toleranz aus dem Modell oder ISO 2768-m. */
-export function pointOf(d: ModelDim, document: number): PointDraft {
+function pointOf(d: ModelDim, document: number): PointDraft {
   const value = d.value ?? 0;
   const sign = d.kind === 'Durchmesser' ? 'Ø' : d.kind === 'Radius' ? 'R' : '';
   const up = d.hi ?? (d.lo != null ? -d.lo : generalTolerance(value));

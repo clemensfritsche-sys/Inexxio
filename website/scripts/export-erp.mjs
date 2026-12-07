@@ -10,8 +10,8 @@
 // 2. frontend/src/lib/site-meta.json – Name und Satz für die Metadaten des Konto-/ERP-
 //    Bereichs. Kopf und Fuss sind die der Website selbst (scripts/export-shell.mjs, Entscheid 60).
 //
-// 3. frontend/public/brand/inexxio-ehemals-hs-steiner.svg – das Logo für den
-//    Anmeldedialog des ERP. Ein Abdruck von public/logo/, damit Konto und ERP dasselbe
+// 3. frontend/public/brand/inexxio-horizontal-light.svg – das Logo für die
+//    Anmeldung (Rückkehr vom Link). Ein Abdruck von public/logo/, damit Konto und ERP dasselbe
 //    Zeichen tragen und es auch ohne die Website (npm run dev im Frontend) da ist.
 //
 // Die Quelle bleibt src/config (site.mjs, inquiry.mjs, newsletter.mjs) und public/logo – die Dateien
@@ -37,7 +37,7 @@ const { languages, SOURCE } = await import('../src/config/languages.mjs');
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = resolve(ROOT, '../backend/app/assets/website_contact.json');
 const SHELL = resolve(ROOT, '../frontend/src/lib/site-meta.json');
-const LOGOS = ['inexxio-ehemals-hs-steiner.svg'];
+const LOGOS = ['inexxio-horizontal-light.svg'];
 const BRAND = resolve(ROOT, '../frontend/public/brand');
 
 const v = formVocab();

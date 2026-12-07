@@ -1,6 +1,6 @@
 'use client';
 
-import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
@@ -148,7 +148,6 @@ function toRows(l: {
  * (Personal-Endpunkte).
  */
 export function useFeedLists(query: string) {
-  const qc = useQueryClient();
   const profile = useQuery({ queryKey: ['me'], queryFn: () => api.getMe(), staleTime: Infinity, meta: { what: 'Profil' } }).data;
   // Ins ERP kommt ohnehin nur Personal (`AuthGate staffOnly`) – `staff` sagt, dass die
   // Antwort da ist.
@@ -170,19 +169,6 @@ export function useFeedLists(query: string) {
   /** Die geblätterten Listen, die der Feed gerade zeigt (`null` = alle). */
   const shown = (t: ErpRecordType | null) => PAGED.filter((k) => t === null || t === k).map((k) => paged[k]);
 
-  /** Eine Liste im Cache ändern (Antwort einer Anlage/Änderung) – derselbe Speicher. */
-  const patchList = <T,>(list: 'people' | 'companies', fn: (rows: T[]) => T[]) =>
-    qc.setQueryData<T[]>(feedKey(list), (rows) => fn(rows ?? []));
-  /** Eine angelegte oder geänderte Zeile in die geblätterte Liste der laufenden Suche – ersetzt,
-   *  wo sie steht, sonst zuoberst. */
-  const patchPaged = <T extends { object_id: number | null }>(list: 'articles' | 'orders', row: T) =>
-    qc.setQueryData<InfiniteData<T[]>>([...feedKey(list), query], (d) => {
-      if (!d) return d;
-      const hit = d.pages.some((p) => p.some((x) => x.object_id === row.object_id));
-      return { ...d, pages: d.pages.map((p, i) => (hit ? p.map((x) => (x.object_id === row.object_id ? row : x))
-        : i === 0 ? [row, ...p] : p)) };
-    });
-
   return {
     profile, staff, isAdmin: isAdmin(profile?.role),
     // **Kommunikation**: wer gerade arbeitet.
@@ -203,7 +189,5 @@ export function useFeedLists(query: string) {
     fetchMore: (t: ErpRecordType | null) => {
       for (const q of shown(t)) if (q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage();
     },
-    patchList, patchPaged,
-    refresh: (list: 'articles' | 'companies') => { void qc.invalidateQueries({ queryKey: feedKey(list) }); },
   };
 }

@@ -36,7 +36,7 @@ def vocab(proof: Optional[dict] = None) -> TimeVocab:
 
 def _when(book: t.Book, r: TimeEntry) -> tuple[str, str]:
     by = book.names.get(r.created_by or 0, "?")
-    return by, clock.stamp(t.local(r.created_at))
+    return by, clock.stamp(r.created_at)
 
 
 def _mark(book: t.Book, r: TimeEntry) -> Optional[Mark]:
@@ -60,8 +60,8 @@ def _mark(book: t.Book, r: TimeEntry) -> Optional[Mark]:
 def _absence(book: t.Book, actor: UserProfile, a: TimeEntry, d: date, today: date) -> AbsenceOut:
     under = None
     for o in t.absences(book):
-        if book.rank(o) < book.rank(a) and o.day <= d <= (o.until or o.day) and \
-                (under is None or book.rank(o) > book.rank(under)):
+        if book.root(o) < book.root(a) and o.day <= d <= (o.until or o.day) and \
+                (under is None or book.root(o) > book.root(under)):
             under = o
     replaces = None
     if under is not None:
@@ -77,8 +77,8 @@ def _absence(book: t.Book, actor: UserProfile, a: TimeEntry, d: date, today: dat
     return AbsenceOut(
         id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, minutes=a.minutes,
         minutes_on_day=round(t.absence_minutes(book, a, d)), note=a.note,
-        proof_url=a.proof_url, proof_needed=due is not None,
-        proof_missing=due is not None and due <= today and not a.proof_url,
+        proof_url=t.proof_url(book, a), proof_needed=due is not None,
+        proof_missing=due is not None and due <= today and not t.has_proof(book, a),
         replaces=replaces, can_void=not tk.closed(a.day, today),
         end_from=earliest, end_note=note)
 
@@ -134,8 +134,8 @@ def _day_soll(book: t.Book, today: date) -> float:
 
 def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[str]) -> TimeView:
     """►►► **Die Zeiterfassung einer Person** – Kopf, Konto, Verträge, ein Monat. ◄◄◄"""
-    now = t.now_utc()
-    today = t.local(now).date()
+    now = clock.utcnow()
+    today = clock.local_day(now)
     first = _month(month, today)
     last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
     book = t.load(db, person)

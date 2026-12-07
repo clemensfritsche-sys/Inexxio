@@ -132,17 +132,19 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
-  angefragt · Abgelehnt · Gelöscht.
+  angefragt · Abgelehnt · Gelöscht. **Um eine Unterschrift gebeten wird nur mit «Senden»**
+  (`signing.send(…, sign=True)`, nur mit E-Mail – dieselbe Prüfung wie der Link); ein verfasstes Papier schlägt
+  dort die Personen seiner Unterschriftsblöcke vor (`a4.signers_on` → `signers_on_paper`). Beim
+  Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
+  Partei, Firma, Funktion, nie eine Person.
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
   tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
   Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
   Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
-  und der Admin (`policy` «lock»). **Die KI sieht, was ihre Person sieht** (Inhaber 06.12.2026):
-  im Gespräch im «+» gilt das Schloss der Person, der das Gespräch gehört, in Claude über MCP das
-  der angemeldeten Person (`viewers.on_behalf`); wo andere die Antwort sehen – Vorschläge aus Mails,
-  «Auf einen Blick», das Wissen – liest sie für niemanden, nur Offenes (`viewers.blind`; ein
-  Werkzeug ohne gebundene Person ebenso, `ai._use` → `viewers.for_ai`). Eine Nachricht
+  und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
+  (Inhaber 06.12.2026, siehe «Der Assistent») – ihr Schloss gilt; was ohne Person für alle
+  gespeichert wird («Auf einen Blick», das Wissen), liest nur Offenes (`ai_tools.reader`). Eine Nachricht
   ohne Schloss im Faden einer abgeschlossenen (Gmail-Faden, oder Anliegen + gemeinsame Person)
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
@@ -168,7 +170,8 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
   «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die
   Zahlung geht jedes Mal Offerte → Zusage → Rechnung; mit Zusage des Vorgängers und allen Preisen
-  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`). Zustand abgeleitet:
+  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte mit `mail: false`
+  wie «Nur ablegen»). Zustand abgeleitet:
   läuft · wartet · geht nicht mehr · beendet · abgeschlossen · weiter im Nachfolger.
 - **Abweichungen sind ganz gewöhnliche Aufträge** (PROCESS_CORE §12): wer Stücke greift, die
   nicht regulär starten (`statuses.REGULAR_STARTS`: `Freigegeben`, `Verkauft`), ist
@@ -275,10 +278,17 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Ausgabe** als Einstellung (`Direction`). **Bei einer Ausgabe geht in keiner Stufe ein Papier an die
   Partei** – der erste Schritt heisst darum «Anfrage erfassen» (Stift statt Papierflieger; das
   Symbol folgt `paper_verbs`). Das Feld am Modul und die Zeile am Beleg heissen gleich:
-  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`);
+  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`),
+  **abgeleitet** aus den Tagen (`Voucher.stage`, keine Spalte);
   **Erledigt ist abgeleitet** (Saldo 0, bei Export mit Ausfuhrnachweis). **Jedes Verb steht an
-  EINER Stelle** (`VERBS`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
-  `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»). **Die Stücke
+  EINER Stelle** (`VERBS`, mit dem Satz, was es tut, und den Feldern, die es liest – daraus
+  `VoucherUpdate.action`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
+  `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»; ihr Knopf ist das
+  erste Verb der Lage, das `can` führt, `voucher_actions.PRIMARY`). **Die Positionen sind bis
+  zur Zusage gerechnet** (`voucher.lines_of`: Artikel und Menge aus den Stücken, der Preis vom Modul
+  vorgegeben oder am Beleg je Artikel eingetragen – `price_of`, wo ein Preis am Artikel dazukommt –,
+  der Satz aus der Anschrift); festgeschrieben mit Zusage oder Storno (`settle_lines`) – niemand
+  führt nach, das Lesen schreibt nie. **Die Stücke
   passieren das Modul von selbst** – mit der Zusage, bei Vorauszahlung mit dem Geld
   (`process.carry_on` – die eine Stelle, die auch die Stichprobe fragt). **Preise** gibt das Modul
   bei einer Einnahme je Artikel vor, wenn gewünscht (`Beleg.PRICES`, netto, Hauswährung; am
@@ -305,28 +315,31 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
   Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
   Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
-  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; `voucher_billing._free`, T3 Nr. 34): eine
-  Einnahme über null hat keine Rechnung – im Inland «Ohne Rechnung abschliessen» (danach erledigt),
-  ins Ausland «Proforma-Rechnung stellen» (`vo.PROFORMA_DOC`, Summe 0, «Wert für Zollzwecke»,
-  erledigt mit dem Ausfuhrnachweis). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
+  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; T3 Nr. 34): eine Einnahme über null ist eine
+  Rechnung wie jede andere («Rechnung stellen», `voucher_billing.bill`), erledigt wie jede mit Saldo
+  0 (`is_done`, bei Export mit Ausfuhrnachweis) – **im Inland entsteht kein Papier und keine
+  weitere Nummer**, ins Ausland das gewöhnliche Rechnungspapier, das «Proforma-Rechnung» heisst
+  (`vo.is_proforma`: Rechnungsbetrag 0, unten «Wert für Zollzwecke», keine Zahlungsfrist, kein
+  Einzahlungsschein, eigene Mail). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
   verlangt nur eine Warenzeile über null ins Ausland (`needs_customs`) – ohne ihn keine Anfrage und
   kein Papier; auf jedem Papier steht er unter der Zeile. Eine Zeile über 0.00 steht trotzdem auf
   dem Papier, bei Export mit Zolltarif, Ursprung und Gewicht. Proforma für eine Ausgabe (Ware zum
   Lieferanten ins Ausland) ist nicht gebaut. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
   `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
-  (Offerte, AB, Rechnung, Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
+  (Offerte, AB, Rechnung bzw. Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
   `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
   Stufe in seinen Angaben, je Partei ein gewöhnlicher Link `document_links`; ausgestellt ist es mit dem ersten Link, «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
   AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
-  hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`), zeigt die Karte vorher (`voucher_docs.preview`,
+  hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`: anbieten, Rechnung,
+  Storno, Mahnung, `release` – die Zusage gibt keines aus), zeigt die Karte vorher (`voucher_docs.preview`,
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
-  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst;
-  beim Freigeben wählt er «Mail an Partei senden» (Standard) oder «Nur ablegen» (`mail: false`,
-  das Papier entsteht, keine Mail – `voucher_docs.quietly`). **Was ohne Freigabe hinausgeht**
-  (Offerte, Rechnung, Papiere aus der Handlung der Partei) folgt der Einstellung des Moduls
-  «Papiere an die Partei: Per Mail senden · Nur ablegen» (`Beleg.mails`, `config.mail`, Standard
-  Mail; eine Ausgabe sendet nie); dieselbe Wahl ist die Vorbelegung beim Freigeben. Es geht
+  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst.
+  **Mail oder nur ablegen wird nur beim Freigeben gewählt** (Inhaber 06.12.2026, keine
+  Einstellung am Modul): bei jedem Papier dieselbe Wahl «Mail an Partei senden» (vorgewählt) ·
+  «Nur ablegen» (Nutzlast `mail: false`, `voucher_input.mail_of` → `voucher_docs.issue(mail=…)`:
+  das Papier entsteht mit Link, keine Mail); ohne Angabe geht die Mail, eine Ausgabe sendet nie.
+  Es geht
   mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
   Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
@@ -413,9 +426,9 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   über **Push**: Gmail meldet jede neue Mail über Pub/Sub (`POST /api/v1/mail/push`, angemeldet
   wie der Takt), das Postfach wird sofort abgeholt (`mailbox.push`); die Anmeldung bei Gmail
   (`mailbox.watch`, 7 Tage) erneuert der Takt (`mailboxes.watch_until`; einmal
-  `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab; ohne Push auch das
-  offene ERP (`POST /erp/messages/sync`, 30 s je Postfach) – mit Push fragt es nur, ob etwas
-  Neues da ist (`latest`). Ein unbekannter
+  `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges
+  (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
+  etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). Ein unbekannter
   Absender wird Person (`people.ensure`), Massenpost nicht; eine eigene Adresse ist nie eine
   Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
   Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
@@ -441,16 +454,20 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Beleg, Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
-- **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026):
-  **Briefkopf** (INEXXIO mit «Kranbau · Fahrzeugbau · Service» links, 176 px, «ehemals HS Steiner»
-  rechts mittig – am Handy darunter –, eine Haarlinie) · Betreff als Überschrift · Inhalt und
-  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift** · eine Haarlinie · **Unterschrift**
+- **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
+  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
+  Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
+  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · Inhalt und
+  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
   (Bild rund, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
-  · ein **Streifen** als kleine Werbefläche (Bild, Stichwort, Titel, Satz, Link; heute die Nachfolge
-  HS Steiner → INEXXIO) · unter der Karte die **Fusszeile** (Gesellschaft, Anschrift, E-Mail,
-  Website, grau). Gruss und Streifen stehen EINMAL in
-  `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), das Bild in
+  · unten **ein Bild randlos** als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
+  **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
+  Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
+  Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
+  (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
+  `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt
+  `website/scripts/make-assets.mjs --mail` nach
   `frontend/public/mail/`; Links öffnen ein neues Fenster, Radien wie v4. Was
   im Verlauf steht, ist Wort für Wort, was hinausging (`messages.html`). Antworten nennen den
   ganzen Faden (`References`); Zitate trennt das Abholen vom Text – **wo das Mailprogramm sie
@@ -473,7 +490,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Angemeldete, mit Abmeldelink im Fuss und `List-Unsubscribe`-Kopf). Rundschreiben und
   Newsletter sind **je Empfänger eine Nachricht** (`messages.group_id` → die erste,
   `messages.newsletter`) – im Verlauf steht, was hinausging; der Verlauf zeigt die Gruppe
-  einmal («an 23»). Hinaus gehen sie über den Abgleich (`mailbox.send_due`, 20 je Lauf);
+  einmal («an 23»). Hinaus gehen sie im Takt (`mailbox.send_due`, 20 je Lauf, alle 5 Minuten);
   ein Newsletter prüft die Einwilligung beim Senden noch einmal. Die Empfänger wählt heute
   der Mensch von Hand (`MessageIn.to` = Liste von Personen, kein Filter); eine Auswahl per
   KI setzt später genau dort an. **Die Leiste hat drei Arten** (Mail · Anruf · Intern); stehen
@@ -506,7 +523,10 @@ von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle*
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
-Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm). Getanes steht im Log
+Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm); **ein kaputter Eintrag auch nicht**:
+jede Schleife über Einträge läuft durch `tick.each` (je Eintrag gespeichert, eine Ausnahme wird
+gemeldet und gezählt – `mail.follow_failed` · `talk.failed` · `tick.item_failed` –, nach drei
+Versuchen gibt der Eintrag auf, statt jeden Lauf vorne zu stehen). Getanes steht im Log
 (`tick.<name>`), Leerlauf nicht. Anmeldung: Google-Token (OIDC) des Dienstkontos `inexxio-tick@`, geprüft
 in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingerichtet im Deploy
 (Job «Takt»), einmal je Projekt `infra/setup-takt.sh` (Dienstkonto, Rechte, Alarm per Mail).
@@ -534,8 +554,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
-  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als `ai_tools.reader`, in eigener
-  Sitzung, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
+  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als die Person, für die sie arbeitet,
+  hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
   Route. **Fehlen nur Werte** (400/422, `handgriff.incomplete`), wird es trotzdem ein Vorschlag –
@@ -576,7 +596,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   den Referenzen; mit der Freigabe ist der Vorschlag erledigt (`…/done`). **Wartet** ein Vorschlag
   mit Entwurf auf einen anderen, ist «Öffnen» gesperrt, und «erledigt» weist ab (`handgriff.settle`
   wie «Übernehmen»). **Eine Notiz** aus dem Gespräch öffnet in der Eingabe ihres Datensatzes
-  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche (im ERP und aus Claude) und
+  (Intern, an niemanden; `lib/note-draft`) – dort ändern, «Speichern» erledigt den Vorschlag. Die Zahl am «+» = meine offenen Gespräche und
   Aufnahmen, die nicht abgeschrieben werden konnten (`lib/assistant.useUnfinished`) – im Rot der Aufgaben.
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
@@ -592,10 +612,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   `erp_tools`, dazu `gespraeche` = ihre früheren Gespräche im «+», `talk.past`), aber mit ihren Rechten. Der Server
   sagt selbst, wo er läuft (`mcp.title`: «INEXXIO ERP» bzw. «… – Testumgebung», aus `APP_ENV`), auch auf
   der Seite «Claude verbinden» (gestaltet wie die Anmeldung). Er liest und bereitet vor; ein Vorschlag aus Claude ist
-  privat (`payload.mcp`) und wird in «Auf einen Blick» am Datensatz übernommen – nie über MCP. **Im «+»
-  steht er wie einer aus einem Gespräch**: je Verbindung ein «Gespräch» ohne Nachrichten, nur die
-  offenen Vorschläge (`talk.claude_view`; Claude legt eigene weg oder ersetzt sie mit «weglegen»,
-  in derselben Liste `talk.open_list`, dieselbe Zahl am «+»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
+  privat (`payload.mcp`) und steht **nur am Datensatz**: in «Auf einen Blick», dort übernommen – nie
+  über MCP –, und als Aufgabe nur für die Person (`tasks._proposals`); im «+» steht er nicht (Claude
+  legt eigene weg oder ersetzt sie mit «weglegen»); das Gespräch selbst führt die Person in Claude. Anmelden ist OAuth 2.1 über die bestehende Anmeldung, **ohne Tabelle**:
   Client-Kennung, Code und Zugang sind signiert (`core/signed`), der Code (PKCE S256) gilt genau
   einmal (`mcp.grant`, eindeutiger Index), getrennt ist getrennt (`mcp.revoked`); nur Personal.
   **Offen** ist eine Verbindung, solange sie nicht getrennt und zuletzt (Erlauben oder jüngste
@@ -607,8 +626,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
 - **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
   Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,
-  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor (Probelauf mit den Rechten der Person, die
-  das Postfach verbunden hat); sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
+  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor – **gelesen wird nur Offenes** (den Vorschlag sieht
+  jedes Personal), der Probelauf läuft als die Person, die das Postfach verbunden hat; sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
   öffnet, entscheidet. Ein Fehlschlag zählt (`mail.follow_failed`), nach dem dritten gilt die Mail
   als geprüft.
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
@@ -622,8 +641,16 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
   sehen darf. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
-- **Die KI liest, was jedes Personal sehen darf** (`ai_tools.reader`: Rolle `employee`, ohne eigene
-  Nummer) – auch wenn ein Admin spricht. **Einen Datensatz liest sie über die Route, die ihn einem
+- **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026,
+  07.12.2026: wer die Antwort sieht, dessen Sicht gilt; sehen sie alle, nur Offenes): ihre
+  Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
+  `erp_tools(db, person, home=…, source=…)` – Lesen, Abrufen, Probelauf, Weglegen aus EINER Stelle),
+  mit ihren Rechten und ihrem Schloss: im «+» wem das Gespräch gehört (auch wenn der Admin
+  hineinschreibt), in Claude die angemeldete Person. Was jedes Personal sieht – der Vorschlag aus einer Mail
+  (`erp_tools(…, sees=reader())`, Probelauf als wer das Postfach verbunden hat), das Wissen in «Auf
+  einen Blick» und der Index des Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
+  Werkzeug ohne Person ebenso, nie «alles». Wächter `test_schloss` (`…reads_exactly_as_its_person`,
+  `…every_door_binds…`). **Einen Datensatz liest sie über die Route, die ihn einem
   Menschen zeigt** (`ai_tools.ROUTES` → `handgriff.look`): dieselben Felder, dieselben Rechte; ein
   Dokument dazu mit seinem gelesenen Text (nach `access`). Eine Tür: `services/ai.py` (`converse` mit Werkzeugen,
   Aufgaben `talk` · `follow` · `pin` · `read` · `compose`, je Zug ein `ai.call` mit Kosten und Dauer
@@ -686,8 +713,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (`tk.ESCALATE_DAYS`), danach ist der Tag abgeschlossen. Gesetzliche Grenzen bleiben Hinweise.
   Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`); beim Tippen kommt er
   von selbst (`lib/clock.typeClock`).
-- **Nachweis einer Absenz** ist ein Dokument (Feld `time.proof`, «Nachreichen» öffnet den
-  Entwurf); eine lose Datei im Korb nimmt `timekeeping.record` nicht an.
+- **Nachweis einer Absenz** ist nur ein Dokument (Feld `time.proof` an der Person, Teil
+  `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
+  Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
@@ -716,8 +744,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe;
   eine Aufgabe, eine Person** (`task_focus`: eine Zeile je Person, `task_key` eindeutig) – eine
   neue ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
-  kommt), eine erledigte gibt sich selbst frei (`tasks._holders`, beim Lesen). Sicher bei
-  Gleichzeitigkeit: unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
+  kommt), eine erledigte zählt nicht mehr (`tasks._holders`: beim Lesen nur ausgeblendet,
+  freigegeben beim nächsten «Nehmen»). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
+  Sicher bei Gleichzeitigkeit: «Nehmen» unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
   ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
 - **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
@@ -823,7 +852,8 @@ Oberfläche und Dienst garantiert dasselbe.
   (`scripts/dump_statuses` → `lib/status-catalog.ts`) und Vokabular (`scripts/dump_vocab` →
   `lib/vocab.ts`: Instanz-Arten, Modulschlüssel und -farben, Erfassungstypen, `CapturePoint`,
   Aussondern-Modi, Geld-Richtungen, -Stufen und -Vorgaben, Incoterms, Versandarten, Kanal-Arten,
-  Symbole der Zeiterfassung, Takte der Wiederholung); was die Oberfläche selbst hält (Symbol,
+  Symbole der Zeiterfassung, Takte der Wiederholung, Länder mit Währung und Steuerkennungen
+  `domain/countries`, Anrede); was die Oberfläche selbst hält (Symbol,
   Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<ModuleKey, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
   (`tests/test_api_routes.py`).
@@ -850,9 +880,10 @@ Oberfläche und Dienst garantiert dasselbe.
   Tippen kommen die Punkte von selbst (`typeDay`).
 - **Nummernkreis**: universell 9-stellig, 100'000'001–999'999'999, für ALLE Objekte;
   Registry `objects` (hält auch Nummern entfernter Typen). Einzelinstanz-Nummern und
-  Rechnungsnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. Rechnung
-  und Gutschrift ziehen aus **einer** Zählung je Auftrag (unter Sperre, je Nummer ein
-  Unique-Index); die Gutschrift ist ein eigenes Papier und nennt die Originalrechnung mit
+  Belegnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. **Ein Beleg
+  (Zahlungsmodul) zieht seine Nummer mit dem ersten Papier** (`voucher_docs.issue`) – Offerte, AB,
+  Rechnung, Quittung und Mahnung tragen dieselbe, ein zweites Modul im Auftrag `-2`; Beleg und
+  Gutschrift ziehen aus **einer** Zählung je Auftrag (unter Sperre, je Nummer ein Unique-Index); die Gutschrift ist ein eigenes Papier und nennt die Originalrechnung mit
   Nummer und Datum.
 - **MWST CH** (`domain/voucher.VAT_RATES`): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
   0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
@@ -963,8 +994,9 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   (`VIDEO_MOTION`); der Knopf der Bühne folgt dem echten Zustand des Videos (▶ auch, wenn der
   Browser das Abspielen verweigert, und auf Abruf). Schemata (Garantie, 365, Weg, Puls) spielen
   erst, wenn sie im Bild sind (`[data-play]`, `scripts/play.ts`). Der
-  Bildrückfall ist WebP. Das Logo steht je Seite einmal als `<symbol id="ix-logo">`
-  (`<use>` in Kopf, Menü, Fuss). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
+  Bildrückfall ist WebP. Das Logo (`components/Logo.astro`) steht je Seite einmal als
+  `<symbol>` (`<use>` in Kopf und Menü – die Wortmarke, 30 px –, im Fuss mit Unterzeile und
+  «ehemals HS Steiner»). Wörter «Fixpreis» und «Werkstatt» bricht `check-site` ab;
   das Budget zählt das Video mit.
 - **Dieselbe Hosting-Site wie das ERP** (`scripts/merge-hosting.mjs`, bricht bei Kollision
   ab). Die Website besitzt «/»; das ERP `/erp`, `/konto`, `/login`, `/abmelden`,
@@ -1167,7 +1199,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Takt schreibt Seite für Seite ab, `services/pages`; die KI liest jede Seite über
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
-  und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument`.
+  und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
+  wird erst beim Senden).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
   ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
   (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:

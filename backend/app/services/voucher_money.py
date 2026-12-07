@@ -1,22 +1,21 @@
 """►►► **Das Geld am Beleg** – Geld-Zeilen schreiben, Erstattungen, die Tür des
 Zahlungsdienstes, die Überweisung (QR) und die Papiere, die danach anstehen. ◄◄◄
 
-Liest Kern und Belegkopf; was nach einer Handlung oder Zahlung von selbst geschieht, steht in
-``follow_up``.
+Liest Kern und Belegkopf; was nach einer Handlung oder Zahlung von selbst geschieht, ist
+``process.carry_on`` (Stücke weiter), die Quittung steht danach an (``papers_due``).
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import voucher as vo
 from ..models import (
-    Document, DocumentRef, Order, ProcessStep, UserProfile, Voucher, VoucherEntry,
+    Voucher, VoucherEntry,
 )
 from . import qrbill
 from .voucher import (
@@ -27,28 +26,6 @@ from .voucher_head import (
     billing_of, creditor_of, is_done, issuer_company,
 )
 from ..domain.errors import Conflict, NotFound
-
-
-# ---------------------------------------------------------------------------
-# ►► WAS NACH JEDER HANDLUNG VON SELBST GESCHIEHT
-# ---------------------------------------------------------------------------
-
-def follow_up(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
-              actor: Optional[UserProfile]) -> None:
-    """►►► **Was nach jeder Handlung von selbst geschieht** – an EINER Stelle. ◄◄◄
-
-    * **Die Quittung**: wird der Saldo einer Rechnung, die wir stellen, null, steht sie an
-      (``papers_due``) – hinaus geht sie mit der Freigabe durch einen Menschen (``release``).
-    * **Die Stücke ziehen weiter**, sobald sie dürfen (``passable``) – mit der Zusage, bei
-      einer Vorauszahlung mit dem Geld (``process.advance_payments``).
-
-    Gerufen auch vom Zahlungsdienst (``record_payment``), damit eine Kartenzahlung
-    dasselbe auslöst wie eine erfasste.
-    """
-    from . import process as process_svc
-    process_svc.carry_on(db, order=order, step=None,
-                         actor_id=actor.id if actor is not None else None)
-    db.flush()
 
 
 # ---------------------------------------------------------------------------
@@ -111,26 +88,6 @@ def papers_due(db: Session, row: Voucher) -> list[str]:
             and balance_of(db, row).paid > 0 and not documents_of(db, row, vo.RECEIPT_DOC)):
         out.append(vo.RECEIPT_DOC)
     return out
-
-
-def paper_candidates(db: Session) -> list[tuple[Voucher, int]]:
-    """►►► **Welche Belege überhaupt ein Papier anstehen haben KÖNNTEN** – in SQL vorgefiltert:
-    wir stellen sie, zugesagt oder gestellt, und es fehlt die Auftragsbestätigung bzw. (gestellt)
-    die Quittung. Ob es wirklich ansteht, sagt ``papers_due`` – die Regel steht nur dort. ◄◄◄"""
-    def missing(kind: str):
-        return ~(db.query(DocumentRef.id)
-                 .join(Document, Document.id == DocumentRef.document_id)
-                 .filter(DocumentRef.field == "voucher.doc",
-                         DocumentRef.part == func.concat("step:", Voucher.step_id),
-                         Document.facts["kind"].astext == kind)
-                 .exists())
-    rows = (db.query(Voucher, Order.object_id).join(Order, Order.id == Voucher.order_id)
-            .filter(Voucher.direction == vo.IN,
-                    Voucher.stage.in_((vo.AGREED, vo.BILLED)),
-                    missing(vo.CONFIRM_DOC)
-                    | ((Voucher.stage == vo.BILLED) & missing(vo.RECEIPT_DOC)))
-            .all())
-    return [(r, int(oid)) for r, oid in rows]
 
 
 # ---------------------------------------------------------------------------
@@ -244,10 +201,12 @@ def record_payment(db: Session, *, row: Voucher, amount: Decimal,
         reverses_id=reverses.id if reverses is not None else None,
     )
     book(db, row, entry)
-    # **Dasselbe danach wie bei einer erfassten Zahlung** – Quittung, Stücke weiter.
+    # **Dasselbe danach wie bei einer erfassten Zahlung**: die Stücke ziehen weiter
+    # (``process.carry_on``), die Quittung steht an (``papers_due``).
     order, step = where_of(db, row)
     if order is not None and step is not None:
-        follow_up(db, order=order, step=step, row=row, actor=None)
+        from . import process as process_svc
+        process_svc.carry_on(db, order=order, step=None, actor_id=None)
     return entry
 
 

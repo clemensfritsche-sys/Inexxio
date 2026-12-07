@@ -336,7 +336,7 @@ function checkWords(where, text) {
 }
 
 /**
- * Jedes `<use href="#…">` (das Logo steht EINMAL als Symbol, Lockup.astro) findet sein Ziel auf
+ * Jedes `<use href="#…">` (das Logo steht EINMAL als Symbol, Logo.astro) findet sein Ziel auf
  * derselben Seite – genau einmal. Sonst fehlte das Zeichen still.
  */
 function checkUseRefs(p) {

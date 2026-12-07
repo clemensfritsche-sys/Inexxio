@@ -28,7 +28,7 @@
   `frontend/src/styles/design-system/colors_and_type.css`). **34/37 · Formsprache = Design-System
   v4** (`docs/design-system/README.md`): Inter Tight 700/600,
   kühle Grautöne, Rot als einziger lauter Akzent, Glas nur unter `html[data-site]`.
-  **36/71a · Logo** = das gestapelte Logo mit «ehemals HS Steiner» (`public/logo/`).
+  **36/71a · Logo** = im Kopf die Wortmarke (30 px), im Fuss die Wortmarke mit Unterzeile und «ehemals HS Steiner» (`components/Logo.astro`, `public/logo/`; Inhaber 07.12.2026).
 
 - **12/40 · Weiterleitungen** der alten hs-steiner.ch-Pfade in `firebase.json`; **keine**
   Fangregel «alles andere → /» auf dieser Site (sie gehört auf die alte Domain).

@@ -3,6 +3,10 @@
 * **Senden** (``send``): je Empfänger ein Link (``document_links``), **ohne Ablauf**, und eine
   Mail im Verlauf der Person – über das Postfach des Betreibers, wie jede Mail des Hauses
   (ohne Postfach wird sie nur erfasst).
+* **Um eine Unterschrift gebeten wird nur mit «Senden»** (``send(…, sign=True)`` → ``_ask``, die EINE Stelle,
+  die ``DocumentSignature`` anlegt) – nie bei der Freigabe. Wer keine E-Mail hat, bekommt weder
+  Link noch Bitte (``recipient``). Ein verfasstes Papier schlägt die Personen seiner Blöcke vor
+  (``a4.signers_on``).
 * **Unterschreiben** (``sign`` · ``decline``): wer einen Link hat und als Unterzeichner
   verlangt ist, unterschreibt (ein Zug auf dem Bildschirm) oder lehnt ab, mit Grund. Beides
   ist endgültig; **«Abgelehnt» ist das Ende** – danach unterschreibt niemand mehr.
@@ -43,42 +47,49 @@ def link_url(token: str) -> str:
 # Verlangen und senden
 # ---------------------------------------------------------------------------
 
-def request(db: Session, doc: Document, person_ids: list[int], actor: UserProfile) -> None:
-    """**Wer unterschreiben soll** – bei der Freigabe gesetzt, danach nur ergänzt."""
+def recipient(db: Session, oid: int) -> UserProfile:
+    """**Wer einen Link bekommt** – eine Person mit E-Mail; sonst geht es nicht hinaus. Dieselbe
+    Prüfung für «Senden» und «Unterschrift verlangen»: wer keine Mail bekommen kann, wird nie um
+    eine Unterschrift gebeten (sonst stünde «Unterschrift angefragt» für immer da)."""
+    person = people.by_object_id(db, oid)
+    if person is None or not person.email:
+        raise Invalid(f"{person.display_name if person else oid} hat keine E-Mail – so geht es nicht hinaus.",
+                      field="to")
+    return person
+
+
+def _ask(db: Session, doc: Document, people_: list[UserProfile]) -> None:
+    """**Wer unterschreiben soll** – die EINE Stelle, die darum bittet; nur aus «Senden»
+    (``send(…, sign=True)``), mit denselben Empfängern. Wer schon gebeten ist, bleibt es."""
     have = {s.person_object_id for s in documents.signatures_of(db, [doc.id])[doc.id]}
-    for oid in dict.fromkeys(person_ids):
-        if oid in have:
-            continue
-        person = people.by_object_id(db, oid)
-        if person is None:
-            raise Invalid(f"Eine Person {oid} gibt es nicht.")
-        db.add(DocumentSignature(document_id=doc.id, person_object_id=oid,
-                                 name=person.display_name or person.email or str(oid)))
-        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)], actor)
-    db.flush()
+    for person in people_:
+        if person.object_id not in have:
+            db.add(DocumentSignature(document_id=doc.id, person_object_id=person.object_id,
+                                     name=person.display_name or person.email
+                                     or str(person.object_id)))
 
 
 def send(db: Session, doc: Document, person_ids: list[int], note: str,
-         actor: UserProfile) -> list[DocumentLink]:
-    """►►► **Senden** – je Empfänger ein Link und eine Mail. ◄◄◄"""
+         actor: UserProfile, *, sign: bool = False) -> list[DocumentLink]:
+    """►►► **Senden** – je Empfänger ein Link und eine Mail, und das Dokument hängt an ihm.
+    Mit ``sign`` sollen sie unterschreiben – erst hier wird darum gebeten (``_ask``). ◄◄◄"""
     if doc.deleted_at is not None:
         raise Conflict("Ein gelöschtes Dokument geht nicht hinaus.")
     if not person_ids:
         raise Invalid("An wen soll es gehen?")
+    people_ = [recipient(db, oid) for oid in dict.fromkeys(person_ids)]
+    if sign:
+        _ask(db, doc, people_)
     out = []
-    for oid in dict.fromkeys(person_ids):
-        person = people.by_object_id(db, oid)
-        if person is None or not person.email:
-            raise Invalid(f"{person.display_name if person else oid} hat keine E-Mail – so geht es nicht hinaus.")
+    for person in people_:
         link = DocumentLink(token=secrets.token_urlsafe(24), document_id=doc.id,
-                            person_object_id=oid)
+                            person_object_id=person.object_id)
         db.add(link)
         db.flush()
         msg = _mail(db, doc, person, link, note, actor)
         link.message_id = msg.id if msg is not None else None
-        documents.add_refs(db, doc, [documents.RefIn(object_id=oid)], actor)
         out.append(link)
-    db.flush()
+    documents.add_refs(db, doc, [documents.RefIn(object_id=p.object_id) for p in people_])
     return out
 
 

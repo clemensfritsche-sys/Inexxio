@@ -119,7 +119,7 @@ def test_the_ai_never_sees_more_than_the_person(db):
                        source="file", refs=[], actor=owner)
     doc.text = "Diagnose: geheim"
     docs.set_field(db, document_object_id=doc.object_id, object_id=owner.object_id,
-                   part="time:42", field="time.proof", actor=owner)
+                   part="time:42", field="time.proof")
     db.flush()
     assert "geheim" in ai_tools.record(db, owner, doc.object_id)
     assert "geheim" in ai_tools.record(db, admin, doc.object_id)

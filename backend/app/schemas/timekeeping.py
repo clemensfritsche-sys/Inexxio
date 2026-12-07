@@ -25,12 +25,11 @@ class EntryIn(BaseModel):
       die Korrektur eines Stempels.
     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
-    * ``proof`` – der Nachweis zu einer Absenz (``replaces_id``, ``proof_url``).
     * ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.
     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
     """
-    kind: Literal["in", "out", "absence", "proof", "booking", "void"] = Field(
-        description="'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'proof' = Nachweis zu einer Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen.")
+    kind: Literal["in", "out", "absence", "booking", "void"] = Field(
+        description="'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).")
     day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
     time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
@@ -38,8 +37,7 @@ class EntryIn(BaseModel):
     minutes: Optional[int] = Field(None, description="Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±).")
     vacation_minutes: Optional[int] = Field(None, description="Buchung: Minuten ins Ferienkonto (±).")
     note: Optional[str] = Field(None, max_length=500, description="Bemerkung (bei einer Buchung der Grund).")
-    proof_url: Optional[str] = Field(None, max_length=200, description="Nachweis: Link des Dokuments (wird über das Pflichtfeld time.proof gesetzt).")
-    replaces_id: Optional[int] = Field(None, description="Id des Eintrags, den dieser ersetzt, zurücknimmt oder belegt.")
+    replaces_id: Optional[int] = Field(None, description="Id des Eintrags, den dieser ersetzt oder zurücknimmt.")
 
 
 class ContractIn(BaseModel):
@@ -98,7 +96,8 @@ class AbsenceOut(BaseModel):
     minutes_on_day: int
     note: Optional[str] = None
     proof_url: Optional[str] = None
-    #: Ein Nachweis ist nötig (ab Tag …), ``proof_url`` sagt, ob er da ist.
+    #: Ein Nachweis ist nötig (ab Tag …), ``proof_url`` sagt, ob er da ist (der Link der Datei
+    #: des Dokuments im Feld ``time.proof``).
     proof_needed: bool = False
     #: …und er ist fällig, aber noch nicht da («fehlt»). Vorher lässt er sich schon hochladen.
     proof_missing: bool = False

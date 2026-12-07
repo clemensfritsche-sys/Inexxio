@@ -81,7 +81,7 @@ export function organization(siteUrl) {
     description: site.brand.summary,
     disambiguatingDescription: site.brand.notToConfuse,
     url: abs(siteUrl),
-    logo: `${siteUrl}/logo/inexxio-ehemals-hs-steiner.png`,
+    logo: `${siteUrl}/logo/inexxio-horizontal-light.png`,
     image: `${siteUrl}/og/default.png`,
     telephone: site.phone.intl,
     email,

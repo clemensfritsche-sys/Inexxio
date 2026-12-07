@@ -76,6 +76,13 @@ def _legal_html(db: Session, doc: Document) -> Optional[str]:
     return a4.standalone(text, sender=legal.sender_line(values))
 
 
+def _on_paper(db: Session, raw: Optional[bytes], doc: Document) -> list[tuple[int, str]]:
+    """Wer auf dem Papier einen Unterschriftsblock hat (``a4.signers_on``) – mit Namen."""
+    if not raw or doc.mime != "text/html":
+        return []
+    return lock.names(db, a4.signers_on(raw.decode("utf-8", "replace")))
+
+
 def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
     refs = docs.refs_of(db, [doc.id])[doc.id]
     sigs = docs.signatures_of(db, [doc.id])[doc.id]
@@ -91,6 +98,7 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),
+        signers_on_paper=[SignerOut(object_id=i, name=n) for i, n in _on_paper(db, raw, doc)],
         signatures=[SignatureOut(id=s.id, person_object_id=s.person_object_id, name=s.name,
                                  signed_at=s.signed_at, declined_at=s.declined_at,
                                  reason=s.reason) for s in sigs],
@@ -121,12 +129,11 @@ def search_targets(q: str = "", db: Session = DB,
                    user: UserProfile = Depends(require_employee)):
     """Ein Datensatz für eine Referenz – Nummer ODER Name. **Auch ein Dokument** (eine
     abgelöste Fassung hängt am neuen, eine Anlage an ihrem Vertrag) – nur, was ich sehen darf."""
-    found = [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
-             for r in record_labels.search(db, q)]
+    found = record_labels.numbers(db, q)
     if q.strip():
-        found += [RecordOut(object_id=d.object_id, type="document", label=f"{d.art} · {d.name}")
-                  for d in docs.search(db, user, q, limit=10)]
-    return found
+        found += [d.object_id for d in docs.search(db, user, q, limit=10)]
+    return [RecordOut(object_id=r.object_id, type=r.type, label=r.label)
+            for r in record_labels.named(db, found)]
 
 
 @router.get("/of/{object_id}", response_model=list[DocumentSummary])
@@ -176,8 +183,6 @@ def file_document(
         "an: {\"object_id\": {\"$handgriff\": n}}.")),
     target: str = Form("", description="Ein Pflichtfeld, das die Freigabe gleich setzt – als "
                                        "JSON wie bei POST …/documents/{object_id}/field."),
-    signers: str = Form("[]", description="Wer unterschreiben soll: Liste von Objektnummern "
-                                          "von Personen (JSON-Text)."),
     text: str = Form("", description="Der gelesene Text – im Vorschlag weglassen, der Entwurf "
                                      "liest die Datei selbst."),
     keywords: str = Form("", description="Stichworte aus dem Lesen – im Vorschlag weglassen."),
@@ -197,7 +202,6 @@ def file_document(
     try:
         wanted = [docs.RefIn(object_id=int(r["object_id"])) for r in (_json(refs, "Die Referenzen") or [])]
         aim = TargetIn(**_json(target, "Das Feld")) if target else None
-        signing_ids = [int(x) for x in (_json(signers, "Die Unterzeichner") or [])]
         came = _json(origin, "Die Herkunft") if origin else None
         came = (int(came["message"]), int(came["index"])) if came else None
         lock_ids = [int(x) for x in _json(viewers, "Das Schloss")] if viewers else None
@@ -213,9 +217,7 @@ def file_document(
     if existed and not access.may(user, docs.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers):
         raise Conflict("Diese Datei gibt es schon als Dokument – du darfst es nicht sehen.")
     if existed and wanted:
-        docs.add_refs(db, doc, wanted, user)
-    if signing_ids:
-        signing.request(db, doc, signing_ids, user)
+        docs.add_refs(db, doc, wanted)
     if aim is not None:
         fields.apply(db, actor=user, doc=doc, object_id=aim.object_id, part=aim.part,
                      field=aim.field, extra=aim.extra)
@@ -285,18 +287,22 @@ def compose(data: ComposeIn, db: Session = DB,
     """**Ein Papier verfassen** – eine Runde im Gespräch mit der KI, oder ohne Gespräch ein fertiges
     Papier (``current``) nur setzen; gespeichert wird nichts, als Vorschlag öffnet es den
     Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``)."""
+    if not data.turns and data.current is None:
+        raise Invalid("Ohne Gespräch braucht es das fertige Papier in «current».", field="current")
+    # Das Feld «Unterschreiben» ist der Meister; ohne Feld (ein Vorschlag) die Nummern im Papier.
+    chosen = (composing.chosen(db, data.signers, field="signers") if data.signers is not None
+              else composing.chosen(db, [s.object_id for s in data.current.signers] if data.current else [],
+                                    field="current"))
     if not data.turns:
-        if data.current is None:
-            raise Invalid("Ohne Gespräch braucht es das fertige Papier in «current».", field="current")
         paper = data.current
     else:
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                                  current=data.current, chosen=composing.chosen(db, data.signers))
+                                  current=data.current, chosen=chosen)
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
             "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
-    signers = composing.who_signs(db, paper, data.signers, asked=bool(data.turns))
+    signers = composing.who_signs(paper, chosen)
     return ComposeOut(reply=paper.reply, paper=paper.model_dump(), art=paper.art, name=paper.name,
                       html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])
@@ -306,11 +312,9 @@ def compose(data: ComposeIn, db: Session = DB,
 def send(object_id: int, data: SendIn, db: Session = DB,
          user: UserProfile = Depends(require_employee)):
     """**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-    unterschreiben (``services/signing``)."""
+    unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``)."""
     doc = docs.readable(db, object_id, user)
-    if data.sign:
-        signing.request(db, doc, data.to, user)
-    signing.send(db, doc, data.to, data.note, user)
+    signing.send(db, doc, data.to, data.note, user, sign=data.sign)
     db.flush()
     return detail(db, doc, user)
 
@@ -386,7 +390,7 @@ def add_ref(object_id: int, data: RefIn, db: Session = DB,
             user: UserProfile = Depends(require_employee)):
     """Ein Dokument an einen weiteren Datensatz hängen (Referenz setzen)."""
     doc = docs.readable(db, object_id, user)
-    docs.attach(db, doc, data.object_id, user)
+    docs.attach(db, doc, data.object_id)
     db.flush()
     return detail(db, doc, user)
 
@@ -396,7 +400,7 @@ def remove_ref(object_id: int, ref_id: int, db: Session = DB,
                user: UserProfile = Depends(require_employee)):
     """Ein Dokument von einem Datensatz lösen (Referenz entfernen) – ein Pflichtfeld nie."""
     doc = docs.readable(db, object_id, user)
-    docs.detach(db, doc, ref_id, user)
+    docs.detach(db, doc, ref_id)
     db.flush()
     return detail(db, doc, user)
 

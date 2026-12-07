@@ -180,7 +180,9 @@ def test_whoever_takes_it_has_it_and_others_no_longer_see_it(office):
 
 
 def test_a_done_task_frees_itself(office):
-    """Bug-Form: eine erledigte Aufgabe hält ihren Platz (der Schlüssel bliebe vergeben)."""
+    """Eine erledigte Aufgabe zählt nicht mehr – das Lesen blendet sie nur aus (schreibt nichts),
+    das nächste Nehmen gibt sie frei. Bug-Form: eine erledigte Aufgabe hält ihren Platz (der
+    Schlüssel bliebe vergeben) – oder das Lesen schreibt."""
     db = office
     lea = _staff(db, TALK)
     _only(db, lea)
@@ -191,9 +193,27 @@ def test_a_done_task_frees_itself(office):
     communication.create(db, MessageIn(channel="c999999990", subject="Frage", body="Antwort",
                                        to=[customer.object_id]), sender)
     view = tasks.view(db, lea)
-    assert view.mine is None and _focus(db) == {}
+    assert view.mine is None, "eine erledigte Aufgabe hat niemand mehr"
+    assert _focus(db) == {lea.object_id: key}, "das Lesen schreibt nichts"
     with pytest.raises(NotFound):
         tasks.take(db, lea, key)
+    other = _mail(db, lea, minutes_ago=5, subject="Neu")
+    new_key = next(m.key for m in tasks.view(db, lea).visible if m.object_id == other.object_id)
+    tasks.take(db, lea, new_key)
+    assert _focus(db) == {lea.object_id: new_key}, "das Nehmen gibt die erledigte frei"
+
+
+def test_reading_the_tasks_takes_no_lock(office, monkeypatch):
+    """``GET /erp/tasks`` liest nur – keine Sperre, die Nehmende und Lesende aufeinander warten
+    liesse. Bug-Form: ``view`` nimmt ``locks.TASKS``."""
+    from app.core import locks
+    db = office
+    lea = _staff(db, TALK)
+    _only(db, lea)
+    taken: list = []
+    monkeypatch.setattr(locks, "xact", lambda *a, **kw: taken.append(a) or True)
+    tasks.view(db, lea)
+    assert taken == []
 
 
 def test_a_task_that_nobody_can_do_shows_to_everyone(office):
@@ -279,9 +299,9 @@ def test_a_document_without_reference_is_a_task_for_whoever_released_it(db):
     found = [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
     assert len(found) == 1 and found[0].part == "referenz"
     assert tasks.may(staff, found[0]) and not tasks.may(other, found[0])
-    ref = docs.attach(db, doc, other.object_id, staff)
+    ref = docs.attach(db, doc, other.object_id)
     assert not [t for t in tasks.collect(db) if t.key.startswith("unfiled:")]
-    docs.detach(db, doc, ref.id, staff)
+    docs.detach(db, doc, ref.id)
     assert [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
     docs.delete(db, doc, "falsch", staff)
     assert not [t for t in tasks.collect(db) if t.key == f"unfiled:{doc.object_id}"]
@@ -316,11 +336,11 @@ def test_an_old_version_hangs_on_the_new_document(db, own_company):
                        art="AGB", name="Neu", source="file", refs=[], actor=staff)
     for doc in (old, new):
         docs.set_field(db, document_object_id=doc.object_id, object_id=own_company.object_id,
-                       part=None, field="company.agb", actor=staff)
+                       part=None, field="company.agb")
     assert f"unfiled:{old.object_id}" in {t.key for t in tasks.collect(db)}
-    docs.attach(db, old, new.object_id, staff)
+    docs.attach(db, old, new.object_id)
     keys = {t.key for t in tasks.collect(db)}
     assert f"unfiled:{old.object_id}" not in keys and f"unfiled:{new.object_id}" not in keys
     assert [d.object_id for d in docs.shown_on(db, new.object_id, staff)] == [old.object_id]
     with pytest.raises(Invalid):
-        docs.attach(db, new, new.object_id, staff)
+        docs.attach(db, new, new.object_id)

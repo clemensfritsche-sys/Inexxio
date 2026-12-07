@@ -34,7 +34,7 @@ import { SOURCE, builtLanguages, currentLang, languages } from '../config/langua
 import { localPath } from '../i18n/paths.mjs';
 import { t } from '../i18n/t.mjs';
 import Icon from './Icon.astro';
-import Lockup from './Lockup.astro';
+import Logo from './Logo.astro';
 import { getImage } from 'astro:assets';
 import { titleImage } from '../lib/titles';
 
@@ -130,8 +130,8 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
     <span class="hd__glass" aria-hidden="true"></span>
     <div class="hd__bar">
       <a href="/" class="hd__home" aria-label={`${plain(site.brand.full)} – ${T.home}`}>
-        <span class="hd__logo hd__logo--ink"><Lockup define /></span>
-        <span class="hd__logo hd__logo--white"><Lockup tone="dark" /></span>
+        <span class="hd__logo hd__logo--ink"><Logo define /></span>
+        <span class="hd__logo hd__logo--white"><Logo tone="dark" /></span>
       </a>
 
       <nav class="nav" aria-label={T.nav}>
@@ -237,7 +237,7 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
       <details class="mnav" data-mnav>
         <summary class="mnav__toggle" aria-label={T.menu}><span class="mnav__word"><Icon name="menu" size={24} /></span><span class="mnav__close" aria-hidden="true"><Icon name="x" size={24} /></span><span class="visually-hidden mnav__x">{T.close}</span></summary>
         <div class="mnav__sheet">
-          <div class="mnav__top"><a href="/" aria-label={`${plain(site.brand.full)} – ${T.home}`}><Lockup /></a></div>
+          <div class="mnav__top"><a href="/" aria-label={`${plain(site.brand.full)} – ${T.home}`}><Logo /></a></div>
           <nav class="mnav__list" aria-label={T.navMobile}>
             {mobile.map((g) => (
               <div class="mg" data-mg={g.id} data-acct={g.acct}>
@@ -345,8 +345,7 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
   .site-header--over:not(.is-scrolled):not(:has(.dd.is-open)) .hd__logo--white { display: block; }
 
   .hd__home { flex: none; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-  .hd__home :global(.lockup) { --lk-h: 36px; }
-  @media (max-width: 1199px) { .hd__home :global(.lockup) { --lk-h: 34px; } }
+  .hd__home :global(.logo) { --logo-h: 30px; }
 
   /* ---------- Hauptpunkte ---------- */
   .nav { display: none; flex: 1; margin-left: 4px; align-self: stretch; }
@@ -497,7 +496,7 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
   }
   :global(html[data-site]) .mnav__sheet { background: rgba(246, 247, 249, 0.95); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
   .mnav__top { height: 64px; flex: none; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--gray-200); }
-  .mnav__top :global(.lockup) { --lk-h: 34px; }
+  .mnav__top :global(.logo) { --logo-h: 30px; }
   .mnav__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 0 0; }
   .mg { border-bottom: 1px solid rgba(10, 10, 11, 0.06); }
   .mg__row {

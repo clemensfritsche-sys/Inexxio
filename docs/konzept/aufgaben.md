@@ -95,7 +95,7 @@ Alle Quellen gibt es heute schon; zwei kommen dazu.
 | Prozessschritt | Mahnen · Dokument nachreichen (an der Zahlung) | `payment_list.overdue_counts` · `requirements` |
 | Prozessschritt | gehaltene Stücke klären (an der Datenerfassung) | `held_units` |
 | Prozessschritt | Wiederholung klären (am ersten Schritt) | `loop.todo_items` |
-| fremde Person | Nachricht beantworten (auch Anruf, Erinnerung, Kontaktformular) · Mail neu senden · Vorschlag aus Mail prüfen · Angaben ergänzen | `communication`, `handgriff.open_mail_counts`, `people.missing_fields` |
+| fremde Person | Nachricht beantworten (auch Anruf, Erinnerung, Kontaktformular) · Mail neu senden · Vorschlag aus Mail prüfen · Angaben ergänzen | `communication`, `handgriff.open_where`, `people.missing_fields` |
 | ich | eigene Angaben · «Gehen» nachtragen · Nachweis nachreichen · Dokument unterschreiben | `people.missing_fields`, `timekeeping.tasks`, Dokumente |
 | eigene Gesellschaft | Feiertage · Rechtstexte | `holidays`, `legal` |
 

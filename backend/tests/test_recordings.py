@@ -704,24 +704,3 @@ def test_gemini_has_its_own_region_and_a_404_names_model_and_region(db, gemini, 
     g = gemini(said("ok"))
     ai.transcribe(db, b"x", "audio/webm", actor=None)
     assert "/locations/europe-west3/" in g.seen[0]["url"]
-
-
-# ─── Lange Aufnahmen ablegen: Bereiche statt Text ──────────────────────────────────────
-
-
-def test_speaking_in_an_open_conversation_continues_it(db, api, gemini, monkeypatch):  # noqa: F811
-    """Wer im offenen Gespräch spricht, redet dort weiter – wie getippt; es beginnt kein neues. Der
-    Text kommt mit seinem Gespräch zurück, die Person schickt ihn dort."""
-    me = new_person(db, "employee")
-    tid = talk.say(db, me, "Zuerst getippt.")
-    c = api.as_(me)
-    r = c.post(BASE, json={"mime": "audio/webm;codecs=opus", "talk": tid})
-    assert r.status_code == 200, r.text
-    rid = r.json()["id"]
-    send(c, rid, 0, 0)
-    c.post(f"{BASE}/{rid}/stop", json={"segments": 1})
-    gemini(said("Dann gesprochen."))
-    got = c.post(f"{BASE}/{rid}/advance").json()
-    assert got["talk"] == tid and got["text"] == "Dann gesprochen."
-    talk.say(db, me, got["text"], talk=got["talk"], recordings=[rid])
-    assert [m.text for m in talk.view(db, tid).messages] == ["Zuerst getippt.", "Dann gesprochen."]

@@ -35,10 +35,16 @@ function framed(html: string): string {
  * ►►► **Das Papier – das Dokument, wie der Server es eingefroren hat.** ◄◄◄
  *
  * Hier wird nichts nachgebaut: das A4-HTML (`services/document.py`) steht in einem
- * `<iframe srcdoc>`, so hoch wie sein Inhalt. Ohne Skripte (`sandbox`); «Als PDF speichern»
- * ist der Druck des Browsers (die Vorlage trägt ihren A4-Druckstil selbst).
+ * `<iframe srcdoc>`, so hoch wie sein Inhalt, alle Seiten untereinander. Ohne Skripte
+ * (`sandbox`); «Als PDF speichern» ist der Druck des Browsers über genau diesen Rahmen (die
+ * Vorlage trägt ihren A4-Druckstil selbst). **EIN Betrachter** für die Dokumentseite `/dokument`
+ * und das ERP (`document-detail.DocumentPaper`: Datensatz, Entwurf, Vorschau eines Belegs).
  */
-export function Paper({ html, label }: { html: string; label: string }) {
+export function Paper({ html, label, printable = true }: {
+  html: string; label: string;
+  /** «Als PDF speichern» – nur ein ausgestelltes Papier, nie ein Entwurf oder eine Vorschau. */
+  printable?: boolean;
+}) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Eine A4-Seite als Platz von Anfang an – der Inhalt verschiebt beim Laden nichts darunter.
   const [height, setHeight] = useState(1180);
@@ -67,10 +73,12 @@ export function Paper({ html, label }: { html: string; label: string }) {
   return (
     <div className={css.paperZone}>
       <div className={css.paper}>
-        <button type="button" className={css.dl} onClick={print}
-          aria-label="Als PDF speichern" data-tip="Als PDF speichern" data-tip-pos="left">
-          <Download size={22} strokeWidth={1.75} />
-        </button>
+        {printable && (
+          <button type="button" className={css.dl} onClick={print}
+            aria-label="Als PDF speichern" data-tip="Als PDF speichern" data-tip-pos="left">
+            <Download size={22} strokeWidth={1.75} />
+          </button>
+        )}
         <iframe ref={frame} title={label} srcDoc={doc} onLoad={onLoad}
           sandbox="allow-same-origin allow-modals" className={css.frame} style={{ height }} />
       </div>

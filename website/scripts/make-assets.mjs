@@ -4,6 +4,7 @@
 //
 //   node scripts/make-assets.mjs            alles
 //   node scripts/make-assets.mjs --icons    nur die Favicons
+//   node scripts/make-assets.mjs --mail     nur die Bilder der Mail-Vorlage (frontend/public/mail/)
 //
 // Braucht Playwright mit Chromium (nicht als Abhängigkeit der Website – der Build braucht
 // es nie). Gesucht wird in PLAYWRIGHT_MODULE oder im globalen npm-Verzeichnis; ein eigenes
@@ -14,7 +15,12 @@ import { tmpdir } from 'node:os';
 import { execSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 import { site } from '../src/config/site.mjs';
+import { inquiry } from '../src/config/inquiry.mjs';
+import { tFor } from '../src/i18n/t.mjs';
+import { plainIn } from '../src/lib/text.mjs';
+import { languages } from '../src/config/languages.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -32,10 +38,13 @@ function loadPlaywright() {
 
 const fontUrl = pathToFileURL(resolve(root, 'src/assets/fonts/inter-latin-wght-normal.woff2')).href;
 const favicon = readFileSync(pub('favicon.svg'), 'utf8');
-// Das gestapelte Logo trägt «ehemals HS Steiner» selbst – eine Unterzeile daneben wäre doppelt.
-const lockup = readFileSync(pub('logo/inexxio-ehemals-hs-steiner.svg'), 'utf8')
-  .replace(/\s(width|height)="[^"]*"/g, '')
-  .replace(/<title>[\s\S]*?<\/title>/, '');
+// Nur am <svg> selbst die Masse weg – nie an Rechteck oder Pfad darin (sonst fällt der Trennstrich
+// des Logos mit Unterzeile weg, 07.12.2026).
+const bare = (svg) => svg.replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\s(width|height)="[^"]*"/g, '')).replace(/<title>[\s\S]*?<\/title>/, '');
+// Vorschaubild: Wortmarke mit Unterzeile (Design System, Inhaber 07.12.2026); Suchmaschinen: die
+// Wortmarke allein – Google zeigt das Logo klein, eine Unterzeile wäre dort unlesbar.
+const tagline = bare(readFileSync(resolve(root, '../docs/design-system/reference/assets/logo/inexxio-horizontal-tagline-light.svg'), 'utf8'));
+const wordmark = bare(readFileSync(pub('logo/inexxio-horizontal-light.svg'), 'utf8'));
 
 const base = `
   @font-face { font-family: Inter; src: url('${fontUrl}') format('woff2'); font-weight: 100 900; }
@@ -60,14 +69,14 @@ function ogHtml({ eyebrow, title }) {
       -webkit-mask-image: radial-gradient(ellipse at 85% 30%, #000 0%, transparent 65%); }
     .rail { position: absolute; left: 72px; right: 72px; bottom: 170px; height: 1px; background: #D0D2D6; }
     .foot { position: absolute; left: 72px; right: 72px; bottom: 64px; display: flex; align-items: center; justify-content: space-between; }
-    .lock svg { display: block; height: 86px; width: auto; }
+    .lock svg { display: block; height: 60px; width: auto; }
     .tel { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
   </style></head><body>
     <div class="dots"></div>
     <div class="pad"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>
     <div class="rail"></div>
     <div class="foot">
-      <div class="lock">${lockup}</div>
+      <div class="lock">${tagline}</div>
       <span class="tel">${site.phone.display}</span>
     </div>
   </body></html>`;
@@ -81,7 +90,7 @@ const iconHtml = (size, pad, bg) => `<!doctype html><html><head><style>${base}
 const logoHtml = `<!doctype html><html><head><style>${base}
   body { width: 1200px; height: 600px; background: #FFFFFF; display: grid; place-items: center; }
   svg { width: 1040px; height: auto; }
-</style></head><body>${lockup}</body></html>`;
+</style></head><body>${wordmark}</body></html>`;
 
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -117,9 +126,86 @@ function ico(pngs) {
   return Buffer.concat([head, ...pngs.map((p) => p.data)]);
 }
 
+// ►►► **Die Bilder der Mail-Vorlage** (``backend/app/services/mail_layout.py``). ◄◄◄
+// Der Briefkopf als weisses Band (INEXXIO mit Unterzeile links, «ehemals HS Steiner» rechts), dazu das Bild unten
+// mit Stichwort und Titel in jeder Sprache. ►► **Schrift im Bild, nicht darüber**: Gmail dreht im
+// dunklen Modus die Textfarben um, Bilder nicht – weisser Text auf dem Foto würde schwarz; Outlook
+// am Computer zeigt kein Hintergrundbild. ◄◄ Darum ist auch der Kopf ein weisses Bild (Inhaber 07.12.2026).
+// **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): der Kopf trägt die
+// Prüfsumme im Namen; das Bild unten die Nummer aus ``inquiry.letter.promo.src`` – erhöhen, wenn es
+// sich ändert. Den Namen des Kopfs danach in ``mail_layout.HEAD`` eintragen.
+const MAIL = resolve(root, '../frontend/public/mail');
+const LOGO_DIR = resolve(root, '../docs/design-system/reference/assets/logo');
+
+// ►► Dreifach und JPEG 90 (Inhaber 07.12.2026: «wirkt unscharf») – Handys zeigen 3 Pixel je Punkt. ◄◄
+async function mailShot(html, w, h, type = 'png') {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 3 });
+  const file = resolve(tmp, `mail-${w}-${h}-${Math.random().toString(36).slice(2)}.html`);
+  writeFileSync(file, html);
+  await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  const buf = await page.screenshot(type === 'png' ? { omitBackground: true } : { type, quality: 90 });
+  await page.close();
+  return buf;
+}
+
+/** Ein Logo als SVG im Ausschnitt ``viewBox`` – die Breite folgt aus Höhe und Ausschnitt. */
+function logoSvg(file, viewBox, h) {
+  const [, , vw, vh] = viewBox.split(' ').map(Number);
+  const w = Math.round((h * vw) / vh);
+  const svg = bare(readFileSync(resolve(LOGO_DIR, file), 'utf8'))
+    .replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\sviewBox="[^"]*"/, '')
+      .replace('<svg', `<svg viewBox="${viewBox}" preserveAspectRatio="xMinYMid meet" width="${w}" height="${h}"`));
+  return svg;
+}
+
+/** Der Briefkopf als EIN Bild: weiss, links INEXXIO mit Unterzeile, rechts «ehemals HS Steiner».
+ *  ►► Weiss in jedem Modus (Inhaber 07.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder
+ *  nicht – so bleiben die Logos überall lesbar, ohne helle und dunkle Fassung. ◄◄
+ *  Der Name trägt die Prüfsumme (``mail_layout.HEAD``). */
+async function mailHead() {
+  const html = `<!doctype html><html><head><style>${base}
+    html, body { margin: 0; } body { width: 600px; height: 104px; background: #FFFFFF; box-sizing: border-box;
+      padding: 0 40px; display: flex; align-items: center; justify-content: space-between; }
+    svg { display: block; }
+  </style></head><body>${logoSvg('inexxio-horizontal-tagline-light.svg', '0 0 1098.1 167', 36)}
+    ${logoSvg('inexxio-horizontal-tagline-ehemals-light.svg', '0 200 1040 93.4', 21)}</body></html>`;
+  const png = await mailShot(html, 600, 104);
+  const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
+  writeFileSync(resolve(MAIL, `briefkopf-${hash}.png`), png);
+  console.log(`  mail/briefkopf-${hash}.png, 600 × 104`);
+}
+
+/** Das Bild unten: Foto der Übergabe, oben abgedunkelt, Stichwort und Titel weiss – je Sprache. */
+async function mailPromo() {
+  const photo = pathToFileURL(resolve(root, 'src/assets/photos/uebergabe-funk.jpg')).href;
+  for (const { code } of languages) {
+    const p = tFor(code, inquiry.letter.promo);
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${base}
+      body { width: 600px; height: 200px; position: relative; overflow: hidden; color: #FFFFFF;
+        background: #2A2B2E url('${photo}') center 62% / cover no-repeat; }
+      .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0) 62%); }
+      .txt { position: absolute; left: 40px; right: 40px; top: 22px; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+      small { display: block; font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
+      strong { display: block; margin-top: 4px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+    </style></head><body><div class="shade"></div><div class="txt"><small>${plainIn(code, p.kicker)}</small>
+      <strong>${plainIn(code, p.title)}&nbsp;→</strong></div></body></html>`;
+    const out = inquiry.letter.promo.src.replace('{lang}', code);
+    writeFileSync(resolve(MAIL, out.replace(/^\/mail\//, '')), await mailShot(html, 600, 200, 'jpeg'));
+    console.log(`  ${out}`);
+  }
+}
+
+if (process.argv.includes('--mail')) {
+  await mailHead();
+  await mailPromo();
+  await browser.close();
+  process.exit(0);
+}
+
 if (!process.argv.includes('--icons')) {
   for (const og of OG) await shot(ogHtml(og), 1200, 630, og.file, true);
-  await shot(logoHtml, 1200, 600, 'logo/inexxio-ehemals-hs-steiner.png');
+  await shot(logoHtml, 1200, 600, 'logo/inexxio-horizontal-light.png');
 }
 await shot(iconHtml(32, 0, 'transparent'), 32, 32, 'favicon-32.png');
 await shot(iconHtml(180, 30, '#FFFFFF'), 180, 180, 'apple-touch-icon.png');

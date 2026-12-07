@@ -24,6 +24,7 @@ from datetime import date, timedelta
 from typing import Any, Optional
 
 from ..core import clock
+from . import number
 
 #: ►► **Die Takte** – Schlüssel, Wort und Abstand in Monaten (Woche: 0 = sieben Tage). ◄◄
 EVERY: dict[str, tuple[str, int]] = {
@@ -126,14 +127,19 @@ def problems(raw: Any, origins: list[str], today: date) -> list[str]:
     out: list[str] = []
     if raw.get("every") not in EVERY:
         out.append("Wie oft wiederholt sich der Auftrag?")
-    first = _date(raw.get("first"))
+    try:
+        first = number.date_of(raw.get("first"))
+    except ValueError:
+        first = None
     if first is None:
         out.append("Wann ist die erste Wiederholung?")
     elif first < today:
         out.append("Die erste Wiederholung liegt in der Vergangenheit – sie ist heute oder später.")
-    until = _date(raw.get("until")) if raw.get("until") else None
-    if raw.get("until") and until is None:
-        out.append(f"«{raw.get('until')}» ist kein Datum.")
+    try:
+        until = number.date_of(raw.get("until"))
+    except ValueError as e:
+        until = None
+        out.append(str(e))
     if until is not None and first is not None and until < first:
         out.append("Das Ende liegt vor der ersten Wiederholung.")
     count = raw.get("count")
@@ -169,7 +175,7 @@ def clean(raw: Any, lines: list[dict[str, Any]], today: date) -> Optional[dict[s
         raise ValueError(found[0])
     if raw in (None, {}, ""):
         return None
-    first = _date(raw["first"])
+    first = number.date_of(raw["first"])
     takes = raw.get("takes") or []
     rows: list[dict[str, Any]] = []
     for i, ln in enumerate(lines):
@@ -185,16 +191,7 @@ def clean(raw: Any, lines: list[dict[str, Any]], today: date) -> Optional[dict[s
         "every": raw["every"],
         "next": first.isoformat(),
         "anchor": first.day,
-        "until": _date(raw["until"]).isoformat() if raw.get("until") else None,
+        "until": number.date_of(raw["until"]).isoformat() if raw.get("until") else None,
         "left": int(count) if count not in (None, "") else None,
         "lines": rows,
     }
-
-
-def _date(value: Any) -> Optional[date]:
-    if isinstance(value, date):
-        return value
-    try:
-        return date.fromisoformat(str(value)[:10])
-    except (TypeError, ValueError):
-        return None

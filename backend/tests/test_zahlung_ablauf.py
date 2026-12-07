@@ -84,8 +84,8 @@ def _scene(db, *, direction="in", party=None, quantity=3, service=False, config=
 def _ready(db, order, step, row, *, price="320.00", incoterm="FCA", payment_days=30,
            lead_days=5):
     from app.services import voucher_head
-    lines = voucher_head.sync_lines(db, row, order, step)
-    _do(db, order, step, "price", lines=[{"id": ln.id, "price": price} for ln in lines])
+    lines = voucher_head.lines_of(db, row)
+    _do(db, order, step, "price", lines=[{"article_id": ln.article_id, "price": price} for ln in lines])
     if incoterm:
         _do(db, order, step, "incoterm", incoterm=incoterm)
     _do(db, order, step, "terms", payment_days=payment_days, lead_days=lead_days)
@@ -187,6 +187,37 @@ def test_documents_are_mailed_into_the_history(db):
     assert db.query(MessageParty).filter(MessageParty.message_id == msg.id,
                                          MessageParty.object_id == who.object_id
                                          ).count()
+
+
+def test_every_paper_can_be_filed_without_a_mail(db):
+    """Inhaber (C1): «Mail an Partei senden · Nur ablegen» gilt beim Freigeben **jedes** Papiers
+    – Offerte, Auftragsbestätigung, Rechnung, Mahnung, Gutschrift aus dem Storno. Mit
+    ``mail: False`` entsteht das Papier als Dokument mit Link, aber ohne Mail; ohne Angabe geht
+    die Mail.
+
+    Bug-Form: ein Verb, das ein Papier ausgibt, überginge die Wahl (eine Mail ginge hinaus)."""
+    from app.domain import voucher as vo
+    from app.services import voucher as svc, voucher_actions
+    order, step, row, who = _scene(db, first=True)
+    _ready(db, order, step, row)
+    _do(db, order, step, "ask", mail=False)
+    _do(db, order, step, "agree", party=who.object_id)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
+    _do(db, order, step, "bill", mail=False)
+    row.due_on = clock.today() - timedelta(days=15)
+    db.flush()
+    _do(db, order, step, "remind", mail=False)
+    _do(db, order, step, "revoke", mail=False)
+    papers = svc.documents_of(db, row)
+    kinds = {p.kind for p in papers}
+    assert {vo.OFFER_DOC, vo.CONFIRM_DOC, vo.INVOICE_DOC, vo.REMINDER_DOC, vo.CREDIT_DOC} <= kinds
+    assert all(p.message_id is None for p in papers), [p.kind for p in papers if p.message_id]
+    assert set(voucher_actions.PAPER_VERBS) == {"ask", "release", "bill", "remind", "revoke"}
+    # Gegenprobe: ohne Wahl geht die Mail.
+    order, step, row, who = _scene(db, first=True)
+    _ready(db, order, step, row)
+    _do(db, order, step, "ask")
+    assert svc.documents_of(db, row, vo.OFFER_DOC)[0].message_id is not None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -359,7 +390,7 @@ def test_a_changed_offer_must_go_out_again(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     lines = svc.lines_of(db, row)
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "300.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "300.00"}])
     assert svc.changed_since_offer(db, row) and "agree" not in voucher_actions.can(db, row, None)
     _do(db, order, step, "ask")
     assert "agree" in voucher_actions.can(db, row, None)
@@ -530,9 +561,9 @@ def test_prepaid_purchase_counts_the_accepted_invoice_not_the_quote(db):
     _do(db, order, step, "bill", amount="32.04", reference="R-B47", original=_file(db).object_id,
         party_uid="CHE-111.222.333 MWST", vat="normal")
     _do(db, order, step, "accept", note="Rabatt")
-    assert not svc.passable(db, row), "Vor der Zahlung zieht nichts weiter."
+    assert svc.pass_problem(db, step=step), "Vor der Zahlung zieht nichts weiter."
     _do(db, order, step, "pay", amount="32.04", method="card")
-    assert svc.passable(db, row), "Bezahlt ist die angenommene Rechnung, nicht die Zusage."
+    assert svc.pass_problem(db, step=step) is None, "Bezahlt ist die angenommene Rechnung, nicht die Zusage."
     assert count() > 0, "Die Stücke ziehen mit dem Geld weiter."
 
 
@@ -541,7 +572,7 @@ def test_partial_amount_and_zero_lines(db):
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
     line = svc.lines_of(db, row)[0]
-    _do(db, order, step, "price", lines=[{"id": line.id, "part": "500.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": line.article_id, "part": "500.00"}])
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "bill")
@@ -738,23 +769,23 @@ def test_module_price_is_fixed_on_the_voucher(db):
     from app.services import voucher_head
     order, step, row, who = _scene(db, first=True)
     _with_prices(db, step, order)
-    lines = voucher_head.sync_lines(db, row, order, step)
+    lines = voucher_head.lines_of(db, row)
     assert [ln.price for ln in lines] == [Decimal("890.00")]
     assert [x["fixed_price"] for x in voucher_head.embed_lines(db, row)] == [True]
     with pytest.raises(Rejected) as exc:
-        _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "100.00"}])
+        _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "100.00"}])
     assert "im Modul vorgegeben" in exc.value.detail
     # Derselbe Preis (die Oberfläche schickt ihn mit, wenn sie den Satz ändert) ist kein Fehler.
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "890.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "890.00"}])
 
 
 def test_without_a_preset_the_price_is_typed(db):
     from app.services import voucher_head
     order, step, row, who = _scene(db, first=True)
-    lines = voucher_head.sync_lines(db, row, order, step)
+    lines = voucher_head.lines_of(db, row)
     assert [ln.price for ln in lines] == [None]
     assert [x["fixed_price"] for x in voucher_head.embed_lines(db, row)] == [False]
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "100.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "100.00"}])
 
 
 def test_price_presets_are_checked_strictly():
@@ -806,7 +837,7 @@ def test_public_page_accepts_only_the_current_offer(db):
     view = docs.public_view(db, row, old)
     assert view["actions"] == ["agree", "reject"] and view["word"] == "Offerte"
     lines = svc.lines_of(db, row)
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "300.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "300.00"}])
     _do(db, order, step, "ask")
     stale = docs.public_view(db, row, old)
     assert stale["note"]["kind"] == "outdated" and not stale["actions"]
@@ -904,7 +935,7 @@ def test_the_offer_button_names_everything_that_is_missing(db):
     Bug-Form: der Satz endet beim ersten Fund (Preis), Fristen und Eigentum fehlen."""
     from app.services import voucher_head
     order, step, row, _who = _scene(db, first=True, config={"ownership": None})
-    voucher_head.sync_lines(db, row, order, step)
+    voucher_head.lines_of(db, row)
     problem = voucher_rules.ask_problem(db, row, step) or ""
     for word in ("Preis", "Lieferbedingung", "Lieferfrist", "Eigentum"):
         assert word in problem, f"«{word}» fehlt im Grund: {problem!r}"
@@ -988,7 +1019,8 @@ def _two_sales(db):
 
 def test_invoice_and_credit_never_share_a_number(db):
     """Rechnung und Gutschrift sind je ein eigenes Dokument mit eigener Nummer
-    (MWSTG Art. 26): A stellen, A stornieren (Gutschrift), B stellen → drei Nummern.
+    (MWSTG Art. 26): A stellen, A stornieren (Gutschrift), B stellen → drei Nummern. Jeder Beleg
+    zieht seine Nummer mit dem ersten Papier (A -1, B -2 mit ihrer AB), die Gutschrift die nächste.
 
     Bug-Form: die Gutschrift zählt nicht mit – B bekommt die Nummer der Gutschrift."""
     from app.domain import voucher as vo
@@ -1002,7 +1034,7 @@ def test_invoice_and_credit_never_share_a_number(db):
     _do(db, order, sa, "revoke")
     _do(db, order, sb, "bill")
     numbers = [a.number, a.credit_number, b.number]
-    assert numbers == [f"{order.object_id}-{n}" for n in (1, 2, 3)], numbers
+    assert numbers == [f"{order.object_id}-{n}" for n in (1, 3, 2)], numbers
     credit = docs.paper_of(db, svc.documents_of(db, a, vo.CREDIT_DOC)[-1])
     assert a.credit_number in credit, "Die Gutschrift trägt ihre eigene Nummer."
     assert f"{a.number} vom {a.billed_on:%d.%m.%Y}" in credit, (
@@ -1425,7 +1457,7 @@ def test_a_gift_line_stands_on_the_paper_with_its_customs_facts(db):
     assert len(paper.lines) == 1 and paper.lines[0].amount.startswith("0.00")
     assert "Zolltarif 8482.10" in paper.lines[0].sub and "Ursprung CH" in paper.lines[0].sub
     line = svc.lines_of(db, row)[0]
-    _do(db, order, step, "price", lines=[{"id": line.id, "price": "10.00", "part": "0.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": line.article_id, "price": "10.00", "part": "0.00"}])
     paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)
     assert paper.lines == [], "Ein Teilbetrag null steht auf einer anderen Rechnung."
 
@@ -1436,10 +1468,12 @@ def _papers(db, row):
 
 
 def test_a_voucher_over_zero_in_the_country_closes_without_an_invoice(db):
-    """T3 Nr. 34 (Garantie, Ersatz, Muster im Inland): ohne Preis gibt es keine Rechnung –
-    «Ohne Rechnung abschliessen» ist die Aufgabe, danach ist der Beleg erledigt, ohne Papier.
+    """T3 Nr. 34 (Garantie, Ersatz, Muster im Inland): eine Rechnung über null ist eine Rechnung
+    wie jede andere – dasselbe Wort, dieselbe Handlung –, aber im Inland entsteht kein Papier und
+    keine Nummer; danach ist der Beleg erledigt (Saldo null).
 
-    Bug-Form: «Rechnung stellen» über null steht gesperrt da, und der Beleg hängt für immer."""
+    Bug-Form: «Rechnung stellen» über null steht gesperrt da, und der Beleg hängt für immer –
+    oder es ginge eine Rechnung über null hinaus bzw. sie verbrauchte eine Rechnungsnummer."""
     from app.domain import voucher as vo
     from app.services import voucher_actions, voucher_head, voucher_view
     order, step, row, who = _scene(db, first=True)
@@ -1447,40 +1481,60 @@ def test_a_voucher_over_zero_in_the_country_closes_without_an_invoice(db):
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)   # die AB steht zuerst an
+    number = row.number   # die Nummer des Belegs kam mit dem ersten Papier (der AB)
     assert "bill" in voucher_actions.can(db, row, None)
     state = voucher_view.situation(db, row, order=order, step=step)
-    assert state["ours"] and state["primary"] == "bill" and vo.FREE_CLOSE in state["text"]
+    word = vo.charge_word(collects=True, minus=False)
+    assert state["ours"] and state["primary"] == "bill" and word in state["text"]
+    assert voucher_view.embed_data(db, order=order, step=step)["charge_word"] == word
     _do(db, order, step, "bill")
-    assert row.stage == vo.BILLED and row.amount == 0 and row.number is None
+    assert row.stage == vo.BILLED and row.amount == 0 and row.number == number, \
+        "Über null im Inland wird keine weitere Nummer verbraucht."
+    assert row.due_on is None, "Über null ist nichts fällig."
     assert voucher_head.is_done(db, row)
     assert not [d for d in _papers(db, row) if d == vo.INVOICE_DOC], "Keine Rechnung über null."
 
 
 def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(db):
     """T3 Nr. 34: Ware ohne Preis ins Ausland – der Zoll braucht einen Wert. Ohne «Wert für den
-    Zoll» keine Anfrage; mit ihm wird statt der Rechnung die Proforma-Rechnung gestellt, und
-    erledigt ist der Beleg erst mit dem Ausfuhrnachweis.
+    Zoll» keine Anfrage; mit ihm geht das gewöhnliche Rechnungspapier hinaus, das sich
+    «Proforma-Rechnung» nennt (Rechnungsbetrag null, unten der Wert für Zollzwecke, keine
+    Zahlungsfrist, kein Einzahlungsschein), und erledigt ist der Beleg erst mit dem
+    Ausfuhrnachweis.
 
-    Bug-Form: eine Ausfuhr über null ginge ohne Zollwert hinaus, oder als «Rechnung»."""
+    Bug-Form: eine Ausfuhr über null ginge ohne Zollwert hinaus, oder als «Rechnung» mit
+    Zahlungsfrist und Total 0.00."""
     from app.domain import voucher as vo
     from app.domain.errors import Invalid
-    from app.services import voucher as svc, voucher_docs, voucher_head
+    from app.services import voucher as svc, voucher_docs, voucher_head, voucher_view
     order, step, row, who = _scene(db, first=True, party=_person(db, country="DE"))
     _ready(db, order, step, row, price="0.00")
     with pytest.raises(Invalid) as exc:
         _do(db, order, step, "ask")
     assert vo.CUSTOMS_LABEL in str(exc.value)
     line = svc.lines_of(db, row)[0]
-    _do(db, order, step, "price", lines=[{"id": line.id, "price": "0.00", "customs_value": "150.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": line.article_id, "price": "0.00", "customs_value": "150.00"}])
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
-    paper = voucher_docs.build(db, row=row, kind=vo.PROFORMA_DOC, party=who.object_id)
-    assert any(vo.CUSTOMS_LABEL in (ln.sub or "") for ln in paper.lines)
-    assert vo.FREE_NOTE in paper.notes
     _do(db, order, step, "bill")
     assert row.stage == vo.BILLED and row.amount == 0 and row.number
-    assert vo.PROFORMA_DOC in _papers(db, row) and vo.INVOICE_DOC not in _papers(db, row)
+    assert _papers(db, row).count(vo.INVOICE_DOC) == 1
+    paper = voucher_docs.build(db, row=row, kind=vo.INVOICE_DOC, party=who.object_id)
+    assert paper.word == vo.PROFORMA_WORD
+    assert any(vo.CUSTOMS_LABEL in (ln.sub or "") for ln in paper.lines)
+    assert vo.FREE_NOTE in paper.notes
+    qty = svc.lines_of(db, row)[0].quantity
+    assert paper.total_label == vo.PROFORMA_TOTAL and paper.total.startswith(f"{150 * qty:.2f}")
+    assert [k for k, _v in paper.sums] == [vo.PROFORMA_DUE] and paper.sums[0][1].startswith("0.00")
+    assert not any(k == "Zahlungsfrist" for k, _v in paper.terms)
+    assert paper.payslip is None
+    from app.models import Message
+    sent = svc.documents_of(db, row, vo.INVOICE_DOC)[0]
+    mail = db.query(Message).filter(Message.id == sent.message_id).first()
+    assert mail is not None and mail.subject.startswith("Ihre Proforma-Rechnung")
+    docs = voucher_view.embed_data(db, order=order, step=step)["documents"]
+    assert [d["label"] for d in docs if d["kind"] == vo.INVOICE_DOC] == [vo.PROFORMA_WORD]
     assert not voucher_head.is_done(db, row), "Erledigt erst mit dem Ausfuhrnachweis."
     _do(db, order, step, "export", reference="26CH12345", original=_file(db).object_id)
     assert voucher_head.is_done(db, row)

@@ -157,53 +157,69 @@ def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
     assert not layout.greeted("Danke für Ihre Nachricht.")
 
 
-def test_no_stage_and_a_logo_without_a_background():
-    """Keine getönte Fläche hinter der Mail, und das Logo ist durchsichtig – mit heller
-    Fassung, wo der Client den dunklen Modus meldet."""
+def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
+    """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 8 px Radius auf hellem
+    Grau und **einer Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. **Der
+    Briefkopf ist EIN weisses, deckendes Bild** über die ganze Breite: Gmail kehrt im dunklen Modus
+    Farben um, Bilder nicht – so bleiben die Logos lesbar (Bug-Form: schwarze Logos auf dunkel). ◄◄"""
     from PIL import Image
     html = layout.compose("x", "y", FIRM, None).html
-    assert not any(tint in html for tint in ("#EFEEEB", "#F7F6F4", "#EEEFF1", "#F5F6F7"))
-    assert layout.LOGO_DARK in html and "prefers-color-scheme:dark" in html
-    pub = Path(__file__).resolve().parents[2] / "frontend" / "public"
-    for name in (layout.LOGO, layout.LOGO_DARK):
-        im = Image.open(pub / name.lstrip("/"))
-        assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
+    assert f"background:{layout.GROUND}" in html and f"border-radius:{layout.CARD_R}px" in html
+    card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
+    assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
+    im = Image.open(Path(__file__).resolve().parents[2] / "frontend" / "public"
+                    / layout.HEAD.lstrip("/")).convert("RGBA")
+    assert im.width == 3 * layout.HEAD_W and im.height == 3 * layout.HEAD_H, "dreifach: scharf am Handy"
+    for xy in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
+        assert im.getpixel(xy) == (255, 255, 255, 255), "weiss und deckend bis an den Rand"
+    # Der Trennstrich zwischen Wortmarke und Unterzeile ist da (Wortmarke 36 px hoch ab x = 40;
+    # Strich bei viewBox x = 654 von 1098.1) – Bug-Form 07.12.2026: beim Umrechnen fiel er weg.
+    x = round(3 * (40 + 36 * 1098.1 / 167 * 654 / 1098.1))
+    assert min(min(im.getpixel((x + d, im.height // 2))[:3]) for d in (-2, -1, 0, 1, 2)) < 80
+    right = im.crop((im.width // 2, 0, im.width, im.height)).convert("L")
+    assert right.getextrema()[0] < 80, "«ehemals HS Steiner» steht rechts"
 
-
-def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
+def test_the_greeting_belongs_to_the_text_then_the_signature():
     """►►► **Wie ein Brief** (Inhaber 28.11.2026): der Gruss steht in der Schrift des Textes,
-    erst danach trennt eine Haarlinie die Unterschrift ab; darunter der **Streifen** in der Sprache
-    der Mail, ganz unten unter der Karte die Fusszeile mit der Anschrift – einmal. Bug-Form: ein
-    blasser, abgetrennter Gruss wirkte automatisch; ein Streifen, der nur deutsch spricht. ◄◄◄"""
+    gleich darunter die Unterschrift – **ohne Strich** (Inhaber 07.12.2026); darunter
+    **das Bild randlos** in der Sprache der Mail – Stichwort und Titel im Bild, der Satz im
+    ``alt`` –, ganz unten unter der Karte die Fusszeile mit der Anschrift, einmal. Bug-Form: ein
+    blasser, abgetrennter Gruss wirkte automatisch; ein Bild, das nur deutsch spricht. ◄◄◄"""
     html = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
     after = html.split("<!--/inhalt-->", 1)[1]
     greet, rest = after.split("Beste Grüsse aus Tuttwil", 1)
     assert 'class="ix-ink"' in greet[-300:] and "font-size:17px" in greet[-300:]
-    line, sign = rest.split("border-top:1px solid", 1)
-    assert "Clemens Fritsche" not in line and "Clemens Fritsche" in sign
-    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("Nachfolge geregelt")
-    assert "/mail/nachfolge.jpg" in sign and "/ueber-uns#uebergabe" in sign
-    foot = sign.split("Nachfolge geregelt", 1)[1]
+    assert "border-top" not in rest.split("Clemens Fritsche", 1)[0], "kein Strich vor der Unterschrift"
+    sign = rest
+    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-2-de.jpg")
+    assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
+    foot = sign.split("/mail/uebergabe-2-de.jpg", 1)[1]
     assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
-    assert "Succession assurée" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
+    assert "/mail/uebergabe-2-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html
+    pub = Path(__file__).resolve().parents[2] / "frontend" / "public" / "mail"
+    for lang in ("de", "fr", "en", "it"):
+        assert (pub / f"uebergabe-2-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
     nowhere = layout.Firm(name="INEXXIO AG")
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html
 
-
-def test_the_letterhead_carries_brand_and_former_name():
-    """Briefkopf: links INEXXIO mit «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS
-    Steiner», darunter eine Haarlinie; die Überschrift (= Betreff) steht darunter in eigener Zeile.
-    Am Handy rutscht «ehemals» unter die Wortmarke (``.ix-col``)."""
+def test_the_letterhead_carries_the_brand_and_the_former_name():
+    """Briefkopf: EIN Bild randlos über die Karte (wie das Bild unten) – INEXXIO mit «Kranbau ·
+    Fahrzeugbau · Service», «ehemals HS Steiner» im ``alt``; die Überschrift (= Betreff) steht
+    darunter. Keine helle und dunkle Fassung mehr, keine Weichen für Outlook im Kopf."""
     html = layout.compose("Angekommen – Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split("<h1", 1)[0]
-    assert top.index(layout.LOGO) < top.index(layout.FORMER) and "border-bottom:1px solid" in top
-    assert ".ix-col{display:block!important" in html
-    assert "Kranbau" in layout.LOGO_ALT and "ehemals HS Steiner" == layout.FORMER_ALT
-    assert layout.LOGO_W <= 176, "dezent (Inhaber 28.11.2026)"
-
+    img = re.search(r'<td style="padding:0;font-size:0;line-height:0"><img [^>]*>', top)
+    assert img and layout.HEAD in img[0] and f'alt="{layout.HEAD_ALT}"' in img[0]
+    assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]
+    assert "Kranbau" in layout.HEAD_ALT and "ehemals HS Steiner" in layout.HEAD_ALT
+    assert "ix-logo" not in html and "-dark.png" not in html
+    # Unter dem Kopf eine Haarlinie, so breit wie der Text (im Innenabstand, nicht bis zum Rand).
+    between = top.split(layout.HEAD, 1)[1]
+    assert f"border-top:1px solid {layout.RULE}" in between and f"padding:0 {layout.PAD}px" in between
+    assert '<!--[if mso]><table role="presentation" width="600"' in html
 
 def test_every_link_opens_a_new_window():
     """Ein Link der Mail öffnet ein neues Fenster – im Text, in der Unterschrift, im Streifen."""
@@ -266,17 +282,14 @@ def test_an_internal_message_still_needs_no_mailbox():
         db.close()
 
 
-def test_the_mail_is_one_centered_column_with_a_hairline():
-    """Wie im Artefakt: 600 px, mittig, umrandet von einer Haarlinie – und dieselben
-    Elemente tragen im dunklen Modus die dunkle Palette."""
+def test_the_mail_is_one_centered_column():
+    """600 px, mittig – und dieselben Elemente tragen im dunklen Modus die dunkle Palette."""
     html = layout.compose("x", "y", FIRM, MONIKA).html
     assert 'align="center"' in html and "max-width:600px" in html
-    assert f"border:1px solid {layout.LINE};border-radius:{layout.CARD_R}px" in html
     dark = html.split("prefers-color-scheme:dark", 1)[1]
-    for cls in (".ix-bg", ".ix-ink", ".ix-line", ".ix-btn"):
+    for cls in (".ix-bg", ".ix-card", ".ix-ink", ".ix-line", ".ix-btn"):
         assert cls in dark
     assert 'class="ix-ink' in html and 'class="ix-bg' in html
-
 
 def test_the_inquiry_subject_is_always_the_same_word():
     """Was jemand schreibt, steht nie im Betreff (Bug-Form: Spam schrieb ihn mit –

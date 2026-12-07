@@ -1,8 +1,8 @@
 """►►► **Das Schloss** (``services/viewers``) – gegen seine Fehlerform geprüft. ◄◄◄
 
 Offen bleibt offen; abgeschlossen sehen es nur die Personen darin und der Admin; ändern dürfen
-nur, wer es angelegt hat, und der Admin; die KI sieht, was ihre Person sieht – wo andere ihre
-Antwort sehen, nur Offenes; der Faden erbt.
+nur, wer es angelegt hat, und der Admin; die KI liest als die Person, für die sie arbeitet – was
+ohne Person für alle gespeichert wird, nur Offenes; der Faden erbt.
 """
 
 import random
@@ -163,61 +163,64 @@ def test_a_document_from_a_locked_mail_inherits_its_lock(w):
 
 # ─── Die KI und die Aufgaben ───────────────────────────────────────────────────
 
-def test_for_nobody_the_ai_sees_nothing_locked_not_even_as_admin(w):
-    """Vorschläge aus Mails, «Auf einen Blick», das Wissen: andere sehen die Antwort – nur Offenes."""
+def _reads(tools, doc) -> bool:
+    """Liest das Werkzeug «record» dieser Werkzeuge das Dokument?"""
+    tool = next(t for t in tools if t.name == "record")
+    return "nicht gefunden" not in tool.run({"object_id": doc.object_id})
+
+
+def _hears(tools, about, subject) -> bool:
+    """Steht die Notiz mit diesem Betreff im Verlauf, den das Werkzeug «history» liest?"""
+    tool = next(t for t in tools if t.name == "history")
+    return subject in tool.run({"object_id": about})
+
+
+def test_without_a_person_the_ai_reads_only_what_is_open(w):
+    """Was ohne Person für alle gespeichert wird («Auf einen Blick», das Wissen) und jedes Werkzeug
+    ohne gebundene Person: nur Offenes – auch kein Admin dahinter (Bug-Form: ohne Person «alles»)."""
     db = w.db
     doc = _doc(db, w.me, lock=[])
-    note = _note(db, w.me, w.lea.object_id, lock=[])
-    with viewers.blind():
-        assert not _visible(db, doc, w.admin) and not viewers.sees(w.me, doc.viewers)
-        assert note.id not in _ids(db, w.lea.object_id, w.admin)
-    assert _visible(db, doc, w.admin)                 # draussen wieder wie immer
+    note = _note(db, w.me, w.lea.object_id, lock=[], subject="Lohn geheim")
+    assert not viewers.sees(None, doc.viewers) and not _visible(db, doc, ai_tools.reader())
+    assert note.id not in _ids(db, w.lea.object_id, ai_tools.reader())
+    assert not _reads(ai_tools.tools_for(db), doc)
+    assert not _hears(ai_tools.tools_for(db), w.lea.object_id, "Lohn geheim")
     for kind in ("note", "document"):
         assert all(r.ref_id not in (note.id, doc.object_id) for r in memory._missing(db, kind, 500))
 
 
-def test_for_a_person_the_ai_sees_what_she_sees(w):
-    """Inhaber 06.12.2026: die KI der Person sieht hinter dem Schloss genau, was die Person sieht –
-    die KI einer anderen Person nicht. Die Leserin der KI hat keine eigene Nummer."""
+def test_the_ai_reads_exactly_as_its_person(w):
+    """►► EINE Regel (Inhaber 06.12.2026): die Werkzeuge der KI lesen als die Person, für die sie
+    arbeitet – deren Rechte, deren Schloss. Leas KI sieht Leas Abgeschlossenes, die KI des Admins
+    alles, was der Admin sieht, die KI einer Kollegin nichts davon. Bug-Formen: die Werkzeuge an
+    den gemeinsamen Betrachter gebunden (Lea sieht ihr Eigenes nicht, der Admin nicht mehr als
+    jedes Personal) oder an niemanden (alle sehen alles). ◄◄"""
     db = w.db
     doc = _doc(db, w.me, lock=[w.lea.object_id])
-    note = _note(db, w.me, w.lea.object_id, lock=[w.lea.object_id])
-    reader = ai_tools.reader()
-    assert not _visible(db, doc, reader)              # ungebunden: die Leserin allein sieht nichts
+    _note(db, w.me, w.lea.object_id, lock=[w.lea.object_id], subject="Lohn geheim")
     for person, sees in ((w.lea, True), (w.me, True), (w.admin, True), (w.colleague, False)):
-        with viewers.on_behalf(person):
-            assert _visible(db, doc, reader) is sees, person
-            assert (note.id in _ids(db, w.lea.object_id, reader)) is sees, person
-    with viewers.on_behalf(None):
-        assert not _visible(db, doc, reader)
+        tools = ai_tools.tools_for(db, person)
+        assert _reads(tools, doc) is sees, person
+        assert _hears(tools, w.lea.object_id, "Lohn geheim") is sees, person
+        fetch = next(t for t in ai_tools.erp_tools(db, person, home=person.object_id,
+                                                   source=("talk", 0)) if t.name == "abrufen")
+        got = fetch.run({"pfad": f"/api/v1/erp/documents/{doc.object_id}", "abfrage_json": "{}"})
+        assert (not got.startswith("Geht nicht")) is sees, (person, got)
 
 
-def test_an_ai_tool_reads_for_its_person_and_otherwise_for_nobody(w):
-    """``ai._use``: im Gespräch (``on_behalf``) für die Person; ohne sie (Mails, Pins) nur Offenes."""
-    db = w.db
-    doc = _doc(db, w.me, lock=[w.lea.object_id])
-    tool = ai.Tool(name="lies", description="x", properties={},
-                   run=lambda _a: "ja" if _visible(db, doc, ai_tools.reader()) else "nein")
-    block = SimpleNamespace(name="lies", input={}, id="t1")
-    assert ai._use({"lies": tool}, block)["content"] == "nein"
-    with viewers.on_behalf(w.lea):
-        assert ai._use({"lies": tool}, block)["content"] == "ja"
-    with viewers.on_behalf(w.colleague):
-        assert ai._use({"lies": tool}, block)["content"] == "nein"
-
-
-def test_in_a_talk_the_ai_reads_for_the_owner_even_when_the_admin_writes(w, monkeypatch):
-    """Schreibt der Admin in Leas Gespräch, liest die KI trotzdem nur, was Lea sieht – sonst
-    stünde Fremdes in Leas Gespräch."""
+def test_every_door_binds_the_person_it_works_for(w, monkeypatch):
+    """Die Türen: im «+» die Person, der das Gespräch gehört – auch wenn der Admin hineinschreibt
+    (sonst stünde Fremdes in Leas Gespräch); in Claude die angemeldete Person; bei einer Mail
+    niemand (den Vorschlag sehen alle, nur Offenes); «Auf einen Blick» niemand, auch wenn der Admin fragt."""
+    from app.services import follow, mcp, pins
     db = w.db
     hers = _doc(db, w.me, lock=[w.lea.object_id])
     secret = _doc(db, w.me, lock=[w.colleague.object_id])
     seen = {}
 
-    def fake(_db, **_kw):
-        r = ai_tools.reader()
-        seen.update(hers=_visible(db, hers, r), secret=_visible(db, secret, r))
-        return "Gut."
+    def fake(_db, **kw):
+        seen.update(hers=_reads(kw["tools"], hers), secret=_reads(kw["tools"], secret))
+        return None if kw["task"] == "pin" else "Gut."
     monkeypatch.setattr(ai, "converse", fake)
     monkeypatch.setattr(ai, "available", lambda _db: False)
     tid = talk.say(db, w.lea, "Was steht im Vertrag?")
@@ -226,6 +229,18 @@ def test_in_a_talk_the_ai_reads_for_the_owner_even_when_the_admin_writes(w, monk
     talk.say(db, w.admin, "Und jetzt?", talk=tid)
     talk.answer(db, tid, w.admin)
     assert seen == {"hers": True, "secret": False}, "der Admin darf mehr – das Gespräch gehört Lea"
+
+    assert _reads(mcp.tools(db, w.lea, 1), hers) and not _reads(mcp.tools(db, w.lea, 1), secret)
+    assert _reads(mcp.tools(db, w.admin, 1), secret)
+    mail = follow._tools(db, SimpleNamespace(id=1), w.me, w.lea)
+    assert not _reads(mail, hers) and not _reads(mail, secret), "den Mail-Vorschlag sehen alle"
+    fetch = next(t for t in mail if t.name == "abrufen")
+    assert fetch.run({"pfad": f"/api/v1/erp/documents/{hers.object_id}",
+                      "abfrage_json": "{}"}).startswith("Geht nicht"), "auch abrufen nur Offenes"
+
+    seen.clear()
+    pins.refresh(db, w.lea.object_id, w.admin)
+    assert seen == {"hers": False, "secret": False}, "das Wissen sehen alle – nur Offenes"
 
 
 def test_a_locked_thread_is_a_task_only_for_its_people(w):

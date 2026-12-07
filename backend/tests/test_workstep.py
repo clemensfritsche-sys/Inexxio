@@ -106,7 +106,7 @@ def test_a_document_of_an_article_step_is_locked_to_the_article(db):
     assert refs[0].part.startswith("step:")
     assert docs.delete_problem(db, doc) is not None
     with pytest.raises(Rejected) as e:
-        docs.detach(db, doc, refs[0].id, me)
+        docs.detach(db, doc, refs[0].id)
     assert e.value.status == 409
 
 

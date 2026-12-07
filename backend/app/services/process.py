@@ -283,12 +283,11 @@ def _ready_at(db: Session, *, order: Order, step: ProcessStep, auto: bool,
         raise Conflict(f"Der Auftrag ist «{st.label(current)}» – "
                     f"es gibt nichts mehr zu bestätigen.")
     # **Ein Modul, das von selbst durchlässt, bestätigt niemand von Hand** (``Module.
-    # passes_itself``); von selbst (``auto``) nur, wenn es die Stücke lässt.
+    # passes_itself``); von selbst (``auto``) ruft es nur ``advance_payments`` – und das hat
+    # eben gefragt, ob es die Stücke lässt (``voucher.pass_problem``).
     by_itself = modules.get(step.module_type).passes_itself
-    if by_itself:
-        why = voucher_svc.pass_problem(db, step=step) if auto else by_itself
-        if why:
-            raise Conflict(why)
+    if by_itself and not auto:
+        raise Conflict(by_itself)
     instance = _verified_instance(
         db, order=order, step=step,
         instance_object_id=instance_object_id, verification=verification,
@@ -390,21 +389,35 @@ def _advance(db: Session, *, order: Order, step: ProcessStep,
     if built:
         _build_in(db, order=order, step=step, products=units, built=built,
                   verification=verification, actor_id=actor_id)
-    following = None if module.terminal else _following(db, order, step)
-    _pass(
-        db, order=order, units=units, membership_ids=[m.id for m, _ in waiting],
-        kind=KIND_STEP, step=step,
-        status_after=(module.exit_status_for(step.config) if module.terminal
-                      else st.IM_PROZESS),
-        next_step_id=following.id if following else None,
-        actor_id=actor_id, payloads=marks,
-    )
     if module.terminal:
+        _pass(
+            db, order=order, units=units, membership_ids=[m.id for m, _ in waiting],
+            kind=KIND_STEP, step=step, status_after=module.exit_status_for(step.config),
+            next_step_id=None, actor_id=actor_id, payloads=marks,
+        )
         return
+    _onward(db, order=order, step=step, waiting=waiting, actor_id=actor_id, payloads=marks)
+
+
+def _onward(db: Session, *, order: Order, step: ProcessStep,
+            waiting: list[tuple[OrderUnit, InstanceUnit]], actor_id: Optional[int],
+            payloads: Optional[dict[int, dict[str, Any]]] = None) -> Optional[ProcessStep]:
+    """**Durch das Modul hinaus** – ans nächste Modul (dort die Stichprobe ziehen) oder durch
+    das Ende-Objekt. Derselbe Weg für «bestätigt» (``_advance``) und «ungezogen durch»
+    (``_run_through``). Zurück kommt das nächste Modul, ``None`` am Ende."""
+    following = _following(db, order, step)
+    _pass(
+        db, order=order, units=[u for _, u in waiting],
+        membership_ids=[m.id for m, _ in waiting],
+        kind=KIND_STEP, step=step, status_after=st.IM_PROZESS,
+        next_step_id=following.id if following else None,
+        actor_id=actor_id, payloads=payloads,
+    )
     if following is None:
         _finish(db, order=order, rows=waiting, actor_id=actor_id)
     else:
         sampling.ensure(db, order=order, step=following, actor_id=actor_id)
+    return following
 
 
 def _build_in(db: Session, *, order: Order, step: ProcessStep, products: list[InstanceUnit],
@@ -477,7 +490,7 @@ def carry_on(db: Session, *, order: Order, step: Optional[ProcessStep],
 def advance_payments(db: Session, *, order: Order, actor_id: Optional[int]) -> int:
     """►►► **Die Stücke ziehen durch ein Zahlungsmodul – von selbst.** ◄◄◄
 
-    Mit der Zusage (bei Vorauszahlung mit dem Geld) dürfen sie weiter (``voucher.passable``);
+    Mit der Zusage (bei Vorauszahlung mit dem Geld) dürfen sie weiter (``voucher.pass_problem``);
     gefragt wird jedes Zahlungsmodul mit wartenden Stücken ohne ausstehende Rückführung,
     über ``confirm_step``. Gibt zurück, wie viele Stücke weitergezogen sind.
     """
@@ -495,8 +508,7 @@ def advance_payments(db: Session, *, order: Order, actor_id: Optional[int]) -> i
         if ready is None:
             return moved
         moved += confirm_step(db, order=order, step_id=ready.id, values={},
-                              actor_id=actor_id, verification=VERIFY_MANUAL,
-                              auto=True)["moved"]
+                              actor_id=actor_id, auto=True)["moved"]
     return moved
 
 
@@ -559,20 +571,8 @@ def _run_through(db: Session, *, order: Order, step: Optional[ProcessStep],
         waiting = [(m, u) for m, u in here if u.id not in drawn]
         if not waiting:
             return
-        units = [u for _, u in waiting]
-        following = _following(db, order, step)
-        _pass(
-            db, order=order, units=units, membership_ids=[m.id for m, _ in waiting],
-            kind=KIND_STEP, step=step, status_after=st.IM_PROZESS,
-            next_step_id=following.id if following else None, actor_id=actor_id,
-        )
-        if following is None:
-            _finish(db, order=order, rows=waiting, actor_id=actor_id)
-            db.flush()
-            return
-        sampling.ensure(db, order=order, step=following, actor_id=actor_id)
+        step = _onward(db, order=order, step=step, waiting=waiting, actor_id=actor_id)
         db.flush()
-        step = following
 
 
 def _finish(db: Session, *, order: Order, rows: list[tuple[OrderUnit, InstanceUnit]],

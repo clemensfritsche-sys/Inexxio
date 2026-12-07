@@ -17,13 +17,12 @@ Die Kundin schreibt, unten in der Signatur steht eine neue Telefonnummer – die
 
 Ergebnis sind Handgriffe mit der Mail als Quelle (``services/handgriff``, Probelauf mit den
 Rechten der Person, die das Postfach verbunden hat). Sie stehen am Datensatz und zählen dort in
-«zu tun»; ausgeführt wird erst, wenn ein Mensch es tippt. Gelesen wird, was jedes Personal sehen
-darf (``ai_tools.reader``).
+«zu tun»; ausgeführt wird erst, wenn ein Mensch es tippt. Gelesen wird als dieselbe Person – ihre
+Rechte, ihr Schloss (EINE Regel, ``ai_tools``).
 """
 
 from __future__ import annotations
 
-import time
 from datetime import timedelta
 from typing import Any, Optional
 
@@ -32,7 +31,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..models import Message, UserProfile
-from . import ai, handgriff, log, people
+from . import ai, log, people
 from ..domain import policy
 
 #: So viele Mails je Lauf des Takts.
@@ -89,8 +88,9 @@ def due(db: Session, limit: int = PER_RUN) -> list[int]:
     return [r.id for r in db.execute(_CANDIDATES, {"after": after, "n": limit})]
 
 
-def _reader(db: Session, msg: Message) -> Optional[UserProfile]:
-    """In wessen Namen gelesen wird: wer das Postfach verbunden hat (Personal)."""
+def _owner(db: Session, msg: Message) -> Optional[UserProfile]:
+    """In wessen Namen vorbereitet wird (Probelauf, Deckel): wer das Postfach verbunden hat
+    (Personal). Gelesen wird nur Offenes – den Vorschlag sieht jedes Personal."""
     from . import mailbox
     mb = mailbox.active(db, msg.channel)
     if mb is None:
@@ -99,13 +99,12 @@ def _reader(db: Session, msg: Message) -> Optional[UserProfile]:
     return person if policy.is_staff(person) else None
 
 
-def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
-             ) -> list[dict[str, Any]]:
-    from . import memory
+def _content(db: Session, msg: Message, sender: UserProfile) -> list[dict[str, Any]]:
+    from . import ai_tools, memory
     body = f"Betreff: {msg.subject or ''}\n\n{msg.body or ''}"
     if msg.quote:               # weitergeleitet: die eigentliche Sache steht im Zitat
         body += f"\n\nZitat darunter:\n{msg.quote}"
-    cases = memory.as_prompt(memory.search(db, body, actor=reader, kinds=("handgriff",)))
+    cases = memory.as_prompt(memory.search(db, body, actor=ai_tools.reader(), kinds=("handgriff",)))
     head = (f"Eine Mail an uns von {sender.display_name} ({sender.object_id}), "
             f"am {msg.at.isoformat(timespec='minutes')}.")
     if sender.created_at and msg.created_at and sender.created_at >= msg.created_at - NEW_WITHIN:
@@ -114,23 +113,28 @@ def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
     return [{"type": "text", "text": head + ("\n\n" + cases if cases else "") + "\n\n" + body}]
 
 
-def _tools(db: Session, msg: Message, sender: UserProfile, reader: UserProfile) -> list[ai.Tool]:
+def _tools(db: Session, msg: Message, sender: UserProfile, owner: UserProfile) -> list[ai.Tool]:
     """Lesen, nachschlagen, vorbereiten – ohne Weglegen und Ausführen: aus einer Mail wird nur
     vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet). Dieselben
-    Werkzeuge wie das «+» (``ai_tools``)."""
+    Werkzeuge wie das «+» (``ai_tools``). **Den Vorschlag sieht jedes Personal – also liest die
+    KI nur Offenes** (``reader``, dieselbe Regel wie «Auf einen Blick»); der Probelauf läuft als
+    die Person, die das Postfach verbunden hat."""
     from . import ai_tools
-
-    def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
-        return handgriff.prepare(db, reader, method=method, path=path, body=body, line=line,
-                                 home=sender.object_id, mail=msg.id, depends=depends)
-    return [*ai_tools.tools_for(db), *ai_tools.erp_tools(prepare, lookup=False)]
+    return [*ai_tools.tools_for(db, ai_tools.reader()),
+            *ai_tools.erp_tools(db, owner, home=sender.object_id, source=("mail", msg.id),
+                                lookup=False, sees=ai_tools.reader())]
 
 
-def failures(db: Session, message_id: int) -> int:
-    """Wie oft das Prüfen dieser Mail schon scheiterte (``mail.follow_failed``)."""
-    return int(db.execute(text(
-        "SELECT count(*) FROM log WHERE event = 'mail.follow_failed' "
-        "AND (payload ->> 'message')::bigint = :m"), {"m": message_id}).scalar() or 0)
+def failed(db: Session, message_id: int, problem: str) -> None:
+    """►► **Ein Fehlschlag zählt** (``mail.follow_failed``) – der ``TRIES``-te schliesst die
+    Mail ab (``mail.followed`` mit dem Grund). Dieselbe Stelle für «die KI lieferte nichts» und
+    für eine Ausnahme im Takt (``tick.each``). ◄◄"""
+    sender = db.execute(text("SELECT sender_object_id FROM messages WHERE id = :m"),
+                        {"m": message_id}).scalar()
+    log.event(db, "mail.follow_failed", sender, {"message": message_id, "problem": problem})
+    if log.tries(db, "mail.follow_failed", "message", message_id) >= TRIES:
+        log.event(db, "mail.followed", sender, {"message": message_id, "handgriffe": 0,
+                                                "problem": problem})
 
 
 def follow_one(db: Session, message_id: int) -> Optional[int]:
@@ -139,8 +143,8 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     Fehlschlag zählt; erst der ``TRIES``-te schliesst die Mail ab. ◄◄◄"""
     msg = db.get(Message, message_id)
     sender = people.by_object_id(db, msg.sender_object_id)
-    reader = _reader(db, msg)
-    if reader is None or sender is None:
+    owner = _owner(db, msg)
+    if owner is None or sender is None:
         log.event(db, "mail.followed", msg.sender_object_id,
                   {"message": msg.id, "problem": "Kein Personal an diesem Postfach."})
         return 0
@@ -149,19 +153,14 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     from .talk import AUFTRAG
     before = _made(db, msg.id)
     from . import ai_tools
-    answer = ai.converse(db, task="follow", actor=reader,
+    answer = ai.converse(db, task="follow", actor=owner,
                          system=AUFTRAG + "\n" + FOLLOW_FORMAT + "\n" + ai_tools.catalog(),
-                         content=_content(db, msg, sender, reader), schema=FollowAnswer,
-                         tools=_tools(db, msg, sender, reader))
+                         content=_content(db, msg, sender), schema=FollowAnswer,
+                         tools=_tools(db, msg, sender, owner))
     if answer is None:
         if not ai.available(db):
             return None
-        trouble = ai.problem() or "Die KI hat nichts geliefert."
-        log.event(db, "mail.follow_failed", sender.object_id, {"message": msg.id, "problem": trouble})
-        if failures(db, msg.id) < TRIES:
-            return 0
-        log.event(db, "mail.followed", sender.object_id, {"message": msg.id, "handgriffe": 0,
-                                                          "problem": trouble})
+        failed(db, msg.id, ai.problem() or "Die KI hat nichts geliefert.")
         return 0
     made = _made(db, msg.id) - before
     log.event(db, "mail.followed", sender.object_id, {"message": msg.id, "handgriffe": made})
@@ -174,15 +173,14 @@ def _made(db: Session, message_id: int) -> int:
 
 
 def run(db: Session, deadline: float, limit: int = PER_RUN) -> tuple[int, int]:
-    """Der Takt: die fälligen Mails, je eine Transaktion. Gibt (Mails, Handgriffe) zurück –
-    «Mails» zählt auch die gescheiterten Versuche."""
-    mails = made = 0
-    for mid in due(db, limit):
-        if time.monotonic() >= deadline:
-            break
+    """Der Takt: die fälligen Mails, je eine Transaktion (``tick.each`` – eine, die wirft, zählt
+    als Fehlschlag und hält die übrigen nicht auf). Gibt (Mails, Handgriffe) zurück – «Mails»
+    zählt auch die gescheiterten Versuche."""
+    from . import tick
+
+    def step(db: Session, mid: int) -> object:
         found = follow_one(db, mid)
-        if found is None:
-            break
-        mails, made = mails + 1, made + found
-        db.commit()
-    return mails, made
+        return tick.STOP if found is None else found
+
+    ran = tick.each(db, due(db, limit), step, deadline, what="follow", failed=failed)
+    return len(ran.done) + ran.failed, sum(ran.done)

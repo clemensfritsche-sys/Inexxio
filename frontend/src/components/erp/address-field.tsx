@@ -13,6 +13,7 @@ import { Pencil, Search, CheckCircle2, LocateFixed, Loader2 } from 'lucide-react
 import { useGoogleMaps } from '@/lib/use-google-maps';
 import { Field, SelectField } from '@/components/form/field';
 import { useT } from '@/lib/lang';
+import { COMPANY_COUNTRIES, COUNTRY_ALIASES, lookup } from '@/lib/vocab';
 
 export type Address = {
   /** Strasse inkl. Hausnummer – genau so, wie Google sie liefert (eine Zeile). */
@@ -29,26 +30,17 @@ export type Address = {
 };
 
 // Google liefert das Land als ISO-2, die Aufrufer führen ISO-2 (Person) oder Klarname
-// (Firma): beides auf ISO-2 bringen, damit ein Treffer die richtige Option trifft.
-const _TO_ISO2: Record<string, string> = {
-  schweiz: 'CH', switzerland: 'CH', suisse: 'CH', svizzera: 'CH',
-  deutschland: 'DE', germany: 'DE',
-  österreich: 'AT', osterreich: 'AT', austria: 'AT',
-  frankreich: 'FR', france: 'FR',
-  italien: 'IT', italy: 'IT', italia: 'IT',
-  liechtenstein: 'LI',
-  usa: 'US', 'united states': 'US', 'united states of america': 'US', 'vereinigte staaten': 'US',
-  grossbritannien: 'GB', 'united kingdom': 'GB', 'vereinigtes königreich': 'GB', 'great britain': 'GB',
-  spanien: 'ES', spain: 'ES', niederlande: 'NL', netherlands: 'NL',
-  belgien: 'BE', belgium: 'BE', luxemburg: 'LU', luxembourg: 'LU',
-  portugal: 'PT', irland: 'IE', ireland: 'IE', finnland: 'FI', finland: 'FI',
-  schweden: 'SE', sweden: 'SE', dänemark: 'DK', denmark: 'DK', polen: 'PL', poland: 'PL',
+// (Firma): beides auf ISO-2 bringen, damit ein Treffer die richtige Option trifft. Die Namen
+// sind generiert (`lib/vocab`: was der Dienst kennt, dazu die Klarnamen der Firmen-Wahl).
+const _TO_ISO2: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(COMPANY_COUNTRIES.map((c) => [c.name.toLowerCase(), c.iso2])),
+  ...COUNTRY_ALIASES,
 };
 
 export function toIso2(country: string | null | undefined): string {
   const c = (country ?? '').trim();
   if (!c) return '';
-  return _TO_ISO2[c.toLowerCase()] ?? (c.length === 2 ? c.toUpperCase() : c);
+  return lookup(_TO_ISO2, c.toLowerCase()) ?? (c.length === 2 ? c.toUpperCase() : c);
 }
 
 type PlacePick = {

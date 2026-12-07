@@ -16,9 +16,7 @@ import type { UserProfile } from '@/types';
  * Mitarbeitenden der Admin); die letzte Person einer Kompetenz lehnt der Server ab – sein Satz
  * steht dann in der Meldezeile.
  */
-export function Competences({ record, onSaved }: {
-  record: UserProfile; onSaved: (u: UserProfile) => void;
-}) {
+export function Competences({ record }: { record: UserProfile }) {
   const { busy, run } = useAction();
   const has = new Set(record.competences ?? []);
   const edit = record.may_edit && record.object_id != null;
@@ -26,7 +24,7 @@ export function Competences({ record, onSaved }: {
     const next = COMPETENCES.filter((x) => (x === c ? !has.has(x) : has.has(x)));
     const saved = await run(() => api.updateErpRecord(record.object_id!, { competences: next }),
       tell('Kompetenzen', 'Nicht gespeichert'));
-    if (saved) { onSaved(saved); todoChanged(); }
+    if (saved) todoChanged();
   };
   return (
     <div style={{ display: 'grid', gap: 6 }}>

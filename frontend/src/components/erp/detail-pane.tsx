@@ -10,9 +10,10 @@ import { ErrorBoundary } from '@/components/erp/error-boundary';
 import dynamic from 'next/dynamic';
 import type { OrderSeed } from '@/components/erp/order-detail';
 import type { DraftSeed } from '@/components/erp/document-draft';
+import { DETAIL_HOST } from '@/components/erp/detail-frame';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import type { Creatable } from '@/components/erp/feed-panel';
-import type { Article, CompanySettings, ErpRecordType, Order, Todo, UserProfile } from '@/types';
+import type { ErpRecordType, Todo } from '@/types';
 
 // ►►► **Jede Ansicht wird erst geladen, wenn man sie öffnet** (Änderungsakte U18) – das ERP
 // startet schlank, der Prozess-Editor, die Zahlung oder die Gebietskarte kommen beim ersten
@@ -27,17 +28,11 @@ const NewPerson = dynamic(() => import('@/components/erp/new-record').then((m) =
 const DocumentDetail = dynamic(() => import('@/components/erp/document-detail').then((m) => m.DocumentDetail), { loading: () => <DetailSkeleton />, ssr: false });
 const DocumentDraft = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DocumentDraft), { loading: () => <DetailSkeleton />, ssr: false });
 
-/** Was der Feed nach einer Anlage oder Änderung tut – an EINER Stelle (Feed-Seite). */
+/** Was der Feed nach einer Anlage tut – an EINER Stelle (Feed-Seite). Nach einer Änderung tut
+ *  er nichts: die Listen lädt `lib/use-feed` nach (`DATA_CHANGED`). */
 export interface DetailHandlers {
-  onArticleSaved: (a: Article) => void;
-  onOrderSaved: (o: Order) => void;
-  onUserSaved: (u: UserProfile) => void;
-  onCompanySaved: (c: CompanySettings) => void;
-  onPersonCreated: (u: UserProfile) => void;
-  onCompanyCreated: (c: CompanySettings) => void;
-  /** Ein Dokument ist freigegeben (aus dem Entwurf). */
-  onDocumentFiled: (objectId: number) => void;
-  onRefreshArticles: () => void;
+  /** Ein Datensatz ist angelegt (Artikel, Auftrag, Person, Firma, Dokument) – öffnen. */
+  onCreated: (type: ErpRecordType, objectId: number | null | undefined) => void;
   onCreate: (type: Creatable, seed?: OrderSeed) => void;
   onOpen: (sel: { type: ErpRecordType; objectId: number }) => void;
   onCancelCreate: () => void;
@@ -78,40 +73,38 @@ export function DetailPane({ show, creating, sel, activeRow, orderSeed, seeds, i
   const row = live && { ...live, key: `${live.key}:${taken}` } as Row;
   const hasDetail = creating !== null || activeRow !== null || sel?.type === 'instance' || sel?.type === 'document';
   return (
-    <div className={cn('flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
+    <div id={DETAIL_HOST} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
         <ErpNavContext.Provider value={null}>
           {creating === 'article' && (
             <ArticleDetail key={`new-article-${seeds.no}`} record={null} initial={seeds.record} proposal={seeds.body}
-              onSaved={h.onArticleSaved}
-              onRefresh={h.onRefreshArticles} onBack={h.onCancelCreate} />
+              onSaved={(a) => h.onCreated('article', a.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'person' && (
-            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.body} onSaved={h.onPersonCreated} onBack={h.onCancelCreate} />
+            <NewPerson key={`new-person-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} proposal={seeds.body} onSaved={(u) => h.onCreated('user', u.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'company' && (
-            <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} onSaved={h.onCompanyCreated} onBack={h.onCancelCreate} />
+            <NewCompany key={`new-company-${seeds.no}`} isAdmin={isAdmin} initial={seeds.record} onSaved={(c) => h.onCreated('organization', c.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'order' && (
-            <OrderDetail key={`new-order-${seeds.no}`} record={null} seed={orderSeed} onSaved={h.onOrderSaved} onBack={h.onCancelCreate} />
+            <OrderDetail key={`new-order-${seeds.no}`} record={null} seed={orderSeed} onSaved={(o) => h.onCreated('order', o.object_id)} onBack={h.onCancelCreate} />
           )}
           {creating === 'document' && (
             <DocumentDraft key={`new-document-${seeds.no}`} seed={seeds.draft ?? undefined} onCancel={h.onCancelCreate}
-              onFiled={(d) => h.onDocumentFiled(d.object_id)}
+              onFiled={(d) => h.onCreated('document', d.object_id)}
               onOpen={(oid) => h.onOpen({ type: 'document', objectId: oid })} />
           )}
         </ErpNavContext.Provider>
         {row?.type === 'order' && (
-          <OrderDetail key={row.key} record={row.data} onSaved={h.onOrderSaved}
+          <OrderDetail key={row.key} record={row.data}
             onDeviate={(seed) => h.onCreate('order', seed)} onBack={h.onBack} />
         )}
         {row?.type === 'user' && (
-          <UserDetail key={row.key} record={row.data} onSave={h.onUserSaved} isAdmin={isAdmin}
+          <UserDetail key={row.key} record={row.data} isAdmin={isAdmin}
             onBack={h.onBack} me={me} todo={todoOf(row.data.object_id)} />
         )}
         {row?.type === 'article' && (
-          <ArticleDetail key={row.key} record={row.data} onSaved={h.onArticleSaved}
-            onRefresh={h.onRefreshArticles}
+          <ArticleDetail key={row.key} record={row.data}
             // **Ein reiner Shortcut, kein zweiter Anlagepfad**: derselbe Entwurf wie über «+»,
             // nur mit vorbelegtem Artikel. Einen Auftrag gibt es erst mit der Freigabe.
             onCreateOrder={(articleObjectId) => h.onCreate('order', { articleObjectId })}
@@ -125,9 +118,11 @@ export function DetailPane({ show, creating, sel, activeRow, orderSeed, seeds, i
         )}
         {row?.type === 'organization' && (
           <OrganizationDetail key={row.key} record={row.data} isAdmin={isAdmin}
-            todo={todoOf(row.data.object_id)} onSaved={h.onCompanySaved} onBack={h.onBack} />
+            todo={todoOf(row.data.object_id)} onBack={h.onBack} />
         )}
-        {!hasDetail && (
+        {/* Gewählt, aber die Zeile ist noch nicht da (eben angelegt, die Liste lädt nach). */}
+        {!hasDetail && sel && <DetailSkeleton />}
+        {!hasDetail && !sel && (
           <div className="flex-1 flex flex-col items-center justify-center bg-bg-2 overflow-y-auto px-8 py-9">
             <Haltung />
           </div>

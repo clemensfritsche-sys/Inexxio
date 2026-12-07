@@ -2,7 +2,7 @@
 Stornierung, Gutschrift, Mahnung, die AGB: immer derselbe Aufbau. ◄◄◄
 
 A4, Ränder 20 mm, rechte Spalte ab 118 mm. Seite 1: der Dokumenttyp gross und blass oben
-links, das Logo (32 mm) oben rechts, darunter links die Anschrift (Fensterkuvert), rechts die
+links, das Logo mit Unterzeile (39 mm) oben rechts, darunter links die Anschrift (Fensterkuvert), rechts die
 Fakten. Positionen, Summe, Konditionen inklusive Lieferadresse, der AGB-Satz. **Der Absender
 steht an EINER Stelle**: in der Fusszeile (Name, Sitz, MWST-Nummer, Seitenzahl). Bei einer
 Rechnung darunter der Schweizer Zahlteil. Die AGB folgen als letzte Seite – dieselbe Vorlage.
@@ -14,6 +14,7 @@ gedruckt (A4-Druckstil, keine PDF-Bibliothek).
 """
 
 import base64
+import re
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
@@ -22,7 +23,9 @@ from typing import Optional
 from . import legal
 
 _ASSETS = Path(__file__).resolve().parent.parent / "assets"
-_LOGO = base64.b64encode((_ASSETS / "logo.png").read_bytes()).decode()
+#: Die Wortmarke mit «Kranbau · Fahrzeugbau · Service» (Design System, Inhaber 07.12.2026), als
+#: Vektor im Papier – scharf in jeder Grösse und im Druck.
+_LOGO = base64.b64encode((_ASSETS / "logo-unterzeile.svg").read_bytes()).decode()
 
 
 def _font(family: str, weight: str, file: str) -> str:
@@ -50,30 +53,32 @@ html,body{margin:0;padding:0;background:transparent}
 body{font-family:var(--body);color:var(--fg-1);font-size:13px;line-height:1.45;
 -webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheets{display:flex;flex-direction:column;align-items:center;gap:32px}
-.sheet{position:relative;width:210mm;max-width:100%;min-height:297mm;background:#fff;
+.sheet{position:relative;width:210mm;min-height:297mm;background:#fff;
 padding:16mm 20mm 12mm;display:flex;flex-direction:column;overflow:hidden;
 box-shadow:0 1px 2px rgba(10,10,11,.06),0 12px 40px rgba(10,10,11,.10);border-radius:4px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .word{font:600 var(--size,64px)/1.05 var(--display);letter-spacing:-.045em;color:var(--soft);
 white-space:nowrap;padding-bottom:4px}
-.logo{width:32mm;height:auto;flex:0 0 auto}
-.head{margin-top:16mm;display:grid;grid-template-columns:98mm 1fr}
+.logo{width:39mm;height:auto;flex:0 0 auto}
+.meta{margin:4px 0 0;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--fg-3)}
+.head{margin-top:12mm;display:grid;grid-template-columns:98mm 1fr}
 .to{padding-right:8mm;font-size:13.5px;line-height:1.55}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start;align-items:baseline}
 .lbl{font:600 10px var(--body);text-transform:uppercase;letter-spacing:.1em;color:var(--fg-4)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .fact{font-size:12.5px}
 table.pos{width:100%;border-collapse:collapse;margin-top:14mm}
-table.pos th{padding:0 0 10px;font-weight:600;text-align:left}
+table.pos th{padding:0 0 10px;font-weight:600;text-align:left;white-space:nowrap}
 table.pos th.r,table.pos td.r{text-align:right}
 table.pos td{padding:11px 0;border-top:1px solid var(--line);vertical-align:top}
 table.pos th:not(:last-child),table.pos td:not(:last-child){padding-right:12px}
 .sub{font-size:11.5px;color:var(--fg-3);margin-top:2px}
 .part{color:var(--fg-1)}
-.sum{margin:4px 0 0 auto;width:320px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;
-padding-top:12px;border-top:1px solid var(--line)}
+.sum{margin:4px 0 0 auto;width:fit-content;min-width:300px;max-width:100%;display:grid;
+grid-template-columns:1fr auto;gap:6px 24px;padding-top:12px;border-top:1px solid var(--line)}
 .sum .k{color:var(--fg-3)}.sum .v{text-align:right}
-.sum .tot{font:700 15px var(--body);padding-top:10px;border-top:1.5px solid var(--fg-1)}
+.sum .tot{grid-column:1/-1;display:flex;justify-content:space-between;gap:24px;margin-top:4px;
+font:700 15px var(--body);padding-top:10px;border-top:1.5px solid var(--fg-1)}
 .note{grid-column:1/-1;font-size:11px;color:var(--fg-3)}
 .terms{margin-top:12mm;display:grid;gap:16px}
 .terms .v{margin-top:4px;font-size:12.5px}
@@ -99,31 +104,21 @@ grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
 .legal .sigline{height:22mm;border-bottom:1px solid var(--fg-3);display:flex;align-items:flex-end;
 gap:8px;font-size:10.5px;color:var(--fg-3)}
 .legal .sigline img{max-height:20mm;max-width:60%}
-.paper{max-width:none}.paper .logo{width:26mm}
-.paper .meta{margin:4px 0 0;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:11px;
-color:var(--fg-3)}
-.paper .sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
-.paper .sigs .row{display:grid;grid-template-columns:34% 1fr;gap:6px 10px;margin-top:9mm}
-.paper .sigs .place{border-bottom:1px solid var(--fg-3)}
-.paper .sigs .sigline{height:12mm}
-.paper .sigs .small{font-size:10.5px;color:var(--fg-3)}
-.paper .sigs .name{font-size:11px;font-weight:500}.paper .sigs .name span{font-weight:400;color:var(--fg-3)}
+.sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
+.sigs .row{display:grid;grid-template-columns:34% 1fr;gap:6px 10px;margin-top:9mm}
+.sigs .place{border-bottom:1px solid var(--fg-3)}
+.sigs .sigline{height:12mm}
+.sigs .small{font-size:10.5px;color:var(--fg-3)}
+.sigs .name{font-size:11px;font-weight:500}.sigs .name span{font-weight:400;color:var(--fg-3)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
 @media print{.sheets{gap:0}.sheet{box-shadow:none;border-radius:0;break-after:page}}
-@media screen and (max-width:820px){.sheet:not(.paper){min-height:0;padding:9mm 6mm 6mm}
-.head{grid-template-columns:1fr;gap:16px}.slip{display:none}
-.top{flex-direction:column-reverse;align-items:flex-start;gap:6mm}.logo{width:24mm}
-.word{font-size:min(var(--size,64px),calc(150vw / var(--chars,12)))}
-.terms{grid-template-columns:1fr 1fr!important}.sum{width:100%}
-.paper .top{flex-direction:row;align-items:center}.paper .logo{width:26mm}
-.paper .word{font-size:var(--size,64px)}}
-@media screen and (max-width:820px){.paper{zoom:.9}}
-@media screen and (max-width:730px){.paper{zoom:.8}}
-@media screen and (max-width:650px){.paper{zoom:.7}}
-@media screen and (max-width:570px){.paper{zoom:.6}}
-@media screen and (max-width:490px){.paper{zoom:.5}}
-@media screen and (max-width:410px){.paper{zoom:.45}}
-@media screen and (max-width:370px){.paper{zoom:.4}}
+@media screen and (max-width:820px){.sheet{zoom:.9}}
+@media screen and (max-width:730px){.sheet{zoom:.8}}
+@media screen and (max-width:650px){.sheet{zoom:.7}}
+@media screen and (max-width:570px){.sheet{zoom:.6}}
+@media screen and (max-width:490px){.sheet{zoom:.5}}
+@media screen and (max-width:410px){.sheet{zoom:.45}}
+@media screen and (max-width:370px){.sheet{zoom:.4}}
 """
 
 @dataclass
@@ -155,7 +150,10 @@ class Doc:
     word: str
     number: str
     to: list[str]
+    #: Was im Feld rechts neben der Anschrift steht – ohne Nummer und Datum (die stehen im Kopf).
     facts: list[tuple[str, str]]
+    #: Der Tag des Papiers – im Kopf jeder Seite neben der Nummer.
+    day: str = ""
     lines: list[Line] = field(default_factory=list)
     currency: str = "CHF"
     #: Netto, je Satz eine Zeile, dazu Pflichtsätze (Export, Reverse Charge).
@@ -182,8 +180,7 @@ def render(doc: Doc) -> str:
     agb_sheets = _legal_chunks(agb) if agb is not None else []
     pages = 1 + len(agb_sheets)
     first = _first_page(doc, pages)
-    rest = "".join(_legal_sheet(agb, chunk, sender=doc.sender, page=2 + i, of=pages,
-                                first=i == 0)
+    rest = "".join(_legal_sheet(agb, chunk, sender=doc.sender, page=2 + i, of=pages)
                    for i, chunk in enumerate(agb_sheets)) if agb is not None else ""
     return _html(f"{doc.word} {doc.number}".strip(), first + rest)
 
@@ -192,8 +189,7 @@ def standalone(text: legal.Text, *, sender: str) -> str:
     """**Ein Rechtstext für sich** – die Seiten ``/agb``, ``/datenschutz``, ``/impressum``:
     dieselbe Vorlage, dieselben A4-Seiten wie hinter einem Beleg."""
     chunks = _legal_chunks(text)
-    sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks),
-                                  first=i == 0)
+    sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks))
                      for i, chunk in enumerate(chunks))
     return _html(text.title, sheets)
 
@@ -202,6 +198,14 @@ def standalone(text: legal.Text, *, sender: str) -> str:
 #: wird sie ersetzt durch die Unterschrift, sobald es eine gibt (``signing.signed_html``).
 #: Das Papier selbst ändert sich nie. ◄◄◄
 SIG_MARK = "<!--sig:{}-->"
+_SIG_FOUND = re.compile(r"<!--sig:(\d+)-->")
+
+
+def signers_on(html: str) -> list[int]:
+    """►►► **Wer auf dem Papier unterschreiben soll** – die Objektnummern der Marken
+    (``SIG_MARK``), in ihrer Reihenfolge. ◄◄◄ Die Blöcke auf dem Papier SIND die Liste: «Senden»
+    schlägt genau diese Personen vor; eine zweite Liste daneben gibt es nicht."""
+    return list(dict.fromkeys(int(x) for x in _SIG_FOUND.findall(html or "")))
 #: ►►► **Wo die Nummer hinkommt** – ein verfasstes Papier entsteht im Entwurf, die Nummer erst mit
 #: der Freigabe. Gezeigt wird die Marke ersetzt durch «Nr. 100000149 · » (``signing.signed_html``);
 #: die Datei bleibt dieselbe (dieselbe Datei = dasselbe Dokument). ◄◄◄
@@ -239,9 +243,8 @@ def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
     sig = legal.Section(title="Unterschriften", blocks=[("sig", str(i)) for i in range(len(signers))])
     text = Writing(word=w.word, title=w.title, day=w.day, intro=[w.title, *w.intro],
                    sections=[*w.sections, *([sig] if signers else [])], signers=list(signers))
-    chunks = _legal_chunks(text, first_extra=_META, extra=_META)
-    sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks),
-                                  first=i == 0)
+    chunks = _legal_chunks(text)
+    sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks))
                      for i, chunk in enumerate(chunks))
     return _html(w.title, sheets)
 
@@ -264,14 +267,28 @@ def _html(title: str, sheets: str) -> str:
             f'<body><div class="sheets">{sheets}</div></body></html>')
 
 
-def _top(word: str) -> str:
-    # **Ein langes Wort wird kleiner, nicht abgeschnitten** – «Zahlungserinnerung» muss neben
-    # dem Logo Platz haben.
-    size = 64 if len(word) <= 12 else (48 if len(word) <= 16 else 40)
-    # Schmal steht das Wort unter dem Logo und schrumpft mit der Breite (``--chars``).
+WORD_PX = 56     # die Grösse des Worts im Kopf
+WORD_FITS = 19   # so viele Zeichen passen in dieser Grösse neben das Logo
+
+
+def _head(word: str, meta: str) -> str:
+    """►►► **Der Kopf jeder Seite jedes Papiers** (Inhaber 07.12.2026: der Kopf des verfassten
+    Papiers gilt für alle) – das Wort gross und blass, das Logo rechts, darunter eine Zeile
+    (Nummer · Datum, bei einem Rechtstext «Gültig ab …») auf einer Haarlinie. ◄◄◄ ``meta`` ist
+    fertiges HTML (eine Marke darf darin stehen, ``NR_MARK``)."""
+    # **Eine Grösse für jedes Papier** (56 px – «Auftragsbestätigung», das längste Wort eines
+    # Belegs, passt neben das Logo); nur ein längeres Wort eines verfassten Papiers wird im
+    # Verhältnis kleiner, nie abgeschnitten.
+    size = WORD_PX if len(word) <= WORD_FITS else max(28, WORD_PX * WORD_FITS // len(word))
     return (f'<div class="top"><div class="word" aria-hidden="true" '
-            f'style="--size:{size}px;--chars:{max(len(word), 1)}">{escape(word)}</div>'
-            f'<img class="logo" alt="INEXXIO" src="data:image/png;base64,{_LOGO}"></div>')
+            f'style="--size:{size}px">{escape(word)}</div>'
+            f'<img class="logo" alt="INEXXIO" src="data:image/svg+xml;base64,{_LOGO}"></div>'
+            f'<p class="meta num">{meta}</p>')
+
+
+def _nr_day(number: str, day: str) -> str:
+    """Die Zeile im Kopf: «Nr. 100000167-1 · 07.12.2026» – was fehlt, fällt weg."""
+    return " · ".join(x for x in ((f"Nr. {escape(number)}" if number else ""), escape(day)) if x)
 
 
 def _foot(sender: str, page: int, of: int) -> str:
@@ -292,7 +309,7 @@ def _first_page(doc: Doc, pages: int) -> str:
                  f'1fr)">{cells}</div>')
     agbline = (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen vom '
                f'{doc.terms_of.day}.</p>' if doc.terms_of is not None else "")
-    return (f'<section class="sheet">{_top(doc.word)}'
+    return (f'<section class="sheet">{_head(doc.word, _nr_day(doc.number, doc.day))}'
             f'<div class="head"><div class="to">{to}</div><div class="facts">{facts}</div>'
             f'</div>{body}{terms}{agbline}{doc.after}{_foot(doc.sender, 1, pages)}'
             f'{_slip(doc.payslip) if doc.payslip else ""}</section>')
@@ -323,8 +340,9 @@ def _sums(doc: Doc) -> str:
     rows = "".join(f'<span class="k">{escape(a)}</span><span class="v num">{escape(b)}</span>'
                    for a, b in doc.sums)
     notes = "".join(f'<span class="note">{escape(n)}</span>' for n in doc.notes)
-    return (f'<div class="sum num">{rows}<span class="tot">{escape(doc.total_label)} '
-            f'{escape(doc.currency)}</span><span class="tot v">{escape(doc.total)}</span>'
+    # Das Total ist EINE Zeile über die ganze Breite – die Linie darüber läuft durch.
+    return (f'<div class="sum num">{rows}<div class="tot"><span>{escape(doc.total_label)} '
+            f'{escape(doc.currency)}</span><span>{escape(doc.total)}</span></div>'
             f'{notes}</div>')
 
 
@@ -350,10 +368,9 @@ def _slip(p: Payslip) -> str:
 #: Zeile Luft am Seitenende als ein Absatz, der über das Blatt hinausläuft. Ein Absatz wird
 #: nie geteilt, ein Titel nie von seinem ersten Absatz getrennt.
 _PAGE_BODY = 850          # Platz für Text auf einer Folgeseite (Kopf, Fuss, Reserve abgezogen)
-_FIRST_EXTRA = 60         # die erste Seite trägt dazu «Gültig ab»
 _CHARS = 96               # Zeichen je Zeile (12 px Inter auf 170 mm – eher zu wenig)
 _LINE = 18.6              # Zeilenhöhe 12 px × 1.55
-_META = 30                # ein verfasstes Papier trägt auf jeder Seite Nummer und Datum
+_META = 30                # jede Seite trägt im Kopf Nummer und Datum bzw. «Gültig ab»
 _SIGN_ROW = 130           # eine Reihe Unterschriftsblöcke (zwei nebeneinander)
 
 
@@ -382,25 +399,25 @@ def _need(group: list[tuple[str, str]]) -> float:
     return rest + -(-signs // 2) * _SIGN_ROW
 
 
-def _legal_chunks(text: legal.Text, *, first_extra: int = _FIRST_EXTRA,
-                  extra: int = 0) -> list[list[tuple[str, str]]]:
-    """Die Bausteine auf A4-Seiten verteilt – nie leer, mindestens eine Seite."""
+def _legal_chunks(text: legal.Text) -> list[list[tuple[str, str]]]:
+    """Die Bausteine auf A4-Seiten verteilt – nie leer, mindestens eine Seite; jede Seite trägt
+    denselben Kopf (``_META``)."""
     pages: list[list[tuple[str, str]]] = [[]]
-    room = _PAGE_BODY - first_extra
+    room = _PAGE_BODY - _META
     for group in _legal_blocks(text):
         need = _need(group)
         if need > room and pages[-1]:
             pages.append([])
-            room = _PAGE_BODY - extra
+            room = _PAGE_BODY - _META
         pages[-1].extend(group)
         room -= need
     return pages
 
 
 def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
-                 page: int, of: int, first: bool) -> str:
-    """Eine A4-Seite eines Rechtstexts – das Wort, auf der ersten «Gültig ab», der Text. Ein
-    verfasstes Papier (``Writing``) trägt auf jeder Seite denselben Kopf mit Nummer und Datum."""
+                 page: int, of: int) -> str:
+    """Eine A4-Seite eines Rechtstexts oder verfassten Papiers (``Writing``) – der Kopf (``_head``),
+    der Text, die Fusszeile."""
     paper = isinstance(text, Writing)
     body, items, intro, signs = "", "", "", ""
     for kind, t in chunk:
@@ -422,12 +439,10 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
         body += f"<ul>{items}</ul>"
     if signs:
         body += f'<div class="sigs">{signs}</div>'
-    if paper:
-        facts = f'<p class="meta num">{NR_MARK}{escape(text.day)}</p>'
-    else:
-        facts = (f'<div class="facts" style="margin-top:10mm;width:fit-content">'
-                 f'<span class="lbl">{text.date_label}</span><span class="fact num">{text.day}</span>'
-                 f'</div>' if first else "")
-    intro = f'<div class="intro" style="margin-top:4mm">{intro}</div>' if intro else ""
-    return (f'<section class="sheet legal a4{" paper" if paper else ""}">{_top(text.word)}{facts}'
+    # Jede Seite trägt denselben Kopf: ein verfasstes Papier Nummer und Datum, ein Rechtstext
+    # seine Gültigkeit.
+    meta = (f"{NR_MARK}{escape(text.day)}" if paper
+            else f"{escape(text.date_label)} {escape(text.day)}")
+    intro = f'<div class="intro" style="margin-top:6mm">{intro}</div>' if intro else ""
+    return (f'<section class="sheet legal a4{" paper" if paper else ""}">{_head(text.word, meta)}'
             f'{intro}<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')

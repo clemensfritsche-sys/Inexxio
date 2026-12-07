@@ -14,6 +14,7 @@ Nie ein blosses ``.first()`` – die Auflösung läuft nur hier:
     ``operator`` «wer schickt sie»).
 """
 
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import false, or_
@@ -24,6 +25,7 @@ from ..models import CompanySettings, CompanyTerritory
 from . import geography
 from .objects import next_object_id
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
+from ..domain import countries
 
 # Was JEDE Gesellschaft selbst trägt (eine juristische Einheit, auch EIN/Steuer/Bank der
 # US-Gesellschaft). Feldnamen = DB-Spalten. Nur, was ein Beleg, das Impressum oder eine
@@ -40,13 +42,7 @@ ENTITY_FIELDS = (
 # (gesetzt beim Verbinden, geleert beim Trennen, ``services/mailbox``).
 
 # Land (ISO-2, ``address.iso2``) → Funktionswährung (Vorbelegung, editierbar); sonst CHF.
-_COUNTRY_CURRENCY = {
-    "CH": "CHF", "LI": "CHF",
-    "US": "USD",
-    "GB": "GBP",
-    "DE": "EUR", "AT": "EUR", "FR": "EUR", "IT": "EUR", "ES": "EUR", "NL": "EUR",
-    "BE": "EUR", "IE": "EUR", "PT": "EUR", "FI": "EUR", "LU": "EUR",
-}
+_COUNTRY_CURRENCY = countries.CURRENCY   # EINE Tabelle in der Fachschicht
 
 
 def currency_for_country(country: str | None) -> str:
@@ -83,7 +79,7 @@ def legal_name(company: Any) -> str:
 def find_operator(db: Session) -> CompanySettings | None:
     """Der **Betreiber** als reines Lesen – ``None``, wenn es (noch) keine Gesellschaft gibt.
 
-    Die gewählte (``is_operator``), sonst die **älteste** eigene. Committet nie."""
+    Die gewählte (``is_operator``), sonst die **älteste** eigene. Schreibt nie."""
     chosen = (
         db.query(CompanySettings)
         .filter(CompanySettings.is_operator == True, CompanySettings.is_active == True,
@@ -120,8 +116,7 @@ def operator(db: Session) -> CompanySettings:
 def all_companies(db: Session) -> list[CompanySettings]:
     """**Alle** Unternehmen – auch geschlossene –, Betreiber zuerst, dann nach Alter
     (``id``). Für den **Feed**: «geschlossen» ist ein Zustand, kein Verschwinden. Eine
-    Auswahl nimmt ``selectable_companies``. Ruft ``operator`` vorab (frische DB)."""
-    operator(db)
+    Auswahl nimmt ``selectable_companies``. Rein lesend (den Betreiber legt der Start an)."""
     return (
         db.query(CompanySettings)
         .order_by(CompanySettings.id)
@@ -168,7 +163,7 @@ def is_operator(db: Session, company: CompanySettings) -> bool:
     return bool(op and op.id == company.id)
 
 
-def set_operator(db: Session, company: CompanySettings, actor_id: int | None) -> CompanySettings:
+def set_operator(db: Session, company: CompanySettings) -> CompanySettings:
     """Diese Gesellschaft zum **Betreiber** machen – genau EINE trägt den Titel (alle
     anderen werden ausdrücklich false, der Wechsel ist atomar)."""
     require_own(db, company.object_id)
@@ -180,12 +175,13 @@ def set_operator(db: Session, company: CompanySettings, actor_id: int | None) ->
     return company
 
 
-def deactivate(db: Session, company: CompanySettings, actor_id: int | None) -> CompanySettings:
+def deactivate(db: Session, company: CompanySettings) -> CompanySettings:
     """Ein Unternehmen **schliessen** – Soft-Delete, **umkehrbar** (``reopen``).
 
     Die Objektnummer bleibt auflösbar; geschlossen heisst: in keiner Auswahl mehr. Nie
     der Betreiber (erst ``set_operator``) und nie die letzte eigene Gesellschaft. Ihre
-    Gebiete fallen zurück und kommen beim Wiederöffnen nicht von selbst. Committet."""
+    Gebiete fallen zurück und kommen beim Wiederöffnen nicht von selbst. Gespeichert wird mit
+    der Anfrage."""
     from ..models import CompanyTerritory
     if company.is_operator:
         raise Conflict("Der Betreiber der Website kann nicht geschlossen werden – bitte zuerst "
@@ -206,7 +202,7 @@ def deactivate(db: Session, company: CompanySettings, actor_id: int | None) -> C
 
 
 
-def reopen(db: Session, company: CompanySettings, actor_id: int | None) -> CompanySettings:
+def reopen(db: Session, company: CompanySettings) -> CompanySettings:
     """Ein geschlossenes Unternehmen **wieder öffnen** – die Gegenhandlung zu
     ``deactivate``. Ist inzwischen eine andere Firma mit demselben Schlüssel offen, wird
     sie genannt."""
@@ -219,80 +215,66 @@ def reopen(db: Session, company: CompanySettings, actor_id: int | None) -> Compa
 
 # ─── Gebiete: welche Gesellschaft fakturiert welches Kundenland (ADR 006) ─────────
 
-def _claim_owner(db: Session, area: str) -> CompanySettings | None:
-    """Besitzer eines **Gebiets-Codes** (Region oder Land) – ``None``, wenn niemand ihn
-    beansprucht hat oder die beanspruchende Gesellschaft nicht mehr existiert."""
-    row = db.query(CompanyTerritory).filter(CompanyTerritory.region == area).first()
-    if row is None:
-        return None
-    return db.query(CompanySettings).filter(CompanySettings.id == row.company_id).first()
+@dataclass(frozen=True)
+class Owners:
+    """►►► **Wem gehört welches Gebiet – EINE Regel: Land ≻ Region ≻ Betreiber.** ◄◄◄
+
+    ``claims`` sind nur die Abweichungen (``company_territories``: Gebiets-Code → Gesellschaft),
+    ``operator`` besitzt alles Übrige. Einmal geladen (``owners``), von jedem Leser gefragt:
+    Rechnungssteller zum Land, Weltkarte (Regionen und Länder), Aufräum-Regel beim Zuweisen."""
+
+    claims: dict[str, CompanySettings]
+    operator: CompanySettings | None
+
+    def of(self, area: str | None) -> CompanySettings | None:
+        """Der Besitzer eines Gebiets (Land oder Region) – mit eigenem Anspruch oder ohne."""
+        code = (area or "").upper()
+        return self.claims.get(code) or self.fallback(code)
+
+    def fallback(self, area: str) -> CompanySettings | None:
+        """Wem gehört es **ohne** eigenen Anspruch? Ein Land dem Besitzer seiner Region, eine
+        Region (und ein unbekanntes Land) dem Betreiber."""
+        region = geography.region_of_country(area) if geography.is_country_code(area) else None
+        return (self.claims.get(region) if region else None) or self.operator
+
+
+def owners(db: Session) -> Owners:
+    """Die Gebiete, einmal geladen – rein lesend (der Betreiber über ``find_operator``)."""
+    rows = (db.query(CompanyTerritory.region, CompanySettings)
+            .join(CompanySettings, CompanySettings.id == CompanyTerritory.company_id).all())
+    return Owners(claims={region: company for region, company in rows},
+                  operator=find_operator(db))
 
 
 def company_for_country(db: Session, country: str | None) -> CompanySettings | None:
-    """Die **fakturierende Gesellschaft** (Seller of Record) für ein Kundenland.
+    """Die **fakturierende Gesellschaft** (Seller of Record) für ein Kundenland – ``owners``.
 
-    Vorrang **Land ≻ Region ≻ Betreiber** (``company_territories``; ISO-2 = Land). Massgebend
-    ist die Rechnungsadresse des Kunden; ein unbekanntes Land fällt auf den Betreiber. Rein
-    lesend."""
+    Massgebend ist die Rechnungsadresse des Kunden; ohne Land oder bei einem unbekannten der
+    Betreiber. Rein lesend."""
     from . import address
-    if not (country or "").strip():
-        return find_operator(db)          # kein Land → Betreiber (nicht raten)
     # Klarname → ISO-2 (``address.iso2`` toleriert «Schweiz»/«USA» wie «CH»/«US»).
-    code = (address.iso2(country) or "").upper()
-    if code:
-        company = _claim_owner(db, code)          # Ausnahme auf genau dieses Land
-        if company is not None:
-            return company
-    region = geography.region_of_country(code)
-    if region:
-        company = _claim_owner(db, region)
-        if company is not None:
-            return company
-    return find_operator(db)
+    code = (address.iso2(country) or "").upper() if (country or "").strip() else ""
+    return owners(db).of(code) if code else find_operator(db)
+
+
+def _object_id(company: CompanySettings | None) -> int | None:
+    return company.object_id if company is not None else None
 
 
 def territory_map(db: Session) -> dict[str, int | None]:
-    """``{region_code: company_object_id}`` für ALLE Regionen – nicht zugewiesene füllt der
-    **Betreiber** (er besitzt die Welt per Default). Für die Weltkarte im Admin."""
-    op = operator(db)
-    claims = {r.region: r.company_id for r in db.query(CompanyTerritory).all()}
-    by_id = {c.id: c for c in db.query(CompanySettings).all()}
-    out: dict[str, int | None] = {}
-    for code in geography.REGION_CODES:
-        cid = claims.get(code)
-        company = by_id.get(cid) if cid is not None else op
-        out[code] = (company or op).object_id
-    return out
+    """``{region_code: company_object_id}`` für ALLE Regionen (``owners``). Für die Weltkarte."""
+    found = owners(db)
+    return {code: _object_id(found.of(code)) for code in geography.REGION_CODES}
 
 
 def country_map(db: Session) -> dict[str, int | None]:
-    """``{iso2: company_object_id}`` für **jedes bekannte Land** – der effektive Besitzer,
-    gleiche Vorrangordnung wie ``company_for_country``, als Batch für die Weltkarte. Eine
-    Ausnahme leitet die Oberfläche ab (Besitzer ≠ Besitzer der Region)."""
-    regions = territory_map(db)
-    claims = {r.region: r.company_id for r in db.query(CompanyTerritory).all()}
-    by_id = {c.id: c for c in db.query(CompanySettings).all()}
-    out: dict[str, int | None] = {}
-    for code, region in geography.COUNTRY_REGION.items():
-        cid = claims.get(code)
-        company = by_id.get(cid) if cid is not None else None
-        out[code] = company.object_id if company is not None else regions.get(region)
-    return out
+    """``{iso2: company_object_id}`` für **jedes bekannte Land** – der effektive Besitzer
+    (``owners``). Eine Ausnahme leitet die Oberfläche ab (Besitzer ≠ Besitzer der Region)."""
+    found = owners(db)
+    return {code: _object_id(found.of(code)) for code in geography.COUNTRY_REGION}
 
 
-def _default_owner_id(db: Session, area: str) -> int | None:
-    """Wem gehört dieses Gebiet **ohne** eigenen Anspruch? Region → Betreiber, Land → Besitzer
-    seiner Region (Grundlage der Aufräum-Regel in ``set_territory``)."""
-    op = operator(db)
-    if geography.is_country_code(area):
-        region = geography.region_of_country(area)
-        owner = _claim_owner(db, region) if region else None
-        return (owner or op).id
-    return op.id
-
-
-def set_territory(db: Session, area: str, company_object_id: int | None,
-                  actor_id: int | None) -> None:
+def set_territory(db: Session, area: str, company_object_id: int | None) -> None:
     """Ein **Gebiet** (Region «EUR» oder als Ausnahme ein Land «LI») einer Gesellschaft
     zuweisen. Die Tabelle hält **nur Abweichungen**: fiele es ihr ohnehin zu, wird die
     Zeile entfernt; sonst upsert, genau eine Gesellschaft je Gebiet."""
@@ -301,7 +283,8 @@ def set_territory(db: Session, area: str, company_object_id: int | None,
         raise Invalid("Unbekanntes Gebiet")
     company = require_own(db, company_object_id) if company_object_id else None
     row = db.query(CompanyTerritory).filter(CompanyTerritory.region == code).first()
-    if company is None or company.id == _default_owner_id(db, code):
+    fallback = owners(db).fallback(code)
+    if company is None or (fallback is not None and company.id == fallback.id):
         if row is not None:
             db.delete(row)
         db.flush()
@@ -322,8 +305,7 @@ _NOT_NULL_TEXT = ("company_name", "legal_form", "country", "email")
 _KEEP_IF_NONE = ("currency",)
 
 
-def _apply_entity_fields(company: CompanySettings, data: dict, db: Session,
-                         actor_id: int | None) -> None:
+def _apply_entity_fields(company: CompanySettings, data: dict, db: Session) -> None:
     """Entitäts-Felder (inkl. IBAN) auf die Gesellschaft schreiben + auditieren; was nicht in
     ``ENTITY_FIELDS`` steht, schreibt diese Stelle nicht."""
     from ..domain import uid
@@ -356,6 +338,41 @@ EXTERNAL_FIELDS = ("company_name", "legal_form", "uid_number")
 
 
 # ─── Identität: woran eine Firma erkannt wird ─────────────────────────────────────
+
+def identity_problem(data: dict, *, own: bool, partial: bool = False,
+                     label: str = "") -> str | None:
+    """►►► **Ist das die Identität einer Firma?** ◄◄◄ ``None`` = ja. Name und Rechtsform sind
+    Pflicht, eine UID muss stimmen (``domain/uid``), eine **fremde** Firma trägt nur ihre
+    Identität (``EXTERNAL_FIELDS``) – keine Bank, keine Währung, keine Anschrift.
+    ``partial`` (Ändern): geprüft wird nur, was in ``data`` steht; ``label`` nennt die Firma,
+    wenn ``data`` keinen Namen trägt. Zwei Formen derselben Regel: ``assert_identity``."""
+    from ..domain import uid
+    name = (data.get("company_name") or "").strip()
+    if (not partial or "company_name" in data) and not name:
+        return "Name des Unternehmens fehlt"
+    if (not partial or "legal_form" in data) and not (data.get("legal_form") or "").strip():
+        return (f"«{name or label}» braucht eine Rechtsform – auf einem Beleg steht die "
+                f"Rechtsperson, nicht ihr Name allein.")
+    if not partial or "uid_number" in data:
+        trouble = uid.problem(data.get("uid_number"))
+        if trouble:
+            return trouble
+    if own:
+        return None
+    if any(data.get(k) for k in OWN_FIELDS):
+        return "Bankverbindung und Währung gibt es nur bei einer unserer Gesellschaften."
+    if [k for k, v in data.items() if k not in (*EXTERNAL_FIELDS, "is_own") and v not in (None, "")]:
+        return ("Eine fremde Firma trägt bei uns nur Name, Rechtsform und UID – Anschriften "
+                "gehören den Personen, die für sie bestellen.")
+    return None
+
+
+def assert_identity(data: dict, *, own: bool, partial: bool = False, label: str = "") -> None:
+    """Wie ``identity_problem`` – nur weist sie ab."""
+    problem = identity_problem(data, own=own, partial=partial, label=label)
+    if problem:
+        raise Invalid(problem)
+
 
 def uid_key_of(raw: str | None) -> str | None:
     """Die UID als Schlüssel – ``None``, wo keine steht (``domain/uid.normalize``)."""
@@ -428,13 +445,6 @@ def _assert_unique(db: Session, company: CompanySettings,
                " – gleicher Name und gleiche Rechtsform."))
 
 
-def _assert_uid(raw: str | None) -> None:
-    from ..domain import uid
-    trouble = uid.problem(raw)
-    if trouble:
-        raise Invalid(trouble)
-
-
 def search(db: Session, query: str, limit: int = 8) -> list[CompanySettings]:
     """Firmen für die Vorschlagsliste – Nummer, Name **oder** UID, nur offene. **Nur für das
     Personal** (Router); eine Person nennt ihre Firma (``resolve``)."""
@@ -452,24 +462,16 @@ def search(db: Session, query: str, limit: int = 8) -> list[CompanySettings]:
     )
 
 
-def _new(db: Session, data: dict, actor_id: int | None, *, own: bool) -> CompanySettings:
-    """Eine Firma anlegen – **ohne** zu committen. **Name und Rechtsform sind Pflicht**; eine
-    fremde Firma ist nur ihre Identität (``EXTERNAL_FIELDS``)."""
-    name = (data.get("company_name") or "").strip()
-    form = (data.get("legal_form") or "").strip()
-    if not name:
-        raise Invalid("Name des Unternehmens fehlt")
-    if not form:
-        raise Invalid(f"«{name}» braucht eine Rechtsform – auf einem Beleg steht die "
-                        f"Rechtsperson, nicht ihr Name allein.")
-    _assert_uid(data.get("uid_number"))
-    if not own:
-        _assert_external(data)
+def _new(db: Session, data: dict, *, own: bool) -> CompanySettings:
+    """Eine Firma anlegen – gespeichert wird mit der Anfrage. Die Identität prüft
+    ``assert_identity`` (Name und Rechtsform Pflicht; eine fremde Firma ist nur ihre Identität)."""
+    assert_identity(data, own=own)
+    name = data["company_name"].strip()
+    form = data["legal_form"].strip()
     company = CompanySettings(company_name=name, legal_form=form, is_own=own,
                               email="", country="")
     _apply_entity_fields(company, {k: v for k, v in data.items()
-                                   if k not in ("company_name", "legal_form")},
-                         db, actor_id)
+                                   if k not in ("company_name", "legal_form")}, db)
     if own:
         op = find_operator(db)
         if not company.country and op is not None:
@@ -483,29 +485,18 @@ def _new(db: Session, data: dict, actor_id: int | None, *, own: bool) -> Company
     return company
 
 
-def _assert_external(data: dict) -> None:
-    """Eine fremde Firma trägt ihre Identität und sonst nichts (``EXTERNAL_FIELDS``)."""
-    extra = [k for k, v in data.items()
-             if k not in (*EXTERNAL_FIELDS, "is_own") and v not in (None, "")]
-    if extra:
-        raise Invalid("Eine fremde Firma trägt bei uns nur Name, Rechtsform und UID – Anschriften "
-            "gehören den Personen, die für sie bestellen.")
-
-
-def create(db: Session, data: dict, actor_id: int | None, *,
-           own: bool = False) -> CompanySettings:
-    """Neue Firma anlegen und festschreiben. ``own`` setzt nur ein Admin (Router). Die Id
-    kommt aus der Sequenz, nie ``max(id) + 1``."""
+def create(db: Session, data: dict, *, own: bool = False) -> CompanySettings:
+    """Neue Firma anlegen (gespeichert mit der Anfrage). ``own`` setzt nur ein Admin (Router).
+    Die Id kommt aus der Sequenz, nie ``max(id) + 1``."""
     op = operator(db)
     db.query(CompanySettings).filter(CompanySettings.id == op.id).with_for_update().first()
-    company = _new(db, data, actor_id, own=own)
+    company = _new(db, data, own=own)
     db.flush()
     db.refresh(company)
     return company
 
 
-def resolve(db: Session, data: dict, actor_id: int | None, *,
-            allow_own: bool) -> CompanySettings:
+def resolve(db: Session, data: dict, *, allow_own: bool) -> CompanySettings:
     """►►► **Die Firma, die eine Person nennt** – erkannt oder neu angelegt. ◄◄◄
 
     Jeder darf eine Firma anlegen; **der Schlüssel entscheidet**, nie ein Mensch:
@@ -515,12 +506,12 @@ def resolve(db: Session, data: dict, actor_id: int | None, *,
     * **ohne UID**: gleicher Name **und** gleiche Rechtsform → dieselbe Firma; sonst neu.
 
     Eine **eigene** Gesellschaft nennt nur das Personal (``allow_own``). Gleichzeitiges
-    Anlegen löst der Unique-Index. Committet nicht."""
-    _assert_uid(data.get("uid_number"))
+    Anlegen löst der Unique-Index. Gespeichert wird mit der Anfrage."""
+    assert_identity({"uid_number": data.get("uid_number")}, own=True, partial=True)
     name = (data.get("company_name") or "").strip()
     form = (data.get("legal_form") or "").strip()
     for attempt in (1, 2):
-        found = _recognize(db, data.get("uid_number"), name, form, actor_id)
+        found = _recognize(db, data.get("uid_number"), name, form)
         if found is not None:
             if found.is_own and not allow_own:
                 raise Invalid(f"«{legal_name(found)}» ist eine unserer Gesellschaften – die "
@@ -533,15 +524,14 @@ def resolve(db: Session, data: dict, actor_id: int | None, *,
             with db.begin_nested():
                 return _new(db, {"company_name": name, "legal_form": form,
                                  "uid_number": data.get("uid_number") or None},
-                            actor_id, own=False)
+                            own=False)
         except IntegrityError:
             if attempt == 2:
                 raise
     raise Conflict("Die Firma liess sich nicht anlegen.")
 
 
-def _recognize(db: Session, raw_uid: str | None, name: str, form: str,
-               actor_id: int | None) -> CompanySettings | None:
+def _recognize(db: Session, raw_uid: str | None, name: str, form: str) -> CompanySettings | None:
     """Die bekannte Firma zu dieser Angabe – UID zuerst, dann Name und Rechtsform."""
     from ..domain import uid
     if uid_key_of(raw_uid):
@@ -558,8 +548,7 @@ def _recognize(db: Session, raw_uid: str | None, name: str, form: str,
     return by_name(db, name, form)
 
 
-def apply_update(db: Session, company: CompanySettings, data: dict, actor_id: int | None,
-                 *, admin: bool) -> CompanySettings:
+def apply_update(db: Session, company: CompanySettings, data: dict, *, admin: bool) -> CompanySettings:
     """Felder einer Firma ändern – **derselbe Pfad für jede**.
 
     * Eine eigene Gesellschaft ändert nur ein Admin; eine fremde jeder Mitarbeiter (nur
@@ -571,25 +560,15 @@ def apply_update(db: Session, company: CompanySettings, data: dict, actor_id: in
     if (company.is_own or "is_own" in data) and not admin:
         raise Forbidden(f"«{legal_name(company)}» ist eine unserer "
                                         f"Gesellschaften – ändern darf sie nur ein Admin.")
-    if "company_name" in data and not (data.get("company_name") or "").strip():
-        raise Invalid("Name des Unternehmens fehlt")
-    if "legal_form" in data and not (data.get("legal_form") or "").strip():
-        raise Invalid(f"«{legal_name(company)}» braucht eine Rechtsform.")
-    if "uid_number" in data:
-        _assert_uid(data.get("uid_number"))
     own = bool(data.get("is_own", company.is_own))
-    if not own and any(data.get(k) for k in OWN_FIELDS):
-        raise Invalid("Bankverbindung und Währung gibt es nur bei "
-                                        "einer unserer Gesellschaften.")
-    if not own:
-        _assert_external(data)
+    assert_identity(data, own=own, partial=True, label=legal_name(company))
     if company.is_own and not own:
         _assert_may_leave(db, company)
     # Geprüft, bevor etwas geschrieben ist.
     _assert_unique(db, company, data)
     if own != company.is_own:
         company.is_own = own
-    _apply_entity_fields(company, data, db, actor_id)
+    _apply_entity_fields(company, data, db)
     db.flush()
     db.refresh(company)
     return company

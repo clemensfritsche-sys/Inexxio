@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 import random
 from types import SimpleNamespace
 
@@ -9,7 +10,7 @@ import pytest
 from app.domain.errors import Rejected
 
 from app.domain import statuses as st
-from app.models import DocumentLink, Message
+from app.models import Document, DocumentLink, Message
 from app.services import ai, composing, documents, signing
 from tests.runner import session
 from tests.test_zahlung_ablauf import _house
@@ -47,33 +48,38 @@ def _paper(signers=()):
 
 
 def _composed(db, staff, signer):
+    """Ein verfasstes Papier mit dem Block von ``signer`` – freigegeben, noch niemand gebeten."""
     html = composing.render(db, _paper(), [{"object_id": signer.object_id, "name": signer.display_name}])
     doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
                             name=f"Wartung {random.random()}", source="compose", refs=[], actor=staff)
-    signing.request(db, doc, [signer.object_id], staff)
     return doc
+
+
+def _ask(db, doc, people, staff):
+    """«Senden» mit «sollen unterschreiben» – wie die Route."""
+    return signing.send(db, doc, [p.object_id for p in people], "", staff, sign=True)
 
 
 def test_compose_goes_through_the_gate_and_sets_the_paper(db, monkeypatch):
     """Bug-Formen: (a) Verfassen ruft die KI am Tor vorbei; (b) das Papier steht nicht in der
-    Vorlage; (c) ein Name wird zur falschen Person."""
+    Vorlage; (c) wen die KI selbst nennt, bekommt einen Block (das Feld ist leer)."""
     staff = _person(db)
     calls = []
 
     class Fake:
         def __init__(self):
             self.messages = SimpleNamespace(parse=lambda **kw: calls.append(kw) or SimpleNamespace(
-                parsed_output=_paper(["Niemand Unbekannt"]), stop_reason="end_turn",
+                parsed_output=_paper([{"object_id": 999_999_998, "function": "erfunden"}]), stop_reason="end_turn",
                 usage=SimpleNamespace(input_tokens=1, output_tokens=1)))
     monkeypatch.setattr(ai, "ready", lambda: True)
     monkeypatch.setattr(ai, "spent_today", lambda db: 0.0)
     monkeypatch.setattr(ai, "_client", lambda *a: Fake())
     paper = composing.compose(db, actor=staff, turns=[composing.Turn(who="user", text="Vertrag")],
-                              current=None)
+                              current=None, chosen=[])
     assert paper and calls and calls[0]["model"] == ai.TASKS["compose"].model, "(a)"
     html = composing.render(db, paper, [])
     assert "Wartungsvertrag" in html and 'class="sheet legal a4 paper"' in html, "(b)"
-    assert composing.signers_of(db, paper.signers) == [], "(c) kein Treffer ist keine Person"
+    assert composing.who_signs(paper, []) == [], "(c) die KI nimmt niemanden dazu"
 
 
 def test_send_sign_and_the_signature_stands_on_the_paper(db):
@@ -81,8 +87,8 @@ def test_send_sign_and_the_signature_stands_on_the_paper(db):
     dem Papier; (c) zweimal unterschreiben geht; (d) der Link läuft ab."""
     staff, signer = _person(db), _person(db, "user", "Hans")
     doc = _composed(db, staff, signer)
+    (link,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff, sign=True)
     assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) == st.UNTERSCHRIFT_ANGEFRAGT, "(a)"
-    (link,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff)
     assert db.query(Message).filter(Message.id == link.message_id).first() is not None
     assert signing.view(db, link)["actions"] == ["sign", "decline"]
     signing.sign(db, link, _png())
@@ -99,8 +105,7 @@ def test_declined_is_the_end_and_deleted_is_a_note(db):
     Dokument wirft einen Fehler statt eines Hinweises (410)."""
     staff, a, b = _person(db), _person(db, "user", "A"), _person(db, "user", "B")
     doc = _composed(db, staff, a)
-    signing.request(db, doc, [b.object_id], staff)
-    la, lb = signing.send(db, doc, [a.object_id, b.object_id], "", staff)
+    la, lb = _ask(db, doc, [a, b], staff)
     signing.decline(db, la, "Preis stimmt nicht")
     assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) == st.ABGELEHNT
     assert signing.view(db, lb)["actions"] == [], "(a)"
@@ -116,20 +121,10 @@ def test_declined_is_the_end_and_deleted_is_a_note(db):
 def test_a_signature_must_be_a_real_png(db):
     staff, signer = _person(db), _person(db, "user")
     doc = _composed(db, staff, signer)
-    (link,) = signing.send(db, doc, [signer.object_id], "", staff)
+    (link,) = _ask(db, doc, [signer], staff)
     for bad in ("", "data:image/png;base64,AAAA", "data:text/html;base64,PGI+"):
         with pytest.raises(Rejected):
             signing.sign(db, link, bad)
-
-
-def test_a_full_name_becomes_exactly_one_person(db):
-    """Bug-Formen: (a) ein ganzer Name findet niemanden; (b) ein Nachname trifft jeden mit ihm."""
-    hans = _person(db, "user", "Hansjakob")
-    _person(db, "user", "Hansjakob")          # gleicher Vorname, anderer Nachname
-    paper = composing.Paper(art="Vertrag", name="x", title="x", signers=[hans.display_name, hans.last_name])
-    assert composing.signers_of(db, paper.signers) == [
-        {"object_id": hans.object_id, "name": hans.display_name, "party": "", "firm": "",
-         "function": ""}], "(a) ganzer Name; (b) ein Nachname trifft niemanden"
 
 
 def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
@@ -141,37 +136,103 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     staff, signer = _person(db), _person(db, "user", "Thomas")
     long = [composing.Section(title=f"{i}. Abschnitt", paragraphs=["Satz. " * 120]) for i in range(1, 6)]
     paper = composing.Paper(art="Arbeitsvertrag", name="T", title="Arbeitsvertrag", sections=long,
-                            signers=[{"name": signer.display_name, "party": "Arbeitnehmer",
+                            signers=[{"object_id": signer.object_id, "party": "Arbeitnehmer",
                                       "function": "Servicemechaniker"}])
-    html = composing.render(db, paper, composing.signers_of(db, paper.signers))
+    html = composing.render(db, paper, composing.who_signs(paper, [signer]))
     n = html.count('class="sheet legal a4 paper"')
     assert n >= 2 and f"Seite 1 von {n}" in html and f"Seite {n} von {n}" in html, "(a)"
     assert html.count(a4.NR_MARK) == n and html.count('class="meta num"') == n, "(b)"
     assert "Arbeitnehmer" in html and "Servicemechaniker" in html and "Ort, Datum" in html, "(c)"
     doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
                             name=f"AV {random.random()}", source="compose", refs=[], actor=staff)
-    signing.request(db, doc, [signer.object_id], staff)
-    (link,) = signing.send(db, doc, [signer.object_id], "", staff)
+    (link,) = _ask(db, doc, [signer], staff)
     shown = signing.view(db, link)["html"]
     assert f"Nr. {doc.object_id} · " in shown and a4.NR_MARK not in shown, "(d)"
-    assert ".paper{zoom:" in html and ".sheet:not(.paper){min-height:0" in html, "(e)"
+    assert ".sheet{zoom:" in html and "min-height:0" not in html, "(e)"
 
 
 def test_the_field_unterschreiben_is_the_master_and_the_ai_knows_it(db, monkeypatch):
     """Befund 06.12.2026 (Störungsmeldung): zwei Personen im Feld «Unterschreiben», die KI fragte
     nach ihren Namen. Bug-Formen: (a) die KI erfährt nicht, wer im Feld steht; (b) eine Person im
     Feld bekommt keinen Block bzw. keine Funktion aus dem Papier; (c) wer im Feld entfernt wird,
-    bleibt auf dem Papier; (d) ohne Feld (Vorschlag aus Claude) gelten die Namen im Papier nicht."""
+    bleibt auf dem Papier; (d) wen die KI dazu nennt, steht auf dem Papier; (e) eine unbekannte
+    Nummer im Feld fällt still weg."""
     staff, lea, hans = _person(db), _person(db, "user", "Leandra"), _person(db, "user", "Hansjakob")
+    other = _person(db, "user", "Otto")
     seen = []
     monkeypatch.setattr(composing.ai, "ask", lambda db, **kw: seen.append(kw["content"]) or composing.Paper(
-        art="Anleitung", name="x", title="x", signers=[{"name": lea.display_name, "function": "Leiterin"}]))
+        art="Anleitung", name="x", title="x", signers=[{"object_id": lea.object_id, "function": "Leiterin"},
+                                                       {"object_id": other.object_id}]))
+    both = composing.chosen(db, [lea.object_id, hans.object_id], field="signers")
     paper = composing.compose(db, actor=staff, turns=[composing.Turn(who="user", text="zwei unterschreiben")],
-                              current=None, chosen=composing.chosen(db, [lea.object_id, hans.object_id]))
+                              current=None, chosen=both)
     assert any(hans.display_name in c["text"] for c in seen[0]), "(a)"
-    out = composing.who_signs(db, paper, [lea.object_id, hans.object_id], asked=True)
-    assert [x["object_id"] for x in out] == [lea.object_id, hans.object_id], "(b)"
+    out = composing.who_signs(paper, both)
+    assert [x["object_id"] for x in out] == [lea.object_id, hans.object_id], "(b) (d)"
     assert out[0]["function"] == "Leiterin", "(b) Funktion aus dem Papier"
-    again = composing.who_signs(db, paper, [hans.object_id], asked=False)
+    again = composing.who_signs(paper, composing.chosen(db, [hans.object_id], field="signers"))
     assert [x["object_id"] for x in again] == [hans.object_id], "(c)"
-    assert [x["object_id"] for x in composing.who_signs(db, paper, None, asked=False)] == [lea.object_id], "(d)"
+    with pytest.raises(Rejected) as e:
+        composing.chosen(db, [hans.object_id, 999_999_998], field="signers")
+    assert e.value.status == 400 and e.value.field == "signers", "(e)"
+
+
+@pytest.fixture
+def client(db):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.core.auth import require_employee
+    from app.core.database import get_db
+    from app.routers import documents as router
+    db.commit = db.flush            # zurückrollbar bleiben
+    staff = _person(db)
+    app = FastAPI()
+    from app.main import rejected_handler
+    app.include_router(router.router)
+    app.add_exception_handler(Rejected, rejected_handler)
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[require_employee] = lambda: staff
+    return SimpleNamespace(http=TestClient(app), staff=staff)
+
+
+def test_a_signature_is_asked_only_when_sent(db, client):
+    """►►► **Um eine Unterschrift gebeten wird erst mit «Senden».** ◄◄◄ Befund 06.12.2026: wer
+    bei der Freigabe ohne E-Mail «unterschreiben» sollte, stand für immer auf «Unterschrift
+    angefragt»; die Blöcke auf dem Papier und die Liste der Unterzeichner waren zwei Listen.
+    Bug-Formen: (a) die Freigabe legt noch eine Unterschrift an (Feld ``signers``); (b) «Senden»
+    schlägt nicht die Personen der Blöcke vor (``signers_on_paper``); (c) wer keine E-Mail hat,
+    wird trotzdem um die Unterschrift gebeten; (d) «Senden» mit ``sign`` legt keine an; (e) ein
+    Vorschlag mit unbekannter Nummer in ``current.signers`` fällt still weg statt abgewiesen
+    (Feld ``current``); (f) ein altes Papier im Browser (nur Namen) bricht das Verfassen."""
+    hans, mute = _person(db, "user", "Hans"), _person(db, "user", "Stumm")
+    mute.email = ""
+    db.flush()
+    paper = {"art": "Vertrag", "name": f"V {random.random()}", "title": "Vertrag",
+             "signers": [{"object_id": hans.object_id, "party": "Auftraggeber"},
+                         {"object_id": mute.object_id}]}
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper})
+    assert r.status_code == 200, r.text
+    assert [x["object_id"] for x in r.json()["signers"]] == [hans.object_id, mute.object_id]
+    r = client.http.post("/api/v1/erp/documents", data={
+        "art": "Vertrag", "name": paper["name"], "source": "compose", "refs": "[]",
+        "signers": json.dumps([hans.object_id])},
+        files=[("files", ("v.html", r.json()["html"].encode(), "text/html"))])
+    assert r.status_code == 201, r.text
+    d = r.json()["document"]
+    assert d["signatures"] == [] and d["status"] == st.FREIGEGEBEN, "(a)"
+    assert [x["object_id"] for x in d["signers_on_paper"]] == [hans.object_id, mute.object_id], "(b)"
+    nr = d["object_id"]
+    r = client.http.post(f"/api/v1/erp/documents/{nr}/send", json={"to": [mute.object_id], "sign": True})
+    assert r.status_code == 400 and "keine E-Mail" in r.json()["detail"], r.text
+    doc = db.query(Document).filter(Document.object_id == nr).one()
+    assert documents.signatures_of(db, [doc.id])[doc.id] == [], "(c)"
+    r = client.http.post(f"/api/v1/erp/documents/{nr}/send", json={"to": [hans.object_id], "sign": True})
+    assert r.status_code == 200, r.text
+    assert [s["person_object_id"] for s in r.json()["signatures"]] == [hans.object_id], "(d)"
+    assert r.json()["status"] == st.UNTERSCHRIFT_ANGEFRAGT, "(d)"
+    bad = {**paper, "signers": [{"object_id": 999_999_998}]}
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": bad})
+    assert r.status_code == 400 and r.json().get("field") == "current", "(e)"
+    old = {**paper, "signers": ["Hans Muster", {"name": "Hans Muster"}]}
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": old})
+    assert r.status_code == 200 and r.json()["signers"] == [], "(f)"

@@ -18,8 +18,6 @@ class RecordingIn(BaseModel):
     mime: str = Field(max_length=100, description="Tonformat des Browsers, z. B. audio/webm;codecs=opus.")
     #: Die Stecknadel: Seite und Element, an dem die Aufnahme ansetzt («Stelle: …»).
     context: Optional[str] = Field(default=None, max_length=600, description="Die Stecknadel: Stelle, an der die Aufnahme ansetzt.")
-    #: Das offene Gespräch – der Text geht dorthin, wie getippt.
-    talk: Optional[int] = Field(None, description="Das offene Gespräch, in das der Text gehört.")
 
 class StopIn(BaseModel):
     """**Stopp** – wie viele Abschnitte (je 5 Minuten, ab 0 gezählt) es gab."""
@@ -48,8 +46,6 @@ class Recording(BaseModel):
     seconds: int = 0
     #: Der abgeschriebene Text, sobald er fertig ist – er geht in die Eingabe, die Person schickt.
     text: Optional[str] = None
-    #: Das Gespräch, in dem gesprochen wurde (sonst beginnt die Nachricht eines).
-    talk: Optional[int] = None
     #: Die Stecknadel, an der die Aufnahme ansetzte («Stelle: …»).
     context: Optional[str] = None
     problem: Optional[str] = None

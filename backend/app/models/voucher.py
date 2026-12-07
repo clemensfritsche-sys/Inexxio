@@ -28,9 +28,10 @@ from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy import (
-    BigInteger, Date, ForeignKey, Index, Integer, Numeric, String, text,
+    BigInteger, ColumnElement, Date, ForeignKey, Index, Integer, Numeric, String, case, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -85,20 +86,35 @@ class Voucher(Base, TimestampMixin):
     #: und heisst «der Betreiber».
     issuer_company_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 
-    #: ``offer`` · ``agreed`` · ``billed`` · ``done`` · ``cancelled``
-    #: (``domain/voucher``).
-    #:
-    #: ►►► **Sie ist zugleich der Einfrier-Schalter der Positionen.** ◄◄◄ Solange
-    #: ``offer``, ziehen die Mengen aus dem Prozess nach; ab ``agreed`` nie wieder. Damit
-    #: braucht es **keine** zweite Kopie der Zeilen und kein Feld je Zeile.
-    stage: Mapped[str] = mapped_column(String(16), nullable=False, default="offer")
-
     #: Wann zugesagt wurde – der Anker, ab dem Zahlungsfrist und Lieferfrist laufen.
     agreed_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    #: Wann storniert wurde. ``stage`` sagt **dass**, nicht **wann** – und ``updated_at``
-    #: wandert bei jeder späteren Änderung mit; ein Storno, dessen Datum sich bewegt, ist
-    #: kein Datum.
+    #: Wann storniert wurde – ``updated_at`` wandert bei jeder späteren Änderung mit; ein
+    #: Storno, dessen Datum sich bewegt, ist kein Datum.
     cancelled_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+
+    @hybrid_property
+    def stage(self) -> str:
+        """►►► **Die Stufe** – ``offer`` · ``agreed`` · ``billed`` · ``cancelled``
+        (``domain/voucher``), **abgeleitet aus den Daten**, nie gespeichert: storniert
+        (``cancelled_on``) vor gestellt (``billed_on``) vor zugesagt (``agreed_on``), sonst
+        Angebot. ◄◄◄ Eine Spalte daneben wäre die zweite Wahrheit.
+
+        Sie ist zugleich der Einfrier-Schalter der Positionen: solange ``offer``, ziehen die
+        Mengen aus dem Prozess nach; ab ``agreed`` nie wieder."""
+        if self.cancelled_on is not None:
+            return "cancelled"
+        if self.billed_on is not None:
+            return "billed"
+        return "agreed" if self.agreed_on is not None else "offer"
+
+    @stage.inplace.expression
+    @classmethod
+    def _stage_sql(cls) -> ColumnElement[str]:
+        """Dieselbe Regel in SQL – für Filter wie ``Voucher.stage != "cancelled"``."""
+        return case((cls.cancelled_on.isnot(None), "cancelled"),
+                    (cls.billed_on.isnot(None), "billed"),
+                    (cls.agreed_on.isnot(None), "agreed"),
+                    else_="offer")
 
     #: **Die Lieferbedingung** (Incoterms 2020). Sie gehört an den **Beleg**, nicht an das
     #: Bewegen-Modul: ein Incoterm ist eine **Vereinbarung** über Kosten und Risiko, kein
@@ -299,9 +315,11 @@ class VoucherQuote(Base, TimestampMixin, SoftDeleteMixin):
 class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     """**Eine Position** – und es gibt sie genau in dieser einen Form.
 
-    ►►► **Eingefroren wird durch die STUFE, nicht durch eine Kopie.** ◄◄◄ Solange der
-    Beleg auf ``offer`` steht, zieht ``sync_lines`` Artikel und Mengen aus dem Prozess
-    nach; ab der Zusage nie wieder. Kein Feld je Zeile, keine zweite Tabelle, keine Kopie.
+    ►►► **Bis zur Zusage gerechnet, ab der Zusage diese Zeile.** ◄◄◄ Im Angebot ist die
+    Position eine Ableitung (``voucher.lines_of`` → ``voucher_head.drafted_lines``); eine Zeile
+    hier hält dann nur, was ein Mensch zu ihrem **Artikel** eintrug (Preis, Satz, Leistung …,
+    ``line_input``) – Menge und Reihenfolge darin gelten nicht. Mit der Zusage oder dem Storno
+    schreibt ``settle_lines`` die Positionen hier fest; ab dann ist es die Position selbst.
 
     **Die Positionen gehören dem BELEG, nicht der Angebotszeile.** Ein Beleg hat *einen*
     Satz Positionen mit *einem* Satz Preise – zwei Kunden zwei verschiedene Preise
@@ -316,9 +334,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
 
     __tablename__ = "voucher_lines"
     __table_args__ = (
-        # **Ein Artikel, eine Zeile.** ``sync_lines`` läuft bei jeder Anzeige des Belegs;
-        # zwei gleichzeitige Aufrufe legten sonst dieselbe Position zweimal an, und die
-        # Summe wäre doppelt. Partiell (Soft-Delete) und über ``article_id`` – ``NULL``
+        # **Ein Artikel, eine Zeile.** Zwei gleichzeitige Einträge (``line_input``) legten
+        # sonst dieselbe Zeile zweimal an, und die Summe wäre doppelt. Partiell (Soft-Delete) und über ``article_id`` – ``NULL``
         # kollidiert in PostgreSQL nicht mit sich selbst, also bleiben mehrere **freie**
         # Zeilen (Miete, Lohn, Gebühr) erlaubt.
         Index("uq_voucher_lines_article", "voucher_id", "article_id", unique=True,

@@ -22,7 +22,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    Datensatz (`DocumentTiles`), keine Vererbung (auch nicht Person → Firma). **Eine Referenz kann
    auf ein anderes Dokument zeigen** (Inhaber 06.12.2026): so hängt eine abgelöste Fassung (die alte
    AGB) am neuen Dokument, eine Anlage an ihrem Vertrag – sie steht dort als Kachel, ist keine
-   Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.attach`). Ein
+   Aufgabe und nicht löschbar, solange sie hängt. Nie auf sich selbst (`documents.add_refs`, die eine Schreibstelle einer Referenz). Ein
    eigenes «Ersetzt» gibt es nicht: man liest es aus der Referenz.
 5. **Zuordnung als Vorschlag** (`services/reading`): ein wartendes Modul geht vor
    (`services/requirements`), dann unsere Nummer auf dem Blatt, dann der Absender. Den Betrag
@@ -32,7 +32,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
    `capture.photo` · `company.agb` · `company.privacy` (`domain/documents.FIELDS`), je mit
    seinem Auslöser in `services/fields.HANDLERS` – in derselben Transaktion wie die Freigabe.
 7. **Gültig ist erst, was alle unterschrieben haben.** Zustand (abgeleitet): Freigegeben ·
-   Unterschrift angefragt · Abgelehnt (endgültig) · Gelöscht.
+   Unterschrift angefragt · Abgelehnt (endgültig) · Gelöscht. **Um eine Unterschrift gebeten wird
+   nur mit «Senden»** (nie bei der Freigabe) – und nur, wer eine E-Mail hat (`signing.recipient`,
+   dieselbe Prüfung wie der Link).
 8. **Gelöscht wird nur, was nirgends hängt** – mit Grund; Datei und Gelesenes sind weg, der
    Datensatz bleibt im Feed mit Art, Name, wer, wann, warum. Ein Beleg hängt immer
    (`voucher.doc`) und ist damit nie löschbar (10 Jahre).
@@ -53,13 +55,15 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   in der Vorlage (`a4.written`): **auf jeder Seite derselbe Kopf** (das Wort blass und gross, das
   Logo klein, darunter Nummer und Datum – die Nummer setzt die Anzeige ein, `a4.NR_MARK`, die Datei
   bleibt dieselbe), am Ende **je Unterzeichner ein Block** (Partei, Firma, Ort und Datum,
-  Unterschrift, Name, Funktion). **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`):
-  die KI erfährt, wer darin steht, und ergänzt Partei, Firma, Funktion; nennt sie jemanden dazu,
-  kommt er ins Feld (wenn er im ERP genau einmal so heisst); eine Änderung im Feld setzt das
-  Papier neu, ohne KI. Am Bildschirm bleibt jedes Blatt A4 und wird nur kleiner (`zoom`). Ohne KI kein
-  Verfassen.
+  Unterschrift, Name, Funktion). **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`,
+  nur beim Verfassen): Objektnummern von Personen, je Person ein Block. Die KI erfährt, wer darin
+  steht, und ergänzt nur Partei, Firma, Funktion (`Signatory`: `object_id`, `party`, `firm`,
+  `function`) – wen sie sonst nennt, steht nicht auf dem Papier; Namen werden nie zu Personen
+  aufgelöst. Eine Änderung im Feld setzt das Papier neu, ohne KI. Am Bildschirm bleibt jedes Blatt A4
+  und wird nur kleiner (`zoom`). Ohne KI antwortet eine Runde mit dem Grund.
   **Ein fertiges Papier** (ohne Gespräch, nur `current`: Art, Name, Titel, Einleitung, Abschnitte,
-  Unterzeichner) setzt dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
+  Unterzeichner mit ihrer Objektnummer – eine unbekannte wird abgewiesen, Feld `current`) setzt
+  dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
   Vertrag vor. Ein solcher Vorschlag öffnet den Dokument-Entwurf mit dem Papier; «Übernehmen» gibt es
   nicht (die Route speichert nichts, `x-draft` → `handgriff.Operation.draft`), angelegt wird mit «Freigeben».
 - **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
@@ -74,7 +78,11 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 ## Wege hinaus
 
 - **Senden** (`services/signing.send`): je Empfänger ein Link `/dokument?t=…` **ohne Ablauf**
-  und eine Mail im Verlauf (Postfach des Betreibers). Optional «sollen unterschreiben».
+  und eine Mail im Verlauf (Postfach des Betreibers). Optional «sollen unterschreiben» – **die
+  einzige Stelle, die um eine Unterschrift bittet** (`signing.send(…, sign=True)` → `_ask`). Bei einem verfassten Papier
+  schlägt «Senden» die Personen seiner Blöcke vor, «sollen unterschreiben» angekreuzt
+  (`DocumentDetail.signers_on_paper`, aus den Marken `<!--sig:…-->`, `a4.signers_on`) – die Blöcke
+  SIND die Liste, keine zweite daneben.
   **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs zählt einmal je Dokument, mit
   dem Link seiner Ausgabe (`voucher.issued_link`, der erste des Dokuments). Ein weiterer Link
   ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist, sieht auf

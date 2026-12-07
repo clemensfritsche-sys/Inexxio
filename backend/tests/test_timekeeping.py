@@ -2,7 +2,7 @@
 
 Jede Prüfung nennt ihr Soll vorher (docs/zeiterfassung-spezifikation.md). «Heute» ist fest:
 Freitag, 23.10.2026, 12:33 in Zürich – die Zeit kommt immer vom Server
-(``timekeeping.now_utc``), darum genügt es, sie hier zu setzen.
+(``core/clock.utcnow``), darum genügt es, sie hier zu setzen.
 
 **Die Vorgeschichte entsteht «damals»** (``_then``): was älter als sieben Tage ist, lässt sich
 nicht mehr ändern – auch nicht durch den Admin. Ein Vertrag vom 1. Oktober oder ein Stempel vom
@@ -17,6 +17,7 @@ import pytest
 from app.domain.errors import Rejected
 from sqlalchemy import text
 
+from app.core import clock as uhr
 from app.core.clock import ZONE
 from app.domain import timekeeping as tk
 from app.models import Holiday, TimeEntry, UserProfile
@@ -31,7 +32,7 @@ TODAY = NOW.date()
 @pytest.fixture()
 def clock(monkeypatch):
     state = {"now": NOW}
-    monkeypatch.setattr(t, "now_utc", lambda: state["now"].astimezone(ZONE))
+    monkeypatch.setattr(uhr, "utcnow", lambda: state["now"].astimezone(ZONE))
     return state
 
 
@@ -50,13 +51,13 @@ def _admin(db, company) -> UserProfile:
 @contextmanager
 def _then(d: date):
     """Die Uhr auf den Abend von ``d`` – nur, wenn ``d`` heute schon abgeschlossen wäre."""
-    now = t.now_utc
-    if tk.closed(d, t.local(now()).date()):
-        t.now_utc = lambda: datetime.combine(d, time(23, 0), ZONE).astimezone(ZONE)
+    now = uhr.utcnow
+    if tk.closed(d, uhr.today()):
+        uhr.utcnow = lambda: datetime.combine(d, time(23, 0), ZONE).astimezone(ZONE)
     try:
         yield
     finally:
-        t.now_utc = now
+        uhr.utcnow = now
 
 
 def _contract(db, admin, p, start, hours=42, days=(0, 1, 2, 3, 4), weeks=None):
@@ -83,7 +84,7 @@ def _view(db, actor, p, month="2026-10"):
 def _kinds(book, empty=False):
     """Die Aufgaben der Zeiterfassung (Art) – ohne die leeren Arbeitstage, ausser gefragt (die
     meisten Tests stempeln nur einzelne Tage der Woche)."""
-    return [k for k, _, _ in t.tasks(book, t.now_utc()) if empty or k != "empty"]
+    return [k for k, _, _ in t.tasks(book, uhr.utcnow()) if empty or k != "empty"]
 
 
 def _days(v):
@@ -128,7 +129,7 @@ def test_holiday_has_no_soll_and_vacation_is_not_taken_on_it(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 10, 19),
                                      until=date(2026, 10, 23)))
-    led = t.ledger(t.load(db, lena), TODAY, t.now_utc())
+    led = t.ledger(t.load(db, lena), TODAY, uhr.utcnow())
     assert led.days[date(2026, 10, 14)].soll == 0
     used = sum(d.vacation_used for d in led.days.values())
     assert used == 5 * 504
@@ -136,7 +137,7 @@ def test_holiday_has_no_soll_and_vacation_is_not_taken_on_it(world):
     with _then(date(2026, 10, 12)):
         t.record(db, admin, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 10, 12),
                                           until=date(2026, 10, 16)))
-    led = t.ledger(t.load(db, lena), TODAY, t.now_utc())
+    led = t.ledger(t.load(db, lena), TODAY, uhr.utcnow())
     assert led.days[date(2026, 10, 14)].vacation_used == 0
 
 
@@ -148,7 +149,7 @@ def test_sick_during_vacation_gives_the_vacation_back(world):
                                      until=date(2026, 11, 20)))
     t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 11, 18),
                                      until=date(2026, 11, 19)))
-    led = t.ledger(t.load(db, lena), date(2026, 11, 30), t.now_utc())
+    led = t.ledger(t.load(db, lena), date(2026, 11, 30), uhr.utcnow())
     assert [led.days[date(2026, 11, d)].vacation_used for d in range(16, 21)] == \
         [504, 504, 0, 0, 504]
     days = _days(_view(db, lena, lena, "2026-11"))
@@ -162,7 +163,7 @@ def test_contract_change_in_the_middle_of_an_absence_counts_per_day(world):
     _contract(db, admin, lena, date(2026, 11, 18), hours=21, days=(0, 1, 2))
     t.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 11, 16),
                                      until=date(2026, 11, 20)))
-    led = t.ledger(t.load(db, lena), date(2026, 11, 30), t.now_utc())
+    led = t.ledger(t.load(db, lena), date(2026, 11, 30), uhr.utcnow())
     assert [round(led.days[date(2026, 11, d)].vacation_used) for d in range(16, 21)] == \
         [504, 504, 420, 0, 0]
 
@@ -187,7 +188,7 @@ def test_vacation_accrues_daily_across_the_year_end(world, clock):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 12, 1), weeks=Decimal(5))
     clock["now"] = datetime(2027, 1, 31, 12, 0, tzinfo=ZONE)
-    led = t.ledger(t.load(db, lena), date(2027, 1, 31), t.now_utc())
+    led = t.ledger(t.load(db, lena), date(2027, 1, 31), uhr.utcnow())
     assert round(led.vacation) == round(62 * 5 * 42 * 60 / 365)
 
 
@@ -199,7 +200,7 @@ def test_legal_minimum_applies_until_the_20th_birthday(world):
         _contract(db, admin, young, date(2026, 10, 1), weeks=Decimal(4))
     assert "5 Wochen" in e.value.detail
     _contract(db, admin, young, date(2026, 10, 1))
-    led = t.ledger(t.load(db, young), TODAY, t.now_utc())
+    led = t.ledger(t.load(db, young), TODAY, uhr.utcnow())
     assert led.days[date(2026, 10, 5)].accrual == pytest.approx(5 * 2520 / 365)
 
 
@@ -226,7 +227,7 @@ def test_a_forgotten_out_leaves_the_day_open_and_the_next_swipe_is_in(world, clo
     _contract(db, admin, lena, date(2026, 10, 1))
     _stamp(db, lena, lena, date(2026, 10, 22), "07:45")
     b = t.load(db, lena)
-    assert t.running(b, t.now_utc()) is None
+    assert t.running(b, uhr.utcnow()) is None
     assert _kinds(b) == ["open"]
     t.swipe(db, lena, lena, "in", "key-0000010")
     v = _view(db, lena, lena)
@@ -243,7 +244,7 @@ def test_a_workday_without_any_entry_is_a_task_until_it_closes(world):
     nicht mehr (abgeschlossen, niemand könnte sie erledigen). Heute zählt noch nicht."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    empty = lambda: [d for k, d, _ in t.tasks(t.load(db, lena), t.now_utc()) if k == "empty"]
+    empty = lambda: [d for k, d, _ in t.tasks(t.load(db, lena), uhr.utcnow()) if k == "empty"]
     assert empty() == [date(2026, 10, 16), date(2026, 10, 19), date(2026, 10, 20),
                        date(2026, 10, 21), date(2026, 10, 22)]
     _day(db, lena, lena, date(2026, 10, 22), [("07:00", "12:00"), ("13:00", "16:00")])
@@ -277,8 +278,8 @@ def test_a_closed_day_is_no_task_and_the_admin_sees_it_before(world):
     db.add(TimeEntry(person_object_id=lena.object_id, kind="in", day=date(2026, 10, 15),
                      at=t.instant(date(2026, 10, 15), 7 * 60), source="manual"))
     db.flush()
-    assert date(2026, 10, 15) not in [d for _, d, _ in t.tasks(t.load(db, lena), t.now_utc())]
-    keys = {x.key: x for x in tasks._own_people(db, [lena], t.now_utc())}
+    assert date(2026, 10, 15) not in [d for _, d, _ in t.tasks(t.load(db, lena), uhr.utcnow())]
+    keys = {x.key: x for x in tasks._own_people(db, [lena], uhr.utcnow())}
     oid = lena.object_id
     assert keys[f"time:{oid}:empty:2026-10-16"].only == oid
     assert keys[f"time-admin:{oid}:empty:2026-10-16"].rule == "admin"      # 7 Tage alt
@@ -295,7 +296,7 @@ def test_a_time_is_read_with_or_without_the_colon(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     _day(db, lena, lena, date(2026, 10, 22), [("0700", "1200"), ("13", "16.30")])
-    d = t.ledger(t.load(db, lena), TODAY, t.now_utc()).days[date(2026, 10, 22)]
+    d = t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).days[date(2026, 10, 22)]
     assert d.ist == (5 * 60 + 3 * 60 + 30)
 
 
@@ -304,7 +305,7 @@ def test_out_after_midnight_belongs_to_the_day_of_in(world):
     _contract(db, admin, lena, date(2026, 10, 1), days=range(7))
     _stamp(db, lena, lena, date(2026, 10, 20), "22:00")
     _stamp(db, lena, lena, date(2026, 10, 20), "02:00", "out")
-    d = t.ledger(t.load(db, lena), TODAY, t.now_utc()).days[date(2026, 10, 20)]
+    d = t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).days[date(2026, 10, 20)]
     assert d.ist == 240 and "night" in d.hints
 
 
@@ -314,7 +315,7 @@ def test_dst_change_counts_the_real_hours(world, clock):
     _contract(db, admin, lena, date(2026, 10, 1), days=range(7))
     clock["now"] = datetime(2026, 10, 25, 12, 0, tzinfo=ZONE)
     _day(db, lena, lena, date(2026, 10, 25), [("00:00", "06:00")])
-    d = t.ledger(t.load(db, lena), date(2026, 10, 31), t.now_utc()).days[date(2026, 10, 25)]
+    d = t.ledger(t.load(db, lena), date(2026, 10, 31), uhr.utcnow()).days[date(2026, 10, 25)]
     assert d.ist == 7 * 60
 
 
@@ -394,20 +395,42 @@ def _proof(db, person, absence_id):
 
 def test_proof_task_appears_from_day_three_and_goes_with_the_upload(world):
     db, co, admin, lena = world
-    from app.models import Attachment
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
                                      until=date(2026, 10, 21)))
     b = t.load(db, lena)
     assert _kinds(b) == ["proof"]
-    db.add(Attachment(token="tok-proof-1", mime="image/jpeg", data=b"x", byte_size=1))
-    db.flush()
     a = next(r for r in b.live if r.kind == "absence")
-    with pytest.raises(Rejected):     # eine lose Datei im Korb ist kein Nachweis
-        t.record(db, lena, lena, EntryIn(kind="proof", replaces_id=a.id,
-                                         proof_url="/api/v1/attachments/tok-proof-1"))
-    _proof(db, lena, a.id)
-    assert _kinds(t.load(db, lena)) == []
+    rows = len(b.rows)
+    doc = _proof(db, lena, a.id)
+    after = t.load(db, lena)
+    assert _kinds(after) == []
+    assert len(after.rows) == rows, "Der Nachweis ist nur das Dokument – kein Eintrag daneben."
+    from app.services import documents
+    assert t.proof_url(after, a) == documents.file_url(db, doc)
+
+
+def test_the_proof_stays_when_the_end_changes(world):
+    """**Der Nachweis hängt an der Wurzel der Ersatzkette.** «Ende ändern» schreibt die Absenz
+    neu (neue Id) – der Nachweis bleibt da; ein Nachweis an der neuen Fassung steht ebenso an
+    der Wurzel. Bug-Form: die Referenz zeigt auf die Id von damals, nach «Ende ändern» fehlt er
+    wieder."""
+    from app.services import documents
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
+                                     until=date(2026, 10, 21)))
+    first = next(r for r in t.load(db, lena).live if r.kind == "absence")
+    _proof(db, lena, first.id)
+    longer = t.record(db, lena, lena, EntryIn(kind="absence", replaces_id=first.id,
+                                              until=date(2026, 10, 22)))
+    book = t.load(db, lena)
+    assert longer.id != first.id and t.has_proof(book, longer)
+    assert _kinds(book) == []
+    # Ein zweiter Nachweis an der neuen Fassung ersetzt den ersten – an derselben Wurzel.
+    doc = _proof(db, lena, longer.id)
+    assert documents.field_document(db, lena.object_id, "time.proof",
+                                    f"time:{first.id}").id == doc.id
 
 
 def test_absence_rules(world):
@@ -435,7 +458,7 @@ def test_unpaid_leave_removes_soll_and_accrual(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="unbezahlt", day=date(2026, 10, 19)))
-    d = t.ledger(t.load(db, lena), TODAY, t.now_utc()).days[date(2026, 10, 19)]
+    d = t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).days[date(2026, 10, 19)]
     assert d.soll == 0 and d.accrual == 0 and d.saldo == 0
 
 
@@ -446,7 +469,7 @@ def test_a_weekend_inside_unpaid_leave_builds_no_vacation(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="unbezahlt", day=date(2026, 10, 16),
                                      until=date(2026, 10, 19)))
-    days = t.ledger(t.load(db, lena), TODAY, t.now_utc()).days
+    days = t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).days
     assert days[date(2026, 10, 17)].accrual == 0 and days[date(2026, 10, 18)].accrual == 0
     assert days[date(2026, 10, 10)].accrual > 0                  # ein gewöhnliches Wochenende
 
@@ -458,7 +481,7 @@ def test_hints_pause_rest_week_u18_sunday(world):
     _day(db, admin, jonas, date(2026, 10, 12), [("07:00", "17:00")])     # ohne Pause, > 9 h
     _day(db, admin, jonas, date(2026, 10, 13), [("04:30", "12:00")])     # Ruhe 12 h fehlt, Nacht
     _day(db, admin, jonas, date(2026, 10, 18), [("09:00", "11:00")])     # Sonntag
-    led = t.ledger(t.load(db, jonas), TODAY, t.now_utc())
+    led = t.ledger(t.load(db, jonas), TODAY, uhr.utcnow())
     assert {"pause", "u18"} <= set(led.days[date(2026, 10, 12)].hints)
     assert {"rest", "night"} <= set(led.days[date(2026, 10, 13)].hints)
     assert "sunday" in led.days[date(2026, 10, 18)].hints
@@ -520,7 +543,7 @@ def test_preview_says_what_an_absence_does_before_it_is_saved(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="ferien", day=date(2026, 11, 16),
                                      until=date(2026, 11, 20)))
-    before = round(t.ledger(t.load(db, lena), TODAY, t.now_utc()).vacation)
+    before = round(t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).vacation)
     p = t.preview(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 11, 18),
                                           until=date(2026, 11, 19)))
     assert p["problem"] is None and p["workdays"] == 2 and p["minutes"] == 2 * 504
@@ -547,7 +570,7 @@ def test_editing_a_running_in_back_never_allows_a_second_in(world, clock):
     t.record(db, lena, lena, EntryIn(kind="in", replaces_id=first.id, time="06:00"))
     clock["now"] = datetime(2026, 10, 23, 21, 50, tzinfo=ZONE)
     b = t.load(db, lena)
-    assert t.running(b, t.now_utc()) is not None          # anwesend seit 06:00
+    assert t.running(b, uhr.utcnow()) is not None          # anwesend seit 06:00
     assert _view(db, lena, lena).present_since == "06:00"
     t.swipe(db, lena, lena, "in", "key-bug-0002")          # veralteter Knopf: schreibt nichts
     assert [r.kind for r in t.load(db, lena).live if r.kind in tk.STAMPS] == ["in"]
@@ -610,7 +633,7 @@ def test_a_forgotten_out_in_the_afternoon_is_no_night_shift(world, clock):
     clock["now"] = datetime(2026, 10, 22, 18, 0, tzinfo=ZONE)
     t.swipe(db, lena, lena, "in", "key-late-001")
     clock["now"] = datetime(2026, 10, 23, 7, 30, tzinfo=ZONE)
-    assert t.running(t.load(db, lena), t.now_utc()) is None
+    assert t.running(t.load(db, lena), uhr.utcnow()) is None
     clock["now"] = datetime(2026, 10, 22, 22, 0, tzinfo=ZONE)
     # Eine echte Nachtschicht (Kommen ab 20 Uhr) läuft dagegen über Mitternacht.
     jonas = _person(db, co)
@@ -679,7 +702,7 @@ def test_a_night_shift_can_end_on_a_full_absence_day(world, clock):
 def test_unpaid_leave_does_not_lower_vacation_after(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    before = round(t.ledger(t.load(db, lena), TODAY, t.now_utc()).vacation)
+    before = round(t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).vacation)
     p = t.preview(db, lena, lena, EntryIn(kind="absence", art="unbezahlt", day=date(2026, 10, 26),
                                           until=date(2026, 10, 30)))
     assert p["vacation_after"] == before
@@ -693,7 +716,7 @@ def test_the_repeated_hour_and_the_missing_hour(world, clock):
     clock["now"] = datetime(2026, 10, 25, 12, 0, tzinfo=ZONE)
     _stamp(db, admin, lena, date(2026, 10, 25), "02:45")
     _stamp(db, admin, lena, date(2026, 10, 25), "02:30", "out")
-    d = t.ledger(t.load(db, lena), date(2026, 10, 31), t.now_utc()).days[date(2026, 10, 25)]
+    d = t.ledger(t.load(db, lena), date(2026, 10, 31), uhr.utcnow()).days[date(2026, 10, 25)]
     assert d.ist == 45
     with pytest.raises(Rejected) as e:
         _stamp(db, admin, lena, date(2026, 3, 29), "02:30")
@@ -716,30 +739,14 @@ def test_contracts_only_for_staff(world):
     assert "kein Personal" in e.value.detail
 
 
-def test_a_proof_has_one_way_only(db):
+def test_a_proof_has_one_way_only():
     """Der Nachweis einer Absenz kommt nur als Dokument ins Feld ``time.proof``
     (``fields._proof``). Bug-Form: ``kind="proof"`` (oder ein ``proof_url`` an der Absenz)
-    über ``POST /time/{id}/entries`` war ein zweiter Weg daneben."""
-    from types import SimpleNamespace
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from app.core.auth import require_employee
-    from app.core.database import get_db
-    from app.routers import timekeeping as router
-    app = FastAPI()
-    app.include_router(router.router)
-    from app.main import rejected_handler
-    app.add_exception_handler(Rejected, rejected_handler)
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[require_employee] = lambda: SimpleNamespace(role="admin", id=1)
-    client = TestClient(app)
-    for body in ({"kind": "proof", "replaces_id": 1, "proof_url": "/api/v1/attachments/x"},
-                 {"kind": "absence", "day": "2026-10-20", "art": "sick",
-                  "proof_url": "/api/v1/attachments/x"}):
-        for path in ("/api/v1/erp/time/100000001/entries",
-                     "/api/v1/erp/time/100000001/entries/preview"):
-            res = client.post(path, json=body)
-            assert res.status_code == 400 and "Nachreichen" in res.json()["detail"], (path, body)
+    über ``POST /time/{id}/entries`` war ein zweiter Weg daneben – den gibt es nicht mehr."""
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        EntryIn(kind="proof", replaces_id=1)
+    assert "proof_url" not in EntryIn.model_fields
 
 
 def test_a_holiday_in_a_closed_day_is_refused_not_skipped(world, monkeypatch):
@@ -884,4 +891,4 @@ def test_a_swipe_key_belongs_to_one_person(world, clock):
     _contract(db, admin, admin, date(2026, 10, 1))
     t.swipe(db, lena, lena, "in", "key-same-01")
     t.swipe(db, admin, admin, "in", "key-same-01")
-    assert t.running(t.load(db, admin), t.now_utc()) is not None
+    assert t.running(t.load(db, admin), uhr.utcnow()) is not None

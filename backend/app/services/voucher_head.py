@@ -23,8 +23,8 @@ from ..models import (
 )
 from . import address, address_book, people, sites
 from .voucher import (
-    addressee_of, amount_text, balance_of, forget, frozen_lines, house_currency,
-    lines_of, minus, once, party_of, process_lines,
+    addressee_of, amount_text, balance_of, counts_of, forget, house_currency,
+    lines_of, minus, once, party_of, stored_lines,
 )
 
 
@@ -52,70 +52,96 @@ def preset_prices(db: Session, row: Voucher,
     return {ids[n]: price for n, price in by_number.items() if n in ids}
 
 
-def sync_lines(db: Session, row: Voucher, order: Order,
-               step: Optional[ProcessStep] = None) -> list[VoucherLine]:
-    """►►► **Die Positionen aus dem Prozess nachziehen — nur bis zum ersten Hinausgehen.** ◄◄◄
+def drafted_lines(db: Session, row: Voucher) -> list[VoucherLine]:
+    """►►► **Die Positionen im Angebot – eine Ableitung, nichts gespeichert.** ◄◄◄
 
-    Das ist der ganze Einfrier-Mechanismus: solange nichts hinausgegangen ist, sind
-    Artikel und Mengen das, was im Auftrag steht; danach nie wieder (``frozen_lines``).
-    Verlässt danach ein Stück den Auftrag, passt der Beleg nicht mehr – das sagt
-    ``units_problem``, und es bleibt nur «Stornieren».
+    Je Artikel, über den der Beleg spricht (``counts_of``), eine Zeile in dieser Reihenfolge:
 
-    **Was ein Mensch eingetragen hat, überlebt** (Preis, Satz, Leistung, Teilbetrag, Zoll):
-    nachgezogen werden Artikel und Menge. Eine neue Zeile bekommt die **Leistung aus dem
-    Modul** vorbelegt («Was ist zu tun?»). **Gibt das Modul einen Preis vor**
-    (``preset_prices``), steht er fest – auch an einer Zeile, die es schon gab.
+    * **Menge** – die Zahl der Stücke, nie getippt.
+    * **Was ein Mensch eintrug** (Preis, Satz, Leistung, Teilbetrag, Zoll, Gewicht) – die
+      gespeicherte Zeile desselben Artikels (``line_input``); eine Zeile eines Artikels, der nicht
+      mehr dabei ist, zählt nicht und bleibt einfach liegen.
+    * **Der Preis** – ``price_of``: vom Modul vorgegeben, sonst am Beleg eingetragen.
+    * **Die Leistung** – eingetragen, sonst aus dem Modul («Was ist zu tun?»).
+    * **Der Satz** – eingetragen, wenn die Anschrift ihn zulässt, sonst ihr erster
+      (``fit_vat``): eine Folge, keine Wahl.
 
-    **Zwei gleichzeitige Anzeigen legen dieselbe Zeile nicht zweimal an**:
-    ``ON CONFLICT DO NOTHING`` gegen ``uq_voucher_lines_article``.
-
-    Danach passen Steuersatz und Währung zur Anschrift (``fit_to_address``) – solange der Beleg
-    noch geschrieben wird.
+    Die Zeilen sind **nicht in der Sitzung** (ohne Id) – lesen ja, schreiben nie. Festgeschrieben
+    wird mit der Zusage oder dem Storno (``settle_lines``).
     """
-    rows = lines_of(db, row)
-    if frozen_lines(row):
-        if row.stage == vo.OFFER:
-            fit_to_address(db, row, rows)
-        return rows
-    counts = dict(process_lines(db, order))
-    order_index = {a: i for i, a in enumerate(counts)}
+    step = db.query(ProcessStep).filter(ProcessStep.id == row.step_id).first()
+    inputs = {ln.article_id: ln for ln in stored_lines(db, row) if ln.article_id is not None}
+    task = (modules.Beleg.instruction_of(step.config) if step is not None else "") or None
     fixed = preset_prices(db, row, step)
-    known = {r.article_id for r in rows if r.article_id is not None}
-    missing = [a for a in counts if a not in known]
-    if missing:
-        task = modules.Beleg.instruction_of(step.config) if step is not None else ""
-        db.execute(
-            pg_insert(VoucherLine)
-            .values([{"voucher_id": row.id, "article_id": a, "quantity": counts[a],
-                      "vat": vo.DEFAULT_VAT, "position": order_index[a],
-                      "price": fixed.get(a), "text": task or None} for a in missing])
-            .on_conflict_do_nothing(index_elements=["voucher_id", "article_id"],
-                                    index_where=text("is_active"))
-        )
-        forget(db)
-        rows = lines_of(db, row)
-    by_article = {r.article_id: r for r in rows if r.article_id is not None}
-    free = [r for r in rows if r.article_id is None]
-    for article, n in counts.items():
-        found = by_article.get(article)
-        if found is not None:
-            found.quantity = n
-            found.position = order_index[article]
-            if article in fixed and found.price != fixed[article]:
-                found.price = fixed[article]
-    for article, found in list(by_article.items()):
-        if article not in counts:
-            # **Soft-Delete wie überall im Haus** – ein Beleg, der einmal eine Zeile
-            # trug, soll sie nicht spurlos verlieren.
-            found.is_active = False
-            by_article.pop(article)
-    for i, found in enumerate(free):
-        found.position = len(counts) + i
+    out: list[VoucherLine] = []
+    for i, (article, n) in enumerate(counts_of(db, row)):
+        base = inputs.get(article)
+        out.append(VoucherLine(
+            voucher_id=row.id, article_id=article, quantity=n, position=i,
+            price=price_of(article, base, fixed),
+            vat=base.vat if base is not None else vo.DEFAULT_VAT,
+            text=base.text if base is not None else task,
+            part=base.part if base is not None else None,
+            hs_code=base.hs_code if base is not None else None,
+            origin_country=base.origin_country if base is not None else None,
+            weight_kg=base.weight_kg if base is not None else None,
+            customs_value=base.customs_value if base is not None else None,
+            is_active=True))
+    fit_vat(db, row, out)
+    return out
+
+
+def price_of(article: int, entered: Optional[VoucherLine],
+             fixed: dict[int, Decimal]) -> Optional[Decimal]:
+    """►►► **Woher der Preis einer Position kommt – die eine Stelle.** ◄◄◄ Vom Modul vorgegeben
+    (``preset_prices``, fest), sonst am Beleg eingetragen. Ein Preis am Artikel (im Aufbau) kommt
+    hier als nächste Quelle dazu – nirgends sonst."""
+    if article in fixed:
+        return fixed[article]
+    return entered.price if entered is not None else None
+
+
+def line_input(db: Session, row: Voucher, article: int) -> VoucherLine:
+    """►►► **Die gespeicherte Eingabe zu einem Artikel** – angelegt beim ersten Eintrag. ◄◄◄
+
+    Sie beginnt mit dem, was die Position gerade zeigt (Leistung aus dem Modul, Satz aus der
+    Anschrift), damit ein Eintrag nichts anderes verschiebt. **Zwei gleichzeitige Einträge legen
+    sie nicht zweimal an** (``ON CONFLICT DO NOTHING`` gegen ``uq_voucher_lines_article``)."""
+    shown = next(ln for ln in lines_of(db, row) if ln.article_id == article)
+    db.execute(
+        pg_insert(VoucherLine)
+        .values(voucher_id=row.id, article_id=article, quantity=shown.quantity,
+                position=shown.position, vat=shown.vat, text=shown.text)
+        .on_conflict_do_nothing(index_elements=["voucher_id", "article_id"],
+                                index_where=text("is_active")))
+    forget(db)
+    return (db.query(VoucherLine)
+            .filter(VoucherLine.voucher_id == row.id, VoucherLine.article_id == article,
+                    VoucherLine.is_active.is_(True)).one())
+
+
+def settle_lines(db: Session, row: Voucher) -> None:
+    """►►► **Die Positionen festschreiben – mit der Zusage oder dem Storno.** ◄◄◄
+
+    Gerufen, solange der Beleg noch im Angebot steht (``offer.agree`` · ``billing.revoke``):
+    die gerechneten Positionen werden die gespeicherten, Eingaben zu Artikeln, die nicht mehr
+    dabei sind, fallen weg (Soft-Delete). Ab der neuen Stufe liest ``lines_of`` die Tabelle.
+    Dazu die Währung zur Anschrift (``fit_currency``)."""
+    fit_currency(db, row)
+    drafted = lines_of(db, row)
+    keep = {ln.article_id for ln in drafted}
+    for old in stored_lines(db, row):
+        if old.article_id not in keep:
+            old.is_active = False
+    for ln in drafted:
+        if ln.article_id is None:
+            continue
+        stored = line_input(db, row, ln.article_id)
+        for col in ("quantity", "position", "price", "vat", "text", "part", "hs_code",
+                    "origin_country", "weight_kg", "customs_value"):
+            setattr(stored, col, getattr(ln, col))
     db.flush()
     forget(db)
-    rows = lines_of(db, row)
-    fit_to_address(db, row, rows)
-    return rows
 
 
 def services_of(db: Session, rows: list[VoucherLine]) -> dict[int, bool]:
@@ -128,34 +154,34 @@ def services_of(db: Session, rows: list[VoucherLine]) -> dict[int, bool]:
         for a in db.query(Article).filter(Article.id.in_(ids)).all()}))
 
 
-def fit_to_address(db: Session, row: Voucher, rows: list[VoucherLine]) -> None:
-    """►►► **Steuersatz und Währung folgen der Anschrift** – solange geschrieben wird. ◄◄◄
-
-    Steht ein Satz, den die Anschrift nicht zulässt (Ausland: nur Export bzw. Reverse
-    Charge; Inland: kein Nullsatz), wird er der erste zulässige – bewusst ohne Rückfrage:
-    der Satz ist hier keine Wahl, sondern eine Folge. Eine **Fremdwährung** gibt es nur mit
-    einer Lieferadresse im Ausland; sonst gilt die Hauswährung.
-
-    Nur, wo **wir** den Preis nennen (Einnahme): bei einer Ausgabe steht die Steuer auf
-    *seinem* Papier.
-    """
+def fit_vat(db: Session, row: Voucher, rows: list[VoucherLine]) -> None:
+    """►►► **Der Steuersatz folgt der Anschrift.** ◄◄◄ Steht ein Satz, den die Anschrift nicht
+    zulässt (Ausland: nur Export bzw. Reverse Charge; Inland: kein Nullsatz), gilt ihr erster –
+    bewusst ohne Rückfrage: der Satz ist hier keine Wahl, sondern eine Folge. Nur an den
+    gerechneten Positionen (``drafted_lines``), und nur, wo **wir** den Preis nennen: bei einer
+    Ausgabe steht die Steuer auf *seinem* Papier."""
     if vo.of(row.direction).quoted_by != vo.BY_US:
         return
     delivery, seat = destination(db, row)
     business = recipient_business(db, row)
     kinds = services_of(db, rows)
-    changed = False
     for ln in rows:
         allowed = vo.vat_choices(service=kinds.get(ln.article_id or 0, False),
                                  delivery_country=delivery, seat_country=seat, business=business)
         if ln.vat not in allowed:
             ln.vat = allowed[0]
-            changed = True
+
+
+def fit_currency(db: Session, row: Voucher) -> None:
+    """►►► **Eine Fremdwährung gibt es nur mit einer Lieferadresse im Ausland** – sonst gilt
+    die Hauswährung. ◄◄◄ Auf dem Schreibweg: wo die Anschrift gewählt wird (``offer.address``),
+    beim Anbieten und beim Festschreiben (``settle_lines``). Nur, wo **wir** den Preis nennen."""
+    if vo.of(row.direction).quoted_by != vo.BY_US:
+        return
+    delivery, _seat = destination(db, row)
     house = house_currency(db)
     if not vo.abroad(delivery) and row.currency != house:
         row.currency = house
-        changed = True
-    if changed:
         db.flush()
 
 
@@ -304,7 +330,6 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
             # **Was an dieser Position wählbar ist** – die Anschrift entscheidet.
             "vat_choices": list(vo.vat_choices(service=service, delivery_country=delivery,
                                                seat_country=seat, business=business)),
-            "id": ln.id,
             "article_id": ln.article_id,
             "article_object_id": art.object_id if art else None,
             # **Nach der Zusage der Name von damals** (``_freeze_lines``).
@@ -503,14 +528,17 @@ def freeze(db: Session, row: Voucher, party: int) -> dict[str, Any]:
 def _freeze_lines(db: Session, row: Voucher) -> dict[str, str]:
     """►►► **Auch die Positionen sagen nach der Zusage, was bei ihr dastand.** ◄◄◄
 
-    Artikel und Menge frieren durch die Stufe ein (``sync_lines``), Preis und Satz stehen
-    an der Zeile. Zwei Angaben las der Beleg aber **live vom Artikel**: die Zoll-Angaben,
+    Artikel, Menge, Preis und Satz schreibt ``settle_lines`` fest (davor gerufen). Zwei Angaben las der Beleg aber **live vom Artikel**: die Zoll-Angaben,
     wo die Zeile keine eigenen trug, und den **Namen**. Ein umbenannter Artikel oder eine
     nachgetragene Zolltarifnummer hätte damit eine bestätigte Offerte geändert. Die
     Zoll-Angaben werden darum in die Zeile geschrieben, der Name in den Kopf (je Artikel).
     """
     names: dict[str, str] = {}
-    for ln, shown in zip(lines_of(db, row), embed_lines(db, row)):
+    shown_of = {shown["article_id"]: shown for shown in embed_lines(db, row)}
+    for ln in stored_lines(db, row):
+        shown = shown_of.get(ln.article_id)
+        if shown is None:
+            continue
         ln.hs_code = shown["hs_code"]
         ln.origin_country = shown["origin_country"]
         if ln.article_id is not None:

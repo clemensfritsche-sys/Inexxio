@@ -64,9 +64,13 @@ def delivery_of(group_id: Optional[int], newsletter: bool) -> str:
     return "newsletter" if newsletter else "circular" if group_id else "mail"
 
 
+#: Das Wort der Anrede – im Rundschreiben und in der Eingabe einer Mail (``lib/vocab.GREETING``).
+GREETING = "Guten Tag"
+
+
 def greeting(name: str) -> str:
     """Die Anrede eines Rundschreibens – dieselbe wie in der Eingangsbestätigung."""
-    return f"Guten Tag {name}"
+    return f"{GREETING} {name}"
 
 
 #: Die Rollen eines Beteiligten. ``about`` («betrifft») macht eine Nachricht im Verlauf
@@ -143,7 +147,9 @@ def is_mail(key: str) -> bool:
 
 
 #: Vorsilben einer Antwort oder Weiterleitung – sie ändern das Anliegen nicht.
-_PREFIX = re.compile(r"^\s*((re|aw|antw|fw|fwd|wg|sv|vs|tr)\s*(\[\d+\])?\s*:\s*)+", re.I)
+#: Als Muster ohne Schalter – die Oberfläche liest dasselbe (``lib/vocab.REPLY_PREFIX``, ``i``).
+REPLY_PREFIX = r"^\s*((re|aw|antw|fw|fwd|wg|sv|vs|tr)\s*(\[\d+\])?\s*:\s*)+"
+_PREFIX = re.compile(REPLY_PREFIX, re.I)
 
 
 def topic(subject: Optional[str]) -> str:

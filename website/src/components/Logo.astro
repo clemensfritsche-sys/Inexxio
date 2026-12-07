@@ -1,0 +1,73 @@
+---
+/**
+ * Das Logo der Website, aus dem Logo-Satz des Design-Systems (`docs/design-system/README.md` §10):
+ * - `wordmark` – die Wortmarke allein (Kopf, Mobil-Menü; Kopie `public/logo/inexxio-horizontal-light.svg`)
+ * - `ehemals` – Wortmarke mit Unterzeile «Kranbau · Fahrzeugbau · Service» und «ehemals HS
+ *   Steiner» (Fuss; `public/logo/inexxio-horizontal-tagline-ehemals-light.svg`)
+ *
+ * ►►► **Jede Zeichnung steht EINMAL auf der Seite** (`<symbol id="ix-logo">` bzw.
+ * `ix-logo-ehemals`); jedes weitere Zeichen derselben Art verweist mit `<use>` darauf. ◄◄◄ Das
+ * Zeichen mit `define` trägt das Symbol (im Kopf das erste, im Fuss das einzige). Die Farbe folgt
+ * dem Ton: Schrift `currentColor` (hell Ink, dunkel Weiss), der Schwung bleibt rot.
+ *
+ * Quelle ist das gelieferte SVG, nicht eine Kopie: hier werden nur seine Farben durch Bezüge
+ * ersetzt und die Pfadangaben verlustfrei verdichtet.
+ */
+import { site } from '../config/site.mjs';
+import { plain } from '../lib/text.mjs';
+import wordmark from '../../public/logo/inexxio-horizontal-light.svg?raw';
+import ehemals from '../../public/logo/inexxio-horizontal-tagline-ehemals-light.svg?raw';
+
+interface Props {
+  variant?: 'wordmark' | 'ehemals';
+  tone?: 'light' | 'dark';
+  /** Dieses Zeichen trägt die Zeichnung für alle anderen seiner Art auf der Seite. */
+  define?: boolean;
+}
+const { variant = 'wordmark', tone = 'light', define = false } = Astro.props;
+const SOURCES = {
+  wordmark: { svg: wordmark, id: 'ix-logo', label: plain(site.brand.name) },
+  ehemals: { svg: ehemals, id: 'ix-logo-ehemals', label: plain(site.brand.full) },
+};
+const { svg: source, id, label } = SOURCES[variant];
+
+/** Die Farben des hellen Zeichens → Bezüge; Rot bleibt Rot. */
+const FILLS: Record<string, string> = {
+  '#0A0A0B': 'fill="currentColor"',
+  '#E51A14': 'fill="#E51A14"',
+};
+const viewBox = source.match(/viewBox="([^"]+)"/)?.[1];
+const inner = source.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<title>[^<]*<\/title>/, '');
+const body = inner
+  .replace(/fill="(#[0-9A-Fa-f]{6})"/g, (_, c: string) => {
+    const to = FILLS[c.toUpperCase()];
+    if (!to) throw new Error(`Logo: Farbe ${c} im Logo ist keinem Ton zugeordnet.`);
+    return to;
+  })
+  .replace(/\sfill-opacity="1"/g, '')
+  // Pfade verlustfrei verdichten: «M 6.8,255.2 L 0,255.2» → «M6.8 255.2L0 255.2».
+  .replace(/\sd="([^"]+)"/g, (_, d: string) => ` d="${d.replace(/\s*([MLQZmlqz])\s*/g, '$1').replace(/,/g, ' ')}"`);
+if (!viewBox || !body.includes('<path')) throw new Error('Logo: das Logo-SVG hat keine Zeichnung.');
+// Das Seitenverhältnis aus dem viewBox – damit die Breite ausdrücklich gesetzt werden kann.
+const [, , vw, vh] = viewBox.split(/[\s,]+/).map(Number);
+if (!(vw > 0 && vh > 0)) throw new Error(`Logo: viewBox «${viewBox}» hat keine Grösse.`);
+const ratio = +(vw / vh).toFixed(4);
+---
+<span class:list={['logo', `logo--${variant}`, `logo--${tone}`]} style={`--logo-ratio:${ratio}`} translate="no">
+  <svg class="logo__svg" viewBox={viewBox} role="img" aria-label={label} focusable="false">
+    {define && <symbol id={id} viewBox={viewBox} set:html={body} />}
+    <use href={`#${id}`} />
+  </svg>
+</span>
+
+<style>
+  /* ►► **Höhe UND Breite stehen ausdrücklich da** – wer das Zeichen grösser oder kleiner will,
+     setzt nur `--logo-h`; die Breite rechnet sich aus dem Seitenverhältnis des viewBox
+     (`--logo-ratio`). Nie nur `height` + `aspect-ratio`: als Flex-Element (Kopf) nahm Safari/WebKit
+     dann für die Mindestbreite die Standardgrösse eines SVG ohne Masse (300 px) – das Logo
+     schob Konto, Telefon und Menü am Handy aus dem Bild (03.12.2026). ◄◄ */
+  .logo { --logo-h: 30px; display: block; height: var(--logo-h); width: calc(var(--logo-h) * var(--logo-ratio)); flex: none; }
+  .logo--light { color: #0A0A0B; }
+  .logo--dark { color: #FFFFFF; }
+  .logo__svg { display: block; width: 100%; height: 100%; }
+</style>

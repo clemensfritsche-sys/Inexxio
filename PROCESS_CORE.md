@@ -160,7 +160,7 @@ Bestätigen deckt genau die Stücke **einer** Instanz ab und gibt zurück, was e
 - **Die Tastatur ist die Alternative, nicht die Umgehung**: die Nummer tippen im selben Dialog,
   geloggt als `verification` ∈ `scan` | `manual` im `capture`-Ereignis.
 - **Global**: ein Modultyp ohne physischen Bezug schaltet sie mit
-  `Module.requires_verification = False` ab.
+  `Module.passes_itself` ab (`requires_verification` ist dessen Umkehrung, kein eigenes Feld).
 
 ### 4.5 «Nicht bestanden» rückt nicht vor — und legt nichts an
 
@@ -278,9 +278,11 @@ Artikel-Vorlagen (`article_process_steps.config.lines`, JSONB `@>`).
 #### Ersetzen ist eine Angabe an der Anlage des NACHFOLGERS
 
 Kein Versionieren: eine Änderung ist ein anderer Artikel, der den alten **ersetzt**
-(`ArticleCreate.replaces_object_id` setzt `replaced_by_id`, in einer Transaktion). Abgewiesen
-(`articles.assert_replaceable`): sich selbst ersetzen · Vorgänger bereits ersetzt (mit Nennung des
-Nachfolgers) · Kreis. Die Kette wird zyklensicher und gekappt gelesen (`chain_of`, `MAX_CHAIN`),
+(`ArticleCreate.replaces_object_id` setzt `replaced_by_id`, in einer Transaktion). Der Vorgänger
+wird **gesperrt** geladen und einmal geprüft (`articles._predecessor_for`, `FOR UPDATE`): ist er
+bereits ersetzt, wird abgewiesen, mit Nennung des Nachfolgers (`replaceable_problem`) – ersetzen
+zwei zugleich, wartet die zweite und wird abgewiesen. Selbstbezug und Kreis kann es nicht geben:
+der Nachfolger ist neu. Die Kette wird zyklensicher und gekappt gelesen (`chain_of`, `MAX_CHAIN`),
 die Gegenrichtung ist eine Abfrage (`predecessor_of`).
 
 #### Darstellung
@@ -656,7 +658,7 @@ cancelled  storniert    Ausgang
 
 #### Die Stücke ziehen von selbst weiter – und das Eigentum wird abgeleitet
 
-- **Die Stücke passieren das Modul von selbst** (`voucher.passable`, `process.carry_on`): mit der
+- **Die Stücke passieren das Modul von selbst** (`voucher.pass_problem`, `process.carry_on`): mit der
   Zusage, bei Vorauszahlung mit der vollen Zahlung; kein «Bestätigen» (`Module.passes_itself`). Sie
   bleiben `Im Prozess`, ein Ort wird nicht gesetzt.
 - **Eigentum** «geht an die Partei · geht an uns» ist eine **Pflichtwahl ohne Vorbelegung**
@@ -694,7 +696,9 @@ Jedes Papier (`DOCUMENTS`) entsteht aus **einer A4-Vorlage** (`services/a4.py`),
 Seriennummern (`serials_of`), trägt die AGB und ist ein **Dokument** (`voucher.doc`, nie löschbar).
 **Vorschau → Freigeben** (`PAPER_VERBS`, `voucher_docs.preview`); Auftragsbestätigung und Quittung
 **stehen an** (`papers_due`) und gehen nie von selbst. Hinaus per Mail mit
-Link `/dokument?t=…`. Die Zahlungen-Liste (`services/payment_list.py`) ist eine Ableitung.
+Link `/dokument?t=…` – oder, gewählt beim Freigeben, «Nur ablegen» (`mail: false`). Eine
+Rechnung über null ist eine gewöhnliche Rechnung: im Inland ohne Papier, ins Ausland als
+«Proforma-Rechnung» mit dem Wert für Zollzwecke. Die Zahlungen-Liste (`services/payment_list.py`) ist eine Ableitung.
 Offen: `docs/backlog.md`.
 
 ## 10. Darstellung

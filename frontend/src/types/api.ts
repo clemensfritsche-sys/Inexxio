@@ -1720,7 +1720,7 @@ export interface paths {
         /**
          * Send
          * @description **Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-         *     unterschreiben (``services/signing``).
+         *     unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).
          */
         post: operations["send_api_v1_erp_documents__object_id__send_post"];
         delete?: never;
@@ -2296,24 +2296,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/messages/sync": {
+    "/api/v1/erp/messages/latest": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Sync
-         * @description Die Postfächer abgleichen und Fälliges senden (je Lauf höchstens 20 – so geht ein
-         *     Rundschreiben nach und nach hinaus) – abgeglichen höchstens alle 30 Sekunden je
-         *     Postfach. Ruft das ERP, solange es offen ist; ohne Anbindung ein No-op. Ein Postfach,
-         *     das Gmail selbst meldet (Push), holt der Browser nicht ab – er erfährt über ``latest``,
-         *     dass etwas Neues da ist. Ohne offenen Browser tut dasselbe der Takt (``services/tick``).
+         * Latest
+         * @description Die Nummer der jüngsten Nachricht – steigt sie, ist etwas Neues da (abgeholt haben es
+         *     Gmails Meldung oder der Takt; der Browser gleicht nichts ab).
          */
-        post: operations["sync_api_v1_erp_messages_sync_post"];
+        get: operations["latest_api_v1_erp_messages_latest_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2540,7 +2537,7 @@ export interface paths {
         /**
          * Add Entry
          * @description Stempel nachtragen oder korrigieren, Absenz, Buchung, Rücknahme – EIN Weg (der
-         *     Nachweis kommt als Dokument, ``_no_proof_here``).
+         *     Nachweis ist ein Dokument im Feld time.proof, «Nachreichen»).
          */
         post: operations["add_entry_api_v1_erp_time__object_id__entries_post"];
         delete?: never;
@@ -2864,7 +2861,7 @@ export interface paths {
         };
         /**
          * Open Talks
-         * @description Meine offenen Gespräche – im ERP und aus Claude, die neuesten zuerst (die Zahl am «+»).
+         * @description Meine offenen Gespräche, die neuesten zuerst (die Zahl am «+»).
          */
         get: operations["open_talks_api_v1_erp_assistant_talks_open_get"];
         put?: never;
@@ -2884,7 +2881,7 @@ export interface paths {
         };
         /**
          * Get Talk
-         * @description Ein Gespräch (oder die Vorschläge einer Verbindung mit Claude) – nur, wer es führt, und der Admin.
+         * @description Ein Gespräch – nur, wer es führt, und der Admin.
          */
         get: operations["get_talk_api_v1_erp_assistant_talks__talk_id__get"];
         put?: never;
@@ -3925,12 +3922,6 @@ export interface components {
              */
             target: string;
             /**
-             * Signers
-             * @description Wer unterschreiben soll: Liste von Objektnummern von Personen (JSON-Text).
-             * @default []
-             */
-            signers: string;
-            /**
              * Text
              * @description Der gelesene Text – im Vorschlag weglassen, der Entwurf liest die Datei selbst.
              * @default
@@ -4352,11 +4343,11 @@ export interface components {
              * @description Das Gespräch bisher, älteste zuerst – die KI schreibt daraus das Papier. Leer, wenn `current` schon das fertige Papier ist: dann wird es nur gesetzt, Wort für Wort.
              */
             turns?: components["schemas"]["TurnIn"][];
-            /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (Vor- und Nachname). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
+            /** @description Das Papier: Art, Name, Titel, Einleitung, Abschnitte (je Überschrift, Absätze, Aufzählung), wer unterschreibt (`signers`: je Person ihre Objektnummer `object_id`, dazu Partei, Firma, Funktion). Beim Gespräch der letzte Stand (leer beim ersten Mal); ohne Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag. */
             current?: components["schemas"]["Paper"] | null;
             /**
              * Signers
-             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – sie unterschreiben, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Namen im Papier.
+             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
              */
             signers?: number[] | null;
         };
@@ -4704,6 +4695,11 @@ export interface components {
              * @default []
              */
             signatures: components["schemas"]["SignatureOut"][];
+            /**
+             * Signers On Paper
+             * @default []
+             */
+            signers_on_paper: components["schemas"]["SignerOut"][];
             /** Html */
             html?: string | null;
             /**
@@ -4829,17 +4825,16 @@ export interface components {
          *       die Korrektur eines Stempels.
          *     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
          *       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
-         *     * ``proof`` – der Nachweis zu einer Absenz (``replaces_id``, ``proof_url``).
          *     * ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.
          *     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
          */
         EntryIn: {
             /**
              * Kind
-             * @description 'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'proof' = Nachweis zu einer Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen.
+             * @description 'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).
              * @enum {string}
              */
-            kind: "in" | "out" | "absence" | "proof" | "booking" | "void";
+            kind: "in" | "out" | "absence" | "booking" | "void";
             /**
              * Day
              * @description Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.
@@ -4876,13 +4871,8 @@ export interface components {
              */
             note?: string | null;
             /**
-             * Proof Url
-             * @description Nachweis: Link des Dokuments (wird über das Pflichtfeld time.proof gesetzt).
-             */
-            proof_url?: string | null;
-            /**
              * Replaces Id
-             * @description Id des Eintrags, den dieser ersetzt, zurücknimmt oder belegt.
+             * @description Id des Eintrags, den dieser ersetzt oder zurücknimmt.
              */
             replaces_id?: number | null;
         };
@@ -5048,6 +5038,11 @@ export interface components {
              * @default []
              */
             signatures: components["schemas"]["SignatureOut"][];
+            /**
+             * Signers On Paper
+             * @default []
+             */
+            signers_on_paper: components["schemas"]["SignerOut"][];
             /** Html */
             html?: string | null;
             /**
@@ -5691,6 +5686,14 @@ export interface components {
             source_message_id?: number | null;
             /** At */
             at?: string | null;
+        };
+        /** LatestOut */
+        LatestOut: {
+            /**
+             * Latest
+             * @default 0
+             */
+            latest: number;
         };
         /**
          * LegalOut
@@ -6713,7 +6716,7 @@ export interface components {
             sections?: components["schemas"]["Section"][];
             /**
              * Signers
-             * @description Jede Person, die unterschreiben soll, mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt
+             * @description Jede Person, die unterschreibt (Objektnummer), mit Partei, Firma und Funktion – leer, wenn niemand unterschreibt
              */
             signers?: components["schemas"]["Signatory"][];
         };
@@ -7441,8 +7444,6 @@ export interface components {
             seconds: number;
             /** Text */
             text?: string | null;
-            /** Talk */
-            talk?: number | null;
             /** Context */
             context?: string | null;
             /** Problem */
@@ -7469,11 +7470,6 @@ export interface components {
              * @description Die Stecknadel: Stelle, an der die Aufnahme ansetzt.
              */
             context?: string | null;
-            /**
-             * Talk
-             * @description Das offene Gespräch, in das der Text gehört.
-             */
-            talk?: number | null;
         };
         /** RefIn */
         RefIn: {
@@ -7608,10 +7604,10 @@ export interface components {
          */
         Signatory: {
             /**
-             * Name
-             * @description Vor- und Nachname, wie die Person im ERP heisst – nur wer dort genau einmal so heisst, bekommt einen Block
+             * Object Id
+             * @description Objektnummer der Person, die unterschreibt (9-stellig) – nur wer im Feld «Unterschreiben» steht
              */
-            name: string;
+            object_id: number;
             /**
              * Party
              * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine
@@ -7646,7 +7642,10 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
-        /** SignerOut */
+        /**
+         * SignerOut
+         * @description Eine Person, die unterschreibt – Objektnummer und Name.
+         */
         SignerOut: {
             /** Object Id */
             object_id: number;
@@ -8078,21 +8077,6 @@ export interface components {
              */
             key: string;
         };
-        /** SyncOut */
-        SyncOut: {
-            /** New */
-            new: number;
-            /**
-             * Sent
-             * @default 0
-             */
-            sent: number;
-            /**
-             * Latest
-             * @default 0
-             */
-            latest: number;
-        };
         /**
          * TalkIn
          * @description **Eine Nachricht an den Assistenten.** Ohne ``talk`` beginnt ein neues Gespräch – am
@@ -8159,14 +8143,6 @@ export interface components {
             waiting: boolean;
             /** Problem */
             problem?: string | null;
-            /**
-             * Source
-             * @default erp
-             * @enum {string}
-             */
-            source: "erp" | "claude";
-            /** Client */
-            client?: string | null;
         };
         /**
          * TargetIn
@@ -9222,11 +9198,6 @@ export interface components {
              * @default
              */
             fixed_hint: string;
-            /**
-             * Mail
-             * @default true
-             */
-            mail: boolean;
             /** Ownership */
             ownership?: string | null;
             /**
@@ -9423,11 +9394,10 @@ export interface components {
          * VoucherLineOut
          * @description **Eine Position** – und es gibt sie in genau dieser einen Form.
          *
-         *     Sie trägt ihre **Id**: die Oberfläche bepreist damit genau diese Zeile.
+         *     Sie heisst nach ihrem **Artikel** (``article_id``): bis zur Zusage ist sie gerechnet und hat
+         *     keine eigene Id – die Oberfläche trägt ein, was am Artikel gilt.
          */
         VoucherLineOut: {
-            /** Id */
-            id: number;
             /** Article Id */
             article_id?: number | null;
             /** Article Object Id */
@@ -9514,15 +9484,15 @@ export interface components {
          * VoucherPrice
          * @description Was an **einer** Position geändert wird (``price``).
          *
-         *     Adressiert über die **Id der Zeile**: die Menge kommt aus dem Prozess und steht hier
-         *     bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
+         *     Adressiert über den **Artikel der Position**: die Menge kommt aus dem Prozess und steht
+         *     hier bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
          */
         VoucherPrice: {
             /**
-             * Id
-             * @description Id der Position (aus den Positionen des Belegs).
+             * Article Id
+             * @description Interne Id des Artikels der Position (article_id aus den Positionen des Belegs).
              */
-            id: number;
+            article_id: number;
             /**
              * Price
              * @description Einzelpreis netto in der Währung des Belegs, z. B. «46.50».
@@ -9724,24 +9694,8 @@ export interface components {
          * VoucherUpdate
          * @description **Eine Handlung am Beleg** – ein Endpunkt, eine Tabelle (``services/voucher_actions.VERBS``).
          *
-         *     ``price``    die Positionen bepreisen (``lines``) – **gespeichert, nicht abgeschickt**
-         *     ``party``    die Gegenpartei **wählen** (``party``) – wo die Definition niemanden
-         *                  nennt; **nicht** dasselbe wie ``ask``
-         *     ``ask``      anfragen bzw. anbieten (``parties`` – leer heisst: alle zugelassenen)
-         *     ``unask``    eine Anfrage **zurückziehen** (``party``) – die Gegenhandlung zu ``ask``
-         *     ``quote``    einen Preis an EINER Angebotszeile – auch von der Gegenpartei
-         *     ``decline``  eine Angebotszeile absagen – auch von der Gegenpartei
-         *     ``agree``    den **Zuschlag** geben (``party``)
-         *     ``revoke``   stornieren – die eine Gegenhandlung
-         *     ``correct``  sagen, **welchen Beleg dieser hier mindert** (``corrects``)
-         *     ``bill``     **die** Rechnung stellen bzw. erfassen – es gibt genau eine
-         *     ``accept``   eine abweichende Lieferantenrechnung **so annehmen** (``note``)
-         *     ``pay``      eine **Zahlung** erfassen · ``refund`` erstatten · ``writeoff`` ausbuchen
-         *                  (``reason``) · ``tip`` als Trinkgeld behalten · ``reverse`` falsch erfasst
-         *                  (``entry``) · ``remind`` mahnen · ``export`` Ausfuhrnachweis
-         *     ``release``  ein anstehendes Papier freigeben (``kind``)
-         *     ``ownership`` Eigentum danach · ``terms`` Fristen und Gültigkeit
-         *     ``currency`` · ``issuer`` · ``incoterm`` – nur vor der Zusage
+         *     Welche Verben es gibt, was jedes tut und welche Felder es liest, steht **dort** (``does``,
+         *     ``fields``) – ``action`` ist daraus erzeugt (``Literal`` und Beschreibung).
          *
          *     **Eine Gegenpartei trifft ausschliesslich ihre eigene Zeile**: ``party`` wird bei ihr
          *     **verworfen** und aus dem angemeldeten Benutzer gelesen. Wer die Regel erst an der Tür
@@ -9753,9 +9707,10 @@ export interface components {
         VoucherUpdate: {
             /**
              * Action
-             * @description Die Handlung (siehe oben): price, party, ask, unask, quote, decline, agree, revoke, correct, bill, accept, pay, refund, writeoff, tip, reverse, remind, export, release, ownership, terms, address, currency, issuer, incoterm. Was gerade geht, sagt «can» des Belegs.
+             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties, mail) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note, mail) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid, mail) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe (mail) · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind, mail) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
+             * @enum {string}
              */
-            action: string;
+            action: "currency" | "issuer" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "accept" | "pay" | "refund" | "writeoff" | "tip" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
             /**
              * Kind
              * @description release: welches Papier – 'confirmation' (AB) oder 'receipt' (Quittung).
@@ -9793,7 +9748,7 @@ export interface components {
             reference?: string | null;
             /**
              * Note
-             * @description Vermerk (einer Zahlung, einer angenommenen Abweichung).
+             * @description Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · accept: Grund, die Abweichung anzunehmen – Pflicht · pay, refund, writeoff, tip: Vermerk der Geld-Zeile.
              */
             note?: string | null;
             /**
@@ -9803,7 +9758,7 @@ export interface components {
             booked_on?: string | null;
             /**
              * Mail
-             * @description Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
+             * @description Nur für Handlungen, die ein Papier ausgeben (ask, revoke, bill, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
              */
             mail?: boolean | null;
             /**
@@ -9823,7 +9778,7 @@ export interface components {
             corrects?: number | null;
             /**
              * Lines
-             * @description price: je Position ihre Id und was sich ändert.
+             * @description price: je Position ihr article_id und was sich ändert.
              */
             lines?: components["schemas"]["VoucherPrice"][] | null;
             /**
@@ -9878,7 +9833,7 @@ export interface components {
             ownership?: string | null;
             /**
              * Reason
-             * @description Grund – Pflicht bei revoke, accept und writeoff.
+             * @description writeoff: Grund der Ausbuchung – Pflicht, einer von 'rounding' (Rundung), 'bank' (Bankspesen), 'discount' (Skonto), 'goodwill' (Kulanz), 'loss' (Uneinbringlich).
              */
             reason?: string | null;
             /**
@@ -13482,7 +13437,7 @@ export interface operations {
             };
         };
     };
-    sync_api_v1_erp_messages_sync_post: {
+    latest_api_v1_erp_messages_latest_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -13497,7 +13452,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SyncOut"];
+                    "application/json": components["schemas"]["LatestOut"];
                 };
             };
         };

@@ -1,4 +1,6 @@
 """►►► **Eine Zahl aus einer Eingabe – EINE Stelle** (Betrag, Gewicht, gelesene Werte). ◄◄◄
+Dazu ein **Tag aus einer Eingabe** (``date_of``) – dieselbe Stelle für Beleg, Auftrag und
+Wiederholung.
 
 Wie Menschen in der Schweiz Zahlen schreiben: «1'234.50», «1’234.50», «1 234,50», «1.234,50»,
 «1,234.50». Tausender-Zeichen (Apostroph in jeder Form, Leerzeichen) fallen weg; stehen Punkt
@@ -8,6 +10,7 @@ Gerechnet wird über ``Decimal``, nie ``float``.
 """
 
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
@@ -64,3 +67,17 @@ def grouped(value: Decimal) -> str:
         whole = whole[:-3]
     groups.insert(0, whole)
     return sign + "'".join(groups) + (f".{frac}" if frac else "")
+
+
+def date_of(value: Any) -> Optional[date]:
+    """►► **Ein Tag aus einer Eingabe** (``JJJJ-MM-TT``, auch mit Uhrzeit dahinter) – ``None``,
+    wenn nichts dasteht; ``ValueError`` mit Satz, wenn es keiner ist. ◄◄ Die Abweisung mit
+    ihrem Feld setzt der Aufrufer (``voucher_input.day_of``)."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        raise ValueError(f"«{value}» ist kein Datum.") from None

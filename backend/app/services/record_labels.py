@@ -82,26 +82,36 @@ def labels(db: Session, object_ids: Iterable[int]) -> dict[int, Record]:
 SEARCH_LIMIT = 8
 
 
-def search(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[Record]:
-    """**Ein Datensatz für eine Referenz** – Personen und Firmen über ihre eine Suche
-    (``people.search`` · ``sites.search``, nur aktive), dazu Artikel, Aufträge, Instanzen.
+def numbers(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[int]:
+    """**Ein Datensatz für eine Referenz** – nur die Nummern: Personen und Firmen über ihre
+    eine Suche (``people.search`` · ``sites.search``, nur aktive), dazu Artikel, Aufträge,
+    Instanzen (``lookup.matches``). Benannt wird über ``labels`` – EINE Regel für den Namen.
     Ohne Eingabe nichts: eine Referenz wählt man, man blättert sie nicht durch."""
     q = (q or "").strip()
     if not q:
         return []
     from . import people
-    found: list[Record] = [Record(u.object_id, "user", u.display_name or u.email or "")
-                           for u in people.search(db, q, limit=limit)]
-    found += [Record(c.object_id, "organization", sites.legal_name(c) or "")
-              for c in sites.search(db, q, limit=limit)]
-    orders = db.query(Order).filter(lookup.matches(q, Order.object_id)).limit(limit).all()
-    found += [Record(o.object_id, "order", o.name or "") for o in orders]
-    arts = (db.query(Article).filter(Article.object_id.isnot(None), lookup.matches(
-        q, Article.object_id, Article.name)).limit(limit).all())
-    found += [Record(a.object_id, "article", a.name or "") for a in arts]
-    insts = (db.query(Instance).join(Article, Article.id == Instance.article_id)
-             .filter(lookup.matches(q, Instance.object_id, Article.name)).limit(limit).all())
-    names = _articles(db, (i.article_id for i in insts))
-    found += [Record(i.object_id, "instance", names.get(i.article_id) or "") for i in insts]
-    exact = [r for r in found if str(r.object_id) == q]
-    return (exact + [r for r in found if r not in exact])[: limit * 2]
+    found = [u.object_id for u in people.search(db, q, limit=limit)]
+    found += [c.object_id for c in sites.search(db, q, limit=limit)]
+    found += [o for (o,) in db.query(Order.object_id).filter(
+        lookup.matches(q, Order.object_id)).limit(limit)]
+    found += [a for (a,) in db.query(Article.object_id).filter(
+        Article.object_id.isnot(None), lookup.matches(q, Article.object_id, Article.name))
+        .limit(limit)]
+    found += [i for (i,) in db.query(Instance.object_id)
+              .join(Article, Article.id == Instance.article_id)
+              .filter(lookup.matches(q, Instance.object_id, Article.name)).limit(limit)]
+    found = list(dict.fromkeys(found))
+    exact = [n for n in found if str(n) == q]
+    return (exact + [n for n in found if n not in exact])[: limit * 2]
+
+
+def named(db: Session, object_ids: list[int]) -> list[Record]:
+    """Die Nummern in ihrer Reihenfolge, benannt über ``labels``."""
+    found = labels(db, object_ids)
+    return [found[n] for n in object_ids if n in found]
+
+
+def search(db: Session, q: str, *, limit: int = SEARCH_LIMIT) -> list[Record]:
+    """``numbers`` benannt – für «welchen Datensatz meinst du?»."""
+    return named(db, numbers(db, q, limit=limit))

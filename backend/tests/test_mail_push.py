@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from app.core import clock
 from app.core.database import get_db
 from app.core.oidc import require_tick
+from app.models import Message
 from app.routers import communication as router
 from app.services import mailbox as mb
 from tests import test_mailbox
@@ -68,9 +69,9 @@ def test_without_a_topic_nothing_is_asked(world, monkeypatch):
     assert box.watch_until is None
 
 
-def test_a_reported_mailbox_is_fetched_by_the_report_not_by_the_browser(world, monkeypatch):
-    """Bug-Form: jeder offene Browser holte alle 30 s bei Gmail ab, auch wenn Gmail selbst
-    meldet. Jetzt holt der Browser dort nichts – die Meldung holt sofort, der Takt als Netz."""
+def test_a_reported_mailbox_is_fetched_by_the_report_and_by_the_tick(world, monkeypatch):
+    """Die Meldung holt sofort, der Takt als Netz; der Browser gleicht nichts ab (es gibt keine
+    Route dafür, ``test_the_browser_only_asks_for_the_latest``)."""
     db, _staff, box = world
     _push_on(monkeypatch)
     box.watch_until = clock.utcnow() + timedelta(days=5)
@@ -81,8 +82,6 @@ def test_a_reported_mailbox_is_fetched_by_the_report_not_by_the_browser(world, m
     monkeypatch.setattr(mb, "_mark_read", lambda *_a, **_k: None)
     monkeypatch.setattr(mb, "send_due", lambda *_a, **_k: 0)
     monkeypatch.setattr(db, "commit", db.flush)
-    mb.sync_all(db, browser=True)
-    assert box.channel not in fetched
     mb.sync_all(db)
     assert box.channel in fetched, "der Takt holt trotzdem – das Netz"
     fetched.clear()
@@ -106,3 +105,15 @@ def test_the_report_of_pubsub_reaches_the_mailbox(world, monkeypatch):
     assert client.post("/api/v1/mail/push", json={"message": {"data": data}}).status_code == 204
     assert client.post("/api/v1/mail/push", json={"message": {"data": "kaputt"}}).status_code == 204
     assert got == [COMPANY]
+
+
+def test_the_browser_only_asks_for_the_latest(world):
+    """Das offene ERP fragt nur, ob etwas Neues da ist (``GET …/messages/latest``, liest nur);
+    abgleichen kann es nicht mehr. Bug-Form: ``POST …/messages/sync`` kommt zurück."""
+    from app.services import communication
+    db, _staff, _box = world
+    paths = {(m, r.path) for r in router.router.routes for m in getattr(r, "methods", ())}
+    assert ("POST", "/api/v1/erp/messages/sync") not in paths
+    assert ("GET", "/api/v1/erp/messages/latest") in paths
+    newest = db.query(Message.id).order_by(Message.id.desc()).limit(1).scalar() or 0
+    assert communication.latest(db) == newest

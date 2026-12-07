@@ -82,10 +82,6 @@ def _word(which: Any) -> str:
 class Module:
     """Ein Modultyp. Was ihn ausmacht: sein Übergang und die Form seiner Konfiguration."""
 
-    #: **Muss die Instanz vor der Eingabe verifiziert werden?** (Scan-Pflicht) Global;
-    #: abschaltbar nur für einen Modultyp ohne physischen Bezug.
-    requires_verification: bool = True
-
     #: **Wo muss das Material dieses Moduls liegen?** Vorgabe: nirgends.
     #:
     #: Abgeleitet, nicht konfiguriert: ``AT_PRODUCT`` heisst «dort, wo mein Produkt liegt» –
@@ -109,6 +105,13 @@ class Module:
     #: der Prozess die Stücke weiter, sobald das Modul es erlaubt (``process.carry_on``).
     #: Eine Eigenschaft wie ``terminal``: der Kern fragt sie, nie den Modultyp.
     passes_itself: Optional[str] = None
+
+    @property
+    def requires_verification(self) -> bool:
+        """**Muss die Instanz vor der Eingabe verifiziert werden?** (Scan-Pflicht) Abgeleitet:
+        ein Modul, das von selbst durchlässt (``passes_itself``), bestätigt niemand von Hand –
+        also scannt auch niemand. Jedes andere verlangt den Scan."""
+        return not self.passes_itself
 
     #: ►► **Trägt ein Schritt eine Anleitung?** (``guide``: Schritt für Schritt, je Punkt ein
     #: kurzer Satz) ◄◄ Nur, wo der Inhalt nicht schon sagt, was zu tun ist: beim Verbrauch
@@ -529,11 +532,6 @@ class Beleg(Module):
     DIRECTION = "direction"
     PARTIES = "parties"
     INSTRUCTION = "instruction"
-    #: ►►► **Papiere per Mail an die Partei – oder nur ablegen** (T3 Nr. 32/33). ◄◄◄ Die Vorwahl
-    #: für jedes Papier dieses Moduls (Offerte, AB, Rechnung, Quittung, Mahnung, Storno,
-    #: Gutschrift); ein Mensch ändert sie beim Freigeben, was ohne ihn hinausginge, folgt ihr
-    #: (``voucher_actions.act``). Nur bei einer Einnahme – bei einer Ausgabe geht nie ein Papier hinaus.
-    MAIL = "mail"
     #: Die beiden Schlüssel **einer Zeile** der Freigabe-Liste.
     PARTY = "party"
     REF = "ref"
@@ -542,9 +540,6 @@ class Beleg(Module):
     MAX_PARTIES = 10
     #: Eine Artikelnummer oder ein Link – kein Bestelltext.
     MAX_REF = 200
-
-    #: ►►► **Kein Scan.** ◄◄◄ Dieses Modul tut mit dem Stück nichts physisch.
-    requires_verification = False
 
     #: ►►► **Was das Modul dem Beleg vorgeben DARF** – fest im Beleg, punktiert, Grund im
     #: Hover («Im Modul vorgegeben»). ◄◄◄ Was leer bleibt, wählt der Mensch am Beleg.
@@ -562,11 +557,6 @@ class Beleg(Module):
         return "Zieht von selbst weiter"
 
     @classmethod
-    def mails(cls, config: Optional[dict[str, Any]]) -> bool:
-        """**Gehen die Papiere per Mail hinaus?** Ohne Angabe ja (so war es immer)."""
-        return (config or {}).get(cls.MAIL) is not False
-
-    @classmethod
     def presets_of(cls, config: Optional[dict[str, Any]]) -> dict[str, Any]:
         """**Die Vorgaben des Moduls** – nur, was wirklich gesetzt ist."""
         data = config or {}
@@ -574,7 +564,7 @@ class Beleg(Module):
 
     #: ►►► **Preise als Vorgabe** – je Artikel ein Einzelpreis, netto, in der Hauswährung. ◄◄◄
     #: Nur bei einer Einnahme; ohne Preis setzt ihn der Mensch in der Offerte. Den
-    #: Steuersatz entscheidet die Anschrift (``voucher_head.fit_to_address``).
+    #: Steuersatz entscheidet die Anschrift (``voucher_head.fit_vat``).
     PRICES = "prices"
     #: ►►► **«Dieser Artikel»** – in der Vorlage eines Artikels hat er vor der Freigabe noch keine
     #: Nummer. Die Kopie in einen Auftrag setzt sie ein (``article_process.mirror``). ◄◄◄
@@ -662,13 +652,13 @@ class Beleg(Module):
             raise Invalid(str(e))
         flow = vo.of(direction)
         # Keine Erfassungspunkte, keine Stichprobe. Alles andere (Steuersatz, Sperre,
-        # Betrag) wird verworfen – ein Feld, das die Oberfläche nicht anbietet, nimmt
+        # Betrag, auch das frühere «mail» – Mail oder nur ablegen wählt der Mensch beim
+        # Freigeben) wird verworfen – ein Feld, das die Oberfläche nicht anbietet, nimmt
         # der Dienst nicht an.
         return {
             self.DIRECTION: direction,
             self.PARTIES: self._clean_parties(data.get(self.PARTIES), flow),
             self.INSTRUCTION: self._clean_instruction(data.get(self.INSTRUCTION)),
-            self.MAIL: self._clean_mail(data.get(self.MAIL), flow),
             **self._clean_presets(data),
             self.PRICES: self._clean_prices(data.get(self.PRICES), flow),
             "points": [], "sample": dict(sampling.DEFAULT),
@@ -689,9 +679,6 @@ class Beleg(Module):
                                           "description": f"{vo.ORDER_REF} ({vo.ORDER_REF_HINT}) "
                                           f"– gilt für jede Bestellung bei diesem Partner; "
                                           f"Pflicht und nur bei {vo.OUT}"}}}},
-            self.MAIL: {"type": "boolean", "default": True, "description":
-                        "Papiere an die Partei: true = per Mail (Vorwahl beim Freigeben), false = nur "
-                        f"ablegen, es geht keine Mail hinaus – nur bei {vo.IN}"},
             self.INSTRUCTION: {"type": "string", "maxLength": vo.MAX_TASK,
                                "description": f"{vo.TASK} – freiwillig; leer = gemäss Spezifikation"},
             "payment_days": {**days, "description": f"Vorgabe {vo.PAYMENT_TERM_LABEL} in Tagen "
@@ -721,16 +708,6 @@ class Beleg(Module):
             {self.DIRECTION: vo.OUT,
              self.PARTIES: [{self.PARTY: 100000202, self.REF: "Art.-Nr. 4711"}]},
         ])
-
-    def _clean_mail(self, value: Any, flow: "vo.Direction") -> bool:
-        """Ja oder nein – nichts dazwischen; bei einer Ausgabe immer ja (es geht ohnehin nichts
-        hinaus, ``Direction.collects``)."""
-        if value is None:
-            return True
-        if not isinstance(value, bool):
-            raise Invalid("«Papiere» ist ja (per Mail an die Partei) oder nein (nur ablegen).",
-                          field=self.MAIL)
-        return value or not flow.collects
 
     def _clean_instruction(self, value: Any) -> str:
         """**Was ist zu tun?** – freiwillig, in beiden Richtungen, am Modul; leer heisst

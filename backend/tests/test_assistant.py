@@ -480,7 +480,7 @@ def test_the_first_mail_of_a_new_sender_is_read_too(db, house):
     db.flush()
     assert msg.id > after
     assert follow.due(db, 50) == [msg.id]                             # die eigene nicht
-    head = follow._content(db, msg, newcomer, staff)[0]["text"]
+    head = follow._content(db, msg, newcomer)[0]["text"]
     assert "eben erst aus dieser Mail entstanden" in head
 
 
@@ -658,10 +658,10 @@ def test_the_mcp_server_says_where_it_runs(monkeypatch):
     assert mcp.title() == "INEXXIO ERP" and mcp.instructions().startswith("Produktion")
 
 
-def test_proposals_from_claude_stand_in_the_plus_like_a_talk(db, house):
-    """Ein Vorschlag aus Claude steht im «+» wie einer aus einem Gespräch: je Verbindung ein
-    «Gespräch» ohne Nachrichten, offen, solange ein Vorschlag offen ist; privat; und jeder offene
-    eigene Vorschlag ist eine Aufgabe nur für die Person, die ihn vorbereiten liess."""
+def test_proposals_from_claude_stand_at_their_record_not_in_the_plus(db, house):
+    """Ein Vorschlag aus Claude steht am Datensatz, den er betrifft («Auf einen Blick»), und ist
+    eine Aufgabe nur für die Person, die ihn vorbereiten liess – im «+» gibt es kein Gespräch dafür
+    (Bug-Form: je Verbindung ein Schein-Gespräch, das die Zahl am «+» mitzählt)."""
     from app.services import log as logsvc, tasks
     boss, staff, firm = house
     grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n1", "client": "Claude"})
@@ -670,31 +670,29 @@ def test_proposals_from_claude_stand_in_the_plus_like_a_talk(db, house):
                                  home=staff.object_id, mcp=grant)
     assert hid, out.detail
 
-    (entry,) = [t for t in talk.open_list(db, staff) if t.source == "claude"]
-    assert entry.id == grant and entry.client == "Claude" and entry.open and entry.messages == []
-    assert [h.id for h in entry.handgriffe] == [hid]
-    assert talk.any_view(db, grant, staff).id == grant
+    assert talk.open_list(db, staff) == []
     with pytest.raises(NotFound):
-        talk.any_view(db, grant, factories.new_person(db, "employee"))
+        talk.assert_may(db, grant, staff)
+    assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [hid]
+    assert handgriff.open_at(db, firm.object_id, factories.new_person(db, "employee")) == []
 
     own = [t for t in tasks._proposals(db) if t.only == staff.object_id]
     assert [(t.object_id, t.part) for t in own] == [(firm.object_id, "handgriffe")]
 
     handgriff.drop(db, staff, hid)
-    assert not [t for t in talk.open_list(db, staff) if t.source == "claude"]
+    assert handgriff.open_at(db, firm.object_id, staff) == []
     assert not [t for t in tasks._proposals(db) if t.only == staff.object_id]
 
 
-def test_claude_lists_only_what_is_open_and_drops_only_its_own(db, house):
-    """B34: im «+» stehen aus Claude nur offene Vorschläge (Bug-Form: Erledigtes bleibt stehen).
-    B11: Claude legt einen eigenen Vorschlag weg – ersetzen heisst neu vorbereiten, alten weglegen
-    –, nie einen aus einer anderen Verbindung."""
+def test_claude_drops_only_its_own(db, house):
+    """B11: Claude legt einen eigenen Vorschlag weg – ersetzen heisst neu vorbereiten, alten
+    weglegen –, nie einen aus einer anderen Verbindung."""
     from app.services import log as logsvc, mcp
     _boss, staff, firm = house
     grant = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n2", "client": "Claude"})
     other = logsvc.event(db, "mcp.grant", staff.object_id, {"nonce": "n3", "client": "Claude"})
     ids = []
-    for g, text in ((grant, "Eins"), (grant, "Zwei"), (grant, "Drei"), (other, "Fremd")):
+    for g, text in ((grant, "Eins"), (grant, "Zwei"), (other, "Fremd")):
         hid, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
                                      body=_note(firm.object_id, text), line=text,
                                      home=staff.object_id, mcp=g)
@@ -702,7 +700,29 @@ def test_claude_lists_only_what_is_open_and_drops_only_its_own(db, house):
         ids.append(hid)
     drop = next(t for t in mcp.tools(db, staff, grant) if t.name == "weglegen")
     assert "weggelegt" in drop.run({"handgriff": ids[1]})
-    with pytest.raises(Exception, match="nicht aus dieser Verbindung"):
-        drop.run({"handgriff": ids[3]})
-    handgriff.drop(db, staff, ids[0])                      # die Person legt ihn weg
-    assert [h.id for h in talk.claude_view(db, grant, staff).handgriffe] == [ids[2]]
+    with pytest.raises(Exception, match="stammt nicht von hier"):
+        drop.run({"handgriff": ids[2]})
+    assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0], ids[2]]
+
+
+def test_a_proposal_from_a_mail_is_a_task_dated_when_it_came(db, house):
+    """Ein offener Vorschlag aus einer Mail ist eine Aufgabe für jedes Personal («Kommunizieren»)
+    mit dem Datum, an dem der älteste dort entstand – nicht «jetzt» (Bug-Form: jeder Vorschlag
+    aus einer Mail rutschte bei jedem Lesen ans Ende der Liste)."""
+    from app.domain import competences as comp
+    from app.models import Log
+    from app.services import log as logsvc, tasks
+    _boss, staff, firm = house
+    first = logsvc.event(db, "handgriff", firm.object_id,
+                         {"method": "POST", "path": "/api/v1/erp/messages", "mail": 1, "line": "A"},
+                         kind="ai", actor=staff.object_id)
+    logsvc.event(db, "handgriff", firm.object_id,
+                 {"method": "POST", "path": "/api/v1/erp/messages", "mail": 2, "line": "B"},
+                 kind="ai", actor=staff.object_id)
+    db.flush()
+    mine = [t for t in tasks._proposals(db) if t.object_id == firm.object_id]
+    assert len(mine) == 1, "ein Datensatz, eine Aufgabe"
+    (t,) = mine
+    assert t.key == f"proposal:{firm.object_id}" and t.only is None
+    assert t.competence == comp.KOMMUNIZIEREN
+    assert t.since == db.get(Log, first).at

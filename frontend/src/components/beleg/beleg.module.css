@@ -94,7 +94,7 @@
 .noteText { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
 
 /* ── Das Papier: das Dokument des Servers in einem iframe, der Knopf an seiner Ecke ──── */
-.paperZone { display: flex; justify-content: center; padding-top: 24px; }
+.paperZone { display: flex; justify-content: center; width: 100%; padding-top: 24px; }
 .paper { position: relative; width: min(100%, 880px); }
 .frame { display: block; width: 100%; border: 0; background: transparent; }
 .dl {

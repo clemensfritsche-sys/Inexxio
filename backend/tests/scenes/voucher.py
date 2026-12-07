@@ -45,7 +45,7 @@ def legal_documents(db, company):
             found = legal.template(kind)
             doc = legal._file_template(db, company, kind, found, found[0], None)
             documents.set_field(db, document_object_id=doc.object_id,
-                                object_id=company.object_id, part=None, field=field, actor=None)
+                                object_id=company.object_id, part=None, field=field)
 
 
 def document(db, raw=b"x", mime="image/webp", filename="r.webp", name="Test"):
@@ -79,7 +79,7 @@ def party(db, name: str = "Muster AG", *, form: str = "AG", role: str = "user",
     account = "business" if (company is not None and not own) else "private"
     city = city or ("Altstätten" if country == "CH" else "München")
     address_book.add(db, user, {"account": account, "street1": street, "zip": zip_code,
-                                "city": city, "country": country}, None)
+                                "city": city, "country": country})
     db.flush()
     return user
 

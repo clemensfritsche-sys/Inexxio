@@ -10,13 +10,14 @@ das** – die rufen den Dienst direkt.
 
 import datetime as _dt
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 from .common import NamedRef
 
 from ..domain import voucher as _vo
+from ..services.voucher_actions import PAPER_VERBS as _PAPER_VERBS, VERBS as _VERBS
 
 
 class VoucherStage(BaseModel):
@@ -130,10 +131,10 @@ class VatShare(BaseModel):
 class VoucherLineOut(BaseModel):
     """**Eine Position** – und es gibt sie in genau dieser einen Form.
 
-    Sie trägt ihre **Id**: die Oberfläche bepreist damit genau diese Zeile.
+    Sie heisst nach ihrem **Artikel** (``article_id``): bis zur Zusage ist sie gerechnet und hat
+    keine eigene Id – die Oberfläche trägt ein, was am Artikel gilt.
     """
 
-    id: int
     article_id: Optional[int] = None
     article_object_id: Optional[int] = None
     article_name: str = ""
@@ -172,11 +173,11 @@ class VoucherLineOut(BaseModel):
 class VoucherPrice(BaseModel):
     """Was an **einer** Position geändert wird (``price``).
 
-    Adressiert über die **Id der Zeile**: die Menge kommt aus dem Prozess und steht hier
-    bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
+    Adressiert über den **Artikel der Position**: die Menge kommt aus dem Prozess und steht
+    hier bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
     """
 
-    id: int = Field(description="Id der Position (aus den Positionen des Belegs).")
+    article_id: int = Field(description="Interne Id des Artikels der Position (article_id aus den Positionen des Belegs).")
     #: Als **String**, weil es ein Eingabefeld ist: ein halb getipptes Feld hat keine Zahl,
     #: und ein Komma ist ein Dezimaltrennzeichen, kein Fehler.
     price: Optional[str] = Field(None, description="Einzelpreis netto in der Währung des Belegs, z. B. «46.50».")
@@ -524,8 +525,6 @@ class VoucherEmbed(BaseModel):
     #: Was das Modul vorgibt (Schlüssel der Felder) – fest, punktiert, Grund im Hover.
     fixed: list[str] = Field(default_factory=list)
     fixed_hint: str = ""
-    #: **Die Vorwahl des Moduls** beim Freigeben eines Papiers: per Mail (``True``) oder nur ablegen.
-    mail: bool = True
     #: ``party`` · ``us`` – ``None``, solange niemand gewählt hat (Pflicht vor Anbieten/Zusage).
     ownership: Optional[str] = None
     ownership_label: str = ""
@@ -584,27 +583,20 @@ class VoucherEmbed(BaseModel):
     documents: list[VoucherDocumentOut] = Field(default_factory=list)
 
 
+def _actions() -> str:
+    """Die Beschreibung von ``action`` – aus ``VERBS`` erzeugt: je Verb, was es tut und welche
+    Felder es liest (``Verb.does`` · ``Verb.inputs``)."""
+    rows = [f"{key}: {verb.does}" + (f" ({', '.join(verb.inputs)})" if verb.inputs else "")
+            for key, verb in _VERBS.items()]
+    return ("Die Handlung am Beleg – " + " · ".join(rows)
+            + ". Was gerade geht, sagt «can» des Belegs.")
+
+
 class VoucherUpdate(BaseModel):
     """**Eine Handlung am Beleg** – ein Endpunkt, eine Tabelle (``services/voucher_actions.VERBS``).
 
-    ``price``    die Positionen bepreisen (``lines``) – **gespeichert, nicht abgeschickt**
-    ``party``    die Gegenpartei **wählen** (``party``) – wo die Definition niemanden
-                 nennt; **nicht** dasselbe wie ``ask``
-    ``ask``      anfragen bzw. anbieten (``parties`` – leer heisst: alle zugelassenen)
-    ``unask``    eine Anfrage **zurückziehen** (``party``) – die Gegenhandlung zu ``ask``
-    ``quote``    einen Preis an EINER Angebotszeile – auch von der Gegenpartei
-    ``decline``  eine Angebotszeile absagen – auch von der Gegenpartei
-    ``agree``    den **Zuschlag** geben (``party``)
-    ``revoke``   stornieren – die eine Gegenhandlung
-    ``correct``  sagen, **welchen Beleg dieser hier mindert** (``corrects``)
-    ``bill``     **die** Rechnung stellen bzw. erfassen – es gibt genau eine
-    ``accept``   eine abweichende Lieferantenrechnung **so annehmen** (``note``)
-    ``pay``      eine **Zahlung** erfassen · ``refund`` erstatten · ``writeoff`` ausbuchen
-                 (``reason``) · ``tip`` als Trinkgeld behalten · ``reverse`` falsch erfasst
-                 (``entry``) · ``remind`` mahnen · ``export`` Ausfuhrnachweis
-    ``release``  ein anstehendes Papier freigeben (``kind``)
-    ``ownership`` Eigentum danach · ``terms`` Fristen und Gültigkeit
-    ``currency`` · ``issuer`` · ``incoterm`` – nur vor der Zusage
+    Welche Verben es gibt, was jedes tut und welche Felder es liest, steht **dort** (``does``,
+    ``fields``) – ``action`` ist daraus erzeugt (``Literal`` und Beschreibung).
 
     **Eine Gegenpartei trifft ausschliesslich ihre eigene Zeile**: ``party`` wird bei ihr
     **verworfen** und aus dem angemeldeten Benutzer gelesen. Wer die Regel erst an der Tür
@@ -614,7 +606,7 @@ class VoucherUpdate(BaseModel):
     bleibt, wie es war.
     """
 
-    action: str = Field(description="Die Handlung (siehe oben): price, party, ask, unask, quote, decline, agree, revoke, correct, bill, accept, pay, refund, writeoff, tip, reverse, remind, export, release, ownership, terms, address, currency, issuer, incoterm. Was gerade geht, sagt «can» des Belegs.")
+    action: Literal[tuple(_VERBS)] = Field(description=_actions())  # type: ignore[valid-type]
     #: ``release``: welches anstehende Papier (``confirmation`` · ``receipt``).
     kind: Optional[str] = Field(None, description="release: welches Papier – 'confirmation' (AB) oder 'receipt' (Quittung).")
     #: Die Objektnummer der Gegenpartei, deren Zeile gemeint ist.
@@ -626,11 +618,11 @@ class VoucherUpdate(BaseModel):
     #: Als **String**, weil es ein Eingabefeld ist.
     amount: Optional[str] = Field(None, description="Betrag in der Währung des Belegs, z. B. «46.50» (quote, pay, refund, writeoff, tip, bill).")
     reference: Optional[str] = Field(None, description="Referenz einer Zahlung (Bank, Quittung) – eine Referenz gehört zu genau einer Zahlung; bill: die Rechnungsnummer des Lieferanten.")
-    note: Optional[str] = Field(None, description="Vermerk (einer Zahlung, einer angenommenen Abweichung).")
+    note: Optional[str] = Field(None, description="Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · accept: Grund, die Abweichung anzunehmen – Pflicht · pay, refund, writeoff, tip: Vermerk der Geld-Zeile.")
     booked_on: Optional[date] = Field(None, description="pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).")
-    #: ►►► **Mail an die Partei** (B52) – Standard an. Aus: das Papier entsteht und liegt als
-    #: Dokument ab, nur die Mail entfällt (z. B. ein Geschenk, persönlich übergeben).
-    mail: Optional[bool] = Field(None, description="Nur für Handlungen, die ein Papier ausgeben (ask, agree, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.")
+    #: ►►► **Mail an die Partei** (B52) – gewählt beim Freigeben, Standard an. Aus: das Papier
+    #: entsteht und liegt als Dokument ab, nur die Mail entfällt (z. B. persönlich übergeben).
+    mail: Optional[bool] = Field(None, description="Nur für Handlungen, die ein Papier ausgeben (" + ", ".join(_PAPER_VERBS) + "): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.")
     #: Welche **Karten-Zahlung** erstattet wird (``refund_online``).
     entry: Optional[int] = Field(None, description="Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.")
     #: Das **Rechnungsdatum** (``bill``) – vorbelegt mit heute.
@@ -640,7 +632,7 @@ class VoucherUpdate(BaseModel):
     #: dorthin, wo die Ware zurückkommt. ``null`` nimmt den Verweis zurück.
     corrects: Optional[int] = Field(None, description="correct: Id des Belegs, den dieser mindert (auch in einem anderen Auftrag); null nimmt es zurück.")
     #: **Die Positionen** (``price``) – je Zeile ihre Id und was sich ändert.
-    lines: Optional[list[VoucherPrice]] = Field(None, description="price: je Position ihre Id und was sich ändert.")
+    lines: Optional[list[VoucherPrice]] = Field(None, description="price: je Position ihr article_id und was sich ändert.")
     #: **Der Steuersatz einer Forderung**, wo es keine bepreisten Positionen gibt (eine
     #: *Ausgabe*: die Steuer steht auf **seiner** Rechnung, und wir schreiben sie ab).
     vat: Optional[str] = Field(None, description="bill bei einer Ausgabe: Steuersatz-Schlüssel der Lieferantenrechnung.")
@@ -658,10 +650,9 @@ class VoucherUpdate(BaseModel):
     valid_days: Optional[int] = Field(None, description="terms: Gültigkeit der Offerte in Tagen.")
     #: **Eigentum danach** (``ownership``): ``party`` · ``us``.
     ownership: Optional[str] = Field(None, description="ownership: wem die Stücke danach gehören – " + ", ".join(f"'{k}' ({w})" for k, w in _vo.OWNERSHIP) + " (Verkauf: Partei, Einkauf: uns). Pflicht vor dem Anbieten.")
-    #: Grund eines Stornos, einer angenommenen Abweichung (``revoke`` · ``accept``).
-    #: (``note`` steht oben und trägt auch den Vermerk einer Zahlung.)
-    #: Grund einer Ausbuchung (``writeoff``).
-    reason: Optional[str] = Field(None, description="Grund – Pflicht bei revoke, accept und writeoff.")
+    #: Grund einer Ausbuchung (``writeoff``) – aus der Liste. Storno und angenommene
+    #: Abweichung tragen ihren Grund in ``note``.
+    reason: Optional[str] = Field(None, description="writeoff: Grund der Ausbuchung – Pflicht, einer von " + ", ".join(f"'{k}' ({w})" for k, w in _vo.WRITE_OFF_REASONS) + ".")
     #: Die Geld-Zeile, die gegengebucht wird (``reverse``) – wie ``entry``.
     iban: Optional[str] = Field(None, description="refund per Überweisung: IBAN, auf die erstattet wird.")
     #: **Das Dokument** (Dokumentnummer) – Lieferantenrechnung (``bill``) bzw.

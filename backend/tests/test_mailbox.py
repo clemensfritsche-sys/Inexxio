@@ -241,7 +241,7 @@ def test_the_contact_email_of_an_own_company_is_its_mailbox(monkeypatch):
         key = f"c{oid}"
         assert mb._store(db, key, admin, f"neu{oid}@firma.ch", "t", "1") == ""
         assert firm.email == f"neu{oid}@firma.ch"
-        sites._apply_entity_fields(firm, {"email": "x@y.ch"}, db, None)
+        sites._apply_entity_fields(firm, {"email": "x@y.ch"}, db)
         assert firm.email == f"neu{oid}@firma.ch"
         mb.disconnect(db, key, admin)
         assert firm.email == "" and mb.active(db, key) is None

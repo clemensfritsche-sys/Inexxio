@@ -28,6 +28,8 @@ import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment
 import { HeldInquiries } from '@/components/erp/held-inquiries';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
+import { nn } from '@/lib/utils';
+import { COMPANY_COUNTRIES, COUNTRY_CURRENCY, TAX_IDS, TAX_IDS_DEFAULT, lookup } from '@/lib/vocab';
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import { ErrorText } from '@/components/erp/hints';
@@ -37,62 +39,24 @@ const SiteStats = dynamic(() => import('@/components/erp/site-stats').then((m) =
   { loading: () => <DetailSkeleton /> });
 
 // Das Land als Klarname (`toIso2` in address-field.tsx); breiter als bei einer Personenadresse.
-const COMPANY_COUNTRIES: [string, string][] = [
-  ['Schweiz', 'Schweiz'], ['Deutschland', 'Deutschland'], ['Österreich', 'Österreich'],
-  ['Frankreich', 'Frankreich'], ['Italien', 'Italien'], ['Liechtenstein', 'Liechtenstein'],
-  ['USA', 'USA'], ['Grossbritannien', 'Grossbritannien'], ['Spanien', 'Spanien'],
-  ['Niederlande', 'Niederlande'], ['Belgien', 'Belgien'], ['Luxemburg', 'Luxemburg'],
-  ['Portugal', 'Portugal'], ['Irland', 'Irland'],
-];
+// Generiert (`lib/vocab`, `domain/countries`) – wie Währung und Steuerkennungen je Land.
+const COMPANY_COUNTRY_OPTIONS: [string, string][] = COMPANY_COUNTRIES.map((c) => [c.name, c.name]);
 
-// Währungen + Vorschlag Land→Währung über ISO-2 (Spiegel von services/sites._COUNTRY_CURRENCY;
-// nur ein Vorschlag beim Länderwechsel).
 const CURRENCIES = ['CHF', 'EUR', 'USD', 'GBP'];
 
 /** Die Art einer Firma – ein Schieber, keine Auswahlliste (zwei Werte sieht man). */
-export const OWN_OPTIONS = [{ value: 'foreign', label: 'Extern' }, { value: 'own', label: 'Eigen' }];
-const CURRENCY_BY_ISO2: Record<string, string> = {
-  CH: 'CHF', LI: 'CHF', US: 'USD', GB: 'GBP',
-  DE: 'EUR', AT: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', BE: 'EUR', LU: 'EUR',
-  PT: 'EUR', IE: 'EUR', FI: 'EUR',
-};
+const OWN_OPTIONS = [{ value: 'foreign', label: 'Extern' }, { value: 'own', label: 'Eigen' }];
+
+/** Die Währung zum Land – nur ein Vorschlag beim Länderwechsel (`sites.currency_for_country`). */
 function suggestCurrency(country: string | undefined): string | undefined {
-  return CURRENCY_BY_ISO2[toIso2(country)];
+  return lookup(COUNTRY_CURRENCY, toIso2(country));
 }
 
-/**
- * **Steuerliche Kennungen je Land** – gefragt wird nur, was es dort gibt (`vat: null` =
- * keine MWST, das Feld entfällt). Kein Eintrag → Steuernummer, USt-Nummer optional.
- */
-type TaxIds = { uid: { label: string; ph: string }; vat: { label: string; ph: string } | null };
-const TAX_IDS_BY_ISO2: Record<string, TaxIds> = {
-  CH: { uid: { label: 'UID', ph: 'CHE-123.456.789' },
-        vat: { label: 'MWST-Nummer', ph: 'CHE-123.456.789 MWST' } },
-  LI: { uid: { label: 'UID', ph: 'FL-0002.123.456-7' },
-        vat: { label: 'MWST-Nummer', ph: '12345' } },
-  DE: { uid: { label: 'Steuernummer', ph: '12/345/67890' },
-        vat: { label: 'USt-IdNr.', ph: 'DE123456789' } },
-  AT: { uid: { label: 'Firmenbuchnummer', ph: 'FN 123456a' },
-        vat: { label: 'UID-Nummer', ph: 'ATU12345678' } },
-  // Keine bundesweite Mehrwertsteuer – das Feld entfällt.
-  US: { uid: { label: 'EIN', ph: '12-3456789' }, vat: null },
-  GB: { uid: { label: 'Company number', ph: '12345678' },
-        vat: { label: 'VAT number', ph: 'GB123456789' } },
-  FR: { uid: { label: 'SIREN', ph: '123456789' },
-        vat: { label: 'Numéro de TVA', ph: 'FR12345678901' } },
-  IT: { uid: { label: 'Codice fiscale', ph: '12345678901' },
-        vat: { label: 'Partita IVA', ph: 'IT12345678901' } },
-  ES: { uid: { label: 'NIF', ph: 'B12345678' },
-        vat: { label: 'NIF-IVA', ph: 'ESB12345678' } },
-  NL: { uid: { label: 'KvK-nummer', ph: '12345678' },
-        vat: { label: 'Btw-nummer', ph: 'NL123456789B01' } },
-};
-const TAX_IDS_DEFAULT: TaxIds = {
-  uid: { label: 'Steuernummer', ph: '' },
-  vat: { label: 'USt-Nummer (optional)', ph: '' },
-};
+/** **Steuerliche Kennungen je Land** – gefragt wird nur, was es dort gibt (`vat: null` =
+ *  keine MWST, das Feld entfällt). Kein Eintrag → Steuernummer, USt-Nummer optional. */
+type TaxIds = (typeof TAX_IDS)[keyof typeof TAX_IDS] | typeof TAX_IDS_DEFAULT;
 function taxIds(country: string | undefined): TaxIds {
-  return TAX_IDS_BY_ISO2[toIso2(country)] ?? TAX_IDS_DEFAULT;
+  return lookup(TAX_IDS, toIso2(country)) ?? TAX_IDS_DEFAULT;
 }
 
 /** «Musterstrasse 12» → ('Musterstrasse', '12') – das Unternehmen führt beides getrennt. */
@@ -134,7 +98,7 @@ export function CompanyIdentity({ country, isAdmin, ownBusy, onEnter, name, onNa
       {/* Die Kennungen gehören zur Rechtsperson – gefragt wird, was es im Land gibt. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field name="uid_number" label={ids.uid.label} value={uid} onChange={onUid}
-          placeholder={ids.uid.ph} required={own} onEnter={onEnter} />
+          placeholder={ids.uid.example} required={own} onEnter={onEnter} />
         {extra}
       </div>
     </>
@@ -174,20 +138,17 @@ function buildForm(s: CompanySettings): OrgForm {
   };
 }
 
-const nn = (s: string): string | null => (s.trim() === '' ? null : s);
-
 /**
  * Detailansicht eines **Unternehmens** – EIN Formular, EIN Auto-Save, für JEDE Gesellschaft
  * derselbe Feldsatz (kein «Hauptsitz»). **Wenige Felder, dafür Pflicht**: nur was ein Beleg,
  * das Impressum oder eine Regel nennt; die Währung folgt dem Land, die Website dem Deployment.
  */
-export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
+export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
   record: CompanySettings;
   /** Was zu tun ist – die Zahl am Symbol (fehlende Feiertage). */
   todo?: Todo | null;
   /** Eine **eigene** Gesellschaft ändert nur ein Admin; eine fremde jedes Personal. */
   isAdmin: boolean;
-  onSaved: (s: CompanySettings) => void;
   onBack: () => void;
 }) {
   // ►►► **Der Datensatz ist eine Query, das Formular nicht** – es wird EINMAL befüllt; ein
@@ -234,9 +195,7 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
           iban: nn(v.iban), currency: v.currency,
         });
       }
-      const updated = await api.updateCompany(record.object_id, data);
-      setBase(updated);
-      onSaved(updated);
+      setBase(await api.updateCompany(record.object_id, data));
     },
   );
 
@@ -259,8 +218,9 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
     if (id == null) return;
     return run(async () => {
       const updated = await call(id);
+      // Die Liste lädt `lib/use-feed` nach (`DATA_CHANGED`) – ein früherer Betreiber verliert so
+      // seinen Titel.
       setBase(updated);
-      onSaved(updated);   // Eltern-Feed lädt die Liste neu → alter Betreiber verliert den Titel
     });
   };
   const setOwn = (next: boolean) => apply((id) => api.updateCompany(id, { is_own: next }));
@@ -341,12 +301,12 @@ export function OrganizationDetail({ record, isAdmin, onSaved, onBack, todo }: {
               own={own} onOwn={(v) => void setOwn(v)}
               extra={own && ids.vat ? (
                 <Field name="vat_number" label={ids.vat.label} value={form.vat_number} onChange={str('vat_number')}
-                  placeholder={ids.vat.ph} required onEnter={saveNow} />
+                  placeholder={ids.vat.example} required onEnter={saveNow} />
               ) : null} />
             {/* Anschrift, Kontakt und Bank nur an einer EIGENEN Gesellschaft. */}
             {own && <div>
               <AddressField value={address} onChange={applyCompanyAddress} apiKey={mapsKey}
-                countryOptions={COMPANY_COUNTRIES} label="Anschrift" required />
+                countryOptions={COMPANY_COUNTRY_OPTIONS} label="Anschrift" required />
               {/* Ohne Anschrift bleibt eine Bewegung hierher innerbetrieblich (ADR 005). */}
               {!hasAddress(address) && (
                 <p style={{ font: '500 12px var(--font-body)', color: 'var(--warning)', margin: '6px 0 0' }}>

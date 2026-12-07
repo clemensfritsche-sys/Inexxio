@@ -70,7 +70,6 @@ class TimeEntry(Base, TimestampMixin):
     #: Buchung: Ferien ± in Minuten.
     vacation_minutes: Mapped[Optional[int]] = mapped_column(Integer)
     note: Mapped[Optional[str]] = mapped_column(Text)
-    proof_url: Mapped[Optional[str]] = mapped_column(String(200))
     source: Mapped[Optional[str]] = mapped_column(String(10))
     replaces_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("time_entries.id", ondelete="RESTRICT"))

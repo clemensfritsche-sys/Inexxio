@@ -127,7 +127,7 @@ def test_a_partner_is_always_a_person(db):
     from tests.factories import new_person
     from app.services import sites
 
-    firm = sites.resolve(db, {"company_name": "Digitec Galaxus", "legal_form": "AG"}, None,
+    firm = sites.resolve(db, {"company_name": "Digitec Galaxus", "legal_form": "AG"},
                          allow_own=False)
     person = new_person(db, "user")
     pay = {"module_type": "beleg", "config": {"direction": "out", "parties": [

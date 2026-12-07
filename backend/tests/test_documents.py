@@ -122,13 +122,13 @@ def test_mandatory_field_is_changed_never_emptied(world):
     first, _ = _file(db, staff)
     second, _ = _file(db, staff)
     docs.set_field(db, document_object_id=first.object_id, object_id=target.object_id,
-                   part=None, field="company.agb", actor=staff)
+                   part=None, field="company.agb")
     (ref,) = docs.refs_of(db, [first.id])[first.id]
     with pytest.raises(Rejected) as e:
-        docs.detach(db, first, ref.id, staff)
+        docs.detach(db, first, ref.id)
     assert e.value.status == 409
     docs.set_field(db, document_object_id=second.object_id, object_id=target.object_id,
-                   part=None, field="company.agb", actor=staff)
+                   part=None, field="company.agb")
     assert docs.field_document(db, target.object_id, "company.agb").id == second.id
     assert docs.refs_of(db, [first.id])[first.id] == []      # das alte hängt nirgends mehr
 
@@ -144,7 +144,7 @@ def test_only_what_hangs_nowhere_can_be_deleted(world):
         docs.delete(db, doc, "weg", staff)
     assert e.value.status == 409
     (ref,) = docs.refs_of(db, [doc.id])[doc.id]
-    docs.detach(db, doc, ref.id, staff)
+    docs.detach(db, doc, ref.id)
     file_id = doc.file_id
     docs.delete(db, doc, "Bewerbung abgeschlossen", staff)
     assert doc.file_id is None and doc.sha256 is None and doc.deleted_at
@@ -169,7 +169,7 @@ def test_a_private_part_is_seen_only_by_the_person_and_the_admin(world):
     owner, colleague, admin = _person(db), _person(db), _person(db, "admin")
     doc, _ = _file(db, owner)
     docs.set_field(db, document_object_id=doc.object_id, object_id=owner.object_id,
-                   part="time:42", field="time.proof", actor=owner)
+                   part="time:42", field="time.proof")
     refs = docs.refs_of(db, [doc.id])[doc.id]
     assert access.may(owner, refs, viewers=None) and access.may(admin, refs, viewers=None)
     assert not access.may(colleague, refs, viewers=None)

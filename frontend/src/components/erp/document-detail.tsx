@@ -21,7 +21,7 @@ import { tell } from '@/lib/notice';
 import { DetailSkeleton } from './skeleton';
 import { ModelView } from '@/components/erp/model-view';
 import { isStep } from '@/lib/model';
-import { printHtml } from '@/lib/print-paper';
+import { Paper } from '@/components/beleg/paper';
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
 interface TargetOption { object_id: number; name: string }
@@ -31,7 +31,8 @@ const findTargets = (q: string): Promise<TargetOption[]> =>
 
 /**
  * ►►► **Das Papier – so, wie die Datei ist.** ◄◄◄ Ein Papier aus unserer Vorlage (Beleg,
- * Verfasstes) als HTML in einem abgeschirmten Rahmen, ein PDF im Betrachter des Browsers, ein
+ * Verfasstes) im EINEN Betrachter `beleg/paper.Paper` (alle Seiten untereinander wie auf
+ * `/dokument`, «Als PDF speichern» nur mit Nummer), ein PDF im Betrachter des Browsers, ein
  * Bild als Bild; alles andere als Kachel zum Herunterladen.
  */
 export function DocumentPaper({ url, mime, html, filename, objectId, file, wide }: {
@@ -47,9 +48,7 @@ export function DocumentPaper({ url, mime, html, filename, objectId, file, wide 
     width: '100%', maxWidth: wide ? 760 : 440, border: '1px solid var(--border-1)', borderRadius: 4,
     background: '#fff', boxShadow: '0 1px 2px rgba(10,10,11,.06), 0 12px 40px rgba(10,10,11,.10)',
   };
-  if (html) {
-    return <iframe title="Dokument" sandbox="" srcDoc={html} style={{ ...box, aspectRatio: '210 / 297', display: 'block' }} />;
-  }
+  if (html) return <Paper html={html} label="Dokument" printable={objectId != null} />;
   if (url && mime === 'application/pdf') {
     return <iframe title="Dokument" src={url} style={{ ...box, aspectRatio: '210 / 297', display: 'block' }} />;
   }
@@ -143,12 +142,8 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
         status={statusCfg(doc.status)} onBack={onBack}
         actions={!deleted && (
           <>
-            {doc.html ? (
-              <button type="button" className="erp-idbtn" style={{ width: 28, height: 28 }}
-                aria-label="Als PDF speichern" data-tip="Als PDF speichern" onClick={() => printHtml(doc.html ?? '')}>
-                <Download size={15} />
-              </button>
-            ) : url && (
+            {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). */}
+            {!doc.html && url && (
               <a className="erp-idbtn" href={url} download={doc.filename ?? undefined} target="_blank" rel="noreferrer"
                 data-tip="Herunterladen" aria-label="Herunterladen" style={{ width: 28, height: 28 }}>
                 <Download size={15} />
@@ -276,15 +271,21 @@ function Signatures({ doc }: { doc: Doc }) {
 
 /**
  * **Senden** – an wen (Personen mit E-Mail), ob sie unterschreiben sollen, ein Satz dazu. Je
- * Empfänger ein Link ohne Ablauf; die Mail steht im Verlauf der Person.
+ * Empfänger ein Link ohne Ablauf; die Mail steht im Verlauf der Person. **Erst hier wird um eine
+ * Unterschrift gebeten**: vorgeschlagen sind die Personen der Blöcke auf dem Papier
+ * (`signers_on_paper`, vom Server) und wer schon gebeten ist – ohne die, die schon unterschrieben
+ * oder abgelehnt haben.
  */
 function SendDialog({ doc, error, busy, onClose, onSend }: {
   doc: Doc; error: string | null; busy: boolean; onClose: () => void; onSend: (to: number[], sign: boolean, note: string) => void;
 }) {
-  const open = (doc.signatures ?? []).filter((x) => !x.signed_at && !x.declined_at);
-  const [to, setTo] = useState<{ object_id: number; name: string }[]>(
-    open.map((x) => ({ object_id: x.person_object_id, name: x.name })));
-  const [sign, setSign] = useState(open.length > 0);
+  const sigs = doc.signatures ?? [];
+  const over = new Set(sigs.filter((x) => x.signed_at || x.declined_at).map((x) => x.person_object_id));
+  const asked = sigs.filter((x) => !over.has(x.person_object_id)).map((x) => ({ object_id: x.person_object_id, name: x.name }));
+  const due = [...(doc.signers_on_paper ?? []).filter((x) => !over.has(x.object_id)), ...asked]
+    .filter((x, i, all) => all.findIndex((y) => y.object_id === x.object_id) === i);
+  const [to, setTo] = useState<{ object_id: number; name: string }[]>(due);
+  const [sign, setSign] = useState(due.length > 0);
   const [note, setNote] = useState('');
   return (
     <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>
