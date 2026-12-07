@@ -233,7 +233,7 @@ def catalog() -> str:
 
 
 def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str, int],
-              lookup: bool = True, drops: bool = False,
+              lookup: bool = True, drops: bool = False, sees: Optional[UserProfile] = None,
               where: Callable[[int], str] = lambda hid: "") -> list[Tool]:
     """►►► **Was das ERP kann – EINE Stelle für jede KI** (das «+», Claude über MCP, die Mail):
     nachschlagen, abrufen (eine lesende Route mit den Rechten von ``person``), vorbereiten
@@ -242,8 +242,10 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
     hängt an, wo ihn die Person findet). Ausführen gehört nicht hierher – das tut die Person.
     ``lookup=False``: die Liste der Handlungen steht schon im Auftrag (``catalog``). ``drops``
     legt einen **eigenen** Vorschlag weg – aus derselben Quelle (ersetzen = neu vorbereiten, den
-    alten weglegen; B11). ◄◄◄"""
+    alten weglegen; B11). ``sees``: wer liest, wenn es nicht ``person`` ist – bei einem Ergebnis
+    für alle ``reader()`` (nur Offenes); der Probelauf bleibt als ``person``. ◄◄◄"""
     from . import handgriff
+    viewer = sees or person
     key, origin = source
 
     def prepare(method: str, path: str, body: Any, line: str, depends: list[int]):
@@ -269,7 +271,7 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
         except ValueError as exc:
             return f"Die Abfrage ist kein JSON: {exc}"
         out = handgriff.look(str(a.get("pfad") or ""), params if isinstance(params, dict) else {},
-                             viewer=person, db=db)
+                             viewer=viewer, db=db)
         if not out.ok:
             return f"Geht nicht ({out.status}): {out.detail}"
         return json.dumps(out.data, ensure_ascii=False, default=str)

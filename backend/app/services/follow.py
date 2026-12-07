@@ -89,8 +89,9 @@ def due(db: Session, limit: int = PER_RUN) -> list[int]:
     return [r.id for r in db.execute(_CANDIDATES, {"after": after, "n": limit})]
 
 
-def _reader(db: Session, msg: Message) -> Optional[UserProfile]:
-    """In wessen Namen gelesen wird: wer das Postfach verbunden hat (Personal)."""
+def _owner(db: Session, msg: Message) -> Optional[UserProfile]:
+    """In wessen Namen vorbereitet wird (Probelauf, Deckel): wer das Postfach verbunden hat
+    (Personal). Gelesen wird nur Offenes – den Vorschlag sieht jedes Personal."""
     from . import mailbox
     mb = mailbox.active(db, msg.channel)
     if mb is None:
@@ -99,13 +100,12 @@ def _reader(db: Session, msg: Message) -> Optional[UserProfile]:
     return person if policy.is_staff(person) else None
 
 
-def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
-             ) -> list[dict[str, Any]]:
-    from . import memory
+def _content(db: Session, msg: Message, sender: UserProfile) -> list[dict[str, Any]]:
+    from . import ai_tools, memory
     body = f"Betreff: {msg.subject or ''}\n\n{msg.body or ''}"
     if msg.quote:               # weitergeleitet: die eigentliche Sache steht im Zitat
         body += f"\n\nZitat darunter:\n{msg.quote}"
-    cases = memory.as_prompt(memory.search(db, body, actor=reader, kinds=("handgriff",)))
+    cases = memory.as_prompt(memory.search(db, body, actor=ai_tools.reader(), kinds=("handgriff",)))
     head = (f"Eine Mail an uns von {sender.display_name} ({sender.object_id}), "
             f"am {msg.at.isoformat(timespec='minutes')}.")
     if sender.created_at and msg.created_at and sender.created_at >= msg.created_at - NEW_WITHIN:
@@ -114,15 +114,16 @@ def _content(db: Session, msg: Message, sender: UserProfile, reader: UserProfile
     return [{"type": "text", "text": head + ("\n\n" + cases if cases else "") + "\n\n" + body}]
 
 
-def _tools(db: Session, msg: Message, sender: UserProfile, reader: UserProfile) -> list[ai.Tool]:
+def _tools(db: Session, msg: Message, sender: UserProfile, owner: UserProfile) -> list[ai.Tool]:
     """Lesen, nachschlagen, vorbereiten – ohne Weglegen und Ausführen: aus einer Mail wird nur
     vorbereitet (die Handgriffe stehen am Datensatz, wer ihn öffnet, entscheidet). Dieselben
-    Werkzeuge wie das «+» (``ai_tools``), als die Person, die das Postfach verbunden hat – mit
-    ihren Rechten läuft auch der Probelauf; keine Sonderregel."""
+    Werkzeuge wie das «+» (``ai_tools``). **Den Vorschlag sieht jedes Personal – also liest die
+    KI nur Offenes** (``reader``, dieselbe Regel wie «Auf einen Blick»); der Probelauf läuft als
+    die Person, die das Postfach verbunden hat."""
     from . import ai_tools
-    return [*ai_tools.tools_for(db, reader),
-            *ai_tools.erp_tools(db, reader, home=sender.object_id, source=("mail", msg.id),
-                                lookup=False)]
+    return [*ai_tools.tools_for(db, ai_tools.reader()),
+            *ai_tools.erp_tools(db, owner, home=sender.object_id, source=("mail", msg.id),
+                                lookup=False, sees=ai_tools.reader())]
 
 
 def failures(db: Session, message_id: int) -> int:
@@ -138,8 +139,8 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     Fehlschlag zählt; erst der ``TRIES``-te schliesst die Mail ab. ◄◄◄"""
     msg = db.get(Message, message_id)
     sender = people.by_object_id(db, msg.sender_object_id)
-    reader = _reader(db, msg)
-    if reader is None or sender is None:
+    owner = _owner(db, msg)
+    if owner is None or sender is None:
         log.event(db, "mail.followed", msg.sender_object_id,
                   {"message": msg.id, "problem": "Kein Personal an diesem Postfach."})
         return 0
@@ -148,10 +149,10 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     from .talk import AUFTRAG
     before = _made(db, msg.id)
     from . import ai_tools
-    answer = ai.converse(db, task="follow", actor=reader,
+    answer = ai.converse(db, task="follow", actor=owner,
                          system=AUFTRAG + "\n" + FOLLOW_FORMAT + "\n" + ai_tools.catalog(),
-                         content=_content(db, msg, sender, reader), schema=FollowAnswer,
-                         tools=_tools(db, msg, sender, reader))
+                         content=_content(db, msg, sender), schema=FollowAnswer,
+                         tools=_tools(db, msg, sender, owner))
     if answer is None:
         if not ai.available(db):
             return None

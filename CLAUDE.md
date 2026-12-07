@@ -612,8 +612,8 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
 - **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
   Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,
-  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor (Probelauf mit den Rechten der Person, die
-  das Postfach verbunden hat); sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
+  dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor – **gelesen wird nur Offenes** (den Vorschlag sieht
+  jedes Personal), der Probelauf läuft als die Person, die das Postfach verbunden hat; sie stehen in «Auf einen Blick» und zählen dort in «zu tun» – wer ihn
   öffnet, entscheidet. Ein Fehlschlag zählt (`mail.follow_failed`), nach dem dritten gilt die Mail
   als geprüft.
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
@@ -627,13 +627,14 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
   sehen darf. Ohne Vertex keine Suche nach Bedeutung, sonst nichts.
-- **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026): ihre
+- **Die KI liest genau als die Person, für die sie arbeitet – EINE Regel** (Inhaber 06.12.2026,
+  07.12.2026: wer die Antwort sieht, dessen Sicht gilt; sehen sie alle, nur Offenes): ihre
   Werkzeuge bekommen diese Person ausdrücklich (`ai_tools.tools_for(db, person)` ·
   `erp_tools(db, person, home=…, source=…)` – Lesen, Abrufen, Probelauf, Weglegen aus EINER Stelle),
   mit ihren Rechten und ihrem Schloss: im «+» wem das Gespräch gehört (auch wenn der Admin
-  hineinschreibt), in Claude die angemeldete Person, bei einer Mail wer das Postfach verbunden hat.
-  Nur was ohne Person für alle gespeichert wird – das Wissen in «Auf einen Blick» und der Index des
-  Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
+  hineinschreibt), in Claude die angemeldete Person. Was jedes Personal sieht – der Vorschlag aus einer Mail
+  (`erp_tools(…, sees=reader())`, Probelauf als wer das Postfach verbunden hat), das Wissen in «Auf
+  einen Blick» und der Index des Wissens – liest als `ai_tools.reader` (Rolle `employee`, ohne eigene Nummer: nur Offenes); ein
   Werkzeug ohne Person ebenso, nie «alles». Wächter `test_schloss` (`…reads_exactly_as_its_person`,
   `…every_door_binds…`). **Einen Datensatz liest sie über die Route, die ihn einem
   Menschen zeigt** (`ai_tools.ROUTES` → `handgriff.look`): dieselben Felder, dieselben Rechte; ein

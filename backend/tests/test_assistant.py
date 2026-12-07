@@ -480,7 +480,7 @@ def test_the_first_mail_of_a_new_sender_is_read_too(db, house):
     db.flush()
     assert msg.id > after
     assert follow.due(db, 50) == [msg.id]                             # die eigene nicht
-    head = follow._content(db, msg, newcomer, staff)[0]["text"]
+    head = follow._content(db, msg, newcomer)[0]["text"]
     assert "eben erst aus dieser Mail entstanden" in head
 
 

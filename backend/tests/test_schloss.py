@@ -210,8 +210,8 @@ def test_the_ai_reads_exactly_as_its_person(w):
 
 def test_every_door_binds_the_person_it_works_for(w, monkeypatch):
     """Die Türen: im «+» die Person, der das Gespräch gehört – auch wenn der Admin hineinschreibt
-    (sonst stünde Fremdes in Leas Gespräch); in Claude die angemeldete Person; bei einer Mail wer
-    das Postfach verbunden hat; «Auf einen Blick» niemand, auch wenn der Admin fragt."""
+    (sonst stünde Fremdes in Leas Gespräch); in Claude die angemeldete Person; bei einer Mail
+    niemand (den Vorschlag sehen alle, nur Offenes); «Auf einen Blick» niemand, auch wenn der Admin fragt."""
     from app.services import follow, mcp, pins
     db = w.db
     hers = _doc(db, w.me, lock=[w.lea.object_id])
@@ -233,7 +233,10 @@ def test_every_door_binds_the_person_it_works_for(w, monkeypatch):
     assert _reads(mcp.tools(db, w.lea, 1), hers) and not _reads(mcp.tools(db, w.lea, 1), secret)
     assert _reads(mcp.tools(db, w.admin, 1), secret)
     mail = follow._tools(db, SimpleNamespace(id=1), w.me, w.lea)
-    assert _reads(mail, hers) and not _reads(mail, secret)
+    assert not _reads(mail, hers) and not _reads(mail, secret), "den Mail-Vorschlag sehen alle"
+    fetch = next(t for t in mail if t.name == "abrufen")
+    assert fetch.run({"pfad": f"/api/v1/erp/documents/{hers.object_id}",
+                      "abfrage_json": "{}"}).startswith("Geht nicht"), "auch abrufen nur Offenes"
 
     seen.clear()
     pins.refresh(db, w.lea.object_id, w.admin)
