@@ -67,6 +67,11 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
   Vertrag vor. Ein solcher Vorschlag öffnet den Dokument-Entwurf mit dem Papier; «Übernehmen» gibt es
   nicht (die Route speichert nichts, `x-draft` → `handgriff.Operation.draft`), angelegt wird mit «Freigeben».
+  **Der Vorschlag bringt alles mit, was zum fertigen Papier gehört**: Unterzeichner (`signers`),
+  Referenz (`refs`) und «vertraulich» (`viewers`, das Schloss) – geprüft wie beim Freigeben,
+  gespeichert erst dort; «Öffnen» füllt Feld «Unterschreiben», Referenz und Schloss im Entwurf
+  (`capture-context.draftFrom`). **Der Titel** ist die erste Zeile des Texts und sagt mehr als die
+  Art im Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt.
 - **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).

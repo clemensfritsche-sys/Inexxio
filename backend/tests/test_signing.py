@@ -240,3 +240,24 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     old = {**paper, "signers": ["Hans Muster", {"name": "Hans Muster"}]}
     r = client.http.post("/api/v1/erp/documents/compose", json={"current": old})
     assert r.status_code == 200 and r.json()["signers"] == [], "(f)"
+
+
+def test_a_compose_proposal_carries_reference_and_lock_for_the_draft(db, client):
+    """Befund 07.12.2026 (Arbeitsvertrag über Claude): Unterzeichner, Referenz und «vertraulich»
+    liessen sich nicht mitgeben. Bug-Formen: (a) Verfassen nimmt ``refs``/``viewers`` nicht an;
+    (b) eine unbekannte Referenz geht still durch statt abgewiesen (Feld ``refs``); (c) eine Person
+    hinter dem Schloss, die nicht Personal ist, geht durch (Feld ``viewers``); (d) Verfassen
+    speichert dabei etwas."""
+    hans = _person(db, "user", "Hans")
+    paper = {"art": "Arbeitsvertrag", "name": f"AV {random.random()}", "title": "Arbeitsvertrag Hans"}
+    before = db.query(Document).count()
+    r = client.http.post("/api/v1/erp/documents/compose", json={
+        "current": paper, "signers": [hans.object_id], "refs": [hans.object_id],
+        "viewers": [client.staff.object_id]})
+    assert r.status_code == 200, r.text
+    assert [x["object_id"] for x in r.json()["signers"]] == [hans.object_id], "(a)"
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper, "refs": [999_999_998]})
+    assert r.status_code == 400 and r.json().get("field") == "refs", "(b)"
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper, "viewers": [hans.object_id]})
+    assert r.status_code == 400 and r.json().get("field") == "viewers", "(c)"
+    assert db.query(Document).count() == before, "(d)"

@@ -18,8 +18,9 @@ type Turn = { who: 'user' | 'ai'; text: string };
 type Paper = Parameters<typeof api.composeDocument>[1];
 
 /** Ein Vorschlag «Verfassen» (aus dem «+» oder aus Claude): das Gespräch bisher und/oder das
- *  fertige Papier. Der Entwurf setzt es gleich – ein fertiges Papier ohne KI. */
-export interface ComposeSeed { turns: Turn[]; current: Paper }
+ *  fertige Papier, dazu wer unterschreibt (`signers` – sonst die Nummern im Papier). Der Entwurf
+ *  setzt es gleich – ein fertiges Papier ohne KI. */
+export interface ComposeSeed { turns: Turn[]; current: Paper; signers?: number[] }
 
 /**
  * ►►► **Verfassen im Gespräch** – der Mensch sagt, was er braucht, die KI schreibt das Papier
@@ -57,7 +58,8 @@ export function ComposeChat({ seed, signers, onPaper }: {
   useEffect(() => {
     if (started.current || !seed || (!seed.turns.length && !seed.current)) return;
     started.current = true;
-    void round(seed.turns, undefined, true);   // ein Vorschlag: es gelten die Nummern im Papier
+    // Ein Vorschlag: es gelten seine Unterzeichner, ohne sie die Nummern im Papier.
+    void round(seed.turns, seed.signers, true);
   }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ändert sich das Feld, setzt der Server das Papier neu – ohne KI, nur die Blöcke.

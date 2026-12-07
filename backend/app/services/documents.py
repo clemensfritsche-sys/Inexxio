@@ -171,7 +171,9 @@ def sniff(raw: bytes, mime: str) -> str:
     return (mime or "application/octet-stream").split(";")[0].strip()[:100]
 
 
-def _check_refs(db: Session, refs: list[RefIn]) -> list[RefIn]:
+def check_refs(db: Session, refs: list[RefIn], field: Optional[str] = None) -> list[RefIn]:
+    """Die Referenzen, wie sie gesetzt werden – ohne Dubletten; eine unbekannte Nummer, ein
+    falscher Teil oder ein unbekanntes Pflichtfeld wird abgewiesen (mit ``field``, woher sie kam)."""
     out: list[RefIn] = []
     known = objects.types_of(db, (r.object_id for r in refs))     # eine Abfrage für alle
     for r in refs:
@@ -180,7 +182,7 @@ def _check_refs(db: Session, refs: list[RefIn]) -> list[RefIn]:
         if r.field is not None and r.field not in dd.FIELDS:
             raise Invalid(f"Ein Pflichtfeld «{r.field}» gibt es nicht.")
         if r.object_id not in known:
-            raise Invalid(f"Einen Datensatz {objects.obj_nr(r.object_id)} gibt es nicht.")
+            raise Invalid(f"Einen Datensatz {objects.obj_nr(r.object_id)} gibt es nicht.", field=field)
         if r not in out:
             out.append(r)
     return out
@@ -212,7 +214,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
                                       Document.deleted_at.is_(None)).first())
     if same is not None:
         return same, True
-    refs = _check_refs(db, refs)
+    refs = check_refs(db, refs)
     mime = sniff(raw, mime)
     by = actor.id if actor is not None else None
     att = attachments.store_raw(db, raw, filename, mime)
@@ -247,7 +249,7 @@ def add_refs(db: Session, doc: Document, refs: list[RefIn]) -> list[DocumentRef]
         raise Conflict("Ein gelöschtes Dokument hängt nirgends mehr an.")
     have = {(r.object_id, r.part, r.field): r for r in refs_of(db, [doc.id])[doc.id]}
     out: list[DocumentRef] = []
-    for r in _check_refs(db, refs):
+    for r in check_refs(db, refs):
         if r.object_id == doc.object_id:
             raise Invalid("Ein Dokument zeigt nicht auf sich selbst.", field="object_id")
         key = (r.object_id, r.part, r.field)
@@ -310,7 +312,7 @@ def set_field(db: Session, *, document_object_id: int, object_id: int, part: Opt
     doc = by_object_id(db, document_object_id)
     if doc.deleted_at is not None:
         raise Conflict(f"Dokument {objects.obj_nr(doc.object_id)} ist gelöscht.")
-    _check_refs(db, [RefIn(object_id=object_id, part=part, field=field)])
+    check_refs(db, [RefIn(object_id=object_id, part=part, field=field)])
     old = _field_refs(db, object_id, field, part).all()
     if any(r.document_id == doc.id for r in old):
         return doc

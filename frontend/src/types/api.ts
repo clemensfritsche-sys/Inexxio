@@ -4350,6 +4350,16 @@ export interface components {
              * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
              */
             signers?: number[] | null;
+            /**
+             * Refs
+             * @description Woran das Dokument nach der Freigabe hängt: Objektnummern von Datensätzen (Person, Firma, Auftrag …). Nur für den Entwurf – gespeichert wird erst mit «Freigeben».
+             */
+            refs?: number[];
+            /**
+             * Viewers
+             * @description Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
+             */
+            viewers?: number[] | null;
         };
         /**
          * ComposeOut
@@ -6701,7 +6711,7 @@ export interface components {
             name: string;
             /**
              * Title
-             * @description Der Titel auf dem Papier
+             * @description Die erste Zeile des Texts, unter der Art im Kopf: sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
              */
             title: string;
             /**

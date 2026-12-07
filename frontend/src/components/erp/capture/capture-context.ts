@@ -20,6 +20,8 @@ export interface DraftFromHandgriff {
   handgriff: number;
   /** Ein Vorschlag «Verfassen»: das Gespräch und/oder das fertige Papier. */
   compose?: ComposeSeed;
+  /** Das Schloss (`viewers`): wer es sehen darf – `null` = offen. */
+  viewers: number[] | null;
 }
 
 /**
@@ -57,8 +59,10 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
   const compose = h.path === COMPOSE ? {
     turns: (Array.isArray(body.turns) ? body.turns : []) as ComposeSeed['turns'],
     current: (body.current && typeof body.current === 'object' ? body.current : null) as ComposeSeed['current'],
+    ...(Array.isArray(body.signers) ? { signers: numbersOf(body.signers) } : {}),
   } : undefined;
-  return { kind, values, body, refs: numbersOf(body.refs), handgriff: h.id, compose };
+  const viewers = Array.isArray(body.viewers) ? numbersOf(body.viewers) : null;
+  return { kind, values, body, refs: numbersOf(body.refs), handgriff: h.id, compose, viewers };
 }
 
 /** Die Nummern aus `refs` (`[{object_id}]`, als Liste oder als JSON-Text wie in der Form) – ein

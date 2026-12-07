@@ -289,6 +289,9 @@ def compose(data: ComposeIn, db: Session = DB,
     Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``)."""
     if not data.turns and data.current is None:
         raise Invalid("Ohne Gespräch braucht es das fertige Papier in «current».", field="current")
+    # Referenz und Schloss gehören dem Entwurf – geprüft wie beim Freigeben, gespeichert erst dort.
+    docs.check_refs(db, [docs.RefIn(object_id=i) for i in data.refs], field="refs")
+    lock.clean(db, data.viewers, user.object_id)
     # Das Feld «Unterschreiben» ist der Meister; ohne Feld (ein Vorschlag) die Nummern im Papier.
     chosen = (composing.chosen(db, data.signers, field="signers") if data.signers is not None
               else composing.chosen(db, [s.object_id for s in data.current.signers] if data.current else [],

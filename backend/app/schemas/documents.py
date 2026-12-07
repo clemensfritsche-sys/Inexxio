@@ -195,6 +195,12 @@ class ComposeIn(BaseModel):
         "bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. "
         "Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift "
         "gebeten wird erst mit «Senden»."))
+    refs: list[int] = Field(default_factory=list, max_length=20, description=(
+        "Woran das Dokument nach der Freigabe hängt: Objektnummern von Datensätzen (Person, Firma, "
+        "Auftrag …). Nur für den Entwurf – gespeichert wird erst mit «Freigeben»."))
+    viewers: Optional[list[int]] = Field(None, max_length=20, description=(
+        "Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer "
+        "freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."))
 
 
 class ComposeOut(BaseModel):

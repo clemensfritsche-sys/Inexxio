@@ -49,7 +49,10 @@ class Paper(BaseModel):
                                    "geändert hast, oder eine Rückfrage, wenn etwas Wesentliches fehlt.")
     art: str = Field(description="Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»")
     name: str = Field(description="Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»")
-    title: str = Field(description="Der Titel auf dem Papier")
+    title: str = Field(description=(
+        "Die erste Zeile des Texts, unter der Art im Kopf: sagt, worum es geht – mehr als die Art, "
+        "nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art "
+        "«Vertrag» → «Wartung Heukran Muster AG 2027»"))
     intro: list[str] = Field(default_factory=list, description="Einleitende Absätze vor den Abschnitten")
     sections: list[Section] = Field(default_factory=list, description="Die Abschnitte des Papiers, in ihrer Reihenfolge")
     signers: list[Signatory] = Field(default_factory=list,
