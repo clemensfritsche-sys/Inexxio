@@ -329,7 +329,8 @@ ist **Betreiber** (`is_operator`, partieller Unique-Index; ohne Markierung toler
 `require_own()`, `company_for_country()` (aus `owners()`: **Land ≻ Region ≻ Betreiber** als EINE
 Regel, einmal geladen – auch Weltkarte `territory_map`/`country_map` und die Aufräum-Regel in
 `set_territory` fragen sie; Lesepfade nehmen `find_operator`, `operator()` legt an und gehört dem Start), `resolve()` (erkennen über `uid_key`/`name_key`
-oder anlegen), `legal_name()` (Name + Rechtsform, ohne «AG AG»). **Nie**
+oder anlegen; die Identität – Name, Rechtsform, UID, fremd nur `EXTERNAL_FIELDS` – prüft für Anlegen,
+Ändern und Nennen EINE Regel: `identity_problem` ↔ `assert_identity`), `legal_name()` (Name + Rechtsform, ohne «AG AG»). **Nie**
 `CompanySettings.id == 1` oder ein blosses `.first()` (`tests/test_sites.py`).
 `ENTITY_FIELDS` (je Gesellschaft); eine Plattform-Konfiguration in der Datenbank gibt es nicht
 (der Maps-Schlüssel kommt aus dem Deploy). Die

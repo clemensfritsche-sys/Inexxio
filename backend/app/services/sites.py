@@ -84,7 +84,7 @@ def legal_name(company: Any) -> str:
 def find_operator(db: Session) -> CompanySettings | None:
     """Der **Betreiber** als reines Lesen – ``None``, wenn es (noch) keine Gesellschaft gibt.
 
-    Die gewählte (``is_operator``), sonst die **älteste** eigene. Committet nie."""
+    Die gewählte (``is_operator``), sonst die **älteste** eigene. Schreibt nie."""
     chosen = (
         db.query(CompanySettings)
         .filter(CompanySettings.is_operator == True, CompanySettings.is_active == True,
@@ -185,7 +185,8 @@ def deactivate(db: Session, company: CompanySettings) -> CompanySettings:
 
     Die Objektnummer bleibt auflösbar; geschlossen heisst: in keiner Auswahl mehr. Nie
     der Betreiber (erst ``set_operator``) und nie die letzte eigene Gesellschaft. Ihre
-    Gebiete fallen zurück und kommen beim Wiederöffnen nicht von selbst. Committet."""
+    Gebiete fallen zurück und kommen beim Wiederöffnen nicht von selbst. Gespeichert wird mit
+    der Anfrage."""
     from ..models import CompanyTerritory
     if company.is_operator:
         raise Conflict("Der Betreiber der Website kann nicht geschlossen werden – bitte zuerst "
@@ -343,6 +344,41 @@ EXTERNAL_FIELDS = ("company_name", "legal_form", "uid_number")
 
 # ─── Identität: woran eine Firma erkannt wird ─────────────────────────────────────
 
+def identity_problem(data: dict, *, own: bool, partial: bool = False,
+                     label: str = "") -> str | None:
+    """►►► **Ist das die Identität einer Firma?** ◄◄◄ ``None`` = ja. Name und Rechtsform sind
+    Pflicht, eine UID muss stimmen (``domain/uid``), eine **fremde** Firma trägt nur ihre
+    Identität (``EXTERNAL_FIELDS``) – keine Bank, keine Währung, keine Anschrift.
+    ``partial`` (Ändern): geprüft wird nur, was in ``data`` steht; ``label`` nennt die Firma,
+    wenn ``data`` keinen Namen trägt. Zwei Formen derselben Regel: ``assert_identity``."""
+    from ..domain import uid
+    name = (data.get("company_name") or "").strip()
+    if (not partial or "company_name" in data) and not name:
+        return "Name des Unternehmens fehlt"
+    if (not partial or "legal_form" in data) and not (data.get("legal_form") or "").strip():
+        return (f"«{name or label}» braucht eine Rechtsform – auf einem Beleg steht die "
+                f"Rechtsperson, nicht ihr Name allein.")
+    if not partial or "uid_number" in data:
+        trouble = uid.problem(data.get("uid_number"))
+        if trouble:
+            return trouble
+    if own:
+        return None
+    if any(data.get(k) for k in OWN_FIELDS):
+        return "Bankverbindung und Währung gibt es nur bei einer unserer Gesellschaften."
+    if [k for k, v in data.items() if k not in (*EXTERNAL_FIELDS, "is_own") and v not in (None, "")]:
+        return ("Eine fremde Firma trägt bei uns nur Name, Rechtsform und UID – Anschriften "
+                "gehören den Personen, die für sie bestellen.")
+    return None
+
+
+def assert_identity(data: dict, *, own: bool, partial: bool = False, label: str = "") -> None:
+    """Wie ``identity_problem`` – nur weist sie ab."""
+    problem = identity_problem(data, own=own, partial=partial, label=label)
+    if problem:
+        raise Invalid(problem)
+
+
 def uid_key_of(raw: str | None) -> str | None:
     """Die UID als Schlüssel – ``None``, wo keine steht (``domain/uid.normalize``)."""
     from ..domain import uid
@@ -414,13 +450,6 @@ def _assert_unique(db: Session, company: CompanySettings,
                " – gleicher Name und gleiche Rechtsform."))
 
 
-def _assert_uid(raw: str | None) -> None:
-    from ..domain import uid
-    trouble = uid.problem(raw)
-    if trouble:
-        raise Invalid(trouble)
-
-
 def search(db: Session, query: str, limit: int = 8) -> list[CompanySettings]:
     """Firmen für die Vorschlagsliste – Nummer, Name **oder** UID, nur offene. **Nur für das
     Personal** (Router); eine Person nennt ihre Firma (``resolve``)."""
@@ -439,18 +468,11 @@ def search(db: Session, query: str, limit: int = 8) -> list[CompanySettings]:
 
 
 def _new(db: Session, data: dict, *, own: bool) -> CompanySettings:
-    """Eine Firma anlegen – **ohne** zu committen. **Name und Rechtsform sind Pflicht**; eine
-    fremde Firma ist nur ihre Identität (``EXTERNAL_FIELDS``)."""
-    name = (data.get("company_name") or "").strip()
-    form = (data.get("legal_form") or "").strip()
-    if not name:
-        raise Invalid("Name des Unternehmens fehlt")
-    if not form:
-        raise Invalid(f"«{name}» braucht eine Rechtsform – auf einem Beleg steht die "
-                        f"Rechtsperson, nicht ihr Name allein.")
-    _assert_uid(data.get("uid_number"))
-    if not own:
-        _assert_external(data)
+    """Eine Firma anlegen – gespeichert wird mit der Anfrage. Die Identität prüft
+    ``assert_identity`` (Name und Rechtsform Pflicht; eine fremde Firma ist nur ihre Identität)."""
+    assert_identity(data, own=own)
+    name = data["company_name"].strip()
+    form = data["legal_form"].strip()
     company = CompanySettings(company_name=name, legal_form=form, is_own=own,
                               email="", country="")
     _apply_entity_fields(company, {k: v for k, v in data.items()
@@ -468,18 +490,9 @@ def _new(db: Session, data: dict, *, own: bool) -> CompanySettings:
     return company
 
 
-def _assert_external(data: dict) -> None:
-    """Eine fremde Firma trägt ihre Identität und sonst nichts (``EXTERNAL_FIELDS``)."""
-    extra = [k for k, v in data.items()
-             if k not in (*EXTERNAL_FIELDS, "is_own") and v not in (None, "")]
-    if extra:
-        raise Invalid("Eine fremde Firma trägt bei uns nur Name, Rechtsform und UID – Anschriften "
-            "gehören den Personen, die für sie bestellen.")
-
-
 def create(db: Session, data: dict, *, own: bool = False) -> CompanySettings:
-    """Neue Firma anlegen und festschreiben. ``own`` setzt nur ein Admin (Router). Die Id
-    kommt aus der Sequenz, nie ``max(id) + 1``."""
+    """Neue Firma anlegen (gespeichert mit der Anfrage). ``own`` setzt nur ein Admin (Router).
+    Die Id kommt aus der Sequenz, nie ``max(id) + 1``."""
     op = operator(db)
     db.query(CompanySettings).filter(CompanySettings.id == op.id).with_for_update().first()
     company = _new(db, data, own=own)
@@ -498,8 +511,8 @@ def resolve(db: Session, data: dict, *, allow_own: bool) -> CompanySettings:
     * **ohne UID**: gleicher Name **und** gleiche Rechtsform → dieselbe Firma; sonst neu.
 
     Eine **eigene** Gesellschaft nennt nur das Personal (``allow_own``). Gleichzeitiges
-    Anlegen löst der Unique-Index. Committet nicht."""
-    _assert_uid(data.get("uid_number"))
+    Anlegen löst der Unique-Index. Gespeichert wird mit der Anfrage."""
+    assert_identity({"uid_number": data.get("uid_number")}, own=True, partial=True)
     name = (data.get("company_name") or "").strip()
     form = (data.get("legal_form") or "").strip()
     for attempt in (1, 2):
@@ -552,18 +565,8 @@ def apply_update(db: Session, company: CompanySettings, data: dict, *, admin: bo
     if (company.is_own or "is_own" in data) and not admin:
         raise Forbidden(f"«{legal_name(company)}» ist eine unserer "
                                         f"Gesellschaften – ändern darf sie nur ein Admin.")
-    if "company_name" in data and not (data.get("company_name") or "").strip():
-        raise Invalid("Name des Unternehmens fehlt")
-    if "legal_form" in data and not (data.get("legal_form") or "").strip():
-        raise Invalid(f"«{legal_name(company)}» braucht eine Rechtsform.")
-    if "uid_number" in data:
-        _assert_uid(data.get("uid_number"))
     own = bool(data.get("is_own", company.is_own))
-    if not own and any(data.get(k) for k in OWN_FIELDS):
-        raise Invalid("Bankverbindung und Währung gibt es nur bei "
-                                        "einer unserer Gesellschaften.")
-    if not own:
-        _assert_external(data)
+    assert_identity(data, own=own, partial=True, label=legal_name(company))
     if company.is_own and not own:
         _assert_may_leave(db, company)
     # Geprüft, bevor etwas geschrieben ist.
