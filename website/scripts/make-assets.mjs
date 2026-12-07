@@ -32,7 +32,9 @@ function loadPlaywright() {
 
 const fontUrl = pathToFileURL(resolve(root, 'src/assets/fonts/inter-latin-wght-normal.woff2')).href;
 const favicon = readFileSync(pub('favicon.svg'), 'utf8');
-const bare = (svg) => svg.replace(/\s(width|height)="[^"]*"/g, '').replace(/<title>[\s\S]*?<\/title>/, '');
+// Nur am <svg> selbst die Masse weg – nie an Rechteck oder Pfad darin (sonst fällt der Trennstrich
+// des Logos mit Unterzeile weg, 07.12.2026).
+const bare = (svg) => svg.replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\s(width|height)="[^"]*"/g, '')).replace(/<title>[\s\S]*?<\/title>/, '');
 // Vorschaubild: Wortmarke mit Unterzeile (Design System, Inhaber 07.12.2026); Suchmaschinen: die
 // Wortmarke allein – Google zeigt das Logo klein, eine Unterzeile wäre dort unlesbar.
 const tagline = bare(readFileSync(resolve(root, '../docs/design-system/reference/assets/logo/inexxio-horizontal-tagline-light.svg'), 'utf8'));

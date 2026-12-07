@@ -168,6 +168,10 @@ def test_no_stage_and_a_logo_without_a_background():
     for name in (layout.LOGO, layout.LOGO_DARK):
         im = Image.open(pub / name.lstrip("/"))
         assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
+        # Der Trennstrich zwischen Wortmarke und Unterzeile (viewBox x = 652 von 1098) ist da –
+        # Bug-Form 07.12.2026: beim Umrechnen fielen die Masse des Strichs weg.
+        x = round(im.width * 654 / 1098.1)
+        assert max(im.getpixel((x + d, im.height // 2))[3] for d in (-1, 0, 1)) > 200, name
 
 
 def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
