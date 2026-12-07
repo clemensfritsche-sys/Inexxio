@@ -222,7 +222,8 @@ die Fakten; Positionen mit Seriennummer, Beträge rechtsbündig und tabellarisch
 einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n). Rot nur im Logo. Die Schrift steckt
 im Dokument, die Seiten sind echte A4-Seiten (der Download hat so viele Seiten, wie «Seite x von n» sagt). Ein verfasstes Papier trägt den Kopf
 auf jeder Seite (Logo 26 mm, Nummer · Datum) und bleibt auch am Handy ein A4-Blatt. **Speichern als
-PDF ist der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – auch im ERP-Datensatz.
+PDF ist der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – ein Betrachter
+(`beleg/paper.Paper`, alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz.
 
 ## 10. Logo
 

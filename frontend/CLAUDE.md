@@ -419,7 +419,11 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   `refundVoucherPayment` · `paymentsOf`. Vorgaben des Moduls im Editor:
   `MONEY_FORM` in `lib/modules.ts` (Schlüssel und Wörter aus `lib/vocab`).
 - **Die eine Seite nach aussen** (`app/(public)/dokument`, `components/beleg/document-page.tsx`):
-  jedes Dokument über seinen Link – das Papier (A4-HTML in einem `iframe srcdoc`, PDF, Bild),
+  jedes Dokument über seinen Link – das Papier (A4-HTML im **einen Betrachter**
+  `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
+  PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
+  ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau eines Belegs, speichern nur
+  mit Nummer –, PDF, Bild),
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`) oder Ablehnen; ist es ein
   Papier eines Belegs (`view.deal`), darüber die Stationen und die Handlungen der Partei
   (`components/beleg/deal.tsx`; `api.agreeDocument` · `rejectDocument` ·
