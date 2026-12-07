@@ -34,6 +34,7 @@ from . import voucher as vs
 from . import voucher_actions as va
 from . import voucher_head as vh
 from . import voucher_money as vm
+from .voucher_input import our_number
 from ..domain.errors import Conflict
 from ..domain import policy
 
@@ -105,11 +106,12 @@ def _storno_credit(row: Voucher, kind: str) -> bool:
 
 
 def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
-    """Die Nummer auf dem Papier: bis zur Rechnung die des Auftrags, danach die Rechnung;
-    eine Gutschrift aus einem Storno trägt ihre eigene."""
+    """Die Nummer auf dem Papier: **die Nummer des Belegs** (``<Auftrag>-<n>``, gezogen mit dem
+    ersten Papier, ``issue``) – Offerte, AB, Rechnung, Quittung, Mahnung tragen dieselbe; eine
+    Gutschrift ihre eigene. Ohne Nummer (Vorschau ohne Lauf) die des Auftrags."""
     if kind == vo.CREDIT_DOC and row.credit_number:
         return row.credit_number
-    if vo.PAPERS[kind].billed and row.number:
+    if row.number:
         return row.number
     return str(order.object_id) if order is not None else str(row.id)
 
@@ -319,6 +321,11 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
     party = party_id or vs.party_of(db, row) or vs.addressee_of(db, row)
     if party is None:
         return None
+    # **Eine Nummer je Beleg ab dem ersten Papier** (Inhaber 07.12.2026): zwei Zahlungsmodule
+    # im selben Auftrag sind -1 und -2, und die Offerte heisst wie die Rechnung, die aus ihr wird.
+    # Dieselbe Zählung wie Rechnung und Gutschrift (``our_number``, unter der Sperre des Auftrags).
+    if not row.number:
+        row.number = our_number(db, row)
     doc = build(db, row=row, kind=kind, party=party, actor=actor, level=level)
     paper = _file(db, row=row, kind=kind, level=level, doc=doc, party=party, actor=actor)
     link = DocumentLink(token=secrets.token_urlsafe(24), document_id=paper.id,

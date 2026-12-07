@@ -202,6 +202,8 @@ def text_of(value: Any, limit: int, *, field: str) -> Optional[str]:
 def our_number(db: Session, row: Voucher) -> str:
     """►►► **Unsere nächste Nummer im Auftrag** – ``<Auftragsnummer>-<laufend>``, ab ``-1``. ◄◄◄
 
+    Ein Beleg zieht sie mit seinem ersten Papier (``voucher_docs.issue``), sonst mit der Rechnung.
+
     Rechnungen **und** Gutschriften ziehen aus derselben Zählung (eine Gutschrift ist ein
     eigenes Dokument mit eigener Nummer, MWSTG Art. 26); stornierte zählen mit, eine Nummer
     wird nie zweimal vergeben. Gezählt wird unter der Sperre des Auftrags – zwei Module, die

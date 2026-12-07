@@ -1019,7 +1019,8 @@ def _two_sales(db):
 
 def test_invoice_and_credit_never_share_a_number(db):
     """Rechnung und Gutschrift sind je ein eigenes Dokument mit eigener Nummer
-    (MWSTG Art. 26): A stellen, A stornieren (Gutschrift), B stellen → drei Nummern.
+    (MWSTG Art. 26): A stellen, A stornieren (Gutschrift), B stellen → drei Nummern. Jeder Beleg
+    zieht seine Nummer mit dem ersten Papier (A -1, B -2 mit ihrer AB), die Gutschrift die nächste.
 
     Bug-Form: die Gutschrift zählt nicht mit – B bekommt die Nummer der Gutschrift."""
     from app.domain import voucher as vo
@@ -1033,7 +1034,7 @@ def test_invoice_and_credit_never_share_a_number(db):
     _do(db, order, sa, "revoke")
     _do(db, order, sb, "bill")
     numbers = [a.number, a.credit_number, b.number]
-    assert numbers == [f"{order.object_id}-{n}" for n in (1, 2, 3)], numbers
+    assert numbers == [f"{order.object_id}-{n}" for n in (1, 3, 2)], numbers
     credit = docs.paper_of(db, svc.documents_of(db, a, vo.CREDIT_DOC)[-1])
     assert a.credit_number in credit, "Die Gutschrift trägt ihre eigene Nummer."
     assert f"{a.number} vom {a.billed_on:%d.%m.%Y}" in credit, (
@@ -1480,13 +1481,15 @@ def test_a_voucher_over_zero_in_the_country_closes_without_an_invoice(db):
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)   # die AB steht zuerst an
+    number = row.number   # die Nummer des Belegs kam mit dem ersten Papier (der AB)
     assert "bill" in voucher_actions.can(db, row, None)
     state = voucher_view.situation(db, row, order=order, step=step)
     word = vo.charge_word(collects=True, minus=False)
     assert state["ours"] and state["primary"] == "bill" and word in state["text"]
     assert voucher_view.embed_data(db, order=order, step=step)["charge_word"] == word
     _do(db, order, step, "bill")
-    assert row.stage == vo.BILLED and row.amount == 0 and row.number is None
+    assert row.stage == vo.BILLED and row.amount == 0 and row.number == number, \
+        "Über null im Inland wird keine weitere Nummer verbraucht."
     assert row.due_on is None, "Über null ist nichts fällig."
     assert voucher_head.is_done(db, row)
     assert not [d for d in _papers(db, row) if d == vo.INVOICE_DOC], "Keine Rechnung über null."

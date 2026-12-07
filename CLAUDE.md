@@ -318,7 +318,7 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   **Abgeben ohne Preis** (Garantie, Ersatz, Muster; T3 Nr. 34): eine Einnahme über null ist eine
   Rechnung wie jede andere («Rechnung stellen», `voucher_billing.bill`), erledigt wie jede mit Saldo
   0 (`is_done`, bei Export mit Ausfuhrnachweis) – **im Inland entsteht kein Papier und keine
-  Nummer**, ins Ausland das gewöhnliche Rechnungspapier, das «Proforma-Rechnung» heisst
+  weitere Nummer**, ins Ausland das gewöhnliche Rechnungspapier, das «Proforma-Rechnung» heisst
   (`vo.is_proforma`: Rechnungsbetrag 0, unten «Wert für Zollzwecke», keine Zahlungsfrist, kein
   Einzahlungsschein, eigene Mail). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
   verlangt nur eine Warenzeile über null ins Ausland (`needs_customs`) – ohne ihn keine Anfrage und
@@ -876,9 +876,10 @@ Oberfläche und Dienst garantiert dasselbe.
   Tippen kommen die Punkte von selbst (`typeDay`).
 - **Nummernkreis**: universell 9-stellig, 100'000'001–999'999'999, für ALLE Objekte;
   Registry `objects` (hält auch Nummern entfernter Typen). Einzelinstanz-Nummern und
-  Rechnungsnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. Rechnung
-  und Gutschrift ziehen aus **einer** Zählung je Auftrag (unter Sperre, je Nummer ein
-  Unique-Index); die Gutschrift ist ein eigenes Papier und nennt die Originalrechnung mit
+  Belegnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. **Ein Beleg
+  (Zahlungsmodul) zieht seine Nummer mit dem ersten Papier** (`voucher_docs.issue`) – Offerte, AB,
+  Rechnung, Quittung und Mahnung tragen dieselbe, ein zweites Modul im Auftrag `-2`; Beleg und
+  Gutschrift ziehen aus **einer** Zählung je Auftrag (unter Sperre, je Nummer ein Unique-Index); die Gutschrift ist ein eigenes Papier und nennt die Originalrechnung mit
   Nummer und Datum.
 - **MWST CH** (`domain/voucher.VAT_RATES`): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
   0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
