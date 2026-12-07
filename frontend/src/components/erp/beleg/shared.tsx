@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { SearchSelect } from '@/components/erp/search-select';
 import { Select } from '@/components/form/field';
-import type { VoucherEmbed } from '@/types';
+import type { VoucherEmbed, VoucherUpdate } from '@/types';
 
 /**
  * **Die Bausteine des Belegs** – die Formen, die jeder Abschnitt der Karte teilt
@@ -36,7 +36,8 @@ export function filled(v: VoucherEmbed): Filled {
   };
 }
 
-export type Action = { action: string } & Record<string, unknown>;
+/** Eine Handlung am Beleg – `action` ist eines der Verben (`VERBS`, generiert). */
+export type Action = { action: VoucherUpdate['action'] } & Record<string, unknown>;
 export type Send = (body: Action) => Promise<unknown> | void;
 
 /**

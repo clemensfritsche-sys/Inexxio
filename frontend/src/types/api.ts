@@ -9711,24 +9711,8 @@ export interface components {
          * VoucherUpdate
          * @description **Eine Handlung am Beleg** – ein Endpunkt, eine Tabelle (``services/voucher_actions.VERBS``).
          *
-         *     ``price``    die Positionen bepreisen (``lines``) – **gespeichert, nicht abgeschickt**
-         *     ``party``    die Gegenpartei **wählen** (``party``) – wo die Definition niemanden
-         *                  nennt; **nicht** dasselbe wie ``ask``
-         *     ``ask``      anfragen bzw. anbieten (``parties`` – leer heisst: alle zugelassenen)
-         *     ``unask``    eine Anfrage **zurückziehen** (``party``) – die Gegenhandlung zu ``ask``
-         *     ``quote``    einen Preis an EINER Angebotszeile – auch von der Gegenpartei
-         *     ``decline``  eine Angebotszeile absagen – auch von der Gegenpartei
-         *     ``agree``    den **Zuschlag** geben (``party``)
-         *     ``revoke``   stornieren – die eine Gegenhandlung
-         *     ``correct``  sagen, **welchen Beleg dieser hier mindert** (``corrects``)
-         *     ``bill``     **die** Rechnung stellen bzw. erfassen – es gibt genau eine
-         *     ``accept``   eine abweichende Lieferantenrechnung **so annehmen** (``note``)
-         *     ``pay``      eine **Zahlung** erfassen · ``refund`` erstatten · ``writeoff`` ausbuchen
-         *                  (``reason``) · ``tip`` als Trinkgeld behalten · ``reverse`` falsch erfasst
-         *                  (``entry``) · ``remind`` mahnen · ``export`` Ausfuhrnachweis
-         *     ``release``  ein anstehendes Papier freigeben (``kind``)
-         *     ``ownership`` Eigentum danach · ``terms`` Fristen und Gültigkeit
-         *     ``currency`` · ``issuer`` · ``incoterm`` – nur vor der Zusage
+         *     Welche Verben es gibt, was jedes tut und welche Felder es liest, steht **dort** (``does``,
+         *     ``fields``) – ``action`` ist daraus erzeugt (``Literal`` und Beschreibung).
          *
          *     **Eine Gegenpartei trifft ausschliesslich ihre eigene Zeile**: ``party`` wird bei ihr
          *     **verworfen** und aus dem angemeldeten Benutzer gelesen. Wer die Regel erst an der Tür
@@ -9740,9 +9724,10 @@ export interface components {
         VoucherUpdate: {
             /**
              * Action
-             * @description Die Handlung (siehe oben): price, party, ask, unask, quote, decline, agree, revoke, correct, bill, accept, pay, refund, writeoff, tip, reverse, remind, export, release, ownership, terms, address, currency, issuer, incoterm. Was gerade geht, sagt «can» des Belegs.
+             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties, mail) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note, mail) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid, mail) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe (mail) · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind, mail) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
+             * @enum {string}
              */
-            action: string;
+            action: "currency" | "issuer" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "accept" | "pay" | "refund" | "writeoff" | "tip" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
             /**
              * Kind
              * @description release: welches Papier – 'confirmation' (AB) oder 'receipt' (Quittung).
@@ -9780,7 +9765,7 @@ export interface components {
             reference?: string | null;
             /**
              * Note
-             * @description Vermerk (einer Zahlung, einer angenommenen Abweichung).
+             * @description Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · accept: Grund, die Abweichung anzunehmen – Pflicht · pay, refund, writeoff, tip: Vermerk der Geld-Zeile.
              */
             note?: string | null;
             /**
@@ -9790,7 +9775,7 @@ export interface components {
             booked_on?: string | null;
             /**
              * Mail
-             * @description Nur für Handlungen, die ein Papier ausgeben (ask, bill, revoke, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
+             * @description Nur für Handlungen, die ein Papier ausgeben (ask, revoke, bill, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
              */
             mail?: boolean | null;
             /**
@@ -9865,7 +9850,7 @@ export interface components {
             ownership?: string | null;
             /**
              * Reason
-             * @description Grund – Pflicht bei revoke, accept und writeoff.
+             * @description writeoff: Grund der Ausbuchung – Pflicht, einer von 'rounding' (Rundung), 'bank' (Bankspesen), 'discount' (Skonto), 'goodwill' (Kulanz), 'loss' (Uneinbringlich).
              */
             reason?: string | null;
             /**

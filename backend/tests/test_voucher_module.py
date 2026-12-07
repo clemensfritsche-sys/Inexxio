@@ -178,6 +178,30 @@ def test_a_verb_is_declared_in_exactly_one_place():
             )
 
 
+def test_every_verb_says_what_it_does_and_which_fields_it_reads():
+    """►►► **Jedes Verb nennt, was es tut und welche Felder es liest** (``Verb.does`` ·
+    ``Verb.inputs``) – daraus beschreibt sich ``VoucherUpdate.action`` für Mensch und KI. ◄◄◄
+
+    Bug-Formen: (a) ein Verb ohne Satz; (b) ein Verb nennt ein Feld, das die Tür nicht kennt
+    (Pydantic verwirft es still); (c) ein Feld der Tür gehört keinem Verb; (d) ``action``
+    nimmt ein Verb nicht an, das es gibt, oder eines, das es nicht gibt.
+    """
+    import typing
+    from app.schemas.voucher import VoucherUpdate
+    from app.services import voucher_actions
+    door = set(VoucherUpdate.model_fields) - {"action"}
+    used: set[str] = set()
+    for key, verb in voucher_actions.VERBS.items():
+        assert verb.does, f"«{key}» sagt nicht, was es tut (a)."
+        unknown = set(verb.inputs) - door
+        assert not unknown, f"«{key}» liest {sorted(unknown)} – die Tür kennt sie nicht (b)."
+        used |= set(verb.inputs)
+    assert door <= used, f"{sorted(door - used)} gehören keinem Verb (c)."
+    action = VoucherUpdate.model_fields["action"].annotation
+    assert set(typing.get_args(action)) == set(voucher_actions.VERBS), "action ≠ VERBS (d)."
+    assert "pay_online" in VoucherUpdate.model_fields["action"].description
+
+
 def test_who_may_act_follows_from_who_names_the_price():
     """►►► **Wer den Preis empfängt, nimmt an oder lehnt ab – er offeriert nicht.** ◄◄◄
 

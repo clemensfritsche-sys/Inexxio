@@ -57,7 +57,7 @@ def _original(db: Session, actor: UserProfile, doc: Document, object_id: int,
     if row.stage == vo.BILLED:
         note = " ".join(str(extra.get("note") or "").split())[:200]
         amount = extra.get("amount")
-        if amount is not None and row.amount is not None and va.amount_of(amount, row.currency) != row.amount:
+        if amount is not None and row.amount is not None and va.amount_of(amount, row.currency, field="amount") != row.amount:
             if not note:
                 raise Invalid("Der Betrag weicht vom gebuchten ab – so annehmen geht nur mit Grund.")
             row.deviation_note = note

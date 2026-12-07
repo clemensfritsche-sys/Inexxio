@@ -173,16 +173,16 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
             continue
         if flow.quoted_by == vo.BY_US:
             if "price" in raw:
-                price = amount_of(raw.get("price"), row.currency, allow_negative=True)
+                price = amount_of(raw.get("price"), row.currency, field="lines", allow_negative=True)
                 # **Was das Modul vorgibt, ändert man am Modul** (wie ``_reject_fixed``).
                 if found.article_id in fixed and price != fixed[found.article_id]:
                     raise Invalid("Dieser Preis ist im Modul vorgegeben – ändern lässt er sich dort, "
                         "nicht am Beleg.")
                 found.price = price
             if "part" in raw:
-                found.part = amount_of(raw.get("part"), row.currency)
+                found.part = amount_of(raw.get("part"), row.currency, field="lines")
             if "customs_value" in raw:
-                found.customs_value = amount_of(raw.get("customs_value"), row.currency)
+                found.customs_value = amount_of(raw.get("customs_value"), row.currency, field="lines")
             if "vat" in raw:
                 try:
                     key = vo.assert_vat(raw.get("vat") or vo.DEFAULT_VAT)
@@ -196,16 +196,16 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                         + ", ".join(vo.vat_label(k) for k in allowed) + " zu.")
                 found.vat = key
         if "text" in raw:
-            found.text = text_of(raw.get("text"), 300)
+            found.text = text_of(raw.get("text"), 300, field="lines")
         if "hs_code" in raw:
             wrong = hs.problem(raw.get("hs_code"))
             if wrong:
                 raise Invalid(wrong, field="hs_code")
-            found.hs_code = hs.tidy(text_of(raw.get("hs_code"), 12))
+            found.hs_code = hs.tidy(text_of(raw.get("hs_code"), 12, field="lines"))
         if "origin_country" in raw:
-            found.origin_country = text_of(raw.get("origin_country"), 60)
+            found.origin_country = text_of(raw.get("origin_country"), 60, field="lines")
         if "weight_kg" in raw:
-            found.weight_kg = weight_of(raw.get("weight_kg"))
+            found.weight_kg = weight_of(raw.get("weight_kg"), field="lines")
     db.flush()
 
 
@@ -236,7 +236,7 @@ def ask(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     existing = {q.party_id: q for q in quotes_of(db, row)}
     sent: list[int] = []
     for value in wanted:
-        number = checked_party(db, step=step, value=value, flow=flow)
+        number = checked_party(db, step=step, value=value, flow=flow, field="parties")
         if number is None or number in sent:
             continue
         q = existing.get(number)
@@ -277,13 +277,13 @@ def quote(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     ausschliesslich ihre eigene Zeile."""
     line = target_quote(db, row, data, actor)
     if "amount" in data:
-        line.amount = amount_of(data.get("amount"), row.currency)
+        line.amount = amount_of(data.get("amount"), row.currency, field="amount")
     if "lead_days" in data:
         line.lead_days = days_of("lead_days", data.get("lead_days"))
     if "payment_days" in data:
         line.payment_days = days_of("payment_days", data.get("payment_days"))
     if "reference" in data:
-        line.reference = text_of(data.get("reference"), 120)
+        line.reference = text_of(data.get("reference"), 120, field="reference")
     if line.amount is None:
         raise Invalid("Ohne Betrag ist es keine Offerte.")
     assert_terms(line.lead_days, line.payment_days)
@@ -328,7 +328,7 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                     f"wieder ein Angebot.")
     if flow.quoted_by != vo.BY_US:
         if "amount" in data:
-            line.amount = amount_of(data.get("amount"), row.currency)
+            line.amount = amount_of(data.get("amount"), row.currency, field="amount")
         if "lead_days" in data:
             line.lead_days = days_of("lead_days", data.get("lead_days"))
         if "payment_days" in data:

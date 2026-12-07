@@ -55,7 +55,7 @@ def revoke(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     """
     from . import voucher_docs
     flow = vo.of(row.direction)
-    row.cancel_note = text_of(data.get("note"), 200)
+    row.cancel_note = text_of(data.get("note"), 200, field="note")
     # **Eine Gutschrift entsteht nur aus einer Rechnung, die wir stellen** – über das, was
     # Gutschriften nicht schon gemindert haben. Wer eine Gutschrift storniert, bekommt eine
     # Stornierung, keine Gutschrift auf die Gutschrift (und keine neue Nummer).
@@ -167,7 +167,7 @@ def _our_sum(db: Session, row: Voucher, flow: vo.Direction) -> tuple[Decimal, li
 def _their_sum(db: Session, row: Voucher, data: dict[str, Any]) -> tuple[Decimal, list]:
     """**Seine Rechnung, abgeschrieben** – Betrag (sonst die Zusage) und Satz, dazu das
     Dokument und seine MWST-Nummer (``_record_original``)."""
-    given = amount_of(data.get("amount"), row.currency)
+    given = amount_of(data.get("amount"), row.currency, field="amount")
     gross = given if given is not None else agreed_amount(db, row)
     if gross is None:
         raise Invalid("Ohne Betrag ist es keine Rechnung.")
@@ -186,7 +186,7 @@ def _their_sum(db: Session, row: Voucher, data: dict[str, Any]) -> tuple[Decimal
 
 def _their_number(data: dict[str, Any], flow: vo.Direction) -> str:
     """**Seine Rechnungsnummer** – Pflicht, sie steht auf seinem Papier."""
-    number = text_of(data.get("reference"), 120)
+    number = text_of(data.get("reference"), 120, field="reference")
     if not number:
         raise Invalid(f"Ohne {flow.reference} lässt sich diese Rechnung nicht "
                       f"zuordnen – sie steht auf seinem Papier.")
@@ -202,10 +202,10 @@ def _record_original(db: Session, row: Voucher, data: dict[str, Any],
         "Ohne die Rechnung als Dokument geht es nicht – sie ist der Beleg, aufbewahrt zehn "
         "Jahre."))
     taxed = any(Decimal(r.get("tax") or "0") != 0 for r in split)
-    uid = text_of(data.get("party_uid"), 40)
+    uid = text_of(data.get("party_uid"), 40, field="party_uid")
     if taxed and not uid:
         raise Invalid("Ohne MWST-Nummer des Lieferanten gibt es keinen Vorsteuerabzug "
-            "(MWSTG Art. 28) – sie steht auf seiner Rechnung.")
+            "(MWSTG Art. 28) – sie steht auf seiner Rechnung.", field="party_uid")
     row.party_uid = uid
 
 
@@ -213,9 +213,10 @@ def accept(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
             data: dict[str, Any], actor: Optional[UserProfile]) -> None:
     """**Die Lieferantenrechnung so annehmen, wie sie ist** – mit Grund. Die Differenz
     bleibt als Zeile stehen; jetzt wird bezahlt."""
-    note = text_of(data.get("note"), 200)
+    note = text_of(data.get("note"), 200, field="note")
     if not note:
-        raise Invalid("Eine Abweichung nimmt man mit Grund an – er bleibt als Nachweis stehen.")
+        raise Invalid("Eine Abweichung nimmt man mit Grund an – er bleibt als Nachweis stehen.",
+                      field="note")
     row.deviation_note = note
 
 
@@ -301,8 +302,8 @@ def _entry(db: Session, row: Voucher, *, amount: Decimal, kind: str = vo.PAYMENT
     entry = VoucherEntry(
         voucher_id=row.id, amount=amount, kind=kind,
         booked_on=day_of(data.get("booked_on"), "booked_on") or clock.today(),
-        reference=text_of(data.get("reference"), 120),
-        note=text_of(data.get("note"), 200), method=method, reason=reason,
+        reference=text_of(data.get("reference"), 120, field="reference"),
+        note=text_of(data.get("note"), 200, field="note"), method=method, reason=reason,
         reverses_id=reverses, iban=iban_of(data.get("iban")),
     )
     book(db, row, entry)
@@ -322,7 +323,7 @@ def pay(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
          data: dict[str, Any], actor: Optional[UserProfile]) -> None:
     """**Eine Zahlung erfassen** – vorbelegt mit dem Offenen. Positiv: wer überzahlt, tut
     das mit einem grösseren Betrag; zurück geht es mit «Erstatten»."""
-    given = amount_of(data.get("amount"), row.currency)
+    given = amount_of(data.get("amount"), row.currency, field="amount")
     value = given if given is not None else balance_of(db, row).next_payment
     if value is None or value <= 0:
         raise Invalid("Ohne Betrag keine Zahlung.")
@@ -339,7 +340,7 @@ def refund(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     """►►► **Erstatten** – das Geld geht dorthin zurück, woher es kam (bar, an die IBAN).
     Vorbelegt mit dem, was zu viel ist. Auf die Karte geht es über den Zahlungsdienst."""
     owed = -balance_of(db, row).open
-    given = amount_of(data.get("amount"), row.currency)
+    given = amount_of(data.get("amount"), row.currency, field="amount")
     value = given if given is not None else owed
     if value is None or value <= 0:
         raise Invalid("Hier ist nichts zu erstatten.")
@@ -357,7 +358,7 @@ def writeoff(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     try:
         reason = vo.assert_reason(data.get("reason"))
     except ValueError as e:
-        raise Invalid(str(e))
+        raise Invalid(str(e), field="reason")
     _entry(db, row, amount=balance_of(db, row).open, kind=vo.WRITEOFF, data=data,
            reason=reason)
 
@@ -402,7 +403,7 @@ def export(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     erst damit."""
     message = ("Der Ausfuhrnachweis braucht die Nummer der Veranlagungsverfügung und das "
                "Dokument dazu.")
-    number = text_of(data.get("reference"), 60)
+    number = text_of(data.get("reference"), 60, field="reference")
     if not number:
         raise Invalid(message)
     _module_document(db, row, data, "voucher.export", message)
@@ -413,7 +414,7 @@ def release(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
              data: dict[str, Any], actor: Optional[UserProfile]) -> None:
     """**Ein anstehendes Papier freigeben** – es entsteht und geht hinaus (``voucher_docs``)."""
     from . import voucher_docs
-    kind = text_of(data.get("kind"), 16)
+    kind = text_of(data.get("kind"), 16, field="kind")
     if kind not in papers_due(db, row):
         raise Conflict(f"«{vo.document_word(kind) if kind in vo.PAPERS else kind or '–'}» steht "
                        f"hier nicht an.")
