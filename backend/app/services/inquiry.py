@@ -193,7 +193,7 @@ def read(form: dict[str, object], files: list[tuple[str, bytes]],
 
 def company_for(db: Session, country: Optional[str]):
     """Die eigene Gesellschaft, an die diese Anfrage geht – wie auf der Website."""
-    firm = sites.company_for_country(db, country) or sites.find_operator(db)
+    firm = sites.company_for_country(db, country)          # fällt selbst auf den Betreiber
     if firm is None or not firm.object_id:
         raise RuntimeError("Es gibt keine eigene Gesellschaft, die Anfragen entgegennimmt.")
     return firm
@@ -249,8 +249,7 @@ def confirm(db: Session, inquiry: Message, inq: Inquiry, words: dict[str, str]) 
     **Darin der Newsletter** (``newsletter.offer``): nur mit Häkchen, als Bitte um
     Bestätigung – ohne Häkchen keine Einladung, nie an Angemeldete."""
     from .newsletter import offer
-    box = mailbox.active(db, inquiry.channel)
-    if box is None or box.problem:
+    if mailbox.usable(db, inquiry.channel) is None:
         return False
     more = mail_layout.Extra(call=words["urgent"])
     more.action = offer(db, inquiry.sender_object_id, inq.newsletter, inq.lang)

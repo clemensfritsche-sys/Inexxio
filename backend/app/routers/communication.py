@@ -14,7 +14,7 @@ from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.communication import (ChannelOut, MailboxOut, MessageIn, MessageOut,
-                                     SyncOut, ViewersIn)
+                                     LatestOut, ViewersIn)
 from ..services import communication as svc
 from ..services import mailbox, portrait
 from ..core import signed
@@ -90,18 +90,11 @@ def push(envelope: dict = Body(...), db: Session = DB) -> Response:
     return Response(status_code=204)
 
 
-@router.post("/sync", response_model=SyncOut)
-def sync(db: Session = DB, _: UserProfile = Depends(require_employee)):
-    """Die Postfächer abgleichen und Fälliges senden (je Lauf höchstens 20 – so geht ein
-    Rundschreiben nach und nach hinaus) – abgeglichen höchstens alle 30 Sekunden je
-    Postfach. Ruft das ERP, solange es offen ist; ohne Anbindung ein No-op. Ein Postfach,
-    das Gmail selbst meldet (Push), holt der Browser nicht ab – er erfährt über ``latest``,
-    dass etwas Neues da ist. Ohne offenen Browser tut dasselbe der Takt (``services/tick``)."""
-    from sqlalchemy import func
-    from ..models import Message
-    new, sent = mailbox.sync_all(db, browser=True)
-    latest = db.query(func.max(Message.id)).scalar() or 0
-    return SyncOut(new=new, sent=sent, latest=latest)
+@router.get("/latest", response_model=LatestOut)
+def latest(db: Session = DB, _: UserProfile = Depends(require_employee)):
+    """Die Nummer der jüngsten Nachricht – steigt sie, ist etwas Neues da (abgeholt haben es
+    Gmails Meldung oder der Takt; der Browser gleicht nichts ab)."""
+    return LatestOut(latest=svc.latest(db))
 
 
 @callback_router.get("/callback", include_in_schema=False, dependencies=[public("link")])

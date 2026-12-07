@@ -20,7 +20,6 @@ import base64
 import json
 import queue
 import threading
-import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, ContextManager, Iterator, Optional
@@ -129,6 +128,14 @@ def _failure(db: Session, talk_id: int) -> Optional[str]:
                       {"t": talk_id}).scalar()
 
 
+def _last_by(talk: str) -> str:
+    """►► **Wer zuletzt sprach** (``person`` · ``ai``) im Gespräch ``talk`` (eine Spalte oder ein
+    Parameter) – als SQL, EINE Fassung für «offen», «wartet» und den Takt. ◄◄"""
+    return (f"(SELECT m.payload ->> 'by' FROM log m WHERE m.event = 'talk' "
+            f"AND (m.id = {talk} OR (m.payload ->> 'talk')::bigint = {talk}) "
+            f"ORDER BY m.id DESC LIMIT 1)")
+
+
 #: «Offen» – EINE Abfrage: ein offener Handgriff im Gespräch, oder die letzte Nachricht ist von
 #: der Person (die KI hat noch nicht geantwortet).
 _OPEN = text(f"""
@@ -137,9 +144,7 @@ SELECT t.id FROM log t
    AND (EXISTS (SELECT 1 FROM log h WHERE h.event = 'handgriff'
                   AND (h.payload ->> 'talk')::bigint = t.id
                   AND {handgriff.OPEN_SQL})
-        OR (SELECT m.payload ->> 'by' FROM log m
-             WHERE m.event = 'talk' AND (m.id = t.id OR (m.payload ->> 'talk')::bigint = t.id)
-             ORDER BY m.id DESC LIMIT 1) = 'person')
+        OR {_last_by("t.id")} = 'person')
  ORDER BY t.id DESC LIMIT :n""")
 
 
@@ -328,10 +333,7 @@ def _claim(db: Session, talk_id: int) -> bool:
 
 def _waiting(db: Session, talk_id: int) -> bool:
     """Ist die letzte Nachricht von der Person (die KI ist dran)?"""
-    return db.execute(text(
-        "SELECT payload ->> 'by' FROM log WHERE event = 'talk' "
-        "AND (id = :t OR (payload ->> 'talk')::bigint = :t) ORDER BY id DESC LIMIT 1"),
-        {"t": talk_id}).scalar() == "person"
+    return db.execute(text(f"SELECT {_last_by(':t')}"), {"t": talk_id}).scalar() == "person"
 
 
 def _stopped(db: Session, talk_id: int) -> bool:
@@ -454,7 +456,7 @@ def _answer_in(db: Session, person_id: int, talk_id: int,
         trouble = answer(db, talk_id, person, on_step=lambda st: put({"step": st}),
                          on_text=lambda piece: put({"text": piece}))
         if trouble and trouble != BUSY and ai.available(db):
-            log.event(db, "talk.failed", None, {"talk": talk_id, "problem": trouble})
+            failed(db, talk_id, trouble)
         db.commit()
         put({"talk": view(db, talk_id, problem=trouble).model_dump(mode="json")})
     except Exception as exc:                                   # noqa: BLE001
@@ -467,13 +469,11 @@ def _answer_in(db: Session, person_id: int, talk_id: int,
 # Der Takt
 # ---------------------------------------------------------------------------
 
-_WAITING = text("""
+_WAITING = text(f"""
 SELECT t.id FROM log t
  WHERE t.event = 'talk' AND t.payload ->> 'talk' IS NULL
    AND t.at >= now() - make_interval(days => :days)
-   AND (SELECT m.payload ->> 'by' FROM log m
-         WHERE m.event = 'talk' AND (m.id = t.id OR (m.payload ->> 'talk')::bigint = t.id)
-         ORDER BY m.id DESC LIMIT 1) = 'person'
+   AND {_last_by("t.id")} = 'person'
    AND (SELECT max(m.at) FROM log m
          WHERE m.event = 'talk' AND (m.id = t.id OR (m.payload ->> 'talk')::bigint = t.id))
        < now() - interval '1 minute'
@@ -484,20 +484,27 @@ SELECT t.id FROM log t
 
 def catch_up(db: Session, deadline: float, limit: int = CATCH_UP) -> int:
     """►►► **Nachholen, worauf die KI nicht antwortete** – im Namen der Person. Ein
-    Fehlschlag, der nicht am Deckel lag, zählt (``talk.failed``); nach ``TRIES`` bleibt das
-    Gespräch für den Menschen. Speichert je Gespräch. ◄◄◄"""
-    n = 0
-    for (tid,) in db.execute(_WAITING, {"days": CATCH_UP_DAYS, "tries": TRIES, "n": limit}).all():
-        if time.monotonic() >= deadline or not ai.available(db):
-            break
-        first = _first(db, tid)
-        person = people.by_object_id(db, first.actor_id)
+    Fehlschlag, der nicht am Deckel lag, zählt (``talk.failed``) – auch eine Ausnahme
+    (``tick.each``); nach ``TRIES`` bleibt das Gespräch für den Menschen. Speichert je
+    Gespräch. ◄◄◄"""
+    from . import tick
+
+    def step(db: Session, tid: int) -> object:
+        if not ai.available(db):
+            return tick.STOP
+        person = people.by_object_id(db, _first(db, tid).actor_id)
         if person is None:
-            continue
+            return 0
         trouble = answer(db, tid, person)
-        if trouble is None:
-            n += 1
-        elif trouble != BUSY and ai.available(db):
-            log.event(db, "talk.failed", None, {"talk": tid, "problem": trouble})
-        db.commit()
-    return n
+        if trouble is not None and trouble != BUSY and ai.available(db):
+            failed(db, tid, trouble)
+        return int(trouble is None)
+
+    tids = [tid for (tid,) in db.execute(_WAITING, {"days": CATCH_UP_DAYS, "tries": TRIES,
+                                                     "n": limit})]
+    return sum(tick.each(db, tids, step, deadline, what="talk", failed=failed).done)
+
+
+def failed(db: Session, talk_id: int, problem: str) -> None:
+    """Ein Fehlschlag zählt (``talk.failed``) – nach ``TRIES`` holt der Takt nicht mehr nach."""
+    log.event(db, "talk.failed", None, {"talk": talk_id, "problem": problem})

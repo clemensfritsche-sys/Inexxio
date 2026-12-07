@@ -90,10 +90,10 @@ def main(n: int = ROWS) -> None:
         p = history.page(db, staff.object_id, staff)
         print(f"zweite Seite (Cursor):                     "
               f"{_time(lambda: history.page(db, staff.object_id, staff, before=p.before)):6.1f} ms")
-        counts = communication.open_counts(db)
-        print(f"offen gezählt: {sum(c.open for c in counts)} Nachrichten bei {len(counts)} Personen")
-        print(f"open_counts:                               "
-              f"{_time(lambda: communication.open_counts(db)):6.1f} ms")
+        threads = communication.open_threads(db)
+        print(f"offen: {len(threads)} Anliegen an {len({t.place for t in threads})} Datensätzen")
+        print(f"open_threads:                              "
+              f"{_time(lambda: communication.open_threads(db)):6.1f} ms")
         print(f"Aufgaben (tasks.collect):                 "
               f"{_time(lambda: tasks.collect(db)):6.1f} ms")
     finally:

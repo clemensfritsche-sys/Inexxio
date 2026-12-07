@@ -184,12 +184,11 @@ def sending_channel(db: Session, country: Optional[str] = None) -> Optional[str]
     """Das Postfach, über das eine Bitte um Bestätigung hinausgeht – die Gesellschaft zum
     Land (wie auf der Website), sonst der Betreiber. ``None`` = keines verbunden."""
     from . import mailbox, sites
-    firm = sites.company_for_country(db, country) or sites.find_operator(db)
+    firm = sites.company_for_country(db, country)          # fällt selbst auf den Betreiber
     if firm is None or not firm.object_id:
         return None
     key = dc.company(firm.object_id)
-    box = mailbox.active(db, key)
-    return key if box is not None and not box.problem else None
+    return key if mailbox.usable(db, key) is not None else None
 
 
 def _box(db: Session, channel: Optional[str]):
@@ -197,8 +196,8 @@ def _box(db: Session, channel: Optional[str]):
     hinausgeht, stünde als Lüge im Verlauf)."""
     from . import mailbox
     channel = channel or sending_channel(db)
-    box = mailbox.active(db, channel) if channel else None
-    if box is None or box.problem:
+    box = mailbox.usable(db, channel) if channel else None
+    if box is None:
         raise Unavailable("Kein Postfach verbunden – die Bitte um Bestätigung "
                                         "kann nicht hinausgehen.")
     return channel, box

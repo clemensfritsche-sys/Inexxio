@@ -4,8 +4,7 @@
 * ``page`` – der Verlauf **in Seiten** (die neuesten zuerst, ``before`` ist
   der Cursor): einer Person, aller Personen einer Firma, oder die Nachrichten, die einen
   beliebigen Datensatz «betreffen» (``scope``). Nie alles auf einmal.
-* ``open_counts`` – je Person, wie viele offene/überfällige Nachrichten in ihrem Verlauf
-  stehen (das Zeichen im Feed).
+* ``open_threads`` – die offenen Anliegen (Aufgaben, ``services/tasks``).
 * ``move_note`` – eine Notiz gehört woandershin: Vermerk am falschen, Inhalt am richtigen
   Datensatz; gelöscht wird nichts.
 
@@ -22,12 +21,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Optional
 
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from ..domain import communication as dc
 from ..models import Message, MessageParty, UserProfile
-from ..schemas.communication import ChannelOut, MessageIn, MessageOut, OpenCount, PersonRef
+from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
 from ..domain.errors import Invalid, NotFound
 from ..domain import policy
@@ -72,7 +71,7 @@ def channels(db: Session) -> list[ChannelOut]:
     op = find_operator(db)
     firms = sorted(selectable_companies(db), key=lambda c: (op is None or c.id != op.id, c.id))
     keys = [k for k in (dc.company(c.object_id) for c in firms if c.object_id)
-            if (mb := mailbox.active(db, k)) is not None and not mb.problem]
+            if mailbox.usable(db, k) is not None]
     keys += list(dc.CHANNELS)
     labels = _labels(db, keys)
     return [channel_out(k, *labels.get(k, (None, None))) for k in keys]
@@ -356,7 +355,7 @@ def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
 #: ►►► **Beantwortet ist, was eine spätere Nachricht VON UNS mit demselben Betreff
 #: erreicht** – als Bedingung über eine Kandidatin ``m`` (Spalten ``id``, ``at``,
 #: ``sender_object_id``, ``topic``, ``inbound``). ◄◄◄ Die eine Fassung der Regel; ``answered``
-#: fragt sie für eine Liste, ``open_counts`` für alle, die an uns gehen. Je Kandidatin liest
+#: fragt sie für eine Liste, ``_UNANSWERED`` für alle, die an uns gehen. Je Kandidatin liest
 #: sie nur ihr eigenes Anliegen ab ihrem Zeitpunkt (Index ``ix_messages_topic_at``).
 #:
 #: * **von uns** heisst: sie ging hinaus (``inbound`` aus) – die Richtung der Nachricht,
@@ -539,6 +538,12 @@ SELECT m.group_id, count(*) AS n,
   FROM messages m WHERE m.group_id = ANY(:g) AND m.is_active AND {{lock}}
  GROUP BY m.group_id"""
 
+def latest(db: Session) -> int:
+    """Die Nummer der jüngsten Nachricht – steigt sie, ist etwas Neues da (die Oberfläche frischt
+    den Verlauf auf)."""
+    return int(db.query(func.max(Message.id)).scalar() or 0)
+
+
 #: Die unerreichbare Grenze – «vor allem».
 _END = (datetime(9999, 1, 1, tzinfo=timezone.utc), 2 ** 62)
 
@@ -636,8 +641,8 @@ def load(db: Session, ids: list[int], viewer: Optional[UserProfile] = None) -> l
 def _state(m, roles: dict[str, list[int]], answered: bool,
            staff: Callable[[int], bool], now: datetime) -> tuple[bool, bool]:
     """►►► **Offen und überfällig – die EINE Regel** (Regel 3). ◄◄◄ Gelesen vom Verlauf
-    (``_out``) **und** vom Zeichen im Feed (``open_counts``): zwei Fassungen hiessen
-    zwei Zahlen für dieselbe Nachricht."""
+    (``_out``) **und** von den Aufgaben (``open_threads``): zwei Fassungen hiessen zwei
+    Antworten für dieselbe Nachricht."""
     at = _aware(m.at)
     is_open = (at <= now and not answered and dc.to_us(
         channel_key=m.channel, inbound=m.inbound,
@@ -694,49 +699,24 @@ SELECT m.id, m.at, m.channel, m.sender_object_id, m.inbound, m.viewers, m.topic
    AND NOT {_ANSWERED}""")
 
 
-@dataclass(frozen=True)
-class _Open:
-    """Eine offene Nachricht mit ihren Beteiligten (``_open_messages``)."""
-    row: Any
-    roles: dict[str, list[int]]
-    overdue: bool
-    staff: frozenset[int]
-
-
-def _open_messages(db: Session) -> list[_Open]:
-    """►► **Die offenen Nachrichten** – die eine Rechnung für Zeichen und Aufgaben. ◄◄ Dieselbe
-    Regel wie im Verlauf (``_state``, ``_ANSWERED``). **Gezählt, nicht gebaut**: die Datenbank
-    liefert nur, was an uns geht und unbeantwortet ist (``_UNANSWERED``) – ein paar Zeilen statt
-    des ganzen Bestands; erst für sie werden Beteiligte geladen und ``_state`` gefragt."""
+def _open_messages(db: Session) -> tuple[list[tuple[Any, dict[str, list[int]]]], frozenset[int]]:
+    """►► **Die offenen Nachrichten** (mit ihren Beteiligten) und wer davon Personal ist. ◄◄
+    Dieselbe Regel wie im Verlauf (``_state``, ``_ANSWERED``). **Gezählt, nicht gebaut**: die
+    Datenbank liefert nur, was an uns geht und unbeantwortet ist (``_UNANSWERED``) – ein paar
+    Zeilen statt des ganzen Bestands; erst für sie werden Beteiligte geladen und ``_state``
+    gefragt."""
     params = {**_rule_params(), "quiet": [k for k in dc.CHANNELS if dc.quiet(k)]}
     msgs = db.execute(_UNANSWERED, params).all()
     if not msgs:
-        return []
+        return [], frozenset()
     roles = _roles(db, [m.id for m in msgs])
     everyone = {m.sender_object_id for m in msgs} | {
         i for r in roles.values() for v in r.values() for i in v}
     staff = frozenset(oid for (oid,) in db.query(UserProfile.object_id).filter(
         UserProfile.object_id.in_(everyone), UserProfile.role.in_(STAFF_ROLES)).all())
     now = params["now"]
-    out: list[_Open] = []
-    for m in msgs:
-        is_open, overdue = _state(m, roles[m.id], False, staff.__contains__, now)
-        if is_open:
-            out.append(_Open(row=m, roles=roles[m.id], overdue=overdue, staff=staff))
-    return out
-
-
-def open_counts(db: Session) -> list[OpenCount]:
-    """**Das Zeichen im Feed**: je Person die offenen Nachrichten in ihrem Verlauf – gezählt
-    bei **jedem** Beteiligten (``_open_messages``)."""
-    counts: dict[int, list[int]] = defaultdict(lambda: [0, 0])
-    for o in _open_messages(db):
-        involved = {o.row.sender_object_id, *(i for k in dc.ROLES
-                                              for i in o.roles.get(k, []))}
-        for oid in involved:
-            counts[oid][0] += 1
-            counts[oid][1] += int(o.overdue)
-    return [OpenCount(object_id=k, open=v[0], overdue=v[1]) for k, v in counts.items()]
+    return ([(m, roles[m.id]) for m in msgs
+             if _state(m, roles[m.id], False, staff.__contains__, now)[0]], staff)
 
 
 @dataclass(frozen=True)
@@ -752,16 +732,16 @@ class OpenThread:
 
 
 def open_threads(db: Session) -> list[OpenThread]:
-    """►► **Die offenen Anliegen** – dieselbe Regel wie im Verlauf und am Zeichen (``_state``).
+    """►► **Die offenen Anliegen** – dieselbe Regel wie im Verlauf (``_state``).
     Von aussen: am Absender (eine fremde Person). Intern an Personal: an jeder Angesprochenen,
     nur für sie. Je Ort und Anliegen eines, mit der ältesten offenen Nachricht. ◄◄"""
     found: dict[tuple[int, str, Optional[tuple[int, ...]]], OpenThread] = {}
-    for o in _open_messages(db):
-        m = o.row
+    messages, staff = _open_messages(db)
+    for m, roles in messages:
         topic = m.topic or ""
         locked = tuple(m.viewers) if m.viewers is not None else None
         places = ([(m.sender_object_id, None)] if m.inbound else
-                  [(i, i) for i in o.roles.get("to", []) if i in o.staff])
+                  [(i, i) for i in roles.get("to", []) if i in staff])
         for place, only in places:
             at = _aware(m.at)
             old = found.get((place, topic, locked))

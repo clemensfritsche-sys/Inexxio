@@ -419,9 +419,9 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   über **Push**: Gmail meldet jede neue Mail über Pub/Sub (`POST /api/v1/mail/push`, angemeldet
   wie der Takt), das Postfach wird sofort abgeholt (`mailbox.push`); die Anmeldung bei Gmail
   (`mailbox.watch`, 7 Tage) erneuert der Takt (`mailboxes.watch_until`; einmal
-  `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab; ohne Push auch das
-  offene ERP (`POST /erp/messages/sync`, 30 s je Postfach) – mit Push fragt es nur, ob etwas
-  Neues da ist (`latest`). Ein unbekannter
+  `infra/setup-gmail-push.sh`). Der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges
+  (Rundschreiben, Newsletter); **der Browser gleicht nichts ab** – das offene ERP fragt nur, ob
+  etwas Neues da ist (`GET /erp/messages/latest`, jede Minute). Ein unbekannter
   Absender wird Person (`people.ensure`), Massenpost nicht; eine eigene Adresse ist nie eine
   Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
   Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
@@ -479,7 +479,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Angemeldete, mit Abmeldelink im Fuss und `List-Unsubscribe`-Kopf). Rundschreiben und
   Newsletter sind **je Empfänger eine Nachricht** (`messages.group_id` → die erste,
   `messages.newsletter`) – im Verlauf steht, was hinausging; der Verlauf zeigt die Gruppe
-  einmal («an 23»). Hinaus gehen sie über den Abgleich (`mailbox.send_due`, 20 je Lauf);
+  einmal («an 23»). Hinaus gehen sie im Takt (`mailbox.send_due`, 20 je Lauf, alle 5 Minuten);
   ein Newsletter prüft die Einwilligung beim Senden noch einmal. Die Empfänger wählt heute
   der Mensch von Hand (`MessageIn.to` = Liste von Personen, kein Filter); eine Auswahl per
   KI setzt später genau dort an. **Die Leiste hat drei Arten** (Mail · Anruf · Intern); stehen
@@ -512,7 +512,10 @@ von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle*
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
-Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm). Getanes steht im Log
+Fehlschlag hält die übrigen nicht auf (Antwort 500 → Alarm); **ein kaputter Eintrag auch nicht**:
+jede Schleife über Einträge läuft durch `tick.each` (je Eintrag gespeichert, eine Ausnahme wird
+gemeldet und gezählt – `mail.follow_failed` · `talk.failed` · `tick.item_failed` –, nach drei
+Versuchen gibt der Eintrag auf, statt jeden Lauf vorne zu stehen). Getanes steht im Log
 (`tick.<name>`), Leerlauf nicht. Anmeldung: Google-Token (OIDC) des Dienstkontos `inexxio-tick@`, geprüft
 in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingerichtet im Deploy
 (Job «Takt»), einmal je Projekt `infra/setup-takt.sh` (Dienstkonto, Rechte, Alarm per Mail).
@@ -729,8 +732,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   hat sie** («Nehmen», `POST /erp/tasks/{key}/take`, `tasks.take`): **eine Person, eine Aufgabe;
   eine Aufgabe, eine Person** (`task_focus`: eine Zeile je Person, `task_key` eindeutig) – eine
   neue ersetzt die bisherige, eine genommene wird anderen nicht mehr angeboten (409, wer zu spät
-  kommt), eine erledigte gibt sich selbst frei (`tasks._holders`, beim Lesen). Sicher bei
-  Gleichzeitigkeit: unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
+  kommt), eine erledigte zählt nicht mehr (`tasks._holders`: beim Lesen nur ausgeblendet,
+  freigegeben beim nächsten «Nehmen»). **Lesen schreibt nichts** (`tasks.view`: keine Sperre).
+  Sicher bei Gleichzeitigkeit: «Nehmen» unter `locks.TASKS`, dazu der eindeutige Schlüssel (ein Savepoint macht aus
   ihm 409). Keine Anwesenheit, kein Abgeben, nichts im Takt.
 - **Was man sieht** (`GET /erp/tasks`): zuoberst im Feed (ohne Filter und Suche) **EINE
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt

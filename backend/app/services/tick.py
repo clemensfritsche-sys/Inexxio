@@ -13,7 +13,11 @@ Was er tut, steht **an dieser einen Stelle**: ``TASKS``, eine Liste von Aufgaben
   mehr; ein angefangener Schritt ist durch die Zeitgrenzen seiner Abrufe (höchstens 30 s)
   begrenzt. So bleibt der Lauf unter der Anfrage-Grenze von Cloud Run (60 s);
 * **ein Fehlschlag hält die übrigen nicht auf** – er wird gemeldet (Antwort und Cloud
-  Logging), die nächste Aufgabe läuft.
+  Logging), die nächste Aufgabe läuft;
+* **ein kaputter Eintrag auch nicht** – jede Schleife über Einträge (Mails, Gespräche, Seiten,
+  Bedeutungs-Zahlen, Aufnahmen, Wiederholungen) läuft durch ``each``: je Eintrag gespeichert,
+  eine Ausnahme kostet nur diesen Eintrag und wird gezählt – nach ein paar Versuchen gibt er auf,
+  statt jeden Lauf wieder vorne zu stehen.
 
 **Was eine Aufgabe getan hat, steht im Log** (Ereignis ``tick.<name>`` mit den Zahlen) –
 nichts, wenn nichts geschah: 288 Läufe am Tag füllen das Log nicht mit Leerlauf.
@@ -35,6 +39,102 @@ START_WITHIN = 20.0
 #: Bis dahin muss auch die KI fertig sein (Sekunden ab Beginn) – Cloud Scheduler wartet 60 s.
 FINISH_WITHIN = 50.0
 
+
+
+#: Ein Schritt von ``each`` sagt damit: für diesen Lauf ist Schluss (KI weg, Deckel) – das bisher
+#: Getane bleibt, der Eintrag kommt im nächsten Lauf wieder.
+STOP = object()
+#: Ein Eintrag, an dem der Takt so oft scheiterte, gilt als aufgegeben (``tick.item_failed``).
+TRIES = 3
+
+
+@dataclass
+class Ran:
+    """Was ``each`` tat: die Ergebnisse der gelungenen Schritte und die Zahl der Fehlschläge."""
+    done: list[Any] = field(default_factory=list)
+    failed: int = 0
+    #: Ein Schritt sagte ``STOP``.
+    stopped: bool = False
+
+
+def each(db, items, step: Callable[[Any, Any], Any], deadline: float, *, what: str,
+         failed: Optional[Callable[[Any, Any, str], None]] = None) -> Ran:
+    """►►► **Je Eintrag ein Schritt – die eine Schleife des Takts.** ◄◄◄
+
+    Vor jedem Eintrag die Zeitgrenze; je Eintrag gespeichert (ein Sicherungspunkt, dann
+    ``commit``). Gibt ``step`` ``STOP`` zurück, endet der Lauf hier. **Wirft ein Schritt, kostet
+    das nur diesen Eintrag**: zurückgerollt, gemeldet (``core/report``), und ``failed(db, item,
+    problem)`` hält den Fehlschlag fest (eigene Transaktion) – so zählt er, und der Eintrag gibt
+    nach seinen Versuchen auf, statt jeden Lauf wieder vorne zu stehen."""
+    ran = Ran()
+    for item in items:
+        if time.monotonic() >= deadline:
+            break
+        point = db.begin_nested()
+        try:
+            got = step(db, item)
+        except Exception as exc:        # noqa: BLE001 – gemeldet und gezählt, der nächste läuft
+            _undo(db, point)
+            ran.failed += 1
+            report.error(f"TICK {what} {_label(item)}: {exc!r}", trace=traceback.format_exc())
+            _fail(db, failed, item, f"{type(exc).__name__}: {exc}"[:300], what)
+            continue
+        if point.is_active:
+            point.commit()
+        db.commit()
+        if got is STOP:
+            ran.stopped = True
+            break
+        ran.done.append(got)
+    return ran
+
+
+def _undo(db, point) -> None:
+    """Den Schritt zurücknehmen – nur ihn, wenn sein Sicherungspunkt noch steht (hat er selbst
+    gespeichert, ist der Rest schon fest), sonst die ganze offene Transaktion."""
+    try:
+        if point.is_active:
+            point.rollback()
+            return
+    except Exception:               # noqa: BLE001 – dann eben alles Offene
+        pass
+    db.rollback()
+
+
+def _fail(db, failed, item, problem: str, what: str) -> None:
+    if failed is None:
+        return
+    try:
+        failed(db, item, problem)
+        db.commit()
+    except Exception as exc:        # noqa: BLE001 – gemeldet, der Lauf geht weiter
+        db.rollback()
+        report.error(f"TICK {what} {_label(item)}: failure not recorded: {exc!r}")
+
+
+def item_failed(what: str):
+    """Der gewöhnliche Fehlschlag eines Eintrags: ``tick.item_failed`` mit ``what`` und dem
+    Eintrag – gezählt mit ``gave_up``."""
+    def note(db, item, problem: str) -> None:
+        from . import log
+        log.event(db, "tick.item_failed", None, {"what": what, "item": _key(what, item),
+                                                  "problem": problem})
+    return note
+
+
+def _label(item: Any) -> Any:
+    """Ein Eintrag in einer Meldung: seine Nummer (ein Auftrag), sonst er selbst (eine Id)."""
+    return getattr(item, "object_id", item)
+
+
+def _key(what: str, item: Any) -> str:
+    return f"{what}:{_label(item)}"
+
+
+def gave_up(db, what: str, item: Any) -> bool:
+    """Ist dieser Eintrag ``TRIES``-mal gescheitert (``tick.item_failed``)?"""
+    from . import log
+    return log.tries(db, "tick.item_failed", "item", _key(what, item)) >= TRIES
 
 
 @dataclass(frozen=True)
@@ -60,8 +160,8 @@ def _seal(db, deadline: float) -> dict[str, int]:
 
 
 def _mail(db, deadline: float) -> dict[str, int]:
-    """Die Postfächer abgleichen und Fälliges senden (``mailbox.sync_all``) – dasselbe wie
-    das offene ERP (``POST /erp/messages/sync``), nur ohne Browser."""
+    """Die Postfächer abgleichen und Fälliges senden (``mailbox.sync_all``) – das Netz unter
+    Gmails Meldungen (``mailbox.push``); ein Browser gleicht nichts ab."""
     from . import mailbox
     new, sent = mailbox.sync_all(db, deadline=deadline)
     return {"new": new, "sent": sent}
@@ -91,7 +191,6 @@ def _ai_steps(db, deadline: float) -> dict[str, int]:
         done["answered"] = talk.catch_up(db, deadline)
     if ai.available(db) and _t.monotonic() < deadline:
         done["mails"], done["handgriffe"] = follow.run(db, deadline)
-        db.commit()
     if ai.available(db) and _t.monotonic() < deadline:
         from . import pages
         done["pages"] = pages.catch_up(db, deadline)
@@ -108,41 +207,35 @@ def _voice(db, deadline: float) -> dict[str, int]:
     """**Aufnahmen ohne Browser zu Ende bringen** (Phase 4): zuerst aufräumen (braucht keine KI,
     läuft immer – kein Audio bleibt länger als einen Tag), dann gestoppte oder abgebrochene
     Aufnahmen abschreiben und erfassen, solange Zeit ist (``recordings.advance`` committet je
-    Schritt)."""
+    Schritt). Eine, die wirft, hält die übrigen nicht auf; nach einem Tag räumt ``sweep`` sie
+    mit Grund weg."""
     import time as _t
     from . import ai, recordings
+
+    def step(db, rid: int) -> int:
+        recordings.advance(db, rid)
+        return int(recordings.load(db, rid).end is not None)
+
     done = recordings.sweep(db)
     db.commit()
     with ai.until(deadline - _t.monotonic() + FINISH_WITHIN - START_WITHIN):
-        for rid in recordings.due(db, VOICE_PER_RUN):
-            if _t.monotonic() >= deadline:
-                break
-            recordings.advance(db, rid)
-            if recordings.load(db, rid).end is not None:
-                done["finished"] = done.get("finished", 0) + 1
+        ran = each(db, recordings.due(db, VOICE_PER_RUN), step, deadline, what="voice")
+    if sum(ran.done):
+        done["finished"] = sum(ran.done)
+    if ran.failed:
+        done["errors"] = ran.failed        # «failed» zählt schon ``sweep`` (nach einem Tag)
     return done
 
 
 def _loop(db, deadline: float) -> dict[str, int]:
     """**Wiederkehrende Aufträge** (``services/loop``): je fälligem Auftrag ohne Nachfolger den
     Nachfolger anlegen – wenn nichts fehlt; sonst wartet er (der Grund steht in «zu tun»).
-    Jeder in eigener Transaktion: eine Kette, die scheitert, hält die anderen nicht auf. Fehlt
+    Jeder für sich (``each``): eine Kette, die scheitert, hält die anderen nicht auf. Fehlt
     die Zeit, nimmt der nächste Lauf den Rest – keine Periode geht verloren."""
-    import time as _t
     from . import loop
-    done: dict[str, int] = {}
-    for order in loop.due(db):
-        if _t.monotonic() >= deadline:
-            break
-        try:
-            if loop.create_next(db, order) is not None:
-                done["created"] = done.get("created", 0) + 1
-            db.commit()
-        except Exception as exc:        # noqa: BLE001 – gemeldet, die nächste Kette läuft
-            db.rollback()
-            done["failed"] = done.get("failed", 0) + 1
-            report.error(f"TICK loop {order.object_id}: {exc!r}")
-    return done
+    ran = each(db, loop.due(db), lambda db, order: loop.create_next(db, order) is not None,
+               deadline, what="loop")
+    return {"created": sum(ran.done), "failed": ran.failed}
 
 
 def _site(db, deadline: float) -> dict[str, int]:

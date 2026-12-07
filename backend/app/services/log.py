@@ -4,6 +4,7 @@ Zeilen-Änderungen schreibt die Datenbank selbst (``domain/log``: ``log_row`` an
 Tabelle). Hier stehen nur die Dinge, die keine Zeile ändern:
 
 * ``event`` – ein fachliches Ereignis (Mail gesendet, Datei gelesen, KI aufgerufen …),
+* ``tries`` – wie oft ein Ereignis zu einer Sache schon geschah (Fehlversuche zählen),
 * ``process_events`` – die Ereignisse des Prozesses (``process.<art>``; gelesen über die
   Sicht ``process_log`` / ``models.ProcessEvent``),
 * ``seal_due`` / ``verify`` – die Versiegelung je Tag,
@@ -43,6 +44,14 @@ def event(db: Session, name: str, object_id: Optional[int] = None,
         "tbl": table, "row_key": None if row is None else str(row),
         "kind": kind, "actor": actor,
     }).scalar_one()
+
+
+def tries(db: Session, name: str, key: str, value: Any) -> int:
+    """►► **Fehlversuche zählen** – wie oft das Ereignis ``name`` mit ``payload[key] = value``
+    im Log steht (``mail.follow_failed`` je Mail, ``tick.item_failed`` je Eintrag …). ◄◄"""
+    return int(db.execute(text(
+        "SELECT count(*) FROM log WHERE event = :name AND payload ->> :key = :value"),
+        {"name": name, "key": key, "value": str(value)}).scalar() or 0)
 
 
 def process_events(db: Session, rows: list[dict[str, Any]]) -> None:

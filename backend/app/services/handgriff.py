@@ -855,27 +855,17 @@ def open_at(db: Session, object_id: int, viewer: UserProfile) -> list[Any]:
     return view(db, load(db, ids))
 
 
-_OPEN_MAIL_COUNTS = text(f"""
-SELECT {PLACE_SQL} AS object_id, count(*) AS n FROM log h
- WHERE h.event = 'handgriff' AND h.payload ->> 'mail' IS NOT NULL
+_OPEN_WHERE = text(f"""
+SELECT {PLACE_SQL} AS object_id, CASE WHEN {PRIVATE_SQL} THEN h.actor_id END AS only,
+       min(h.at) AS since FROM log h
+ WHERE h.event = 'handgriff'
+   AND (h.payload ->> 'mail' IS NOT NULL OR ({PRIVATE_SQL} AND h.actor_id IS NOT NULL))
    AND {OPEN_SQL}
- GROUP BY 1""")
+ GROUP BY 1, 2""")
 
 
-def open_mail_counts(db: Session) -> dict[int, int]:
-    """Offene Handgriffe aus Mails je Datensatz – sie zählen dort in «zu tun» (EINE Abfrage)."""
-    return {r.object_id: int(r.n) for r in db.execute(_OPEN_MAIL_COUNTS)}
-
-
-_OPEN_PRIVATE = text(f"""
-SELECT {PLACE_SQL} AS object_id, h.actor_id, min(h.at) AS since FROM log h
- WHERE h.event = 'handgriff' AND h.actor_id IS NOT NULL
-   AND {PRIVATE_SQL}
-   AND {OPEN_SQL}
- GROUP BY 1, h.actor_id""")
-
-
-def open_private(db: Session) -> list[Any]:
-    """►► **Offene eigene Vorschläge je Datensatz und Person** (aus dem «+» oder aus Claude) – sie
-    sind eine Aufgabe nur für die Person, die sie vorbereiten liess (EINE Abfrage). ◄◄"""
-    return list(db.execute(_OPEN_PRIVATE))
+def open_where(db: Session) -> list[Any]:
+    """►► **Wo offene Vorschläge stehen** – je Datensatz (``object_id``) und, bei privaten, je
+    Person (``only``; aus Mails ``None`` = jedes Personal), mit dem ältesten (``since``). Sie
+    zählen dort in «zu tun» (EINE Abfrage). ◄◄"""
+    return list(db.execute(_OPEN_WHERE))
