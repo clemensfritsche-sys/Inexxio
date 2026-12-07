@@ -67,6 +67,11 @@ def build() -> str:
         const = s.value.upper()
         lines.append(f"export const {const} = {_ts(s.value)};")
     lines.append("")
+    lines.append("/** Jeder Wert als Typ – was die Oberfläche je Status hält (Symbol), tippt sie dagegen "
+                 "(`Record<Status, …>`). */")
+    lines.append("export type Status = " + " | ".join(f"typeof {s.value.upper()}" for s in st.CATALOG)
+                 + ";")
+    lines.append("")
 
     lines.append("/** Der Katalog. Reihenfolge = Anzeige-Reihenfolge (Leiste, Legende).*/")
     lines.append("export const STATUS_CATALOG: readonly StatusEntry[] = [")

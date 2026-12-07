@@ -11,6 +11,7 @@ import { SaveStatusIndicator } from '@/components/form/save-status';
 import type { AddressEntry, AddressInput, UserProfile } from '@/types';
 import { errorText } from '@/lib/use-action';
 import { useT, type T } from '@/lib/lang';
+import { ADDRESS_COUNTRIES, type AddressCountry } from '@/lib/vocab';
 
 /**
  * **Die Anschriften EINES Kontos – dasselbe Bauteil für Privat und Geschäftskonto, für
@@ -26,10 +27,16 @@ import { useT, type T } from '@/lib/lang';
  *
  * Die Regeln stehen im Dienst (`services/address_book`); hier wird gezeichnet.
  */
-const countries = (t: T): [string, string][] => [
-  ['CH', t('Schweiz')], ['DE', t('Deutschland')], ['AT', t('Österreich')],
-  ['FR', t('Frankreich')], ['IT', t('Italien')], ['LI', t('Liechtenstein')],
-];
+/** Die Länder zur Wahl kommen aus `lib/vocab` (`domain/countries.ADDRESS_COUNTRIES`); hier steht
+ *  nur ihr Name in der Sprache der Seite – getippt gegen die generierten Schlüssel. */
+const countryNames = (t: T): Record<AddressCountry, string> => ({
+  CH: t('Schweiz'), DE: t('Deutschland'), AT: t('Österreich'),
+  FR: t('Frankreich'), IT: t('Italien'), LI: t('Liechtenstein'),
+});
+const countries = (t: T): [string, string][] => {
+  const names = countryNames(t);
+  return ADDRESS_COUNTRIES.map((c) => [c, names[c]]);
+};
 
 type Account = 'private' | 'business';
 

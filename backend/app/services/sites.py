@@ -24,6 +24,7 @@ from ..models import CompanySettings, CompanyTerritory
 from . import geography
 from .objects import next_object_id
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
+from ..domain import countries
 
 # Was JEDE Gesellschaft selbst trägt (eine juristische Einheit, auch EIN/Steuer/Bank der
 # US-Gesellschaft). Feldnamen = DB-Spalten. Nur, was ein Beleg, das Impressum oder eine
@@ -40,13 +41,7 @@ ENTITY_FIELDS = (
 # (gesetzt beim Verbinden, geleert beim Trennen, ``services/mailbox``).
 
 # Land (ISO-2, ``address.iso2``) → Funktionswährung (Vorbelegung, editierbar); sonst CHF.
-_COUNTRY_CURRENCY = {
-    "CH": "CHF", "LI": "CHF",
-    "US": "USD",
-    "GB": "GBP",
-    "DE": "EUR", "AT": "EUR", "FR": "EUR", "IT": "EUR", "ES": "EUR", "NL": "EUR",
-    "BE": "EUR", "IE": "EUR", "PT": "EUR", "FI": "EUR", "LU": "EUR",
-}
+_COUNTRY_CURRENCY = countries.CURRENCY   # EINE Tabelle in der Fachschicht
 
 
 def currency_for_country(country: str | None) -> str:

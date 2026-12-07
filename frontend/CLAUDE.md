@@ -190,13 +190,16 @@ Skill `inexxio-design-system`.
   mehr liest, fällt weg.
 - `src/lib/status-catalog.ts` – aus `backend/app/domain/statuses.py`
   (`python -m scripts.dump_statuses`). Eine **Quelle, kein Spiegel**: Beschriftung,
-  Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort. `lib/process-status.ts`
-  trägt nur das **Symbol** und `isPickable`.
+  Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort; jeder Wert auch als Typ
+  `Status`. `lib/process-status.ts` trägt nur das **Symbol** (`Record<Status, …>`) und `isPickable`.
 - `src/lib/vocab.ts` – Schlüssel und Wörter aus `backend/app/domain/…`
   (`python -m scripts.dump_vocab`): Instanz-Arten, Modulschlüssel und Farbfamilien,
   Erfassungstypen, `CapturePoint`, Aussondern-Modi, Geld-Richtungen/-Stufen/-Vorgaben,
   Eigentum, Incoterms, Angebotszustände, Versandarten, Kanal-Arten, Symbole der Zeiterfassung,
-  Takte der Wiederholung, `DRAFT_OBJECT_ID`, Rollen (`ROLES`, `STAFF_ROLES` – gelesen von `isStaff`). **Keine Spiegel von Hand**: was die Oberfläche
+  Takte der Wiederholung, `DRAFT_OBJECT_ID`, Rollen (`ROLES`, `STAFF_ROLES` – gelesen von `isStaff`),
+  **Länder** (`domain/countries`: `COMPANY_COUNTRIES` – Klarname der Firma –, `ADDRESS_COUNTRIES`,
+  `COUNTRY_ALIASES` → `address-field.toIso2`, `COUNTRY_CURRENCY`, `TAX_IDS`), Anrede `GREETING` und
+  `REPLY_PREFIX` («Re:» …, `composer.bare`). **Keine Spiegel von Hand**: was die Oberfläche
   selbst hält (Symbol, Farbwert, Hover-Satz), ist gegen die Schlüssel getippt
   (`MODULE_ICON: Record<ModuleKey, LucideIcon>`, `MODULE_FORM`, `MODULE_FIELDS`,
   `MODULE_TONE`, `CAPTURE_ICON`, `KIND_LABEL`, `TIME_ICONS`, …) – ein neuer oder entfernter

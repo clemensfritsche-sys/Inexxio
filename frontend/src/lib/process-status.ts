@@ -1,6 +1,7 @@
-import { Ban, CheckCircle2, Clock, AlertTriangle, Lock, Trash2, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, AlertTriangle, Handshake, Lock, Puzzle, Trash2, XCircle } from 'lucide-react';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
-import { STATUS_CATALOG } from '@/lib/status-catalog';
+import { STATUS_CATALOG, type Status } from '@/lib/status-catalog';
+import { lookup } from '@/lib/vocab';
 
 /**
  * **Die Anzeige eines Status — was der Katalog nicht sagen kann.**
@@ -29,15 +30,16 @@ export {
 } from '@/lib/status-catalog';
 
 /**
- * Symbol je Status. **Das Einzige, was hier von Hand steht** – und das Einzige, was ein
- * neuer Status hier braucht. Fehlt es, greift ein Standard: ein fehlendes Symbol ist
- * eine Lücke in der Gestaltung, kein Fehler im Modell, und darf die Anzeige nicht
- * blockieren.
+ * Symbol je Status. **Das Einzige, was hier von Hand steht** – getippt gegen die generierten
+ * Werte (`Record<Status, …>`): ein neuer Status im Backend ist hier ein Typfehler, bis er sein
+ * Symbol hat.
  */
-const ICONS: Record<string, StatusCfg['icon']> = {
+const ICONS: Record<Status, StatusCfg['icon']> = {
   freigegeben: CheckCircle2,
   im_prozess: Clock,
   gesperrt: Lock,
+  verbaut: Puzzle,
+  verkauft: Handshake,
   verschrottet: Trash2,
   abgeschlossen: CheckCircle2,
   abgebrochen: XCircle,
@@ -50,7 +52,7 @@ const ICONS: Record<string, StatusCfg['icon']> = {
 const CFG: Record<string, StatusCfg> = Object.fromEntries(
   STATUS_CATALOG.map((s) => [
     s.value,
-    { label: s.label, ...TONE[s.tone], icon: ICONS[s.value] ?? CheckCircle2 },
+    { label: s.label, ...TONE[s.tone], icon: lookup(ICONS, s.value) ?? CheckCircle2 },
   ]),
 );
 
