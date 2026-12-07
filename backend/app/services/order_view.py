@@ -3,8 +3,8 @@
 Die Module mit Zustand und Beleg (``steps_view``), wer was sieht (``involved`` ·
 ``visible_steps``), die Antwort (``response``), Nachbarn und Abweichungen (``related``), Feed und
 Ereignisse, die Auswahl für den Entwurf (``fifo``, ``unit_option_rows``, ``preview_parents``).
-Gelesen, nie geschrieben – ausser den Positionen des eigenen Belegs beim Anzeigen
-(``voucher.sync_lines``, bewusst; ``keep``).
+Gelesen, nie geschrieben – auch die Positionen eines Belegs nicht (sie ziehen auf dem
+Schreibweg nach, ``voucher_head.follow``).
 """
 
 from typing import Optional, Sequence
@@ -107,19 +107,7 @@ def steps_view(db: Session, order: Order, *, viewer: Optional[UserProfile] = Non
         # Auskunft.
         row.blocked = modules.get(s.module_type).passes_itself
         out.append(row)
-    keep(db)
     return out
-
-
-def keep(db: Session) -> None:
-    """**Was eine Ansicht schreibt, bleibt** – gespeichert am Ende der Anfrage (``get_db``).
-
-    Der Beleg zieht seine Positionen beim Anzeigen aus dem Prozess nach
-    (``voucher.sync_lines``) – der einzige Schreibvorgang auf einem Lesepfad, und er ist
-    Absicht: die Positionen brauchen eine Id, damit man sie bepreisen kann. ``flush`` gibt sie
-    ihr, ohne die geladenen Objekte zu verwerfen.
-    """
-    db.flush()
 
 
 def involved(db: Session, viewer: UserProfile) -> Optional[set[tuple[int, int]]]:

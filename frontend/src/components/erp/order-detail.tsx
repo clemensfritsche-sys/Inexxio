@@ -27,6 +27,7 @@ import {
 import { END_BEFORE, FREIGEGEBEN, IM_PROZESS } from '@/lib/process-status';
 import { CaptureWork } from '@/components/erp/capture-work';
 import { BelegWork } from '@/components/erp/beleg-work';
+import type { Action } from '@/components/erp/beleg/shared';
 import { PlaceTrail } from '@/components/erp/place-trail';
 import { RUNTIME_CHOICE } from '@/lib/scan';
 import { moduleIcon } from '@/lib/modules';
@@ -183,7 +184,7 @@ export function OrderDetail({ record, seed, onSaved, onDeviate, onBack }: {
 
   /** **Eine Handlung am Beleg** – ein Aufruf, die Antwort IST der neue Auftrag. */
   const runVoucher = useCallback(async (
-    stepId: number, body: { action: string } & Record<string, unknown>,
+    stepId: number, body: Action,
   ) => {
     await act((id) => api.updateVoucher(id, stepId, body));
   }, [act]);
@@ -386,7 +387,7 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
               sources: number[], place: number | null) => void;
   /** Eine Handlung am Beleg des Moduls «Zahlung». */
   onVoucher: (stepId: number,
-              body: { action: string } & Record<string, unknown>) => void;
+              body: Action) => void;
   /** Den Auftrag neu laden – für die Online-Zahlung (bucht der Webhook, keine Antwort). */
   onReload: () => void;
   onDeviate?: (seed: OrderSeed) => void;

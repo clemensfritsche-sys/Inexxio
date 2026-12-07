@@ -208,6 +208,19 @@ def required_place(step: ProcessStep,
     return places.common_holder(products)
 
 
+def _setup(db: Session, step: ProcessStep, rows: list[dict[str, Any]],
+           products: list[InstanceUnit]) -> tuple[dict[int, Article], Optional[places.Place]]:
+    """Der gemeinsame Vorspann von ``needs`` und ``plan``: die Artikel der Stückliste (nach
+    Nummer) und der Ort, an dem das Material liegen muss (``required_place``)."""
+    return _articles(db, [r["article"] for r in rows]), required_place(step, products)
+
+
+def _name(arts: dict[int, Article], number: int) -> str:
+    """Der Name eines Artikels der Stückliste – «Artikel 123», wenn es ihn nicht gibt."""
+    art = arts.get(number)
+    return art.name if art is not None else f"Artikel {number}"
+
+
 def needs(db: Session, step: ProcessStep, *,
           products: list[InstanceUnit]) -> list[Need]:
     """**Was braucht dieses Modul jetzt — und ist es da?**
@@ -226,14 +239,7 @@ def needs(db: Session, step: ProcessStep, *,
     rows = modules.lines_of(step.config)
     if not rows:
         return []
-    names = {
-        a.object_id: a.name
-        for a in db.query(Article)
-        .filter(Article.object_id.in_([r["article"] for r in rows]))
-        .all()
-    }
-    where = required_place(step, products)
-    arts = _articles(db, [r["article"] for r in rows])
+    arts, where = _setup(db, step, rows, products)
     out: list[Need] = []
     for row in rows:
         art = arts.get(row["article"])
@@ -255,7 +261,7 @@ def needs(db: Session, step: ProcessStep, *,
             at_instance.setdefault(nr, []).append(place)
         out.append(Need(
             article_object_id=row["article"],
-            article_name=names.get(row["article"], f"Artikel {row['article']}"),
+            article_name=_name(arts, row["article"]),
             per_unit=row["quantity"],
             required=row["quantity"] * len(products),
             available=sum(by_instance.values()),
@@ -302,14 +308,7 @@ def plan(db: Session, *, step: ProcessStep, products: list[InstanceUnit],
     if not products:
         return Built({})
 
-    names = {
-        a.object_id: a.name
-        for a in db.query(Article)
-        .filter(Article.object_id.in_([r["article"] for r in rows]))
-        .all()
-    }
-    where = required_place(step, products)
-    arts = _articles(db, [r["article"] for r in rows])
+    arts, where = _setup(db, step, rows, products)
     out = Built({p.id: [] for p in products})
     for row in rows:
         art = arts.get(row["article"])
@@ -320,7 +319,7 @@ def plan(db: Session, *, step: ProcessStep, products: list[InstanceUnit],
         need = row["quantity"] * len(products)
         free = _take(db, row["article"], need, instances=sources or None, at=where)
         if len(free) < need:
-            name = names.get(row["article"], f"Artikel {row['article']}")
+            name = _name(arts, row["article"])
             # **Der Grund gehört in die Meldung.** «3 verfügbar» ist wahr und nutzlos,
             # wenn 40 im Regal liegen und nur der Ort nicht stimmt – dann ist die
             # Handlung ein Transport und nicht eine Beschaffung.
@@ -507,13 +506,6 @@ def line_problems(db: Session, steps: list[dict[str, Any]]) -> list[str]:
                        f"enthält ({content.show(art.content, art.unit)}) – eine Entnahme kommt "
                        f"aus genau einem Stück.")
     return out
-
-
-def assert_lines(db: Session, steps: list[dict[str, Any]]) -> None:
-    """Die Prüfung zu ``line_problems``."""
-    wrong = line_problems(db, steps)
-    if wrong:
-        raise Invalid(wrong[0])
 
 
 def shown_rests(db: Session, instance_ids: list[int]) -> dict[int, str]:

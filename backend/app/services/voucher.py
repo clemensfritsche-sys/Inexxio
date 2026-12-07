@@ -573,7 +573,7 @@ def reminders(db: Session, row: Voucher) -> list[Paper]:
 def overdue(db: Session, row: Voucher) -> bool:
     """**Überfällig** – fällig, und es ist noch etwas offen."""
     return bool(row.stage == vo.BILLED and row.due_on and row.due_on < clock.today()
-                and balance_of(db, row).open > vo.SETTLED_TOLERANCE)
+                and balance_of(db, row).owed)
 
 
 def standing(db: Session, row: Voucher) -> dict[str, str]:
@@ -651,17 +651,6 @@ def sold_units(db: Session, unit_ids: list[int]) -> set[int]:
     return {u for u, how in latest.items() if how == vo.TO_PARTY}
 
 
-def passable(db: Session, row: Voucher) -> bool:
-    """►►► **Dürfen die Stücke dieses Modul jetzt passieren?** ◄◄◄ Ab der Zusage – bei
-    einer Vorauszahlung erst, wenn das Geld da ist. Nie, solange die Stücke nicht mehr
-    zum Beleg passen oder er storniert ist."""
-    if row.stage not in (vo.AGREED, vo.BILLED):
-        return False
-    if vo.prepaid(due_days_of(db, row)):
-        return balance_of(db, row).settled
-    return True
-
-
 def line_dicts(db: Session, row: Voucher) -> list[dict[str, Any]]:
     """Die Positionen in der Form, in der ``domain/voucher`` rechnet.
 
@@ -735,7 +724,6 @@ def instantiate_for_order(db: Session, order: Order,
             # Die Währung kommt vom Betreiber (Hauswährung), nicht aus einem Feld.
             currency=house_currency(db),
             issuer_company_id=issuer_of(db, actor_id),
-            stage=vo.OFFER,
             payment_days=fixed.get("payment_days"),
             lead_days=fixed.get("lead_days"),
             valid_days=fixed.get("valid_days"),
@@ -744,6 +732,9 @@ def instantiate_for_order(db: Session, order: Order,
         ))
     if rows:
         db.flush()
+        # **Die Positionen stehen, sobald es den Beleg gibt** – nicht erst beim Anzeigen.
+        from .voucher_head import follow
+        follow(db, [order.id])
 
 
 # ---------------------------------------------------------------------------
@@ -781,15 +772,14 @@ def where_of(db: Session, row: Voucher) -> tuple[Order, ProcessStep]:
 # ---------------------------------------------------------------------------
 
 def pass_problem(db: Session, *, step: ProcessStep) -> Optional[str]:
-    """**Warum die Stücke noch nicht weiter dürfen** – oder ``None``. Die Auskunft zu
-    ``passable``, mit dem Grund im Satz."""
+    """►►► **Dürfen die Stücke dieses Modul jetzt passieren?** ◄◄◄ ``None`` = ja; sonst der
+    Grund im Satz. Ab der Zusage – bei einer Vorauszahlung erst, wenn das Geld da ist; nie,
+    solange der Beleg storniert ist."""
     row = of_step(db, step.id)
     if row is None:
         # Jedes Zahlungsmodul bekommt seinen Beleg bei der Freigabe; fehlt er doch, steht
         # alles still – nie zieht ein Stück ohne Beleg durch.
         return "Zu diesem Modul gibt es keinen Beleg – die Stücke stehen still."
-    if passable(db, row):
-        return None
     flow = vo.of(row.direction)
     if row.stage == vo.OFFER:
         return (f"«{flow.label}»: noch nicht zugesagt – die Stücke warten auf die "
@@ -797,7 +787,11 @@ def pass_problem(db: Session, *, step: ProcessStep) -> Optional[str]:
     if row.stage == vo.CANCELLED:
         return (f"«{flow.label}» ist storniert. Die Stücke stehen still, bis ein "
                 f"Abweichungsauftrag sie weiterführt.")
+    if not vo.prepaid(due_days_of(db, row)):
+        return None
     money = balance_of(db, row)
+    if money.settled:
+        return None
     noun = vo.REFUND_NOUN if minus(row) else vo.PAYMENT_NOUN
     return (f"«{flow.label}» wartet auf die {noun}: {amount_text(money.paid, row.currency)} "
             f"von {amount_text(money.agreed, row.currency)} {row.currency} – "

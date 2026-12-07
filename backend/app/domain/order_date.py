@@ -15,6 +15,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Optional
 
+from . import number
+
 UNTIL = "until"
 FROM = "from"
 
@@ -25,22 +27,16 @@ KINDS: dict[str, tuple[str, str]] = {
 }
 
 
-def _day(value: Any) -> Optional[date]:
-    if isinstance(value, date):
-        return value
-    try:
-        return date.fromisoformat(str(value)[:10])
-    except (TypeError, ValueError):
-        return None
-
-
 def problem(raw: Any, today: date) -> Optional[str]:
     """**Was an diesem Datum nicht stimmt** – ein Satz, oder ``None``. Leer ist erlaubt (keins)."""
     if raw in (None, {}, ""):
         return None
     if not isinstance(raw, dict) or raw.get("kind") not in KINDS:
         return "Das Datum ist «bis» oder «ab»."
-    on = _day(raw.get("on"))
+    try:
+        on = number.date_of(raw.get("on"))
+    except ValueError as e:
+        return str(e)
     if on is None:
         return f"«{raw.get('on')}» ist kein Datum."
     if on < today:
@@ -56,7 +52,7 @@ def clean(raw: Any, today: date) -> tuple[Optional[str], Optional[date]]:
         raise ValueError(why)
     if raw in (None, {}, ""):
         return None, None
-    return raw["kind"], _day(raw["on"])
+    return raw["kind"], number.date_of(raw["on"])
 
 
 def paper(kind: Optional[str]) -> str:

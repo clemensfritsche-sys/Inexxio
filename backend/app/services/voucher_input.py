@@ -27,16 +27,16 @@ from ..domain.errors import Invalid, NotFound
 from ..domain import policy
 
 
-def weight_of(value: Any) -> Optional[Decimal]:
-    """Ein Gewicht in kg – oder ``None``. Nie negativ."""
+def weight_of(value: Any, *, field: str) -> Optional[Decimal]:
+    """Ein Gewicht in kg – oder ``None``. Nie negativ; abgewiesen an ``field``."""
     try:
         found = number.decimal(value)
     except ValueError:
-        raise Invalid(f"«{value}» ist kein Gewicht.")
+        raise Invalid(f"«{value}» ist kein Gewicht.", field=field)
     if found is None:
         return None
     if found < 0 or found > Decimal("999999"):
-        raise Invalid(f"«{value}» ist kein Gewicht.")
+        raise Invalid(f"«{value}» ist kein Gewicht.", field=field)
     return found.quantize(Decimal("0.001"))
 
 
@@ -48,13 +48,13 @@ def mail_of(data: dict[str, Any]) -> bool:
     return data.get("mail") is not False
 
 
-def iban_of(value: Any) -> Optional[str]:
+def iban_of(value: Any, *, field: str = "iban") -> Optional[str]:
     """Eine IBAN in Normalform (ohne Leerzeichen, gross) – oder ``None``."""
     text = "".join(str(value or "").split()).upper()
     if not text:
         return None
     if not (15 <= len(text) <= 34 and text[:2].isalpha() and text[2:4].isdigit()):
-        raise Invalid(f"«{value}» ist keine IBAN.")
+        raise Invalid(f"«{value}» ist keine IBAN.", field=field)
     return text
 
 
@@ -75,12 +75,12 @@ def target_quote(db: Session, row: Voucher, data: dict[str, Any],
         return rows[0]
     found = next((q for q in rows if q.party_id == number), None)
     if found is None:
-        raise NotFound(f"{vo.PARTY} {number} ist an diesem Beleg nicht angefragt.")
+        raise NotFound(f"{vo.PARTY} {number} ist an diesem Beleg nicht angefragt.", field="party")
     return found
 
 
 def checked_party(db: Session, *, step: ProcessStep, value: Any,
-           flow: vo.Direction) -> Optional[int]:
+           flow: vo.Direction, field: str = "party") -> Optional[int]:
     """Die gewählte Gegenpartei prüfen – gegen die Freigabe und gegen die Wirklichkeit.
 
     **Leer heisst frei, aber nicht «irgendwer»**: die Objektnummer muss es geben.
@@ -89,12 +89,12 @@ def checked_party(db: Session, *, step: ProcessStep, value: Any,
         return None
     number = int_of(value)
     if number is None:
-        raise Invalid(f"«{value}» ist keine Objektnummer.")
+        raise Invalid(f"«{value}» ist keine Objektnummer.", field=field)
     allowed = modules.Beleg.parties_allowed(step.config)
     if allowed and number not in allowed:
         raise Invalid(f"{vo.PARTY} {number} ist an diesem Modul nicht zugelassen. Erlaubt: "
-                    + ", ".join(str(n) for n in allowed) + ".", field="party")
-    assert_party(db, number)
+                    + ", ".join(str(n) for n in allowed) + ".", field=field)
+    assert_party(db, number, field=field)
     return number
 
 
@@ -114,10 +114,10 @@ def party_problem(db: Session, party: int) -> Optional[str]:
     return f"{party} ist keine Person – {vo.PARTY} ist immer eine Person."
 
 
-def assert_party(db: Session, party: int) -> None:
+def assert_party(db: Session, party: int, *, field: str = "party") -> None:
     why = party_problem(db, party)
     if why:
-        raise Invalid(why, field="party")
+        raise Invalid(why, field=field)
 
 
 def step_party_problems(db: Session, steps: list[dict[str, Any]]) -> list[str]:
@@ -142,12 +142,13 @@ def int_of(value: Any) -> Optional[int]:
         return None
 
 
-def amount_of(value: Any, code: str, *, allow_negative: bool = False) -> Optional[Decimal]:
-    """Ein Betrag aus der Nutzlast (``vo.amount``) – unlesbar ist ein 400 mit Satz."""
+def amount_of(value: Any, code: str, *, field: str,
+              allow_negative: bool = False) -> Optional[Decimal]:
+    """Ein Betrag aus der Nutzlast (``vo.amount``) – unlesbar ist ein 400 an ``field``."""
     try:
         return vo.amount(value, code, allow_negative=allow_negative)
     except ValueError as e:
-        raise Invalid(str(e))
+        raise Invalid(str(e), field=field)
 
 
 def days_of(key: str, value: Any) -> Optional[int]:
@@ -155,7 +156,7 @@ def days_of(key: str, value: Any) -> Optional[int]:
     try:
         return vo.assert_days(key, value)
     except ValueError as e:
-        raise Invalid(str(e))
+        raise Invalid(str(e), field=key)
 
 
 def terms_problem(lead: Optional[int], days: Optional[int]) -> Optional[str]:
@@ -179,24 +180,22 @@ def assert_terms(lead: Optional[int], days: Optional[int]) -> None:
     """Das Tor zu ``terms_problem`` – derselbe Satz, nur geworfen."""
     problem = terms_problem(lead, days)
     if problem:
-        raise Invalid(problem)
+        raise Invalid(problem, field="lead_days" if lead is None else "payment_days")
 
 
-def day_of(value: Any) -> Optional[date]:
-    if value in (None, ""):
-        return None
-    if isinstance(value, date):
-        return value
+def day_of(value: Any, field: str) -> Optional[date]:
+    """Ein Tag aus der Nutzlast (``number.date_of``) – unlesbar ist ein 400 an ``field``."""
     try:
-        return date.fromisoformat(str(value)[:10])
-    except ValueError:
-        raise Invalid(f"«{value}» ist kein Datum.")
+        return number.date_of(value)
+    except ValueError as e:
+        raise Invalid(str(e), field=field)
 
 
-def text_of(value: Any, limit: int) -> Optional[str]:
+def text_of(value: Any, limit: int, *, field: str) -> Optional[str]:
+    """Ein Text aus der Nutzlast, getrimmt – zu lang wird an ``field`` abgewiesen, nie gekürzt."""
     found = str(value or "").strip()
     if len(found) > limit:
-        raise Invalid(f"Der Text ist zu lang (max. {limit} Zeichen).")
+        raise Invalid(f"Der Text ist zu lang (max. {limit} Zeichen).", field=field)
     return found or None
 
 

@@ -27,10 +27,10 @@ from .voucher import (
     lapsed, quotes_of, units_problem, where_of,
 )
 from .voucher_head import (
-    destination, proof_missing,
+    destination, follow, proof_missing,
 )
 from .voucher_money import (
-    follow_up, papers_due, refundable,
+    papers_due, refundable,
 )
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
@@ -75,6 +75,16 @@ class Verb:
     #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``) und fragt
     #: dort «Mail an Partei senden» · «Nur ablegen» (Nutzlast ``mail``, ``voucher_input.mail_of``).
     paper: bool = False
+    #: **Was es tut** – ein Satz; daraus beschreibt sich ``VoucherUpdate.action`` (Mensch und KI).
+    does: str = ""
+    #: **Welche Felder der Nutzlast es liest** (``VoucherUpdate``); ein Papier-Verb dazu ``mail``
+    #: (``inputs``).
+    fields: tuple[str, ...] = ()
+
+    @property
+    def inputs(self) -> tuple[str, ...]:
+        """Die Felder dieses Verbs – mit ``mail``, wo es ein Papier hinausgibt."""
+        return self.fields + (("mail",) if self.paper else ())
 
     def allows(self, flow: vo.Direction) -> bool:
         """Darf die **Gegenpartei** dieses Verb – bei dieser Richtung?"""
@@ -98,6 +108,36 @@ def next_action(db: Session, row: Voucher) -> str:
         return "bill"
     priced = any(q.amount is not None and q.state != vo.DECLINED for q in quotes_of(db, row))
     return "agree" if priced else "ask"
+
+
+#: ►►► **Der eine Knopf der Leiste** – je Lage (``voucher_view.situation``, ihr Schlüssel) die
+#: Verben in ihrer Vorrangfolge; es gilt das erste, das ``can`` führt. ◄◄◄ Keine Lage ohne
+#: Zeile; eine leere Folge heisst: kein Knopf (die andere Seite ist dran, oder es ist zu Ende).
+PRIMARY: dict[str, tuple[str, ...]] = {
+    "draft": ("ask",), "expired": ("ask",), "changed": ("ask",), "declined": ("party",),
+    "sent": (), "lapsed": (), "locked": ("revoke",),
+    "agreed": ("bill",), "paper": ("release",),
+    "deviation": ("accept",), "proof": ("export",), "done": (),
+    "overpaid": ("refund",), "short": ("writeoff",), "open": ("pay",),
+    "overdue": ("remind", "pay"), "cancelled": ("refund",),
+}
+#: Die Verben, deren Knopf auch dasteht, wenn ``can`` sie (noch) nicht führt – **gesperrt, mit
+#: dem Grund** (fehlende Angaben, ``ask_problem``, ``bill_problem``): «noch nicht» statt «nie».
+SHOWN_LOCKED = frozenset({"ask", "bill"})
+
+
+def primary_of(key: str, allowed: Callable[[], list[str]]) -> Optional[str]:
+    """**Welcher Knopf steht in der Leiste?** – das erste Verb der Lage, das ``can`` führt;
+    sonst ihr erstes, wenn es gesperrt dastehen darf (``SHOWN_LOCKED``). ``allowed`` wird nur
+    gefragt, wo die Lage überhaupt einen Knopf kennt."""
+    order = PRIMARY[key]
+    if not order:
+        return None
+    have = allowed()
+    found = next((verb for verb in order if verb in have), None)
+    if found is None and order[0] in SHOWN_LOCKED:
+        return order[0]
+    return found
 
 
 def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
@@ -127,9 +167,9 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     else:
         # **Bezahlt wird erst nach dem Entscheid über die Abweichung.**
         drop |= {"pay", "pay_online", "writeoff", "tip"}
-    if money.open <= vo.SETTLED_TOLERANCE:
+    if not money.owed:
         drop |= {"pay", "pay_online", "writeoff"}
-    if money.open >= -vo.SETTLED_TOLERANCE:
+    if not money.overpaid:
         drop |= {"refund", "tip"}
     if not (flow.collects and not minus(row)):
         drop.add("tip")
@@ -154,8 +194,7 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
         drop.add("pay_online")
     # **Wer schuldet zurück?** An einer Gutschrift ist ihr offener Betrag, was wir
     # erstatten; an einer Rechnung das Zuviel.
-    owe_back = (money.open > vo.SETTLED_TOLERANCE if minus(row)
-                else money.open < -vo.SETTLED_TOLERANCE)
+    owe_back = money.owed if minus(row) else money.overpaid
     if not (owe_back and payment_service_ready() and refundable(db, row)):
         drop.add("refund_online")
     # **Was Angaben braucht, die es nicht gibt, steht hier nicht – für jede Rolle.** Die
@@ -234,13 +273,17 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
           payload: dict[str, Any], actor: Optional[UserProfile] = None) -> Voucher:
     """**Eine Handlung am Beleg** – ein Endpunkt, eine Tabelle.
 
-    Danach räumt der Beleg selbst nach (``follow_up``): Dokument hinaus, Stücke weiter.
+    Danach ziehen die Stücke weiter, sobald sie dürfen (``process.carry_on``) – mit der
+    Zusage, bei Vorauszahlung mit dem Geld; eine Quittung steht danach an (``papers_due``).
     """
     row = of_step(db, step.id)
     if row is None:
         raise NotFound("Zu diesem Modul gibt es keinen Beleg.")
     if action not in VERBS:
-        raise Invalid(f"«{action}» ist keine Handlung an einem Beleg.")
+        raise Invalid(f"«{action}» ist keine Handlung an einem Beleg.", field="action")
+    # **Die Positionen stehen frisch, bevor geprüft und gehandelt wird** – und danach, falls
+    # das Verb die Anschrift änderte (``voucher_head.follow``; das Lesen schreibt nie).
+    follow(db, [order.id])
     # **Die Nutzlast weiss, um wen es geht** – beim Zuschlag steht die Gegenpartei dort,
     # und die Vollständigkeitsprüfung muss sie kennen, bevor ``agree`` sie setzt.
     assert_allowed(db, row, action, actor, int_of(payload.get("party")))
@@ -252,53 +295,98 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     # (``voucher_input.mail_of``) – gewählt beim Freigeben, sonst per Mail.
     run(db, order=order, step=step, row=row, data=payload, actor=actor)
     db.flush()
-    follow_up(db, order=order, step=step, row=row, actor=actor)
+    follow(db, [order.id])
+    from . import process as process_svc
+    process_svc.carry_on(db, order=order, step=None,
+                         actor_id=actor.id if actor is not None else None)
     return row
 
+
+#: Was jede Geld-Zeile trägt (``voucher_billing._entry``).
+_MONEY = ("booked_on", "reference", "note")
 
 #: ►►► **DIE EINE TABELLE.** ◄◄◄ Wer ein Verb hinzufügt, schreibt eine Zeile und hat damit
 #: Stufe, Stammdaten, Zugang und Wirkung erklärt. Die Lage (abgelaufen, Stücke weg,
 #: überzahlt …) prüft ``can`` – an derselben Stelle für Knopf und Tür.
+
 VERBS: dict[str, Verb] = {
     # **Vor der Zusage** – hier wird der Beleg geschrieben. Die Währung gehört dem, der
     # den Preis nennt.
-    "currency": Verb(stages=(vo.OFFER,), run=offer.currency, party=IF_THEY_PRICE),
-    "issuer": Verb(stages=(vo.OFFER,), run=offer.issuer),
-    "incoterm": Verb(stages=(vo.OFFER,), run=offer.incoterm),
-    "terms": Verb(stages=(vo.OFFER,), run=offer.terms),
-    "price": Verb(stages=(vo.OFFER,), run=offer.price),
-    "party": Verb(stages=(vo.OFFER,), run=offer.add_party),
-    "address": Verb(stages=(vo.OFFER,), run=offer.address),
-    "ownership": Verb(stages=(vo.OFFER,), run=offer.ownership),
-    "correct": Verb(stages=(vo.OFFER,), run=billing.correct),
-    "ask": Verb(stages=(vo.OFFER,), run=offer.ask, needs=NEEDS["ask"], paper=True),
-    "unask": Verb(stages=(vo.OFFER,), run=offer.unask),
-    "quote": Verb(stages=(vo.OFFER,), run=offer.quote, needs=NEEDS["quote"], party=IF_THEY_PRICE),
-    "decline": Verb(stages=(vo.OFFER,), run=offer.decline, party=ALWAYS),
+    "currency": Verb(stages=(vo.OFFER,), run=offer.currency, party=IF_THEY_PRICE,
+                     does="die Währung setzen – eine je Vorgang", fields=("currency",)),
+    "issuer": Verb(stages=(vo.OFFER,), run=offer.issuer,
+                   does="die eigene Gesellschaft wählen, die den Beleg stellt", fields=("issuer",)),
+    "incoterm": Verb(stages=(vo.OFFER,), run=offer.incoterm,
+                     does="die Lieferbedingung (Incoterms 2020) setzen", fields=("incoterm",)),
+    "terms": Verb(stages=(vo.OFFER,), run=offer.terms,
+                  does="Liefer- und Zahlungsfrist, Gültigkeit der Offerte",
+                  fields=("lead_days", "payment_days", "valid_days")),
+    "price": Verb(stages=(vo.OFFER,), run=offer.price,
+                  does="die Positionen bepreisen – gespeichert, nicht abgeschickt",
+                  fields=("lines",)),
+    "party": Verb(stages=(vo.OFFER,), run=offer.add_party,
+                  does="die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask)",
+                  fields=("party",)),
+    "address": Verb(stages=(vo.OFFER,), run=offer.address,
+                    does="Rechnung an die Firma, Rechnungs- und Lieferadresse wählen",
+                    fields=("bill_to_company", "billing_address", "delivery_address")),
+    "ownership": Verb(stages=(vo.OFFER,), run=offer.ownership,
+                      does="wem die Stücke danach gehören", fields=("ownership",)),
+    "correct": Verb(stages=(vo.OFFER,), run=billing.correct,
+                    does="sagen, welchen Beleg dieser mindert", fields=("corrects",)),
+    "ask": Verb(stages=(vo.OFFER,), run=offer.ask, needs=NEEDS["ask"], paper=True,
+                does="anfragen bzw. anbieten – leer heisst: alle zugelassenen",
+                fields=("parties",)),
+    "unask": Verb(stages=(vo.OFFER,), run=offer.unask,
+                  does="eine Anfrage zurückziehen", fields=("party",)),
+    "quote": Verb(stages=(vo.OFFER,), run=offer.quote, needs=NEEDS["quote"], party=IF_THEY_PRICE,
+                  does="einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei",
+                  fields=("party", "amount", "lead_days", "payment_days", "reference")),
+    "decline": Verb(stages=(vo.OFFER,), run=offer.decline, party=ALWAYS,
+                    does="eine Angebotszeile absagen – auch von der Gegenpartei",
+                    fields=("party",)),
     # **Die Zusage gibt kein Papier aus** – die Auftragsbestätigung steht danach an
     # (``papers_due``) und geht mit «release» hinaus.
     "agree": Verb(stages=(vo.OFFER,), run=offer.agree, needs=NEEDS["agree"],
-                  party=IF_WE_PRICE),
+                  party=IF_WE_PRICE, does="den Zuschlag geben",
+                  fields=("party", "amount", "lead_days", "payment_days")),
     # **Stornieren** – ein Wort in jeder Stufe (vor der Zusage erst, wenn etwas
     # hinausging, ``can``).
-    "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke, paper=True),
+    "revoke": Verb(stages=(vo.OFFER, vo.AGREED, vo.BILLED), run=billing.revoke, paper=True,
+                   does="stornieren – nach der Rechnung entsteht die Gutschrift von selbst",
+                   fields=("note",)),
     # **DIE Rechnung** – eine Schwelle von ``agreed`` nach ``billed``.
-    "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"], paper=True),
-    "accept": Verb(stages=(vo.BILLED,), run=billing.accept),
+    "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"], paper=True,
+                 does="die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine",
+                 fields=("billed_on", "amount", "vat", "reference", "original", "party_uid")),
+    "accept": Verb(stages=(vo.BILLED,), run=billing.accept,
+                   does="eine abweichende Lieferantenrechnung so annehmen", fields=("note",)),
     # **Das Geld** – auch nach dem Storno muss es zurückgehen können.
-    "pay": Verb(stages=(vo.BILLED,), run=billing.pay),
-    "refund": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.refund),
-    "writeoff": Verb(stages=(vo.BILLED,), run=billing.writeoff),
-    "tip": Verb(stages=(vo.BILLED,), run=billing.tip),
-    "reverse": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.reverse),
-    "remind": Verb(stages=(vo.BILLED,), run=billing.remind, paper=True),
-    "export": Verb(stages=(vo.BILLED,), run=billing.export),
+    "pay": Verb(stages=(vo.BILLED,), run=billing.pay, does="eine Zahlung erfassen",
+                fields=_MONEY + ("method", "amount", "iban")),
+    "refund": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.refund,
+                   does="erstatten, was zu viel kam", fields=_MONEY + ("method", "amount", "iban")),
+    "writeoff": Verb(stages=(vo.BILLED,), run=billing.writeoff, does="den Rest ausbuchen",
+                     fields=_MONEY + ("reason",)),
+    "tip": Verb(stages=(vo.BILLED,), run=billing.tip,
+                does="zu viel Bezahltes als Trinkgeld behalten", fields=_MONEY),
+    "reverse": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.reverse,
+                    does="eine falsch erfasste Geld-Zeile gegenbuchen", fields=("entry",)),
+    "remind": Verb(stages=(vo.BILLED,), run=billing.remind, paper=True,
+                   does="mahnen – die nächste Stufe"),
+    "export": Verb(stages=(vo.BILLED,), run=billing.export,
+                   does="den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument)",
+                   fields=("reference", "original")),
     # **Ein anstehendes Papier freigeben** (Auftragsbestätigung, Quittung – ``papers_due``).
-    "release": Verb(stages=(vo.AGREED, vo.BILLED), run=billing.release, paper=True),
+    "release": Verb(stages=(vo.AGREED, vo.BILLED), run=billing.release, paper=True,
+                    does="ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung)",
+                    fields=("kind",)),
     # ``run=None``: **sie ändern den Beleg nicht.** Gebucht wird erst, wenn der
     # Zahlungsdienst es meldet. Eigener Weg, **dieselbe Tür** (``assert_allowed``).
-    "pay_online": Verb(stages=(vo.BILLED,), party=ALWAYS),
-    "refund_online": Verb(stages=(vo.BILLED, vo.CANCELLED)),
+    "pay_online": Verb(stages=(vo.BILLED,), party=ALWAYS,
+                       does="mit Karte bezahlen – eigene Route, nicht über diese"),
+    "refund_online": Verb(stages=(vo.BILLED, vo.CANCELLED),
+                          does="auf die Karte erstatten – eigene Route, nicht über diese"),
 }
 
 #: Die Verben, die ein Papier hinausgeben (``Verb.paper``) – die Karte zeigt sie mit dem

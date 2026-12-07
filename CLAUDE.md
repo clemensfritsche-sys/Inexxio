@@ -278,10 +278,14 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Ausgabe** als Einstellung (`Direction`). **Bei einer Ausgabe geht in keiner Stufe ein Papier an die
   Partei** – der erste Schritt heisst darum «Anfrage erfassen» (Stift statt Papierflieger; das
   Symbol folgt `paper_verbs`). Das Feld am Modul und die Zeile am Beleg heissen gleich:
-  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`);
+  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`),
+  **abgeleitet** aus den Tagen (`Voucher.stage`, keine Spalte);
   **Erledigt ist abgeleitet** (Saldo 0, bei Export mit Ausfuhrnachweis). **Jedes Verb steht an
-  EINER Stelle** (`VERBS`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
-  `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»). **Die Stücke
+  EINER Stelle** (`VERBS`, mit dem Satz, was es tut, und den Feldern, die es liest – daraus
+  `VoucherUpdate.action`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
+  `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»; ihr Knopf ist das
+  erste Verb der Lage, das `can` führt, `voucher_actions.PRIMARY`). **Die Positionen ziehen auf
+  dem Schreibweg nach** (`voucher_head.follow`), bis etwas hinausging – das Lesen schreibt nie. **Die Stücke
   passieren das Modul von selbst** – mit der Zusage, bei Vorauszahlung mit dem Geld
   (`process.carry_on` – die eine Stelle, die auch die Stichprobe fragt). **Preise** gibt das Modul
   bei einer Einnahme je Artikel vor, wenn gewünscht (`Beleg.PRICES`, netto, Hauswährung; am

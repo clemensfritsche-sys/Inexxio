@@ -320,9 +320,24 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
   beim Freigeben und von jedem Papier-Verb aus der Nutzlast gelesen, `voucher_input.mail_of` – eine
   Einstellung am Modul gibt es nicht). Eine Rechnung über null ist eine gewöhnliche Rechnung: im
   Inland ohne Papier und Nummer, ins Ausland als «Proforma-Rechnung» (`vo.is_proforma`).
-- **Ein Lesepfad, der schreibt, behält**: die Positionen werden beim Anzeigen aus dem
-  Prozess nachgezogen (`voucher.sync_lines`); committet wird an der Transaktionsgrenze
-  (`routers/orders._steps`), nicht im Dienst.
+- **Das Lesen schreibt nie – auch die Positionen nicht**: sie ziehen auf dem Schreibweg nach
+  (`voucher_head.follow` → `sync_lines`): wo Stücke einen Auftrag betreten oder verlassen
+  (`process._pass`, `_return_home`, `release._hand_over`), wo ein Beleg entsteht
+  (`instantiate_for_order`), und vor und nach jedem Verb (`voucher_actions.apply`). `embed_data`
+  schreibt nichts (Wächter `test_the_lines_follow_on_the_write_path_and_reading_writes_nothing`).
+- **Die Stufe ist abgeleitet** (`Voucher.stage`, `hybrid_property` aus `cancelled_on` ·
+  `billed_on` · `agreed_on`, auch in SQL); die Spalte `vouchers.stage` liest niemand mehr
+  (`PENDING_DROP`, Migration 202 zog die Tage nach).
+- **Jedes Verb sagt, was es tut und welche Felder es liest** (`Verb.does` · `Verb.fields`, ein
+  Papier-Verb dazu `mail` – `Verb.inputs`); `VoucherUpdate.action` ist ein `Literal` aus `VERBS`,
+  seine Beschreibung daraus erzeugt. Jede Abweisung in `voucher_input` nennt ihr Feld.
+- **Der eine Knopf** der Leiste (`voucher_actions.PRIMARY` → `primary_of`): je Lage die Verben in
+  Vorrangfolge, es gilt das erste, das `can` führt; `voucher_view.lage` sagt Schlüssel, Text und
+  `ours` ohne `can` (für «zu tun»), `situation` fügt den Knopf hinzu.
+- **Ein Papier, eine Zeile** (`domain/voucher.PAPERS`: Wort, gestellt?, Betreff, Satz der Mail,
+  Station; `paper_kind` mit Proforma und Mahnstufe). **Geld** fragt `Balance.owed` ·
+  `Balance.overpaid` (mit `SETTLED_TOLERANCE`). **Ein Datum aus einer Eingabe**: `number.date_of`
+  (im Beleg `voucher_input.day_of` mit Feld).
 
 ## Unternehmen (`services/sites.py`)
 `company_settings` trägt **mehrere** Firmen: eigene Gesellschaften (`is_own`) mit voller

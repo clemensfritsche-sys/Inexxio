@@ -561,9 +561,9 @@ def test_prepaid_purchase_counts_the_accepted_invoice_not_the_quote(db):
     _do(db, order, step, "bill", amount="32.04", reference="R-B47", original=_file(db).object_id,
         party_uid="CHE-111.222.333 MWST", vat="normal")
     _do(db, order, step, "accept", note="Rabatt")
-    assert not svc.passable(db, row), "Vor der Zahlung zieht nichts weiter."
+    assert svc.pass_problem(db, step=step), "Vor der Zahlung zieht nichts weiter."
     _do(db, order, step, "pay", amount="32.04", method="card")
-    assert svc.passable(db, row), "Bezahlt ist die angenommene Rechnung, nicht die Zusage."
+    assert svc.pass_problem(db, step=step) is None, "Bezahlt ist die angenommene Rechnung, nicht die Zusage."
     assert count() > 0, "Die Stücke ziehen mit dem Geld weiter."
 
 

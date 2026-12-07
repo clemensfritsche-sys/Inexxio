@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import competences as comp
 from ..domain import modules, order_date, policy
+from ..domain import voucher as vo
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import (CompanySettings, ObjectRef, Order, OrderUnit, ProcessStep, TaskFocus,
                       TimeContract, UserProfile, Voucher)
@@ -37,7 +38,7 @@ from ..schemas.tasks import TaskMark, TasksOut
 
 #: Seit wann eine Zahlung im Blick bleibt, deren Geld ausgeglichen scheint (Papiere,
 #: Ausfuhrnachweis, Erstattung nach einer späten Zahlung) – ein Vorfilter, die Regel ist
-#: ``voucher_view.situation``.
+#: ``voucher_view.lage``.
 _RECENT = timedelta(days=120)
 
 
@@ -152,20 +153,21 @@ SELECT v.id FROM vouchers v
                     sum(CASE WHEN kind = 'tip' THEN -amount ELSE amount END) AS paid,
                     max(created_at) AS last
                FROM voucher_entries GROUP BY voucher_id) e ON e.voucher_id = v.id
- WHERE v.stage IN ('offer', 'agreed')
-    OR (v.stage = 'billed' AND (abs(coalesce(v.amount, 0) - coalesce(e.paid, 0)) > 0.005
-                                OR v.updated_at > :recent OR e.last > :recent))
-    OR (v.stage = 'cancelled' AND e.voucher_id IS NOT NULL)""")
+ WHERE (v.cancelled_on IS NULL AND v.billed_on IS NULL)
+    OR (v.cancelled_on IS NULL AND (abs(coalesce(v.amount, 0) - coalesce(e.paid, 0)) > :tol
+                                    OR v.updated_at > :recent OR e.last > :recent))
+    OR (v.cancelled_on IS NOT NULL AND e.voucher_id IS NOT NULL)""")
 
 
 def _payments(db: Session) -> list[Task]:
-    """**Die Zahlung sagt «wir sind dran»** (``voucher_view.situation`` → ``ours``) – Offerte,
+    """**Die Zahlung sagt «wir sind dran»** (``voucher_view.lage`` → ``ours``) – Offerte,
     Rechnung, Papier, Ausfuhrnachweis, Mahnen, Bezahlen, Erstatten: eine Quelle. In SQL
-    vorgefiltert auf, was offen sein kann; entschieden hat ``situation``."""
+    vorgefiltert auf, was offen sein kann; entschieden hat ``lage``."""
     from . import voucher as vs
-    from .voucher_view import situation
+    from .voucher_view import lage
     ids = [r for (r,) in db.execute(_PAYMENT_CANDIDATES,
-                                    {"recent": clock.utcnow() - _RECENT}).all()]
+                                    {"recent": clock.utcnow() - _RECENT,
+                                     "tol": vo.SETTLED_TOLERANCE}).all()]
     if not ids:
         return []
     rows = db.query(Voucher).filter(Voucher.id.in_(ids)).all()
@@ -179,7 +181,7 @@ def _payments(db: Session) -> list[Task]:
             order, step = orders.get(row.order_id), steps.get(row.step_id)
             if order is None or step is None:
                 continue
-            if not situation(db, row, order=order, step=step).get("ours"):
+            if not lage(db, row, order=order, step=step).get("ours"):
                 continue
             since = _dated(order, _at(row.due_on) if row.stage == "billed" and row.due_on
                            else row.updated_at)

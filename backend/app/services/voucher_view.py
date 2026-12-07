@@ -2,7 +2,7 @@
 (``situation``), Angebotsspiegel, Stufen, Wege zum Geld, die Suche nach der Rechnung, die
 eine Gutschrift mindert (``correctable``). ◄◄◄
 
-Nur lesen; die eine Ausnahme ist ``sync_lines`` am Anfang von ``embed_data``.
+Nur lesen – auch die Positionen: sie ziehen auf dem Schreibweg nach (``voucher_head.follow``).
 """
 
 from dataclasses import dataclass
@@ -32,12 +32,12 @@ from .voucher import (
 )
 from .voucher_head import (
     billing_of, document_head, embed_lines, has_goods, incoterm_place_of, is_done,
-    is_export, issuer_company, proof_missing, sync_lines, their_side, their_vat,
+    is_export, issuer_company, proof_missing, their_side, their_vat,
 )
 from .voucher_money import (
     papers_due, refundable,
 )
-from .voucher_actions import PAPER_VERBS, can, next_action
+from .voucher_actions import PAPER_VERBS, can, next_action, primary_of
 from .voucher_billing import (
     bill_problem, correction_problem, credit_problem, reversible,
 )
@@ -51,22 +51,36 @@ from ..domain import policy
 
 def _state(key: str, label: str, tone: str, text: str, *,
            when: Optional[date] = None, word: Optional[str] = None,
-           primary: Optional[str] = None, ours: bool = False) -> dict[str, Any]:
+           ours: bool = False) -> dict[str, Any]:
     """Eine Zeile der Leiste. ``when``/``word`` («fällig» + Datum) setzt die Oberfläche
     über ``lib/when`` – ein Datum schreibt nur sie. ``ours``: **wir sind dran** – die Zahlung
     ist dann eine Aufgabe (``services/tasks``); gesetzt hier, nie aus dem Satz gelesen."""
     return {"key": key, "label": label, "tone": tone, "text": text,
-            "date": when, "date_word": word, "primary": primary, "ours": ours}
+            "date": when, "date_word": word, "ours": ours}
 
 
-def situation(db: Session, row: Voucher, *, order: Order,
-              step: ProcessStep) -> dict[str, Any]:
+def situation(db: Session, row: Voucher, *, order: Order, step: ProcessStep,
+              allowed: Optional[list[str]] = None) -> dict[str, Any]:
     """►►► **Wie steht der Beleg – in einem Satz, mit der einen nächsten Handlung.** ◄◄◄
 
     Die Leiste der Karte ist **nie leer**: Stand, wer dran ist, und die Handlung, die jetzt
     ansteht (``primary``) – leer nur bei *Erledigt* und *Storniert*. Ein Wächter prüft das
     für jeden Zustand (keine Sackgasse).
+
+    **Die Lage sagt nur Schlüssel, Satz und wer dran ist** (``lage``); den Knopf wählt
+    ``voucher_actions.primary_of`` aus dem, was ``can`` führt – Auskunft und Tor bleiben eine
+    Regel. ``allowed`` = ``can`` des Betrachters, wenn schon gerechnet (Personal sieht, was das
+    System sieht).
     """
+    state = lage(db, row, order=order, step=step)
+    state["primary"] = primary_of(
+        state["key"], (lambda: allowed if allowed is not None else can(db, row, None)))
+    return state
+
+
+def lage(db: Session, row: Voucher, *, order: Order, step: ProcessStep) -> dict[str, Any]:
+    """**Schlüssel, Wort, Ton, Satz, Datum und ``ours``** der Leiste – ohne den Knopf. Die
+    Aufgaben (``services/tasks``) fragen nur, ob wir dran sind; ``can`` rechnen sie nicht."""
     flow = vo.of(row.direction)
     party = "Der Kunde" if flow.collects else "Der Lieferant"
     problem = units_problem(db, row, order, step)
@@ -74,7 +88,7 @@ def situation(db: Session, row: Voucher, *, order: Order,
         return _cancelled_state(db, row)
     if problem:
         return _state("locked", "Die Stücke passen nicht mehr", "danger", problem,
-                      primary="revoke", ours=True)
+                      ours=True)
     if lapsed(db, row, order, step):
         return _state("lapsed", "Entfällt", "neutral",
                       "Der Auftrag hat keine Stücke mehr – es ging nichts hinaus")
@@ -84,21 +98,21 @@ def situation(db: Session, row: Voucher, *, order: Order,
         credit = credit_problem(db, row)
         if credit:
             return _state("locked", "Gutschrift geht nicht mehr", "danger", credit,
-                          primary="revoke", ours=True)
+                          ours=True)
         if vo.CONFIRM_DOC in papers_due(db, row):
             return _paper_state(vo.CONFIRM_DOC)
         verb = vo.charge_word(collects=flow.collects, minus=minus(row))
         problem = bill_problem(db, row)
         if problem:
-            return _state("agreed", "Zugesagt", "pending", problem, primary="bill", ours=True)
+            return _state("agreed", "Zugesagt", "pending", problem, ours=True)
         if not flow.collects:
             return _state("agreed", "Bestellt", "pending",
                           "Sie sind dran: Rechnung erfassen, sobald sie da ist",
-                          primary="bill", ours=True)
+                          ours=True)
         lead = ("Vorauszahlung – die Stücke warten auf das Geld · "
                 if vo.prepaid(due_days_of(db, row)) else "")
         return _state("agreed", "Zugesagt", "pending",
-                      f"{lead}Sie sind dran: {verb}", primary="bill", ours=True)
+                      f"{lead}Sie sind dran: {verb}", ours=True)
     return _billed_state(db, row, flow, party)
 
 
@@ -107,16 +121,16 @@ def _paper_state(kind: str) -> dict[str, Any]:
     dem Geld. Hinaus geht es mit der Freigabe (``release``)."""
     word = vo.document_word(kind)
     return _state("paper", f"{word} steht an", "pending",
-                  f"Sie sind dran: {word} prüfen und freigeben", primary="release", ours=True)
+                  f"Sie sind dran: {word} prüfen und freigeben", ours=True)
 
 
 def _cancelled_state(db: Session, row: Voucher) -> dict[str, Any]:
     money = balance_of(db, row)
-    if money.open < -vo.SETTLED_TOLERANCE:
+    if money.overpaid:
         return _state("cancelled", vo.state_word("void"), "danger",
                       f"{amount_text(-money.open, row.currency)} gehören dem "
                       f"{'Kunden' if vo.of(row.direction).collects else 'Lieferanten'} – "
-                      f"Sie sind dran: erstatten", primary="refund", ours=True)
+                      f"Sie sind dran: erstatten", ours=True)
     given = credited(db, row)
     if given is not None and vo.of(row.direction).collects and not minus(row):
         text = ("Gutschrift über die ganze Rechnung, von selbst" if given == row.amount
@@ -138,22 +152,21 @@ def _offer_state(db: Session, row: Voucher, flow: vo.Direction) -> dict[str, Any
             target = corrects(db, row)
             text = (f"mindert Rechnung {target.number}" if target is not None
                     else "zuerst die Rechnung wählen, die sie mindert")
-            return _state("draft", "Gutschrift – Entwurf", "pending", text, primary="ask",
-                          ours=True)
-        return _state("draft", "Entwurf", "pending", "Sie sind dran", primary="ask", ours=True)
+            return _state("draft", "Gutschrift – Entwurf", "pending", text, ours=True)
+        return _state("draft", "Entwurf", "pending", "Sie sind dran", ours=True)
     if all_declined(db, row):
         return _state("declined", "Alle haben abgesagt", "danger",
                       "Sie sind dran: anderen Partner wählen oder stornieren",
-                      primary="party", ours=True)
+                      ours=True)
     if expired(db, row):
         days = (clock.today() - valid_until(db, row)).days
         return _state("expired", "Offerte abgelaufen", "danger",
                       f"seit {days} {'Tag' if days == 1 else 'Tagen'} – Sie sind dran",
-                      primary="ask", ours=True)
+                      ours=True)
     if changed_since_offer(db, row):
         return _state("changed", "Geändert", "pending",
                       "die gesendete Offerte ist überholt – Sie sind dran: erneut anbieten",
-                      primary="ask", ours=True)
+                      ours=True)
     open_rows = [q for q in quotes if q.state != vo.DECLINED]
     many = len(open_rows) > 1
     if flow.collects:
@@ -174,41 +187,39 @@ def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
         sign = "+" if gap > 0 else "−"
         return _state("deviation", "Rechnung weicht ab", "danger",
                       f"{sign}{amount_text(abs(gap), row.currency)} zur Zusage – Sie sind dran",
-                      primary="accept", ours=True)
+                      ours=True)
     export_open = proof_missing(db, row)
     if money.even:
         if export_open:
             return _state("proof", "Bezahlt" if row.amount else "Ohne Berechnung", "pending",
-                          "Ausfuhrnachweis fehlt – erst damit erledigt", primary="export",
-                          ours=True)
+                          "Ausfuhrnachweis fehlt – erst damit erledigt", ours=True)
         if vo.RECEIPT_DOC in papers_due(db, row):
             return _paper_state(vo.RECEIPT_DOC)
         return _state("done", "Erledigt", "done", _done_text(db, row))
-    if money.open < -vo.SETTLED_TOLERANCE:
+    if money.overpaid:
         whose = ("dem Kunden" if flow.collects else "uns") if not minus(row) else "uns"
         verb = "gehören" if whose == "dem Kunden" else "stehen"
         rest = f"{amount_text(-money.open, row.currency)} {verb} {whose}" + (
             "" if whose == "dem Kunden" else " zu")
-        return _state("overpaid", "Zu viel bezahlt", "danger", rest, primary="refund",
-                      ours=whose == "dem Kunden")
+        return _state("overpaid", "Zu viel bezahlt", "danger", rest, ours=whose == "dem Kunden")
     proof = " · Ausfuhrnachweis fehlt" if export_open else ""
     if overdue(db, row):
         return _overdue_state(db, row, proof)
     if money.paid > 0 and money.open < vo.SMALL_REST:
         return _state("short", "Zu wenig bezahlt", "pending",
                       f"es fehlen {amount_text(money.open, row.currency)} – offen lassen oder "
-                      f"ausbuchen", primary="writeoff", ours=True)
+                      f"ausbuchen", ours=True)
     if minus(row):
         return _state("open", "Gutschrift gestellt", "pending",
                       f"wir erstatten {amount_text(money.open, row.currency)}{proof}",
-                      when=row.due_on, word="bis", primary="pay", ours=True)
+                      when=row.due_on, word="bis", ours=True)
     if not flow.collects:
         label = vo.state_word("partial") if money.paid > 0 else "Rechnung erfasst"
         return _state("open", label, "pending", f"Sie sind dran: bezahlen{proof}",
-                      when=row.due_on, word="fällig", primary="pay", ours=True)
+                      when=row.due_on, word="fällig", ours=True)
     label = vo.state_word("partial") if money.paid > 0 else "Rechnung gestellt"
     return _state("open", label, "pending", f"{party} ist dran{proof}",
-                  when=row.due_on, word="fällig", primary="pay")
+                  when=row.due_on, word="fällig")
 
 
 def _overdue_state(db: Session, row: Voucher, proof: str) -> dict[str, Any]:
@@ -219,20 +230,19 @@ def _overdue_state(db: Session, row: Voucher, proof: str) -> dict[str, Any]:
     if not remindable(row):
         return _state("overdue", vo.state_word("overdue"), "danger",
                       f"{since} – Sie sind dran: {'erstatten' if minus(row) else 'bezahlen'}"
-                      f"{proof}", primary="pay", ours=True)
+                      f"{proof}", ours=True)
     nxt = next_reminder(db, row)
     sent = reminders(db, row)
     if nxt is not None and nxt[1] <= clock.today():
         return _state("overdue", vo.state_word("overdue"), "danger",
                       f"{since} – die {vo.remind_word(nxt[0])} ist fällig{proof}",
-                      primary="remind", ours=True)
+                      ours=True)
     if nxt is not None:
         return _state("overdue", vo.state_word("overdue"), "danger",
                       f"{vo.remind_word(len(sent))} gesendet – nächste Stufe{proof}",
-                      when=nxt[1], word="ab", primary="pay")
+                      when=nxt[1], word="ab")
     return _state("overdue", vo.state_word("overdue"), "danger",
-                  f"{vo.REMIND_LEVELS[-1]} gesendet – Sie sind dran{proof}", primary="pay",
-                  ours=True)
+                  f"{vo.REMIND_LEVELS[-1]} gesendet – Sie sind dran{proof}", ours=True)
 
 
 def _done_text(db: Session, row: Voucher) -> str:
@@ -326,13 +336,12 @@ def embed_data(db: Session, *, order: Order, step: ProcessStep,
     Verben, Zahlen, was man tun darf); sie fragt nie nach Richtung oder Modultyp. **Eine
     Gegenpartei sieht nur ihren Teil** – gefiltert wird beim Aufbau (``_View.won``).
 
-    Die Positionen laufen vorher nach (``sync_lines``, der einzige Schreibvorgang auf diesem
-    Lesepfad); danach liest ein Lesevorgang (``reading``) jede Zeile einmal.
+    **Schreibt nichts**: die Positionen stehen schon (``voucher_head.follow`` auf dem
+    Schreibweg); ein Lesevorgang (``reading``) liest jede Zeile einmal.
     """
     row = of_step(db, step.id)
     if row is None:
         return None
-    sync_lines(db, row, order, step)
     with reading(db):
         internal = policy.inside(viewer)
         chosen = chosen_quote(db, row)
@@ -399,7 +408,8 @@ def _embed_bar(v: _View) -> dict[str, Any]:
         # etwas hinausging.
         "ask_verb": (f"Erneut {flow.ask_verb.lower()}"
                      if quotes_of(db, row) and flow.collects else flow.ask_verb),
-        "state": situation(db, row, order=v.order, step=v.step) if v.internal else None,
+        "state": (situation(db, row, order=v.order, step=v.step, allowed=v.allowed)
+                  if v.internal else None),
         "locked": units_problem(db, row, v.order, v.step) if v.internal else None,
         "remind_word": vo.remind_word(nxt[0]) if nxt else None,
         "remind_from": nxt[1] if nxt else None,
