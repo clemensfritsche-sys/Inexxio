@@ -159,15 +159,14 @@ def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
 
 def test_a_light_card_and_logos_that_read_in_every_mode():
     """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 8 px Radius auf hellem
-    Grau, ohne Rahmen. Die Logos sind durchsichtig, mit heller Fassung für den gemeldeten dunklen
-    Modus – und **die dunkle Schrift hat einen hellen Rand**: Gmail kehrt im dunklen Modus die
-    Farben um, die Bilder nicht; ohne Rand stand dort schwarz auf fast schwarz (Bug-Form
-    07.12.2026). Auf Weiss ist der Rand nicht zu sehen. ◄◄"""
+    Grau und **einer Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. Die Logos
+    sind durchsichtig, **ohne hellen Rand** (Inhaber: im dunklen Gmail lieber schwarz auf dunkel als
+    ein weisser Saum), mit heller Fassung für den gemeldeten dunklen Modus. ◄◄"""
     from PIL import Image
     html = layout.compose("x", "y", FIRM, None).html
     assert f"background:{layout.GROUND}" in html and f"border-radius:{layout.CARD_R}px" in html
-    card = html.split('class="ix-card"', 1)[1].split(">", 1)[0]
-    assert "border:" not in card, "kein Rahmen um die Karte"
+    card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
+    assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
     assert layout.LOGO_DARK in html and layout.HS_DARK in html and "prefers-color-scheme:dark" in html
     pub = Path(__file__).resolve().parents[2] / "frontend" / "public"
     for name in (layout.LOGO, layout.LOGO_DARK, layout.HS, layout.HS_DARK):
@@ -175,10 +174,10 @@ def test_a_light_card_and_logos_that_read_in_every_mode():
         assert im.getpixel((0, 0))[3] == 0, name
         px = im.tobytes()
         rgba = [px[i:i + 4] for i in range(0, len(px), 4)]
-        rim = sum(1 for r, g, b, a in rgba if a > 200 and min(r, g, b) > 240)
+        light = sum(1 for r, g, b, a in rgba if a > 200 and min(r, g, b) > 240)
         dark = sum(1 for r, g, b, a in rgba if a > 200 and max(r, g, b) < 40)
-        assert rim > 0, f"{name}: ohne hellen Rand oder helle Schrift"
-        assert (dark > 0) == (not name.endswith("-dark.png")), name
+        # Hell: schwarze Schrift und kein weisser Saum; dunkel: helle Schrift, nichts Schwarzes.
+        assert (dark > 0) == (light == 0) == (not name.endswith("-dark.png")), name
     for name in (layout.LOGO, layout.LOGO_DARK):
         im = Image.open(pub / name.lstrip("/"))
         # Der Trennstrich zwischen Wortmarke und Unterzeile (viewBox x = 652 von 1098) ist da –

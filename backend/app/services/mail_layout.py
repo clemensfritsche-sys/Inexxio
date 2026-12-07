@@ -38,8 +38,9 @@ Die übrigen Regeln:
 * **Links öffnen ein neues Fenster** (``target="_blank"``).
 * **Eine Spalte, mittig, 600 px.** Wo der Client den dunklen Modus meldet (Apple Mail,
   Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``) und das helle Logo; Gmail
-  kehrt selbst um und lässt Bilder stehen – darum ist das dunkle Logo transparent mit einem
-  hellen Rand, der auf Weiss nicht zu sehen ist.
+  kehrt selbst um und lässt Bilder stehen – dort steht das Logo schwarz auf dunkel (Inhaber
+  07.12.2026: lieber so als ein weisser Saum). Die Karte trägt eine Haarlinie, damit man sie
+  überall sieht.
 
 Das HTML ist **E-Mail-HTML** – Tabellen, Stile am Element, keine Webschrift, die man
 braucht, Bilder als PNG. Daneben steht immer derselbe Inhalt als Text.
@@ -63,10 +64,10 @@ BRAND = "INEXXIO"
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-LOGO, LOGO_DARK = "/mail/unterzeile-49ef736b.png", "/mail/unterzeile-49ef736b-dark.png"
+LOGO, LOGO_DARK = "/mail/unterzeile-0a78d491.png", "/mail/unterzeile-0a78d491-dark.png"
 LOGO_W, LOGO_H = 197, 30
 LOGO_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service"
-HS, HS_DARK = "/mail/ehemals-186c2c43.png", "/mail/ehemals-186c2c43-dark.png"
+HS, HS_DARK = "/mail/ehemals-fe4846bc.png", "/mail/ehemals-fe4846bc-dark.png"
 HS_W, HS_H = 200, 18
 HS_ALT = "ehemals HS Steiner"
 FONT = "Inter, Arial, Helvetica, sans-serif"
@@ -536,9 +537,9 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
         'cellspacing="0"><tr><td><![endif]-->'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         'style="max-width:600px"><tr><td>'
-        '<table role="presentation" class="ix-card" width="100%" cellpadding="0" '
-        f'cellspacing="0" style="background:#FFFFFF;border-radius:{CARD_R}px;'
-        f'border-collapse:separate;overflow:hidden">'
+        '<table role="presentation" class="ix-card ix-line" width="100%" cellpadding="0" '
+        f'cellspacing="0" style="background:#FFFFFF;border:1px solid {LINE};'
+        f'border-radius:{CARD_R}px;border-collapse:separate;overflow:hidden">'
         f'{_letterhead(base)}{body}{_promo(lang)}'
         f'</table></td></tr>{_footer(firm, unsubscribe)}</table><!--[if mso]></td></tr></table><![endif]-->'
         '</td></tr></table></body></html>')

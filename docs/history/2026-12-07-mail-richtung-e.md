@@ -46,3 +46,10 @@ der letzte Blick.
 - Text als HTML über einem Hintergrundbild (Gmail dunkel, Outlook am PC).
 - Ein Dienst zum Testen in echten Mailprogrammen (Litmus u. ä.) – monatliche Kosten für ein Problem, das
   ein Testmail an sich selbst löst.
+
+## Nachtrag: Testmail (abends)
+- Ein Testmail über das Gmail-Werkzeug von Claude kam **ohne jeden Hintergrund und ohne `<style>`**
+  an (das Werkzeug putzt das HTML): Karte unsichtbar, Knopf weiss auf weiss. Kein Fehler der
+  Vorlage – ein echter Test geht aus dem ERP (dort schickt das Postfach das HTML unverändert).
+- Entscheid Inhaber: **Haarlinie um die Karte** (wie die alte Vorlage, man sieht den Behälter
+  überall) und **kein heller Rand** um die Logos – im dunklen Gmail lieber schwarz auf dunkel.

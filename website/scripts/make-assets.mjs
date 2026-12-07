@@ -130,14 +130,13 @@ function ico(pngs) {
 // Briefkopf (INEXXIO mit Unterzeile) und «ehemals HS Steiner» hell und dunkel, dazu das Bild unten
 // mit Stichwort und Titel in jeder Sprache. ►► **Schrift im Bild, nicht darüber**: Gmail dreht im
 // dunklen Modus die Textfarben um, Bilder nicht – weisser Text auf dem Foto würde schwarz; Outlook
-// am Computer zeigt kein Hintergrundbild. ◄◄ **Ein heller Rand** um dunkle Schrift: im dunklen Gmail
-// bleibt das Logo lesbar (dort kommt das helle Bild auf dunklem Grund an).
+// am Computer zeigt kein Hintergrundbild. ◄◄ Die Logos ohne Rand (Inhaber 07.12.2026: im dunklen Gmail
+// lieber schwarz auf dunkel als ein weisser Saum).
 // **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): die Logos tragen die
 // Prüfsumme im Namen; das Bild unten die Nummer aus ``inquiry.letter.promo.src`` – erhöhen, wenn es
 // sich ändert. Die Namen der Logos stehen danach in ``mail_layout.LOGO`` und ``HS``.
 const MAIL = resolve(root, '../frontend/public/mail');
 const LOGO_DIR = resolve(root, '../docs/design-system/reference/assets/logo');
-const halo = 'filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);';
 
 async function mailShot(html, w, h, type = 'png') {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
@@ -150,7 +149,7 @@ async function mailShot(html, w, h, type = 'png') {
   return buf;
 }
 
-/** Ein Logo als PNG, hell (mit hellem Rand) und dunkel – der Name trägt die Prüfsumme des hellen.
+/** Ein Logo als PNG, hell und dunkel – der Name trägt die Prüfsumme des hellen.
  *  Die Breite folgt aus Höhe und Ausschnitt: kein Rand, kein Verziehen. */
 async function mailLogo(name, light, dark, viewBox, h) {
   const [, , vw, vh] = viewBox.split(' ').map(Number);
@@ -161,7 +160,7 @@ async function mailLogo(name, light, dark, viewBox, h) {
   const page = (f, extra) => `<!doctype html><html><head><style>${base}
     html, body { background: transparent; } svg { display: block; width: ${w}px; height: ${h}px; ${extra} }
   </style></head><body>${svg(f)}</body></html>`;
-  const lightPng = await mailShot(page(light, halo), w, h);
+  const lightPng = await mailShot(page(light, ''), w, h);
   const hash = createHash('sha256').update(lightPng).digest('hex').slice(0, 8);
   writeFileSync(resolve(MAIL, `${name}-${hash}.png`), lightPng);
   writeFileSync(resolve(MAIL, `${name}-${hash}-dark.png`), await mailShot(page(dark, ''), w, h));

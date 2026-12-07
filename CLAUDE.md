@@ -455,7 +455,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Versand geben – Beleg, Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
-  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) auf hellem Grau, ohne Rahmen, kein
+  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **Briefkopf**: links INEXXIO mit «Kranbau · Fahrzeugbau · Service» (197 px), rechts
   «ehemals HS Steiner» in Schwarz (200 px, am Handy schmaler) · Betreff als Überschrift · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift** · ein kurzer Strich · **Unterschrift**
@@ -464,8 +464,8 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   · unten **ein Bild randlos** als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
   **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
   Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
-  Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Die schwarze Schrift der Logos hat einen hellen
-  Rand (lesbar im dunklen Gmail); Outlook am PC bekommt feste 600 px und kein verstecktes Bild
+  Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Die Logos ohne Rand (im dunklen Gmail schwarz auf
+  dunkel, so gewollt); Outlook am PC bekommt feste 600 px und kein verstecktes Bild
   (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
   `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt
   `website/scripts/make-assets.mjs --mail` nach
