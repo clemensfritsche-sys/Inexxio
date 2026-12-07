@@ -160,7 +160,7 @@ Bestätigen deckt genau die Stücke **einer** Instanz ab und gibt zurück, was e
 - **Die Tastatur ist die Alternative, nicht die Umgehung**: die Nummer tippen im selben Dialog,
   geloggt als `verification` ∈ `scan` | `manual` im `capture`-Ereignis.
 - **Global**: ein Modultyp ohne physischen Bezug schaltet sie mit
-  `Module.requires_verification = False` ab.
+  `Module.passes_itself` ab (`requires_verification` ist dessen Umkehrung, kein eigenes Feld).
 
 ### 4.5 «Nicht bestanden» rückt nicht vor — und legt nichts an
 
@@ -656,7 +656,7 @@ cancelled  storniert    Ausgang
 
 #### Die Stücke ziehen von selbst weiter – und das Eigentum wird abgeleitet
 
-- **Die Stücke passieren das Modul von selbst** (`voucher.passable`, `process.carry_on`): mit der
+- **Die Stücke passieren das Modul von selbst** (`voucher.pass_problem`, `process.carry_on`): mit der
   Zusage, bei Vorauszahlung mit der vollen Zahlung; kein «Bestätigen» (`Module.passes_itself`). Sie
   bleiben `Im Prozess`, ein Ort wird nicht gesetzt.
 - **Eigentum** «geht an die Partei · geht an uns» ist eine **Pflichtwahl ohne Vorbelegung**
