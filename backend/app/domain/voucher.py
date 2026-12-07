@@ -876,9 +876,19 @@ class Balance:
     open: Decimal
 
     @property
+    def owed(self) -> bool:
+        """**Es ist noch etwas offen** – mehr als die Rundungstoleranz."""
+        return self.open > SETTLED_TOLERANCE
+
+    @property
+    def overpaid(self) -> bool:
+        """**Zu viel bekommen bzw. gezahlt** – mehr als die Rundungstoleranz unter null."""
+        return self.open < -SETTLED_TOLERANCE
+
+    @property
     def next_payment(self) -> Optional[Decimal]:
         """Was als Nächstes zu zahlen wäre – nie ein negativer Vorschlag."""
-        return self.open if self.open > SETTLED_TOLERANCE else None
+        return self.open if self.owed else None
 
     @property
     def even(self) -> bool:
@@ -891,7 +901,7 @@ class Balance:
         gilt die Zusage (der offene Betrag wäre null); **mit Rechnung gilt die Rechnung** – auch
         nach einer angenommenen Abweichung (Befund B47)."""
         if self.charged > 0:
-            return self.open <= SETTLED_TOLERANCE
+            return not self.owed
         return self.paid + SETTLED_TOLERANCE >= (self.agreed or Decimal("0"))
 
 

@@ -127,9 +127,9 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     else:
         # **Bezahlt wird erst nach dem Entscheid über die Abweichung.**
         drop |= {"pay", "pay_online", "writeoff", "tip"}
-    if money.open <= vo.SETTLED_TOLERANCE:
+    if not money.owed:
         drop |= {"pay", "pay_online", "writeoff"}
-    if money.open >= -vo.SETTLED_TOLERANCE:
+    if not money.overpaid:
         drop |= {"refund", "tip"}
     if not (flow.collects and not minus(row)):
         drop.add("tip")
@@ -154,8 +154,7 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
         drop.add("pay_online")
     # **Wer schuldet zurück?** An einer Gutschrift ist ihr offener Betrag, was wir
     # erstatten; an einer Rechnung das Zuviel.
-    owe_back = (money.open > vo.SETTLED_TOLERANCE if minus(row)
-                else money.open < -vo.SETTLED_TOLERANCE)
+    owe_back = money.owed if minus(row) else money.overpaid
     if not (owe_back and payment_service_ready() and refundable(db, row)):
         drop.add("refund_online")
     # **Was Angaben braucht, die es nicht gibt, steht hier nicht – für jede Rolle.** Die

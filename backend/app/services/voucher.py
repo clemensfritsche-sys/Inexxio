@@ -573,7 +573,7 @@ def reminders(db: Session, row: Voucher) -> list[Paper]:
 def overdue(db: Session, row: Voucher) -> bool:
     """**Überfällig** – fällig, und es ist noch etwas offen."""
     return bool(row.stage == vo.BILLED and row.due_on and row.due_on < clock.today()
-                and balance_of(db, row).open > vo.SETTLED_TOLERANCE)
+                and balance_of(db, row).owed)
 
 
 def standing(db: Session, row: Voucher) -> dict[str, str]:

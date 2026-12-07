@@ -112,7 +112,7 @@ def _paper_state(kind: str) -> dict[str, Any]:
 
 def _cancelled_state(db: Session, row: Voucher) -> dict[str, Any]:
     money = balance_of(db, row)
-    if money.open < -vo.SETTLED_TOLERANCE:
+    if money.overpaid:
         return _state("cancelled", vo.state_word("void"), "danger",
                       f"{amount_text(-money.open, row.currency)} gehören dem "
                       f"{'Kunden' if vo.of(row.direction).collects else 'Lieferanten'} – "
@@ -184,7 +184,7 @@ def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
         if vo.RECEIPT_DOC in papers_due(db, row):
             return _paper_state(vo.RECEIPT_DOC)
         return _state("done", "Erledigt", "done", _done_text(db, row))
-    if money.open < -vo.SETTLED_TOLERANCE:
+    if money.overpaid:
         whose = ("dem Kunden" if flow.collects else "uns") if not minus(row) else "uns"
         verb = "gehören" if whose == "dem Kunden" else "stehen"
         rest = f"{amount_text(-money.open, row.currency)} {verb} {whose}" + (
