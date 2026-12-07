@@ -4,6 +4,7 @@
 //
 //   node scripts/make-assets.mjs            alles
 //   node scripts/make-assets.mjs --icons    nur die Favicons
+//   node scripts/make-assets.mjs --mail     nur die Bilder der Mail-Vorlage (frontend/public/mail/)
 //
 // Braucht Playwright mit Chromium (nicht als Abhängigkeit der Website – der Build braucht
 // es nie). Gesucht wird in PLAYWRIGHT_MODULE oder im globalen npm-Verzeichnis; ein eigenes
@@ -14,7 +15,12 @@ import { tmpdir } from 'node:os';
 import { execSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 import { site } from '../src/config/site.mjs';
+import { inquiry } from '../src/config/inquiry.mjs';
+import { tFor } from '../src/i18n/t.mjs';
+import { plainIn } from '../src/lib/text.mjs';
+import { languages } from '../src/config/languages.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -118,6 +124,76 @@ function ico(pngs) {
     offset += data.length;
   });
   return Buffer.concat([head, ...pngs.map((p) => p.data)]);
+}
+
+// ►►► **Die Bilder der Mail-Vorlage** (``backend/app/services/mail_layout.py``). ◄◄◄
+// Briefkopf (INEXXIO mit Unterzeile) und «ehemals HS Steiner» hell und dunkel, dazu das Bild unten
+// mit Stichwort und Titel in jeder Sprache. ►► **Schrift im Bild, nicht darüber**: Gmail dreht im
+// dunklen Modus die Textfarben um, Bilder nicht – weisser Text auf dem Foto würde schwarz; Outlook
+// am Computer zeigt kein Hintergrundbild. ◄◄ **Ein heller Rand** um dunkle Schrift: im dunklen Gmail
+// bleibt das Logo lesbar (dort kommt das helle Bild auf dunklem Grund an).
+// **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): die Logos tragen die
+// Prüfsumme im Namen; das Bild unten die Nummer aus ``inquiry.letter.promo.src`` – erhöhen, wenn es
+// sich ändert. Die Namen der Logos stehen danach in ``mail_layout.LOGO`` und ``HS``.
+const MAIL = resolve(root, '../frontend/public/mail');
+const LOGO_DIR = resolve(root, '../docs/design-system/reference/assets/logo');
+const halo = 'filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);';
+
+async function mailShot(html, w, h, type = 'png') {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+  const file = resolve(tmp, `mail-${w}-${h}-${Math.random().toString(36).slice(2)}.html`);
+  writeFileSync(file, html);
+  await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  const buf = await page.screenshot(type === 'png' ? { omitBackground: true } : { type, quality: 78 });
+  await page.close();
+  return buf;
+}
+
+/** Ein Logo als PNG, hell (mit hellem Rand) und dunkel – der Name trägt die Prüfsumme des hellen.
+ *  Die Breite folgt aus Höhe und Ausschnitt: kein Rand, kein Verziehen. */
+async function mailLogo(name, light, dark, viewBox, h) {
+  const [, , vw, vh] = viewBox.split(' ').map(Number);
+  const w = Math.round((h * vw) / vh);
+  const svg = (f) => bare(readFileSync(resolve(LOGO_DIR, f), 'utf8'))
+    .replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\sviewBox="[^"]*"/, '')
+      .replace('<svg', `<svg viewBox="${viewBox}" preserveAspectRatio="xMinYMid meet"`));
+  const page = (f, extra) => `<!doctype html><html><head><style>${base}
+    html, body { background: transparent; } svg { display: block; width: ${w}px; height: ${h}px; ${extra} }
+  </style></head><body>${svg(f)}</body></html>`;
+  const lightPng = await mailShot(page(light, halo), w, h);
+  const hash = createHash('sha256').update(lightPng).digest('hex').slice(0, 8);
+  writeFileSync(resolve(MAIL, `${name}-${hash}.png`), lightPng);
+  writeFileSync(resolve(MAIL, `${name}-${hash}-dark.png`), await mailShot(page(dark, ''), w, h));
+  console.log(`  mail/${name}-${hash}.png (+ -dark), ${w} × ${h}`);
+}
+
+/** Das Bild unten: Foto der Übergabe, oben abgedunkelt, Stichwort und Titel weiss – je Sprache. */
+async function mailPromo() {
+  const photo = pathToFileURL(resolve(root, 'src/assets/photos/uebergabe-funk.jpg')).href;
+  for (const { code } of languages) {
+    const p = tFor(code, inquiry.letter.promo);
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${base}
+      body { width: 600px; height: 200px; position: relative; overflow: hidden; color: #FFFFFF;
+        background: #2A2B2E url('${photo}') center 62% / cover no-repeat; }
+      .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0) 62%); }
+      .txt { position: absolute; left: 40px; right: 40px; top: 22px; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+      small { display: block; font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
+      strong { display: block; margin-top: 4px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+    </style></head><body><div class="shade"></div><div class="txt"><small>${plainIn(code, p.kicker)}</small>
+      <strong>${plainIn(code, p.title)}&nbsp;→</strong></div></body></html>`;
+    const out = inquiry.letter.promo.src.replace('{lang}', code);
+    writeFileSync(resolve(MAIL, out.replace(/^\/mail\//, '')), await mailShot(html, 600, 200, 'jpeg'));
+    console.log(`  ${out}`);
+  }
+}
+
+if (process.argv.includes('--mail')) {
+  await mailLogo('unterzeile', 'inexxio-horizontal-tagline-light.svg', 'inexxio-horizontal-tagline-dark.svg', '0 0 1098.1 167', 30);
+  await mailLogo('ehemals', 'inexxio-horizontal-tagline-ehemals-light.svg', 'inexxio-horizontal-tagline-ehemals-dark.svg', '0 200 1040 93.4', 18);
+  await mailPromo();
+  await browser.close();
+  process.exit(0);
 }
 
 if (!process.argv.includes('--icons')) {

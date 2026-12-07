@@ -199,18 +199,26 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 
 ## 8. E-Mail
 
-**Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026):
-**Briefkopf** – INEXXIO mit Unterzeile «Kranbau · Fahrzeugbau · Service»
-(`inexxio-horizontal-tagline-*`, 200 × 30 px, `frontend/public/mail/unterzeile-43474396.png` · `-dark.png`, neue Fassung = neuer Name;
-die früheren Bilder bleiben liegen, gesendete Mails zeigen sie), eine Haarlinie · Betreff als Überschrift
-(Inter Tight 700, 28 px) · Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px,
-Ink) · eine Haarlinie · **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
-daneben Name, E-Mail des Postfachs, Telefon · ein Streifen als kleine Werbefläche (Bild, Stichwort in
-Grau-600, Titel, Satz, Link) · unter der Karte die **Fusszeile** (Gesellschaft, Anschrift, E-Mail,
-Website; 12 px, Grau-600). Farben nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600,
-Haarlinie Grau-200); kein Rot ausser im Logo. Kästen 8 px, Knöpfe 6 px in Ink; Links öffnen ein neues
-Fenster; hell und dunkel. Gruss und Streifen stehen in `website/src/config/inquiry.mjs` (`letter`, je
-Sprache). **Breite** des Logos mit Unterzeile in der Mail: 200 px.
+**Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
+**Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (8 px,
+ohne Rahmen) auf Grau-100, kein Kasten im Kasten · **Briefkopf** ohne Linie: links INEXXIO mit
+Unterzeile «Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-*`, 197 × 30 px), rechts
+«ehemals HS Steiner» in Ink (Ausschnitt aus `…-tagline-ehemals-*`, 200 × 18 px, am Handy schmaler) –
+PNG hell und dunkel, `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
+Bilder bleiben liegen, gesendete Mails zeigen sie · Betreff als Überschrift (Inter Tight 700, 28 px) ·
+Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px, Ink) · ein **kurzer Strich**
+(48 px, Grau-300) · **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
+daneben Name, E-Mail des Postfachs, Telefon · unten **ein Bild randlos** (600 × 200, Stichwort und Titel
+weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter
+der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 12 px, Grau-600). Farben
+nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im
+Logo. Knöpfe 6 px in Ink; Links öffnen ein neues Fenster.
+**Hell und dunkel**: wo das Programm den dunklen Modus meldet (Apple Mail, Outlook), trägt die Mail
+ihre dunkle Fassung mit hellem Logo; Gmail kehrt selbst um und lässt Bilder stehen – darum hat die
+dunkle Schrift der Logos einen **hellen Rand** (auf Weiss unsichtbar) und steht die Schrift unten im
+Bild. **Outlook am PC**: feste 600 px, kein verstecktes Bild, eckig statt rund. Gruss und Bild stehen
+in `website/src/config/inquiry.mjs` (`letter`, je Sprache). Alle Szenarien: Artefakt «Mail in jedem
+Postfach».
 
 ## 9. Papier (A4)
 
@@ -236,8 +244,8 @@ Rechteck. **Nie umfärben, verzerren, nachbauen** – eine Änderung geht über 
 | Datei | Wo |
 |---|---|
 | `inexxio-horizontal-light` · `-dark` | **Wortmarke allein:** Website-Kopf und Mobil-Menü (30 px, auch über dem Bild in Weiss; `Logo.astro`, Kopie `website/public/logo/inexxio-horizontal-*.svg`), Anmeldung (28 px, Kopie `frontend/public/brand/`), Suchmaschinen (`inexxio-horizontal-light.png`, JSON-LD), Laufkatze der Kran-Szenen, Schriftzug im Fuss (`schriftzug-fuss.svg`). |
-| `inexxio-horizontal-tagline-*` | Mit «Kranbau · Fahrzeugbau · Service»: Mail (200 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). |
-| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel). |
+| `inexxio-horizontal-tagline-*` | Mit «Kranbau · Fahrzeugbau · Service»: Mail (197 px, PNG), Papiere (39 mm, SVG), Vorschaubild (60 px, `make-assets.mjs`). |
+| `inexxio-horizontal-tagline-ehemals-*` | Dazu «ehemals HS Steiner»: Fuss der Website (56 px, dunkel); in der Mail nur die untere Zeile rechts im Briefkopf (200 px, PNG). |
 | `inexxio-symbol-red` | **Favicon** (Website `favicon.svg`, ERP `app/icon.svg`, PNG-Abzüge `make-assets.mjs`). |
 | `inexxio-*-mono` | Einfarbig Ink: Gravur, Typenschild, Stempel. |
 | `inexxio-*-red`, `inexxio-symbol-on-red` | Auf Logo-Rot. |

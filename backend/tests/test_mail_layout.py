@@ -157,57 +157,77 @@ def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
     assert not layout.greeted("Danke für Ihre Nachricht.")
 
 
-def test_no_stage_and_a_logo_without_a_background():
-    """Keine getönte Fläche hinter der Mail, und das Logo ist durchsichtig – mit heller
-    Fassung, wo der Client den dunklen Modus meldet."""
+def test_a_light_card_and_logos_that_read_in_every_mode():
+    """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 8 px Radius auf hellem
+    Grau, ohne Rahmen. Die Logos sind durchsichtig, mit heller Fassung für den gemeldeten dunklen
+    Modus – und **die dunkle Schrift hat einen hellen Rand**: Gmail kehrt im dunklen Modus die
+    Farben um, die Bilder nicht; ohne Rand stand dort schwarz auf fast schwarz (Bug-Form
+    07.12.2026). Auf Weiss ist der Rand nicht zu sehen. ◄◄"""
     from PIL import Image
     html = layout.compose("x", "y", FIRM, None).html
-    assert not any(tint in html for tint in ("#EFEEEB", "#F7F6F4", "#EEEFF1", "#F5F6F7"))
-    assert layout.LOGO_DARK in html and "prefers-color-scheme:dark" in html
+    assert f"background:{layout.GROUND}" in html and f"border-radius:{layout.CARD_R}px" in html
+    card = html.split('class="ix-card"', 1)[1].split(">", 1)[0]
+    assert "border:" not in card, "kein Rahmen um die Karte"
+    assert layout.LOGO_DARK in html and layout.HS_DARK in html and "prefers-color-scheme:dark" in html
     pub = Path(__file__).resolve().parents[2] / "frontend" / "public"
+    for name in (layout.LOGO, layout.LOGO_DARK, layout.HS, layout.HS_DARK):
+        im = Image.open(pub / name.lstrip("/")).convert("RGBA")
+        assert im.getpixel((0, 0))[3] == 0, name
+        px = im.tobytes()
+        rgba = [px[i:i + 4] for i in range(0, len(px), 4)]
+        rim = sum(1 for r, g, b, a in rgba if a > 200 and min(r, g, b) > 240)
+        dark = sum(1 for r, g, b, a in rgba if a > 200 and max(r, g, b) < 40)
+        assert rim > 0, f"{name}: ohne hellen Rand oder helle Schrift"
+        assert (dark > 0) == (not name.endswith("-dark.png")), name
     for name in (layout.LOGO, layout.LOGO_DARK):
         im = Image.open(pub / name.lstrip("/"))
-        assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0
         # Der Trennstrich zwischen Wortmarke und Unterzeile (viewBox x = 652 von 1098) ist da –
         # Bug-Form 07.12.2026: beim Umrechnen fielen die Masse des Strichs weg.
         x = round(im.width * 654 / 1098.1)
         assert max(im.getpixel((x + d, im.height // 2))[3] for d in (-1, 0, 1)) > 200, name
 
-
 def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
     """►►► **Wie ein Brief** (Inhaber 28.11.2026): der Gruss steht in der Schrift des Textes,
-    erst danach trennt eine Haarlinie die Unterschrift ab; darunter der **Streifen** in der Sprache
-    der Mail, ganz unten unter der Karte die Fusszeile mit der Anschrift – einmal. Bug-Form: ein
-    blasser, abgetrennter Gruss wirkte automatisch; ein Streifen, der nur deutsch spricht. ◄◄◄"""
+    dann ein **kurzer Strich** (Richtung E, nicht bis zum Rand), dann die Unterschrift; darunter
+    **das Bild randlos** in der Sprache der Mail – Stichwort und Titel im Bild, der Satz im
+    ``alt`` –, ganz unten unter der Karte die Fusszeile mit der Anschrift, einmal. Bug-Form: ein
+    blasser, abgetrennter Gruss wirkte automatisch; ein Bild, das nur deutsch spricht. ◄◄◄"""
     html = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
     after = html.split("<!--/inhalt-->", 1)[1]
     greet, rest = after.split("Beste Grüsse aus Tuttwil", 1)
     assert 'class="ix-ink"' in greet[-300:] and "font-size:17px" in greet[-300:]
-    line, sign = rest.split("border-top:1px solid", 1)
+    line, sign = rest.split(f"border-top:1px solid {layout.SHORT_LINE}", 1)
+    assert 'width="48"' in line[-200:], "der Strich ist kurz"
     assert "Clemens Fritsche" not in line and "Clemens Fritsche" in sign
-    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("Nachfolge geregelt")
-    assert "/mail/nachfolge.jpg" in sign and "/ueber-uns#uebergabe" in sign
-    foot = sign.split("Nachfolge geregelt", 1)[1]
+    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-1-de.jpg")
+    assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
+    foot = sign.split("/mail/uebergabe-1-de.jpg", 1)[1]
     assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
-    assert "Succession assurée" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
+    assert "/mail/uebergabe-1-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html
+    pub = Path(__file__).resolve().parents[2] / "frontend" / "public" / "mail"
+    for lang in ("de", "fr", "en", "it"):
+        assert (pub / f"uebergabe-1-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
     nowhere = layout.Firm(name="INEXXIO AG")
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html
 
-
-def test_the_letterhead_carries_the_brand_with_its_line():
-    """Briefkopf: INEXXIO mit «Kranbau · Fahrzeugbau · Service» (Inhaber 07.12.2026: ohne
-    «ehemals HS Steiner»), darunter eine Haarlinie; die Überschrift (= Betreff) steht darunter.
-    Bug-Form: ein zweites Bild im Kopf, ein Logo, das breiter als 200 px dasteht."""
+def test_the_letterhead_carries_the_brand_and_the_former_name():
+    """Briefkopf: links INEXXIO mit «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS
+    Steiner» (Inhaber 07.12.2026, Richtung E) – ohne Linie darunter; die Überschrift (= Betreff)
+    steht darunter. **Outlook am Computer** bekommt das dunkle Bild nicht (es kennt
+    ``display:none`` nicht) und «ehemals» fest in 193 px (es kennt ``max-width`` nicht)."""
     html = layout.compose("Angekommen – Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split("<h1", 1)[0]
-    assert layout.LOGO in top and "border-bottom:1px solid" in top
-    assert top.count("<img") == 2, "eine Wortmarke, hell und dunkel"
-    assert "Kranbau" in layout.LOGO_ALT and "ehemals" not in top
-    assert layout.LOGO_W <= 200
-
+    assert layout.LOGO in top and layout.HS in top and "border-bottom" not in top
+    assert "Kranbau" in layout.LOGO_ALT and layout.LOGO_W <= 200
+    for dark in (layout.LOGO_DARK, layout.HS_DARK):
+        i = top.index(dark)
+        assert top.rfind("<!--[if !mso]><!-->", 0, i) > top.rfind("<!--<![endif]-->", 0, i), dark
+    mso = re.findall(r"<!--\[if mso\]>(.*?)<!\[endif\]-->", top, re.S)
+    assert any(layout.HS in m and f'width:{layout.HS_W}px' in m for m in mso)
+    assert '<!--[if mso]><table role="presentation" width="600"' in html
 
 def test_every_link_opens_a_new_window():
     """Ein Link der Mail öffnet ein neues Fenster – im Text, in der Unterschrift, im Streifen."""
@@ -270,17 +290,14 @@ def test_an_internal_message_still_needs_no_mailbox():
         db.close()
 
 
-def test_the_mail_is_one_centered_column_with_a_hairline():
-    """Wie im Artefakt: 600 px, mittig, umrandet von einer Haarlinie – und dieselben
-    Elemente tragen im dunklen Modus die dunkle Palette."""
+def test_the_mail_is_one_centered_column():
+    """600 px, mittig – und dieselben Elemente tragen im dunklen Modus die dunkle Palette."""
     html = layout.compose("x", "y", FIRM, MONIKA).html
     assert 'align="center"' in html and "max-width:600px" in html
-    assert f"border:1px solid {layout.LINE};border-radius:{layout.CARD_R}px" in html
     dark = html.split("prefers-color-scheme:dark", 1)[1]
-    for cls in (".ix-bg", ".ix-ink", ".ix-line", ".ix-btn"):
+    for cls in (".ix-bg", ".ix-card", ".ix-ink", ".ix-line", ".ix-btn"):
         assert cls in dark
     assert 'class="ix-ink' in html and 'class="ix-bg' in html
-
 
 def test_the_inquiry_subject_is_always_the_same_word():
     """Was jemand schreibt, steht nie im Betreff (Bug-Form: Spam schrieb ihn mit –

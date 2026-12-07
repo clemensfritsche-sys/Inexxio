@@ -454,15 +454,21 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Beleg, Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
-- **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026):
-  **Briefkopf** (INEXXIO mit «Kranbau · Fahrzeugbau · Service», 200 px, eine Haarlinie) · Betreff als Überschrift · Inhalt und
-  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift** · eine Haarlinie · **Unterschrift**
+- **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
+  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) auf hellem Grau, ohne Rahmen, kein
+  Kasten im Kasten · **Briefkopf**: links INEXXIO mit «Kranbau · Fahrzeugbau · Service» (197 px), rechts
+  «ehemals HS Steiner» in Schwarz (200 px, am Handy schmaler) · Betreff als Überschrift · Inhalt und
+  «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift** · ein kurzer Strich · **Unterschrift**
   (Bild rund, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
-  · ein **Streifen** als kleine Werbefläche (Bild, Stichwort, Titel, Satz, Link; heute die Nachfolge
-  HS Steiner → INEXXIO) · unter der Karte die **Fusszeile** (Gesellschaft, Anschrift, E-Mail,
-  Website, grau). Gruss und Streifen stehen EINMAL in
-  `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), das Bild in
+  · unten **ein Bild randlos** als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
+  **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
+  Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
+  Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Die schwarze Schrift der Logos hat einen hellen
+  Rand (lesbar im dunklen Gmail); Outlook am PC bekommt feste 600 px und kein verstecktes Bild
+  (`<!--[if mso]>`). Gruss und Bild stehen EINMAL in
+  `website/src/config/inquiry.mjs` (`letter`, in jeder Sprache), die Bilder erzeugt
+  `website/scripts/make-assets.mjs --mail` nach
   `frontend/public/mail/`; Links öffnen ein neues Fenster, Radien wie v4. Was
   im Verlauf steht, ist Wort für Wort, was hinausging (`messages.html`). Antworten nennen den
   ganzen Faden (`References`); Zitate trennt das Abholen vom Text – **wo das Mailprogramm sie
