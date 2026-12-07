@@ -52,7 +52,7 @@ def validate_draft(db: Session | None, draft: dict[str, Any]) -> list[str]:
         lines = resolve_lines(db, raw_lines)
         steps = steps_for(db, lines, raw_steps)
     except Rejected as e:
-        return [_said(e)]
+        return [e.detail]
 
     missing = assert_releasable(sum(ln.quantity for ln in lines), steps)
     missing.extend(unpickable(db, lines))
@@ -74,13 +74,8 @@ def validate_draft(db: Session | None, draft: dict[str, Any]) -> list[str]:
     try:
         _checked(db, raw_lines, raw_steps)
     except Rejected as e:
-        return [_said(e)]
+        return [e.detail]
     return []
-
-
-def _said(e: Rejected) -> str:
-    """Der Satz eines Fehlers."""
-    return e.detail
 
 
 def create_order(db: Session, draft: dict[str, Any], *, actor_id: int | None,

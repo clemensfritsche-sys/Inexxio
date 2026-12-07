@@ -312,7 +312,7 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     **Ausgabe** darf die Nutzlast nachverhandeln.
 
     Der Belegkopf friert ein, der Ort der Lieferbedingung auch; danach ziehen die Stücke
-    von selbst weiter (``follow_up``), und die Auftragsbestätigung steht an (``papers_due``) –
+    von selbst weiter (``process.carry_on``), und die Auftragsbestätigung steht an (``papers_due``) –
     hinaus geht sie mit der Freigabe.
     """
     flow = vo.of(row.direction)

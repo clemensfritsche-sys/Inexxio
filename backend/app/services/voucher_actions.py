@@ -30,7 +30,7 @@ from .voucher_head import (
     destination, proof_missing,
 )
 from .voucher_money import (
-    follow_up, papers_due, refundable,
+    papers_due, refundable,
 )
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..domain import policy
@@ -234,7 +234,8 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
           payload: dict[str, Any], actor: Optional[UserProfile] = None) -> Voucher:
     """**Eine Handlung am Beleg** – ein Endpunkt, eine Tabelle.
 
-    Danach räumt der Beleg selbst nach (``follow_up``): Dokument hinaus, Stücke weiter.
+    Danach ziehen die Stücke weiter, sobald sie dürfen (``process.carry_on``) – mit der
+    Zusage, bei Vorauszahlung mit dem Geld; eine Quittung steht danach an (``papers_due``).
     """
     row = of_step(db, step.id)
     if row is None:
@@ -252,7 +253,9 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     # (``voucher_input.mail_of``) – gewählt beim Freigeben, sonst per Mail.
     run(db, order=order, step=step, row=row, data=payload, actor=actor)
     db.flush()
-    follow_up(db, order=order, step=step, row=row, actor=actor)
+    from . import process as process_svc
+    process_svc.carry_on(db, order=order, step=None,
+                         actor_id=actor.id if actor is not None else None)
     return row
 
 

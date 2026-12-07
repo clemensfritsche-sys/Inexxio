@@ -82,10 +82,6 @@ def _word(which: Any) -> str:
 class Module:
     """Ein Modultyp. Was ihn ausmacht: sein Übergang und die Form seiner Konfiguration."""
 
-    #: **Muss die Instanz vor der Eingabe verifiziert werden?** (Scan-Pflicht) Global;
-    #: abschaltbar nur für einen Modultyp ohne physischen Bezug.
-    requires_verification: bool = True
-
     #: **Wo muss das Material dieses Moduls liegen?** Vorgabe: nirgends.
     #:
     #: Abgeleitet, nicht konfiguriert: ``AT_PRODUCT`` heisst «dort, wo mein Produkt liegt» –
@@ -109,6 +105,13 @@ class Module:
     #: der Prozess die Stücke weiter, sobald das Modul es erlaubt (``process.carry_on``).
     #: Eine Eigenschaft wie ``terminal``: der Kern fragt sie, nie den Modultyp.
     passes_itself: Optional[str] = None
+
+    @property
+    def requires_verification(self) -> bool:
+        """**Muss die Instanz vor der Eingabe verifiziert werden?** (Scan-Pflicht) Abgeleitet:
+        ein Modul, das von selbst durchlässt (``passes_itself``), bestätigt niemand von Hand –
+        also scannt auch niemand. Jedes andere verlangt den Scan."""
+        return not self.passes_itself
 
     #: ►► **Trägt ein Schritt eine Anleitung?** (``guide``: Schritt für Schritt, je Punkt ein
     #: kurzer Satz) ◄◄ Nur, wo der Inhalt nicht schon sagt, was zu tun ist: beim Verbrauch
@@ -537,9 +540,6 @@ class Beleg(Module):
     MAX_PARTIES = 10
     #: Eine Artikelnummer oder ein Link – kein Bestelltext.
     MAX_REF = 200
-
-    #: ►►► **Kein Scan.** ◄◄◄ Dieses Modul tut mit dem Stück nichts physisch.
-    requires_verification = False
 
     #: ►►► **Was das Modul dem Beleg vorgeben DARF** – fest im Beleg, punktiert, Grund im
     #: Hover («Im Modul vorgegeben»). ◄◄◄ Was leer bleibt, wählt der Mensch am Beleg.

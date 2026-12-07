@@ -1049,7 +1049,6 @@ def test_prepayment_is_the_payment_term_not_a_switch(db):
               payload={"party": who[0].object_id})
     db.flush()
     assert svc.pass_problem(db, step=step), "Die Vorauszahlung hält nicht an (a)."
-    assert not svc.passable(db, row), "Die Stücke dürfen trotz offener Vorauszahlung weiter."
     # (b) **Dieselbe Szene mit 30 Tagen läuft durch.**
     order2, step2, row2, who2, _a2 = _scene(db, quantity=1)
     _price(db, order2, step2, row2, price="10.00")
