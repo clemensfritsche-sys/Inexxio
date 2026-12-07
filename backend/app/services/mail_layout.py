@@ -24,10 +24,10 @@ Die übrigen Regeln:
   Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, erst danach trennt eine
   Haarlinie die **Unterschrift** ab: das Bild rund (``services/portrait``: Profilbild, sonst
   Initialen), daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
-* **Kopf = Briefkopf**: INEXXIO mit «Kranbau · Fahrzeugbau · Service» links, «ehemals HS
-  Steiner» rechts in Schwarz (Inhaber 07.12.2026, Richtung E «Leicht»); dann die Überschrift
-  (= Betreff) in eigener Zeile.
-* **Leicht** (Richtung E): eine weisse Karte mit 8 px Radius auf hellem Grau – kein Rahmen,
+* **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
+  Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
+  gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
+* **Leicht** (Richtung E): eine weisse Karte mit 8 px Radius und Haarlinie auf hellem Grau,
   kein Kasten im Kasten; vor der Unterschrift ein kurzer Strich, nicht bis zum Rand.
 * **Fusszeile unter der Karte**, mittig: Gesellschaft, Anschrift, E-Mail, Website – leise, grau.
 * **Unten ein Bild, randlos** (``letter.promo`` in ``website/src/config/inquiry.mjs``): Stichwort
@@ -37,10 +37,9 @@ Die übrigen Regeln:
 * **Der Absendername folgt daraus**: «Clemens Fritsche · INEXXIO» bzw. «INEXXIO».
 * **Links öffnen ein neues Fenster** (``target="_blank"``).
 * **Eine Spalte, mittig, 600 px.** Wo der Client den dunklen Modus meldet (Apple Mail,
-  Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``) und das helle Logo; Gmail
-  kehrt selbst um und lässt Bilder stehen – dort steht das Logo schwarz auf dunkel (Inhaber
-  07.12.2026: lieber so als ein weisser Saum). Die Karte trägt eine Haarlinie, damit man sie
-  überall sieht.
+  Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``); Gmail kehrt selbst um und
+  lässt Bilder stehen – darum sind Kopf und Werbefläche Bilder. Die Karte trägt eine Haarlinie,
+  damit man sie überall sieht.
 
 Das HTML ist **E-Mail-HTML** – Tabellen, Stile am Element, keine Webschrift, die man
 braucht, Bilder als PNG. Daneben steht immer derselbe Inhalt als Text.
@@ -57,19 +56,17 @@ from ..domain import communication as dc
 from . import portrait
 
 BRAND = "INEXXIO"
-#: Der Briefkopf: links die Wortmarke mit Unterzeile «Kranbau · Fahrzeugbau · Service», rechts
-#: «ehemals HS Steiner» (``inexxio-horizontal-tagline-*``, Design System; Inhaber 07.12.2026), als
-#: PNG in doppelter Auflösung, hell und dunkel – erzeugt von ``website/scripts/make-assets.mjs
-#: --mail``. Ältere Bilder (``logo``, ``kopf``, ``ehemals``, ``unterzeile-43474396``, ``nachfolge``)
+#: ►► **Der Briefkopf ist EIN Bild, weiss, randlos** (Inhaber 07.12.2026): links INEXXIO mit
+#: «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner» (``inexxio-horizontal-tagline-*``,
+#: Design System) – erzeugt von ``website/scripts/make-assets.mjs --mail``. Gmail kehrt im dunklen
+#: Modus die Farben um, Bilder nicht: so bleiben die Logos in jedem Modus lesbar, ohne helle und
+#: dunkle Fassung. ◄◄ Ältere Bilder (``logo``, ``kopf``, ``ehemals``, ``unterzeile``, ``nachfolge``)
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-LOGO, LOGO_DARK = "/mail/unterzeile-0a78d491.png", "/mail/unterzeile-0a78d491-dark.png"
-LOGO_W, LOGO_H = 197, 30
-LOGO_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service"
-HS, HS_DARK = "/mail/ehemals-fe4846bc.png", "/mail/ehemals-fe4846bc-dark.png"
-HS_W, HS_H = 200, 18
-HS_ALT = "ehemals HS Steiner"
+HEAD = "/mail/briefkopf-96a047d5.png"
+HEAD_W, HEAD_H = 600, 104
+HEAD_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service – ehemals HS Steiner"
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
@@ -445,7 +442,7 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}.ix-logo{width:150px!important;height:auto!important}.ix-h1{font-size:23px!important;line-height:29px!important}'
+         'padding-right:24px!important}.ix-h1{font-size:23px!important;line-height:29px!important}'
          '}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
@@ -453,38 +450,15 @@ _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dar
          '.ix-t3{color:#9C978F!important}'
          f'.ix-line{{border-color:{_DARK_LINE}!important}}.ix-fill{{background:{_DARK_LINE}!important}}'
          '.ix-ok{background:#46B176!important}.ix-ring{border-color:#EDEBE7!important}'
-         '.ix-btn{background:#EDEBE7!important;color:#111111!important}'
-         '.ix-logo-l{display:none!important}.ix-logo-d{display:block!important}}</style>')
-
-
-def _pair(base: str, light: str, dark: str, w: int, h: int, alt: str, fluid: bool = False) -> str:
-    """Ein Bild hell und dunkel – das Mailprogramm zeigt das passende (``_DARK``). ``fluid``:
-    rechtsbündig und schmaler, wenn der Platz fehlt (am Handy); sonst genau ``w`` breit
-    (am Handy 150 px, ``.ix-logo``)."""
-    cls, size = (("", f"margin-left:auto;width:100%;max-width:{w}px;height:auto") if fluid else
-                 (" ix-logo", f"width:{w}px;height:{h}px"))
-    img = f'width="{w}" height="{h}" alt="{alt}" style="display:block;border:0;{size}'
-    # Outlook am Computer kennt ``display:none`` und ``max-width`` nicht – es bekommt das dunkle
-    # Bild gar nicht und ein schmelzendes nur fest.
-    dark_img = (f'<!--[if !mso]><!--><img class="ix-logo-d{cls}" src="{base}{dark}" {img};'
-                'display:none"><!--<![endif]-->')
-    if not fluid:
-        return f'<img class="ix-logo-l{cls}" src="{base}{light}" {img}">' + dark_img
-    return (f'<!--[if mso]><img src="{base}{light}" width="{w}" height="{h}" alt="{alt}" '
-            f'style="display:block;border:0;width:{w}px;height:{h}px"><![endif]-->'
-            f'<!--[if !mso]><!--><img class="ix-logo-l" src="{base}{light}" {img}">'
-            '<!--<![endif]-->' + dark_img)
+         '.ix-btn{background:#EDEBE7!important;color:#111111!important}}</style>')
 
 
 def _letterhead(base: str) -> str:
-    """►► **Der Briefkopf** – INEXXIO mit Unterzeile links, «ehemals HS Steiner» rechts; ohne
-    Linie darunter (Richtung E «Leicht»). Rechts wird schmaler, wenn der Platz fehlt. ◄◄"""
-    brand = _pair(base, LOGO, LOGO_DARK, LOGO_W, LOGO_H, LOGO_ALT)
-    former = _pair(base, HS, HS_DARK, HS_W, HS_H, HS_ALT, fluid=True)
-    return (f'<tr><td class="ix-pad" style="padding:34px {PAD}px 0"><table role="presentation" '
-            f'width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle" '
-            f'style="padding:0 16px 0 0">{brand}</td><td valign="middle" align="right">{former}'
-            f'</td></tr></table></td></tr>')
+    """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
+    in jedem Modus gleich. ◄◄"""
+    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><img src="{base}{HEAD}" '
+            f'width="{HEAD_W}" height="{HEAD_H}" alt="{HEAD_ALT}" style="display:block;width:100%;'
+            f'max-width:{HEAD_W}px;height:auto;border:0"></td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
@@ -520,7 +494,7 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
     title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 24px;font-family:{DISPLAY};'
              f'font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
-    body = (f'<tr><td class="ix-pad" style="padding:34px {PAD}px 34px">{title}'
+    body = (f'<tr><td class="ix-pad" style="padding:22px {PAD}px 34px">{title}'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang)}</td></tr>')
     return (
         f'<!doctype html><html lang="{escape(lang)}"><head><meta charset="utf-8">'

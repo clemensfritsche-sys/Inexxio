@@ -157,33 +157,27 @@ def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
     assert not layout.greeted("Danke für Ihre Nachricht.")
 
 
-def test_a_light_card_and_logos_that_read_in_every_mode():
+def test_a_light_card_with_a_white_letterhead_that_reads_in_every_mode():
     """►► **Leicht** (Richtung E, Inhaber 07.12.2026): eine weisse Karte mit 8 px Radius auf hellem
-    Grau und **einer Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. Die Logos
-    sind durchsichtig, **ohne hellen Rand** (Inhaber: im dunklen Gmail lieber schwarz auf dunkel als
-    ein weisser Saum), mit heller Fassung für den gemeldeten dunklen Modus. ◄◄"""
+    Grau und **einer Haarlinie** – im Testmail ohne Linie war die Karte nicht zu sehen. **Der
+    Briefkopf ist EIN weisses, deckendes Bild** über die ganze Breite: Gmail kehrt im dunklen Modus
+    Farben um, Bilder nicht – so bleiben die Logos lesbar (Bug-Form: schwarze Logos auf dunkel). ◄◄"""
     from PIL import Image
     html = layout.compose("x", "y", FIRM, None).html
     assert f"background:{layout.GROUND}" in html and f"border-radius:{layout.CARD_R}px" in html
     card = html.split('class="ix-card', 1)[1].split(">", 1)[0]
     assert f"border:1px solid {layout.LINE}" in card and "ix-line" in card, "Haarlinie um die Karte"
-    assert layout.LOGO_DARK in html and layout.HS_DARK in html and "prefers-color-scheme:dark" in html
-    pub = Path(__file__).resolve().parents[2] / "frontend" / "public"
-    for name in (layout.LOGO, layout.LOGO_DARK, layout.HS, layout.HS_DARK):
-        im = Image.open(pub / name.lstrip("/")).convert("RGBA")
-        assert im.getpixel((0, 0))[3] == 0, name
-        px = im.tobytes()
-        rgba = [px[i:i + 4] for i in range(0, len(px), 4)]
-        light = sum(1 for r, g, b, a in rgba if a > 200 and min(r, g, b) > 240)
-        dark = sum(1 for r, g, b, a in rgba if a > 200 and max(r, g, b) < 40)
-        # Hell: schwarze Schrift und kein weisser Saum; dunkel: helle Schrift, nichts Schwarzes.
-        assert (dark > 0) == (light == 0) == (not name.endswith("-dark.png")), name
-    for name in (layout.LOGO, layout.LOGO_DARK):
-        im = Image.open(pub / name.lstrip("/"))
-        # Der Trennstrich zwischen Wortmarke und Unterzeile (viewBox x = 652 von 1098) ist da –
-        # Bug-Form 07.12.2026: beim Umrechnen fielen die Masse des Strichs weg.
-        x = round(im.width * 654 / 1098.1)
-        assert max(im.getpixel((x + d, im.height // 2))[3] for d in (-1, 0, 1)) > 200, name
+    im = Image.open(Path(__file__).resolve().parents[2] / "frontend" / "public"
+                    / layout.HEAD.lstrip("/")).convert("RGBA")
+    assert im.width == 2 * layout.HEAD_W and im.height == 2 * layout.HEAD_H
+    for xy in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
+        assert im.getpixel(xy) == (255, 255, 255, 255), "weiss und deckend bis an den Rand"
+    # Der Trennstrich zwischen Wortmarke und Unterzeile ist da (Wortmarke 36 px hoch ab x = 40;
+    # Strich bei viewBox x = 654 von 1098.1) – Bug-Form 07.12.2026: beim Umrechnen fiel er weg.
+    x = round(2 * (40 + 36 * 1098.1 / 167 * 654 / 1098.1))
+    assert min(min(im.getpixel((x + d, im.height // 2))[:3]) for d in (-2, -1, 0, 1, 2)) < 80
+    right = im.crop((im.width // 2, 0, im.width, im.height)).convert("L")
+    assert right.getextrema()[0] < 80, "«ehemals HS Steiner» steht rechts"
 
 def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
     """►►► **Wie ein Brief** (Inhaber 28.11.2026): der Gruss steht in der Schrift des Textes,
@@ -213,19 +207,16 @@ def test_the_greeting_belongs_to_the_text_then_a_line_then_the_signature():
     assert "betrifft Ihr Konto" not in html
 
 def test_the_letterhead_carries_the_brand_and_the_former_name():
-    """Briefkopf: links INEXXIO mit «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS
-    Steiner» (Inhaber 07.12.2026, Richtung E) – ohne Linie darunter; die Überschrift (= Betreff)
-    steht darunter. **Outlook am Computer** bekommt das dunkle Bild nicht (es kennt
-    ``display:none`` nicht) und «ehemals» fest in 193 px (es kennt ``max-width`` nicht)."""
+    """Briefkopf: EIN Bild randlos über die Karte (wie das Bild unten) – INEXXIO mit «Kranbau ·
+    Fahrzeugbau · Service», «ehemals HS Steiner» im ``alt``; die Überschrift (= Betreff) steht
+    darunter. Keine helle und dunkle Fassung mehr, keine Weichen für Outlook im Kopf."""
     html = layout.compose("Angekommen – Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split("<h1", 1)[0]
-    assert layout.LOGO in top and layout.HS in top and "border-bottom" not in top
-    assert "Kranbau" in layout.LOGO_ALT and layout.LOGO_W <= 200
-    for dark in (layout.LOGO_DARK, layout.HS_DARK):
-        i = top.index(dark)
-        assert top.rfind("<!--[if !mso]><!-->", 0, i) > top.rfind("<!--<![endif]-->", 0, i), dark
-    mso = re.findall(r"<!--\[if mso\]>(.*?)<!\[endif\]-->", top, re.S)
-    assert any(layout.HS in m and f'width:{layout.HS_W}px' in m for m in mso)
+    img = re.search(r'<td style="padding:0;font-size:0;line-height:0"><img [^>]*>', top)
+    assert img and layout.HEAD in img[0] and f'alt="{layout.HEAD_ALT}"' in img[0]
+    assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]
+    assert "Kranbau" in layout.HEAD_ALT and "ehemals HS Steiner" in layout.HEAD_ALT
+    assert "ix-logo" not in html and "-dark.png" not in html
     assert '<!--[if mso]><table role="presentation" width="600"' in html
 
 def test_every_link_opens_a_new_window():

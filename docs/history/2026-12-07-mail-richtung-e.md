@@ -53,3 +53,9 @@ der letzte Blick.
   Vorlage – ein echter Test geht aus dem ERP (dort schickt das Postfach das HTML unverändert).
 - Entscheid Inhaber: **Haarlinie um die Karte** (wie die alte Vorlage, man sieht den Behälter
   überall) und **kein heller Rand** um die Logos – im dunklen Gmail lieber schwarz auf dunkel.
+
+## Nachtrag: weisses Band oben
+- Die echte Mail aus dem ERP (Gmail dunkel) zeigte: Linie und Bild unten sitzen, die Logos sind
+  schwarz auf dunkel kaum lesbar. Idee des Inhabers: **der Kopf als weisses Band, randlos – wie das
+  Bild unten, nur weiss**. Gebaut als EIN Bild (`briefkopf-<Prüfsumme>.png`, 600 × 104): in jedem
+  Modus gleich, keine helle/dunkle Fassung, keine Outlook-Weichen im Kopf mehr. Einfacher als vorher.

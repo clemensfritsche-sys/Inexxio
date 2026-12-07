@@ -201,10 +201,10 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (8 px,
-Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf** ohne Linie: links INEXXIO mit
-Unterzeile «Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-*`, 197 × 30 px), rechts
-«ehemals HS Steiner» in Ink (Ausschnitt aus `…-tagline-ehemals-*`, 200 × 18 px, am Handy schmaler) –
-PNG hell und dunkel, `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
+Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf = ein weisses Band, randlos**
+(EIN Bild 600 × 104 wie das Bild unten, `briefkopf-<Prüfsumme>.png`): links INEXXIO mit Unterzeile
+«Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-light`, 36 px hoch), rechts «ehemals HS
+Steiner» (untere Zeile von `…-tagline-ehemals-light`, 21 px) – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
 Bilder bleiben liegen, gesendete Mails zeigen sie · Betreff als Überschrift (Inter Tight 700, 28 px) ·
 Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px, Ink) · ein **kurzer Strich**
 (48 px, Grau-300) · **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
@@ -214,8 +214,8 @@ der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im
 Logo. Knöpfe 6 px in Ink; Links öffnen ein neues Fenster.
 **Hell und dunkel**: wo das Programm den dunklen Modus meldet (Apple Mail, Outlook), trägt die Mail
-ihre dunkle Fassung mit hellem Logo; Gmail kehrt selbst um und lässt Bilder stehen – dort steht
-das Logo schwarz auf dunkel (**kein heller Rand**, Inhaber 07.12.2026) und die Schrift unten im Bild. **Outlook am PC**: feste 600 px, kein verstecktes Bild, eckig statt rund. Gruss und Bild stehen
+ihre dunkle Fassung; Gmail kehrt selbst um und lässt Bilder stehen – darum sind Briefkopf (weisses
+Band, Inhaber 07.12.2026) und Schrift unten Bilder. **Outlook am PC**: feste 600 px, kein verstecktes Bild, eckig statt rund. Gruss und Bild stehen
 in `website/src/config/inquiry.mjs` (`letter`, je Sprache). Alle Szenarien: Artefakt «Mail in jedem
 Postfach».
 

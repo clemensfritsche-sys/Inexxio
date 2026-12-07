@@ -127,14 +127,13 @@ function ico(pngs) {
 }
 
 // ►►► **Die Bilder der Mail-Vorlage** (``backend/app/services/mail_layout.py``). ◄◄◄
-// Briefkopf (INEXXIO mit Unterzeile) und «ehemals HS Steiner» hell und dunkel, dazu das Bild unten
+// Der Briefkopf als weisses Band (INEXXIO mit Unterzeile links, «ehemals HS Steiner» rechts), dazu das Bild unten
 // mit Stichwort und Titel in jeder Sprache. ►► **Schrift im Bild, nicht darüber**: Gmail dreht im
 // dunklen Modus die Textfarben um, Bilder nicht – weisser Text auf dem Foto würde schwarz; Outlook
-// am Computer zeigt kein Hintergrundbild. ◄◄ Die Logos ohne Rand (Inhaber 07.12.2026: im dunklen Gmail
-// lieber schwarz auf dunkel als ein weisser Saum).
-// **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): die Logos tragen die
+// am Computer zeigt kein Hintergrundbild. ◄◄ Darum ist auch der Kopf ein weisses Bild (Inhaber 07.12.2026).
+// **Neue Fassung = neuer Name** (Mailprogramme halten ein Bild bis zu 8 Tage): der Kopf trägt die
 // Prüfsumme im Namen; das Bild unten die Nummer aus ``inquiry.letter.promo.src`` – erhöhen, wenn es
-// sich ändert. Die Namen der Logos stehen danach in ``mail_layout.LOGO`` und ``HS``.
+// sich ändert. Den Namen des Kopfs danach in ``mail_layout.HEAD`` eintragen.
 const MAIL = resolve(root, '../frontend/public/mail');
 const LOGO_DIR = resolve(root, '../docs/design-system/reference/assets/logo');
 
@@ -149,22 +148,31 @@ async function mailShot(html, w, h, type = 'png') {
   return buf;
 }
 
-/** Ein Logo als PNG, hell und dunkel – der Name trägt die Prüfsumme des hellen.
- *  Die Breite folgt aus Höhe und Ausschnitt: kein Rand, kein Verziehen. */
-async function mailLogo(name, light, dark, viewBox, h) {
+/** Ein Logo als SVG im Ausschnitt ``viewBox`` – die Breite folgt aus Höhe und Ausschnitt. */
+function logoSvg(file, viewBox, h) {
   const [, , vw, vh] = viewBox.split(' ').map(Number);
   const w = Math.round((h * vw) / vh);
-  const svg = (f) => bare(readFileSync(resolve(LOGO_DIR, f), 'utf8'))
+  const svg = bare(readFileSync(resolve(LOGO_DIR, file), 'utf8'))
     .replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\sviewBox="[^"]*"/, '')
-      .replace('<svg', `<svg viewBox="${viewBox}" preserveAspectRatio="xMinYMid meet"`));
-  const page = (f, extra) => `<!doctype html><html><head><style>${base}
-    html, body { background: transparent; } svg { display: block; width: ${w}px; height: ${h}px; ${extra} }
-  </style></head><body>${svg(f)}</body></html>`;
-  const lightPng = await mailShot(page(light, ''), w, h);
-  const hash = createHash('sha256').update(lightPng).digest('hex').slice(0, 8);
-  writeFileSync(resolve(MAIL, `${name}-${hash}.png`), lightPng);
-  writeFileSync(resolve(MAIL, `${name}-${hash}-dark.png`), await mailShot(page(dark, ''), w, h));
-  console.log(`  mail/${name}-${hash}.png (+ -dark), ${w} × ${h}`);
+      .replace('<svg', `<svg viewBox="${viewBox}" preserveAspectRatio="xMinYMid meet" width="${w}" height="${h}"`));
+  return svg;
+}
+
+/** Der Briefkopf als EIN Bild: weiss, links INEXXIO mit Unterzeile, rechts «ehemals HS Steiner».
+ *  ►► Weiss in jedem Modus (Inhaber 07.12.2026): Gmail kehrt im dunklen Modus Farben um, Bilder
+ *  nicht – so bleiben die Logos überall lesbar, ohne helle und dunkle Fassung. ◄◄
+ *  Der Name trägt die Prüfsumme (``mail_layout.HEAD``). */
+async function mailHead() {
+  const html = `<!doctype html><html><head><style>${base}
+    html, body { margin: 0; } body { width: 600px; height: 104px; background: #FFFFFF; box-sizing: border-box;
+      padding: 0 40px; display: flex; align-items: center; justify-content: space-between; }
+    svg { display: block; }
+  </style></head><body>${logoSvg('inexxio-horizontal-tagline-light.svg', '0 0 1098.1 167', 36)}
+    ${logoSvg('inexxio-horizontal-tagline-ehemals-light.svg', '0 200 1040 93.4', 21)}</body></html>`;
+  const png = await mailShot(html, 600, 104);
+  const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
+  writeFileSync(resolve(MAIL, `briefkopf-${hash}.png`), png);
+  console.log(`  mail/briefkopf-${hash}.png, 600 × 104`);
 }
 
 /** Das Bild unten: Foto der Übergabe, oben abgedunkelt, Stichwort und Titel weiss – je Sprache. */
@@ -188,8 +196,7 @@ async function mailPromo() {
 }
 
 if (process.argv.includes('--mail')) {
-  await mailLogo('unterzeile', 'inexxio-horizontal-tagline-light.svg', 'inexxio-horizontal-tagline-dark.svg', '0 0 1098.1 167', 30);
-  await mailLogo('ehemals', 'inexxio-horizontal-tagline-ehemals-light.svg', 'inexxio-horizontal-tagline-ehemals-dark.svg', '0 200 1040 93.4', 18);
+  await mailHead();
   await mailPromo();
   await browser.close();
   process.exit(0);
