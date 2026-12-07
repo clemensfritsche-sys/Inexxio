@@ -9,7 +9,8 @@ ich, an der eigenen Gesellschaft der Admin.
 **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, ``view``): jede Person sieht jede Aufgabe, die
 sie darf und kann, das früheste Datum zuerst (das Arztpraxis-Modell, §5). **Wer eine nimmt, hat
 sie** (``take``): eine Person hat höchstens eine, eine Aufgabe höchstens eine Person
-(``task_focus``, zwei eindeutige Schlüssel); eine erledigte gibt sich selbst frei (``_holders``).
+(``task_focus``, zwei eindeutige Schlüssel); eine erledigte zählt nicht mehr (``_holders``: beim Lesen
+ausgeblendet, freigegeben beim nächsten Nehmen).
 
 Gespeichert wird nur ``task_focus`` (wer woran ist) und ``user_profiles.competences`` (wer was
 kann); das Log schreibt die Datenbank selbst.
@@ -213,14 +214,13 @@ def _loops(db: Session) -> list[Task]:
 
 def _proposals(db: Session) -> list[Task]:
     """Offene Vorschläge am Datensatz: aus Mails für jedes Personal («Kommunizieren»), aus dem «+»
-    oder aus Claude nur für die Person, die sie vorbereiten liess (privat, ``only``)."""
+    oder aus Claude nur für die Person, die sie vorbereiten liess (privat, ``only``). Datum = der
+    älteste offene Vorschlag dort."""
     from . import handgriff
-    now = clock.utcnow()
-    mail = [Task(key=f"proposal:{oid}", object_id=oid, part="handgriffe", since=now,
-                 competence=comp.KOMMUNIZIEREN) for oid in handgriff.open_mail_counts(db)]
-    own = [Task(key=f"proposal:{r.object_id}:{r.actor_id}", object_id=r.object_id, part="handgriffe",
-                since=r.since, competence=None, only=r.actor_id) for r in handgriff.open_private(db)]
-    return mail + own
+    return [Task(key=f"proposal:{r.object_id}" + (f":{r.only}" if r.only else ""),
+                 object_id=r.object_id, part="handgriffe", since=r.since,
+                 competence=None if r.only else comp.KOMMUNIZIEREN, only=r.only)
+            for r in handgriff.open_where(db)]
 
 
 def _unfiled(db: Session) -> list[Task]:
@@ -354,19 +354,23 @@ def _order(tasks: Iterable[Task]) -> list[Task]:
 
 # ─── Wer woran ist ─────────────────────────────────────────────────────────────────────
 
-def _holders(db: Session, by_key: dict[str, Task], staff: list[UserProfile]) -> dict[str, int]:
-    """►► **Wer welche Aufgabe hat** – und was sich selbst erledigt hat, gibt frei: die Aufgabe
-    gibt es nicht mehr (erledigt), oder die Person darf oder kann sie nicht mehr. Unter
-    ``locks.TASKS`` (der Aufrufer hält sie). ◄◄"""
+def _holders(db: Session, by_key: dict[str, Task], staff: list[UserProfile], *,
+             free: bool = False) -> dict[str, int]:
+    """►► **Wer welche Aufgabe hat** – was sich selbst erledigt hat, zählt nicht: die Aufgabe
+    gibt es nicht mehr (erledigt), oder die Person darf oder kann sie nicht mehr. Beim Lesen
+    (``view``) wird das nur ausgeblendet; freigegeben (geschrieben) wird es nur mit ``free``, in
+    ``take`` unter ``locks.TASKS`` (der Aufrufer hält sie). ◄◄"""
     people = {p.object_id: p for p in staff}
     out: dict[str, int] = {}
     for row in db.query(TaskFocus).filter(TaskFocus.task_key.isnot(None)).all():
         task, person = by_key.get(row.task_key), people.get(row.person_object_id)
         if task is None or person is None or not may(person, task):
-            row.task_key, row.since = None, clock.utcnow()
+            if free:
+                row.task_key, row.since = None, clock.utcnow()
             continue
         out[row.task_key] = row.person_object_id
-    db.flush()
+    if free:
+        db.flush()
     return out
 
 
@@ -378,7 +382,7 @@ def take(db: Session, actor: UserProfile, key: str) -> None:
     locks.xact(db, locks.TASKS)
     staff = _staff(db)
     by_key = {t.key: t for t in collect(db, staff)}
-    holders = _holders(db, by_key, staff)
+    holders = _holders(db, by_key, staff, free=True)
     task = by_key.get(key)
     if task is None or (task.viewers is not None and actor.object_id not in task.viewers):
         raise NotFound("Diese Aufgabe gibt es nicht mehr – sie ist erledigt.")
@@ -408,9 +412,9 @@ def take(db: Session, actor: UserProfile, key: str) -> None:
 def view(db: Session, actor: UserProfile) -> TasksOut:
     """►►► **Was diese Person sieht** ◄◄◄ – ihre Aufgabe, dazu jede, die sie nehmen kann (frei,
     sie darf und kann), das früheste Datum zuerst; beim Admin jede, mit wem sie hat; bei allen das
-    «!» an einer Aufgabe, die niemand im Personal kann."""
+    «!» an einer Aufgabe, die niemand im Personal kann. **Liest nur** – keine Sperre, kein
+    Schreiben; eine erledigte Zuordnung ist hier nur ausgeblendet (frei gibt sie ``take``)."""
     from . import record_labels
-    locks.xact(db, locks.TASKS)
     staff = _staff(db)
     tasks = collect(db, staff)
     holders = _holders(db, {t.key: t for t in tasks}, staff)

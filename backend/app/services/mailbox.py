@@ -17,8 +17,9 @@ Drei Dinge, und jedes an genau einer Stelle:
 
 **Eine eigene Adresse ist nie eine Person** («wir», ``_ours``).
 
-**Kein Abo, kein Pub/Sub**: abgeglichen wird, solange das ERP offen ist
-(``POST /erp/messages/sync``, höchstens alle ``SYNC_EVERY``), sonst im Takt (``services/tick``).
+**Abgeglichen wird ohne Browser**: Gmail meldet jede neue Mail (``watch`` → Pub/Sub → ``push``),
+der Takt holt alle 5 Minuten als Netz ab und sendet Fälliges (``sync_all``, ``services/tick``). Die
+Oberfläche fragt nur, ob etwas Neues da ist (``GET /erp/messages/latest``).
 """
 
 import base64
@@ -62,7 +63,6 @@ USERINFO = "https://www.googleapis.com/oauth2/v3/userinfo"
 #: Nachrichten, die älter sind, markiert niemand mehr nach – sie sind längst gelesen.
 MARK_WITHIN = timedelta(days=30)
 CALLBACK = "/api/v1/mail/callback"
-SYNC_EVERY = timedelta(seconds=30)
 #: Gmail meldet höchstens sieben Tage lang (``users.watch``); erneuert wird, was in weniger
 #: als einem Tag abläuft.
 WATCH_RENEW = timedelta(days=1)
@@ -109,6 +109,13 @@ def _company_addresses(db: Session) -> dict[str, int]:
 def active(db: Session, channel: str) -> Optional[Mailbox]:
     return db.query(Mailbox).filter(Mailbox.channel == channel,
                                     Mailbox.is_active.is_(True)).first()
+
+
+def usable(db: Session, channel: str) -> Optional[Mailbox]:
+    """►► **Das Postfach kann senden und abholen** – verbunden und ohne Problem (sonst ``None``):
+    die EINE Regel dafür. ◄◄"""
+    mb = active(db, channel)
+    return mb if mb is not None and not mb.problem else None
 
 
 def address_of(db: Session, channel: str) -> str:
@@ -320,8 +327,7 @@ def _over(deadline: Optional[float]) -> bool:
     return deadline is not None and time.monotonic() >= deadline
 
 
-def sync_all(db: Session, *, deadline: Optional[float] = None,
-             browser: bool = False) -> tuple[int, int]:
+def sync_all(db: Session, *, deadline: Optional[float] = None) -> tuple[int, int]:
     """Alle verbundenen Postfächer abgleichen und Fälliges senden. Gibt die Zahl neuer
     und die Zahl versendeter Nachrichten zurück. Ein Postfach, das gerade ein anderer
     abgleicht, wird übersprungen (``SKIP LOCKED``) – zwei Instanzen holen dieselbe Mail nie
@@ -331,12 +337,11 @@ def sync_all(db: Session, *, deadline: Optional[float] = None,
     Schritt** mehr (kein Postfach, keine Mail, kein Abruf) – was fehlt, holt der nächste
     Lauf; ein angefangener Schritt ist durch die Zeitgrenzen der Abrufe begrenzt.
 
-    ►►► **Push** (``watch``): meldet Gmail ein Postfach selbst, holt der Browser (``browser``)
-    dort nichts mehr ab – das tut die Meldung (``push``); der Takt holt trotzdem nach, als
-    Netz. Die Anmeldung bei Gmail erneuert jeder Lauf, bevor sie abläuft. ◄◄◄"""
+    ►►► **Push** (``watch``): meldet Gmail ein Postfach selbst, holt es die Meldung sofort ab
+    (``push``); der Takt holt trotzdem nach, als Netz. Die Anmeldung bei Gmail erneuert jeder
+    Lauf, bevor sie abläuft. ◄◄◄"""
     if not ready():
         return 0, 0
-    due = clock.utcnow() - SYNC_EVERY
     boxes = (db.query(Mailbox)
              .filter(Mailbox.is_active.is_(True), Mailbox.problem.is_(None))
              .with_for_update(skip_locked=True).all())
@@ -346,17 +351,14 @@ def sync_all(db: Session, *, deadline: Optional[float] = None,
     for mb in boxes:
         if _over(deadline):
             break
-        if not browser:
-            watch(db, mb, tokens)
-        pushed = mb.watch_until is not None and mb.watch_until > clock.utcnow()
-        if (mb.synced_at is None or mb.synced_at < due) and not (browser and pushed):
-            try:        # ein gestörtes Postfach hält die übrigen und den Versand nicht auf
-                with db.begin_nested():
-                    new += _sync_one(db, mb, ours, tokens, deadline)
-                    if not _over(deadline):     # sonst holt es der nächste Lauf nach
-                        _mark_read(db, mb, tokens)
-            except Exception as exc:
-                report.warn(f"MAILBOX sync {mb.channel} failed: {exc!r}")
+        watch(db, mb, tokens)
+        try:        # ein gestörtes Postfach hält die übrigen und den Versand nicht auf
+            with db.begin_nested():
+                new += _sync_one(db, mb, ours, tokens, deadline)
+                if not _over(deadline):     # sonst holt es der nächste Lauf nach
+                    _mark_read(db, mb, tokens)
+        except Exception as exc:
+            report.warn(f"MAILBOX sync {mb.channel} failed: {exc!r}")
     sent = send_due(db, tokens, deadline)
     db.commit()
     return new, sent
@@ -638,8 +640,8 @@ def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
         token = str(item["url"]).rsplit("/", 1)[-1]
         att = korb.get_by_token(db, token)
         return korb.bytes_of(att), att.mime, name
-    mb = active(db, msg.channel)
-    token = _access(mb) if mb is not None and not mb.problem and msg.gmail_id else None
+    mb = usable(db, msg.channel)
+    token = _access(mb) if mb is not None and msg.gmail_id else None
     if token is None:
         raise Conflict(f"Der Anhang «{name}» liegt in Gmail – das Postfach ist gerade nicht verbunden.")
     try:
@@ -664,8 +666,7 @@ def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
 
 def assert_may_send(db: Session, channel: str, sender: UserProfile) -> None:
     """Hinaus geht nur, was ein verbundenes Postfach hat."""
-    mb = active(db, channel)
-    if mb is None or mb.problem:
+    if usable(db, channel) is None:
         raise Invalid(f"Das Postfach «{address_of(db, channel)}» ist nicht "
                                         f"verbunden – erst verbinden, dann senden.")
 
@@ -791,8 +792,8 @@ def send(db: Session, msg: Message,
         msg.outgoing, msg.is_active = False, False
         db.flush()
         return False
-    mb = active(db, msg.channel)
-    token = _token(mb, tokens) if mb is not None and not mb.problem else None
+    mb = usable(db, msg.channel)
+    token = _token(mb, tokens) if mb is not None else None
     if not token:
         return False
     if not msg.rfc_id:      # nie versucht und ohne Kennung (angelegt vor ihrer Einführung)
@@ -843,8 +844,8 @@ def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> 
     """Eine fertige Mail (``mail_layout.Mail``) an eine **Adresse ohne Person** – nur für die
     Bitte um Bestätigung einer Newsletter-Anmeldung (``newsletter.invite_address``). Ohne
     Person gibt es keinen Verlauf; ``False`` = nicht hinausgegangen."""
-    mb = active(db, channel)
-    token = _access(mb) if mb is not None and not mb.problem else None
+    mb = usable(db, channel)
+    token = _access(mb) if mb is not None else None
     if not token:
         return False
     from . import mail_layout as layout

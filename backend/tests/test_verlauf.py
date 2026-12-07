@@ -210,8 +210,8 @@ def test_a_note_is_never_open_and_never_leaves_the_house(world):
                                     subject="Lager?", body="x"), staff)
     out = {m.id: m for m in comm.load(db, [note.id, ask.id])}
     assert not out[note.id].open and out[ask.id].open
-    counted = {c.object_id: c.open for c in comm.open_counts(db)}
-    assert counted.get(sara.object_id) == 1
+    asked = [t for t in comm.open_threads(db) if t.place == sara.object_id]
+    assert [t.only for t in asked] == [sara.object_id], "nur die Frage, nie die Notiz"
     assert not note.outgoing and not dc.channel(dc.NOTE).outside
 
 

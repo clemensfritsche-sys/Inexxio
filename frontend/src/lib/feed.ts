@@ -70,9 +70,6 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Die Nummer nach Onshape: ein Ereignis am Artikel, eine Aufgabe weniger (oder mehr).
   ['erp/onshape/number', ['todo', 'article', ...LOGGED]],
   ['=auth/me/email-check', []],
-  // Der Abgleich der Postfächer läuft jede Minute; was er Neues bringt, meldet der Feed
-  // selbst (`MESSAGES_CHANGED` → Personen und «zu tun»), ein leerer Lauf ändert nichts.
-  ['=erp/messages/sync', []],
   ['auth/passkeys', []],
   ['public', []],
   // Ein Auftrag bewegt Stücke, meldet die Stückliste am Artikel, legt Papiere als

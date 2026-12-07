@@ -703,3 +703,26 @@ def test_claude_drops_only_its_own(db, house):
     with pytest.raises(Exception, match="stammt nicht von hier"):
         drop.run({"handgriff": ids[2]})
     assert [h.id for h in handgriff.open_at(db, firm.object_id, staff)] == [ids[0], ids[2]]
+
+
+def test_a_proposal_from_a_mail_is_a_task_dated_when_it_came(db, house):
+    """Ein offener Vorschlag aus einer Mail ist eine Aufgabe für jedes Personal («Kommunizieren»)
+    mit dem Datum, an dem der älteste dort entstand – nicht «jetzt» (Bug-Form: jeder Vorschlag
+    aus einer Mail rutschte bei jedem Lesen ans Ende der Liste)."""
+    from app.domain import competences as comp
+    from app.models import Log
+    from app.services import log as logsvc, tasks
+    _boss, staff, firm = house
+    first = logsvc.event(db, "handgriff", firm.object_id,
+                         {"method": "POST", "path": "/api/v1/erp/messages", "mail": 1, "line": "A"},
+                         kind="ai", actor=staff.object_id)
+    logsvc.event(db, "handgriff", firm.object_id,
+                 {"method": "POST", "path": "/api/v1/erp/messages", "mail": 2, "line": "B"},
+                 kind="ai", actor=staff.object_id)
+    db.flush()
+    mine = [t for t in tasks._proposals(db) if t.object_id == firm.object_id]
+    assert len(mine) == 1, "ein Datensatz, eine Aufgabe"
+    (t,) = mine
+    assert t.key == f"proposal:{firm.object_id}" and t.only is None
+    assert t.competence == comp.KOMMUNIZIEREN
+    assert t.since == db.get(Log, first).at

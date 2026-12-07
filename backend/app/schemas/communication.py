@@ -58,12 +58,9 @@ class MailboxOut(BaseModel):
     may_connect: bool = False
 
 
-class SyncOut(BaseModel):
-    new: int
-    #: Wie viele Mails dieser Lauf hinausgeschickt hat (geplante, Rundschreiben).
-    sent: int = 0
-    #: Die jüngste Nachricht (ihre Nummer) – steigt sie, frischt die Oberfläche den Verlauf
-    #: auf, auch wenn die Mail per Push hereinkam und nicht durch diesen Lauf.
+class LatestOut(BaseModel):
+    #: Die jüngste Nachricht (ihre Nummer) – steigt sie, frischt die Oberfläche den Verlauf auf
+    #: (geholt haben sie Push oder der Takt).
     latest: int = 0
 
 
@@ -151,14 +148,6 @@ class MessageOut(BaseModel):
     #: (wer sie geschrieben hat, und der Admin).
     viewers: Optional[list[PersonRef]] = None
     may_lock: bool = False
-
-
-class OpenCount(BaseModel):
-    """Wie viele offene Nachrichten im Verlauf dieser Person stehen."""
-
-    object_id: int
-    open: int
-    overdue: int
 
 
 class ViewersIn(BaseModel):

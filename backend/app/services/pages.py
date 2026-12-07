@@ -108,42 +108,53 @@ def read_page(db: Session, raw: bytes, n: int, of: int) -> tuple[str, str]:
 # ---------------------------------------------------------------------------
 
 #: Ein PDF, das schon gelesen ist (Text da), dessen Seiten aber noch nicht alle abgeschrieben
-#: sind – die ältesten zuerst. ``[Seiten: …]`` = die Datei liess sich nicht öffnen.
+#: sind – die ältesten zuerst. ``[Seiten: …]`` = die Datei liess sich nicht öffnen; woran der Takt
+#: ``tick.TRIES``-mal scheiterte (``tick.item_failed``), bleibt liegen.
 _DUE = sql(f"""
-SELECT id FROM documents
- WHERE mime = '{PDF}' AND deleted_at IS NULL AND file_id IS NOT NULL AND text IS NOT NULL
-   AND text NOT LIKE '[Seiten:%'
-   AND (text NOT LIKE '[Seite 1 von %' OR text LIKE '%: {MISSING}]%')
- ORDER BY id LIMIT :n""")
+SELECT d.id FROM documents d
+ WHERE d.mime = '{PDF}' AND d.deleted_at IS NULL AND d.file_id IS NOT NULL AND d.text IS NOT NULL
+   AND d.text NOT LIKE '[Seiten:%'
+   AND (d.text NOT LIKE '[Seite 1 von %' OR d.text LIKE '%: {MISSING}]%')
+   AND (SELECT count(*) FROM log f WHERE f.event = 'tick.item_failed'
+          AND f.payload ->> 'item' = 'pages:' || d.id) < :tries
+ ORDER BY d.id LIMIT :n""")
 
 
 def catch_up(db: Session, deadline: float, limit: int = 5) -> int:
     """►► **Der Takt: was noch nicht Seite für Seite gelesen ist.** ◄◄ Je Dokument so viele
-    Seiten, wie die Zeit reicht; geschrieben wird einmal je Dokument und Lauf. Gibt die Zahl der
-    gelesenen Seiten zurück."""
+    Seiten, wie die Zeit reicht; geschrieben wird einmal je Dokument und Lauf (``tick.each`` –
+    ein Dokument, das wirft, zählt und hält die übrigen nicht auf). Gibt die Zahl der gelesenen
+    Seiten zurück."""
+    from . import tick
+
+    def step(db: Session, doc_id: int) -> object:
+        if not ai.available(db):
+            return tick.STOP
+        return _catch_up_one(db, db.get(Document, doc_id), deadline)
+
+    ids = [doc_id for (doc_id,) in db.execute(_DUE, {"n": limit, "tries": tick.TRIES})]
+    return sum(tick.each(db, ids, step, deadline, what="pages",
+                         failed=tick.item_failed("pages")).done)
+
+
+def _catch_up_one(db: Session, doc: Document, deadline: float) -> int:
+    raw = docs.raw_of(db, doc)
+    of = docs.pdf_pages(raw) if raw else None
+    if not of:
+        doc.text = "[Seiten: Datei nicht lesbar]\n" + (doc.text or "")
+        return 0
+    pages = split(doc.text) or {}
     done = 0
-    for (doc_id,) in db.execute(_DUE, {"n": limit}).all():
-        if time.monotonic() >= deadline or not ai.available(db):
-            break
-        doc = db.get(Document, doc_id)
-        raw = docs.raw_of(db, doc)
-        of = docs.pdf_pages(raw) if raw else None
-        if not of:
-            doc.text = "[Seiten: Datei nicht lesbar]\n" + (doc.text or "")
-            db.commit()
+    for n in range(1, of + 1):
+        if n in pages and pages[n][0] != MISSING:
             continue
-        pages = split(doc.text) or {}
-        for n in range(1, of + 1):
-            if n in pages and pages[n][0] != MISSING:
-                continue
-            if time.monotonic() >= deadline:
-                break
-            pages[n] = read_page(db, raw, n, of)
-            if pages[n][0] == MISSING:
-                break                            # Deckel oder Netz – im nächsten Lauf
-            done += 1
-        doc.text = join(pages, of)
-        db.commit()
+        if time.monotonic() >= deadline:
+            break
+        pages[n] = read_page(db, raw, n, of)
+        if pages[n][0] == MISSING:
+            break                            # Deckel oder Netz – im nächsten Lauf
+        done += 1
+    doc.text = join(pages, of)
     return done
 
 

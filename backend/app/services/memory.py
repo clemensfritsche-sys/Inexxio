@@ -94,10 +94,16 @@ _SOURCES = {"handgriff": _HANDGRIFFE, "note": _NOTES, "document": _DOCUMENTS}
 
 
 def _missing(db: Session, kind: str, limit: int) -> list[Any]:
+    """Was noch keine Zahlen hat – ohne, woran der Takt ``tick.TRIES``-mal scheiterte."""
+    from . import tick
     sql = (f"SELECT s.ref_id, s.at, s.text FROM ({_SOURCES[kind]}) s "
            f"WHERE NOT EXISTS (SELECT 1 FROM ai_memory a WHERE a.kind = :k AND a.ref_id = s.ref_id) "
-           f"AND length(trim(s.text)) > 3 ORDER BY s.at DESC LIMIT :n")
-    return db.execute(text(sql), {"k": kind, "n": limit}).all()
+           f"AND length(trim(s.text)) > 3 "
+           f"AND (SELECT count(*) FROM log f WHERE f.event = 'tick.item_failed' "
+           f"     AND f.payload ->> 'item' = :what || s.ref_id) < :tries "
+           f"ORDER BY s.at DESC LIMIT :n")
+    return db.execute(text(sql), {"k": kind, "n": limit, "what": f"memory.{kind}:",
+                                  "tries": tick.TRIES}).all()
 
 
 def remember(db: Session, kind: str, ref_id: int, body: str, at: datetime, *,
@@ -115,18 +121,23 @@ def remember(db: Session, kind: str, ref_id: int, body: str, at: datetime, *,
 
 def catch_up(db: Session, deadline: float, limit: int = PER_RUN) -> int:
     """►► **Der Takt: was noch keine Zahlen hat** – Fälle, Notizen, Dokumente, die neuesten
-    zuerst. Speichert je Eintrag; ohne Vertex oder am Deckel: nichts. ◄◄"""
+    zuerst. Speichert je Eintrag (``tick.each`` – einer, der wirft, zählt und hält die übrigen
+    nicht auf); ohne Vertex oder am Deckel: nichts. ◄◄"""
+    from . import tick
     if not ai.embed_ready():
         return 0
     n = 0
     for kind in KINDS:
-        for r in _missing(db, kind, limit):
-            if time.monotonic() >= deadline:
-                return n
-            if not remember(db, kind, int(r.ref_id), r.text, r.at, actor=None):
-                return n            # Deckel, Vertex aus, Fehler – im nächsten Lauf
-            db.commit()
-            n += 1
+        rows = {int(r.ref_id): r for r in _missing(db, kind, limit)}
+
+        def step(db: Session, ref: int, kind: str = kind, rows: dict = rows) -> object:
+            r = rows[ref]               # ohne Zahlen (Deckel, Vertex aus): im nächsten Lauf
+            return True if remember(db, kind, ref, r.text, r.at, actor=None) else tick.STOP
+        ran = tick.each(db, list(rows), step, deadline, what=f"memory.{kind}",
+                        failed=tick.item_failed(f"memory.{kind}"))
+        n += len(ran.done)
+        if ran.stopped or time.monotonic() >= deadline:
+            break
     return n
 
 

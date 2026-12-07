@@ -23,7 +23,6 @@ Rechte, ihr Schloss (EINE Regel, ``ai_tools``).
 
 from __future__ import annotations
 
-import time
 from datetime import timedelta
 from typing import Any, Optional
 
@@ -126,11 +125,16 @@ def _tools(db: Session, msg: Message, sender: UserProfile, owner: UserProfile) -
                                 lookup=False, sees=ai_tools.reader())]
 
 
-def failures(db: Session, message_id: int) -> int:
-    """Wie oft das Prüfen dieser Mail schon scheiterte (``mail.follow_failed``)."""
-    return int(db.execute(text(
-        "SELECT count(*) FROM log WHERE event = 'mail.follow_failed' "
-        "AND (payload ->> 'message')::bigint = :m"), {"m": message_id}).scalar() or 0)
+def failed(db: Session, message_id: int, problem: str) -> None:
+    """►► **Ein Fehlschlag zählt** (``mail.follow_failed``) – der ``TRIES``-te schliesst die
+    Mail ab (``mail.followed`` mit dem Grund). Dieselbe Stelle für «die KI lieferte nichts» und
+    für eine Ausnahme im Takt (``tick.each``). ◄◄"""
+    sender = db.execute(text("SELECT sender_object_id FROM messages WHERE id = :m"),
+                        {"m": message_id}).scalar()
+    log.event(db, "mail.follow_failed", sender, {"message": message_id, "problem": problem})
+    if log.tries(db, "mail.follow_failed", "message", message_id) >= TRIES:
+        log.event(db, "mail.followed", sender, {"message": message_id, "handgriffe": 0,
+                                                "problem": problem})
 
 
 def follow_one(db: Session, message_id: int) -> Optional[int]:
@@ -156,12 +160,7 @@ def follow_one(db: Session, message_id: int) -> Optional[int]:
     if answer is None:
         if not ai.available(db):
             return None
-        trouble = ai.problem() or "Die KI hat nichts geliefert."
-        log.event(db, "mail.follow_failed", sender.object_id, {"message": msg.id, "problem": trouble})
-        if failures(db, msg.id) < TRIES:
-            return 0
-        log.event(db, "mail.followed", sender.object_id, {"message": msg.id, "handgriffe": 0,
-                                                          "problem": trouble})
+        failed(db, msg.id, ai.problem() or "Die KI hat nichts geliefert.")
         return 0
     made = _made(db, msg.id) - before
     log.event(db, "mail.followed", sender.object_id, {"message": msg.id, "handgriffe": made})
@@ -174,15 +173,14 @@ def _made(db: Session, message_id: int) -> int:
 
 
 def run(db: Session, deadline: float, limit: int = PER_RUN) -> tuple[int, int]:
-    """Der Takt: die fälligen Mails, je eine Transaktion. Gibt (Mails, Handgriffe) zurück –
-    «Mails» zählt auch die gescheiterten Versuche."""
-    mails = made = 0
-    for mid in due(db, limit):
-        if time.monotonic() >= deadline:
-            break
+    """Der Takt: die fälligen Mails, je eine Transaktion (``tick.each`` – eine, die wirft, zählt
+    als Fehlschlag und hält die übrigen nicht auf). Gibt (Mails, Handgriffe) zurück – «Mails»
+    zählt auch die gescheiterten Versuche."""
+    from . import tick
+
+    def step(db: Session, mid: int) -> object:
         found = follow_one(db, mid)
-        if found is None:
-            break
-        mails, made = mails + 1, made + found
-        db.commit()
-    return mails, made
+        return tick.STOP if found is None else found
+
+    ran = tick.each(db, due(db, limit), step, deadline, what="follow", failed=failed)
+    return len(ran.done) + ran.failed, sum(ran.done)

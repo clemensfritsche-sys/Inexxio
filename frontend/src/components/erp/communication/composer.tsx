@@ -482,9 +482,6 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       await api.createMessage(payload);
       if (handgriff) settle(handgriff);
       sent.current();
-      // Ein Rundschreiben geht über den Abgleich hinaus – gleich jetzt, nicht erst beim
-      // nächsten Lauf (je Lauf eine Handvoll; der Rest folgt im Hintergrund).
-      if (payload.delivery !== 'mail') void api.syncMail().then(() => sent.current()).catch(tell('Postfach', 'Nicht abgeglichen'));
       return true;
     }, () => { if (draft) restore(draft); });
     return ok ?? false;

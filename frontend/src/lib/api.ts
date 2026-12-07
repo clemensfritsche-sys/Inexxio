@@ -852,9 +852,9 @@ class ApiClient {
     return this.call('delete', '/api/v1/erp/messages/mailboxes/{channel}', { path: { channel } });
   }
 
-  /** Postfächer abgleichen und Fälliges senden – der Server drosselt selbst. */
-  syncMail() {
-    return this.call('post', '/api/v1/erp/messages/sync');
+  /** Die Nummer der jüngsten Nachricht – steigt sie, ist etwas Neues da (abgeglichen wird ohne Browser). */
+  latestMessage() {
+    return this.call('get', '/api/v1/erp/messages/latest');
   }
   resendMessage(id: number) {
     return this.call('post', '/api/v1/erp/messages/{message_id}/resend', { path: { message_id: id } });

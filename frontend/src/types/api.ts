@@ -2296,24 +2296,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/messages/sync": {
+    "/api/v1/erp/messages/latest": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Sync
-         * @description Die Postfächer abgleichen und Fälliges senden (je Lauf höchstens 20 – so geht ein
-         *     Rundschreiben nach und nach hinaus) – abgeglichen höchstens alle 30 Sekunden je
-         *     Postfach. Ruft das ERP, solange es offen ist; ohne Anbindung ein No-op. Ein Postfach,
-         *     das Gmail selbst meldet (Push), holt der Browser nicht ab – er erfährt über ``latest``,
-         *     dass etwas Neues da ist. Ohne offenen Browser tut dasselbe der Takt (``services/tick``).
+         * Latest
+         * @description Die Nummer der jüngsten Nachricht – steigt sie, ist etwas Neues da (abgeholt haben es
+         *     Gmails Meldung oder der Takt; der Browser gleicht nichts ab).
          */
-        post: operations["sync_api_v1_erp_messages_sync_post"];
+        get: operations["latest_api_v1_erp_messages_latest_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5690,6 +5687,14 @@ export interface components {
             /** At */
             at?: string | null;
         };
+        /** LatestOut */
+        LatestOut: {
+            /**
+             * Latest
+             * @default 0
+             */
+            latest: number;
+        };
         /**
          * LegalOut
          * @description Ein Rechtstext, wie er heute gilt – Art, Wort, Titel, Datum und das A4-Dokument; ist
@@ -8071,21 +8076,6 @@ export interface components {
              * @description Ein zufälliger Schlüssel je Wisch – zweimal derselbe schreibt nur einmal.
              */
             key: string;
-        };
-        /** SyncOut */
-        SyncOut: {
-            /** New */
-            new: number;
-            /**
-             * Sent
-             * @default 0
-             */
-            sent: number;
-            /**
-             * Latest
-             * @default 0
-             */
-            latest: number;
         };
         /**
          * TalkIn
@@ -13463,7 +13453,7 @@ export interface operations {
             };
         };
     };
-    sync_api_v1_erp_messages_sync_post: {
+    latest_api_v1_erp_messages_latest_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -13478,7 +13468,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SyncOut"];
+                    "application/json": components["schemas"]["LatestOut"];
                 };
             };
         };

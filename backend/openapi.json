@@ -5946,21 +5946,21 @@
         }
       }
     },
-    "/api/v1/erp/messages/sync": {
-      "post": {
+    "/api/v1/erp/messages/latest": {
+      "get": {
         "tags": [
           "communication"
         ],
-        "summary": "Sync",
-        "description": "Die Postfächer abgleichen und Fälliges senden (je Lauf höchstens 20 – so geht ein\nRundschreiben nach und nach hinaus) – abgeglichen höchstens alle 30 Sekunden je\nPostfach. Ruft das ERP, solange es offen ist; ohne Anbindung ein No-op. Ein Postfach,\ndas Gmail selbst meldet (Push), holt der Browser nicht ab – er erfährt über ``latest``,\ndass etwas Neues da ist. Ohne offenen Browser tut dasselbe der Takt (``services/tick``).",
-        "operationId": "sync_api_v1_erp_messages_sync_post",
+        "summary": "Latest",
+        "description": "Die Nummer der jüngsten Nachricht – steigt sie, ist etwas Neues da (abgeholt haben es\nGmails Meldung oder der Takt; der Browser gleicht nichts ab).",
+        "operationId": "latest_api_v1_erp_messages_latest_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SyncOut"
+                  "$ref": "#/components/schemas/LatestOut"
                 }
               }
             }
@@ -13481,6 +13481,17 @@
         "title": "KnowledgeOut",
         "description": "Eine Aussage des Wissens am Datensatz – mit Datum und Quelle."
       },
+      "LatestOut": {
+        "properties": {
+          "latest": {
+            "type": "integer",
+            "title": "Latest",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "LatestOut"
+      },
       "LegalOut": {
         "properties": {
           "kind": {
@@ -18698,29 +18709,6 @@
         ],
         "title": "SwipeIn",
         "description": "Ein Wisch: die Richtung, die der Knopf zeigte, und ein Schlüssel je Wisch – derselbe\nSchlüssel zweimal (Netz wackelt) schreibt nur einmal."
-      },
-      "SyncOut": {
-        "properties": {
-          "new": {
-            "type": "integer",
-            "title": "New"
-          },
-          "sent": {
-            "type": "integer",
-            "title": "Sent",
-            "default": 0
-          },
-          "latest": {
-            "type": "integer",
-            "title": "Latest",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "new"
-        ],
-        "title": "SyncOut"
       },
       "TalkIn": {
         "properties": {
