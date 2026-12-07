@@ -36,7 +36,7 @@ def vocab(proof: Optional[dict] = None) -> TimeVocab:
 
 def _when(book: t.Book, r: TimeEntry) -> tuple[str, str]:
     by = book.names.get(r.created_by or 0, "?")
-    return by, clock.stamp(t.local(r.created_at))
+    return by, clock.stamp(r.created_at)
 
 
 def _mark(book: t.Book, r: TimeEntry) -> Optional[Mark]:
@@ -134,8 +134,8 @@ def _day_soll(book: t.Book, today: date) -> float:
 
 def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[str]) -> TimeView:
     """►►► **Die Zeiterfassung einer Person** – Kopf, Konto, Verträge, ein Monat. ◄◄◄"""
-    now = t.now_utc()
-    today = t.local(now).date()
+    now = clock.utcnow()
+    today = clock.local_day(now)
     first = _month(month, today)
     last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
     book = t.load(db, person)

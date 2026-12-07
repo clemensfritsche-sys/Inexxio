@@ -257,7 +257,7 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     from . import people, timekeeping
     from ..domain import timekeeping as tk
     out: list[Task] = []
-    today = timekeeping.local(now).date()
+    today = clock.local_day(now)
     with_contract = {o for (o,) in db.query(TimeContract.person_object_id).distinct().all()}
     for person in staff:
         oid = person.object_id

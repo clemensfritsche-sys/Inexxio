@@ -20,7 +20,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..models import Address, UserProfile
-from . import address as fmt
+from . import address as fmt, people
 from ..domain.errors import Invalid, NotFound
 
 #: Die beiden Konten einer Person.
@@ -115,8 +115,8 @@ def _assert_complete(a: Address) -> None:
                if not (v or "").strip()]
     if missing:
         raise Invalid(f"Eine Anschrift braucht Strasse, PLZ und Ort – es fehlt: {', '.join(missing)}.")
-    if a.email and ("@" not in a.email or "." not in a.email.split("@")[-1]):
-        raise Invalid(f"«{a.email}» ist keine E-Mail-Adresse.")
+    if a.email and not people.is_email(a.email):
+        raise Invalid(f"«{a.email}» ist keine E-Mail-Adresse.", field="email")
 
 
 def _set_default(db: Session, a: Address, kind: str) -> None:
