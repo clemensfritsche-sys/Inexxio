@@ -127,6 +127,8 @@ scripts/
 ├── deadcode.py       ← «was liest eigentlich niemand mehr?» (beide Seiten)
 ├── measure_verlauf.py← Messung: Verlauf und Aufgaben bei 50'000 Nachrichten (rollt zurück)
 ├── build_geoip.py    ← DB-IP Lite → IP→Land (im Docker-Build)
+├── inter_widths.mjs  ← die Breiten der Schrift Inter, im Browser gemessen → assets/fonts/inter-widths.json
+│                       (damit `a4` Zeilen und Seiten eines Papiers rechnet; neu, wenn die Schrift wechselt)
 ├── invariant_report.py · scenario_report.py  ← lesen tests/invariants.py · tests/matrix.py
 ```
 

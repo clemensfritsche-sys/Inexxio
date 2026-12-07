@@ -261,3 +261,18 @@ def test_a_compose_proposal_carries_reference_and_lock_for_the_draft(db, client)
     r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper, "viewers": [hans.object_id]})
     assert r.status_code == 400 and r.json().get("field") == "viewers", "(c)"
     assert db.query(Document).count() == before, "(d)"
+
+
+def test_pages_are_computed_like_the_browser_lays_them_out():
+    """Befund 07.12.2026 (Arbeitsvertrag): die Unterschriften standen allein auf Seite 3, obwohl auf
+    Seite 2 Platz war – geschätzt mit 96 Zeichen je Zeile, der Browser setzt ~105. Bug-Formen:
+    (a) eine Zeile wird geschätzt statt mit den Breiten der Schrift gerechnet (im Browser gemessen:
+    dieser Absatz braucht 10 Zeilen); (b) die Unterschriften sind kleiner gerechnet, als sie stehen
+    (zwei Reihen ≈ 31 + 2 × 135 + 38 px); (c) ein Zeichen ohne Breite zählt nichts."""
+    from app.services import a4
+    t = ("Der Arbeitnehmer führt seine Arbeit sorgfältig aus und hält die Sicherheitsvorschriften "
+         "ein. Der Arbeitgeber stellt die nötige Schutzausrüstung zur Verfügung. Der Arbeitnehmer "
+         "ist verpflichtet, sie zu tragen. ") * 5
+    assert a4._lines(t, 12, 400, a4._TEXT_W) == 10, "(a)"
+    assert a4._need([("sig", "0"), ("sig", "1"), ("sig", "2")]) >= 31 + 2 * 135 + 38, "(b)"
+    assert a4._width("中", 12, 400) > a4._width("a", 12, 400), "(c)"

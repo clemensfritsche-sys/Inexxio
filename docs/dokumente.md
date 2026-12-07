@@ -56,7 +56,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   Logo klein, darunter Nummer und Datum – die Nummer setzt die Anzeige ein, `a4.NR_MARK`, die Datei
   bleibt dieselbe), am Ende **je Unterzeichner ein Block** (Partei, Firma, EINE Linie für Datum
   und Unterschrift – kein Ort; online unterschrieben steht dort das Datum in einer Zeile vor der
-  Unterschrift –, Name, Funktion). **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`,
+  Unterschrift –, Name, Funktion). **Die Seiten sind gerechnet, nicht geschätzt** (`a4._lines`: jede
+  Zeile mit den im Browser gemessenen Breiten der Schrift) – geprüft an 68 Papieren: Bildschirm und
+  PDF haben dieselben Seiten, keine läuft über. **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`,
   nur beim Verfassen): Objektnummern von Personen, je Person ein Block. Die KI erfährt, wer darin
   steht, und ergänzt nur Partei, Firma, Funktion (`Signatory`: `object_id`, `party`, `firm`,
   `function`) – wen sie sonst nennt, steht nicht auf dem Papier; Namen werden nie zu Personen
