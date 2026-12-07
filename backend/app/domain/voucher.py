@@ -432,8 +432,8 @@ PROFORMA = PaperKind(
     lead="Gerne senden wir Ihnen die Proforma-Rechnung zu Ihrer Lieferung ohne Berechnung – sie "
          "begleitet die Ware durch den Zoll. Zu bezahlen ist nichts.")
 #: Was der Ausfuhrnachweis ist und woher er kommt – derselbe Satz an Karte und Leiste.
-EXPORT_PROOF = ("Ausfuhrnachweis: die Nummer der Veranlagungsverfügung Export und ihr PDF – "
-                "beides vom Spediteur bzw. aus Passar.")
+EXPORT_PROOF = ("Die Nummer der Veranlagungsverfügung Export und ihr PDF kommen vom Spediteur "
+                "bzw. aus Passar.")
 
 #: ►►► **Die Mahnstufen** – drei, je zehn Tage Abstand, nichts geht von selbst. ◄◄◄ Die
 #: Stufe ist die Zahl der gesendeten Mahnungen (Papiere im Feld ``voucher.doc``), keine Spalte.

@@ -10,6 +10,7 @@ import { ErrorBoundary } from '@/components/erp/error-boundary';
 import dynamic from 'next/dynamic';
 import type { OrderSeed } from '@/components/erp/order-detail';
 import type { DraftSeed } from '@/components/erp/document-draft';
+import { DETAIL_HOST } from '@/components/erp/detail-frame';
 import { DetailSkeleton } from '@/components/erp/skeleton';
 import type { Creatable } from '@/components/erp/feed-panel';
 import type { ErpRecordType, Todo } from '@/types';
@@ -72,7 +73,7 @@ export function DetailPane({ show, creating, sel, activeRow, orderSeed, seeds, i
   const row = live && { ...live, key: `${live.key}:${taken}` } as Row;
   const hasDetail = creating !== null || activeRow !== null || sel?.type === 'instance' || sel?.type === 'document';
   return (
-    <div className={cn('flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
+    <div id={DETAIL_HOST} className={cn('relative flex-1 overflow-hidden flex-col', show ? 'flex' : 'hidden md:flex')}>
       <ErrorBoundary resetKey={creating ?? (sel ? `${sel.type}-${sel.objectId}` : 'none')} onReset={h.onReset}>
         <ErpNavContext.Provider value={null}>
           {creating === 'article' && (

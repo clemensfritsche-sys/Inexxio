@@ -215,15 +215,18 @@ Sprache). **Mindestbreite** des Logos mit Unterzeile in der Mail: 176 px (sonst 
 
 ## 9. Papier (A4)
 
-**Eine Vorlage für jedes Papier** (`a4.py`: Offerte, Auftragsbestätigung, Rechnung, Quittung,
-Stornierung, Gutschrift, Mahnung, AGB, Datenschutz, Impressum): A4, Ränder 20 mm, der Dokumenttyp
-gross und blass oben links, das Logo (32 mm) oben rechts, links die Anschrift (Fensterkuvert), rechts
-die Fakten; Positionen mit Seriennummer, Beträge rechtsbündig und tabellarisch; **der Absender steht
-einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n). Rot nur im Logo. Die Schrift steckt
-im Dokument, die Seiten sind echte A4-Seiten (der Download hat so viele Seiten, wie «Seite x von n» sagt). Ein verfasstes Papier trägt den Kopf
-auf jeder Seite (Logo 26 mm, Nummer · Datum) und bleibt auch am Handy ein A4-Blatt. **Speichern als
-PDF ist der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – ein Betrachter
-(`beleg/paper.Paper`, alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz.
+**Eine Vorlage für jedes Papier** (`a4.py`: Offerte, Auftragsbestätigung, Rechnung, Proforma-Rechnung,
+Quittung, Stornierung, Gutschrift, Mahnung, verfasstes Papier, AGB, Datenschutz, Impressum) – **ein
+Standard für alle, nie je Papier** (Inhaber 07.12.2026): A4, Ränder 20 mm. **Der Kopf steht auf jeder
+Seite** (`a4._head`): das Wort gross und blass (64 px, lange Wörter 48/40 px statt abgeschnitten), das
+Logo (26 mm) rechts, darunter «Nr. · Datum» (Rechtstext «Gültig ab …») auf einer Haarlinie. Links die
+Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten); Positionen mit Seriennummer,
+Köpfe einzeilig, Beträge rechtsbündig und tabellarisch; die Summe endet mit «Total CHF» fett über
+einer Linie. **Der Absender steht einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n).
+Rot nur im Logo. Die Schrift steckt im Dokument, die Seiten sind echte A4-Seiten (der Download hat so
+viele Seiten, wie «Seite x von n» sagt) und bleiben auch am Handy ein A4-Blatt. **Speichern als PDF ist
+der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – ein Betrachter (`beleg/paper.Paper`,
+alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz.
 
 ## 10. Logo
 

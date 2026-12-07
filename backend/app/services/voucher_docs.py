@@ -83,7 +83,7 @@ def build(db: Session, *, row: Voucher, kind: str, party: int,
           *[x for x in (theirs.get("address") or []) if x not in HOME_LINES]]
     word = vo.document_word(kind, level, amount=row.amount)
     doc = a4.Doc(
-        word=word, number=_number(row, kind, order), to=to,
+        word=word, number=_number(row, kind, order), to=to, day=clock.day(clock.today()),
         facts=_facts(db, row, kind, party, actor, theirs),
         currency=row.currency, sender=sender,
         terms_of=legal.text_of(db, company, legal.AGB),
@@ -116,8 +116,8 @@ def _number(row: Voucher, kind: str, order: Optional[Order]) -> str:
 
 def _facts(db: Session, row: Voucher, kind: str, party: int,
            actor: Optional[UserProfile], theirs: dict[str, Any]) -> list[tuple[str, str]]:
-    order = db.query(Order).filter(Order.id == row.order_id).first()
-    facts = [("Nummer", escape(_number(row, kind, order))), ("Datum", clock.day(clock.today()))]
+    # Nummer und Datum stehen im Kopf jeder Seite (``a4._head``), nicht noch einmal hier.
+    facts: list[tuple[str, str]] = []
     if kind == vo.OFFER_DOC and vs.valid_until(db, row):
         facts.append(("Gültig bis", clock.day(vs.valid_until(db, row))))
     if row.agreed_on and kind != vo.OFFER_DOC:

@@ -148,7 +148,7 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     (link,) = _ask(db, doc, [signer], staff)
     shown = signing.view(db, link)["html"]
     assert f"Nr. {doc.object_id} · " in shown and a4.NR_MARK not in shown, "(d)"
-    assert ".paper{zoom:" in html and ".sheet:not(.paper){min-height:0" in html, "(e)"
+    assert ".sheet{zoom:" in html and "min-height:0" not in html, "(e)"
 
 
 def test_the_field_unterschreiben_is_the_master_and_the_ai_knows_it(db, monkeypatch):

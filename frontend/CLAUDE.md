@@ -153,8 +153,9 @@ Skill `inexxio-design-system`.
 - **Ein Datensatz = EINE weisse Seite (`RecordPane`) mit Abschnitten wie im Konto**: `Card` rendert
   `.kt-sec` (Titel links, Sache rechts, Haarlinie; `wide` = Titel darüber), `SectionSep` einen Titel
   über voller Breite; `DetailBody` ist der Behälter `.erp-secs` (Container-Abfrage: schmal gestapelt).
-  **Keine Reiter**: über der Fläche mittig die Sprungleiste (`.kt-nav.erp-jump`, wischbar, wenn sie
-  nicht passt); ihre Einträge stehen an den Abschnitten (`Card jump` · `SectionSep jump` →
+  **Keine Reiter**: die Sprungleiste steht **im Kopf des Datensatzes** unter dem Namen (`DetailHeader` →
+  `.erp-head-jump`, `RecordPane` setzt sie per Portal dorthin; ohne Kopf mittig über der Fläche,
+  `.kt-nav.erp-jump`; wischbar, wenn sie nicht passt); ihre Einträge stehen an den Abschnitten (`Card jump` · `SectionSep jump` →
   `data-jump`), `RecordPane` findet sie – kein zweites Verzeichnis. **Abstand oben gehört der
   Fläche** (`DETAIL_PANE`, `PAGE_TOP` 56 px), der erste Abschnitt trägt oben nichts; ein Sprung
   scrollt nur die Fläche (nie `scrollIntoView` – das schöbe das Fenster mit) und setzt die Überschrift
@@ -296,7 +297,8 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   Fokus hinein und zurück, Escape schliesst **den obersten** (liegt der Scanner über dem Entwurf,
   nur den Scanner), Tab bleibt im Dialog; das Aussehen bleibt beim Dialog (Anmelden, Scannen,
   Dokumentscanner, «+», Passkey-Hinweis, `controls.Dialog`, das Blatt `document-draft.Sheet` für
-  Entwurf und Papier-Vorschau). Eine Liste in einem Dialog (`SearchSelect`) fängt ihr Escape selbst.
+  Entwurf und Papier-Vorschau – **es liegt im Detailfenster** (`detail-frame.DETAIL_HOST`), nur ohne
+  Detailfenster über der ganzen Seite). Eine Liste in einem Dialog (`SearchSelect`) fängt ihr Escape selbst.
   Wächter `scripts/dialog.test.mjs`.
 - **Ein Klick daneben schliesst – über `lib/use-outside.ts`** (`useOutside(open, close, [refs],
   ignore?)`, `pointerdown`): jedes Aufklapp-Menü und jede Liste; kein eigener Lauscher am
@@ -411,7 +413,7 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   punktiert unterstrichen, `fixed_hint` im Hover. Der Steuersatz bietet nur `vat_choices`.
 - **Was man bearbeitet, bleibt stehen**: jede Handlung am Beleg hält den zuletzt bearbeiteten
   Abschnitt an seiner Stelle (`lib/hold-place.ts`). **Lieferantenrechnung und Ausfuhrnachweis
-  sind Dokumente** (`document-field.tsx`: vorhandenes wählen oder «Neu» über den Entwurf; die
+  sind Dokumente** (`document-field.tsx`, mit `field` als beschriftetes Feld: vorhandenes wählen oder «Neu» über den Entwurf – **als Blatt im Detailfenster**, `document-draft.Sheet` → `DETAIL_HOST`, nie Vollbild; die
   abgelesenen Werte füllen die leeren Felder vor). **Vorschau → Freigeben**: was ein Papier
   hinausgibt (`paper_verbs` vom Server), zeigt `beleg/paper-sheet.tsx` vorher; AB und Quittung
   stehen an (`paper_due`) und gehen mit «Prüfen und freigeben» (Verb `release`).

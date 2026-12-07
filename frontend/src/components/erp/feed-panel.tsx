@@ -156,13 +156,15 @@ function SearchBar({ search, onSearch, onScan }: {
   );
 }
 
-/** Typ-Filter – nur das Symbol in seiner Art-Farbe; aktiv auf dem hellen Ton, mit Wort und Anzahl. */
+/** Typ-Filter – nur das Symbol in seiner Art-Farbe; aktiv auf dem hellen Ton mit der Anzahl (das
+ *  Wort im Hover). **Eine Zeile, nie zwei**: der Kopf ist genau `ERP_HEAD_H` hoch – eine zweite
+ *  Zeile läge über der Liste. */
 function TypeChips({ typeFilter, onTypeFilter, count }: {
   typeFilter: ErpRecordType | null; onTypeFilter: (t: ErpRecordType | null) => void;
   count: (t: ErpRecordType) => number;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 px-4 pb-3 min-h-[52px]">
+    <div className="flex flex-nowrap items-center gap-0.5 px-4 pb-3 min-h-[52px] overflow-hidden">
       {FILTER_TYPES.filter((t) => count(t)).map((t) => {
         const active = typeFilter === t;
         const meta = TYPE_META[t];
@@ -175,20 +177,14 @@ function TypeChips({ typeFilter, onTypeFilter, count }: {
             aria-label={`Nur ${meta.label} zeigen (${count(t)})`}
             aria-pressed={active}
             data-tip={`${meta.label} · ${count(t)}`}
-            {...(active ? { 'data-tip-hidden': '' } : {})}
             className={cn(
-              'h-10 rounded-ds-md flex items-center justify-center gap-1.5 transition-colors',
-              active ? 'px-3' : 'min-w-[40px] hover:bg-bg-2',
+              'h-10 rounded-ds-md flex flex-none items-center justify-center gap-1.5 transition-colors',
+              active ? 'px-2.5' : 'min-w-[38px] hover:bg-bg-2',
             )}
             style={active ? { background: meta.bg, color: meta.fg } : { color: meta.fg }}
           >
             <Icon size={18} />
-            {active && (
-              <>
-                <span className="text-[13px] font-bold">{meta.label}</span>
-                <span className="text-[12.5px] font-bold tabular-nums opacity-60">{count(t)}</span>
-              </>
-            )}
+            {active && <span className="text-[12.5px] font-bold tabular-nums">{count(t)}</span>}
           </button>
         );
       })}

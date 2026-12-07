@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, GitBranch, Home, ExternalLink } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
@@ -97,6 +98,11 @@ const PAGE_TOP = 56;
  * ersten Abschnitt** – was immer zuoberst steht (Abschnitt, Streifen, Feld), steht gleich weit vom
  * Kopf bzw. von der Sprungleiste; der erste Abschnitt trägt darum oben nichts (`.erp-secs`).
  */
+/** **Das eine Fenster** – die Kennung des Detailfensters im Feed (`detail-pane`). Ein Blatt
+ *  (Dokument-Entwurf, Vorschau eines Papiers, `document-draft.Sheet`) legt sich dort hinein,
+ *  nie über die ganze Seite. */
+export const DETAIL_HOST = 'erp-detail';
+
 export const DETAIL_PANE: React.CSSProperties = {
   flex: 1, overflowY: 'auto', background: 'var(--bg-1)',
   padding: `${PAGE_TOP}px clamp(16px, 4vw, 32px) 96px`,
@@ -104,10 +110,11 @@ export const DETAIL_PANE: React.CSSProperties = {
 
 /**
  * ►►► **Die Seite eines Datensatzes – Sprungleiste und Fläche.** ◄◄◄ Jeder Datensatz ist EINE
- * Seite aus Abschnitten (keine Reiter); über der Fläche steht mittig die Sprungleiste wie im
- * Konto (`.kt-nav`). Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`,
- * `SectionSep.jump` → `data-jump`) und werden hier gefunden – kein zweites Verzeichnis, das
- * vom Inhalt abweichen kann. Unter zwei Einträgen bleibt die Leiste weg.
+ * Seite aus Abschnitten (keine Reiter). **Die Sprungleiste steht im Kopf** (`DetailHeader`, unten
+ * auf seiner Haarlinie, der aktive Eintrag unterstrichen) – kein eigenes Band über der Fläche.
+ * Ihre Einträge stehen an den Abschnitten selbst (`Card.jump`, `SectionSep.jump` → `data-jump`)
+ * und werden hier gefunden – kein zweites Verzeichnis, das vom Inhalt abweichen kann. Unter zwei
+ * Einträgen bleibt die Leiste weg. Ohne Kopf daneben steht sie über der Fläche.
  */
 export function RecordPane({ children, label = 'Abschnitte', style }: {
   children: ReactNode; label?: string;
@@ -116,19 +123,22 @@ export function RecordPane({ children, label = 'Abschnitte', style }: {
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const { marks, active } = useJumpMarks(pane);
+  // Der Platz im Kopf: der Kopf ist ein Geschwister der Fläche (`DetailHeader` davor).
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setSlot(pane.current?.parentElement?.querySelector<HTMLElement>(':scope > .erp-head .erp-head-jump') ?? null);
+  }, []);
   const go = (i: number) => { const el = marks[i]?.el; if (pane.current && el) jumpTo(pane.current, el); };
+  const links = marks.map((m, i) => (
+    <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
+      onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
+  ));
+  const nav = marks.length > 1 && (slot
+    ? createPortal(<nav aria-label={label}>{links}</nav>, slot)
+    : <nav className="kt-nav erp-jump" aria-label={label}><div>{links}</div></nav>);
   return (
     <>
-      {marks.length > 1 && (
-        <nav className="kt-nav erp-jump" aria-label={label}>
-          <div>
-            {marks.map((m, i) => (
-              <a key={`${i}-${m.label}`} href="#" aria-current={i === active ? 'true' : undefined}
-                onClick={(e) => { e.preventDefault(); go(i); }}>{m.label}</a>
-            ))}
-          </div>
-        </nav>
-      )}
+      {nav}
       <div ref={pane} style={{ ...DETAIL_PANE, ...style }}>{children}</div>
     </>
   );
@@ -482,6 +492,8 @@ export function DetailHeader({
       </div>
       {children}
       </div>
+      {/* Der Platz der Sprungleiste – `RecordPane` legt sie hierher; leer nimmt er keinen Raum. */}
+      <div className="erp-head-jump" />
     </div>
   );
 }
@@ -509,12 +521,14 @@ export function HeaderSep() {
 
 const DH: Record<string, React.CSSProperties> = {
   head: {
-    // Weiss mit Haarlinie; mit Reitern liegt ihr Aktiv-Balken auf dieser Linie.
+    // Weiss mit Haarlinie; der unterstrichene Eintrag der Sprungleiste liegt auf dieser Linie.
+    // So hoch wie der Kopf des Feeds – mit oder ohne Sprungleiste (sie steht unten im Kopf).
     padding: '0 clamp(16px, 4vw, 32px)', borderBottom: '1px solid var(--border-1)',
-    background: 'var(--bg-1)', flexShrink: 0,
+    background: 'var(--bg-1)', flexShrink: 0, minHeight: ERP_HEAD_H, boxSizing: 'border-box',
+    display: 'flex', flexDirection: 'column',
   },
   band: {
-    minHeight: ERP_HEAD_H - 1, padding: '14px 0', boxSizing: 'border-box',
+    flex: 1, padding: '14px 0', boxSizing: 'border-box',
     display: 'flex', flexDirection: 'column', justifyContent: 'center',
   },
   eyebrow: {

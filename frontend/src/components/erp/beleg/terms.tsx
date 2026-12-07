@@ -171,18 +171,22 @@ function Delivery({ d, onAction }: { d: Filled; onAction: Send }) {
   return (
     <div className="flex flex-col" style={{ gap: 2, minWidth: 0 }}>
       <Stacked label={label}>
-        <DocPick name="incoterm" on value={d.incoterm ?? ''} text={chosen ? chosen.key : NOTHING} aria={label}
-          face={VALUE} missing={!chosen}
-          options={[{ value: '', label: NOTHING },
-                    ...(d.incoterms ?? []).map((t) => ({ value: t.key,
-                                                         label: `${t.key} · ${t.label}` }))]}
-          onChange={(v) => void onAction({ action: 'incoterm', incoterm: v || null })} />
-      </Stacked>
-      {chosen && place && (
-        <span style={VALUE} data-tip={`${d.incoterm_place_label} – aus der Anschrift, kein eigenes Feld`}>
-          {place}
+        {/* Klausel und Ort in EINER Zeile, wie auf dem Papier («DAP Bürserberg»); gewählt wird
+            nur die Klausel. */}
+        <span className="inline-flex flex-wrap items-baseline" style={{ gap: '0 6px', minWidth: 0 }}>
+          <DocPick name="incoterm" on value={d.incoterm ?? ''} text={chosen ? chosen.key : NOTHING} aria={label}
+            face={VALUE} missing={!chosen}
+            options={[{ value: '', label: NOTHING },
+                      ...(d.incoterms ?? []).map((t) => ({ value: t.key,
+                                                           label: `${t.key} · ${t.label}` }))]}
+            onChange={(v) => void onAction({ action: 'incoterm', incoterm: v || null })} />
+          {chosen && place && (
+            <span style={VALUE} data-tip={`${d.incoterm_place_label} – aus der Anschrift, kein eigenes Feld`}>
+              {place}
+            </span>
+          )}
         </span>
-      )}
+      </Stacked>
       {chosen?.hint && (
         <span style={{ fontSize: 11.5, color: 'var(--fg-3)', marginTop: 2 }}>{chosen.hint}</span>
       )}

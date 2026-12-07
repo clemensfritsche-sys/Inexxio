@@ -7,7 +7,7 @@ import { FileText, Loader2, PenLine, ScanLine, Sparkles, TriangleAlert, Upload, 
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { useDialog } from '@/lib/use-dialog';
-import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
+import { Card, DETAIL_HOST, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { ErrorText } from '@/components/erp/hints';
 import { Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
@@ -376,26 +376,30 @@ export function DraftSheet(props: React.ComponentProps<typeof DocumentDraft>) {
   return <Sheet label="Neues Dokument" onClose={props.onCancel}><DocumentDraft {...props} /></Sheet>;
 }
 
-/** **Ein Blatt über der ganzen Seite** – Entwurf, Vorschau eines Papiers. Ein Dialog wie jeder
- *  (`lib/use-dialog`): Escape schliesst, der Fokus geht hinein und zurück. **Das Blatt schliesst
- *  sich selbst** (× oben rechts) – darum trägt kein Datensatz darin einen Knopf «Abbrechen». */
+/** **Ein Blatt im einen Fenster** – Entwurf, Vorschau eines Papiers. ◄◄◄ Es liegt genau dort, wo
+ *  jeder Datensatz steht (im Detailfenster des Feeds, `DETAIL_HOST`), nie über der ganzen Seite:
+ *  der Datensatz darunter bleibt, wie er war, und kommt mit dem Schliessen zurück. Ohne
+ *  Detailfenster (eine Seite ohne Feed) über der Seite. Ein Dialog wie jeder (`lib/use-dialog`):
+ *  Escape schliesst, der Fokus geht hinein und zurück. **Das Blatt schliesst sich selbst**
+ *  (× oben rechts) – darum trägt kein Datensatz darin einen Knopf «Abbrechen». */
 export function Sheet({ label, onClose, children }: {
   label: string; onClose: () => void; children: React.ReactNode;
 }) {
   const dialog = useDialog(onClose);
+  const host = document.getElementById(DETAIL_HOST);
   return createPortal(
     <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} role="dialog" aria-modal="true" aria-label={label}
       tabIndex={-1}
-      style={{ position: 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column', outline: 'none',
-               background: 'var(--bg-1)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      style={{ position: host ? 'absolute' : 'fixed', inset: 0, zIndex: 55, display: 'flex', flexDirection: 'column',
+               outline: 'none', background: 'var(--bg-1)', paddingTop: host ? 0 : 'env(safe-area-inset-top, 0px)' }}>
       <button type="button" className="erp-idbtn" onClick={onClose} aria-label="Schliessen"
         data-tip="Schliessen" data-tip-pos="left"
-        style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
+        style={{ position: 'absolute', top: host ? 12 : 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, zIndex: 1 }}>
         <X size={15} />
       </button>
       {children}
     </div>,
-    document.body,
+    host ?? document.body,
   );
 }
 
