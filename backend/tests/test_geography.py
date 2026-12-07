@@ -2,9 +2,8 @@
 
 Die DB-abhängige Auflösung (``sites.company_for_country``/``set_territory``/``territory_map``)
 wird gegen echtes Postgres verifiziert (nicht in CI – dort kein Postgres); hier stehen die
-reinen Invarianten der Stammdaten + Quelltext-Garantien."""
+reinen Invarianten der Stammdaten und die eine Regel der Gebiete (``sites.Owners``)."""
 
-import inspect
 
 
 def test_regions_are_a_fixed_nonempty_set():
@@ -50,25 +49,22 @@ def test_region_of_country_is_tolerant():
         assert geography.region_of_country(cc) in geography.REGION_CODES
 
 
-def test_company_for_country_is_read_only_with_operator_fallback():
-    """Quelltext-Garantie: die Auflösung committet nicht (Pflicht in fremden Transaktionen)
-    und fällt auf den Betreiber (``find_operator``), nie auf eine willkürliche ``.first()``."""
+def _owners(**claims):
+    """Gebiete ohne Datenbank: ``owners`` liest nur die Abweichungen und den Betreiber."""
+    from types import SimpleNamespace
     from app.services import sites
 
-    src = inspect.getsource(sites.company_for_country)
-    assert "find_operator" in src                 # Betreiber-Fallback
-    assert "region_of_country" in src             # Land → Region
-    assert ".commit(" not in src                  # rein lesend
+    op = SimpleNamespace(id=1, object_id=100)
+    return sites.Owners(claims={k: SimpleNamespace(id=v, object_id=v * 100)
+                                for k, v in claims.items()}, operator=op)
 
 
-def test_operator_owns_everything_not_claimed():
-    """Quelltext-Garantie: ``set_territory`` speichert NUR **Abweichungen** – eine Zuweisung
-    an die ohnehin zuständige Gesellschaft LÖSCHT die Zeile (keine wirkungslosen Ansprüche)."""
-    from app.services import sites
-
-    src = inspect.getsource(sites.set_territory)
-    assert "db.delete(" in src                            # Standard = Zeile entfernen
-    assert "_default_owner_id(db, code)" in src
+def test_the_operator_owns_everything_not_claimed():
+    """Ohne Anspruch gehört jede Region und jedes Land dem Betreiber – auch ein unbekanntes
+    Land und gar keins (nie eine willkürliche ``.first()``)."""
+    found = _owners()
+    for area in ("EUR", "CH", "XX", "", None):
+        assert found.of(area).object_id == 100, area
 
 
 # ─── Ausnahmen je Land: Land ≻ Region ≻ Betreiber ────────────────────────────────
@@ -95,32 +91,27 @@ def test_an_area_is_a_region_or_a_country_and_never_both():
 
 
 def test_country_beats_region_in_the_resolution():
-    """Quelltext-Garantie der Vorrangordnung **Land ≻ Region ≻ Betreiber**: die Land-Abfrage
-    steht VOR der Regions-Abfrage – sonst wäre eine Ausnahme wirkungslos."""
-    from app.services import sites
+    """**Land ≻ Region ≻ Betreiber** – EINE Regel (``sites.Owners``). Bug-Form: die Region
+    wird vor dem Land gefragt, dann wäre eine Ausnahme wirkungslos."""
+    from app.services import geography
 
-    src = inspect.getsource(sites.company_for_country)
-    at_country = src.index("_claim_owner(db, code)")
-    at_region = src.index("region_of_country")
-    assert at_country < at_region, "Die Land-Ausnahme muss VOR der Region greifen"
-    assert ".commit(" not in src                          # weiterhin rein lesend
+    region = geography.region_of_country("LI")
+    found = _owners(**{region: 2, "LI": 3})
+    assert found.of("LI").object_id == 300, "die Land-Ausnahme greift vor der Region"
+    assert found.of("li").object_id == 300
+    assert found.of(region).object_id == 200
 
 
 def test_a_country_exception_falls_back_to_its_region_not_to_the_operator():
     """Ein Land ohne eigenen Anspruch gehört dem Besitzer **seiner Region** (nicht dem
-    Betreiber) – deshalb ist genau das die Aufräum-Regel beim Zurücksetzen."""
-    from app.services import sites
+    Betreiber) – deshalb ist genau das die Aufräum-Regel beim Zurücksetzen (``set_territory``
+    löscht eine Zuweisung an diesen Besitzer, statt sie zu speichern)."""
+    from app.services import geography
 
-    src = inspect.getsource(sites._default_owner_id)
-    assert "is_country_code" in src
-    assert "region_of_country" in src
-    assert "_claim_owner" in src
-
-    # ``country_map`` liefert den EFFEKTIVEN Besitzer je Land – dieselbe Vorrangordnung als
-    # Batch (die Oberfläche leitet «ist Ausnahme» daraus ab, statt ein zweites Flag zu führen).
-    src = inspect.getsource(sites.country_map)
-    assert "territory_map" in src
-    assert "COUNTRY_REGION" in src
+    region = geography.region_of_country("LI")
+    found = _owners(**{region: 2, "LI": 3})
+    assert found.fallback("LI").object_id == 200, "Land → Besitzer seiner Region"
+    assert found.fallback(region).object_id == 100, "Region → Betreiber"
 
 
 # ─── Slice 2: Seller of Record je Verkauf (eingefroren) + Beleg-/Absender-Identität ──

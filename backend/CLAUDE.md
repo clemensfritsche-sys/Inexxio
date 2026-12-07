@@ -326,7 +326,9 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 Rechtsidentität und fremde (nur `EXTERNAL_FIELDS`: Name, Rechtsform, UID). Genau eine eigene
 ist **Betreiber** (`is_operator`, partieller Unique-Index; ohne Markierung tolerant die
 älteste). Die EINE Auflösung: `find_operator()` (rein lesend), `by_object_id()`,
-`require_own()`, `company_for_country()`, `resolve()` (erkennen über `uid_key`/`name_key`
+`require_own()`, `company_for_country()` (aus `owners()`: **Land ≻ Region ≻ Betreiber** als EINE
+Regel, einmal geladen – auch Weltkarte `territory_map`/`country_map` und die Aufräum-Regel in
+`set_territory` fragen sie; Lesepfade nehmen `find_operator`, `operator()` legt an und gehört dem Start), `resolve()` (erkennen über `uid_key`/`name_key`
 oder anlegen), `legal_name()` (Name + Rechtsform, ohne «AG AG»). **Nie**
 `CompanySettings.id == 1` oder ein blosses `.first()` (`tests/test_sites.py`).
 `ENTITY_FIELDS` (je Gesellschaft); eine Plattform-Konfiguration in der Datenbank gibt es nicht

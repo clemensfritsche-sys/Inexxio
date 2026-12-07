@@ -14,6 +14,7 @@ Nie ein blosses ``.first()`` – die Auflösung läuft nur hier:
     ``operator`` «wer schickt sie»).
 """
 
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import false, or_
@@ -120,8 +121,7 @@ def operator(db: Session) -> CompanySettings:
 def all_companies(db: Session) -> list[CompanySettings]:
     """**Alle** Unternehmen – auch geschlossene –, Betreiber zuerst, dann nach Alter
     (``id``). Für den **Feed**: «geschlossen» ist ein Zustand, kein Verschwinden. Eine
-    Auswahl nimmt ``selectable_companies``. Ruft ``operator`` vorab (frische DB)."""
-    operator(db)
+    Auswahl nimmt ``selectable_companies``. Rein lesend (den Betreiber legt der Start an)."""
     return (
         db.query(CompanySettings)
         .order_by(CompanySettings.id)
@@ -219,76 +219,63 @@ def reopen(db: Session, company: CompanySettings) -> CompanySettings:
 
 # ─── Gebiete: welche Gesellschaft fakturiert welches Kundenland (ADR 006) ─────────
 
-def _claim_owner(db: Session, area: str) -> CompanySettings | None:
-    """Besitzer eines **Gebiets-Codes** (Region oder Land) – ``None``, wenn niemand ihn
-    beansprucht hat oder die beanspruchende Gesellschaft nicht mehr existiert."""
-    row = db.query(CompanyTerritory).filter(CompanyTerritory.region == area).first()
-    if row is None:
-        return None
-    return db.query(CompanySettings).filter(CompanySettings.id == row.company_id).first()
+@dataclass(frozen=True)
+class Owners:
+    """►►► **Wem gehört welches Gebiet – EINE Regel: Land ≻ Region ≻ Betreiber.** ◄◄◄
+
+    ``claims`` sind nur die Abweichungen (``company_territories``: Gebiets-Code → Gesellschaft),
+    ``operator`` besitzt alles Übrige. Einmal geladen (``owners``), von jedem Leser gefragt:
+    Rechnungssteller zum Land, Weltkarte (Regionen und Länder), Aufräum-Regel beim Zuweisen."""
+
+    claims: dict[str, CompanySettings]
+    operator: CompanySettings | None
+
+    def of(self, area: str | None) -> CompanySettings | None:
+        """Der Besitzer eines Gebiets (Land oder Region) – mit eigenem Anspruch oder ohne."""
+        code = (area or "").upper()
+        return self.claims.get(code) or self.fallback(code)
+
+    def fallback(self, area: str) -> CompanySettings | None:
+        """Wem gehört es **ohne** eigenen Anspruch? Ein Land dem Besitzer seiner Region, eine
+        Region (und ein unbekanntes Land) dem Betreiber."""
+        region = geography.region_of_country(area) if geography.is_country_code(area) else None
+        return (self.claims.get(region) if region else None) or self.operator
+
+
+def owners(db: Session) -> Owners:
+    """Die Gebiete, einmal geladen – rein lesend (der Betreiber über ``find_operator``)."""
+    rows = (db.query(CompanyTerritory.region, CompanySettings)
+            .join(CompanySettings, CompanySettings.id == CompanyTerritory.company_id).all())
+    return Owners(claims={region: company for region, company in rows},
+                  operator=find_operator(db))
 
 
 def company_for_country(db: Session, country: str | None) -> CompanySettings | None:
-    """Die **fakturierende Gesellschaft** (Seller of Record) für ein Kundenland.
+    """Die **fakturierende Gesellschaft** (Seller of Record) für ein Kundenland – ``owners``.
 
-    Vorrang **Land ≻ Region ≻ Betreiber** (``company_territories``; ISO-2 = Land). Massgebend
-    ist die Rechnungsadresse des Kunden; ein unbekanntes Land fällt auf den Betreiber. Rein
-    lesend."""
+    Massgebend ist die Rechnungsadresse des Kunden; ohne Land oder bei einem unbekannten der
+    Betreiber. Rein lesend."""
     from . import address
-    if not (country or "").strip():
-        return find_operator(db)          # kein Land → Betreiber (nicht raten)
     # Klarname → ISO-2 (``address.iso2`` toleriert «Schweiz»/«USA» wie «CH»/«US»).
-    code = (address.iso2(country) or "").upper()
-    if code:
-        company = _claim_owner(db, code)          # Ausnahme auf genau dieses Land
-        if company is not None:
-            return company
-    region = geography.region_of_country(code)
-    if region:
-        company = _claim_owner(db, region)
-        if company is not None:
-            return company
-    return find_operator(db)
+    code = (address.iso2(country) or "").upper() if (country or "").strip() else ""
+    return owners(db).of(code) if code else find_operator(db)
+
+
+def _object_id(company: CompanySettings | None) -> int | None:
+    return company.object_id if company is not None else None
 
 
 def territory_map(db: Session) -> dict[str, int | None]:
-    """``{region_code: company_object_id}`` für ALLE Regionen – nicht zugewiesene füllt der
-    **Betreiber** (er besitzt die Welt per Default). Für die Weltkarte im Admin."""
-    op = operator(db)
-    claims = {r.region: r.company_id for r in db.query(CompanyTerritory).all()}
-    by_id = {c.id: c for c in db.query(CompanySettings).all()}
-    out: dict[str, int | None] = {}
-    for code in geography.REGION_CODES:
-        cid = claims.get(code)
-        company = by_id.get(cid) if cid is not None else op
-        out[code] = (company or op).object_id
-    return out
+    """``{region_code: company_object_id}`` für ALLE Regionen (``owners``). Für die Weltkarte."""
+    found = owners(db)
+    return {code: _object_id(found.of(code)) for code in geography.REGION_CODES}
 
 
 def country_map(db: Session) -> dict[str, int | None]:
-    """``{iso2: company_object_id}`` für **jedes bekannte Land** – der effektive Besitzer,
-    gleiche Vorrangordnung wie ``company_for_country``, als Batch für die Weltkarte. Eine
-    Ausnahme leitet die Oberfläche ab (Besitzer ≠ Besitzer der Region)."""
-    regions = territory_map(db)
-    claims = {r.region: r.company_id for r in db.query(CompanyTerritory).all()}
-    by_id = {c.id: c for c in db.query(CompanySettings).all()}
-    out: dict[str, int | None] = {}
-    for code, region in geography.COUNTRY_REGION.items():
-        cid = claims.get(code)
-        company = by_id.get(cid) if cid is not None else None
-        out[code] = company.object_id if company is not None else regions.get(region)
-    return out
-
-
-def _default_owner_id(db: Session, area: str) -> int | None:
-    """Wem gehört dieses Gebiet **ohne** eigenen Anspruch? Region → Betreiber, Land → Besitzer
-    seiner Region (Grundlage der Aufräum-Regel in ``set_territory``)."""
-    op = operator(db)
-    if geography.is_country_code(area):
-        region = geography.region_of_country(area)
-        owner = _claim_owner(db, region) if region else None
-        return (owner or op).id
-    return op.id
+    """``{iso2: company_object_id}`` für **jedes bekannte Land** – der effektive Besitzer
+    (``owners``). Eine Ausnahme leitet die Oberfläche ab (Besitzer ≠ Besitzer der Region)."""
+    found = owners(db)
+    return {code: _object_id(found.of(code)) for code in geography.COUNTRY_REGION}
 
 
 def set_territory(db: Session, area: str, company_object_id: int | None) -> None:
@@ -300,7 +287,8 @@ def set_territory(db: Session, area: str, company_object_id: int | None) -> None
         raise Invalid("Unbekanntes Gebiet")
     company = require_own(db, company_object_id) if company_object_id else None
     row = db.query(CompanyTerritory).filter(CompanyTerritory.region == code).first()
-    if company is None or company.id == _default_owner_id(db, code):
+    fallback = owners(db).fallback(code)
+    if company is None or (fallback is not None and company.id == fallback.id):
         if row is not None:
             db.delete(row)
         db.flush()

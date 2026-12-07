@@ -187,7 +187,7 @@ def reopen_company(
 
 def _territory_map_response(db: Session) -> TerritoryMapResponse:
     from ..services import geography
-    op = sites.operator(db)
+    op = sites.find_operator(db)
     mapping = sites.territory_map(db)                 # {region: company_object_id}
     companies = [
         # Der Datensatzname trägt seine Rechtsform (#910) – auf der Karte steht
@@ -210,7 +210,7 @@ def _territory_map_response(db: Session) -> TerritoryMapResponse:
         for code, region in sorted(geography.COUNTRY_REGION.items())
     ]
     return TerritoryMapResponse(regions=regions, countries=countries, companies=companies,
-                                operator_object_id=op.object_id)
+                                operator_object_id=op.object_id if op is not None else None)
 
 
 @router.get("/territories", response_model=TerritoryMapResponse)
