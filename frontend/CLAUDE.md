@@ -100,7 +100,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | Datei | Rolle |
 |---|---|
 | `skeleton.tsx` | **Laden = die graue Form dessen, was kommt**: `Skeleton` (`lines` · `rows` · `block`) und `DetailSkeleton` (ganzes Fenster) – an jeder Stelle, die auf den Server wartet; kein «Lädt …», kein Kreisel. Der Schimmer ist `.erp-skel` (still bei «weniger Bewegung») |
-| `fields.tsx` | Grundtöne: `MICRO_LABEL`, `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
+| `fields.tsx` | Grundtöne (das Mikro-Label ist die Klasse `.ix-micro`): `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
 | `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `anchor`, `wide`, `jump`), `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
 | `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «· fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `Tooltip`, `InfoHint`, `ErrorText` |

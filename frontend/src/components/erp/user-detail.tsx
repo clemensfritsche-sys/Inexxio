@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
 import { Communication } from '@/components/erp/communication';
-import { userDisplayName } from '@/lib/utils';
+import { nn, userDisplayName } from '@/lib/utils';
 import { NOTHING, day, today, when } from '@/lib/when';
 import { ROLE_CFG, isStaff, userStatus } from '@/lib/record-status';
 import { ROLES, lookup } from '@/lib/vocab';
@@ -71,8 +71,6 @@ function buildForm(p: UserProfile): ERPForm {
     phone: p.phone ?? '',
   };
 }
-
-const nn = (s: string): string | null => (s.trim() === '' ? null : s);
 
 /**
  * Form → Update-Payload. Eintritt, Pensum und Austritt stehen im Vertrag der Zeiterfassung

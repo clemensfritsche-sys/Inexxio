@@ -68,7 +68,7 @@ eine Skala nur in Zeichnungen (Kran-Szenen) und für einzelne Grautöne.
 - **Inter Tight 600–700** für Titel, **Inter** für alles andere (400 Text, 500 Bedienelemente,
   600 kleine Titel). Kein Gewicht über 700, keine weitere Schrift.
 - Laufweite Titel −0.03 em (`--tracking-tight`), Zwischentitel −0.015 em (`--tracking-snug`),
-  Versalien +0.08 em nur im Mikro-Label des ERP (`fields.MICRO_LABEL`).
+  Versalien +0.08 em nur im Mikro-Label des ERP (Klasse `.ix-micro`).
 - **Zahlen, die untereinander stehen, sind tabellarisch** (`.ix-tnum`, `tabular-nums`).
 - **Schweiz:** `1'240.50`, `CHF 1'240.50` (in Tabellen die Währung im Kopf), `14.10.2026`, `14:30`,
   Leerschlag vor der Einheit (`75 %`, `24.5 kg`), **ss** statt ß, Anführungszeichen «so».
@@ -191,8 +191,8 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Die Bausteine** (nicht neu erfinden): `detail-frame.tsx` (Anatomie eines Datensatzes:
   `DetailHeader`, `RecordIcon`, `Card`, `SectionSep`, `DETAIL_PANE`, `DetailBody`, `ERP_HEAD_H`,
   `SpecSection`, `ReadField`, `DETAIL_MAXW`) · `history.tsx` (`HistoryCard`, `ChangesSwitch`) · `controls.tsx`
-  (`inputClass` – die eine Feldform –, `Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`,
-  `MICRO_LABEL`) · `hints.tsx` (die eine Hover-Blase) · `module-ui.tsx` (`ActionButton`, `LedgerRow`,
+  (`inputClass` – die eine Feldform –, `Label`, `Segmented`, `Dialog`) · `fields.tsx` (`StatusDot`)
+  · `hints.tsx` (die eine Hover-Blase) · `module-ui.tsx` (`ActionButton`, `LedgerRow`,
   `Amount`, `ValueBar`) · `object-select.tsx` (jedes Referenzfeld) · `form/field.tsx` (jedes
   Eingabefeld: `Field` · `SelectField` · `DayField`) · `fields.tsx` `MoreButton` (mehr laden) · `hints.tsx` `ErrorText` · `Quiet` · Klasse `.ix-micro` (Kleinschrift, Token `--micro`) · `skeleton.tsx` (Laden = die graue Form dessen, was kommt). Regeln und die ganze
   Liste: `frontend/CLAUDE.md`.

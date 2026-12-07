@@ -246,7 +246,7 @@ export function warp(cv: Cv, px: Pixels, q: Quad, max = 2000): Pixels {
  * bereit ist es, sobald `cv.Mat` da ist – nachgesehen, nicht auf ein Ereignis gewartet.
  */
 /** Wo OpenCV liegt – die Version im Namen (Cache); derselbe Name in `scripts/vendor-opencv.mjs`. */
-export const OPENCV = '/vendor/opencv-4.12.0-release.1.js';
+const OPENCV = '/vendor/opencv-4.12.0-release.1.js';
 
 let loading: Promise<{ cv: Cv }> | null = null;
 export function loadCv(src = OPENCV, waitMs = 30000): Promise<{ cv: Cv }> {

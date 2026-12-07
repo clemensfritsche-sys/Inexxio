@@ -422,7 +422,7 @@ function MoneyFields({ module: m, onChange, search = api.searchPeople }: {
 }
 
 /** Ein Artikel, der am Zahlungsmodul ankommt – seine Nummer oder «dieser Artikel». */
-export type Selling = number | typeof PRICE_THIS_ARTICLE;
+type Selling = number | typeof PRICE_THIS_ARTICLE;
 const SellingContext = createContext<Selling[] | null>(null);
 
 /**

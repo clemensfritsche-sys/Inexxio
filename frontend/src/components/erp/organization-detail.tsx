@@ -28,6 +28,7 @@ import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment
 import { HeldInquiries } from '@/components/erp/held-inquiries';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
+import { nn } from '@/lib/utils';
 import { COMPANY_COUNTRIES, COUNTRY_CURRENCY, TAX_IDS, TAX_IDS_DEFAULT, lookup } from '@/lib/vocab';
 import dynamic from 'next/dynamic';
 import { DetailSkeleton } from '@/components/erp/skeleton';
@@ -136,8 +137,6 @@ function buildForm(s: CompanySettings): OrgForm {
     iban: s.iban ?? '',
   };
 }
-
-const nn = (s: string): string | null => (s.trim() === '' ? null : s);
 
 /**
  * Detailansicht eines **Unternehmens** – EIN Formular, EIN Auto-Save, für JEDE Gesellschaft

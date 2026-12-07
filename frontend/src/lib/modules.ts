@@ -274,7 +274,7 @@ export interface ModuleDraft {
 export interface RefDraft { object_id: number; name: string }
 
 /** Ein vorgegebener Preis im Editor: Artikel (Nummer, Name zur Anzeige) und Einzelpreis. */
-export interface PricePreset { article: number | typeof PRICE_THIS_ARTICLE; name: string; price: string }
+interface PricePreset { article: number | typeof PRICE_THIS_ARTICLE; name: string; price: string }
 
 /** **Die Ausprägungen des Aussonderns** – Schlüssel und Verb aus dem Backend (`Aussondern.ACTIONS`,
  *  generiert), den Zielzustand sagt der Server; hier steht nur der Hover. */
