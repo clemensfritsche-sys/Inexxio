@@ -258,7 +258,7 @@ def test_a_promised_loop_offers_and_agrees_by_itself_quietly(db):
     first = _create(db, draft)
     step, row = _beleg(db, first)
     from app.services import voucher_head
-    voucher_head.sync_lines(db, row, first, step)
+    voucher_head.lines_of(db, row)
     paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)
     assert any(k == "Wiederholung" and "monatlich" in v for k, v in paper.terms)
     _do(db, first, step, "ask")
@@ -282,8 +282,8 @@ def test_without_preset_prices_the_voucher_waits_at_the_offer(db):
     first = _create(db, draft)
     step, row = _beleg(db, first)
     from app.services import voucher_head
-    lines = voucher_head.sync_lines(db, row, first, step)
-    _do(db, first, step, "price", lines=[{"id": ln.id, "price": "500.00"} for ln in lines])
+    lines = voucher_head.lines_of(db, row)
+    _do(db, first, step, "price", lines=[{"article_id": ln.article_id, "price": "500.00"} for ln in lines])
     _do(db, first, step, "ask")
     _do(db, first, step, "agree", party=who.object_id)
     _run_capture(db, first)

@@ -84,8 +84,8 @@ def _scene(db, *, direction="in", party=None, quantity=3, service=False, config=
 def _ready(db, order, step, row, *, price="320.00", incoterm="FCA", payment_days=30,
            lead_days=5):
     from app.services import voucher_head
-    lines = voucher_head.sync_lines(db, row, order, step)
-    _do(db, order, step, "price", lines=[{"id": ln.id, "price": price} for ln in lines])
+    lines = voucher_head.lines_of(db, row)
+    _do(db, order, step, "price", lines=[{"article_id": ln.article_id, "price": price} for ln in lines])
     if incoterm:
         _do(db, order, step, "incoterm", incoterm=incoterm)
     _do(db, order, step, "terms", payment_days=payment_days, lead_days=lead_days)
@@ -390,7 +390,7 @@ def test_a_changed_offer_must_go_out_again(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     lines = svc.lines_of(db, row)
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "300.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "300.00"}])
     assert svc.changed_since_offer(db, row) and "agree" not in voucher_actions.can(db, row, None)
     _do(db, order, step, "ask")
     assert "agree" in voucher_actions.can(db, row, None)
@@ -572,7 +572,7 @@ def test_partial_amount_and_zero_lines(db):
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
     line = svc.lines_of(db, row)[0]
-    _do(db, order, step, "price", lines=[{"id": line.id, "part": "500.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": line.article_id, "part": "500.00"}])
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "bill")
@@ -769,23 +769,23 @@ def test_module_price_is_fixed_on_the_voucher(db):
     from app.services import voucher_head
     order, step, row, who = _scene(db, first=True)
     _with_prices(db, step, order)
-    lines = voucher_head.sync_lines(db, row, order, step)
+    lines = voucher_head.lines_of(db, row)
     assert [ln.price for ln in lines] == [Decimal("890.00")]
     assert [x["fixed_price"] for x in voucher_head.embed_lines(db, row)] == [True]
     with pytest.raises(Rejected) as exc:
-        _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "100.00"}])
+        _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "100.00"}])
     assert "im Modul vorgegeben" in exc.value.detail
     # Derselbe Preis (die Oberfläche schickt ihn mit, wenn sie den Satz ändert) ist kein Fehler.
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "890.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "890.00"}])
 
 
 def test_without_a_preset_the_price_is_typed(db):
     from app.services import voucher_head
     order, step, row, who = _scene(db, first=True)
-    lines = voucher_head.sync_lines(db, row, order, step)
+    lines = voucher_head.lines_of(db, row)
     assert [ln.price for ln in lines] == [None]
     assert [x["fixed_price"] for x in voucher_head.embed_lines(db, row)] == [False]
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "100.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "100.00"}])
 
 
 def test_price_presets_are_checked_strictly():
@@ -837,7 +837,7 @@ def test_public_page_accepts_only_the_current_offer(db):
     view = docs.public_view(db, row, old)
     assert view["actions"] == ["agree", "reject"] and view["word"] == "Offerte"
     lines = svc.lines_of(db, row)
-    _do(db, order, step, "price", lines=[{"id": lines[0].id, "price": "300.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "300.00"}])
     _do(db, order, step, "ask")
     stale = docs.public_view(db, row, old)
     assert stale["note"]["kind"] == "outdated" and not stale["actions"]
@@ -935,7 +935,7 @@ def test_the_offer_button_names_everything_that_is_missing(db):
     Bug-Form: der Satz endet beim ersten Fund (Preis), Fristen und Eigentum fehlen."""
     from app.services import voucher_head
     order, step, row, _who = _scene(db, first=True, config={"ownership": None})
-    voucher_head.sync_lines(db, row, order, step)
+    voucher_head.lines_of(db, row)
     problem = voucher_rules.ask_problem(db, row, step) or ""
     for word in ("Preis", "Lieferbedingung", "Lieferfrist", "Eigentum"):
         assert word in problem, f"«{word}» fehlt im Grund: {problem!r}"
@@ -1456,7 +1456,7 @@ def test_a_gift_line_stands_on_the_paper_with_its_customs_facts(db):
     assert len(paper.lines) == 1 and paper.lines[0].amount.startswith("0.00")
     assert "Zolltarif 8482.10" in paper.lines[0].sub and "Ursprung CH" in paper.lines[0].sub
     line = svc.lines_of(db, row)[0]
-    _do(db, order, step, "price", lines=[{"id": line.id, "price": "10.00", "part": "0.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": line.article_id, "price": "10.00", "part": "0.00"}])
     paper = voucher_docs.build(db, row=row, kind=vo.OFFER_DOC, party=who.object_id)
     assert paper.lines == [], "Ein Teilbetrag null steht auf einer anderen Rechnung."
 
@@ -1510,7 +1510,7 @@ def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(
         _do(db, order, step, "ask")
     assert vo.CUSTOMS_LABEL in str(exc.value)
     line = svc.lines_of(db, row)[0]
-    _do(db, order, step, "price", lines=[{"id": line.id, "price": "0.00", "customs_value": "150.00"}])
+    _do(db, order, step, "price", lines=[{"article_id": line.article_id, "price": "0.00", "customs_value": "150.00"}])
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
     _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)

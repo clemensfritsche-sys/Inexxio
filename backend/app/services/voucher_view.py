@@ -2,7 +2,7 @@
 (``situation``), Angebotsspiegel, Stufen, Wege zum Geld, die Suche nach der Rechnung, die
 eine Gutschrift mindert (``correctable``). ◄◄◄
 
-Nur lesen – auch die Positionen: sie ziehen auf dem Schreibweg nach (``voucher_head.follow``).
+Nur lesen – auch die Positionen: bis zur Zusage sind sie gerechnet (``voucher.lines_of``).
 """
 
 from dataclasses import dataclass
@@ -336,8 +336,8 @@ def embed_data(db: Session, *, order: Order, step: ProcessStep,
     Verben, Zahlen, was man tun darf); sie fragt nie nach Richtung oder Modultyp. **Eine
     Gegenpartei sieht nur ihren Teil** – gefiltert wird beim Aufbau (``_View.won``).
 
-    **Schreibt nichts**: die Positionen stehen schon (``voucher_head.follow`` auf dem
-    Schreibweg); ein Lesevorgang (``reading``) liest jede Zeile einmal.
+    **Schreibt nichts**: die Positionen sind bis zur Zusage gerechnet (``lines_of``); ein
+    Lesevorgang (``reading``) liest jede Zeile einmal.
     """
     row = of_step(db, step.id)
     if row is None:

@@ -21731,10 +21731,6 @@
       },
       "VoucherLineOut": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
           "article_id": {
             "anyOf": [
               {
@@ -21921,11 +21917,8 @@
           }
         },
         "type": "object",
-        "required": [
-          "id"
-        ],
         "title": "VoucherLineOut",
-        "description": "**Eine Position** – und es gibt sie in genau dieser einen Form.\n\nSie trägt ihre **Id**: die Oberfläche bepreist damit genau diese Zeile."
+        "description": "**Eine Position** – und es gibt sie in genau dieser einen Form.\n\nSie heisst nach ihrem **Artikel** (``article_id``): bis zur Zusage ist sie gerechnet und hat\nkeine eigene Id – die Oberfläche trägt ein, was am Artikel gilt."
       },
       "VoucherOption": {
         "properties": {
@@ -21948,10 +21941,10 @@
       },
       "VoucherPrice": {
         "properties": {
-          "id": {
+          "article_id": {
             "type": "integer",
-            "title": "Id",
-            "description": "Id der Position (aus den Positionen des Belegs)."
+            "title": "Article Id",
+            "description": "Interne Id des Artikels der Position (article_id aus den Positionen des Belegs)."
           },
           "price": {
             "anyOf": [
@@ -22052,10 +22045,10 @@
         },
         "type": "object",
         "required": [
-          "id"
+          "article_id"
         ],
         "title": "VoucherPrice",
-        "description": "Was an **einer** Position geändert wird (``price``).\n\nAdressiert über die **Id der Zeile**: die Menge kommt aus dem Prozess und steht hier\nbewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache."
+        "description": "Was an **einer** Position geändert wird (``price``).\n\nAdressiert über den **Artikel der Position**: die Menge kommt aus dem Prozess und steht\nhier bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache."
       },
       "VoucherQuoteOut": {
         "properties": {
@@ -22640,7 +22633,7 @@
               }
             ],
             "title": "Lines",
-            "description": "price: je Position ihre Id und was sich ändert."
+            "description": "price: je Position ihr article_id und was sich ändert."
           },
           "vat": {
             "anyOf": [

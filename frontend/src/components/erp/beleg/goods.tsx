@@ -36,7 +36,7 @@ export function Goods({ d, busy, onAction }: { d: Filled; busy: boolean; onActio
           </span>
         )}
         {d.lines.map((ln) => (
-          <LineRow key={ln.id} d={d} line={ln} busy={busy} onAction={onAction} />
+          <LineRow key={ln.article_id ?? `frei-${ln.article_name}`} d={d} line={ln} busy={busy} onAction={onAction} />
         ))}
         <Sums d={d} onAction={onAction} />
       </div>
@@ -79,8 +79,10 @@ function LineRow({ d, line, busy, onAction }: {
   const priced = on && d.we_quote;
   const set = (patch: Partial<LineDraft>) => setDraft((x) => ({ ...x, ...patch }));
   const save = useCallback(() => {
+    // **Eine Position heisst nach ihrem Artikel** – bis zur Zusage ist sie gerechnet, ohne Id.
+    if (line.article_id == null) return Promise.resolve(null);
     return onAction({ action: 'price', lines: [{
-      id: line.id,
+      article_id: line.article_id,
       ...(d.we_quote ? { price: draft.price === '' ? null : draft.price, vat: draft.vat,
                          part: draft.part === null || draft.part === '' ? null : draft.part }
         : {}),
@@ -89,7 +91,7 @@ function LineRow({ d, line, busy, onAction }: {
                        weight_kg: draft.weight === '' ? null : draft.weight } : {}),
       ...(line.needs_customs ? { customs_value: draft.zoll === '' ? null : draft.zoll } : {}),
     }] });
-  }, [onAction, line.id, line.needs_customs, d.we_quote, d.export, draft]);
+  }, [onAction, line.article_id, line.needs_customs, d.we_quote, d.export, draft]);
   // Ein gewählter, aber noch leerer Teilbetrag ist noch keine Angabe – er wartet.
   const ready = !(draft.part !== null && draft.part === '' && line.part == null);
   const sig = hashKey([draft]);

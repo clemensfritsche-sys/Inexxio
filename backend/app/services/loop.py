@@ -335,7 +335,7 @@ def _carry_agreement(db: Session, prev: Order, new: Order) -> None:
         if old_row is None or row is None or old_row.stage not in (vo.AGREED, vo.BILLED):
             continue
         party = vs.party_of(db, old_row)
-        lines = voucher_head.sync_lines(db, row, new, step)
+        lines = vs.lines_of(db, row)
         fixed = voucher_head.preset_prices(db, row, step)
         if party is None or not lines or any(ln.article_id not in fixed for ln in lines):
             continue

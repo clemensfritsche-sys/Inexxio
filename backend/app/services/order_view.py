@@ -3,8 +3,8 @@
 Die Module mit Zustand und Beleg (``steps_view``), wer was sieht (``involved`` ·
 ``visible_steps``), die Antwort (``response``), Nachbarn und Abweichungen (``related``), Feed und
 Ereignisse, die Auswahl für den Entwurf (``fifo``, ``unit_option_rows``, ``preview_parents``).
-Gelesen, nie geschrieben – auch die Positionen eines Belegs nicht (sie ziehen auf dem
-Schreibweg nach, ``voucher_head.follow``).
+Gelesen, nie geschrieben – auch die Positionen eines Belegs nicht (bis zur Zusage gerechnet,
+``voucher.lines_of``).
 """
 
 from typing import Optional, Sequence

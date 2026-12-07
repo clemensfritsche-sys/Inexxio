@@ -25,7 +25,7 @@ from .voucher_money import (
     book, papers_due,
 )
 from ..domain.errors import Conflict, Invalid
-from .voucher_head import embed_lines, is_export, their_vat
+from .voucher_head import embed_lines, is_export, settle_lines, their_vat
 from .voucher_input import day_of, iban_of, int_of, mail_of, our_number, text_of, amount_of
 
 
@@ -64,6 +64,9 @@ def revoke(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if credit and not row.credit_number:
         row.credit_number = our_number(db, row)
     told = _told(db, row) if flow.collects else []
+    if row.stage == vo.OFFER:
+        # **Auch ein Storno im Angebot schreibt die Positionen fest** – das Papier nennt sie.
+        settle_lines(db, row)
     row.cancelled_on = clock.today()
     db.flush()
     for party in told:

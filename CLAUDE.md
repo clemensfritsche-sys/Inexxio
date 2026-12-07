@@ -284,8 +284,11 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   EINER Stelle** (`VERBS`, mit dem Satz, was es tut, und den Feldern, die es liest – daraus
   `VoucherUpdate.action`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
   `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»; ihr Knopf ist das
-  erste Verb der Lage, das `can` führt, `voucher_actions.PRIMARY`). **Die Positionen ziehen auf
-  dem Schreibweg nach** (`voucher_head.follow`), bis etwas hinausging – das Lesen schreibt nie. **Die Stücke
+  erste Verb der Lage, das `can` führt, `voucher_actions.PRIMARY`). **Die Positionen sind bis
+  zur Zusage gerechnet** (`voucher.lines_of`: Artikel und Menge aus den Stücken, der Preis vom Modul
+  vorgegeben oder am Beleg je Artikel eingetragen – `price_of`, wo ein Preis am Artikel dazukommt –,
+  der Satz aus der Anschrift); festgeschrieben mit Zusage oder Storno (`settle_lines`) – niemand
+  führt nach, das Lesen schreibt nie. **Die Stücke
   passieren das Modul von selbst** – mit der Zusage, bei Vorauszahlung mit dem Geld
   (`process.carry_on` – die eine Stelle, die auch die Stichprobe fragt). **Preise** gibt das Modul
   bei einer Einnahme je Artikel vor, wenn gewünscht (`Beleg.PRICES`, netto, Hauswährung; am

@@ -127,10 +127,6 @@ def _pass(
     # am Status und steht darum an der EINEN Stelle, an der ein Status geschrieben wird.
     if st.is_terminal(status_after):
         places_svc.forget(db, units)
-    # **Die Positionen eines Belegs folgen den Stücken im Auftrag** – hier, wo sie sich
-    # bewegen, nicht beim Anzeigen (``voucher_head.follow``).
-    from .voucher_head import follow
-    follow(db, [order.id])
     return len(units)
 
 
@@ -664,8 +660,6 @@ def _return_home(db: Session, *, order: Order, rows: list[tuple[OrderUnit, Insta
             .values(released_at=None)
             .execution_options(synchronize_session=False)
         )
-    from .voucher_head import follow
-    follow(db, {e["order_id"] for e in events})
     return sorted({(e["order_id"], e["step_id"]) for e in events})
 
 

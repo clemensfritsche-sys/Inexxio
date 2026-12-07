@@ -23,8 +23,8 @@ from .voucher import (
     priced_dicts, quotes_of,
 )
 from .voucher_head import (
-    account_for, business_possible, destination, fit_to_address, freeze, incoterm_place_of,
-    preset_prices, recipient_business, services_of, sync_lines,
+    account_for, business_possible, destination, fit_currency, freeze, incoterm_place_of,
+    line_input, preset_prices, recipient_business, services_of, settle_lines,
 )
 from ..domain.errors import Conflict, Invalid
 from .voucher_input import (
@@ -139,7 +139,7 @@ def address(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                 f"{'Geschäftskonto' if account == address_book.BUSINESS else 'Privatkonto'} "
                 f"von «{u.display_name}».")
         setattr(row, col, aid)
-    fit_to_address(db, row, lines_of(db, row))
+    fit_currency(db, row)
 
 
 def ownership(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
@@ -155,27 +155,31 @@ def ownership(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
 
 def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
            data: dict[str, Any], actor: Optional[UserProfile]) -> None:
-    """►►► **Die Positionen schreiben — gespeichert, nicht abgeschickt.** ◄◄◄
+    """►►► **Eintragen, was an einer Position gilt — gespeichert, nicht abgeschickt.** ◄◄◄
 
+    Adressiert **über den Artikel** (``article_id``): die Position selbst ist gerechnet
+    (``lines_of``), gespeichert wird nur die Eingabe zu ihrem Artikel (``line_input``).
     **Die Menge kommt nie aus der Nutzlast** – sie ist die Zahl der Einzelinstanzen.
     **Preis, Satz und Teilbetrag nur, wo WIR den Preis nennen**; die Leistung und die
     Zoll-Angaben in beiden Richtungen – sie beschreiben die Sache, nicht das Angebot.
     **Der Satz ist eine Folge der Anschrift**: angeboten wird nur, was dort gilt.
     """
     flow = vo.of(row.direction)
-    rows = {ln.id: ln for ln in sync_lines(db, row, order, step)}
+    shown = {ln.article_id: ln for ln in lines_of(db, row)}
     delivery, seat = destination(db, row)
-    kinds = services_of(db, list(rows.values()))
+    kinds = services_of(db, list(shown.values()))
     fixed = preset_prices(db, row, step)
     for raw in data.get("lines") or []:
-        found = rows.get(int_of(raw.get("id")))
-        if found is None:
-            continue
+        article = int_of(raw.get("article_id"))
+        if article not in shown:
+            raise Invalid(f"Artikel {raw.get('article_id')} steht nicht auf diesem Beleg.",
+                          field="lines")
+        found = line_input(db, row, article)
         if flow.quoted_by == vo.BY_US:
             if "price" in raw:
                 price = amount_of(raw.get("price"), row.currency, field="lines", allow_negative=True)
                 # **Was das Modul vorgibt, ändert man am Modul** (wie ``_reject_fixed``).
-                if found.article_id in fixed and price != fixed[found.article_id]:
+                if article in fixed and price != fixed[article]:
                     raise Invalid("Dieser Preis ist im Modul vorgegeben – ändern lässt er sich dort, "
                         "nicht am Beleg.")
                 found.price = price
@@ -188,7 +192,7 @@ def price(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
                     key = vo.assert_vat(raw.get("vat") or vo.DEFAULT_VAT)
                 except ValueError as e:
                     raise Invalid(str(e))
-                allowed = vo.vat_choices(service=kinds.get(found.article_id or 0, False),
+                allowed = vo.vat_choices(service=kinds.get(article, False),
                                          delivery_country=delivery, seat_country=seat,
                                          business=recipient_business(db, row))
                 if key not in allowed:
@@ -229,6 +233,7 @@ def ask(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     allowed = modules.Beleg.parties_allowed(step.config)
     wanted = list(data.get("parties") or []) or allowed or parties_on(row)
     assert_ask(db, row, step, wanted)
+    fit_currency(db, row)
     _freeze_units(db, row, order)
     lead, days = row.lead_days, row.payment_days
     priced = priced_dicts(db, row) if flow.quoted_by == vo.BY_US else []
@@ -338,6 +343,8 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     assert_terms(line.lead_days, line.payment_days)
     assert_ownership_chosen(row)
     _freeze_units(db, row, order)
+    # **Die Positionen werden fest** – bis hier waren sie gerechnet (``lines_of``).
+    settle_lines(db, row)
     for other in quotes_of(db, row):
         if other.id != line.id and other.state == vo.CHOSEN:
             other.state = vo.QUOTED

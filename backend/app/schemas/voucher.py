@@ -131,10 +131,10 @@ class VatShare(BaseModel):
 class VoucherLineOut(BaseModel):
     """**Eine Position** – und es gibt sie in genau dieser einen Form.
 
-    Sie trägt ihre **Id**: die Oberfläche bepreist damit genau diese Zeile.
+    Sie heisst nach ihrem **Artikel** (``article_id``): bis zur Zusage ist sie gerechnet und hat
+    keine eigene Id – die Oberfläche trägt ein, was am Artikel gilt.
     """
 
-    id: int
     article_id: Optional[int] = None
     article_object_id: Optional[int] = None
     article_name: str = ""
@@ -173,11 +173,11 @@ class VoucherLineOut(BaseModel):
 class VoucherPrice(BaseModel):
     """Was an **einer** Position geändert wird (``price``).
 
-    Adressiert über die **Id der Zeile**: die Menge kommt aus dem Prozess und steht hier
-    bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
+    Adressiert über den **Artikel der Position**: die Menge kommt aus dem Prozess und steht
+    hier bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
     """
 
-    id: int = Field(description="Id der Position (aus den Positionen des Belegs).")
+    article_id: int = Field(description="Interne Id des Artikels der Position (article_id aus den Positionen des Belegs).")
     #: Als **String**, weil es ein Eingabefeld ist: ein halb getipptes Feld hat keine Zahl,
     #: und ein Komma ist ein Dezimaltrennzeichen, kein Fehler.
     price: Optional[str] = Field(None, description="Einzelpreis netto in der Währung des Belegs, z. B. «46.50».")
@@ -632,7 +632,7 @@ class VoucherUpdate(BaseModel):
     #: dorthin, wo die Ware zurückkommt. ``null`` nimmt den Verweis zurück.
     corrects: Optional[int] = Field(None, description="correct: Id des Belegs, den dieser mindert (auch in einem anderen Auftrag); null nimmt es zurück.")
     #: **Die Positionen** (``price``) – je Zeile ihre Id und was sich ändert.
-    lines: Optional[list[VoucherPrice]] = Field(None, description="price: je Position ihre Id und was sich ändert.")
+    lines: Optional[list[VoucherPrice]] = Field(None, description="price: je Position ihr article_id und was sich ändert.")
     #: **Der Steuersatz einer Forderung**, wo es keine bepreisten Positionen gibt (eine
     #: *Ausgabe*: die Steuer steht auf **seiner** Rechnung, und wir schreiben sie ab).
     vat: Optional[str] = Field(None, description="bill bei einer Ausgabe: Steuersatz-Schlüssel der Lieferantenrechnung.")

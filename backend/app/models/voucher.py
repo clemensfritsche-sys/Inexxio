@@ -315,9 +315,11 @@ class VoucherQuote(Base, TimestampMixin, SoftDeleteMixin):
 class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     """**Eine Position** – und es gibt sie genau in dieser einen Form.
 
-    ►►► **Eingefroren wird durch die STUFE, nicht durch eine Kopie.** ◄◄◄ Solange der
-    Beleg auf ``offer`` steht, zieht ``sync_lines`` Artikel und Mengen aus dem Prozess nach –
-    auf dem Schreibweg (``voucher_head.follow``), nie beim Lesen; ab der Zusage nie wieder. Kein Feld je Zeile, keine zweite Tabelle, keine Kopie.
+    ►►► **Bis zur Zusage gerechnet, ab der Zusage diese Zeile.** ◄◄◄ Im Angebot ist die
+    Position eine Ableitung (``voucher.lines_of`` → ``voucher_head.drafted_lines``); eine Zeile
+    hier hält dann nur, was ein Mensch zu ihrem **Artikel** eintrug (Preis, Satz, Leistung …,
+    ``line_input``) – Menge und Reihenfolge darin gelten nicht. Mit der Zusage oder dem Storno
+    schreibt ``settle_lines`` die Positionen hier fest; ab dann ist es die Position selbst.
 
     **Die Positionen gehören dem BELEG, nicht der Angebotszeile.** Ein Beleg hat *einen*
     Satz Positionen mit *einem* Satz Preise – zwei Kunden zwei verschiedene Preise
@@ -332,9 +334,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
 
     __tablename__ = "voucher_lines"
     __table_args__ = (
-        # **Ein Artikel, eine Zeile.** ``sync_lines`` läuft auf jedem Schreibweg (``follow``);
-        # zwei gleichzeitige Aufrufe legten sonst dieselbe Position zweimal an, und die
-        # Summe wäre doppelt. Partiell (Soft-Delete) und über ``article_id`` – ``NULL``
+        # **Ein Artikel, eine Zeile.** Zwei gleichzeitige Einträge (``line_input``) legten
+        # sonst dieselbe Zeile zweimal an, und die Summe wäre doppelt. Partiell (Soft-Delete) und über ``article_id`` – ``NULL``
         # kollidiert in PostgreSQL nicht mit sich selbst, also bleiben mehrere **freie**
         # Zeilen (Miete, Lohn, Gebühr) erlaubt.
         Index("uq_voucher_lines_article", "voucher_id", "article_id", unique=True,

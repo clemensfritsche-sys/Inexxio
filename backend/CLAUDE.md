@@ -320,11 +320,14 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
   beim Freigeben und von jedem Papier-Verb aus der Nutzlast gelesen, `voucher_input.mail_of` – eine
   Einstellung am Modul gibt es nicht). Eine Rechnung über null ist eine gewöhnliche Rechnung: im
   Inland ohne Papier und Nummer, ins Ausland als «Proforma-Rechnung» (`vo.is_proforma`).
-- **Das Lesen schreibt nie – auch die Positionen nicht**: sie ziehen auf dem Schreibweg nach
-  (`voucher_head.follow` → `sync_lines`): wo Stücke einen Auftrag betreten oder verlassen
-  (`process._pass`, `_return_home`, `release._hand_over`), wo ein Beleg entsteht
-  (`instantiate_for_order`), und vor und nach jedem Verb (`voucher_actions.apply`). `embed_data`
-  schreibt nichts (Wächter `test_the_lines_follow_on_the_write_path_and_reading_writes_nothing`).
+- **Die Positionen sind bis zur Zusage gerechnet** (`voucher.lines_of` → `voucher_head.drafted_lines`):
+  je Artikel, über den der Beleg spricht (`counts_of`: offen im Auftrag, ab dem ersten Hinausgehen die
+  eingefrorenen Stücke), Menge aus den Stücken, der Preis aus `price_of` (vom Modul vorgegeben, sonst
+  am Beleg eingetragen – ein Preis am Artikel kommt dort als nächste Quelle dazu), Leistung aus dem
+  Modul, der Satz aus der Anschrift (`fit_vat`). Gespeichert ist im Angebot nur, was ein Mensch **je
+  Artikel** eintrug (`line_input`, Verb `price` mit `article_id`); mit der Zusage oder dem Storno
+  schreibt `settle_lines` die Positionen fest, ab dann liest `lines_of` die Tabelle. Niemand führt
+  nach, das Lesen schreibt nie (Wächter `test_the_lines_are_computed_until_agreed_and_reading_writes_nothing`).
 - **Die Stufe ist abgeleitet** (`Voucher.stage`, `hybrid_property` aus `cancelled_on` ·
   `billed_on` · `agreed_on`, auch in SQL); die Spalte `vouchers.stage` liest niemand mehr
   (`PENDING_DROP`, Migration 202 zog die Tage nach).

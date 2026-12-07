@@ -9394,11 +9394,10 @@ export interface components {
          * VoucherLineOut
          * @description **Eine Position** – und es gibt sie in genau dieser einen Form.
          *
-         *     Sie trägt ihre **Id**: die Oberfläche bepreist damit genau diese Zeile.
+         *     Sie heisst nach ihrem **Artikel** (``article_id``): bis zur Zusage ist sie gerechnet und hat
+         *     keine eigene Id – die Oberfläche trägt ein, was am Artikel gilt.
          */
         VoucherLineOut: {
-            /** Id */
-            id: number;
             /** Article Id */
             article_id?: number | null;
             /** Article Object Id */
@@ -9485,15 +9484,15 @@ export interface components {
          * VoucherPrice
          * @description Was an **einer** Position geändert wird (``price``).
          *
-         *     Adressiert über die **Id der Zeile**: die Menge kommt aus dem Prozess und steht hier
-         *     bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
+         *     Adressiert über den **Artikel der Position**: die Menge kommt aus dem Prozess und steht
+         *     hier bewusst nicht – eine getippte wäre die zweite Aussage über dieselbe Sache.
          */
         VoucherPrice: {
             /**
-             * Id
-             * @description Id der Position (aus den Positionen des Belegs).
+             * Article Id
+             * @description Interne Id des Artikels der Position (article_id aus den Positionen des Belegs).
              */
-            id: number;
+            article_id: number;
             /**
              * Price
              * @description Einzelpreis netto in der Währung des Belegs, z. B. «46.50».
@@ -9779,7 +9778,7 @@ export interface components {
             corrects?: number | null;
             /**
              * Lines
-             * @description price: je Position ihre Id und was sich ändert.
+             * @description price: je Position ihr article_id und was sich ändert.
              */
             lines?: components["schemas"]["VoucherPrice"][] | null;
             /**

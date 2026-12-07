@@ -564,7 +564,7 @@ class Beleg(Module):
 
     #: ►►► **Preise als Vorgabe** – je Artikel ein Einzelpreis, netto, in der Hauswährung. ◄◄◄
     #: Nur bei einer Einnahme; ohne Preis setzt ihn der Mensch in der Offerte. Den
-    #: Steuersatz entscheidet die Anschrift (``voucher_head.fit_to_address``).
+    #: Steuersatz entscheidet die Anschrift (``voucher_head.fit_vat``).
     PRICES = "prices"
     #: ►►► **«Dieser Artikel»** – in der Vorlage eines Artikels hat er vor der Freigabe noch keine
     #: Nummer. Die Kopie in einen Auftrag setzt sie ein (``article_process.mirror``). ◄◄◄

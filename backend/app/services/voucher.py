@@ -2,7 +2,7 @@
 
 Drei Formregeln: **ein Verb steht an EINER Stelle** (``VERBS``: Stufe · Stammdaten · wer
 darf · Funktion); **der Angebotsspiegel ist eine Tabelle** (``voucher_quotes``); **die
-Position gibt es in EINER Form**, eingefroren durch die Stufe (``sync_lines``). *Mit wem*,
+Position gibt es in EINER Form**, bis zur Zusage gerechnet (``lines_of``). *Mit wem*,
 *was vereinbart ist* und *welche Frist gilt* sind Ableitungen aus der gewählten
 Angebotszeile.
 
@@ -188,8 +188,23 @@ def documents_of(db: Session, row: Voucher, kind: Optional[str] = None) -> list[
 
 
 def lines_of(db: Session, row: Voucher) -> list[VoucherLine]:
-    """Die Positionen – in ihrer Reihenfolge auf dem Papier."""
-    return list(once(db, ("lines", row.id), lambda: (
+    """►►► **Die Positionen – bis zur Zusage gerechnet, danach eingefroren.** ◄◄◄
+
+    Im Angebot sind sie eine **Ableitung** (``voucher_head.drafted_lines``): Artikel und Menge aus
+    dem Auftrag (ab dem ersten Hinausgehen aus den eingefrorenen Stücken), was ein Mensch
+    eintrug, je Artikel, der Preis vom Modul, der Satz aus der Anschrift – nichts davon
+    gespeichert. Mit der Zusage oder dem Storno schreibt ``voucher_head.settle_lines`` sie fest;
+    ab dann sind es die Zeilen in der Tabelle. Das Lesen schreibt nie."""
+    if row.stage == vo.OFFER:
+        from .voucher_head import drafted_lines
+        return list(once(db, ("lines", row.id), lambda: drafted_lines(db, row)))
+    return stored_lines(db, row)
+
+
+def stored_lines(db: Session, row: Voucher) -> list[VoucherLine]:
+    """Die **gespeicherten** Zeilen – im Angebot nur, was ein Mensch je Artikel eintrug;
+    ab der Zusage die Positionen selbst."""
+    return list(once(db, ("stored", row.id), lambda: (
         db.query(VoucherLine)
         .filter(VoucherLine.voucher_id == row.id, VoucherLine.is_active.is_(True))
         .order_by(VoucherLine.position, VoucherLine.id)
@@ -407,6 +422,23 @@ def process_lines(db: Session, order: Order) -> list[tuple[int, int]]:
     return sorted(((int(a), int(n)) for a, n in rows), key=lambda r: r[0])
 
 
+def counts_of(db: Session, row: Voucher) -> list[tuple[int, int]]:
+    """►►► **Worüber der Beleg spricht** – je Artikel ``(article_id, Stück)``. ◄◄◄ Bis zum
+    ersten Hinausgehen, was offen im Auftrag steht (``process_lines``); danach die Stücke von
+    damals (``unit_ids``) – verlässt eines den Auftrag, passt der Beleg nicht mehr
+    (``units_problem``), die Positionen bleiben."""
+    if row.unit_ids is None:
+        order = db.query(Order).filter(Order.id == row.order_id).first()
+        return process_lines(db, order) if order is not None else []
+    if not row.unit_ids:
+        return []
+    rows = (db.query(Instance.article_id, func.count(InstanceUnit.id))
+            .join(InstanceUnit, InstanceUnit.instance_id == Instance.id)
+            .filter(InstanceUnit.id.in_([int(u) for u in row.unit_ids]))
+            .group_by(Instance.article_id).all())
+    return sorted(((int(a), int(n)) for a, n in rows if a is not None), key=lambda r: r[0])
+
+
 def serials_of(db: Session, row: Voucher) -> dict[int, list[int]]:
     """►►► **Die Seriennummern je Artikel** – die Nummern der Instanzen, um die es geht. ◄◄◄
 
@@ -429,13 +461,6 @@ def serials_of(db: Session, row: Voucher) -> dict[int, list[int]]:
         if article is not None and number is not None:
             out.setdefault(int(article), set()).add(int(number))
     return {a: sorted(n) for a, n in out.items()}
-
-
-def frozen_lines(row: Voucher) -> bool:
-    """►►► **Folgen die Positionen noch dem Prozess?** ◄◄◄ Nur bis zum ersten Hinausgehen:
-    ab dann spricht der Beleg über die Stücke, die damals da waren (``unit_ids``), und ab
-    der Zusage ohnehin nie wieder."""
-    return row.stage != vo.OFFER or row.unit_ids is not None
 
 
 def lapsed(db: Session, row: Voucher, order: Order, step: ProcessStep) -> bool:
@@ -732,9 +757,6 @@ def instantiate_for_order(db: Session, order: Order,
         ))
     if rows:
         db.flush()
-        # **Die Positionen stehen, sobald es den Beleg gibt** – nicht erst beim Anzeigen.
-        from .voucher_head import follow
-        follow(db, [order.id])
 
 
 # ---------------------------------------------------------------------------
