@@ -91,3 +91,8 @@ TAX_IDS: dict[str, TaxIds] = {
 
 #: Kein Eintrag → Steuernummer, USt-Nummer freiwillig.
 TAX_IDS_DEFAULT = TaxIds(TaxId("Steuernummer", ""), TaxId("USt-Nummer (optional)", ""))
+
+# Jedes Land, das eine Firma wählen kann, kennt auch ``iso2`` – sonst würde «Luxemburg» still zur
+# Schweiz (Steuersatz, Währung, Gebiet). Die Wahl IST die Quelle, nie eine zweite Liste.
+ALIASES.update({c.name.lower(): c.iso2 for c in COMPANY_COUNTRIES})
+ALIASES.update({c.iso2.lower(): c.iso2 for c in COMPANY_COUNTRIES})

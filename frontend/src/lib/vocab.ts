@@ -231,6 +231,12 @@ export const COUNTRY_ALIASES = {
   "spanien": "ES",
   "spain": "ES",
   "es": "ES",
+  "luxemburg": "LU",
+  "portugal": "PT",
+  "irland": "IE",
+  "lu": "LU",
+  "pt": "PT",
+  "ie": "IE",
 } as const;
 
 /** ISO-2 → Funktionswährung, der Vorschlag beim Land (`countries.CURRENCY`, `sites.currency_for_country`). */
