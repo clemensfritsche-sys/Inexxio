@@ -1,7 +1,8 @@
 import { chainProblems } from '@/lib/modules';
 import { statusLabel } from '@/lib/process-status';
 import { whenTitle } from '@/lib/when';
-import type { GraphEdge, GraphNode, JourneyStop, ProcessEventResponse, ProcessGraph, StepAid, StepDocument } from '@/types';
+import type { GraphEdge, GraphNode, JourneyStop, ProcessEventResponse, ProcessGraph, ProcessStepResponse, StepAid,
+  StepDocument } from '@/types';
 
 /**
  * ►►► **Das Prozessbild als reine Funktionen** – Graph eines Entwurfs, Zeilenfolge einer
@@ -64,6 +65,10 @@ export interface DiagramStep {
    * (`ProcessStepResponse.records`), nie aus dem Modultyp.
    */
   records?: boolean;
+  /** **Der Schritt, wie der Server ihn geschickt hat** – nur an einem laufenden Auftrag
+   *  (`process-columns.toDiagramSteps`); wer mehr braucht als das Bild, liest hier, statt ihn
+   *  im Auftrag wieder zu suchen. */
+  raw?: ProcessStepResponse;
 }
 
 export type DiagramMode = 'definition' | 'ausfuehrung';

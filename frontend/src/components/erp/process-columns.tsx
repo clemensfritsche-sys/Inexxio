@@ -502,5 +502,6 @@ export function toDiagramSteps(steps: ProcessStepResponse[] | null | undefined):
     waitingFor: s.waiting_for ?? [],
     // Ableitungen des Servers – hier nicht nachgerechnet.
     openActions: s.open_actions, records: s.records,
+    raw: s,
   }));
 }

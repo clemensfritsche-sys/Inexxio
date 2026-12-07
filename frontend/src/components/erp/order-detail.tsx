@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { qk, useDebouncedQuery } from '@/lib/queries';
 import type {
   CapturePoint, Order, OrderSummary, PlaceRef,
-  RelatedOrder, StepWork,
+  RelatedOrder,
 } from '@/types';
 import { orderStatus } from '@/lib/record-status';
 import { DetailBody, DetailHeader, HeaderAction, RecordPane, TodoAt } from '@/components/erp/detail-frame';
@@ -425,10 +425,13 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
     // Ein Modul ohne Scan bekommt eine Bestätigung, kein Scan-Tor (`step.verifies`) – ein
     // Vorgang, nicht einer je Instanz. Eine Gegenpartei bestätigt kein Modul.
     const plain = step.verifies === false;
+    // Der Schritt, wie der Server ihn schickte – reist am Bild mit (`DiagramStep.raw`).
+    const raw = step.raw;
+    const points = (raw?.config as { points?: CapturePoint[] } | null | undefined)?.points ?? [];
     // Warum jetzt nicht? – der Satz kommt vom Server (`Module.passes_itself`).
-    const blocked = stepInfo(order, step.id)?.blocked ?? null;
+    const blocked = raw?.blocked ?? null;
     // Der Beleg umschliesst den Scan; erkannt daran, dass es einen gibt, nie am Modultyp.
-    const paper = stepInfo(order, step.id)?.voucher ?? null;
+    const paper = raw?.voucher ?? null;
     const work = !internal ? null : isActive && plain ? (
       // Der Modul-Knopf IST ein Knopf (`erp-actbtn-primary`); kann er nichts tun, gibt es ihn
       // nicht – was im Weg steht, sagt die Karte (`step.blocked`).
@@ -436,7 +439,7 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
         <button type="button" className="erp-actbtn erp-actbtn-primary w-full"
           disabled={busy} style={{ height: 42, fontSize: 14 }}
           onClick={() => onConfirm(step.id, null, 'manual', {}, [], null)}>
-          <Check size={16} /> {stepInfo(order, step.id)?.action ?? 'Bestätigen'}
+          <Check size={16} /> {raw?.action ?? 'Bestätigen'}
         </button>
       )
     ) : isActive ? (
@@ -444,12 +447,12 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
       <CaptureWork
         orderObjectId={order.object_id}
         stepId={step.id}
-        points={pointsOf(order, step.id)}
-        action={stepInfo(order, step.id)?.action ?? ''}
-        work={workOf(order, step.id)}
-        needs={stepInfo(order, step.id)?.needs ?? []}
+        points={points}
+        action={raw?.action ?? ''}
+        work={raw?.work ?? []}
+        needs={raw?.needs ?? []}
         // **Wohin und womit** – beides kommt vom Server mit dem Schritt.
-        target={stepInfo(order, step.id)?.target ?? null}
+        target={raw?.target ?? null}
         moves={step.moves}
         busy={busy}
         onDirty={setEntryStarted}
@@ -462,15 +465,15 @@ function RunView({ order, busy, onConfirm, onVoucher, onReload,
       // Ein Modul, das seine Sache selbst zeigt (Beleg), braucht keine `PointList` daneben.
       null
     ) : (
-      <PointList points={pointsOf(order, step.id)} sample={sampleOf(order, step.id)}
-        action={stepInfo(order, step.id)?.action}
-        reason={stepInfo(order, step.id)?.reason}
+      <PointList points={points} sample={raw?.sample}
+        action={raw?.action}
+        reason={raw?.reason}
         moduleType={step.moduleType}
-        target={step.moves ? (stepInfo(order, step.id)?.target ?? null) : undefined} />
+        target={step.moves ? (raw?.target ?? null) : undefined} />
     );
     return (
     <div className="flex flex-col gap-2.5">
-      <Reason text={stepInfo(order, step.id)?.reason} />
+      <Reason text={raw?.reason} />
       {internal && <StepFrame step={step} />}
       {paper ? (
         <BelegWork voucher={paper} busy={busy} active={isActive}
@@ -642,31 +645,6 @@ async function startDeviation(
   if (instance.article_object_id == null) return;
   // Woher das Stück kommt: aus dem offenen Auftrag – genau das prüft der Server bei der Freigabe.
   open({ articleObjectId: instance.article_object_id, unitNumbers: [unitNumber], fromOrder });
-}
-
-/** Das Modul eines Schritts, wie der Server es beschreibt – die eine Lesestelle. */
-function stepInfo(order: Order, stepId: number) {
-  return (order.steps ?? []).find((s) => s.id === stepId);
-}
-
-/** Die Stichprobenregel eines Moduls – als Satz, vom Server (`ProcessStepResponse.sample`). */
-function sampleOf(order: Order, stepId: number): string | undefined {
-  return stepInfo(order, stepId)?.sample;
-}
-
-/** Die Erfassungspunkte eines Moduls – aus seiner eingefrorenen Definition. */
-function pointsOf(order: Order, stepId: number): CapturePoint[] {
-  const step = (order.steps ?? []).find((s) => s.id === stepId);
-  const cfg = step?.config as { points?: CapturePoint[] } | null | undefined;
-  return cfg?.points ?? [];
-}
-
-/**
- * Wie viele Stücke gerade davor stehen – aus derselben Quelle wie das Bild (`order.flow`):
- * die Kanten, die in dieses Modul münden.
- */
-function workOf(order: Order, stepId: number): StepWork[] {
-  return order.steps?.find((s) => s.id === stepId)?.work ?? [];
 }
 
 /*
