@@ -26,7 +26,7 @@ from ..core.clock import ZONE
 from ..domain import timekeeping as tk
 from ..models import CompanySettings, Holiday, TimeContract, TimeEntry, UserProfile
 from . import sites
-from ..domain.errors import Forbidden, Invalid, rejected
+from ..domain.errors import Forbidden, rejected
 from ..domain import policy
 from ..core.clock import utcnow
 
@@ -72,12 +72,14 @@ class Book:
     holidays: dict[tuple[int, date], str]   # (Gesellschaft, Tag) → Name
     rules: dict[int, dict]                  # Gesellschaft → time_rules
     names: dict[int, str]                   # user_profiles.id → Name
+    #: Nachweise: Wurzel der Ersatzkette einer Absenz → Link der Datei (Feld ``time.proof``).
+    proofs: dict[int, Optional[str]] = field(default_factory=dict)
 
-    def rank(self, r: TimeEntry) -> int:
-        """**Wie alt ist dieser Eintrag als Sache?** – die Nummer der ersten Zeile seiner
-        Ersatzkette. Ein nachgereichter Nachweis schreibt die Absenz neu, macht sie aber nicht
-        «neuer»: sonst verdrängte sie an ihren Tagen eine später erfasste (Unfall in der
-        Krankheit)."""
+    def root(self, r: TimeEntry) -> int:
+        """►► **Welche Sache ist dieser Eintrag?** – die Id der ersten Zeile seiner
+        Ersatzkette. ◄◄ «Ende ändern» schreibt eine Absenz neu, sie bleibt aber dieselbe: ihr
+        Alter (eine später erfasste verdrängt sie an ihren Tagen, nie umgekehrt) und ihr
+        Nachweis (die Referenz zeigt auf ``time:<Wurzel>``) hängen an der Wurzel."""
         x = r
         while x.id in self.replaced:
             x = self.replaced[x.id]
@@ -108,7 +110,40 @@ def load(db: Session, person: UserProfile) -> Book:
     actors = {r.created_by for r in rows if r.created_by}
     names = {u.id: u.display_name for u in
              db.query(UserProfile).filter(UserProfile.id.in_(actors)).all()} if actors else {}
-    return Book(person, contracts, rows, live, replaced, holidays, rules, names)
+    return Book(person, contracts, rows, live, replaced, holidays, rules, names,
+                _proofs(db, oid))
+
+
+PROOF_PART = "time:"
+
+
+def _proofs(db: Session, oid: int) -> dict[int, Optional[str]]:
+    """►►► **Der Nachweis einer Absenz ist ein Dokument im Feld ``time.proof``** ◄◄◄ – an der
+    Person, Teil ``time:<Wurzel der Ersatzkette>``. Keine zweite Ablage: «da» heisst, die
+    Referenz besteht (``services/fields._proof`` setzt sie)."""
+    from ..models import Attachment, Document, DocumentRef
+    from . import attachments
+    rows = (db.query(DocumentRef.part, Attachment.token)
+            .join(Document, Document.id == DocumentRef.document_id)
+            .outerjoin(Attachment, Attachment.id == Document.file_id)
+            .filter(DocumentRef.object_id == oid, DocumentRef.field == "time.proof",
+                    DocumentRef.is_active.is_(True), Document.deleted_at.is_(None)).all())
+    out: dict[int, Optional[str]] = {}
+    for part, token in rows:
+        head, _, rid = (part or "").partition(":")
+        if head + ":" == PROOF_PART and rid.isdigit():
+            out[int(rid)] = attachments.public_url_of(token) if token else None
+    return out
+
+
+def has_proof(book: Book, a: TimeEntry) -> bool:
+    """Ist der Nachweis dieser Absenz da? – die Referenz an ihrer Wurzel."""
+    return book.root(a) in book.proofs
+
+
+def proof_url(book: Book, a: TimeEntry) -> Optional[str]:
+    """Der Link der Datei des Nachweises (``None`` = keiner)."""
+    return book.proofs.get(book.root(a))
 
 
 # ─── Vertrag und Soll ───────────────────────────────────────────────────────────────
@@ -264,7 +299,7 @@ def covering(book: Book, d: date) -> Optional[TimeEntry]:
     """Die jüngste Absenz, deren Zeitraum den Tag deckt – auch an einem freien Tag."""
     best = None
     for a in absences(book):
-        if a.day <= d <= (a.until or a.day) and (best is None or book.rank(a) > book.rank(best)):
+        if a.day <= d <= (a.until or a.day) and (best is None or book.root(a) > book.root(best)):
             best = a
     return best
 
@@ -502,7 +537,7 @@ def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, s
             out.append(("pause", d, f"Pause fehlt am {_clock.day(d)}"))
     for a in absences(book):
         due = proof_due(book, a)
-        if due is not None and due <= today and not a.proof_url:
+        if due is not None and due <= today and not has_proof(book, a):
             art = tk.ART_BY_KEY[a.art]
             out.append(("proof", due, f"{art.proof} fehlt ({art.label} ab {_clock.day(a.day)})"))
     return sorted(out, key=lambda t: t[1])
@@ -625,8 +660,7 @@ def _absence(book: Book, actor: UserProfile, data, now: datetime
     if span is not None:
         return None, span
     return TimeEntry(kind="absence", day=d, until=until, art=art.key, minutes=data.minutes,
-                     note=(data.note or "").strip() or None, proof_url=data.proof_url,
-                     source="manual"), None
+                     note=(data.note or "").strip() or None, source="manual"), None
 
 
 def _span_problem(book: Book, per_day: Optional[int], a: date, b: date) -> Optional[Problem]:
@@ -693,8 +727,7 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
         if span is not None:
             return None, span
     return TimeEntry(kind="absence", day=old.day, until=until, art=old.art, minutes=old.minutes,
-                     note=old.note, proof_url=old.proof_url, source=old.source,
-                     replaces_id=old.id), None
+                     note=old.note, source=old.source, replaces_id=old.id), None
 
 
 def _void_problem(old: TimeEntry, today: date) -> Optional[Problem]:
@@ -713,16 +746,8 @@ def _void_problem(old: TimeEntry, today: date) -> Optional[Problem]:
 
 def _other(book: Book, actor: UserProfile, data, now: datetime
            ) -> tuple[Optional[TimeEntry], Optional[Problem]]:
-    """Nachweis, Rücknahme, Buchung."""
+    """Rücknahme, Buchung."""
     today = local(now).date()
-    if data.kind == "proof":
-        old = _live_row(book, data.replaces_id, ("absence",))
-        if old is None or not data.proof_url:
-            return None, (400, "Den Nachweis an eine Absenz hängen.")
-        # Ein Nachweis lässt sich JEDERZEIT nachreichen – auch an einem abgeschlossenen Tag.
-        return TimeEntry(kind="absence", day=old.day, until=old.until, art=old.art,
-                         minutes=old.minutes, note=old.note, proof_url=data.proof_url,
-                         source=old.source, replaces_id=old.id), None
     if data.kind == "void":
         old = _live_row(book, data.replaces_id, tk.STAMPS + ("absence",))
         if old is None:
@@ -791,24 +816,9 @@ def _write(db: Session, actor: UserProfile, person: UserProfile, entry: TimeEntr
     return entry
 
 
-def _check_proof(db: Session, url: Optional[str]) -> None:
-    """**Ein Nachweis ist ein Dokument** (Feld ``time.proof``, ``services/fields``) – eine
-    lose Datei im Korb ist keiner. So gibt es genau einen Weg: den Entwurf."""
-    if not url:
-        return
-    from ..models import Attachment, Document
-    prefix = "/api/v1/attachments/"
-    token = url[len(prefix):] if url.startswith(prefix) else ""
-    found = (db.query(Document.id).join(Attachment, Attachment.id == Document.file_id)
-             .filter(Attachment.token == token, Document.deleted_at.is_(None)).first())
-    if found is None:
-        raise Invalid("Der Nachweis ist kein freigegebenes Dokument.")
-
-
 def record(db: Session, actor: UserProfile, person: UserProfile, data) -> Optional[TimeEntry]:
     """►►► **Die EINE Schreibstelle der Zeiterfassung.** ◄◄◄ Sperren, prüfen, schreiben –
     committet nicht (der Router schliesst ab)."""
-    _check_proof(db, data.proof_url)
     _lock(db, person)
     book = load(db, person)
     entry = assert_entry(book, actor, data, now_utc())
@@ -831,7 +841,7 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
     old = ledger(book, horizon, now)
     entry.id = 1 << 62                          # die jüngste – sie gilt an ihren Tagen
     # «Ende ändern»: die neue Fassung tritt an die Stelle der alten – ohne sie und mit ihrem
-    # Alter (``rank``), wie nach dem Speichern.
+    # Alter (``root``), wie nach dem Speichern.
     gone = _live_row(book, entry.replaces_id, ("absence",))
     live = book.live
     book.live = [r for r in live if r is not gone] + [entry]

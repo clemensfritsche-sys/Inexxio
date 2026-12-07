@@ -124,7 +124,7 @@ def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
         book = timekeeping.load(db, person)
         for a in timekeeping.absences(book):
             due = timekeeping.proof_due(book, a)
-            if due is None or a.proof_url or due > today:
+            if due is None or timekeeping.has_proof(book, a) or due > today:
                 continue
             kind = tk.ART_BY_KEY[a.art]
             art, text, fields = SENTENCES["time.proof"]

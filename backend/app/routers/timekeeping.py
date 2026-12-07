@@ -14,7 +14,7 @@ from ..schemas.timekeeping import (
     TimeView,
 )
 from ..services import holidays, people, time_view, timekeeping
-from ..domain.errors import Forbidden, Invalid, NotFound
+from ..domain.errors import Forbidden, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["timekeeping"])
 
@@ -54,21 +54,11 @@ def swipe(object_id: int, data: SwipeIn, month: Optional[str] = MONTH,
     return view
 
 
-def _no_proof_here(data: EntryIn) -> None:
-    """**Ein Nachweis hat genau einen Weg**: als Dokument ins Feld ``time.proof``
-    (``fields._proof``, «Nachreichen»). Über diese Tür kommt er nicht – weder als Art noch
-    als Link an einer Absenz."""
-    if data.kind == "proof" or data.proof_url:
-        raise Invalid("Ein Nachweis ist ein Dokument – bitte an der Absenz "
-                                        "«Nachreichen» wählen.")
-
-
 @router.post("/time/{object_id}/entries", response_model=TimeView)
 def add_entry(object_id: int, data: EntryIn, month: Optional[str] = MONTH,
               db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Stempel nachtragen oder korrigieren, Absenz, Buchung, Rücknahme – EIN Weg (der
-    Nachweis kommt als Dokument, ``_no_proof_here``)."""
-    _no_proof_here(data)
+    Nachweis ist ein Dokument im Feld time.proof, «Nachreichen»)."""
     person = _person(db, actor, object_id)
     timekeeping.record(db, actor, person, data)
     return _done(db, actor, person, month)
@@ -79,7 +69,6 @@ def preview_entry(object_id: int, data: EntryIn, db: Session = DB,
                   actor: UserProfile = Depends(require_employee)):
     """Was dieser Eintrag bewirken würde – dieselbe Regel wie beim Speichern, ohne zu
     schreiben (Arbeitstage, Stunden, Ersetzt, Ferien danach, Nachweis, Grund)."""
-    _no_proof_here(data)
     person = _person(db, actor, object_id)
     return EntryPreview(**timekeeping.preview(db, actor, person, data))
 

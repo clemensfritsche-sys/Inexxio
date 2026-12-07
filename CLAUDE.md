@@ -699,8 +699,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (`tk.ESCALATE_DAYS`), danach ist der Tag abgeschlossen. Gesetzliche Grenzen bleiben Hinweise.
   Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`); beim Tippen kommt er
   von selbst (`lib/clock.typeClock`).
-- **Nachweis einer Absenz** ist ein Dokument (Feld `time.proof`, «Nachreichen» öffnet den
-  Entwurf); eine lose Datei im Korb nimmt `timekeeping.record` nicht an.
+- **Nachweis einer Absenz** ist nur ein Dokument (Feld `time.proof` an der Person, Teil
+  `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
+  Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 

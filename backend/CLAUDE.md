@@ -292,7 +292,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | POST | `/api/v1/erp/tasks/{key}/take` | staff | Eine Aufgabe **nehmen** – ersetzt meine bisherige; hat sie schon jemand, 409 (`tasks.take`) |
 | GET | `/api/v1/erp/time/{object_id}?month=` | staff (selbst · Admin) | **Zeiterfassung** einer Person: Konto, Ferien, Verträge, Buchungen, ein Monat (`services/time_view`) |
 | POST | `/api/v1/erp/time/{object_id}/swipe` | staff (selbst · Admin) | Kommen ↔ Gehen, Serverzeit, ein Schlüssel je Wisch (idempotent, 60-s-Sperre) |
-| POST | `/api/v1/erp/time/{object_id}/entries` · `/entries/preview` | staff (selbst · Admin) | **Ein Eintrag** (Stempel nachtragen/korrigieren, Absenz, Nachweis, Buchung = Admin, Rücknahme) / dieselbe Regel als Vorschau, ohne zu schreiben (`timekeeping.record` · `preview`) |
+| POST | `/api/v1/erp/time/{object_id}/entries` · `/entries/preview` | staff (selbst · Admin) | **Ein Eintrag** (Stempel nachtragen/korrigieren, Absenz, Buchung = Admin, Rücknahme; der Nachweis ist ein Dokument im Feld `time.proof`) / dieselbe Regel als Vorschau, ohne zu schreiben (`timekeeping.record` · `preview`) |
 | POST | `/api/v1/erp/time/{object_id}/contracts` | admin (im Dienst) | Neuer Vertrag ab Stichtag; 0 h = Austritt |
 | GET · PUT | `/api/v1/erp/time/companies/{object_id}` · `/rules` | staff · admin | Feiertage, Nachweis-Regeln, Regeln des Landes einer eigenen Gesellschaft / Kanton und Nachweis setzen |
 | GET | `/api/v1/erp/time/companies/{object_id}/proposal?year=` | admin | Vorschlag der Feiertage (OpenHolidays) – geholt, nicht gespeichert |

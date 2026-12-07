@@ -2540,7 +2540,7 @@ export interface paths {
         /**
          * Add Entry
          * @description Stempel nachtragen oder korrigieren, Absenz, Buchung, Rücknahme – EIN Weg (der
-         *     Nachweis kommt als Dokument, ``_no_proof_here``).
+         *     Nachweis ist ein Dokument im Feld time.proof, «Nachreichen»).
          */
         post: operations["add_entry_api_v1_erp_time__object_id__entries_post"];
         delete?: never;
@@ -4828,17 +4828,16 @@ export interface components {
          *       die Korrektur eines Stempels.
          *     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
          *       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
-         *     * ``proof`` – der Nachweis zu einer Absenz (``replaces_id``, ``proof_url``).
          *     * ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.
          *     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
          */
         EntryIn: {
             /**
              * Kind
-             * @description 'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'proof' = Nachweis zu einer Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen.
+             * @description 'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).
              * @enum {string}
              */
-            kind: "in" | "out" | "absence" | "proof" | "booking" | "void";
+            kind: "in" | "out" | "absence" | "booking" | "void";
             /**
              * Day
              * @description Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.
@@ -4875,13 +4874,8 @@ export interface components {
              */
             note?: string | null;
             /**
-             * Proof Url
-             * @description Nachweis: Link des Dokuments (wird über das Pflichtfeld time.proof gesetzt).
-             */
-            proof_url?: string | null;
-            /**
              * Replaces Id
-             * @description Id des Eintrags, den dieser ersetzt, zurücknimmt oder belegt.
+             * @description Id des Eintrags, den dieser ersetzt oder zurücknimmt.
              */
             replaces_id?: number | null;
         };

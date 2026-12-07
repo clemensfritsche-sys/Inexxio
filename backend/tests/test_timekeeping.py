@@ -394,20 +394,42 @@ def _proof(db, person, absence_id):
 
 def test_proof_task_appears_from_day_three_and_goes_with_the_upload(world):
     db, co, admin, lena = world
-    from app.models import Attachment
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
                                      until=date(2026, 10, 21)))
     b = t.load(db, lena)
     assert _kinds(b) == ["proof"]
-    db.add(Attachment(token="tok-proof-1", mime="image/jpeg", data=b"x", byte_size=1))
-    db.flush()
     a = next(r for r in b.live if r.kind == "absence")
-    with pytest.raises(Rejected):     # eine lose Datei im Korb ist kein Nachweis
-        t.record(db, lena, lena, EntryIn(kind="proof", replaces_id=a.id,
-                                         proof_url="/api/v1/attachments/tok-proof-1"))
-    _proof(db, lena, a.id)
-    assert _kinds(t.load(db, lena)) == []
+    rows = len(b.rows)
+    doc = _proof(db, lena, a.id)
+    after = t.load(db, lena)
+    assert _kinds(after) == []
+    assert len(after.rows) == rows, "Der Nachweis ist nur das Dokument – kein Eintrag daneben."
+    from app.services import documents
+    assert t.proof_url(after, a) == documents.file_url(db, doc)
+
+
+def test_the_proof_stays_when_the_end_changes(world):
+    """**Der Nachweis hängt an der Wurzel der Ersatzkette.** «Ende ändern» schreibt die Absenz
+    neu (neue Id) – der Nachweis bleibt da; ein Nachweis an der neuen Fassung steht ebenso an
+    der Wurzel. Bug-Form: die Referenz zeigt auf die Id von damals, nach «Ende ändern» fehlt er
+    wieder."""
+    from app.services import documents
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
+                                     until=date(2026, 10, 21)))
+    first = next(r for r in t.load(db, lena).live if r.kind == "absence")
+    _proof(db, lena, first.id)
+    longer = t.record(db, lena, lena, EntryIn(kind="absence", replaces_id=first.id,
+                                              until=date(2026, 10, 22)))
+    book = t.load(db, lena)
+    assert longer.id != first.id and t.has_proof(book, longer)
+    assert _kinds(book) == []
+    # Ein zweiter Nachweis an der neuen Fassung ersetzt den ersten – an derselben Wurzel.
+    doc = _proof(db, lena, longer.id)
+    assert documents.field_document(db, lena.object_id, "time.proof",
+                                    f"time:{first.id}").id == doc.id
 
 
 def test_absence_rules(world):
@@ -716,30 +738,14 @@ def test_contracts_only_for_staff(world):
     assert "kein Personal" in e.value.detail
 
 
-def test_a_proof_has_one_way_only(db):
+def test_a_proof_has_one_way_only():
     """Der Nachweis einer Absenz kommt nur als Dokument ins Feld ``time.proof``
     (``fields._proof``). Bug-Form: ``kind="proof"`` (oder ein ``proof_url`` an der Absenz)
-    über ``POST /time/{id}/entries`` war ein zweiter Weg daneben."""
-    from types import SimpleNamespace
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from app.core.auth import require_employee
-    from app.core.database import get_db
-    from app.routers import timekeeping as router
-    app = FastAPI()
-    app.include_router(router.router)
-    from app.main import rejected_handler
-    app.add_exception_handler(Rejected, rejected_handler)
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[require_employee] = lambda: SimpleNamespace(role="admin", id=1)
-    client = TestClient(app)
-    for body in ({"kind": "proof", "replaces_id": 1, "proof_url": "/api/v1/attachments/x"},
-                 {"kind": "absence", "day": "2026-10-20", "art": "sick",
-                  "proof_url": "/api/v1/attachments/x"}):
-        for path in ("/api/v1/erp/time/100000001/entries",
-                     "/api/v1/erp/time/100000001/entries/preview"):
-            res = client.post(path, json=body)
-            assert res.status_code == 400 and "Nachreichen" in res.json()["detail"], (path, body)
+    über ``POST /time/{id}/entries`` war ein zweiter Weg daneben – den gibt es nicht mehr."""
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        EntryIn(kind="proof", replaces_id=1)
+    assert "proof_url" not in EntryIn.model_fields
 
 
 def test_a_holiday_in_a_closed_day_is_refused_not_skipped(world, monkeypatch):
