@@ -28,9 +28,10 @@ from decimal import Decimal
 from typing import Any, Optional
 
 from sqlalchemy import (
-    BigInteger, Date, ForeignKey, Index, Integer, Numeric, String, text,
+    BigInteger, ColumnElement, Date, ForeignKey, Index, Integer, Numeric, String, case, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -85,20 +86,35 @@ class Voucher(Base, TimestampMixin):
     #: und heisst «der Betreiber».
     issuer_company_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 
-    #: ``offer`` · ``agreed`` · ``billed`` · ``done`` · ``cancelled``
-    #: (``domain/voucher``).
-    #:
-    #: ►►► **Sie ist zugleich der Einfrier-Schalter der Positionen.** ◄◄◄ Solange
-    #: ``offer``, ziehen die Mengen aus dem Prozess nach; ab ``agreed`` nie wieder. Damit
-    #: braucht es **keine** zweite Kopie der Zeilen und kein Feld je Zeile.
-    stage: Mapped[str] = mapped_column(String(16), nullable=False, default="offer")
-
     #: Wann zugesagt wurde – der Anker, ab dem Zahlungsfrist und Lieferfrist laufen.
     agreed_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    #: Wann storniert wurde. ``stage`` sagt **dass**, nicht **wann** – und ``updated_at``
-    #: wandert bei jeder späteren Änderung mit; ein Storno, dessen Datum sich bewegt, ist
-    #: kein Datum.
+    #: Wann storniert wurde – ``updated_at`` wandert bei jeder späteren Änderung mit; ein
+    #: Storno, dessen Datum sich bewegt, ist kein Datum.
     cancelled_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+
+    @hybrid_property
+    def stage(self) -> str:
+        """►►► **Die Stufe** – ``offer`` · ``agreed`` · ``billed`` · ``cancelled``
+        (``domain/voucher``), **abgeleitet aus den Daten**, nie gespeichert: storniert
+        (``cancelled_on``) vor gestellt (``billed_on``) vor zugesagt (``agreed_on``), sonst
+        Angebot. ◄◄◄ Eine Spalte daneben wäre die zweite Wahrheit.
+
+        Sie ist zugleich der Einfrier-Schalter der Positionen: solange ``offer``, ziehen die
+        Mengen aus dem Prozess nach; ab ``agreed`` nie wieder."""
+        if self.cancelled_on is not None:
+            return "cancelled"
+        if self.billed_on is not None:
+            return "billed"
+        return "agreed" if self.agreed_on is not None else "offer"
+
+    @stage.inplace.expression
+    @classmethod
+    def _stage_sql(cls) -> ColumnElement[str]:
+        """Dieselbe Regel in SQL – für Filter wie ``Voucher.stage != "cancelled"``."""
+        return case((cls.cancelled_on.isnot(None), "cancelled"),
+                    (cls.billed_on.isnot(None), "billed"),
+                    (cls.agreed_on.isnot(None), "agreed"),
+                    else_="offer")
 
     #: **Die Lieferbedingung** (Incoterms 2020). Sie gehört an den **Beleg**, nicht an das
     #: Bewegen-Modul: ein Incoterm ist eine **Vereinbarung** über Kosten und Risiko, kein

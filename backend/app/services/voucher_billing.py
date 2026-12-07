@@ -64,7 +64,6 @@ def revoke(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if credit and not row.credit_number:
         row.credit_number = our_number(db, row)
     told = _told(db, row) if flow.collects else []
-    row.stage = vo.CANCELLED
     row.cancelled_on = clock.today()
     db.flush()
     for party in told:
@@ -132,7 +131,6 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     # **Das Leistungsdatum kommt aus dem PROZESS** – der Tag, an dem die Stücke dieses
     # Modul erreicht haben (MWSTG Art. 26 Bst. c).
     row.service_date = service_day(db, step) or booked
-    row.stage = vo.BILLED
     db.flush()
     if paper:
         voucher_docs.issue(db, row=row, kind=vo.CREDIT_DOC if minus(row) else vo.INVOICE_DOC,

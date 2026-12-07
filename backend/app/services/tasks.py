@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import competences as comp
 from ..domain import modules, order_date, policy
+from ..domain import voucher as vo
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import (CompanySettings, ObjectRef, Order, OrderUnit, ProcessStep, TaskFocus,
                       TimeContract, UserProfile, Voucher)
@@ -151,10 +152,10 @@ SELECT v.id FROM vouchers v
                     sum(CASE WHEN kind = 'tip' THEN -amount ELSE amount END) AS paid,
                     max(created_at) AS last
                FROM voucher_entries GROUP BY voucher_id) e ON e.voucher_id = v.id
- WHERE v.stage IN ('offer', 'agreed')
-    OR (v.stage = 'billed' AND (abs(coalesce(v.amount, 0) - coalesce(e.paid, 0)) > 0.005
-                                OR v.updated_at > :recent OR e.last > :recent))
-    OR (v.stage = 'cancelled' AND e.voucher_id IS NOT NULL)""")
+ WHERE (v.cancelled_on IS NULL AND v.billed_on IS NULL)
+    OR (v.cancelled_on IS NULL AND (abs(coalesce(v.amount, 0) - coalesce(e.paid, 0)) > :tol
+                                    OR v.updated_at > :recent OR e.last > :recent))
+    OR (v.cancelled_on IS NOT NULL AND e.voucher_id IS NOT NULL)""")
 
 
 def _payments(db: Session) -> list[Task]:
@@ -164,7 +165,8 @@ def _payments(db: Session) -> list[Task]:
     from . import voucher as vs
     from .voucher_view import situation
     ids = [r for (r,) in db.execute(_PAYMENT_CANDIDATES,
-                                    {"recent": clock.utcnow() - _RECENT}).all()]
+                                    {"recent": clock.utcnow() - _RECENT,
+                                     "tol": vo.SETTLED_TOLERANCE}).all()]
     if not ids:
         return []
     rows = db.query(Voucher).filter(Voucher.id.in_(ids)).all()

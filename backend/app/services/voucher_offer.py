@@ -346,7 +346,6 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     row.head = freeze(db, row, number)
     line.state = vo.CHOSEN
     row.incoterm_place = incoterm_place_of(db, row)
-    row.stage = vo.AGREED
     row.agreed_on = clock.today()
     db.flush()
 

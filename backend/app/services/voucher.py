@@ -724,7 +724,6 @@ def instantiate_for_order(db: Session, order: Order,
             # Die Währung kommt vom Betreiber (Hauswährung), nicht aus einem Feld.
             currency=house_currency(db),
             issuer_company_id=issuer_of(db, actor_id),
-            stage=vo.OFFER,
             payment_days=fixed.get("payment_days"),
             lead_days=fixed.get("lead_days"),
             valid_days=fixed.get("valid_days"),
