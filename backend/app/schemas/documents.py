@@ -272,6 +272,9 @@ class PublicDocument(BaseModel):
     signers: list[PublicSigner] = []
     #: ``sign`` · ``decline`` – was der Empfänger jetzt tun kann.
     actions: list[str] = []
+    #: Für wen der Link ist (Objektnummer) – nur dieser Person, angemeldet, bietet die Seite ihre
+    #: hinterlegte Unterschrift an.
+    person: Optional[int] = None
     #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
     deal: Optional[DealOut] = None
 
@@ -279,6 +282,16 @@ class PublicDocument(BaseModel):
 class SignIn(BaseModel):
     #: Der Zug als PNG (``data:image/png;base64,…``).
     image: str = Field(max_length=600_000)
+
+
+class MySignature(BaseModel):
+    """Meine hinterlegte Unterschrift – ``image`` leer: keine."""
+    image: Optional[str] = Field(None, description="Das PNG als ``data:image/png;base64,…``")
+
+
+class MySignatureIn(BaseModel):
+    image: str = Field(max_length=600_000, description=(
+        "Die Unterschrift als PNG (``data:image/png;base64,…``), höchstens 400 KB"))
 
 
 class DeclineIn(BaseModel):

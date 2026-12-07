@@ -90,6 +90,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Signature
+         * @description Meine hinterlegte Unterschrift – leer, wenn keine.
+         */
+        get: operations["get_my_signature_api_v1_auth_me_signature_get"];
+        /**
+         * Put My Signature
+         * @description Meine Unterschrift hinterlegen oder ersetzen – ein Papier behält seine Kopie.
+         */
+        put: operations["put_my_signature_api_v1_auth_me_signature_put"];
+        post?: never;
+        /**
+         * Delete My Signature
+         * @description Meine hinterlegte Unterschrift entfernen – unterschriebene Papiere bleiben, wie sie sind.
+         */
+        delete: operations["delete_my_signature_api_v1_auth_me_signature_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/addresses": {
         parameters: {
             query?: never;
@@ -6259,6 +6287,25 @@ export interface components {
             equips: boolean;
         };
         /**
+         * MySignature
+         * @description Meine hinterlegte Unterschrift – ``image`` leer: keine.
+         */
+        MySignature: {
+            /**
+             * Image
+             * @description Das PNG als ``data:image/png;base64,…``
+             */
+            image?: string | null;
+        };
+        /** MySignatureIn */
+        MySignatureIn: {
+            /**
+             * Image
+             * @description Die Unterschrift als PNG (``data:image/png;base64,…``), höchstens 400 KB
+             */
+            image: string;
+        };
+        /**
          * NamedRef
          * @description Ein Datensatz – Objektnummer und Anzeigename (eine Person hinter dem Schloss, eine
          *     Gegenpartei, ein Treffer der Personensuche).
@@ -7331,6 +7378,8 @@ export interface components {
              * @default []
              */
             actions: string[];
+            /** Person */
+            person?: number | null;
             deal?: components["schemas"]["DealOut"] | null;
         };
         /** PublicSigner */
@@ -10030,6 +10079,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_my_signature_api_v1_auth_me_signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySignature"];
+                };
+            };
+        };
+    };
+    put_my_signature_api_v1_auth_me_signature_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySignatureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySignature"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_signature_api_v1_auth_me_signature_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

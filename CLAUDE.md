@@ -1200,7 +1200,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
-  wird erst beim Senden).
+  wird erst beim Senden; gezeichnet, als Foto oder mit der **hinterlegten Unterschrift** der
+  angemeldeten Person – sie gehört ihr wie der Passkey, im Konto unter «Sicherheit»).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
   ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
   (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:

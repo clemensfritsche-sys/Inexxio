@@ -7,7 +7,8 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.admin import (AddressIn, EmailCheck, LoginLinkIn, LoginLinkResult,
                              UserProfileResponse, UserProfileUpdate)
-from ..services import address_book, login_link, people, visitor
+from ..schemas.documents import MySignature, MySignatureIn
+from ..services import address_book, login_link, people, signing, visitor
 from ..domain.errors import Conflict
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -58,6 +59,30 @@ def check_my_email(
     problem = people.email_problem(db, current_user, data.email)
     if problem:
         raise Conflict(problem)
+
+
+# ─── Meine Unterschrift – nur die Person selbst ─────────────────────────────────
+
+@router.get("/me/signature", response_model=MySignature)
+def get_my_signature(current_user: UserProfile = Depends(get_current_user)):
+    """Meine hinterlegte Unterschrift – leer, wenn keine."""
+    return MySignature(image=signing.mine(current_user))
+
+
+@router.put("/me/signature", response_model=MySignature)
+def put_my_signature(data: MySignatureIn, current_user: UserProfile = Depends(get_current_user),
+                     db: Session = DB):
+    """Meine Unterschrift hinterlegen oder ersetzen – ein Papier behält seine Kopie."""
+    signing.keep(current_user, data.image)
+    db.flush()
+    return MySignature(image=signing.mine(current_user))
+
+
+@router.delete("/me/signature", status_code=204)
+def delete_my_signature(current_user: UserProfile = Depends(get_current_user), db: Session = DB):
+    """Meine hinterlegte Unterschrift entfernen – unterschriebene Papiere bleiben, wie sie sind."""
+    signing.keep(current_user, None)
+    db.flush()
 
 
 # ─── Das Adressbuch – dieselben Funktionen wie am ERP-Datensatz ──────────────────

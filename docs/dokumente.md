@@ -98,6 +98,18 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
+- **Die hinterlegte Unterschrift** (Inhaber 07.12.2026): die Unterschrift gehört der Person
+  (`user_profiles.signature`, ein PNG), wie ihr Passkey. Hinterlegen, ersetzen, entfernen nur sie
+  selbst – im Konto unter «Sicherheit» (`signature-card`) oder beim Unterschreiben mit dem Häkchen
+  «Für weitere Unterschriften merken» (nie vorgewählt); Routen `/api/v1/auth/me/signature`
+  (`SelfOnly`). Angeboten wird sie nur, wer **angemeldet ist und für sich selbst unterschreibt**
+  (`view.person` = die Person des Links) – ein weitergeleiteter Link zeigt sie nie. Statt zu
+  zeichnen geht auch ein **Foto der Unterschrift** auf Papier: der Browser nimmt Papier, Linien und
+  Schatten weg und schneidet zu (`lib/signature-ink`, Otsu-Schwelle, ohne Server und ohne KI). Am
+  Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.
+  Bei der Datenerfassung (Punkt «Signatur») wird sie nicht angeboten – dort unterschreibt oft
+  jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache
+  elektronische Signatur.
 
 ## KI (optional)
 

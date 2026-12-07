@@ -179,6 +179,96 @@
         ]
       }
     },
+    "/api/v1/auth/me/signature": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Get My Signature",
+        "description": "Meine hinterlegte Unterschrift – leer, wenn keine.",
+        "operationId": "get_my_signature_api_v1_auth_me_signature_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySignature"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Put My Signature",
+        "description": "Meine Unterschrift hinterlegen oder ersetzen – ein Papier behält seine Kopie.",
+        "operationId": "put_my_signature_api_v1_auth_me_signature_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MySignatureIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySignature"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete My Signature",
+        "description": "Meine hinterlegte Unterschrift entfernen – unterschriebene Papiere bleiben, wie sie sind.",
+        "operationId": "delete_my_signature_api_v1_auth_me_signature_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me/addresses": {
       "post": {
         "tags": [
@@ -15010,6 +15100,40 @@
         "title": "ModuleTypeInfo",
         "description": "Ein wählbarer Modultyp – für die Oberfläche, damit sie die Liste nicht nachbaut.\n\n``tone`` ist die **Farbfamilie** des Modultyps (``domain/modules``). Sie kommt mit,\nweil sie zum Modul gehört: ein neuer Typ soll ein Eintrag in der Registry sein und\nkein Eingriff in die Oberfläche.\n\n``terminal`` sagt, dass hinter diesem Modul nichts mehr stehen kann – es ist ein\n**Ausgang**, kein Durchgang. Es ist dieselbe Eigenschaft, aus der die Freigabe ihren\nFehler zieht (``domain/chain``) und das Prozessbild sein Ende; die Oberfläche bietet\ndaraufhin gar nicht erst an, etwas dahinter zu setzen. Eine Regel, drei Wirkungen –\nein neuer Modultyp erbt alle drei, ohne eine Zeile dafür."
       },
+      "MySignature": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image",
+            "description": "Das PNG als ``data:image/png;base64,…``"
+          }
+        },
+        "type": "object",
+        "title": "MySignature",
+        "description": "Meine hinterlegte Unterschrift – ``image`` leer: keine."
+      },
+      "MySignatureIn": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "maxLength": 600000,
+            "title": "Image",
+            "description": "Die Unterschrift als PNG (``data:image/png;base64,…``), höchstens 400 KB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "MySignatureIn"
+      },
       "NamedRef": {
         "properties": {
           "object_id": {
@@ -17096,6 +17220,17 @@
             "type": "array",
             "title": "Actions",
             "default": []
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
           },
           "deal": {
             "anyOf": [

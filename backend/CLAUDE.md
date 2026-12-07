@@ -176,7 +176,7 @@ die App nicht.
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **175 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **178 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -186,6 +186,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | GET · PATCH | `/api/v1/auth/me` | user | Eigenes Profil lesen / ändern (Selbstbedienung, `people.apply_profile_update`) |
 | POST | `/api/v1/auth/link` | – | **Anmeldelink im Kleid des Hauses** (`services/login_link`): Firebase erzeugt den Link, die Mail geht aus dem Postfach der Gesellschaft zum Land, in der Sprache der Seite (`lang`: de · fr · en · it, `login_link.WORDS`); 5/h je Absender; `sent=false` → die Oberfläche schickt ihn über Firebase |
 | POST | `/api/v1/auth/me/email-check` | user | Ist die neue Anmelde-E-Mail frei? (`people.email_problem`, vor dem Firebase-Bestätigungslink) |
+| GET · PUT · DELETE | `/api/v1/auth/me/signature` | user | **Meine hinterlegte Unterschrift** (PNG als `data:`-URL) lesen / hinterlegen oder ersetzen / entfernen – nur die Person selbst (`SelfOnly`, `signing.mine` · `keep`); ein Papier behält seine Kopie |
 | POST · PATCH · DELETE | `/api/v1/auth/me/addresses` · `/{address_id}` | user | Eigenes Adressbuch |
 | POST | `/api/v1/auth/passkeys/register/options` · `/register/verify` | user | Passkey registrieren |
 | GET · DELETE | `/api/v1/auth/passkeys` · `/{passkey_id}` | user | Eigene Passkeys verwalten |

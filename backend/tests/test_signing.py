@@ -130,6 +130,38 @@ def test_a_signature_must_be_a_real_png(db):
             signing.sign(db, link, bad)
 
 
+def test_a_kept_signature_is_the_persons_own_and_the_paper_keeps_its_copy(db):
+    """Die hinterlegte Unterschrift (Inhaber 07.12.2026). Bug-Formen: (a) kein echtes PNG wird
+    hinterlegt; (b) ersetzen oder entfernen ändert ein unterschriebenes Papier; (c) die Seite weiss
+    nicht, wem der Link gilt – sie böte die Unterschrift jedem Angemeldeten an; (d) eine andere
+    Person als sie selbst kann sie ändern (die Route ist ihre eigene, kein Gegenstück im ERP)."""
+    from app.domain import policy
+    staff, signer = _person(db), _person(db, "user", "Hans")
+    for bad in ("", "data:image/png;base64,AAAA"):
+        with pytest.raises(Rejected):
+            signing.keep(signer, bad)
+    assert signer.signature is None, "(a)"
+    signing.keep(signer, _png())
+    db.flush()
+    kept = signing.mine(signer)
+    assert kept and kept.startswith("data:image/png;base64,")
+    doc = _composed(db, staff, signer)
+    (link,) = _ask(db, doc, [signer], staff)
+    assert signing.view(db, link)["person"] == signer.object_id, "(c)"
+    signing.sign(db, link, kept)
+    before = signing.view(db, link)["html"]
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 20), (200, 20, 20)).save(buf, format="PNG")
+    signing.keep(signer, "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode())
+    assert signing.view(db, link)["html"] == before, "(b) ersetzt"
+    signing.keep(signer, None)
+    db.flush()
+    assert signing.mine(signer) is None and signing.view(db, link)["html"] == before, "(b) entfernt"
+    for m in ("GET", "PUT", "DELETE"):
+        assert isinstance(policy.SELF_SERVICE[f"{m} /api/v1/auth/me/signature"], policy.SelfOnly), "(d)"
+
+
 def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     """Befund 06.12.2026 (Arbeitsvertrag): Bug-Formen: (a) die Seiten heissen «Seite 1/2» statt
     «Seite 1 von 2»; (b) nur die erste Seite trägt Kopf, Nummer und Datum; (c) der Unterzeichner
