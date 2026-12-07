@@ -6,7 +6,7 @@ Bis zur Zusage eine Ableitung, danach eingefroren (``freeze``). Liest nur den Ke
 """
 
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -66,7 +66,7 @@ def sync_lines(db: Session, row: Voucher, order: Order,
     Modul** vorbelegt («Was ist zu tun?»). **Gibt das Modul einen Preis vor**
     (``preset_prices``), steht er fest – auch an einer Zeile, die es schon gab.
 
-    **Zwei gleichzeitige Anzeigen legen dieselbe Zeile nicht zweimal an**:
+    **Zwei gleichzeitige Aufrufe legen dieselbe Zeile nicht zweimal an**:
     ``ON CONFLICT DO NOTHING`` gegen ``uq_voucher_lines_article``.
 
     Danach passen Steuersatz und Währung zur Anschrift (``fit_to_address``) – solange der Beleg
@@ -116,6 +116,27 @@ def sync_lines(db: Session, row: Voucher, order: Order,
     rows = lines_of(db, row)
     fit_to_address(db, row, rows)
     return rows
+
+
+def follow(db: Session, order_ids: Iterable[int]) -> None:
+    """►►► **Die Positionen nachziehen – auf dem Schreibweg, nie beim Lesen.** ◄◄◄
+
+    Gerufen, wo sich ändert, wovon die Positionen abhängen: wo Stücke einen Auftrag betreten
+    oder verlassen (``process._pass``, ``_return_home``, ``release._hand_over``), wo ein Beleg
+    entsteht (``instantiate_for_order``), und vor und nach jedem Verb (``voucher_actions.apply``
+    – so gilt auch eine Anschrift, die sich im Adressbuch änderte, bevor ein Papier entsteht).
+    Nur Belege im Angebot: danach ist ohnehin alles eingefroren. Eine Abfrage, wo es keinen gibt.
+    """
+    ids = sorted({int(i) for i in order_ids})
+    if not ids:
+        return
+    found = (db.query(Voucher, Order, ProcessStep)
+             .join(Order, Order.id == Voucher.order_id)
+             .join(ProcessStep, ProcessStep.id == Voucher.step_id)
+             .filter(Voucher.order_id.in_(ids), Voucher.stage == vo.OFFER)
+             .order_by(Voucher.id).all())
+    for row, order, step in found:
+        sync_lines(db, row, order, step)
 
 
 def services_of(db: Session, rows: list[VoucherLine]) -> dict[int, bool]:

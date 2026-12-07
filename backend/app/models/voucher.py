@@ -316,8 +316,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     """**Eine Position** – und es gibt sie genau in dieser einen Form.
 
     ►►► **Eingefroren wird durch die STUFE, nicht durch eine Kopie.** ◄◄◄ Solange der
-    Beleg auf ``offer`` steht, zieht ``sync_lines`` Artikel und Mengen aus dem Prozess
-    nach; ab der Zusage nie wieder. Kein Feld je Zeile, keine zweite Tabelle, keine Kopie.
+    Beleg auf ``offer`` steht, zieht ``sync_lines`` Artikel und Mengen aus dem Prozess nach –
+    auf dem Schreibweg (``voucher_head.follow``), nie beim Lesen; ab der Zusage nie wieder. Kein Feld je Zeile, keine zweite Tabelle, keine Kopie.
 
     **Die Positionen gehören dem BELEG, nicht der Angebotszeile.** Ein Beleg hat *einen*
     Satz Positionen mit *einem* Satz Preise – zwei Kunden zwei verschiedene Preise
@@ -332,7 +332,7 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
 
     __tablename__ = "voucher_lines"
     __table_args__ = (
-        # **Ein Artikel, eine Zeile.** ``sync_lines`` läuft bei jeder Anzeige des Belegs;
+        # **Ein Artikel, eine Zeile.** ``sync_lines`` läuft auf jedem Schreibweg (``follow``);
         # zwei gleichzeitige Aufrufe legten sonst dieselbe Position zweimal an, und die
         # Summe wäre doppelt. Partiell (Soft-Delete) und über ``article_id`` – ``NULL``
         # kollidiert in PostgreSQL nicht mit sich selbst, also bleiben mehrere **freie**

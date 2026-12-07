@@ -27,7 +27,7 @@ from .voucher import (
     lapsed, quotes_of, units_problem, where_of,
 )
 from .voucher_head import (
-    destination, proof_missing,
+    destination, follow, proof_missing,
 )
 from .voucher_money import (
     papers_due, refundable,
@@ -280,7 +280,10 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     if row is None:
         raise NotFound("Zu diesem Modul gibt es keinen Beleg.")
     if action not in VERBS:
-        raise Invalid(f"«{action}» ist keine Handlung an einem Beleg.")
+        raise Invalid(f"«{action}» ist keine Handlung an einem Beleg.", field="action")
+    # **Die Positionen stehen frisch, bevor geprüft und gehandelt wird** – und danach, falls
+    # das Verb die Anschrift änderte (``voucher_head.follow``; das Lesen schreibt nie).
+    follow(db, [order.id])
     # **Die Nutzlast weiss, um wen es geht** – beim Zuschlag steht die Gegenpartei dort,
     # und die Vollständigkeitsprüfung muss sie kennen, bevor ``agree`` sie setzt.
     assert_allowed(db, row, action, actor, int_of(payload.get("party")))
@@ -292,17 +295,19 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     # (``voucher_input.mail_of``) – gewählt beim Freigeben, sonst per Mail.
     run(db, order=order, step=step, row=row, data=payload, actor=actor)
     db.flush()
+    follow(db, [order.id])
     from . import process as process_svc
     process_svc.carry_on(db, order=order, step=None,
                          actor_id=actor.id if actor is not None else None)
     return row
 
 
+#: Was jede Geld-Zeile trägt (``voucher_billing._entry``).
+_MONEY = ("booked_on", "reference", "note")
+
 #: ►►► **DIE EINE TABELLE.** ◄◄◄ Wer ein Verb hinzufügt, schreibt eine Zeile und hat damit
 #: Stufe, Stammdaten, Zugang und Wirkung erklärt. Die Lage (abgelaufen, Stücke weg,
 #: überzahlt …) prüft ``can`` – an derselben Stelle für Knopf und Tür.
-#: Was jede Geld-Zeile trägt (``voucher_billing._entry``).
-_MONEY = ("booked_on", "reference", "note")
 
 VERBS: dict[str, Verb] = {
     # **Vor der Zusage** – hier wird der Beleg geschrieben. Die Währung gehört dem, der

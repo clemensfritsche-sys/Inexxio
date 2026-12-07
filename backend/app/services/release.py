@@ -455,6 +455,9 @@ def _hand_over(db: Session, *, order: Order, lines: list[_Line],
     for m, _ in taken:
         m.released_at = now
     db.flush()
+    # Der Quell-Auftrag hat weniger Stücke – seine Belege ziehen nach (``voucher_head.follow``).
+    from .voucher_head import follow
+    follow(db, {m.order_id for m, _ in taken})
 
     # **Die Quell-Aufträge sehen ihre Stelle neu**: nahm die Abweichung das letzte gezogene
     # Stück mit, ist die Stichprobe erledigt und der Rest läuft weiter.

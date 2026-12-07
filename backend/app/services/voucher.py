@@ -732,6 +732,9 @@ def instantiate_for_order(db: Session, order: Order,
         ))
     if rows:
         db.flush()
+        # **Die Positionen stehen, sobald es den Beleg gibt** – nicht erst beim Anzeigen.
+        from .voucher_head import follow
+        follow(db, [order.id])
 
 
 # ---------------------------------------------------------------------------
