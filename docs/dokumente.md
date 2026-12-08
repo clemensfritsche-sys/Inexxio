@@ -72,8 +72,14 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   **Der Vorschlag bringt alles mit, was zum fertigen Papier gehört**: Unterzeichner (`signers`),
   Referenz (`refs`) und «vertraulich» (`viewers`, das Schloss) – geprüft wie beim Freigeben,
   gespeichert erst dort; «Öffnen» füllt Feld «Unterschreiben», Referenz und Schloss im Entwurf
-  (`capture-context.draftFrom`). **Der Titel** ist die erste Zeile des Texts und sagt mehr als die
-  Art im Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt.
+  (`capture-context.draftFrom`). **Jedes verfasste Papier hat einen Titel** (Inhaber 08.12.2026): frei,
+  aus dem Kontext oder mit der KI bestimmt, nie leer und nie nur die Art (`composing.title_problem` ↔
+  `assert_title`; ein fertiges Papier ohne ihn wird abgewiesen, Feld `current.title`; in einer Runde
+  mit der KI sagt es die Antwort). Er steht als Überschrift (fett, 17 px) unter dem blassen Wort im
+  Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt. **Blocksatz** mit Trennung für
+  Absätze und Aufzählungen (verfasste Papiere und Rechtstexte; Kopf, Überschriften, Unterschriften
+  linksbündig, Belege unberührt). **Der Unterschriftsblock** in gewöhnlicher grauer Schrift (keine
+  Grossbuchstaben); die Zeile «Partei · Firma» steht in jedem Block, auch leer – alle Linien auf einer Höhe.
 - **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).

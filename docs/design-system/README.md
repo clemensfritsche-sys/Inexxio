@@ -233,7 +233,11 @@ einer Linie. **Der Absender steht einmal – in der Fusszeile** (Name, Sitz, MWS
 Rot nur im Logo. Die Schrift steckt im Dokument, die Seiten sind echte A4-Seiten (der Download hat so
 viele Seiten, wie «Seite x von n» sagt) und bleiben auch am Handy ein A4-Blatt. **Speichern als PDF ist
 der Druck des Browsers** (`lib/print-paper`), kein PDF-Generator – ein Betrachter (`beleg/paper.Paper`,
-alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz.
+alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz. **Verfasste Papiere und Rechtstexte**
+(Inhaber 08.12.2026): unter dem Kopf der **Titel** als Überschrift (600, 17 px, `fg-1`); Absätze und
+Aufzählungen im **Blocksatz mit Trennung** (Kopf, Überschriften, Unterschriften linksbündig; Belege
+nicht); der **Unterschriftsblock** in gewöhnlicher grauer Schrift (11 px, `fg-3`, keine Grossbuchstaben,
+kein Sperrsatz), die Zeile «Partei · Firma» immer reserviert – alle Linien auf einer Höhe.
 
 ## 10. Logo
 

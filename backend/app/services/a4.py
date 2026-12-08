@@ -98,7 +98,9 @@ grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
 .slip .h{font:700 12px var(--body)}
 .slip .qr svg{width:46mm;height:46mm;display:block;margin-top:14px}
 .legal h3{font:600 13px/1.45 var(--body);margin:16px 0 0}
-.legal p,.legal li{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--fg-2)}
+.legal p,.legal li{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--fg-2);
+text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.legal .ptitle{font:600 17px/1.3 var(--display);letter-spacing:-.01em;color:var(--fg-1);margin:6mm 0 0}
 .legal ul{margin:4px 0 0;padding-left:18px}
 .legal .intro p{font-size:12.5px;color:var(--fg-2)}
 .legal .sig{display:inline-block;width:46%;margin:14mm 3% 0 0;vertical-align:top}
@@ -106,6 +108,7 @@ grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
 gap:8px;font-size:10.5px;color:var(--fg-3)}
 .legal .sigline img{max-height:20mm;max-width:60%}
 .sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
+.sigs .who{font-size:11px;line-height:1.45;color:var(--fg-3);min-height:16px}
 .sigs .row{display:grid;gap:6px;margin-top:9mm}
 .sigs .sigline{height:12mm;gap:14px}.sigs .sigline span{white-space:nowrap}
 .sigs .small{font-size:10.5px;color:var(--fg-3)}
@@ -241,7 +244,7 @@ def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
     A4-Seiten, **auf jeder Seite derselbe Kopf** (das Wort, das Logo, Nummer und Datum); am Ende
     je Unterzeichner ein Block: wofür, Datum und Unterschrift auf einer Linie, Name, Funktion. ◄◄◄"""
     sig = legal.Section(title="Unterschriften", blocks=[("sig", str(i)) for i in range(len(signers))])
-    text = Writing(word=w.word, title=w.title, day=w.day, intro=[w.title, *w.intro],
+    text = Writing(word=w.word, title=w.title, day=w.day, intro=list(w.intro),
                    sections=[*w.sections, *([sig] if signers else [])], signers=list(signers))
     chunks = _legal_chunks(text)
     sheets = "".join(_legal_sheet(text, chunk, sender=sender, page=i + 1, of=len(chunks))
@@ -255,7 +258,8 @@ def _sign(s: Sign) -> str:
     steht dort das Datum in einer Zeile, dann die Unterschrift (``signing.signed_html``)."""
     head = " · ".join(x for x in (s.party, s.firm) if x)
     role = f' <span>· {escape(s.function)}</span>' if s.function else ""
-    return (f'<div>{f"""<div class="lbl">{escape(head)}</div>""" if head else ""}'
+    # Die Zeile steht in jedem Block, auch leer – so liegen alle Linien auf einer Höhe.
+    return (f'<div><div class="who">{escape(head)}</div>'
             f'<div class="row"><div class="sigline">{SIG_MARK.format(s.object_id)}</div>'
             f'<div class="small">Datum, Unterschrift</div><div class="name">{escape(s.name)}{role}</div></div></div>')
 
@@ -374,7 +378,7 @@ _TEXT_W = 642.5           # Breite des Texts: 210 mm − 2 × 20 mm Rand
 _BULLET = 18              # Einzug einer Aufzählung (``.legal ul``)
 #: Je Art: Schriftgrösse, Gewicht, Zeilenhöhe, Abstand davor (``.legal p`` · ``.intro p`` · ``h3``).
 _TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4),
-         "intro": (12.5, 400, 19.375, 4), "h3": (13, 600, 18.85, 16)}
+         "intro": (12.5, 400, 19.375, 4), "h3": (13, 600, 18.85, 16), "title": (17, 600, 22.1, 23)}
 _PAGE_BODY = 815          # Platz für Text je Seite (unter Kopf und Nummer, über dem Fuss, eine Zeile Reserve)
 _SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 31, 135, 38   # Unterschriften: Abstand davor, je Reihe (zwei nebeneinander), dazwischen
 
@@ -406,6 +410,8 @@ def _height(kind: str, text: str) -> float:
 def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
     """Die Bausteine in Gruppen, die zusammenbleiben: Titel + erster Absatz, dann je Absatz."""
     groups: list[list[tuple[str, str]]] = [[("intro", t)] for t in text.intro]
+    if isinstance(text, Writing) and text.title.strip():     # der Titel eines verfassten Papiers
+        groups.insert(0, [("title", text.title)])
     for sec in text.sections:
         blocks = sec.blocks or [("p", "")]
         if blocks[0][0] == "sig":          # die Unterschriften bleiben beisammen
@@ -443,13 +449,15 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
     """Eine A4-Seite eines Rechtstexts oder verfassten Papiers (``Writing``) – der Kopf (``_head``),
     der Text, die Fusszeile."""
     paper = isinstance(text, Writing)
-    body, items, intro, signs = "", "", "", ""
+    body, items, intro, signs, title = "", "", "", "", ""
     for kind, t in chunk:
         if kind != "sig" and signs:
             body, signs = body + f'<div class="sigs">{signs}</div>', ""
         if kind != "li" and items:
             body, items = body + f"<ul>{items}</ul>", ""
-        if kind == "intro":
+        if kind == "title":
+            title = f'<h2 class="ptitle">{escape(t)}</h2>'
+        elif kind == "intro":
             intro += f"<p>{escape(t)}</p>"
         elif kind == "h3":
             body += f"<h3>{escape(t)}</h3>"
@@ -467,6 +475,7 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
     # seine Gültigkeit.
     meta = (f"{NR_MARK}{escape(text.day)}" if paper
             else f"{escape(text.date_label)} {escape(text.day)}")
-    intro = f'<div class="intro" style="margin-top:6mm">{intro}</div>' if intro else ""
+    intro = (f'<div class="intro" style="margin-top:{"2mm" if title else "6mm"}">{intro}</div>'
+             if intro else "")
     return (f'<section class="sheet legal a4{" paper" if paper else ""}">{_head(text.word, meta)}'
-            f'{intro}<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')
+            f'{title}{intro}<div style="margin-top:2mm">{body}</div>{_foot(sender, page, of)}</section>')

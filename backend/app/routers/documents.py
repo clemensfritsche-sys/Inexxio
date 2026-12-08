@@ -298,6 +298,7 @@ def compose(data: ComposeIn, db: Session = DB,
                                     field="current"))
     if not data.turns:
         paper = data.current
+        composing.assert_title(paper, field="current.title")
     else:
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
                                   current=data.current, chosen=chosen)
@@ -306,8 +307,10 @@ def compose(data: ComposeIn, db: Session = DB,
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (
             "Gerade kann ich nicht schreiben – versuchen Sie es gleich noch einmal."))
     signers = composing.who_signs(paper, chosen)
-    return ComposeOut(reply=paper.reply, paper=paper.model_dump(), art=paper.art, name=paper.name,
-                      html=composing.render(db, paper, signers),
+    # Schreibt die KI keinen Titel, sagt die Antwort es – die Person nennt ihn in der nächsten Runde.
+    missing = composing.title_problem(paper) if data.turns else None
+    return ComposeOut(reply=" ".join(x for x in (paper.reply, missing) if x), paper=paper.model_dump(),
+                      art=paper.art, name=paper.name, html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])
 
 

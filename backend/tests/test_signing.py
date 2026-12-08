@@ -243,7 +243,7 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     hans, mute = _person(db, "user", "Hans"), _person(db, "user", "Stumm")
     mute.email = ""
     db.flush()
-    paper = {"art": "Vertrag", "name": f"V {random.random()}", "title": "Vertrag",
+    paper = {"art": "Vertrag", "name": f"V {random.random()}", "title": "Vertrag mit Hans",
              "signers": [{"object_id": hans.object_id, "party": "Auftraggeber"},
                          {"object_id": mute.object_id}]}
     r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper})
@@ -293,6 +293,44 @@ def test_a_compose_proposal_carries_reference_and_lock_for_the_draft(db, client)
     r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper, "viewers": [hans.object_id]})
     assert r.status_code == 400 and r.json().get("field") == "viewers", "(c)"
     assert db.query(Document).count() == before, "(d)"
+
+
+def test_every_composed_paper_has_a_title_of_its_own(db, client, monkeypatch):
+    """►►► **Jedes verfasste Papier hat einen Titel** (Inhaber 08.12.2026) – frei, aus dem Kontext,
+    nie leer und nie nur die Art; er steht als Überschrift unter dem blassen Wort. ◄◄◄ Bug-Formen:
+    (a) ein fertiges Papier ohne Titel geht durch; (b) der Titel «vertrag» bei der Art «Vertrag»
+    geht durch (Gross/Klein, Leerzeichen); (c) die Abweisung nennt ihr Feld nicht; (d) in einer
+    Runde mit der KI fehlt der Satz in der Antwort; (e) der Titel steht nicht als Überschrift auf
+    dem Papier."""
+    base = {"art": "Vertrag", "name": f"V {random.random()}"}
+    for title, form in (("", "(a)"), ("  vertrag ", "(b)")):
+        r = client.http.post("/api/v1/erp/documents/compose", json={"current": {**base, "title": title}})
+        assert r.status_code in (400, 422), form
+        assert r.json().get("field") == "current.title", "(c)"
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": {**base, "title": "Vertrag mit Hans"}})
+    assert r.status_code == 200, r.text
+    assert r.json()["html"].count('<h2 class="ptitle">Vertrag mit Hans</h2>') == 1, "(e)"
+    untitled = _paper().model_copy(update={"title": ""})
+    monkeypatch.setattr(composing, "compose", lambda *a, **k: untitled)
+    r = client.http.post("/api/v1/erp/documents/compose",
+                         json={"turns": [{"who": "user", "text": "Vertrag"}]})
+    assert r.status_code == 200 and "braucht einen Titel" in r.json()["reply"], "(d)"
+
+
+def test_signature_lines_stand_level_and_text_is_justified(db):
+    """Inhaber 08.12.2026: der Block wie bisher, in gewöhnlicher Schrift; die Zeile «Partei · Firma»
+    steht in JEDEM Block, auch leer – so liegen alle Linien auf einer Höhe; der Text im Blocksatz.
+    Bug-Formen: (a) ein Block ohne Partei lässt die Zeile weg; (b) die Zeile ist in Grossbuchstaben;
+    (c) Absätze stehen linksbündig."""
+    a, b = _person(db, "user", "Anna"), _person(db, "user", "Beat")
+    html = composing.render(db, _paper(),
+                            [{"object_id": a.object_id, "name": a.display_name, "party": "Auftraggeber"},
+                             {"object_id": b.object_id, "name": b.display_name}])
+    assert html.count('<div class="who">') == 2 and '<div class="who"></div>' in html, "(a)"
+    who = html.split(".sigs .who{", 1)[1].split("}", 1)[0]
+    assert "uppercase" not in who and "letter-spacing" not in who, "(b)"
+    legal = html.split(".legal p,.legal li{", 1)[1].split("}", 1)[0]
+    assert "text-align:justify" in legal and "hyphens:auto" in legal, "(c)"
 
 
 def test_pages_are_computed_like_the_browser_lays_them_out():
