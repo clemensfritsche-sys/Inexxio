@@ -20,6 +20,8 @@ const ALLOWED = new Map([
   ['components/layout/account-sync.tsx · getMe', 'der Anzeige-Cache der Website-Shell, ausserhalb des ERP'],
   ['components/auth/passkey-nudge.tsx · listPasskeys', 'öffentliche Seiten – dort gibt es keinen Query-Client'],
   ['components/beleg/document-page.tsx · publicDocument', 'öffentliche Seite, über einen Link, ohne Anmeldung'],
+  ['components/beleg/document-page.tsx · getMe', 'öffentliche Seite: gilt der Link der angemeldeten Person? (ihre Unterschrift)'],
+  ['components/erp/signature-pad.tsx · mySignature', 'das Unterschriftsfeld steht auch auf der öffentlichen Seite – dort gibt es keinen Query-Client'],
   ['components/beleg/legal-page.tsx · publicLegal', 'öffentliche Seite (AGB, Datenschutz, Impressum)'],
   ['app/(erp)/erp/verbinden/page.tsx · mcpRequest', 'einmal je Aufruf – der signierte Auftrag läuft nach zehn Minuten ab'],
   ['lib/use-maps-key.ts · getMapsKey', 'auch ausserhalb eines Query-Clients (Konto, Website-Rahmen); ein Merker je Seite'],

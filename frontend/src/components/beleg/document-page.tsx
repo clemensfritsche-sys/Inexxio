@@ -7,7 +7,9 @@ import type { Deal, PublicDocument as View } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
 import meta from '@/lib/site-meta.json';
-import { SignaturePad } from '@/components/erp/signature-pad';
+import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
+import { onAuthChange } from '@/lib/firebase';
+import { tell } from '@/lib/notice';
 import { PayOnline } from '@/components/erp/pay-online';
 import { Paper, StageWord } from './paper';
 import { Stations } from './stations';
@@ -186,13 +188,14 @@ function Signing({ token, view, onView }: { token: string; view: View; onView: (
 
   const act = (call: () => Promise<View>) => run(async () => { onView(await call()); setDeclining(false); });
   const actions = view.actions ?? [];
+  const offer = useMine(view.person);
   return (
     <>
       <Signers view={view} />
       {actions.includes('sign') && !declining && (
         <div style={{ maxWidth: 460, margin: '32px auto 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <SignaturePad value={null} onChange={() => {}} disabled={busy} signerHint="Mit dem Finger oder der Maus unterschreiben"
-            onSigned={(png) => act(async () => api.signDocument(token, await dataUrl(png)))} />
+            offer={offer} onSigned={(png) => act(async () => api.signDocument(token, await pngDataUrl(png)))} />
           <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setDeclining(true)}>Ablehnen</button>
         </div>
       )}
@@ -251,11 +254,22 @@ function Signers({ view }: { view: View }) {
   );
 }
 
-function dataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error('Die Unterschrift liess sich nicht lesen.'));
-    r.readAsDataURL(blob);
-  });
+/**
+ * **Gilt der Link mir?** – nur dann bietet das Unterschriftsfeld die hinterlegte Unterschrift an:
+ * angemeldet und dieselbe Person, für die der Link ist. Wer einen weitergeleiteten Link öffnet,
+ * bekommt nie eine fremde – der Server gibt ohnehin nur die eigene heraus.
+ */
+function useMine(person: number | null | undefined): boolean {
+  const [mine, setMine] = useState(false);
+  useEffect(() => {
+    if (person == null) return;
+    let gone = false;
+    const stop = onAuthChange((user) => {
+      if (!user) { setMine(false); return; }
+      api.getMe().then((me) => { if (!gone) setMine(me.object_id === person); })
+        .catch(tell('Ihre Anmeldung'));
+    });
+    return () => { gone = true; stop(); };
+  }, [person]);
+  return mine;
 }

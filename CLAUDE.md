@@ -828,7 +828,8 @@ lehrt die Route im Probelauf mit einem Satz. **Nie still korrigieren** (zu lang 
 nicht gekürzt), **jede Abweisung nennt ihr Feld** (422: `field` und `fields` = je Feld der Satz –
 die Oberfläche schreibt ihn ans Feld, statt die Regel nachzubauen). Wächter
 `tests/test_felder_erklaert.py`: jedes Feld einer Handlung beschrieben · kein Feld kürzt still ·
-Abweisung mit Feld · Partner ist eine Person.
+Abweisung mit Feld · Partner ist eine Person. Der Auftrag der KI nennt keine Route (`test_auftrag_ohne_routen`): was sie
+kann, sagen Katalog und Felder – dieselben, die Claude über MCP und der Mensch sehen.
 
 ### Zwei Formen einer Regel – nie zwei Regeln
 Braucht eine Regel eine Form, die den **Grund** nennt, und eine, die **prüft/abweist**,
@@ -1200,7 +1201,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
-  wird erst beim Senden).
+  wird erst beim Senden; gezeichnet, als Foto oder mit der **hinterlegten Unterschrift** der
+  angemeldeten Person – sie gehört ihr wie der Passkey, im Konto unter «Sicherheit»).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
   ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
   (OpenCascade) mit Hüllmass; **die Masse liest EIN Leser am Server** (`domain/step`, AP242-PMI:

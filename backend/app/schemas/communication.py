@@ -72,7 +72,9 @@ class MessageIn(BaseModel):
     channel: str = Field(description="Der Kanal: " + ", ".join(
         f"'{k}' ({c.label})" for k, c in _domain.CHANNELS.items())
         + f" oder für eine E-Mail das Postfach '{_domain.COMPANY_PREFIX}<Objektnummer der eigenen "
-          "Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels.")
+          "Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. "
+          f"'{_domain.NOTE}' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit "
+          "`subject` und `body`: geht nie hinaus und wartet auf keine Antwort.")
     #: Kein ``sender``: geschrieben wird **immer im eigenen Namen** – der Absender ist, wer
     #: angemeldet ist. Ein trotzdem gesendeter Wert wird verworfen.
     to: list[int] = Field(default_factory=list, description="Empfänger: Objektnummern von Personen (nie Firmen).")

@@ -56,7 +56,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   Logo klein, darunter Nummer und Datum – die Nummer setzt die Anzeige ein, `a4.NR_MARK`, die Datei
   bleibt dieselbe), am Ende **je Unterzeichner ein Block** (Partei, Firma, EINE Linie für Datum
   und Unterschrift – kein Ort; online unterschrieben steht dort das Datum in einer Zeile vor der
-  Unterschrift –, Name, Funktion). **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`,
+  Unterschrift –, Name, Funktion). **Die Seiten sind gerechnet, nicht geschätzt** (`a4._lines`: jede
+  Zeile mit den im Browser gemessenen Breiten der Schrift) – geprüft an 68 Papieren: Bildschirm und
+  PDF haben dieselben Seiten, keine läuft über. **Das Feld «Unterschreiben» ist der Meister** (`composing.who_signs`,
   nur beim Verfassen): Objektnummern von Personen, je Person ein Block. Die KI erfährt, wer darin
   steht, und ergänzt nur Partei, Firma, Funktion (`Signatory`: `object_id`, `party`, `firm`,
   `function`) – wen sie sonst nennt, steht nicht auf dem Papier; Namen werden nie zu Personen
@@ -67,6 +69,11 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   dieselbe Route ohne KI – so bereitet Claude (MCP) oder das «+» einen ganzen
   Vertrag vor. Ein solcher Vorschlag öffnet den Dokument-Entwurf mit dem Papier; «Übernehmen» gibt es
   nicht (die Route speichert nichts, `x-draft` → `handgriff.Operation.draft`), angelegt wird mit «Freigeben».
+  **Der Vorschlag bringt alles mit, was zum fertigen Papier gehört**: Unterzeichner (`signers`),
+  Referenz (`refs`) und «vertraulich» (`viewers`, das Schloss) – geprüft wie beim Freigeben,
+  gespeichert erst dort; «Öffnen» füllt Feld «Unterschreiben», Referenz und Schloss im Entwurf
+  (`capture-context.draftFrom`). **Der Titel** ist die erste Zeile des Texts und sagt mehr als die
+  Art im Kopf («Arbeitsvertrag mit Thomas Stämpfli»), so steht nichts doppelt.
 - **Ein Feld eines Moduls** (`document-field.tsx`): vorhandenes Dokument wählen oder «Neu».
 - **Anhang einer Mail / Foto der Anfrage**: Klick öffnet den Entwurf
   (`GET /erp/messages/{id}/attachments/{i}`, aus Gmail geholt, wenn ein Mensch öffnet).
@@ -91,6 +98,18 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
+- **Die hinterlegte Unterschrift** (Inhaber 07.12.2026): die Unterschrift gehört der Person
+  (`user_profiles.signature`, ein PNG), wie ihr Passkey. Hinterlegen, ersetzen, entfernen nur sie
+  selbst – im Konto unter «Sicherheit» (`signature-card`) oder beim Unterschreiben mit dem Häkchen
+  «Für weitere Unterschriften merken» (nie vorgewählt); Routen `/api/v1/auth/me/signature`
+  (`SelfOnly`). Angeboten wird sie nur, wer **angemeldet ist und für sich selbst unterschreibt**
+  (`view.person` = die Person des Links) – ein weitergeleiteter Link zeigt sie nie. Statt zu
+  zeichnen geht auch ein **Foto der Unterschrift** auf Papier: der Browser nimmt Papier, Linien und
+  Schatten weg und schneidet zu (`lib/signature-ink`, Otsu-Schwelle, ohne Server und ohne KI). Am
+  Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.
+  Bei der Datenerfassung (Punkt «Signatur») wird sie nicht angeboten – dort unterschreibt oft
+  jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache
+  elektronische Signatur.
 
 ## KI (optional)
 

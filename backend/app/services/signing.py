@@ -167,7 +167,7 @@ def view(db: Session, link: DocumentLink) -> dict[str, Any]:
             "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],
-            "actions": can}
+            "actions": can, "person": link.person_object_id}
 
 
 def _mine(db: Session, link: DocumentLink) -> tuple[Document, DocumentSignature]:
@@ -184,7 +184,7 @@ def sign(db: Session, link: DocumentLink, image_data_url: str) -> None:
     """**Unterschreiben** – ein Zug als PNG; festgehalten mit Zeitpunkt und der Prüfsumme des
     Papiers, das unterschrieben wurde."""
     doc, sig = _mine(db, link)
-    image = _png(image_data_url)
+    image = png(image_data_url)
     sig.image, sig.signed_at, sig.sha256 = image, clock.utcnow(), doc.sha256
     db.flush()
 
@@ -199,7 +199,19 @@ def decline(db: Session, link: DocumentLink, reason: str) -> None:
     db.flush()
 
 
-def _png(data_url: str) -> bytes:
+def mine(person: UserProfile) -> Optional[str]:
+    """**Meine hinterlegte Unterschrift** als ``data:``-URL – oder nichts."""
+    raw = person.signature
+    return f"data:image/png;base64,{base64.b64encode(raw).decode('ascii')}" if raw else None
+
+
+def keep(person: UserProfile, image_data_url: Optional[str]) -> None:
+    """**Hinterlegen, ersetzen oder entfernen** (``None``) – nur die Person selbst (die Route ist
+    ihre eigene). Ein Papier behält seine Kopie; nichts daran ändert sich."""
+    person.signature = png(image_data_url) if image_data_url is not None else None
+
+
+def png(data_url: str) -> bytes:
     """Ein Unterschriftszug aus der Zeichenfläche – nur ein echtes, kleines PNG."""
     head, _, data = (data_url or "").partition(",")
     if head != "data:image/png;base64" or not data:

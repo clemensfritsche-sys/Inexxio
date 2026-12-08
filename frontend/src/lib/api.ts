@@ -297,6 +297,20 @@ class ApiClient {
     await this.call('post', '/api/v1/auth/me/email-check', { body: { email } });
   }
 
+  // ─── Meine Unterschrift – hinterlegt, ersetzt, entfernt nur von der Person selbst ──
+
+  mySignature() {
+    return this.call('get', '/api/v1/auth/me/signature');
+  }
+
+  keepMySignature(image: string) {
+    return this.call('put', '/api/v1/auth/me/signature', { body: { image } });
+  }
+
+  async forgetMySignature(): Promise<void> {
+    await this.call('delete', '/api/v1/auth/me/signature');
+  }
+
   // ─── Das Adressbuch – im Konto die eigene Person, im ERP ein Datensatz ──────
   // `services/address_book`; die Antwort ist jedes Mal der ganze Benutzer.
   // `owner`: `null` = die eigene Person (Konto), sonst die Objektnummer (ERP).

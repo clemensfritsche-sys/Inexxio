@@ -225,7 +225,7 @@ export default function ErpPage() {
     }
     // Verfassen (Gespräch und/oder fertiges Papier): der Entwurf setzt es selbst.
     const { compose } = d;
-    const [file, refs] = await Promise.all([
+    const [file, refs, viewers] = await Promise.all([
       d.values.file ? api.attachmentBlob(d.values.file).catch((e: unknown) => {
         tell('Datei aus dem Gespräch', 'Nicht geladen')(e);
         return null;
@@ -234,9 +234,14 @@ export default function ErpPage() {
       Promise.all(d.refs.map((id) => api.documentTargets(String(id)).then(
         (found) => ({ object_id: id, label: found.find((r) => r.object_id === id)?.label ?? String(id) }),
         (e: unknown) => { tell(`Datensatz ${id}`, 'Nicht geladen')(e); return { object_id: id, label: String(id) }; }))),
+      // Das Schloss mit Namen – dieselbe Personensuche wie im Entwurf (nur Personal).
+      d.viewers && Promise.all(d.viewers.map((id) => api.searchPeople(String(id), 5, true).then(
+        (found) => ({ object_id: id, name: found.find((p) => p.object_id === id)?.name || String(id) }),
+        (e: unknown) => { tell(`Person ${id}`, 'Nicht geladen')(e); return { object_id: id, name: String(id) }; }))),
     ]);
     startCreate('document', undefined, { handgriff: d.handgriff, draft: {
       ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs,
+      ...(viewers ? { viewers } : {}),
       ...(compose ? { compose } : {}),
     } });
   }

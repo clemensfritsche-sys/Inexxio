@@ -3,7 +3,7 @@
 /**
  * **Sicherheit** – der letzte Abschnitt der Konto-Seite: die Anmelde-E-Mail, die Passkeys, für
  * Personal die Verbindungen mit Claude (`components/erp/person-access` – dasselbe Bauteil wie die
- * Karte «Zugang» am ERP-Datensatz) und das Abmelden.
+ * Karte «Zugang» am ERP-Datensatz), die hinterlegte Unterschrift (`signature-card`) und das Abmelden.
  *
  * **Die Anmelde-E-Mail ändern** (für jede Anmeldeart, auch Google): zuerst fragt der Server,
  * ob die Adresse frei ist (`api.checkMyEmail`, dieselbe Regel wie beim Übernehmen), dann
@@ -20,6 +20,7 @@ import { logout, reauthenticate, updateEmailAddress } from '@/lib/firebase';
 import { KtSection } from '@/components/form/kt-section';
 import { Field } from '@/components/form/field';
 import { ClaudeList, PasskeyList } from '@/components/erp/person-access';
+import { SignatureCard } from './signature-card';
 import { isStaff } from '@/lib/record-status';
 import { errorText, useAction } from '@/lib/use-action';
 import { t as tr, useT, withLang } from '@/lib/lang';
@@ -136,6 +137,8 @@ export function SecuritySection({ profile }: { profile: UserProfile }) {
       <PasskeyList owner={null} />
 
       {isStaff(profile.role) && profile.object_id != null && <ClaudeList owner={profile.object_id} self />}
+
+      <SignatureCard />
 
       <a className="kt-out" href={withLang('/abmelden')}><LogOut size={18} aria-hidden />{t('Abmelden')}</a>
     </KtSection>

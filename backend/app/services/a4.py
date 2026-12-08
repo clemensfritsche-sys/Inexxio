@@ -14,6 +14,7 @@ gedruckt (A4-Druckstil, keine PDF-Bibliothek).
 """
 
 import base64
+import json
 import re
 from dataclasses import dataclass, field
 from html import escape
@@ -362,21 +363,44 @@ def _slip(p: Payslip) -> str:
 
 
 #: ►►► **Seiten wie auf Papier** – jedes Blatt ist eine A4-Seite, der Druck ergibt genau
-#: so viele Seiten, wie «Seite x/n» sagt. ◄◄◄ Verteilt wird auf dem Server nach einer
-#: vorsichtigen Schätzung (Zeichen je Zeile, Höhe je Zeile, in px bei 96 dpi): lieber eine
-#: Zeile Luft am Seitenende als ein Absatz, der über das Blatt hinausläuft. Ein Absatz wird
-#: nie geteilt, ein Titel nie von seinem ersten Absatz getrennt.
-_PAGE_BODY = 850          # Platz für Text auf einer Folgeseite (Kopf, Fuss, Reserve abgezogen)
-_CHARS = 96               # Zeichen je Zeile (12 px Inter auf 170 mm – eher zu wenig)
-_LINE = 18.6              # Zeilenhöhe 12 px × 1.55
-_META = 30                # jede Seite trägt im Kopf Nummer und Datum bzw. «Gültig ab»
-_SIGN_ROW = 130           # eine Reihe Unterschriftsblöcke (zwei nebeneinander)
+#: so viele Seiten, wie «Seite x von n» sagt. ◄◄◄ Verteilt wird auf dem Server, und zwar
+#: **gerechnet, nicht geschätzt**: jede Zeile mit den Breiten der Schrift, wie der Browser sie
+#: zeichnet (``assets/fonts/inter-widths.json``, gemessen von ``scripts/inter_widths.mjs``),
+#: umbrochen nur an Leerzeichen (der Browser darf auch nach einem Bindestrich – er braucht also
+#: nie mehr Zeilen als gerechnet). Ein Absatz wird nie geteilt, ein Titel nie von seinem ersten
+#: Absatz getrennt, die Unterschriften bleiben beisammen. Masse in px bei 96 dpi, aus ``_STYLE``.
+_WIDTHS = {int(k): v for k, v in json.loads((_ASSETS / "fonts" / "inter-widths.json").read_text()).items()}
+_TEXT_W = 642.5           # Breite des Texts: 210 mm − 2 × 20 mm Rand
+_BULLET = 18              # Einzug einer Aufzählung (``.legal ul``)
+#: Je Art: Schriftgrösse, Gewicht, Zeilenhöhe, Abstand davor (``.legal p`` · ``.intro p`` · ``h3``).
+_TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4),
+         "intro": (12.5, 400, 19.375, 4), "h3": (13, 600, 18.85, 16)}
+_PAGE_BODY = 815          # Platz für Text je Seite (unter Kopf und Nummer, über dem Fuss, eine Zeile Reserve)
+_SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 31, 135, 38   # Unterschriften: Abstand davor, je Reihe (zwei nebeneinander), dazwischen
+
+
+def _width(text: str, size: float, weight: int) -> float:
+    em = _WIDTHS[weight]
+    return size * sum(em.get(ch, 0.95) for ch in text)     # unbekannt: breit wie «M» und mehr
+
+
+def _lines(text: str, size: float, weight: int, room: float) -> int:
+    """Wie viele Zeilen der Browser braucht – umbrochen an Leerzeichen, ein zu langes Wort allein."""
+    space, lines, used = _width(" ", size, weight), 1, 0.0
+    for word in text.split():
+        w = _width(word, size, weight)
+        if used and used + space + w > room:
+            lines, used = lines + 1, 0.0
+        used = w if not used else used + space + w
+        while used > room:                                  # ein Wort breiter als die Zeile
+            lines, used = lines + 1, used - room
+    return lines
 
 
 def _height(kind: str, text: str) -> float:
-    chars = _CHARS - (4 if kind == "li" else 0)
-    lines = max(1, -(-len(text) // chars))
-    return (35.0 if kind == "h3" else 4.0) + (0 if kind == "h3" else lines * _LINE)
+    size, weight, line, gap = _TYPE[kind]
+    room = _TEXT_W - (_BULLET if kind == "li" else 0)
+    return gap + _lines(text, size, weight, room) * line
 
 
 def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
@@ -394,20 +418,21 @@ def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
 
 def _need(group: list[tuple[str, str]]) -> float:
     signs = sum(1 for k, _ in group if k == "sig")
-    rest = sum(_height("p" if k == "intro" else k, t) for k, t in group if k != "sig")
-    return rest + -(-signs // 2) * _SIGN_ROW
+    rest = sum(_height(k, t) for k, t in group if k != "sig")
+    rows = -(-signs // 2)
+    return rest + (_SIGN_TOP + rows * _SIGN_ROW + (rows - 1) * _SIGN_GAP if rows else 0)
 
 
 def _legal_chunks(text: legal.Text) -> list[list[tuple[str, str]]]:
     """Die Bausteine auf A4-Seiten verteilt – nie leer, mindestens eine Seite; jede Seite trägt
-    denselben Kopf (``_META``)."""
+    denselben Kopf."""
     pages: list[list[tuple[str, str]]] = [[]]
-    room = _PAGE_BODY - _META
+    room = _PAGE_BODY
     for group in _legal_blocks(text):
         need = _need(group)
         if need > room and pages[-1]:
             pages.append([])
-            room = _PAGE_BODY - _META
+            room = _PAGE_BODY
         pages[-1].extend(group)
         room -= need
     return pages

@@ -90,6 +90,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Signature
+         * @description Meine hinterlegte Unterschrift – leer, wenn keine.
+         */
+        get: operations["get_my_signature_api_v1_auth_me_signature_get"];
+        /**
+         * Put My Signature
+         * @description Meine Unterschrift hinterlegen oder ersetzen – ein Papier behält seine Kopie.
+         */
+        put: operations["put_my_signature_api_v1_auth_me_signature_put"];
+        post?: never;
+        /**
+         * Delete My Signature
+         * @description Meine hinterlegte Unterschrift entfernen – unterschriebene Papiere bleiben, wie sie sind.
+         */
+        delete: operations["delete_my_signature_api_v1_auth_me_signature_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/addresses": {
         parameters: {
             query?: never;
@@ -4102,7 +4130,7 @@ export interface components {
             legal_form: string;
             /**
              * Uid Number
-             * @description UID (z. B. CHE-123.456.789) – erkennt eine bekannte Firma; Prüfziffer wird geprüft.
+             * @description UID (z. B. CHE-123.456.789) – erkennt eine bekannte Firma; Prüfziffer wird geprüft. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.
              */
             uid_number?: string | null;
             /**
@@ -4277,7 +4305,7 @@ export interface components {
             currency?: string | null;
             /**
              * Uid Number
-             * @description Unternehmens-Identifikationsnummer, z. B. CHE-123.456.789 (Prüfziffer wird geprüft).
+             * @description Unternehmens-Identifikationsnummer, z. B. CHE-123.456.789 (Prüfziffer wird geprüft). Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.
              * @example CHE-123.456.789
              */
             uid_number?: string | null;
@@ -4347,9 +4375,19 @@ export interface components {
             current?: components["schemas"]["Paper"] | null;
             /**
              * Signers
-             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
+             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock; Partei, Firma und Funktion kommen aus `current.signers`. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
              */
             signers?: number[] | null;
+            /**
+             * Refs
+             * @description Woran das Dokument nach der Freigabe hängt: Objektnummern von Datensätzen (Person, Firma, Auftrag …). Nur für den Entwurf – gespeichert wird erst mit «Freigeben».
+             */
+            refs?: number[];
+            /**
+             * Viewers
+             * @description Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
+             */
+            viewers?: number[] | null;
         };
         /**
          * ComposeOut
@@ -5917,7 +5955,7 @@ export interface components {
         MessageIn: {
             /**
              * Channel
-             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels.
+             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `subject` und `body`: geht nie hinaus und wartet auf keine Antwort.
              */
             channel: string;
             /**
@@ -6249,6 +6287,25 @@ export interface components {
             equips: boolean;
         };
         /**
+         * MySignature
+         * @description Meine hinterlegte Unterschrift – ``image`` leer: keine.
+         */
+        MySignature: {
+            /**
+             * Image
+             * @description Das PNG als ``data:image/png;base64,…``
+             */
+            image?: string | null;
+        };
+        /** MySignatureIn */
+        MySignatureIn: {
+            /**
+             * Image
+             * @description Die Unterschrift als PNG (``data:image/png;base64,…``), höchstens 400 KB
+             */
+            image: string;
+        };
+        /**
          * NamedRef
          * @description Ein Datensatz – Objektnummer und Anzeigename (eine Person hinter dem Schloss, eine
          *     Gegenpartei, ein Treffer der Personensuche).
@@ -6301,7 +6358,7 @@ export interface components {
             legal_form: string;
             /**
              * Uid Number
-             * @description UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt.
+             * @description UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.
              */
             uid_number?: string | null;
         };
@@ -6701,7 +6758,7 @@ export interface components {
             name: string;
             /**
              * Title
-             * @description Der Titel auf dem Papier
+             * @description Die erste Zeile des Texts, unter der Art im Kopf: sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
              */
             title: string;
             /**
@@ -7321,6 +7378,8 @@ export interface components {
              * @default []
              */
             actions: string[];
+            /** Person */
+            person?: number | null;
             deal?: components["schemas"]["DealOut"] | null;
         };
         /** PublicSigner */
@@ -10020,6 +10079,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_my_signature_api_v1_auth_me_signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySignature"];
+                };
+            };
+        };
+    };
+    put_my_signature_api_v1_auth_me_signature_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySignatureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySignature"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_signature_api_v1_auth_me_signature_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

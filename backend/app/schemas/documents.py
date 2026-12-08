@@ -192,9 +192,15 @@ class ComposeIn(BaseModel):
         "Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."))
     signers: Optional[list[int]] = Field(None, max_length=10, description=(
         "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie "
-        "bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. "
+        "bekommen einen Unterschriftsblock; Partei, Firma und Funktion kommen aus `current.signers`. "
         "Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift "
         "gebeten wird erst mit «Senden»."))
+    refs: list[int] = Field(default_factory=list, max_length=20, description=(
+        "Woran das Dokument nach der Freigabe hängt: Objektnummern von Datensätzen (Person, Firma, "
+        "Auftrag …). Nur für den Entwurf – gespeichert wird erst mit «Freigeben»."))
+    viewers: Optional[list[int]] = Field(None, max_length=20, description=(
+        "Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer "
+        "freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."))
 
 
 class ComposeOut(BaseModel):
@@ -266,6 +272,9 @@ class PublicDocument(BaseModel):
     signers: list[PublicSigner] = []
     #: ``sign`` · ``decline`` – was der Empfänger jetzt tun kann.
     actions: list[str] = []
+    #: Für wen der Link ist (Objektnummer) – nur dieser Person, angemeldet, bietet die Seite ihre
+    #: hinterlegte Unterschrift an.
+    person: Optional[int] = None
     #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
     deal: Optional[DealOut] = None
 
@@ -273,6 +282,16 @@ class PublicDocument(BaseModel):
 class SignIn(BaseModel):
     #: Der Zug als PNG (``data:image/png;base64,…``).
     image: str = Field(max_length=600_000)
+
+
+class MySignature(BaseModel):
+    """Meine hinterlegte Unterschrift – ``image`` leer: keine."""
+    image: Optional[str] = Field(None, description="Das PNG als ``data:image/png;base64,…``")
+
+
+class MySignatureIn(BaseModel):
+    image: str = Field(max_length=600_000, description=(
+        "Die Unterschrift als PNG (``data:image/png;base64,…``), höchstens 400 KB"))
 
 
 class DeclineIn(BaseModel):

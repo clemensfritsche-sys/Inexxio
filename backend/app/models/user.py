@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, String, Text, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, LargeBinary, String, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,6 +21,9 @@ class UserProfile(Base, TimestampMixin):
     firebase_uid: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     photo_url: Mapped[Optional[str]] = mapped_column(Text)
+    #: **Die hinterlegte Unterschrift** – ein kleines PNG, nur von der Person selbst gesetzt
+    #: (``signing.keep``); an einem Papier liegt immer eine Kopie. Erst geladen, wenn man sie liest.
+    signature: Mapped[Optional[bytes]] = mapped_column(LargeBinary, deferred=True)
     # Wie sich die Person zuletzt angemeldet hat (aus dem Firebase-ID-Token:
     # google.com | password | emailLink | custom = Passkey). Rein deskriptiv – die
     # Support-Frage «wie kommt der überhaupt rein?» war sonst nicht beantwortbar.

@@ -130,6 +130,38 @@ def test_a_signature_must_be_a_real_png(db):
             signing.sign(db, link, bad)
 
 
+def test_a_kept_signature_is_the_persons_own_and_the_paper_keeps_its_copy(db):
+    """Die hinterlegte Unterschrift (Inhaber 07.12.2026). Bug-Formen: (a) kein echtes PNG wird
+    hinterlegt; (b) ersetzen oder entfernen ändert ein unterschriebenes Papier; (c) die Seite weiss
+    nicht, wem der Link gilt – sie böte die Unterschrift jedem Angemeldeten an; (d) eine andere
+    Person als sie selbst kann sie ändern (die Route ist ihre eigene, kein Gegenstück im ERP)."""
+    from app.domain import policy
+    staff, signer = _person(db), _person(db, "user", "Hans")
+    for bad in ("", "data:image/png;base64,AAAA"):
+        with pytest.raises(Rejected):
+            signing.keep(signer, bad)
+    assert signer.signature is None, "(a)"
+    signing.keep(signer, _png())
+    db.flush()
+    kept = signing.mine(signer)
+    assert kept and kept.startswith("data:image/png;base64,")
+    doc = _composed(db, staff, signer)
+    (link,) = _ask(db, doc, [signer], staff)
+    assert signing.view(db, link)["person"] == signer.object_id, "(c)"
+    signing.sign(db, link, kept)
+    before = signing.view(db, link)["html"]
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 20), (200, 20, 20)).save(buf, format="PNG")
+    signing.keep(signer, "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode())
+    assert signing.view(db, link)["html"] == before, "(b) ersetzt"
+    signing.keep(signer, None)
+    db.flush()
+    assert signing.mine(signer) is None and signing.view(db, link)["html"] == before, "(b) entfernt"
+    for m in ("GET", "PUT", "DELETE"):
+        assert isinstance(policy.SELF_SERVICE[f"{m} /api/v1/auth/me/signature"], policy.SelfOnly), "(d)"
+
+
 def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     """Befund 06.12.2026 (Arbeitsvertrag): Bug-Formen: (a) die Seiten heissen «Seite 1/2» statt
     «Seite 1 von 2»; (b) nur die erste Seite trägt Kopf, Nummer und Datum; (c) der Unterzeichner
@@ -240,3 +272,39 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     old = {**paper, "signers": ["Hans Muster", {"name": "Hans Muster"}]}
     r = client.http.post("/api/v1/erp/documents/compose", json={"current": old})
     assert r.status_code == 200 and r.json()["signers"] == [], "(f)"
+
+
+def test_a_compose_proposal_carries_reference_and_lock_for_the_draft(db, client):
+    """Befund 07.12.2026 (Arbeitsvertrag über Claude): Unterzeichner, Referenz und «vertraulich»
+    liessen sich nicht mitgeben. Bug-Formen: (a) Verfassen nimmt ``refs``/``viewers`` nicht an;
+    (b) eine unbekannte Referenz geht still durch statt abgewiesen (Feld ``refs``); (c) eine Person
+    hinter dem Schloss, die nicht Personal ist, geht durch (Feld ``viewers``); (d) Verfassen
+    speichert dabei etwas."""
+    hans = _person(db, "user", "Hans")
+    paper = {"art": "Arbeitsvertrag", "name": f"AV {random.random()}", "title": "Arbeitsvertrag Hans"}
+    before = db.query(Document).count()
+    r = client.http.post("/api/v1/erp/documents/compose", json={
+        "current": paper, "signers": [hans.object_id], "refs": [hans.object_id],
+        "viewers": [client.staff.object_id]})
+    assert r.status_code == 200, r.text
+    assert [x["object_id"] for x in r.json()["signers"]] == [hans.object_id], "(a)"
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper, "refs": [999_999_998]})
+    assert r.status_code == 400 and r.json().get("field") == "refs", "(b)"
+    r = client.http.post("/api/v1/erp/documents/compose", json={"current": paper, "viewers": [hans.object_id]})
+    assert r.status_code == 400 and r.json().get("field") == "viewers", "(c)"
+    assert db.query(Document).count() == before, "(d)"
+
+
+def test_pages_are_computed_like_the_browser_lays_them_out():
+    """Befund 07.12.2026 (Arbeitsvertrag): die Unterschriften standen allein auf Seite 3, obwohl auf
+    Seite 2 Platz war – geschätzt mit 96 Zeichen je Zeile, der Browser setzt ~105. Bug-Formen:
+    (a) eine Zeile wird geschätzt statt mit den Breiten der Schrift gerechnet (im Browser gemessen:
+    dieser Absatz braucht 10 Zeilen); (b) die Unterschriften sind kleiner gerechnet, als sie stehen
+    (zwei Reihen ≈ 31 + 2 × 135 + 38 px); (c) ein Zeichen ohne Breite zählt nichts."""
+    from app.services import a4
+    t = ("Der Arbeitnehmer führt seine Arbeit sorgfältig aus und hält die Sicherheitsvorschriften "
+         "ein. Der Arbeitgeber stellt die nötige Schutzausrüstung zur Verfügung. Der Arbeitnehmer "
+         "ist verpflichtet, sie zu tragen. ") * 5
+    assert a4._lines(t, 12, 400, a4._TEXT_W) == 10, "(a)"
+    assert a4._need([("sig", "0"), ("sig", "1"), ("sig", "2")]) >= 31 + 2 * 135 + 38, "(b)"
+    assert a4._width("中", 12, 400) > a4._width("a", 12, 400), "(c)"
