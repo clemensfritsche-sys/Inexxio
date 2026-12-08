@@ -828,7 +828,8 @@ lehrt die Route im Probelauf mit einem Satz. **Nie still korrigieren** (zu lang 
 nicht gekürzt), **jede Abweisung nennt ihr Feld** (422: `field` und `fields` = je Feld der Satz –
 die Oberfläche schreibt ihn ans Feld, statt die Regel nachzubauen). Wächter
 `tests/test_felder_erklaert.py`: jedes Feld einer Handlung beschrieben · kein Feld kürzt still ·
-Abweisung mit Feld · Partner ist eine Person.
+Abweisung mit Feld · Partner ist eine Person. Der Auftrag der KI nennt keine Route (`test_auftrag_ohne_routen`): was sie
+kann, sagen Katalog und Felder – dieselben, die Claude über MCP und der Mensch sehen.
 
 ### Zwei Formen einer Regel – nie zwei Regeln
 Braucht eine Regel eine Form, die den **Grund** nennt, und eine, die **prüft/abweist**,

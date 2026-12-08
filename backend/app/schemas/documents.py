@@ -192,7 +192,7 @@ class ComposeIn(BaseModel):
         "Gespräch der fertige Inhalt, z. B. ein ganzer Vertrag."))
     signers: Optional[list[int]] = Field(None, max_length=10, description=(
         "Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie "
-        "bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. "
+        "bekommen einen Unterschriftsblock; Partei, Firma und Funktion kommen aus `current.signers`. "
         "Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift "
         "gebeten wird erst mit «Senden»."))
     refs: list[int] = Field(default_factory=list, max_length=20, description=(

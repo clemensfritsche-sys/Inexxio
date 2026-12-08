@@ -4130,7 +4130,7 @@ export interface components {
             legal_form: string;
             /**
              * Uid Number
-             * @description UID (z. B. CHE-123.456.789) – erkennt eine bekannte Firma; Prüfziffer wird geprüft.
+             * @description UID (z. B. CHE-123.456.789) – erkennt eine bekannte Firma; Prüfziffer wird geprüft. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.
              */
             uid_number?: string | null;
             /**
@@ -4305,7 +4305,7 @@ export interface components {
             currency?: string | null;
             /**
              * Uid Number
-             * @description Unternehmens-Identifikationsnummer, z. B. CHE-123.456.789 (Prüfziffer wird geprüft).
+             * @description Unternehmens-Identifikationsnummer, z. B. CHE-123.456.789 (Prüfziffer wird geprüft). Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.
              * @example CHE-123.456.789
              */
             uid_number?: string | null;
@@ -4375,7 +4375,7 @@ export interface components {
             current?: components["schemas"]["Paper"] | null;
             /**
              * Signers
-             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock, die KI ergänzt nur Partei, Firma und Funktion. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
+             * @description Wer im Entwurf im Feld «Unterschreiben» steht: Objektnummern von Personen – genau sie bekommen einen Unterschriftsblock; Partei, Firma und Funktion kommen aus `current.signers`. Weggelassen: es gelten die Objektnummern in `current.signers`. Um die Unterschrift gebeten wird erst mit «Senden».
              */
             signers?: number[] | null;
             /**
@@ -5955,7 +5955,7 @@ export interface components {
         MessageIn: {
             /**
              * Channel
-             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels.
+             * @description Der Kanal: 'phone' (Telefon), 'intern' (Intern), 'note' (Notiz) oder für eine E-Mail das Postfach 'c<Objektnummer der eigenen Gesellschaft>' – welche es gibt, nennt GET /erp/messages/channels. 'note' = Wissen an einem Datensatz (`about`), an niemanden (`to` leer), mit `subject` und `body`: geht nie hinaus und wartet auf keine Antwort.
              */
             channel: string;
             /**
@@ -6358,7 +6358,7 @@ export interface components {
             legal_form: string;
             /**
              * Uid Number
-             * @description UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt.
+             * @description UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.
              */
             uid_number?: string | null;
         };

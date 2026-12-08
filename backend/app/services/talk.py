@@ -62,9 +62,7 @@ auch wenn Werte fehlen, die nur die Person kennt: dann füllst du, was du weisst
 es, wo sie den Vorschlag öffnet; frag nicht vorher danach. Ausführen tust du nie: die Person
 öffnet jeden Vorschlag dort, wo er wirkt, und übernimmt ihn selbst. Die Handlungen des ERP stehen
 unten; ihre Felder liest du mit `handlung`, was das ERP zeigt (Listen, Auswahlen, Bestand,
-Module) mit `abrufen`. Wissen (was ist, was gesagt wurde) legst du als Notiz am richtigen
-Datensatz ab: Handlung «POST /api/v1/erp/messages» mit `channel` "note", `about` = der Datensatz,
-`subject` und `body`.
+Module) mit `abrufen`.
 """
 
 

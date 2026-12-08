@@ -22,7 +22,7 @@ class CompanySettingsUpdate(BaseModel):
     city: Optional[str] = Field(None, description="Ort – nur eigene Gesellschaft.")
     country: Optional[str] = Field(None, description="Land als ISO-Code mit 2 Buchstaben (z. B. CH) – nur eigene Gesellschaft.")
     currency: Optional[str] = Field(None, description="Hauswährung als ISO-Code (z. B. CHF) – nur eigene Gesellschaft.")
-    uid_number: Optional[str] = Field(None, description="Unternehmens-Identifikationsnummer, z. B. CHE-123.456.789 (Prüfziffer wird geprüft).", examples=["CHE-123.456.789"])
+    uid_number: Optional[str] = Field(None, description="Unternehmens-Identifikationsnummer, z. B. CHE-123.456.789 (Prüfziffer wird geprüft). Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.", examples=["CHE-123.456.789"])
     vat_number: Optional[str] = Field(None, description="MWST-Nummer – nur eigene Gesellschaft.")
     iban: Optional[str] = Field(None, description="IBAN für Zahlungen an uns – nur eigene Gesellschaft.")
     phone: Optional[str] = Field(None, description="Telefon der eigenen Gesellschaft.")
@@ -35,7 +35,7 @@ class CompanyCreate(BaseModel):
     Alles Weitere wird danach am Datensatz gepflegt. ``is_own`` setzt nur ein Admin."""
     company_name: str = Field(description="Name der Firma ohne Rechtsform, z. B. «Digitec Galaxus».")
     legal_form: str = Field("", description="Rechtsform, z. B. «AG», «GmbH».")
-    uid_number: Optional[str] = Field(None, description="UID (z. B. CHE-123.456.789) – erkennt eine bekannte Firma; Prüfziffer wird geprüft.")
+    uid_number: Optional[str] = Field(None, description="UID (z. B. CHE-123.456.789) – erkennt eine bekannte Firma; Prüfziffer wird geprüft. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.")
     is_own: bool = Field(False, description="Eine unserer Gesellschaften? Nur ein Admin.")
 
 
@@ -135,7 +135,7 @@ class NewCompany(BaseModel):
     getippte Name nicht – die Firma heisst, wie sie heisst."""
     company_name: str = Field("", description="Name der Firma ohne Rechtsform.")
     legal_form: str = Field("", description="Rechtsform, z. B. «AG».")
-    uid_number: Optional[str] = Field(None, description="UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt.")
+    uid_number: Optional[str] = Field(None, description="UID – mit ihr wird eine bekannte Firma erkannt statt neu angelegt. Öffentlich im UID-Register (uid.admin.ch) und in Zefix (zefix.ch), oft auch im Impressum der Firma.")
 
 
 class CompanySettingsResponse(BaseModel):

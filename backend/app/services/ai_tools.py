@@ -317,8 +317,7 @@ def erp_tools(db: Session, person: UserProfile, *, home: int, source: tuple[str,
              "anderer Vorschlag anlegt: dessen Nummer in `wartet_auf` und in den Werten "
              "{\"$handgriff\": nummer}. **Was du weisst und ein Feld hat, gehört gleich hinein** "
              "(Telefon, Anschrift, UID aus Mail, Rechnung, Impressum) – die Quelle nennst du in der "
-             "`zeile`. Ersetzt etwas Neues etwas Altes, bereite das Aufräumen des Alten gleich mit "
-             "vor (z. B. die alte Firma schliessen).",
+             "`zeile`.",
              {"handlung": {"type": "string"}, "pfad": {"type": "string"},
               "werte_json": {"type": "string"}, "zeile": {"type": "string"},
               "wartet_auf": int_list}, prepared, doing="bereitet vor:", shows="zeile", reads=False),
