@@ -178,7 +178,7 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     assert n >= 2 and f"Seite 1 von {n}" in html and f"Seite {n} von {n}" in html, "(a)"
     assert html.count(a4.NR_MARK) == n and html.count('class="meta num"') == n, "(b)"
     assert "Arbeitnehmer" in html and "Servicemechaniker" in html and "Datum, Unterschrift" in html, "(c)"
-    assert "Ort" not in html.split("Unterschriften")[-1], "(c) kein Ort am Block"
+    assert "Ort" not in html.split('class="sigs"')[-1], "(c) kein Ort am Block"
     doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
                             name=f"AV {random.random()}", source="compose", refs=[], actor=staff)
     (link,) = _ask(db, doc, [signer], staff)
@@ -321,12 +321,14 @@ def test_signature_lines_stand_level_and_text_is_justified(db):
     """Inhaber 08.12.2026: der Block wie bisher, in gewöhnlicher Schrift; die Zeile «Partei · Firma»
     steht in JEDEM Block, auch leer – so liegen alle Linien auf einer Höhe; der Text im Blocksatz.
     Bug-Formen: (a) ein Block ohne Partei lässt die Zeile weg; (b) die Zeile ist in Grossbuchstaben;
-    (c) Absätze stehen linksbündig."""
+    (c) Absätze stehen linksbündig; (d) über den Blöcken steht eine Überschrift (Inhaber 09.12.2026: der
+    Abstand trennt sie vom Text)."""
     a, b = _person(db, "user", "Anna"), _person(db, "user", "Beat")
     html = composing.render(db, _paper(),
                             [{"object_id": a.object_id, "name": a.display_name, "party": "Auftraggeber"},
                              {"object_id": b.object_id, "name": b.display_name}])
     assert html.count('<div class="who">') == 2 and '<div class="who"></div>' in html, "(a)"
+    assert "<h3>Unterschriften</h3>" not in html and "<h3></h3>" not in html, "(d) keine Überschrift über den Blöcken"
     who = html.split(".sigs .who{", 1)[1].split("}", 1)[0]
     assert "uppercase" not in who and "letter-spacing" not in who, "(b)"
     legal = html.split(".legal p,.legal li{", 1)[1].split("}", 1)[0]
@@ -338,11 +340,11 @@ def test_pages_are_computed_like_the_browser_lays_them_out():
     Seite 2 Platz war – geschätzt mit 96 Zeichen je Zeile, der Browser setzt ~105. Bug-Formen:
     (a) eine Zeile wird geschätzt statt mit den Breiten der Schrift gerechnet (im Browser gemessen:
     dieser Absatz braucht 10 Zeilen); (b) die Unterschriften sind kleiner gerechnet, als sie stehen
-    (zwei Reihen ≈ 31 + 2 × 135 + 38 px); (c) ein Zeichen ohne Breite zählt nichts."""
+    (zwei Reihen ≈ 46 + 2 × 131 + 38 px, im Browser gemessen); (c) ein Zeichen ohne Breite zählt nichts."""
     from app.services import a4
     t = ("Der Arbeitnehmer führt seine Arbeit sorgfältig aus und hält die Sicherheitsvorschriften "
          "ein. Der Arbeitgeber stellt die nötige Schutzausrüstung zur Verfügung. Der Arbeitnehmer "
          "ist verpflichtet, sie zu tragen. ") * 5
     assert a4._lines(t, 12, 400, a4._TEXT_W) == 10, "(a)"
-    assert a4._need([("sig", "0"), ("sig", "1"), ("sig", "2")]) >= 31 + 2 * 135 + 38, "(b)"
+    assert a4._need([("sig", "0"), ("sig", "1"), ("sig", "2")]) >= 46 + 2 * 131 + 38, "(b)"
     assert a4._width("中", 12, 400) > a4._width("a", 12, 400), "(c)"

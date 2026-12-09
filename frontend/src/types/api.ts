@@ -7669,7 +7669,7 @@ export interface components {
             object_id: number;
             /**
              * Party
-             * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine
+             * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber» – in jedem Block, auch wer für sich selbst unterschreibt («Arbeitnehmerin»); steht über der Linie
              * @default
              */
             party: string;
