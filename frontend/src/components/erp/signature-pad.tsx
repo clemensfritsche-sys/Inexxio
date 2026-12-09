@@ -6,7 +6,7 @@ import { api, attachmentUrl } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { tell } from '@/lib/notice';
 import { useT } from '@/lib/lang';
-import { drawPhoto } from '@/lib/signature-ink';
+import { drawPhoto, IMAGE_TYPES } from '@/lib/signature-ink';
 import { ErrorText } from '@/components/erp/hints';
 
 /**
@@ -134,8 +134,10 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
     if (!file || !c) return;
     clear();
     await run(async () => {
-      if (await drawPhoto(c, file, ink())) dirty.current = true;
-      else setErr(t('Auf diesem Bild ist keine Unterschrift zu erkennen.'));
+      const result = await drawPhoto(c, file, ink());
+      if (result === 'drawn') dirty.current = true;
+      else if (result === 'no-ink') setErr(t('Auf diesem Bild ist keine Unterschrift zu erkennen.'));
+      else setErr(t('Dieses Bild lässt sich nicht öffnen. Bitte als JPG, PNG oder SVG wählen.'));
     });
   }
 
@@ -198,7 +200,7 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
       <canvas ref={canvasRef} width={SIG_W} height={SIG_H}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
         style={{ ...AREA, border: '1px dashed var(--border-2)', touchAction: 'none', cursor: disabled ? 'not-allowed' : 'crosshair' }} />
-      <input ref={fileRef} type="file" accept="image/*" hidden
+      <input ref={fileRef} type="file" accept={IMAGE_TYPES} hidden
         onChange={(e) => { void photo(e.target.files?.[0]); e.target.value = ''; }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--fg-4)', flex: 1 }}>
