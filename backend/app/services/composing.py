@@ -50,9 +50,9 @@ class Paper(BaseModel):
     art: str = Field(description="Die Art des Dokuments in einem Wort, z. B. «Vertrag», «Bestätigung»")
     name: str = Field(description="Was es von anderen derselben Art unterscheidet, z. B. «Wartung Heukran Muster AG 2027»")
     title: str = Field(description=(
-        "Die erste Zeile des Texts, unter der Art im Kopf: sagt, worum es geht – mehr als die Art, "
-        "nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art "
-        "«Vertrag» → «Wartung Heukran Muster AG 2027»"))
+        "Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es "
+        "geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit "
+        "Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»"))
     intro: list[str] = Field(default_factory=list, description="Einleitende Absätze vor den Abschnitten")
     sections: list[Section] = Field(default_factory=list, description="Die Abschnitte des Papiers, in ihrer Reihenfolge")
     signers: list[Signatory] = Field(default_factory=list,
@@ -67,6 +67,24 @@ class Paper(BaseModel):
         if not isinstance(v, list):
             return v
         return [x for x in v if not isinstance(x, (str, dict)) or (isinstance(x, dict) and "object_id" in x)]
+
+
+def title_problem(paper: Paper) -> Optional[str]:
+    """►►► **Jedes Papier hat einen Titel** (Inhaber 08.12.2026) – frei, aus dem Zusammenhang, aber
+    nie leer und nie nur die Art (sie steht schon gross im Kopf). ◄◄◄ Der Grund als Satz, sonst
+    ``None``; ``assert_title`` weist damit ab."""
+    title, art = " ".join(paper.title.split()), " ".join(paper.art.split())
+    if not title:
+        return "Das Papier braucht einen Titel: worum es geht, z. B. «Arbeitsvertrag mit Thomas Stämpfli»."
+    if title.casefold() == art.casefold():
+        return (f"Der Titel sagt nur die Art «{art}» – sie steht schon im Kopf. Er sagt, worum es "
+                f"geht, z. B. «{art} mit …».")
+    return None
+
+
+def assert_title(paper: Paper, *, field: str) -> None:
+    if (why := title_problem(paper)) is not None:
+        raise Invalid(why, field=field)
 
 
 #: So viele Personen unterschreiben höchstens ein Papier.

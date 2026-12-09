@@ -6758,7 +6758,7 @@ export interface components {
             name: string;
             /**
              * Title
-             * @description Die erste Zeile des Texts, unter der Art im Kopf: sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
+             * @description Der Titel – Pflicht: die Überschrift des Texts, unter der Art im Kopf. Er sagt, worum es geht – mehr als die Art, nie nur sie, z. B. Art «Arbeitsvertrag» → «Arbeitsvertrag mit Thomas Stämpfli», Art «Vertrag» → «Wartung Heukran Muster AG 2027»
              */
             title: string;
             /**
