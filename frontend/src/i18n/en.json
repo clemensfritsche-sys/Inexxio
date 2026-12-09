@@ -171,5 +171,6 @@
   "Löschen": "Clear",
   "Als meine Unterschrift merken": "Save as my signature",
   "Für weitere Unterschriften merken": "Save for future signatures",
-  "Hinterlegte nehmen": "Use saved signature"
+  "Hinterlegte nehmen": "Use saved signature",
+  "Dieses Bild lässt sich nicht öffnen. Bitte als JPG, PNG oder SVG wählen.": "This image cannot be opened. Please choose a JPG, PNG or SVG."
 }

@@ -171,5 +171,6 @@
   "Löschen": "Effacer",
   "Als meine Unterschrift merken": "Enregistrer comme ma signature",
   "Für weitere Unterschriften merken": "Enregistrer pour les prochaines signatures",
-  "Hinterlegte nehmen": "Utiliser la signature enregistrée"
+  "Hinterlegte nehmen": "Utiliser la signature enregistrée",
+  "Dieses Bild lässt sich nicht öffnen. Bitte als JPG, PNG oder SVG wählen.": "Impossible d’ouvrir cette image. Veuillez choisir un fichier JPG, PNG ou SVG."
 }

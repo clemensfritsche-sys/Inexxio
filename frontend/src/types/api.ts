@@ -3918,7 +3918,7 @@ export interface components {
         Body_file_document_api_v1_erp_documents_post: {
             /**
              * Files
-             * @description Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei.
+             * @description Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …») oder aus `datei_ablegen` (Claude über MCP); die Person gibt sie im Entwurf frei.
              */
             files: string[];
             /**
@@ -7669,7 +7669,7 @@ export interface components {
             object_id: number;
             /**
              * Party
-             * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine
+             * @description Wofür sie unterschreibt, wie das Papier die Partei nennt, z. B. «Arbeitgeberin», «Auftraggeber» – in jedem Block, auch wer für sich selbst unterschreibt («Arbeitnehmerin»); steht über der Linie
              * @default
              */
             party: string;

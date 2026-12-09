@@ -131,6 +131,15 @@ function fill(route: string, args: Loose = {}): string {
   return qs ? `${url}?${qs}` : url;
 }
 
+/** Eine Datei vom Server **mit ihrem Namen** (`Content-Disposition`), sonst ein blosser Blob –
+ *  so behält eine Datei aus dem Korb (Gespräch, Claude über MCP) im Entwurf ihren Namen. */
+async function named(response: Response): Promise<Blob> {
+  const blob = await response.blob();
+  const m = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get('Content-Disposition') || '');
+  if (!m) return blob;
+  try { return new File([blob], decodeURIComponent(m[1]), { type: blob.type }); } catch { return blob; }
+}
+
 class ApiClient {
   /**
    * **Jede Methode ist an ihren Client gebunden**: als Wert weitergereicht
@@ -202,7 +211,7 @@ class ApiClient {
       if (response.ok) {
         if (!idempotent) { this.forgetMe(); notifyDataChanged(path); }
         if (response.status === 204) return {} as T;
-        return (as === 'blob' ? response.blob() : response.json()) as Promise<T>;
+        return (as === 'blob' ? named(response) : response.json()) as Promise<T>;
       }
 
       // 401 = Token abgelaufen: EINMAL einen frischen holen und dieselbe Anfrage wiederholen.

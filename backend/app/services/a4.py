@@ -107,10 +107,12 @@ text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .legal .sigline{height:22mm;border-bottom:1px solid var(--fg-3);display:flex;align-items:flex-end;
 gap:8px;font-size:10.5px;color:var(--fg-3)}
 .legal .sigline img{max-height:20mm;max-width:60%}
-.sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:8mm}
+.sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:12mm}
 .sigs .who{font-size:11px;line-height:1.45;color:var(--fg-3);min-height:16px}
-.sigs .row{display:grid;gap:6px;margin-top:9mm}
+.sigs .row{display:grid;gap:6px;margin-top:7mm}
 .sigs .sigline{height:12mm;gap:14px}.sigs .sigline span{white-space:nowrap}
+.sigs .sigline img{height:14mm;width:auto;max-width:70%;max-height:none;margin-bottom:0;
+mix-blend-mode:multiply}
 .sigs .small{font-size:10.5px;color:var(--fg-3)}
 .sigs .name{font-size:11px;font-weight:500}.sigs .name span{font-weight:400;color:var(--fg-3)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
@@ -243,7 +245,8 @@ def written(w: Writing, *, sender: str, signers: list[Sign]) -> str:
     """►►► **Ein verfasstes Dokument** – Vertrag, Bestätigung, Brief: dieselbe Vorlage, echte
     A4-Seiten, **auf jeder Seite derselbe Kopf** (das Wort, das Logo, Nummer und Datum); am Ende
     je Unterzeichner ein Block: wofür, Datum und Unterschrift auf einer Linie, Name, Funktion. ◄◄◄"""
-    sig = legal.Section(title="Unterschriften", blocks=[("sig", str(i)) for i in range(len(signers))])
+    # Ohne Überschrift (Inhaber 09.12.2026): der Abstand trennt die Blöcke vom Text, wie in jedem Vertrag.
+    sig = legal.Section(title="", blocks=[("sig", str(i)) for i in range(len(signers))])
     text = Writing(word=w.word, title=w.title, day=w.day, intro=list(w.intro),
                    sections=[*w.sections, *([sig] if signers else [])], signers=list(signers))
     chunks = _legal_chunks(text)
@@ -380,7 +383,7 @@ _BULLET = 18              # Einzug einer Aufzählung (``.legal ul``)
 _TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4),
          "intro": (12.5, 400, 19.375, 4), "h3": (13, 600, 18.85, 16), "title": (17, 600, 22.1, 23)}
 _PAGE_BODY = 815          # Platz für Text je Seite (unter Kopf und Nummer, über dem Fuss, eine Zeile Reserve)
-_SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 31, 135, 38   # Unterschriften: Abstand davor, je Reihe (zwei nebeneinander), dazwischen
+_SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 46, 131, 38   # Unterschriften: Abstand davor (12 mm), je Reihe (zwei nebeneinander), dazwischen – im Browser gemessen
 
 
 def _width(text: str, size: float, weight: int) -> float:
@@ -415,7 +418,7 @@ def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
     for sec in text.sections:
         blocks = sec.blocks or [("p", "")]
         if blocks[0][0] == "sig":          # die Unterschriften bleiben beisammen
-            groups.append([("h3", sec.title), *blocks])
+            groups.append([*([("h3", sec.title)] if sec.title else []), *blocks])
             continue
         groups.append([("h3", sec.title), blocks[0]])
         groups.extend([b] for b in blocks[1:])
@@ -459,7 +462,7 @@ def _legal_sheet(text: legal.Text, chunk: list[tuple[str, str]], *, sender: str,
             title = f'<h2 class="ptitle">{escape(t)}</h2>'
         elif kind == "intro":
             intro += f"<p>{escape(t)}</p>"
-        elif kind == "h3":
+        elif kind == "h3" and t:
             body += f"<h3>{escape(t)}</h3>"
         elif kind == "li":
             items += f"<li>{escape(t)}</li>"

@@ -28,12 +28,21 @@ die Person meldet sich im ERP an (Firebase: Magic Link, Google, Passkey) und erl
 
 Das Protokoll ist JSON-RPC über einen einzigen ``POST`` (Streamable HTTP, Antwort als JSON, ohne
 Sitzung): ``initialize``, ``ping``, ``tools/list``, ``tools/call``.
+
+**Eine Datei hinein** (Inhaber 09.12.2026): über JSON-RPC reist nur Text – ein PDF müsste die KI
+Zeichen für Zeichen abschreiben (teuer, an der Antwortgrenze zu Ende, ein falsches Zeichen und die
+Datei ist kaputt). Darum gibt das Werkzeug ``datei_ablegen`` einen **Link zum Hochladen**: signiert,
+für diese Person und diese Verbindung, 15 Minuten, genau einmal (``mcp.upload``, eindeutiger Index
+auf seiner Einmal-Nummer). Der Client lädt die Datei mit einem Befehl unverändert hoch
+(``PUT /api/v1/mcp/upload/{link}``); sie liegt dann im Korb wie eine Datei aus dem «+», und mit
+ihrem Schlüssel bereitet die KI das Dokument vor. Angelegt wird nichts – freigegeben wird im Entwurf.
 """
 
 from __future__ import annotations
 
 import base64
 import hashlib
+import mimetypes
 import secrets
 from datetime import timedelta
 from typing import Any, Optional
@@ -44,11 +53,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock, signed
+from ..core.actor import act
 from ..core.config import get_settings
 from ..models import UserProfile
-from . import ai, ai_tools, handgriff, log, people, talk
+from . import ai, ai_tools, attachments, handgriff, log, people, talk
 from ..domain import policy
-from ..domain.errors import NotFound
+from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26")
 SCOPE = "erp"
@@ -56,6 +66,8 @@ CODE_TTL = 120
 ASK_TTL = 600
 ACCESS_TTL = 3600
 REFRESH_TTL = 30 * 86400
+UPLOAD_TTL = 900
+NAME_MAX = 200
 
 #: Wohin ein Client zurückkehren darf: zu Claude (Web, Desktop, Mobile) – oder auf den eigenen
 #: Rechner (Claude Code). Eine fremde Adresse wäre der Weg für Zustimmungs-Phishing.
@@ -68,7 +80,8 @@ INSTRUCTIONS = (
     "frühere Gespräche der Person (im «+» des ERP) mit `gespraeche`. "
     "Was das ERP kann, findest du mit `handlungen` und `handlung`; lesende Routen rufst du mit "
     "`abrufen`. Ändern heisst: mit `vorbereiten` einen Handgriff vorbereiten – die Person führt "
-    "ihn im ERP aus. Nenne Datensätze immer mit Nummer und Name.")
+    "ihn im ERP aus. Eine Datei (PDF, Bild …) bringst du mit `datei_ablegen` ins ERP – hochgeladen, "
+    "nie als Text. Nenne Datensätze immer mit Nummer und Name.")
 
 
 def production() -> bool:
@@ -375,7 +388,87 @@ def tools(db: Session, person: UserProfile, grant: int) -> list[ai.Tool]:
 
     return [*ai_tools.tools_for(db, person), talk.past_tool(db, person),
             *ai_tools.erp_tools(db, person, home=person.object_id, source=("mcp", grant),
-                                drops=True, where=where)]
+                                drops=True, where=where), upload_tool(person, grant)]
+
+
+# ---------------------------------------------------------------------------
+# Eine Datei hinein – ein Link zum Hochladen, nie die Bytes als Text
+# ---------------------------------------------------------------------------
+
+def name_problem(name: str) -> Optional[str]:
+    """Warum dieser Dateiname nicht geht – oder ``None``."""
+    if not name.strip():
+        return "Der Dateiname fehlt – mit Endung, z. B. «Offerte 2027.pdf»."
+    if len(name) > NAME_MAX:
+        return f"Der Dateiname ist {len(name)} Zeichen lang – höchstens {NAME_MAX}."
+    if any(c in name for c in "/\\") or any(ord(c) < 32 for c in name):
+        return "Der Dateiname ohne Pfad und ohne Steuerzeichen, z. B. «Offerte 2027.pdf»."
+    return None
+
+
+def upload_link(person: UserProfile, grant: int, name: str) -> str:
+    """►►► **Der Link zum Hochladen** – für diese Person und Verbindung, ``UPLOAD_TTL``, einmal. ◄◄◄"""
+    why = name_problem(name)
+    if why:
+        raise Invalid(why, field="name")
+    link = signed.sign({"p": person.object_id, "g": grant, "k": secrets.token_urlsafe(16), "n": name},
+                       "mcp.upload", ttl=UPLOAD_TTL)
+    return f"{base()}/api/v1/mcp/upload/{link}"
+
+
+def _mime(name: str, sent: str) -> str:
+    """Die Sorte: was der Client sagt – sagt er nichts Bestimmtes (curl), die Endung des Namens."""
+    sent = (sent or "").split(";")[0].strip().lower()
+    if sent and sent not in ("application/octet-stream", "application/x-www-form-urlencoded"):
+        return sent
+    return mimetypes.guess_type(name)[0] or "application/octet-stream"
+
+
+def receive(db: Session, link: str, raw: bytes, sent_mime: str) -> dict[str, Any]:
+    """►►► **Die hochgeladene Datei in den Korb** – als die Person des Links, genau einmal. ◄◄◄
+    Zurück der Schlüssel (``file``), wie bei einer Datei aus dem «+»."""
+    try:
+        t = signed.read(link, "mcp.upload")
+    except signed.BadLink as e:
+        raise Forbidden(f"{e} Hole mit «datei_ablegen» einen neuen.")
+    try:
+        person = _grant_holder(db, t["g"], t["p"])
+    except Problem as p:
+        raise Forbidden(p.description)
+    act(db, "person", person.object_id, "mcp")
+    try:
+        with db.begin_nested():
+            log.event(db, "mcp.upload", person.object_id, {"nonce": t["k"], "grant": t["g"],
+                                                           "name": t["n"], "bytes": len(raw)},
+                      kind="person", actor=person.object_id)
+    except IntegrityError:
+        raise Conflict("Dieser Link ist schon gebraucht – hole mit «datei_ablegen» einen neuen.")
+    att = attachments.store_raw(db, raw, t["n"], _mime(t["n"], sent_mime))
+    return {"file": att.token, "name": t["n"], "bytes": len(raw),
+            "next": "Mit diesem Schlüssel als `file` bereitest du das Dokument vor (`vorbereiten`, "
+                    "POST /api/v1/erp/documents, mit Art, Name und `refs`); die Person gibt es im Entwurf frei."}
+
+
+def upload_tool(person: UserProfile, grant: int) -> ai.Tool:
+    """Das Werkzeug dazu – nur über MCP: im «+» lädt die Person selbst hoch."""
+
+    def run(args: dict[str, Any]) -> str:
+        url = upload_link(person, grant, str(args.get("name") or ""))
+        return (f"Lade die Datei innerhalb von {UPLOAD_TTL // 60} Minuten genau einmal hoch – unverändert, "
+                f"als Rumpf eines PUT, z. B.:\n  curl -sS --fail-with-body -T '<Pfad der Datei>' '{url}'\n"
+                "Die Antwort nennt den Schlüssel `file`. Damit bereitest du das Dokument vor "
+                "(`vorbereiten`, POST /api/v1/erp/documents: `file`, Art, Name, `refs`). Erreicht deine "
+                "Umgebung das ERP nicht (kein Netz), sag es der Person: sie lädt die Datei im «+» hoch.")
+
+    return ai.Tool(
+        "datei_ablegen",
+        "Eine Datei, die du hast (erzeugt oder heruntergeladen: PDF, Bild, Tabelle …), ins ERP bringen: "
+        "gibt einen Link, an den du sie mit einem Befehl hochlädst – nie die Datei als Text. Zurück kommt "
+        "ihr Schlüssel; damit bereitest du ein Dokument vor. Angelegt wird nichts.",
+        {"name": {"type": "string", "maxLength": NAME_MAX,
+                  "description": f"Der Dateiname mit Endung, z. B. «Offerte Zurich 2027.pdf» "
+                                 f"(höchstens {NAME_MAX} Zeichen, ohne Pfad)."}},
+        run, required=("name",), doing="legt ab", reads=False)
 
 
 def _schema(t: ai.Tool) -> dict[str, Any]:

@@ -48,6 +48,28 @@ JSON-RPC über einen `POST` (Streamable HTTP, Antwort als JSON, ohne Sitzung): `
 `ping`, `tools/list`, `tools/call`. Ein Werkzeug, das scheitert, antwortet mit `isError`. `GET`
 gibt 405 (kein Strom vom Server nötig). Kein SDK – die vier Methoden sind wenige Zeilen.
 
+## Eine Datei hinein (09.12.2026)
+
+Über JSON-RPC reist nur Text. Ein PDF müsste die KI Zeichen für Zeichen (Base64) abschreiben:
+teuer, bei grossen Dateien über der Antwortgrenze, und ein falsches Zeichen macht die Datei kaputt.
+Verworfen sind darum: die Datei als Text im Aufruf, das Abholen über eine öffentliche Adresse (was
+Claude erzeugt, hat keine) und zwei Wege für kleine und grosse Dateien.
+
+Gebaut ist **ein Link zum Hochladen**: das Werkzeug `datei_ablegen` (Dateiname) gibt einen signierten
+Link – für die Person und ihre Verbindung, 15 Minuten, genau einmal (`mcp.upload`, eindeutiger Index
+`ix_log_mcp_upload`). Der Client lädt die Datei mit einem Befehl unverändert hoch:
+
+```bash
+curl -sS --fail-with-body -T 'Offerte.pdf' 'https://<host>/api/v1/mcp/upload/<link>'
+```
+
+Sie liegt dann im Korb wie eine Datei aus dem «+» (`attachments.store_raw`, ≤ 30 MB); die Antwort
+nennt ihren Schlüssel `file`, mit dem Claude das Dokument vorbereitet (`POST /api/v1/erp/documents`).
+Angelegt wird nichts – die Person gibt im Entwurf frei. Ist die Verbindung getrennt, gilt kein Link mehr.
+
+Wo es geht: Claude Code und Cowork sofort (Kommandozeile mit Netz). Claude.ai im Browser, sobald seine
+Code-Ausführung die Domain des ERP erreichen darf (Einstellung bei Claude.ai: erlaubte Domains).
+
 ## Einrichten
 
 In Claude: Einstellungen · Connectors · «Eigenen Connector hinzufügen» → Adresse

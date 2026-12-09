@@ -15,7 +15,8 @@ from fastapi.testclient import TestClient
 
 from app.core.actor import act
 from app.main import app
-from app.services import handgriff, mcp
+from app.domain.errors import Conflict, Forbidden, Invalid
+from app.services import attachments, handgriff, mcp
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 
@@ -63,7 +64,7 @@ def test_a_claude_client_connects_asks_refreshes_and_is_cut_off(db, make_person)
     # Liest es nur, sagt das Werkzeug es dem Client – sonst fragt er bei jedem Aufruf nach. Nur der
     # Vorschlag schreibt (ein Ereignis), und auch er ändert nichts unwiderruflich.
     hints = {t["name"]: t["annotations"] for t in listed}
-    assert {n for n, h in hints.items() if not h["readOnlyHint"]} == {"vorbereiten", "weglegen"}
+    assert {n for n, h in hints.items() if not h["readOnlyHint"]} == {"vorbereiten", "weglegen", "datei_ablegen"}
     assert not any(h["destructiveHint"] for h in hints.values())
     assert "ausfuehren" not in names                       # ausgeführt wird im ERP
     found = mcp.handle(db, who, grant, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -165,3 +166,46 @@ def test_the_door_says_where_to_log_in():
 def test_claude_logins_are_no_handgriffe():
     """Die Anmeldung von Claude (``routers/mcp``) ist nichts, was eine KI vorbereitet."""
     assert not [o for o in handgriff.operations() if "/mcp" in o.path]
+
+
+def _link(url: str) -> str:
+    return url.rsplit("/api/v1/mcp/upload/", 1)[1]
+
+
+def test_a_file_comes_in_through_a_link_once_and_lies_in_the_basket(db, make_person):
+    """Eine Datei hinein (Inhaber 09.12.2026): ``datei_ablegen`` gibt einen Link, die Datei kommt
+    unverändert in den Korb – mit dem Schlüssel wie aus dem «+». Bug-Formen: ohne
+    ``ix_log_mcp_upload`` liesse sich ein Link immer wieder brauchen; ohne Prüfung der Verbindung
+    auch nach dem Trennen; ohne Signatur mit einem erfundenen Link."""
+    person = make_person("employee")
+    _, tokens = _connect(db, person)
+    who, grant = mcp.bearer(db, f"Bearer {tokens['access_token']}")
+    said = mcp.handle(db, who, grant, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "datei_ablegen", "arguments": {"name": "Offerte Zurich 2027.pdf"}}})["result"]
+    assert not said["isError"] and "curl" in said["content"][0]["text"]
+    url = next(w.strip("'") for w in said["content"][0]["text"].split() if "/api/v1/mcp/upload/" in w)
+
+    pdf = b"%PDF-1.7\n" + bytes(range(256)) * 40 + b"\n%%EOF"
+    got = mcp.receive(db, _link(url), pdf, "")                     # curl -T sagt keine Sorte
+    att = attachments.get_by_token(db, got["file"])
+    assert attachments.bytes_of(att) == pdf and att.mime == "application/pdf"
+    assert att.filename == "Offerte Zurich 2027.pdf"
+
+    with pytest.raises(Conflict, match="schon gebraucht"):         # genau einmal
+        mcp.receive(db, _link(url), pdf, "")
+    with pytest.raises(Forbidden):                                 # erfunden
+        mcp.receive(db, _link(url)[:-3] + "abc", pdf, "")
+    other = mcp.upload_link(who, grant, "Bild.png")
+    mcp.revoke(db, person, grant)
+    with pytest.raises(Forbidden):                                 # getrennt ist getrennt
+        mcp.receive(db, _link(other), pdf, "image/png")
+    with pytest.raises(Invalid):
+        mcp.upload_link(who, grant, "../geheim.pdf")
+
+
+def test_the_upload_door_refuses_a_bad_link_and_a_too_large_file():
+    client = TestClient(app)
+    assert client.put("/api/v1/mcp/upload/erfunden.abc", content=b"x").status_code == 403
+    big = client.put("/api/v1/mcp/upload/egal", content=b"x",
+                     headers={"content-length": str(attachments.MAX_FILE_BYTES + 1)})
+    assert big.status_code == 413

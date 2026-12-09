@@ -5,6 +5,7 @@
 * ``/api/v1/mcp/oauth/register`` · ``/authorize`` · ``/token`` – OAuth 2.1 für jeden Claude-Client.
 * ``/api/v1/mcp/oauth/request`` · ``/approve`` – die Seite «Claude verbinden» im ERP (angemeldet).
 * ``/api/v1/mcp`` – das Protokoll (JSON-RPC, ein ``POST``).
+* ``/api/v1/mcp/upload/{link}`` – eine Datei hinein (``PUT``, Link aus dem Werkzeug ``datei_ablegen``).
 
 Meine Verbindungen sehen und trennen: am eigenen Datensatz (``routers/access``).
 """
@@ -13,6 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from ..core.actor import act, public
@@ -20,7 +22,8 @@ from ..core.auth import require_employee
 from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.mcp import ApproveIn, ApproveOut, AskOut
-from ..services import mcp
+from ..domain.errors import TooLarge
+from ..services import attachments, mcp
 
 router = APIRouter(tags=["mcp"])
 
@@ -126,3 +129,21 @@ def protocol(request: Request, msg: Any = Body(None), db: Session = DB):
 def protocol_stream():
     """Einen Strom vom Server gibt es nicht (alles kommt als Antwort auf ein ``POST``)."""
     return Response(status_code=405, headers={"Allow": "POST"})
+
+
+@router.put("/api/v1/mcp/upload/{link}", include_in_schema=False, dependencies=[public("mcp")])
+async def upload(link: str, request: Request, db: Session = DB):
+    """Eine Datei in den Korb – unverändert, als die Person des Links, genau einmal; zurück der
+    Schlüssel (``mcp.receive``)."""
+    limit = attachments.MAX_FILE_BYTES
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        raise TooLarge(f"Die Datei ist {int(declared) / 1024 / 1024:.1f} MB gross – höchstens "
+                       f"{limit // 1024 // 1024} MB.")
+    raw = bytearray()
+    async for part in request.stream():
+        raw += part
+        if len(raw) > limit:
+            raise TooLarge(f"Die Datei ist grösser als {limit // 1024 // 1024} MB.")
+    out = await run_in_threadpool(mcp.receive, db, link, bytes(raw), request.headers.get("content-type", ""))
+    return JSONResponse(out, status_code=201, headers=_NO_STORE)

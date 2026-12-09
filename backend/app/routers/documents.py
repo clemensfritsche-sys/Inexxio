@@ -164,8 +164,8 @@ def _upload(files: list[UploadFile]) -> tuple[bytes, str, Optional[str]]:
 
 #: **Die Datei eines Entwurfs** – im Vorschlag der KI steht statt der Bytes ihr Schlüssel im Korb.
 FILES = ("Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen "
-         "`file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie "
-         "im Entwurf frei.")
+         "`file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …») oder aus "
+         "`datei_ablegen` (Claude über MCP); die Person gibt sie im Entwurf frei.")
 
 
 @router.post("", response_model=FiledOut, status_code=201)

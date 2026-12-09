@@ -36,7 +36,9 @@ class Signatory(BaseModel):
     object_id: int = Field(description="Objektnummer der Person, die unterschreibt (9-stellig) – nur "
                                        "wer im Feld «Unterschreiben» steht")
     party: str = Field("", max_length=60, description="Wofür sie unterschreibt, wie das Papier die Partei "
-                                                     "nennt, z. B. «Arbeitgeberin», «Auftraggeber»; leer, wenn keine")
+                                                     "nennt, z. B. «Arbeitgeberin», «Auftraggeber» – in jedem Block, "
+                                                     "auch wer für sich selbst unterschreibt («Arbeitnehmerin»); "
+                                                     "steht über der Linie")
     firm: str = Field("", max_length=120, description="Für welche Firma sie unterschreibt, z. B. «INEXXIO "
                                                      "GmbH»; leer, wenn für sich selbst")
     function: str = Field("", max_length=80, description="Ihre Funktion, z. B. «Geschäftsführer», "

@@ -429,8 +429,10 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
   ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau eines Belegs, speichern nur
   mit Nummer –, PDF, Bild),
-  Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; zeichnen oder ein Foto,
-  `lib/signature-ink`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)
+  Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; zeichnen oder ein Bild (Foto, JPG,
+  PNG, SVG – gelesen über `<img>`, nicht `createImageBitmap`, das in Chrome kein SVG kann; durchsichtig
+  gilt als Papier; was der Browser nicht lesen kann, sagt es mit einem Satz), `lib/signature-ink`, Wächter
+  `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)
   oder Ablehnen; ist es ein
   Papier eines Belegs (`view.deal`), darüber die Stationen und die Handlungen der Partei
   (`components/beleg/deal.tsx`; `api.agreeDocument` · `rejectDocument` ·
