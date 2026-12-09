@@ -15,7 +15,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { DocScanner } from '@/components/scan/doc-scanner';
 import { ComposeChat, type ComposeSeed } from '@/components/erp/compose-chat';
 import { RefChip } from '@/components/erp/documents';
-import { LockButton, LockPeople } from '@/components/erp/lock';
+import { LockButton, LockPeople, withCreator } from '@/components/erp/lock';
 import type { Person } from '@/components/erp/communication/shared';
 import {
   DocumentPaper, RefEditor,
@@ -268,14 +268,15 @@ function Confidential({ value, onChange }: { value: Person[] | null; onChange: (
     meta: { what: 'Profil' } }).data;
   const mine = me?.object_id
     ? { object_id: me.object_id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') } : null;
+  const shown = withCreator(value, mine);
   return (
     <div>
       <Label>Vertraulich</Label>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-        <LockButton value={value} onChange={onChange} me={mine} size={32} />
-        {value === null
+        <LockButton value={shown} onChange={onChange} me={mine} size={32} />
+        {shown === null
           ? <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Offen – wer den Datensatz sieht, sieht das Dokument.</span>
-          : <LockPeople value={value} onChange={onChange} creator={mine?.object_id ?? null} />}
+          : <LockPeople value={shown} onChange={onChange} creator={mine?.object_id ?? null} />}
       </div>
     </div>
   );
