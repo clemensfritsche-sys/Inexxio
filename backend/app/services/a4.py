@@ -111,7 +111,7 @@ gap:8px;font-size:10.5px;color:var(--fg-3)}
 .sigs .who{font-size:11px;line-height:1.45;color:var(--fg-3);min-height:16px}
 .sigs .row{display:grid;gap:6px;margin-top:7mm}
 .sigs .sigline{height:12mm;gap:14px}.sigs .sigline span{white-space:nowrap}
-.sigs .sigline img{height:14mm;width:auto;max-width:70%;max-height:none;margin-bottom:-1.5mm;
+.sigs .sigline img{height:14mm;width:auto;max-width:70%;max-height:none;margin-bottom:0;
 mix-blend-mode:multiply}
 .sigs .small{font-size:10.5px;color:var(--fg-3)}
 .sigs .name{font-size:11px;font-weight:500}.sigs .name span{font-weight:400;color:var(--fg-3)}
