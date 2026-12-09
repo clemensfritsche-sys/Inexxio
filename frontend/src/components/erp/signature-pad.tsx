@@ -22,8 +22,8 @@ import { ErrorText } from '@/components/erp/hints';
  *
  * **Festes Seitenverhältnis 3:1** (interne Auflösung 600×200). Gezeichnet wird auf Weiss; was
  * hinausgeht, macht `paperSignature` daraus: **nur die Tinte auf durchsichtigem Grund**,
- * zugeschnitten, gleich gross, links unten – so sitzt sie auf dem Papier auf der Linie und deckt
- * sie nie (Inhaber 09.12.2026). Wird sie ein JPEG (Datenerfassung), setzt der Server den Grund weiss.
+ * eng auf die Tinte zugeschnitten – das Papier setzt sie bis 16 mm hoch auf die Linie, ihr tiefster
+ * Punkt berührt sie, deckt sie nie (Inhaber 09.12.2026). Wird sie ein JPEG (Datenerfassung), setzt der Server den Grund weiss.
  */
 const SIG_W = 600;   // interne Zeichenauflösung (px)
 const SIG_H = 200;   // 3:1
