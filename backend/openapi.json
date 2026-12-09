@@ -9832,7 +9832,7 @@
             },
             "type": "array",
             "title": "Files",
-            "description": "Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei."
+            "description": "Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …») oder aus `datei_ablegen` (Claude über MCP); die Person gibt sie im Entwurf frei."
           },
           "art": {
             "type": "string",

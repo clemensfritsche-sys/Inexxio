@@ -624,8 +624,13 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   Anfrage) – trennt jemand in Claude selbst, fällt sie so von selbst weg. Gesehen und getrennt im
   Konto (Sicherheit) und am ERP-Datensatz (Abschnitt «Sicherheit», selbst · Admin). Erlauben auf `/erp/verbinden`; das Hosting leitet
   `/.well-known/oauth-*` an den Dienst. Protokoll: JSON-RPC über einen `POST`, ohne SDK. **Jedes Werkzeug sagt, ob es nur liest**
-  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten» und «weglegen»; keines ändert etwas
+  (MCP `annotations`, `ai.Tool.reads`, `mcp._schema`): alle lesen ausser «vorbereiten», «weglegen» und «datei_ablegen»; keines ändert etwas
   unwiderruflich – so gruppiert der Client sie und fragt bei «liest nur» nicht bei jedem Aufruf nach.
+  **Eine Datei hinein** (`datei_ablegen`, nur über MCP): nie als Text im Aufruf, sondern ein **Link zum
+  Hochladen** – signiert, für die Person und ihre offene Verbindung, 15 Minuten, genau einmal (`mcp.upload`,
+  eindeutiger Index); der Client lädt mit einem Befehl hoch (`PUT /api/v1/mcp/upload/{link}`, ≤ 30 MB), die
+  Datei liegt im Korb wie aus dem «+», mit ihrem Schlüssel bereitet Claude das Dokument vor. Claude.ai im
+  Browser braucht dafür die Domain in der erlaubten Netzwerkliste seiner Code-Ausführung.
 - **Vorschläge aus Mails** (`services/follow.py`): jede neue Mail von aussen (offen, keine
   Massenpost) liest die KI im Takt – **auch die erste eines neuen Absenders**, dann mit dem Satz,
   dass die Person eben aus der Mail entstand (Telefon, Funktion, Firma aus der Signatur), und bereitet Vorschläge am Datensatz vor – **gelesen wird nur Offenes** (den Vorschlag sieht

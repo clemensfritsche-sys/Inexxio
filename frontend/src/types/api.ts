@@ -3918,7 +3918,7 @@ export interface components {
         Body_file_document_api_v1_erp_documents_post: {
             /**
              * Files
-             * @description Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …»); die Person gibt sie im Entwurf frei.
+             * @description Die Datei – mehrere gescannte Seiten werden ein PDF. In einem Vorschlag statt dessen `file`: der Schlüssel der Datei aus dem Gespräch («Schlüssel …») oder aus `datei_ablegen` (Claude über MCP); die Person gibt sie im Entwurf frei.
              */
             files: string[];
             /**
