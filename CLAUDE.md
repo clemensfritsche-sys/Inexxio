@@ -138,7 +138,7 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im
-  Blocksatz (auch Rechtstexte), Unterschriftsblöcke ohne Überschrift, in gewöhnlicher Schrift auf einer Höhe.
+  Blocksatz (auch Rechtstexte), Unterschriftsblöcke ohne Überschrift, in gewöhnlicher Schrift auf einer Höhe; die Unterschrift selbst ist nur Tinte, zugeschnitten, gleich gross, sitzt auf der Linie und deckt sie nie (`lib/signature-ink.paperSignature`).
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
   tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
   Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein

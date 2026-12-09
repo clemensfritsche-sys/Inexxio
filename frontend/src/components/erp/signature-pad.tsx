@@ -6,7 +6,7 @@ import { api, attachmentUrl } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { tell } from '@/lib/notice';
 import { useT } from '@/lib/lang';
-import { drawPhoto, IMAGE_TYPES } from '@/lib/signature-ink';
+import { drawPhoto, IMAGE_TYPES, paperSignature } from '@/lib/signature-ink';
 import { ErrorText } from '@/components/erp/hints';
 
 /**
@@ -20,10 +20,10 @@ import { ErrorText } from '@/components/erp/hints';
  * Ohne hinterlegte bietet das Häkchen «Für weitere Unterschriften merken» an (nie vorgewählt). Die
  * Unterschrift gehört der Person (`/auth/me/signature`); am Papier liegt immer eine Kopie.
  *
- * **Festes Seitenverhältnis 3:1** (interne Auflösung 600×200) – die exportierte Unterschrift
- * hat IMMER dieselbe Grösse/Proportion und wird überall (Dokument, PDF, Datenerfassung) gleich
- * dargestellt. Der Hintergrund ist **weiss** (kein transparentes PNG → kein schwarzer Balken nach
- * der JPEG-Umwandlung im Backend).
+ * **Festes Seitenverhältnis 3:1** (interne Auflösung 600×200). Gezeichnet wird auf Weiss; was
+ * hinausgeht, macht `paperSignature` daraus: **nur die Tinte auf durchsichtigem Grund**,
+ * zugeschnitten, gleich gross, links unten – so sitzt sie auf dem Papier auf der Linie und deckt
+ * sie nie (Inhaber 09.12.2026). Wird sie ein JPEG (Datenerfassung), setzt der Server den Grund weiss.
  */
 const SIG_W = 600;   // interne Zeichenauflösung (px)
 const SIG_H = 200;   // 3:1
@@ -42,6 +42,14 @@ export function pngDataUrl(blob: Blob): Promise<string> {
     r.onerror = () => reject(new Error('Die Unterschrift liess sich nicht lesen.'));
     r.readAsDataURL(blob);
   });
+}
+
+/** Die hinterlegte Unterschrift als Bild (sie kommt als `data:`-URL). */
+async function savedImage(src: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
 }
 
 /** Die Tinte ist die Textfarbe des Hauses – aufgelöst, denn ein Canvas kennt kein `var()`. */
@@ -144,9 +152,12 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
   async function accept() {
     if (!useSavedOne && !dirty.current) { setErr(t('Bitte zuerst unterschreiben.')); return; }
     await run(async () => {
-      const blob: Blob = useSavedOne
-        ? await (await fetch(saved!)).blob()
-        : await new Promise((res, rej) => canvasRef.current!.toBlob((b) => (b ? res(b) : rej()), 'image/png'));
+      // Fürs Papier immer dieselbe Form: nur Tinte, zugeschnitten, gleich gross, unten auf der Linie –
+      // auch eine ältere hinterlegte Unterschrift (weiss, mit Rand) wird so.
+      const source = useSavedOne ? await savedImage(saved!) : canvasRef.current!;
+      const sheet = paperSignature(source, SIG_W, SIG_H);
+      if (!sheet) { setErr(t('Bitte zuerst unterschreiben.')); return; }
+      const blob: Blob = await new Promise((res, rej) => sheet.toBlob((b) => (b ? res(b) : rej()), 'image/png'));
       // Zuerst merken, dann unterschreiben – scheitert das Merken, ist noch nichts unterschrieben.
       if (!useSavedOne && offer && keep) await api.keepMySignature(await pngDataUrl(blob));
       if (onSigned) { await onSigned(blob); return; }

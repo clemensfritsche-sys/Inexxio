@@ -116,6 +116,55 @@ async function cutInk(url: string, ink: string): Promise<HTMLCanvasElement | Pho
   return out;
 }
 
+/** Ab dieser Deckkraft (0–255) zählt ein Pixel zur Tinte, wenn zugeschnitten wird. */
+const CORE = 96;
+/** Grösser als dreifach wird eine kleine Unterschrift nicht gezogen (sonst wird sie unscharf). */
+const MAX_GROW = 3;
+
+/**
+ * **Nur die Tinte, weich** – rein, ohne Browser: jedes Pixel bekommt seine Deckkraft aus seiner
+ * Helligkeit über Weiss (Papier wird durchsichtig, Kanten bleiben weich wie auf Papier); zurück
+ * der Rahmen der Tinte. `null`: keine Tinte.
+ */
+export function inkOnly(px: Uint8ClampedArray, w: number, h: number): { x0: number; y0: number; x1: number; y1: number } | null {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let i = 0; i < w * h; i++) {
+    const a = px[i * 4 + 3] / 255;
+    const lum = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    const cover = Math.min(255, Math.round(a * (255 - lum) * 1.25));
+    px[i * 4 + 3] = cover;
+    if (cover < CORE) continue;
+    const x = i % w, y = (i / w) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
+}
+
+/**
+ * ►►► **Die Unterschrift fürs Papier** – aus der Fläche (gezeichnet, aus einem Bild oder die
+ * hinterlegte): nur die Tinte auf durchsichtigem Grund, zugeschnitten, **gleich gross** (so hoch,
+ * wie die Fläche es erlaubt, höchstens dreifach gezogen), **links unten**: ihr tiefster Punkt ist
+ * die Unterkante – auf dem Papier sitzt sie damit auf der Linie und deckt sie nie. ◄◄◄
+ * `null`: auf der Fläche ist keine Tinte.
+ */
+export function paperSignature(source: CanvasImageSource, w: number, h: number): HTMLCanvasElement | null {
+  const work = document.createElement('canvas');
+  work.width = w; work.height = h;
+  const ctx = work.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(source, 0, 0, w, h);
+  const img = ctx.getImageData(0, 0, w, h);
+  const box = inkOnly(img.data, w, h);
+  if (!box) return null;
+  ctx.putImageData(img, 0, 0);
+  const bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;
+  const pad = Math.round(h * 0.03);
+  const scale = Math.min((w - 2 * pad) / bw, (h - pad) / bh, MAX_GROW);
+  const out = document.createElement('canvas');
+  out.width = w; out.height = h;
+  out.getContext('2d')!.drawImage(work, box.x0, box.y0, bw, bh, pad, h - bh * scale, bw * scale, bh * scale);
+  return out;
+}
+
 /**
  * Das Bild auf die Fläche der Unterschrift zeichnen (sie ist schon weiss grundiert). Ausser bei
  * `'drawn'` bleibt die Fläche, wie sie war.
