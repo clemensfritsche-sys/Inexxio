@@ -142,9 +142,11 @@ export function inkOnly(px: Uint8ClampedArray, w: number, h: number): { x0: numb
 
 /**
  * ►►► **Die Unterschrift fürs Papier** – aus der Fläche (gezeichnet, aus einem Bild oder die
- * hinterlegte): nur die Tinte auf durchsichtigem Grund, zugeschnitten, **gleich gross** (so hoch,
- * wie die Fläche es erlaubt, höchstens dreifach gezogen), **links unten**: ihr tiefster Punkt ist
- * die Unterkante – auf dem Papier sitzt sie damit auf der Linie und deckt sie nie. ◄◄◄
+ * hinterlegte): **nur die Tinte** auf durchsichtigem Grund, **eng zugeschnitten** – das Bild ist so
+ * gross wie die Tinte (in der Auflösung der Fläche, höchstens dreifach gezogen). Wie gross sie auf
+ * dem Papier steht, sagt das Papier (`a4`, Höhe der Tinte bis 16 mm, Inhaber 09.12.2026): eine
+ * breite Unterschrift wird so nicht mehr in eine feste 3 : 1-Fläche gedrückt. Ihr tiefster Punkt
+ * ist die Unterkante – sie sitzt auf der Linie und deckt sie nie. ◄◄◄
  * `null`: auf der Fläche ist keine Tinte.
  */
 export function paperSignature(source: CanvasImageSource, w: number, h: number): HTMLCanvasElement | null {
@@ -157,11 +159,10 @@ export function paperSignature(source: CanvasImageSource, w: number, h: number):
   if (!box) return null;
   ctx.putImageData(img, 0, 0);
   const bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;
-  const pad = Math.round(h * 0.03);
-  const scale = Math.min((w - 2 * pad) / bw, (h - pad) / bh, MAX_GROW);
+  const scale = Math.min(w / bw, h / bh, MAX_GROW);
   const out = document.createElement('canvas');
-  out.width = w; out.height = h;
-  out.getContext('2d')!.drawImage(work, box.x0, box.y0, bw, bh, pad, h - bh * scale, bw * scale, bh * scale);
+  out.width = Math.max(1, Math.round(bw * scale)); out.height = Math.max(1, Math.round(bh * scale));
+  out.getContext('2d')!.drawImage(work, box.x0, box.y0, bw, bh, 0, 0, out.width, out.height);
   return out;
 }
 

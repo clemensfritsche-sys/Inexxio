@@ -61,7 +61,9 @@ export function draftFrom(h: Handgriff): DraftFromHandgriff | null {
     current: (body.current && typeof body.current === 'object' ? body.current : null) as ComposeSeed['current'],
     ...(Array.isArray(body.signers) ? { signers: numbersOf(body.signers) } : {}),
   } : undefined;
-  const viewers = Array.isArray(body.viewers) ? numbersOf(body.viewers) : null;
+  // Das Schloss wie die Referenzen: als Liste oder als JSON-Text (so nimmt es die Form) – nie still
+  // offen. Unlesbar heisst zu (nur ich), nicht offen.
+  const viewers = body.viewers == null || body.viewers === '' ? null : numbersOf(body.viewers);
   return { kind, values, body, refs: numbersOf(body.refs), handgriff: h.id, compose, viewers };
 }
 

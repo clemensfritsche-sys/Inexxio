@@ -107,12 +107,12 @@ text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .legal .sigline{height:22mm;border-bottom:1px solid var(--fg-3);display:flex;align-items:flex-end;
 gap:8px;font-size:10.5px;color:var(--fg-3)}
 .legal .sigline img{max-height:20mm;max-width:60%}
-.sigs{display:grid;grid-template-columns:1fr 1fr;gap:10mm 12mm;margin-top:12mm}
+.sigs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10mm 12mm;margin-top:12mm}
 .sigs .who{font-size:11px;line-height:1.45;color:var(--fg-3);min-height:16px}
-.sigs .row{display:grid;gap:6px;margin-top:7mm}
+.sigs .row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:11mm}
 .sigs .sigline{height:12mm;gap:14px}.sigs .sigline span{white-space:nowrap}
-.sigs .sigline img{height:14mm;width:auto;max-width:70%;max-height:none;margin-bottom:0;
-mix-blend-mode:multiply}
+.sigs .sigline img{height:16mm;width:auto;min-width:0;flex:0 1 auto;max-width:none;max-height:none;margin-bottom:0;
+object-fit:contain;object-position:left bottom;mix-blend-mode:multiply}
 .sigs .small{font-size:10.5px;color:var(--fg-3)}
 .sigs .name{font-size:11px;font-weight:500}.sigs .name span{font-weight:400;color:var(--fg-3)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
@@ -383,7 +383,7 @@ _BULLET = 18              # Einzug einer Aufzählung (``.legal ul``)
 _TYPE = {"p": (12, 400, 18.6, 4), "li": (12, 400, 18.6, 4),
          "intro": (12.5, 400, 19.375, 4), "h3": (13, 600, 18.85, 16), "title": (17, 600, 22.1, 23)}
 _PAGE_BODY = 815          # Platz für Text je Seite (unter Kopf und Nummer, über dem Fuss, eine Zeile Reserve)
-_SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 46, 131, 38   # Unterschriften: Abstand davor (12 mm), je Reihe (zwei nebeneinander), dazwischen – im Browser gemessen
+_SIGN_TOP, _SIGN_ROW, _SIGN_GAP = 46, 146, 38   # Unterschriften: Abstand davor (12 mm), je Reihe (zwei nebeneinander), dazwischen – im Browser gemessen
 
 
 def _width(text: str, size: float, weight: int) -> float:

@@ -237,10 +237,11 @@ alle Seiten untereinander) auf `/dokument` und im ERP-Datensatz. **Verfasste Pap
 (Inhaber 08.12.2026): unter dem Kopf der **Titel** als Überschrift (600, 17 px, `fg-1`); Absätze und
 Aufzählungen im **Blocksatz mit Trennung** (Kopf, Überschriften, Unterschriften linksbündig; Belege
 nicht); der **Unterschriftsblock** in gewöhnlicher grauer Schrift (11 px, `fg-3`, keine Grossbuchstaben,
-kein Sperrsatz), die Zeile «Partei · Firma» immer reserviert – alle Linien auf einer Höhe; darunter 7 mm plus die
+kein Sperrsatz), die Zeile «Partei · Firma» immer reserviert – alle Linien auf einer Höhe; darunter 11 mm plus die
 12 mm hohe Linie Platz zum Unterschreiben. Keine Überschrift «Unterschriften»: 12 mm Abstand trennen die Blöcke vom Text. **Die Unterschrift** sitzt
-auf der Linie: nur Tinte auf durchsichtigem Grund, zugeschnitten und gleich gross (`lib/signature-ink.paperSignature`),
-14 mm hoch, links, ihr tiefster Punkt berührt die Linie gerade (Inhaber 09.12.2026); `mix-blend-mode: multiply` lässt die Linie auch unter einer älteren
+auf der Linie, das Datum davor: nur Tinte auf durchsichtigem Grund, eng zugeschnitten (`lib/signature-ink.paperSignature`),
+**die Tinte bis 16 mm hoch**, eine breite begrenzt die freie Breite der Spalte (`object-fit: contain`), links, ihr tiefster Punkt
+berührt die Linie gerade (Inhaber 09.12.2026, Variante B); `mix-blend-mode: multiply` lässt die Linie auch unter einer älteren
 (weissen) Unterschrift durchscheinen.
 
 ## 10. Logo

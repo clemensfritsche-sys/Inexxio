@@ -29,6 +29,14 @@ export function LockButton({ value, onChange, me, size = 36 }: {
   );
 }
 
+/** **Wer es anlegt, steht immer im Schloss** – so sagt es der Server (`[]` = nur ich), so zeigt es
+ *  der Entwurf: ein zugesperrtes Schloss ohne mich (aus einem Vorschlag) bekommt mich als ersten
+ *  Namen. Offen bleibt offen. */
+export function withCreator(value: Person[] | null, me: Person | null): Person[] | null {
+  if (value === null || me === null || value.some((p) => p.object_id === me.object_id)) return value;
+  return [me, ...value];
+}
+
 /** Wer es sehen darf – nur Personal; wer es angelegt hat, bleibt darin. */
 export function LockPeople({ value, onChange, creator }: {
   value: Person[]; onChange: (v: Person[]) => void;
