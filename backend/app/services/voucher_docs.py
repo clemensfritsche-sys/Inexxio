@@ -49,8 +49,6 @@ WAY = (("Sie", "Offerte", "Sie prüfen die Positionen und nehmen die Offerte an.
        ("Sie", "Rechnung", "Sie bezahlen bequem mit Karte oder mit der QR-Rechnung."),
        ("Erledigt", "Bezahlt", "Alles beglichen. Die Quittung bleibt hier abrufbar."))
 
-#: Die Stationen, die die Partei sieht – in der Mail quer, auf der Seite als Weg (``WAY``).
-STATIONS = tuple(title for _who, title, _text in WAY)
 def _money(value: Optional[Decimal], code: str) -> str:
     """Ein Betrag auf dem Papier (``currency.shown``); nichts → leer."""
     return "" if value is None else cur.shown(value, code)
@@ -276,7 +274,7 @@ def _entry_text(e) -> str:
 def _reminder(db: Session, row: Voucher, doc: a4.Doc, level: int) -> None:
     code = row.currency
     money = vs.balance_of(db, row)
-    doc.letter = f"<p>{escape(_reminder_text(row, level, row.number or ''))}</p>"
+    doc.letter = "".join(f"<p>{escape(p)}</p>" for p in _reminder_text(db, row, level).split("\n\n"))
     doc.sums = [("Rechnung", _money(money.charged, code)),
                 ("Bereits bezahlt", _money(money.paid + money.written_off, code))]
     doc.total_label = "Offen"
@@ -339,10 +337,12 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
     return vs.paper_of_link(vs.issued_link(db, paper.id) or link, paper)
 
 
-def _reminder_text(row: Voucher, level: Optional[int], number: str) -> str:
-    """**Der Satz einer Mahnung** – derselbe auf dem Papier und in der Mail."""
+def _reminder_text(db: Session, row: Voucher, level: Optional[int]) -> str:
+    """**Der Satz einer Mahnung** – derselbe auf dem Papier und in der Mail: der offene Betrag
+    und, bei der Erinnerung, der Tag, an dem sie fällig war."""
+    open_ = _money(vs.balance_of(db, row).open, row.currency)
     return vo.REMINDER_LEADS[min(level or 1, len(vo.REMINDER_LEADS)) - 1].format(
-        number=number, due=clock.day(row.due_on), billed=clock.day(row.billed_on))
+        amount=f"{row.currency}\u00a0{open_}", due=clock.written(row.due_on))
 
 
 def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4.Doc,
@@ -392,21 +392,36 @@ def _mail(db: Session, *, row: Voucher, token: str, doc: a4.Doc, kind: str,
     label = kind_of.subject
     if kind == vo.REMINDER_DOC:
         title = f"{vo.remind_word(level or 1)} zur Rechnung {doc.number}"
-        lead = _reminder_text(row, level, doc.number)
+        lead = _reminder_text(db, row, level)
     else:
-        lead = kind_of.lead
         title = f"{label} {doc.number}"
-        due = f", zahlbar bis {clock.day(row.due_on)}" if row.due_on else ""
-        lead = lead.replace("{due}", due)
+        lead = _lead(db, row, kind, kind_of.lead, doc)
     body = f"{dc.greeting(person.display_name)}\n\n{lead}"
-    paper = mail_layout.Paper(
-        stations=list(STATIONS), at=kind_of.station,
-        rows=[(ln.qty, ln.name, ln.amount) for ln in doc.lines],
-        total_label=f"{doc.total_label} {doc.currency}", total=doc.total,
-        label=label, url=vs.public_link(token),
-        tax=(doc.sums[1] if len(doc.sums) == 2 and kind != vo.REMINDER_DOC else None))
+    button = mail_layout.Action(title="", text="", label=f"{kind_of.word} ansehen",
+                                url=vs.public_link(token))
     return outbox.deliver(db, channel=channel, to=[party], subject=title, lead=body,
-                          author=actor, extra=mail_layout.Extra(paper=paper))
+                          author=actor, extra=mail_layout.Extra(action=button))
+
+
+def _lead(db: Session, row: Voucher, kind: str, lead: str, doc: a4.Doc) -> str:
+    """►► **Der Satz der Mail – Preise nur, wo man zahlt** (Inhaber 10.12.2026): keine Liste, keine
+    Tabelle, ein Satz wie in einem Brief. Die Offerte nennt, bis wann sie gilt (die Preise gelten
+    mit ihrem Dokument), die AB den Termin, Rechnung, Quittung und Gutschrift den Betrag. ◄◄"""
+    from ..domain import order_date
+    until = vs.valid_until(db, row) if kind == vo.OFFER_DOC else None
+    order = db.query(Order).filter(Order.id == row.order_id).first()
+    date = ""
+    if kind == vo.CONFIRM_DOC and order is not None and order.date_on:
+        date = (f" Wir beginnen voraussichtlich ab {clock.written(order.date_on)}."
+                if order.date_kind == order_date.FROM
+                else f" Geliefert wird voraussichtlich bis {clock.written(order.date_on)}.")
+    pays = kind == vo.INVOICE_DOC and not vo.is_proforma(kind, row.amount)
+    sum_ = kind in (vo.RECEIPT_DOC, vo.CREDIT_DOC) or pays
+    return lead.format(
+        until=f", sie gilt bis {clock.written(until)}" if until else "",
+        date=date,
+        amount=f" über {doc.currency}\u00a0{doc.total}" if sum_ and doc.total else "",
+        due=f", zahlbar bis {clock.written(row.due_on)}" if pays and row.due_on else "")
 
 
 def preview(db: Session, *, order: Order, step: Any, action: str, payload: dict[str, Any],

@@ -202,14 +202,15 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 **Eine Vorlage für jede Mail des Hauses – wie ein Brief** (`mail_layout.compose`, Inhaber 28.11.2026;
 **Richtung E «Leicht»** 07.12.2026, gewählt im Artefakt «Mail-Richtung»): eine **weisse Karte** (8 px,
 Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf = ein weisses Band, randlos**
-(EIN Bild 600 × 104 wie das Bild unten, `briefkopf-<Prüfsumme>.png`): links INEXXIO mit Unterzeile
-«Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-light`, 36 px hoch), rechts «ehemals HS
-Steiner» (untere Zeile von `…-tagline-ehemals-light`, 21 px) – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
+(EIN Bild 600 × 64 wie das Bild unten, `briefkopf-<Prüfsumme>.png`): links INEXXIO mit Unterzeile
+«Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-light`, 28 px hoch), rechts «ehemals HS
+Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
-der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 28 px) ·
+der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 24 px, schmal 21 px) ·
 Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px, Ink) · gleich darunter, ohne
 Strich, die **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
-daneben Name, E-Mail des Postfachs, Telefon · unten **ein Bild randlos** (600 × 200, Stichwort und Titel
+daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
+unten **ein Bild randlos** (600 × 150, Stichwort und Titel
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter
 der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 12 px, Grau-600). Farben
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im

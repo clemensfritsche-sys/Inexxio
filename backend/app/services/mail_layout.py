@@ -64,8 +64,8 @@ BRAND = "INEXXIO"
 #: bleiben im Ordner liegen: frühere Mails zeigen sie.
 #: ►► **Neue Fassung = neuer Name** (Prüfsumme im Namen): Mailprogramme halten ein Bild an
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
-HEAD = "/mail/briefkopf-19ecc597.png"
-HEAD_W, HEAD_H = 600, 104
+HEAD = "/mail/briefkopf-f2c607d3.png"
+HEAD_W, HEAD_H = 600, 64
 HEAD_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service – ehemals HS Steiner"
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
@@ -122,22 +122,6 @@ class Extra:
     call: str = ""
     action: Optional[Action] = None
     #: ►►► **Ein Beleg-Dokument** (Offerte, Rechnung …): der Fortschritt quer, die
-    #: Positionen und EIN grosser Knopf zum Online-Beleg (``Paper``).
-    paper: Optional["Paper"] = None
-
-
-@dataclass
-class Paper:
-    """Was eine Beleg-Mail zeigt – die Stationen, die Positionen, der eine Knopf."""
-    stations: list[str]
-    #: Welche Station gerade ist (0 …); ``None`` = ohne Fortschritt (Mahnung).
-    at: Optional[int]
-    rows: list[tuple[str, str, str]]          # (Menge, Bezeichnung, Betrag)
-    total_label: str
-    total: str
-    label: str
-    url: str
-    tax: Optional[tuple[str, str]] = None
 
 
 @dataclass
@@ -217,10 +201,6 @@ def _content_text(lead: str, extra: Optional[Extra], firm: Firm) -> str:
     if extra and extra.action:
         a = extra.action
         parts.append("\n".join(x for x in (a.title, a.text, f"{a.label}: {a.url}", a.note) if x))
-    if extra and extra.paper:
-        pp = extra.paper
-        parts.append("\n".join([*(f"{q} × {n}  {v}" for q, n, v in pp.rows),
-                                f"{pp.total_label}: {pp.total}", f"{pp.label}: {pp.url}"]))
     return "\n\n".join(p for p in parts if p)
 
 
@@ -261,6 +241,9 @@ def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
 
 #: Abstand zwischen den Blöcken und Rand der Karte – wie im Artefakt.
 GAP, PAD = 22, 40
+#: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
+#: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
+AIR = 16
 #: Radien wie v4: Karte 8 px, Knopf 6 px.
 CARD_R, BTN_R = 8, 6
 #: Ein Link öffnet ein neues Fenster.
@@ -311,75 +294,20 @@ def _action(a: Optional[Action]) -> str:
               f'padding:12px 22px;font-family:{FONT};font-size:15px;font-weight:600;'
               f'line-height:20px;color:#FFFFFF;text-decoration:none;border-radius:{BTN_R}px">'
               f'{escape(a.label)}</a></td></tr></table>')
-    small = (f'margin:12px 0 0;font-family:{FONT};font-size:12px;line-height:18px;'
-             f'color:{TEXT_3};word-break:break-all')
-    # Die Adresse steht auch sichtbar da – für ein Mailprogramm ohne Knöpfe, und damit die
-    # Mail dieselben Wörter trägt wie ihr Verlauf.
-    link = (f'<p class="ix-t3" style="{small}"><a class="ix-t3" href="{escape(a.url)}"{NEW} '
-            f'style="color:{TEXT_3}">{escape(a.url)}</a></p>')
-    note = (f'<p class="ix-t3" style="{small};word-break:normal;font-size:13px">'
+    # ►► Keine sichtbare Adresse unter dem Knopf (Inhaber 10.12.2026: sie wirkt wie von einer
+    # Maschine) – der Knopf geht in jedem Mailprogramm, die Textfassung trägt die Adresse. ◄◄
+    small = (f'margin:12px 0 0;font-family:{FONT};font-size:13px;line-height:18px;'
+             f'color:{TEXT_3}')
+    note = (f'<p class="ix-t3" style="{small}">'
             f'{escape(a.note)}</p>' if a.note else "")
     # Kein Kasten darum (Richtung E «Leicht»): der Knopf ist laut genug.
-    return _label(a.title) + f'<div style="margin:0 0 {GAP}px">{text}{button}{link}{note}</div>'
+    return _label(a.title) + f'<div style="margin:0 0 {GAP}px">{text}{button}{note}</div>'
 
 
 def _extra(x: Optional[Extra], firm: Firm) -> str:
     if x is None:
         return ""
-    return (_call(x.call, firm) + _action(x.action)
-            + (_paper(x.paper) if x.paper else ""))
-
-
-def _paper(pp: Paper) -> str:
-    """►►► **Der Beleg in der Mail** – Fortschritt quer, Positionen, EIN Knopf. ◄◄◄ Mit den
-    Klassen des dunklen Modus (``ix-ink`` · ``ix-t3`` · ``ix-line`` · ``ix-btn``)."""
-    out = ""
-    if pp.at is not None:
-        n = len(pp.stations)
-        cells = ""
-        for i in range(n):
-            on = i <= pp.at
-            cells += (f'<td width="10" style="width:10px"><div class="{"ix-btn" if on else "ix-line"}"'
-                      f' style="width:10px;height:10px;border-radius:5px;background:'
-                      f'{INK if on else "transparent"};border:1.5px solid '
-                      f'{INK if on else "#B5B7BC"};box-sizing:border-box"></div></td>')
-            if i < n - 1:
-                cells += (f'<td style="padding:0 6px"><div class="{"ix-btn" if i < pp.at else "ix-fill"}"'
-                          f' style="height:1px;background:{INK if i < pp.at else LINE}"></div></td>')
-        labels = "".join(
-            f'<td valign="top" class="{"ix-ink" if i <= pp.at else "ix-t3"}" style="font-family:'
-            f'{FONT};font-size:12px;line-height:16px;padding-top:8px;color:'
-            f'{INK if i <= pp.at else TEXT_3};font-weight:{600 if i == pp.at else 400};'
-            f'text-align:{"left" if i == 0 else ("right" if i == n - 1 else "center")}">'
-            f'{escape(s)}</td>' for i, s in enumerate(pp.stations))
-        out += (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-                f'style="margin:8px 0 4px"><tr>{cells}</tr></table><table role="presentation" '
-                f'width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px"><tr>'
-                f'{labels}</tr></table>')
-    cell = (f'font-family:{FONT};font-size:14px;line-height:20px;color:{INK};padding:10px 0;'
-            f'border-top:1px solid {LINE}')
-    rows = "".join(
-        f'<tr><td class="ix-ink ix-line" style="{cell}">{escape(q)} × {escape(nm)}</td>'
-        f'<td align="right" class="ix-ink ix-line" style="{cell};white-space:nowrap;'
-        f'font-variant-numeric:tabular-nums">{escape(v)}</td></tr>' for q, nm, v in pp.rows)
-    if pp.tax:
-        rows += (f'<tr><td class="ix-t3 ix-line" style="{cell};color:{TEXT_3}">{escape(pp.tax[0])}'
-                 f'</td><td align="right" class="ix-t3 ix-line" style="{cell};color:{TEXT_3};'
-                 f'white-space:nowrap">{escape(pp.tax[1])}</td></tr>')
-    tot = (f'font-family:{FONT};font-size:15px;font-weight:700;color:{INK};padding:12px 0 0;'
-           f'border-top:1.5px solid {INK}')
-    rows += (f'<tr><td class="ix-ink ix-ring" style="{tot}">{escape(pp.total_label)}</td>'
-             f'<td align="right" class="ix-ink ix-ring" style="{tot};white-space:nowrap">'
-             f'{escape(pp.total)}</td></tr>')
-    out += (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-            f'style="margin:0 0 28px">{rows}</table>')
-    out += (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-            f'style="margin:0 0 32px"><tr><td class="ix-btn" align="center" style="border-radius:'
-            f'{BTN_R}px;background:{INK}"><a class="ix-btn" href="{escape(pp.url)}"{NEW} style="display:'
-            f'block;padding:16px 24px;font-family:{FONT};font-size:16px;font-weight:600;'
-            f'line-height:20px;color:#FFFFFF;text-decoration:none;border-radius:{BTN_R}px">'
-            f'{escape(pp.label)}</a></td></tr></table>')
-    return out
+    return _call(x.call, firm) + _action(x.action)
 
 
 def _avatar(firm: Firm, signer: Optional[Signer]) -> str:
@@ -416,8 +344,8 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
     return greeting + who
 
 
-#: Das Bild unten – randlos, 600 × 200 (doppelt gerechnet); am Handy schmaler, gleiches Format.
-PROMO_W, PROMO_H = 600, 200
+#: Das Bild unten – randlos, 600 × 150 (dreifach gerechnet); am Handy schmaler, gleiches Format.
+PROMO_W, PROMO_H = 600, 150
 
 
 def _promo(lang: str = "de") -> str:
@@ -439,7 +367,7 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}.ix-h1{font-size:23px!important;line-height:29px!important}'
+         'padding-right:24px!important}.ix-h1{font-size:21px!important;line-height:27px!important}'
          '}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
@@ -456,15 +384,16 @@ def _rule() -> str:
     Fläche. ◄◄"""
     return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
             f'<td class="ix-line" style="border-top:1px solid {RULE};font-size:0;line-height:0;'
-            f'height:24px">&nbsp;</td></tr></table>')
+            f'height:{AIR}px">&nbsp;</td></tr></table>')
 
 
 def _letterhead(base: str) -> str:
     """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
-    in jedem Modus gleich. ◄◄"""
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><img src="{base}{HEAD}" '
+    in jedem Modus gleich; ein Klick führt auf die Website (Inhaber 10.12.2026). ◄◄"""
+    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><a href="{escape(base)}"{NEW} '
+            f'style="display:block"><img src="{base}{HEAD}" '
             f'width="{HEAD_W}" height="{HEAD_H}" alt="{HEAD_ALT}" style="display:block;width:100%;'
-            f'max-width:{HEAD_W}px;height:auto;border:0"></td></tr>')
+            f'max-width:{HEAD_W}px;height:auto;border:0"></a></td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
@@ -497,10 +426,10 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
     pars = _paragraphs(lead)
     pre = escape((pars[0] if pars else "")[:140])
     content = "".join(_p(_rich(p)) for p in pars) + _extra(extra, firm)
-    title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 24px;font-family:{DISPLAY};'
-             f'font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.025em;'
+    title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 20px;font-family:{DISPLAY};'
+             f'font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
-    body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px 34px">{_rule()}{title}'
+    body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px {AIR}px">{_rule()}{title}'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang)}</td></tr>')
     return (
         f'<!doctype html><html lang="{escape(lang)}"><head><meta charset="utf-8">'

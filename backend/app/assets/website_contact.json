@@ -97,9 +97,8 @@
   },
   "subject": "Anfrage",
   "mail": {
-    "confirmSubject": "Angekommen – Danke für Ihre Anfrage",
-    "confirmIntro": "Schön, dass Sie sich bei uns melden. Ihre Anfrage ist angekommen, und wir kümmern uns darum. Sie hören so rasch wie möglich von uns.",
-    "confirmMore": "Fällt Ihnen noch etwas ein, ein Foto oder ein Mass? Antworten Sie einfach auf diese Mail.",
+    "confirmSubject": "Danke für Ihre Anfrage",
+    "confirmIntro": "Vielen Dank für Ihre Anfrage. Wir melden uns so rasch wie möglich.",
     "urgent": "Eilt es? Dann rufen Sie uns an:"
   },
   "letter": {
@@ -112,15 +111,14 @@
       "label": "Zur Übergabe",
       "alt": "Der Funksender wechselt die Hand",
       "href": "/ueber-uns#uebergabe",
-      "src": "/mail/uebergabe-2-{lang}.jpg"
+      "src": "/mail/uebergabe-3-{lang}.jpg"
     }
   },
   "newsletter": {
     "name": "Post von INEXXIO",
     "consent": "Ja, schicken Sie mir ab und zu «Post von INEXXIO» – unseren Newsletter, nur wenn es etwas zu erzählen gibt. Abmelden geht jederzeit mit einem Klick.",
-    "confirmSubject": "Ein Klick noch: Post von INEXXIO",
-    "confirmLead": "Sie möchten «Post von INEXXIO» erhalten, unseren Newsletter. Damit niemand Sie ohne Ihr Wissen anmeldet, bestätigen Sie es bitte mit einem Klick.",
-    "confirmIgnore": "Waren Sie das nicht? Dann ignorieren Sie diese Mail einfach – ohne Bestätigung schicken wir nichts.",
+    "confirmSubject": "Post von INEXXIO",
+    "confirmLead": "Schön, dass Sie dabei sein möchten. Bitte bestätigen Sie es noch kurz.",
     "confirmButton": "Ja, ich bin dabei",
     "inviteTitle": "Post von INEXXIO",
     "inviteAsked": "Sie möchten unseren Newsletter – bitte bestätigen Sie es noch mit einem Klick.",
@@ -173,9 +171,8 @@
         "hello": "Bonjour"
       },
       "mail": {
-        "confirmSubject": "Bien reçu – Merci pour votre demande",
-        "confirmIntro": "Merci de nous avoir contactés. Votre demande est bien arrivée, et nous nous en occupons. Vous aurez de nos nouvelles dès que possible.",
-        "confirmMore": "Autre chose à ajouter, une photo ou une mesure? Répondez simplement à cet e-mail.",
+        "confirmSubject": "Merci pour votre demande",
+        "confirmIntro": "Merci beaucoup pour votre demande. Nous vous répondons dès que possible.",
         "urgent": "C'est urgent? Appelez-nous:"
       },
       "letter": {
@@ -188,15 +185,14 @@
           "label": "Lire la suite",
           "alt": "La radiocommande change de main",
           "href": "/fr/a-propos#uebergabe",
-          "src": "/mail/uebergabe-2-{lang}.jpg"
+          "src": "/mail/uebergabe-3-{lang}.jpg"
         }
       },
       "newsletter": {
         "name": "Courrier d'INEXXIO",
         "consent": "Oui, envoyez-moi de temps en temps le «Courrier d'INEXXIO» – notre newsletter, seulement quand il y a quelque chose à raconter. Désinscription possible à tout moment en un clic.",
-        "confirmSubject": "Encore un clic: Courrier d'INEXXIO",
-        "confirmLead": "Vous souhaitez recevoir le «Courrier d'INEXXIO», notre newsletter. Pour que personne ne vous inscrive à votre insu, veuillez le confirmer d'un clic.",
-        "confirmIgnore": "Ce n'était pas vous? Ignorez simplement ce message – sans confirmation, nous n'envoyons rien.",
+        "confirmSubject": "Courrier d'INEXXIO",
+        "confirmLead": "Ravis que vous souhaitiez nous suivre. Merci de le confirmer encore brièvement.",
         "confirmButton": "Oui, je m'inscris",
         "inviteTitle": "Courrier d'INEXXIO",
         "inviteAsked": "Vous souhaitez recevoir notre newsletter – veuillez encore le confirmer d'un clic.",
@@ -249,9 +245,8 @@
         "hello": "Hello"
       },
       "mail": {
-        "confirmSubject": "Received – Thank you for your enquiry",
-        "confirmIntro": "Thank you for getting in touch. Your enquiry has arrived, and we are taking care of it. You will hear from us as soon as possible.",
-        "confirmMore": "Anything to add, a photo or a measurement? Simply reply to this email.",
+        "confirmSubject": "Thank you for your enquiry",
+        "confirmIntro": "Thank you very much for your enquiry. We will get back to you as soon as possible.",
         "urgent": "Urgent? Then give us a call:"
       },
       "letter": {
@@ -264,15 +259,14 @@
           "label": "Read more",
           "alt": "The radio remote changes hands",
           "href": "/en/about-us#uebergabe",
-          "src": "/mail/uebergabe-2-{lang}.jpg"
+          "src": "/mail/uebergabe-3-{lang}.jpg"
         }
       },
       "newsletter": {
         "name": "Mail from INEXXIO",
         "consent": "Yes, send me «Mail from INEXXIO» now and then – our newsletter, only when there is something to tell. You can unsubscribe at any time with one click.",
-        "confirmSubject": "One more click: Mail from INEXXIO",
-        "confirmLead": "You would like to receive «Mail from INEXXIO», our newsletter. So that nobody signs you up without your knowledge, please confirm with one click.",
-        "confirmIgnore": "Was this not you? Then simply ignore this email – without confirmation we send nothing.",
+        "confirmSubject": "Mail from INEXXIO",
+        "confirmLead": "Great to have you on board. Please just confirm it quickly.",
         "confirmButton": "Yes, count me in",
         "inviteTitle": "Mail from INEXXIO",
         "inviteAsked": "You would like our newsletter – please confirm with one click.",
@@ -325,9 +319,8 @@
         "hello": "Buongiorno"
       },
       "mail": {
-        "confirmSubject": "Ricevuta – Grazie per la sua richiesta",
-        "confirmIntro": "Grazie di averci contattato. La sua richiesta è arrivata e ce ne occupiamo noi. Avrà nostre notizie il prima possibile.",
-        "confirmMore": "Ha ancora qualcosa da aggiungere, una foto o una misura? Risponda semplicemente a questa e-mail.",
+        "confirmSubject": "Grazie per la Sua richiesta",
+        "confirmIntro": "Grazie mille per la Sua richiesta. Ci faremo sentire il prima possibile.",
         "urgent": "È urgente? Ci chiami:"
       },
       "letter": {
@@ -340,15 +333,14 @@
           "label": "Scopri di più",
           "alt": "Il radiocomando passa di mano",
           "href": "/it/chi-siamo#uebergabe",
-          "src": "/mail/uebergabe-2-{lang}.jpg"
+          "src": "/mail/uebergabe-3-{lang}.jpg"
         }
       },
       "newsletter": {
         "name": "Posta da INEXXIO",
         "consent": "Sì, mi mandi ogni tanto «Posta da INEXXIO» – la nostra newsletter, solo quando c'è qualcosa da raccontare. La disiscrizione è possibile in ogni momento con un clic.",
-        "confirmSubject": "Ancora un clic: Posta da INEXXIO",
-        "confirmLead": "Desidera ricevere «Posta da INEXXIO», la nostra newsletter. Affinché nessuno La iscriva a Sua insaputa, La preghiamo di confermarlo con un clic.",
-        "confirmIgnore": "Non è stato Lei? Allora ignori semplicemente questa e-mail – senza conferma non mandiamo nulla.",
+        "confirmSubject": "Posta da INEXXIO",
+        "confirmLead": "Che bello che voglia esserci. La preghiamo di confermarlo brevemente.",
         "confirmButton": "Sì, mi iscrivo",
         "inviteTitle": "Posta da INEXXIO",
         "inviteAsked": "Desidera la nostra newsletter – La preghiamo di confermarlo ancora con un clic.",

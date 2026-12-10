@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..core.config import get_settings
 from ..domain import communication as dc
+from ..domain import voucher as vo
 from ..domain import documents as dd
 from ..models import Document, DocumentLink, DocumentSignature, Message, UserProfile
 from . import a4, documents, mail_layout, people, sites
@@ -101,13 +102,17 @@ def _mail(db: Session, doc: Document, person: UserProfile, link: DocumentLink, n
         return None
     asked = any(s.person_object_id == person.object_id and not s.signed_at and not s.declined_at
                 for s in documents.signatures_of(db, [doc.id])[doc.id])
-    title = dd.title(doc.art, doc.name)
+    # ►► Schlicht wie ein Brief (Inhaber 10.12.2026): der Betreff ist der Name des Dokuments, der
+    # Text nennt ihn nicht noch einmal, schreibt in der ersten Person (es unterschreibt ein Mensch),
+    # und der Knopf tut, worum es geht. ◄◄
+    title = doc.name or doc.art
     lead = (f"{dc.greeting(person.display_name or '')}\n\n"
             + (note.strip() + "\n\n" if note.strip() else "")
-            + ("Bitte prüfen und unterschreiben Sie das Dokument online." if asked
-               else "Sie finden das Dokument online."))
-    action = mail_layout.Action(title=title, text="", url=link_url(link.token),
-                                label="Unterschreiben" if asked else "Öffnen")
+            + ("Gerne schicke ich Ihnen das Dokument zum Unterschreiben. Das geht direkt am Handy "
+               "oder Computer." if asked else "Gerne schicke ich Ihnen das Dokument.")
+            + f"\n\n{vo.UNCLEAR}")
+    action = mail_layout.Action(title="", text="", url=link_url(link.token),
+                                label="Unterschreiben" if asked else "Ansehen")
     return outbox.deliver(db, channel=dc.company(company.object_id), to=[person.object_id],
                           subject=title, lead=lead, author=actor,
                           extra=mail_layout.Extra(action=action))

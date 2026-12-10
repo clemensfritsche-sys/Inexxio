@@ -459,11 +459,16 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
-  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · Inhalt und
+  «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; 64 px hoch, ein Klick führt zur Website; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
   (Bild rund, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
-  · unten **ein Bild randlos** als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
+  · **ein Knopf** («Offerte ansehen», «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
+  (Inhaber 10.12.2026): was zählt, steht im Satz – Gültigkeit der Offerte, Termin der AB, Betrag und
+  Fälligkeit der Rechnung, Betrag von Quittung und Gutschrift, bei der Mahnung der offene Betrag –,
+  Daten ausgeschrieben («9. Januar 2027», `core/clock.written`), der Rest auf dem Papier hinter dem Knopf;
+  Sätze nahbar, wie man schreibt (`domain/voucher.PAPERS` · `REMINDER_LEADS`, Schlusssatz `vo.UNCLEAR`)
+  · unten **ein Bild randlos** (150 px) als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
   **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
   Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
   Anschrift, E-Mail, Website, grau; beim Newsletter der Abmeldelink). Outlook am PC bekommt feste 600 px und kein verstecktes Bild
@@ -1041,7 +1046,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   für alles, keine Öffnungszeiten.
 - **Das Formular** (`POST /api/v1/contact`) wird eine offene Nachricht im Postfach der
   Gesellschaft zum Besucherland, **Betreff immer «Anfrage»** (`inquiry.SUBJECT`; offen je Person, die
-  Bestätigung trägt «Angekommen – Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
+  Bestätigung trägt «Danke für Ihre Anfrage»); E-Mail Pflicht, Anhänge nur Bilder.
   **Spam erzeugt nichts**: Honigtopf, Mindestzeit, 5/h je Absender – und dann **liest die KI**
   (`services/spam`, schnelles Modell; davor die feste Regel `spam.seen`: **wer schon aussortiert ist, bleibt es** – gleiche E-Mail oder gleicher Name mit gleicher Firma, ohne «Kein Spam»): Spam wird **aussortiert** (`inquiry.held` im Log, keine Person,
   keine Nachricht, keine Bestätigung) und steht an der Gesellschaft im Abschnitt «Verlauf» unter

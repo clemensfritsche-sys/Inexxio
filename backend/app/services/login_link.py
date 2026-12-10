@@ -23,37 +23,20 @@ LANGS = ("de", "fr", "en", "it")
 """Die Sprachen der Anmeldung – dieselben wie die der Website (``website/src/config/languages.mjs``)."""
 
 WORDS = {
-    "de": {
-        "subject": "Ihr Anmeldelink für INEXXIO",
-        "lead": "Guten Tag\n\nMit dem Knopf unten melden Sie sich bei INEXXIO an – ohne Passwort. "
-                "Der Link gilt eine Stunde und nur ein einziges Mal.",
-        "button": "Jetzt anmelden",
-        "note": "Sie haben keinen Link angefordert? Dann löschen Sie diese Mail einfach – ohne den "
-                "Klick geschieht nichts.",
-    },
-    "fr": {
-        "subject": "Votre lien de connexion INEXXIO",
-        "lead": "Bonjour\n\nLe bouton ci-dessous vous connecte à INEXXIO – sans mot de passe. "
-                "Le lien est valable une heure et une seule fois.",
-        "button": "Se connecter maintenant",
-        "note": "Vous n'avez pas demandé de lien ? Supprimez simplement ce message – sans clic, "
-                "rien ne se passe.",
-    },
-    "en": {
-        "subject": "Your INEXXIO sign-in link",
-        "lead": "Hello\n\nThe button below signs you in to INEXXIO – no password needed. "
-                "The link is valid for one hour and can be used only once.",
-        "button": "Sign in now",
-        "note": "Didn't ask for a link? Simply delete this email – nothing happens without the click.",
-    },
-    "it": {
-        "subject": "Il suo link di accesso a INEXXIO",
-        "lead": "Buongiorno\n\nCon il pulsante qui sotto accede a INEXXIO – senza password. "
-                "Il link vale un'ora e una sola volta.",
-        "button": "Accedere ora",
-        "note": "Non ha richiesto alcun link? Cancelli semplicemente questa e-mail – senza il clic "
-                "non succede nulla.",
-    },
+    # ►► Kurz und nett, nur was man wissen muss (Inhaber 10.12.2026): keine Stunde, kein «ohne
+    # Passwort», kein Hinweis darunter. ◄◄
+    "de": {"subject": "Ihr Link zum Anmelden",
+           "lead": "Guten Tag\n\nMit diesem Knopf sind Sie gleich angemeldet.",
+           "button": "Anmelden"},
+    "fr": {"subject": "Votre lien de connexion",
+           "lead": "Bonjour\n\nAvec ce bouton, vous êtes connecté en un instant.",
+           "button": "Se connecter"},
+    "en": {"subject": "Your sign-in link",
+           "lead": "Hello\n\nThis button signs you in right away.",
+           "button": "Sign in"},
+    "it": {"subject": "Il suo link di accesso",
+           "lead": "Buongiorno\n\nCon questo pulsante accede subito.",
+           "button": "Accedi"},
 }
 
 
@@ -72,10 +55,10 @@ def make_link(email: str, lang: str = "de") -> str:
 
 
 def compose(db: Session, channel: str, link: str, lang: str = "de") -> mail_layout.Mail:
-    """Die Mail: Überschrift, zwei Sätze, ein Knopf – unterschrieben von der Gesellschaft."""
+    """Die Mail: Überschrift, ein Satz, ein Knopf – unterschrieben von der Gesellschaft."""
     from . import outbox
     w = WORDS[lang]
-    action = mail_layout.Action(title="", text="", label=w["button"], url=link, note=w["note"])
+    action = mail_layout.Action(title="", text="", label=w["button"], url=link)
     return mail_layout.compose(w["subject"], w["lead"], outbox.firm(db, channel), None,
                                extra=mail_layout.Extra(action=action), lang=lang)
 

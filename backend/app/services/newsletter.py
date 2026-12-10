@@ -211,7 +211,7 @@ def _ask(url: str, lang: str = "de") -> mail_layout.Extra:
     """Der eine Knopf der Bitte um Bestätigung."""
     w = said(lang)
     return mail_layout.Extra(action=mail_layout.Action(
-        title="", text="", label=w["confirmButton"], url=url, note=w["confirmIgnore"]))
+        title="", text="", label=w["confirmButton"], url=url))
 
 
 def invite(db: Session, oid: int, source: str, channel: Optional[str] = None, *,

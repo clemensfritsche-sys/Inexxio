@@ -63,7 +63,6 @@ function words(lang) {
     mail: {
       confirmSubject: plainIn(lang, mail.confirmSubject),
       confirmIntro: plainIn(lang, mail.confirmIntro),
-      confirmMore: plainIn(lang, mail.confirmMore),
       urgent: plainIn(lang, mail.urgent),
     },
     letter: {
