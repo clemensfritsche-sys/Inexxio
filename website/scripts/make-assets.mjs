@@ -176,6 +176,31 @@ async function mailHead() {
   console.log(`  mail/briefkopf-${hash}.png, 600 × 64`);
 }
 
+/** ►►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
+ *  INEXXIO weiss auf Rot in der Schräge, dahinter ein grauer Schatten (Grau-400); Ecken 3 px.
+ *  Durchsichtiger Grund – trägt auf Weiss und im dunklen Modus. 48 × 48 in der Mail, dreifach
+ *  gerechnet. Der Name trägt die Prüfsumme (``mail_layout.SIGNET``). ◄◄◄ */
+async function mailSignet() {
+  const ins = 8 / 3, sl = 34 / 3, off = 5 / 3, r = 3, n = 48;
+  // Die Ecken: dieselbe Fläche um r eingezogen, mit runder Kante der Breite 2r nachgezogen.
+  const para = (d) => {
+    const a = ins + r, b = n - ins - r, s = sl - 0.6 * r;
+    return [[a + s + d, a + d], [b + d, a + d], [b - s + d, b + d], [a + d, b + d]]
+      .map((p) => p.map((v) => v.toFixed(2)).join(',')).join(' ');
+  };
+  const shape = (d, fill) => `<polygon points="${para(d)}" fill="${fill}" stroke="${fill}"
+    stroke-width="${2 * r}" stroke-linejoin="round"/>`;
+  const mark = readFileSync(resolve(LOGO_DIR, 'inexxio-symbol-on-red.svg'), 'utf8')
+    .replace(/<title>.*?<\/title>/, '').replace(/<svg\b[^>]*>/, '<svg x="9" y="9" width="30" height="30" viewBox="0 0 100 100">');
+  const html = `<!doctype html><html><head><style>html, body { margin: 0; background: transparent; }
+    svg { display: block; }</style></head><body><svg width="${n}" height="${n}" viewBox="0 0 ${n} ${n}">
+    ${shape(off, '#A3A5AA')}${shape(0, '#E51A14')}${mark}</svg></body></html>`;
+  const png = await mailShot(html, n, n);
+  const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
+  writeFileSync(resolve(MAIL, `signet-${hash}.png`), png);
+  console.log(`  mail/signet-${hash}.png, ${n} × ${n}`);
+}
+
 /** Das Bild unten: Foto der Übergabe, oben abgedunkelt, Stichwort und Titel weiss – je Sprache. */
 async function mailPromo() {
   const photo = pathToFileURL(resolve(root, 'src/assets/photos/uebergabe-funk.jpg')).href;
@@ -198,6 +223,7 @@ async function mailPromo() {
 
 if (process.argv.includes('--mail')) {
   await mailHead();
+  await mailSignet();
   await mailPromo();
   await browser.close();
   process.exit(0);

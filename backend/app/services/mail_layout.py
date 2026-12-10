@@ -16,14 +16,13 @@ Die übrigen Regeln:
 
 * **Die Überschrift ist der Betreff** – ohne «Re:» (``dc.title``).
 * **Unterschrieben wird mit dem Menschen, im Namen des Unternehmens** – EIN Unterzeichner
-  (``as_signer``) für jede Mail, mit Bild daneben (sein Profilbild, sonst seine
-  Initialen); eine automatische Mail unterschreibt das Unternehmen, mit dem Bild seines
-  Postfachs. Telefon
+  (``as_signer``) für jede Mail; eine automatische Mail unterschreibt das Unternehmen. Das
+  Bild daneben ist immer dasselbe (``SIGNET``). Telefon
   und E-Mail sind die der Gesellschaft – keine Funktion, keine Direktnummer, nie «Ihr Team».
 * **Wie ein Brief** (Inhaber 28.11.2026, Artefakt «Mail-Layout INEXXIO»): der Gruss («Beste
   Grüsse aus <Ort>») gehört zum Text – gleiche Schrift, gleiche Farbe –, gleich darunter die
-  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Bild rund (``services/portrait``: Profilbild, sonst
-  Initialen), daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
+  **Unterschrift** (ohne Strich, Inhaber 07.12.2026): das Zeichen von INEXXIO in der Schräge
+  (``SIGNET``), daneben Name, die E-Mail des Postfachs und die Telefonnummer, je eine Zeile.
 * **Kopf = Briefkopf**: EIN weisses Bild über die ganze Breite – INEXXIO mit «Kranbau ·
   Fahrzeugbau · Service» links, «ehemals HS Steiner» rechts (Inhaber 07.12.2026); in jedem Modus
   gleich. Dann die Überschrift (= Betreff) in eigener Zeile.
@@ -53,7 +52,6 @@ from urllib.parse import quote, urlparse
 
 from ..core.config import get_settings
 from ..domain import communication as dc
-from . import portrait
 
 BRAND = "INEXXIO"
 #: ►► **Der Briefkopf ist EIN Bild, weiss, randlos** (Inhaber 07.12.2026): links INEXXIO mit
@@ -67,6 +65,12 @@ BRAND = "INEXXIO"
 HEAD = "/mail/briefkopf-f2c607d3.png"
 HEAD_W, HEAD_H = 600, 64
 HEAD_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service – ehemals HS Steiner"
+#: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
+#: INEXXIO weiss auf Rot in der Schräge, grauer Schatten, durchsichtiger Grund – kein Profilbild,
+#: nichts zu rechnen, in jedem Modus gleich (``make-assets.mjs --mail``). ◄◄ Ältere Mails fragen
+#: ``/api/v1/mail/portrait/…`` – sie bekommen dieses Bild (``routers/communication``).
+SIGNET = "/mail/signet-2310b8a4.png"
+SIGNET_SIZE = 48
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,
@@ -84,7 +88,6 @@ class Firm:
     phone: str = ""             # zur Anzeige («+41 79 505 83 02»)
     tel: str = ""               # zum Wählen («+41795058302»)
     email: str = ""
-    picture: str = ""           # das Bild des Postfachs (Google-Konto)
     city: str = ""              # der Ort im Gruss («Beste Grüsse aus Tuttwil»)
 
 
@@ -92,15 +95,13 @@ class Firm:
 class Signer:
     """Der Mensch, der geschrieben hat."""
     name: str
-    photo: str = ""
 
 
 def as_signer(person: Any) -> Signer:
     """►►► **Der Unterzeichner – EINE Stelle** für jede Mail (Postfach, Beleg, Dokument):
-    Name und Profilbild der Person. Wer überhaupt unterschreibt (Mensch oder Unternehmen),
+    der Name der Person. Wer überhaupt unterschreibt (Mensch oder Unternehmen),
     entscheidet der Absender; wie er unterschreibt, steht nur hier."""
-    return Signer(name=getattr(person, "display_name", None) or "",
-                  photo=getattr(person, "photo_url", None) or "")
+    return Signer(name=getattr(person, "display_name", None) or "")
 
 
 @dataclass
@@ -132,17 +133,17 @@ class Mail:
     html: str       # HTML-Fassung der Mail
 
 
-def firm_of(company: Any, mailbox_address: str, picture: str = "") -> Firm:
+def firm_of(company: Any, mailbox_address: str) -> Firm:
     """Die Gesellschaft, wie sie in Unterschrift und Fuss steht."""
     from . import address
     from . import phone as tel
     from .sites import legal_name
     if company is None:
-        return Firm(name=BRAND, email=mailbox_address, picture=picture or "")
+        return Firm(name=BRAND, email=mailbox_address)
     e164 = tel.e164(company.phone, company.country) or ""
     return Firm(name=legal_name(company), address=address.lines(address.of_company(company)),
                 phone=tel.display(company.phone, e164) or "", tel=e164,
-                email=mailbox_address or company.email or "", picture=picture or "",
+                email=mailbox_address or company.email or "",
                 city=(company.city or "").strip())
 
 
@@ -312,21 +313,17 @@ def _extra(x: Optional[Extra], firm: Firm) -> str:
     return _call(x.call, firm) + _action(x.action)
 
 
-def _avatar(firm: Firm, signer: Optional[Signer]) -> str:
-    """Das Bild neben der Unterschrift, rund (``portrait``): Profilbild, Postfach-Bild oder die
-    Initialen; ohne Mensch und ohne Postfach-Bild keines. Outlook am Computer zeigt es eckig."""
-    pic = (signer.photo if signer else firm.picture) or ""
-    if not (pic or signer):
-        return ""
-    src = escape(portrait.url(pic, signer.name if signer else firm.name))
-    w = portrait.SIZE
-    return (f'<img src="{src}" width="{w}" height="{w}" alt="" style="display:block;'
-            f'width:{w}px;height:{w}px;border:0;border-radius:50%">')
+def _avatar() -> str:
+    """Das Bild neben der Unterschrift – immer dasselbe (``SIGNET``); die Form steckt im Bild."""
+    src = escape(get_settings().frontend_base_url.rstrip("/") + SIGNET)
+    w = SIGNET_SIZE
+    return (f'<img src="{src}" width="{w}" height="{w}" alt="INEXXIO" style="display:block;'
+            f'width:{w}px;height:{w}px;border:0">')
 
 
 def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de") -> str:
     """►►► **Wie ein Brief** – der Gruss gehört zum Text (gleiche Schrift, gleiche Farbe), dann
-    gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild rund und daneben Name,
+    gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild und daneben Name,
     E-Mail des Postfachs, Telefon. ◄◄◄"""
     link = f'class="ix-t2" style="color:{TEXT_2};text-decoration:none"'
     lines = [f'<div class="ix-ink" style="font-weight:600;'
@@ -336,9 +333,8 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
     if firm.phone:
         lines.append(f'<div><a {link} href="tel:{escape(firm.tel or firm.phone)}">'
                      f'{escape(firm.phone)}</a></div>')
-    avatar = _avatar(firm, signer)
-    pic = (f'<td width="{portrait.SIZE}" valign="middle" style="width:{portrait.SIZE}px;'
-           f'padding:0 14px 0 0">{avatar}</td>' if avatar else "")
+    pic = (f'<td width="{SIGNET_SIZE}" valign="middle" style="width:{SIGNET_SIZE}px;'
+           f'padding:0 14px 0 0">{_avatar()}</td>')
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
            f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:{TEXT_SIZE}px;'
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')
