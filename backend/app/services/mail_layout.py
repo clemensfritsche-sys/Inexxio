@@ -66,11 +66,13 @@ HEAD = "/mail/briefkopf-f2c607d3.png"
 HEAD_W, HEAD_H = 600, 64
 HEAD_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service – ehemals HS Steiner"
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
-#: INEXXIO weiss auf Rot in der Schräge, grauer Schatten, durchsichtiger Grund – kein Profilbild,
-#: nichts zu rechnen, in jedem Modus gleich (``make-assets.mjs --mail``). ◄◄ Ältere Mails fragen
-#: ``/api/v1/mail/portrait/…`` – sie bekommen dieses Bild (``routers/communication``).
-SIGNET = "/mail/signet-2310b8a4.png"
-SIGNET_SIZE = 48
+#: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
+#: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
+#: à 20 px: vom oberen Rand der ersten bis zur Grundlinie der letzten ≈ 50 px), mittig gestellt.
+#: ◄◄ Ältere Mails fragen ``/api/v1/mail/portrait/…`` – sie bekommen dieses Bild
+#: (``routers/communication``); ältere Fassungen bleiben im Ordner liegen.
+SIGNET = "/mail/signet-74431de8.png"
+SIGNET_SIZE = 50
 FONT = "Inter, Arial, Helvetica, sans-serif"
 DISPLAY = f"'Inter Tight',{FONT}"
 #: Farben aus dem Design System (``colors_and_type.css``): Ink = Grau-950, Text = Grau-700,

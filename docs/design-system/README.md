@@ -208,7 +208,7 @@ Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führ
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
 der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 20 px) ·
 **drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 20 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
-Strich, die **Unterschrift**: **ein Bild für jede Mail** (48 px: das Zeichen weiss auf Rot in der Schräge, Schatten Grau-400, Ecken 3 px, durchsichtig – `mail_layout.SIGNET`),
+Strich, die **Unterschrift**: **ein Bild für jede Mail** (das Zeichen weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben – `mail_layout.SIGNET`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 unten **ein Bild randlos** (600 × 150, Stichwort (12 px) und Titel (20 px)
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter

@@ -488,7 +488,8 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
   Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift**
   ist **EIN Bild für jede Mail** (`mail_layout.SIGNET`, Inhaber 10.12.2026): das Zeichen von INEXXIO
-  weiss auf Rot in der Schräge, grauer Schatten (Grau-400), Ecken 3 px, durchsichtiger Grund, 48 px –
+  weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtiger Grund, 50 px – so hoch wie
+  der Text daneben (Oberkante erste Zeile bis Grundlinie der dritten), mittig –
   kein Profilbild, keine Initialen, nichts zu rechnen; die Form steckt im Bild, also überall gleich
   (erzeugt von `make-assets.mjs --mail`). Ältere Mails fragen `/api/v1/mail/portrait/…` und werden
   auf dieses Bild umgeleitet.
