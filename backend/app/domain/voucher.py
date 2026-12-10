@@ -407,14 +407,14 @@ PAPERS: dict[str, PaperKind] = {
              + UNCLEAR),
     CONFIRM_DOC: PaperKind(
         "Auftragsbestätigung", subject="Ihre Auftragsbestätigung",
-        lead="Vielen Dank für Ihren Auftrag, wir freuen uns darauf!{date}\n\n" + UNCLEAR),
+        lead="Vielen Dank für Ihren Auftrag, wir freuen uns darauf.{date}\n\n" + UNCLEAR),
     INVOICE_DOC: PaperKind(
         "Rechnung", billed=True, subject="Ihre Rechnung",
         lead="Vielen Dank für Ihren Auftrag. Gerne schicken wir Ihnen die Rechnung{amount}{due}.\n\n"
              + UNCLEAR),
     RECEIPT_DOC: PaperKind(
         "Quittung", billed=True, subject="Ihre Quittung",
-        lead="Ihre Zahlung{amount} ist angekommen, vielen Dank! Es hat uns gefreut."),
+        lead="Ihre Zahlung{amount} ist angekommen, vielen Dank. Es hat uns gefreut."),
     STORNO_DOC: PaperKind(
         "Stornierung", subject="Ihre Stornierung",
         lead="Der Auftrag ist storniert.\n\n" + UNCLEAR),
