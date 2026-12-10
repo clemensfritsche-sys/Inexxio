@@ -43,6 +43,20 @@ def day(value: Optional[Union[date, datetime]]) -> str:
     return value.strftime("%d.%m.%Y")
 
 
+MONTHS = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
+          "Oktober", "November", "Dezember")
+
+
+def written(value: Optional[Union[date, datetime]]) -> str:
+    """►► Ein Tag im Satz eines Briefs – «9. Januar 2027» (Inhaber 10.12.2026: «09.01.2027»
+    wirkt technisch); nichts → leer. ◄◄"""
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        value = value.astimezone(ZONE).date() if value.tzinfo else value.date()
+    return f"{value.day}.\u00a0{MONTHS[value.month - 1]} {value.year}"   # «9.» bricht nie allein um
+
+
 def stamp(value: datetime) -> str:
     """Tag und Uhrzeit in Europe/Zurich – «24.10.2026 14:05»."""
     return value.astimezone(ZONE).strftime("%d.%m.%Y %H:%M")

@@ -165,15 +165,15 @@ function logoSvg(file, viewBox, h) {
  *  Der Name trägt die Prüfsumme (``mail_layout.HEAD``). */
 async function mailHead() {
   const html = `<!doctype html><html><head><style>${base}
-    html, body { margin: 0; } body { width: 600px; height: 104px; background: #FFFFFF; box-sizing: border-box;
+    html, body { margin: 0; } body { width: 600px; height: 64px; background: #FFFFFF; box-sizing: border-box;
       padding: 0 40px; display: flex; align-items: center; justify-content: space-between; }
     svg { display: block; }
-  </style></head><body>${logoSvg('inexxio-horizontal-tagline-light.svg', '0 0 1098.1 167', 36)}
-    ${logoSvg('inexxio-horizontal-tagline-ehemals-light.svg', '0 200 1040 93.4', 21)}</body></html>`;
-  const png = await mailShot(html, 600, 104);
+  </style></head><body>${logoSvg('inexxio-horizontal-tagline-light.svg', '0 0 1098.1 167', 28)}
+    ${logoSvg('inexxio-horizontal-tagline-ehemals-light.svg', '0 200 1040 93.4', 16)}</body></html>`;
+  const png = await mailShot(html, 600, 64);
   const hash = createHash('sha256').update(png).digest('hex').slice(0, 8);
   writeFileSync(resolve(MAIL, `briefkopf-${hash}.png`), png);
-  console.log(`  mail/briefkopf-${hash}.png, 600 × 104`);
+  console.log(`  mail/briefkopf-${hash}.png, 600 × 64`);
 }
 
 /** Das Bild unten: Foto der Übergabe, oben abgedunkelt, Stichwort und Titel weiss – je Sprache. */
@@ -182,16 +182,16 @@ async function mailPromo() {
   for (const { code } of languages) {
     const p = tFor(code, inquiry.letter.promo);
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>${base}
-      body { width: 600px; height: 200px; position: relative; overflow: hidden; color: #FFFFFF;
-        background: #2A2B2E url('${photo}') center 62% / cover no-repeat; }
-      .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0) 62%); }
+      body { width: 600px; height: 150px; position: relative; overflow: hidden; color: #FFFFFF;
+        background: #2A2B2E url('${photo}') center 64% / cover no-repeat; }
+      .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0) 72%); }
       .txt { position: absolute; left: 40px; right: 40px; top: 22px; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
-      small { display: block; font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
-      strong { display: block; margin-top: 4px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+      small { display: block; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
+      strong { display: block; margin-top: 4px; font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em; }
     </style></head><body><div class="shade"></div><div class="txt"><small>${plainIn(code, p.kicker)}</small>
       <strong>${plainIn(code, p.title)}&nbsp;→</strong></div></body></html>`;
     const out = inquiry.letter.promo.src.replace('{lang}', code);
-    writeFileSync(resolve(MAIL, out.replace(/^\/mail\//, '')), await mailShot(html, 600, 200, 'jpeg'));
+    writeFileSync(resolve(MAIL, out.replace(/^\/mail\//, '')), await mailShot(html, 600, 150, 'jpeg'));
     console.log(`  ${out}`);
   }
 }

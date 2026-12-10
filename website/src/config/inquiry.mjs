@@ -101,10 +101,10 @@ export const inquiry = t('inquiry', {
   mail: {
     /** Betreff = Überschrift der Mail. Bewusst ein eigenes Anliegen: die Bestätigung
      *  beantwortet die Anfrage nicht, sie bleibt offen, bis ein Mensch antwortet. */
-    confirmSubject: 'Angekommen – Danke für Ihre Anfrage',
-    confirmIntro:
-      'Schön, dass Sie sich bei uns melden. Ihre Anfrage ist angekommen, und wir kümmern uns darum. Sie hören so rasch wie möglich von uns.',
-    confirmMore: 'Fällt Ihnen noch etwas ein, ein Foto oder ein Mass? Antworten Sie einfach auf diese Mail.',
+    confirmSubject: 'Danke für Ihre Anfrage',
+    /** Kurz und nett, wie man es selbst schreibt (Inhaber 10.12.2026) – keine Bitte um Fotos:
+     *  eine Anfrage kann alles sein. */
+    confirmIntro: 'Vielen Dank für Ihre Anfrage. Wir melden uns so rasch wie möglich.',
     /** Davor steht die Telefonnummer der Gesellschaft – aus dem ERP, wie in der Unterschrift. */
     urgent: 'Eilt es? Dann rufen Sie uns an:',
   },
@@ -124,7 +124,7 @@ export const inquiry = t('inquiry', {
       label: 'Zur Übergabe',
       alt: 'Der Funksender wechselt die Hand',
       href: '/ueber-uns#uebergabe',
-      src: '/mail/uebergabe-2-{lang}.jpg',
+      src: '/mail/uebergabe-4-{lang}.jpg',
     },
   },
   /** Höchstlängen je Feld – im Formular (maxlength) und im Backend dieselben. */

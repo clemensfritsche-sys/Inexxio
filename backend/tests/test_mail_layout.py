@@ -188,19 +188,19 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     html = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
     after = html.split("<!--/inhalt-->", 1)[1]
     greet, rest = after.split("Beste Grüsse aus Tuttwil", 1)
-    assert 'class="ix-ink"' in greet[-300:] and "font-size:17px" in greet[-300:]
+    assert 'class="ix-ink"' in greet[-300:] and f"font-size:{layout.TEXT_SIZE}px" in greet[-300:]
     assert "border-top" not in rest.split("Clemens Fritsche", 1)[0], "kein Strich vor der Unterschrift"
     sign = rest
-    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-2-de.jpg")
+    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-4-de.jpg")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
-    foot = sign.split("/mail/uebergabe-2-de.jpg", 1)[1]
+    foot = sign.split("/mail/uebergabe-4-de.jpg", 1)[1]
     assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
-    assert "/mail/uebergabe-2-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
+    assert "/mail/uebergabe-4-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html
     pub = Path(__file__).resolve().parents[2] / "frontend" / "public" / "mail"
     for lang in ("de", "fr", "en", "it"):
-        assert (pub / f"uebergabe-2-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
+        assert (pub / f"uebergabe-4-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
     nowhere = layout.Firm(name="INEXXIO AG")
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html
@@ -209,9 +209,10 @@ def test_the_letterhead_carries_the_brand_and_the_former_name():
     """Briefkopf: EIN Bild randlos über die Karte (wie das Bild unten) – INEXXIO mit «Kranbau ·
     Fahrzeugbau · Service», «ehemals HS Steiner» im ``alt``; die Überschrift (= Betreff) steht
     darunter. Keine helle und dunkle Fassung mehr, keine Weichen für Outlook im Kopf."""
-    html = layout.compose("Angekommen – Danke für Ihre Anfrage", "y", FIRM, None).html
+    html = layout.compose("Danke für Ihre Anfrage", "y", FIRM, None).html
     top = html.split("<h1", 1)[0]
-    img = re.search(r'<td style="padding:0;font-size:0;line-height:0"><img [^>]*>', top)
+    img = re.search(r'<td style="padding:0;font-size:0;line-height:0"><a href="([^"]+)"[^>]*><img [^>]*>', top)
+    assert img and img[1].startswith("http"), "ein Klick führt zur Website"
     assert img and layout.HEAD in img[0] and f'alt="{layout.HEAD_ALT}"' in img[0]
     assert "width:100%" in img[0] and f"max-width:{layout.HEAD_W}px" in img[0]
     assert "Kranbau" in layout.HEAD_ALT and "ehemals HS Steiner" in layout.HEAD_ALT

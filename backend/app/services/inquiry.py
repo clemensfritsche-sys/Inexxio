@@ -278,5 +278,4 @@ def salutation_name(name: str) -> str:
 def lead(words: dict[str, str], lang: str = "de", name: str = "") -> str:
     """Der Anfang der Bestätigung – mit dem Namen aus dem Formular nur, wenn er wie ein Name
     aussieht (``salutation_name``)."""
-    return (f"{hello(salutation_name(name), lang).strip()}\n\n{words['confirmIntro']}\n\n"
-            f"{words['confirmMore']}")
+    return f"{hello(salutation_name(name), lang).strip()}\n\n{words['confirmIntro']}"

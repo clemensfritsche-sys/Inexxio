@@ -341,8 +341,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 - **Der eine Knopf** der Leiste (`voucher_actions.PRIMARY` → `primary_of`): je Lage die Verben in
   Vorrangfolge, es gilt das erste, das `can` führt; `voucher_view.lage` sagt Schlüssel, Text und
   `ours` ohne `can` (für «zu tun»), `situation` fügt den Knopf hinzu.
-- **Ein Papier, eine Zeile** (`domain/voucher.PAPERS`: Wort, gestellt?, Betreff, Satz der Mail,
-  Station; `paper_kind` mit Proforma und Mahnstufe). **Geld** fragt `Balance.owed` ·
+- **Ein Papier, eine Zeile** (`domain/voucher.PAPERS`: Wort, gestellt?, Betreff, Satz der Mail; `paper_kind` mit Proforma und Mahnstufe). **Geld** fragt `Balance.owed` ·
   `Balance.overpaid` (mit `SETTLED_TOLERANCE`). **Ein Datum aus einer Eingabe**: `number.date_of`
   (im Beleg `voucher_input.day_of` mit Feld).
 

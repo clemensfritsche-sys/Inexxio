@@ -390,47 +390,46 @@ class PaperKind:
     #: Der Betreff der Mail («Ihre Rechnung» + Nummer) – zugleich die Überschrift der Karte darin.
     subject: str = ""
     #: Der Satz der Mail – immer derselbe kurze Text je Art; das Papier sagt den Rest. Der Storno
-    #: nennt keinen Grund (der bleibt intern). ``{due}`` setzt die Fälligkeit ein.
+    #: nennt keinen Grund (der bleibt intern). ``{until}`` · ``{date}`` · ``{amount}`` · ``{due}`` setzt
+    #: ``voucher_docs._lead`` ein – leer, wo es nichts zu sagen gibt.
     lead: str = ""
-    #: Wo die Mail auf dem Weg der Partei steht (``voucher_docs.WAY``) – ``None`` = nicht darauf.
-    station: Optional[int] = None
 
+
+#: ►► **Der letzte Satz der Mails, die eine Frage offenlassen** (Inhaber 10.12.2026: nahbar, wie man
+#: selbst schreibt) – derselbe in Belegen und Dokumenten. ◄◄
+UNCLEAR = "Ist noch etwas unklar, melden Sie sich jederzeit gerne."
 
 #: ►►► **DIE EINE TABELLE DER PAPIERARTEN.** ◄◄◄ Wer eine Art hinzufügt, schreibt eine Zeile.
 PAPERS: dict[str, PaperKind] = {
     OFFER_DOC: PaperKind(
-        "Offerte", subject="Ihre Offerte", station=0,
-        lead="Herzlichen Dank für Ihr Interesse. Gerne unterbreiten wir Ihnen unsere Offerte – "
-             "alle Einzelheiten finden Sie online. Haben Sie Fragen, sind wir gerne für Sie da."),
+        "Offerte", subject="Ihre Offerte",
+        lead="Vielen Dank für Ihre Anfrage. Gerne schicken wir Ihnen unsere Offerte{until}.\n\n"
+             + UNCLEAR),
     CONFIRM_DOC: PaperKind(
-        "Auftragsbestätigung", subject="Ihre Auftragsbestätigung", station=1,
-        lead="Herzlichen Dank für Ihren Auftrag – wir freuen uns sehr darüber. Gerne bestätigen "
-             "wir Ihnen die Bestellung, wie besprochen."),
+        "Auftragsbestätigung", subject="Ihre Auftragsbestätigung",
+        lead="Vielen Dank für Ihren Auftrag, wir freuen uns darauf.{date}\n\n" + UNCLEAR),
     INVOICE_DOC: PaperKind(
-        "Rechnung", billed=True, subject="Ihre Rechnung", station=2,
-        lead="Wir hoffen, Sie sind mit unserer Leistung zufrieden. Gerne senden wir Ihnen die "
-             "Rechnung{due} – bequem mit Karte oder mit der QR-Rechnung."),
+        "Rechnung", billed=True, subject="Ihre Rechnung",
+        lead="Vielen Dank für Ihren Auftrag. Gerne schicken wir Ihnen die Rechnung{amount}{due}.\n\n"
+             + UNCLEAR),
     RECEIPT_DOC: PaperKind(
-        "Quittung", billed=True, subject="Ihre Quittung", station=3,
-        lead="Ihre Zahlung ist bei uns eingegangen – herzlichen Dank. Es war uns eine Freude, "
-             "für Sie zu arbeiten."),
+        "Quittung", billed=True, subject="Ihre Quittung",
+        lead="Ihre Zahlung{amount} ist angekommen, vielen Dank. Es hat uns gefreut."),
     STORNO_DOC: PaperKind(
         "Stornierung", subject="Ihre Stornierung",
-        lead="Wir bestätigen Ihnen die Stornierung. Es ist nichts mehr geschuldet. Haben Sie "
-             "Fragen, sind wir gerne für Sie da."),
+        lead="Der Auftrag ist storniert.\n\n" + UNCLEAR),
     CREDIT_DOC: PaperKind(
         "Gutschrift", billed=True, subject="Ihre Gutschrift",
-        lead="Gerne senden wir Ihnen die Gutschrift. Was Sie bereits bezahlt haben, erstatten "
-             "wir Ihnen. Haben Sie Fragen, sind wir gerne für Sie da."),
+        lead="Gerne schicken wir Ihnen die Gutschrift{amount}. Was Sie schon bezahlt haben, bekommen "
+             "Sie zurück.\n\n" + UNCLEAR),
     # Der Satz einer Mahnung hängt an ihrer Stufe (``REMINDER_LEADS``).
     REMINDER_DOC: PaperKind("Mahnung", billed=True, subject="Ihre Rechnung"),
 }
 #: Die Rechnung über null ins Ausland (``is_proforma``) – keine eigene Art, eine Lesart der
 #: Rechnung: anderes Wort, andere Mail, derselbe Platz auf dem Weg.
 PROFORMA = PaperKind(
-    PROFORMA_WORD, billed=True, subject="Ihre Proforma-Rechnung", station=2,
-    lead="Gerne senden wir Ihnen die Proforma-Rechnung zu Ihrer Lieferung ohne Berechnung – sie "
-         "begleitet die Ware durch den Zoll. Zu bezahlen ist nichts.")
+    PROFORMA_WORD, billed=True, subject="Ihre Proforma-Rechnung",
+    lead="Gerne schicken wir Ihnen die Proforma-Rechnung für den Zoll. Bezahlen müssen Sie nichts.")
 #: Was der Ausfuhrnachweis ist und woher er kommt – derselbe Satz an Karte und Leiste.
 EXPORT_PROOF = ("Die Nummer der Veranlagungsverfügung Export und ihr PDF kommen vom Spediteur "
                 "bzw. aus Passar.")
@@ -441,16 +440,13 @@ REMIND_DAYS = 10
 REMIND_LEVELS: tuple[str, ...] = ("Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung")
 #: Der Satz einer Mahnung je Stufe – derselbe auf dem Papier und in der Mail.
 REMINDER_LEADS: tuple[str, ...] = (
-    "Im Alltag geht schnell einmal etwas unter. Unsere Rechnung {number} war am {due} fällig – "
-    "dürfen wir Sie freundlich bitten, den offenen Betrag in den nächsten 10 Tagen zu "
-    "begleichen? Hat sich Ihre Zahlung mit dieser Erinnerung gekreuzt, betrachten Sie sie "
-    "bitte als gegenstandslos.",
-    "Unsere Rechnung {number} vom {billed} ist trotz unserer Erinnerung noch offen. Wir bitten "
-    "Sie, den offenen Betrag innert 10 Tagen zu begleichen. Haben Sie Fragen zur Rechnung, "
-    "melden Sie sich bitte – wir finden gemeinsam eine Lösung.",
-    "Unsere Rechnung {number} ist trotz zweier Mahnungen noch offen. Wir bitten Sie, den "
-    "offenen Betrag innert 10 Tagen zu begleichen. Danach müssten wir die Betreibung einleiten "
-    "– das möchten wir Ihnen und uns gerne ersparen.",
+    "Kann passieren: Unsere Rechnung über {amount} war am {due} fällig und ist noch offen. Wären "
+    "Sie so nett, sie in den nächsten 10 Tagen zu bezahlen?",
+    "Unsere Rechnung über {amount} ist leider immer noch offen. Bitte bezahlen Sie sie in den "
+    "nächsten 10 Tagen.\n\nGibt es ein Problem? Dann rufen Sie uns gerne an.",
+    "Unsere Rechnung über {amount} ist trotz zwei Mahnungen noch offen. Bitte bezahlen Sie sie in "
+    "den nächsten 10 Tagen, sonst müssen wir die Betreibung einleiten.\n\nRufen Sie uns an, dann "
+    "finden wir eine Lösung.",
 )
 
 

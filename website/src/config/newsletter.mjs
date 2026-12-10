@@ -19,10 +19,8 @@ export const newsletter = t('newsletter', {
   consent:
     'Ja, schicken Sie mir ab und zu «Post von INEXXIO» – unseren Newsletter, nur wenn es etwas zu erzählen gibt. Abmelden geht jederzeit mit einem Klick.',
   /** Die Bitte um Bestätigung (Double Opt-in). */
-  confirmSubject: 'Ein Klick noch: Post von INEXXIO',
-  confirmLead:
-    'Sie möchten «Post von INEXXIO» erhalten, unseren Newsletter. Damit niemand Sie ohne Ihr Wissen anmeldet, bestätigen Sie es bitte mit einem Klick.',
-  confirmIgnore: 'Waren Sie das nicht? Dann ignorieren Sie diese Mail einfach – ohne Bestätigung schicken wir nichts.',
+  confirmSubject: 'Post von INEXXIO',
+  confirmLead: 'Schön, dass Sie dabei sein möchten. Bitte bestätigen Sie es noch kurz.',
   confirmButton: 'Ja, ich bin dabei',
   /** In der Eingangsbestätigung einer Anfrage, nur mit Häkchen: bitte bestätigen. */
   inviteTitle: 'Post von INEXXIO',
