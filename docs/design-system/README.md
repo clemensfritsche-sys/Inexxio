@@ -206,11 +206,11 @@ Haarlinie Grau-200) auf Grau-100, kein Kasten im Kasten · **Briefkopf = ein wei
 «Kranbau · Fahrzeugbau · Service» (`inexxio-horizontal-tagline-light`, 28 px hoch), rechts «ehemals HS
 Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führt zur Website – `make-assets.mjs --mail`, neue Fassung = neuer Name (Prüfsumme), die früheren
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
-der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 24 px, schmal 21 px) ·
-Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 17 px, Ink) · gleich darunter, ohne
-Strich, die **Unterschrift**: Bild rund (56 px, Foto oder Initialen, `services/portrait.py`),
+der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 20 px) ·
+**drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 20 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
+Strich, die **Unterschrift**: Bild rund (48 px, Foto oder Initialen, `services/portrait.py`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
-unten **ein Bild randlos** (600 × 150, Stichwort und Titel
+unten **ein Bild randlos** (600 × 150, Stichwort (12 px) und Titel (20 px)
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter
 der Karte, mittig, die **Fusszeile** (Gesellschaft, Anschrift, E-Mail, Website; 12 px, Grau-600). Farben
 nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-200); kein Rot ausser im

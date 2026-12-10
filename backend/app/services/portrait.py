@@ -27,7 +27,7 @@ from ..core.config import get_settings
 PURPOSE = "portrait"
 PATH = "/api/v1/mail/portrait/"
 #: Grösse in der Mail (rund); gerechnet wird dreimal so gross (scharf auf jedem Bildschirm).
-SIZE = 56
+SIZE = 48
 _PX = SIZE * 3
 #: Die Initialen: weiss auf ruhigem Grau – trägt hell wie dunkel (Grau-600 des Design Systems).
 SURFACE, ON_SURFACE = (94, 96, 100), (255, 255, 255)

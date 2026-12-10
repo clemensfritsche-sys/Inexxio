@@ -240,7 +240,7 @@ def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
 # ---------------------------------------------------------------------------
 
 #: Abstand zwischen den Blöcken und Rand der Karte – wie im Artefakt.
-GAP, PAD = 22, 40
+GAP, PAD = 16, 40
 #: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
 #: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
 AIR = 16
@@ -250,9 +250,11 @@ CARD_R, BTN_R = 8, 6
 NEW = ' target="_blank" rel="noopener"'
 
 
-#: Die Schrift des Textes – eine Spur grösser als die übrigen Zeilen, damit die Nachricht das
-#: Lauteste der Mail ist.
-TEXT_SIZE = 17
+#: ►► Drei Grössen, wie Googles eigene Mails (Inhaber 10.12.2026): Überschrift 20, alles andere
+#: 14 – Text, Gruss, Knopf, Unterschrift; das ist die Grösse einer gewöhnlichen Mail in Gmail –,
+#: Fusszeile 12. ◄◄
+TEXT_SIZE = 14
+SMALL = 12
 
 
 def _p(content: str, size: int = TEXT_SIZE, color: str = INK, extra: str = "",
@@ -291,12 +293,12 @@ def _action(a: Optional[Action]) -> str:
     button = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
               f'<td class="ix-btn" style="border-radius:{BTN_R}px;background:{INK}">'
               f'<a class="ix-btn" href="{escape(a.url)}"{NEW} style="display:inline-block;'
-              f'padding:12px 22px;font-family:{FONT};font-size:15px;font-weight:600;'
+              f'padding:10px 20px;font-family:{FONT};font-size:{TEXT_SIZE}px;font-weight:600;'
               f'line-height:20px;color:#FFFFFF;text-decoration:none;border-radius:{BTN_R}px">'
               f'{escape(a.label)}</a></td></tr></table>')
     # ►► Keine sichtbare Adresse unter dem Knopf (Inhaber 10.12.2026: sie wirkt wie von einer
     # Maschine) – der Knopf geht in jedem Mailprogramm, die Textfassung trägt die Adresse. ◄◄
-    small = (f'margin:12px 0 0;font-family:{FONT};font-size:13px;line-height:18px;'
+    small = (f'margin:12px 0 0;font-family:{FONT};font-size:{SMALL}px;line-height:18px;'
              f'color:{TEXT_3}')
     note = (f'<p class="ix-t3" style="{small}">'
             f'{escape(a.note)}</p>' if a.note else "")
@@ -327,7 +329,7 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
     gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild rund und daneben Name,
     E-Mail des Postfachs, Telefon. ◄◄◄"""
     link = f'class="ix-t2" style="color:{TEXT_2};text-decoration:none"'
-    lines = [f'<div class="ix-ink" style="font-size:16px;line-height:22px;font-weight:600;'
+    lines = [f'<div class="ix-ink" style="font-weight:600;'
              f'color:{INK}">{escape(signer.name if signer else firm.name)}</div>']
     if firm.email:
         lines.append(f'<div><a {link} href="mailto:{escape(firm.email)}">{escape(firm.email)}</a></div>')
@@ -338,9 +340,9 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
     pic = (f'<td width="{portrait.SIZE}" valign="middle" style="width:{portrait.SIZE}px;'
            f'padding:0 14px 0 0">{avatar}</td>' if avatar else "")
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
-           f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:14px;'
+           f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:{TEXT_SIZE}px;'
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')
-    greeting = "" if greeted(body) else _p(escape(closing(firm, lang)), extra="margin-bottom:14px")
+    greeting = "" if greeted(body) else _p(escape(closing(firm, lang)), extra="margin-bottom:12px")
     return greeting + who
 
 
@@ -367,7 +369,7 @@ def _promo(lang: str = "de") -> str:
 _DARK_BG, _DARK_CARD, _DARK_LINE = "#111111", "#1F1F1F", "#3A3936"
 _DARK = ('<style>:root{color-scheme:light dark;supported-color-schemes:light dark}'
          '@media (max-width:620px){.ix-pad{padding-left:24px!important;'
-         'padding-right:24px!important}.ix-h1{font-size:21px!important;line-height:27px!important}'
+         'padding-right:24px!important}'
          '}'
          '@media (prefers-color-scheme:dark){'
          f'body,.ix-bg{{background:{_DARK_BG}!important}}.ix-card{{background:{_DARK_CARD}!important}}'
@@ -426,8 +428,8 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
     pars = _paragraphs(lead)
     pre = escape((pars[0] if pars else "")[:140])
     content = "".join(_p(_rich(p)) for p in pars) + _extra(extra, firm)
-    title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 20px;font-family:{DISPLAY};'
-             f'font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.025em;'
+    title = (f'<h1 class="ix-ink ix-h1" style="margin:0 0 16px;font-family:{DISPLAY};'
+             f'font-size:20px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
     body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px {AIR}px">{_rule()}{title}'
             f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang)}</td></tr>')

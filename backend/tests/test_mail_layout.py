@@ -188,19 +188,19 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     html = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
     after = html.split("<!--/inhalt-->", 1)[1]
     greet, rest = after.split("Beste Grüsse aus Tuttwil", 1)
-    assert 'class="ix-ink"' in greet[-300:] and "font-size:17px" in greet[-300:]
+    assert 'class="ix-ink"' in greet[-300:] and f"font-size:{layout.TEXT_SIZE}px" in greet[-300:]
     assert "border-top" not in rest.split("Clemens Fritsche", 1)[0], "kein Strich vor der Unterschrift"
     sign = rest
-    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-3-de.jpg")
+    assert sign.index("info@inexxio.com") < sign.index("+41 52 378 22 47") < sign.index("/mail/uebergabe-4-de.jpg")
     assert "/ueber-uns#uebergabe" in sign and 'alt="Aus HS Steiner wird INEXXIO – Heiri Steiner' in sign
-    foot = sign.split("/mail/uebergabe-3-de.jpg", 1)[1]
+    foot = sign.split("/mail/uebergabe-4-de.jpg", 1)[1]
     assert html.count("Waldweg 1") == 1 and "Waldweg 1, 9546 Tuttwil" in foot, "Anschrift einmal, unten"
     fr = layout.compose("x", "y", FIRM, None, lang="fr")
-    assert "/mail/uebergabe-3-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
+    assert "/mail/uebergabe-4-fr.jpg" in fr.html and "/fr/" in fr.html and "Tuttwil" in fr.html
     assert "Succession assurée" in fr.text and "Nachfolge" not in fr.html
     pub = Path(__file__).resolve().parents[2] / "frontend" / "public" / "mail"
     for lang in ("de", "fr", "en", "it"):
-        assert (pub / f"uebergabe-3-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
+        assert (pub / f"uebergabe-4-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
     nowhere = layout.Firm(name="INEXXIO AG")
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html

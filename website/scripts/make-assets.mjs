@@ -186,8 +186,8 @@ async function mailPromo() {
         background: #2A2B2E url('${photo}') center 64% / cover no-repeat; }
       .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0) 72%); }
       .txt { position: absolute; left: 40px; right: 40px; top: 22px; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
-      small { display: block; font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
-      strong { display: block; margin-top: 4px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+      small { display: block; font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
+      strong { display: block; margin-top: 4px; font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em; }
     </style></head><body><div class="shade"></div><div class="txt"><small>${plainIn(code, p.kicker)}</small>
       <strong>${plainIn(code, p.title)}&nbsp;→</strong></div></body></html>`;
     const out = inquiry.letter.promo.src.replace('{lang}', code);
