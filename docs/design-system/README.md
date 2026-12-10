@@ -208,7 +208,7 @@ Steiner» (untere Zeile von `…-tagline-ehemals-light`, 16 px); ein Klick führ
 Bilder bleiben liegen, gesendete Mails zeigen sie · darunter eine **Haarlinie** (Grau-300) so breit wie
 der Text, nicht bis zum Rand · Betreff als Überschrift (Inter Tight 700, 20 px) ·
 **drei Grössen** (Inhaber 10.12.2026, wie Googles eigene Mails): Betreff 20 · alles andere 14 (Text, Gruss, Knopf, Unterschrift – die Grösse einer gewöhnlichen Gmail-Mail) · Fusszeile 12; Inhalt und «Beste Grüsse aus ‹Ort›» in der Schrift des Textes (Inter 14 px, Ink) · gleich darunter, ohne
-Strich, die **Unterschrift**: Bild rund (48 px, Foto oder Initialen, `services/portrait.py`),
+Strich, die **Unterschrift**: **ein Bild für jede Mail** (das Zeichen weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtig, 50 px = so hoch wie die drei Zeilen daneben – `mail_layout.SIGNET`),
 daneben Name, E-Mail des Postfachs, Telefon · ein Knopf ohne Adresse darunter, **keine Tabelle** (was zählt, steht im Satz) ·
 unten **ein Bild randlos** (600 × 150, Stichwort (12 px) und Titel (20 px)
 weiss **im Bild**, je Sprache `uebergabe-<Nummer>-<Sprache>.jpg`; das ganze Bild ist der Link) · unter
@@ -217,7 +217,7 @@ nur aus den Tokens (Ink Grau-950, Text Grau-700, leise Grau-600, Haarlinie Grau-
 Logo. Knöpfe 6 px in Ink; Links öffnen ein neues Fenster.
 **Hell und dunkel**: wo das Programm den dunklen Modus meldet (Apple Mail, Outlook), trägt die Mail
 ihre dunkle Fassung; Gmail kehrt selbst um und lässt Bilder stehen – darum sind Briefkopf (weisses
-Band, Inhaber 07.12.2026) und Schrift unten Bilder. **Outlook am PC**: feste 600 px, kein verstecktes Bild, eckig statt rund. Gruss und Bild stehen
+Band, Inhaber 07.12.2026) und Schrift unten Bilder. **Outlook am PC**: feste 600 px, kein verstecktes Bild. Gruss und Bild stehen
 in `website/src/config/inquiry.mjs` (`letter`, je Sprache). Alle Szenarien: Artefakt «Mail in jedem
 Postfach».
 

@@ -16,8 +16,7 @@ from ..models import UserProfile
 from ..schemas.communication import (ChannelOut, MailboxOut, MessageIn, MessageOut,
                                      LatestOut, ViewersIn)
 from ..services import communication as svc
-from ..services import mailbox, portrait
-from ..core import signed
+from ..services import mail_layout, mailbox
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/erp/messages", tags=["communication"])
@@ -109,19 +108,14 @@ def callback(code: str = "", state: str = "", error: str = "",
 
 
 @callback_router.get("/portrait/{name}", include_in_schema=False)
-def portrait_image(name: str) -> Response:
-    """Das Bild in der Unterschrift einer Mail – einmal gerechnet, dann vom CDN gehalten
-    (``….jpg``; ältere Mails fragen ``….gif`` und bekommen dasselbe Bild)."""
-    token, dot, ext = name.rpartition(".")
-    if not dot or ext not in ("jpg", "gif"):
+def portrait_image(name: str) -> RedirectResponse:
+    """Mails von früher fragen hier das Bild ihrer Unterschrift (``….jpg``, noch ältere ``….gif``)
+    – sie bekommen das eine Bild von heute (``mail_layout.SIGNET``, Inhaber 10.12.2026)."""
+    if not name.endswith((".jpg", ".gif")):
         raise NotFound("Dieses Bild gibt es nicht.")
-    try:
-        data, final = portrait.image(token)
-    except signed.BadLink:
-        raise NotFound("Dieses Bild gibt es nicht.")
-    age = 31_536_000 if final else 300
-    return Response(data, media_type="image/jpeg",
-                    headers={"Cache-Control": f"public, max-age={age}, s-maxage={age}"})
+    target = get_settings().frontend_base_url.rstrip("/") + mail_layout.SIGNET
+    return RedirectResponse(target, status_code=301,
+                            headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"})
 
 
 # Die offenen Nachrichten je Person zählt ``GET /erp/todo`` mit (``services/todo``) – EINE

@@ -28,18 +28,18 @@ from . import people
 
 
 def firm(db: Session, channel: str) -> layout.Firm:
-    """Die Gesellschaft hinter einem Postfach – mit seiner Adresse und seinem Bild; ist es
-    nicht verbunden, mit ihrer Kontakt-E-Mail."""
+    """Die Gesellschaft hinter einem Postfach – mit seiner Adresse; ist es nicht verbunden, mit
+    ihrer Kontakt-E-Mail."""
     from . import mailbox
     box = mailbox.active(db, channel)
     company = mailbox.company(db, channel)
     address = box.address if box is not None else ((company.email or "") if company else "")
-    return layout.firm_of(company, address, (box.picture or "") if box is not None else "")
+    return layout.firm_of(company, address)
 
 
 def signer(db: Session, msg: Message) -> Optional[layout.Signer]:
     """Wer unterschreibt: der Mensch, der die Mail **geschrieben** hat (``created_by``),
-    sofort erkennbar als Mitarbeiter – mit seinem Profilbild. Eine automatische Mail
+    sofort erkennbar als Mitarbeiter. Eine automatische Mail
     unterschreibt das Unternehmen (``None``)."""
     if msg.created_by is None:
         return None

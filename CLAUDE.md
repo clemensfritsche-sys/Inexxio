@@ -461,7 +461,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
   «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; 64 px hoch, ein Klick führt zur Website; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · **drei Schriftgrössen** (Betreff 20 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12, `mail_layout.TEXT_SIZE`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
-  (Bild rund, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
+  (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
   · **ein Knopf** («Offerte ansehen», «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
   (Inhaber 10.12.2026): was zählt, steht im Satz – Gültigkeit der Offerte, Termin der AB, Betrag und
@@ -484,13 +484,15 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
   es mit (Vorschläge aus Mails, Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
   eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**
-  für jede Mail (`mail_layout.as_signer`: Name + Profilbild). **Die Eingangsbestätigung** grüsst
+  für jede Mail (`mail_layout.as_signer`: der Name). **Die Eingangsbestätigung** grüsst
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
   Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift**
-  (`services/portrait.py`): ein ruhiges, quadratisches JPEG (Foto, Gesicht mittig, sonst die
-  Initialen), in der Mail rund (Outlook am Computer eckig), ausgeliefert über
-  `GET /api/v1/mail/portrait/<signiert>.jpg` (ältere Mails fragen `.gif` und bekommen dasselbe),
-  gerechnet beim ersten Abruf, dann vom CDN gehalten.
+  ist **EIN Bild für jede Mail** (`mail_layout.SIGNET`, Inhaber 10.12.2026): das Zeichen von INEXXIO
+  weiss auf Rot in der Schräge, ohne Schatten, Ecken 3 px, durchsichtiger Grund, 50 px – so hoch wie
+  der Text daneben (Oberkante erste Zeile bis Grundlinie der dritten), mittig –
+  kein Profilbild, keine Initialen, nichts zu rechnen; die Form steckt im Bild, also überall gleich
+  (erzeugt von `make-assets.mjs --mail`). Ältere Mails fragen `/api/v1/mail/portrait/…` und werden
+  auf dieses Bild umgeleitet.
 - **Drei Versandarten einer E-Mail** (`domain/communication.DELIVERIES`): **Mail** (An/Cc
   sehen einander, Bcc bleibt Bcc) · **Rundschreiben** (Information an mehrere: je Person
   eine eigene Nachricht mit Anrede, im «An» nur sie) · **Newsletter** (ebenso, aber nur an

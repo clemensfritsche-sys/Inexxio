@@ -20,13 +20,12 @@ from app.services import communication as comm
 from app.services import mail_layout as layout
 from app.services import mailbox as mb
 from app.services import outbox
-from app.services import portrait
 from tests.runner import session
 from tests.test_mailbox import CH, COMPANY, _gmail, _person
 
 FIRM = layout.Firm(name="INEXXIO AG", address=["Waldweg 1", "9546 Tuttwil"],
                    phone="+41 52 378 22 47", tel="+41523782247", email="info@inexxio.com",
-                   picture="https://lh3.googleusercontent.com/a/konto", city="Tuttwil")
+                   city="Tuttwil")
 MONIKA = layout.Signer(name="Monika Fritsche")
 
 
@@ -38,9 +37,9 @@ def inner(html: str) -> str:
     return html.split("<!--inhalt-->")[1].split("<!--/inhalt-->")[0]
 
 
-def pictures(html: str) -> list[tuple[str, str]]:
-    """Was die Bilder der Unterschrift zeigen: (Foto, Initialen) – aus ihrer Adresse."""
-    return [portrait.read(t) for t in re.findall(re.escape(portrait.PATH) + r'([^"/]+)\.jpg', html)]
+def signets(html: str) -> list[str]:
+    """Die Bilder der Unterschrift einer Mail – ihre Adressen."""
+    return re.findall(r'<img src="([^"]*' + re.escape(layout.SIGNET) + ')"', html)
 
 
 def test_the_headline_is_the_subject_without_re():
@@ -87,23 +86,20 @@ def test_a_reply_goes_out_as_it_stands_in_the_history(monkeypatch):
 
 def test_a_person_signs_in_the_name_of_the_company_with_a_picture():
     """Wie ein Brief: der Name, darunter die E-Mail des Postfachs und die Nummer der
-    Gesellschaft – ohne Funktion – und das Bild daneben: das Profilbild, sonst die Initialen."""
+    Gesellschaft – ohne Funktion – und das Bild daneben (``SIGNET``)."""
     text = layout.text("Offerte", "Hallo", FIRM, layout.Signer("Clemens Fritsche"))
     sign = text.split("Beste Grüsse aus Tuttwil\n\n", 1)[1].split("\n")[:3]
     assert sign == ["Clemens Fritsche", "info@inexxio.com", "+41 52 378 22 47"]
     assert layout.sender_name(layout.Signer("Clemens Fritsche")) == "Clemens Fritsche · INEXXIO"
     assert layout.sender_name(None) == "INEXXIO"
     plain = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
-    assert pictures(plain) == [("", "CF")]
-    photo = layout.compose("x", "y", FIRM, layout.Signer("C F", photo="https://p/x.jpg")).html
-    assert pictures(photo) == [("https://p/x.jpg", "CF")] and "https://p/x.jpg" not in photo
+    assert len(signets(plain)) == 1
 
 
 def test_every_mail_signs_through_one_signer():
-    """►►► EIN Unterzeichner für jede Mail (``as_signer``): Name UND Profilbild – auch in
-    Beleg- und Dokument-Mails. Bug-Form: dort fehlte das Bild, nur das Postfach hatte es."""
+    """►►► EIN Unterzeichner für jede Mail (``as_signer``) – auch in Beleg- und Dokument-Mails."""
     clemens = SimpleNamespace(display_name="Clemens Fritsche", photo_url="https://p/c.jpg")
-    assert layout.as_signer(clemens) == layout.Signer("Clemens Fritsche", "https://p/c.jpg")
+    assert layout.as_signer(clemens) == layout.Signer("Clemens Fritsche")
     assert layout.as_signer(SimpleNamespace(display_name=None, photo_url=None)) == layout.Signer("")
     app = Path(__file__).resolve().parents[1] / "app"
     built = [f.relative_to(app).as_posix() for f in app.rglob("*.py")
@@ -111,43 +107,45 @@ def test_every_mail_signs_through_one_signer():
     assert built == [], f"Unterzeichner an zweiter Stelle gebaut: {built}"
 
 
-def test_the_picture_is_a_quiet_square_shown_round():
-    """Das Bild der Unterschrift (``portrait``): ein ruhiges, quadratisches JPEG – die Mail
-    zeigt es rund. Bug-Form: das Gesicht sass schief in schrägen Streifen (Inhaber 28.11.2026)."""
-    import io
+def test_every_mail_carries_the_one_signet():
+    """►►► EIN Bild für jede Mail (Inhaber 10.12.2026): das Zeichen in der Schräge – beim
+    Menschen, beim Unternehmen, ohne Postfach-Bild; die Form steckt im Bild (durchsichtiges PNG,
+    dreifach gerechnet), nichts rundet sie im HTML. Bug-Form: je Absender ein anderes Bild
+    (Profilbild, Initialen) oder eine automatische Mail ohne Bild."""
     from PIL import Image
-    im = Image.open(io.BytesIO(portrait.render(None, "CF")))
-    assert im.format == "JPEG" and im.size == (portrait.SIZE * 3, portrait.SIZE * 3)
-    assert getattr(im, "n_frames", 1) == 1                # keine Bewegung
-    html = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche", "https://p/c.jpg")).html
-    assert "border-radius:50%" in html.split(portrait.PATH)[1].split(">")[0]
+    mails = [layout.compose("x", "y", FIRM, MONIKA).html, layout.compose("x", "y", FIRM, None).html,
+             layout.compose("x", "y", layout.Firm(name="INEXXIO AG"), None).html]
+    assert [len(signets(m)) for m in mails] == [1, 1, 1]
+    assert len({s for m in mails for s in signets(m)}) == 1
+    assert "border-radius:50%" not in mails[0]
+    png = Path(__file__).resolve().parents[2] / "frontend/public" / layout.SIGNET.lstrip("/")
+    im = Image.open(png)
+    assert im.format == "PNG" and im.mode == "RGBA" and im.size == (layout.SIGNET_SIZE * 3,) * 2
+    assert im.getpixel((0, 0))[3] == 0, "durchsichtiger Grund – trägt hell und dunkel"
 
 
-def test_old_mails_still_find_their_picture(client=None):
-    """Mails von früher fragen das Bild als ``….gif`` – sie bekommen dasselbe Bild wie ``.jpg``.
-    Bug-Form: nach dem Wechsel zeigten alte Mails ein leeres Bild."""
+def test_old_mails_get_the_signet():
+    """Mails von früher fragen ihr Bild unter ``/api/v1/mail/portrait/…`` (``.jpg``, ältere
+    ``.gif``) – sie bekommen das eine Bild von heute. Bug-Form: alte Mails zeigten ein leeres Bild."""
     from fastapi.testclient import TestClient
     from app.main import app
-    token = portrait.url("", "Clemens Fritsche").rsplit("/", 1)[1].rsplit(".", 1)[0]
     with TestClient(app) as c:
-        new, old = c.get(f"{portrait.PATH}{token}.jpg"), c.get(f"{portrait.PATH}{token}.gif")
-        assert new.status_code == old.status_code == 200 and new.content == old.content
-        assert new.headers["content-type"] == "image/jpeg"
-        assert c.get(f"{portrait.PATH}{token}.png").status_code == 404
+        for ext in ("jpg", "gif"):
+            r = c.get(f"/api/v1/mail/portrait/abc.{ext}", follow_redirects=False)
+            assert r.status_code == 301 and r.headers["location"].endswith(layout.SIGNET)
+        assert c.get("/api/v1/mail/portrait/abc.png", follow_redirects=False).status_code == 404
 
 
-def test_an_automatic_mail_is_signed_by_the_company_with_its_mailbox_picture(db):
+def test_an_automatic_mail_is_signed_by_the_company(db):
     """Geschrieben hat sie niemand (``created_by`` leer) – also unterschreibt das
-    Unternehmen, mit dem Bild seines Postfachs (``outbox.signer``)."""
+    Unternehmen (``outbox.signer``)."""
     staff, kunde = _person(db, "employee"), _person(db)
     assert outbox.signer(db, Message(sender_object_id=staff.object_id, created_by=None)) is None
     assert outbox.signer(db, Message(sender_object_id=staff.object_id, created_by=7)).name \
         == staff.display_name
     assert outbox.signer(db, Message(sender_object_id=kunde.object_id, created_by=7)) is None
     html = layout.compose("x", "y", FIRM, None).html
-    assert pictures(html) == [(FIRM.picture, "IA")] and "Monika" not in html
-    bare = layout.Firm(name="INEXXIO AG")
-    assert pictures(layout.compose("x", "y", bare, None).html) == []
+    assert "Monika" not in html and ">INEXXIO AG</div>" in html
 
 
 def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():

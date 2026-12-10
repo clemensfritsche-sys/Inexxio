@@ -29,7 +29,7 @@ from app.services import communication as comm
 from app.services import inquiry as svc
 from app.services import mailbox as mb
 from app.services import people, visitor
-from tests.test_mail_layout import pictures
+from tests.test_mail_layout import signets
 
 JSON = {"Accept": "application/json"}
 MSG = contact.MSG
@@ -49,8 +49,8 @@ def world(db, monkeypatch):
     sent: list[int] = []
     box = SimpleNamespace(owner_object_id=staff.object_id, problem=None, address="info@example.ch",
                           picture="https://lh3.googleusercontent.com/a/konto")
-    monkeypatch.setattr(svc.mail_layout, "firm_of", lambda _c, a, p="": svc.mail_layout.Firm(
-        name="Inexxio AG", phone="+41 52 378 22 47", tel="+41523782247", email=a, picture=p))
+    monkeypatch.setattr(svc.mail_layout, "firm_of", lambda _c, a: svc.mail_layout.Firm(
+        name="Inexxio AG", phone="+41 52 378 22 47", tel="+41523782247", email=a))
     monkeypatch.setattr(svc, "company_for", lambda _db, _country: SimpleNamespace(object_id=FIRM))
     monkeypatch.setattr(mb, "ready", lambda: True)
     monkeypatch.setattr(mb, "active", lambda _db, ch: box if ch == CHANNEL else None)
@@ -135,8 +135,8 @@ def test_the_confirmation_is_in_the_history_but_answers_nothing(world):
     assert f">{conf.subject}</h1>" in conf.html
     assert world.staff.display_name not in conf.html
     assert contact.VOCAB["mail"]["urgent"] in conf.html and "+41 52 378 22 47" in conf.html
-    # Die Unterschrift trägt das Bild des Postfachs.
-    assert [photo for photo, _ in pictures(conf.html)] == [world.box.picture]
+    # Die Unterschrift trägt das eine Bild.
+    assert len(signets(conf.html)) == 1
     # ►►► Der Verlauf IST der Inhalt der Mail – Wort für Wort (die Anfrage-Bug-Form strich
     # «Danke für Ihre Nachricht» in der Mail und zeigte ihn im Verlauf).
     inner = conf.html.split("<!--inhalt-->")[1].split("<!--/inhalt-->")[0]
