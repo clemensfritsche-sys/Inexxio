@@ -1334,7 +1334,7 @@ def _plain_link(db, who) -> str:
     """Ein gewöhnliches Dokument, gesendet an ``who`` – ohne Beleg."""
     import uuid
     from app.core.actor import act
-    from app.services import documents, signing
+    from app.services import documents
     staff = _staff(db)
     act(db, "person", staff.object_id, "ui")
     doc, _ = documents.file(db, raw=b"<p>Hallo</p>" + uuid.uuid4().hex.encode(), filename="h.html",
@@ -1361,7 +1361,6 @@ def _share(db, paper, *people):
     """Ein Papier über «Senden» weitergeben – eine Mail an der Person mit dem Dokument."""
     from app.core.actor import act
     from app.models import Document
-    from app.services import signing
     staff = _staff(db)
     act(db, "person", staff.object_id, "ui")
     doc = db.query(Document).filter(Document.id == paper.document_id).one()
