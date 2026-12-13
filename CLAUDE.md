@@ -417,7 +417,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   (`messages.inbound`, gesetzt, wenn sie entsteht) – nicht die Rolle des Absenders: schreibt ein
   Mitarbeiter von seiner privaten Adresse an das Postfach, kam die Mail von aussen. Intern heisst
   intern (nur Mitarbeitende); was von aussen kam, bekommt die Antwort nach aussen. Die Beteiligten sind **Datensätze** (`message_parties.object_id`):
-  An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. Verlauf einer Firma = der ihrer
+  An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. **Wo eine Nachricht hingehört, steht sichtbar in der Eingabe**: ist die Person, an der geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden, Mail an den Lieferanten wegen eines Kunden) – ✕ nimmt sie weg, sobald jemand anderes die Nachricht bekommt; nie still angehängt. Verlauf einer Firma = der ihrer
   Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
   nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; gehört sie woandershin, wird

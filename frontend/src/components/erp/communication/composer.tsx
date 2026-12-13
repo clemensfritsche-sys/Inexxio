@@ -14,7 +14,7 @@ import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
 import { MAIL_OFFERED, takeMail, type MailDraft, type Ref } from '@/lib/mail-draft';
-import { AttachedRows } from '@/components/erp/communication/attached';
+import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
 
@@ -322,6 +322,9 @@ type Draft = {
   handgriff?: number;
   /** «Betrifft» und die Dokumente, die die Mail hinausträgt (Senden U20). */
   about: Ref[]; documents: Ref[];
+  /** ✕ an «Betrifft: <Person>» – die Nachricht gehört dann nicht an den Datensatz, an dem sie
+   *  geschrieben wird (er steht nur da, wenn die Person nicht selbst Empfänger ist). */
+  homeOff: boolean;
   /** Eine Handlung am Beleg, die ihr Papier erst mit dem Senden ausgibt – und die Vorschau. */
   voucher: MailDraft['voucher'] | null; papers: PaperOut[];
   /** Der Gruss am Schluss, wie der Mensch ihn änderte – `null` = der des Postfachs (Entscheid 12). */
@@ -334,7 +337,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
     later: null, delivery: 'mail', viewers: null, handgriff: undefined,
-    about: [], documents: [], voucher: null, papers: [], closing: null,
+    about: [], documents: [], homeOff: false, voucher: null, papers: [], closing: null,
   };
 }
 
@@ -358,7 +361,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery, viewers, about, documents, voucher, papers, closing } = draft;
+    delivery, viewers, about, documents, homeOff, voucher, papers, closing } = draft;
   /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt. */
   const [preview, setPreview] = useState<string | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
@@ -486,6 +489,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const spread = mode === 'email' && !reply && to.length > 1;
   const kind: Delivery = spread ? delivery : 'mail';
   const carries = mode === 'email' && kind === 'mail';
+  // ►►► **Wo sie hingehört – sichtbar, nie still** (Inhaber 13.12.2026): ist die Person, an der
+  // geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden,
+  // Mail an den Lieferanten wegen eines Kunden). Passt es nicht, nimmt ✕ sie weg – nur wenn jemand
+  // anderes die Nachricht bekommt (eine Notiz an niemanden gehört immer hierher). ◄◄◄
+  const others = mode === 'phone' ? [] : [...to, ...(kind === 'mail' && mode === 'email' ? [...cc, ...bcc] : [])];
+  const away = mode !== 'phone' && kind === 'mail' && !others.some((p) => p.object_id === person.object_id);
+  const home = away && !homeOff;
+  const homeChip = away ? { ref: { object_id: person.object_id, name: person.name },
+    onDrop: others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
       : carries && voucher ? 'Freigeben und senden'
@@ -579,12 +591,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     // Ein Anruf hat genau zwei: mich und diese Person (die Richtung tauscht der Server).
     const [toP, ccP, bccP] = mode === 'phone' ? [[person], [], []]
       : kind !== 'mail' ? [to, [], []] : [to, cc, bcc];
-    const named = new Set([me.object_id, ...[...toP, ...ccP, ...bccP].map((p) => p.object_id)]);
     return {
       channel: key,
       to: toP.map((p) => p.object_id), cc: ccP.map((p) => p.object_id),
       bcc: bccP.map((p) => p.object_id),
-      about: named.has(person.object_id) || kind !== 'mail' ? [] : [person.object_id],
+      about: home ? [person.object_id] : [],
       subject: theSubject.trim() || null,
       // Ein Rundschreiben setzt die Anrede je Person selbst – eine getippte fällt weg.
       body: kind === 'mail' ? body : body.replace(new RegExp(`^${GREETING} [^\n]*\n+`), ''),
@@ -592,8 +603,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       incoming: calledIn, delivery: kind,
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
       ...(carries ? {
-        about: [...new Set([...(named.has(person.object_id) ? [] : [person.object_id]),
-          ...about.map((r) => r.object_id)])],
+        about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
         documents: documents.map((d) => d.object_id), voucher: voucher ?? null,
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
@@ -702,8 +712,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           delivery={kind} spread={spread} setDelivery={(v) => patch({ delivery: v })} />
       )}
       {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
+      {!carries && homeChip && <Concerns home={homeChip} about={[]} setAbout={() => {}} />}
       {carries && (
-        <AttachedRows about={about} setAbout={(v) => patch({ about: v })} documents={documents}
+        <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}
           setDocuments={(v) => patch({ documents: v })}
           paper={voucher && papers[0] ? `${papers[0].word}${papers[0].number ? ` ${papers[0].number}` : ''}` : null}
           onDropPaper={() => patch({ voucher: null, papers: [] })}

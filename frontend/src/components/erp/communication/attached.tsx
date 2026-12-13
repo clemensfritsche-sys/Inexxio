@@ -36,8 +36,32 @@ const findDocuments = (recipients: number[]) => (q: string) => api.getDocuments(
  * Schloss – die Auswahl bietet es sonst gar nicht an, und der Server weist es am Feld ab.
  * **«Neues ablegen»** öffnet den Entwurf eines Dokuments an der Person; freigegeben steht es hier. ◄◄◄
  */
-export function AttachedRows({ about, setAbout, documents, setDocuments, paper, onDropPaper,
+/** «Betrifft: <Person>» – die Person, an der geschrieben wird, wenn sie nicht Empfänger ist;
+ *  `onDrop` = ✕ (fehlt, wenn die Nachricht sonst niemandem gehörte). */
+export type HomeChip = { ref: Ref; onDrop: (() => void) | null };
+
+/** Die Zeile «Betrifft»: wo die Nachricht danach steht – sichtbar, nie still angehängt. */
+export function Concerns({ home, about, setAbout }: {
+  home: HomeChip | null; about: Ref[]; setAbout: (v: Ref[]) => void;
+}) {
+  if (!home && !about.length) return null;
+  return (
+    <Row label="Betrifft">
+      {home && (
+        <RefChip objectId={home.ref.object_id} label={home.ref.name}
+          onRemove={home.onDrop ?? undefined} />
+      )}
+      {about.filter((r) => r.object_id !== home?.ref.object_id).map((r) => (
+        <RefChip key={r.object_id} objectId={r.object_id} label={r.name}
+          onRemove={() => setAbout(about.filter((x) => x.object_id !== r.object_id))} />
+      ))}
+    </Row>
+  );
+}
+
+export function AttachedRows({ home, about, setAbout, documents, setDocuments, paper, onDropPaper,
   recipients, person }: {
+  home: HomeChip | null;
   about: Ref[]; setAbout: (v: Ref[]) => void;
   documents: Ref[]; setDocuments: (v: Ref[]) => void;
   /** Das Papier, das die Handlung am Beleg ausgibt («Offerte 100000123-1»), sonst `null`. */
@@ -55,14 +79,7 @@ export function AttachedRows({ about, setAbout, documents, setDocuments, paper, 
   };
   return (
     <>
-      {about.length > 0 && (
-        <Row label="Betrifft">
-          {about.map((r) => (
-            <RefChip key={r.object_id} objectId={r.object_id} label={r.name}
-              onRemove={() => setAbout(about.filter((x) => x.object_id !== r.object_id))} />
-          ))}
-        </Row>
-      )}
+      <Concerns home={home} about={about} setAbout={setAbout} />
       <Row label="Dokumente">
         {paper && (
           <span data-tip="Entsteht mit «Freigeben und senden»" style={{ display: 'inline-flex',
