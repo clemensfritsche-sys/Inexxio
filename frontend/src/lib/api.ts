@@ -412,6 +412,11 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/sign', { path: { token, nr }, body: { image } });
   }
 
+  /** **Ich unterschreibe meinen Block gleich im ERP** – nur die Person selbst. */
+  signMyBlock(nr: number, image: string) {
+    return this.call('post', '/api/v1/auth/me/documents/{object_id}/sign', { path: { object_id: nr }, body: { image } });
+  }
+
   declineDocument(token: string, nr: number, reason: string) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/decline', { path: { token, nr }, body: { reason } });
   }
@@ -1027,6 +1032,8 @@ class ApiClient {
     origin?: { message: number; index: number } | null;
     /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
     viewers?: number[] | null;
+    /** Löst dieses Dokument ab (der Scan, auf dem alle von Hand unterschrieben haben). */
+    replaces?: number | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -1040,6 +1047,7 @@ class ApiClient {
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
     if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
+    if (data.replaces) form.append('replaces', String(data.replaces));
     return this.upload('/api/v1/erp/documents', form);
   }
 

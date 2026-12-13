@@ -135,8 +135,7 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   angefragt · Abgelehnt · Gelöscht. **Senden ist eine Mail an der Person** (`services/sending`, Änderungsakte U20): die Dokumente
   stehen als «Betrifft» an ihr, vertraulich nur, wenn jeder Empfänger im Schloss steht (`send_problem` ↔
   `assert_send`), die Mail erbt das Schloss. **Um eine Unterschrift gebeten wird, wer einen Block auf dem
-  Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); «Senden» am Dokument schlägt die
-  Personen der Blöcke vor (`a4.signers_on` → `signers_on_paper`) und springt in ihre Eingabe. Beim
+  Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); **Am Dokument steht EINE Liste der Blöcke** (`signing.signers`: offen · angefragt · unterschrieben · abgelehnt, je Zeile die Handlung): «Anfragen» legt eine Mail an genau diese Person an (das Dokument darin), «Unterschreiben» ist mein eigener Block gleich im ERP (`POST /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); «Unterschriebenes Papier ablegen» scannt das von Hand gezeichnete Papier – **der Scan löst das Original ab** (`replaces`, `documents.replace`): er übernimmt dessen Referenzen (ausser Pflichtfeldern) und Schloss, das Original hängt an ihm («hängt an <Nr>», keine Handlung mehr, offene Bitten zählen nicht, alte Links unterschreiben nicht); wird diese Referenz entfernt, ist alles wie vorher. Ein Senden-Knopf am Dokument gibt es nicht. Beim
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im

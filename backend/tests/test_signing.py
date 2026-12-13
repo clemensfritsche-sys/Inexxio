@@ -249,7 +249,7 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     bei der Freigabe ohne E-Mail «unterschreiben» sollte, stand für immer auf «Unterschrift
     angefragt»; die Blöcke auf dem Papier und die Liste der Unterzeichner waren zwei Listen.
     Bug-Formen: (a) die Freigabe legt noch eine Unterschrift an (Feld ``signers``); (b) «Senden»
-    schlägt nicht die Personen der Blöcke vor (``signers_on_paper``); (c) wer keine E-Mail hat,
+    nennt nicht die Personen der Blöcke (``signers``); (c) wer keine E-Mail hat,
     wird trotzdem um die Unterschrift gebeten; (d) die Mail an eine Person mit Block legt keine an; (e) ein
     Vorschlag mit unbekannter Nummer in ``current.signers`` fällt still weg statt abgewiesen
     (Feld ``current``); (f) ein altes Papier im Browser (nur Namen) bricht das Verfassen."""
@@ -268,8 +268,8 @@ def test_a_signature_is_asked_only_when_sent(db, client):
         files=[("files", ("v.html", r.json()["html"].encode(), "text/html"))])
     assert r.status_code == 201, r.text
     d = r.json()["document"]
-    assert d["signatures"] == [] and d["status"] == st.FREIGEGEBEN, "(a)"
-    assert [x["object_id"] for x in d["signers_on_paper"]] == [hans.object_id, mute.object_id], "(b)"
+    assert {x["state"] for x in d["signers"]} == {"open"} and d["status"] == st.FREIGEGEBEN, "(a)"
+    assert [x["object_id"] for x in d["signers"]] == [hans.object_id, mute.object_id], "(b)"
     nr = d["object_id"]
     from app.domain import communication as dc
     from app.models import Mailbox
@@ -290,7 +290,7 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     r = mail(hans)
     assert r.status_code == 200, r.text
     r = client.http.get(f"/api/v1/erp/documents/{nr}")
-    assert [s["person_object_id"] for s in r.json()["signatures"]] == [hans.object_id], "(d)"
+    assert [x["object_id"] for x in r.json()["signers"] if x["state"] == "asked"] == [hans.object_id], "(d)"
     assert r.json()["status"] == st.UNTERSCHRIFT_ANGEFRAGT, "(d)"
     bad = {**paper, "signers": [{"object_id": 999_999_998}]}
     r = client.http.post("/api/v1/erp/documents/compose", json={"current": bad})
@@ -377,3 +377,86 @@ def test_pages_are_computed_like_the_browser_lays_them_out():
     assert a4._lines(t, 12, 400, a4._TEXT_W) == 10, "(a)"
     assert a4._need([("sig", "0"), ("sig", "1"), ("sig", "2")]) >= 46 + 2 * 131 + 38, "(b)"
     assert a4._width("中", 12, 400) > a4._width("a", 12, 400), "(c)"
+
+
+def _two(db, staff, other):
+    """Ein Vertrag mit zwei Blöcken: ich und ``other`` – freigegeben, an ``other`` gehängt."""
+    html = composing.render(db, _paper(), [{"object_id": staff.object_id, "name": staff.display_name},
+                                           {"object_id": other.object_id, "name": other.display_name}])
+    doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
+                            name=f"Wartung {random.random()}", source="compose",
+                            refs=[documents.RefIn(object_id=other.object_id)], actor=staff)
+    return doc
+
+
+def _row(db, doc, me, who):
+    from app.routers.documents import detail
+    return next(x for x in detail(db, doc, me).signers if x.object_id == who.object_id)
+
+
+def test_one_list_of_signers_says_what_can_happen(db):
+    """►► **Eine Liste der Unterzeichner** (Inhaber 13.12.2026): je Block Stand und Handlung, die
+    Oberfläche rechnet nichts. Bug-Formen: (a) jemand anders, noch offen, hat kein «Anfragen»;
+    (b) ich selbst bekomme «Anfragen» statt «Unterschreiben»; (c) wer schon angefragt ist, hat
+    noch einen Knopf (Erinnern gibt es nicht); (d) wer keine E-Mail hat, bekommt «Anfragen»;
+    (e) ich unterschreibe im ERP nicht – oder ein zweites Mal; (f) wer keinen Block hat,
+    unterschreibt im ERP. ◄◄"""
+    me, hans, mute = _person(db), _person(db, "user", "Hans"), _person(db, "user", "Stumm")
+    mute.email = ""
+    db.flush()
+    doc = _two(db, me, hans)
+    assert _row(db, doc, me, hans).actions == ["ask"], "(a)"
+    assert _row(db, doc, me, me).actions == ["sign"], "(b)"
+    _ask(db, doc, [hans], me)
+    row = _row(db, doc, me, hans)
+    assert row.state == "asked" and row.actions == [], "(c)"
+    lonely = _composed(db, me, mute)
+    assert _row(db, lonely, me, mute).actions == [], "(d)"
+    signing.sign_here(db, doc, me, _png())
+    mine = _row(db, doc, me, me)
+    assert mine.state == "signed" and mine.actions == [], "(e)"
+    with pytest.raises(Rejected):
+        signing.sign_here(db, doc, me, _png())
+    with pytest.raises(Rejected):
+        signing.sign_here(db, lonely, me, _png())                  # (f) kein Block von mir
+    assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) \
+        == st.UNTERSCHRIFT_ANGEFRAGT
+
+
+def test_a_scan_signed_by_hand_replaces_the_original_with_references_only(db):
+    """►►► **Von Hand fertig unterschrieben** (Inhaber 13.12.2026): der Scan löst das Original
+    ab – nur Referenzen, in einer Anfrage. ◄◄◄ Bug-Formen: (a) der Scan übernimmt die Referenzen
+    nicht – oder das Original hängt noch an der Person (zwei Verträge); (b) das Original hängt
+    nicht am Scan; (c) das Schloss geht verloren; (d) das Original wartet weiter auf
+    Unterschriften (Zustand, Knöpfe) – oder ein alter Link lässt noch unterschreiben; (e) ein
+    Pflichtfeld zieht um; (f) die Referenz am Original entfernt macht es nicht rückgängig;
+    (g) ein zweites Ablösen desselben Originals geht durch."""
+    from app.models import DocumentRef
+    me, hans = _person(db), _person(db, "user", "Hans")
+    doc = _two(db, me, hans)
+    doc.viewers = [me.object_id, hans.object_id]
+    db.add(DocumentRef(document_id=doc.id, object_id=me.object_id, field="time.proof", part="time:1"))
+    db.flush()
+    seat = _ask(db, doc, [hans], me)[0]
+    scan, _ = documents.file(db, raw=b"%PDF-1.4 scan " + str(random.random()).encode(),
+                             filename="s.pdf", mime="application/pdf", art="Vertrag",
+                             name="Wartung (unterschrieben)", source="scan", refs=[], actor=me)
+    documents.replace(db, scan, doc.object_id, me)
+    new = {r.object_id for r in documents.refs_of(db, [scan.id])[scan.id]}
+    old = documents.refs_of(db, [doc.id])[doc.id]
+    assert hans.object_id in new and hans.object_id not in {r.object_id for r in old}, "(a)"
+    assert scan.object_id in {r.object_id for r in old}, "(b)"
+    assert scan.viewers == [me.object_id, hans.object_id], "(c)"
+    at = documents.hanging_at(db, [doc.id])[doc.id]
+    assert at == scan.object_id
+    assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id], at) == st.FREIGEGEBEN, "(d)"
+    assert all(x.actions == [] for x in (_row(db, doc, me, me), _row(db, doc, me, hans))), "(d)"
+    assert signing.view(db, *seat)["actions"] == [] and signing.view(db, *seat)["hangs_at"] == at, "(d)"
+    with pytest.raises(Rejected):
+        signing.sign(db, seat[0], seat[1], _png())
+    assert any(r.field == "time.proof" for r in old), "(e)"
+    with pytest.raises(Rejected):
+        documents.replace(db, scan, doc.object_id, me)                # (g)
+    back = next(r for r in old if r.object_id == scan.object_id)
+    documents.detach(db, doc, back.id)
+    assert _row(db, doc, me, me).actions == ["sign"], "(f)"

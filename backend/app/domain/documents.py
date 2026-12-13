@@ -94,6 +94,9 @@ class Facts:
     requested: int     # verlangte Unterschriften
     signed: int
     declined: int
+    #: Hängt es an einem anderen Dokument (abgelöst durch einen Scan, Anlage)? Dann wartet es
+    #: auf niemanden mehr – offene Bitten zählen nicht.
+    hangs: bool = False
 
 
 def status(f: Facts) -> str:
@@ -103,6 +106,6 @@ def status(f: Facts) -> str:
         return st.GELOESCHT
     if f.declined:
         return st.ABGELEHNT
-    if f.signed < f.requested:
+    if f.signed < f.requested and not f.hangs:
         return st.UNTERSCHRIFT_ANGEFRAGT
     return st.FREIGEGEBEN

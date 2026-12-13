@@ -55,6 +55,9 @@ export interface DraftSeed {
   viewers?: Person[] | null;
   /** Ein Vorschlag «Verfassen» (Gespräch und/oder fertiges Papier) – der Entwurf beginnt damit. */
   compose?: ComposeSeed;
+  /** Löst dieses Dokument ab (von Hand fertig unterschrieben): der Server hängt um – die
+   *  Referenzen des alten kommen mit, das alte hängt danach am neuen. */
+  replaces?: number;
 }
 
 /** Eine Referenz im Entwurf: ganzer Datensatz oder (vom Vorschlag) ein Pflichtfeld. */
@@ -146,6 +149,7 @@ export function DocumentDraft({ seed, onFiled, onCancel, onOpen }: {
         facts: proposal?.facts as Record<string, unknown> | undefined,
         origin: seed?.origin ?? null,
         viewers: viewers ? viewers.map((p) => p.object_id) : null,
+        replaces: seed?.replaces ?? null,
       });
       // Dieselbe Datei gibt es schon: mit einem Feld ist sie jetzt dort (der Dienst hat es
       // gesetzt), ohne Feld bietet die Seite das vorhandene Dokument an.

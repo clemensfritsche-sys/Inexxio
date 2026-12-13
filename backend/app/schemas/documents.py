@@ -21,13 +21,19 @@ class DocumentRefOut(BaseModel):
     field_label: Optional[str] = None
 
 
-class SignatureOut(BaseModel):
-    id: int
-    person_object_id: int
+class SignerState(BaseModel):
+    """**Wer unterschreibt – eine Zeile** (``signing.signers``): die Person eines Blocks auf dem
+    Papier, ihr Stand und was jetzt geht. Die Oberfläche rechnet nichts nach."""
+    object_id: int
     name: str
-    signed_at: Optional[datetime] = None
-    declined_at: Optional[datetime] = None
+    #: ``open`` · ``asked`` · ``signed`` · ``declined``
+    state: str
+    #: Unterschrieben bzw. abgelehnt am.
+    at: Optional[datetime] = None
+    #: Der Grund einer Ablehnung.
     reason: Optional[str] = None
+    #: ``ask`` (eine Mail an sie) · ``sign`` (ich selbst, gleich hier) – leer: nichts zu tun.
+    actions: list[str] = []
 
 
 class DocumentSummary(BaseModel):
@@ -83,10 +89,11 @@ class DocumentDetail(DocumentSummary):
     delete_reason: Optional[str] = None
     #: Warum «Löschen» (noch) nicht geht – leer heisst: es geht. ``can`` als Satz.
     delete_problem: Optional[str] = None
-    signatures: list[SignatureOut] = []
-    #: **Wer auf dem Papier einen Unterschriftsblock hat** (``a4.signers_on``) – «Senden» schlägt
-    #: genau sie vor, mit «sollen unterschreiben»; die Oberfläche liest kein HTML.
-    signers_on_paper: list[SignerOut] = []
+    #: **Wer unterschreibt** – je Block auf dem Papier eine Zeile mit Stand und Handlung.
+    signers: list[SignerState] = []
+    #: Das Dokument, an dem es hängt (abgelöst – etwa durch den Scan, auf dem alle von Hand
+    #: unterschrieben haben); dann unterschreibt hier niemand mehr.
+    hangs_at: Optional[int] = None
     #: Ist die Datei ein Papier aus unserer Vorlage (Beleg, Verfasstes)? Dann zeigt die
     #: Seite es als HTML in einem abgeschirmten Rahmen.
     html: Optional[str] = None
@@ -268,6 +275,8 @@ class PublicDocument(BaseModel):
     signers: list[PublicSigner] = []
     #: ``sign`` · ``decline`` – was der Empfänger jetzt tun kann.
     actions: list[str] = []
+    #: Abgelöst: das Dokument, an dem es hängt – hier unterschreibt niemand mehr.
+    hangs_at: Optional[int] = None
     #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
     deal: Optional[DealOut] = None
 

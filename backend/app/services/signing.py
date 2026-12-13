@@ -13,6 +13,11 @@
   die Fassung, auf der alle stehen (Zustand ``Freigegeben``) – das Papier selbst ändert sich
   nie.
 * **Gelöscht** führt ein alter Link auf einen Hinweis (410) – nie auf einen Fehler (``usable``).
+* **Eine Liste der Unterzeichner** (``signers``): je Block auf dem Papier die Person, ihr Stand
+  (offen · angefragt · unterschrieben · abgelehnt) und was jetzt geht – «Anfragen» (eine Mail an
+  sie) oder, steht man selbst darin, «Unterschreiben» gleich im ERP (``sign_here``). Hängt das
+  Dokument an einem anderen (von Hand unterschrieben und abgelöst, ``documents.replace``), geht
+  nichts mehr – auch nicht über einen alten Link.
 """
 
 from __future__ import annotations
@@ -85,21 +90,56 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     return html
 
 
+def _closed(doc: Document, sigs: list[DocumentSignature], at: Optional[int]) -> bool:
+    """►► **Hier unterschreibt niemand mehr** – gelöscht, abgelehnt (das Ende für alle) oder an
+    einem anderen Dokument (abgelöst). Die EINE Regel für ERP und Link. ◄◄"""
+    return doc.deleted_at is not None or at is not None or any(s.declined_at for s in sigs)
+
+
 def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
     """**Was die Seite zu einem Dokument zeigt** – das Papier (mit Unterschriften), Zustand, was
     ``person`` (wer auf der Seite ist) tun kann."""
     sigs = documents.signatures_of(db, [doc.id])[doc.id]
+    at = documents.hanging_at(db, [doc.id])[doc.id]
     raw = documents.raw_of(db, doc)
     html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
     mine = next((s for s in sigs if person is not None and s.person_object_id == person), None)
-    over = any(s.declined_at for s in sigs)
-    can = ["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at and not over else []
+    can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
+           and not _closed(doc, sigs, at) else [])
     return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
-            "status": documents.status_of(doc, sigs), "mime": doc.mime, "html": html,
+            "status": documents.status_of(doc, sigs, at), "mime": doc.mime, "html": html,
             "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],
-            "actions": can}
+            "actions": can, "hangs_at": at}
+
+
+def signers(db: Session, doc: Document, sigs: list[DocumentSignature], blocks: list[int],
+            at: Optional[int], me: Optional[int]) -> list[dict[str, Any]]:
+    """►►► **Wer unterschreibt – EINE Liste** für die Seite eines Dokuments im ERP. ◄◄◄ Je
+    Block auf dem Papier (``a4.signers_on``, in seiner Reihenfolge; wer ohne Block gebeten wurde,
+    danach) die Person, ihr Stand und was jetzt geht – die Oberfläche rechnet nichts nach:
+    ``sign`` (ich selbst, noch offen oder angefragt), ``ask`` (jemand anders, noch offen, mit
+    E-Mail – eine Mail an sie); angefragt heisst warten, nachgefasst wird wie mit jeder Mail."""
+    by = {s.person_object_id: s for s in sigs}
+    closed = _closed(doc, sigs, at)
+    out: list[dict[str, Any]] = []
+    for oid in dict.fromkeys([*blocks, *by]):
+        s = by.get(oid)
+        person = people.by_object_id(db, oid)
+        state = ("signed" if s and s.signed_at else "declined" if s and s.declined_at
+                 else "asked" if s else "open")
+        actions: list[str] = []
+        if not closed and state in ("open", "asked"):
+            if oid == me:
+                actions = ["sign"]
+            elif state == "open" and person is not None and person.email:
+                actions = ["ask"]
+        out.append({"object_id": oid, "state": state, "actions": actions,
+                    "name": s.name if s else (person.display_name if person else None) or str(oid),
+                    "at": (s.signed_at or s.declined_at) if s else None,
+                    "reason": s.reason if s else None})
+    return out
 
 
 def _mine(db: Session, doc: Document, person: Optional[int]) -> DocumentSignature:
@@ -116,6 +156,27 @@ def sign(db: Session, doc: Document, person: Optional[int], image_data_url: str)
     sig = _mine(db, doc, person)
     image = png(image_data_url)
     sig.image, sig.signed_at, sig.sha256 = image, clock.utcnow(), doc.sha256
+    db.flush()
+
+
+def sign_here(db: Session, doc: Document, me: UserProfile, image_data_url: str) -> None:
+    """►► **Ich unterschreibe gleich im ERP** – nur wer einen Block auf dem Papier hat, mit
+    derselben Regel wie die Liste (``signers``: ``sign``) und demselben Zug wie über den Link. Kein
+    Umweg über eine Mail an mich selbst. ◄◄"""
+    sigs = documents.signatures_of(db, [doc.id])[doc.id]
+    raw = documents.raw_of(db, doc) if doc.mime == "text/html" else None
+    blocks = a4.signers_on(raw.decode("utf-8", "replace")) if raw else []
+    at = documents.hanging_at(db, [doc.id])[doc.id]
+    row = next((x for x in signers(db, doc, sigs, blocks, at, me.object_id)
+                if x["object_id"] == me.object_id), None)
+    if row is None or "sign" not in row["actions"]:
+        raise Conflict("Hier ist für dich nichts zu unterschreiben – lade die Seite neu.")
+    sig = next((s for s in sigs if s.person_object_id == me.object_id), None)
+    if sig is None:
+        sig = DocumentSignature(document_id=doc.id, person_object_id=me.object_id,
+                                name=me.display_name or me.email or str(me.object_id))
+        db.add(sig)
+    sig.image, sig.signed_at, sig.sha256 = png(image_data_url), clock.utcnow(), doc.sha256
     db.flush()
 
 

@@ -269,6 +269,64 @@
         ]
       }
     },
+    "/api/v1/auth/me/documents/{object_id}/sign": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign My Block",
+        "description": "Ich unterschreibe meinen Block auf einem Papier gleich im ERP – nur die Person selbst (darum\nhier und nicht unter ``/erp``: es ist nie eine Handlung der KI).",
+        "operationId": "sign_my_block_api_v1_auth_me_documents__object_id__sign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me/addresses": {
       "post": {
         "tags": [
@@ -4160,7 +4218,7 @@
           "documents"
         ],
         "summary": "File Document",
-        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.",
+        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die\nNummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).",
         "operationId": "file_document_api_v1_erp_documents_post",
         "security": [
           {
@@ -9956,6 +10014,18 @@
             "title": "Viewers",
             "description": "Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.",
             "default": ""
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm."
           }
         },
         "type": "object",
@@ -11628,21 +11698,24 @@
             ],
             "title": "Delete Problem"
           },
-          "signatures": {
+          "signers": {
             "items": {
-              "$ref": "#/components/schemas/SignatureOut"
+              "$ref": "#/components/schemas/SignerState"
             },
             "type": "array",
-            "title": "Signatures",
+            "title": "Signers",
             "default": []
           },
-          "signers_on_paper": {
-            "items": {
-              "$ref": "#/components/schemas/SignerOut"
-            },
-            "type": "array",
-            "title": "Signers On Paper",
-            "default": []
+          "hangs_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hangs At"
           },
           "html": {
             "anyOf": [
@@ -12489,21 +12562,24 @@
             ],
             "title": "Delete Problem"
           },
-          "signatures": {
+          "signers": {
             "items": {
-              "$ref": "#/components/schemas/SignatureOut"
+              "$ref": "#/components/schemas/SignerState"
             },
             "type": "array",
-            "title": "Signatures",
+            "title": "Signers",
             "default": []
           },
-          "signers_on_paper": {
-            "items": {
-              "$ref": "#/components/schemas/SignerOut"
-            },
-            "type": "array",
-            "title": "Signers On Paper",
-            "default": []
+          "hangs_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hangs At"
           },
           "html": {
             "anyOf": [
@@ -17463,6 +17539,17 @@
             "title": "Actions",
             "default": []
           },
+          "hangs_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hangs At"
+          },
           "deal": {
             "anyOf": [
               {
@@ -18154,64 +18241,6 @@
         "title": "Signatory",
         "description": "Wer unterschreibt – so steht es im Block unter dem Papier."
       },
-      "SignatureOut": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "person_object_id": {
-            "type": "integer",
-            "title": "Person Object Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "signed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Signed At"
-          },
-          "declined_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Declined At"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "person_object_id",
-          "name"
-        ],
-        "title": "SignatureOut"
-      },
       "SignerOut": {
         "properties": {
           "object_id": {
@@ -18230,6 +18259,61 @@
         ],
         "title": "SignerOut",
         "description": "Eine Person, die unterschreibt – Objektnummer und Name."
+      },
+      "SignerState": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "state"
+        ],
+        "title": "SignerState",
+        "description": "**Wer unterschreibt – eine Zeile** (``signing.signers``): die Person eines Blocks auf dem\nPapier, ihr Stand und was jetzt geht. Die Oberfläche rechnet nichts nach."
       },
       "SiteChannel": {
         "properties": {

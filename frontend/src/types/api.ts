@@ -118,6 +118,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/documents/{object_id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign My Block
+         * @description Ich unterschreibe meinen Block auf einem Papier gleich im ERP – nur die Person selbst (darum
+         *     hier und nicht unter ``/erp``: es ist nie eine Handlung der KI).
+         */
+        post: operations["sign_my_block_api_v1_auth_me_documents__object_id__sign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/addresses": {
         parameters: {
             query?: never;
@@ -1581,7 +1602,8 @@ export interface paths {
          *     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
          *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.
+         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
+         *     Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).
          */
         post: operations["file_document_api_v1_erp_documents_post"];
         delete?: never;
@@ -3978,6 +4000,11 @@ export interface components {
              * @default
              */
             viewers: string;
+            /**
+             * Replaces
+             * @description Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm.
+             */
+            replaces?: number | null;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -4735,15 +4762,12 @@ export interface components {
             /** Delete Problem */
             delete_problem?: string | null;
             /**
-             * Signatures
+             * Signers
              * @default []
              */
-            signatures: components["schemas"]["SignatureOut"][];
-            /**
-             * Signers On Paper
-             * @default []
-             */
-            signers_on_paper: components["schemas"]["SignerOut"][];
+            signers: components["schemas"]["SignerState"][];
+            /** Hangs At */
+            hangs_at?: number | null;
             /** Html */
             html?: string | null;
             /**
@@ -5082,15 +5106,12 @@ export interface components {
             /** Delete Problem */
             delete_problem?: string | null;
             /**
-             * Signatures
+             * Signers
              * @default []
              */
-            signatures: components["schemas"]["SignatureOut"][];
-            /**
-             * Signers On Paper
-             * @default []
-             */
-            signers_on_paper: components["schemas"]["SignerOut"][];
+            signers: components["schemas"]["SignerState"][];
+            /** Hangs At */
+            hangs_at?: number | null;
             /** Html */
             html?: string | null;
             /**
@@ -7447,6 +7468,8 @@ export interface components {
              * @default []
              */
             actions: string[];
+            /** Hangs At */
+            hangs_at?: number | null;
             deal?: components["schemas"]["DealOut"] | null;
         };
         /**
@@ -7750,21 +7773,6 @@ export interface components {
              */
             function: string;
         };
-        /** SignatureOut */
-        SignatureOut: {
-            /** Id */
-            id: number;
-            /** Person Object Id */
-            person_object_id: number;
-            /** Name */
-            name: string;
-            /** Signed At */
-            signed_at?: string | null;
-            /** Declined At */
-            declined_at?: string | null;
-            /** Reason */
-            reason?: string | null;
-        };
         /**
          * SignerOut
          * @description Eine Person, die unterschreibt – Objektnummer und Name.
@@ -7774,6 +7782,28 @@ export interface components {
             object_id: number;
             /** Name */
             name: string;
+        };
+        /**
+         * SignerState
+         * @description **Wer unterschreibt – eine Zeile** (``signing.signers``): die Person eines Blocks auf dem
+         *     Papier, ihr Stand und was jetzt geht. Die Oberfläche rechnet nichts nach.
+         */
+        SignerState: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /** State */
+            state: string;
+            /** At */
+            at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Actions
+             * @default []
+             */
+            actions: string[];
         };
         /** SiteChannel */
         SiteChannel: {
@@ -10210,6 +10240,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    sign_my_block_api_v1_auth_me_documents__object_id__sign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

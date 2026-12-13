@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAction } from '@/lib/use-action';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Download, Send, Trash2, X } from 'lucide-react';
+import { Check, Clock, Download, PenLine, ScanLine, Send, Trash2, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { statusCfg } from '@/lib/process-status';
@@ -23,8 +23,13 @@ import { ModelView } from '@/components/erp/model-view';
 import { isStep } from '@/lib/model';
 import { Paper } from '@/components/beleg/paper';
 import { offerMail } from '@/lib/mail-draft';
-import { useErpNav } from '@/components/erp/obj-id';
+import { ObjId, useErpNav } from '@/components/erp/obj-id';
+import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
+import dynamic from 'next/dynamic';
 import { GREETING } from '@/lib/vocab';
+
+/** Der Entwurf eines Dokuments – erst beim Ablegen geladen (er liest selbst aus dieser Datei). */
+const DraftSheet = dynamic(() => import('@/components/erp/document-draft').then((m) => m.DraftSheet), { ssr: false });
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
 interface TargetOption { object_id: number; name: string }
@@ -117,7 +122,6 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
   const { busy, error: failed, setError, run } = useAction();
   const error = failed || (!doc && query.error ? query.error.message : '');
   const [deleting, setDeleting] = useState(false);
-  const [sending, setSending] = useState(false);
   const readOnce = useRef(false);
 
   // **Das Lesen nachholen** – einmal, still: ohne KI freigegeben, jetzt gibt es sie.
@@ -152,11 +156,6 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                 <Download size={15} />
               </a>
             )}
-            <button type="button" className="erp-idbtn" style={{ width: 28, height: 28 }}
-              aria-label="Senden" data-tip="Senden – als Mail an eine Person; wer einen Unterschriftsblock hat, wird gebeten"
-              onClick={() => setSending(true)}>
-              <Send size={15} />
-            </button>
             <button type="button" className="erp-idbtn erp-idbtn-danger" style={{ width: 28, height: 28 }}
               disabled={!!doc.delete_problem} aria-label="Löschen"
               data-tip={doc.delete_problem ?? 'Löschen'} onClick={() => setDeleting(true)}>
@@ -199,7 +198,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
                     onRemove={(refId) => act(() => api.removeDocumentRef(doc.object_id, refId))} />
                 </RefEditor>
               </TodoAt>
-              <Signatures doc={doc} />
+              <Signatures doc={doc} act={act} />
               <Confidential doc={doc} onChange={(ids) => act(() => api.setDocumentViewers(doc.object_id, ids))} />
             </Card>
             </>
@@ -209,9 +208,6 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
           <HistoryCard objectId={doc.object_id} />
         </DetailBody>
       </RecordPane>
-      {sending && (
-        <SendDialog doc={doc} onClose={() => setSending(false)} />
-      )}
       {deleting && (
         <DeleteDialog error={failed} busy={busy} onClose={() => { setDeleting(false); setError(null); }}
           onConfirm={(reason) => act(() => api.deleteDocument(doc.object_id, reason))
@@ -250,66 +246,87 @@ function Confidential({ doc, onChange }: { doc: Doc; onChange: (ids: number[] | 
   );
 }
 
-/** Wer unterschreiben soll, und wer es getan hat – sichtbar ist die Unterschrift im Papier. */
-function Signatures({ doc }: { doc: Doc }) {
-  const sigs = doc.signatures ?? [];
-  if (!sigs.length) return null;
+/** So steht der Stand einer Person – Symbol, Farbe, Wort. */
+const SIGNER_LOOK: Record<string, { icon: typeof Check; color: string; word: string }> = {
+  signed: { icon: Check, color: 'var(--success)', word: '' },
+  declined: { icon: X, color: 'var(--danger)', word: 'abgelehnt' },
+  asked: { icon: Clock, color: 'var(--fg-3)', word: 'angefragt' },
+  open: { icon: Clock, color: 'var(--fg-3)', word: 'offen' },
+};
+
+/**
+ * ►►► **Unterschriften – EINE Liste vom Server** (`signing.signers`). ◄◄◄ Je Block auf dem Papier
+ * eine Zeile mit Stand und Handlung; die Seite rechnet nichts nach. «Anfragen» = eine Mail an diese
+ * eine Person (`lib/mail-draft`, das Dokument steht schon darin – nur so unterschreibt sie ohne
+ * Anmeldung); «Unterschreiben» = mein Block gleich hier, mit meiner hinterlegten Unterschrift.
+ * **Von Hand fertig unterschrieben**: «Unterschriebenes Papier ablegen» scannt es; der Scan löst das
+ * Original ab (`replaces`): er übernimmt die Referenzen, das Original hängt danach an ihm
+ * (`hangs_at`) – dann geht hier nichts mehr.
+ */
+function Signatures({ doc, act }: { doc: Doc; act: (call: () => Promise<Doc>) => Promise<boolean> }) {
+  const nav = useErpNav();
+  const [signing, setSigning] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const rows = doc.signers ?? [];
+  if (!rows.length) return null;
+  const ask = (who: { object_id: number; name: string }) => {
+    offerMail({ person: who.object_id, to: [who], subject: doc.name || doc.art,
+      body: `${GREETING} ${who.name}\n\nGerne schicke ich Ihnen das Dokument zum Unterschreiben.`, about: [],
+      documents: [{ object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }] });
+    nav?.(who.object_id);
+  };
   return (
     <div>
       <Label>Unterschriften</Label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, font: '500 13.5px var(--font-body)' }}>
-        {sigs.map((s) => (
-          <span key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6,
-            color: s.signed_at ? 'var(--success)' : s.declined_at ? 'var(--danger)' : 'var(--fg-3)' }}>
-            {s.signed_at ? <Check size={14} /> : s.declined_at ? <X size={14} /> : <Clock size={14} />} {s.name}
-            {s.signed_at ? ` · ${when(s.signed_at)}` : s.declined_at ? ` · «${s.reason ?? ''}»` : ' · angefragt'}
+        {rows.map((s) => {
+          const look = SIGNER_LOOK[s.state] ?? SIGNER_LOOK.open;
+          const Icon = look.icon;
+          return (
+            <span key={s.object_id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', color: look.color }}>
+              <Icon size={14} /> {s.name}
+              {s.at ? ` · ${when(s.at)}` : ''}{look.word ? ` · ${look.word}` : ''}{s.reason ? ` «${s.reason}»` : ''}
+              {s.actions.includes('ask') && (
+                <button type="button" className="erp-actbtn" style={{ marginLeft: 'auto' }}
+                  data-tip="Eine Mail an diese Person – das Dokument steht schon darin" onClick={() => ask(s)}>
+                  <Send size={14} /> Anfragen</button>
+              )}
+              {s.actions.includes('sign') && (
+                <button type="button" className="erp-actbtn" style={{ marginLeft: 'auto' }}
+                  data-tip="Gleich hier unterschreiben" onClick={() => setSigning(true)}>
+                  <PenLine size={14} /> Unterschreiben</button>
+              )}
+            </span>
+          );
+        })}
+        {doc.hangs_at != null ? (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--fg-3)' }}>
+            Hängt an <ObjId value={doc.hangs_at} /> – hier unterschreibt niemand mehr.
           </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * ►►► **Senden = eine Mail an der Person** (Senden U20). ◄◄◄ Hier wird nur gewählt, an wen; die Mail
- * schreibt man in ihrer Eingabe (`lib/mail-draft`): das Dokument steht dort schon unter
- * «Dokumente», An, Cc und Text sind frei. Vorgeschlagen sind die Personen der Blöcke auf dem Papier
- * (`signers_on_paper`), die noch nicht unterschrieben oder abgelehnt haben – wer mit der Mail einen
- * Block hat, wird um die Unterschrift gebeten.
- */
-function SendDialog({ doc, onClose }: { doc: Doc; onClose: () => void }) {
-  const nav = useErpNav();
-  const sigs = doc.signatures ?? [];
-  const over = new Set(sigs.filter((x) => x.signed_at || x.declined_at).map((x) => x.person_object_id));
-  const due = (doc.signers_on_paper ?? []).filter((x) => !over.has(x.object_id));
-  const write = (who: { object_id: number; name: string }) => {
-    offerMail({ person: who.object_id, to: [who], subject: doc.name || doc.art,
-      body: `${GREETING} ${who.name}\n\nGerne schicke ich Ihnen das Dokument.`, about: [],
-      documents: [{ object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }] });
-    onClose();
-    nav?.(who.object_id);
-  };
-  return (
-    <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <Label>An wen?</Label>
-        {due.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {due.map((x) => (
-              <button key={x.object_id} type="button" className="erp-actbtn" onClick={() => write(x)}
-                data-tip="Hat einen Unterschriftsblock – wird mit der Mail gebeten">
-                <Send size={14} /> {x.name}
-              </button>
-            ))}
-          </div>
+        ) : (
+          <button type="button" className="erp-actbtn" style={{ alignSelf: 'flex-start', marginTop: 4 }}
+            data-tip="Von Hand fertig unterschrieben? Scannen – der Scan löst dieses Dokument ab und übernimmt seine Referenzen"
+            onClick={() => setScanning(true)}>
+            <ScanLine size={14} /> Unterschriebenes Papier ablegen</button>
         )}
-        <ObjectSelect<{ object_id: number; name: string }> value={null} find={(q) => api.searchPeople(q, 20)}
-          placeholder="Person – Nummer oder Name"
-          onChange={(id, opt) => { if (id) write({ object_id: id, name: opt?.name ?? String(id) }); }} />
       </div>
-      <p style={{ fontSize: 12.5, color: 'var(--fg-3)', margin: 0 }}>
-        Die Mail schreiben Sie an der Person – das Dokument steht dort schon drin.</p>
-    </Dialog>
+      {signing && (
+        <Dialog icon={PenLine} title="Unterschreiben" width={520} onClose={() => setSigning(false)}>
+          <SignaturePad value={null} onChange={() => {}} offer
+            onSigned={async (png) => {
+              const image = await pngDataUrl(png);
+              if (await act(() => api.signMyBlock(doc.object_id, image))) setSigning(false);
+            }} />
+        </Dialog>
+      )}
+      {scanning && (
+        <DraftSheet seed={{ start: 'scan', source: 'scan', art: doc.art, name: `${doc.name} (unterschrieben)`,
+          replaces: doc.object_id, from: `Löst ${doc.art} · ${doc.name} ab – übernimmt seine Referenzen.` }}
+          onCancel={() => setScanning(false)}
+          onFiled={(d) => { setScanning(false); nav?.(d.object_id); }}
+          onOpen={(id) => { setScanning(false); nav?.(id); }} />
+      )}
+    </div>
   );
 }
 
