@@ -41,7 +41,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
    Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
    Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
-   die gewählten Mitarbeitenden (zuerst nur, wer es freigibt) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
+   die gewählten Personen (zuerst nur, wer es freigibt; auch von aussen – im ERP sieht nur
+   Personal, nach aussen öffnet der Link es nur, wer angemeldet darin steht, `viewers.may_open`,
+   auch nachträglich) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
    dürfen nur, wer es freigegeben hat, und der Admin. Aus einer vertraulichen Mail erbt es das Schloss.
 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
@@ -109,6 +111,12 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   Eine weitere Mail ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist,
   sieht auf `/dokument` den Vorgang, kann aber nicht annehmen oder ablehnen (bezahlen kann jeder
   mit dem Link) und bekommt keine Storno-Mail.
+- **Wer auf `/dokument` handelt** (`mail_link.acting`): angemeldet die Person selbst; ohne Anmeldung
+  die eine Person im «An» ohne Cc/Bcc – aber nur, wenn nichts davon vertraulich ist. Wen das Dokument
+  nicht nennt, hat keinen Knopf (kein Hinweis). Ein vertrauliches Dokument fehlt ohne Anmeldung, die
+  Seite bittet um sie (`login`) und kehrt danach zurück.
+- **Zustimmen ist eine Knopfreihe** (`beleg/deal.Consent`): grün «Als <Name> zahlungspflichtig
+  annehmen» bzw. «… unterschreiben», rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit Grund).
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
@@ -117,7 +125,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   selbst – im Konto unter «Sicherheit» (`signature-card`) oder beim Unterschreiben mit dem Häkchen
   «Für weitere Unterschriften merken» (nie vorgewählt); Routen `/api/v1/auth/me/signature`
   (`SelfOnly`). Angeboten wird sie nur, wer **angemeldet ist und für sich selbst unterschreibt**
-  (`person` = die eine Person im «An» der Mail ohne Cc/Bcc, `mail_link.person`) – ein weitergeleiteter Link zeigt sie nie. Statt zu
+  (`person` = wer auf der Seite handelt, `mail_link.acting`) – ein weitergeleiteter Link zeigt sie nie. Statt zu
   zeichnen geht auch ein **Foto der Unterschrift** auf Papier: der Browser nimmt Papier, Linien und
   Schatten weg und schneidet zu (`lib/signature-ink`, Otsu-Schwelle, ohne Server und ohne KI). Am
   Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.

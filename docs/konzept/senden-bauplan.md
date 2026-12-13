@@ -1,6 +1,7 @@
 # Senden · Bauplan
 
-> **Kopfstatus:** freigegeben, nicht gebaut (13.12.2026, Änderungsakte U20). Mockup und Konzept:
+> **Kopfstatus:** gebaut (Durchläufe 1–3, 13.12.2026, Änderungsakte U20); offen nur, was §7 nennt.
+> Vorher: freigegeben, nicht gebaut. Mockup und Konzept:
 > https://claude.ai/artifact/6s328hwA22SFLywADsZuHa (Version 8). Gilt, bis es gebaut ist; danach
 > gilt CLAUDE.md, und dieser Plan bekommt «gebaut» in den Kopf.
 
@@ -122,7 +123,11 @@ Belegs und der eigene Senden-Weg in `signing.send`.
    `communication/attached`). Offen daraus: «Neues ablegen» in der Zeile «Dokumente», die Vorschau
    der Mail selbst (heute: die des Papiers; die Mail steht nach dem Senden wörtlich im Verlauf).
 3. **Schloss für Externe** + Anmelden, wo nötig + eine Knopfreihe; danach `document_links` weg
-   (Folge-Deploy), CLAUDE.md und `docs/dokumente.md` nachziehen.
+   (Folge-Deploy), CLAUDE.md und `docs/dokumente.md` nachziehen. **Gebaut 13.12.2026**
+   (`viewers.may_open`, `mail_link.opens` · `acting`, `core/auth.maybe_user`, `beleg/deal.Consent`).
+   Offen: `document_links` fällt, sobald Produktion Migration 205 hat (sonst träfe der Drop die noch
+   laufende Revision); vertrauliche Dokumente stehen in der Auswahl der Eingabe noch, der Server weist
+   sie mit Satz am Feld ab; ein Papier-Verb ohne `mail` (KI, API) sendet weiter direkt.
 
 ## 8 · Risiken
 

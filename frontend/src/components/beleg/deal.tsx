@@ -1,11 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { Check, CreditCard, Loader2, X } from 'lucide-react';
+import { TextArea } from '@/components/form/field';
 import type { BelegNote as Note } from '@/types';
 import css from './beleg.module.css';
 
-/** Was die Partei an einem Papier eines Belegs tun kann (`voucher_docs.PUBLIC_VERBS`). */
-export type DealAct = 'agree' | 'reject';
+const SPIN = <Loader2 size={18} className="animate-spin" />;
 
 /** Ein Link des Servers (absolut, mit seiner Basis-URL) als Pfad dieser Domain. */
 function localHref(link: string): string {
@@ -17,54 +18,63 @@ function localHref(link: string): string {
   }
 }
 
-/** ►► **Die Handlungen am Vorgang**, die der Server erlaubt – Ablehnen fragt einmal nach. ◄◄ */
-export function DealActions({ actions, busy, asking, canPay, paying, onAct, onAsk, onPay }: {
-  actions: string[];
-  busy: DealAct | null;
-  asking: boolean;
-  canPay: boolean;
-  paying: boolean;
-  onAct: (what: DealAct) => void;
-  onAsk: (asking: boolean) => void;
-  onPay: () => void;
+/**
+ * ►►► **Die eine Knopfreihe** (Senden U20, Entscheid 4) – zustimmen und ablehnen sind an jedem
+ * Dokument derselbe Ablauf, nur das Wort wechselt: grün «Als Anna Keller annehmen» bzw. «…
+ * unterschreiben», rot «Ablehnen». Ablehnen fragt einmal nach – mit Grund, wo der Server einen
+ * verlangt (`reason`). ◄◄◄
+ */
+export function Consent({ verb, name, busy, reason, onAgree, onReject }: {
+  /** Was Zustimmen hier heisst: «zahlungspflichtig annehmen», «unterschreiben». */
+  verb: string;
+  /** Wer zustimmt – steht auf dem Knopf. */
+  name: string | null | undefined;
+  busy: boolean;
+  /** Ablehnen verlangt einen Grund. */
+  reason?: boolean;
+  onAgree: () => void;
+  onReject: (reason: string) => void;
 }) {
-  const spin = <Loader2 size={18} className="animate-spin" />;
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState('');
   if (asking) {
     return (
       <div className={css.acts}>
-        <p className={css.ask}>Möchten Sie die Offerte wirklich ablehnen?</p>
-        <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy !== null}
-          onClick={() => onAct('reject')}>
-          {busy === 'reject' ? spin : <X size={18} strokeWidth={2.25} />}Ja, ablehnen
+        {reason ? (
+          <TextArea name="reason" value={why} onChange={setWhy} maxLength={300} rows={3}
+            placeholder="Warum lehnen Sie ab?" aria-label="Grund"
+            style={{ width: '100%', maxWidth: 460, padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--border-2)', font: 'inherit' }} />
+        ) : <p className={css.ask}>Möchten Sie wirklich ablehnen?</p>}
+        <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy || (reason && !why.trim())}
+          onClick={() => onReject(why.trim())}>
+          {busy ? SPIN : <X size={18} strokeWidth={2.25} />}Ja, ablehnen
         </button>
-        <button type="button" className={`${css.btn} ${css.quiet}`} disabled={busy !== null}
-          onClick={() => onAsk(false)}>Zurück</button>
+        <button type="button" className={`${css.btn} ${css.quiet}`} disabled={busy}
+          onClick={() => setAsking(false)}>Zurück</button>
       </div>
     );
   }
-  const agree = actions.includes('agree');
-  const reject = actions.includes('reject');
-  const pay = canPay && !paying;
-  if (!agree && !reject && !pay) return null;
+  const word = name ? `Als ${name} ${verb}` : verb.charAt(0).toUpperCase() + verb.slice(1);
   return (
     <div className={css.acts}>
-      {agree && (
-        <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy !== null}
-          onClick={() => onAct('agree')}>
-          {busy === 'agree' ? spin : <Check size={18} strokeWidth={2.25} />}Offerte zahlungspflichtig annehmen
-        </button>
-      )}
-      {reject && (
-        <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy !== null}
-          onClick={() => onAsk(true)}>
-          <X size={18} strokeWidth={2.25} />Ablehnen
-        </button>
-      )}
-      {pay && (
-        <button type="button" className={`${css.btn} ${css.main}`} onClick={onPay}>
-          <CreditCard size={18} strokeWidth={2.25} />Mit Karte bezahlen
-        </button>
-      )}
+      <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy} onClick={onAgree}>
+        {busy ? SPIN : <Check size={18} strokeWidth={2.25} />}{word}
+      </button>
+      <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy}
+        onClick={() => setAsking(true)}>
+        <X size={18} strokeWidth={2.25} />Ablehnen
+      </button>
+    </div>
+  );
+}
+
+/** Mit Karte bezahlen – jeder mit dem Link. */
+export function PayButton({ onPay }: { onPay: () => void }) {
+  return (
+    <div className={css.acts}>
+      <button type="button" className={`${css.btn} ${css.main}`} onClick={onPay}>
+        <CreditCard size={18} strokeWidth={2.25} />Mit Karte bezahlen
+      </button>
     </div>
   );
 }

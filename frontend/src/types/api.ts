@@ -1997,7 +1997,7 @@ export interface paths {
         /**
          * View
          * @description Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit
-         *     der Person des Links).
+         *     der Person, die handelt).
          */
         get: operations["view_api_v1_public_document__token__get"];
         put?: never;
@@ -2099,8 +2099,8 @@ export interface paths {
         put?: never;
         /**
          * Payment
-         * @description **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder mit dem Link.
-         *     Gebucht wird erst, wenn der Zahlungsdienst es meldet.
+         * @description **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder, dem der Link
+         *     das Dokument öffnet. Gebucht wird erst, wenn der Zahlungsdienst es meldet.
          */
         post: operations["payment_api_v1_public_document__token___nr__payment_post"];
         delete?: never;
@@ -4364,7 +4364,7 @@ export interface components {
             refs?: number[];
             /**
              * Viewers
-             * @description Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
+             * @description Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
              */
             viewers?: number[] | null;
         };
@@ -5993,7 +5993,7 @@ export interface components {
             voucher?: components["schemas"]["MessageVoucher"] | null;
             /**
              * Viewers
-             * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
+             * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
              */
             viewers?: number[] | null;
         };
@@ -7415,6 +7415,13 @@ export interface components {
             documents: components["schemas"]["PublicDocument"][];
             /** Person */
             person?: number | null;
+            /** Person Name */
+            person_name?: string | null;
+            /**
+             * Login
+             * @default false
+             */
+            login: boolean;
         };
         /** PublicSigner */
         PublicSigner: {
@@ -8889,7 +8896,7 @@ export interface components {
         ViewersIn: {
             /**
              * Viewers
-             * @description null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
+             * @description null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
              */
             viewers: number[] | null;
         };

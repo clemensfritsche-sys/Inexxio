@@ -107,3 +107,48 @@ def test_the_offer_goes_out_in_the_mail_written_at_the_person(db):
                                    update=VoucherUpdate(action="revoke"))), staff)
     sp.rollback()
     assert svc.of_step(db, step.id).stage != vo.CANCELLED, "(c)"
+
+
+def test_the_page_opens_by_the_lock_and_names_who_acts(db):
+    """Die Seite eines Links (Durchlauf 3, Entscheide 5 und 9). Bug-Formen: (a) ein vertrauliches
+    Dokument öffnet ohne Anmeldung; (b) die Seite bittet nicht um die Anmeldung; (c) wer im Schloss
+    steht, sieht es angemeldet nicht; (d) wer herausgenommen wurde, sieht es weiter; (e) bei einer
+    Mail an zwei Personen handelt jemand ohne Anmeldung; (f) angemeldet mit einer anderen Adresse
+    hat jemand den Knopf einer genannten Person."""
+    from app.routers import public_documents as page
+    from app.services import signing
+    staff = _staff(db)
+    act(db, "person", staff.object_id, "ui")
+    channel, hans, eva = _channel(db, staff), _person(db, "Hans Aussen"), _person(db, "Eva Aussen")
+    secret = _doc(db, staff, viewers=[staff.object_id, hans.object_id])
+    msg = communication.create(db, MessageIn(channel=channel, to=[hans.object_id], subject="Vertrag",
+                                             body="Gerne.", documents=[secret.object_id]), staff)
+    token = db.query(MailLink.token).filter(MailLink.message_id == msg.id).scalar()
+    act(db, "external", None, "link")
+    out = page.view(token, db=db, login=None)
+    assert out["documents"] == [], "(a)"
+    assert out["login"] is True, "(b)"
+    out = page.view(token, db=db, login=hans)
+    assert [d["object_id"] for d in out["documents"]] == [secret.object_id], "(c)"
+    assert out["person"] == hans.object_id and out["login"] is False
+    secret.viewers = [staff.object_id]
+    db.flush()
+    with pytest.raises(Rejected) as e:
+        page.view(token, db=db, login=hans)
+    assert e.value.status == 404, "(d)"
+    act(db, "person", staff.object_id, "ui")
+    contract = _doc(db, staff)
+    signing.ask(db, contract, [hans.object_id])
+    two = communication.create(db, MessageIn(channel=channel, to=[hans.object_id, eva.object_id],
+                                             subject="Vertrag", body="Gerne.",
+                                             documents=[contract.object_id]), staff)
+    token = db.query(MailLink.token).filter(MailLink.message_id == two.id).scalar()
+    act(db, "external", None, "link")
+    (shown,) = page.view(token, db=db, login=None)["documents"]
+    assert shown["actions"] == [], "(e)"
+    (shown,) = page.view(token, db=db, login=eva)["documents"]
+    assert shown["actions"] == [], "(f)"
+    out = page.view(token, db=db, login=hans)
+    assert out["documents"][0]["actions"] == ["sign", "decline"]
+    from app.services import people
+    assert out["person_name"] == people.name(hans)

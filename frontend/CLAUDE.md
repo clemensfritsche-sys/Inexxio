@@ -128,7 +128,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (Senden, Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen, auch als `DraftSheet` über einem Modul) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
 | `model-view.tsx`, `lib/model.ts`, `lib/model-scene.ts`, `lib/model-controls.ts` | **3D-Betrachter** (STEP; Szene ohne React, wiederverwendbar), Navigation wie im CAD (drehen um den angefassten Punkt, schieben mit rechter Taste/Shift/zwei Fingern, zoomen zum Zeiger, «Einpassen» und Doppelklick), Höhe folgt der Breite: Körper aus OpenCascade (`/vendor/occt-import-js-<Version>/`, `scripts/vendor-occt.mjs`, geladen beim ersten Modell), Masse vom Server (`documentModel` · `modelOfDraft`, nie im Browser gelesen), anklickbar im Modell und in der Liste (`picked`, `glow`, `onPick`), Hüllmass; in `DocumentPaper` für jedes 3D-Modell; `model-points.tsx`: Masse anklicken → Soll-Ist-Punkte (Editor der Datenerfassung), beim Erfassen leuchtet das Mass (`capture-form`) |
 | `onshape-field.tsx` | **Onshape** – ein Feld der Spezifikation im Artikel-Entwurf («+ Feld hinzufügen»): Link → Version, Teil → «Übernehmen»: Name, Abmessungen (aufsteigend), Material, Gewicht nur angekreuzt; das 3D-Modell wird gleich ein Dokument ohne Referenz (Unterlage im Entwurf); nach der Anlage hängt `article-detail.afterOnshape` es an den Artikel und schreibt die Artikelnummer nach Onshape (`api.onshapeLook` · `onshapeStep` · `onshapeNumber`); am Artikel «In Onshape öffnen» (die Version) und, solange die Nummer fehlt, «Nochmal» als Aufgabe (`OnshapeNumber`) |
-| `lock.tsx` | **Das Schloss** (`services/viewers`): `LockButton` (abschliessen – zuerst nur ich – ↔ öffnen), `LockPeople` (wer es sieht, nur Personal; über `communication/people.People`), `LockMark` (das Zeichen, im Hover wer) – in Dokument-Entwurf, Eingabe einer Nachricht, Dokumentseite, Kachel und Blase |
+| `lock.tsx` | **Das Schloss** (`services/viewers`): `LockButton` (abschliessen – zuerst nur ich – ↔ öffnen), `LockPeople` (wer es sieht – jede Person, auch von aussen; über `communication/people.People`), `LockMark` (das Zeichen, im Hover wer) – in Dokument-Entwurf, Eingabe einer Nachricht, Dokumentseite, Kachel und Blase |
 | `held-inquiries.tsx` | **Aussortiert** – Spam aus dem Formular der Website über dem Verlauf einer eigenen Gesellschaft, mit «Kein Spam» · «Spam» (`qk.held`, Sprungziel `data-todo="aussortiert"`) |
 | `payment-list.tsx` | **Zahlungen** einer Person (Abschnitt) oder eigenen Gesellschaft (je ein Abschnitt) – eine Liste, Zeile öffnet den Auftrag |
 | `step-record.tsx` | Modul-Protokoll (eine Komponente für alle Modultypen) |
@@ -441,7 +441,12 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   oder Ablehnen; ist es ein
   Papier eines Belegs (`view.deal`), darüber die Stationen und die Handlungen der Partei
   (`components/beleg/deal.tsx`; `api.agreeDocument` · `rejectDocument` ·
-  `prepareDocumentPayment`); gelöscht → ein Satz (410).
+  `prepareDocumentPayment`); gelöscht → ein Satz (410). **Zustimmen ist EINE Knopfreihe**
+  (`beleg/deal.Consent`, Senden U20): grün «Als <Name> zahlungspflichtig annehmen» bzw. «…
+  unterschreiben» (dann die Fläche), rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit
+  Grund); der Name kommt vom Server (`person_name`). **Vertraulich** (`view.login`): ohne Anmeldung
+  fehlt das Dokument, die Seite bittet um die Anmeldung (`/login?from=/dokument?t=…`); angemeldet
+  geht das Token mit jeder Anfrage mit.
 - **Scanner** (`components/scan/doc-scanner.tsx`): OpenCV.js unter `/vendor/opencv-<Version>.js`
   (`scripts/vendor-opencv.mjs` legt es vor `dev`/`build` ab, nicht im Repo), erst beim Scannen
   geladen; ohne OpenCV ein Fotoapparat. Die Blatterkennung (`lib/doc-scan.detect`): drei Karten

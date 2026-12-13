@@ -175,6 +175,23 @@ def get_current_user(
 get_current_user.log_actor = True       # der Wächter: diese Abhängigkeit setzt den Handelnden
 
 
+def maybe_user(
+    request: Request,
+    credentials_: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = DB,
+) -> Optional[UserProfile]:
+    """►► **Wer angemeldet ist – oder niemand.** Für die eine öffentliche Seite, die angemeldet
+    mehr zeigt (der Link einer Mail, ``routers/public_documents``): ein fehlendes, abgelaufenes
+    oder unbestätigtes Token ist kein Fehler, nur «niemand» – dann handelt, wer von aussen kommt. ◄◄"""
+    if not credentials_ or ACTING.get() is not None:
+        return None
+    try:
+        return get_current_user(request, credentials_, db)
+    except (Unauthorized, Forbidden):
+        act(db, "external", None, "link")
+        return None
+
+
 def _door(action: str):
     """Eine Tür einer Route – die Regel steht in ``policy.RULES``, nicht hier."""
     def checker(user: UserProfile = Depends(get_current_user)) -> UserProfile:

@@ -142,8 +142,10 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im
   Blocksatz (auch Rechtstexte), Unterschriftsblöcke ohne Überschrift, in gewöhnlicher Schrift auf einer Höhe; die Unterschrift selbst ist nur Tinte, eng zugeschnitten, bis 16 mm hoch (eine breite begrenzt die Spalte), sitzt mit dem Datum davor auf der Linie und deckt sie nie (`lib/signature-ink.paperSignature`).
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
-  tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
-  Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
+  tragen `viewers` (Objektnummern von Personen, auch von aussen; `NULL` = offen). Abgeschlossen sehen
+  es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet
+  darin steht** (`viewers.may_open`, bei jedem Aufruf – wer herausgenommen wird, dessen Link öffnet es
+  nicht mehr; Senden U20). Sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
   Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
   und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
@@ -351,8 +353,10 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Es geht
   per Mail hinaus – **ein Link je Mail** (`services/mail_link`, `/dokument?t=…`), die Seite zeigt die
   Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder mehrere) – **dieselbe Seite wie jedes
-  Dokument**; ist es ein Papier eines Belegs, stimmt dort nur die Partei zu (die eine Person im «An»
-  ohne Cc/Bcc), bezahlen kann jeder mit dem Link. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
+  Dokument**; zustimmen (annehmen, unterschreiben – **eine Knopfreihe**, «Als <Name> …» · «Ablehnen»)
+  nur, wen das Dokument nennt: **wer auf der Seite handelt** (`mail_link.acting`), ist angemeldet die
+  Person selbst, sonst die eine Person im «An» ohne Cc/Bcc, solange nichts vertraulich ist; bezahlen
+  kann jeder, dem der Link das Dokument öffnet. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
   je Vorgang**. Drei Wege zum Geld: bar · Überweisung (Swiss QR-Rechnung) · Karte (Stripe,
   gebucht nur vom Webhook; zurück auf die Karte nur, was geschuldet ist).

@@ -199,7 +199,7 @@ class ComposeIn(BaseModel):
         "Woran das Dokument nach der Freigabe hängt: Objektnummern von Datensätzen (Person, Firma, "
         "Auftrag …). Nur für den Entwurf – gespeichert wird erst mit «Freigeben»."))
     viewers: Optional[list[int]] = Field(None, max_length=20, description=(
-        "Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer "
+        "Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer "
         "freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."))
 
 
@@ -272,9 +272,14 @@ class PublicDocument(BaseModel):
 class PublicMail(BaseModel):
     """**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."""
     documents: list[PublicDocument] = []
-    #: Für wen der Link ist (Objektnummer: die eine Person im «An» ohne Cc/Bcc) – nur sie stimmt
-    #: zu; angemeldet bietet die Seite ihr die hinterlegte Unterschrift an.
+    #: Wer auf der Seite handelt (Objektnummer): angemeldet die Person selbst, sonst die eine
+    #: Person im «An» ohne Cc/Bcc, solange nichts vertraulich ist – zustimmen kann sie nur, wo das
+    #: Dokument sie nennt; angemeldet bietet die Seite ihr die hinterlegte Unterschrift an.
     person: Optional[int] = None
+    #: Ihr Name – für den Knopf «Als … annehmen».
+    person_name: Optional[str] = None
+    #: Ein vertrauliches Dokument dieser Mail öffnet sich erst mit der Anmeldung.
+    login: bool = False
 
 
 class SignIn(BaseModel):

@@ -5,7 +5,11 @@
 * **Die Dokumente einer Mail** sind ihre Parteien mit Rolle ``about``, die ein Dokument sind –
   keine eigene Liste. So steht die Mail von selbst im Verlauf jedes ihrer Dokumente.
 * **Für wen der Link ist** (``person``): ging die Mail an genau eine Person (An, ohne Cc/Bcc),
-  ist sie es – sie handelt direkt. Sonst ist es niemand Bestimmtes.
+  ist sie es. **Wer auf der Seite handelt** (``acting``, Entscheid 5): angemeldet die Person selbst;
+  sonst die eine Empfängerin – aber nur, wenn nichts davon vertraulich ist. Wen ein Dokument nicht
+  nennt, der hat dort keinen Knopf (kein Hinweis).
+* **Was der Link öffnet** (``opens``): ein offenes Dokument jeder mit dem Link, ein vertrauliches
+  nur, wer angemeldet im Schloss steht (``viewers.may_open``) – gefragt bei jedem Aufruf.
 * Der Knopf der Mail entsteht hier (``button``): «<Wort> ansehen» bzw. «n Dokumente ansehen».
 """
 
@@ -19,7 +23,7 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..domain.errors import NotFound
 from ..models import Document, MailLink, Message, MessageParty
-from . import mail_layout
+from . import mail_layout, viewers
 
 
 def url(token: str) -> str:
@@ -89,3 +93,20 @@ def first_of(db: Session, document_object_ids: Iterable[int]) -> dict[int, MailL
     for oid, link in rows:
         out.setdefault(int(oid), link)
     return out
+
+
+def opens(docs: list[Document], login: Optional[object]) -> list[Document]:
+    """►► **Die Dokumente, die dieser Link ``login`` öffnet** – das Schloss gilt bei jedem
+    Aufruf, auch nachträglich. ◄◄"""
+    return [d for d in docs if viewers.may_open(d.viewers, login)]
+
+
+def acting(db: Session, link: MailLink, docs: list[Document],
+           login: Optional[object]) -> Optional[int]:
+    """►► **Wer auf der Seite handelt** – angemeldet die Person selbst; ohne Anmeldung die eine
+    Empfängerin, solange kein Dokument der Mail vertraulich ist; sonst niemand. ◄◄"""
+    if login is not None:
+        return getattr(login, "object_id", None)
+    if any(d.viewers is not None for d in docs):
+        return None
+    return person(db, link)

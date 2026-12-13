@@ -5241,8 +5241,13 @@
           "public"
         ],
         "summary": "View",
-        "description": "Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit\nder Person des Links).",
+        "description": "Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit\nder Person, die handelt).",
         "operationId": "view_api_v1_public_document__token__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5286,6 +5291,11 @@
         "summary": "Sign",
         "description": "**Unterschreiben** – endgültig.",
         "operationId": "sign_api_v1_public_document__token___nr__sign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5348,6 +5358,11 @@
         "summary": "Decline",
         "description": "**Die Unterschrift ablehnen** – mit Grund; danach unterschreibt niemand mehr.",
         "operationId": "decline_api_v1_public_document__token___nr__decline_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5410,6 +5425,11 @@
         "summary": "Agree",
         "description": "**Die Offerte annehmen** – als die Partei; die Auftragsbestätigung geht hinaus.",
         "operationId": "agree_api_v1_public_document__token___nr__agree_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5462,6 +5482,11 @@
         "summary": "Reject",
         "description": "**Die Offerte ablehnen** – als die Partei.",
         "operationId": "reject_api_v1_public_document__token___nr__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5512,8 +5537,13 @@
           "public"
         ],
         "summary": "Payment",
-        "description": "**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder mit dem Link.\nGebucht wird erst, wenn der Zahlungsdienst es meldet.",
+        "description": "**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder, dem der Link\ndas Dokument öffnet. Gebucht wird erst, wenn der Zahlungsdienst es meldet.",
         "operationId": "payment_api_v1_public_document__token___nr__payment_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -10784,7 +10814,7 @@
               }
             ],
             "title": "Viewers",
-            "description": "Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."
+            "description": "Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."
           }
         },
         "type": "object",
@@ -14192,7 +14222,7 @@
               }
             ],
             "title": "Viewers",
-            "description": "Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss."
+            "description": "Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss."
           }
         },
         "type": "object",
@@ -17339,6 +17369,22 @@
               }
             ],
             "title": "Person"
+          },
+          "person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Name"
+          },
+          "login": {
+            "type": "boolean",
+            "title": "Login",
+            "default": false
           }
         },
         "type": "object",
@@ -20495,7 +20541,7 @@
               }
             ],
             "title": "Viewers",
-            "description": "null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie)."
+            "description": "null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie)."
           }
         },
         "type": "object",

@@ -81,12 +81,15 @@ def test_a_locked_document_is_seen_only_by_its_people_and_the_admin(w):
     assert label.endswith(record_labels.LOCKED) and "Lea" not in label
 
 
-def test_only_me_is_the_default_and_only_staff_may_stand_behind_it(w):
+def test_only_me_is_the_default_and_only_persons_may_stand_behind_it(w):
     doc = _doc(w.db, w.me, lock=[])
     assert doc.viewers == [w.me.object_id]
-    customer = new_person(w.db, "user")
+    customer = new_person(w.db, "user")             # auch jemand von aussen (Senden U20)
+    assert _doc(w.db, w.me, lock=[customer.object_id]).viewers == sorted(
+        [w.me.object_id, customer.object_id])
+    assert not viewers.sees(customer, [customer.object_id])     # im ERP sieht nur Personal
     with pytest.raises(Rejected) as e:
-        _doc(w.db, w.me, lock=[customer.object_id])
+        _doc(w.db, w.me, lock=[999_999_998])          # keine Person
     assert e.value.field == "viewers"
 
 

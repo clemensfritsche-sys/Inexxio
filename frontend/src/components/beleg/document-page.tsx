@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Clock, X } from 'lucide-react';
-import { TextArea } from '@/components/form/field';
+import { Check, Clock, LogIn, X } from 'lucide-react';
 import type { Deal, PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
@@ -13,7 +12,7 @@ import { tell } from '@/lib/notice';
 import { PayOnline } from '@/components/erp/pay-online';
 import { Paper, StageWord } from './paper';
 import { Stations } from './stations';
-import { DealActions, NoteBlock, type DealAct } from './deal';
+import { Consent, NoteBlock, PayButton } from './deal';
 import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
 
@@ -121,15 +120,16 @@ export function DocumentPage() {
           <div>{docs.map((d) => <a key={d.object_id} href={`#d${d.object_id}`}>{titleOf(d)}</a>)}</div>
         </nav>
       )}
+      {mail.login && <LoginBlock token={token} />}
       {docs.map((d) => (
         <article key={d.object_id} id={`d${d.object_id}`} style={many ? { scrollMarginTop: 140 } : undefined}>
           <section className={css.wrap}>
             {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
             {d.deal && (
               <DealSection token={token} nr={d.object_id} deal={d.deal} paid={paid} onPaid={() => setPaid(true)}
-                onMail={setMail} reload={() => load(token)} />
+                name={mail.person_name} onMail={setMail} reload={() => load(token)} />
             )}
-            <Signing token={token} view={d} person={mail.person} onMail={setMail} />
+            <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
           </section>
           <Body view={d} />
         </article>
@@ -138,33 +138,21 @@ export function DocumentPage() {
   );
 }
 
-/** ►► **Der Vorgang eines Belegs** – Stationen, Handlungen der Partei oder ein Satz, Bezahlen. ◄◄ */
-function DealSection({ token, nr, deal, paid, onPaid, onMail, reload }: {
+/** ►► **Der Vorgang eines Belegs** – Stationen, die eine Knopfreihe der Partei oder ein Satz, Bezahlen. ◄◄ */
+function DealSection({ token, nr, deal, paid, name, onPaid, onMail, reload }: {
   token: string;
   nr: number;
   deal: Deal;
   paid: boolean;
+  name: string | null | undefined;
   onPaid: () => void;
   onMail: (m: Mail) => void;
   reload: () => void;
 }) {
-  const [busy, setBusy] = useState<DealAct | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+  const { busy, error, run } = useAction();
   const [paying, setPaying] = useState(false);
 
-  const act = async (what: DealAct) => {
-    setBusy(what); setError(null);
-    try {
-      onMail(await (what === 'agree' ? api.agreeDocument(token, nr) : api.rejectDocument(token, nr)));
-      setAsking(false);
-    } catch (e) {
-      setError(errorText(e));
-      reload();
-    } finally {
-      setBusy(null);
-    }
-  };
+  const act = (call: () => Promise<Mail>) => run(async () => onMail(await call()), () => reload());
   // Stabil je Link und Dokument – `PayOnline` bereitet bei jeder neuen Funktion neu vor.
   const prepare = useCallback(() => api.prepareDocumentPayment(token, nr), [token, nr]);
   const done = useCallback(() => { setPaying(false); onPaid(); }, [onPaid]);
@@ -176,10 +164,12 @@ function DealSection({ token, nr, deal, paid, onPaid, onMail, reload }: {
   return (
     <>
       {stations.length > 0 && <Stations stations={stations} />}
-      {deal.note ? <NoteBlock note={deal.note} /> : (
-        <DealActions actions={actions} busy={busy} asking={asking} canPay={canPay} paying={paying}
-          onAct={act} onAsk={setAsking} onPay={() => setPaying(true)} />
+      {deal.note ? <NoteBlock note={deal.note} /> : actions.includes('agree') && (
+        <Consent verb="zahlungspflichtig annehmen" name={name} busy={busy}
+          onAgree={() => act(() => api.agreeDocument(token, nr))}
+          onReject={() => act(() => api.rejectDocument(token, nr))} />
       )}
+      {!deal.note && canPay && !paying && <PayButton onPay={() => setPaying(true)} />}
       {error && <p className={css.err} role="alert">{error}</p>}
       {paying && canPay && (
         <div className={css.pay}>
@@ -197,36 +187,49 @@ function DealSection({ token, nr, deal, paid, onPaid, onMail, reload }: {
   );
 }
 
-/** ►► **Unterschreiben** – ein Zug auf der Fläche; Ablehnen fragt nach dem Grund. Endgültig. ◄◄ */
-function Signing({ token, view, person, onMail }: {
-  token: string; view: View; person: number | null | undefined; onMail: (m: Mail) => void;
+/** ►► **Vertraulich** – ein Dokument dieser Mail öffnet sich erst mit der Anmeldung (mit der
+ *  Adresse, an die unsere Mail ging); danach kommt man hierher zurück. ◄◄ */
+function LoginBlock({ token }: { token: string }) {
+  const from = `/dokument?t=${encodeURIComponent(token)}`;
+  return (
+    <section className={css.wrap}>
+      <div className={css.note}>
+        <h2 className={css.noteTitle}>Vertraulich</h2>
+        <p className={css.noteText}>Bitte melden Sie sich mit der Adresse an, an die unsere Mail ging – dann sehen Sie das Dokument.</p>
+        <a className={`${css.btn} ${css.main}`} href={`/login?from=${encodeURIComponent(from)}`}>
+          <LogIn size={18} strokeWidth={2.25} />Anmelden
+        </a>
+      </div>
+    </section>
+  );
+}
+
+/** ►► **Unterschreiben** – dieselbe Knopfreihe; zustimmen öffnet die Fläche (oder die hinterlegte
+ *  Unterschrift), Ablehnen fragt nach dem Grund. Endgültig. ◄◄ */
+function Signing({ token, view, person, name, onMail }: {
+  token: string; view: View; person: number | null | undefined; name: string | null | undefined;
+  onMail: (m: Mail) => void;
 }) {
-  const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState('');
+  const [signing, setSigning] = useState(false);
   const { busy, error, run } = useAction();
 
-  const act = (call: () => Promise<Mail>) => run(async () => { onMail(await call()); setDeclining(false); });
+  const act = (call: () => Promise<Mail>) => run(async () => { onMail(await call()); setSigning(false); });
   const actions = view.actions ?? [];
   const nr = view.object_id;
   const offer = useMine(person);
   return (
     <>
       <Signers view={view} />
-      {actions.includes('sign') && !declining && (
+      {actions.includes('sign') && !signing && (
+        <Consent verb="unterschreiben" name={name} busy={busy} reason
+          onAgree={() => setSigning(true)}
+          onReject={(why) => act(() => api.declineDocument(token, nr, why))} />
+      )}
+      {actions.includes('sign') && signing && (
         <div style={{ maxWidth: 460, margin: '32px auto 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <SignaturePad value={null} onChange={() => {}} disabled={busy} signerHint="Mit dem Finger oder der Maus unterschreiben"
             offer={offer} onSigned={(png) => act(async () => api.signDocument(token, nr, await pngDataUrl(png)))} />
-          <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setDeclining(true)}>Ablehnen</button>
-        </div>
-      )}
-      {declining && (
-        <div className={css.acts}>
-          <TextArea name="reason" value={reason} onChange={setReason} maxLength={300} rows={3}
-            placeholder="Warum lehnen Sie ab?" aria-label="Grund"
-            style={{ width: '100%', maxWidth: 460, padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--border-2)', font: 'inherit' }} />
-          <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy || !reason.trim()}
-            onClick={() => act(() => api.declineDocument(token, nr, reason.trim()))}><X size={18} />Ablehnen</button>
-          <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setDeclining(false)}>Zurück</button>
+          <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setSigning(false)}>Zurück</button>
         </div>
       )}
       {error && <p className={css.err} role="alert">{error}</p>}
