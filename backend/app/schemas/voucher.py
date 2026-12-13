@@ -667,11 +667,22 @@ class VoucherUpdate(BaseModel):
         return self.model_dump(exclude={"action"}, exclude_unset=True)
 
 
+class PaperMailOut(BaseModel):
+    """Die Mail zu einem Papier, wie sie hinausginge – der Entwurf an der Person."""
+    channel: str
+    party: int
+    name: str
+    subject: str
+    body: str
+
+
 class PaperOut(BaseModel):
-    """Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML."""
+    """Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML und seine Mail (``None``: es geht
+    keine, etwa ohne Postfach der Gesellschaft)."""
     word: str
     number: Optional[str] = None
     html: str
+    mail: Optional[PaperMailOut] = None
 
 
 class PapersOut(BaseModel):

@@ -6,6 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from ..domain import communication as _domain
+from .voucher import VoucherUpdate
 
 
 class PersonRef(BaseModel):
@@ -64,6 +65,14 @@ class LatestOut(BaseModel):
     latest: int = 0
 
 
+class MessageVoucher(BaseModel):
+    """**Eine Handlung am Beleg, die ein Papier ausgibt** (Offerte, Rechnung, Mahnung …) – sie läuft
+    mit der Mail in derselben Anfrage, und die neuen Papiere der Empfänger gehen in diese Mail."""
+    order: int = Field(description="Objektnummer des Auftrags.")
+    step: int = Field(description="Kennung des Zahlungsmoduls (Prozessschritt) im Auftrag.")
+    update: VoucherUpdate = Field(description="Die Handlung, wie an …/steps/{step}/voucher.")
+
+
 class MessageIn(BaseModel):
     """**Eine neue Nachricht.** Alle Arten haben dieselbe Form; was sie ist, sagen die
     Angaben. Ohne Text braucht sie einen Betreff – das ist «erledigt ohne Antwort» für
@@ -95,6 +104,8 @@ class MessageIn(BaseModel):
     #: ``newsletter``: ebenso, aber nur an Angemeldete und mit Abmeldelink.
     delivery: Literal["mail", "circular", "newsletter"] = Field("mail", description="Nur E-Mail: 'mail' (alle sehen einander), 'circular' (jede Person einzeln mit Anrede), 'newsletter' (einzeln, nur Angemeldete).")
     #: ►►► **Das Schloss** (``services/viewers``) – wer die Nachricht sehen darf. ◄◄◄
+    documents: list[int] = Field(default_factory=list, max_length=20, description="Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht.")
+    voucher: Optional[MessageVoucher] = Field(None, description="Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene.")
     viewers: Optional[list[int]] = Field(None, description="Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.")
 
 

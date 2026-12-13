@@ -16,7 +16,7 @@ from ..domain import documents as dd, step
 from ..models import Document, UserProfile
 from ..schemas.documents import (
     DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FieldOut, FiledOut, ProposalOut,
-    ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
+    ProposedRef, RecordOut, RefIn, RequirementOut, SignatureOut, SignerOut, TargetIn,
     TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim, PageOut,
 )
 from ..schemas.communication import ViewersIn
@@ -312,17 +312,6 @@ def compose(data: ComposeIn, db: Session = DB,
     return ComposeOut(reply=" ".join(x for x in (paper.reply, missing) if x), paper=paper.model_dump(),
                       art=paper.art, name=paper.name, html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])
-
-
-@router.post("/{object_id}/send", response_model=DocumentDetail)
-def send(object_id: int, data: SendIn, db: Session = DB,
-         user: UserProfile = Depends(require_employee)):
-    """**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-    unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``)."""
-    doc = docs.readable(db, object_id, user)
-    signing.send(db, doc, data.to, data.note, user, sign=data.sign)
-    db.flush()
-    return detail(db, doc, user)
 
 
 @router.post("/template", response_model=DocumentDetail)

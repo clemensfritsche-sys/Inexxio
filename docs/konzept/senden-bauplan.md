@@ -118,7 +118,9 @@ Belegs und der eigene Senden-Weg in `signing.send`.
 
 1. **Papier ohne Link** (Entscheid 8) + `mail_links` + Seite für mehrere Dokumente – das Fundament.
 2. **Eine Eingabe**: Dokumente in der Mail, «Anbieten»/«Senden» springen zur Person, Pop-up und
-   Blatt-Wahl weg, `signing.send` weg.
+   Blatt-Wahl weg, `signing.send` weg. **Gebaut 13.12.2026** (`services/sending`, `lib/mail-draft`,
+   `communication/attached`). Offen daraus: «Neues ablegen» in der Zeile «Dokumente», die Vorschau
+   der Mail selbst (heute: die des Papiers; die Mail steht nach dem Senden wörtlich im Verlauf).
 3. **Schloss für Externe** + Anmelden, wo nötig + eine Knopfreihe; danach `document_links` weg
    (Folge-Deploy), CLAUDE.md und `docs/dokumente.md` nachziehen.
 

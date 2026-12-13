@@ -1312,6 +1312,24 @@ def _token(db, msg) -> str:
     return db.query(MailLink.token).filter(MailLink.message_id == msg.id).scalar()
 
 
+def _send(db, doc, people, staff):
+    """**Senden, wie die Eingabe an der Person** – je Empfänger eine Mail mit dem Dokument
+    (``communication.create`` mit ``documents``, ``services/sending``)."""
+    from app.domain import communication as dc
+    from app.schemas.communication import MessageIn
+    from app.models import Mailbox
+    from app.services import communication, mailbox, sites
+    channel = dc.company(sites.find_operator(db).object_id)
+    if mailbox.usable(db, channel) is None:     # die Eingabe sendet nur über ein verbundenes Postfach
+        db.add(Mailbox(channel=channel, address=f"info+{channel}@example.ch",
+                       owner_object_id=staff.object_id, token="x"))
+        db.flush()
+    return [communication.create(db, MessageIn(channel=channel, to=[p.object_id],
+                                               subject=doc.name or doc.art, body="Gerne.",
+                                               documents=[doc.object_id]), staff)
+            for p in people]
+
+
 def _plain_link(db, who) -> str:
     """Ein gewöhnliches Dokument, gesendet an ``who`` – ohne Beleg."""
     import uuid
@@ -1322,7 +1340,7 @@ def _plain_link(db, who) -> str:
     doc, _ = documents.file(db, raw=b"<p>Hallo</p>" + uuid.uuid4().hex.encode(), filename="h.html",
                             mime="text/html", art="Brief", name="Hallo", source="file", refs=[],
                             actor=staff)
-    return _token(db, signing.send(db, doc, [who.object_id], "", staff)[0])
+    return _token(db, _send(db, doc, [who], staff)[0])
 
 
 def test_our_invoice_is_dated_the_day_it_is_issued(db):
@@ -1340,14 +1358,14 @@ def test_our_invoice_is_dated_the_day_it_is_issued(db):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def _share(db, paper, *people):
-    """Ein Papier über «Senden» weitergeben (``signing.send``) – wie der Knopf an jedem Dokument."""
+    """Ein Papier über «Senden» weitergeben – eine Mail an der Person mit dem Dokument."""
     from app.core.actor import act
     from app.models import Document
     from app.services import signing
     staff = _staff(db)
     act(db, "person", staff.object_id, "ui")
     doc = db.query(Document).filter(Document.id == paper.document_id).one()
-    return signing.send(db, doc, [p.object_id for p in people], "", staff)
+    return _send(db, doc, people, staff)
 
 
 def test_a_reminder_sent_again_is_not_the_next_stage(db):

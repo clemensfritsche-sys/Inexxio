@@ -18,6 +18,7 @@ Ohne verbundenes Postfach wird die Mail **nur erfasst** – wie jede andere Mail
 
 import logging
 from decimal import Decimal
+from dataclasses import dataclass
 from html import escape
 from typing import Any, Optional
 
@@ -328,8 +329,7 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
     doc = build(db, row=row, kind=kind, party=party, actor=actor, level=level)
     paper = _file(db, row=row, kind=kind, level=level, doc=doc, party=party, actor=actor)
     if mail:
-        _mail(db, row=row, paper=paper, doc=doc, kind=kind, party=party, actor=actor,
-              level=level)
+        mail_paper(db, row=row, paper=paper, actor=actor)
     db.flush()
     return vs.paper_of(paper, mail_link.first_of(db, [paper.object_id]).get(paper.object_id))
 
@@ -359,6 +359,7 @@ def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4
         mime="text/html", art=word, name=name or word, source="voucher", refs=refs,
         actor=actor if policy.is_staff(actor) else None,
         facts={"kind": kind, "number": doc.number, "level": level, "party": party,
+               "total": doc.total or None, "currency": doc.currency,
                "agb": doc.terms_of.key if doc.terms_of else None})
     if existed:
         documents.add_refs(db, paper, refs)
@@ -373,34 +374,56 @@ def paper_of(db: Session, rec: vs.Paper) -> str:
     return raw.decode("utf-8", "replace") if raw is not None else ""
 
 
-def _mail(db: Session, *, row: Voucher, paper: Document, doc: a4.Doc, kind: str,
-          party: int, actor: Optional[UserProfile], level: Optional[int]) -> Optional[Message]:
-    """**Die Mail zum Papier** – über das Postfach der Gesellschaft, im Verlauf der Person, des
-    Auftrags und des Papiers (``outbox.deliver``, wie jede Mail des Hauses), mit ihrem Link."""
-    from . import outbox
+@dataclass(frozen=True)
+class Letter:
+    """►► **Die Mail zu einem Papier**, wie sie hinausginge – Postfach, Partei, Betreff, Text,
+    das Wort des Knopfs. Dieselbe für die gewöhnliche Mail (``mail_paper``) und den Entwurf an
+    der Person (die Vorschau, ``preview``). ◄◄"""
+    channel: str
+    party: int
+    name: str
+    subject: str
+    body: str
+    word: str
+
+
+def letter(db: Session, *, row: Voucher, paper: Document) -> Optional[Letter]:
+    """Die Mail zu ``paper`` – aus seinen Angaben (``facts``); ohne Postfach oder Partei keine."""
+    facts = paper.facts or {}
     company = vh.issuer_company(db, row)
-    if company is None or not getattr(company, "object_id", None):
+    party = int(facts.get("party") or 0)
+    person = people.by_object_id(db, party) if party else None
+    if company is None or not getattr(company, "object_id", None) or person is None:
         return None
-    person = people.by_object_id(db, party)
-    if person is None:
-        return None
-    channel = dc.company(company.object_id)
+    kind, level, number = str(facts.get("kind") or ""), facts.get("level"), facts.get("number")
     kind_of = vo.paper_kind(kind, row.amount)
-    label = kind_of.subject
     if kind == vo.REMINDER_DOC:
-        title = f"{vo.remind_word(level or 1)} zur Rechnung {doc.number}"
+        title = f"{vo.remind_word(level or 1)} zur Rechnung {number}"
         lead = _reminder_text(db, row, level)
     else:
-        title = f"{label} {doc.number}"
-        lead = _lead(db, row, kind, kind_of.lead, doc)
-    body = f"{dc.greeting(person.display_name)}\n\n{lead}"
+        title = f"{kind_of.subject} {number}"
+        lead = _lead(db, row, kind, kind_of.lead, facts)
+    return Letter(channel=dc.company(company.object_id), party=party,
+                  name=person.display_name or person.email or str(party), subject=title,
+                  body=f"{dc.greeting(person.display_name)}\n\n{lead}", word=kind_of.word)
+
+
+def mail_paper(db: Session, *, row: Voucher, paper: Document,
+               actor: Optional[UserProfile]) -> Optional[Message]:
+    """**Die gewöhnliche Mail zum Papier** – über das Postfach der Gesellschaft, im Verlauf der
+    Person, des Auftrags und des Papiers (``outbox.deliver``), mit ihrem Link. Ohne Mensch, der
+    sie verfasst: die Wiederholung, die Partei auf ihrer Seite, die zweite Partei einer Offerte."""
+    from . import outbox
+    mail = letter(db, row=row, paper=paper)
+    if mail is None:
+        return None
     order = db.query(Order).filter(Order.id == row.order_id).first()
-    return outbox.deliver(db, channel=channel, to=[party], subject=title, lead=body,
-                          author=actor, documents=[paper], word=kind_of.word,
+    return outbox.deliver(db, channel=mail.channel, to=[mail.party], subject=mail.subject,
+                          lead=mail.body, author=actor, documents=[paper], word=mail.word,
                           about=[order.object_id] if order is not None else [])
 
 
-def _lead(db: Session, row: Voucher, kind: str, lead: str, doc: a4.Doc) -> str:
+def _lead(db: Session, row: Voucher, kind: str, lead: str, facts: dict[str, Any]) -> str:
     """►► **Der Satz der Mail – Preise nur, wo man zahlt** (Inhaber 10.12.2026): keine Liste, keine
     Tabelle, ein Satz wie in einem Brief. Die Offerte nennt, bis wann sie gilt (die Preise gelten
     mit ihrem Dokument), die AB den Termin, Rechnung, Quittung und Gutschrift den Betrag. ◄◄"""
@@ -417,7 +440,8 @@ def _lead(db: Session, row: Voucher, kind: str, lead: str, doc: a4.Doc) -> str:
     return lead.format(
         until=f", sie gilt bis {clock.written(until)}" if until else "",
         date=date,
-        amount=f" über {doc.currency}\u00a0{doc.total}" if sum_ and doc.total else "",
+        amount=(f" über {facts.get('currency') or row.currency}\u00a0{facts['total']}"
+                if sum_ and facts.get("total") else ""),
         due=f", zahlbar bis {clock.written(row.due_on)}" if pays and row.due_on else "")
 
 
@@ -437,9 +461,17 @@ def preview(db: Session, *, order: Order, step: Any, action: str, payload: dict[
             va.apply(db, order=order, step=step, action=action, payload=payload, actor=actor)
             db.flush()
             after = vs.of_step(db, step.id)
-            return [{"word": vo.document_word(d.kind, d.level, amount=after.amount),
-                     "number": d.number, "html": paper_of(db, d)}
-                    for d in vs.documents_of(db, after) if d.id not in before]
+            out = []
+            for d in vs.documents_of(db, after):
+                if d.id in before:
+                    continue
+                mail = letter(db, row=after, paper=db.get(Document, d.document_id))
+                out.append({"word": vo.document_word(d.kind, d.level, amount=after.amount),
+                            "number": d.number, "html": paper_of(db, d),
+                            "mail": None if mail is None else {
+                                "channel": mail.channel, "party": mail.party, "name": mail.name,
+                                "subject": mail.subject, "body": mail.body}})
+            return out
     finally:
         sp.rollback()
         db.expire_all()

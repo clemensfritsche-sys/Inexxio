@@ -14,7 +14,7 @@ import { Dialog, Label } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { ErrorText } from '@/components/erp/hints';
 import { ObjectSelect } from '@/components/erp/object-select';
-import { DocumentTiles, RefChip, RefChips, mimeIcon } from '@/components/erp/documents';
+import { DocumentTiles, RefChips, mimeIcon } from '@/components/erp/documents';
 import { LOCK_TIP, LockButton, LockMark, LockPeople } from '@/components/erp/lock';
 import type { DocumentDetail as Doc } from '@/types';
 import { tell } from '@/lib/notice';
@@ -22,6 +22,9 @@ import { DetailSkeleton } from './skeleton';
 import { ModelView } from '@/components/erp/model-view';
 import { isStep } from '@/lib/model';
 import { Paper } from '@/components/beleg/paper';
+import { offerMail } from '@/lib/mail-draft';
+import { useErpNav } from '@/components/erp/obj-id';
+import { GREETING } from '@/lib/vocab';
 
 /** Ein Datensatz zum Referenzieren – in der Form, die `ObjectSelect` kennt. */
 interface TargetOption { object_id: number; name: string }
@@ -150,7 +153,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
               </a>
             )}
             <button type="button" className="erp-idbtn" style={{ width: 28, height: 28 }}
-              aria-label="Senden" data-tip="Senden – je Empfänger ein Link, auf Wunsch zum Unterschreiben"
+              aria-label="Senden" data-tip="Senden – als Mail an eine Person; wer einen Unterschriftsblock hat, wird gebeten"
               onClick={() => setSending(true)}>
               <Send size={15} />
             </button>
@@ -207,9 +210,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
         </DetailBody>
       </RecordPane>
       {sending && (
-        <SendDialog doc={doc} error={failed} busy={busy} onClose={() => { setSending(false); setError(null); }}
-          onSend={(to, sign, note) => act(() => api.sendDocument(doc.object_id, to, sign, note))
-            .then((ok) => { if (ok) setSending(false); })} />
+        <SendDialog doc={doc} onClose={() => setSending(false)} />
       )}
       {deleting && (
         <DeleteDialog error={failed} busy={busy} onClose={() => { setDeleting(false); setError(null); }}
@@ -270,50 +271,44 @@ function Signatures({ doc }: { doc: Doc }) {
 }
 
 /**
- * **Senden** – an wen (Personen mit E-Mail), ob sie unterschreiben sollen, ein Satz dazu. Je
- * Empfänger ein Link ohne Ablauf; die Mail steht im Verlauf der Person. **Erst hier wird um eine
- * Unterschrift gebeten**: vorgeschlagen sind die Personen der Blöcke auf dem Papier
- * (`signers_on_paper`, vom Server) und wer schon gebeten ist – ohne die, die schon unterschrieben
- * oder abgelehnt haben.
+ * ►►► **Senden = eine Mail an der Person** (Senden U20). ◄◄◄ Hier wird nur gewählt, an wen; die Mail
+ * schreibt man in ihrer Eingabe (`lib/mail-draft`): das Dokument steht dort schon unter
+ * «Dokumente», An, Cc und Text sind frei. Vorgeschlagen sind die Personen der Blöcke auf dem Papier
+ * (`signers_on_paper`), die noch nicht unterschrieben oder abgelehnt haben – wer mit der Mail einen
+ * Block hat, wird um die Unterschrift gebeten.
  */
-function SendDialog({ doc, error, busy, onClose, onSend }: {
-  doc: Doc; error: string | null; busy: boolean; onClose: () => void; onSend: (to: number[], sign: boolean, note: string) => void;
-}) {
+function SendDialog({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const nav = useErpNav();
   const sigs = doc.signatures ?? [];
   const over = new Set(sigs.filter((x) => x.signed_at || x.declined_at).map((x) => x.person_object_id));
-  const asked = sigs.filter((x) => !over.has(x.person_object_id)).map((x) => ({ object_id: x.person_object_id, name: x.name }));
-  const due = [...(doc.signers_on_paper ?? []).filter((x) => !over.has(x.object_id)), ...asked]
-    .filter((x, i, all) => all.findIndex((y) => y.object_id === x.object_id) === i);
-  const [to, setTo] = useState<{ object_id: number; name: string }[]>(due);
-  const [sign, setSign] = useState(due.length > 0);
-  const [note, setNote] = useState('');
+  const due = (doc.signers_on_paper ?? []).filter((x) => !over.has(x.object_id));
+  const write = (who: { object_id: number; name: string }) => {
+    offerMail({ person: who.object_id, to: [who], subject: doc.name || doc.art,
+      body: `${GREETING} ${who.name}\n\nGerne schicke ich Ihnen das Dokument.`, about: [],
+      documents: [{ object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }] });
+    onClose();
+    nav?.(who.object_id);
+  };
   return (
     <Dialog icon={Send} title="Senden" width={520} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <Label missing={!to.length}>An</Label>
-        {to.length > 0 && (
+        <Label>An wen?</Label>
+        {due.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {to.map((x) => (
-              <RefChip key={x.object_id} objectId={x.object_id} label={x.name}
-                onRemove={() => setTo(to.filter((y) => y.object_id !== x.object_id))} />
+            {due.map((x) => (
+              <button key={x.object_id} type="button" className="erp-actbtn" onClick={() => write(x)}
+                data-tip="Hat einen Unterschriftsblock – wird mit der Mail gebeten">
+                <Send size={14} /> {x.name}
+              </button>
             ))}
           </div>
         )}
         <ObjectSelect<{ object_id: number; name: string }> value={null} find={(q) => api.searchPeople(q, 20)}
           placeholder="Person – Nummer oder Name"
-          onChange={(id, opt) => { if (id && !to.some((x) => x.object_id === id)) setTo([...to, { object_id: id, name: opt?.name ?? String(id) }]); }} />
+          onChange={(id, opt) => { if (id) write({ object_id: id, name: opt?.name ?? String(id) }); }} />
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--fg-1)' }}>
-        <input type="checkbox" checked={sign} onChange={(e) => setSign(e.target.checked)} />
-        Sie sollen unterschreiben
-      </label>
-      <Field name="note" label="Ein Satz dazu" rows={3} maxLength={1000} value={note} onChange={setNote}
-        placeholder="z. B. Bitte bis Freitag unterschreiben." />
-      {error && <ErrorText msg={error} />}
-      <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !to.length}
-        style={{ height: 42, justifyContent: 'center' }} onClick={() => onSend(to.map((x) => x.object_id), sign, note.trim())}>
-        <Send size={15} /> Senden{to.length > 1 ? ` (${to.length})` : ''}
-      </button>
+      <p style={{ fontSize: 12.5, color: 'var(--fg-3)', margin: 0 }}>
+        Die Mail schreiben Sie an der Person – das Dokument steht dort schon drin.</p>
     </Dialog>
   );
 }

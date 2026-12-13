@@ -1736,27 +1736,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/documents/{object_id}/send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send
-         * @description **Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-         *     unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).
-         */
-        post: operations["send_api_v1_erp_documents__object_id__send_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/erp/documents/template": {
         parameters: {
             query?: never;
@@ -6006,6 +5985,13 @@ export interface components {
              */
             delivery: "mail" | "circular" | "newsletter";
             /**
+             * Documents
+             * @description Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht.
+             */
+            documents?: number[];
+            /** @description Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene. */
+            voucher?: components["schemas"]["MessageVoucher"] | null;
+            /**
              * Viewers
              * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
              */
@@ -6121,6 +6107,25 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+        };
+        /**
+         * MessageVoucher
+         * @description **Eine Handlung am Beleg, die ein Papier ausgibt** (Offerte, Rechnung, Mahnung …) – sie läuft
+         *     mit der Mail in derselben Anfrage, und die neuen Papiere der Empfänger gehen in diese Mail.
+         */
+        MessageVoucher: {
+            /**
+             * Order
+             * @description Objektnummer des Auftrags.
+             */
+            order: number;
+            /**
+             * Step
+             * @description Kennung des Zahlungsmoduls (Prozessschritt) im Auftrag.
+             */
+            step: number;
+            /** @description Die Handlung, wie an …/steps/{step}/voucher. */
+            update: components["schemas"]["VoucherUpdate"];
         };
         /**
          * MissingField
@@ -6776,8 +6781,25 @@ export interface components {
             signers?: components["schemas"]["Signatory"][];
         };
         /**
+         * PaperMailOut
+         * @description Die Mail zu einem Papier, wie sie hinausginge – der Entwurf an der Person.
+         */
+        PaperMailOut: {
+            /** Channel */
+            channel: string;
+            /** Party */
+            party: number;
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+        };
+        /**
          * PaperOut
-         * @description Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML.
+         * @description Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML und seine Mail (``None``: es geht
+         *     keine, etwa ohne Postfach der Gesellschaft).
          */
         PaperOut: {
             /** Word */
@@ -6786,6 +6808,7 @@ export interface components {
             number?: string | null;
             /** Html */
             html: string;
+            mail?: components["schemas"]["PaperMailOut"] | null;
         };
         /**
          * PapersOut
@@ -7639,29 +7662,6 @@ export interface components {
              * @description Aufzählungspunkte nach den Absätzen
              */
             bullets?: string[];
-        };
-        /**
-         * SendIn
-         * @description Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu.
-         */
-        SendIn: {
-            /**
-             * To
-             * @description Empfänger: Objektnummern von Personen; jede bekommt ihren Link.
-             */
-            to: number[];
-            /**
-             * Sign
-             * @description Sollen sie unterschreiben?
-             * @default false
-             */
-            sign: boolean;
-            /**
-             * Note
-             * @description Ein Satz zur Mail.
-             * @default
-             */
-            note: string;
         };
         /** SignIn */
         SignIn: {
@@ -12630,41 +12630,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComposeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    send_api_v1_erp_documents__object_id__send_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                object_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentDetail"];
                 };
             };
             /** @description Validation Error */

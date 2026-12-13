@@ -93,14 +93,17 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 
 ## Wege hinaus
 
-- **Senden** (`services/signing.send`): je Empfänger eine Mail im Verlauf (Postfach des
-  Betreibers) mit **ihrem Link** `/dokument?t=…` **ohne Ablauf** – **ein Link je Mail**
-  (`services/mail_link`, Tabelle `mail_links`); die Seite zeigt die Dokumente der Mail (ihre
-  «Betrifft»-Parteien, eins oder mehrere, mit Sprungleiste). Optional «sollen unterschreiben» – **die
-  einzige Stelle, die um eine Unterschrift bittet** (`signing.send(…, sign=True)` → `_ask`). Bei einem verfassten Papier
-  schlägt «Senden» die Personen seiner Blöcke vor, «sollen unterschreiben» angekreuzt
+- **Senden = eine Mail an der Person** (`services/sending`, Senden U20): «Senden» am Dokument
+  wählt nur, an wen, und springt in die Eingabe dieser Person (`lib/mail-draft`); dort steht das
+  Dokument unter «Dokumente» (weitere lassen sich dazusuchen), An, Cc und Text sind frei. Die Mail
+  trägt **ihren Link** `/dokument?t=…` **ohne Ablauf** – **ein Link je Mail** (`services/mail_link`,
+  Tabelle `mail_links`); die Seite zeigt die Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder
+  mehrere, mit Sprungleiste). Ein vertrauliches Dokument geht nur, wenn jeder Empfänger im Schloss
+  steht (`sending.send_problem` ↔ `assert_send`, Feld `documents`); die Mail erbt das Schloss. **Um
+  eine Unterschrift gebeten wird, wer einen Block auf dem Papier hat und die Mail bekommt**
+  (`signing.ask`, die einzige Stelle; nur mit E-Mail). «Senden» schlägt die Personen der Blöcke vor
   (`DocumentDetail.signers_on_paper`, aus den Marken `<!--sig:…-->`, `a4.signers_on`) – die Blöcke
-  SIND die Liste, keine zweite daneben.
+  SIND die Liste, keine zweite daneben. Ein PDF ohne Blöcke bittet niemanden.
   **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs ist mit seiner Freigabe
   ausgestellt und zählt einmal je Dokument (`voucher.documents_of`, die Partei in `facts.party`).
   Eine weitere Mail ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist,

@@ -555,12 +555,6 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers } });
   }
 
-  /** **Senden** – je Empfänger ein Link und eine Mail; `sign`: sie sollen unterschreiben. */
-  sendDocument(objectId: number, to: number[], sign: boolean, note: string) {
-    return this.call('post', '/api/v1/erp/documents/{object_id}/send',
-      { path: { object_id: objectId }, body: { to, sign, note } });
-  }
-
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
   legalFromTemplate(company: number, kind: 'agb' | 'datenschutz') {
     return this.call('post', '/api/v1/erp/documents/template', { body: { company, kind } });

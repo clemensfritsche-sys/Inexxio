@@ -4527,64 +4527,6 @@
         "x-draft": true
       }
     },
-    "/api/v1/erp/documents/{object_id}/send": {
-      "post": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Send",
-        "description": "**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie\nunterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).",
-        "operationId": "send_api_v1_erp_documents__object_id__send_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "object_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Object Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SendIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/erp/documents/template": {
       "post": {
         "tags": [
@@ -14217,6 +14159,26 @@
             "description": "Nur E-Mail: 'mail' (alle sehen einander), 'circular' (jede Person einzeln mit Anrede), 'newsletter' (einzeln, nur Angemeldete).",
             "default": "mail"
           },
+          "documents": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Documents",
+            "description": "Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht."
+          },
+          "voucher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageVoucher"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene."
+          },
           "viewers": {
             "anyOf": [
               {
@@ -14443,6 +14405,32 @@
           "ours"
         ],
         "title": "MessageOut"
+      },
+      "MessageVoucher": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Objektnummer des Auftrags."
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step",
+            "description": "Kennung des Zahlungsmoduls (Prozessschritt) im Auftrag."
+          },
+          "update": {
+            "$ref": "#/components/schemas/VoucherUpdate",
+            "description": "Die Handlung, wie an …/steps/{step}/voucher."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "step",
+          "update"
+        ],
+        "title": "MessageVoucher",
+        "description": "**Eine Handlung am Beleg, die ein Papier ausgibt** (Offerte, Rechnung, Mahnung …) – sie läuft\nmit der Mail in derselben Anfrage, und die neuen Papiere der Empfänger gehen in diese Mail."
       },
       "MissingField": {
         "properties": {
@@ -16149,6 +16137,40 @@
         "title": "Paper",
         "description": "Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."
       },
+      "PaperMailOut": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "party": {
+            "type": "integer",
+            "title": "Party"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "party",
+          "name",
+          "subject",
+          "body"
+        ],
+        "title": "PaperMailOut",
+        "description": "Die Mail zu einem Papier, wie sie hinausginge – der Entwurf an der Person."
+      },
       "PaperOut": {
         "properties": {
           "word": {
@@ -16169,6 +16191,16 @@
           "html": {
             "type": "string",
             "title": "Html"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaperMailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -16177,7 +16209,7 @@
           "html"
         ],
         "title": "PaperOut",
-        "description": "Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML."
+        "description": "Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML und seine Mail (``None``: es geht\nkeine, etwa ohne Postfach der Gesellschaft)."
       },
       "PapersOut": {
         "properties": {
@@ -17889,39 +17921,6 @@
           "title"
         ],
         "title": "Section"
-      },
-      "SendIn": {
-        "properties": {
-          "to": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "To",
-            "description": "Empfänger: Objektnummern von Personen; jede bekommt ihren Link."
-          },
-          "sign": {
-            "type": "boolean",
-            "title": "Sign",
-            "description": "Sollen sie unterschreiben?",
-            "default": false
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 1000,
-            "title": "Note",
-            "description": "Ein Satz zur Mail.",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "to"
-        ],
-        "title": "SendIn",
-        "description": "Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu."
       },
       "SignIn": {
         "properties": {

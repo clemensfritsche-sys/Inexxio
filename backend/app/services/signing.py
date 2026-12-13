@@ -1,12 +1,10 @@
 """►►► **Senden und Unterschreiben – ein Dokument nach aussen.** ◄◄◄
 
-* **Senden** (``send``): je Empfänger eine Mail im Verlauf der Person, mit dem Link dieser Mail
-  (``services/mail_link``), **ohne Ablauf** – über das Postfach des Betreibers, wie jede Mail des
-  Hauses (ohne Postfach wartet sie).
-* **Um eine Unterschrift gebeten wird nur mit «Senden»** (``send(…, sign=True)`` → ``_ask``, die EINE Stelle,
-  die ``DocumentSignature`` anlegt) – nie bei der Freigabe. Wer keine E-Mail hat, bekommt weder
-  Link noch Bitte (``recipient``). Ein verfasstes Papier schlägt die Personen seiner Blöcke vor
-  (``a4.signers_on``).
+* **Senden** ist eine Mail an einer Person (``services/sending``): die Dokumente stehen als
+  «Betrifft» an ihr, sie trägt ihren Link (``services/mail_link``), **ohne Ablauf**.
+* **Um eine Unterschrift gebeten wird nur mit der Mail** (``ask``, die EINE Stelle, die
+  ``DocumentSignature`` anlegt): wer einen Block auf dem Papier hat (``a4.signers_on``) und die
+  Mail bekommt – nie bei der Freigabe. Wer keine E-Mail hat, wird nie gebeten.
 * **Unterschreiben** (``sign`` · ``decline``): wer auf der Seite ist (``mail_link.person``) und
   als Unterzeichner verlangt ist, unterschreibt (ein Zug auf dem Bildschirm) oder lehnt ab, mit Grund. Beides
   ist endgültig; **«Abgelehnt» ist das Ende** – danach unterschreibt niemand mehr.
@@ -27,11 +25,9 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..domain import communication as dc
-from ..domain import voucher as vo
 from ..domain import documents as dd
-from ..models import Document, DocumentSignature, Message, UserProfile
-from . import a4, documents, people, sites
+from ..models import Document, DocumentSignature, UserProfile
+from . import a4, documents, people
 from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
 #: So gross darf ein Unterschriftszug sein (PNG).
@@ -42,67 +38,18 @@ MAX_SIGNATURE_BYTES = 400 * 1024
 # Verlangen und senden
 # ---------------------------------------------------------------------------
 
-def recipient(db: Session, oid: int) -> UserProfile:
-    """**Wer einen Link bekommt** – eine Person mit E-Mail; sonst geht es nicht hinaus. Dieselbe
-    Prüfung für «Senden» und «Unterschrift verlangen»: wer keine Mail bekommen kann, wird nie um
-    eine Unterschrift gebeten (sonst stünde «Unterschrift angefragt» für immer da)."""
-    person = people.by_object_id(db, oid)
-    if person is None or not person.email:
-        raise Invalid(f"{person.display_name if person else oid} hat keine E-Mail – so geht es nicht hinaus.",
-                      field="to")
-    return person
-
-
-def _ask(db: Session, doc: Document, people_: list[UserProfile]) -> None:
-    """**Wer unterschreiben soll** – die EINE Stelle, die darum bittet; nur aus «Senden»
-    (``send(…, sign=True)``), mit denselben Empfängern. Wer schon gebeten ist, bleibt es."""
+def ask(db: Session, doc: Document, person_ids: list[int]) -> None:
+    """►►► **Wer unterschreiben soll** – die EINE Stelle, die darum bittet: wer einen Block auf
+    dem Papier hat und die Mail mit ihm bekommt (``services/sending.attach``). Wer schon gebeten
+    ist, bleibt es; wer keine E-Mail hat, bekäme keinen Link und wird nie gebeten. ◄◄◄"""
     have = {s.person_object_id for s in documents.signatures_of(db, [doc.id])[doc.id]}
-    for person in people_:
-        if person.object_id not in have:
-            db.add(DocumentSignature(document_id=doc.id, person_object_id=person.object_id,
-                                     name=person.display_name or person.email
-                                     or str(person.object_id)))
-
-
-def send(db: Session, doc: Document, person_ids: list[int], note: str,
-         actor: UserProfile, *, sign: bool = False) -> list[Message]:
-    """►►► **Senden** – je Empfänger eine Mail mit ihrem Link, und das Dokument hängt an ihm.
-    Mit ``sign`` sollen sie unterschreiben – erst hier wird darum gebeten (``_ask``). ◄◄◄"""
-    if doc.deleted_at is not None:
-        raise Conflict("Ein gelöschtes Dokument geht nicht hinaus.")
-    if not person_ids:
-        raise Invalid("An wen soll es gehen?")
-    people_ = [recipient(db, oid) for oid in dict.fromkeys(person_ids)]
-    if sign:
-        _ask(db, doc, people_)
-    out = []
-    for person in people_:
-        msg = _mail(db, doc, person, note, actor)
-        if msg is not None:
-            out.append(msg)
-    documents.add_refs(db, doc, [documents.RefIn(object_id=p.object_id) for p in people_])
-    return out
-
-
-def _mail(db: Session, doc: Document, person: UserProfile, note: str,
-          actor: UserProfile) -> Optional[Message]:
-    from . import outbox
-    company = sites.find_operator(db)
-    if company is None or not company.object_id:
-        return None
-    asked = any(s.person_object_id == person.object_id and not s.signed_at and not s.declined_at
-                for s in documents.signatures_of(db, [doc.id])[doc.id])
-    # ►► Schlicht wie ein Brief (Inhaber 10.12.2026): der Betreff ist der Name des Dokuments, der
-    # Text nennt ihn nicht noch einmal, schreibt in der ersten Person (es unterschreibt ein Mensch),
-    # und der Knopf ist der eine der Mail («Dokument ansehen», ``mail_link.button``). ◄◄
-    title = doc.name or doc.art
-    lead = (f"{dc.greeting(person.display_name or '')}\n\n"
-            + (note.strip() + "\n\n" if note.strip() else "")
-            + ("Gerne schicke ich Ihnen das Dokument zum Unterschreiben. Das geht direkt am Handy "
-               "oder Computer." if asked else "Gerne schicke ich Ihnen das Dokument.")
-            + f"\n\n{vo.UNCLEAR}")
-    return outbox.deliver(db, channel=dc.company(company.object_id), to=[person.object_id],
-                          subject=title, lead=lead, author=actor, documents=[doc])
+    for oid in dict.fromkeys(person_ids):
+        person = people.by_object_id(db, oid)
+        if person is None or not person.email or oid in have:
+            continue
+        db.add(DocumentSignature(document_id=doc.id, person_object_id=oid,
+                                 name=person.display_name or person.email or str(oid)))
+    db.flush()
 
 
 # ---------------------------------------------------------------------------

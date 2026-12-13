@@ -13,7 +13,7 @@ from app.domain import statuses as st
 from app.models import Document, MailLink, Message
 from app.services import ai, composing, documents, signing
 from tests.runner import session
-from tests.test_zahlung_ablauf import _house
+from tests.test_zahlung_ablauf import _house, _send
 from tests.factories import new_person
 
 
@@ -56,10 +56,9 @@ def _composed(db, staff, signer):
 
 
 def _ask(db, doc, people, staff):
-    """«Senden» mit «sollen unterschreiben» – wie die Route; je Empfänger (Dokument, Person der
-    Seite) – wer den Link seiner Mail öffnet."""
-    return [_seat(db, m) for m in signing.send(db, doc, [p.object_id for p in people], "", staff,
-                                               sign=True)]
+    """«Senden» an Personen mit einem Block auf dem Papier – sie werden gebeten; je Empfänger
+    (Dokument, Person der Seite) – wer den Link seiner Mail öffnet."""
+    return [_seat(db, m) for m in _send(db, doc, people, staff)]
 
 
 def _seat(db, msg):
@@ -98,7 +97,7 @@ def test_send_sign_and_the_signature_stands_on_the_paper(db):
     dem Papier; (c) zweimal unterschreiben geht; (d) der Link läuft ab."""
     staff, signer = _person(db), _person(db, "user", "Hans")
     doc = _composed(db, staff, signer)
-    (msg,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff, sign=True)
+    (msg,) = _send(db, doc, [signer], staff)
     assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) == st.UNTERSCHRIFT_ANGEFRAGT, "(a)"
     assert db.query(Message).filter(Message.id == msg.id).first() is not None
     link = _seat(db, msg)
@@ -232,12 +231,13 @@ def client(db):
     from fastapi.testclient import TestClient
     from app.core.auth import require_employee
     from app.core.database import get_db
-    from app.routers import documents as router
+    from app.routers import communication, documents as router
     db.commit = db.flush            # zurückrollbar bleiben
     staff = _person(db)
     app = FastAPI()
     from app.main import rejected_handler
     app.include_router(router.router)
+    app.include_router(communication.router)
     app.add_exception_handler(Rejected, rejected_handler)
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[require_employee] = lambda: staff
@@ -250,7 +250,7 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     angefragt»; die Blöcke auf dem Papier und die Liste der Unterzeichner waren zwei Listen.
     Bug-Formen: (a) die Freigabe legt noch eine Unterschrift an (Feld ``signers``); (b) «Senden»
     schlägt nicht die Personen der Blöcke vor (``signers_on_paper``); (c) wer keine E-Mail hat,
-    wird trotzdem um die Unterschrift gebeten; (d) «Senden» mit ``sign`` legt keine an; (e) ein
+    wird trotzdem um die Unterschrift gebeten; (d) die Mail an eine Person mit Block legt keine an; (e) ein
     Vorschlag mit unbekannter Nummer in ``current.signers`` fällt still weg statt abgewiesen
     (Feld ``current``); (f) ein altes Papier im Browser (nur Namen) bricht das Verfassen."""
     hans, mute = _person(db, "user", "Hans"), _person(db, "user", "Stumm")
@@ -271,12 +271,25 @@ def test_a_signature_is_asked_only_when_sent(db, client):
     assert d["signatures"] == [] and d["status"] == st.FREIGEGEBEN, "(a)"
     assert [x["object_id"] for x in d["signers_on_paper"]] == [hans.object_id, mute.object_id], "(b)"
     nr = d["object_id"]
-    r = client.http.post(f"/api/v1/erp/documents/{nr}/send", json={"to": [mute.object_id], "sign": True})
-    assert r.status_code == 400 and "keine E-Mail" in r.json()["detail"], r.text
+    from app.domain import communication as dc
+    from app.models import Mailbox
+    from app.services import mailbox, sites
+    channel = dc.company(sites.find_operator(db).object_id)
+    if mailbox.usable(db, channel) is None:
+        db.add(Mailbox(channel=channel, address=f"info+{channel}@example.ch",
+                       owner_object_id=client.staff.object_id, token="x"))
+        db.flush()
+
+    def mail(to):
+        return client.http.post("/api/v1/erp/messages", json={
+            "channel": channel, "to": [to.object_id], "subject": "Vertrag", "body": "Gerne.",
+            "documents": [nr]})
+    mail(mute)
     doc = db.query(Document).filter(Document.object_id == nr).one()
     assert documents.signatures_of(db, [doc.id])[doc.id] == [], "(c)"
-    r = client.http.post(f"/api/v1/erp/documents/{nr}/send", json={"to": [hans.object_id], "sign": True})
+    r = mail(hans)
     assert r.status_code == 200, r.text
+    r = client.http.get(f"/api/v1/erp/documents/{nr}")
     assert [s["person_object_id"] for s in r.json()["signatures"]] == [hans.object_id], "(d)"
     assert r.json()["status"] == st.UNTERSCHRIFT_ANGEFRAGT, "(d)"
     bad = {**paper, "signers": [{"object_id": 999_999_998}]}

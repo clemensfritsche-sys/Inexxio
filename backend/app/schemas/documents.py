@@ -214,13 +214,6 @@ class ComposeOut(BaseModel):
     signers: list[SignerOut] = []
 
 
-class SendIn(BaseModel):
-    """Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu."""
-    to: list[int] = Field(min_length=1, max_length=20, description="Empfänger: Objektnummern von Personen; jede bekommt ihren Link.")
-    sign: bool = Field(False, description="Sollen sie unterschreiben?")
-    note: str = Field(default="", max_length=1000, description="Ein Satz zur Mail.")
-
-
 class PublicSigner(BaseModel):
     name: str
     signed_at: Optional[datetime] = None

@@ -1,0 +1,77 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { api } from '@/lib/api';
+import type { Ref } from '@/lib/mail-draft';
+import { RefChip } from '@/components/erp/documents';
+import { ObjectSelect } from '@/components/erp/object-select';
+
+/** Eine Zeile der Eingabe – dieselbe Form wie «An», «Cc», «Betreff». */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '7px 0',
+      borderBottom: '1px solid var(--border-1)' }}>
+      <span style={{ width: 84, flex: 'none', fontSize: 12, color: 'var(--fg-3)', paddingTop: 6 }}>{label}</span>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Dokumente zur Wahl – Nummer, Art oder Name (die Suche des Feeds). */
+const findDocuments = (q: string) => api.getDocuments(q, 20)
+  .then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+
+/**
+ * ►►► **Was eine Mail trägt** (Senden U20): «Betrifft» – die Datensätze, an denen sie im Verlauf
+ * steht (der Auftrag) – und «Dokumente», die sie hinausträgt. Ein Papier eines Belegs entsteht
+ * erst mit «Freigeben und senden» (`paper`); es lässt sich nicht einzeln entfernen – ohne es ist es
+ * eine gewöhnliche Mail (× am Papier). Ein vertrauliches Dokument geht nur an Personen in seinem
+ * Schloss – sonst sagt es der Server am Feld. ◄◄◄
+ */
+export function AttachedRows({ about, setAbout, documents, setDocuments, paper, onDropPaper }: {
+  about: Ref[]; setAbout: (v: Ref[]) => void;
+  documents: Ref[]; setDocuments: (v: Ref[]) => void;
+  /** Das Papier, das die Handlung am Beleg ausgibt («Offerte 100000123-1»), sonst `null`. */
+  paper: string | null; onDropPaper: () => void;
+}) {
+  const add = (id: number | null, opt: Ref | null) => {
+    if (id && !documents.some((d) => d.object_id === id)) {
+      setDocuments([...documents, { object_id: id, name: opt?.name ?? String(id) }]);
+    }
+  };
+  return (
+    <>
+      {about.length > 0 && (
+        <Row label="Betrifft">
+          {about.map((r) => (
+            <RefChip key={r.object_id} objectId={r.object_id} label={r.name}
+              onRemove={() => setAbout(about.filter((x) => x.object_id !== r.object_id))} />
+          ))}
+        </Row>
+      )}
+      <Row label="Dokumente">
+        {paper && (
+          <span data-tip="Entsteht mit «Freigeben und senden»" style={{ display: 'inline-flex',
+            alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999,
+            border: '1px dashed var(--border-2)', font: '500 13px var(--font-body)' }}>
+            {paper}
+            <button type="button" onClick={onDropPaper} aria-label="Ohne Papier"
+              data-tip="Ohne Papier – eine gewöhnliche Mail"
+              style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', color: 'var(--fg-4)', display: 'flex' }}><X size={13} /></button>
+          </span>
+        )}
+        {documents.map((d) => (
+          <RefChip key={d.object_id} objectId={d.object_id} label={d.name}
+            onRemove={() => setDocuments(documents.filter((x) => x.object_id !== d.object_id))} />
+        ))}
+        <span style={{ flex: 1, minWidth: 180 }}>
+          <ObjectSelect<Ref> value={null} find={findDocuments} kind="object"
+            placeholder="Dokument – Nummer oder Name" onChange={add} />
+        </span>
+      </Row>
+    </>
+  );
+}

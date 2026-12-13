@@ -1,0 +1,109 @@
+"""►►► **Senden – Dokumente gehen in einer Mail an der Person hinaus** (Änderungsakte U20,
+Durchlauf 2, ``services/sending``). ◄◄◄ Gegen ihre Fehlerform geprüft."""
+
+import uuid
+
+import pytest
+
+from app.core.actor import act
+from app.domain import communication as dc
+from app.domain import voucher as vo
+from app.domain.errors import Rejected
+from app.models import Document, MailLink, Message, MessageParty
+from app.schemas.communication import MessageIn, MessageVoucher
+from app.schemas.voucher import VoucherUpdate
+from app.services import communication, documents, mailbox, sites
+from app.services import voucher as svc
+from tests.runner import session
+from tests.test_zahlung_ablauf import _house, _person, _ready, _scene, _staff
+
+
+@pytest.fixture
+def db():
+    s = session()
+    _house(s)
+    try:
+        yield s
+    finally:
+        s.rollback()
+        s.close()
+
+
+def _channel(db, staff):
+    from app.models import Mailbox
+    channel = dc.company(sites.find_operator(db).object_id)
+    if mailbox.usable(db, channel) is None:
+        db.add(Mailbox(channel=channel, address=f"info+{channel}@example.ch",
+                       owner_object_id=staff.object_id, token="x"))
+        db.flush()
+    return channel
+
+
+def _doc(db, staff, viewers=None):
+    doc, _ = documents.file(db, raw=b"<p>Hallo</p>" + uuid.uuid4().hex.encode(), filename="h.html",
+                            mime="text/html", art="Brief", name="Hallo", source="file", refs=[],
+                            actor=staff)
+    doc.viewers = viewers
+    db.flush()
+    return doc
+
+
+def _about(db, msg):
+    return {oid for (oid,) in db.query(MessageParty.object_id)
+            .filter(MessageParty.message_id == msg.id, MessageParty.role == "about")}
+
+
+def test_a_document_rides_in_the_mail_and_the_lock_holds(db):
+    """Bug-Formen: (a) die Mail trägt das Dokument nicht als «Betrifft» und hat keinen Link;
+    (b) ein vertrauliches Dokument geht an jemanden ausserhalb des Schlosses; (c) die Mail mit
+    einem vertraulichen Dokument ist offen; (d) ein Rundschreiben trägt Dokumente."""
+    staff = _staff(db)
+    act(db, "person", staff.object_id, "ui")
+    channel, who = _channel(db, staff), _person(db, "Kunde Muster")
+    doc = _doc(db, staff)
+    msg = communication.create(db, MessageIn(channel=channel, to=[who.object_id], subject="Hallo",
+                                             body="Gerne.", documents=[doc.object_id]), staff)
+    assert doc.object_id in _about(db, msg), "(a)"
+    assert db.query(MailLink).filter(MailLink.message_id == msg.id).count() == 1, "(a)"
+    assert "Brief ansehen" in (msg.html or ""), "(a) der eine Knopf"
+    secret = _doc(db, staff, viewers=[staff.object_id])
+    with pytest.raises(Rejected) as e:
+        communication.create(db, MessageIn(channel=channel, to=[who.object_id], subject="Geheim",
+                                           body="x", documents=[secret.object_id]), staff)
+    assert e.value.field == "documents", "(b)"
+    msg = communication.create(db, MessageIn(channel=channel, to=[staff.object_id], subject="Intern",
+                                             body="x", documents=[secret.object_id]), staff)
+    assert msg.viewers == [staff.object_id], "(c)"
+    with pytest.raises(Rejected) as e:
+        communication.create(db, MessageIn(channel=channel, to=[who.object_id], subject="Alle",
+                                           body="x", delivery="circular",
+                                           documents=[doc.object_id]), staff)
+    assert e.value.field == "documents", "(d)"
+
+
+def test_the_offer_goes_out_in_the_mail_written_at_the_person(db):
+    """Anbieten aus der Eingabe. Bug-Formen: (a) das Papier geht in einer zweiten, automatischen
+    Mail hinaus; (b) die Mail trägt das Papier nicht; (c) scheitert die Mail, bleibt das Papier
+    trotzdem ausgestellt (nicht ganz oder gar nicht)."""
+    staff = _staff(db)
+    act(db, "person", staff.object_id, "ui")
+    channel = _channel(db, staff)
+    order, step, row, who = _scene(db, first=True)
+    _ready(db, order, step, row)
+    before = db.query(Message).count()
+    msg = communication.create(db, MessageIn(
+        channel=channel, to=[who.object_id], subject="Offerte", body="Gerne.",
+        voucher=MessageVoucher(order=order.object_id, step=step.id,
+                               update=VoucherUpdate(action="ask"))), staff)
+    (offer,) = svc.documents_of(db, svc.of_step(db, step.id), vo.OFFER_DOC)
+    assert db.query(Message).count() == before + 1, "(a) genau eine Mail"
+    paper = db.get(Document, offer.document_id)
+    assert paper.object_id in _about(db, msg), "(b)"
+    sp = db.begin_nested()
+    with pytest.raises(Rejected):
+        communication.create(db, MessageIn(
+            channel=channel, to=[], subject="Mahnung", body="x",
+            voucher=MessageVoucher(order=order.object_id, step=step.id,
+                                   update=VoucherUpdate(action="revoke"))), staff)
+    sp.rollback()
+    assert svc.of_step(db, step.id).stage != vo.CANCELLED, "(c)"

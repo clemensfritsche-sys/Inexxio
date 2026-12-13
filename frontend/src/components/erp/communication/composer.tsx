@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Lock, Mail, Reply, Send, X } from 'lucide-react';
+import { Archive, ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, X } from 'lucide-react';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
 import { useOutside } from '@/lib/use-outside';
-import type { Message, MessageChannel, MessageIn } from '@/types';
+import type { Message, MessageChannel, MessageIn, PaperOut } from '@/types';
 import { notify, tell } from '@/lib/notice';
 import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor } from '@/components/erp/communication/shared';
 import { Sending } from '@/components/erp/communication/timeline';
@@ -13,6 +13,9 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
+import { MAIL_OFFERED, takeMail, type MailDraft, type Ref } from '@/lib/mail-draft';
+import { AttachedRows } from '@/components/erp/communication/attached';
+import { PaperSheet } from '@/components/erp/beleg/paper-sheet';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
@@ -317,6 +320,10 @@ type Draft = {
   viewers: Person[] | null;
   /** Aus einem Vorschlag «Notiz schreiben» (`lib/note-draft`) – mit «Speichern» erledigt. */
   handgriff?: number;
+  /** «Betrifft» und die Dokumente, die die Mail hinausträgt (Senden U20). */
+  about: Ref[]; documents: Ref[];
+  /** Eine Handlung am Beleg, die ihr Papier erst mit dem Senden ausgibt – und die Vorschau. */
+  voucher: MailDraft['voucher'] | null; papers: PaperOut[];
 };
 
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
@@ -325,6 +332,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
     later: null, delivery: 'mail', viewers: null, handgriff: undefined,
+    about: [], documents: [], voucher: null, papers: [],
   };
 }
 
@@ -348,7 +356,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery, viewers } = draft;
+    delivery, viewers, about, documents, voucher, papers } = draft;
+  const [preview, setPreview] = useState(false);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
   const setBcc: Set<Person[]> = (v) => patch({ bcc: v });
@@ -410,6 +419,22 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     return () => window.removeEventListener(NOTE_OFFERED, take);
   }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ►►► **Eine Mail mit Dokumenten** – «Anbieten» am Beleg, «Senden» an einem Dokument legen sie
+  // hierher (`lib/mail-draft`): An, Betreff, Text, «Betrifft», Dokumente, die Handlung. ◄◄◄
+  useEffect(() => {
+    const take = () => {
+      const m = takeMail(person.object_id);
+      if (!m) return;
+      setEdit(false); setError(null); setOpen(true);
+      setDraft({ ...blank(person, 'email'), mailKey: m.channel, to: m.to, subject: m.subject,
+        body: m.body, about: m.about, documents: m.documents, voucher: m.voucher ?? null,
+        papers: m.papers ?? [] });
+    };
+    take();
+    window.addEventListener(MAIL_OFFERED, take);
+    return () => window.removeEventListener(MAIL_OFFERED, take);
+  }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!target) return;
     // Die stille Vorbelegung beim Öffnen weicht einer Notiz aus einem Vorschlag.
@@ -457,8 +482,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // ist es wieder eine gewöhnliche Mail (abgeleitet, nichts zurückzusetzen). ◄◄◄
   const spread = mode === 'email' && !reply && to.length > 1;
   const kind: Delivery = spread ? delivery : 'mail';
+  const carries = mode === 'email' && kind === 'mail';
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
+      : carries && voucher ? 'Freigeben und senden'
       : later ? 'Später senden'
         : kind === 'mail' ? 'Senden' : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
@@ -470,9 +497,19 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     : mode === 'email' && !to.length ? 'Mindestens ein Empfänger im «An»'
       : !theSubject.trim() ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
-            : !body.trim() ? 'Text fehlt' : null;
+            : !body.trim() ? 'Text fehlt'
+              : voucher && later ? 'Ein Papier geht jetzt hinaus – nicht später' : null;
 
   const restore = (d: Draft) => { setOpen(true); setDraft(d); };
+  /** «Nur ablegen» – dieselbe Handlung am Beleg, ohne Mail: das Papier entsteht, nichts geht hinaus. */
+  const file = async () => {
+    if (!voucher) return;
+    const ok = await run(async () => {
+      await api.updateVoucher(voucher.order, voucher.step, { ...voucher.update, mail: false });
+      return true;
+    });
+    if (ok) { clear(); sent.current(); }
+  };
   // Leer – die Art bleibt, wie sie gewählt war.
   const clear = () => { setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
@@ -545,6 +582,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       at: later ? LATER.find((l) => l.key === later)!.at().toISOString() : null,
       incoming: calledIn, delivery: kind,
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
+      ...(carries ? {
+        about: [...new Set([...(named.has(person.object_id) ? [] : [person.object_id]),
+          ...about.map((r) => r.object_id)])],
+        documents: documents.map((d) => d.object_id), voucher: voucher ?? null,
+      } : {}),
     };
     // ►►► Jede Nachricht wartet drei Sekunden – Mail, Anruf, Intern; «Rückgängig» holt
     // sie genau so zurück. Eine Regel für alle Wege. ◄◄◄
@@ -608,6 +650,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   }
 
   return (
+    <>
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !body && !held) setOpen(false); }}
       style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
@@ -644,6 +687,12 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           delivery={kind} spread={spread} setDelivery={(v) => patch({ delivery: v })} />
       )}
       {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
+      {carries && (
+        <AttachedRows about={about} setAbout={(v) => patch({ about: v })} documents={documents}
+          setDocuments={(v) => patch({ documents: v })}
+          paper={voucher && papers[0] ? `${papers[0].word}${papers[0].number ? ` ${papers[0].number}` : ''}` : null}
+          onDropPaper={() => patch({ voucher: null, papers: [] })} />
+      )}
       {viewers !== null && (
         <ComposerRow label="Vertraulich">
           <LockPeople value={viewers} onChange={(v) => patch({ viewers: v })} creator={me.object_id} />
@@ -679,10 +728,26 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         {draft.handgriff && (
           <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>aus Vorschlag – mit «Speichern» erledigt</span>
         )}
+        {carries && voucher && papers.length > 0 && (
+          <button type="button" aria-label="Vorschau" data-tip="Vorschau des Papiers"
+            onClick={() => setPreview(true)} style={TOOL}><Eye size={16} /></button>
+        )}
+        {carries && voucher && (
+          <button type="button" aria-label="Nur ablegen" disabled={busy}
+            data-tip="Nur ablegen – das Papier entsteht, es geht keine Mail hinaus"
+            onClick={() => void file()} style={TOOL}><Archive size={16} /></button>
+        )}
         <span style={{ flex: 1 }} />
         <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />
       </div>
       </fieldset>
     </form>
+    {preview && <PaperSheet papers={papers} onCancel={() => setPreview(false)} />}
+    </>
   );
 }
+
+/** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */
+const TOOL = { width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+  background: 'transparent', color: 'var(--fg-3)' } as const;

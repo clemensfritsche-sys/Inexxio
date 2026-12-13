@@ -132,9 +132,11 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
-  angefragt · Abgelehnt · Gelöscht. **Um eine Unterschrift gebeten wird nur mit «Senden»**
-  (`signing.send(…, sign=True)`, nur mit E-Mail – dieselbe Prüfung wie der Link); ein verfasstes Papier schlägt
-  dort die Personen seiner Unterschriftsblöcke vor (`a4.signers_on` → `signers_on_paper`). Beim
+  angefragt · Abgelehnt · Gelöscht. **Senden ist eine Mail an der Person** (`services/sending`, Änderungsakte U20): die Dokumente
+  stehen als «Betrifft» an ihr, vertraulich nur, wenn jeder Empfänger im Schloss steht (`send_problem` ↔
+  `assert_send`), die Mail erbt das Schloss. **Um eine Unterschrift gebeten wird, wer einen Block auf dem
+  Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); «Senden» am Dokument schlägt die
+  Personen der Blöcke vor (`a4.signers_on` → `signers_on_paper`) und springt in ihre Eingabe. Beim
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im
@@ -337,10 +339,15 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Storno, Mahnung, `release` – die Zusage gibt keines aus), zeigt die Karte vorher (`voucher_docs.preview`,
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
   gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst.
-  **Mail oder nur ablegen wird nur beim Freigeben gewählt** (Inhaber 06.12.2026, keine
-  Einstellung am Modul): bei jedem Papier dieselbe Wahl «Mail an Partei senden» (vorgewählt) ·
-  «Nur ablegen» (Nutzlast `mail: false`, `voucher_input.mail_of` → `voucher_docs.issue(mail=…)`:
-  das Papier entsteht mit Link, keine Mail); ohne Angabe geht die Mail, eine Ausgabe sendet nie.
+  **Ein Papier geht aus der Eingabe an der Person hinaus** (Senden U20): die Vorschau rechnet
+  Papier **und seine Mail** (`voucher_docs.letter`: Postfach, Partei, Betreff, Text); die Karte legt sie
+  als Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort ist das Papier unter
+  «Dokumente», **«Freigeben und senden»** führt die Handlung in derselben Anfrage aus
+  (`MessageIn.voucher` → `sending.voucher_papers`, «nur ablegen» + die Papiere in diese Mail;
+  Papiere an eine weitere Partei bekommen ihre gewöhnliche Mail, `voucher_docs.mail_paper`), daneben
+  **«Nur ablegen»** (Nutzlast `mail: false`). Keine Einstellung am Modul. Ohne Angabe von `mail`
+  (Partei auf ihrer Seite, KI, stille Wiederholung mit `mail: false`) gilt die Nutzlast; eine Ausgabe
+  sendet nie.
   Es geht
   per Mail hinaus – **ein Link je Mail** (`services/mail_link`, `/dokument?t=…`), die Seite zeigt die
   Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder mehrere) – **dieselbe Seite wie jedes
