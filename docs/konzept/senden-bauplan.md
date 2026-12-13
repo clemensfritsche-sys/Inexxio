@@ -79,7 +79,7 @@ Belegs und der eigene Senden-Weg in `signing.send`.
    Gruss) – derselbe `write`. Ohne `mail` kein Link.
 5. **Entwurf statt Versand für den Menschen**: «Anbieten» u. a. geben den Entwurf zurück
    (`x-draft`, wie Verfassen) – die Mail entsteht erst mit «Freigeben und senden» (Papier + Mail in
-   einer Anfrage). Die stillen Wege (Wiederholung `loop.agreed`, `mail: false`) bleiben ohne Mail.
+   einer Anfrage). Die stillen Wege (Wiederholung `loop.agreed`) bleiben ohne Mail.
 6. **`signing.send` entfällt**; «Unterschrift angefragt» entsteht, wenn eine Mail mit dem Vertrag
    an eine Person seines Unterschriftsblocks hinausgeht.
 7. **Öffentliche Seite** (`routers/public_documents` → `/mail/{token}`): eine Antwort = Liste der
@@ -120,14 +120,16 @@ Belegs und der eigene Senden-Weg in `signing.send`.
 1. **Papier ohne Link** (Entscheid 8) + `mail_links` + Seite für mehrere Dokumente – das Fundament.
 2. **Eine Eingabe**: Dokumente in der Mail, «Anbieten»/«Senden» springen zur Person, Pop-up und
    Blatt-Wahl weg, `signing.send` weg. **Gebaut 13.12.2026** (`services/sending`, `lib/mail-draft`,
-   `communication/attached`). Offen daraus: «Neues ablegen» in der Zeile «Dokumente», die Vorschau
-   der Mail selbst (heute: die des Papiers; die Mail steht nach dem Senden wörtlich im Verlauf).
+   `communication/attached`). Nachgezogen 13.12.2026: «Neues ablegen» in der Zeile «Dokumente»,
+   Gruss und Unterschrift im Entwurf (`MessageIn.closing`, `ChannelOut.signature`), «Vorschau» zeigt
+   die Mail selbst (`POST /erp/messages/preview`).
 3. **Schloss für Externe** + Anmelden, wo nötig + eine Knopfreihe; danach `document_links` weg
    (Folge-Deploy), CLAUDE.md und `docs/dokumente.md` nachziehen. **Gebaut 13.12.2026**
    (`viewers.may_open`, `mail_link.opens` · `acting`, `core/auth.maybe_user`, `beleg/deal.Consent`).
-   Offen: `document_links` fällt, sobald Produktion Migration 205 hat (sonst träfe der Drop die noch
-   laufende Revision); vertrauliche Dokumente stehen in der Auswahl der Eingabe noch, der Server weist
-   sie mit Satz am Feld ab; ein Papier-Verb ohne `mail` (KI, API) sendet weiter direkt.
+   Nachgezogen 13.12.2026: vertrauliche Dokumente stehen in der Auswahl nur, wenn alle Empfänger im
+   Schloss stehen; **ein Weg** – die Tür des Belegs legt ein Papier nur ab (auch für KI und API,
+   `VoucherUpdate.mail` entfällt), hinaus geht es allein aus der Eingabe. Offen: `document_links`
+   fällt, sobald Produktion Migration 205 hat (sonst träfe der Drop die noch laufende Revision).
 
 ## 8 · Risiken
 

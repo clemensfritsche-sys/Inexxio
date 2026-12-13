@@ -54,7 +54,8 @@ def summary(db: Session, doc: Document, status: str, q: str = "", *,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
                            preview_url=_preview_url(doc, url),
                            snippet=docs.snippet(doc, q) if q else None,
-                           locked=doc.viewers is not None)
+                           locked=doc.viewers is not None,
+                           lock=list(doc.viewers) if doc.viewers is not None else None)
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:

@@ -61,7 +61,7 @@ def _labels(db: Session, keys: Iterable[str]) -> dict[str, tuple[str, Optional[s
     return out
 
 
-def channels(db: Session) -> list[ChannelOut]:
+def channels(db: Session, actor: Optional[UserProfile] = None) -> list[ChannelOut]:
     """►►► **Worüber geschrieben werden kann** – im eigenen Namen, und eine E-Mail über das
     Postfach einer eigenen Gesellschaft. Persönliche Postfächer gibt es nicht. ◄◄◄
 
@@ -75,7 +75,19 @@ def channels(db: Session) -> list[ChannelOut]:
             if mailbox.usable(db, k) is not None]
     keys += list(dc.CHANNELS)
     labels = _labels(db, keys)
-    return [channel_out(k, *labels.get(k, (None, None))) for k in keys]
+    out = [channel_out(k, *labels.get(k, (None, None))) for k in keys]
+    for c in out:
+        if c.mail:
+            c.closing, c.signature = _letter_end(db, c.key, actor)
+    return out
+
+
+def _letter_end(db: Session, key: str, actor: Optional[UserProfile]) -> tuple[str, list[str]]:
+    """Gruss und Unterschrift einer Mail aus diesem Postfach – wie ``outbox.build`` sie setzt."""
+    from . import mail_layout as layout, outbox
+    firm = outbox.firm(db, key)
+    signer = layout.as_signer(actor) if actor is not None and policy.is_staff(actor) else None
+    return layout.closing(firm), layout.signature_lines(firm, signer)
 
 
 # ---------------------------------------------------------------------------
@@ -197,9 +209,35 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     if docs and msg.viewers is None:
         msg.viewers = sending.lock_of(docs)
     write(db, msg, {**roles, "about": [*roles["about"], *(d.object_id for d in docs)]})
-    extra = sending.attach(db, msg, docs, roles) if docs else None
+    extra = _closed(sending.attach(db, msg, docs, roles) if docs else None, data)
     _hand_to_mailbox(db, msg, roles, extra=extra)
     return msg
+
+
+def preview(db: Session, data: MessageIn, actor: UserProfile) -> str:
+    """►► **Die Mail, wie sie hinausginge** – dieselbe Anlage (``create``) in einem Savepoint,
+    gelesen, dann zurückgerollt: es gibt keine zweite Vorlage, die abweichen könnte. Hinaus geht
+    ohnehin erst nach dem Speichern (``core/outside``). ◄◄"""
+    if not dc.is_mail(data.channel):
+        raise Invalid("Eine Vorschau gibt es nur für eine E-Mail.", field="channel")
+    from . import attachments
+    sp = db.begin_nested()
+    try:
+        with attachments.in_database():       # zurückgerollt: nichts in den Bucket
+            return create(db, data, actor).html or ""
+    finally:
+        sp.rollback()
+        db.expire_all()
+
+
+def _closed(extra: Any, data: MessageIn) -> Any:
+    """Der Gruss, wie ihn der Mensch im Entwurf liess (``MessageIn.closing``) – sonst der der
+    Vorlage (``mail_layout.greeting_of``)."""
+    if data.closing is None:
+        return extra
+    from dataclasses import replace
+    from . import mail_layout as layout
+    return replace(extra or layout.Extra(), closing=data.closing)
 
 
 def _documents(db: Session, data: MessageIn, actor: UserProfile,
@@ -261,7 +299,7 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
         write(db, msg, roles)
         if first is None:
             first, msg.group_id = msg, msg.id
-        _hand_to_mailbox(db, msg, roles, now=False)
+        _hand_to_mailbox(db, msg, roles, now=False, extra=_closed(None, data))
     assert first is not None
     return first
 

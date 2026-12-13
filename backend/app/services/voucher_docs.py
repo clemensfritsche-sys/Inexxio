@@ -5,9 +5,9 @@ Quittung, Stornierung, Gutschrift, Mahnung), entsteht **ein Dokument**: das Papi
 einen Vorlage (``services/a4``), eingefroren in der Ablage (Pflichtfeld ``voucher.doc``,
 10 Jahre; was es ist, steht in ``facts``), **ausgestellt mit der Freigabe** (die
 Partei steht in ``facts.party``) und **eine Mail** über das Postfach der Gesellschaft, mit dem Link
-dieser Mail (``services/mail_link``, Seite ``/dokument``) – ausser der Mensch wählt beim Freigeben
-«Nur ablegen» (``issue(mail=False)``: kein Link). Die Mail steht im Verlauf der Person, des
-Auftrags und des Papiers wie jede andere.
+dieser Mail (``services/mail_link``, Seite ``/dokument``) – geschrieben in der Eingabe an der
+Person (``services/sending``); «Nur ablegen» heisst: kein Link. Die Mail steht im Verlauf der
+Person, des Auftrags und des Papiers wie jede andere.
 
 Nur, wo **wir** den Beleg stellen (``Direction.collects``): eine Lieferantenrechnung schreibt
 niemand für den Lieferanten.
@@ -307,15 +307,12 @@ def _payslip(db: Session, row: Voucher, theirs: dict[str, Any]) -> Optional[a4.P
 # ---------------------------------------------------------------------------
 
 def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] = None,
-          party_id: Optional[int] = None, level: Optional[int] = None, mail: bool = True
+          party_id: Optional[int] = None, level: Optional[int] = None
           ) -> Optional[vs.Paper]:
-    """►►► **Ein Papier ausstellen** – einfrieren, und mit ``mail`` die Mail mit ihrem Link. ◄◄◄
+    """►►► **Ein Papier ausstellen** – einfrieren und ablegen; ausgestellt ist es damit. ◄◄◄
     Nur, wo wir den Beleg stellen; ohne Adressaten (mehrere angefragt, niemand gewählt) gibt es
-    keins.
-
-    ``mail=False`` («Nur ablegen», gewählt beim Freigeben – ``voucher_input.mail_of``; die
-    Wiederholung gibt es ausdrücklich mit): dasselbe Papier, dasselbe Dokument, ausgestellt –
-    nur geht keine Mail hinaus, und es gibt keinen Link."""
+    keins. **Hinaus geht es nie von hier** (Senden U20): die Mail mit ihrem Link entsteht in der
+    Eingabe an der Person (``services/sending``) – sonst liegt es ab, ohne Link."""
     if not vo.of(row.direction).collects:
         return None
     party = party_id or vs.party_of(db, row) or vs.addressee_of(db, row)
@@ -328,8 +325,6 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
         row.number = our_number(db, row)
     doc = build(db, row=row, kind=kind, party=party, actor=actor, level=level)
     paper = _file(db, row=row, kind=kind, level=level, doc=doc, party=party, actor=actor)
-    if mail:
-        mail_paper(db, row=row, paper=paper, actor=actor)
     db.flush()
     return vs.paper_of(paper, mail_link.first_of(db, [paper.object_id]).get(paper.object_id))
 

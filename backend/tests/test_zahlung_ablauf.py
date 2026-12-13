@@ -19,7 +19,7 @@ from app.services import voucher_docs
 from app.services import release as release_svc
 from tests.factories import new_person
 from tests.scenes import voucher as scene
-from tests.scenes.voucher import do as _do, house as _house, document as _file
+from tests.scenes.voucher import do as _do, house as _house, document as _file, mail as _mail
 from app.services import voucher_rules
 
 
@@ -173,51 +173,45 @@ def test_sale_from_offer_to_done(db):
 
 
 def test_documents_are_mailed_into_the_history(db):
-    """Jedes Dokument steht als Mail im Verlauf der Person – mit dem Link der Partei."""
-    from app.models import Message, MessageParty
+    """Ein Papier geht als Mail aus der Eingabe an der Person hinaus – mit dem Link der Mail."""
+    from app.models import MessageParty
     from app.domain import voucher as vo
     from app.services import voucher as svc
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
-    _do(db, order, step, "ask", actor=_staff(db))
+    msg = _mail(db, order, step, "ask", _staff(db), who.object_id)
     doc = svc.documents_of(db, row, vo.OFFER_DOC)[0]
-    msg = db.query(Message).filter(Message.id == doc.message_id).first()
-    assert msg is not None and msg.subject.startswith("Ihre Offerte")
+    assert doc.message_id == msg.id
     assert f"/dokument?t={doc.token}" in msg.html, "Die Mail trägt den Link zur Seite des Papiers."
     assert db.query(MessageParty).filter(MessageParty.message_id == msg.id,
                                          MessageParty.object_id == who.object_id
                                          ).count()
 
 
-def test_every_paper_can_be_filed_without_a_mail(db):
-    """Inhaber (C1): «Mail an Partei senden · Nur ablegen» gilt beim Freigeben **jedes** Papiers
-    – Offerte, Auftragsbestätigung, Rechnung, Mahnung, Gutschrift aus dem Storno. Mit
-    ``mail: False`` entsteht das Papier als Dokument mit Link, aber ohne Mail; ohne Angabe geht
-    die Mail.
+def test_a_paper_goes_out_only_in_a_mail_from_the_input(db):
+    """Senden U20 – **ein Weg**: jedes Verb, das ein Papier ausgibt (Offerte, AB, Rechnung,
+    Mahnung, Gutschrift aus dem Storno), legt es über die Tür des Belegs nur ab – als Dokument,
+    ohne Mail und ohne Link; hinaus geht es allein in einer Mail aus der Eingabe.
 
-    Bug-Form: ein Verb, das ein Papier ausgibt, überginge die Wahl (eine Mail ginge hinaus)."""
+    Bug-Form: ein Verb (aus der KI, der API) schickte das Papier still selbst hinaus."""
     from app.domain import voucher as vo
     from app.services import voucher as svc, voucher_actions
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
-    _do(db, order, step, "ask", mail=False)
+    _do(db, order, step, "ask", mail=True)
     _do(db, order, step, "agree", party=who.object_id)
-    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
-    _do(db, order, step, "bill", mail=False)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC)
+    _do(db, order, step, "bill")
     row.due_on = clock.today() - timedelta(days=15)
     db.flush()
-    _do(db, order, step, "remind", mail=False)
-    _do(db, order, step, "revoke", mail=False)
+    _do(db, order, step, "remind")
+    _do(db, order, step, "revoke")
     papers = svc.documents_of(db, row)
     kinds = {p.kind for p in papers}
     assert {vo.OFFER_DOC, vo.CONFIRM_DOC, vo.INVOICE_DOC, vo.REMINDER_DOC, vo.CREDIT_DOC} <= kinds
-    assert all(p.message_id is None for p in papers), [p.kind for p in papers if p.message_id]
+    assert all(p.message_id is None and p.token is None for p in papers), \
+        [p.kind for p in papers if p.message_id]
     assert set(voucher_actions.PAPER_VERBS) == {"ask", "release", "bill", "remind", "revoke"}
-    # Gegenprobe: ohne Wahl geht die Mail.
-    order, step, row, who = _scene(db, first=True)
-    _ready(db, order, step, row)
-    _do(db, order, step, "ask")
-    assert svc.documents_of(db, row, vo.OFFER_DOC)[0].message_id is not None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1288,7 +1282,7 @@ def test_a_paper_is_an_ordinary_document_with_one_link_and_one_page(db):
     from app.services import mail_link, voucher as svc
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
-    _do(db, order, step, "ask")
+    _mail(db, order, step, "ask", _staff(db), who.object_id)
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
     link = db.query(MailLink).filter(MailLink.token == offer.token).one()
     doc = db.query(Document).filter(Document.id == offer.document_id).one()
@@ -1510,7 +1504,7 @@ def test_a_voucher_over_zero_in_the_country_closes_without_an_invoice(db):
     _ready(db, order, step, row, price="0.00")
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
-    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)   # die AB steht zuerst an
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC)   # die AB steht zuerst an
     number = row.number   # die Nummer des Belegs kam mit dem ersten Papier (der AB)
     assert "bill" in voucher_actions.can(db, row, None)
     state = voucher_view.situation(db, row, order=order, step=step)
@@ -1546,7 +1540,7 @@ def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(
     _do(db, order, step, "price", lines=[{"article_id": line.article_id, "price": "0.00", "customs_value": "150.00"}])
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
-    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC)
     _do(db, order, step, "bill")
     assert row.stage == vo.BILLED and row.amount == 0 and row.number
     assert _papers(db, row).count(vo.INVOICE_DOC) == 1
@@ -1559,9 +1553,9 @@ def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(
     assert [k for k, _v in paper.sums] == [vo.PROFORMA_DUE] and paper.sums[0][1].startswith("0.00")
     assert not any(k == "Zahlungsfrist" for k, _v in paper.terms)
     assert paper.payslip is None
-    from app.models import Message
+    from app.models import Document
     sent = svc.documents_of(db, row, vo.INVOICE_DOC)[0]
-    mail = db.query(Message).filter(Message.id == sent.message_id).first()
+    mail = voucher_docs.letter(db, row=row, paper=db.get(Document, sent.document_id))
     assert mail is not None and mail.subject.startswith("Ihre Proforma-Rechnung")
     docs = voucher_view.embed_data(db, order=order, step=step)["documents"]
     assert [d["label"] for d in docs if d["kind"] == vo.INVOICE_DOC] == [vo.PROFORMA_WORD]

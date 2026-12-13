@@ -1,11 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { FilePlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Ref } from '@/lib/mail-draft';
 import { RefChip } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
+import { DraftSheet } from '@/components/erp/document-draft';
 
 /** Eine Zeile der Eingabe – dieselbe Form wie «An», «Cc», «Betreff». */
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -20,23 +21,33 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Dokumente zur Wahl – Nummer, Art oder Name (die Suche des Feeds). */
-const findDocuments = (q: string) => api.getDocuments(q, 20)
-  .then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+/** Dokumente zur Wahl – Nummer, Art oder Name (die Suche des Feeds). Ein vertrauliches nur, wenn
+ *  jeder Empfänger in seinem Schloss steht (Entscheid 9 – dieselbe Regel wie `sending.send_problem`). */
+const findDocuments = (recipients: number[]) => (q: string) => api.getDocuments(q, 20)
+  .then((rows) => rows
+    .filter((d) => !d.lock || recipients.every((r) => d.lock!.includes(r)))
+    .map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
 
 /**
  * ►►► **Was eine Mail trägt** (Senden U20): «Betrifft» – die Datensätze, an denen sie im Verlauf
  * steht (der Auftrag) – und «Dokumente», die sie hinausträgt. Ein Papier eines Belegs entsteht
  * erst mit «Freigeben und senden» (`paper`); es lässt sich nicht einzeln entfernen – ohne es ist es
  * eine gewöhnliche Mail (× am Papier). Ein vertrauliches Dokument geht nur an Personen in seinem
- * Schloss – sonst sagt es der Server am Feld. ◄◄◄
+ * Schloss – die Auswahl bietet es sonst gar nicht an, und der Server weist es am Feld ab.
+ * **«Neues ablegen»** öffnet den Entwurf eines Dokuments an der Person; freigegeben steht es hier. ◄◄◄
  */
-export function AttachedRows({ about, setAbout, documents, setDocuments, paper, onDropPaper }: {
+export function AttachedRows({ about, setAbout, documents, setDocuments, paper, onDropPaper,
+  recipients, person }: {
   about: Ref[]; setAbout: (v: Ref[]) => void;
   documents: Ref[]; setDocuments: (v: Ref[]) => void;
   /** Das Papier, das die Handlung am Beleg ausgibt («Offerte 100000123-1»), sonst `null`. */
   paper: string | null; onDropPaper: () => void;
+  /** Wer die Mail bekommt (An, Cc, Bcc) – für das Schloss. */
+  recipients: number[];
+  /** Die Person, an der geschrieben wird – dort hängt ein neues Dokument. */
+  person: Ref;
 }) {
+  const [drafting, setDrafting] = useState(false);
   const add = (id: number | null, opt: Ref | null) => {
     if (id && !documents.some((d) => d.object_id === id)) {
       setDocuments([...documents, { object_id: id, name: opt?.name ?? String(id) }]);
@@ -68,10 +79,19 @@ export function AttachedRows({ about, setAbout, documents, setDocuments, paper, 
             onRemove={() => setDocuments(documents.filter((x) => x.object_id !== d.object_id))} />
         ))}
         <span style={{ flex: 1, minWidth: 180 }}>
-          <ObjectSelect<Ref> value={null} find={findDocuments} kind="object"
+          <ObjectSelect<Ref> value={null} find={findDocuments(recipients)} kind="object"
             placeholder="Dokument – Nummer oder Name" onChange={add} />
         </span>
+        <button type="button" aria-label="Neues ablegen" data-tip="Neues ablegen – Datei, Scan oder Verfassen"
+          onClick={() => setDrafting(true)}
+          style={{ border: 0, background: 'none', padding: 4, cursor: 'pointer', color: 'var(--fg-3)',
+            display: 'inline-flex' }}><FilePlus size={16} /></button>
       </Row>
+      {drafting && (
+        <DraftSheet seed={{ refs: [{ object_id: person.object_id, label: person.name }] }}
+          onCancel={() => setDrafting(false)}
+          onFiled={(doc) => { setDrafting(false); add(doc.object_id, { object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }); }} />
+      )}
     </>
   );
 }

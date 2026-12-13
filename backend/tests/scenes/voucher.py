@@ -124,3 +124,27 @@ def do(db, order, step, action, actor=None, **payload):
                                 actor=actor)
     db.flush()
     return row
+
+
+def mail(db, order, step, action, actor, to, **payload):
+    """**Ein Papier hinaus, wie die Eingabe an der Person** (Senden U20): eine Mail mit der
+    Handlung am Beleg (``communication.create`` mit ``voucher``) – Betreff und Text wie der
+    Entwurf sie vorbelegt (``voucher_docs.letter``). Gibt die Mail zurück."""
+    from app.core.actor import act
+    from app.domain import communication as dc
+    from app.models import Mailbox
+    from app.schemas.communication import MessageIn, MessageVoucher
+    from app.schemas.voucher import VoucherUpdate
+    from app.services import communication, mailbox, sites
+    act(db, "person", actor.object_id, "ui")
+    channel = dc.company(sites.find_operator(db).object_id)
+    if mailbox.usable(db, channel) is None:
+        db.add(Mailbox(channel=channel, address=f"info+{channel}@example.ch",
+                       owner_object_id=actor.object_id, token="x"))
+        db.flush()
+    msg = communication.create(db, MessageIn(
+        channel=channel, to=[to], subject="Ihr Papier", body="Gerne.",
+        voucher=MessageVoucher(order=order.object_id, step=step.id,
+                               update=VoucherUpdate(action=action, **payload))), actor)
+    db.flush()
+    return msg

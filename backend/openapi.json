@@ -5770,7 +5770,7 @@
           "communication"
         ],
         "summary": "List Channels",
-        "description": "Die Kanäle, aus denen ich schreiben kann (Postfächer, Anruf, intern, Notiz).",
+        "description": "Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz).",
         "operationId": "list_channels_api_v1_erp_messages_channels_get",
         "responses": {
           "200": {
@@ -6180,6 +6180,54 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/messages/preview": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Preview",
+        "description": "Die Vorschau einer Mail – genau so, wie sie hinausginge (dieselbe Anlage, zurückgerollt); nichts gespeichert, nichts gesendet.",
+        "operationId": "preview_api_v1_erp_messages_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-draft": true
       }
     },
     "/api/v1/erp/history/{object_id}": {
@@ -10174,6 +10222,25 @@
               }
             ],
             "title": "Name"
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing"
+          },
+          "signature": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signature",
+            "default": []
           }
         },
         "type": "object",
@@ -11445,6 +11512,20 @@
             "title": "Locked",
             "default": false
           },
+          "lock": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
+          },
           "file_url": {
             "anyOf": [
               {
@@ -11794,6 +11875,20 @@
             "type": "boolean",
             "title": "Locked",
             "default": false
+          },
+          "lock": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
           }
         },
         "type": "object",
@@ -12277,6 +12372,20 @@
             "type": "boolean",
             "title": "Locked",
             "default": false
+          },
+          "lock": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
           },
           "file_url": {
             "anyOf": [
@@ -14031,6 +14140,20 @@
         "title": "LoopView",
         "description": "►► **Die Schlaufe eines Auftrags** – alles abgeleitet aus dem Log (``services/loop``). ◄◄"
       },
+      "MailPreview": {
+        "properties": {
+          "html": {
+            "type": "string",
+            "title": "Html"
+          }
+        },
+        "type": "object",
+        "required": [
+          "html"
+        ],
+        "title": "MailPreview",
+        "description": "Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."
+      },
       "MailboxOut": {
         "properties": {
           "channel": {
@@ -14208,6 +14331,19 @@
               }
             ],
             "description": "Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene."
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing",
+            "description": "Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten."
           },
           "viewers": {
             "anyOf": [
@@ -22735,7 +22871,7 @@
               "refund_online"
             ],
             "title": "Action",
-            "description": "Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties, mail) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note, mail) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid, mail) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe (mail) · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind, mail) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs."
+            "description": "Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs."
           },
           "kind": {
             "anyOf": [
@@ -22841,18 +22977,6 @@
             ],
             "title": "Booked On",
             "description": "pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute)."
-          },
-          "mail": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mail",
-            "description": "Nur für Handlungen, die ein Papier ausgeben (ask, revoke, bill, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus."
           },
           "entry": {
             "anyOf": [

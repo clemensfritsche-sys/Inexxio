@@ -72,19 +72,18 @@ class Verb:
     run: Optional[Callable[..., None]] = None
     needs: tuple[str, ...] = ()
     party: str = NEVER
-    #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``) und fragt
-    #: dort «Mail an Partei senden» · «Nur ablegen» (Nutzlast ``mail``, ``voucher_input.mail_of``).
+    #: Gibt es ein Papier hinaus? Die Karte zeigt es vorher (``voucher_docs.preview``); hinaus geht
+    #: es nur mit einer Mail aus der Eingabe an der Person (``services/sending``) – hier liegt es ab.
     paper: bool = False
     #: **Was es tut** – ein Satz; daraus beschreibt sich ``VoucherUpdate.action`` (Mensch und KI).
     does: str = ""
-    #: **Welche Felder der Nutzlast es liest** (``VoucherUpdate``); ein Papier-Verb dazu ``mail``
-    #: (``inputs``).
+    #: **Welche Felder der Nutzlast es liest** (``VoucherUpdate``, ``inputs``).
     fields: tuple[str, ...] = ()
 
     @property
     def inputs(self) -> tuple[str, ...]:
-        """Die Felder dieses Verbs – mit ``mail``, wo es ein Papier hinausgibt."""
-        return self.fields + (("mail",) if self.paper else ())
+        """Die Felder dieses Verbs."""
+        return self.fields
 
     def allows(self, flow: vo.Direction) -> bool:
         """Darf die **Gegenpartei** dieses Verb – bei dieser Richtung?"""
@@ -288,8 +287,8 @@ def apply(db: Session, *, order: Order, step: ProcessStep, action: str,
     if run is None:
         raise Conflict(f"«{action}» ändert den Beleg nicht – diese Handlung hat ihren "
                     f"eigenen Weg.")
-    # **Mail oder nur ablegen** (B52) liest jedes Verb, das ein Papier ausgibt, aus der Nutzlast
-    # (``voucher_input.mail_of``) – gewählt beim Freigeben, sonst per Mail.
+    # **Ein Papier liegt nur ab** (Senden U20): hinaus geht es allein mit einer Mail aus der
+    # Eingabe an der Person (``services/sending.voucher_papers``) – nie still von hier.
     run(db, order=order, step=step, row=row, data=payload, actor=actor)
     db.flush()
     from . import process as process_svc

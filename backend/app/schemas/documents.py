@@ -47,6 +47,9 @@ class DocumentSummary(BaseModel):
     fields: list[str] = []
     #: Hinter einem Schloss (``services/viewers``) – nur bestimmte Personen sehen es.
     locked: bool = False
+    #: Wer im Schloss steht (Objektnummern; ``None`` = offen) – die Eingabe einer Mail bietet ein
+    #: vertrauliches Dokument nur an, wenn jeder Empfänger darin steht (``sending.send_problem``).
+    lock: Optional[list[int]] = None
 
 
 #: Eine Person hinter dem Schloss.

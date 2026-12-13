@@ -427,7 +427,7 @@ def test_only_what_a_person_entered_is_stored_until_the_agreement(db):
     voucher_actions.apply(db, order=order, step=step, action="terms",
                           payload={"lead_days": 5, "payment_days": 30})
     voucher_actions.apply(db, order=order, step=step, action="ask",
-                          payload={"parties": [who[0].object_id], "mail": False})
+                          payload={"parties": [who[0].object_id]})
     voucher_actions.apply(db, order=order, step=step, action="agree",
                           payload={"party": who[0].object_id})
     db.flush()
@@ -3427,7 +3427,7 @@ def test_a_paper_can_be_filed_without_a_mail(db):
     from app.services import voucher_actions
     voucher_actions.apply(db, order=order, step=step, action="terms",
                           payload={"lead_days": 0, "payment_days": 30})
-    voucher_actions.apply(db, order=order, step=step, action="ask", payload={"mail": False})
+    voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     db.flush()
     papers = vsvc.documents_of(db, row)
     assert papers and papers[-1].message_id is None and papers[-1].token is None
@@ -3437,7 +3437,8 @@ def test_a_paper_can_be_filed_without_a_mail(db):
 def test_mail_or_file_is_chosen_only_when_releasing(db):
     """Inhaber (C1): «Per Mail senden · Nur ablegen» gibt es nur beim Freigeben – keine
     Einstellung am Modul. Ein altes «mail: false» in der Konfiguration wirkt nicht mehr und
-    verschwindet beim Prüfen; wer nicht wählt, schickt die Mail; die Karte kennt keine Vorwahl.
+    verschwindet beim Prüfen; die Tür des Belegs legt nur ab (Senden U20); die Karte kennt keine
+    Vorwahl.
 
     Bug-Form: eine zweite Stelle (das Modul) entschiede still, dass keine Mail hinausgeht."""
     from app.domain import modules
@@ -3454,7 +3455,7 @@ def test_mail_or_file_is_chosen_only_when_releasing(db):
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     db.flush()
     papers = vsvc.documents_of(db, row)
-    assert papers and papers[-1].message_id is not None
+    assert papers and papers[-1].message_id is None, "hinaus nur mit einer Mail aus der Eingabe"
     assert "mail" not in voucher_view.embed_data(db, order=order, step=step)
 
 

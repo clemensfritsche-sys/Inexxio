@@ -13,7 +13,7 @@ from ..core.config import get_settings
 from ..core.actor import public
 from ..core.database import DB
 from ..models import UserProfile
-from ..schemas.communication import (ChannelOut, MailboxOut, MessageIn, MessageOut,
+from ..schemas.communication import (ChannelOut, MailboxOut, MailPreview, MessageIn, MessageOut,
                                      LatestOut, ViewersIn)
 from ..services import communication as svc
 from ..services import mail_layout, mailbox
@@ -27,9 +27,9 @@ callback_router = APIRouter(prefix="/api/v1/mail", tags=["communication"])
 
 @router.get("/channels", response_model=list[ChannelOut])
 def list_channels(db: Session = DB,
-                  _: UserProfile = Depends(require_employee)):
-    """Die Kanäle, aus denen ich schreiben kann (Postfächer, Anruf, intern, Notiz)."""
-    return svc.channels(db)
+                  me: UserProfile = Depends(require_employee)):
+    """Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz)."""
+    return svc.channels(db, me)
 
 
 @router.get("/mailboxes", response_model=list[MailboxOut])
@@ -150,3 +150,15 @@ def create(
     msg = svc.create(db, data, user)
     db.flush()
     return next(m for m in svc.load(db, [msg.id], user))
+
+
+@router.post("/preview", response_model=MailPreview, openapi_extra={"x-draft": True})
+def preview(
+    data: MessageIn,
+    db: Session = DB,
+    user: UserProfile = Depends(require_employee),
+):
+    """Die Vorschau einer Mail – genau so, wie sie hinausginge (dieselbe Anlage, zurückgerollt); nichts gespeichert, nichts gesendet."""
+    html = svc.preview(db, data, user)
+    db.rollback()
+    return MailPreview(html=html)

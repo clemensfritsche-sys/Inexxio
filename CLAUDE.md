@@ -176,8 +176,8 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
   «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die
   Zahlung geht jedes Mal Offerte → Zusage → Rechnung; mit Zusage des Vorgängers und allen Preisen
-  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte mit `mail: false`
-  wie «Nur ablegen»). Zustand abgeleitet:
+  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte liegt ab wie
+  «Nur ablegen»). Zustand abgeleitet:
   läuft · wartet · geht nicht mehr · beendet · abgeschlossen · weiter im Nachfolger.
 - **Abweichungen sind ganz gewöhnliche Aufträge** (PROCESS_CORE §12): wer Stücke greift, die
   nicht regulär starten (`statuses.REGULAR_STARTS`: `Freigegeben`, `Verkauft`), ist
@@ -345,11 +345,11 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   Papier **und seine Mail** (`voucher_docs.letter`: Postfach, Partei, Betreff, Text); die Karte legt sie
   als Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort ist das Papier unter
   «Dokumente», **«Freigeben und senden»** führt die Handlung in derselben Anfrage aus
-  (`MessageIn.voucher` → `sending.voucher_papers`, «nur ablegen» + die Papiere in diese Mail;
-  Papiere an eine weitere Partei bekommen ihre gewöhnliche Mail, `voucher_docs.mail_paper`), daneben
-  **«Nur ablegen»** (Nutzlast `mail: false`). Keine Einstellung am Modul. Ohne Angabe von `mail`
-  (Partei auf ihrer Seite, KI, stille Wiederholung mit `mail: false`) gilt die Nutzlast; eine Ausgabe
-  sendet nie.
+  (`MessageIn.voucher` → `sending.voucher_papers`, die Papiere in diese Mail; Papiere an eine weitere
+  Partei bekommen ihre gewöhnliche Mail, `voucher_docs.mail_paper`), daneben **«Nur ablegen»**.
+  **Ein Weg**: die Tür des Belegs (`…/voucher`, auch für KI und API) legt ein Papier nur ab, ohne
+  Mail und Link (`voucher_docs.issue`) – hinaus geht es allein in einer Mail aus der Eingabe. Keine
+  Einstellung am Modul; eine Ausgabe sendet nie.
   Es geht
   per Mail hinaus – **ein Link je Mail** (`services/mail_link`, `/dokument?t=…`), die Seite zeigt die
   Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder mehrere) – **dieselbe Seite wie jedes
@@ -520,7 +520,13 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   «Alle sehen einander» · «Jede Person einzeln» (Rundschreiben), dazu «Als Newsletter» –
   keine eigene Maske; Anrede und Newsletter-Fuss fest sichtbar. **Nur ein Modus**: eine Mail
   geht hinaus oder wartet auf ihr Postfach («nur erfassen» gibt es nicht; ohne verbundenes
-  Postfach bietet die Eingabe keine E-Mail an).
+  Postfach bietet die Eingabe keine E-Mail an). **Gruss und Unterschrift stehen im Entwurf**
+  (Senden U20, Entscheid 12): der Gruss des Postfachs vorbelegt und änderbar (`MessageIn.closing`,
+  leer = keiner; `mail_layout.greeting_of`), darunter grau die Unterschrift aus den Stammdaten
+  (`ChannelOut.closing` · `signature`); **«Vorschau»** zeigt die Mail selbst
+  (`POST /erp/messages/preview`: dieselbe Anlage, zurückgerollt), ein Papier darunter. In der Zeile
+  «Dokumente» bietet die Auswahl ein vertrauliches nur an, wenn jeder Empfänger im Schloss steht;
+  «Neues ablegen» öffnet den Entwurf eines Dokuments an der Person.
 - **Newsletter «Post von INEXXIO»** (`domain/newsletter.py`, `services/newsletter.py`,
   `routers/newsletter.py`): **Einwilligung ist ein Nachweis** (`newsletter_consents`,
   append-only, Quelle + Wortlaut + Zeitpunkt); angemeldet = jüngste Zeile, **zwei

@@ -32,6 +32,16 @@ class ChannelOut(BaseModel):
     #: Für wen das Postfach steht – die Gesellschaft («INEXXIO GmbH»). Ein Verlauf nennt
     #: damit nie eine nackte Adresse.
     name: Optional[str] = None
+    #: ►►► **Gruss und Unterschrift, wie die Mail sie setzt** (Entscheid 12) – für den Entwurf:
+    #: der Gruss vorbelegt und änderbar (``MessageIn.closing``), die Unterschrift aus den
+    #: Stammdaten (wer schreibt, E-Mail des Postfachs, Telefon der Gesellschaft). ◄◄◄
+    closing: Optional[str] = None
+    signature: list[str] = []
+
+
+class MailPreview(BaseModel):
+    """Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."""
+    html: str
 
 
 class Attachment(BaseModel):
@@ -106,6 +116,7 @@ class MessageIn(BaseModel):
     #: ►►► **Das Schloss** (``services/viewers``) – wer die Nachricht sehen darf. ◄◄◄
     documents: list[int] = Field(default_factory=list, max_length=20, description="Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht.")
     voucher: Optional[MessageVoucher] = Field(None, description="Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene.")
+    closing: Optional[str] = Field(None, max_length=80, description="Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten.")
     viewers: Optional[list[int]] = Field(None, description="Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.")
 
 

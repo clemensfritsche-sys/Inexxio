@@ -176,7 +176,7 @@ die App nicht.
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **178 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **179 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -256,7 +256,8 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | GET | `/api/v1/attachments/{token}` | – | Bild ausliefern (unerratbarer Token) |
 | POST | `/api/v1/payments/webhook` | – (Signatur) | Rückmeldung des Zahlungsdienstes – bucht eine Geld-Zeile am Beleg, sonst nichts |
 | GET | `/api/v1/erp/history/{object_id}?before=&limit=&changes=` | staff | **Der Verlauf eines Datensatzes** – eine Seite (30), die neuesten zuerst: Nachrichten, Dokumente, Änderungen je Handlung (`services/history`; ohne `changes` keine Änderungen – geblättert wird nur durch, was gezeigt wird); Dokumente nach `access`, Zeiterfassung nur selbst/Admin |
-| POST | `/api/v1/erp/messages` | staff | Nachricht anlegen (jede Art dieselbe Form); eine Mail trägt `documents` (Link, «Betrifft», Schloss, Bitte um Unterschrift an wen ein Block hat) und `voucher` (eine Papier-Handlung am Beleg in derselben Anfrage, `services/sending`) |
+| POST | `/api/v1/erp/messages` | staff | Nachricht anlegen (jede Art dieselbe Form); eine Mail trägt `documents` (Link, «Betrifft», Schloss, Bitte um Unterschrift an wen ein Block hat) und `voucher` (eine Papier-Handlung am Beleg in derselben Anfrage, `services/sending`); `closing` = der Gruss, wie er im Entwurf steht |
+| POST | `/api/v1/erp/messages/preview` | staff | **Vorschau einer Mail**: dieselbe Anlage (`communication.preview`) in einem Savepoint, zurückgerollt – das HTML, wie es hinausginge; nichts gespeichert (`x-draft`) |
 | GET | `/api/v1/erp/messages/channels` | staff | Kanäle, aus denen man schreiben kann |
 | GET | `/api/v1/erp/messages/mailboxes?company=` | staff | Postfach einer eigenen Gesellschaft |
 | POST · DELETE | `/api/v1/erp/messages/mailboxes/{channel}/connect` · `/{channel}` | staff | Verbinden (Google-Zustimmung) / trennen – nur Admin (im Dienst geprüft) |
@@ -319,10 +320,9 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
   nicht – gebucht wird nur vom Webhook (`record_payment`). Nach jeder Handlung (`_after`)
   entsteht, was dazugehört (Quittung), und die Stücke ziehen weiter
   (`process.carry_on` → `advance_payments` → `confirm_step(auto=True)`; nur `carry_on` fragt, was von selbst weiterzieht – Wächter `test_carry_on`). Ein Dokument entsteht nur über
-  `voucher_docs.issue` (ein Dokument im Feld `voucher.doc`, Partei in `facts.party`, ausgestellt mit der Freigabe; die Mail im Postfach der
-  Gesellschaft, gesendet nach dem Commit über `send_pending`; `mail=False` = «Nur ablegen», gewählt
-  beim Freigeben und von jedem Papier-Verb aus der Nutzlast gelesen, `voucher_input.mail_of` – eine
-  Einstellung am Modul gibt es nicht). Eine Rechnung über null ist eine gewöhnliche Rechnung: im
+  `voucher_docs.issue` (ein Dokument im Feld `voucher.doc`, Partei in `facts.party`, ausgestellt und abgelegt – **hinaus geht es nie von dort**: die Mail mit Link entsteht in der
+  Eingabe an der Person (`MessageIn.voucher` → `sending.voucher_papers`); eine Einstellung am Modul
+  gibt es nicht). Eine Rechnung über null ist eine gewöhnliche Rechnung: im
   Inland ohne Papier und Nummer, ins Ausland als «Proforma-Rechnung» (`vo.is_proforma`).
 - **Die Positionen sind bis zur Zusage gerechnet** (`voucher.lines_of` → `voucher_head.drafted_lines`):
   je Artikel, über den der Beleg spricht (`counts_of`: offen im Auftrag, ab dem ersten Hinausgehen die

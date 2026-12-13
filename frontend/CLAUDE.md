@@ -418,7 +418,10 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   abgelesenen Werte füllen die leeren Felder vor). **Ein Papier geht aus der Eingabe an der Person
   hinaus** (Senden U20): ein Papier-Verb (`paper_verbs` vom Server) fragt die Vorschau (Papier + Mail),
   legt den Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort «Freigeben und senden»,
-  daneben «Nur ablegen» und die Vorschau (`beleg/paper-sheet.tsx`, nur ansehen). Geht keine Mail (kein
+  daneben «Nur ablegen» und «Vorschau» – die Mail selbst vom Server, das Papier darunter
+  (`communication/preview.tsx`). Gruss (änderbar) und Unterschrift stehen unter dem Text
+  (`composer.Closing`); die Zeile «Dokumente» bietet Vertrauliches nur an, wenn alle Empfänger im
+  Schloss stehen, und hat «Neues ablegen» (`communication/attached.tsx`). Geht keine Mail (kein
   Postfach), legt das Blatt es nur ab. AB und Quittung stehen an (`paper_due`) und gehen mit «Prüfen
   und freigeben» (Verb `release`).
 - **Bezahlen** (`pay-online.tsx`): unsere Karte, vom Dienst nur die Eingabefelder; die Karte

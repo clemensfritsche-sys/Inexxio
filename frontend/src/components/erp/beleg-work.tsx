@@ -163,7 +163,7 @@ export function BelegWork({
         onAction={send} />
       {papers && (
         <PaperSheet papers={papers.list} onCancel={() => setPapers(null)}
-          onFile={async () => { await run({ ...papers.body, mail: false }); setPapers(null); }} />
+          onFile={async () => { await run(papers.body); setPapers(null); }} />
       )}
     </div>
   );

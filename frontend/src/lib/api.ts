@@ -614,6 +614,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/messages', { body });
   }
 
+  /** Die Mail, wie sie hinausginge – nichts gespeichert, nichts gesendet. */
+  previewMessage(body: In<'post', '/api/v1/erp/messages/preview'>) {
+    return this.call('post', '/api/v1/erp/messages/preview', { body });
+  }
+
   /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
   tasks() {
     return this.call('get', '/api/v1/erp/tasks');

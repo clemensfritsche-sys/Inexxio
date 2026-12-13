@@ -124,7 +124,9 @@ class Extra:
     #: Satz vor der Telefonnummer der Gesellschaft («Eilt es? Dann rufen Sie uns an:»).
     call: str = ""
     action: Optional[Action] = None
-    #: ►►► **Ein Beleg-Dokument** (Offerte, Rechnung …): der Fortschritt quer, die
+    #: ►►► **Der Gruss, wie ihn der Mensch im Entwurf stehen liess** (Entscheid 12, Senden U20):
+    #: ``None`` = der Gruss der Vorlage («Beste Grüsse aus <Ort>», ``closing``), ``""`` = keiner. ◄◄◄
+    closing: Optional[str] = None
 
 
 @dataclass
@@ -176,6 +178,14 @@ def greeted(body: str) -> bool:
     return any(dc.is_greeting(ln) for ln in lines[-3:])
 
 
+def greeting_of(firm: Firm, body: str, extra: Optional["Extra"], lang: str = "de") -> str:
+    """►► **Der Gruss vor der Unterschrift – EINE Stelle**: wie der Mensch ihn im Entwurf liess
+    (``Extra.closing``), sonst der der Vorlage – ausser der Text grüsst schon selbst. ◄◄"""
+    if extra is not None and extra.closing is not None:
+        return extra.closing.strip()
+    return "" if greeted(body) else closing(firm, lang)
+
+
 # ---------------------------------------------------------------------------
 # Die eine Zusammensetzung
 # ---------------------------------------------------------------------------
@@ -193,7 +203,7 @@ def compose(subject: str, lead: str, firm: Firm, signer: Optional[Signer], *,
             lang: str = "de") -> Mail:
     """Aus EINER Angabe alle drei Fassungen – der Verlauf ist der Inhalt der Mail."""
     body = _content_text(lead, extra, firm)
-    return Mail(body=body, text=text(subject, body, firm, signer, unsubscribe, lang),
+    return Mail(body=body, text=text(subject, body, firm, signer, unsubscribe, lang, extra),
                 html=_html(subject, lead, firm, signer, extra, unsubscribe, lang))
 
 
@@ -207,11 +217,17 @@ def _content_text(lead: str, extra: Optional[Extra], firm: Firm) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+def signature_lines(firm: Firm, signer: Optional[Signer]) -> list[str]:
+    """Wer unterschreibt: Name, E-Mail des Postfachs, Telefon – so steht es unter dem Gruss
+    (auch im Entwurf der Eingabe, ``communication.channels``)."""
+    return [signer.name if signer else firm.name, *(x for x in (firm.email, firm.phone) if x)]
+
+
 def _signature_lines(firm: Firm, signer: Optional[Signer], body: str,
-                     lang: str = "de") -> list[str]:
-    """Gruss, dann wer unterschreibt: Name, E-Mail des Postfachs, Telefon."""
-    return [*([] if greeted(body) else [closing(firm, lang), ""]),
-            signer.name if signer else firm.name, *(x for x in (firm.email, firm.phone) if x)]
+                     lang: str = "de", extra: Optional[Extra] = None) -> list[str]:
+    """Gruss, dann wer unterschreibt."""
+    hello = greeting_of(firm, body, extra, lang)
+    return [*([hello, ""] if hello else []), *signature_lines(firm, signer)]
 
 
 def _footer_parts(firm: Firm) -> list[str]:
@@ -231,9 +247,10 @@ def _promo_text(lang: str) -> list[str]:
 
 
 def text(subject: str, body: str, firm: Firm, signer: Optional[Signer],
-         unsubscribe: Optional[Unsubscribe] = None, lang: str = "de") -> str:
+         unsubscribe: Optional[Unsubscribe] = None, lang: str = "de",
+         extra: Optional[Extra] = None) -> str:
     off = [f"{unsubscribe.text} {unsubscribe.label}: {unsubscribe.url}"] if unsubscribe else []
-    return "\n".join([dc.title(subject), "", body, "", *_signature_lines(firm, signer, body, lang),
+    return "\n".join([dc.title(subject), "", body, "", *_signature_lines(firm, signer, body, lang, extra),
                       "", "—", *_promo_text(lang), "", " · ".join(_footer_parts(firm)),
                       *off]).strip() + "\n"
 
@@ -323,7 +340,8 @@ def _avatar() -> str:
             f'width:{w}px;height:{w}px;border:0">')
 
 
-def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de") -> str:
+def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de",
+               extra: Optional[Extra] = None) -> str:
     """►►► **Wie ein Brief** – der Gruss gehört zum Text (gleiche Schrift, gleiche Farbe), dann
     gleich darunter, ohne Strich (Inhaber 07.12.2026), das Bild und daneben Name,
     E-Mail des Postfachs, Telefon. ◄◄◄"""
@@ -340,7 +358,8 @@ def _signature(firm: Firm, signer: Optional[Signer], body: str, lang: str = "de"
     who = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{pic}'
            f'<td class="ix-t2" valign="middle" style="font-family:{FONT};font-size:{TEXT_SIZE}px;'
            f'line-height:20px;color:{TEXT_2}">{"".join(lines)}</td></tr></table>')
-    greeting = "" if greeted(body) else _p(escape(closing(firm, lang)), extra="margin-bottom:12px")
+    hello = greeting_of(firm, body, extra, lang)
+    greeting = _p(escape(hello), extra="margin-bottom:12px") if hello else ""
     return greeting + who
 
 
@@ -430,7 +449,7 @@ def _html(subject: str, lead: str, firm: Firm, signer: Optional[Signer],
              f'font-size:20px;line-height:26px;font-weight:700;letter-spacing:-0.025em;'
              f'color:{INK}">{escape(dc.title(subject))}</h1>')
     body = (f'<tr><td class="ix-pad" style="padding:0 {PAD}px {AIR}px">{_rule()}{title}'
-            f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang)}</td></tr>')
+            f'<!--inhalt-->{content}<!--/inhalt-->{_signature(firm, signer, lead, lang, extra)}</td></tr>')
     return (
         f'<!doctype html><html lang="{escape(lang)}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'

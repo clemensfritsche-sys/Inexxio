@@ -1,6 +1,7 @@
 """►►► **Senden – Dokumente gehen in einer Mail an der Person hinaus** (Änderungsakte U20,
 Durchlauf 2, ``services/sending``). ◄◄◄ Gegen ihre Fehlerform geprüft."""
 
+import re
 import uuid
 
 import pytest
@@ -152,3 +153,47 @@ def test_the_page_opens_by_the_lock_and_names_who_acts(db):
     assert out["documents"][0]["actions"] == ["sign", "decline"]
     from app.services import people
     assert out["person_name"] == people.name(hans)
+
+
+def test_the_closing_stands_in_the_draft_and_goes_out_as_left(db):
+    """Entscheid 12: der Gruss ist im Entwurf sichtbar und änderbar, die Unterschrift kommt aus
+    den Stammdaten. Bug-Formen: (a) die Eingabe kennt Gruss und Unterschrift nicht; (b) ein
+    geänderter Gruss geht nicht hinaus oder steht doppelt da; (c) «kein Gruss» setzt trotzdem
+    einen; (d) ohne Angabe fehlt der Gruss der Gesellschaft."""
+    from app.services import mail_layout as layout, outbox
+    staff = _staff(db)
+    act(db, "person", staff.object_id, "ui")
+    channel, who = _channel(db, staff), _person(db)
+    (box,) = [c for c in communication.channels(db, staff) if c.key == channel]
+    default = layout.closing(outbox.firm(db, channel))
+    assert box.closing == default and box.signature[0] == staff.display_name, "(a)"
+
+    def sent(**kw):
+        return communication.create(db, MessageIn(channel=channel, to=[who.object_id],
+                                                  subject="Termin", body="Passt Montag?", **kw), staff)
+    mine = sent(closing="Herzlich, bis bald")
+    assert "Herzlich, bis bald" in mine.html and default not in mine.html, "(b)"
+    assert sent(closing="").html.count(default) == 0, "(c)"
+    assert default in sent().html, "(d)"
+
+
+def test_the_preview_is_the_mail_and_leaves_nothing(db):
+    """«Vorschau» zeigt die Mail selbst (Entscheid 12). Bug-Formen: (a) die Vorschau weicht von
+    der Mail ab (zweite Vorlage); (b) sie legt etwas an – Mail, Papier, Link."""
+    staff = _staff(db)
+    act(db, "person", staff.object_id, "ui")
+    channel = _channel(db, staff)
+    order, step, row, who = _scene(db, first=True)
+    _ready(db, order, step, row)
+    data = MessageIn(channel=channel, to=[who.object_id], subject="Offerte", body="Gerne.",
+                     closing="Herzlich",
+                     voucher=MessageVoucher(order=order.object_id, step=step.id,
+                                            update=VoucherUpdate(action="ask")))
+    before = (db.query(Message).count(), db.query(MailLink).count(), db.query(Document).count())
+    html = communication.preview(db, data, staff)
+    assert (db.query(Message).count(), db.query(MailLink).count(),
+            db.query(Document).count()) == before, "(b)"
+    assert "Offerte ansehen" in html and "Herzlich" in html and "Gerne." in html, "(a)"
+    sent = communication.create(db, data, staff)
+    strip = lambda h: re.sub(r"t=[\w-]+|<[^>]*Message-ID[^>]*>", "", h)  # noqa: E731
+    assert strip(sent.html) == strip(html), "(a) dieselbe Mail bis auf den Link"

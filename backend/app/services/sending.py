@@ -7,7 +7,7 @@ sagt sie selbst:
 * ``documents`` – Dokumente, die schon da sind. Sie stehen als «Betrifft» an der Mail, die Mail
   bekommt ihren Link und den einen Knopf («… ansehen», ``mail_link``).
 * ``voucher`` – eine Handlung am Beleg, die ein Papier ausgibt (Offerte, Rechnung, Mahnung …).
-  Sie läuft in derselben Anfrage, «nur ablegen» (``mail: false``); die neuen Papiere gehen in
+  Sie läuft in derselben Anfrage (das Papier liegt ab); die neuen Papiere gehen in
   diese Mail. Gibt sie Papiere an mehrere Parteien aus (eine Offerte an zwei Kunden), trägt diese
   Mail die ihrer Empfänger, jedes andere bekommt seine gewöhnliche Mail
   (``voucher_docs.mail_paper``) – nie geht eins still verloren.
@@ -93,7 +93,7 @@ def voucher_papers(db: Session, act: Any, actor: UserProfile,
         raise Invalid("Dieses Modul hat keinen Beleg.", field="voucher.step")
     before = {p.id for p in vs.documents_of(db, row)}
     row = va.apply(db, order=order, step=step, action=action,
-                   payload={**act.update.changes(), "mail": False}, actor=actor)
+                   payload=act.update.changes(), actor=actor)
     log.event(db, "voucher.action", order.object_id,
               {"action": action, "step": step.id, "stage": row.stage},
               table="vouchers", row=row.id)
