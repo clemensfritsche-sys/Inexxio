@@ -132,3 +132,14 @@ class MessageParty(Base):
     #: ``to`` · ``cc`` · ``bcc`` · ``about``.
     role: Mapped[str] = mapped_column(String(5), nullable=False)
 
+
+class MailLink(Base, TimestampMixin):
+    """►► **Der Link einer Mail** – je Mail höchstens einer, **ohne Ablauf** (Änderungsakte U20).
+    Er öffnet die Seite mit den Dokumenten der Mail (ihre Parteien mit Rolle ``about``). ◄◄"""
+
+    __tablename__ = "mail_links"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    message_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("messages.id", ondelete="CASCADE"), unique=True, nullable=False)

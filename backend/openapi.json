@@ -5299,7 +5299,7 @@
           "public"
         ],
         "summary": "View",
-        "description": "Die Seite eines gesendeten Dokuments – **geöffnet** steht im Log (``document.viewed``,\nmit dem Empfänger des Links).",
+        "description": "Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit\nder Person des Links).",
         "operationId": "view_api_v1_public_document__token__get",
         "parameters": [
           {
@@ -5318,7 +5318,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5336,14 +5336,14 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/sign": {
+    "/api/v1/public/document/{token}/{nr}/sign": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Sign",
         "description": "**Unterschreiben** – endgültig.",
-        "operationId": "sign_api_v1_public_document__token__sign_post",
+        "operationId": "sign_api_v1_public_document__token___nr__sign_post",
         "parameters": [
           {
             "name": "token",
@@ -5352,6 +5352,15 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
             }
           }
         ],
@@ -5371,7 +5380,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5389,14 +5398,14 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/decline": {
+    "/api/v1/public/document/{token}/{nr}/decline": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Decline",
         "description": "**Die Unterschrift ablehnen** – mit Grund; danach unterschreibt niemand mehr.",
-        "operationId": "decline_api_v1_public_document__token__decline_post",
+        "operationId": "decline_api_v1_public_document__token___nr__decline_post",
         "parameters": [
           {
             "name": "token",
@@ -5405,6 +5414,15 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
             }
           }
         ],
@@ -5424,7 +5442,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5442,14 +5460,14 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/agree": {
+    "/api/v1/public/document/{token}/{nr}/agree": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Agree",
         "description": "**Die Offerte annehmen** – als die Partei; die Auftragsbestätigung geht hinaus.",
-        "operationId": "agree_api_v1_public_document__token__agree_post",
+        "operationId": "agree_api_v1_public_document__token___nr__agree_post",
         "parameters": [
           {
             "name": "token",
@@ -5459,6 +5477,15 @@
               "type": "string",
               "title": "Token"
             }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
           }
         ],
         "responses": {
@@ -5467,7 +5494,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5485,14 +5512,14 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/reject": {
+    "/api/v1/public/document/{token}/{nr}/reject": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Reject",
         "description": "**Die Offerte ablehnen** – als die Partei.",
-        "operationId": "reject_api_v1_public_document__token__reject_post",
+        "operationId": "reject_api_v1_public_document__token___nr__reject_post",
         "parameters": [
           {
             "name": "token",
@@ -5502,6 +5529,15 @@
               "type": "string",
               "title": "Token"
             }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
           }
         ],
         "responses": {
@@ -5510,7 +5546,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5528,14 +5564,14 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/payment": {
+    "/api/v1/public/document/{token}/{nr}/payment": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Payment",
-        "description": "**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag. Gebucht wird\nerst, wenn der Zahlungsdienst es meldet.",
-        "operationId": "payment_api_v1_public_document__token__payment_post",
+        "description": "**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder mit dem Link.\nGebucht wird erst, wenn der Zahlungsdienst es meldet.",
+        "operationId": "payment_api_v1_public_document__token___nr__payment_post",
         "parameters": [
           {
             "name": "token",
@@ -5544,6 +5580,15 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
             }
           }
         ],
@@ -11206,10 +11251,6 @@
       },
       "DealOut": {
         "properties": {
-          "token": {
-            "type": "string",
-            "title": "Token"
-          },
           "kind": {
             "type": "string",
             "title": "Kind"
@@ -11283,7 +11324,6 @@
         },
         "type": "object",
         "required": [
-          "token",
           "kind",
           "word"
         ],
@@ -17156,6 +17196,10 @@
       },
       "PublicDocument": {
         "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
           "art": {
             "type": "string",
             "title": "Art"
@@ -17221,17 +17265,6 @@
             "title": "Actions",
             "default": []
           },
-          "person": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Person"
-          },
           "deal": {
             "anyOf": [
               {
@@ -17245,13 +17278,40 @@
         },
         "type": "object",
         "required": [
+          "object_id",
           "art",
           "name",
           "status",
           "mime"
         ],
         "title": "PublicDocument",
-        "description": "Was die Seite eines Links zeigt – jedes Dokument, ein Papier eines Belegs ebenso."
+        "description": "Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso."
+      },
+      "PublicMail": {
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/PublicDocument"
+            },
+            "type": "array",
+            "title": "Documents",
+            "default": []
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          }
+        },
+        "type": "object",
+        "title": "PublicMail",
+        "description": "**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."
       },
       "PublicSigner": {
         "properties": {
@@ -20653,7 +20713,14 @@
             "title": "Sent At"
           },
           "url": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Url"
           }
         },
@@ -20661,11 +20728,10 @@
         "required": [
           "id",
           "kind",
-          "label",
-          "url"
+          "label"
         ],
         "title": "VoucherDocumentOut",
-        "description": "**Ein Dokument, so wie es hinausging** – mit dem Link der Partei."
+        "description": "**Ein Papier des Belegs** – mit dem Link der Mail, mit der es hinausging («Nur ablegen»:\nkeiner)."
       },
       "VoucherEmbed": {
         "properties": {

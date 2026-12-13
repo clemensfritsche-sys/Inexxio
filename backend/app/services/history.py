@@ -46,7 +46,7 @@ from ..domain.errors import Invalid, NotFound
 #: ``documents``/``document_refs`` stehen im Log an der Nummer des **Dokuments** (nicht am
 #: Datensatz, an dem es hängt) – dort sind sie seine eigenen Änderungen, keine Doppelung.
 #: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
-HIDDEN = frozenset({"messages", "message_parties", "objects", "webauthn_challenges", "task_focus"})
+HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus"})
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Die Zeiterfassung einer Person sieht nur sie selbst und der Admin.
 PRIVATE = frozenset({"time_entries", "time_contracts"})

@@ -2017,8 +2017,8 @@ export interface paths {
         };
         /**
          * View
-         * @description Die Seite eines gesendeten Dokuments – **geöffnet** steht im Log (``document.viewed``,
-         *     mit dem Empfänger des Links).
+         * @description Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit
+         *     der Person des Links).
          */
         get: operations["view_api_v1_public_document__token__get"];
         put?: never;
@@ -2029,7 +2029,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/sign": {
+    "/api/v1/public/document/{token}/{nr}/sign": {
         parameters: {
             query?: never;
             header?: never;
@@ -2042,14 +2042,14 @@ export interface paths {
          * Sign
          * @description **Unterschreiben** – endgültig.
          */
-        post: operations["sign_api_v1_public_document__token__sign_post"];
+        post: operations["sign_api_v1_public_document__token___nr__sign_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/decline": {
+    "/api/v1/public/document/{token}/{nr}/decline": {
         parameters: {
             query?: never;
             header?: never;
@@ -2062,14 +2062,14 @@ export interface paths {
          * Decline
          * @description **Die Unterschrift ablehnen** – mit Grund; danach unterschreibt niemand mehr.
          */
-        post: operations["decline_api_v1_public_document__token__decline_post"];
+        post: operations["decline_api_v1_public_document__token___nr__decline_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/agree": {
+    "/api/v1/public/document/{token}/{nr}/agree": {
         parameters: {
             query?: never;
             header?: never;
@@ -2082,14 +2082,14 @@ export interface paths {
          * Agree
          * @description **Die Offerte annehmen** – als die Partei; die Auftragsbestätigung geht hinaus.
          */
-        post: operations["agree_api_v1_public_document__token__agree_post"];
+        post: operations["agree_api_v1_public_document__token___nr__agree_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/reject": {
+    "/api/v1/public/document/{token}/{nr}/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -2102,14 +2102,14 @@ export interface paths {
          * Reject
          * @description **Die Offerte ablehnen** – als die Partei.
          */
-        post: operations["reject_api_v1_public_document__token__reject_post"];
+        post: operations["reject_api_v1_public_document__token___nr__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/payment": {
+    "/api/v1/public/document/{token}/{nr}/payment": {
         parameters: {
             query?: never;
             header?: never;
@@ -2120,10 +2120,10 @@ export interface paths {
         put?: never;
         /**
          * Payment
-         * @description **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag. Gebucht wird
-         *     erst, wenn der Zahlungsdienst es meldet.
+         * @description **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder mit dem Link.
+         *     Gebucht wird erst, wenn der Zahlungsdienst es meldet.
          */
-        post: operations["payment_api_v1_public_document__token__payment_post"];
+        post: operations["payment_api_v1_public_document__token___nr__payment_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4595,8 +4595,6 @@ export interface components {
          *     Vorgang: der Weg, was die Partei jetzt tun kann, was offen ist.
          */
         DealOut: {
-            /** Token */
-            token: string;
             /** Kind */
             kind: string;
             /** Word */
@@ -7351,9 +7349,11 @@ export interface components {
         };
         /**
          * PublicDocument
-         * @description Was die Seite eines Links zeigt – jedes Dokument, ein Papier eines Belegs ebenso.
+         * @description Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso.
          */
         PublicDocument: {
+            /** Object Id */
+            object_id: number;
             /** Art */
             art: string;
             /** Name */
@@ -7378,9 +7378,20 @@ export interface components {
              * @default []
              */
             actions: string[];
+            deal?: components["schemas"]["DealOut"] | null;
+        };
+        /**
+         * PublicMail
+         * @description **Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere.
+         */
+        PublicMail: {
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["PublicDocument"][];
             /** Person */
             person?: number | null;
-            deal?: components["schemas"]["DealOut"] | null;
         };
         /** PublicSigner */
         PublicSigner: {
@@ -8951,7 +8962,8 @@ export interface components {
         };
         /**
          * VoucherDocumentOut
-         * @description **Ein Dokument, so wie es hinausging** – mit dem Link der Partei.
+         * @description **Ein Papier des Belegs** – mit dem Link der Mail, mit der es hinausging («Nur ablegen»:
+         *     keiner).
          */
         VoucherDocumentOut: {
             /** Id */
@@ -8965,7 +8977,7 @@ export interface components {
             /** Sent At */
             sent_at?: string | null;
             /** Url */
-            url: string;
+            url?: string | null;
         };
         /**
          * VoucherEmbed
@@ -13115,7 +13127,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13129,12 +13141,13 @@ export interface operations {
             };
         };
     };
-    sign_api_v1_public_document__token__sign_post: {
+    sign_api_v1_public_document__token___nr__sign_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13150,7 +13163,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13164,12 +13177,13 @@ export interface operations {
             };
         };
     };
-    decline_api_v1_public_document__token__decline_post: {
+    decline_api_v1_public_document__token___nr__decline_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13185,7 +13199,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13199,12 +13213,13 @@ export interface operations {
             };
         };
     };
-    agree_api_v1_public_document__token__agree_post: {
+    agree_api_v1_public_document__token___nr__agree_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13216,7 +13231,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13230,12 +13245,13 @@ export interface operations {
             };
         };
     };
-    reject_api_v1_public_document__token__reject_post: {
+    reject_api_v1_public_document__token___nr__reject_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13247,7 +13263,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13261,12 +13277,13 @@ export interface operations {
             };
         };
     };
-    payment_api_v1_public_document__token__payment_post: {
+    payment_api_v1_public_document__token___nr__payment_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };

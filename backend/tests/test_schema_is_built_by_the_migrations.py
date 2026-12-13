@@ -147,7 +147,7 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 PENDING_DROP: set[str] = {"task_focus.handed_key", "time_entries.proof_url", "vouchers.stage"}
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).
-PENDING_DROP_TABLES: set[str] = set()
+PENDING_DROP_TABLES: set[str] = {"document_links"}
 
 
 def leftovers(insp) -> list[str]:

@@ -412,13 +412,14 @@ class VoucherOption(BaseModel):
 
 
 class VoucherDocumentOut(BaseModel):
-    """**Ein Dokument, so wie es hinausging** – mit dem Link der Partei."""
+    """**Ein Papier des Belegs** – mit dem Link der Mail, mit der es hinausging («Nur ablegen»:
+    keiner)."""
     id: int
     kind: str
     label: str
     number: Optional[str] = None
     sent_at: Optional[datetime] = None
-    url: str
+    url: Optional[str] = None
 
 
 class VoucherEmbed(BaseModel):

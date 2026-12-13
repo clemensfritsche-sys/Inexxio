@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Clock, X } from 'lucide-react';
 import { TextArea } from '@/components/form/field';
-import type { Deal, PublicDocument as View } from '@/types';
+import type { Deal, PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
 import meta from '@/lib/site-meta.json';
@@ -34,30 +34,32 @@ function titleOf(view: View): string {
   return d ? `${d.word}${d.number ? ` ${d.number}` : ''}` : `${view.art} ${view.name}`;
 }
 
+/** Was eine Seite heisst: ihr eines Dokument, sonst «Dokumente». */
+function wordOf(mail: Mail): string {
+  const [one, ...more] = mail.documents ?? [];
+  if (!one) return 'Dokument';
+  return more.length ? 'Dokumente' : (one.deal?.word ?? one.art);
+}
+
 /**
- * ►►► **Die Seite eines Dokuments nach aussen** – EINE Seite für jeden Link aus unserer Mail. ◄◄◄
+ * ►►► **Die Seite einer Mail nach aussen** – EINE Seite für jeden Link aus unserer Mail. ◄◄◄
  *
- * Das Wort gross, darunter was der Server erlaubt: unterschreiben oder ablehnen, wer als
- * Unterzeichner verlangt ist; ist es ein **Papier eines Belegs** (`deal`), der Weg in Stationen
- * und die Handlungen der Partei (annehmen, ablehnen, mit Karte bezahlen) oder statt ihrer ein
- * Satz. Darunter das Papier. Die Seite entscheidet nichts selbst: nach jeder Handlung zeigt sie
- * die Antwort des Servers; zeigt die ein anderes Papier, steht dessen Link in der Adresszeile.
+ * Ein Link gehört zu einer Mail; die Seite zeigt ihre Dokumente – eins oder mehrere (dann mit
+ * der Sprungleiste wie im Konto). Je Dokument, was der Server erlaubt: unterschreiben oder
+ * ablehnen, wer als Unterzeichner verlangt ist; ist es ein **Papier eines Belegs** (`deal`), der
+ * Weg in Stationen und die Handlungen (annehmen, ablehnen nur die Partei; bezahlen jeder) oder
+ * statt ihrer ein Satz. Darunter das Papier. Die Seite entscheidet nichts selbst: nach jeder
+ * Handlung zeigt sie die Antwort des Servers.
  */
 export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
-  const [view, setView] = useState<View | null>(null);
+  const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
   const [paid, setPaid] = useState(false);
 
-  const apply = useCallback((v: View, current: string) => {
-    setView(v);
-    const next = v.deal?.token;
-    if (next && next !== current) { setToken(next); setUrlToken(next); }
-  }, []);
-
   const load = useCallback(async (t: string) => {
     try {
-      apply(await api.publicDocument(t), t);
+      setMail(await api.publicDocument(t));
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       setFailed(status === 410
@@ -65,7 +67,7 @@ export function DocumentPage() {
         : status === 404 ? NO_LINK
           : { title: 'Das Dokument lässt sich gerade nicht laden.', text: 'Bitte laden Sie die Seite in einem Moment neu.' });
     }
-  }, [apply]);
+  }, []);
 
   // Kehrt eine Zahlung vom Dienst zurück (TWINT u. a.), steht dessen Antwort dabei.
   useEffect(() => {
@@ -85,20 +87,22 @@ export function DocumentPage() {
     const id = window.setInterval(async () => {
       tries += 1;
       try {
-        const v = await api.publicDocument(token);
-        apply(v, token);
-        if (!(v.deal?.actions ?? []).includes('pay_online')) window.clearInterval(id);
+        const m = await api.publicDocument(token);
+        setMail(m);
+        if (!(m.documents ?? []).some((d) => (d.deal?.actions ?? []).includes('pay_online'))) window.clearInterval(id);
       } catch { /* der nächste Versuch */ }
       if (tries >= POLL_TRIES) window.clearInterval(id);
     }, POLL_MS);
     return () => window.clearInterval(id);
-  }, [paid, token, apply]);
+  }, [paid, token]);
 
   useEffect(() => {
-    if (view) document.title = `${titleOf(view)} | ${meta.brand.name}`;
-  }, [view]);
+    if (!mail) return;
+    const docs = mail.documents ?? [];
+    document.title = `${docs.length === 1 ? titleOf(docs[0]) : wordOf(mail)} | ${meta.brand.name}`;
+  }, [mail]);
 
-  if (failed && !view) {
+  if (failed && !mail) {
     return (
       <div className={css.page}>
         <StageWord word="Dokument" />
@@ -106,29 +110,42 @@ export function DocumentPage() {
       </div>
     );
   }
-  if (!view || !token) return <div className={`${css.page} ${css.loading}`}><StageWord word="" /></div>;
+  if (!mail || !token) return <div className={`${css.page} ${css.loading}`}><StageWord word="" /></div>;
+  const docs = mail.documents ?? [];
+  const many = docs.length > 1;
   return (
     <div className={css.page}>
-      <StageWord word={view.deal?.word ?? view.art} />
-      <section className={css.wrap}>
-        {view.deal && (
-          <DealSection token={token} deal={view.deal} paid={paid} onPaid={() => setPaid(true)}
-            onView={(v) => apply(v, token)} reload={() => load(token)} />
-        )}
-        <Signing token={token} view={view} onView={setView} />
-      </section>
-      <Body view={view} />
+      <StageWord word={wordOf(mail)} />
+      {many && (
+        <nav className="kt-nav" aria-label="Dokumente">
+          <div>{docs.map((d) => <a key={d.object_id} href={`#d${d.object_id}`}>{titleOf(d)}</a>)}</div>
+        </nav>
+      )}
+      {docs.map((d) => (
+        <article key={d.object_id} id={`d${d.object_id}`} style={many ? { scrollMarginTop: 140 } : undefined}>
+          <section className={css.wrap}>
+            {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
+            {d.deal && (
+              <DealSection token={token} nr={d.object_id} deal={d.deal} paid={paid} onPaid={() => setPaid(true)}
+                onMail={setMail} reload={() => load(token)} />
+            )}
+            <Signing token={token} view={d} person={mail.person} onMail={setMail} />
+          </section>
+          <Body view={d} />
+        </article>
+      ))}
     </div>
   );
 }
 
 /** ►► **Der Vorgang eines Belegs** – Stationen, Handlungen der Partei oder ein Satz, Bezahlen. ◄◄ */
-function DealSection({ token, deal, paid, onPaid, onView, reload }: {
+function DealSection({ token, nr, deal, paid, onPaid, onMail, reload }: {
   token: string;
+  nr: number;
   deal: Deal;
   paid: boolean;
   onPaid: () => void;
-  onView: (v: View) => void;
+  onMail: (m: Mail) => void;
   reload: () => void;
 }) {
   const [busy, setBusy] = useState<DealAct | null>(null);
@@ -139,7 +156,7 @@ function DealSection({ token, deal, paid, onPaid, onView, reload }: {
   const act = async (what: DealAct) => {
     setBusy(what); setError(null);
     try {
-      onView(await (what === 'agree' ? api.agreeDocument(token) : api.rejectDocument(token)));
+      onMail(await (what === 'agree' ? api.agreeDocument(token, nr) : api.rejectDocument(token, nr)));
       setAsking(false);
     } catch (e) {
       setError(errorText(e));
@@ -148,8 +165,8 @@ function DealSection({ token, deal, paid, onPaid, onView, reload }: {
       setBusy(null);
     }
   };
-  // Stabil je Link – `PayOnline` bereitet bei jeder neuen Funktion neu vor.
-  const prepare = useCallback(() => api.prepareDocumentPayment(token), [token]);
+  // Stabil je Link und Dokument – `PayOnline` bereitet bei jeder neuen Funktion neu vor.
+  const prepare = useCallback(() => api.prepareDocumentPayment(token, nr), [token, nr]);
   const done = useCallback(() => { setPaying(false); onPaid(); }, [onPaid]);
   const close = useCallback(() => setPaying(false), []);
 
@@ -181,21 +198,24 @@ function DealSection({ token, deal, paid, onPaid, onView, reload }: {
 }
 
 /** ►► **Unterschreiben** – ein Zug auf der Fläche; Ablehnen fragt nach dem Grund. Endgültig. ◄◄ */
-function Signing({ token, view, onView }: { token: string; view: View; onView: (v: View) => void }) {
+function Signing({ token, view, person, onMail }: {
+  token: string; view: View; person: number | null | undefined; onMail: (m: Mail) => void;
+}) {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const { busy, error, run } = useAction();
 
-  const act = (call: () => Promise<View>) => run(async () => { onView(await call()); setDeclining(false); });
+  const act = (call: () => Promise<Mail>) => run(async () => { onMail(await call()); setDeclining(false); });
   const actions = view.actions ?? [];
-  const offer = useMine(view.person);
+  const nr = view.object_id;
+  const offer = useMine(person);
   return (
     <>
       <Signers view={view} />
       {actions.includes('sign') && !declining && (
         <div style={{ maxWidth: 460, margin: '32px auto 0', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <SignaturePad value={null} onChange={() => {}} disabled={busy} signerHint="Mit dem Finger oder der Maus unterschreiben"
-            offer={offer} onSigned={(png) => act(async () => api.signDocument(token, await pngDataUrl(png)))} />
+            offer={offer} onSigned={(png) => act(async () => api.signDocument(token, nr, await pngDataUrl(png)))} />
           <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setDeclining(true)}>Ablehnen</button>
         </div>
       )}
@@ -205,7 +225,7 @@ function Signing({ token, view, onView }: { token: string; view: View; onView: (
             placeholder="Warum lehnen Sie ab?" aria-label="Grund"
             style={{ width: '100%', maxWidth: 460, padding: 12, borderRadius: 'var(--r-md)', border: '1px solid var(--border-2)', font: 'inherit' }} />
           <button type="button" className={`${css.btn} ${css.decline}`} disabled={busy || !reason.trim()}
-            onClick={() => act(() => api.declineDocument(token, reason.trim()))}><X size={18} />Ablehnen</button>
+            onClick={() => act(() => api.declineDocument(token, nr, reason.trim()))}><X size={18} />Ablehnen</button>
           <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setDeclining(false)}>Zurück</button>
         </div>
       )}

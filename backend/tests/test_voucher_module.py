@@ -3419,8 +3419,9 @@ def test_a_voucher_without_pieces_and_without_offer_lapses(db):
 
 
 def test_a_paper_can_be_filed_without_a_mail(db):
-    """B52: «Nur ablegen» gibt das Papier aus, schickt aber keine Mail (Bug-Form: immer Mail)."""
-    from app.models import DocumentLink
+    """B52: «Nur ablegen» gibt das Papier aus, schickt aber keine Mail und hat keinen Link
+    (Bug-Form: immer Mail)."""
+    from app.services import voucher as vsvc
     order, step, row, _w, _a = _scene(db, direction="in")
     _price(db, order, step, row)
     from app.services import voucher_actions
@@ -3428,8 +3429,9 @@ def test_a_paper_can_be_filed_without_a_mail(db):
                           payload={"lead_days": 0, "payment_days": 30})
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={"mail": False})
     db.flush()
-    links = db.query(DocumentLink).order_by(DocumentLink.id.desc()).limit(1).all()
-    assert links and links[0].message_id is None
+    papers = vsvc.documents_of(db, row)
+    assert papers and papers[-1].message_id is None and papers[-1].token is None
+    assert papers[-1].party_id is not None, "ausgestellt mit der Freigabe, an die Partei"
 
 
 def test_mail_or_file_is_chosen_only_when_releasing(db):
@@ -3439,8 +3441,7 @@ def test_mail_or_file_is_chosen_only_when_releasing(db):
 
     Bug-Form: eine zweite Stelle (das Modul) entschiede still, dass keine Mail hinausgeht."""
     from app.domain import modules
-    from app.models import DocumentLink
-    from app.services import voucher_actions, voucher_view
+    from app.services import voucher as vsvc, voucher_actions, voucher_view
     beleg = modules.get("beleg")
     assert "mail" not in beleg.clean_config({"direction": "in", "mail": False})
     assert "mail" not in beleg.config_schema()["properties"]
@@ -3452,8 +3453,8 @@ def test_mail_or_file_is_chosen_only_when_releasing(db):
                           payload={"lead_days": 0, "payment_days": 30})
     voucher_actions.apply(db, order=order, step=step, action="ask", payload={})
     db.flush()
-    link = db.query(DocumentLink).order_by(DocumentLink.id.desc()).first()
-    assert link is not None and link.message_id is not None
+    papers = vsvc.documents_of(db, row)
+    assert papers and papers[-1].message_id is not None
     assert "mail" not in voucher_view.embed_data(db, order=order, step=step)
 
 

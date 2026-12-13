@@ -331,7 +331,7 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   (Offerte, AB, Rechnung bzw. Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
   `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
-  Stufe in seinen Angaben, je Partei ein gewöhnlicher Link `document_links`; ausgestellt ist es mit dem ersten Link, «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
+  Stufe in seinen Angaben, die Partei in `facts.party`; **ausgestellt ist es mit der Freigabe** – mit Mail trägt diese ihren Link (`mail_links`, Senden U20), «Nur ablegen» hat keinen; «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
   AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
   hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`: anbieten, Rechnung,
   Storno, Mahnung, `release` – die Zusage gibt keines aus), zeigt die Karte vorher (`voucher_docs.preview`,
@@ -342,8 +342,10 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   «Nur ablegen» (Nutzlast `mail: false`, `voucher_input.mail_of` → `voucher_docs.issue(mail=…)`:
   das Papier entsteht mit Link, keine Mail); ohne Angabe geht die Mail, eine Ausgabe sendet nie.
   Es geht
-  mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
-  Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
+  per Mail hinaus – **ein Link je Mail** (`services/mail_link`, `/dokument?t=…`), die Seite zeigt die
+  Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder mehrere) – **dieselbe Seite wie jedes
+  Dokument**; ist es ein Papier eines Belegs, stimmt dort nur die Partei zu (die eine Person im «An»
+  ohne Cc/Bcc), bezahlen kann jeder mit dem Link. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
   je Vorgang**. Drei Wege zum Geld: bar · Überweisung (Swiss QR-Rechnung) · Karte (Stripe,
   gebucht nur vom Webhook; zurück auf die Karte nur, was geschuldet ist).

@@ -10,7 +10,7 @@ import pytest
 from app.domain.errors import Rejected
 
 from app.domain import statuses as st
-from app.models import Document, DocumentLink, Message
+from app.models import Document, MailLink, Message
 from app.services import ai, composing, documents, signing
 from tests.runner import session
 from tests.test_zahlung_ablauf import _house
@@ -56,8 +56,19 @@ def _composed(db, staff, signer):
 
 
 def _ask(db, doc, people, staff):
-    """«Senden» mit «sollen unterschreiben» – wie die Route."""
-    return signing.send(db, doc, [p.object_id for p in people], "", staff, sign=True)
+    """«Senden» mit «sollen unterschreiben» – wie die Route; je Empfänger (Dokument, Person der
+    Seite) – wer den Link seiner Mail öffnet."""
+    return [_seat(db, m) for m in signing.send(db, doc, [p.object_id for p in people], "", staff,
+                                               sign=True)]
+
+
+def _seat(db, msg):
+    """Wer auf der Seite einer Mail ist und welches Dokument sie zeigt (``mail_link``)."""
+    from app.models import MailLink
+    from app.services import mail_link
+    link = db.query(MailLink).filter(MailLink.message_id == msg.id).one()
+    (doc,) = mail_link.documents(db, link)
+    return doc, mail_link.person(db, link)
 
 
 def test_compose_goes_through_the_gate_and_sets_the_paper(db, monkeypatch):
@@ -87,20 +98,22 @@ def test_send_sign_and_the_signature_stands_on_the_paper(db):
     dem Papier; (c) zweimal unterschreiben geht; (d) der Link läuft ab."""
     staff, signer = _person(db), _person(db, "user", "Hans")
     doc = _composed(db, staff, signer)
-    (link,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff, sign=True)
+    (msg,) = signing.send(db, doc, [signer.object_id], "Bitte bis Freitag.", staff, sign=True)
     assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) == st.UNTERSCHRIFT_ANGEFRAGT, "(a)"
-    assert db.query(Message).filter(Message.id == link.message_id).first() is not None
-    assert signing.view(db, link)["actions"] == ["sign", "decline"]
-    signing.sign(db, link, _png())
-    view = signing.view(db, link)
+    assert db.query(Message).filter(Message.id == msg.id).first() is not None
+    link = _seat(db, msg)
+    assert link == (doc, signer.object_id)
+    assert signing.view(db, *link)["actions"] == ["sign", "decline"]
+    signing.sign(db, *link, _png())
+    view = signing.view(db, *link)
     assert view["status"] == st.FREIGEGEBEN and "data:image/png;base64" in view["html"], "(b)"
     # Inhaber 07.12.2026: online unterschrieben steht das Datum in EINER Zeile vor der Unterschrift.
     at = view["html"].index('alt="Unterschrift"')
     assert '<span style="white-space:nowrap">' in view["html"][at - 80:at], "(b) Datum in einer Zeile davor"
     with pytest.raises(Rejected) as e:
-        signing.sign(db, link, _png())
+        signing.sign(db, *link, _png())
     assert e.value.status == 409, "(c)"
-    assert not hasattr(DocumentLink, "expires_at"), "(d) ein Link hat kein Ablaufdatum"
+    assert not hasattr(MailLink, "expires_at"), "(d) ein Link hat kein Ablaufdatum"
 
 
 def test_declined_is_the_end_and_deleted_is_a_note(db):
@@ -109,15 +122,15 @@ def test_declined_is_the_end_and_deleted_is_a_note(db):
     staff, a, b = _person(db), _person(db, "user", "A"), _person(db, "user", "B")
     doc = _composed(db, staff, a)
     la, lb = _ask(db, doc, [a, b], staff)
-    signing.decline(db, la, "Preis stimmt nicht")
+    signing.decline(db, *la, "Preis stimmt nicht")
     assert documents.status_of(doc, documents.signatures_of(db, [doc.id])[doc.id]) == st.ABGELEHNT
-    assert signing.view(db, lb)["actions"] == [], "(a)"
+    assert signing.view(db, *lb)["actions"] == [], "(a)"
     for r in documents.refs_of(db, [doc.id])[doc.id]:
         r.is_active = False
     db.flush()
     documents.delete(db, doc, "Entwurf verworfen", staff)
     with pytest.raises(Rejected) as e:
-        signing.view(db, la)
+        signing.usable(db, [la[0]])
     assert e.value.status == 410, "(b)"
 
 
@@ -127,7 +140,7 @@ def test_a_signature_must_be_a_real_png(db):
     (link,) = _ask(db, doc, [signer], staff)
     for bad in ("", "data:image/png;base64,AAAA", "data:text/html;base64,PGI+"):
         with pytest.raises(Rejected):
-            signing.sign(db, link, bad)
+            signing.sign(db, *link, bad)
 
 
 def test_a_kept_signature_is_the_persons_own_and_the_paper_keeps_its_copy(db):
@@ -147,17 +160,17 @@ def test_a_kept_signature_is_the_persons_own_and_the_paper_keeps_its_copy(db):
     assert kept and kept.startswith("data:image/png;base64,")
     doc = _composed(db, staff, signer)
     (link,) = _ask(db, doc, [signer], staff)
-    assert signing.view(db, link)["person"] == signer.object_id, "(c)"
-    signing.sign(db, link, kept)
-    before = signing.view(db, link)["html"]
+    assert link[1] == signer.object_id, "(c)"
+    signing.sign(db, *link, kept)
+    before = signing.view(db, *link)["html"]
     from PIL import Image
     buf = io.BytesIO()
     Image.new("RGB", (60, 20), (200, 20, 20)).save(buf, format="PNG")
     signing.keep(signer, "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode())
-    assert signing.view(db, link)["html"] == before, "(b) ersetzt"
+    assert signing.view(db, *link)["html"] == before, "(b) ersetzt"
     signing.keep(signer, None)
     db.flush()
-    assert signing.mine(signer) is None and signing.view(db, link)["html"] == before, "(b) entfernt"
+    assert signing.mine(signer) is None and signing.view(db, *link)["html"] == before, "(b) entfernt"
     for m in ("GET", "PUT", "DELETE"):
         assert isinstance(policy.SELF_SERVICE[f"{m} /api/v1/auth/me/signature"], policy.SelfOnly), "(d)"
 
@@ -182,7 +195,7 @@ def test_a_written_paper_is_true_a4_with_its_head_on_every_page(db):
     doc, _ = documents.file(db, raw=html.encode(), filename="v.html", mime="text/html", art="Vertrag",
                             name=f"AV {random.random()}", source="compose", refs=[], actor=staff)
     (link,) = _ask(db, doc, [signer], staff)
-    shown = signing.view(db, link)["html"]
+    shown = signing.view(db, *link)["html"]
     assert f"Nr. {doc.object_id} · " in shown and a4.NR_MARK not in shown, "(d)"
     assert ".sheet{zoom:" in html and "min-height:0" not in html, "(e)"
 

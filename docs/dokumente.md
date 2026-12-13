@@ -93,16 +93,19 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 
 ## Wege hinaus
 
-- **Senden** (`services/signing.send`): je Empfänger ein Link `/dokument?t=…` **ohne Ablauf**
-  und eine Mail im Verlauf (Postfach des Betreibers). Optional «sollen unterschreiben» – **die
+- **Senden** (`services/signing.send`): je Empfänger eine Mail im Verlauf (Postfach des
+  Betreibers) mit **ihrem Link** `/dokument?t=…` **ohne Ablauf** – **ein Link je Mail**
+  (`services/mail_link`, Tabelle `mail_links`); die Seite zeigt die Dokumente der Mail (ihre
+  «Betrifft»-Parteien, eins oder mehrere, mit Sprungleiste). Optional «sollen unterschreiben» – **die
   einzige Stelle, die um eine Unterschrift bittet** (`signing.send(…, sign=True)` → `_ask`). Bei einem verfassten Papier
   schlägt «Senden» die Personen seiner Blöcke vor, «sollen unterschreiben» angekreuzt
   (`DocumentDetail.signers_on_paper`, aus den Marken `<!--sig:…-->`, `a4.signers_on`) – die Blöcke
   SIND die Liste, keine zweite daneben.
-  **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs zählt einmal je Dokument, mit
-  dem Link seiner Ausgabe (`voucher.issued_link`, der erste des Dokuments). Ein weiterer Link
-  ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist, sieht auf
-  `/dokument` nur das Dokument – ohne Vorgang, ohne Handlungen, ohne Storno-Mail.
+  **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs ist mit seiner Freigabe
+  ausgestellt und zählt einmal je Dokument (`voucher.documents_of`, die Partei in `facts.party`).
+  Eine weitere Mail ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist,
+  sieht auf `/dokument` den Vorgang, kann aber nicht annehmen oder ablehnen (bezahlen kann jeder
+  mit dem Link) und bekommt keine Storno-Mail.
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
@@ -111,7 +114,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   selbst – im Konto unter «Sicherheit» (`signature-card`) oder beim Unterschreiben mit dem Häkchen
   «Für weitere Unterschriften merken» (nie vorgewählt); Routen `/api/v1/auth/me/signature`
   (`SelfOnly`). Angeboten wird sie nur, wer **angemeldet ist und für sich selbst unterschreibt**
-  (`view.person` = die Person des Links) – ein weitergeleiteter Link zeigt sie nie. Statt zu
+  (`person` = die eine Person im «An» der Mail ohne Cc/Bcc, `mail_link.person`) – ein weitergeleiteter Link zeigt sie nie. Statt zu
   zeichnen geht auch ein **Foto der Unterschrift** auf Papier: der Browser nimmt Papier, Linien und
   Schatten weg und schneidet zu (`lib/signature-ink`, Otsu-Schwelle, ohne Server und ohne KI). Am
   Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.

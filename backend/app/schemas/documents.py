@@ -246,8 +246,6 @@ class NoteOut(BaseModel):
 class DealOut(BaseModel):
     """**Ist das Dokument ein Papier eines Belegs** (Offerte, Rechnung …), steht hier der
     Vorgang: der Weg, was die Partei jetzt tun kann, was offen ist."""
-    #: Der Link des gezeigten Papiers (ist ein neueres da, ist es dessen).
-    token: str
     kind: str
     word: str
     number: Optional[str] = None
@@ -261,7 +259,9 @@ class DealOut(BaseModel):
 
 
 class PublicDocument(BaseModel):
-    """Was die Seite eines Links zeigt – jedes Dokument, ein Papier eines Belegs ebenso."""
+    """Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso."""
+    #: Die Nummer des Dokuments – an ihr handelt man (``…/{token}/{nr}/sign``).
+    object_id: int
     art: str
     name: str
     status: str
@@ -272,11 +272,16 @@ class PublicDocument(BaseModel):
     signers: list[PublicSigner] = []
     #: ``sign`` · ``decline`` – was der Empfänger jetzt tun kann.
     actions: list[str] = []
-    #: Für wen der Link ist (Objektnummer) – nur dieser Person, angemeldet, bietet die Seite ihre
-    #: hinterlegte Unterschrift an.
-    person: Optional[int] = None
     #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
     deal: Optional[DealOut] = None
+
+
+class PublicMail(BaseModel):
+    """**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."""
+    documents: list[PublicDocument] = []
+    #: Für wen der Link ist (Objektnummer: die eine Person im «An» ohne Cc/Bcc) – nur sie stimmt
+    #: zu; angemeldet bietet die Seite ihr die hinterlegte Unterschrift an.
+    person: Optional[int] = None
 
 
 class SignIn(BaseModel):

@@ -834,20 +834,20 @@ def test_public_page_accepts_only_the_current_offer(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     old = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    view = docs.public_view(db, row, old)
+    view = docs.public_view(db, row, old, old.party_id)
     assert view["actions"] == ["agree", "reject"] and view["word"] == "Offerte"
     lines = svc.lines_of(db, row)
     _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "300.00"}])
     _do(db, order, step, "ask")
-    stale = docs.public_view(db, row, old)
+    stale = docs.public_view(db, row, old, old.party_id)
     assert stale["note"]["kind"] == "outdated" and not stale["actions"]
     new = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    docs.public_act(db, row, new, "agree")
+    docs.public_act(db, row, new, "agree", new.party_id)
     assert row.stage == vo.AGREED
-    after = docs.public_view(db, row, new)
+    after = docs.public_view(db, row, new, new.party_id)
     assert after["stations"][1]["state"] == "active" and not after["actions"]
     _do(db, order, step, "release", kind="confirmation")
-    after = docs.public_view(db, row, new)
+    after = docs.public_view(db, row, new, new.party_id)
     assert after["word"] == "Auftragsbestätigung", "Ein alter Link zeigt das neueste Papier."
     # Der Empfänger steht wie im ERP: Firma, darunter genau ein «z. H.».
     paper = voucher_docs.paper_of(db, svc.documents_of(db, row, vo.CONFIRM_DOC)[-1])
@@ -867,12 +867,12 @@ def test_the_other_party_sees_the_offer_closed_like_a_storno(db):
     _do(db, order, step, "ask")
     offers = {d.party_id: d for d in svc.documents_of(db, row, vo.OFFER_DOC)}
     assert set(offers) == {a.object_id, b.object_id}
-    docs.public_act(db, row, offers[a.object_id], "agree")
-    lost = docs.public_view(db, row, offers[b.object_id])
+    docs.public_act(db, row, offers[a.object_id], "agree", offers[a.object_id].party_id)
+    lost = docs.public_view(db, row, offers[b.object_id], offers[b.object_id].party_id)
     assert lost["note"]["kind"] == "cancelled" and not lost["actions"]
     assert all(s["state"] != "active" for s in lost["stations"]), "Kein Fortschritt der anderen."
     _do(db, order, step, "release", kind="confirmation")
-    won = docs.public_view(db, row, svc.documents_of(db, row, vo.CONFIRM_DOC)[-1])
+    won = docs.public_view(db, row, svc.documents_of(db, row, vo.CONFIRM_DOC)[-1], svc.documents_of(db, row, vo.CONFIRM_DOC)[-1].party_id)
     assert won["note"] is None and won["stations"][1]["state"] == "active"
 
 
@@ -885,7 +885,7 @@ def test_public_page_says_when_the_offer_expired(db):
     for q in svc.quotes_of(db, row):
         q.sent_on = clock.today() - timedelta(days=40)
     db.flush()
-    view = docs.public_view(db, row, svc.documents_of(db, row, vo.OFFER_DOC)[-1])
+    view = docs.public_view(db, row, svc.documents_of(db, row, vo.OFFER_DOC)[-1], svc.documents_of(db, row, vo.OFFER_DOC)[-1].party_id)
     assert view["note"]["kind"] == "expired" and "agree" not in view["actions"]
 
 
@@ -1184,7 +1184,7 @@ def test_the_party_cannot_accept_what_we_could_not_confirm(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    assert "agree" not in docs.public_view(db, row, offer)["actions"]
+    assert "agree" not in docs.public_view(db, row, offer, offer.party_id)["actions"]
     with pytest.raises(Rejected) as exc:
         _do(db, order, step, "agree", actor=docs.party_user(db, offer), party=who.object_id)
     assert exc.value.status == 400 and "UID" in exc.value.detail
@@ -1276,30 +1276,40 @@ def test_the_card_gets_its_sums_from_the_server(db):
 
 
 def test_a_paper_is_an_ordinary_document_with_one_link_and_one_page(db):
-    """Stufe 4b – **ein Link für jedes Papier**: die Offerte ist ein gewöhnliches Dokument mit
-    gewöhnlichem Link (``document_links``); dieselbe Seite (``/public/document``) zeigt den
-    Vorgang und nimmt an. Bug-Formen: eine zweite Linkart; die Seite kennt den Vorgang nicht; ein
-    gesendetes Dokument ohne Beleg bekommt einen Vorgang angedichtet."""
+    """Stufe 4b, Senden U20 – **ein Link je Mail**: die Offerte ist ein gewöhnliches Dokument, die
+    Mail trägt den Link (``mail_links``) und nennt das Papier als «Betrifft»; dieselbe Seite
+    (``/public/document``) zeigt den Vorgang und nimmt an. Bug-Formen: eine zweite Linkart; die
+    Seite kennt den Vorgang nicht; ein gesendetes Dokument ohne Beleg bekommt einen Vorgang
+    angedichtet."""
     from app.core.actor import act
     from app.domain import voucher as vo
-    from app.models import DocumentLink
+    from app.models import Document, MailLink
     from app.routers import public_documents as page
-    from app.services import voucher as svc
+    from app.services import mail_link, voucher as svc
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    link = db.query(DocumentLink).filter(DocumentLink.token == offer.token).one()
-    assert link.person_object_id == who.object_id and link.document_id == offer.document_id
+    link = db.query(MailLink).filter(MailLink.token == offer.token).one()
+    doc = db.query(Document).filter(Document.id == offer.document_id).one()
+    assert link.message_id == offer.message_id and mail_link.person(db, link) == who.object_id
+    assert mail_link.documents(db, link) == [doc] and offer.party_id == who.object_id
     act(db, "external", None, "link")
-    shown = page.view(offer.token, db=db)
+    (shown,) = page.view(offer.token, db=db)["documents"]
     assert shown["deal"]["word"] == "Offerte" and shown["deal"]["actions"] == ["agree", "reject"]
     assert "Offerte" in shown["html"]
-    page.agree(offer.token, db=db)
+    page.agree(offer.token, doc.object_id, db=db)
     assert row.stage == vo.AGREED, "Angenommen über dieselbe Seite wie jedes Dokument."
     plain = _plain_link(db, who)
     act(db, "external", None, "link")
-    assert page.view(plain, db=db).get("deal") is None, "Ein gesendetes Dokument ist kein Vorgang."
+    (one,) = page.view(plain, db=db)["documents"]
+    assert one.get("deal") is None, "Ein gesendetes Dokument ist kein Vorgang."
+
+
+def _token(db, msg) -> str:
+    """Der Link einer Mail (``mail_links``)."""
+    from app.models import MailLink
+    return db.query(MailLink.token).filter(MailLink.message_id == msg.id).scalar()
 
 
 def _plain_link(db, who) -> str:
@@ -1312,7 +1322,7 @@ def _plain_link(db, who) -> str:
     doc, _ = documents.file(db, raw=b"<p>Hallo</p>" + uuid.uuid4().hex.encode(), filename="h.html",
                             mime="text/html", art="Brief", name="Hallo", source="file", refs=[],
                             actor=staff)
-    return signing.send(db, doc, [who.object_id], "", staff)[0].token
+    return _token(db, signing.send(db, doc, [who.object_id], "", staff)[0])
 
 
 def test_our_invoice_is_dated_the_day_it_is_issued(db):
@@ -1362,7 +1372,7 @@ def test_an_offer_sent_again_stays_the_current_one(db):
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
     _share(db, offer, who)
-    view = docs.public_view(db, row, offer)
+    view = docs.public_view(db, row, offer, who.object_id)
     assert view["note"] is None and view["actions"] == ["agree", "reject"]
     assert len(svc.documents_of(db, row, vo.OFFER_DOC)) == 1
 
@@ -1375,23 +1385,26 @@ def _shared_offer(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    token = _share(db, offer, _person(db, "Treuhand Muster"))[0].token
-    return order, step, row, who, token
+    token = _token(db, _share(db, offer, _person(db, "Treuhand Muster"))[0])
+    return order, step, row, who, token, offer
 
 
-def test_who_gets_a_paper_shared_sees_a_document_not_the_deal(db):
-    """Bug-Form: wer ein Papier über «Senden» bekam, wurde Partei – er sah den Vorgang mit
-    «Annehmen» und konnte für die Partei annehmen."""
+def test_who_gets_a_paper_shared_cannot_agree_for_the_party(db):
+    """Senden U20: zustimmen und ablehnen nur die Partei des Papiers (``facts.party``), nicht wer
+    den Link hat. Bug-Form: wer ein Papier über «Senden» bekam, wurde Partei – er sah «Annehmen»
+    und konnte für die Partei annehmen."""
     from app.core.actor import act
     from app.domain import voucher as vo
     from app.domain.errors import Conflict
+    from app.models import Document
     from app.routers import public_documents as page
-    _order, _step, row, _who, token = _shared_offer(db)
+    _order, _step, row, _who, token, offer = _shared_offer(db)
+    nr = db.query(Document.object_id).filter(Document.id == offer.document_id).scalar()
     act(db, "external", None, "link")
-    shown = page.view(token, db=db)
-    assert shown.get("deal") is None and "Offerte" in shown["html"], "Geteilt ist ein Dokument."
+    (shown,) = page.view(token, db=db)["documents"]
+    assert "Offerte" in shown["html"] and shown["deal"]["actions"] == [], "Kein Annehmen für Dritte."
     with pytest.raises(Conflict):
-        page.agree(token, db=db)
+        page.agree(token, nr, db=db)
     assert row.stage == vo.OFFER
 
 
@@ -1400,7 +1413,7 @@ def test_who_gets_a_paper_shared_is_not_told_of_the_storno(db):
     Stornierung wie eine Partei (``voucher_billing._told``)."""
     from app.domain import voucher as vo
     from app.services import voucher as svc
-    order, step, row, who, _token = _shared_offer(db)
+    order, step, row, who, _t, _o = _shared_offer(db)
     _do(db, order, step, "revoke")
     told = [d.party_id for d in svc.documents_of(db, row, vo.STORNO_DOC)]
     assert told == [who.object_id], told

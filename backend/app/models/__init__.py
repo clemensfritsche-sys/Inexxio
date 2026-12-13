@@ -16,11 +16,11 @@ from .instance import Instance
 from .instance_unit import InstanceUnit
 from .capture import Capture
 from .attachment import Attachment
-from .document import Document, DocumentLink, DocumentRef, DocumentSignature
+from .document import Document, DocumentRef, DocumentSignature
 from .webauthn import WebAuthnCredential, WebAuthnChallenge
 from .log import Log, LogSeal
 from .object_ref import ObjectRef
-from .message import Message, MessageParty
+from .message import MailLink, Message, MessageParty
 from .mailbox import Mailbox
 from .newsletter import NewsletterConsent
 from .timekeeping import Holiday, TimeContract, TimeEntry
@@ -34,10 +34,10 @@ __all__ = [
     "Order", "OrderLine", "OrderUnit", "ProcessStep", "ArticleProcessStep", "ProcessEvent",
     "Voucher", "VoucherQuote", "VoucherLine", "VoucherEntry",
     "Instance", "InstanceUnit", "Capture",
-    "Attachment", "Document", "DocumentRef", "DocumentSignature", "DocumentLink",
+    "Attachment", "Document", "DocumentRef", "DocumentSignature",
     "WebAuthnCredential", "WebAuthnChallenge",
     "Log", "LogSeal", "ObjectRef",
-    "Message", "MessageParty", "Mailbox", "NewsletterConsent",
+    "MailLink", "Message", "MessageParty", "Mailbox", "NewsletterConsent",
     "TimeContract", "TimeEntry", "Holiday", "AiMemory", "RecordingChunk", "TaskFocus",
     "SiteHit", "SiteSalt",
 ]

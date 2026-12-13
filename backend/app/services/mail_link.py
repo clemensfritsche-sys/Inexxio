@@ -1,0 +1,91 @@
+"""►►► **Der Link einer Mail** (Änderungsakte U20, ``docs/konzept/senden-bauplan.md``). ◄◄◄
+
+* **Ein Link gehört zur Mail**, nicht zum Dokument: je Mail höchstens einer (``mail_links``),
+  ohne Ablauf. Er öffnet EINE Seite mit den Dokumenten der Mail – eins oder mehrere.
+* **Die Dokumente einer Mail** sind ihre Parteien mit Rolle ``about``, die ein Dokument sind –
+  keine eigene Liste. So steht die Mail von selbst im Verlauf jedes ihrer Dokumente.
+* **Für wen der Link ist** (``person``): ging die Mail an genau eine Person (An, ohne Cc/Bcc),
+  ist sie es – sie handelt direkt. Sonst ist es niemand Bestimmtes.
+* Der Knopf der Mail entsteht hier (``button``): «<Wort> ansehen» bzw. «n Dokumente ansehen».
+"""
+
+from __future__ import annotations
+
+import secrets
+from typing import Iterable, Optional
+
+from sqlalchemy.orm import Session
+
+from ..core.config import get_settings
+from ..domain.errors import NotFound
+from ..models import Document, MailLink, Message, MessageParty
+from . import mail_layout
+
+
+def url(token: str) -> str:
+    """**Die Adresse der Seite** – ``/dokument?t=…``, ohne Anmeldung."""
+    return f"{get_settings().frontend_base_url.rstrip('/')}/dokument?t={token}"
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def button(token: str, documents: list[Document], word: Optional[str] = None) -> mail_layout.Action:
+    """►► **Der eine Knopf der Mail** – immer «… ansehen»: ein Papier nennt sein Wort
+    (``word``: «Offerte»), ein Dokument «Dokument», mehrere ihre Zahl. ◄◄"""
+    n = len(documents)
+    label = (f"{word or 'Dokument'} ansehen" if n == 1 else f"{n} Dokumente ansehen")
+    return mail_layout.Action(title="", text="", label=label, url=url(token))
+
+
+def attach(db: Session, msg: Message, token: str) -> MailLink:
+    """Der Link gehört ab jetzt zu ``msg`` – angelegt mit der Mail, im selben Zug."""
+    link = MailLink(token=token, message_id=msg.id)
+    db.add(link)
+    db.flush()
+    return link
+
+
+def by_token(db: Session, token: str) -> MailLink:
+    link = (db.query(MailLink).filter(MailLink.token == token).first()
+            if token and len(token) <= 64 else None)
+    if link is None:
+        raise NotFound("Diesen Link gibt es nicht.")
+    return link
+
+
+def documents(db: Session, link: MailLink) -> list[Document]:
+    """►► **Die Dokumente der Mail** – in der Reihenfolge, in der sie dazukamen. ◄◄"""
+    rows = (db.query(Document)
+            .join(MessageParty, (MessageParty.object_id == Document.object_id)
+                  & (MessageParty.role == "about"))
+            .filter(MessageParty.message_id == link.message_id)
+            .order_by(MessageParty.id).all())
+    return rows
+
+
+def person(db: Session, link: MailLink) -> Optional[int]:
+    """►► **Für wen der Link ist** – die eine Person im «An» einer Mail ohne Cc und Bcc; sonst
+    niemand Bestimmtes. ◄◄"""
+    parties = (db.query(MessageParty.object_id, MessageParty.role)
+               .filter(MessageParty.message_id == link.message_id,
+                       MessageParty.role.in_(("to", "cc", "bcc"))).all())
+    to = [oid for oid, role in parties if role == "to"]
+    return to[0] if len(parties) == 1 and len(to) == 1 else None
+
+
+def first_of(db: Session, document_object_ids: Iterable[int]) -> dict[int, MailLink]:
+    """►► **Mit welcher Mail ein Dokument zuerst hinausging** – je Dokument der älteste Link
+    einer Mail, die es nennt; ohne Mail (``Nur ablegen``) keiner. ◄◄"""
+    ids = list(dict.fromkeys(document_object_ids))
+    if not ids:
+        return {}
+    rows = (db.query(MessageParty.object_id, MailLink)
+            .join(MailLink, MailLink.message_id == MessageParty.message_id)
+            .filter(MessageParty.role == "about", MessageParty.object_id.in_(ids))
+            .order_by(MailLink.id).all())
+    out: dict[int, MailLink] = {}
+    for oid, link in rows:
+        out.setdefault(int(oid), link)
+    return out

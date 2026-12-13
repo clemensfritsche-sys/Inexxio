@@ -73,7 +73,6 @@ OBJECT: dict[str, str | None] = {
     "captures": _via("order_id", "orders"),
     "company_settings": _own("object_id"),
     "company_territories": _via("company_id", "company_settings"),
-    "document_links": _via("document_id", "documents"),
     "document_refs": _via("document_id", "documents"),
     "document_signatures": _via("document_id", "documents"),
     "documents": _own("object_id"),
@@ -84,6 +83,7 @@ OBJECT: dict[str, str | None] = {
     # die es verbunden hat – sonst stünde jeder Abgleich im Verlauf dieser Person.
     "mailboxes": ("SELECT CASE WHEN $1->>'channel' ~ '^c[0-9]+$' "
                   "THEN substr($1->>'channel', 2)::bigint END"),
+    "mail_links": _via("message_id", "messages", number="sender_object_id"),
     "message_parties": _own("object_id"),
     "messages": _own("sender_object_id"),
     "newsletter_consents": _own("person_object_id"),
@@ -132,7 +132,7 @@ TABLE_WORDS: dict[str, str] = {
     "captures": "Erfassung",
     "company_settings": "Unternehmen",
     "company_territories": "Gebiet",
-    "document_links": "Link",
+    "mail_links": "Link",
     "document_refs": "Referenz",
     "document_signatures": "Unterschrift",
     "documents": "Dokument",

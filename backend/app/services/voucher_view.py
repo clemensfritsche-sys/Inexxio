@@ -23,11 +23,12 @@ from ..models import (
 from ..models.process_event import KIND_STEP
 from . import sites
 # Wer ohnehin alles sieht – Personal hat keine verengte Sicht (die eine Stelle).
+from . import mail_link
 from .voucher import (
     all_declined, amount_text, balance_of, changed_since_offer, chosen_quote, corrects,
     credited, delivery_date, deviation, documents_of, due_days_of, entries_of, expired,
     inbound, is_billed, lead_days_of, minus, named, next_reminder, of_step, overdue,
-    ownership_of, party_of, possible_parties, priced_dicts, public_link, quotes_of,
+    ownership_of, party_of, possible_parties, priced_dicts, quotes_of,
     lapsed, reached, reading, remindable, reminders, standing, units_problem, valid_days_of, valid_until, Paper,
 )
 from .voucher_head import (
@@ -573,7 +574,8 @@ def _document_out(d: Paper, row: Voucher) -> dict[str, Any]:
     """Ein Dokument in der Liste der Karte – Art, Wort, Nummer, Zeitpunkt, Link."""
     word = vo.document_word(d.kind, d.level, amount=row.amount)
     return {"id": d.id, "kind": d.kind, "label": word, "number": d.number,
-            "sent_at": d.created_at, "url": public_link(d.token)}
+            "sent_at": d.created_at,
+            "url": mail_link.url(d.token) if d.token else None}
 
 
 def _field_doc(db: Session, row: Voucher, order: Order, field: str) -> Optional[int]:

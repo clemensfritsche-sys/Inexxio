@@ -32,10 +32,12 @@ export function Documents({ d }: { d: Filled }) {
                 {...(sent.title ? { 'data-tip': sent.title } : {})}>
                 {sent.text}
               </span>
-              <a href={doc.url} target="_blank" rel="noopener noreferrer" style={{
-                fontSize: 12, color: 'var(--accent-ink)', textDecoration: 'none', flex: 'none',
-                borderBottom: '1px solid var(--accent)',
-              }}>PDF</a>
+              {doc.url && (
+                <a href={doc.url} target="_blank" rel="noopener noreferrer" style={{
+                  fontSize: 12, color: 'var(--accent-ink)', textDecoration: 'none', flex: 'none',
+                  borderBottom: '1px solid var(--accent)',
+                }}>PDF</a>
+              )}
             </div>
           );
         })}
