@@ -138,7 +138,7 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
         <ul role="list" class="nav__list">
           {menus.map((m) => (
             <li class="nav__item dd" data-dd>
-              <a href={m.href} class:list={['nav__link', m.pages.some(within) && 'is-current']} aria-current={path === m.href ? 'page' : undefined}>{m.label}</a>
+              <a href={m.href} class:list={['nav__link', m.pages.some(within) && 'is-current']} aria-current={path === m.href ? 'page' : undefined}><span class="nav__label" data-label={m.label}>{m.label}</span></a>
               <button type="button" class="nav__toggle" aria-expanded="false" aria-controls={`dd-${m.id}`} aria-label={T.sub.replace('{label}', m.label)} data-dd-toggle>
                 <Icon name="chevron-down" size={16} class="nav__chev" />
               </button>
@@ -296,6 +296,8 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
   .site-header {
     position: sticky; top: 0; z-index: 50; padding: 0;
     --hd-fg: var(--ink); --hd-dd: 336px; --hd-bar: 64px;
+    /* Im Kopf sind alle Ecken 4 px (Inhaber 13.12.2026): Karte, Kacheln, Knöpfe, Mobil-Menü. */
+    --r-sm: 4px; --r-md: 4px; --r-lg: 4px; --r-xl: 4px;
   }
   @media (min-width: 1200px) { .site-header { padding: 12px 24px 0; } }
   /* Über der Bühne: fest am Fenster, die Bühne läuft darunter durch. */
@@ -363,7 +365,11 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
   }
   .nav__toggle :global(.nav__chev) { transition: transform 300ms var(--ease); }
   .dd.is-open .nav__toggle :global(.nav__chev) { transform: rotate(180deg); }
-  .dd.is-open > :is(.nav__link, .nav__toggle) { background: rgba(10, 10, 11, 0.06); }
+  /* Der offene Punkt wird fett – keine Fläche, kein Kasten in der Karte (Inhaber 13.12.2026). Die
+     Breite des fetten Worts ist vorgehalten (unsichtbare zweite Zeile), so springt beim Öffnen nichts. */
+  .nav__label { display: inline-flex; flex-direction: column; }
+  .nav__label::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+  .dd.is-open > .nav__link { font-weight: 600; }
   /* Die anderen Punkte treten zurück, solange einer offen ist. */
   .hd:has(.dd.is-open) .nav__item:not(.is-open) > :is(.nav__link, .nav__toggle),
   .hd:has(.dd.is-open) .dd--tool:not(.is-open) .hd__ic { opacity: 0.45; }
