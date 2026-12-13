@@ -1,9 +1,12 @@
 """►►► **Das Schloss** – wer ein Dokument oder eine Nachricht sehen darf (Inhaber 05.12.2026). ◄◄◄
 
 * ``viewers`` leer (``NULL``) = **offen**, wie bisher: wer die Referenz sieht, sieht es.
-* ``viewers`` gesetzt = **nur diese Personen** (Objektnummern, nur Personal) – dazu **immer der
-  Admin**. Wer nicht darin steht, sieht nichts davon: keine Kachel, keine Zeile im Verlauf, keine
-  Aufgabe, keinen Treffer.
+* ``viewers`` gesetzt = **nur diese Personen** (Objektnummern) – dazu **immer der Admin**. Wer
+  nicht darin steht, sieht nichts davon: keine Kachel, keine Zeile im Verlauf, keine Aufgabe, keinen
+  Treffer. **Auch Personen von aussen dürfen darin stehen** (Senden U20, Entscheid 9): im ERP sieht
+  ohnehin nur Personal (``sees``), nach aussen öffnet sich ein vertrauliches Dokument nur, wer
+  angemeldet ist und darin steht (``may_open``) – auch nachträglich: wer herausgenommen wird,
+  dessen Link öffnet es nicht mehr.
 * **Die KI liest genau als die Person, für die sie arbeitet** (Inhaber 06.12.2026): ihre Werkzeuge
   bekommen diese Person ausdrücklich als ``viewer`` (``ai_tools.tools_for``) – im «+» wem das
   Gespräch gehört, in Claude über MCP wer angemeldet ist, bei einer Mail wer das Postfach verbunden
@@ -40,6 +43,16 @@ def sees(viewer: Any, viewers: Optional[Iterable[int]]) -> bool:
     return policy.is_staff(viewer) and me is not None and me in list(viewers)
 
 
+def may_open(viewers: Optional[Iterable[int]], login: Any) -> bool:
+    """►► **Öffnet der Link es?** – offen: jeder mit dem Link; abgeschlossen: nur wer angemeldet
+    ist und im Schloss steht (oder der Admin). ◄◄"""
+    if viewers is None:
+        return True
+    if login is None:
+        return False
+    return policy.is_admin(login) or getattr(login, "object_id", None) in list(viewers)
+
+
 def where(column: Any, viewer: Any):
     """Dieselbe Regel als Bedingung einer Abfrage (``column`` = ``Document.viewers`` …)."""
     if viewer is None:
@@ -66,16 +79,16 @@ def sql(viewer: Any, alias: str) -> tuple[str, dict]:
 
 def clean(db: Session, ids: Optional[Iterable[int]], creator: Optional[int]) -> Optional[list[int]]:
     """►► **Die Liste, wie sie gespeichert wird** – ``None`` bleibt offen; sonst ohne Dubletten,
-    sortiert, mit der Person, die es angelegt hat. Nur Personal; eine andere Nummer wird
-    abgewiesen, nie still weggelassen. ◄◄"""
+    sortiert, mit der Person, die es angelegt hat. Jede Person (auch von aussen); eine Nummer, die
+    keine Person ist, wird abgewiesen, nie still weggelassen. ◄◄"""
     if ids is None:
         return None
     wanted = {int(i) for i in ids} | ({creator} if creator else set())
-    staff = {oid for (oid,) in db.query(UserProfile.object_id).filter(
-        UserProfile.object_id.in_(wanted), UserProfile.role.in_(policy.STAFF_ROLES)).all()}
-    strangers = sorted(wanted - staff)
+    known = {oid for (oid,) in db.query(UserProfile.object_id).filter(
+        UserProfile.object_id.in_(wanted)).all()}
+    strangers = sorted(wanted - known)
     if strangers:
-        raise Invalid(f"Hinter dem Schloss stehen nur Mitarbeitende – «{strangers[0]}» ist keine.",
+        raise Invalid(f"Hinter dem Schloss stehen nur Personen – «{strangers[0]}» ist keine.",
                       field="viewers")
     return sorted(wanted)
 

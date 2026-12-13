@@ -103,16 +103,3 @@ class DocumentSignature(Base, TimestampMixin):
     image: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
     sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
-
-class DocumentLink(Base, TimestampMixin):
-    """Ein Link nach aussen – je Empfänger einer, **ohne Ablauf**. Ist das Dokument gelöscht,
-    führt er auf denselben Hinweis wie jede überholte Belegseite."""
-
-    __tablename__ = "document_links"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    document_id: Mapped[int] = mapped_column(
-        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False)
-    person_object_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
-    message_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)

@@ -161,21 +161,22 @@ export const photos = t('photos', {
     brief: 'Produktfoto Auslaufschurre, quer',
     ratio: '4/3',
   },
-  // Die Übergabe: der Funksender wechselt die Hand (Heiris Heukran im Hintergrund, mit KI erstellt, ohne Gesichter).
+  // Die Übergabe als Symbol: der Funksender wechselt die Hand (Heiris Heukran im Hintergrund, mit KI
+  // erstellt, ohne Gesichter). Auf der Website nicht mehr gezeigt – es ist das Bild der Mail-Vorlage
+  // (scripts/make-assets.mjs --mail liest die Datei direkt).
   'uebergabe-funk': {
     file: 'uebergabe-funk.jpg',
     alt: 'Eine ältere Hand im grauen Arbeitskittel übergibt einer jüngeren Hand den gelben Funksender, dahinter der Heukran mit vollem Greifer',
     brief: 'Übergabe des Funksenders unter dem Heukran, nur Hände, quer',
     ratio: '4/3',
   },
-  'clemens-heiri-quer': {
-    alt: 'Clemens Fritsche und Heiri Steiner vor dem Betrieb in Tuttwil',
-    brief: 'Clemens Fritsche und Heiri Steiner gemeinsam vor dem Betrieb in Tuttwil, Querformat',
-    ratio: '3/2',
-  },
-  handschlag: {
-    alt: 'Heiri Steiner und Clemens Fritsche geben sich vor dem Betrieb in Tuttwil die Hand',
-    brief: 'Heiri Steiner und Clemens Fritsche beim Handschlag, freigestellt (transparenter Grund), hoch – heute steht dort portraet-clemens',
+  // Die Übergabe, echt (Inhaber 13.12.2026): Heiri und Clemens mit dem Geschenk zur Übergabe –
+  // freigestellt (Hintergrund und eine angeschnittene dritte Person entfernt, Licht leicht
+  // nachgezogen, Gesichter unverändert). Startseite (Mitte der Collage), «Über uns», Vorschaubild.
+  'uebergabe-heiri-clemens': {
+    file: 'uebergabe-heiri-clemens.webp',
+    alt: 'Heiri Steiner und Clemens Fritsche bei der Übergabe, gemeinsam halten sie ein Brett mit Wein, Gläsern und Tannenzweigen',
+    brief: 'Heiri Steiner und Clemens Fritsche bei der Übergabe, freigestellt (transparenter Grund), hoch',
     ratio: '4/5',
   },
   'werkstatt-aussen': {

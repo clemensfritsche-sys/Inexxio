@@ -3,21 +3,22 @@
 Bei jedem Schritt, den die Partei sehen soll (Offerte, Auftragsbestätigung, Rechnung,
 Quittung, Stornierung, Gutschrift, Mahnung), entsteht **ein Dokument**: das Papier aus der
 einen Vorlage (``services/a4``), eingefroren in der Ablage (Pflichtfeld ``voucher.doc``,
-10 Jahre; was es ist, steht in ``facts``), mit **einem gewöhnlichen Link** an die Partei
-(``document_links`` – derselbe wie für jedes gesendete Dokument, Seite ``/dokument``) und **eine
-Mail** über das Postfach der Gesellschaft – ausser der Mensch wählt beim Freigeben «Nur ablegen»
-(``issue(mail=False)``). Die Mail steht im Verlauf der Person wie jede andere.
+10 Jahre; was es ist, steht in ``facts``), **ausgestellt mit der Freigabe** (die
+Partei steht in ``facts.party``) und **eine Mail** über das Postfach der Gesellschaft, mit dem Link
+dieser Mail (``services/mail_link``, Seite ``/dokument``) – geschrieben in der Eingabe an der
+Person (``services/sending``); «Nur ablegen» heisst: kein Link. Die Mail steht im Verlauf der
+Person, des Auftrags und des Papiers wie jede andere.
 
 Nur, wo **wir** den Beleg stellen (``Direction.collects``): eine Lieferantenrechnung schreibt
 niemand für den Lieferanten.
 
 Ohne verbundenes Postfach wird die Mail **nur erfasst** – wie jede andere Mail des Hauses
-(``docs/gmail-setup.md``); das Dokument und sein Link gibt es trotzdem.
+(``docs/gmail-setup.md``); das Papier und der Link der Mail gibt es trotzdem.
 """
 
 import logging
-import secrets
 from decimal import Decimal
+from dataclasses import dataclass
 from html import escape
 from typing import Any, Optional
 
@@ -28,8 +29,8 @@ from ..domain import communication as dc
 from ..domain import currency as cur
 from ..domain import incoterms as inc
 from ..domain import voucher as vo
-from ..models import Document, DocumentLink, DocumentRef, Message, Order, UserProfile, Voucher
-from . import address, a4, legal, mail_layout, people, sites
+from ..models import Document, DocumentRef, Message, Order, UserProfile, Voucher
+from . import address, a4, legal, mail_link, people, sites
 from . import voucher as vs
 from . import voucher_actions as va
 from . import voucher_head as vh
@@ -306,14 +307,12 @@ def _payslip(db: Session, row: Voucher, theirs: dict[str, Any]) -> Optional[a4.P
 # ---------------------------------------------------------------------------
 
 def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] = None,
-          party_id: Optional[int] = None, level: Optional[int] = None, mail: bool = True
+          party_id: Optional[int] = None, level: Optional[int] = None
           ) -> Optional[vs.Paper]:
-    """►►► **Ein Dokument hinausgeben** – Papier einfrieren, Link, Mail. ◄◄◄ Nur, wo wir den
-    Beleg stellen; ohne Adressaten (mehrere angefragt, niemand gewählt) gibt es keinen.
-
-    ``mail=False`` («Nur ablegen», gewählt beim Freigeben – ``voucher_input.mail_of``; die
-    Wiederholung gibt es ausdrücklich mit): dasselbe Papier, dasselbe Dokument, derselbe Link –
-    nur geht keine Mail hinaus."""
+    """►►► **Ein Papier ausstellen** – einfrieren und ablegen; ausgestellt ist es damit. ◄◄◄
+    Nur, wo wir den Beleg stellen; ohne Adressaten (mehrere angefragt, niemand gewählt) gibt es
+    keins. **Hinaus geht es nie von hier** (Senden U20): die Mail mit ihrem Link entsteht in der
+    Eingabe an der Person (``services/sending``) – sonst liegt es ab, ohne Link."""
     if not vo.of(row.direction).collects:
         return None
     party = party_id or vs.party_of(db, row) or vs.addressee_of(db, row)
@@ -326,15 +325,8 @@ def issue(db: Session, *, row: Voucher, kind: str, actor: Optional[UserProfile] 
         row.number = our_number(db, row)
     doc = build(db, row=row, kind=kind, party=party, actor=actor, level=level)
     paper = _file(db, row=row, kind=kind, level=level, doc=doc, party=party, actor=actor)
-    link = DocumentLink(token=secrets.token_urlsafe(24), document_id=paper.id,
-                        person_object_id=party)
-    db.add(link)
     db.flush()
-    msg = None if not mail else _mail(db, row=row, token=link.token, doc=doc, kind=kind,
-                                          party=party, actor=actor, level=level)
-    link.message_id = msg.id if msg is not None else None
-    db.flush()
-    return vs.paper_of_link(vs.issued_link(db, paper.id) or link, paper)
+    return vs.paper_of(paper, mail_link.first_of(db, [paper.object_id]).get(paper.object_id))
 
 
 def _reminder_text(db: Session, row: Voucher, level: Optional[int]) -> str:
@@ -361,7 +353,8 @@ def _file(db: Session, *, row: Voucher, kind: str, level: Optional[int], doc: a4
         db, raw=a4.render(doc).encode("utf-8"), filename=f"{word} {doc.number}.html",
         mime="text/html", art=word, name=name or word, source="voucher", refs=refs,
         actor=actor if policy.is_staff(actor) else None,
-        facts={"kind": kind, "number": doc.number, "level": level,
+        facts={"kind": kind, "number": doc.number, "level": level, "party": party,
+               "total": doc.total or None, "currency": doc.currency,
                "agb": doc.terms_of.key if doc.terms_of else None})
     if existed:
         documents.add_refs(db, paper, refs)
@@ -376,34 +369,56 @@ def paper_of(db: Session, rec: vs.Paper) -> str:
     return raw.decode("utf-8", "replace") if raw is not None else ""
 
 
-def _mail(db: Session, *, row: Voucher, token: str, doc: a4.Doc, kind: str,
-          party: int, actor: Optional[UserProfile], level: Optional[int]) -> Optional[Message]:
-    """**Die Mail zum Dokument** – über das Postfach der Gesellschaft, im Verlauf der Person
-    (``outbox.deliver``, wie jede Mail des Hauses)."""
-    from . import outbox
+@dataclass(frozen=True)
+class Letter:
+    """►► **Die Mail zu einem Papier**, wie sie hinausginge – Postfach, Partei, Betreff, Text,
+    das Wort des Knopfs. Dieselbe für die gewöhnliche Mail (``mail_paper``) und den Entwurf an
+    der Person (die Vorschau, ``preview``). ◄◄"""
+    channel: str
+    party: int
+    name: str
+    subject: str
+    body: str
+    word: str
+
+
+def letter(db: Session, *, row: Voucher, paper: Document) -> Optional[Letter]:
+    """Die Mail zu ``paper`` – aus seinen Angaben (``facts``); ohne Postfach oder Partei keine."""
+    facts = paper.facts or {}
     company = vh.issuer_company(db, row)
-    if company is None or not getattr(company, "object_id", None):
+    party = int(facts.get("party") or 0)
+    person = people.by_object_id(db, party) if party else None
+    if company is None or not getattr(company, "object_id", None) or person is None:
         return None
-    person = people.by_object_id(db, party)
-    if person is None:
-        return None
-    channel = dc.company(company.object_id)
+    kind, level, number = str(facts.get("kind") or ""), facts.get("level"), facts.get("number")
     kind_of = vo.paper_kind(kind, row.amount)
-    label = kind_of.subject
     if kind == vo.REMINDER_DOC:
-        title = f"{vo.remind_word(level or 1)} zur Rechnung {doc.number}"
+        title = f"{vo.remind_word(level or 1)} zur Rechnung {number}"
         lead = _reminder_text(db, row, level)
     else:
-        title = f"{label} {doc.number}"
-        lead = _lead(db, row, kind, kind_of.lead, doc)
-    body = f"{dc.greeting(person.display_name)}\n\n{lead}"
-    button = mail_layout.Action(title="", text="", label=f"{kind_of.word} ansehen",
-                                url=vs.public_link(token))
-    return outbox.deliver(db, channel=channel, to=[party], subject=title, lead=body,
-                          author=actor, extra=mail_layout.Extra(action=button))
+        title = f"{kind_of.subject} {number}"
+        lead = _lead(db, row, kind, kind_of.lead, facts)
+    return Letter(channel=dc.company(company.object_id), party=party,
+                  name=person.display_name or person.email or str(party), subject=title,
+                  body=f"{dc.greeting(person.display_name)}\n\n{lead}", word=kind_of.word)
 
 
-def _lead(db: Session, row: Voucher, kind: str, lead: str, doc: a4.Doc) -> str:
+def mail_paper(db: Session, *, row: Voucher, paper: Document,
+               actor: Optional[UserProfile]) -> Optional[Message]:
+    """**Die gewöhnliche Mail zum Papier** – über das Postfach der Gesellschaft, im Verlauf der
+    Person, des Auftrags und des Papiers (``outbox.deliver``), mit ihrem Link. Ohne Mensch, der
+    sie verfasst: die Wiederholung, die Partei auf ihrer Seite, die zweite Partei einer Offerte."""
+    from . import outbox
+    mail = letter(db, row=row, paper=paper)
+    if mail is None:
+        return None
+    order = db.query(Order).filter(Order.id == row.order_id).first()
+    return outbox.deliver(db, channel=mail.channel, to=[mail.party], subject=mail.subject,
+                          lead=mail.body, author=actor, documents=[paper], word=mail.word,
+                          about=[order.object_id] if order is not None else [])
+
+
+def _lead(db: Session, row: Voucher, kind: str, lead: str, facts: dict[str, Any]) -> str:
     """►► **Der Satz der Mail – Preise nur, wo man zahlt** (Inhaber 10.12.2026): keine Liste, keine
     Tabelle, ein Satz wie in einem Brief. Die Offerte nennt, bis wann sie gilt (die Preise gelten
     mit ihrem Dokument), die AB den Termin, Rechnung, Quittung und Gutschrift den Betrag. ◄◄"""
@@ -420,7 +435,8 @@ def _lead(db: Session, row: Voucher, kind: str, lead: str, doc: a4.Doc) -> str:
     return lead.format(
         until=f", sie gilt bis {clock.written(until)}" if until else "",
         date=date,
-        amount=f" über {doc.currency}\u00a0{doc.total}" if sum_ and doc.total else "",
+        amount=(f" über {facts.get('currency') or row.currency}\u00a0{facts['total']}"
+                if sum_ and facts.get("total") else ""),
         due=f", zahlbar bis {clock.written(row.due_on)}" if pays and row.due_on else "")
 
 
@@ -440,9 +456,17 @@ def preview(db: Session, *, order: Order, step: Any, action: str, payload: dict[
             va.apply(db, order=order, step=step, action=action, payload=payload, actor=actor)
             db.flush()
             after = vs.of_step(db, step.id)
-            return [{"word": vo.document_word(d.kind, d.level, amount=after.amount),
-                     "number": d.number, "html": paper_of(db, d)}
-                    for d in vs.documents_of(db, after) if d.id not in before]
+            out = []
+            for d in vs.documents_of(db, after):
+                if d.id in before:
+                    continue
+                mail = letter(db, row=after, paper=db.get(Document, d.document_id))
+                out.append({"word": vo.document_word(d.kind, d.level, amount=after.amount),
+                            "number": d.number, "html": paper_of(db, d),
+                            "mail": None if mail is None else {
+                                "channel": mail.channel, "party": mail.party, "name": mail.name,
+                                "subject": mail.subject, "body": mail.body}})
+            return out
     finally:
         sp.rollback()
         db.expire_all()
@@ -452,27 +476,23 @@ def preview(db: Session, *, order: Order, step: Any, action: str, payload: dict[
 # Die Seite der Partei – ein Papier über seinen Link, ohne Anmeldung (``/dokument``)
 # ---------------------------------------------------------------------------
 
-def deal_of(db: Session, link: DocumentLink) -> Optional[tuple[Voucher, vs.Paper]]:
-    """►► **Ist das Dokument hinter dem Link ein Papier eines Belegs – und der Link der seiner
-    Partei?** – dann der Beleg und das Papier (mit dem Link seiner Ausgabe), sonst ``None``.
-    Erkannt am Pflichtfeld ``voucher.doc`` (``step:<Modul>``), nicht an einer eigenen Tabelle.
-    **Geteilt ist nicht ausgestellt**: wer das Papier über «Senden» bekam und nicht die Partei
-    ist, sieht ein gewöhnliches Dokument – ohne Vorgang, ohne Handlungen. ◄◄"""
+def deal_of(db: Session, doc: Document) -> Optional[tuple[Voucher, vs.Paper]]:
+    """►► **Ist das Dokument ein Papier eines Belegs?** – dann der Beleg und das Papier, sonst
+    ``None``. Erkannt am Pflichtfeld ``voucher.doc`` (``step:<Modul>``), nicht an einer eigenen
+    Tabelle. Wer zustimmen darf, sagt die Partei des Papiers (``facts.party``), nicht der
+    Link. ◄◄"""
     ref = (db.query(DocumentRef)
-           .filter(DocumentRef.document_id == link.document_id,
+           .filter(DocumentRef.document_id == doc.id,
                    DocumentRef.field == "voucher.doc", DocumentRef.is_active.is_(True))
            .first())
     kind, _, step = (ref.part or "").partition(":") if ref is not None else ("", "", "")
     if kind != "step" or not step.isdigit():
         return None
     row = db.query(Voucher).filter(Voucher.step_id == int(step)).first()
-    doc = db.query(Document).filter(Document.id == link.document_id).first()
-    issued = vs.issued_link(db, link.document_id)
-    if row is None or doc is None or issued is None:
+    if row is None:
         return None
-    if issued.person_object_id != link.person_object_id:
-        return None
-    return row, vs.paper_of_link(issued, doc)
+    paper = next((p for p in vs.documents_of(db, row) if p.id == doc.id), None)
+    return (row, paper) if paper is not None else None
 
 
 def party_user(db: Session, rec: vs.Paper) -> Optional[UserProfile]:
@@ -486,13 +506,17 @@ def party_user(db: Session, rec: vs.Paper) -> Optional[UserProfile]:
 PUBLIC_VERBS = {"agree": "agree", "reject": "decline"}
 
 
-def public_view(db: Session, row: Voucher, rec: vs.Paper) -> dict[str, Any]:
+def public_view(db: Session, row: Voucher, rec: vs.Paper,
+                person: Optional[int] = None) -> dict[str, Any]:
     """►►► **Was die Seite zu einem Papier zeigt** – das eingefrorene Papier, der Weg, die
     Handlungen (aus ``can``, als die Partei) und, wo nötig, ein Satz. ◄◄◄
 
     **Ein überholter Link** (eine neuere Offerte an dieselbe Partei) zeigt sein Papier mit
     «nicht mehr gültig» und dem Link zur aktuellen Fassung – angenommen werden kann nur
     sie. Ist der Beleg weiter, zeigt ein alter Link das neueste Papier.
+
+    **Zustimmen und ablehnen nur die Partei** (``person`` = wer auf der Seite ist); **bezahlen
+    jeder**, der den Link hat.
     """
     newest = [d for d in vs.documents_of(db, row)
               if d.party_id == rec.party_id and d.kind != vo.REMINDER_DOC]
@@ -504,7 +528,7 @@ def public_view(db: Session, row: Voucher, rec: vs.Paper) -> dict[str, Any]:
                     "text": (f"Wir haben die Offerte am "
                              f"{clock.day(latest.created_at)} "
                              f"überarbeitet. Angenommen werden kann nur die aktuelle Fassung."),
-                    "link": vs.public_link(latest.token)}
+                    "link": mail_link.url(latest.token) if latest.token else None}
         else:
             shown = latest
     viewer = party_user(db, rec)
@@ -512,7 +536,8 @@ def public_view(db: Session, row: Voucher, rec: vs.Paper) -> dict[str, Any]:
     actions: list[str] = []
     current = note is None and shown.id == latest.id
     if current and shown.kind == vo.OFFER_DOC:
-        actions += [a for a, verb in PUBLIC_VERBS.items() if verb in allowed]
+        if person is not None and person == rec.party_id:
+            actions += [a for a, verb in PUBLIC_VERBS.items() if verb in allowed]
     if current and "pay_online" in allowed:
         actions.append("pay_online")
     if row.stage == vo.OFFER and vs.expired(db, row) and shown.kind == vo.OFFER_DOC:
@@ -534,7 +559,7 @@ def public_view(db: Session, row: Voucher, rec: vs.Paper) -> dict[str, Any]:
     word = "Bezahlt" if paid else vo.document_word(shown.kind, shown.level, amount=row.amount)
     money = vs.balance_of(db, row)
     return {
-        "token": shown.token, "kind": shown.kind, "word": word, "number": shown.number,
+        "kind": shown.kind, "word": word, "number": shown.number,
         "html": paper_of(db, shown), "note": note, "actions": actions,
         "stations": _stations(db, row, closed=bool(gone)),
         "open": cur.money(money.open, row.currency) if money.open > 0 else None,
@@ -577,12 +602,13 @@ def _stations(db: Session, row: Voucher, *, closed: bool = False) -> list[dict[s
             for i, (w, t, x) in enumerate(WAY)]
 
 
-def public_act(db: Session, row: Voucher, rec: vs.Paper, action: str) -> None:
+def public_act(db: Session, row: Voucher, rec: vs.Paper, action: str,
+               person: Optional[int]) -> None:
     """**Annehmen oder ablehnen – als die Partei**, über dieselbe Tür wie im ERP
     (``voucher_actions.apply``). Nur am aktuellen Papier; ``can`` entscheidet."""
     from ..models import ProcessStep
-    view = public_view(db, row, rec)
-    if action not in view["actions"] or action not in PUBLIC_VERBS or view["token"] != rec.token:
+    view = public_view(db, row, rec, person)
+    if action not in view["actions"] or action not in PUBLIC_VERBS:
         raise Conflict("Das geht hier nicht mehr – laden Sie die Seite neu, sie zeigt den aktuellen Stand.")
     order = db.query(Order).filter(Order.id == row.order_id).first()
     step = db.query(ProcessStep).filter(ProcessStep.id == row.step_id).first()

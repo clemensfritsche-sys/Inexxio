@@ -53,7 +53,7 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
 test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
   for (const p of ['/api/v1/erp/orders/validate', '/api/v1/erp/articles/validate',
     '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose',
-    '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/agree`]) {
+    '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/agree`]) {
     assert.deepEqual(touched(p), [], p);
   }
   // Genau DIESER Pfad – ein Dokument neu lesen lassen ist eine Änderung am Dokument.

@@ -86,6 +86,7 @@ src/lib/       ← api.ts · modules.ts · scan.ts · when.ts (auch `NOTHING`) �
                  Aufnahmen, «Auf einen Blick» – die Queries des Assistenten) · pin-point.ts (die
                  Stecknadel: auf eine Stelle zeigen, «Stelle: …», Artikel «ERP»/«Website») ·
                  note-draft.ts (eine Notiz aus einem Vorschlag bis in die Eingabe ihres Datensatzes) ·
+                 mail-draft.ts (eine Mail mit Dokumenten bzw. einem Papier des Belegs bis in die Eingabe der Person) ·
                  proposal-draft.ts (ein Vorschlag ganz als Entwurf: Auftrag und Artikel mit allen
                  Zeilen, Schritten, Wiederholung; Rest in `left` – `scripts/proposal-draft.test.mjs`)
                  … und **alle Hooks** als `use-*.ts`
@@ -112,7 +113,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `company-field.tsx` | Firmenzuordnung einer Person (Konto und ERP) |
 | `person-access.tsx` | **Der Zugang einer Person** (Konto «Sicherheit» und ERP-Abschnitt «Sicherheit», `owner` und `cards` wie `AddressBook`): `PasskeyList` (entfernen; einrichten nur im Konto) · `ClaudeList` (erlaubt, zuletzt benutzt, trennen); Schlüssel `qk.access` |
 | `history.tsx` | **Der Verlauf** – EINE Komponente an jeder Detailansicht (Person, Firma, Auftrag, Artikel, Instanz, Dokument): `useHistory` (`useInfiniteQuery`, Seiten vom Server, «ältere laden» beim Rollen), Nachrichten als Blasen, Dokumente als Zeile, Änderungen je Handlung technisch (`feld: alt → neu`, Festbreite) – **nur mit «Änderungen zeigen»** (`ChangesSwitch`, standardmässig aus; ohne ihn fragt `useHistory` den Server ohne Änderungen, `qk.history(nr, changes)` – sonst blätterte der Beobachter durch Seiten voller Verborgenem); der Abschnitt «Verlauf» mit Schalter für jeden Datensatz ohne Eingabe: `HistoryCard` |
-| `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die Blase einer Nachricht, Tagestrenner, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt eine Notiz aus einem Vorschlag – «aus Vorschlag – mit «Speichern» erledigt») · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
+| `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die Blase einer Nachricht, Tagestrenner, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt eine Notiz aus einem Vorschlag – «aus Vorschlag – mit «Speichern» erledigt» – und eine Mail mit Dokumenten, `lib/mail-draft`) · `attached` (die Zeilen «Betrifft» – `Concerns`, auch die Person des Datensatzes, wenn sie nicht Empfänger ist, mit ✕ – und «Dokumente» einer Mail; das Papier eines Belegs entsteht mit «Freigeben und senden») · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
 | `user-detail.tsx`, `organization-detail.tsx`, `article-detail.tsx`, `instance-detail.tsx`, `order-detail.tsx` | Die Detail-Ansichten der fünf Datensatztypen |
 | `new-record.tsx` | Person und Firma anlegen (Entwurf; `initial` = vorausgefüllt aus einem Handgriff). Die Person mit **denselben Abschnitten wie ihr Datensatz** (Person · Adressen · Firma · Rolle); das Adressbuch läuft im Entwurf (`AddressBook.draft`: dieselbe Maske, die Anschriften bleiben im Browser bis «Anlegen») |
 | `capture/` | **«+» = der Assistent – EIN Gespräch wie bei Claude** (Phase 5): `capture-sheet` (die Eingabe: **das Feld bleibt immer stehen**, Enter = senden; 📷 = der Dokumentscanner (`DocScanner`; mehrere Seiten → EIN PDF am Server), 📄 eine Datei – beide hängen sie an die Nachricht (Korb), auch mit Ctrl+V oder hineinziehen; 📌 Stecknadel als Chip «📍 …» (`lib/pin-point`); 🎤 Aufnahme dezent in der Leiste (`RecordingBar`), der abgeschriebene Text kommt ans Ende des Feldes (`useDictation`, «schreibt ab …» im Feld), gesendet von der Person (`api.say({recordings})`); was im Feld steht, ist der Entwurf `lib/draft` (nur im Browser, bleibt beim Schliessen) – **vor dem Senden entsteht nichts**; darüber das Gespräch – Blasen (die KI als Markdown, `markdown.tsx`) und Vorschlag-Karten; während die KI antwortet, live jeder ihrer Schritte, dann ihr Text Wort für Wort, und ➤ wird zum Stopp (`api.stopTalk`); «←» zurück zur Übersicht: «Offene Gespräche» (Aufnahmen nur, wenn sie nicht abgeschrieben werden konnten) und «Neu anlegen»; während einer Aufnahme nicht schliessbar; `host` = wo die Stecknadel zeigt) · `handgriff-card` (**ein Vorschlag** – Zeile, Datensatz, Quelle; im Gespräch nur **Öffnen** (Entwurf über `DRAFTS` – ein Dokument mit Datei, Art, Name und Referenzen; eine Notiz in die Eingabe ihres Datensatzes, `lib/note-draft`; sonst der Datensatz über `useErpNav` – die Karte dort scrollt ins Bild und leuchtet, `want` ↔ `useWanted`; wartet er auf einen anderen Vorschlag, ist Öffnen gesperrt) und ✕; am Datensatz (`at="record"`) was sich ändert, alt → neu, und **Übernehmen** bzw. «Entwurf öffnen») · `recorder` (`RecordingBar`: Punkt, Zeit, Pegel, ■; `recordingWord`) · `markdown` (Markdown als React-Elemente, nie HTML; Wächter `scripts/markdown.test.mjs`) · `capture-context` (`openDraft` – der Entwurf, gehalten von der Feed-Seite bzw. `/erp/erfassen`) · `proposal-left` (was aus einem Vorschlag nicht in den Entwurf passte, oben im Entwurf) |
@@ -124,10 +125,10 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `step-frame.tsx` | **Der Arbeitsschritt**: `StepFrameFields` (im Editor Anleitung, Unterlagen, Hilfsmittel – wo `MODULE_GUIDES` · `MODULE_EQUIPS` es sagen) · `StepFrame` (am Schritt: nummerierte Anleitung, Unterlagen und Hilfsmittel mit Nummer, beim Hilfsmittel der Ort seiner Instanzen) |
 | `capture-work.tsx`, `capture-form.tsx`, `photo-capture.tsx`, `signature-pad.tsx` | Ausführung von Datenerfassung, Aussondern, Verbrauch, Bewegen |
 | `beleg-work.tsx`, `beleg/`, `pay-online.tsx` | Modul «Zahlung»: der Einstieg (gemeinsamer Zustand, Vorschau → Freigeben) · die Abschnitte (`stages`, `parties`, `goods`, `terms`, `quotes`, `invoice`, `documents`, `footer`, `shared`, `forms`, `paper-sheet`) · die eigene Bezahlkarte |
-| `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (Senden, Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen, auch als `DraftSheet` über einem Modul) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
+| `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (Unterschriften: je Block «Anfragen» · «Unterschreiben» · «Unterschriebenes Papier ablegen», Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen, auch als `DraftSheet` über einem Modul) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
 | `model-view.tsx`, `lib/model.ts`, `lib/model-scene.ts`, `lib/model-controls.ts` | **3D-Betrachter** (STEP; Szene ohne React, wiederverwendbar), Navigation wie im CAD (drehen um den angefassten Punkt, schieben mit rechter Taste/Shift/zwei Fingern, zoomen zum Zeiger, «Einpassen» und Doppelklick), Höhe folgt der Breite: Körper aus OpenCascade (`/vendor/occt-import-js-<Version>/`, `scripts/vendor-occt.mjs`, geladen beim ersten Modell), Masse vom Server (`documentModel` · `modelOfDraft`, nie im Browser gelesen), anklickbar im Modell und in der Liste (`picked`, `glow`, `onPick`), Hüllmass; in `DocumentPaper` für jedes 3D-Modell; `model-points.tsx`: Masse anklicken → Soll-Ist-Punkte (Editor der Datenerfassung), beim Erfassen leuchtet das Mass (`capture-form`) |
 | `onshape-field.tsx` | **Onshape** – ein Feld der Spezifikation im Artikel-Entwurf («+ Feld hinzufügen»): Link → Version, Teil → «Übernehmen»: Name, Abmessungen (aufsteigend), Material, Gewicht nur angekreuzt; das 3D-Modell wird gleich ein Dokument ohne Referenz (Unterlage im Entwurf); nach der Anlage hängt `article-detail.afterOnshape` es an den Artikel und schreibt die Artikelnummer nach Onshape (`api.onshapeLook` · `onshapeStep` · `onshapeNumber`); am Artikel «In Onshape öffnen» (die Version) und, solange die Nummer fehlt, «Nochmal» als Aufgabe (`OnshapeNumber`) |
-| `lock.tsx` | **Das Schloss** (`services/viewers`): `LockButton` (abschliessen – zuerst nur ich – ↔ öffnen), `LockPeople` (wer es sieht, nur Personal; über `communication/people.People`), `LockMark` (das Zeichen, im Hover wer) – in Dokument-Entwurf, Eingabe einer Nachricht, Dokumentseite, Kachel und Blase |
+| `lock.tsx` | **Das Schloss** (`services/viewers`): `LockButton` (abschliessen – zuerst nur ich – ↔ öffnen), `LockPeople` (wer es sieht – jede Person, auch von aussen; über `communication/people.People`), `LockMark` (das Zeichen, im Hover wer) – in Dokument-Entwurf, Eingabe einer Nachricht, Dokumentseite, Kachel und Blase |
 | `held-inquiries.tsx` | **Aussortiert** – Spam aus dem Formular der Website über dem Verlauf einer eigenen Gesellschaft, mit «Kein Spam» · «Spam» (`qk.held`, Sprungziel `data-todo="aussortiert"`) |
 | `payment-list.tsx` | **Zahlungen** einer Person (Abschnitt) oder eigenen Gesellschaft (je ein Abschnitt) – eine Liste, Zeile öffnet den Auftrag |
 | `step-record.tsx` | Modul-Protokoll (eine Komponente für alle Modultypen) |
@@ -414,9 +415,15 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
 - **Was man bearbeitet, bleibt stehen**: jede Handlung am Beleg hält den zuletzt bearbeiteten
   Abschnitt an seiner Stelle (`lib/hold-place.ts`). **Lieferantenrechnung und Ausfuhrnachweis
   sind Dokumente** (`document-field.tsx`, mit `field` als beschriftetes Feld: vorhandenes wählen oder «Neu» über den Entwurf – **als Blatt im Detailfenster**, `document-draft.Sheet` → `DETAIL_HOST`, nie Vollbild; die
-  abgelesenen Werte füllen die leeren Felder vor). **Vorschau → Freigeben**: was ein Papier
-  hinausgibt (`paper_verbs` vom Server), zeigt `beleg/paper-sheet.tsx` vorher; AB und Quittung
-  stehen an (`paper_due`) und gehen mit «Prüfen und freigeben» (Verb `release`).
+  abgelesenen Werte füllen die leeren Felder vor). **Ein Papier geht aus der Eingabe an der Person
+  hinaus** (Senden U20): ein Papier-Verb (`paper_verbs` vom Server) fragt die Vorschau (Papier + Mail),
+  legt den Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort «Freigeben und senden»,
+  daneben «Nur ablegen» und «Vorschau» – die Mail selbst vom Server, das Papier darunter
+  (`communication/preview.tsx`). Gruss (änderbar) und Unterschrift stehen unter dem Text
+  (`composer.Closing`); die Zeile «Dokumente» bietet Vertrauliches nur an, wenn alle Empfänger im
+  Schloss stehen, und hat «Neues ablegen» (`communication/attached.tsx`). Geht keine Mail (kein
+  Postfach), legt das Blatt es nur ab. AB und Quittung stehen an (`paper_due`) und gehen mit «Prüfen
+  und freigeben» (Verb `release`).
 - **Bezahlen** (`pay-online.tsx`): unsere Karte, vom Dienst nur die Eingabefelder; die Karte
   sagt «ausgeführt», gebucht wird vom Webhook.
 - `/agb` zeigt das A4-Dokument vom Server (`api.publicLegal('agb')`; ebenso `/datenschutz`, `/impressum`).
@@ -424,7 +431,8 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   `refundVoucherPayment` · `paymentsOf`. Vorgaben des Moduls im Editor:
   `MONEY_FORM` in `lib/modules.ts` (Schlüssel und Wörter aus `lib/vocab`).
 - **Die eine Seite nach aussen** (`app/(public)/dokument`, `components/beleg/document-page.tsx`):
-  jedes Dokument über seinen Link – das Papier (A4-HTML im **einen Betrachter**
+  ein Link gehört zu einer Mail und zeigt ihre Dokumente – eins oder mehrere (dann mit Sprungleiste
+  `kt-nav`, je Dokument ein Block; gehandelt wird je Dokument, `api.signDocument(token, nr, …)`) – das Papier (A4-HTML im **einen Betrachter**
   `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
   PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
   ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau eines Belegs, speichern nur
@@ -436,7 +444,12 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   oder Ablehnen; ist es ein
   Papier eines Belegs (`view.deal`), darüber die Stationen und die Handlungen der Partei
   (`components/beleg/deal.tsx`; `api.agreeDocument` · `rejectDocument` ·
-  `prepareDocumentPayment`); gelöscht → ein Satz (410).
+  `prepareDocumentPayment`); gelöscht → ein Satz (410). **Zustimmen ist EINE Knopfreihe**
+  (`beleg/deal.Consent`, Senden U20): grün «Als <Name> zahlungspflichtig annehmen» bzw. «…
+  unterschreiben» (dann die Fläche), rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit
+  Grund); der Name kommt vom Server (`person_name`). **Vertraulich** (`view.login`): ohne Anmeldung
+  fehlt das Dokument, die Seite bittet um die Anmeldung (`/login?from=/dokument?t=…`); angemeldet
+  geht das Token mit jeder Anfrage mit.
 - **Scanner** (`components/scan/doc-scanner.tsx`): OpenCV.js unter `/vendor/opencv-<Version>.js`
   (`scripts/vendor-opencv.mjs` legt es vor `dev`/`build` ab, nicht im Repo), erst beim Scannen
   geladen; ohne OpenCV ein Fotoapparat. Die Blatterkennung (`lib/doc-scan.detect`): drei Karten

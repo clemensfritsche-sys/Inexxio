@@ -1,141 +1,73 @@
 """►►► **Senden und Unterschreiben – ein Dokument nach aussen.** ◄◄◄
 
-* **Senden** (``send``): je Empfänger ein Link (``document_links``), **ohne Ablauf**, und eine
-  Mail im Verlauf der Person – über das Postfach des Betreibers, wie jede Mail des Hauses
-  (ohne Postfach wird sie nur erfasst).
-* **Um eine Unterschrift gebeten wird nur mit «Senden»** (``send(…, sign=True)`` → ``_ask``, die EINE Stelle,
-  die ``DocumentSignature`` anlegt) – nie bei der Freigabe. Wer keine E-Mail hat, bekommt weder
-  Link noch Bitte (``recipient``). Ein verfasstes Papier schlägt die Personen seiner Blöcke vor
-  (``a4.signers_on``).
-* **Unterschreiben** (``sign`` · ``decline``): wer einen Link hat und als Unterzeichner
-  verlangt ist, unterschreibt (ein Zug auf dem Bildschirm) oder lehnt ab, mit Grund. Beides
+* **Senden** ist eine Mail an einer Person (``services/sending``): die Dokumente stehen als
+  «Betrifft» an ihr, sie trägt ihren Link (``services/mail_link``), **ohne Ablauf**.
+* **Um eine Unterschrift gebeten wird nur mit der Mail** (``ask``, die EINE Stelle, die
+  ``DocumentSignature`` anlegt): wer einen Block auf dem Papier hat (``a4.signers_on``) und die
+  Mail bekommt – nie bei der Freigabe. Wer keine E-Mail hat, wird nie gebeten.
+* **Unterschreiben** (``sign`` · ``decline``): wer auf der Seite ist (``mail_link.person``) und
+  als Unterzeichner verlangt ist, unterschreibt (ein Zug auf dem Bildschirm) oder lehnt ab, mit Grund. Beides
   ist endgültig; **«Abgelehnt» ist das Ende** – danach unterschreibt niemand mehr.
 * **Die Unterschrift steht auf dem Papier** (``signed_html``): das eingefrorene Papier trägt
   je Unterzeichner eine Marke; gezeigt wird es mit den Unterschriften darin. Gültig ist erst
   die Fassung, auf der alle stehen (Zustand ``Freigegeben``) – das Papier selbst ändert sich
   nie.
-* **Gelöscht** führt ein alter Link auf einen Hinweis (410) – nie auf einen Fehler.
+* **Gelöscht** führt ein alter Link auf einen Hinweis (410) – nie auf einen Fehler (``usable``).
+* **Eine Liste der Unterzeichner** (``signers``): je Block auf dem Papier die Person, ihr Stand
+  (offen · angefragt · unterschrieben · abgelehnt) und was jetzt geht – «Anfragen» (eine Mail an
+  sie) oder, steht man selbst darin, «Unterschreiben» gleich im ERP (``sign_here``). Hängt das
+  Dokument an einem anderen (von Hand unterschrieben und abgelöst, ``documents.replace``), geht
+  nichts mehr – auch nicht über einen alten Link.
 """
 
 from __future__ import annotations
 
 import base64
 import io
-import secrets
 from html import escape
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..core.config import get_settings
-from ..domain import communication as dc
-from ..domain import voucher as vo
 from ..domain import documents as dd
-from ..models import Document, DocumentLink, DocumentSignature, Message, UserProfile
-from . import a4, documents, mail_layout, people, sites
-from ..domain.errors import Conflict, Gone, Invalid, NotFound, TooLarge
+from ..models import Document, DocumentSignature, UserProfile
+from . import a4, documents, people
+from ..domain.errors import Conflict, Gone, Invalid, TooLarge
 
 #: So gross darf ein Unterschriftszug sein (PNG).
 MAX_SIGNATURE_BYTES = 400 * 1024
-
-
-def link_url(token: str) -> str:
-    return f"{get_settings().frontend_base_url.rstrip('/')}/dokument?t={token}"
 
 
 # ---------------------------------------------------------------------------
 # Verlangen und senden
 # ---------------------------------------------------------------------------
 
-def recipient(db: Session, oid: int) -> UserProfile:
-    """**Wer einen Link bekommt** – eine Person mit E-Mail; sonst geht es nicht hinaus. Dieselbe
-    Prüfung für «Senden» und «Unterschrift verlangen»: wer keine Mail bekommen kann, wird nie um
-    eine Unterschrift gebeten (sonst stünde «Unterschrift angefragt» für immer da)."""
-    person = people.by_object_id(db, oid)
-    if person is None or not person.email:
-        raise Invalid(f"{person.display_name if person else oid} hat keine E-Mail – so geht es nicht hinaus.",
-                      field="to")
-    return person
-
-
-def _ask(db: Session, doc: Document, people_: list[UserProfile]) -> None:
-    """**Wer unterschreiben soll** – die EINE Stelle, die darum bittet; nur aus «Senden»
-    (``send(…, sign=True)``), mit denselben Empfängern. Wer schon gebeten ist, bleibt es."""
+def ask(db: Session, doc: Document, person_ids: list[int]) -> None:
+    """►►► **Wer unterschreiben soll** – die EINE Stelle, die darum bittet: wer einen Block auf
+    dem Papier hat und die Mail mit ihm bekommt (``services/sending.attach``). Wer schon gebeten
+    ist, bleibt es; wer keine E-Mail hat, bekäme keinen Link und wird nie gebeten. ◄◄◄"""
     have = {s.person_object_id for s in documents.signatures_of(db, [doc.id])[doc.id]}
-    for person in people_:
-        if person.object_id not in have:
-            db.add(DocumentSignature(document_id=doc.id, person_object_id=person.object_id,
-                                     name=person.display_name or person.email
-                                     or str(person.object_id)))
-
-
-def send(db: Session, doc: Document, person_ids: list[int], note: str,
-         actor: UserProfile, *, sign: bool = False) -> list[DocumentLink]:
-    """►►► **Senden** – je Empfänger ein Link und eine Mail, und das Dokument hängt an ihm.
-    Mit ``sign`` sollen sie unterschreiben – erst hier wird darum gebeten (``_ask``). ◄◄◄"""
-    if doc.deleted_at is not None:
-        raise Conflict("Ein gelöschtes Dokument geht nicht hinaus.")
-    if not person_ids:
-        raise Invalid("An wen soll es gehen?")
-    people_ = [recipient(db, oid) for oid in dict.fromkeys(person_ids)]
-    if sign:
-        _ask(db, doc, people_)
-    out = []
-    for person in people_:
-        link = DocumentLink(token=secrets.token_urlsafe(24), document_id=doc.id,
-                            person_object_id=person.object_id)
-        db.add(link)
-        db.flush()
-        msg = _mail(db, doc, person, link, note, actor)
-        link.message_id = msg.id if msg is not None else None
-        out.append(link)
-    documents.add_refs(db, doc, [documents.RefIn(object_id=p.object_id) for p in people_])
-    return out
-
-
-def _mail(db: Session, doc: Document, person: UserProfile, link: DocumentLink, note: str,
-          actor: UserProfile) -> Optional[Message]:
-    from . import outbox
-    company = sites.find_operator(db)
-    if company is None or not company.object_id:
-        return None
-    asked = any(s.person_object_id == person.object_id and not s.signed_at and not s.declined_at
-                for s in documents.signatures_of(db, [doc.id])[doc.id])
-    # ►► Schlicht wie ein Brief (Inhaber 10.12.2026): der Betreff ist der Name des Dokuments, der
-    # Text nennt ihn nicht noch einmal, schreibt in der ersten Person (es unterschreibt ein Mensch),
-    # und der Knopf tut, worum es geht. ◄◄
-    title = doc.name or doc.art
-    lead = (f"{dc.greeting(person.display_name or '')}\n\n"
-            + (note.strip() + "\n\n" if note.strip() else "")
-            + ("Gerne schicke ich Ihnen das Dokument zum Unterschreiben. Das geht direkt am Handy "
-               "oder Computer." if asked else "Gerne schicke ich Ihnen das Dokument.")
-            + f"\n\n{vo.UNCLEAR}")
-    action = mail_layout.Action(title="", text="", url=link_url(link.token),
-                                label="Unterschreiben" if asked else "Ansehen")
-    return outbox.deliver(db, channel=dc.company(company.object_id), to=[person.object_id],
-                          subject=title, lead=lead, author=actor,
-                          extra=mail_layout.Extra(action=action))
+    for oid in dict.fromkeys(person_ids):
+        person = people.by_object_id(db, oid)
+        if person is None or not person.email or oid in have:
+            continue
+        db.add(DocumentSignature(document_id=doc.id, person_object_id=oid,
+                                 name=person.display_name or person.email or str(oid)))
+    db.flush()
 
 
 # ---------------------------------------------------------------------------
 # Die Seite nach aussen
 # ---------------------------------------------------------------------------
 
-def by_token(db: Session, token: str) -> DocumentLink:
-    link = (db.query(DocumentLink).filter(DocumentLink.token == token)
-            .first() if token and len(token) <= 64 else None)
-    if link is None:
-        raise NotFound("Diesen Link gibt es nicht.")
-    return link
-
-
-def doc_of(db: Session, link: DocumentLink) -> Document:
-    """Das Dokument hinter dem Link – **gelöscht ist ein Hinweis (410), kein Fehler**."""
-    doc = db.query(Document).filter(Document.id == link.document_id).first()
-    if doc is None or doc.deleted_at is not None:
+def usable(db: Session, docs: list[Document]) -> list[Document]:
+    """Die Dokumente einer Mail, die es noch gibt – **ist keins mehr da, ist es ein Hinweis
+    (410), kein Fehler**."""
+    alive = [d for d in docs if d.deleted_at is None]
+    if not alive:
         raise Gone("Dieses Dokument ist nicht mehr verfügbar. Bei Fragen antworten Sie bitte auf unsere Mail.")
-    return doc
+    return alive
 
 
 def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] = None) -> str:
@@ -158,48 +90,102 @@ def signed_html(html: str, sigs: list[DocumentSignature], number: Optional[int] 
     return html
 
 
-def view(db: Session, link: DocumentLink) -> dict[str, Any]:
-    """**Was die Seite zeigt** – das Papier (mit Unterschriften), Zustand, was man tun kann."""
-    doc = doc_of(db, link)
+def _closed(doc: Document, sigs: list[DocumentSignature], at: Optional[int]) -> bool:
+    """►► **Hier unterschreibt niemand mehr** – gelöscht, abgelehnt (das Ende für alle) oder an
+    einem anderen Dokument (abgelöst). Die EINE Regel für ERP und Link. ◄◄"""
+    return doc.deleted_at is not None or at is not None or any(s.declined_at for s in sigs)
+
+
+def view(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
+    """**Was die Seite zu einem Dokument zeigt** – das Papier (mit Unterschriften), Zustand, was
+    ``person`` (wer auf der Seite ist) tun kann."""
     sigs = documents.signatures_of(db, [doc.id])[doc.id]
+    at = documents.hanging_at(db, [doc.id])[doc.id]
     raw = documents.raw_of(db, doc)
     html = signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id) if raw and doc.mime == "text/html" else None
-    mine = next((s for s in sigs if s.person_object_id == link.person_object_id), None)
-    over = any(s.declined_at for s in sigs)
-    can = ["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at and not over else []
-    return {"art": doc.art, "name": doc.name, "status": documents.status_of(doc, sigs),
-            "mime": doc.mime, "html": html,
+    mine = next((s for s in sigs if person is not None and s.person_object_id == person), None)
+    can = (["sign", "decline"] if mine and not mine.signed_at and not mine.declined_at
+           and not _closed(doc, sigs, at) else [])
+    return {"object_id": doc.object_id, "art": doc.art, "name": doc.name,
+            "status": documents.status_of(doc, sigs, at), "mime": doc.mime, "html": html,
             "url": None if html else documents.file_url(db, doc), "filename": doc.filename,
             "signers": [{"name": s.name, "signed_at": s.signed_at, "declined_at": s.declined_at}
                         for s in sigs],
-            "actions": can, "person": link.person_object_id}
+            "actions": can, "hangs_at": at}
 
 
-def _mine(db: Session, link: DocumentLink) -> tuple[Document, DocumentSignature]:
-    doc = doc_of(db, link)
-    if "sign" not in view(db, link)["actions"]:
+def signers(db: Session, doc: Document, sigs: list[DocumentSignature], blocks: list[int],
+            at: Optional[int], me: Optional[int]) -> list[dict[str, Any]]:
+    """►►► **Wer unterschreibt – EINE Liste** für die Seite eines Dokuments im ERP. ◄◄◄ Je
+    Block auf dem Papier (``a4.signers_on``, in seiner Reihenfolge; wer ohne Block gebeten wurde,
+    danach) die Person, ihr Stand und was jetzt geht – die Oberfläche rechnet nichts nach:
+    ``sign`` (ich selbst, noch offen oder angefragt), ``ask`` (jemand anders, noch offen, mit
+    E-Mail – eine Mail an sie); angefragt heisst warten, nachgefasst wird wie mit jeder Mail."""
+    by = {s.person_object_id: s for s in sigs}
+    closed = _closed(doc, sigs, at)
+    out: list[dict[str, Any]] = []
+    for oid in dict.fromkeys([*blocks, *by]):
+        s = by.get(oid)
+        person = people.by_object_id(db, oid)
+        state = ("signed" if s and s.signed_at else "declined" if s and s.declined_at
+                 else "asked" if s else "open")
+        actions: list[str] = []
+        if not closed and state in ("open", "asked"):
+            if oid == me:
+                actions = ["sign"]
+            elif state == "open" and person is not None and person.email:
+                actions = ["ask"]
+        out.append({"object_id": oid, "state": state, "actions": actions,
+                    "name": s.name if s else (person.display_name if person else None) or str(oid),
+                    "at": (s.signed_at or s.declined_at) if s else None,
+                    "reason": s.reason if s else None})
+    return out
+
+
+def _mine(db: Session, doc: Document, person: Optional[int]) -> DocumentSignature:
+    if doc.deleted_at is not None or "sign" not in view(db, doc, person)["actions"]:
         raise Conflict("Hier ist nichts mehr zu unterschreiben – laden Sie die Seite neu.")
-    sig = (db.query(DocumentSignature).filter(DocumentSignature.document_id == doc.id,
-                                              DocumentSignature.person_object_id == link.person_object_id)
-           .with_for_update().first())
-    return doc, sig
+    return (db.query(DocumentSignature).filter(DocumentSignature.document_id == doc.id,
+                                               DocumentSignature.person_object_id == person)
+            .with_for_update().first())
 
 
-def sign(db: Session, link: DocumentLink, image_data_url: str) -> None:
+def sign(db: Session, doc: Document, person: Optional[int], image_data_url: str) -> None:
     """**Unterschreiben** – ein Zug als PNG; festgehalten mit Zeitpunkt und der Prüfsumme des
     Papiers, das unterschrieben wurde."""
-    doc, sig = _mine(db, link)
+    sig = _mine(db, doc, person)
     image = png(image_data_url)
     sig.image, sig.signed_at, sig.sha256 = image, clock.utcnow(), doc.sha256
     db.flush()
 
 
-def decline(db: Session, link: DocumentLink, reason: str) -> None:
+def sign_here(db: Session, doc: Document, me: UserProfile, image_data_url: str) -> None:
+    """►► **Ich unterschreibe gleich im ERP** – nur wer einen Block auf dem Papier hat, mit
+    derselben Regel wie die Liste (``signers``: ``sign``) und demselben Zug wie über den Link. Kein
+    Umweg über eine Mail an mich selbst. ◄◄"""
+    sigs = documents.signatures_of(db, [doc.id])[doc.id]
+    raw = documents.raw_of(db, doc) if doc.mime == "text/html" else None
+    blocks = a4.signers_on(raw.decode("utf-8", "replace")) if raw else []
+    at = documents.hanging_at(db, [doc.id])[doc.id]
+    row = next((x for x in signers(db, doc, sigs, blocks, at, me.object_id)
+                if x["object_id"] == me.object_id), None)
+    if row is None or "sign" not in row["actions"]:
+        raise Conflict("Hier ist für dich nichts zu unterschreiben – lade die Seite neu.")
+    sig = next((s for s in sigs if s.person_object_id == me.object_id), None)
+    if sig is None:
+        sig = DocumentSignature(document_id=doc.id, person_object_id=me.object_id,
+                                name=me.display_name or me.email or str(me.object_id))
+        db.add(sig)
+    sig.image, sig.signed_at, sig.sha256 = png(image_data_url), clock.utcnow(), doc.sha256
+    db.flush()
+
+
+def decline(db: Session, doc: Document, person: Optional[int], reason: str) -> None:
     """**Ablehnen** – mit Grund; endgültig, für alle."""
     reason = dd.clean(reason, dd.REASON_MAX)
     if not reason:
         raise Invalid("Bitte nennen Sie kurz den Grund.")
-    doc, sig = _mine(db, link)
+    sig = _mine(db, doc, person)
     sig.declined_at, sig.reason = clock.utcnow(), reason
     db.flush()
 

@@ -19,7 +19,7 @@ from app.services import voucher_docs
 from app.services import release as release_svc
 from tests.factories import new_person
 from tests.scenes import voucher as scene
-from tests.scenes.voucher import do as _do, house as _house, document as _file
+from tests.scenes.voucher import do as _do, house as _house, document as _file, mail as _mail
 from app.services import voucher_rules
 
 
@@ -173,51 +173,45 @@ def test_sale_from_offer_to_done(db):
 
 
 def test_documents_are_mailed_into_the_history(db):
-    """Jedes Dokument steht als Mail im Verlauf der Person – mit dem Link der Partei."""
-    from app.models import Message, MessageParty
+    """Ein Papier geht als Mail aus der Eingabe an der Person hinaus – mit dem Link der Mail."""
+    from app.models import MessageParty
     from app.domain import voucher as vo
     from app.services import voucher as svc
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
-    _do(db, order, step, "ask", actor=_staff(db))
+    msg = _mail(db, order, step, "ask", _staff(db), who.object_id)
     doc = svc.documents_of(db, row, vo.OFFER_DOC)[0]
-    msg = db.query(Message).filter(Message.id == doc.message_id).first()
-    assert msg is not None and msg.subject.startswith("Ihre Offerte")
+    assert doc.message_id == msg.id
     assert f"/dokument?t={doc.token}" in msg.html, "Die Mail trägt den Link zur Seite des Papiers."
     assert db.query(MessageParty).filter(MessageParty.message_id == msg.id,
                                          MessageParty.object_id == who.object_id
                                          ).count()
 
 
-def test_every_paper_can_be_filed_without_a_mail(db):
-    """Inhaber (C1): «Mail an Partei senden · Nur ablegen» gilt beim Freigeben **jedes** Papiers
-    – Offerte, Auftragsbestätigung, Rechnung, Mahnung, Gutschrift aus dem Storno. Mit
-    ``mail: False`` entsteht das Papier als Dokument mit Link, aber ohne Mail; ohne Angabe geht
-    die Mail.
+def test_a_paper_goes_out_only_in_a_mail_from_the_input(db):
+    """Senden U20 – **ein Weg**: jedes Verb, das ein Papier ausgibt (Offerte, AB, Rechnung,
+    Mahnung, Gutschrift aus dem Storno), legt es über die Tür des Belegs nur ab – als Dokument,
+    ohne Mail und ohne Link; hinaus geht es allein in einer Mail aus der Eingabe.
 
-    Bug-Form: ein Verb, das ein Papier ausgibt, überginge die Wahl (eine Mail ginge hinaus)."""
+    Bug-Form: ein Verb (aus der KI, der API) schickte das Papier still selbst hinaus."""
     from app.domain import voucher as vo
     from app.services import voucher as svc, voucher_actions
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
-    _do(db, order, step, "ask", mail=False)
+    _do(db, order, step, "ask", mail=True)
     _do(db, order, step, "agree", party=who.object_id)
-    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
-    _do(db, order, step, "bill", mail=False)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC)
+    _do(db, order, step, "bill")
     row.due_on = clock.today() - timedelta(days=15)
     db.flush()
-    _do(db, order, step, "remind", mail=False)
-    _do(db, order, step, "revoke", mail=False)
+    _do(db, order, step, "remind")
+    _do(db, order, step, "revoke")
     papers = svc.documents_of(db, row)
     kinds = {p.kind for p in papers}
     assert {vo.OFFER_DOC, vo.CONFIRM_DOC, vo.INVOICE_DOC, vo.REMINDER_DOC, vo.CREDIT_DOC} <= kinds
-    assert all(p.message_id is None for p in papers), [p.kind for p in papers if p.message_id]
+    assert all(p.message_id is None and p.token is None for p in papers), \
+        [p.kind for p in papers if p.message_id]
     assert set(voucher_actions.PAPER_VERBS) == {"ask", "release", "bill", "remind", "revoke"}
-    # Gegenprobe: ohne Wahl geht die Mail.
-    order, step, row, who = _scene(db, first=True)
-    _ready(db, order, step, row)
-    _do(db, order, step, "ask")
-    assert svc.documents_of(db, row, vo.OFFER_DOC)[0].message_id is not None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -834,20 +828,20 @@ def test_public_page_accepts_only_the_current_offer(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     old = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    view = docs.public_view(db, row, old)
+    view = docs.public_view(db, row, old, old.party_id)
     assert view["actions"] == ["agree", "reject"] and view["word"] == "Offerte"
     lines = svc.lines_of(db, row)
     _do(db, order, step, "price", lines=[{"article_id": lines[0].article_id, "price": "300.00"}])
     _do(db, order, step, "ask")
-    stale = docs.public_view(db, row, old)
+    stale = docs.public_view(db, row, old, old.party_id)
     assert stale["note"]["kind"] == "outdated" and not stale["actions"]
     new = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    docs.public_act(db, row, new, "agree")
+    docs.public_act(db, row, new, "agree", new.party_id)
     assert row.stage == vo.AGREED
-    after = docs.public_view(db, row, new)
+    after = docs.public_view(db, row, new, new.party_id)
     assert after["stations"][1]["state"] == "active" and not after["actions"]
     _do(db, order, step, "release", kind="confirmation")
-    after = docs.public_view(db, row, new)
+    after = docs.public_view(db, row, new, new.party_id)
     assert after["word"] == "Auftragsbestätigung", "Ein alter Link zeigt das neueste Papier."
     # Der Empfänger steht wie im ERP: Firma, darunter genau ein «z. H.».
     paper = voucher_docs.paper_of(db, svc.documents_of(db, row, vo.CONFIRM_DOC)[-1])
@@ -867,12 +861,12 @@ def test_the_other_party_sees_the_offer_closed_like_a_storno(db):
     _do(db, order, step, "ask")
     offers = {d.party_id: d for d in svc.documents_of(db, row, vo.OFFER_DOC)}
     assert set(offers) == {a.object_id, b.object_id}
-    docs.public_act(db, row, offers[a.object_id], "agree")
-    lost = docs.public_view(db, row, offers[b.object_id])
+    docs.public_act(db, row, offers[a.object_id], "agree", offers[a.object_id].party_id)
+    lost = docs.public_view(db, row, offers[b.object_id], offers[b.object_id].party_id)
     assert lost["note"]["kind"] == "cancelled" and not lost["actions"]
     assert all(s["state"] != "active" for s in lost["stations"]), "Kein Fortschritt der anderen."
     _do(db, order, step, "release", kind="confirmation")
-    won = docs.public_view(db, row, svc.documents_of(db, row, vo.CONFIRM_DOC)[-1])
+    won = docs.public_view(db, row, svc.documents_of(db, row, vo.CONFIRM_DOC)[-1], svc.documents_of(db, row, vo.CONFIRM_DOC)[-1].party_id)
     assert won["note"] is None and won["stations"][1]["state"] == "active"
 
 
@@ -885,7 +879,7 @@ def test_public_page_says_when_the_offer_expired(db):
     for q in svc.quotes_of(db, row):
         q.sent_on = clock.today() - timedelta(days=40)
     db.flush()
-    view = docs.public_view(db, row, svc.documents_of(db, row, vo.OFFER_DOC)[-1])
+    view = docs.public_view(db, row, svc.documents_of(db, row, vo.OFFER_DOC)[-1], svc.documents_of(db, row, vo.OFFER_DOC)[-1].party_id)
     assert view["note"]["kind"] == "expired" and "agree" not in view["actions"]
 
 
@@ -1148,7 +1142,7 @@ def test_the_qr_bill_names_the_issuer_and_only_complete_addresses(db):
     die Anschrift, nennt der Satz ihn; eine Ausgabe hat keine Überweisung an uns."""
     from app.domain.errors import Rejected
     from app.services import qrbill, voucher_money
-    creditor = {"name": "Inexxio AG", "street": "Weg 1", "zip": "9430", "city": "St. M.",
+    creditor = {"name": "INEXXIO GmbH", "street": "Weg 1", "zip": "9430", "city": "St. M.",
                 "country": "CH"}
     half = {"name": "Anna", "street": "Feld 8", "zip": "", "city": "Altstätten",
             "country": "CH"}
@@ -1157,7 +1151,7 @@ def test_the_qr_bill_names_the_issuer_and_only_complete_addresses(db):
     assert "Anna" not in text, "Eine halbe Anschrift des Zahlenden steht im Code."
     trouble = qrbill.problem(iban="CH9300762011623852957", currency="CHF",
                              amount=Decimal("10.00"), creditor={**creditor, "city": ""})
-    assert trouble and "«Inexxio AG»" in trouble, trouble
+    assert trouble and "«INEXXIO GmbH»" in trouble, trouble
     order, step, row, who = _scene(db, direction="out", first=True)
     _do(db, order, step, "incoterm", incoterm="EXW")
     _do(db, order, step, "ask")
@@ -1184,7 +1178,7 @@ def test_the_party_cannot_accept_what_we_could_not_confirm(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    assert "agree" not in docs.public_view(db, row, offer)["actions"]
+    assert "agree" not in docs.public_view(db, row, offer, offer.party_id)["actions"]
     with pytest.raises(Rejected) as exc:
         _do(db, order, step, "agree", actor=docs.party_user(db, offer), party=who.object_id)
     assert exc.value.status == 400 and "UID" in exc.value.detail
@@ -1276,43 +1270,71 @@ def test_the_card_gets_its_sums_from_the_server(db):
 
 
 def test_a_paper_is_an_ordinary_document_with_one_link_and_one_page(db):
-    """Stufe 4b – **ein Link für jedes Papier**: die Offerte ist ein gewöhnliches Dokument mit
-    gewöhnlichem Link (``document_links``); dieselbe Seite (``/public/document``) zeigt den
-    Vorgang und nimmt an. Bug-Formen: eine zweite Linkart; die Seite kennt den Vorgang nicht; ein
-    gesendetes Dokument ohne Beleg bekommt einen Vorgang angedichtet."""
+    """Stufe 4b, Senden U20 – **ein Link je Mail**: die Offerte ist ein gewöhnliches Dokument, die
+    Mail trägt den Link (``mail_links``) und nennt das Papier als «Betrifft»; dieselbe Seite
+    (``/public/document``) zeigt den Vorgang und nimmt an. Bug-Formen: eine zweite Linkart; die
+    Seite kennt den Vorgang nicht; ein gesendetes Dokument ohne Beleg bekommt einen Vorgang
+    angedichtet."""
     from app.core.actor import act
     from app.domain import voucher as vo
-    from app.models import DocumentLink
+    from app.models import Document, MailLink
     from app.routers import public_documents as page
-    from app.services import voucher as svc
+    from app.services import mail_link, voucher as svc
     order, step, row, who = _scene(db, first=True)
     _ready(db, order, step, row)
-    _do(db, order, step, "ask")
+    _mail(db, order, step, "ask", _staff(db), who.object_id)
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    link = db.query(DocumentLink).filter(DocumentLink.token == offer.token).one()
-    assert link.person_object_id == who.object_id and link.document_id == offer.document_id
+    link = db.query(MailLink).filter(MailLink.token == offer.token).one()
+    doc = db.query(Document).filter(Document.id == offer.document_id).one()
+    assert link.message_id == offer.message_id and mail_link.person(db, link) == who.object_id
+    assert mail_link.documents(db, link) == [doc] and offer.party_id == who.object_id
     act(db, "external", None, "link")
-    shown = page.view(offer.token, db=db)
+    (shown,) = page.view(offer.token, db=db)["documents"]
     assert shown["deal"]["word"] == "Offerte" and shown["deal"]["actions"] == ["agree", "reject"]
     assert "Offerte" in shown["html"]
-    page.agree(offer.token, db=db)
+    page.agree(offer.token, doc.object_id, db=db)
     assert row.stage == vo.AGREED, "Angenommen über dieselbe Seite wie jedes Dokument."
     plain = _plain_link(db, who)
     act(db, "external", None, "link")
-    assert page.view(plain, db=db).get("deal") is None, "Ein gesendetes Dokument ist kein Vorgang."
+    (one,) = page.view(plain, db=db)["documents"]
+    assert one.get("deal") is None, "Ein gesendetes Dokument ist kein Vorgang."
+
+
+def _token(db, msg) -> str:
+    """Der Link einer Mail (``mail_links``)."""
+    from app.models import MailLink
+    return db.query(MailLink.token).filter(MailLink.message_id == msg.id).scalar()
+
+
+def _send(db, doc, people, staff):
+    """**Senden, wie die Eingabe an der Person** – je Empfänger eine Mail mit dem Dokument
+    (``communication.create`` mit ``documents``, ``services/sending``)."""
+    from app.domain import communication as dc
+    from app.schemas.communication import MessageIn
+    from app.models import Mailbox
+    from app.services import communication, mailbox, sites
+    channel = dc.company(sites.find_operator(db).object_id)
+    if mailbox.usable(db, channel) is None:     # die Eingabe sendet nur über ein verbundenes Postfach
+        db.add(Mailbox(channel=channel, address=f"info+{channel}@example.ch",
+                       owner_object_id=staff.object_id, token="x"))
+        db.flush()
+    return [communication.create(db, MessageIn(channel=channel, to=[p.object_id],
+                                               subject=doc.name or doc.art, body="Gerne.",
+                                               documents=[doc.object_id]), staff)
+            for p in people]
 
 
 def _plain_link(db, who) -> str:
     """Ein gewöhnliches Dokument, gesendet an ``who`` – ohne Beleg."""
     import uuid
     from app.core.actor import act
-    from app.services import documents, signing
+    from app.services import documents
     staff = _staff(db)
     act(db, "person", staff.object_id, "ui")
     doc, _ = documents.file(db, raw=b"<p>Hallo</p>" + uuid.uuid4().hex.encode(), filename="h.html",
                             mime="text/html", art="Brief", name="Hallo", source="file", refs=[],
                             actor=staff)
-    return signing.send(db, doc, [who.object_id], "", staff)[0].token
+    return _token(db, _send(db, doc, [who], staff)[0])
 
 
 def test_our_invoice_is_dated_the_day_it_is_issued(db):
@@ -1330,14 +1352,13 @@ def test_our_invoice_is_dated_the_day_it_is_issued(db):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def _share(db, paper, *people):
-    """Ein Papier über «Senden» weitergeben (``signing.send``) – wie der Knopf an jedem Dokument."""
+    """Ein Papier über «Senden» weitergeben – eine Mail an der Person mit dem Dokument."""
     from app.core.actor import act
     from app.models import Document
-    from app.services import signing
     staff = _staff(db)
     act(db, "person", staff.object_id, "ui")
     doc = db.query(Document).filter(Document.id == paper.document_id).one()
-    return signing.send(db, doc, [p.object_id for p in people], "", staff)
+    return _send(db, doc, people, staff)
 
 
 def test_a_reminder_sent_again_is_not_the_next_stage(db):
@@ -1362,7 +1383,7 @@ def test_an_offer_sent_again_stays_the_current_one(db):
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
     _share(db, offer, who)
-    view = docs.public_view(db, row, offer)
+    view = docs.public_view(db, row, offer, who.object_id)
     assert view["note"] is None and view["actions"] == ["agree", "reject"]
     assert len(svc.documents_of(db, row, vo.OFFER_DOC)) == 1
 
@@ -1375,23 +1396,26 @@ def _shared_offer(db):
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     offer = svc.documents_of(db, row, vo.OFFER_DOC)[-1]
-    token = _share(db, offer, _person(db, "Treuhand Muster"))[0].token
-    return order, step, row, who, token
+    token = _token(db, _share(db, offer, _person(db, "Treuhand Muster"))[0])
+    return order, step, row, who, token, offer
 
 
-def test_who_gets_a_paper_shared_sees_a_document_not_the_deal(db):
-    """Bug-Form: wer ein Papier über «Senden» bekam, wurde Partei – er sah den Vorgang mit
-    «Annehmen» und konnte für die Partei annehmen."""
+def test_who_gets_a_paper_shared_cannot_agree_for_the_party(db):
+    """Senden U20: zustimmen und ablehnen nur die Partei des Papiers (``facts.party``), nicht wer
+    den Link hat. Bug-Form: wer ein Papier über «Senden» bekam, wurde Partei – er sah «Annehmen»
+    und konnte für die Partei annehmen."""
     from app.core.actor import act
     from app.domain import voucher as vo
     from app.domain.errors import Conflict
+    from app.models import Document
     from app.routers import public_documents as page
-    _order, _step, row, _who, token = _shared_offer(db)
+    _order, _step, row, _who, token, offer = _shared_offer(db)
+    nr = db.query(Document.object_id).filter(Document.id == offer.document_id).scalar()
     act(db, "external", None, "link")
-    shown = page.view(token, db=db)
-    assert shown.get("deal") is None and "Offerte" in shown["html"], "Geteilt ist ein Dokument."
+    (shown,) = page.view(token, db=db)["documents"]
+    assert "Offerte" in shown["html"] and shown["deal"]["actions"] == [], "Kein Annehmen für Dritte."
     with pytest.raises(Conflict):
-        page.agree(token, db=db)
+        page.agree(token, nr, db=db)
     assert row.stage == vo.OFFER
 
 
@@ -1400,7 +1424,7 @@ def test_who_gets_a_paper_shared_is_not_told_of_the_storno(db):
     Stornierung wie eine Partei (``voucher_billing._told``)."""
     from app.domain import voucher as vo
     from app.services import voucher as svc
-    order, step, row, who, _token = _shared_offer(db)
+    order, step, row, who, _t, _o = _shared_offer(db)
     _do(db, order, step, "revoke")
     told = [d.party_id for d in svc.documents_of(db, row, vo.STORNO_DOC)]
     assert told == [who.object_id], told
@@ -1480,7 +1504,7 @@ def test_a_voucher_over_zero_in_the_country_closes_without_an_invoice(db):
     _ready(db, order, step, row, price="0.00")
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
-    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)   # die AB steht zuerst an
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC)   # die AB steht zuerst an
     number = row.number   # die Nummer des Belegs kam mit dem ersten Papier (der AB)
     assert "bill" in voucher_actions.can(db, row, None)
     state = voucher_view.situation(db, row, order=order, step=step)
@@ -1516,7 +1540,7 @@ def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(
     _do(db, order, step, "price", lines=[{"article_id": line.article_id, "price": "0.00", "customs_value": "150.00"}])
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
-    _do(db, order, step, "release", kind=vo.CONFIRM_DOC, mail=False)
+    _do(db, order, step, "release", kind=vo.CONFIRM_DOC)
     _do(db, order, step, "bill")
     assert row.stage == vo.BILLED and row.amount == 0 and row.number
     assert _papers(db, row).count(vo.INVOICE_DOC) == 1
@@ -1529,9 +1553,9 @@ def test_a_voucher_over_zero_abroad_needs_a_customs_value_and_issues_a_proforma(
     assert [k for k, _v in paper.sums] == [vo.PROFORMA_DUE] and paper.sums[0][1].startswith("0.00")
     assert not any(k == "Zahlungsfrist" for k, _v in paper.terms)
     assert paper.payslip is None
-    from app.models import Message
+    from app.models import Document
     sent = svc.documents_of(db, row, vo.INVOICE_DOC)[0]
-    mail = db.query(Message).filter(Message.id == sent.message_id).first()
+    mail = voucher_docs.letter(db, row=row, paper=db.get(Document, sent.document_id))
     assert mail is not None and mail.subject.startswith("Ihre Proforma-Rechnung")
     docs = voucher_view.embed_data(db, order=order, step=step)["documents"]
     assert [d["label"] for d in docs if d["kind"] == vo.INVOICE_DOC] == [vo.PROFORMA_WORD]

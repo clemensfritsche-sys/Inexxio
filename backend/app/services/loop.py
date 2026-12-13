@@ -344,7 +344,7 @@ def _carry_agreement(db: Session, prev: Order, new: Order) -> None:
         try:
             # **Nichts geht von selbst hinaus** (Wiederkehr O1) – ausdrücklich, wie «Nur ablegen».
             voucher_actions.apply(db, order=new, step=step, action="ask",
-                                  payload={"parties": [party], "mail": False})
+                                  payload={"parties": [party]})
             voucher_actions.apply(db, order=new, step=step, action="agree",
                                   payload={"party": party})
             point.commit()

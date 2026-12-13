@@ -5,8 +5,9 @@ import { People } from '@/components/erp/communication/people';
 import type { Person } from '@/components/erp/communication/shared';
 
 // ►►► **Das Schloss** (`services/viewers`) – an einem Dokument oder einer Nachricht: nur die
-// gewählten Mitarbeitenden sehen es, dazu immer der Admin; die KI sieht, was ihre Person sieht
-// (arbeitet sie für niemanden, sieht sie es nicht). `null` = offen. Drei Bausteine, überall
+// gewählten Personen sehen es, dazu immer der Admin – im ERP nur Personal, nach aussen öffnet der
+// Link es nur, wer angemeldet darin steht (auch Kunden, Senden U20); die KI sieht, was ihre Person
+// sieht (arbeitet sie für niemanden, sieht sie es nicht). `null` = offen. Drei Bausteine, überall
 // dieselben: der Knopf, die Personen, das Zeichen. ◄◄◄
 
 /** Was das Schloss tut – ein Satz für Knopf und Zeichen. */
@@ -37,14 +38,14 @@ export function withCreator(value: Person[] | null, me: Person | null): Person[]
   return [me, ...value];
 }
 
-/** Wer es sehen darf – nur Personal; wer es angelegt hat, bleibt darin. */
+/** Wer es sehen darf – jede Person, auch von aussen; wer es angelegt hat, bleibt darin. */
 export function LockPeople({ value, onChange, creator }: {
   value: Person[]; onChange: (v: Person[]) => void;
   /** Wer es angelegt hat – lässt sich nicht entfernen. */
   creator: number | null;
 }) {
   return (
-    <People value={value} onChange={onChange} staff placeholder="Mitarbeitende hinzufügen"
+    <People value={value} onChange={onChange} placeholder="Personen hinzufügen"
       more="Weitere hinzufügen – Name tippen"
       locked={new Set(creator != null ? [creator] : [])}
       lockedTip="Wer es angelegt hat, sieht es immer" />

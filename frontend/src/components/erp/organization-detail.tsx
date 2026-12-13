@@ -88,7 +88,7 @@ export function CompanyIdentity({ country, isAdmin, ownBusy, onEnter, name, onNa
         tip={isAdmin ? undefined : 'Ob eine Firma eine unserer Gesellschaften ist, legt ein Admin fest.'}
         onChange={(v) => onOwn(v === 'own')} options={OWN_OPTIONS} />
       <Field name="company_name" label="Unternehmensname" value={name} onChange={onName}
-        placeholder="Inexxio AG" required onEnter={onEnter} />
+        placeholder="INEXXIO" required onEnter={onEnter} />
       {/* Rechtsform: Freitext mit Vorschlägen aus dem Land. */}
       <Field name="legal_form" label="Rechtsform" value={legalForm} onChange={onLegalForm}
         placeholder={forms[0] ?? 'AG'} required onEnter={onEnter} list="legal-forms" />

@@ -15,6 +15,7 @@ Die Gesellschaft, wie sie in Unterschrift und Fuss steht, kommt aus ``firm`` –
 nur hier.
 """
 
+from dataclasses import replace
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -22,7 +23,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import communication as dc
 from ..domain import policy
-from ..models import Message, MessageParty, UserProfile
+from ..models import Document, Message, MessageParty, UserProfile
 from . import mail_layout as layout
 from . import people
 
@@ -67,17 +68,31 @@ def build(db: Session, msg: Message, *, extra: Optional[layout.Extra] = None,
 
 def deliver(db: Session, *, channel: str, to: list[int], subject: str, lead: str,
             author: Optional[UserProfile] = None,
-            extra: Optional[layout.Extra] = None, lang: str = "de") -> Message:
+            extra: Optional[layout.Extra] = None, lang: str = "de",
+            documents: Optional[list[Document]] = None, word: Optional[str] = None,
+            about: Optional[list[int]] = None) -> Message:
     """**Eine Mail des Hauses an Personen** – anlegen, bauen, zum Versand geben. ``author``
     ist, wer sie auslöst; ist es kein Personal (ein Kunde auf seiner Seite, der Takt, die
-    Website), schreibt die Gesellschaft."""
-    from . import mailbox
+    Website), schreibt die Gesellschaft.
+
+    **Mit ``documents``** bekommt sie ihren Link (``services/mail_link``) und den einen Knopf
+    «… ansehen» (``word``: das Wort eines Papiers); die Dokumente stehen als «Betrifft» an der
+    Mail – so steht sie im Verlauf jedes Dokuments. ``about``: weitere Datensätze, die sie
+    betrifft (der Auftrag)."""
+    from . import mail_link, mailbox
     from .communication import write
     staff = author is not None and policy.is_staff(author) and author.object_id
     msg = Message(sender_object_id=author.object_id if staff else dc.company_of(channel),
                   channel=channel, subject=subject, body=lead, at=clock.utcnow(),
                   created_by=author.id if staff else None, outgoing=True)
-    write(db, msg, {"to": to, "cc": [], "bcc": [], "about": []})
+    docs = list(documents or [])
+    token = mail_link.new_token() if docs else None
+    if token is not None:
+        extra = replace(extra or layout.Extra(), action=mail_link.button(token, docs, word))
+    write(db, msg, {"to": to, "cc": [], "bcc": [],
+                    "about": [*(about or []), *(d.object_id for d in docs)]})
+    if token is not None:
+        mail_link.attach(db, msg, token)
     build(db, msg, extra=extra, lang=lang)
     mailbox.send_after(db)
     return msg

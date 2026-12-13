@@ -23,7 +23,7 @@ from app.services import outbox
 from tests.runner import session
 from tests.test_mailbox import CH, COMPANY, _gmail, _person
 
-FIRM = layout.Firm(name="INEXXIO AG", address=["Waldweg 1", "9546 Tuttwil"],
+FIRM = layout.Firm(name="INEXXIO GmbH", address=["Waldweg 1", "9546 Tuttwil"],
                    phone="+41 52 378 22 47", tel="+41523782247", email="info@inexxio.com",
                    city="Tuttwil")
 MONIKA = layout.Signer(name="Monika Fritsche")
@@ -114,7 +114,7 @@ def test_every_mail_carries_the_one_signet():
     (Profilbild, Initialen) oder eine automatische Mail ohne Bild."""
     from PIL import Image
     mails = [layout.compose("x", "y", FIRM, MONIKA).html, layout.compose("x", "y", FIRM, None).html,
-             layout.compose("x", "y", layout.Firm(name="INEXXIO AG"), None).html]
+             layout.compose("x", "y", layout.Firm(name="INEXXIO GmbH"), None).html]
     assert [len(signets(m)) for m in mails] == [1, 1, 1]
     assert len({s for m in mails for s in signets(m)}) == 1
     assert "border-radius:50%" not in mails[0]
@@ -145,7 +145,7 @@ def test_an_automatic_mail_is_signed_by_the_company(db):
         == staff.display_name
     assert outbox.signer(db, Message(sender_object_id=kunde.object_id, created_by=7)) is None
     html = layout.compose("x", "y", FIRM, None).html
-    assert "Monika" not in html and ">INEXXIO AG</div>" in html
+    assert "Monika" not in html and ">INEXXIO GmbH</div>" in html
 
 
 def test_a_typed_closing_is_not_doubled_and_nothing_is_cut():
@@ -199,7 +199,7 @@ def test_the_greeting_belongs_to_the_text_then_the_signature():
     pub = Path(__file__).resolve().parents[2] / "frontend" / "public" / "mail"
     for lang in ("de", "fr", "en", "it"):
         assert (pub / f"uebergabe-4-{lang}.jpg").is_file(), f"Bild für {lang} fehlt"
-    nowhere = layout.Firm(name="INEXXIO AG")
+    nowhere = layout.Firm(name="INEXXIO GmbH")
     assert "Beste Grüsse\n" in layout.text("x", "y", nowhere, None), "ohne Ort ohne «aus»"
     assert "betrifft Ihr Konto" not in html
 

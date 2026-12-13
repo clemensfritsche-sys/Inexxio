@@ -132,16 +132,19 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   an ihrem Vertrag; nie an sich selbst), ein **Pflichtfeld** (`domain/documents.FIELDS`) ist änderbar, nie leer,
   gelöscht wird nur, was nirgends hängt; die Angaben (`facts`) sind ein JSON-Objekt bis 64 KB
   (`domain/documents.clean_facts`). Zustand abgeleitet: Freigegeben · Unterschrift
-  angefragt · Abgelehnt · Gelöscht. **Um eine Unterschrift gebeten wird nur mit «Senden»**
-  (`signing.send(…, sign=True)`, nur mit E-Mail – dieselbe Prüfung wie der Link); ein verfasstes Papier schlägt
-  dort die Personen seiner Unterschriftsblöcke vor (`a4.signers_on` → `signers_on_paper`). Beim
+  angefragt · Abgelehnt · Gelöscht. **Senden ist eine Mail an der Person** (`services/sending`, Änderungsakte U20): die Dokumente
+  stehen als «Betrifft» an ihr, vertraulich nur, wenn jeder Empfänger im Schloss steht (`send_problem` ↔
+  `assert_send`), die Mail erbt das Schloss. **Um eine Unterschrift gebeten wird, wer einen Block auf dem
+  Papier hat und die Mail bekommt** (`signing.ask`, nur mit E-Mail); **Am Dokument steht EINE Liste der Blöcke** (`signing.signers`: offen · angefragt · unterschrieben · abgelehnt, je Zeile die Handlung): «Anfragen» legt eine Mail an genau diese Person an (das Dokument darin), «Unterschreiben» ist mein eigener Block gleich im ERP (`POST /auth/me/documents/{nr}/sign`, nie ein Vorschlag der KI); «Unterschriebenes Papier ablegen» scannt das von Hand gezeichnete Papier – **der Scan löst das Original ab** (`replaces`, `documents.replace`): er übernimmt dessen Referenzen (ausser Pflichtfeldern) und Schloss, das Original hängt an ihm («hängt an <Nr>», keine Handlung mehr, offene Bitten zählen nicht, alte Links unterschreiben nicht); wird diese Referenz entfernt, ist alles wie vorher. Ein Senden-Knopf am Dokument gibt es nicht. Beim
   Verfassen ist das Feld «Unterschreiben» die Liste der Blöcke (Objektnummern); die KI ergänzt nur
   Partei, Firma, Funktion, nie eine Person. **Jedes verfasste Papier hat einen Titel** – frei, nie leer,
   nie nur die Art (`composing.title_problem` ↔ `assert_title`), als Überschrift unter dem Kopf; Text im
   Blocksatz (auch Rechtstexte), Unterschriftsblöcke ohne Überschrift, in gewöhnlicher Schrift auf einer Höhe; die Unterschrift selbst ist nur Tinte, eng zugeschnitten, bis 16 mm hoch (eine breite begrenzt die Spalte), sitzt mit dem Datum davor auf der Linie und deckt sie nie (`lib/signature-ink.paperSignature`).
 - **Das Schloss** (`services/viewers`, Migration 195, Änderungsakte U19): Dokument und Nachricht
-  tragen `viewers` (Objektnummern von Personal; `NULL` = offen). Abgeschlossen sehen es nur die
-  Personen darin und der Admin – sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
+  tragen `viewers` (Objektnummern von Personen, auch von aussen; `NULL` = offen). Abgeschlossen sehen
+  es im ERP nur das Personal darin und der Admin; **nach aussen öffnet der Link es nur, wer angemeldet
+  darin steht** (`viewers.may_open`, bei jedem Aufruf – wer herausgenommen wird, dessen Link öffnet es
+  nicht mehr; Senden U20). Sonst keine Kachel, keine Zeile im Verlauf, keine Aufgabe, kein
   Treffer, der Name eines Dokuments heisst «vertraulich» (`record_labels.LOCKED`). Wer es anlegt,
   steht immer darin; ändern (`POST …/documents/{nr}/viewers` · `…/messages/{id}/viewers`) nur er
   und der Admin (`policy` «lock»). **Die KI liest genau als die Person, für die sie arbeitet**
@@ -172,8 +175,8 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
   «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die
   Zahlung geht jedes Mal Offerte → Zusage → Rechnung; mit Zusage des Vorgängers und allen Preisen
-  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte mit `mail: false`
-  wie «Nur ablegen»). Zustand abgeleitet:
+  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte liegt ab wie
+  «Nur ablegen»). Zustand abgeleitet:
   läuft · wartet · geht nicht mehr · beendet · abgeschlossen · weiter im Nachfolger.
 - **Abweichungen sind ganz gewöhnliche Aufträge** (PROCESS_CORE §12): wer Stücke greift, die
   nicht regulär starten (`statuses.REGULAR_STARTS`: `Freigegeben`, `Verkauft`), ist
@@ -331,19 +334,28 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   (Offerte, AB, Rechnung bzw. Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
   A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
   `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
-  Stufe in seinen Angaben, je Partei ein gewöhnlicher Link `document_links`; ausgestellt ist es mit dem ersten Link, «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
+  Stufe in seinen Angaben, die Partei in `facts.party`; **ausgestellt ist es mit der Freigabe** – mit Mail trägt diese ihren Link (`mail_links`, Senden U20), «Nur ablegen» hat keinen; «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
   AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
   hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`: anbieten, Rechnung,
   Storno, Mahnung, `release` – die Zusage gibt keines aus), zeigt die Karte vorher (`voucher_docs.preview`,
   zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
   gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst.
-  **Mail oder nur ablegen wird nur beim Freigeben gewählt** (Inhaber 06.12.2026, keine
-  Einstellung am Modul): bei jedem Papier dieselbe Wahl «Mail an Partei senden» (vorgewählt) ·
-  «Nur ablegen» (Nutzlast `mail: false`, `voucher_input.mail_of` → `voucher_docs.issue(mail=…)`:
-  das Papier entsteht mit Link, keine Mail); ohne Angabe geht die Mail, eine Ausgabe sendet nie.
+  **Ein Papier geht aus der Eingabe an der Person hinaus** (Senden U20): die Vorschau rechnet
+  Papier **und seine Mail** (`voucher_docs.letter`: Postfach, Partei, Betreff, Text); die Karte legt sie
+  als Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort ist das Papier unter
+  «Dokumente», **«Freigeben und senden»** führt die Handlung in derselben Anfrage aus
+  (`MessageIn.voucher` → `sending.voucher_papers`, die Papiere in diese Mail; Papiere an eine weitere
+  Partei bekommen ihre gewöhnliche Mail, `voucher_docs.mail_paper`), daneben **«Nur ablegen»**.
+  **Ein Weg**: die Tür des Belegs (`…/voucher`, auch für KI und API) legt ein Papier nur ab, ohne
+  Mail und Link (`voucher_docs.issue`) – hinaus geht es allein in einer Mail aus der Eingabe. Keine
+  Einstellung am Modul; eine Ausgabe sendet nie.
   Es geht
-  mit Link `/dokument?t=…` per Mail hinaus – **dieselbe Seite wie jedes Dokument**; ist es ein
-  Papier eines Belegs, handelt die Partei dort mit denselben Verben. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
+  per Mail hinaus – **ein Link je Mail** (`services/mail_link`, `/dokument?t=…`), die Seite zeigt die
+  Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder mehrere) – **dieselbe Seite wie jedes
+  Dokument**; zustimmen (annehmen, unterschreiben – **eine Knopfreihe**, «Als <Name> …» · «Ablehnen»)
+  nur, wen das Dokument nennt: **wer auf der Seite handelt** (`mail_link.acting`), ist angemeldet die
+  Person selbst, sonst die eine Person im «An» ohne Cc/Bcc, solange nichts vertraulich ist; bezahlen
+  kann jeder, dem der Link das Dokument öffnet. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
   Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
   je Vorgang**. Drei Wege zum Geld: bar · Überweisung (Swiss QR-Rechnung) · Karte (Stripe,
   gebucht nur vom Webhook; zurück auf die Karte nur, was geschuldet ist).
@@ -405,7 +417,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   (`messages.inbound`, gesetzt, wenn sie entsteht) – nicht die Rolle des Absenders: schreibt ein
   Mitarbeiter von seiner privaten Adresse an das Postfach, kam die Mail von aussen. Intern heisst
   intern (nur Mitarbeitende); was von aussen kam, bekommt die Antwort nach aussen. Die Beteiligten sind **Datensätze** (`message_parties.object_id`):
-  An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. Verlauf einer Firma = der ihrer
+  An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. **Wo eine Nachricht hingehört, steht sichtbar in der Eingabe**: ist die Person, an der geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden, Mail an den Lieferanten wegen eines Kunden) – ✕ nimmt sie weg, sobald jemand anderes die Nachricht bekommt; nie still angehängt. Verlauf einer Firma = der ihrer
   Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
   nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; gehört sie woandershin, wird
@@ -507,7 +519,13 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   «Alle sehen einander» · «Jede Person einzeln» (Rundschreiben), dazu «Als Newsletter» –
   keine eigene Maske; Anrede und Newsletter-Fuss fest sichtbar. **Nur ein Modus**: eine Mail
   geht hinaus oder wartet auf ihr Postfach («nur erfassen» gibt es nicht; ohne verbundenes
-  Postfach bietet die Eingabe keine E-Mail an).
+  Postfach bietet die Eingabe keine E-Mail an). **Gruss und Unterschrift stehen im Entwurf**
+  (Senden U20, Entscheid 12): der Gruss des Postfachs vorbelegt und änderbar (`MessageIn.closing`,
+  leer = keiner; `mail_layout.greeting_of`), darunter grau die Unterschrift aus den Stammdaten
+  (`ChannelOut.closing` · `signature`); **«Vorschau»** zeigt die Mail selbst
+  (`POST /erp/messages/preview`: dieselbe Anlage, zurückgerollt), ein Papier darunter. In der Zeile
+  «Dokumente» bietet die Auswahl ein vertrauliches nur an, wenn jeder Empfänger im Schloss steht;
+  «Neues ablegen» öffnet den Entwurf eines Dokuments an der Person.
 - **Newsletter «Post von INEXXIO»** (`domain/newsletter.py`, `services/newsletter.py`,
   `routers/newsletter.py`): **Einwilligung ist ein Nachweis** (`newsletter_consents`,
   append-only, Quelle + Wortlaut + Zeitpunkt); angemeldet = jüngste Zeile, **zwei

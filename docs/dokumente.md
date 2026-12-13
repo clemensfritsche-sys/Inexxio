@@ -41,7 +41,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 9. **Wer die Referenz sehen darf, sieht das Dokument** (`services/access`): nur Personal; ein
    Teil `time:` nur die Person selbst und der Admin. **Dazu das Schloss** (`services/viewers`,
    Inhaber 05.12.2026, Änderungsakte U19): ein Dokument kann vertraulich sein – dann sehen es nur
-   die gewählten Mitarbeitenden (zuerst nur, wer es freigibt) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
+   die gewählten Personen (zuerst nur, wer es freigibt; auch von aussen – im ERP sieht nur
+   Personal, nach aussen öffnet der Link es nur, wer angemeldet darin steht, `viewers.may_open`,
+   auch nachträglich) und der Admin – und die KI nur für eine dieser Personen (ihr Gespräch, ihr Claude); ändern
    dürfen nur, wer es freigegeben hat, und der Admin. Aus einer vertraulichen Mail erbt es das Schloss.
 
 ## Wege hinein – alle in DENSELBEN Entwurf (`document-draft.tsx`)
@@ -93,16 +95,36 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
 
 ## Wege hinaus
 
-- **Senden** (`services/signing.send`): je Empfänger ein Link `/dokument?t=…` **ohne Ablauf**
-  und eine Mail im Verlauf (Postfach des Betreibers). Optional «sollen unterschreiben» – **die
-  einzige Stelle, die um eine Unterschrift bittet** (`signing.send(…, sign=True)` → `_ask`). Bei einem verfassten Papier
-  schlägt «Senden» die Personen seiner Blöcke vor, «sollen unterschreiben» angekreuzt
-  (`DocumentDetail.signers_on_paper`, aus den Marken `<!--sig:…-->`, `a4.signers_on`) – die Blöcke
-  SIND die Liste, keine zweite daneben.
-  **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs zählt einmal je Dokument, mit
-  dem Link seiner Ausgabe (`voucher.issued_link`, der erste des Dokuments). Ein weiterer Link
-  ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist, sieht auf
-  `/dokument` nur das Dokument – ohne Vorgang, ohne Handlungen, ohne Storno-Mail.
+- **Senden = eine Mail an der Person** (`services/sending`, Senden U20): eine Mail aus der Eingabe
+  der Person; «Anfragen» in der Liste der Unterschriften legt sie an genau diese Person an und springt
+  dorthin (`lib/mail-draft`); dort steht das Dokument unter «Dokumente» (weitere lassen sich dazusuchen), An, Cc und Text sind frei. Die Mail
+  trägt **ihren Link** `/dokument?t=…` **ohne Ablauf** – **ein Link je Mail** (`services/mail_link`,
+  Tabelle `mail_links`); die Seite zeigt die Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder
+  mehrere, mit Sprungleiste). Ein vertrauliches Dokument geht nur, wenn jeder Empfänger im Schloss
+  steht (`sending.send_problem` ↔ `assert_send`, Feld `documents`); die Mail erbt das Schloss. **Um
+  eine Unterschrift gebeten wird, wer einen Block auf dem Papier hat und die Mail bekommt**
+  (`signing.ask`, die einzige Stelle; nur mit E-Mail). **Die Liste der Unterschriften** am Dokument
+  (`DocumentDetail.signers` = `signing.signers`, aus den Marken `<!--sig:…-->`, `a4.signers_on`): je
+  Block eine Zeile – offen · angefragt · unterschrieben · abgelehnt – mit der Handlung, die jetzt geht
+  (`ask` «Anfragen» · `sign` «Unterschreiben» für meinen eigenen Block, gleich im ERP mit der
+  hinterlegten Unterschrift, `signing.sign_here`). Die Blöcke SIND die Liste. Ein PDF ohne Blöcke
+  bittet niemanden. Kein Erinnern, keine Sammelmail.
+- **Von Hand unterschrieben** («Unterschriebenes Papier ablegen»): der Scan wird ein neues Dokument
+  und **löst das Original ab** (`replaces` an `POST /documents`, `documents.replace`, in derselben
+  Anfrage): er übernimmt die Referenzen ohne Pflichtfeld und das Schloss; das Original hängt an ihm
+  (Regel 4) – «hängt an <Nr>», keine Handlung, offene Bitten zählen nicht mehr, alte Links
+  unterschreiben nicht. Wird diese Referenz entfernt, gilt das Original wieder.
+  **Senden ist Teilen, nicht Ausstellen**: ein Papier eines Belegs ist mit seiner Freigabe
+  ausgestellt und zählt einmal je Dokument (`voucher.documents_of`, die Partei in `facts.party`).
+  Eine weitere Mail ist keine neue Mahnstufe und keine neue Fassung; wer nicht die Partei ist,
+  sieht auf `/dokument` den Vorgang, kann aber nicht annehmen oder ablehnen (bezahlen kann jeder
+  mit dem Link) und bekommt keine Storno-Mail.
+- **Wer auf `/dokument` handelt** (`mail_link.acting`): angemeldet die Person selbst; ohne Anmeldung
+  die eine Person im «An» ohne Cc/Bcc – aber nur, wenn nichts davon vertraulich ist. Wen das Dokument
+  nicht nennt, hat keinen Knopf (kein Hinweis). Ein vertrauliches Dokument fehlt ohne Anmeldung, die
+  Seite bittet um sie (`login`) und kehrt danach zurück.
+- **Zustimmen ist eine Knopfreihe** (`beleg/deal.Consent`): grün «Als <Name> zahlungspflichtig
+  annehmen» bzw. «… unterschreiben», rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit Grund).
 - **Unterschreiben** auf `/dokument`: ein Zug (PNG) oder Ablehnen mit Grund. Die Unterschrift
   steht auf dem Papier (`signing.signed_html` ersetzt die Marke `<!--sig:…-->`; das Papier
   selbst ändert sich nie). Gelöscht → 410 mit einem Satz.
@@ -111,7 +133,7 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   selbst – im Konto unter «Sicherheit» (`signature-card`) oder beim Unterschreiben mit dem Häkchen
   «Für weitere Unterschriften merken» (nie vorgewählt); Routen `/api/v1/auth/me/signature`
   (`SelfOnly`). Angeboten wird sie nur, wer **angemeldet ist und für sich selbst unterschreibt**
-  (`view.person` = die Person des Links) – ein weitergeleiteter Link zeigt sie nie. Statt zu
+  (`person` = wer auf der Seite handelt, `mail_link.acting`) – ein weitergeleiteter Link zeigt sie nie. Statt zu
   zeichnen geht auch ein **Foto der Unterschrift** auf Papier: der Browser nimmt Papier, Linien und
   Schatten weg und schneidet zu (`lib/signature-ink`, Otsu-Schwelle, ohne Server und ohne KI). Am
   Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.

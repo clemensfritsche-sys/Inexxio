@@ -1,4 +1,4 @@
-# Inexxio AG – Enterprise Central System
+# INEXXIO GmbH – Enterprise Central System
 
 Zentrales Unternehmenssystem für ein produzierendes Schweizer KMU (AG, Maschinenbau):
 öffentliche Website + ERP. Buchhaltung, HR und Qualitätsmanagement sind geplant, aber

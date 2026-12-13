@@ -247,6 +247,16 @@ a:hover .garrow--ink { background: rgba(10, 10, 11, 0.14); }
 .zoom-on-hover :is(.photo, video) { transition: transform 1.4s var(--ease); }
 .zoom-on-hover:hover :is(.photo, video) { transform: scale(1.05); }
 @media (prefers-reduced-motion: reduce) { .zoom-on-hover:hover :is(.photo, video) { transform: none; } }
+/* Freigestellte Figur, die unten und an beiden Seiten weich in die Seite ausläuft – ohne Kasten, ohne
+   Rand (die Übergabe: Mitte der Collage auf der Startseite, «Über uns»). Die Fläche hat das
+   Seitenverhältnis des Bilds, sonst liefe die Maske neben der Figur aus. Zoomt nie (siehe oben). */
+.fade-out.fade-out :is(.photo) {
+  object-fit: contain;
+  -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent 82%), linear-gradient(90deg, transparent 2%, #000 28%, #000 72%, transparent 98%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, #000 48%, transparent 82%), linear-gradient(90deg, transparent 2%, #000 28%, #000 72%, transparent 98%);
+  mask-composite: intersect;
+}
 
 /* Die Schemata bewegen sich ruhig: die Hälfte geht zurück; INEXXIO 365 zeigt erst die Kosten
    ohne (unregelmässig, Ausfall rot), dann gleichen sich die Balken an (mit) und der Ausfall ist

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from .common import NamedRef
 
 from ..domain import voucher as _vo
-from ..services.voucher_actions import PAPER_VERBS as _PAPER_VERBS, VERBS as _VERBS
+from ..services.voucher_actions import VERBS as _VERBS
 
 
 class VoucherStage(BaseModel):
@@ -412,13 +412,14 @@ class VoucherOption(BaseModel):
 
 
 class VoucherDocumentOut(BaseModel):
-    """**Ein Dokument, so wie es hinausging** – mit dem Link der Partei."""
+    """**Ein Papier des Belegs** – mit dem Link der Mail, mit der es hinausging («Nur ablegen»:
+    keiner)."""
     id: int
     kind: str
     label: str
     number: Optional[str] = None
     sent_at: Optional[datetime] = None
-    url: str
+    url: Optional[str] = None
 
 
 class VoucherEmbed(BaseModel):
@@ -620,9 +621,6 @@ class VoucherUpdate(BaseModel):
     reference: Optional[str] = Field(None, description="Referenz einer Zahlung (Bank, Quittung) – eine Referenz gehört zu genau einer Zahlung; bill: die Rechnungsnummer des Lieferanten.")
     note: Optional[str] = Field(None, description="Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · accept: Grund, die Abweichung anzunehmen – Pflicht · pay, refund, writeoff, tip: Vermerk der Geld-Zeile.")
     booked_on: Optional[date] = Field(None, description="pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).")
-    #: ►►► **Mail an die Partei** (B52) – gewählt beim Freigeben, Standard an. Aus: das Papier
-    #: entsteht und liegt als Dokument ab, nur die Mail entfällt (z. B. persönlich übergeben).
-    mail: Optional[bool] = Field(None, description="Nur für Handlungen, die ein Papier ausgeben (" + ", ".join(_PAPER_VERBS) + "): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.")
     #: Welche **Karten-Zahlung** erstattet wird (``refund_online``).
     entry: Optional[int] = Field(None, description="Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.")
     #: Das **Rechnungsdatum** (``bill``) – vorbelegt mit heute.
@@ -666,11 +664,22 @@ class VoucherUpdate(BaseModel):
         return self.model_dump(exclude={"action"}, exclude_unset=True)
 
 
+class PaperMailOut(BaseModel):
+    """Die Mail zu einem Papier, wie sie hinausginge – der Entwurf an der Person."""
+    channel: str
+    party: int
+    name: str
+    subject: str
+    body: str
+
+
 class PaperOut(BaseModel):
-    """Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML."""
+    """Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML und seine Mail (``None``: es geht
+    keine, etwa ohne Postfach der Gesellschaft)."""
     word: str
     number: Optional[str] = None
     html: str
+    mail: Optional[PaperMailOut] = None
 
 
 class PapersOut(BaseModel):

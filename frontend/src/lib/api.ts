@@ -403,33 +403,38 @@ class ApiClient {
   // Ohne Anmeldung: der unerratbare Link IST die Berechtigung (`routers/public_documents.py`). Ist
   // jemand angemeldet, reist sein Token mit – die Routen fragen nicht danach.
 
-  /** **Ein Dokument über seinen Link** – das eingefrorene Papier, der Weg, die Handlungen. */
+  /** **Die Seite einer Mail über ihren Link** – ihre Dokumente, je mit Papier, Weg und Handlungen. */
   publicDocument(token: string) {
     return this.call('get', '/api/v1/public/document/{token}', { path: { token } });
   }
 
-  signDocument(token: string, image: string) {
-    return this.call('post', '/api/v1/public/document/{token}/sign', { path: { token }, body: { image } });
+  signDocument(token: string, nr: number, image: string) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/sign', { path: { token, nr }, body: { image } });
   }
 
-  declineDocument(token: string, reason: string) {
-    return this.call('post', '/api/v1/public/document/{token}/decline', { path: { token }, body: { reason } });
+  /** **Ich unterschreibe meinen Block gleich im ERP** – nur die Person selbst. */
+  signMyBlock(nr: number, image: string) {
+    return this.call('post', '/api/v1/auth/me/documents/{object_id}/sign', { path: { object_id: nr }, body: { image } });
   }
 
-  /** **Die Offerte annehmen** – als die Partei eines Belegs; die Antwort ist die neue Ansicht. */
-  agreeDocument(token: string) {
-    return this.call('post', '/api/v1/public/document/{token}/agree', { path: { token } });
+  declineDocument(token: string, nr: number, reason: string) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/decline', { path: { token, nr }, body: { reason } });
   }
 
-  /** **Die Offerte ablehnen** – als die Partei; die Antwort ist die neue Ansicht. */
-  rejectDocument(token: string) {
-    return this.call('post', '/api/v1/public/document/{token}/reject', { path: { token } });
+  /** **Die Offerte annehmen** – als die Partei eines Belegs; die Antwort ist die neue Seite. */
+  agreeDocument(token: string, nr: number) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/agree', { path: { token, nr } });
+  }
+
+  /** **Die Offerte ablehnen** – als die Partei; die Antwort ist die neue Seite. */
+  rejectDocument(token: string, nr: number) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/reject', { path: { token, nr } });
   }
 
   /** **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag (wie
-   *  `prepareVoucherPayment`); gebucht wird vom Webhook. */
-  prepareDocumentPayment(token: string) {
-    return this.call('post', '/api/v1/public/document/{token}/payment', { path: { token } });
+   *  `prepareVoucherPayment`); jeder mit dem Link, gebucht wird vom Webhook. */
+  prepareDocumentPayment(token: string, nr: number) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/payment', { path: { token, nr } });
   }
 
   // ─── Claude (MCP): verbinden und trennen (`routers/mcp.py`) ─────────────────
@@ -555,12 +560,6 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers } });
   }
 
-  /** **Senden** – je Empfänger ein Link und eine Mail; `sign`: sie sollen unterschreiben. */
-  sendDocument(objectId: number, to: number[], sign: boolean, note: string) {
-    return this.call('post', '/api/v1/erp/documents/{object_id}/send',
-      { path: { object_id: objectId }, body: { to, sign, note } });
-  }
-
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
   legalFromTemplate(company: number, kind: 'agb' | 'datenschutz') {
     return this.call('post', '/api/v1/erp/documents/template', { body: { company, kind } });
@@ -618,6 +617,11 @@ class ApiClient {
 
   createMessage(body: In<'post', '/api/v1/erp/messages'>) {
     return this.call('post', '/api/v1/erp/messages', { body });
+  }
+
+  /** Die Mail, wie sie hinausginge – nichts gespeichert, nichts gesendet. */
+  previewMessage(body: In<'post', '/api/v1/erp/messages/preview'>) {
+    return this.call('post', '/api/v1/erp/messages/preview', { body });
   }
 
   /** Meine Aufgabe und jede, die ich nehmen kann – die Liste im Feed und die roten Zeichen. */
@@ -1028,6 +1032,8 @@ class ApiClient {
     origin?: { message: number; index: number } | null;
     /** Das Schloss: wer es sehen darf (`null` = offen; aus einer vertraulichen Mail erbt es). */
     viewers?: number[] | null;
+    /** Löst dieses Dokument ab (der Scan, auf dem alle von Hand unterschrieben haben). */
+    replaces?: number | null;
   }) {
     const form = new FormData();
     files.forEach((f, i) => form.append('files', f, f instanceof File ? f.name : `seite-${i + 1}`));
@@ -1041,6 +1047,7 @@ class ApiClient {
     if (data.facts && Object.keys(data.facts).length) form.append('facts', JSON.stringify(data.facts));
     if (data.origin) form.append('origin', JSON.stringify(data.origin));
     if (data.viewers) form.append('viewers', JSON.stringify(data.viewers));
+    if (data.replaces) form.append('replaces', String(data.replaces));
     return this.upload('/api/v1/erp/documents', form);
   }
 

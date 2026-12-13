@@ -118,6 +118,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/documents/{object_id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign My Block
+         * @description Ich unterschreibe meinen Block auf einem Papier gleich im ERP – nur die Person selbst (darum
+         *     hier und nicht unter ``/erp``: es ist nie eine Handlung der KI).
+         */
+        post: operations["sign_my_block_api_v1_auth_me_documents__object_id__sign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/addresses": {
         parameters: {
             query?: never;
@@ -1581,7 +1602,8 @@ export interface paths {
          *     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
          *     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
          *     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.
+         *     ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
+         *     Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).
          */
         post: operations["file_document_api_v1_erp_documents_post"];
         delete?: never;
@@ -1730,27 +1752,6 @@ export interface paths {
          *     Dokument-Entwurf, wo die Person prüft und freigibt (``services/composing``).
          */
         post: operations["compose_api_v1_erp_documents_compose_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/documents/{object_id}/send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send
-         * @description **Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-         *     unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).
-         */
-        post: operations["send_api_v1_erp_documents__object_id__send_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2017,8 +2018,8 @@ export interface paths {
         };
         /**
          * View
-         * @description Die Seite eines gesendeten Dokuments – **geöffnet** steht im Log (``document.viewed``,
-         *     mit dem Empfänger des Links).
+         * @description Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit
+         *     der Person, die handelt).
          */
         get: operations["view_api_v1_public_document__token__get"];
         put?: never;
@@ -2029,7 +2030,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/sign": {
+    "/api/v1/public/document/{token}/{nr}/sign": {
         parameters: {
             query?: never;
             header?: never;
@@ -2042,14 +2043,14 @@ export interface paths {
          * Sign
          * @description **Unterschreiben** – endgültig.
          */
-        post: operations["sign_api_v1_public_document__token__sign_post"];
+        post: operations["sign_api_v1_public_document__token___nr__sign_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/decline": {
+    "/api/v1/public/document/{token}/{nr}/decline": {
         parameters: {
             query?: never;
             header?: never;
@@ -2062,14 +2063,14 @@ export interface paths {
          * Decline
          * @description **Die Unterschrift ablehnen** – mit Grund; danach unterschreibt niemand mehr.
          */
-        post: operations["decline_api_v1_public_document__token__decline_post"];
+        post: operations["decline_api_v1_public_document__token___nr__decline_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/agree": {
+    "/api/v1/public/document/{token}/{nr}/agree": {
         parameters: {
             query?: never;
             header?: never;
@@ -2082,14 +2083,14 @@ export interface paths {
          * Agree
          * @description **Die Offerte annehmen** – als die Partei; die Auftragsbestätigung geht hinaus.
          */
-        post: operations["agree_api_v1_public_document__token__agree_post"];
+        post: operations["agree_api_v1_public_document__token___nr__agree_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/reject": {
+    "/api/v1/public/document/{token}/{nr}/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -2102,14 +2103,14 @@ export interface paths {
          * Reject
          * @description **Die Offerte ablehnen** – als die Partei.
          */
-        post: operations["reject_api_v1_public_document__token__reject_post"];
+        post: operations["reject_api_v1_public_document__token___nr__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/document/{token}/payment": {
+    "/api/v1/public/document/{token}/{nr}/payment": {
         parameters: {
             query?: never;
             header?: never;
@@ -2120,10 +2121,10 @@ export interface paths {
         put?: never;
         /**
          * Payment
-         * @description **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag. Gebucht wird
-         *     erst, wenn der Zahlungsdienst es meldet.
+         * @description **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder, dem der Link
+         *     das Dokument öffnet. Gebucht wird erst, wenn der Zahlungsdienst es meldet.
          */
-        post: operations["payment_api_v1_public_document__token__payment_post"];
+        post: operations["payment_api_v1_public_document__token___nr__payment_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2211,7 +2212,7 @@ export interface paths {
         };
         /**
          * List Channels
-         * @description Die Kanäle, aus denen ich schreiben kann (Postfächer, Anruf, intern, Notiz).
+         * @description Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz).
          */
         get: operations["list_channels_api_v1_erp_messages_channels_get"];
         put?: never;
@@ -2380,6 +2381,26 @@ export interface paths {
          * @description Eine Nachricht anlegen – Mail, Rundschreiben, Newsletter, Anruf, intern, Notiz oder Erinnerung; eine Mail geht nach dem Speichern hinaus.
          */
         post: operations["create_api_v1_erp_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/messages/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description Die Vorschau einer Mail – genau so, wie sie hinausginge (dieselbe Anlage, zurückgerollt); nichts gespeichert, nichts gesendet.
+         */
+        post: operations["preview_api_v1_erp_messages_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3979,6 +4000,11 @@ export interface components {
              * @default
              */
             viewers: string;
+            /**
+             * Replaces
+             * @description Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm.
+             */
+            replaces?: number | null;
         };
         /** Body_model_of_draft_api_v1_erp_documents_model_post */
         Body_model_of_draft_api_v1_erp_documents_model_post: {
@@ -4110,6 +4136,13 @@ export interface components {
             mail: boolean;
             /** Name */
             name?: string | null;
+            /** Closing */
+            closing?: string | null;
+            /**
+             * Signature
+             * @default []
+             */
+            signature: string[];
         };
         /**
          * CompanyCreate
@@ -4385,7 +4418,7 @@ export interface components {
             refs?: number[];
             /**
              * Viewers
-             * @description Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
+             * @description Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
              */
             viewers?: number[] | null;
         };
@@ -4595,8 +4628,6 @@ export interface components {
          *     Vorgang: der Weg, was die Partei jetzt tun kann, was offen ist.
          */
         DealOut: {
-            /** Token */
-            token: string;
             /** Kind */
             kind: string;
             /** Word */
@@ -4702,6 +4733,8 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /** Lock */
+            lock?: number[] | null;
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -4729,15 +4762,12 @@ export interface components {
             /** Delete Problem */
             delete_problem?: string | null;
             /**
-             * Signatures
+             * Signers
              * @default []
              */
-            signatures: components["schemas"]["SignatureOut"][];
-            /**
-             * Signers On Paper
-             * @default []
-             */
-            signers_on_paper: components["schemas"]["SignerOut"][];
+            signers: components["schemas"]["SignerState"][];
+            /** Hangs At */
+            hangs_at?: number | null;
             /** Html */
             html?: string | null;
             /**
@@ -4827,6 +4857,8 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /** Lock */
+            lock?: number[] | null;
         };
         /**
          * DoneIn
@@ -5045,6 +5077,8 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /** Lock */
+            lock?: number[] | null;
             /** File Url */
             file_url?: string | null;
             /** Filename */
@@ -5072,15 +5106,12 @@ export interface components {
             /** Delete Problem */
             delete_problem?: string | null;
             /**
-             * Signatures
+             * Signers
              * @default []
              */
-            signatures: components["schemas"]["SignatureOut"][];
-            /**
-             * Signers On Paper
-             * @default []
-             */
-            signers_on_paper: components["schemas"]["SignerOut"][];
+            signers: components["schemas"]["SignerState"][];
+            /** Hangs At */
+            hangs_at?: number | null;
             /** Html */
             html?: string | null;
             /**
@@ -5912,6 +5943,14 @@ export interface components {
             may_end: boolean;
         };
         /**
+         * MailPreview
+         * @description Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert.
+         */
+        MailPreview: {
+            /** Html */
+            html: string;
+        };
+        /**
          * MailboxOut
          * @description Ein Postfach – das einer eigenen Gesellschaft oder das eigene des Betrachters.
          */
@@ -6008,8 +6047,20 @@ export interface components {
              */
             delivery: "mail" | "circular" | "newsletter";
             /**
+             * Documents
+             * @description Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht.
+             */
+            documents?: number[];
+            /** @description Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene. */
+            voucher?: components["schemas"]["MessageVoucher"] | null;
+            /**
+             * Closing
+             * @description Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten.
+             */
+            closing?: string | null;
+            /**
              * Viewers
-             * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
+             * @description Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss.
              */
             viewers?: number[] | null;
         };
@@ -6123,6 +6174,25 @@ export interface components {
              * @default false
              */
             may_lock: boolean;
+        };
+        /**
+         * MessageVoucher
+         * @description **Eine Handlung am Beleg, die ein Papier ausgibt** (Offerte, Rechnung, Mahnung …) – sie läuft
+         *     mit der Mail in derselben Anfrage, und die neuen Papiere der Empfänger gehen in diese Mail.
+         */
+        MessageVoucher: {
+            /**
+             * Order
+             * @description Objektnummer des Auftrags.
+             */
+            order: number;
+            /**
+             * Step
+             * @description Kennung des Zahlungsmoduls (Prozessschritt) im Auftrag.
+             */
+            step: number;
+            /** @description Die Handlung, wie an …/steps/{step}/voucher. */
+            update: components["schemas"]["VoucherUpdate"];
         };
         /**
          * MissingField
@@ -6778,8 +6848,25 @@ export interface components {
             signers?: components["schemas"]["Signatory"][];
         };
         /**
+         * PaperMailOut
+         * @description Die Mail zu einem Papier, wie sie hinausginge – der Entwurf an der Person.
+         */
+        PaperMailOut: {
+            /** Channel */
+            channel: string;
+            /** Party */
+            party: number;
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+        };
+        /**
          * PaperOut
-         * @description Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML.
+         * @description Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML und seine Mail (``None``: es geht
+         *     keine, etwa ohne Postfach der Gesellschaft).
          */
         PaperOut: {
             /** Word */
@@ -6788,6 +6875,7 @@ export interface components {
             number?: string | null;
             /** Html */
             html: string;
+            mail?: components["schemas"]["PaperMailOut"] | null;
         };
         /**
          * PapersOut
@@ -7351,9 +7439,11 @@ export interface components {
         };
         /**
          * PublicDocument
-         * @description Was die Seite eines Links zeigt – jedes Dokument, ein Papier eines Belegs ebenso.
+         * @description Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso.
          */
         PublicDocument: {
+            /** Object Id */
+            object_id: number;
             /** Art */
             art: string;
             /** Name */
@@ -7378,9 +7468,29 @@ export interface components {
              * @default []
              */
             actions: string[];
+            /** Hangs At */
+            hangs_at?: number | null;
+            deal?: components["schemas"]["DealOut"] | null;
+        };
+        /**
+         * PublicMail
+         * @description **Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere.
+         */
+        PublicMail: {
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["PublicDocument"][];
             /** Person */
             person?: number | null;
-            deal?: components["schemas"]["DealOut"] | null;
+            /** Person Name */
+            person_name?: string | null;
+            /**
+             * Login
+             * @default false
+             */
+            login: boolean;
         };
         /** PublicSigner */
         PublicSigner: {
@@ -7629,29 +7739,6 @@ export interface components {
              */
             bullets?: string[];
         };
-        /**
-         * SendIn
-         * @description Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu.
-         */
-        SendIn: {
-            /**
-             * To
-             * @description Empfänger: Objektnummern von Personen; jede bekommt ihren Link.
-             */
-            to: number[];
-            /**
-             * Sign
-             * @description Sollen sie unterschreiben?
-             * @default false
-             */
-            sign: boolean;
-            /**
-             * Note
-             * @description Ein Satz zur Mail.
-             * @default
-             */
-            note: string;
-        };
         /** SignIn */
         SignIn: {
             /** Image */
@@ -7686,21 +7773,6 @@ export interface components {
              */
             function: string;
         };
-        /** SignatureOut */
-        SignatureOut: {
-            /** Id */
-            id: number;
-            /** Person Object Id */
-            person_object_id: number;
-            /** Name */
-            name: string;
-            /** Signed At */
-            signed_at?: string | null;
-            /** Declined At */
-            declined_at?: string | null;
-            /** Reason */
-            reason?: string | null;
-        };
         /**
          * SignerOut
          * @description Eine Person, die unterschreibt – Objektnummer und Name.
@@ -7710,6 +7782,28 @@ export interface components {
             object_id: number;
             /** Name */
             name: string;
+        };
+        /**
+         * SignerState
+         * @description **Wer unterschreibt – eine Zeile** (``signing.signers``): die Person eines Blocks auf dem
+         *     Papier, ihr Stand und was jetzt geht. Die Oberfläche rechnet nichts nach.
+         */
+        SignerState: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /** State */
+            state: string;
+            /** At */
+            at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Actions
+             * @default []
+             */
+            actions: string[];
         };
         /** SiteChannel */
         SiteChannel: {
@@ -8878,7 +8972,7 @@ export interface components {
         ViewersIn: {
             /**
              * Viewers
-             * @description null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
+             * @description null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
              */
             viewers: number[] | null;
         };
@@ -8951,7 +9045,8 @@ export interface components {
         };
         /**
          * VoucherDocumentOut
-         * @description **Ein Dokument, so wie es hinausging** – mit dem Link der Partei.
+         * @description **Ein Papier des Belegs** – mit dem Link der Mail, mit der es hinausging («Nur ablegen»:
+         *     keiner).
          */
         VoucherDocumentOut: {
             /** Id */
@@ -8965,7 +9060,7 @@ export interface components {
             /** Sent At */
             sent_at?: string | null;
             /** Url */
-            url: string;
+            url?: string | null;
         };
         /**
          * VoucherEmbed
@@ -9766,7 +9861,7 @@ export interface components {
         VoucherUpdate: {
             /**
              * Action
-             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties, mail) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note, mail) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid, mail) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe (mail) · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind, mail) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
+             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
              * @enum {string}
              */
             action: "currency" | "issuer" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "accept" | "pay" | "refund" | "writeoff" | "tip" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
@@ -9815,11 +9910,6 @@ export interface components {
              * @description pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).
              */
             booked_on?: string | null;
-            /**
-             * Mail
-             * @description Nur für Handlungen, die ein Papier ausgeben (ask, revoke, bill, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus.
-             */
-            mail?: boolean | null;
             /**
              * Entry
              * @description Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.
@@ -10150,6 +10240,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    sign_my_block_api_v1_auth_me_documents__object_id__sign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -12631,41 +12756,6 @@ export interface operations {
             };
         };
     };
-    send_api_v1_erp_documents__object_id__send_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                object_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     from_template_api_v1_erp_documents_template_post: {
         parameters: {
             query?: never;
@@ -13115,7 +13205,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13129,12 +13219,13 @@ export interface operations {
             };
         };
     };
-    sign_api_v1_public_document__token__sign_post: {
+    sign_api_v1_public_document__token___nr__sign_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13150,7 +13241,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13164,12 +13255,13 @@ export interface operations {
             };
         };
     };
-    decline_api_v1_public_document__token__decline_post: {
+    decline_api_v1_public_document__token___nr__decline_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13185,7 +13277,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13199,12 +13291,13 @@ export interface operations {
             };
         };
     };
-    agree_api_v1_public_document__token__agree_post: {
+    agree_api_v1_public_document__token___nr__agree_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13216,7 +13309,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13230,12 +13323,13 @@ export interface operations {
             };
         };
     };
-    reject_api_v1_public_document__token__reject_post: {
+    reject_api_v1_public_document__token___nr__reject_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13247,7 +13341,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicDocument"];
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -13261,12 +13355,13 @@ export interface operations {
             };
         };
     };
-    payment_api_v1_public_document__token__payment_post: {
+    payment_api_v1_public_document__token___nr__payment_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 token: string;
+                nr: number;
             };
             cookie?: never;
         };
@@ -13639,6 +13734,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_erp_messages_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPreview"];
                 };
             };
             /** @description Validation Error */

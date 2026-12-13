@@ -104,7 +104,7 @@ def operator(db: Session) -> CompanySettings:
         # Die erste Gesellschaft ist ausdrücklich Betreiber (der Alters-Fallback ist nur das
         # Netz); die Id kommt aus der Sequenz.
         company = CompanySettings(is_operator=True, is_own=True,
-                                  company_name="Inexxio AG", legal_form="AG",
+                                  company_name="INEXXIO", legal_form="GmbH",
                                   object_id=next_object_id(db, "organization"))
         _rekey(company)
         db.add(company)

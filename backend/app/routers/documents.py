@@ -16,7 +16,7 @@ from ..domain import documents as dd, step
 from ..models import Document, UserProfile
 from ..schemas.documents import (
     DeleteIn, DocumentDetail, DocumentRefOut, DocumentSummary, FieldOut, FiledOut, ProposalOut,
-    ProposedRef, RecordOut, RefIn, RequirementOut, SendIn, SignatureOut, SignerOut, TargetIn,
+    ProposedRef, RecordOut, RefIn, RequirementOut, SignerOut, SignerState, TargetIn,
     TemplateIn, ComposeIn, ComposeOut, ViewerOut, ModelOut, ModelDim, PageOut,
 )
 from ..schemas.communication import ViewersIn
@@ -54,14 +54,16 @@ def summary(db: Session, doc: Document, status: str, q: str = "", *,
                            source=doc.source, mime=doc.mime, created_at=doc.created_at,
                            preview_url=_preview_url(doc, url),
                            snippet=docs.snippet(doc, q) if q else None,
-                           locked=doc.viewers is not None)
+                           locked=doc.viewers is not None,
+                           lock=list(doc.viewers) if doc.viewers is not None else None)
 
 
 def summaries(db: Session, found: list[Document], q: str = "") -> list[DocumentSummary]:
     """Die Kacheln – Unterschriften und Datei-Links je in EINER Abfrage für alle."""
     sigs = docs.signatures_of(db, (d.id for d in found))
+    at = docs.hanging_at(db, (d.id for d in found))
     urls = docs.file_urls(db, found)
-    return [summary(db, d, docs.status_of(d, sigs[d.id]), q, urls=urls) for d in found]
+    return [summary(db, d, docs.status_of(d, sigs[d.id], at[d.id]), q, urls=urls) for d in found]
 
 
 def _legal_html(db: Session, doc: Document) -> Optional[str]:
@@ -76,11 +78,11 @@ def _legal_html(db: Session, doc: Document) -> Optional[str]:
     return a4.standalone(text, sender=legal.sender_line(values))
 
 
-def _on_paper(db: Session, raw: Optional[bytes], doc: Document) -> list[tuple[int, str]]:
-    """Wer auf dem Papier einen Unterschriftsblock hat (``a4.signers_on``) – mit Namen."""
+def _blocks(raw: Optional[bytes], doc: Document) -> list[int]:
+    """Wer auf dem Papier einen Unterschriftsblock hat (``a4.signers_on``)."""
     if not raw or doc.mime != "text/html":
         return []
-    return lock.names(db, a4.signers_on(raw.decode("utf-8", "replace")))
+    return a4.signers_on(raw.decode("utf-8", "replace"))
 
 
 def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> DocumentDetail:
@@ -90,7 +92,8 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
     raw = None
     if doc.file_id is not None and (doc.mime == "text/html" or doc.mime == "application/pdf"):
         raw = docs.raw_of(db, doc)
-    base = summary(db, doc, docs.status_of(doc, sigs))
+    at = docs.hanging_at(db, [doc.id])[doc.id]
+    base = summary(db, doc, docs.status_of(doc, sigs, at))
     return DocumentDetail(
         **base.model_dump(), refs=_refs_out(refs, names),
         file_url=docs.file_url(db, doc), filename=doc.filename, byte_size=doc.byte_size,
@@ -98,10 +101,9 @@ def detail(db: Session, doc: Document, viewer: Optional[UserProfile] = None) -> 
         created_by=people.name_by_id(db, doc.created_by),
         deleted_at=doc.deleted_at, deleted_by=people.name_by_id(db, doc.deleted_by),
         delete_reason=doc.delete_reason, delete_problem=docs.delete_problem(db, doc),
-        signers_on_paper=[SignerOut(object_id=i, name=n) for i, n in _on_paper(db, raw, doc)],
-        signatures=[SignatureOut(id=s.id, person_object_id=s.person_object_id, name=s.name,
-                                 signed_at=s.signed_at, declined_at=s.declined_at,
-                                 reason=s.reason) for s in sigs],
+        signers=[SignerState(**x) for x in signing.signers(
+            db, doc, sigs, _blocks(raw, doc), at, viewer.object_id if viewer else None)],
+        hangs_at=at,
         html=(signing.signed_html(raw.decode("utf-8", "replace"), sigs, doc.object_id)
               if raw and doc.mime == "text/html" else _legal_html(db, doc)),
         read_later=(docs.unread(doc) and ai.ready()
@@ -191,6 +193,10 @@ def file_document(
     origin: str = Form("", description="Der Anhang einer Mail, aus dem die Datei kommt: "
                                        "{\"message\": id, \"index\": n} (JSON-Text)."),
     viewers: str = Form("", description="Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen."),
+    replaces: Optional[int] = Form(None, description=(
+        "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand "
+        "unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach "
+        "an ihm.")),
     db: Session = DB, user: UserProfile = Depends(require_employee),
 ):
     """►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{"object_id": …}]`` (ganze
@@ -198,7 +204,8 @@ def file_document(
     ``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.
     ``origin`` ``{"message": …, "index": …}``: der Anhang einer Mail, aus dem die Datei kam.
     ``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –
-    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss."""
+    ohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die
+    Nummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage)."""
     try:
         wanted = [docs.RefIn(object_id=int(r["object_id"])) for r in (_json(refs, "Die Referenzen") or [])]
         aim = TargetIn(**_json(target, "Das Feld")) if target else None
@@ -223,6 +230,8 @@ def file_document(
                      field=aim.field, extra=aim.extra)
     if came is not None:
         communication.note_origin(db, doc.object_id, *came)
+    if replaces is not None:
+        docs.replace(db, doc, replaces, user)
     db.flush()
     return FiledOut(document=detail(db, doc, user), existed=existed)
 
@@ -312,17 +321,6 @@ def compose(data: ComposeIn, db: Session = DB,
     return ComposeOut(reply=" ".join(x for x in (paper.reply, missing) if x), paper=paper.model_dump(),
                       art=paper.art, name=paper.name, html=composing.render(db, paper, signers),
                       signers=[SignerOut(**x) for x in signers])
-
-
-@router.post("/{object_id}/send", response_model=DocumentDetail)
-def send(object_id: int, data: SendIn, db: Session = DB,
-         user: UserProfile = Depends(require_employee)):
-    """**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie
-    unterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``)."""
-    doc = docs.readable(db, object_id, user)
-    signing.send(db, doc, data.to, data.note, user, sign=data.sign)
-    db.flush()
-    return detail(db, doc, user)
 
 
 @router.post("/template", response_model=DocumentDetail)

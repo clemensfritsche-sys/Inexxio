@@ -26,7 +26,7 @@ from ..domain import currency as cur
 from ..domain import modules
 from ..domain import voucher as vo
 from ..models import (
-    Document, DocumentLink, DocumentRef, Instance, InstanceUnit, Order, OrderUnit, ProcessEvent,
+    Document, DocumentRef, Instance, InstanceUnit, Order, OrderUnit, ProcessEvent,
     ProcessStep, UserProfile, Voucher, VoucherEntry, VoucherLine, VoucherQuote,
 )
 from ..models.process_event import KIND_START, KIND_STEP
@@ -134,56 +134,47 @@ def quotes_of(db: Session, row: Voucher) -> list[VoucherQuote]:
 
 @dataclass(frozen=True)
 class Paper:
-    """►► **Ein Papier des Belegs, wie es hinausging** – ein Dokument im Pflichtfeld
-    ``voucher.doc`` des Moduls, mit dem Link, mit dem ``voucher_docs.issue`` es hinausgab. Was es
-    ist (Art, Nummer, Mahnstufe, AGB), steht am Dokument (``facts``); es gibt keine eigene
-    Tabelle dafür. ◄◄"""
-    id: int                       # der Link der Ausgabe (``document_links``)
+    """►► **Ein Papier des Belegs** – ein Dokument im Pflichtfeld ``voucher.doc`` des Moduls. Was
+    es ist (Art, Nummer, Mahnstufe, AGB, **Partei**), steht am Dokument (``facts``); ausgestellt
+    ist es mit der Freigabe. Ging es per Mail hinaus, trägt es den Link dieser Mail (``token``,
+    ``message_id``); «Nur ablegen» hat keinen. Es gibt keine eigene Tabelle dafür. ◄◄"""
+    id: int                       # das Dokument
     kind: str
     level: Optional[int]
     number: Optional[str]
     party_id: Optional[int]
-    token: str
+    token: Optional[str]
     created_at: datetime
     message_id: Optional[int]
     agb: Optional[str]
     document_id: int
 
 
-def paper_of_link(link: DocumentLink, doc: Document) -> Paper:
+def paper_of(doc: Document, link: Optional[Any] = None) -> Paper:
+    """Ein Papier aus seinem Dokument – mit dem Link der Mail, mit der es zuerst hinausging."""
     facts = doc.facts or {}
-    return Paper(id=link.id, kind=str(facts.get("kind") or ""), level=facts.get("level"),
-                 number=facts.get("number"), party_id=link.person_object_id, token=link.token,
-                 created_at=link.created_at, message_id=link.message_id, agb=facts.get("agb"),
-                 document_id=doc.id)
-
-
-def issued_link(db: Session, document_id: int) -> Optional[DocumentLink]:
-    """►►► **Der Link, mit dem das Papier ausgestellt wurde** – der erste des Dokuments. ◄◄◄
-
-    ``voucher_docs.issue`` legt das Dokument an und gibt im selben Zug den Link an die Partei;
-    jeder spätere Link (``signing.send``, «Senden») ist **Teilen**, kein neues Papier: er zählt
-    nicht als Papier, nicht als Mahnstufe und macht niemanden zur Partei."""
-    return (db.query(DocumentLink).filter(DocumentLink.document_id == document_id)
-            .order_by(DocumentLink.id).first())
+    party = facts.get("party")
+    return Paper(id=doc.id, kind=str(facts.get("kind") or ""), level=facts.get("level"),
+                 number=facts.get("number"), party_id=int(party) if party else None,
+                 token=link.token if link is not None else None, created_at=doc.created_at,
+                 message_id=link.message_id if link is not None else None,
+                 agb=facts.get("agb"), document_id=doc.id)
 
 
 def documents_of(db: Session, row: Voucher, kind: Optional[str] = None) -> list[Paper]:
-    """**Die Papiere, so wie sie hinausgingen** – je Dokument eines, mit dem Link seiner
-    Ausgabe (``issued_link``), älteste zuerst."""
-    first = (db.query(DocumentLink.document_id, func.min(DocumentLink.id).label("link_id"))
-             .group_by(DocumentLink.document_id).subquery())
-    rows = once(db, ("documents", row.id), lambda: (
-        db.query(DocumentLink, Document)
-        .join(first, first.c.link_id == DocumentLink.id)
-        .join(Document, Document.id == DocumentLink.document_id)
-        .join(DocumentRef, (DocumentRef.document_id == Document.id)
-              & (DocumentRef.field == "voucher.doc")
-              & (DocumentRef.part == f"step:{row.step_id}")
-              & DocumentRef.is_active.is_(True))
-        .order_by(DocumentLink.id)
-        .all()))
-    papers = [paper_of_link(link, doc) for link, doc in rows]
+    """**Die Papiere des Belegs** – je Dokument im Feld ``voucher.doc`` seines Schritts eines,
+    älteste zuerst."""
+    def load() -> list[Paper]:
+        from .mail_link import first_of
+        docs = (db.query(Document)
+                .join(DocumentRef, (DocumentRef.document_id == Document.id)
+                      & (DocumentRef.field == "voucher.doc")
+                      & (DocumentRef.part == f"step:{row.step_id}")
+                      & DocumentRef.is_active.is_(True))
+                .order_by(Document.id).all())
+        links = first_of(db, [d.object_id for d in docs])
+        return [paper_of(d, links.get(d.object_id)) for d in docs]
+    papers = once(db, ("documents", row.id), load)
     return [p for p in papers if kind is None or p.kind == kind]
 
 
@@ -863,12 +854,6 @@ def delivery_date(db: Session, row: Voucher) -> Optional[date]:
 def amount_text(value: Optional[Decimal], code: str) -> Optional[str]:
     """Ein Betrag als String – mit den Nachkommastellen **dieser** Währung."""
     return None if value is None else cur.money(value, code)
-
-
-def public_link(token: str) -> str:
-    """**Der Link der Partei** – die Seite, die das Dokument zeigt (ohne Anmeldung)."""
-    from ..core.config import get_settings
-    return f"{get_settings().frontend_base_url.rstrip('/')}/dokument?t={token}"
 
 
 def named(db: Session, numbers: list[Optional[int]]) -> list[dict[str, Any]]:

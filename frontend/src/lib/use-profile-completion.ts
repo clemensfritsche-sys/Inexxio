@@ -14,8 +14,9 @@ interface ProfileCompletion {
  * Wie weit ist das Profil ausgefüllt?
  *
  * ►►► **Die Regel steht im Backend** (`people.required_fields` / `missing_fields`) – das ERP
- * ist die Wahrheit, das Konto ist ihr Spiegel. Hier wird nur gezählt, was der Server meldet;
- * dieselbe Liste trägt im ERP die Zahl «zu tun» am Symbol.
+ * ist die Wahrheit, das Konto ist ihr Spiegel. Hier wird nur gezählt, was der Server meldet.
+ * Im ERP ist dieselbe Liste nur beim Personal eine Aufgabe (für die Person selbst); bei einem
+ * Kunden nicht – seine Angaben fehlen erst dort, wo etwas sie braucht (`tasks._own_people`).
  */
 export function useProfileCompletion(profile: UserProfile | null): ProfileCompletion {
   return useMemo(() => {

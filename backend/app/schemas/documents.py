@@ -21,13 +21,19 @@ class DocumentRefOut(BaseModel):
     field_label: Optional[str] = None
 
 
-class SignatureOut(BaseModel):
-    id: int
-    person_object_id: int
+class SignerState(BaseModel):
+    """**Wer unterschreibt – eine Zeile** (``signing.signers``): die Person eines Blocks auf dem
+    Papier, ihr Stand und was jetzt geht. Die Oberfläche rechnet nichts nach."""
+    object_id: int
     name: str
-    signed_at: Optional[datetime] = None
-    declined_at: Optional[datetime] = None
+    #: ``open`` · ``asked`` · ``signed`` · ``declined``
+    state: str
+    #: Unterschrieben bzw. abgelehnt am.
+    at: Optional[datetime] = None
+    #: Der Grund einer Ablehnung.
     reason: Optional[str] = None
+    #: ``ask`` (eine Mail an sie) · ``sign`` (ich selbst, gleich hier) – leer: nichts zu tun.
+    actions: list[str] = []
 
 
 class DocumentSummary(BaseModel):
@@ -47,6 +53,9 @@ class DocumentSummary(BaseModel):
     fields: list[str] = []
     #: Hinter einem Schloss (``services/viewers``) – nur bestimmte Personen sehen es.
     locked: bool = False
+    #: Wer im Schloss steht (Objektnummern; ``None`` = offen) – die Eingabe einer Mail bietet ein
+    #: vertrauliches Dokument nur an, wenn jeder Empfänger darin steht (``sending.send_problem``).
+    lock: Optional[list[int]] = None
 
 
 #: Eine Person hinter dem Schloss.
@@ -80,10 +89,11 @@ class DocumentDetail(DocumentSummary):
     delete_reason: Optional[str] = None
     #: Warum «Löschen» (noch) nicht geht – leer heisst: es geht. ``can`` als Satz.
     delete_problem: Optional[str] = None
-    signatures: list[SignatureOut] = []
-    #: **Wer auf dem Papier einen Unterschriftsblock hat** (``a4.signers_on``) – «Senden» schlägt
-    #: genau sie vor, mit «sollen unterschreiben»; die Oberfläche liest kein HTML.
-    signers_on_paper: list[SignerOut] = []
+    #: **Wer unterschreibt** – je Block auf dem Papier eine Zeile mit Stand und Handlung.
+    signers: list[SignerState] = []
+    #: Das Dokument, an dem es hängt (abgelöst – etwa durch den Scan, auf dem alle von Hand
+    #: unterschrieben haben); dann unterschreibt hier niemand mehr.
+    hangs_at: Optional[int] = None
     #: Ist die Datei ein Papier aus unserer Vorlage (Beleg, Verfasstes)? Dann zeigt die
     #: Seite es als HTML in einem abgeschirmten Rahmen.
     html: Optional[str] = None
@@ -199,7 +209,7 @@ class ComposeIn(BaseModel):
         "Woran das Dokument nach der Freigabe hängt: Objektnummern von Datensätzen (Person, Firma, "
         "Auftrag …). Nur für den Entwurf – gespeichert wird erst mit «Freigeben»."))
     viewers: Optional[list[int]] = Field(None, max_length=20, description=(
-        "Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer "
+        "Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer "
         "freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."))
 
 
@@ -212,13 +222,6 @@ class ComposeOut(BaseModel):
     art: str = ""
     name: str = ""
     signers: list[SignerOut] = []
-
-
-class SendIn(BaseModel):
-    """Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu."""
-    to: list[int] = Field(min_length=1, max_length=20, description="Empfänger: Objektnummern von Personen; jede bekommt ihren Link.")
-    sign: bool = Field(False, description="Sollen sie unterschreiben?")
-    note: str = Field(default="", max_length=1000, description="Ein Satz zur Mail.")
 
 
 class PublicSigner(BaseModel):
@@ -246,8 +249,6 @@ class NoteOut(BaseModel):
 class DealOut(BaseModel):
     """**Ist das Dokument ein Papier eines Belegs** (Offerte, Rechnung …), steht hier der
     Vorgang: der Weg, was die Partei jetzt tun kann, was offen ist."""
-    #: Der Link des gezeigten Papiers (ist ein neueres da, ist es dessen).
-    token: str
     kind: str
     word: str
     number: Optional[str] = None
@@ -261,7 +262,9 @@ class DealOut(BaseModel):
 
 
 class PublicDocument(BaseModel):
-    """Was die Seite eines Links zeigt – jedes Dokument, ein Papier eines Belegs ebenso."""
+    """Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso."""
+    #: Die Nummer des Dokuments – an ihr handelt man (``…/{token}/{nr}/sign``).
+    object_id: int
     art: str
     name: str
     status: str
@@ -272,11 +275,23 @@ class PublicDocument(BaseModel):
     signers: list[PublicSigner] = []
     #: ``sign`` · ``decline`` – was der Empfänger jetzt tun kann.
     actions: list[str] = []
-    #: Für wen der Link ist (Objektnummer) – nur dieser Person, angemeldet, bietet die Seite ihre
-    #: hinterlegte Unterschrift an.
-    person: Optional[int] = None
+    #: Abgelöst: das Dokument, an dem es hängt – hier unterschreibt niemand mehr.
+    hangs_at: Optional[int] = None
     #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
     deal: Optional[DealOut] = None
+
+
+class PublicMail(BaseModel):
+    """**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."""
+    documents: list[PublicDocument] = []
+    #: Wer auf der Seite handelt (Objektnummer): angemeldet die Person selbst, sonst die eine
+    #: Person im «An» ohne Cc/Bcc, solange nichts vertraulich ist – zustimmen kann sie nur, wo das
+    #: Dokument sie nennt; angemeldet bietet die Seite ihr die hinterlegte Unterschrift an.
+    person: Optional[int] = None
+    #: Ihr Name – für den Knopf «Als … annehmen».
+    person_name: Optional[str] = None
+    #: Ein vertrauliches Dokument dieser Mail öffnet sich erst mit der Anmeldung.
+    login: bool = False
 
 
 class SignIn(BaseModel):

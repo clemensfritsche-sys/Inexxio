@@ -19,6 +19,8 @@ import { Terms } from '@/components/erp/beleg/terms';
 import { filled } from '@/components/erp/beleg/shared';
 import type { Send } from '@/components/erp/beleg/shared';
 import { errorText } from '@/lib/use-action';
+import { offerMail } from '@/lib/mail-draft';
+import { useErpNav } from '@/components/erp/obj-id';
 
 /**
  * ►►► **Der Beleg an der Ausführungsstelle – drei Zonen** (PROCESS_CORE §9.15). ◄◄◄
@@ -65,18 +67,26 @@ export function BelegWork({
     await afterPaint();
     keep();
   }, [onAction]);
-  // ►►► **Vorschau → Freigeben**: was ein Papier hinausgibt (Offerte, Rechnung, Storno,
-  // Mahnung, Auftragsbestätigung, Quittung), zeigt die Karte vorher – gerechnet von derselben
-  // Handlung auf dem Server. Erst «Freigeben» führt sie aus. Welche Verben das sind, sagt der
-  // Server (`paper_verbs`). ◄◄◄
+  // ►►► **Ein Papier geht aus der Eingabe an der Person hinaus** (Senden U20): was ein Papier
+  // ausgibt (Offerte, Rechnung, Storno, Mahnung, AB, Quittung – `paper_verbs` vom Server), rechnet
+  // der Server vorher (zurückgerollt), mit seiner Mail. Die Karte legt sie als Entwurf an die
+  // Person (`lib/mail-draft`) und springt dorthin; erst «Freigeben und senden» führt die Handlung
+  // aus, «Nur ablegen» daneben. Geht keine Mail (kein Postfach), zeigt das Blatt das Papier und
+  // legt es nur ab. ◄◄◄
   const [papers, setPapers] = useState<{ body: Parameters<Send>[0]; list: PaperOut[] } | null>(null);
   const paperVerbs = voucher.paper_verbs;
+  const nav = useErpNav();
   const send: Send = useCallback(async (body) => {
     if (!(paperVerbs ?? []).includes(body.action)) return run(body);
     const shown = await api.previewVoucher(orderObjectId, stepId, body);
     if (!shown.papers?.length) return run(body);
-    setPapers({ body, list: shown.papers });
-  }, [paperVerbs, run, orderObjectId, stepId]);
+    const mail = shown.papers.find((p) => p.mail)?.mail;
+    if (!mail || !nav) { setPapers({ body, list: shown.papers }); return; }
+    offerMail({ person: mail.party, channel: mail.channel, to: [{ object_id: mail.party, name: mail.name }],
+      subject: mail.subject, body: mail.body, about: [{ object_id: orderObjectId, name: 'Auftrag' }],
+      documents: [], voucher: { order: orderObjectId, step: stepId, update: body }, papers: shown.papers });
+    nav(mail.party);
+  }, [paperVerbs, run, orderObjectId, stepId, nav]);
   const [shown, setShown] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
@@ -153,7 +163,7 @@ export function BelegWork({
         onAction={send} />
       {papers && (
         <PaperSheet papers={papers.list} onCancel={() => setPapers(null)}
-          onRelease={async (mail) => { await run({ ...papers.body, mail }); setPapers(null); }} />
+          onFile={async () => { await run(papers.body); setPapers(null); }} />
       )}
     </div>
   );

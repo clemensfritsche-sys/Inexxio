@@ -26,7 +26,7 @@ from .voucher_money import (
 )
 from ..domain.errors import Conflict, Invalid
 from .voucher_head import embed_lines, is_export, settle_lines, their_vat
-from .voucher_input import day_of, iban_of, int_of, mail_of, our_number, text_of, amount_of
+from .voucher_input import day_of, iban_of, int_of, our_number, text_of, amount_of
 
 
 def reversible(db: Session, row: Voucher) -> list[VoucherEntry]:
@@ -71,7 +71,7 @@ def revoke(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     db.flush()
     for party in told:
         voucher_docs.issue(db, row=row, kind=vo.CREDIT_DOC if credit else vo.STORNO_DOC,
-                           actor=actor, party_id=party, mail=mail_of(data))
+                           actor=actor, party_id=party)
 
 
 def _told(db: Session, row: Voucher) -> list[int]:
@@ -137,7 +137,7 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     db.flush()
     if paper:
         voucher_docs.issue(db, row=row, kind=vo.CREDIT_DOC if minus(row) else vo.INVOICE_DOC,
-                           actor=actor, mail=mail_of(data))
+                           actor=actor)
 
 
 def bill_problem(db: Session, row: Voucher) -> Optional[str]:
@@ -395,8 +395,7 @@ def remind(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     step_no, _when = next_reminder(db, row) or (None, None)
     if step_no is None:
         raise Conflict("Hier ist keine Mahnung fällig.")
-    voucher_docs.issue(db, row=row, kind=vo.REMINDER_DOC, actor=actor, level=step_no,
-                       mail=mail_of(data))
+    voucher_docs.issue(db, row=row, kind=vo.REMINDER_DOC, actor=actor, level=step_no)
 
 
 def export(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
@@ -421,7 +420,7 @@ def release(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if kind not in papers_due(db, row):
         raise Conflict(f"«{vo.document_word(kind) if kind in vo.PAPERS else kind or '–'}» steht "
                        f"hier nicht an.")
-    voucher_docs.issue(db, row=row, kind=kind, actor=actor, mail=mail_of(data))
+    voucher_docs.issue(db, row=row, kind=kind, actor=actor)
 
 
 def _module_document(db: Session, row: Voucher, data: dict[str, Any], field: str,

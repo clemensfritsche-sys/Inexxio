@@ -94,6 +94,8 @@ SELF_SERVICE: dict[str, Any] = {
         "Einen Passkey richtet die Person auf ihrem eigenen Gerät ein – der Schlüssel verlässt es nie."),
     "POST /api/v1/auth/passkeys/register/verify": SelfOnly(
         "Einen Passkey richtet die Person auf ihrem eigenen Gerät ein – der Schlüssel verlässt es nie."),
+    "POST /api/v1/auth/me/documents/{object_id}/sign": SelfOnly(
+        "Unterschreiben kann nur die Person selbst – mit ihrem eigenen Zug, auf ihrem Block."),
     "GET /api/v1/auth/me/signature": SelfOnly(
         "Die Unterschrift hinterlegt, ersetzt und entfernt nur die Person selbst – niemand sonst "
         "soll mit ihr unterschreiben können. Ein Papier trägt ohnehin seine eigene Kopie."),

@@ -269,6 +269,64 @@
         ]
       }
     },
+    "/api/v1/auth/me/documents/{object_id}/sign": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign My Block",
+        "description": "Ich unterschreibe meinen Block auf einem Papier gleich im ERP – nur die Person selbst (darum\nhier und nicht unter ``/erp``: es ist nie eine Handlung der KI).",
+        "operationId": "sign_my_block_api_v1_auth_me_documents__object_id__sign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me/addresses": {
       "post": {
         "tags": [
@@ -4160,7 +4218,7 @@
           "documents"
         ],
         "summary": "File Document",
-        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss.",
+        "description": "►►► **Freigeben.** ◄◄◄ ``refs`` ist eine JSON-Liste ``[{\"object_id\": …}]`` (ganze\nDatensätze); ``target`` ein Pflichtfeld, das in derselben Transaktion gesetzt wird.\n``text``/``keywords``/``facts`` kommen aus dem Vorschlag – gelesen wird nicht zweimal.\n``origin`` ``{\"message\": …, \"index\": …}``: der Anhang einer Mail, aus dem die Datei kam.\n``viewers`` das Schloss als JSON-Liste von Objektnummern (``[]`` = nur ich; leer = offen) –\nohne Angabe erbt die Datei aus einer abgeschlossenen Mail deren Schloss. ``replaces`` die\nNummer eines Dokuments, das dieses ablöst (``documents.replace``, in derselben Anfrage).",
         "operationId": "file_document_api_v1_erp_documents_post",
         "security": [
           {
@@ -4525,64 +4583,6 @@
           }
         ],
         "x-draft": true
-      }
-    },
-    "/api/v1/erp/documents/{object_id}/send": {
-      "post": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Send",
-        "description": "**Senden** – je Empfänger ein Link ohne Ablauf und eine Mail; mit ``sign`` sollen sie\nunterschreiben – erst hier wird um eine Unterschrift gebeten (``services/signing``).",
-        "operationId": "send_api_v1_erp_documents__object_id__send_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "object_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Object Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SendIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/erp/documents/template": {
@@ -5299,8 +5299,13 @@
           "public"
         ],
         "summary": "View",
-        "description": "Die Seite eines gesendeten Dokuments – **geöffnet** steht im Log (``document.viewed``,\nmit dem Empfänger des Links).",
+        "description": "Die Seite einer Mail – **geöffnet** steht im Log (``document.viewed``, je Dokument, mit\nder Person, die handelt).",
         "operationId": "view_api_v1_public_document__token__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5318,7 +5323,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5336,14 +5341,19 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/sign": {
+    "/api/v1/public/document/{token}/{nr}/sign": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Sign",
         "description": "**Unterschreiben** – endgültig.",
-        "operationId": "sign_api_v1_public_document__token__sign_post",
+        "operationId": "sign_api_v1_public_document__token___nr__sign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5352,6 +5362,15 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
             }
           }
         ],
@@ -5371,7 +5390,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5389,14 +5408,19 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/decline": {
+    "/api/v1/public/document/{token}/{nr}/decline": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Decline",
         "description": "**Die Unterschrift ablehnen** – mit Grund; danach unterschreibt niemand mehr.",
-        "operationId": "decline_api_v1_public_document__token__decline_post",
+        "operationId": "decline_api_v1_public_document__token___nr__decline_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5405,6 +5429,15 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
             }
           }
         ],
@@ -5424,7 +5457,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5442,14 +5475,19 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/agree": {
+    "/api/v1/public/document/{token}/{nr}/agree": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Agree",
         "description": "**Die Offerte annehmen** – als die Partei; die Auftragsbestätigung geht hinaus.",
-        "operationId": "agree_api_v1_public_document__token__agree_post",
+        "operationId": "agree_api_v1_public_document__token___nr__agree_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5459,6 +5497,15 @@
               "type": "string",
               "title": "Token"
             }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
           }
         ],
         "responses": {
@@ -5467,7 +5514,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5485,14 +5532,19 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/reject": {
+    "/api/v1/public/document/{token}/{nr}/reject": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Reject",
         "description": "**Die Offerte ablehnen** – als die Partei.",
-        "operationId": "reject_api_v1_public_document__token__reject_post",
+        "operationId": "reject_api_v1_public_document__token___nr__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5502,6 +5554,15 @@
               "type": "string",
               "title": "Token"
             }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
           }
         ],
         "responses": {
@@ -5510,7 +5571,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicDocument"
+                  "$ref": "#/components/schemas/PublicMail"
                 }
               }
             }
@@ -5528,14 +5589,19 @@
         }
       }
     },
-    "/api/v1/public/document/{token}/payment": {
+    "/api/v1/public/document/{token}/{nr}/payment": {
       "post": {
         "tags": [
           "public"
         ],
         "summary": "Payment",
-        "description": "**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag. Gebucht wird\nerst, wenn der Zahlungsdienst es meldet.",
-        "operationId": "payment_api_v1_public_document__token__payment_post",
+        "description": "**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder, dem der Link\ndas Dokument öffnet. Gebucht wird erst, wenn der Zahlungsdienst es meldet.",
+        "operationId": "payment_api_v1_public_document__token___nr__payment_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "token",
@@ -5544,6 +5610,15 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
             }
           }
         ],
@@ -5753,7 +5828,7 @@
           "communication"
         ],
         "summary": "List Channels",
-        "description": "Die Kanäle, aus denen ich schreiben kann (Postfächer, Anruf, intern, Notiz).",
+        "description": "Die Kanäle, aus denen ich schreiben kann (Postfächer mit Gruss und Unterschrift, Anruf, intern, Notiz).",
         "operationId": "list_channels_api_v1_erp_messages_channels_get",
         "responses": {
           "200": {
@@ -6163,6 +6238,54 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/erp/messages/preview": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Preview",
+        "description": "Die Vorschau einer Mail – genau so, wie sie hinausginge (dieselbe Anlage, zurückgerollt); nichts gespeichert, nichts gesendet.",
+        "operationId": "preview_api_v1_erp_messages_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-draft": true
       }
     },
     "/api/v1/erp/history/{object_id}": {
@@ -9891,6 +10014,18 @@
             "title": "Viewers",
             "description": "Das Schloss: Objektnummern der Personen, die es sehen dürfen (JSON-Text); leer = offen.",
             "default": ""
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "Objektnummer eines Dokuments, das dieses ablöst – etwa der Scan, auf dem alle von Hand unterschrieben haben: es übernimmt dessen Referenzen und Schloss, das alte hängt danach an ihm."
           }
         },
         "type": "object",
@@ -10157,6 +10292,25 @@
               }
             ],
             "title": "Name"
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing"
+          },
+          "signature": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signature",
+            "default": []
           }
         },
         "type": "object",
@@ -10797,7 +10951,7 @@
               }
             ],
             "title": "Viewers",
-            "description": "Vertraulich (das Schloss): Objektnummern der Mitarbeitenden, die es sehen dürfen – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."
+            "description": "Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."
           }
         },
         "type": "object",
@@ -11206,10 +11360,6 @@
       },
       "DealOut": {
         "properties": {
-          "token": {
-            "type": "string",
-            "title": "Token"
-          },
           "kind": {
             "type": "string",
             "title": "Kind"
@@ -11283,7 +11433,6 @@
         },
         "type": "object",
         "required": [
-          "token",
           "kind",
           "word"
         ],
@@ -11433,6 +11582,20 @@
             "title": "Locked",
             "default": false
           },
+          "lock": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
+          },
           "file_url": {
             "anyOf": [
               {
@@ -11535,21 +11698,24 @@
             ],
             "title": "Delete Problem"
           },
-          "signatures": {
+          "signers": {
             "items": {
-              "$ref": "#/components/schemas/SignatureOut"
+              "$ref": "#/components/schemas/SignerState"
             },
             "type": "array",
-            "title": "Signatures",
+            "title": "Signers",
             "default": []
           },
-          "signers_on_paper": {
-            "items": {
-              "$ref": "#/components/schemas/SignerOut"
-            },
-            "type": "array",
-            "title": "Signers On Paper",
-            "default": []
+          "hangs_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hangs At"
           },
           "html": {
             "anyOf": [
@@ -11782,6 +11948,20 @@
             "type": "boolean",
             "title": "Locked",
             "default": false
+          },
+          "lock": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
           }
         },
         "type": "object",
@@ -12266,6 +12446,20 @@
             "title": "Locked",
             "default": false
           },
+          "lock": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock"
+          },
           "file_url": {
             "anyOf": [
               {
@@ -12368,21 +12562,24 @@
             ],
             "title": "Delete Problem"
           },
-          "signatures": {
+          "signers": {
             "items": {
-              "$ref": "#/components/schemas/SignatureOut"
+              "$ref": "#/components/schemas/SignerState"
             },
             "type": "array",
-            "title": "Signatures",
+            "title": "Signers",
             "default": []
           },
-          "signers_on_paper": {
-            "items": {
-              "$ref": "#/components/schemas/SignerOut"
-            },
-            "type": "array",
-            "title": "Signers On Paper",
-            "default": []
+          "hangs_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hangs At"
           },
           "html": {
             "anyOf": [
@@ -14019,6 +14216,20 @@
         "title": "LoopView",
         "description": "►► **Die Schlaufe eines Auftrags** – alles abgeleitet aus dem Log (``services/loop``). ◄◄"
       },
+      "MailPreview": {
+        "properties": {
+          "html": {
+            "type": "string",
+            "title": "Html"
+          }
+        },
+        "type": "object",
+        "required": [
+          "html"
+        ],
+        "title": "MailPreview",
+        "description": "Die Mail, wie sie hinausginge (HTML der einen Vorlage) – nichts gespeichert."
+      },
       "MailboxOut": {
         "properties": {
           "channel": {
@@ -14177,6 +14388,39 @@
             "description": "Nur E-Mail: 'mail' (alle sehen einander), 'circular' (jede Person einzeln mit Anrede), 'newsletter' (einzeln, nur Angemeldete).",
             "default": "mail"
           },
+          "documents": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Documents",
+            "description": "Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht."
+          },
+          "voucher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageVoucher"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur E-Mail ('mail'): eine Handlung am Beleg, die ein Papier ausgibt – die Papiere der Empfänger gehen in diese Mail, ein Papier an eine andere Partei bekommt seine eigene."
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing",
+            "description": "Nur E-Mail: der Gruss am Schluss, wie er im Entwurf steht (vorbelegt aus GET /erp/messages/channels, «closing»); leer = keiner, ohne Angabe der Gruss der Gesellschaft («Beste Grüsse aus <Ort>»). Die Unterschrift darunter kommt aus den Stammdaten."
+          },
           "viewers": {
             "anyOf": [
               {
@@ -14190,7 +14434,7 @@
               }
             ],
             "title": "Viewers",
-            "description": "Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss."
+            "description": "Das Schloss: leer = offen (wie bisher); eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal) sehen die Nachricht, dazu immer der Admin und wer sie schreibt ([] = nur ich). Eine Antwort im Faden einer abgeschlossenen Nachricht erbt deren Schloss."
           }
         },
         "type": "object",
@@ -14403,6 +14647,32 @@
           "ours"
         ],
         "title": "MessageOut"
+      },
+      "MessageVoucher": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Objektnummer des Auftrags."
+          },
+          "step": {
+            "type": "integer",
+            "title": "Step",
+            "description": "Kennung des Zahlungsmoduls (Prozessschritt) im Auftrag."
+          },
+          "update": {
+            "$ref": "#/components/schemas/VoucherUpdate",
+            "description": "Die Handlung, wie an …/steps/{step}/voucher."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "step",
+          "update"
+        ],
+        "title": "MessageVoucher",
+        "description": "**Eine Handlung am Beleg, die ein Papier ausgibt** (Offerte, Rechnung, Mahnung …) – sie läuft\nmit der Mail in derselben Anfrage, und die neuen Papiere der Empfänger gehen in diese Mail."
       },
       "MissingField": {
         "properties": {
@@ -16109,6 +16379,40 @@
         "title": "Paper",
         "description": "Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."
       },
+      "PaperMailOut": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "party": {
+            "type": "integer",
+            "title": "Party"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "party",
+          "name",
+          "subject",
+          "body"
+        ],
+        "title": "PaperMailOut",
+        "description": "Die Mail zu einem Papier, wie sie hinausginge – der Entwurf an der Person."
+      },
       "PaperOut": {
         "properties": {
           "word": {
@@ -16129,6 +16433,16 @@
           "html": {
             "type": "string",
             "title": "Html"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaperMailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -16137,7 +16451,7 @@
           "html"
         ],
         "title": "PaperOut",
-        "description": "Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML."
+        "description": "Ein Papier, wie es hinausginge – Wort, Nummer, A4-HTML und seine Mail (``None``: es geht\nkeine, etwa ohne Postfach der Gesellschaft)."
       },
       "PapersOut": {
         "properties": {
@@ -17156,6 +17470,10 @@
       },
       "PublicDocument": {
         "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
           "art": {
             "type": "string",
             "title": "Art"
@@ -17221,7 +17539,7 @@
             "title": "Actions",
             "default": []
           },
-          "person": {
+          "hangs_at": {
             "anyOf": [
               {
                 "type": "integer"
@@ -17230,7 +17548,7 @@
                 "type": "null"
               }
             ],
-            "title": "Person"
+            "title": "Hangs At"
           },
           "deal": {
             "anyOf": [
@@ -17245,13 +17563,56 @@
         },
         "type": "object",
         "required": [
+          "object_id",
           "art",
           "name",
           "status",
           "mime"
         ],
         "title": "PublicDocument",
-        "description": "Was die Seite eines Links zeigt – jedes Dokument, ein Papier eines Belegs ebenso."
+        "description": "Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso."
+      },
+      "PublicMail": {
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/PublicDocument"
+            },
+            "type": "array",
+            "title": "Documents",
+            "default": []
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Name"
+          },
+          "login": {
+            "type": "boolean",
+            "title": "Login",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "PublicMail",
+        "description": "**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."
       },
       "PublicSigner": {
         "properties": {
@@ -17830,39 +18191,6 @@
         ],
         "title": "Section"
       },
-      "SendIn": {
-        "properties": {
-          "to": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "To",
-            "description": "Empfänger: Objektnummern von Personen; jede bekommt ihren Link."
-          },
-          "sign": {
-            "type": "boolean",
-            "title": "Sign",
-            "description": "Sollen sie unterschreiben?",
-            "default": false
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 1000,
-            "title": "Note",
-            "description": "Ein Satz zur Mail.",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "to"
-        ],
-        "title": "SendIn",
-        "description": "Senden: an wen, ob sie unterschreiben sollen, und ein Satz dazu."
-      },
       "SignIn": {
         "properties": {
           "image": {
@@ -17913,64 +18241,6 @@
         "title": "Signatory",
         "description": "Wer unterschreibt – so steht es im Block unter dem Papier."
       },
-      "SignatureOut": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "person_object_id": {
-            "type": "integer",
-            "title": "Person Object Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "signed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Signed At"
-          },
-          "declined_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Declined At"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "person_object_id",
-          "name"
-        ],
-        "title": "SignatureOut"
-      },
       "SignerOut": {
         "properties": {
           "object_id": {
@@ -17989,6 +18259,61 @@
         ],
         "title": "SignerOut",
         "description": "Eine Person, die unterschreibt – Objektnummer und Name."
+      },
+      "SignerState": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "state"
+        ],
+        "title": "SignerState",
+        "description": "**Wer unterschreibt – eine Zeile** (``signing.signers``): die Person eines Blocks auf dem\nPapier, ihr Stand und was jetzt geht. Die Oberfläche rechnet nichts nach."
       },
       "SiteChannel": {
         "properties": {
@@ -20436,7 +20761,7 @@
               }
             ],
             "title": "Viewers",
-            "description": "null = offen; eine Liste = nur diese Mitarbeitenden (Objektnummern von Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie)."
+            "description": "null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie)."
           }
         },
         "type": "object",
@@ -20653,7 +20978,14 @@
             "title": "Sent At"
           },
           "url": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Url"
           }
         },
@@ -20661,11 +20993,10 @@
         "required": [
           "id",
           "kind",
-          "label",
-          "url"
+          "label"
         ],
         "title": "VoucherDocumentOut",
-        "description": "**Ein Dokument, so wie es hinausging** – mit dem Link der Partei."
+        "description": "**Ein Papier des Belegs** – mit dem Link der Mail, mit der es hinausging («Nur ablegen»:\nkeiner)."
       },
       "VoucherEmbed": {
         "properties": {
@@ -22624,7 +22955,7 @@
               "refund_online"
             ],
             "title": "Action",
-            "description": "Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties, mail) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note, mail) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid, mail) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe (mail) · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind, mail) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs."
+            "description": "Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs."
           },
           "kind": {
             "anyOf": [
@@ -22730,18 +23061,6 @@
             ],
             "title": "Booked On",
             "description": "pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute)."
-          },
-          "mail": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mail",
-            "description": "Nur für Handlungen, die ein Papier ausgeben (ask, revoke, bill, remind, release): Mail an die Partei senden (leer = ja). false = das Papier entsteht und liegt ab, es geht keine Mail hinaus."
           },
           "entry": {
             "anyOf": [

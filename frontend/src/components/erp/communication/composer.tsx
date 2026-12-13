@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Clock, Lock, Mail, Reply, Send, X } from 'lucide-react';
+import { Archive, ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, X } from 'lucide-react';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
 import { useOutside } from '@/lib/use-outside';
-import type { Message, MessageChannel, MessageIn } from '@/types';
+import type { Message, MessageChannel, MessageIn, PaperOut } from '@/types';
 import { notify, tell } from '@/lib/notice';
 import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor } from '@/components/erp/communication/shared';
 import { Sending } from '@/components/erp/communication/timeline';
@@ -13,6 +13,9 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
+import { MAIL_OFFERED, takeMail, type MailDraft, type Ref } from '@/lib/mail-draft';
+import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
+import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
@@ -317,6 +320,15 @@ type Draft = {
   viewers: Person[] | null;
   /** Aus einem Vorschlag «Notiz schreiben» (`lib/note-draft`) – mit «Speichern» erledigt. */
   handgriff?: number;
+  /** «Betrifft» und die Dokumente, die die Mail hinausträgt (Senden U20). */
+  about: Ref[]; documents: Ref[];
+  /** ✕ an «Betrifft: <Person>» – die Nachricht gehört dann nicht an den Datensatz, an dem sie
+   *  geschrieben wird (er steht nur da, wenn die Person nicht selbst Empfänger ist). */
+  homeOff: boolean;
+  /** Eine Handlung am Beleg, die ihr Papier erst mit dem Senden ausgibt – und die Vorschau. */
+  voucher: MailDraft['voucher'] | null; papers: PaperOut[];
+  /** Der Gruss am Schluss, wie der Mensch ihn änderte – `null` = der des Postfachs (Entscheid 12). */
+  closing: string | null;
 };
 
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
@@ -325,6 +337,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
     later: null, delivery: 'mail', viewers: null, handgriff: undefined,
+    about: [], documents: [], homeOff: false, voucher: null, papers: [], closing: null,
   };
 }
 
@@ -348,7 +361,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery, viewers } = draft;
+    delivery, viewers, about, documents, homeOff, voucher, papers, closing } = draft;
+  /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt. */
+  const [preview, setPreview] = useState<string | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
   const setBcc: Set<Person[]> = (v) => patch({ bcc: v });
@@ -410,6 +425,22 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     return () => window.removeEventListener(NOTE_OFFERED, take);
   }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ►►► **Eine Mail mit Dokumenten** – «Anbieten» am Beleg, «Senden» an einem Dokument legen sie
+  // hierher (`lib/mail-draft`): An, Betreff, Text, «Betrifft», Dokumente, die Handlung. ◄◄◄
+  useEffect(() => {
+    const take = () => {
+      const m = takeMail(person.object_id);
+      if (!m) return;
+      setEdit(false); setError(null); setOpen(true);
+      setDraft({ ...blank(person, 'email'), mailKey: m.channel, to: m.to, subject: m.subject,
+        body: m.body, about: m.about, documents: m.documents, voucher: m.voucher ?? null,
+        papers: m.papers ?? [] });
+    };
+    take();
+    window.addEventListener(MAIL_OFFERED, take);
+    return () => window.removeEventListener(MAIL_OFFERED, take);
+  }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!target) return;
     // Die stille Vorbelegung beim Öffnen weicht einer Notiz aus einem Vorschlag.
@@ -457,8 +488,19 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   // ist es wieder eine gewöhnliche Mail (abgeleitet, nichts zurückzusetzen). ◄◄◄
   const spread = mode === 'email' && !reply && to.length > 1;
   const kind: Delivery = spread ? delivery : 'mail';
+  const carries = mode === 'email' && kind === 'mail';
+  // ►►► **Wo sie hingehört – sichtbar, nie still** (Inhaber 13.12.2026): ist die Person, an der
+  // geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden,
+  // Mail an den Lieferanten wegen eines Kunden). Passt es nicht, nimmt ✕ sie weg – nur wenn jemand
+  // anderes die Nachricht bekommt (eine Notiz an niemanden gehört immer hierher). ◄◄◄
+  const others = mode === 'phone' ? [] : [...to, ...(kind === 'mail' && mode === 'email' ? [...cc, ...bcc] : [])];
+  const away = mode !== 'phone' && kind === 'mail' && !others.some((p) => p.object_id === person.object_id);
+  const home = away && !homeOff;
+  const homeChip = away ? { ref: { object_id: person.object_id, name: person.name },
+    onDrop: others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
+      : carries && voucher ? 'Freigeben und senden'
       : later ? 'Später senden'
         : kind === 'mail' ? 'Senden' : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
@@ -470,9 +512,26 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     : mode === 'email' && !to.length ? 'Mindestens ein Empfänger im «An»'
       : !theSubject.trim() ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
-            : !body.trim() ? 'Text fehlt' : null;
+            : !body.trim() ? 'Text fehlt'
+              : voucher && later ? 'Ein Papier geht jetzt hinaus – nicht später' : null;
 
   const restore = (d: Draft) => { setOpen(true); setDraft(d); };
+  /** «Vorschau»: die Mail selbst, vom Server gebaut – mit dem Papier darunter. Der Knopf ist nie
+   *  still gesperrt: fehlt noch etwas, sagt ein Klick, was (Befund 13.12.2026: «macht nichts»). */
+  const look = async () => {
+    if (!channel) return;
+    const shown = await run(async () => (await api.previewMessage(payloadOf(channel.key))).html);
+    if (shown) setPreview(shown);
+  };
+  /** «Nur ablegen» – dieselbe Handlung am Beleg, ohne Mail: das Papier entsteht, nichts geht hinaus. */
+  const file = async () => {
+    if (!voucher) return;
+    const ok = await run(async () => {
+      await api.updateVoucher(voucher.order, voucher.step, voucher.update);
+      return true;
+    });
+    if (ok) { clear(); sent.current(); }
+  };
   // Leer – die Art bleibt, wie sie gewählt war.
   const clear = () => { setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
 
@@ -527,25 +586,33 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     };
   }, [held]);
 
-  const send = async () => {
-    if (!channel || problem) return;
-    flush();
+  /** Was hinausginge – dieselbe Nutzlast für «Senden» und «Vorschau». */
+  const payloadOf = (key: string): MessageIn => {
     // Ein Anruf hat genau zwei: mich und diese Person (die Richtung tauscht der Server).
     const [toP, ccP, bccP] = mode === 'phone' ? [[person], [], []]
       : kind !== 'mail' ? [to, [], []] : [to, cc, bcc];
-    const named = new Set([me.object_id, ...[...toP, ...ccP, ...bccP].map((p) => p.object_id)]);
-    const payload: MessageIn = {
-      channel: channel.key,
+    return {
+      channel: key,
       to: toP.map((p) => p.object_id), cc: ccP.map((p) => p.object_id),
       bcc: bccP.map((p) => p.object_id),
-      about: named.has(person.object_id) || kind !== 'mail' ? [] : [person.object_id],
+      about: home ? [person.object_id] : [],
       subject: theSubject.trim() || null,
       // Ein Rundschreiben setzt die Anrede je Person selbst – eine getippte fällt weg.
       body: kind === 'mail' ? body : body.replace(new RegExp(`^${GREETING} [^\n]*\n+`), ''),
       at: later ? LATER.find((l) => l.key === later)!.at().toISOString() : null,
       incoming: calledIn, delivery: kind,
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
+      ...(carries ? {
+        about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
+        documents: documents.map((d) => d.object_id), voucher: voucher ?? null,
+      } : {}),
+      ...(mode === 'email' ? { closing } : {}),
     };
+  };
+  const send = async () => {
+    if (!channel || problem) return;
+    flush();
+    const payload = payloadOf(channel.key);
     // ►►► Jede Nachricht wartet drei Sekunden – Mail, Anruf, Intern; «Rückgängig» holt
     // sie genau so zurück. Eine Regel für alle Wege. ◄◄◄
     const kept = draft;
@@ -608,6 +675,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   }
 
   return (
+    <>
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !body && !held) setOpen(false); }}
       style={{ background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 12,
@@ -644,6 +712,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
           delivery={kind} spread={spread} setDelivery={(v) => patch({ delivery: v })} />
       )}
       {reply && !edit && later !== null && <LaterRow mode={mode} later={later} setLater={setLater} />}
+      {!carries && homeChip && <Concerns home={homeChip} about={[]} setAbout={() => {}} />}
+      {carries && (
+        <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}
+          setDocuments={(v) => patch({ documents: v })}
+          paper={voucher && papers[0] ? `${papers[0].word}${papers[0].number ? ` ${papers[0].number}` : ''}` : null}
+          onDropPaper={() => patch({ voucher: null, papers: [] })}
+          recipients={[...to, ...cc, ...bcc].map((p) => p.object_id)}
+          person={{ object_id: person.object_id, name: person.name }} />
+      )}
       {viewers !== null && (
         <ComposerRow label="Vertraulich">
           <LockPeople value={viewers} onChange={(v) => patch({ viewers: v })} creator={me.object_id} />
@@ -652,14 +729,18 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {mode === 'email' && kind !== 'mail' && <Greeting to={to} />}
       <label htmlFor="msg-body" className="sr-only">Text</label>
       <textarea id="msg-body" ref={textRef} value={body} onChange={(e) => patch({ body: e.target.value })} rows={3}
-        // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; den
-        // Gruss am Schluss setzt die Mail selbst (`mail_layout.closing`).
+        // **Die Anrede steht schon da** (T3 Nr. 39) – bei einer Mail an eine Person, änderbar; der
+        // Gruss am Schluss steht darunter, ebenso änderbar (`Closing`).
         onFocus={() => { if (!body && mode === 'email' && kind === 'mail' && to.length === 1) patch({ body: `${GREETING} ${to[0].name}\n\n` }); }}
         placeholder={held ? 'Wird gesendet …' : mode === 'phone' ? 'Was wurde besprochen?'
           : mode === 'internal' ? `Notiz oder Frage zu ${person.name} – nur intern sichtbar. Eine Objektnummer wird zum Link.`
             : `Nachricht an ${to[0]?.name ?? person.name} …`}
         style={{ width: '100%', border: 0, outline: 'none', resize: 'vertical', font: 'inherit',
           fontSize: 14, padding: '10px 0', minHeight: 64, background: 'transparent' }} />
+      {mode === 'email' && channel?.mail && (
+        <Closing value={closing ?? channel.closing ?? ''} signature={channel.signature ?? []}
+          onChange={(v) => patch({ closing: v })} />
+      )}
       {/* Der Fuss eines Newsletters – fest, wie er hinausgeht (der Link ist je Person). */}
       {mode === 'email' && kind === 'newsletter' && (
         <p style={{ fontSize: 12, color: 'var(--fg-4)', margin: '0 0 10px', cursor: 'default' }}>
@@ -679,10 +760,52 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         {draft.handgriff && (
           <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>aus Vorschlag – mit «Speichern» erledigt</span>
         )}
+        {mode === 'email' && channel?.mail && (
+          <button type="button" aria-label="Vorschau" data-tip="Vorschau – die Mail, wie sie hinausgeht"
+            disabled={busy} onClick={() => (problem ? setError(problem) : void look())} style={TOOL}>
+            <Eye size={16} /></button>
+        )}
+        {carries && voucher && (
+          <button type="button" aria-label="Nur ablegen" disabled={busy}
+            data-tip="Nur ablegen – das Papier entsteht, es geht keine Mail hinaus"
+            onClick={() => void file()} style={TOOL}><Archive size={16} /></button>
+        )}
         <span style={{ flex: 1 }} />
         <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />
       </div>
       </fieldset>
     </form>
+    {preview !== null && <MailPreview html={preview} papers={voucher ? papers : []} onClose={() => setPreview(null)} />}
+    </>
   );
 }
+
+/**
+ * ►►► **Gruss und Unterschrift** (Entscheid 12): der Gruss vorbelegt aus dem Postfach («Beste Grüsse
+ * aus <Ort>») und änderbar – leer heisst kein Gruss; darunter grau die Unterschrift aus den
+ * Stammdaten, genau wie die Mail sie setzt (`mail_layout.signature_lines`). ◄◄◄
+ */
+function Closing({ value, signature, onChange }: {
+  value: string; signature: string[]; onChange: (v: string) => void;
+}) {
+  return (
+    <div style={{ padding: '0 0 10px', fontSize: 14 }}>
+      <label htmlFor="msg-closing" className="sr-only">Gruss</label>
+      <input id="msg-closing" value={value} maxLength={80} onChange={(e) => onChange(e.target.value)}
+        placeholder="Ohne Gruss" data-tip="Gruss am Schluss – änderbar"
+        style={{ width: '100%', border: 0, outline: 'none', font: 'inherit', fontSize: 14,
+          padding: '2px 0', background: 'transparent' }} />
+      {signature.length > 0 && (
+        <div data-tip="Unterschrift aus den Stammdaten" style={{ marginTop: 6, fontSize: 12,
+          lineHeight: '18px', color: 'var(--fg-3)', cursor: 'default' }}>
+          {signature.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 600 } : undefined}>{l}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */
+const TOOL = { width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+  background: 'transparent', color: 'var(--fg-3)' } as const;

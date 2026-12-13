@@ -227,6 +227,7 @@ export type BelegNote = components['schemas']['NoteOut'];
 export type Station = components['schemas']['StationOut'];
 /** Die Seite eines Dokuments (`/dokument?t=…`) – Papier, Unterschriften, Handlungen. */
 export type PublicDocument = components['schemas']['PublicDocument'];
+export type PublicMail = components['schemas']['PublicMail'];
 /** Claude verbinden (MCP): wer will, die Adresse zurück, meine Verbindungen. */
 export type McpAsk = components['schemas']['AskOut'];
 export type McpGrant = components['schemas']['GrantOut'];

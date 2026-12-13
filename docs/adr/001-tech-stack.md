@@ -13,7 +13,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-06-03  
-**Deciders:** Inexxio AG
+**Deciders:** INEXXIO GmbH
 
 ## Context
 

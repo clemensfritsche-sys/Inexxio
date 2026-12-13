@@ -25,12 +25,13 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from ..domain import communication as dc
-from ..models import Message, MessageParty, UserProfile
+from ..models import Document, Message, MessageParty, UserProfile
 from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
 from ..domain.errors import Invalid, NotFound
 from ..domain import policy
 from ..core import clock
+from . import sending
 from . import viewers as lock
 
 
@@ -50,7 +51,7 @@ def channel_out(key: str, label: Optional[str] = None, name: Optional[str] = Non
 
 def _labels(db: Session, keys: Iterable[str]) -> dict[str, tuple[str, Optional[str]]]:
     """Je Postfach seine Adresse und die Gesellschaft, für die es steht. Ein Verlauf nennt
-    damit nie eine nackte Adresse («→ Inexxio AG»)."""
+    damit nie eine nackte Adresse («→ INEXXIO GmbH»)."""
     from .mailbox import address_of, company
     from .sites import legal_name
     out = {}
@@ -60,7 +61,7 @@ def _labels(db: Session, keys: Iterable[str]) -> dict[str, tuple[str, Optional[s
     return out
 
 
-def channels(db: Session) -> list[ChannelOut]:
+def channels(db: Session, actor: Optional[UserProfile] = None) -> list[ChannelOut]:
     """►►► **Worüber geschrieben werden kann** – im eigenen Namen, und eine E-Mail über das
     Postfach einer eigenen Gesellschaft. Persönliche Postfächer gibt es nicht. ◄◄◄
 
@@ -74,7 +75,19 @@ def channels(db: Session) -> list[ChannelOut]:
             if mailbox.usable(db, k) is not None]
     keys += list(dc.CHANNELS)
     labels = _labels(db, keys)
-    return [channel_out(k, *labels.get(k, (None, None))) for k in keys]
+    out = [channel_out(k, *labels.get(k, (None, None))) for k in keys]
+    for c in out:
+        if c.mail:
+            c.closing, c.signature = _letter_end(db, c.key, actor)
+    return out
+
+
+def _letter_end(db: Session, key: str, actor: Optional[UserProfile]) -> tuple[str, list[str]]:
+    """Gruss und Unterschrift einer Mail aus diesem Postfach – wie ``outbox.build`` sie setzt."""
+    from . import mail_layout as layout, outbox
+    firm = outbox.firm(db, key)
+    signer = layout.as_signer(actor) if actor is not None and policy.is_staff(actor) else None
+    return layout.closing(firm), layout.signature_lines(firm, signer)
 
 
 # ---------------------------------------------------------------------------
@@ -179,19 +192,68 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     if not dc.channel(data.channel).outside:
         _assert_internal(db, roles)
     if data.delivery != "mail":
+        if data.documents or data.voucher:
+            raise Invalid("Dokumente gehen in einer gewöhnlichen Mail hinaus – nicht in einem "
+                          f"{dc.DELIVERIES[data.delivery]}.", field="documents")
         return _create_group(db, data, actor, subject, body)
     sender = actor.object_id
     if data.incoming:
         sender, roles = _incoming_call(data, roles, actor)
-    elif body and dc.is_mail(data.channel) and policy.is_staff(actor):
+    elif (body or data.documents or data.voucher) and dc.is_mail(data.channel) and policy.is_staff(actor):
         _assert_mail(data, roles)
+    docs = _documents(db, data, actor, roles)
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),
                   viewers=lock.clean(db, data.viewers, actor.object_id))
-    write(db, msg, roles)
-    _hand_to_mailbox(db, msg, roles)
+    if docs and msg.viewers is None:
+        msg.viewers = sending.lock_of(docs)
+    write(db, msg, {**roles, "about": [*roles["about"], *(d.object_id for d in docs)]})
+    extra = _closed(sending.attach(db, msg, docs, roles) if docs else None, data)
+    _hand_to_mailbox(db, msg, roles, extra=extra)
     return msg
+
+
+def preview(db: Session, data: MessageIn, actor: UserProfile) -> str:
+    """►► **Die Mail, wie sie hinausginge** – dieselbe Anlage (``create``) in einem Savepoint,
+    gelesen, dann zurückgerollt: es gibt keine zweite Vorlage, die abweichen könnte. Hinaus geht
+    ohnehin erst nach dem Speichern (``core/outside``). ◄◄"""
+    if not dc.is_mail(data.channel):
+        raise Invalid("Eine Vorschau gibt es nur für eine E-Mail.", field="channel")
+    from . import attachments
+    sp = db.begin_nested()
+    try:
+        with attachments.in_database():       # zurückgerollt: nichts in den Bucket
+            return create(db, data, actor).html or ""
+    finally:
+        sp.rollback()
+        db.expire_all()
+
+
+def _closed(extra: Any, data: MessageIn) -> Any:
+    """Der Gruss, wie ihn der Mensch im Entwurf liess (``MessageIn.closing``) – sonst der der
+    Vorlage (``mail_layout.greeting_of``)."""
+    if data.closing is None:
+        return extra
+    from dataclasses import replace
+    from . import mail_layout as layout
+    return replace(extra or layout.Extra(), closing=data.closing)
+
+
+def _documents(db: Session, data: MessageIn, actor: UserProfile,
+               roles: dict[str, list[int]]) -> list[Document]:
+    """►► **Was die Mail hinausträgt** (``services/sending``): die gewählten Dokumente und die
+    Papiere einer Handlung am Beleg. Nur eine E-Mail von uns mit Empfänger trägt Dokumente. ◄◄"""
+    if not (data.documents or data.voucher):
+        return []
+    if not dc.is_mail(data.channel) or data.incoming or not policy.is_staff(actor):
+        raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.", field="documents")
+    docs = sending.documents_of(db, data.documents, actor)
+    sending.assert_send(db, actor, docs, roles)
+    if data.voucher is not None:
+        papers = sending.voucher_papers(db, data.voucher, actor, roles)
+        docs += [p for p in papers if p.id not in {d.id for d in docs}]
+    return docs
 
 
 def _assert_group(db: Session, data: MessageIn, actor: UserProfile, body: str) -> list[int]:
@@ -237,7 +299,7 @@ def _create_group(db: Session, data: MessageIn, actor: UserProfile,
         write(db, msg, roles)
         if first is None:
             first, msg.group_id = msg, msg.id
-        _hand_to_mailbox(db, msg, roles, now=False)
+        _hand_to_mailbox(db, msg, roles, now=False, extra=_closed(None, data))
     assert first is not None
     return first
 
@@ -328,7 +390,7 @@ def readable(db: Session, message_id: int, viewer: UserProfile) -> Message:
 
 
 def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
-                     now: bool = True) -> None:
+                     now: bool = True, extra: Any = None) -> None:
     """**Eine Mail von uns nach aussen geht hinaus** – über das Postfach ihres Kanals. Das
     Postfach ist Pflicht: eine Mail, die das ERP als «verschickt» zeigt und die nie
     hinausging, wäre schlimmer als eine Ablehnung. Einen Modus «nur erfassen» gibt es nicht."""
@@ -341,7 +403,7 @@ def _hand_to_mailbox(db: Session, msg: Message, roles: dict[str, list[int]], *,
     sender = _people(db, [msg.sender_object_id]).get(msg.sender_object_id)
     mailbox.assert_may_send(db, msg.channel, sender)
     msg.outgoing = True
-    outbox.build(db, msg)       # gebaut jetzt – der Verlauf ist ab hier, was hinausgeht
+    outbox.build(db, msg, extra=extra)       # gebaut jetzt – der Verlauf ist ab hier, was hinausgeht
     if now:
         mailbox.send_after(db)
 

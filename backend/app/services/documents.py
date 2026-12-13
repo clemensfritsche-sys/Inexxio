@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Iterable, Optional
 
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..domain import documents as dd, step
 from ..models import Attachment, Document, DocumentRef, DocumentSignature, UserProfile
@@ -65,10 +65,31 @@ def signatures_of(db: Session, doc_ids: Iterable[int]) -> dict[int, list[Documen
     return out
 
 
-def status_of(doc: Document, sigs: list[DocumentSignature]) -> str:
+def status_of(doc: Document, sigs: list[DocumentSignature], at: Optional[int] = None) -> str:
+    """Der Zustand; ``at`` = das Dokument, an dem es hängt (``hanging_at``)."""
     return dd.status(dd.Facts(
         deleted=doc.deleted_at is not None, requested=len(sigs),
-        signed=sum(1 for s in sigs if s.signed_at), declined=sum(1 for s in sigs if s.declined_at)))
+        signed=sum(1 for s in sigs if s.signed_at), declined=sum(1 for s in sigs if s.declined_at),
+        hangs=at is not None))
+
+
+def hanging_at(db: Session, doc_ids: Iterable[int]) -> dict[int, Optional[int]]:
+    """►► **An welchem Dokument ein Dokument hängt** – je Dokument die Nummer (die neueste), sonst
+    ``None``. Eine abgelöste Fassung hängt am neuen Dokument (der Scan, auf dem alle
+    unterschrieben haben), eine Anlage an ihrem Vertrag (Regel 4). Wer so hängt, wird nicht mehr
+    unterschrieben. ◄◄"""
+    ids = set(doc_ids)
+    out: dict[int, Optional[int]] = {i: None for i in ids}
+    if not ids:
+        return out
+    target = aliased(Document)
+    for doc_id, nr in (db.query(DocumentRef.document_id, target.object_id)
+                       .join(target, target.object_id == DocumentRef.object_id)
+                       .filter(DocumentRef.document_id.in_(ids), DocumentRef.is_active.is_(True),
+                               target.deleted_at.is_(None))
+                       .order_by(DocumentRef.id).all()):
+        out[doc_id] = nr
+    return out
 
 
 def by_object_id(db: Session, object_id: int) -> Document:
@@ -296,6 +317,32 @@ def detach(db: Session, doc: Document, ref_id: int) -> None:
             f"dort, nie leer.")
     ref.is_active = False
     db.flush()
+
+
+def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) -> Document:
+    """►►► **Ein Dokument löst ein anderes ab** – nur Referenzen, in derselben Anfrage wie die
+    Freigabe (ganz oder gar nicht). ◄◄◄ Typisch: das Papier kommt von Hand fertig unterschrieben
+    zurück, der Scan ist ab jetzt das gültige Dokument. Der Scan übernimmt die Referenzen des
+    Originals (ein Pflichtfeld bleibt, wo es ist – Regel 6) und sein Schloss, wenn er selbst offen
+    ist; das Original hängt danach am Scan, wie die alte AGB an der neuen (Regel 4). Wer die
+    Referenz am Original wieder entfernt, hat es rückgängig gemacht – gemerkt wird nichts."""
+    old = readable(db, old_object_id, actor)
+    if old.id == new.id:
+        raise Invalid("Ein Dokument löst sich nicht selbst ab.", field="replaces")
+    if old.deleted_at is not None:
+        raise Conflict(f"Das Dokument {objects.obj_nr(old.object_id)} ist gelöscht.", field="replaces")
+    at = hanging_at(db, [old.id])[old.id]
+    if at is not None:
+        raise Conflict(f"Das Dokument {objects.obj_nr(old.object_id)} hängt schon an "
+                       f"{objects.obj_nr(at)}.", field="replaces")
+    moving = [r for r in refs_of(db, [old.id])[old.id] if not r.field]
+    add_refs(db, new, [RefIn(object_id=r.object_id, part=r.part) for r in moving])
+    for r in moving:
+        r.is_active = False
+    if new.viewers is None and old.viewers is not None:
+        new.viewers = list(old.viewers)
+    add_refs(db, old, [RefIn(object_id=new.object_id)])
+    return new
 
 
 def _field_refs(db: Session, object_id: int, field: str, part: Optional[str]):

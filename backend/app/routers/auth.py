@@ -7,8 +7,8 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..schemas.admin import (AddressIn, EmailCheck, LoginLinkIn, LoginLinkResult,
                              UserProfileResponse, UserProfileUpdate)
-from ..schemas.documents import MySignature, MySignatureIn
-from ..services import address_book, login_link, people, signing, visitor
+from ..schemas.documents import DocumentDetail, MySignature, MySignatureIn, SignIn
+from ..services import address_book, documents, login_link, people, signing, visitor
 from ..domain.errors import Conflict
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -67,6 +67,19 @@ def check_my_email(
 def get_my_signature(current_user: UserProfile = Depends(get_current_user)):
     """Meine hinterlegte Unterschrift – leer, wenn keine."""
     return MySignature(image=signing.mine(current_user))
+
+
+@router.post("/me/documents/{object_id}/sign", response_model=DocumentDetail)
+def sign_my_block(object_id: int, data: SignIn, db: Session = DB,
+                  current_user: UserProfile = Depends(get_current_user)):
+    """Ich unterschreibe meinen Block auf einem Papier gleich im ERP – nur die Person selbst (darum
+    hier und nicht unter ``/erp``: es ist nie eine Handlung der KI)."""
+    from ..domain import policy
+    from .documents import detail
+    policy.require(current_user, "erp")
+    doc = documents.readable(db, object_id, current_user)
+    signing.sign_here(db, doc, current_user, data.image)
+    return detail(db, doc, current_user)
 
 
 @router.put("/me/signature", response_model=MySignature)

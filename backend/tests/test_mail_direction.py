@@ -143,7 +143,7 @@ def test_a_mail_without_a_subject_can_be_answered(world, monkeypatch):
 def test_an_outlook_quote_is_cut():
     """Bug-Form: der Kopf, den Outlook über das Zitat setzt, blieb stehen – der ganze alte
     Verlauf stand ein zweites Mal im Text."""
-    de = ("Ja, das passt.\n\nVon: Inexxio AG <info@example.ch>\nGesendet: Montag, 9. November "
+    de = ("Ja, das passt.\n\nVon: INEXXIO GmbH <info@example.ch>\nGesendet: Montag, 9. November "
           "2026 10:00\nAn: Lea Muster\nBetreff: Offerte\n\nAlter Text")
     en = "Thanks!\n\n________________________________\nFrom: Inexxio\nSent: Monday\n\nold"
     assert mail_parse.split_quote(de)[0] == "Ja, das passt."

@@ -28,6 +28,14 @@
   animation: ix-scrim-in 0.2s ease-out;
   overflow-y: auto;
 }
+/* Die Vorschau einer Mail: dasselbe Pop-up, die Seite dahinter leicht verschwommen. Keine Karte um die
+   Mail – die Mail (und ein Papier darunter) steht selbst auf dem Schleier, kein Kasten im Kasten. */
+.ix-scrim-blur { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.ix-preview-card {
+  position: relative; width: 100%; margin: auto; display: flex; flex-direction: column; gap: 16px;
+  animation: ix-slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) { .ix-preview-card { animation: none; } }
 @keyframes ix-scrim-in { from { opacity: 0; } to { opacity: 1; } }
 
 .ix-login-card {
