@@ -504,7 +504,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
               : voucher && later ? 'Ein Papier geht jetzt hinaus – nicht später' : null;
 
   const restore = (d: Draft) => { setOpen(true); setDraft(d); };
-  /** «Vorschau»: die Mail selbst, vom Server gebaut – mit dem Papier darunter. */
+  /** «Vorschau»: die Mail selbst, vom Server gebaut – mit dem Papier darunter. Der Knopf ist nie
+   *  still gesperrt: fehlt noch etwas, sagt ein Klick, was (Befund 13.12.2026: «macht nichts»). */
   const look = async () => {
     if (!channel) return;
     const shown = await run(async () => (await api.previewMessage(payloadOf(channel.key))).html);
@@ -750,7 +751,8 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
         )}
         {mode === 'email' && channel?.mail && (
           <button type="button" aria-label="Vorschau" data-tip="Vorschau – die Mail, wie sie hinausgeht"
-            disabled={busy || !!problem} onClick={() => void look()} style={TOOL}><Eye size={16} /></button>
+            disabled={busy} onClick={() => (problem ? setError(problem) : void look())} style={TOOL}>
+            <Eye size={16} /></button>
         )}
         {carries && voucher && (
           <button type="button" aria-label="Nur ablegen" disabled={busy}
