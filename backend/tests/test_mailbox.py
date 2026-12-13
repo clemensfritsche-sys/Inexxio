@@ -214,10 +214,10 @@ def test_last_comma_first_is_turned_around():
 def test_the_signature_folds_and_greeting_and_name_stay():
     from app.domain.communication import split_signature
     text = ("Hallo\n\n\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nClemens Fritsche"
-            "\n\n\nInexxio AG\n\nStrasse 1\n\nwww.inexxio.com <http://www.inexxio.com>")
+            "\n\n\nINEXXIO GmbH\n\nStrasse 1\n\nwww.inexxio.com <http://www.inexxio.com>")
     body, sig = split_signature(text, "Clemens Fritsche")
     assert body == "Hallo\n\nDanke für die Offerte.\n\nFreundliche Grüsse\n\nClemens Fritsche"
-    assert sig == "Inexxio AG\nStrasse 1\nwww.inexxio.com <http://www.inexxio.com>"
+    assert sig == "INEXXIO GmbH\nStrasse 1\nwww.inexxio.com <http://www.inexxio.com>"
     assert split_signature("Kurz.\n--\nCF\nTel 1") == ("Kurz.", "CF\nTel 1")
     # Nichts erkannt → der Text bleibt, wie er ist; lieber zu viel zeigen als verschlucken.
     assert split_signature("Danke.\nBeste Grüsse\nMax") == ("Danke.\nBeste Grüsse\nMax", None)

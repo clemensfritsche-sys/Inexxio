@@ -1,7 +1,9 @@
 ---
 /**
  * Nachfolge (v4): Collage aus drei Bildern, der Text in der Mitte darunter – Porsche-Muster.
- * Texte: content/start.ts (handover) und content/uebergabe.ts.
+ * In der Mitte Heiri und Clemens bei der Übergabe, freigestellt und an drei Seiten auslaufend
+ * (`.fade-out`, ohne Kasten); links Heiri, rechts Clemens als gewöhnliche Fotos davor, ohne Rand
+ * (Inhaber 13.12.2026). Texte: content/start.ts (handover) und content/uebergabe.ts.
  */
 import { start } from '../../content/start';
 import { site } from '../../config/site.mjs';
@@ -13,7 +15,7 @@ const h = start.handover;
 <section class="v4-section ho-sec" id="uebergabe" aria-labelledby="uebergabe-title">
   <div class="wrap ho-box">
     <div class="ho">
-      <div class="ho__img ho__img--a zoom-on-hover"><Media id={h.photos[0]} sizes="(min-width: 960px) 50vw, 100vw" /></div>
+      <div class="ho__img ho__img--a"><Media id={h.photos[0]} sizes="(min-width: 1100px) 40vw, 75vw" class="fade-out" /></div>
       <div class="ho__img ho__img--b zoom-on-hover"><Media id={h.photos[1]} sizes="(min-width: 960px) 32vw, 50vw" /></div>
       <div class="ho__img ho__img--c zoom-on-hover"><Media id={h.photos[2]} sizes="(min-width: 960px) 30vw, 40vw" /></div>
       <div class="ho__text">
@@ -31,26 +33,27 @@ const h = start.handover;
   .ho-sec { padding-top: 96px; }
   @media (min-width: 960px) { .ho-sec { padding-top: 152px; } }
   .ho { position: relative; }
-  .ho__img { position: absolute; border-radius: var(--r-xl); overflow: hidden; background: var(--line); }
-  /* Schmal: drei Bilder übereinander geschoben, darunter der Text. */
-  .ho { padding-top: 420px; }
-  .ho__img--a { left: 30px; right: 0; top: 0; height: 240px; }
+  .ho__img { position: absolute; z-index: 1; border-radius: var(--r-xl); overflow: hidden; background: var(--line); }
+  /* Die Mitte: freigestellt, ohne Kasten, hinter den beiden Fotos; Fläche im Seitenverhältnis des Bilds (3:4). */
+  .ho__img--a { z-index: 0; border-radius: 0; overflow: visible; background: none; }
   .ho__img--c :global(.photo) { object-position: 50% 0; } /* das Porträt (hoch) zeigt den Kopf */
-  .ho__img--b { left: 0; top: 190px; width: 170px; height: 200px; border: 4px solid var(--white); }
-  .ho__img--c { right: 16px; top: 270px; width: 150px; height: 150px; border: 4px solid var(--white); }
+  /* Schmal: die Mitte oben, die beiden Fotos überlappend davor, darunter der Text. */
+  .ho { padding-top: 420px; }
+  .ho__img--a { left: calc(50% - 135px); top: 0; width: 270px; height: 360px; }
+  .ho__img--b { left: 0; top: 220px; width: 46%; height: 180px; }
+  .ho__img--c { right: 0; top: 250px; width: 42%; height: 170px; }
   .ho__text { margin-top: 28px; padding: 0 4px; }
   .ho__quote { margin-top: 14px; font-size: 0.9375rem; }
   .ho__quote span { color: var(--ink-3); }
   .ho__link { margin-top: 20px; }
-  /* Breit: frei gesetzt auf 1264 × 900 (skaliert mit der Breite). */
+  /* Breit: frei gesetzt auf 1264 × 960 (skaliert mit der Breite). */
   @media (min-width: 1100px) {
     .ho-box { container-type: inline-size; }
-    .ho { padding-top: 0; height: calc(900 / 1264 * 100cqw); }
-    .ho__img { border: 0; }
-    .ho__img--a { left: calc(330 / 1264 * 100cqw); right: auto; top: 0; width: calc(640 / 1264 * 100cqw); height: calc(430 / 1264 * 100cqw); }
-    .ho__img--b { left: 0; top: calc(260 / 1264 * 100cqw); width: calc(400 / 1264 * 100cqw); height: calc(300 / 1264 * 100cqw); }
-    .ho__img--c { left: calc(900 / 1264 * 100cqw); right: auto; top: calc(220 / 1264 * 100cqw); width: calc(364 / 1264 * 100cqw); height: calc(340 / 1264 * 100cqw); }
-    .ho__text { position: absolute; left: calc(430 / 1264 * 100cqw); top: calc(500 / 1264 * 100cqw); width: calc(480 / 1264 * 100cqw); min-width: 420px; margin: 0; padding: 0; }
+    .ho { padding-top: 0; height: calc(960 / 1264 * 100cqw); }
+    .ho__img--a { left: calc(392 / 1264 * 100cqw); top: 0; width: calc(480 / 1264 * 100cqw); height: calc(640 / 1264 * 100cqw); }
+    .ho__img--b { left: 0; top: calc(300 / 1264 * 100cqw); width: calc(470 / 1264 * 100cqw); height: calc(340 / 1264 * 100cqw); }
+    .ho__img--c { left: calc(800 / 1264 * 100cqw); right: auto; top: calc(230 / 1264 * 100cqw); width: calc(464 / 1264 * 100cqw); height: calc(360 / 1264 * 100cqw); }
+    .ho__text { position: absolute; left: calc(430 / 1264 * 100cqw); top: calc(690 / 1264 * 100cqw); width: calc(480 / 1264 * 100cqw); min-width: 420px; margin: 0; padding: 0; }
     .ho__quote { margin-top: 18px; }
     .ho__link { margin-top: 24px; }
   }

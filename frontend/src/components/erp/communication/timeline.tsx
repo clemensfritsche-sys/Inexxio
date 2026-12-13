@@ -62,7 +62,7 @@ function who(p: Person): string {
   return p.company && !p.staff ? `${p.company} · ${p.name}` : p.name;
 }
 
-/** Der Absender – über das Postfach einer Gesellschaft «Inexxio AG · Clemens Fritsche»
+/** Der Absender – über das Postfach einer Gesellschaft «INEXXIO GmbH · Clemens Fritsche»
  *  (in wessen Namen, und wer es geschrieben hat), sonst wie jeder Mensch. */
 function author(m: Message): string {
   const firm = m.ours && m.channel.mail ? m.channel.name : null;
@@ -71,7 +71,7 @@ function author(m: Message): string {
 
 /** Alles Genaue für den Hover – je Rolle ein Block, je Person Name und darunter ihre
  *  Adresse. Wer über ein Postfach schreibt oder in eines schreibt, steht mit dessen
- *  Adresse da: «Inexxio AG · Clemens Fritsche / info@inexxio.com». */
+ *  Adresse da: «INEXXIO GmbH · Clemens Fritsche / info@inexxio.com». */
 function details(m: Message): string {
   const box = m.channel.mail ? m.channel.label : null;
   const block = (role: string, lines: string[]) => lines.length ? `${role}  ${lines.join('\n      ')}` : '';

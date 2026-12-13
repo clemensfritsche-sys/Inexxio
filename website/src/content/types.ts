@@ -6,8 +6,8 @@
 import type { IconName } from '../components/Icon.astro';
 import { t } from '../i18n/t.mjs';
 export type AreaId = 'krantechnik' | 'fahrzeugtechnik' | 'spezialloesungen';
-/** OG-Bild: Standard oder das des Bereichs (public/og/, scripts/make-assets.mjs). */
-export type OgImage = 'default' | AreaId;
+/** OG-Bild: Standard, das des Bereichs oder die Übergabe («Über uns») (public/og/, scripts/make-assets.mjs). */
+export type OgImage = 'default' | AreaId | 'uebergabe';
 export interface Faq { q: string; a: string }
 export interface LinkItem { href: string; label: string; text?: string; kind?: 'leistung' | 'ratgeber' }
 export interface Action { label: string; href: string }

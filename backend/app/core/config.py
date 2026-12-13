@@ -43,7 +43,9 @@ class Settings(BaseSettings):
     # zu verdrahten.
     # Die Origin wird gegen die erlaubten Origins (``cors_origins`` + ``webauthn_extra_origins``)
     # geprüft; ``webauthn_rp_id`` kann die abgeleitete RP-ID bei Bedarf überschreiben.
-    webauthn_rp_name: str = "Inexxio AG"
+    #: Der Name, unter dem ein Passkey im Passwort-Manager steht – die Marke, ohne Rechtsform (eine
+    #: Beschriftung, kein Rechtstext; Inhaber 13.12.2026). Bestehende Passkeys behalten ihren Namen.
+    webauthn_rp_name: str = "INEXXIO"
     webauthn_rp_id: str = ""                    # leer → aus Origin-Host abgeleitet
     webauthn_extra_origins: list[str] = []      # zusätzliche erlaubte Origins
 

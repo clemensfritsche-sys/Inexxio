@@ -1148,7 +1148,7 @@ def test_the_qr_bill_names_the_issuer_and_only_complete_addresses(db):
     die Anschrift, nennt der Satz ihn; eine Ausgabe hat keine Überweisung an uns."""
     from app.domain.errors import Rejected
     from app.services import qrbill, voucher_money
-    creditor = {"name": "Inexxio AG", "street": "Weg 1", "zip": "9430", "city": "St. M.",
+    creditor = {"name": "INEXXIO GmbH", "street": "Weg 1", "zip": "9430", "city": "St. M.",
                 "country": "CH"}
     half = {"name": "Anna", "street": "Feld 8", "zip": "", "city": "Altstätten",
             "country": "CH"}
@@ -1157,7 +1157,7 @@ def test_the_qr_bill_names_the_issuer_and_only_complete_addresses(db):
     assert "Anna" not in text, "Eine halbe Anschrift des Zahlenden steht im Code."
     trouble = qrbill.problem(iban="CH9300762011623852957", currency="CHF",
                              amount=Decimal("10.00"), creditor={**creditor, "city": ""})
-    assert trouble and "«Inexxio AG»" in trouble, trouble
+    assert trouble and "«INEXXIO GmbH»" in trouble, trouble
     order, step, row, who = _scene(db, direction="out", first=True)
     _do(db, order, step, "incoterm", incoterm="EXW")
     _do(db, order, step, "ask")

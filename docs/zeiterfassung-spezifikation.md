@@ -196,7 +196,7 @@ keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungs
 
 ### 5.4 Vertrag und Buchungen (Admin)
 Unter «Vertrag» (aufklappbar): die Verträge (Eintritt/ab/Austritt, «42 h/Woche · Mo–Fr ·
-5 Wochen Ferien · Inexxio AG», Aktuell/Geplant/Abgelöst; Austritt mit Schlussstand), «Neuer
+5 Wochen Ferien · INEXXIO GmbH», Aktuell/Geplant/Abgelöst; Austritt mit Schlussstand), «Neuer
 Vertrag» (Gültig ab, Wochenstunden, Arbeitstage Mo–So, Ferienwochen), die Buchungen (Datum ·
 Grund · wer · «+4:00 h · Ferien +25:12 h (+3 Tage)») und «Neue Buchung» (Übertrag bei
 Einführung, Auszahlung, Korrektur – nie geändert, Fehler = Gegenbuchung).

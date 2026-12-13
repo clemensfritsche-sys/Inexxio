@@ -1,9 +1,10 @@
 // Erzeugt die statischen Bild-Dateien der Website: Favicons (PNG), Logo-PNG für JSON-LD und
-// die vier Open-Graph-Bilder (1200 × 630: Startseite + je Bereich, `og` in Base.astro). Einmalig bzw. nach einem Namens- oder
+// die Open-Graph-Bilder (1200 × 630: Startseite, je Bereich und «Über uns», `og` in Base.astro). Einmalig bzw. nach einem Namens- oder
 // Logowechsel laufen lassen; die Ergebnisse liegen versioniert in public/.
 //
 //   node scripts/make-assets.mjs            alles
 //   node scripts/make-assets.mjs --icons    nur die Favicons
+//   node scripts/make-assets.mjs --og       nur die Vorschaubilder (public/og/)
 //   node scripts/make-assets.mjs --mail     nur die Bilder der Mail-Vorlage (frontend/public/mail/)
 //
 // Braucht Playwright mit Chromium (nicht als Abhängigkeit der Website – der Build braucht
@@ -52,13 +53,18 @@ const base = `
   body { font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
 `;
 
-/** Je Bereich ein Bild – der Dateiname ist die Bereichs-ID (`OgImage` in content/types.ts). */
+/** Je Bereich ein Bild – der Dateiname ist die Bereichs-ID (`OgImage` in content/types.ts). «Über uns»
+ *  zeigt die Übergabe: rechts Heiri und Clemens, freigestellt (Inhaber 13.12.2026); der Titel ist
+ *  derselbe wie im Streifen der Mail. */
 const OG = [
   { file: 'og/default.png', eyebrow: 'Tuttwil-Wängi TG · seit 1982', title: 'Krane, Fahrmischer und Spezialmaschinen mit Handschlagqualität' },
   ...site.areas.map((a) => ({ file: `og/${a.id}.png`, eyebrow: a.label, title: a.ogTitle })),
+  { file: 'og/uebergabe.png', eyebrow: 'Tuttwil-Wängi TG · seit 1982', title: plainIn('de', inquiry.letter.promo.title),
+    photo: 'src/assets/photos/uebergabe-heiri-clemens.webp' },
 ];
 
-function ogHtml({ eyebrow, title }) {
+function ogHtml({ eyebrow, title, photo }) {
+  const figure = photo ? `<img class="fig" src="${pathToFileURL(resolve(root, photo)).href}" alt="">` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>${base}
     body { width: 1200px; height: 630px; background: #F5F6F7; color: #0A0A0B; position: relative; overflow: hidden; }
     .pad { position: absolute; inset: 64px 72px; display: flex; flex-direction: column; }
@@ -71,8 +77,15 @@ function ogHtml({ eyebrow, title }) {
     .foot { position: absolute; left: 72px; right: 72px; bottom: 64px; display: flex; align-items: center; justify-content: space-between; }
     .lock svg { display: block; height: 60px; width: auto; }
     .tel { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    /* Mit Bild: die Figur rechts, unten und seitlich auslaufend wie auf der Website (.fade-out), der Titel schmaler. */
+    .fig { position: absolute; right: 40px; top: 24px; height: 520px; width: auto;
+      -webkit-mask-image: linear-gradient(180deg, #000 48%, transparent 82%), linear-gradient(90deg, transparent 2%, #000 28%, #000 72%, transparent 98%);
+      -webkit-mask-composite: source-in; }
+    .fig ~ .pad h1 { max-width: 600px; }
+    .fig ~ .rail { right: 460px; }
   </style></head><body>
     <div class="dots"></div>
+    ${figure}
     <div class="pad"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>
     <div class="rail"></div>
     <div class="foot">
@@ -224,6 +237,12 @@ if (process.argv.includes('--mail')) {
   await mailHead();
   await mailSignet();
   await mailPromo();
+  await browser.close();
+  process.exit(0);
+}
+
+if (process.argv.includes('--og')) {
+  for (const og of OG) await shot(ogHtml(og), 1200, 630, og.file, true);
   await browser.close();
   process.exit(0);
 }

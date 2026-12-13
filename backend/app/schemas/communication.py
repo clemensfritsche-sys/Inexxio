@@ -29,7 +29,7 @@ class ChannelOut(BaseModel):
     outside: bool
     #: Das Postfach einer eigenen Gesellschaft? Dann ist ``label`` seine Adresse.
     mail: bool = False
-    #: Für wen das Postfach steht – die Gesellschaft («Inexxio AG»). Ein Verlauf nennt
+    #: Für wen das Postfach steht – die Gesellschaft («INEXXIO GmbH»). Ein Verlauf nennt
     #: damit nie eine nackte Adresse.
     name: Optional[str] = None
 

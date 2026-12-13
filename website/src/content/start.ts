@@ -70,8 +70,9 @@ export const start = t('start', {
     h2: 'Aus HS Steiner wird {{brand.name}}.',
     lead: handoverLead,
     short: 'Meine Kunden sind bei ihm in guten Händen.',
-    /** Collage: die Übergabe des Funksenders (gross), links Heiri (der Übergebende), rechts Clemens. */
-    photos: ['uebergabe-funk', 'portraet-heiri', 'portraet-clemens-draussen'],
+    /** Collage: in der Mitte Heiri und Clemens bei der Übergabe (freigestellt), davor links Heiri
+     *  (der Übergebende), rechts Clemens. */
+    photos: ['uebergabe-heiri-clemens', 'portraet-heiri', 'portraet-clemens-draussen'],
     link: 'Die ganze Geschichte',
     href: '/ueber-uns#uebergabe',
   },

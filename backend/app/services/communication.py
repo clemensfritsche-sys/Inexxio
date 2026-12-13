@@ -51,7 +51,7 @@ def channel_out(key: str, label: Optional[str] = None, name: Optional[str] = Non
 
 def _labels(db: Session, keys: Iterable[str]) -> dict[str, tuple[str, Optional[str]]]:
     """Je Postfach seine Adresse und die Gesellschaft, für die es steht. Ein Verlauf nennt
-    damit nie eine nackte Adresse («→ Inexxio AG»)."""
+    damit nie eine nackte Adresse («→ INEXXIO GmbH»)."""
     from .mailbox import address_of, company
     from .sites import legal_name
     out = {}

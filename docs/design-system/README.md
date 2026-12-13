@@ -112,6 +112,9 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 - **Beim Überfahren:** ein Foto in einem Rahmen zoomt langsam um 5 % (1.4 s, `.zoom-on-hover` am
   Rahmen) – überall gleich, ob Link oder nicht. Freigestellte Bilder und Zeichnungen heben sich nur,
   wenn die ganze Fläche ein Link ist (Kachel im Kopf, Feldkarte); sonst stehen sie still.
+- **Freigestellt und auslaufend** (`.fade-out` in `global.css`, EINE Regel): eine freigestellte Figur
+  ohne Kasten und ohne Rand läuft unten und an beiden Seiten weich in die Seite aus – die Übergabe auf
+  der Startseite und auf «Über uns». Die Fläche hat das Seitenverhältnis des Bilds.
 - **Karussell** (`scripts/carousel.ts`, `[data-carousel]`): eingerastet, beginnt in der Mitte,
   Nachbarn angeschnitten, Punkte darunter (`.cdot`), mit der Maus ziehbar – und **endlos**: nach dem
   letzten kommt der erste. Breit, wo alles nebeneinander passt, ist es eine Reihe.
@@ -132,7 +135,7 @@ Raster, weiche Übergänge. Gefühl: leicht, vertrauenswürdig, kompetent, nahba
 | `StageHero` | Seitenkopf der Unterseiten: grosses graues Wort hinten, freigestelltes Bild davor, weich auslaufend. |
 | `SectionHead` | Die eine Überschrift-Form. |
 | `home/AreaTrio` | Drei Bereiche: hohe Bildkarten, beim Darüberfahren breiter mit Kran-Szene; schmal ein Karussell. |
-| `home/Handover` | Nachfolge: Collage aus drei Bildern, Text darunter. |
+| `home/Handover` | Nachfolge: Collage – in der Mitte Heiri und Clemens freigestellt (`.fade-out`), links und rechts ihre Fotos davor, Text darunter. |
 | `home/WhyNumbers` | Grosse Zahlen an Haarlinien (2 × 2) neben einem freigestellten Porträt. |
 | `home/Stagger` · `home/Guarantees` | Drei versetzte Karten, Überschrift dazwischen (Garantien, Funk). |
 | `home/SpecialStage` | Bühne mit drei Plätzen und Umschalter (bis vier Felder). |
