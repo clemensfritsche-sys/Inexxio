@@ -1,8 +1,7 @@
 # Lohn · Bauplan
 
-> **Kopfstatus:** Entwurf, Fassung 2 vom 14.12.2026 – nach zwei unabhängigen Prüfungen (Fachexperte
-> Lohn, Architekt gegen den Code; §17). Wartet auf die Freigabe des Inhabers. Nichts davon ist
-> gebaut. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
+> **Kopfstatus:** **freigegeben** vom Inhaber am 14.12.2026 (Fassung 2, nach zwei unabhängigen
+> Prüfungen – §17; Entscheide 17 und 18 vom Inhaber geändert). Im Bau: Durchlauf 1. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
 > https://claude.ai/artifact/5HGtKt6C8mLXcHFnbTrfy6. **Wo Mockup oder Konzept diesem Plan
 > widersprechen, gilt der Plan.** Gilt, bis es gebaut ist; danach gilt CLAUDE.md, und dieser Plan
 > bekommt «gebaut» in den Kopf.
@@ -49,11 +48,12 @@ Massgebend ist, **was in der Schweiz üblich und richtig ist – nicht ein beste
 16. **Papiere in gewöhnlicher Schrift** (gebaut 14.12.2026, Commit `396816a0`).
 
 **Fachlich entschieden in diesem Plan (der Inhaber kann widersprechen)**
-17. **Die KI sieht keine Lohndaten** – keine Lohn-Route im Katalog der KI, kein Lohn-Dokument im
-    Wissen. Grund: sonst sähe die KI im Gespräch des Admins alle Löhne, und die Zahlen gingen an
-    den Anbieter. Zeit und Ferien bleiben wie heute.
-18. **Der Arbeitsvertrag kommt aus einer festen Vorlage** (wie AGB und Datenschutz), nicht aus dem
-    Verfassen mit der KI: keine erfundenen Klauseln, keine Lohnzahlen beim Anbieter.
+17. **Die KI liest, was die Person sieht – wie überall** (Inhaber 14.12.2026): Lohn-Routen stehen
+    im Katalog wie jede Route; die KI im Gespräch des Admins sieht, was der Admin sieht, die einer
+    Person nur ihren Lohn. Was ohne Person für alle gespeichert wird (Wissen, «Auf einen Blick»),
+    liest nur Offenes – Lohn-Dokumente tragen immer ein Schloss und fallen dort von selbst heraus.
+18. **Der Arbeitsvertrag entsteht wie bisher im Dokument-Entwurf** (Verfassen mit der KI, Inhaber
+    14.12.2026); die Anstellung gibt ihre Fakten als Vorgabe ins Verfassen.
 19. **Militär, Zivildienst, Zivilschutz: der Lohn läuft zu 100 % weiter**, die EO geht an die Firma
     (wie bei Krankheit – einfach und für alle gleich). Auf der Abrechnung ändert sich nichts.
 20. **Die Lohnabrechnung ist elektronisch im Konto** (alle Mitarbeitenden haben eines); die
@@ -102,8 +102,8 @@ Teilmonaten, 13. Monatslohn, Familienzulagen, Altersgrenzen, Rentner-Freibetrag,
 kumuliert · Quellensteuer (Monatsmodell, Tarifdatei, nur Kanton der Gesellschaft) · Zahlungsdatei
 pain.001 · QST-Abrechnung · Krankheit (Zürcher Skala) · Unfall (Taggeld) · Militär (Lohn läuft) ·
 Spesen, Pauschalspesen · Überstunden-Auszahlung · Austritt mit Schlussabrechnung · Jahresende
-(Lohnausweis, Listen) · Papiere: Lohnabrechnung, Lohnausweis, Arbeitsvertrag (Vorlage),
-Abredeversicherung, Arbeitszeugnis (Vorlage + Freitext).
+(Lohnausweis, Listen) · Papiere: Lohnabrechnung, Lohnausweis, Arbeitsvertrag (Verfassen),
+Abredeversicherung, Arbeitszeugnis (Verfassen).
 
 ### 5.2 Was die Person anhält (mit Satz – gebaut erst beim ersten echten Fall, mit eigenem Soll-Fall)
 Kurzarbeit · Fremdwährung · Grenzgänger · Wohnsitz im Ausland · Quellensteuer in einem anderen
@@ -322,10 +322,11 @@ Vormonat ist dann zu), ausser bei einer Schlussabrechnung (§8.12).
 
 ### 8.1 Eintritt
 1. Admin legt die Anstellung an (Formular «Vertrag», erweitert).
-2. **Arbeitsvertrag aus der Vorlage** (`assets/contracts/<gültig ab>.md`, `{{…}}` aus Anstellung,
-   Person, Gesellschaft – wie `services/legal`; gesetzt mit `a4.written`, unterschrieben über
-   `signing`, Feld `staff.contract`). Die Vorlage schreibt der Rechtsprüfer; sie nennt Zürcher
-   Skala, Zahltag, Überstunden-Regel, Pauschale, elektronische Abrechnung.
+2. **Arbeitsvertrag im Dokument-Entwurf** (Verfassen, gibt es): «Vertrag verfassen» an der
+   Anstellung öffnet den Entwurf mit den Fakten (Lohn, Pensum, Funktion, Überstunden-Regel, Zürcher
+   Skala, Zahltag, Pauschale, elektronische Abrechnung, Dienstjahre ab); unterschrieben über
+   `signing`, Feld `staff.contract`. Der Rechtsprüfer liefert die Punkte, die ein Vertrag nennen
+   muss – sie gehen als Vorgabe ins Verfassen.
 3. Aufgaben (§10): Angaben vollständig · Vertrag unterschreiben · Anmeldungen.
 
 ### 8.2 Monatlicher Lohnlauf
@@ -422,9 +423,9 @@ Eigene Vorlage im **amtlichen Layout** nach der Wegleitung des Jahres (2027 ersc
 - Neue Tabellen in `history.PRIVATE`; Lohn-Teile in `PRIVATE_PARTS`; Schloss [Person] an jedem
   Lohn-Dokument.
 - Log: geheime Spalten je Tabelle (§6.8); Beträge stehen nie in `documents.facts`.
-- **KI**: alle Lohn-Routen aus `handgriff` (Handlungen **und** Lesen) ausgenommen, wie Onshape;
-  Lohn-Dokumente nie in `memory`, `pages` (Abschreiben) oder «Auf einen Blick». Ausnahme: das
-  Spesen-Dokument liest die KI vor (Betrag, Datum) – wie jede Quittung.
+- **KI** (Entscheid 17): liest wie die Person, für die sie arbeitet – Lohn-Routen gewöhnlich im
+  Katalog (Rechte und Schloss gelten); `ai_tools.reader` (Wissen, «Auf einen Blick») sieht nichts
+  davon, weil jedes Lohn-Dokument ein Schloss trägt. Wächter: `reader` liest keine Lohnzeile.
 - **Zahlungen-Liste**: an der Gesellschaft eine Zeile je Lauf (Summe), nur für den Admin; an der
   Person ihre Auszahlungen, nur für sie und den Admin; eigene Zeilenart, nicht beleg-förmig.
 - **Konto**: Route `GET /api/v1/auth/me/pay` (Abrechnungen, Angaben) mit Gegenstück am ERP-Datensatz
@@ -470,7 +471,7 @@ Fehlende Personalangaben laufen über den bestehenden Weg `people.missing_fields
 
 | Durchlauf | Inhalt | Fertig bis |
 |---|---|---|
-| **1 · Anstellung und Angaben** | Migration 207 (Anstellung, `staff_facts`, `pay_rates`), append-only und geheime Spalten an einer Stelle, `domain/iban`, `domain/swiss_zip`, Formulare ERP/Konto, Bestätigen, Vertragsvorlage + Unterschrift, Übernahme, Aufgaben Eintritt, KI-Ausnahme | **23.12.2026** |
+| **1 · Anstellung und Angaben** | Migration 207 (Anstellung, `staff_facts`, `pay_rates`), append-only und geheime Spalten an einer Stelle, `domain/iban`, `domain/swiss_zip`, Formulare ERP/Konto, Bestätigen, Vertrag verfassen mit Fakten + Unterschrift, Übernahme, Aufgaben Eintritt, Schloss/`reader` | **23.12.2026** |
 | **2a · Lohnlauf Kern** | `wage_slips`, `pay_lines`, Rechenkern (Grundlohn, Teilmonat, Zulagen, Alter, Höchstlöhne, Beiträge, BVG, Rundung), Quellensteuer TG, Vorschau/Freigabe, Lohnabrechnung, pain.001, QST-Abrechnung, Zahlungen-Liste, Aufgaben Lauf/AHV-Akonto | **15.1.2027** |
 | **Parallellauf Januar** | ERP-Lauf gegen die Gegenrechnung, Abweichung 0.00 | **20.1.2027** |
 | **Erster echter Lauf** | Freigabe, Datei, Upload im E-Banking **21.1.** (Ausführung Fr 22.1.), Zahltag Mo 25.1. | **21.1.2027** |
@@ -534,8 +535,7 @@ keine Lohnzeile für Unbefugte in irgendeiner Route · jeder gerechnete Betrag e
 0.05 (Fremdbeträge ausgenommen) · append-only per Trigger.
 
 **Wächter** (je gegen seine Bug-Form gegengeprüft): Lohnart ohne alle Basen · neue Tabelle nicht in
-`domain/log.OBJECT` · Lohnspalte nicht geheim · Lohn-Route im Katalog der KI · Lohn-Dokument in
-`memory`/`pages` · pain.001 gegen das SPS-XSD · zwei Admins geben gleichzeitig frei (Sperre + 409) ·
+`domain/log.OBJECT` · Lohnspalte nicht geheim · `reader` sieht eine Lohnzeile · pain.001 gegen das SPS-XSD · zwei Admins geben gleichzeitig frei (Sperre + 409) ·
 UPDATE/DELETE auf jeder append-only-Tabelle scheitert.
 
 ## 15 · Was der Inhaber liefert
@@ -584,8 +584,8 @@ Arbeitgeber einen Tarif korrigieren darf.
 
 **Architekt gegen den Code** – eingearbeitet: kein Datensatz-Typ und keine Tabelle für den Lauf ·
 Vorschau schreibt nicht · Beträge nicht in `documents.facts`, eigene Tabelle `wage_slips` mit
-geheimer Spalte · Neu-Freigeben über `documents.replace` statt Storno · KI ohne Lohn-Routen ·
-Vertrag aus fester Vorlage · freigegebene Monate statt 7-Tage-Regel für Lohneingaben ·
+geheimer Spalte · Neu-Freigeben über `documents.replace` statt Storno · (KI ohne Lohn-Routen und Vertrag aus fester
+Vorlage – vom Inhaber anders entschieden, Entscheide 17/18) · freigegebene Monate statt 7-Tage-Regel für Lohneingaben ·
 `staff_facts` einfacher (`replaces_id` eindeutig) · `pay_lines` ohne Laufnummer · Durchlauf 2
 geteilt · Pfändung, Kantonswechsel, gestaffelte VK nach §5.2 · Cache nur im Speicher · XSD nur im
 Test · Vertrag berichtigen (`replaces_id`) · Spalten nullable, bestehende Verträge prüfen · Datei
@@ -601,6 +601,6 @@ geheime Spalten an einer Stelle · `locks.PAYROLL` · `WageSlip` statt `Payslip`
 | Termin Januar zu knapp | 2a enthält nur, was der Januar braucht; Rückfallebene §12 |
 | Falscher Satz aus einer Verfügung | Satz mit Dokument der Verfügung; Vorschau zeigt Satz + Quelle; Gegenrechnung |
 | Quellensteuer zu wenig abgezogen (Arbeitgeber haftet) | ohne bestätigten Tarif, Tarifdatei und Angabe zur weiteren Stelle hält die Person an |
-| Lohndaten sichtbar für Unbefugte | Schloss an jeder Tür, KI ohne Lohn, Prüfer Schloss, Invarianten |
+| Lohndaten sichtbar für Unbefugte | Schloss an jeder Tür, `reader` ohne Lohn, Prüfer Schloss, Invarianten |
 | Regel ändert sich (2028) | Werte nur in `pay_rates` und in der Tarifdatei |
 | Sonderfall taucht auf | §5.2: die Person hält mit Satz an; gebaut wird mit eigenem Soll-Fall |
