@@ -695,6 +695,78 @@ def test_tasks_of_an_employment(db, office):
     assert f"pay-contract:{c.id}" not in _keys(db, anna.object_id)
 
 
+def test_the_contract_says_its_paper_exactly_when_the_task_does(db, office):
+    """Der Stand des Arbeitsvertrags steht am Vertrag (``contract_document`` · ``contract_signed``),
+    für die Person wie für den Admin – und die Aufgabe ``pay-contract`` sagt dasselbe (eine Regel,
+    ``staff_facts.contract_papers``)."""
+    from app.services import time_view
+    company, admin, anna = office
+    c = t.add_contract(db, admin, anna, _wage(company))
+    db.flush()
+
+    def shown(who):
+        out = next(x for x in time_view.view(db, who, anna, None).contracts if x.id == c.id)
+        return out.contract_document, out.contract_signed
+
+    def task():
+        return f"pay-contract:{c.id}" in _keys(db, anna.object_id)
+
+    assert shown(admin) == (None, None) and task()
+    paper = _paper(db, admin, "Annas Vertrag")
+    fields.apply(db, actor=admin, doc=paper, object_id=anna.object_id, part=f"staff:{c.id}",
+                 field="staff.contract")
+    db.flush()
+    assert shown(admin) == shown(anna) == (paper.object_id, None) and task()
+    scan, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="s.pdf",
+                             mime="application/pdf", art="Arbeitsvertrag", name="unterschrieben",
+                             source="scan", refs=[], actor=admin)
+    documents.replace(db, scan, paper.object_id, admin)
+    db.flush()
+    assert shown(anna) == (paper.object_id, scan.object_id) and not task()
+
+
+def test_the_rule_of_the_contract_paper_is_the_one_of_the_task(db, office, monkeypatch):
+    """Gegenprobe: liest die Aufgabe eine andere Regel, fällt es auf – sie fragt dieselbe Stelle."""
+    company, admin, anna = office
+    c = t.add_contract(db, admin, anna, _wage(company))
+    db.flush()
+    monkeypatch.setattr(staff_facts, "contract_papers",
+                        lambda db, oid, ids: {i: staff_facts.Paper(document=1, signed=2) for i in ids})
+    assert f"pay-contract:{c.id}" not in _keys(db, anna.object_id)
+
+
+def test_every_choice_has_its_words_and_every_field_its_title():
+    """Die Wörter der Auswahl stehen an der Art (``Kind.words``) – generiert ins Frontend
+    (``STAFF_FACT_CHOICES``). Gegenprobe: ein fehlendes oder überzähliges Wort, ein Feld ohne
+    Titel – jedes fällt auf."""
+    assert sf.words_problem(sf.CATALOG) is None
+    sex = sf.CATALOG["sex"]
+    from dataclasses import replace
+    assert "passen nicht" in sf.words_problem({"sex": replace(sex, words={"sex": {"female": "w"}})})
+    assert "passen nicht" in sf.words_problem(
+        {"sex": replace(sex, words={"sex": {**sf.SEXES, "x": "x"}})})
+    assert "ohne Auswahl" in sf.words_problem(
+        {"ahv_nr": replace(sf.CATALOG["ahv_nr"], words={"number": {"a": "b"}})})
+    from pydantic import Field as F
+    from pydantic import create_model
+    bare = create_model("Bare", __base__=sf._Value, x=(str, F(description="x")))
+    assert "Titel fehlt" in sf.words_problem({"b": sf.Kind("b", "B", bare, sf.PERSON)})
+
+
+def test_a_fact_that_is_no_more_reads_as_null(db, office):
+    """``StaffFactOut.value`` ist ``null``, wenn es die Angabe nicht (mehr) gibt."""
+    company, admin, anna = office
+    child = {"first_name": "Lea", "last_name": "Muster", "born": "2015-05-04", "country": "CH",
+             "relation": "own"}
+    key = staff_facts.write(db, admin, anna, kind="child", value=child).row.key
+    gone = staff_facts.write(db, admin, anna, kind="child", value=None, key=key,
+                             correction=True).row
+    from app.schemas.payroll import StaffFactsView
+    view = StaffFactsView.model_validate(staff_facts.view(db, admin, anna))
+    assert next(f for f in view.facts if f.id == gone.id).value is None
+    assert next(f for f in view.facts if f.id != gone.id and f.kind == "child").value["first_name"] == "Lea"
+
+
 def test_the_contract_document_belongs_to_a_contract_of_the_person(db, office):
     company, admin, anna = office
     paper, _ = documents.file(db, raw=b"<p>x</p>" + uuid.uuid4().hex.encode(), filename="v.html",

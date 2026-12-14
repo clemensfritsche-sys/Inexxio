@@ -27,13 +27,15 @@ const findDocuments = (q: string): Promise<DocumentOption[]> =>
  * als Referenz mit Schloss. Gesetzt wird das Feld vom Dienst, in derselben Transaktion wie die
  * Freigabe; die Werte, die die KI abgelesen hat, reichen wir an das Modul weiter.
  */
-export function DocumentField({ value, label, field, target, seed, disabled, onChange }: {
+export function DocumentField({ value, label, field, required = !!field, target, seed, disabled, onChange }: {
   value: number | null | undefined;
   /** Was im Feld steht – «Rechnung», «AGB» … */
   label: string;
   /** **Die Beschriftung in einem Formular** – dann hat das Feld die Form jedes Feldes daneben
    *  (`.kt-input`, «· fehlt», solange leer); ohne steht es als Zelle in einer Zeile. */
   field?: string;
+  /** Pflicht (Vorgabe: mit Beschriftung) – ein freiwilliges Dokument zeigt kein «· fehlt». */
+  required?: boolean;
   target: DocumentTarget & { label?: string; lock?: string };
   seed?: Omit<DraftSeed, 'target'>;
   disabled?: boolean;
@@ -86,7 +88,7 @@ export function DocumentField({ value, label, field, target, seed, disabled, onC
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', minWidth: 0 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <ObjectSelect<DocumentOption> value={null} find={findDocuments} disabled={disabled}
-              label={field} required={!!field}
+              label={field} required={required}
               placeholder={field ? 'Nummer oder Name' : 'Dokument – Nummer oder Name'} onChange={(id) => { if (id) pick(id); }} />
           </div>
           <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={disabled}

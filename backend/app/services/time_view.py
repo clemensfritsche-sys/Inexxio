@@ -109,8 +109,12 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
     for c in book.contracts:
         if c.valid_from <= today:
             current = c
+    from . import staff_facts
+    papers = staff_facts.contract_papers(db, book.person.object_id,
+                                         [c.id for c in book.contracts if t.has_wage(c)])
     out = []
     for c in book.contracts:
+        paper = papers.get(c.id)
         state = "planned" if c.valid_from > today else ("current" if c is current else "replaced")
         closing = led.closings.get(c.id) if c.weekly_minutes == 0 else None
         out.append(ContractOut(
@@ -121,6 +125,8 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
             closing_day=c.valid_from - timedelta(days=1) if c.weekly_minutes == 0 else None,
             closing_account=round(closing[0]) if closing else None,
             closing_vacation=round(closing[1]) if closing else None,
+            contract_document=paper.document if paper else None,
+            contract_signed=paper.signed if paper else None,
             **_employment(db, book, c, today)))
     return out
 

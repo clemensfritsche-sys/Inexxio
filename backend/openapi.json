@@ -11992,6 +11992,30 @@
             "title": "Can Correct",
             "default": false
           },
+          "contract_document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Document",
+            "description": "Objektnummer des Arbeitsvertrags im Feld staff.contract (das Papier, das verfasst oder abgelegt wurde) – leer, solange es keinen gibt."
+          },
+          "contract_signed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Signed",
+            "description": "Objektnummer des unterschriebenen Scans, der den Arbeitsvertrag abgelöst hat – leer, solange er nicht unterschrieben ist (die Unterschrift im ERP allein genügt nicht)."
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -20169,7 +20193,7 @@
                 "properties": {
                   "number": {
                     "description": "Die 13-stellige AHV-Nummer von der Krankenkassen- oder AHV-Karte, z. B. 756.9217.0769.85.",
-                    "title": "Number",
+                    "title": "AHV-Nummer",
                     "type": "string"
                   }
                 },
@@ -20190,7 +20214,7 @@
                       "difference",
                       "none"
                     ],
-                    "title": "Kind",
+                    "title": "Art",
                     "type": "string"
                   },
                   "amount": {
@@ -20208,7 +20232,7 @@
                       }
                     ],
                     "description": "Differenzbetrag je Monat laut Verfügung (nur bei difference), z. B. 15.00.",
-                    "title": "Amount"
+                    "title": "Differenzbetrag je Monat"
                   },
                   "until": {
                     "anyOf": [
@@ -20221,12 +20245,12 @@
                       }
                     ],
                     "description": "Letzter Tag laut Verfügung, z. B. 2031-05-31.",
-                    "title": "Until"
+                    "title": "Bis"
                   },
                   "disabled": {
                     "default": false,
                     "description": "Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.",
-                    "title": "Disabled",
+                    "title": "Erwerbsunfähig",
                     "type": "boolean"
                   },
                   "document_id": {
@@ -20239,7 +20263,9 @@
                       }
                     ],
                     "description": "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance).",
-                    "title": "Document Id"
+                    "title": "Verfügung (Dokument)",
+                    "x-field": "staff.allowance",
+                    "x-pick": "document"
                   }
                 },
                 "required": [
@@ -20263,7 +20289,7 @@
                       }
                     ],
                     "description": "Anteil der Person je Monat laut Beitragsliste der Pensionskasse (auf den Rappen), z. B. 312.40.",
-                    "title": "Employee"
+                    "title": "Anteil Person je Monat"
                   },
                   "employer": {
                     "anyOf": [
@@ -20277,11 +20303,11 @@
                       }
                     ],
                     "description": "Anteil der Firma je Monat laut Beitragsliste, z. B. 368.15.",
-                    "title": "Employer"
+                    "title": "Anteil Firma je Monat"
                   },
                   "provisional": {
                     "description": "Vorläufig (Liste fehlt noch, z. B. Betrag des Vorjahres übernommen) – die Aufgabe bleibt, bis der echte Betrag eingetragen ist, z. B. true.",
-                    "title": "Provisional",
+                    "title": "Vorläufig",
                     "type": "boolean"
                   }
                 },
@@ -20300,26 +20326,27 @@
                     "description": "Vorname des Kindes, z. B. Lea.",
                     "maxLength": 60,
                     "minLength": 1,
-                    "title": "First Name",
+                    "title": "Vorname",
                     "type": "string"
                   },
                   "last_name": {
                     "description": "Name des Kindes, z. B. Muster.",
                     "maxLength": 60,
                     "minLength": 1,
-                    "title": "Last Name",
+                    "title": "Name",
                     "type": "string"
                   },
                   "born": {
                     "description": "Geburtsdatum, z. B. 2015-05-04.",
                     "format": "date",
-                    "title": "Born",
+                    "title": "Geburtsdatum",
                     "type": "string"
                   },
                   "country": {
                     "description": "Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH.",
-                    "title": "Country",
-                    "type": "string"
+                    "title": "Wohnland",
+                    "type": "string",
+                    "x-pick": "country"
                   },
                   "ahv_nr": {
                     "anyOf": [
@@ -20331,7 +20358,7 @@
                       }
                     ],
                     "description": "AHV-Nummer des Kindes (für den Antrag an die Familienausgleichskasse), z. B. 756.1234.5678.97.",
-                    "title": "Ahv Nr"
+                    "title": "AHV-Nummer des Kindes"
                   },
                   "relation": {
                     "description": "Eigenes Kind, Stiefkind oder Pflegekind, z. B. own.",
@@ -20340,7 +20367,7 @@
                       "step",
                       "foster"
                     ],
-                    "title": "Relation",
+                    "title": "Beziehung",
                     "type": "string"
                   }
                 },
@@ -20359,7 +20386,7 @@
                 "properties": {
                   "member": {
                     "description": "Mitglied einer Landeskirche (evangelisch-reformiert, römisch-katholisch, christkatholisch) – das ergibt bei der Quellensteuer den Buchstaben Y, sonst N, z. B. true.",
-                    "title": "Member",
+                    "title": "Mitglied einer Landeskirche",
                     "type": "boolean"
                   }
                 },
@@ -20383,7 +20410,7 @@
                       "dissolved",
                       "widowed"
                     ],
-                    "title": "Status",
+                    "title": "Zivilstand",
                     "type": "string"
                   }
                 },
@@ -20398,7 +20425,7 @@
                 "properties": {
                   "iban": {
                     "description": "IBAN des eigenen Lohnkontos in der Schweiz oder in Liechtenstein, z. B. CH93 0076 2011 6238 5295 7.",
-                    "title": "Iban",
+                    "title": "IBAN",
                     "type": "string"
                   },
                   "holder": {
@@ -20413,7 +20440,7 @@
                       }
                     ],
                     "description": "Kontoinhaber, wenn es nicht der eigene Name ist, z. B. Anna Muster-Keller.",
-                    "title": "Holder"
+                    "title": "Kontoinhaber (wenn nicht ich)"
                   }
                 },
                 "required": [
@@ -20432,8 +20459,9 @@
                     },
                     "maxItems": 3,
                     "minItems": 1,
-                    "title": "Countries",
-                    "type": "array"
+                    "title": "Staatsangehörigkeiten",
+                    "type": "array",
+                    "x-pick": "country"
                   }
                 },
                 "required": [
@@ -20449,14 +20477,14 @@
                     "description": "Pensum bei anderen Arbeitgebern zusammen in % – 0, wenn keine weitere Stelle, z. B. 20.",
                     "maximum": 100,
                     "minimum": 0,
-                    "title": "Pensum",
+                    "title": "Pensum anderswo (%)",
                     "type": "integer"
                   },
                   "replacement_pensum": {
                     "description": "Anteil eines Ersatzeinkommens (z. B. IV-Rente, Taggeld einer anderen Versicherung) in Prozent eines Vollpensums – 0, wenn keines, z. B. 0.",
                     "maximum": 100,
                     "minimum": 0,
-                    "title": "Replacement Pensum",
+                    "title": "Ersatzeinkommen (%)",
                     "type": "integer"
                   }
                 },
@@ -20482,7 +20510,7 @@
                       "N",
                       "S"
                     ],
-                    "title": "Kind",
+                    "title": "Art des Ausweises",
                     "type": "string"
                   },
                   "valid_until": {
@@ -20496,7 +20524,7 @@
                       }
                     ],
                     "description": "Gültig bis laut Ausweis (Pflicht ausser bei C, dort die Kontrollfrist), z. B. 2029-06-30.",
-                    "title": "Valid Until"
+                    "title": "Gültig bis"
                   },
                   "document_id": {
                     "anyOf": [
@@ -20508,7 +20536,9 @@
                       }
                     ],
                     "description": "Objektnummer des Dokuments: Foto oder Scan beider Seiten des Ausweises (Feld staff.permit).",
-                    "title": "Document Id"
+                    "title": "Ausweis (Dokument)",
+                    "x-field": "staff.permit",
+                    "x-pick": "document"
                   }
                 },
                 "required": [
@@ -20522,13 +20552,14 @@
                 "properties": {
                   "code": {
                     "description": "Tarifcode laut Verfügung oder eigener Einstufung: Buchstabe (A, B, C, H), Anzahl Kinder, Kirche (Y/N), z. B. A0N.",
-                    "title": "Code",
+                    "title": "Tarifcode",
                     "type": "string"
                   },
                   "canton": {
                     "description": "Kanton, mit dem abgerechnet wird, z. B. TG.",
-                    "title": "Canton",
-                    "type": "string"
+                    "title": "Kanton",
+                    "type": "string",
+                    "x-pick": "canton"
                   }
                 },
                 "required": [
@@ -20547,7 +20578,7 @@
                       "female",
                       "male"
                     ],
-                    "title": "Sex",
+                    "title": "Geschlecht",
                     "type": "string"
                   }
                 },
@@ -20572,7 +20603,7 @@
                       }
                     ],
                     "description": "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5.",
-                    "title": "Days"
+                    "title": "Tage"
                   }
                 },
                 "required": [
@@ -20586,12 +20617,12 @@
                 "properties": {
                   "swiss_or_c": {
                     "description": "Hat der Ehegatte den Schweizer Pass oder die Niederlassung C? Dann entfällt die Quellensteuer, z. B. false.",
-                    "title": "Swiss Or C",
+                    "title": "Schweizer Pass oder Niederlassung C",
                     "type": "boolean"
                   },
                   "employed": {
                     "description": "Ist der Ehegatte erwerbstätig (auch Teilzeit, auch im Ausland)? Das unterscheidet Tarif B und C, z. B. true.",
-                    "title": "Employed",
+                    "title": "Erwerbstätig",
                     "type": "boolean"
                   },
                   "work_country": {
@@ -20604,7 +20635,8 @@
                       }
                     ],
                     "description": "Land der Arbeit des Ehegatten (Pflicht, wenn erwerbstätig), z. B. CH.",
-                    "title": "Work Country"
+                    "title": "Arbeitsland",
+                    "x-pick": "country"
                   },
                   "work_canton": {
                     "anyOf": [
@@ -20616,7 +20648,8 @@
                       }
                     ],
                     "description": "Kanton der Arbeit (Pflicht, wenn in der Schweiz), z. B. SG.",
-                    "title": "Work Canton"
+                    "title": "Arbeitskanton",
+                    "x-pick": "canton"
                   }
                 },
                 "required": [
@@ -20700,9 +20733,17 @@
             "title": "Valid From"
           },
           "value": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Value"
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Die Felder der Art (siehe ``StaffFactIn.value``) – ``null``: gibt es nicht (ab dem Stichtag, bei einer Berichtigung: nie), z. B. ein irrtümlich erfasstes Kind."
           },
           "confirmed": {
             "type": "boolean",

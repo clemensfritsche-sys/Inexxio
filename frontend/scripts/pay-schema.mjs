@@ -27,6 +27,8 @@ function field(key, spec, required) {
     : first.type ?? 'string';
   const out = { key, type, required: required.includes(key) && real.length === parts.length,
                 description: spec.description ?? '' };
+  if (spec['x-pick']) out.pick = spec['x-pick'];
+  if (spec['x-field']) out.docField = spec['x-field'];
   const enumOf = spec.enum ?? first.enum;
   if (enumOf) out.enum = enumOf;
   for (const [from, to] of [['minimum', 'min'], ['maximum', 'max'], ['maxLength', 'maxLength'],
@@ -63,6 +65,9 @@ interface SchemaField {
   readonly maxLength?: number;
   readonly pattern?: string;
   readonly maxItems?: number;
+  /** Woraus das Feld wählt (\`x-pick\`): ein Land, ein Kanton, ein Dokument im Pflichtfeld \`docField\`. */
+  readonly pick?: 'country' | 'canton' | 'document';
+  readonly docField?: string;
 }
 
 /** Die Sätze einer eigenen Gesellschaft – in der Reihenfolge des Backends. */

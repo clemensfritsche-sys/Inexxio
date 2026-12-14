@@ -13,6 +13,9 @@ interface SchemaField {
   readonly maxLength?: number;
   readonly pattern?: string;
   readonly maxItems?: number;
+  /** Woraus das Feld wählt (`x-pick`): ein Land, ein Kanton, ein Dokument im Pflichtfeld `docField`. */
+  readonly pick?: 'country' | 'canton' | 'document';
+  readonly docField?: string;
 }
 
 /** Die Sätze einer eigenen Gesellschaft – in der Reihenfolge des Backends. */
@@ -427,7 +430,9 @@ export const STAFF_FACT_FIELDS = {
       "key": "document_id",
       "type": "integer",
       "required": false,
-      "description": "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance)."
+      "description": "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance).",
+      "pick": "document",
+      "docField": "staff.allowance"
     }
   ],
   "bvg": [
@@ -479,7 +484,8 @@ export const STAFF_FACT_FIELDS = {
       "key": "country",
       "type": "string",
       "required": true,
-      "description": "Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH."
+      "description": "Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH.",
+      "pick": "country"
     },
     {
       "key": "ahv_nr",
@@ -545,6 +551,7 @@ export const STAFF_FACT_FIELDS = {
       "type": "list",
       "required": true,
       "description": "Alle Staatsangehörigkeiten (ISO-2), die erste ist die, die im Pass steht – mit Schweizer Pass ist keine Bewilligung nötig, z. B. [\"CH\", \"IT\"].",
+      "pick": "country",
       "maxItems": 3
     }
   ],
@@ -593,7 +600,9 @@ export const STAFF_FACT_FIELDS = {
       "key": "document_id",
       "type": "integer",
       "required": false,
-      "description": "Objektnummer des Dokuments: Foto oder Scan beider Seiten des Ausweises (Feld staff.permit)."
+      "description": "Objektnummer des Dokuments: Foto oder Scan beider Seiten des Ausweises (Feld staff.permit).",
+      "pick": "document",
+      "docField": "staff.permit"
     }
   ],
   "qst_tariff": [
@@ -607,7 +616,8 @@ export const STAFF_FACT_FIELDS = {
       "key": "canton",
       "type": "string",
       "required": true,
-      "description": "Kanton, mit dem abgerechnet wird, z. B. TG."
+      "description": "Kanton, mit dem abgerechnet wird, z. B. TG.",
+      "pick": "canton"
     }
   ],
   "sex": [
@@ -649,13 +659,15 @@ export const STAFF_FACT_FIELDS = {
       "key": "work_country",
       "type": "string",
       "required": false,
-      "description": "Land der Arbeit des Ehegatten (Pflicht, wenn erwerbstätig), z. B. CH."
+      "description": "Land der Arbeit des Ehegatten (Pflicht, wenn erwerbstätig), z. B. CH.",
+      "pick": "country"
     },
     {
       "key": "work_canton",
       "type": "string",
       "required": false,
-      "description": "Kanton der Arbeit (Pflicht, wenn in der Schweiz), z. B. SG."
+      "description": "Kanton der Arbeit (Pflicht, wenn in der Schweiz), z. B. SG.",
+      "pick": "canton"
     }
   ]
 } as const satisfies Record<string, readonly SchemaField[]>;

@@ -9,173 +9,220 @@
  * **bestätigt** – erst dann gilt die Angabe. Darum hier kein Auto-Save, sondern je Angabe ein
  * «Melden» bzw. «Speichern»: ein Satz Werte ist eine Zeile.
  *
- * Felder, Typen und Beschreibungen kommen aus dem Backend (`lib/pay-schema`, generiert); hier
- * stehen nur die Beschriftungen und Wörter – getippt gegen die generierten Schlüssel. Geprüft
- * wird am Server; **seine Abweisung steht am Feld** (`value.<feld>`). Die Wörter gehen durch
- * `t()`: das Konto sieht die Person in ihrer Sprache, die Beschreibungen (Hover) bleiben deutsch.
+ * **Nichts von Hand**: die Arten, ihre Reihenfolge, wer sie einträgt, die Titel der Felder und
+ * die Wörter jeder Auswahl kommen generiert aus `lib/vocab` (`domain/staff_facts.CATALOG`); Typ,
+ * Pflicht, Beschreibung und woraus ein Feld wählt (Land, Kanton, Dokument) aus `lib/pay-schema`.
+ * Übersetzt werden die Wörter über `useWords` (die Liste `STAFF_FACT_WORDS`). Geprüft wird am
+ * Server; **seine Abweisung steht am Formular, das sie auslöste** (`value.<feld>` am Feld).
  */
-import { useState } from 'react';
-import { Check, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, CircleSlash, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ACT_H, ActionButton, RowActions } from '@/components/erp/module-ui';
 import { DayField, Field, SelectField } from '@/components/form/field';
-import { type T, useT } from '@/lib/lang';
+import { currentLang, useT, useWords } from '@/lib/lang';
 import { STAFF_FACT_FIELDS } from '@/lib/pay-schema';
+import {
+  CANTONS, COUNTRIES, MARRIED, STAFF_FACT_CHOICES, STAFF_FACT_KINDS, STAFF_FACT_REQUIRED, STAFF_FACT_TITLES,
+  type StaffFactKind, lookup,
+} from '@/lib/vocab';
 import { NOTHING, day as dayText } from '@/lib/when';
 import type { StaffFact, StaffFactIn, StaffFactsView } from '@/types';
 import { Pill, QuietButton } from '../time/time-ui';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
 
-type Kind = keyof typeof STAFF_FACT_FIELDS;
-type FieldOf<K extends Kind> = (typeof STAFF_FACT_FIELDS)[K][number];
-type Labels = { [K in Kind]: { _: string } & Record<FieldOf<K>['key'], string> };
+type Kind = StaffFactKind;
+/** Die Felder einer Art – je Art aus dem Schema; fehlt eine Art dort, baut es nicht. */
+type SchemaField = (typeof STAFF_FACT_FIELDS)[Kind][number] & { pick?: 'country' | 'canton' | 'document'; docField?: string };
+const FIELDS: Record<Kind, readonly SchemaField[]> = STAFF_FACT_FIELDS;
+const KINDS = Object.keys(STAFF_FACT_KINDS) as Kind[];
+const PERSON = KINDS.filter((k) => STAFF_FACT_KINDS[k].by === 'person');
+const ADMIN = KINDS.filter((k) => !PERSON.includes(k));   // was nur die Administration einträgt
+const REQUIRED: readonly string[] = STAFF_FACT_REQUIRED;
+const MARRIED_LIST: readonly string[] = MARRIED;
+/** Was ab einem Tag enden kann (keine Pflichtangabe): ein Ausweis nach der Einbürgerung, der
+ *  Ehegatte, die weitere Stelle. Ein Kind endet nicht – es wird höchstens entfernt. */
+const ENDS: readonly Kind[] = PERSON.filter((k) => !REQUIRED.includes(k) && k !== 'church' && k !== 'child');
+/** Was irrtümlich erfasst sein kann – «Entfernen» berichtigt auf «gibt es nicht». */
+const REMOVES: readonly Kind[] = [...ENDS, 'child'];
 
-/** Was die Person selbst meldet – in dieser Reihenfolge; danach, was nur der Admin einträgt. */
-const PERSON: Kind[] = ['ahv_nr', 'sex', 'civil_status', 'nationality', 'permit', 'iban', 'church',
-  'spouse', 'other_employment', 'child'];
-const ADMIN: Kind[] = ['allowance', 'bvg', 'qst_tariff', 'sick_days_taken'];
-const MARRIED = ['married', 'registered'];
+type Words = (de: string) => string;
 
-/** Die Beschriftungen (`_` = die Art) – mit `t`, damit das Konto sie übersetzt; was nur der Admin
- *  einträgt, bleibt deutsch wie das ERP. */
-const labels = (t: T): Labels => ({
-  ahv_nr: { _: t('AHV-Nummer'), number: t('AHV-Nummer') },
-  sex: { _: t('Geschlecht'), sex: t('Geschlecht') },
-  civil_status: { _: t('Zivilstand'), status: t('Zivilstand') },
-  nationality: { _: t('Staatsangehörigkeit'), countries: t('Staatsangehörigkeiten (ISO-2, mit Komma)') },
-  permit: { _: t('Ausländerausweis'), kind: t('Art des Ausweises'), valid_until: t('Gültig bis'),
-    document_id: t('Dokument (Objektnummer)') },
-  church: { _: t('Kirchensteuer'), member: t('Mitglied einer Landeskirche') },
-  iban: { _: t('Lohnkonto'), iban: t('IBAN'), holder: t('Kontoinhaber (wenn nicht ich)') },
-  child: { _: t('Kind'), first_name: t('Vorname'), last_name: t('Name'), born: t('Geburtsdatum'),
-    country: t('Wohnland (ISO-2)'), ahv_nr: t('AHV-Nummer des Kindes'), relation: t('Beziehung') },
-  spouse: { _: t('Ehegatte'), swiss_or_c: t('Schweizer Pass oder Niederlassung C'),
-    employed: t('Erwerbstätig'), work_country: t('Arbeitsland (ISO-2)'), work_canton: t('Arbeitskanton') },
-  other_employment: { _: t('Weitere Erwerbstätigkeit'), pensum: t('Pensum anderswo (%)'),
-    replacement_pensum: t('Ersatzeinkommen (%)') },
-  allowance: { _: 'Familienzulage', kind: 'Art', amount: 'Differenzbetrag je Monat', until: 'Bis',
-    disabled: 'Erwerbsunfähig', document_id: 'Verfügung (Objektnummer)' },
-  bvg: { _: 'Beitrag Pensionskasse', employee: 'Anteil Person je Monat', employer: 'Anteil Firma je Monat',
-    provisional: 'Vorläufig' },
-  qst_tariff: { _: 'Quellensteuer-Tarif', code: 'Tarifcode', canton: 'Kanton' },
-  sick_days_taken: { _: 'Krankheitstage bei Steiner', days: 'Tage' },
-});
+function title(w: Words, kind: Kind, key: string): string {
+  const t = lookup(STAFF_FACT_TITLES[kind] as Record<string, string>, key);
+  return t ? w(t) : key;
+}
 
-/** Die Wörter einer Auswahl – je `<Art>.<Feld>` der Wert → Wort; Unbekanntes zeigt den Wert. */
-const choices = (t: T): Record<string, Record<string, string>> => ({
-  'sex.sex': { female: t('weiblich'), male: t('männlich') },
-  'civil_status.status': { single: t('ledig'), married: t('verheiratet'), registered: t('eingetragene Partnerschaft'),
-    separated: t('getrennt'), divorced: t('geschieden'), dissolved: t('aufgelöste Partnerschaft'), widowed: t('verwitwet') },
-  'permit.kind': { B: t('B – Aufenthalt'), C: t('C – Niederlassung'), Ci: t('Ci – Familie von Diplomaten'),
-    L: t('L – Kurzaufenthalt'), G: t('G – Grenzgänger'), F: t('F – vorläufig aufgenommen'),
-    N: t('N – Asylsuchende'), S: t('S – Schutzstatus') },
-  'child.relation': { own: t('eigenes Kind'), step: t('Stiefkind'), foster: t('Pflegekind') },
-  'allowance.kind': { child: 'Kinderzulage', education: 'Ausbildungszulage', difference: 'Differenzzahlung',
-    none: 'Keine Zulage' },
-});
+function choice(w: Words, kind: Kind, key: string, value: string): string {
+  const table = lookup(STAFF_FACT_CHOICES as Record<string, Record<string, Record<string, string>>>, kind);
+  const word = lookup(table?.[key] ?? {}, value);
+  return word ? w(word) : value;
+}
 
-const fieldsOf = (kind: Kind) => STAFF_FACT_FIELDS[kind] as readonly FieldOf<Kind>[];
-const word = (table: Record<string, string> | undefined, v: string) =>
-  (table && Object.prototype.hasOwnProperty.call(table, v) ? table[v] : v);
-const label = (L: Labels, kind: Kind, key: string) => (L[kind] as Record<string, string>)[key] ?? key;
+/** Ländernamen in der Sprache der Seite (der Browser kennt sie) – Rückfall der Code. */
+function useCountries(): { name: (c: string) => string; options: { value: string; label: string }[] } {
+  return useMemo(() => {
+    let dn: Intl.DisplayNames | null = null;
+    try { dn = new Intl.DisplayNames([currentLang()], { type: 'region' }); } catch { dn = null; }
+    const name = (c: string) => { try { return dn?.of(c) ?? c; } catch { return c; } };
+    const options = COUNTRIES.map((c) => ({ value: c, label: name(c) }))
+      .sort((a, b) => a.label.localeCompare(b.label, currentLang()));
+    return { name, options };
+  }, []);
+}
 
-/** Ein Wert in einer Zeile: «verheiratet», «CH, IT», «Lea Muster · 04.05.2015». */
-function summary(kind: Kind, v: Record<string, unknown>, t: T, L: Labels, C: ReturnType<typeof choices>): string {
-  const parts = fieldsOf(kind).flatMap((f) => {
+const CANTON_OPTIONS = CANTONS.map((c) => ({ value: c.code, label: `${c.code} – ${c.name}` }));
+
+/** Ein Wert in einer Zeile: «verheiratet», «Schweiz, Italien», «04.05.2015 · eigenes Kind». */
+function summary(kind: Kind, v: Record<string, unknown> | null, t: ReturnType<typeof useT>, w: Words,
+  country: (c: string) => string): string {
+  if (!v) return NOTHING;
+  const parts = FIELDS[kind].flatMap((f) => {
     const x = v[f.key];
-    if (x == null || x === '' || f.key === 'document_id') return [];
+    if (x == null || x === '' || f.pick === 'document') return [];
     if (kind === 'child' && (f.key === 'first_name' || f.key === 'last_name')) return [];   // steht im Titel
     if (f.key === 'iban') return [String(x).replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ')];
-    if (f.type === 'boolean') return x ? [label(L, kind, f.key)] : kind === 'church' ? [t('kein Mitglied')] : [];
-    if (f.type === 'date') return [`${f.key === 'born' ? '' : `${label(L, kind, f.key)} `}${dayText(String(x))}`.trim()];
-    if (Array.isArray(x)) return [x.join(', ')];
-    if ('enum' in f) return [word(C[`${kind}.${f.key}`], String(x))];
+    if (f.type === 'boolean') return x ? [title(w, kind, f.key)] : kind === 'church' ? [t('kein Mitglied')] : [];
+    if (f.type === 'date') return [`${f.key === 'born' ? '' : `${title(w, kind, f.key)} `}${dayText(String(x))}`.trim()];
+    if (f.pick === 'country') return [(Array.isArray(x) ? x : [x]).map((c) => country(String(c))).join(', ')];
+    if ('enum' in f) return [choice(w, kind, f.key, String(x))];
     return [String(x)];
   });
   return parts.join(' · ') || NOTHING;
 }
 
-/** Der Wert als Text im Formular. */
-function asText(x: unknown): string {
-  if (x == null) return '';
-  if (Array.isArray(x)) return x.join(', ');
-  return String(x);
-}
-
 type Draft = Record<string, string | boolean | null>;
 
 function draftOf(kind: Kind, v: Record<string, unknown> | null): Draft {
-  return Object.fromEntries(fieldsOf(kind).map((f) => [f.key,
-    f.type === 'boolean' ? (v ? !!v[f.key] : null) : asText(v?.[f.key])]));
+  return Object.fromEntries(FIELDS[kind].map((f) => {
+    const x = v?.[f.key];
+    return [f.key, f.type === 'boolean' ? (v ? !!x : null) : x == null ? '' : Array.isArray(x) ? x.join(',') : String(x)];
+  }));
 }
 
 function factValue(kind: Kind, d: Draft): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const f of fieldsOf(kind)) {
+  for (const f of FIELDS[kind]) {
     const x = d[f.key];
     if (f.type === 'boolean') { if (x != null) out[f.key] = x; continue; }
     const s = typeof x === 'string' ? x.trim() : '';
     if (!s) continue;
-    if (f.type === 'list') out[f.key] = s.split(/[\s,;]+/).filter(Boolean).map((c) => c.toUpperCase());
+    if (f.type === 'list') out[f.key] = s.split(',').filter(Boolean);
+    else if (f.type === 'integer') out[f.key] = Number(s);
     else out[f.key] = s;
   }
   return out;
 }
 
-/** **Eine Angabe eingeben** – die Felder der Art aus dem Schema, dazu «Gilt ab». */
-function FactForm({ kind, factKey, head, mode, admin, onSave, onCancel }: {
-  kind: Kind; factKey: string; head: StaffFact | null; mode: Mode; admin: boolean;
+/** Die Staatsangehörigkeiten – bis zu `max` Länder, das erste ist das im Pass. */
+function CountryList({ name, label, info, value, max, required, error, onChange }: {
+  name: string; label: string; info: string; value: string; max: number; required: boolean;
+  error: string | null; onChange: (v: string) => void;
+}) {
+  const t = useT();
+  const { options } = useCountries();
+  const list = value ? value.split(',') : [];
+  const shown = list.length < max ? [...list, ''] : list;
+  const set = (i: number, c: string) => onChange(shown.map((x, j) => (j === i ? c : x)).filter(Boolean).join(','));
+  return (
+    <>
+      {shown.map((c, i) => (
+        <SelectField key={i} name={i === 0 ? name : `${name}.${i}`} label={i === 0 ? label : t('Weitere Staatsangehörigkeit')}
+          info={i === 0 ? info : undefined} value={c} required={required && i === 0} onChange={(x) => set(i, x)}
+          error={i === 0 ? error : null}
+          options={[{ value: '', label: i === 0 ? t('Wählen …') : t('Keine weitere') }, ...options]} />
+      ))}
+    </>
+  );
+}
+
+/** Wo ein Dokument einer Angabe hängt: am Personendatensatz, Teil `staff:<Art>[-<Schlüssel>]`. */
+interface Docs { person: number }
+
+/** Ein Feld einer Angabe – nach Typ und Auswahl aus dem Schema. */
+function FactField({ kind, f, factKey, d, set, fe, docs }: {
+  kind: Kind; f: SchemaField; factKey: string; d: Draft; set: (k: string, v: string | boolean) => void;
+  fe: (k: string) => string | null; docs?: Docs;
+}) {
+  const t = useT();
+  const w = useWords();
+  const { options } = useCountries();
+  const name = `value.${f.key}`;
+  const l = title(w, kind, f.key);
+  const v = String(d[f.key] ?? '');
+  if (f.type === 'boolean') {
+    return <YesNo label={l} info={f.description} value={d[f.key] as boolean | null}
+      onChange={(x) => set(f.key, x)} error={fe(name)} />;
+  }
+  if (f.type === 'date') {
+    return <DayField name={name} label={l} info={f.description} value={v}
+      required={f.required} onChange={(x) => set(f.key, x)} error={fe(name)} />;
+  }
+  if (f.pick === 'document') {
+    if (!docs || !f.docField) return null;
+    return (
+      <div style={{ display: 'grid', gap: 4 }}>
+        <DocumentField value={v ? Number(v) : null} label={STAFF_FACT_KINDS[kind].label} field={l} required={f.required}
+          target={{ object_id: docs.person, part: `staff:${kind}${factKey ? `-${factKey}` : ''}`, field: f.docField,
+                    extra: {}, label: STAFF_FACT_KINDS[kind].label, lock: l }}
+          onChange={(doc) => set(f.key, String(doc.object_id))} />
+        {fe(name) && <ErrorText msg={fe(name) as string} />}
+      </div>
+    );
+  }
+  if (f.pick === 'country' && f.type === 'list') {
+    return <CountryList name={name} label={l} info={f.description} value={v} max={f.maxItems ?? 3}
+      required={f.required} error={fe(name)} onChange={(x) => set(f.key, x)} />;
+  }
+  if (f.pick === 'country' || f.pick === 'canton' || 'enum' in f) {
+    const opts = f.pick === 'country' ? options : f.pick === 'canton' ? CANTON_OPTIONS
+      : ('enum' in f ? f.enum : []).map((o) => ({ value: o, label: choice(w, kind, f.key, o) }));
+    return <SelectField name={name} label={l} info={f.description} value={v} required={f.required}
+      onChange={(x) => set(f.key, x)} error={fe(name)} options={[{ value: '', label: t('Wählen …') }, ...opts]} />;
+  }
+  return <Field name={name} label={l} info={f.description} value={v} required={f.required}
+    onChange={(x) => set(f.key, x)} error={fe(name)}
+    decimals={f.type === 'integer' ? 0 : f.type === 'number' ? 2 : undefined}
+    maxLength={'maxLength' in f ? f.maxLength : undefined} />;
+}
+
+type Mode = 'change' | 'correct' | 'end';
+
+/** **Eine Angabe eingeben** – die Felder der Art aus dem Schema, dazu der Stichtag. «Beenden»
+ *  fragt nur den Tag: ab dann gibt es die Angabe nicht mehr (Wert `null`). */
+function FactForm({ kind, factKey, head, mode, admin, docs, onSave, onCancel }: {
+  kind: Kind; factKey: string; head: StaffFact | null; mode: Mode; admin: boolean; docs?: Docs;
   onSave: (body: StaffFactIn) => Promise<unknown>; onCancel: () => void;
 }) {
   const t = useT();
-  const L = labels(t);
-  const C = choices(t);
-  const [d, setD] = useState<Draft>(() => draftOf(kind, head && !ended(head) ? head.value : null));
+  const [d, setD] = useState<Draft>(() => draftOf(kind, head && !ended(head) ? head.value ?? null : null));
   const correct = mode === 'correct';
+  const end = mode === 'end';
   const [from, setFrom] = useState(correct && head ? head.valid_from : '');
   const [err, setErr] = useState<Rejection>(NO_ERROR);
   const fe = (k: string) => err.fields[k] ?? null;
   const set = (k: string, v: string | boolean) => setD((x) => ({ ...x, [k]: v }));
   const save = async () => {
-    const e = await onSave({ kind, value: factValue(kind, d), valid_from: from || null, key: factKey,
+    const e = await onSave({ kind, value: end ? null : factValue(kind, d), valid_from: from || null, key: factKey,
       replaces_id: head?.id ?? null, correction: correct });
     setErr(e ? rejection(e, t('Keine Verbindung – nicht gespeichert.')) : NO_ERROR);
   };
-  const shown = new Set([...fieldsOf(kind).map((f) => `value.${f.key}`), 'valid_from']);
+  const shown = new Set([...(end ? [] : FIELDS[kind].map((f) => `value.${f.key}`)), 'valid_from']);
   return (
     <div style={{ display: 'grid', gap: 14, paddingBlock: 4 }}>
       {head && (
         <Quiet>{correct
           ? t('Berichtigen: die bisherige Angabe war falsch und gilt nie so.')
-          : t('Ändern ab einem Tag: bis zum Tag davor gilt die bisherige Angabe.')}</Quiet>
+          : end ? t('Beenden: ab diesem Tag gibt es die Angabe nicht mehr, bis zum Tag davor gilt die bisherige.')
+            : t('Ändern ab einem Tag: bis zum Tag davor gilt die bisherige Angabe.')}</Quiet>
       )}
       <div className="kt-grid2">
-        {fieldsOf(kind).map((f) => {
-          if (f.key === 'document_id' && !admin) return null;
-          const name = `value.${f.key}`;
-          const l = label(L, kind, f.key);
-          if (f.type === 'boolean') {
-            return <YesNo key={f.key} label={l} info={f.description} value={d[f.key] as boolean | null}
-              onChange={(v) => set(f.key, v)} error={fe(name)} />;
-          }
-          const v = String(d[f.key] ?? '');
-          if (f.type === 'date') {
-            return <DayField key={f.key} name={name} label={l} info={f.description} value={v}
-              required={f.required} onChange={(x) => set(f.key, x)} error={fe(name)} />;
-          }
-          if ('enum' in f) {
-            const words = C[`${kind}.${f.key}`];
-            return <SelectField key={f.key} name={name} label={l} info={f.description} value={v} required={f.required}
-              onChange={(x) => set(f.key, x)} error={fe(name)}
-              options={[{ value: '', label: t('Wählen …') }, ...f.enum.map((o) => ({ value: o, label: word(words, o) }))]} />;
-          }
-          return <Field key={f.key} name={name} label={l} info={f.description} value={v} required={f.required}
-            onChange={(x) => set(f.key, x)} error={fe(name)}
-            decimals={f.type === 'integer' ? 0 : f.type === 'number' ? 2 : undefined}
-            maxLength={'maxLength' in f ? f.maxLength : undefined} />;
-        })}
-        <DayField name="valid_from" label={correct ? t('Stichtag') : head ? t('Geändert ab') : t('Gilt ab')} value={from} onChange={setFrom} error={fe('valid_from')}
-          placeholder={t('heute')}
+        {!end && FIELDS[kind].map((f) => (
+          <FactField key={f.key} kind={kind} f={f} factKey={factKey} d={d} set={set} fe={fe} docs={docs} />
+        ))}
+        <DayField name="valid_from" label={correct ? t('Stichtag') : end ? t('Endet ab') : head ? t('Geändert ab') : t('Gilt ab')}
+          value={from} onChange={setFrom} error={fe('valid_from')} placeholder={t('heute')}
           info={t('Ab wann die Angabe gilt – zum Beispiel der Tag der Heirat. Leer = heute (ein eigenes Kind: ab Geburt).')} />
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -191,8 +238,6 @@ function FactForm({ kind, factKey, head, mode, admin, onSave, onCancel }: {
 
 /** «Gibt es nicht» – eine Kette, die mit `null` endet (ein Kind entfernt, ein Ehegatte nicht mehr). */
 const ended = (f: StaffFact) => !f.value || Object.keys(f.value).length === 0;
-
-type Mode = 'change' | 'correct';
 
 /** Je (Art, Schlüssel) die jüngste Zeile und die, die heute gilt. */
 function chains(facts: StaffFact[]) {
@@ -217,15 +262,18 @@ function SmallButton({ icon: Icon, label, tip, onClick }: {
   );
 }
 
-function FactRow({ kind, title, chain, missing, admin, open, onOpen, onConfirm, onRemove }: {
+function FactRow({ kind, title: name, chain, missing, admin, open, error, onOpen, onConfirm, onRemove }: {
   kind: Kind; title: string; chain?: { head: StaffFact; force: StaffFact | null };
-  missing: boolean; admin: boolean; open: boolean; onOpen: (mode: Mode) => void; onConfirm: (id: number) => void;
-  /** Nur ein Kind: «Entfernen» = berichtigt auf «gibt es nicht». */
+  missing: boolean; admin: boolean; open: boolean;
+  /** Was eine Handlung an DIESER Zeile abwies (Bestätigen, Entfernen) – nur hier. */
+  error: string | null;
+  onOpen: (mode: Mode) => void; onConfirm: (id: number) => void;
+  /** «Entfernen» = berichtigt auf «gibt es nicht» (irrtümlich erfasst). */
   onRemove?: () => void;
 }) {
   const t = useT();
-  const L = labels(t);
-  const C = choices(t);
+  const w = useWords();
+  const { name: country } = useCountries();
   const head = chain?.head;
   const gone = !!head && ended(head);
   const state = !head || (gone && head.confirmed)
@@ -235,10 +283,10 @@ function FactRow({ kind, title, chain, missing, admin, open, onOpen, onConfirm, 
       : <Pill tone="pending" label={t('Gemeldet')} tip={t('Gilt erst mit der Bestätigung der Administration.')} />;
   const old = chain?.force && chain.force.id !== head?.id && !ended(chain.force) ? chain.force : null;
   const meta = !head ? undefined : gone ? t('gibt es nicht mehr')
-    : `${summary(kind, head.value, t, L, C)}${head.correction ? ` · ${t('berichtigt')}` : ''}`;
+    : `${summary(kind, head.value ?? null, t, w, country)}${head.correction ? ` · ${t('berichtigt')}` : ''}`;
   return (
     <div style={{ display: 'grid', gap: 4 }} data-where-kind={`staff.${kind}`}>
-      <FactLine title={title} value={meta} state={state}
+      <FactLine title={name} value={meta} state={state}
         date={head ? t('ab {tag}', { tag: dayText(head.valid_from) }) : undefined}
         actions={head && !open ? (
           <RowActions>
@@ -248,13 +296,17 @@ function FactRow({ kind, title, chain, missing, admin, open, onOpen, onConfirm, 
               <ActionButton icon={Undo2} label={t('Berichtigen')} square onClick={() => onOpen('correct')}
                 tip={t('Falsch erfasst – die bisherige Angabe gilt nie so.')} />
             )}
+            {!gone && ENDS.includes(kind) && (
+              <ActionButton icon={CircleSlash} label={t('Beenden ab …')} square onClick={() => onOpen('end')}
+                tip={t('Gibt es ab einem Tag nicht mehr – bis zum Tag davor gilt die bisherige Angabe.')} />
+            )}
             {onRemove && !gone && (
               <ActionButton icon={Trash2} label={t('Entfernen')} square tone="danger" onClick={onRemove}
-                tip={t('Irrtümlich erfasst – das Kind gibt es für den Lohn nicht.')} />
+                tip={t('Irrtümlich erfasst – für den Lohn gab es das nie.')} />
             )}
           </RowActions>
         ) : undefined} />
-      {old && <Quiet>{t('Gilt bis zur Bestätigung: {wert}', { wert: summary(kind, old.value, t, L, C) })}</Quiet>}
+      {old && <Quiet>{t('Gilt bis zur Bestätigung: {wert}', { wert: summary(kind, old.value ?? null, t, w, country) })}</Quiet>}
       {!open && admin && head && !head.confirmed && (
         <div><SmallButton icon={Check} label="Bestätigen" tip="Die Meldung gilt danach, wie sie ist."
           onClick={() => onConfirm(head.id)} /></div>
@@ -262,24 +314,29 @@ function FactRow({ kind, title, chain, missing, admin, open, onOpen, onConfirm, 
       {!open && (!head || (gone && head.confirmed)) && (
         <div><SmallButton icon={Plus} label={admin ? t('Eintragen') : t('Melden')} onClick={() => onOpen('change')} /></div>
       )}
+      {!open && error && <ErrorText msg={error} />}
     </div>
   );
 }
 
 /**
  * ►►► **Die Personalangaben einer Person.** ◄◄◄ `onWrite` und `onConfirm` geben `null` zurück,
- * wenn es geklappt hat, sonst die Abweisung, wie sie kam.
+ * wenn es geklappt hat, sonst die Abweisung, wie sie kam. `docs`: im ERP – dort wählt ein Feld
+ * mit Dokument (Ausweis, Verfügung) über `DocumentField`; im Konto steht es nicht.
  */
-export function StaffFacts({ view, onWrite, onConfirm }: {
+export function StaffFacts({ view, onWrite, onConfirm, docs }: {
   view: StaffFactsView;
   onWrite: (body: StaffFactIn) => Promise<unknown>;
   onConfirm?: (id: number) => Promise<unknown>;
+  docs?: Docs;
 }) {
   const t = useT();
-  const L = labels(t);
+  const w = useWords();
   const admin = view.may_admin;
-  const [open, setOpen] = useState<{ id: string; mode: Mode } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpenState] = useState<{ id: string; mode: Mode } | null>(null);
+  // Eine Abweisung einer Zeilen-Handlung gehört an ihre Zeile – und geht, sobald etwas anderes geöffnet wird.
+  const [err, setErr] = useState<{ id: string; msg: string } | null>(null);
+  const setOpen = (o: { id: string; mode: Mode } | null) => { setErr(null); setOpenState(o); };
   const all = chains(view.facts);
   const missing = new Set(view.missing.map((m) => m.key));
   const civil = all.get('civil_status:')?.head.value?.status;
@@ -288,43 +345,48 @@ export function StaffFacts({ view, onWrite, onConfirm }: {
   const children = [...all.entries()].filter(([id]) => id.startsWith('child:'))
     .map(([, c]) => c).filter((c) => !(ended(c.head) && c.head.confirmed)).sort((a, b) => Number(a.head.key) - Number(b.head.key));
   const show = (k: Kind) => all.has(`${k}:`) || missing.has(`staff.${k}`)
-    || (k === 'permit' ? !swiss : k === 'spouse' ? MARRIED.includes(String(civil)) : true);
+    || (k === 'permit' ? !swiss : k === 'spouse' ? MARRIED_LIST.includes(String(civil)) : true);
+  const said = (e: unknown) => rejection(e, t('Keine Verbindung – nicht gespeichert.'));
   const save = async (body: StaffFactIn) => {
     const e = await onWrite(body);
     if (!e) setOpen(null);
     return e;
   };
-  const confirm = async (id: number) => {
-    const e = onConfirm ? await onConfirm(id) : null;
-    setErr(e ? rejection(e, t('Keine Verbindung – nicht gespeichert.')).msg ?? Object.values(rejection(e, '').fields)[0] : null);
+  const confirm = (id: string) => async (fact: number) => {
+    const e = onConfirm ? await onConfirm(fact) : null;
+    const r = e ? said(e) : null;
+    setErr(r ? { id, msg: r.msg ?? Object.values(r.fields)[0] ?? '' } : null);
   };
-  const remove = async (c: StaffFact) => {
-    const e = await onWrite({ kind: 'child', key: c.key, value: null, correction: true, replaces_id: c.id });
-    setErr(e ? rejection(e, t('Keine Verbindung – nicht gespeichert.')).msg ?? Object.values(rejection(e, '').fields)[0] : null);
+  const remove = (id: string, kind: Kind, c: StaffFact) => async () => {
+    const e = await onWrite({ kind, key: c.key, value: null, correction: true, replaces_id: c.id });
+    const r = e ? said(e) : null;
+    setErr(r ? { id, msg: r.msg ?? Object.values(r.fields)[0] ?? '' } : null);
   };
-  const row = (kind: Kind, key: string, title: string, id = `${kind}:${key}`) => {
+  const row = (kind: Kind, key: string, name: string, id = `${kind}:${key}`) => {
     const chain = all.get(id);
     return (
       <div key={id} style={{ display: 'grid', gap: 8 }}>
-        <FactRow kind={kind} title={title} chain={chain} missing={missing.has(`staff.${kind}`)}
-          admin={admin} open={open?.id === id} onOpen={(mode) => setOpen({ id, mode })} onConfirm={confirm}
-          onRemove={kind === 'child' && chain ? () => void remove(chain.head) : undefined} />
+        <FactRow kind={kind} title={name} chain={chain} missing={missing.has(`staff.${kind}`)}
+          admin={admin} open={open?.id === id} error={err?.id === id ? err.msg : null}
+          onOpen={(mode) => setOpen({ id, mode })} onConfirm={confirm(id)}
+          onRemove={REMOVES.includes(kind) && chain ? remove(id, kind, chain.head) : undefined} />
         {open?.id === id && <FactForm key={open.mode} kind={kind} factKey={key} head={chain?.head ?? null}
-          mode={open.mode} admin={admin} onSave={save} onCancel={() => setOpen(null)} />}
+          mode={open.mode} admin={admin} docs={docs} onSave={save} onCancel={() => setOpen(null)} />}
       </div>
     );
   };
-  const childName = (c: StaffFact) => ended(c) ? t('entfernt') : `${String(c.value.first_name ?? '')} ${String(c.value.last_name ?? '')}`.trim();
+  const label = (k: Kind) => w(STAFF_FACT_KINDS[k].label);
+  const childName = (c: StaffFact) => ended(c) ? t('entfernt') : `${String(c.value?.first_name ?? '')} ${String(c.value?.last_name ?? '')}`.trim();
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {missing.has('date_of_birth') && (
         <Quiet>{t('Das Geburtsdatum fehlt – es steht bei der Person (Stammdaten).')}</Quiet>
       )}
-      {view.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
-      {PERSON.filter((k) => k !== 'child' && show(k)).map((k) => row(k, '', L[k]._))}
-      {children.map((c) => row('child', c.head.key, `${L.child._} ${c.head.key} · ${childName(c.head)}`))}
+      {view.warnings.map((x) => <Quiet key={x}><span style={{ color: 'var(--warning)' }}>{x}</span></Quiet>)}
+      {PERSON.filter((k) => !STAFF_FACT_KINDS[k].keyed && show(k)).map((k) => row(k, '', label(k)))}
+      {children.map((c) => row('child', c.head.key, `${label('child')} ${c.head.key} · ${childName(c.head)}`))}
       {open?.id === 'child:new'
-        ? row('child', '', L.child._, 'child:new')
+        ? row('child', '', label('child'), 'child:new')
         : <QuietButton icon={Plus} label={t('Kind hinzufügen')} onClick={() => setOpen({ id: 'child:new', mode: 'change' })}
             tip={t('Jedes Kind, für das Familienzulagen in Frage kommen – auch Stief- und Pflegekinder.')} />}
       {admin && (
@@ -332,13 +394,12 @@ export function StaffFacts({ view, onWrite, onConfirm }: {
           <div style={{ height: 1, background: 'var(--border-1)' }} />
           <Quiet>Nur die Administration – aus der Verfügung der Familienausgleichskasse, der Beitragsliste der
             Pensionskasse und dem Tarif der Quellensteuer.</Quiet>
-          {children.map((c) => row('allowance', c.head.key, `${L.allowance._} · ${childName(c.head)}`))}
-          {ADMIN.filter((k) => k !== 'allowance' && (k !== 'qst_tariff' || view.qst_liable || all.has('qst_tariff:')))
-            .map((k) => row(k, '', L[k]._))}
+          {children.map((c) => row('allowance', c.head.key, `${STAFF_FACT_KINDS.allowance.label} · ${childName(c.head)}`))}
+          {ADMIN.filter((k) => !STAFF_FACT_KINDS[k].keyed && (k !== 'qst_tariff' || view.qst_liable || all.has('qst_tariff:')))
+            .map((k) => row(k, '', STAFF_FACT_KINDS[k].label))}
           {view.canton_problem && <Quiet>{view.canton_problem}</Quiet>}
         </>
       )}
-      {err && <ErrorText msg={err} />}
     </div>
   );
 }

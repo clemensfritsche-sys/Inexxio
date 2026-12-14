@@ -4758,6 +4758,16 @@ export interface components {
              */
             can_correct: boolean;
             /**
+             * Contract Document
+             * @description Objektnummer des Arbeitsvertrags im Feld staff.contract (das Papier, das verfasst oder abgelegt wurde) – leer, solange es keinen gibt.
+             */
+            contract_document?: number | null;
+            /**
+             * Contract Signed
+             * @description Objektnummer des unterschriebenen Scans, der den Arbeitsvertrag abgelöst hat – leer, solange er nicht unterschrieben ist (die Unterschrift im ERP allein genügt nicht).
+             */
+            contract_signed?: number | null;
+            /**
              * Warnings
              * @default []
              */
@@ -8462,10 +8472,13 @@ export interface components {
              * Format: date
              */
             valid_from: string;
-            /** Value */
+            /**
+             * Value
+             * @description Die Felder der Art (siehe ``StaffFactIn.value``) – ``null``: gibt es nicht (ab dem Stichtag, bei einer Berichtigung: nie), z. B. ein irrtümlich erfasstes Kind.
+             */
             value: {
                 [key: string]: unknown;
-            };
+            } | null;
             /** Confirmed */
             confirmed: boolean;
             /** Confirmed By */

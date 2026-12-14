@@ -186,6 +186,13 @@ class ContractOut(BaseModel):
     #: Darf noch berichtigt werden – solange sein Stichtag nicht abgeschlossen ist
     #: (``timekeeping.correction_problem``, dieselbe Regel wie beim Berichtigen).
     can_correct: bool = False
+    #: Der Arbeitsvertrag (``staff_facts.contract_papers`` – dieselbe Regel wie die Aufgabe).
+    contract_document: Optional[int] = Field(None, description=(
+        "Objektnummer des Arbeitsvertrags im Feld staff.contract (das Papier, das verfasst oder "
+        "abgelegt wurde) – leer, solange es keinen gibt."))
+    contract_signed: Optional[int] = Field(None, description=(
+        "Objektnummer des unterschriebenen Scans, der den Arbeitsvertrag abgelöst hat – leer, "
+        "solange er nicht unterschrieben ist (die Unterschrift im ERP allein genügt nicht)."))
     warnings: list[str] = []
     #: Austritt: Stundenkonto und Ferien am letzten Tag.
     closing_day: Optional[date] = None

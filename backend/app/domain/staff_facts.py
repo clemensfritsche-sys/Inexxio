@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Callable, Literal, Optional, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -56,34 +56,54 @@ def _country(v: str) -> str:
     return v
 
 
+#: ►► **Woraus ein Feld wählt** (``x-pick`` im Schema): ein Land (ISO-2, ``countries.ISO2``), ein
+#:    Kanton (``timekeeping.CANTONS``) oder ein Dokument in einem Pflichtfeld (``x-field``) – die
+#:    Oberfläche zeigt die Auswahl statt eines Textfelds. ◄◄
+COUNTRY: dict[str, Any] = {"x-pick": "country"}
+CANTON: dict[str, Any] = {"x-pick": "canton"}
+
+
+def _doc(field_name: str) -> dict[str, Any]:
+    return {"x-pick": "document", "x-field": field_name}
+
+
 class _Value(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
 class AhvNr(_Value):
-    number: str = Field(description="Die 13-stellige AHV-Nummer von der Krankenkassen- oder "
+    number: str = Field(title="AHV-Nummer", description="Die 13-stellige AHV-Nummer von der Krankenkassen- oder "
                                     "AHV-Karte, z. B. 756.9217.0769.85.")
     _n = field_validator("number")(classmethod(lambda cls, v: ahv_clean(v)))
 
 
+#: ►► **Die Wörter einer Auswahl** – Wert → Wort, je Auswahlfeld EINE Tabelle; die erlaubten
+#:    Werte SIND ihre Schlüssel (``Literal``), die Oberfläche bekommt sie generiert
+#:    (``scripts/dump_vocab`` → ``STAFF_FACT_CHOICES``). ◄◄
+SEXES = {"female": "weiblich", "male": "männlich"}
+
+
 class Sex(_Value):
-    sex: Literal["female", "male"] = Field(description=(
+    sex: Literal[tuple(SEXES)] = Field(  # type: ignore[valid-type]
+        title="Geschlecht", description=(
         "Geschlecht wie im AHV-Register – es bestimmt das Referenzalter (Frauen Jahrgang "
         "1961–1963: 64 Jahre plus 3, 6 oder 9 Monate), z. B. female."))
 
 
-CIVIL = ("single", "married", "registered", "separated", "divorced", "dissolved", "widowed")
+CIVIL = {"single": "ledig", "married": "verheiratet", "registered": "eingetragene Partnerschaft",
+         "separated": "getrennt", "divorced": "geschieden", "dissolved": "aufgelöste Partnerschaft",
+         "widowed": "verwitwet"}
 
 
 class CivilStatus(_Value):
-    status: Literal[CIVIL] = Field(description=(  # type: ignore[valid-type]
+    status: Literal[tuple(CIVIL)] = Field(title="Zivilstand", description=(  # type: ignore[valid-type]
         "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig) · married "
         "(verheiratet) · registered (eingetragene Partnerschaft) · separated (getrennt) · divorced "
         "(geschieden) · dissolved (aufgelöste Partnerschaft) · widowed (verwitwet), z. B. married."))
 
 
 class Nationality(_Value):
-    countries: list[str] = Field(min_length=1, max_length=3, description=(
+    countries: list[str] = Field(title="Staatsangehörigkeiten", json_schema_extra=COUNTRY, min_length=1, max_length=3, description=(
         "Alle Staatsangehörigkeiten (ISO-2), die erste ist die, die im Pass steht – mit Schweizer "
         "Pass ist keine Bewilligung nötig, z. B. [\"CH\", \"IT\"]."))
 
@@ -96,17 +116,19 @@ class Nationality(_Value):
         return out
 
 
-PERMITS = ("B", "C", "Ci", "L", "G", "F", "N", "S")
+PERMITS = {"B": "B – Aufenthalt", "C": "C – Niederlassung", "Ci": "Ci – Familie von Diplomaten",
+           "L": "L – Kurzaufenthalt", "G": "G – Grenzgänger", "F": "F – vorläufig aufgenommen",
+           "N": "N – Asylsuchende", "S": "S – Schutzstatus"}
 
 
 class Permit(_Value):
-    kind: Literal[PERMITS] = Field(description=(  # type: ignore[valid-type]
+    kind: Literal[tuple(PERMITS)] = Field(title="Art des Ausweises", description=(  # type: ignore[valid-type]
         "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt) · C (Niederlassung) · Ci "
         "(Familie von Diplomaten) · L (Kurzaufenthalt) · G (Grenzgänger) · F (vorläufig "
         "aufgenommen) · N (Asylsuchende) · S (Schutzstatus), z. B. B."))
-    valid_until: Optional[date] = Field(None, description=(
+    valid_until: Optional[date] = Field(None, title="Gültig bis", description=(
         "Gültig bis laut Ausweis (Pflicht ausser bei C, dort die Kontrollfrist), z. B. 2029-06-30."))
-    document_id: Optional[int] = Field(None, description=(
+    document_id: Optional[int] = Field(None, title="Ausweis (Dokument)", json_schema_extra=_doc("staff.permit"), description=(
         "Objektnummer des Dokuments: Foto oder Scan beider Seiten des Ausweises (Feld staff.permit)."))
 
     @model_validator(mode="after")
@@ -118,15 +140,15 @@ class Permit(_Value):
 
 
 class Church(_Value):
-    member: bool = Field(description=(
+    member: bool = Field(title="Mitglied einer Landeskirche", description=(
         "Mitglied einer Landeskirche (evangelisch-reformiert, römisch-katholisch, christkatholisch) "
         "– das ergibt bei der Quellensteuer den Buchstaben Y, sonst N, z. B. true."))
 
 
 class Iban(_Value):
-    iban: str = Field(description="IBAN des eigenen Lohnkontos in der Schweiz oder in "
+    iban: str = Field(title="IBAN", description="IBAN des eigenen Lohnkontos in der Schweiz oder in "
                                   "Liechtenstein, z. B. CH93 0076 2011 6238 5295 7.")
-    holder: Optional[str] = Field(None, min_length=1, max_length=70, description=(
+    holder: Optional[str] = Field(None, title="Kontoinhaber (wenn nicht ich)", min_length=1, max_length=70, description=(
         "Kontoinhaber, wenn es nicht der eigene Name ist, z. B. Anna Muster-Keller."))
 
     @field_validator("iban")
@@ -137,14 +159,18 @@ class Iban(_Value):
         return iban_rule.compact(v)
 
 
+RELATIONS = {"own": "eigenes Kind", "step": "Stiefkind", "foster": "Pflegekind"}
+
+
 class Child(_Value):
-    first_name: str = Field(min_length=1, max_length=60, description="Vorname des Kindes, z. B. Lea.")
-    last_name: str = Field(min_length=1, max_length=60, description="Name des Kindes, z. B. Muster.")
-    born: date = Field(description="Geburtsdatum, z. B. 2015-05-04.")
-    country: str = Field(description="Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH.")
-    ahv_nr: Optional[str] = Field(None, description=(
+    first_name: str = Field(title="Vorname", min_length=1, max_length=60, description="Vorname des Kindes, z. B. Lea.")
+    last_name: str = Field(title="Name", min_length=1, max_length=60, description="Name des Kindes, z. B. Muster.")
+    born: date = Field(title="Geburtsdatum", description="Geburtsdatum, z. B. 2015-05-04.")
+    country: str = Field(title="Wohnland", json_schema_extra=COUNTRY, description="Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH.")
+    ahv_nr: Optional[str] = Field(None, title="AHV-Nummer des Kindes", description=(
         "AHV-Nummer des Kindes (für den Antrag an die Familienausgleichskasse), z. B. 756.1234.5678.97."))
-    relation: Literal["own", "step", "foster"] = Field(description=(
+    relation: Literal[tuple(RELATIONS)] = Field(  # type: ignore[valid-type]
+        title="Beziehung", description=(
         "Eigenes Kind, Stiefkind oder Pflegekind, z. B. own."))
 
     _c = field_validator("country")(classmethod(lambda cls, v: _country(v)))
@@ -152,15 +178,15 @@ class Child(_Value):
 
 
 class Spouse(_Value):
-    swiss_or_c: bool = Field(description=(
+    swiss_or_c: bool = Field(title="Schweizer Pass oder Niederlassung C", description=(
         "Hat der Ehegatte den Schweizer Pass oder die Niederlassung C? Dann entfällt die "
         "Quellensteuer, z. B. false."))
-    employed: bool = Field(description=(
+    employed: bool = Field(title="Erwerbstätig", description=(
         "Ist der Ehegatte erwerbstätig (auch Teilzeit, auch im Ausland)? Das unterscheidet Tarif "
         "B und C, z. B. true."))
-    work_country: Optional[str] = Field(None, description="Land der Arbeit des Ehegatten (Pflicht, "
+    work_country: Optional[str] = Field(None, title="Arbeitsland", json_schema_extra=COUNTRY, description="Land der Arbeit des Ehegatten (Pflicht, "
                                                           "wenn erwerbstätig), z. B. CH.")
-    work_canton: Optional[str] = Field(None, description="Kanton der Arbeit (Pflicht, wenn in der "
+    work_canton: Optional[str] = Field(None, title="Arbeitskanton", json_schema_extra=CANTON, description="Kanton der Arbeit (Pflicht, wenn in der "
                                                          "Schweiz), z. B. SG.")
 
     @model_validator(mode="after")
@@ -179,24 +205,29 @@ class Spouse(_Value):
 
 
 class OtherEmployment(_Value):
-    pensum: int = Field(ge=0, le=100, description=(
+    pensum: int = Field(title="Pensum anderswo (%)", ge=0, le=100, description=(
         "Pensum bei anderen Arbeitgebern zusammen in % – 0, wenn keine weitere Stelle, z. B. 20."))
-    replacement_pensum: int = Field(ge=0, le=100, description=(
+    replacement_pensum: int = Field(title="Ersatzeinkommen (%)", ge=0, le=100, description=(
         "Anteil eines Ersatzeinkommens (z. B. IV-Rente, Taggeld einer anderen Versicherung) in "
         "Prozent eines Vollpensums – 0, wenn keines, z. B. 0."))
 
 
+ALLOWANCES = {"child": "Kinderzulage", "education": "Ausbildungszulage",
+              "difference": "Differenzzahlung", "none": "Keine Zulage"}
+
+
 class Allowance(_Value):
-    kind: Literal["child", "education", "difference", "none"] = Field(description=(
+    kind: Literal[tuple(ALLOWANCES)] = Field(  # type: ignore[valid-type]
+        title="Art", description=(
         "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education "
         "(Ausbildungszulage) · difference (Differenzzahlung) · none (keine Zulage ab dem Stichtag), "
         "z. B. child."))
-    amount: Optional[Decimal] = Field(None, ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
+    amount: Optional[Decimal] = Field(None, title="Differenzbetrag je Monat", ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
                                       description="Differenzbetrag je Monat laut Verfügung (nur bei "
                                                   "difference), z. B. 15.00.")
-    until: Optional[date] = Field(None, description="Letzter Tag laut Verfügung, z. B. 2031-05-31.")
-    disabled: bool = Field(False, description="Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.")
-    document_id: Optional[int] = Field(None, description=(
+    until: Optional[date] = Field(None, title="Bis", description="Letzter Tag laut Verfügung, z. B. 2031-05-31.")
+    disabled: bool = Field(False, title="Erwerbsunfähig", description="Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.")
+    document_id: Optional[int] = Field(None, title="Verfügung (Dokument)", json_schema_extra=_doc("staff.allowance"), description=(
         "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance)."))
 
     @model_validator(mode="after")
@@ -214,11 +245,11 @@ class Allowance(_Value):
 
 
 class Bvg(_Value):
-    employee: Decimal = Field(ge=0, le=Decimal("5000"), decimal_places=2, description=(
+    employee: Decimal = Field(title="Anteil Person je Monat", ge=0, le=Decimal("5000"), decimal_places=2, description=(
         "Anteil der Person je Monat laut Beitragsliste der Pensionskasse (auf den Rappen), z. B. 312.40."))
-    employer: Decimal = Field(ge=0, le=Decimal("10000"), decimal_places=2, description=(
+    employer: Decimal = Field(title="Anteil Firma je Monat", ge=0, le=Decimal("10000"), decimal_places=2, description=(
         "Anteil der Firma je Monat laut Beitragsliste, z. B. 368.15."))
-    provisional: bool = Field(description=(
+    provisional: bool = Field(title="Vorläufig", description=(
         "Vorläufig (Liste fehlt noch, z. B. Betrag des Vorjahres übernommen) – die Aufgabe bleibt, "
         "bis der echte Betrag eingetragen ist, z. B. true."))
 
@@ -228,10 +259,10 @@ QST_LETTERS = "ABCH"
 
 
 class QstTariff(_Value):
-    code: str = Field(description=(
+    code: str = Field(title="Tarifcode", description=(
         "Tarifcode laut Verfügung oder eigener Einstufung: Buchstabe (A, B, C, H), Anzahl Kinder, "
         "Kirche (Y/N), z. B. A0N."))
-    canton: str = Field(description="Kanton, mit dem abgerechnet wird, z. B. TG.")
+    canton: str = Field(title="Kanton", json_schema_extra=CANTON, description="Kanton, mit dem abgerechnet wird, z. B. TG.")
 
     @field_validator("code")
     @classmethod
@@ -254,7 +285,7 @@ class QstTariff(_Value):
 
 
 class SickDaysTaken(_Value):
-    days: Decimal = Field(ge=0, le=730, decimal_places=2, description=(
+    days: Decimal = Field(title="Tage", ge=0, le=730, decimal_places=2, description=(
         "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in "
         "Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5."))
 
@@ -268,25 +299,57 @@ class Kind:
     by: str
     #: Mehrere je Person (Kinder, Zulagen) – der Schlüssel unterscheidet sie.
     keyed: bool = False
+    #: Die Wörter seiner Auswahlfelder: Feld → (Wert → Wort) – jedes ``Literal`` hat sie.
+    words: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 CATALOG: dict[str, Kind] = {k.key: k for k in (
     Kind("ahv_nr", "AHV-Nummer", AhvNr, PERSON),
-    Kind("sex", "Geschlecht", Sex, PERSON),
-    Kind("civil_status", "Zivilstand", CivilStatus, PERSON),
+    Kind("sex", "Geschlecht", Sex, PERSON, words={"sex": SEXES}),
+    Kind("civil_status", "Zivilstand", CivilStatus, PERSON, words={"status": CIVIL}),
     Kind("nationality", "Staatsangehörigkeit", Nationality, PERSON),
-    Kind("permit", "Ausländerausweis", Permit, PERSON),
+    Kind("permit", "Ausländerausweis", Permit, PERSON, words={"kind": PERMITS}),
     Kind("church", "Kirchensteuer", Church, PERSON),
     Kind("iban", "Lohnkonto", Iban, PERSON),
-    Kind("child", "Kind", Child, PERSON, keyed=True),
+    Kind("child", "Kind", Child, PERSON, keyed=True, words={"relation": RELATIONS}),
     Kind("spouse", "Ehegatte", Spouse, PERSON),
     Kind("other_employment", "Weitere Erwerbstätigkeit", OtherEmployment, PERSON),
-    Kind("allowance", "Familienzulage", Allowance, ADMIN, keyed=True),
+    Kind("allowance", "Familienzulage", Allowance, ADMIN, keyed=True,
+         words={"kind": ALLOWANCES}),
     Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
     Kind("sick_days_taken", "Krankheitstage bei Steiner", SickDaysTaken, ADMIN),
 )}
 KINDS = tuple(CATALOG)
+
+#: Art → Pflichtfeld ihres Dokuments (``document_id`` mit ``x-pick: document``) – aus dem Schema.
+DOCUMENT_FIELDS: dict[str, str] = {
+    k: f.json_schema_extra["x-field"] for k, c in CATALOG.items()
+    for f in c.model.model_fields.values()
+    if isinstance(f.json_schema_extra, dict) and f.json_schema_extra.get("x-pick") == "document"}
+
+
+def words_problem(kinds: dict[str, Kind]) -> Optional[str]:
+    """►► **Jede Auswahl hat ihre Wörter** – jedes Feld ein Titel, jedes ``Literal`` genau seine
+    Werte als Wörter (nicht mehr, nicht weniger); sonst der Satz. Die App startet nicht ohne
+    (unten), die Oberfläche bekommt sie generiert. ◄◄"""
+    for k in kinds.values():
+        for name, f in k.model.model_fields.items():
+            if not f.title:
+                return f"«{k.label}» · {name}: der Titel fehlt."
+            allowed = get_args(f.annotation) if get_origin(f.annotation) is Literal else None
+            have = k.words.get(name)
+            if allowed is None and have is not None:
+                return f"«{k.label}» · {name}: Wörter ohne Auswahl."
+            if allowed is not None and set(allowed) != set(have or ()):
+                return f"«{k.label}» · {name}: die Wörter passen nicht zu den Werten {', '.join(allowed)}."
+        if extra := set(k.words) - set(k.model.model_fields):
+            return f"«{k.label}»: Wörter für unbekannte Felder {', '.join(sorted(extra))}."
+    return None
+
+
+if (_why := words_problem(CATALOG)) is not None:
+    raise RuntimeError(_why)
 
 #: Pflicht für jede Anstellung mit Lohn (Soll §0.1) – ``permit`` nur ohne Schweizer Pass.
 REQUIRED = ("ahv_nr", "sex", "civil_status", "nationality", "iban")

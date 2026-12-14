@@ -36,7 +36,9 @@ class StaffFactOut(BaseModel):
     label: str
     key: str
     valid_from: date
-    value: dict[str, Any]
+    value: Optional[dict[str, Any]] = Field(description=(
+        "Die Felder der Art (siehe ``StaffFactIn.value``) – ``null``: gibt es nicht (ab dem "
+        "Stichtag, bei einer Berichtigung: nie), z. B. ein irrtümlich erfasstes Kind."))
     #: Bestätigt vom Admin (sonst gemeldet: gilt noch nicht).
     confirmed: bool
     confirmed_by: Optional[str] = None

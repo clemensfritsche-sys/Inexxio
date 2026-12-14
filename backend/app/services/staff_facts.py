@@ -146,9 +146,6 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
 
 
 #: Wo das Dokument einer Angabe steht (Pflichtfeld am Personendatensatz).
-DOCUMENT_FIELDS = {"permit": "staff.permit", "allowance": "staff.allowance"}
-
-
 def document_part(kind: str, key: str) -> str:
     return f"staff:{kind}" + (f"-{key}" if key else "")
 
@@ -179,7 +176,7 @@ def _document_of(db: Session, actor: UserProfile, person: UserProfile, kind: str
                  value: dict) -> Optional[Any]:
     """Das Dokument, das eine Angabe nennt (Ausweis, Verfügung) – geprüft, bevor etwas entsteht."""
     number = value.get("document_id")
-    if kind not in DOCUMENT_FIELDS or not number:
+    if kind not in sf.DOCUMENT_FIELDS or not number:
         return None
     from . import documents
     doc = documents.readable(db, number, actor)
@@ -196,7 +193,7 @@ def _file_document(db: Session, actor: UserProfile, person: UserProfile, kind: s
         return
     from . import fields
     fields.apply(db, actor=actor, doc=doc, object_id=person.object_id,
-                 part=document_part(kind, key), field=DOCUMENT_FIELDS[kind])
+                 part=document_part(kind, key), field=sf.DOCUMENT_FIELDS[kind])
 
 
 def confirm(db: Session, actor: UserProfile, person: UserProfile, fact_id: int) -> Written:
@@ -291,7 +288,7 @@ def view(db: Session, actor: UserProfile, person: UserProfile,
     who = names(db, rows)
     facts = [{
         "id": r.id, "kind": r.kind, "label": sf.CATALOG[r.kind].label, "key": r.key,
-        "valid_from": r.valid_from, "value": r.value, "confirmed": r.confirmed_by is not None,
+        "valid_from": r.valid_from, "value": r.value or None, "confirmed": r.confirmed_by is not None,
         "confirmed_by": who.get(r.confirmed_by), "created_by": who.get(r.created_by),
         "created_at": r.created_at, "current": r.id not in gone, "in_force": id(r) in force,
         "correction": r.correction,
@@ -301,3 +298,46 @@ def view(db: Session, actor: UserProfile, person: UserProfile,
             "missing": missing(db, person, rows), "qst_liable": qst_liable(rows, today),
             "canton": canton, "canton_problem": why,
             "may_admin": policy.may(actor, "pay.admin"), "warnings": warnings or []}
+
+
+# ─── Der Arbeitsvertrag einer Anstellung ───────────────────────────────────────────────
+
+#: Das Pflichtfeld des Arbeitsvertrags an der Person (Teil ``staff:<Vertrag>``).
+CONTRACT_FIELD = "staff.contract"
+
+
+@dataclass(frozen=True)
+class Paper:
+    """Der Arbeitsvertrag eines Vertrags: das Papier im Feld und – wenn unterschrieben – der Scan,
+    der es abgelöst hat."""
+    document: int
+    signed: Optional[int] = None
+
+
+def contract_papers(db: Session, person_object_id: int, contract_ids) -> dict[int, Paper]:
+    """►►► **Ist der Arbeitsvertrag unterschrieben?** – EINE Regel für die Anstellung
+    (``ContractOut.contract_document`` · ``contract_signed``) und die Aufgabe ``pay-contract``. ◄◄◄
+
+    Je Vertrag das jüngste Papier im Feld ``staff.contract`` (Teil ``staff:<Id>``); unterschrieben
+    ist es erst, wenn der von Hand gezeichnete Scan es abgelöst hat (``documents.replace`` – das
+    Papier hängt dann am Scan, ``documents.hanging_at``). Die Unterschrift im ERP allein genügt
+    nicht (Schriftform). Ein Vertrag ohne Papier fehlt in der Antwort."""
+    from ..models import Document, DocumentRef
+    from . import documents
+    parts = {f"staff:{i}": i for i in contract_ids}
+    if not parts:
+        return {}
+    refs = (db.query(DocumentRef.part, DocumentRef.document_id, Document.object_id)
+            .join(Document, Document.id == DocumentRef.document_id)
+            .filter(DocumentRef.object_id == person_object_id, DocumentRef.field == CONTRACT_FIELD,
+                    DocumentRef.is_active.is_(True), DocumentRef.part.in_(parts),
+                    Document.deleted_at.is_(None))
+            .order_by(DocumentRef.id).all())
+    at = documents.hanging_at(db, [d for _, d, _ in refs])
+    out: dict[int, Paper] = {}
+    for part, doc_id, nr in refs:            # das jüngste zuletzt; ein unterschriebenes bleibt
+        cid = parts[part]
+        if out.get(cid) is not None and out[cid].signed is not None and at.get(doc_id) is None:
+            continue
+        out[cid] = Paper(document=nr, signed=at.get(doc_id))
+    return out

@@ -323,23 +323,14 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
 
 
 def _unsigned(db: Session, book, today: date) -> list:
-    """Die Verträge mit Lohn (heute und geplant), deren unterschriebenes Papier noch fehlt."""
-    from ..models import Document, DocumentRef
-    from . import documents, timekeeping
+    """Die Verträge mit Lohn (heute und geplant), deren unterschriebenes Papier noch fehlt –
+    dieselbe Regel wie die Anstellung (``staff_facts.contract_papers``)."""
+    from . import staff_facts, timekeeping
     now = timekeeping.contract_on(book, today)
     wanted = [c for c in book.contracts if timekeeping.has_wage(c)
               and (c is now or c.valid_from > today)]
-    if not wanted:
-        return []
-    parts = {f"staff:{c.id}": c for c in wanted}
-    refs = (db.query(DocumentRef.part, DocumentRef.document_id)
-            .join(Document, Document.id == DocumentRef.document_id)
-            .filter(DocumentRef.object_id == book.person.object_id,
-                    DocumentRef.field == "staff.contract", DocumentRef.is_active.is_(True),
-                    DocumentRef.part.in_(parts), Document.deleted_at.is_(None)).all())
-    at = documents.hanging_at(db, [d for _, d in refs])
-    signed = {part for part, d in refs if at.get(d) is not None}
-    return [c for part, c in parts.items() if part not in signed]
+    papers = staff_facts.contract_papers(db, book.person.object_id, [c.id for c in wanted])
+    return [c for c in wanted if c.id not in papers or papers[c.id].signed is None]
 
 
 def _companies(db: Session) -> list[Task]:

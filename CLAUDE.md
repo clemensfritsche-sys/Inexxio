@@ -888,7 +888,7 @@ Oberfläche und Dienst garantiert dasselbe.
   `lib/vocab.ts`: Instanz-Arten, Modulschlüssel und -farben, Erfassungstypen, `CapturePoint`,
   Aussondern-Modi, Geld-Richtungen, -Stufen und -Vorgaben, Incoterms, Versandarten, Kanal-Arten,
   Symbole der Zeiterfassung, Takte der Wiederholung, Länder mit Währung und Steuerkennungen
-  `domain/countries`, Anrede); was die Oberfläche selbst hält (Symbol,
+  `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel, Wörter jeder Auswahl); was die Oberfläche selbst hält (Symbol,
   Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<ModuleKey, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
   (`tests/test_api_routes.py`).

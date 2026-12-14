@@ -20,9 +20,10 @@ import { Segmented } from '@/components/erp/controls';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { useErpNav } from '@/components/erp/obj-id';
+import { DocLink } from '@/components/erp/document-field';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { CONTRACT_FIELDS } from '@/lib/pay-schema';
-import { formatAmount } from '@/lib/utils';
+import { formatAmount, formatObjectId } from '@/lib/utils';
 import { day as dayText } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
@@ -58,13 +59,32 @@ const options = <K extends string>(words: Record<K, string>) =>
 /** «5'360.00» – ein Betrag in Franken. */
 const chf = (v: string | number | null | undefined) => formatAmount(v);
 
-/** Der Arbeitsvertrag einer Anstellung: unterschrieben ist er erst mit dem von Hand gezeichneten
- *  Papier (Aufgabe `pay-contract:<Id>`, nur der Admin sieht sie). */
+/** Der Arbeitsvertrag verfassen – nur die Administration: öffnet den Dokument-Entwurf (Verfassen,
+ *  Art «Arbeitsvertrag»). Ob er unterschrieben ist, sagt der Vertrag selbst (`contract_document`
+ *  · `contract_signed`, dieselbe Regel wie die Aufgabe `pay-contract`). */
 interface ContractPaper {
-  /** Die Ids der Verträge, deren unterschriebenes Papier fehlt. */
-  unsigned: ReadonlySet<number>;
-  /** «Vertrag verfassen» – öffnet den Dokument-Entwurf (Verfassen, Art «Arbeitsvertrag»). */
   onCompose: (c: TimeContract) => void;
+}
+
+const SIGNED_TIP = 'Unterschrieben ist er erst, wenn das von Hand gezeichnete Papier abgelegt ist («Unterschriebenes '
+  + 'Papier ablegen» am Dokument) – die Unterschrift im ERP genügt nicht (Schriftform, OR 321c, 335b, 335c).';
+
+/** Der Stand des Arbeitsvertrags – für die Person wie für die Administration, mit dem Dokument. */
+function ContractPaperState({ c, paper }: { c: TimeContract; paper?: ContractPaper }) {
+  const doc = c.contract_signed ?? c.contract_document;
+  return (
+    <>
+      {c.contract_signed != null
+        ? <Pill tone="done" label="Arbeitsvertrag unterschrieben" />
+        : <Pill tone="pending" label="Arbeitsvertrag nicht unterschrieben" tip={SIGNED_TIP} />}
+      {doc != null && <DocLink objectId={doc} label={formatObjectId(doc)} />}
+      {c.contract_document == null && paper && (
+        <button type="button" className="kt-add" onClick={() => paper.onCompose(c)}
+          data-tip="Öffnet den Entwurf «Verfassen» mit den Fakten dieser Anstellung und den Pflichtpunkten eines Arbeitsvertrags">
+          <FileSignature size={16} aria-hidden />Vertrag verfassen</button>
+      )}
+    </>
+  );
 }
 
 function WageLines({ c }: { c: TimeContract }) {
@@ -105,7 +125,6 @@ function ContractRow({ c, first, daySoll, admin, paper, onCorrect }: {
   const scope = wage && c.pensum != null
     ? `${formatAmount(c.pensum, Number(c.pensum) % 1 ? 1 : 0)} % · ${hours(c.weekly_minutes)} h`
     : `${hours(c.weekly_minutes)} h/Woche`;
-  const unsigned = paper?.unsigned.has(c.id);
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <FactLine title={`${first ? 'Eintritt' : exit ? 'Austritt' : 'ab'} ${dayText(c.valid_from)}`}
@@ -120,18 +139,10 @@ function ContractRow({ c, first, daySoll, admin, paper, onCorrect }: {
           v={`${sgn(c.closing_account)} h · Ferien ${Object.values(vacationText(c.closing_vacation, daySoll)).join(' ')}`}
           hint="Stundenkonto und Ferienguthaben am letzten Arbeitstag – der Wert für die Lohnabrechnung." />
       )}
-      {admin && (c.can_correct || (wage && !exit && c.state !== 'replaced' && paper)) && (
+      {((admin && c.can_correct) || (wage && !exit && c.state !== 'replaced')) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          {wage && !exit && c.state !== 'replaced' && paper && (unsigned ? (
-            <>
-              <Pill tone="pending" label="Arbeitsvertrag nicht unterschrieben"
-                tip="Unterschrieben ist er erst, wenn das von Hand gezeichnete Papier abgelegt ist («Unterschriebenes Papier ablegen» am Dokument) – die Unterschrift im ERP genügt nicht (Schriftform, OR 321c, 335b, 335c)." />
-              <button type="button" className="kt-add" onClick={() => paper.onCompose(c)}
-                data-tip="Öffnet den Entwurf «Verfassen» mit den Fakten dieser Anstellung und den Pflichtpunkten eines Arbeitsvertrags">
-                <FileSignature size={16} aria-hidden />Vertrag verfassen</button>
-            </>
-          ) : <Pill tone="done" label="Arbeitsvertrag unterschrieben" />)}
-          {c.can_correct && (
+          {wage && !exit && c.state !== 'replaced' && <ContractPaperState c={c} paper={admin ? paper : undefined} />}
+          {admin && c.can_correct && (
             <button type="button" className="kt-add" onClick={onCorrect}
               data-tip="Falsch erfasst? Ein berichtigter Vertrag ersetzt diesen – er gilt dann nie. Nur kurz nach der Erfassung.">
               <Pencil size={16} aria-hidden />Berichtigen</button>

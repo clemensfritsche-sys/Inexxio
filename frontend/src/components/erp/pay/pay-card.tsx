@@ -11,7 +11,8 @@
  * **Der Arbeitsvertrag** ist ein gewöhnliches Dokument: «Vertrag verfassen» öffnet den Entwurf
  * (Verfassen, Art «Arbeitsvertrag», Pflichtfeld `staff.contract` am Teil `staff:<Id>`), die Fakten
  * der Anstellung gehen in jede Runde (`compose.contract`). **Unterschrieben** ist er erst mit dem
- * von Hand gezeichneten Scan – solange nicht, steht die Aufgabe `pay-contract:<Id>` (nur Admin).
+ * von Hand gezeichneten Scan – das sagt der Vertrag selbst (`contract_document` · `contract_signed`),
+ * nach derselben Regel wie die Aufgabe `pay-contract:<Id>` des Admins.
  */
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -61,8 +62,6 @@ export function PayCard({ person, me, todo }: {
       return e;
     }
   };
-  const unsigned = new Set((todo ?? []).filter((i) => i.key.startsWith('pay-contract:'))
-    .map((i) => Number(i.key.slice('pay-contract:'.length))));
   const extra = todo?.length ? <TodoChip items={todo} /> : undefined;
   const failed = time.error ?? facts.error;
   return (
@@ -76,11 +75,11 @@ export function PayCard({ person, me, todo }: {
           <Sect title="Anstellung" info={time.data.vocab.texts.contract}>
             <Contracts view={time.data}
               onContract={(c: TimeContractIn) => act(() => api.timeContract(person, c), showTime)()}
-              paper={facts.data.may_admin ? { unsigned, onCompose: setCompose } : undefined} />
+              paper={facts.data.may_admin ? { onCompose: setCompose } : undefined} />
           </Sect>
           {HR}
           <Sect title="Personalangaben">
-            <StaffFacts view={facts.data}
+            <StaffFacts view={facts.data} docs={{ person }}
               onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
               onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
           </Sect>

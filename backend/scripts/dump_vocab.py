@@ -22,7 +22,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import capture_types, communication, competences, content, countries, incoterms, loop  # noqa: E402
-from app.domain import modules, order_date, policy, step, timekeeping, voucher  # noqa: E402
+from app.domain import modules, order_date, payroll, policy, staff_facts, step, timekeeping, voucher  # noqa: E402
 from app.models.instance import KINDS  # noqa: E402
 from app.schemas.order import DRAFT_OBJECT_ID  # noqa: E402
 from app.schemas.process import CapturePoint, PointModel  # noqa: E402
@@ -73,6 +73,32 @@ def _interface(model: Any) -> list[str]:
         ts = " | ".join(_TS_TYPES.get(k, k) if k != "null" else "null" for k in kinds)
         lines.append(f"  {field}{'' if field in required else '?'}: {ts};")
     return lines + ["}", ""]
+
+
+def _staff_facts() -> list[str]:
+    """Die Personalangaben (`domain/staff_facts.CATALOG`): je Art Wort, wer sie einträgt, ob
+    mehrere; je Feld der Titel; je Auswahl Wert → Wort. Die Felder selbst (Typ, Pflicht,
+    Beschreibung) liest die Oberfläche aus `openapi.json` (`lib/pay-schema`)."""
+    cat = staff_facts.CATALOG
+    lines = _map("STAFF_FACT_KINDS", "Die Arten der Personalangaben, in dieser Reihenfolge "
+                 "(`staff_facts.CATALOG`) – `by`: die Person meldet oder nur der Admin.",
+                 {k: {"label": c.label, "by": c.by, "keyed": c.keyed} for k, c in cat.items()},
+                 "StaffFactKind")
+    lines += _map("STAFF_FACT_TITLES", "Je Art der Titel jedes Feldes (`Field(title=…)`).",
+                  {k: {f: fi.title for f, fi in c.model.model_fields.items()} for k, c in cat.items()})
+    lines += _map("STAFF_FACT_CHOICES", "Je Art die Wörter der Auswahlfelder: Feld → Wert → Wort "
+                  "(`Kind.words`).", {k: c.words for k, c in cat.items() if c.words})
+    words = list(dict.fromkeys(w for c in cat.values() if c.by == staff_facts.PERSON
+                               for w in [c.label, *(fi.title for fi in c.model.model_fields.values()),
+                                         *(x for t in c.words.values() for x in t.values())]))
+    lines += _list("STAFF_FACT_WORDS", "Was die Person davon im Konto liest – jedes Wort ist in "
+                   "jeder Sprache übersetzt (`src/i18n`, Wächter `scripts/i18n.test.mjs`).",
+                   words, "StaffFactWord")
+    lines += _list("STAFF_FACT_REQUIRED", "Pflicht für jede Anstellung mit Lohn "
+                   "(`staff_facts.REQUIRED`).", list(staff_facts.REQUIRED), "RequiredStaffFact")
+    lines += _list("MARRIED", "Zivilstände einer Ehe (`payroll.MARRIED`) – nur dann gibt es den "
+                   "Ehegatten.", list(payroll.MARRIED), "MarriedStatus")
+    return lines
 
 
 def build() -> str:
@@ -179,6 +205,12 @@ def build() -> str:
                   "(`countries.TAX_IDS`).", {k: tax(t) for k, t in countries.TAX_IDS.items()})
     lines.append("/** Ohne Eintrag in `TAX_IDS` (`countries.TAX_IDS_DEFAULT`). */")
     lines.append(f"export const TAX_IDS_DEFAULT = {_ts(tax(countries.TAX_IDS_DEFAULT))} as const;\n")
+    lines += _list("COUNTRIES", "Jedes Land, das das ERP kennt, als ISO-2 (`countries.ISO2`) – den "
+                   "Namen sagt der Browser (`Intl.DisplayNames`) in der Sprache der Seite.",
+                   sorted(countries.ISO2), "CountryCode")
+    lines += _list("CANTONS", "Die Kantone (`timekeeping.CANTONS`): Kürzel und Name.",
+                   [{"code": c, "name": n} for c, n in timekeeping.CANTONS], "Canton")
+    lines += _staff_facts()
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

@@ -275,6 +275,72 @@ export const TAX_IDS = {
 /** Ohne Eintrag in `TAX_IDS` (`countries.TAX_IDS_DEFAULT`). */
 export const TAX_IDS_DEFAULT = {"uid": {"label": "Steuernummer", "example": ""}, "vat": {"label": "USt-Nummer (optional)", "example": ""}} as const;
 
+/** Jedes Land, das das ERP kennt, als ISO-2 (`countries.ISO2`) – den Namen sagt der Browser (`Intl.DisplayNames`) in der Sprache der Seite. */
+export const COUNTRIES = ["AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AR", "AS", "AT", "AU", "AW", "AX", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BM", "BN", "BO", "BQ", "BR", "BS", "BT", "BW", "BY", "BZ", "CA", "CD", "CF", "CG", "CH", "CI", "CK", "CL", "CM", "CN", "CO", "CR", "CU", "CV", "CW", "CY", "CZ", "DE", "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "ER", "ES", "ET", "FI", "FJ", "FM", "FO", "FR", "GA", "GB", "GD", "GE", "GF", "GG", "GH", "GI", "GM", "GN", "GP", "GQ", "GR", "GT", "GU", "GW", "GY", "HK", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IM", "IN", "IQ", "IR", "IS", "IT", "JE", "JM", "JO", "JP", "KE", "KG", "KH", "KI", "KM", "KN", "KP", "KR", "KW", "KY", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT", "LU", "LV", "LY", "MA", "MC", "MD", "ME", "MG", "MH", "MK", "ML", "MM", "MN", "MO", "MQ", "MR", "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NC", "NE", "NG", "NI", "NL", "NO", "NP", "NR", "NU", "NZ", "OM", "PA", "PE", "PF", "PG", "PH", "PK", "PL", "PR", "PS", "PT", "PW", "PY", "QA", "RO", "RS", "RU", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SI", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST", "SV", "SX", "SY", "SZ", "TC", "TD", "TG", "TH", "TJ", "TK", "TM", "TN", "TO", "TR", "TT", "TV", "TW", "TZ", "UA", "UG", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI", "VN", "VU", "WS", "XK", "YE", "ZA", "ZM", "ZW"] as const;
+export type CountryCode = (typeof COUNTRIES)[number];
+
+/** Die Kantone (`timekeeping.CANTONS`): Kürzel und Name. */
+export const CANTONS = [{"code": "AG", "name": "Aargau"}, {"code": "AI", "name": "Appenzell Innerrhoden"}, {"code": "AR", "name": "Appenzell Ausserrhoden"}, {"code": "BE", "name": "Bern"}, {"code": "BL", "name": "Basel-Landschaft"}, {"code": "BS", "name": "Basel-Stadt"}, {"code": "FR", "name": "Freiburg"}, {"code": "GE", "name": "Genf"}, {"code": "GL", "name": "Glarus"}, {"code": "GR", "name": "Graubünden"}, {"code": "JU", "name": "Jura"}, {"code": "LU", "name": "Luzern"}, {"code": "NE", "name": "Neuenburg"}, {"code": "NW", "name": "Nidwalden"}, {"code": "OW", "name": "Obwalden"}, {"code": "SG", "name": "St. Gallen"}, {"code": "SH", "name": "Schaffhausen"}, {"code": "SO", "name": "Solothurn"}, {"code": "SZ", "name": "Schwyz"}, {"code": "TG", "name": "Thurgau"}, {"code": "TI", "name": "Tessin"}, {"code": "UR", "name": "Uri"}, {"code": "VD", "name": "Waadt"}, {"code": "VS", "name": "Wallis"}, {"code": "ZG", "name": "Zug"}, {"code": "ZH", "name": "Zürich"}] as const;
+export type Canton = (typeof CANTONS)[number];
+
+/** Die Arten der Personalangaben, in dieser Reihenfolge (`staff_facts.CATALOG`) – `by`: die Person meldet oder nur der Admin. */
+export const STAFF_FACT_KINDS = {
+  "ahv_nr": {"label": "AHV-Nummer", "by": "person", "keyed": false},
+  "sex": {"label": "Geschlecht", "by": "person", "keyed": false},
+  "civil_status": {"label": "Zivilstand", "by": "person", "keyed": false},
+  "nationality": {"label": "Staatsangehörigkeit", "by": "person", "keyed": false},
+  "permit": {"label": "Ausländerausweis", "by": "person", "keyed": false},
+  "church": {"label": "Kirchensteuer", "by": "person", "keyed": false},
+  "iban": {"label": "Lohnkonto", "by": "person", "keyed": false},
+  "child": {"label": "Kind", "by": "person", "keyed": true},
+  "spouse": {"label": "Ehegatte", "by": "person", "keyed": false},
+  "other_employment": {"label": "Weitere Erwerbstätigkeit", "by": "person", "keyed": false},
+  "allowance": {"label": "Familienzulage", "by": "admin", "keyed": true},
+  "bvg": {"label": "Beitrag Pensionskasse", "by": "admin", "keyed": false},
+  "qst_tariff": {"label": "Quellensteuer-Tarif", "by": "admin", "keyed": false},
+  "sick_days_taken": {"label": "Krankheitstage bei Steiner", "by": "admin", "keyed": false},
+} as const;
+export type StaffFactKind = keyof typeof STAFF_FACT_KINDS;
+
+/** Je Art der Titel jedes Feldes (`Field(title=…)`). */
+export const STAFF_FACT_TITLES = {
+  "ahv_nr": {"number": "AHV-Nummer"},
+  "sex": {"sex": "Geschlecht"},
+  "civil_status": {"status": "Zivilstand"},
+  "nationality": {"countries": "Staatsangehörigkeiten"},
+  "permit": {"kind": "Art des Ausweises", "valid_until": "Gültig bis", "document_id": "Ausweis (Dokument)"},
+  "church": {"member": "Mitglied einer Landeskirche"},
+  "iban": {"iban": "IBAN", "holder": "Kontoinhaber (wenn nicht ich)"},
+  "child": {"first_name": "Vorname", "last_name": "Name", "born": "Geburtsdatum", "country": "Wohnland", "ahv_nr": "AHV-Nummer des Kindes", "relation": "Beziehung"},
+  "spouse": {"swiss_or_c": "Schweizer Pass oder Niederlassung C", "employed": "Erwerbstätig", "work_country": "Arbeitsland", "work_canton": "Arbeitskanton"},
+  "other_employment": {"pensum": "Pensum anderswo (%)", "replacement_pensum": "Ersatzeinkommen (%)"},
+  "allowance": {"kind": "Art", "amount": "Differenzbetrag je Monat", "until": "Bis", "disabled": "Erwerbsunfähig", "document_id": "Verfügung (Dokument)"},
+  "bvg": {"employee": "Anteil Person je Monat", "employer": "Anteil Firma je Monat", "provisional": "Vorläufig"},
+  "qst_tariff": {"code": "Tarifcode", "canton": "Kanton"},
+  "sick_days_taken": {"days": "Tage"},
+} as const;
+
+/** Je Art die Wörter der Auswahlfelder: Feld → Wert → Wort (`Kind.words`). */
+export const STAFF_FACT_CHOICES = {
+  "sex": {"sex": {"female": "weiblich", "male": "männlich"}},
+  "civil_status": {"status": {"single": "ledig", "married": "verheiratet", "registered": "eingetragene Partnerschaft", "separated": "getrennt", "divorced": "geschieden", "dissolved": "aufgelöste Partnerschaft", "widowed": "verwitwet"}},
+  "permit": {"kind": {"B": "B – Aufenthalt", "C": "C – Niederlassung", "Ci": "Ci – Familie von Diplomaten", "L": "L – Kurzaufenthalt", "G": "G – Grenzgänger", "F": "F – vorläufig aufgenommen", "N": "N – Asylsuchende", "S": "S – Schutzstatus"}},
+  "child": {"relation": {"own": "eigenes Kind", "step": "Stiefkind", "foster": "Pflegekind"}},
+  "allowance": {"kind": {"child": "Kinderzulage", "education": "Ausbildungszulage", "difference": "Differenzzahlung", "none": "Keine Zulage"}},
+} as const;
+
+/** Was die Person davon im Konto liest – jedes Wort ist in jeder Sprache übersetzt (`src/i18n`, Wächter `scripts/i18n.test.mjs`). */
+export const STAFF_FACT_WORDS = ["AHV-Nummer", "Geschlecht", "weiblich", "männlich", "Zivilstand", "ledig", "verheiratet", "eingetragene Partnerschaft", "getrennt", "geschieden", "aufgelöste Partnerschaft", "verwitwet", "Staatsangehörigkeit", "Staatsangehörigkeiten", "Ausländerausweis", "Art des Ausweises", "Gültig bis", "Ausweis (Dokument)", "B – Aufenthalt", "C – Niederlassung", "Ci – Familie von Diplomaten", "L – Kurzaufenthalt", "G – Grenzgänger", "F – vorläufig aufgenommen", "N – Asylsuchende", "S – Schutzstatus", "Kirchensteuer", "Mitglied einer Landeskirche", "Lohnkonto", "IBAN", "Kontoinhaber (wenn nicht ich)", "Kind", "Vorname", "Name", "Geburtsdatum", "Wohnland", "AHV-Nummer des Kindes", "Beziehung", "eigenes Kind", "Stiefkind", "Pflegekind", "Ehegatte", "Schweizer Pass oder Niederlassung C", "Erwerbstätig", "Arbeitsland", "Arbeitskanton", "Weitere Erwerbstätigkeit", "Pensum anderswo (%)", "Ersatzeinkommen (%)"] as const;
+export type StaffFactWord = (typeof STAFF_FACT_WORDS)[number];
+
+/** Pflicht für jede Anstellung mit Lohn (`staff_facts.REQUIRED`). */
+export const STAFF_FACT_REQUIRED = ["ahv_nr", "sex", "civil_status", "nationality", "iban"] as const;
+export type RequiredStaffFact = (typeof STAFF_FACT_REQUIRED)[number];
+
+/** Zivilstände einer Ehe (`payroll.MARRIED`) – nur dann gibt es den Ehegatten. */
+export const MARRIED = ["married", "registered"] as const;
+export type MarriedStatus = (typeof MARRIED)[number];
+
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;
 export type Role = (typeof ROLES)[number];
