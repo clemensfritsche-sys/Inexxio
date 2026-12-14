@@ -72,6 +72,14 @@ class SelfOnly:
 
 _REC = "/api/v1/erp/records/{object_id}"
 
+#: ►►► **Eine private Route** – sie liest oder schreibt, was nur die Person und der Admin sehen
+#: (Personalangaben, Zeit und Anstellung, Lohn-Sätze). Die Route trägt die Marke
+#: (``openapi_extra=PRIVATE_ROUTE``); gelesen wird sie an EINER Stelle (``handgriff.Operation.private``):
+#: ein Vorschlag aus einer Mail (liest für jedes Personal) bereitet sie nie vor, und ein
+#: ausgeführter Handgriff auf sie wird nie Wissen (``memory``), das jedes Personal findet. ◄◄◄
+PRIVATE_ROUTE: dict[str, Any] = {"x-private": True}
+
+
 #: ►►► **ERP ist Master – was eine Person ausserhalb des ERP an sich selbst sieht oder tut.** ◄◄◄
 #: Jede Route der Selbstbedienung (``/api/v1/auth/…``, angemeldet) → ihr Gegenstück am
 #: ERP-Datensatz («METHODE /pfad»; mehrere als Tupel) – oder ``SelfOnly`` mit dem Grund. Der Wächter

@@ -6705,7 +6705,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/time/{object_id}/swipe": {
@@ -6780,7 +6781,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/time/{object_id}/entries": {
@@ -6855,7 +6857,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/time/{object_id}/entries/preview": {
@@ -6913,7 +6916,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/time/{object_id}/contracts": {
@@ -6988,7 +6992,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/time/companies/{object_id}": {
@@ -7386,7 +7391,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       },
       "post": {
         "tags": [
@@ -7442,7 +7448,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/records/{object_id}/staff-facts/{fact_id}/confirm": {
@@ -7499,7 +7506,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/erp/pay/companies/{object_id}/rates": {
@@ -7547,7 +7555,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       },
       "post": {
         "tags": [
@@ -7603,7 +7612,8 @@
               }
             }
           }
-        }
+        },
+        "x-private": true
       }
     },
     "/api/v1/auth/me/staff-facts": {
@@ -7630,7 +7640,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "x-private": true
       },
       "post": {
         "tags": [
@@ -7675,7 +7686,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "x-private": true
       }
     },
     "/api/v1/erp/tasks": {

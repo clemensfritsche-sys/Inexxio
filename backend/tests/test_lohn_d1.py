@@ -684,6 +684,71 @@ def test_a_document_with_another_reference_does_not_become_private(db, office):
     assert own.viewers and anna.object_id in own.viewers
 
 
+def test_private_routes_stand_at_one_place():
+    """Befund 3: die privaten Handlungen kommen aus der Marke an der Route – Personalangaben,
+    Zeit und Anstellung, Lohn-Sätze; eine gewöhnliche Handlung ist es nicht."""
+    from app.services import handgriff
+    private = {o.key for o in handgriff.operations() if o.private}
+    assert {"POST /api/v1/erp/records/{object_id}/staff-facts",
+            "POST /api/v1/erp/time/{object_id}/contracts",
+            "POST /api/v1/erp/time/{object_id}/entries",
+            "POST /api/v1/erp/pay/companies/{object_id}/rates"} <= private
+    assert "POST /api/v1/erp/messages" not in private
+    import re
+    assert any(re.match(p, "/api/v1/erp/time/100000123/contracts")
+               for p in handgriff.private_patterns())
+
+
+def test_a_mail_never_prepares_a_private_handgriff(db, office):
+    """Befund 3: ein Vorschlag aus einer Mail (für jedes Personal) bereitet keine Personalangabe
+    vor – auch nicht, wenn das Postfach dem Admin gehört; aus dem Gespräch der Person schon."""
+    from app.models import Message
+    from app.services import handgriff
+    company, admin, anna = office
+    msg = Message(sender_object_id=anna.object_id, channel="note", subject="Mail", body="x")
+    db.add(msg)
+    db.flush()
+    body = {"kind": "civil_status", "value": {"status": "married"}, "valid_from": "2026-12-01"}
+    path = f"/api/v1/erp/records/{anna.object_id}/staff-facts"
+    hid, out = handgriff.prepare(db, admin, method="POST", path=path, body=body, line="Heirat",
+                                 home=anna.object_id, mail=msg.id)
+    assert hid is None and out.status == 403 and "privat" in out.detail
+    # Aus dem Gespräch geht es in den Probelauf (der hier, in eigener Sitzung, die nicht
+    # gespeicherte Person nicht findet) – abgewiesen wird es nicht als privat.
+    _, out = handgriff.prepare(db, admin, method="POST", path=path, body=body, line="Heirat",
+                               home=anna.object_id, talk=1)
+    assert out.status != 403 and "privat" not in out.detail
+
+
+def test_a_private_handgriff_never_becomes_knowledge(db, office, monkeypatch):
+    """Befund 3: ein ausgeführter Handgriff auf eine private Route bekommt keine Zahlen, und
+    schon vorhandene finden nichts mehr; ein gewöhnlicher bleibt Wissen."""
+    import time as _time
+    from app.core.config import get_settings
+    from app.models import AiMemory
+    from app.services import ai, log, memory
+    company, admin, anna = office
+    monkeypatch.setattr(get_settings(), "vertex_project", "test")
+    monkeypatch.setattr(ai, "embed", lambda db, text, **kw: [1.0] + [0.0] * (ai.EMBED_DIMS - 1))
+    act(db, "person", admin.object_id, "ui")
+    hidden = log.event(db, "handgriff", anna.object_id, {
+        "method": "POST", "path": f"/api/v1/erp/time/{anna.object_id}/contracts",
+        "line": "Lohn 7200", "talk": 1})
+    shown = log.event(db, "handgriff", anna.object_id, {
+        "method": "PATCH", "path": f"/api/v1/erp/records/{anna.object_id}",
+        "line": "Telefon neu", "talk": 1})
+    for h in (hidden, shown):
+        log.event(db, "handgriff.done", anna.object_id, {"handgriff": h})
+    db.flush()
+    memory.catch_up(db, _time.monotonic() + 30)
+    kept = {m.ref_id for m in db.query(AiMemory).filter(AiMemory.kind == "handgriff")}
+    assert shown in kept and hidden not in kept
+    memory.remember(db, "handgriff", hidden, "Lohn 7200", NOW, actor=None)   # alte Zahlen
+    found = {f.ref_id for f in memory.search(db, "Lohn", actor=None, kinds=("handgriff",),
+                                              k=10_000)}
+    assert hidden not in found and shown in found
+
+
 # ── Die Türen: ERP und Konto ────────────────────────────────────────────────────────
 
 @pytest.fixture
