@@ -26,7 +26,7 @@ from ..core import clock
 from ..domain import payroll as pr
 from ..domain import policy
 from ..domain import staff_facts as sf
-from ..domain.errors import Conflict, Forbidden, NotFound
+from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..models import StaffFact, UserProfile
 from . import address_book, people
 
@@ -116,6 +116,7 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
         key = _next_key(rows, kind)
     value, day, warnings = sf.clean(kind, value, valid_from=valid_from, key=key or "",
                                     ctx=context(db, person, rows))
+    doc = _document_of(db, actor, person, kind, value)
     last = sf.head(_chain(rows, kind, key or ""))
     if replaces_id is not None and (last is None or last.id != replaces_id):
         raise Conflict(f"«{k.label}» wurde inzwischen geändert – bitte neu laden.",
@@ -132,7 +133,7 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
         raise Conflict(f"«{k.label}» wurde gleichzeitig geändert – bitte neu laden.",
                        code="stale") from None
     point.commit()
-    _file_document(db, actor, person, kind, key or "", value)
+    _file_document(db, actor, person, kind, key or "", doc)
     return Written(row, warnings)
 
 
@@ -144,14 +145,48 @@ def document_part(kind: str, key: str) -> str:
     return f"staff:{kind}" + (f"-{key}" if key else "")
 
 
-def _file_document(db: Session, actor: UserProfile, person: UserProfile, kind: str, key: str,
-                   value: dict) -> None:
-    """Nennt die Angabe ihr Dokument (Ausweis, Verfügung), steht es im Pflichtfeld – mit Schloss."""
+def document_problem(db: Session, doc: Any, person: UserProfile) -> Optional[str]:
+    """►► **Darf dieses Dokument zu den Personalangaben?** – nur eines, das noch an nichts anderem
+    hängt als an dieser Person (sonst würde ein fremdes Dokument still privat). ◄◄ Zweite Form:
+    ``fields`` (``staff.*``) und ``write`` weisen damit ab."""
+    from . import documents
+    other = [r for r in documents.refs_of(db, [doc.id])[doc.id]
+             if r.is_active and r.object_id != person.object_id]
+    if other:
+        return (f"Das Dokument {doc.object_id} hängt schon an «{other[0].object_id}» – zu den "
+                f"Personalangaben gehört nur ein eigenes (neu ablegen).")
+    return None
+
+
+def lock(db: Session, doc: Any, person: UserProfile) -> None:
+    """►► **Das Schloss eines Dokuments der Anstellung** – die Person (und wer es anlegte; der
+    Admin sieht ohnehin alles). ◄◄ So erbt der unterschriebene Scan es (``documents.replace``),
+    der Name heisst «vertraulich», und eine Mail mit ihm erbt es auch."""
+    from . import viewers
+    doc.viewers = viewers.clean(db, list(doc.viewers or []) + [person.object_id],
+                                viewers.creator_of(db, doc.created_by))
+
+
+def _document_of(db: Session, actor: UserProfile, person: UserProfile, kind: str,
+                 value: dict) -> Optional[Any]:
+    """Das Dokument, das eine Angabe nennt (Ausweis, Verfügung) – geprüft, bevor etwas entsteht."""
     number = value.get("document_id")
     if kind not in DOCUMENT_FIELDS or not number:
-        return
-    from . import fields, documents
+        return None
+    from . import documents
     doc = documents.readable(db, number, actor)
+    why = document_problem(db, doc, person)
+    if why is not None:
+        raise Invalid(why, field="value.document_id")
+    return doc
+
+
+def _file_document(db: Session, actor: UserProfile, person: UserProfile, kind: str, key: str,
+                   doc: Optional[Any]) -> None:
+    """Nennt die Angabe ihr Dokument, steht es im Pflichtfeld – mit Schloss (``fields._staff``)."""
+    if doc is None:
+        return
+    from . import fields
     fields.apply(db, actor=actor, doc=doc, object_id=person.object_id,
                  part=document_part(kind, key), field=DOCUMENT_FIELDS[kind])
 

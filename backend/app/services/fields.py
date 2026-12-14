@@ -109,8 +109,10 @@ def _company(db: Session, actor: UserProfile, doc: Document, object_id: int,
 def _staff(want: str) -> "Handler":
     """Anstellung und Personalangaben (Lohn D1): der Arbeitsvertrag an ``staff:<Id des
     Vertrags>`` (nur der Admin), der Ausweis an ``staff:permit``, die Verfügung einer
-    Familienzulage an ``staff:allowance-<Kind>`` (nur der Admin). Sehen nur Person und Admin
-    (privater Teil, ``domain/documents.PRIVATE_PARTS``)."""
+    Familienzulage an ``staff:allowance-<Kind>`` (nur der Admin). Sehen nur Person und Admin:
+    privater Teil (``domain/documents.PRIVATE_PARTS``) **und** das Schloss der Person
+    (``staff_facts.lock``) – der unterschriebene Scan erbt es. Nur ein Dokument, das an nichts
+    anderem hängt (``staff_facts.document_problem``)."""
     def handler(db: Session, actor: UserProfile, doc: Document, object_id: int,
                 part: Optional[str], extra: dict[str, Any]) -> None:
         from . import staff_facts, timekeeping
@@ -127,6 +129,10 @@ def _staff(want: str) -> "Handler":
         if want == "contract" and not any(c.id == int(what) for c in
                                           timekeeping.load(db, person).contracts):
             raise NotFound(f"Den Vertrag «{what}» gibt es bei «{person.display_name}» nicht.")
+        why = staff_facts.document_problem(db, doc, person)
+        if why is not None:
+            raise Invalid(why, field="document")
+        staff_facts.lock(db, doc, person)
     return handler
 
 

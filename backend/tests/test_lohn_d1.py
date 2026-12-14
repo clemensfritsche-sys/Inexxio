@@ -623,6 +623,67 @@ def test_the_contract_document_belongs_to_a_contract_of_the_person(db, office):
                      field="staff.contract")
 
 
+def _paper(db, admin, name):
+    return documents.file(db, raw=b"<p>Vertrag</p>" + uuid.uuid4().hex.encode(),
+                          filename="v.html", mime="text/html", art="Arbeitsvertrag", name=name,
+                          source="compose", refs=[], actor=admin)[0]
+
+
+def test_the_signed_scan_of_a_contract_stays_private(db, office):
+    """Befund 1: der Scan erbt das Pflichtfeld nicht – er erbt das Schloss der Person."""
+    company, admin, anna = office
+    c = t.add_contract(db, admin, anna, _wage(company))
+    paper = _paper(db, admin, "Annas Vertrag")
+    fields.apply(db, actor=admin, doc=paper, object_id=anna.object_id, part=f"staff:{c.id}",
+                 field="staff.contract")
+    assert anna.object_id in paper.viewers
+    scan, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="s.pdf",
+                             mime="application/pdf", art="Arbeitsvertrag",
+                             name="Annas Vertrag unterschrieben", source="scan", refs=[],
+                             actor=admin)
+    documents.replace(db, scan, paper.object_id, admin)
+    db.flush()
+    from app.services import access, record_labels
+    bob = new_person(db, "employee")
+    refs = documents.refs_of(db, [scan.id])[scan.id]
+    assert not access.may(bob, refs, viewers=scan.viewers)
+    assert access.may(anna, refs, viewers=scan.viewers)
+    assert access.may(admin, refs, viewers=scan.viewers)
+    assert scan.id not in {d.id for d in documents.search(db, bob, "Annas Vertrag")}
+    assert scan.id not in {d.id for d in access.visible(db.query(type(scan)), bob)}
+    assert scan.id in {d.id for d in documents.search(db, anna, "Annas Vertrag")}
+    assert scan.id in {d.id for d in documents.search(db, admin, "Annas Vertrag")}
+    assert record_labels.labels(db, [scan.object_id])[scan.object_id].name == record_labels.LOCKED
+
+
+def test_a_document_with_another_reference_does_not_become_private(db, office):
+    """Befund 5: ein Dokument, das an einem anderen Datensatz hängt, wird nicht still privat."""
+    company, admin, anna = office
+    firm = new_firm(db)
+    doc, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="a.pdf",
+                            mime="application/pdf", art="Ausweis", name="Ausweis",
+                            source="file", refs=[documents.RefIn(object_id=firm.object_id)],
+                            actor=admin)
+    with pytest.raises(Invalid) as e:
+        fields.apply(db, actor=admin, doc=doc, object_id=anna.object_id, part="staff:permit",
+                     field="staff.permit")
+    assert e.value.field == "document" and str(firm.object_id) in str(e.value)
+    assert doc.viewers is None
+    with pytest.raises(Invalid) as e:
+        staff_facts.write(db, admin, anna, kind="permit",
+                          value={"kind": "C",
+                                 "document_id": doc.object_id})
+    assert e.value.field == "value.document_id"
+    assert not staff_facts.rows_of(db, anna.object_id)
+    own, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="b.pdf",
+                            mime="application/pdf", art="Ausweis", name="Ausweis",
+                            source="file", refs=[documents.RefIn(object_id=anna.object_id)],
+                            actor=admin)
+    fields.apply(db, actor=admin, doc=own, object_id=anna.object_id, part="staff:permit",
+                 field="staff.permit")
+    assert own.viewers and anna.object_id in own.viewers
+
+
 # ── Die Türen: ERP und Konto ────────────────────────────────────────────────────────
 
 @pytest.fixture
