@@ -166,7 +166,7 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
       <div class="hd__tools">
         <div class="dd dd--tool" data-dd>
           <button type="button" class="hd__ic hd__lang" aria-expanded="false" aria-controls="dd-sprache" aria-label={T.language.replace('{name}', here.name)} data-dd-toggle>
-            <Icon name="globe" size={18} /><span>{here.code.toUpperCase()}</span>
+            <Icon name="globe" size={18} /><span class="hd__code" data-label={here.code.toUpperCase()}>{here.code.toUpperCase()}</span>
           </button>
           <div class="dd__panel" id="dd-sprache">
             <ul role="list" class="dd__tiles" style={cols(langs.length)}>
@@ -348,6 +348,12 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
 
   .hd__home { flex: none; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
   .hd__home :global(.logo) { --logo-h: 30px; }
+  /* Beim Zeigen zeichnet sich der rote Schwung einmal von links nach rechts neu (Inhaber
+     14.12.2026). Die Variable schneidet ihn im Logo (Logo.astro); ohne @property bleibt er still. */
+  @property --logo-cut { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+  @keyframes hd-swoosh { from { --logo-cut: 100%; } to { --logo-cut: 0%; } }
+  .hd__home:hover :global(.logo) { animation: hd-swoosh 700ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+  @media (prefers-reduced-motion: reduce) { .hd__home:hover :global(.logo) { animation: none; } }
 
   /* ---------- Hauptpunkte ---------- */
   .nav { display: none; flex: 1; margin-left: 4px; align-self: stretch; }
@@ -463,7 +469,13 @@ const mobile: { id: string; label: string; href: string; acct?: string; cards: T
     border-radius: var(--r-md); color: inherit; text-decoration: none; font-size: 0.875rem; font-weight: 600;
     transition: background-color 200ms var(--ease), opacity 250ms var(--ease);
   }
-  .hd__ic:hover, .dd--tool.is-open .hd__ic { background: rgba(127, 127, 127, 0.16); }
+  /* Offen wird das Symbol fett wie ein Hauptpunkt – keine Fläche darum (Inhaber 14.12.2026).
+     Die Breite des fetten Kürzels ist vorgehalten, so springt nichts. */
+  .hd__ic :global(svg) { transition: stroke-width 200ms var(--ease); }
+  .dd--tool.is-open .hd__ic :global(svg) { stroke-width: 2.6; }
+  .hd__code { display: inline-flex; flex-direction: column; }
+  .hd__code::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 800; }
+  .dd--tool.is-open .hd__code { font-weight: 800; }
   .hd__avatar {
     display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
     background: var(--red); color: var(--white); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.02em;
