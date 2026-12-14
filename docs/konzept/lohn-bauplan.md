@@ -1,7 +1,7 @@
 # Lohn · Bauplan
 
 > **Kopfstatus:** **freigegeben** vom Inhaber am 14.12.2026 (Fassung 2, nach zwei unabhängigen
-> Prüfungen – §17; Entscheide 17 und 18 vom Inhaber geändert). Im Bau: Durchlauf 1. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
+> Prüfungen – §17; Entscheide 17 und 18 vom Inhaber geändert). Durchlauf 1 **gebaut** (14.12.2026, auf Staging, `docs/history/2026-12-14-lohn-durchlauf-1.md`); als Nächstes Durchlauf 2a. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
 > https://claude.ai/artifact/5HGtKt6C8mLXcHFnbTrfy6. **Wo Mockup oder Konzept diesem Plan
 > widersprechen, gilt der Plan.** Gilt, bis es gebaut ist; danach gilt CLAUDE.md, und dieser Plan
 > bekommt «gebaut» in den Kopf.

@@ -751,6 +751,30 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut ist Durchlauf 1 «Anstellung und Angaben»)
+
+- **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
+  `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
+  Abgeleitet (`domain/payroll`): Lohn bei 100 %, Stundensatz, Dienstbeginn, Probezeitende, Dienstjahr.
+  **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist – EINE Regel
+  `timekeeping.correction_problem` für Knopf und Tor; nach jeder Änderung muss die ganze Folge gelten.
+- **Personalangaben** (`staff_facts`, append-only, Katalog `domain/staff_facts` – generiert nach
+  `lib/vocab.ts`): die Person meldet (Konto, `/auth/me/staff-facts`), der Admin bestätigt; erst
+  Bestätigtes zählt (`staff_facts.at`, EINE Lesefunktion). «Ändern ab» ↔ «Berichtigen» (`correction`:
+  die ersetzte Zeile gilt nie) ↔ «Beenden»/«Entfernen» (`value=null`). AHV-Nr. EAN-13, IBAN `domain/iban`
+  (EINE Prüfung, auch für Belege). Wohnkanton = `region` der privaten Anschrift (nur für QST).
+- **Sätze der Gesellschaft** (`pay_rates`, append-only, je Stichtag der ganze Satz, `domain/payroll.Rates`,
+  nichts davon fest im Code; nur Admin).
+- **Schloss**: Lohn sehen nur die Person und der Admin (`policy` `pay.see` · `pay.admin`); Dokumente der
+  Anstellung (`staff.*`) tragen das Schloss der Person; private Routen tragen `policy.PRIVATE_ROUTE` –
+  nie aus einer Mail vorbereitet, nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
+  append-only aus EINER Liste `domain/log.APPEND_ONLY`. Die KI liest, was die Person sieht (`reader` nichts).
+- **Arbeitsvertrag**: verfasst im gewöhnlichen Dokument-Entwurf mit den Fakten der Anstellung
+  (`compose` `contract`, Regeln `assets/ai/arbeitsvertrag.md`); **unterschrieben erst, wenn das von
+  Hand gezeichnete Papier abgelegt ist** (Scan löst das Original ab; Schriftform OR 321c/335b/335c),
+  `staff_facts.contract_papers` – dieselbe Regel für Anzeige und Aufgabe.
+- Noch nicht gebaut: Lohnlauf, Abrechnung, Zahlungsdatei, QST, Lohnausweis (Durchläufe 2–3).
+
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie
@@ -956,7 +980,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
   `behind`), `revision` und `head` (503, wenn etwas nicht stimmt); nach jedem Deploy liest
   `scripts/check-schema.sh` das und macht den Lauf rot.
 - **Der Start schreibt nur, was aus dem Code folgt**: die Trigger aus der Fachschicht
-  (`statuses.terminal_guard_sql`, `timekeeping.append_only_sql`, `log.triggers_sql` – die
+  (`statuses.terminal_guard_sql`, `log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
   nicht kennt, hält den Start an), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
@@ -1222,6 +1246,8 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Papier als Dokument (A4-HTML, AGB als letzte Seiten), vorher als Vorschau, per Mail mit Link
   auf die eine Dokumentseite `/dokument` (annehmen, ablehnen, bezahlen); Zahlungen-Liste an Person und
   Gesellschaft.
+- **Lohn, Durchlauf 1** im Personendatensatz, im Konto und an der Gesellschaft: Anstellung,
+  Personalangaben (melden · bestätigen), Lohn-Sätze, Arbeitsvertrag verfassen (siehe «Lohn»).
 - **Zeiterfassung** im Personendatensatz: Wischknopf, Stundenkonto und Ferien in Stunden,
   Monat und Tag mit «Erfassen», Verträge und Buchungen (Admin), Feiertage mit Vorschlag
   (OpenHolidays) an der Gesellschaft, «zu tun» am Symbol.
