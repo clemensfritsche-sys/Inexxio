@@ -555,6 +555,30 @@ def test_the_view_says_correctable_exactly_when_the_server_corrects(db, office, 
         assert (t.correction_problem(first, day.date()) is None) is ok
 
 
+def test_a_correction_keeps_the_whole_sequence_valid(db, office):
+    """Befund 6: wird der erste Lohnvertrag zu «ohne Lohn» berichtigt, wäre der spätere (ohne
+    service_from) der erste – abgewiesen, mit Datum. Ohne spätere Verträge geht es."""
+    company, admin, anna = office
+    first = t.add_contract(db, admin, anna, _wage(company))
+    later = date(2027, 2, 1)
+    t.add_contract(db, admin, anna, _wage(company, valid_from=later, service_from=None,
+                                          monthly_wage=Decimal("5500.00")))
+    db.flush()
+    plain = dict(monthly_wage=None, function=None, arg_group=None, service_from=None)
+    with pytest.raises(Conflict) as e:
+        t.add_contract(db, admin, anna, _wage(company, replaces_id=first.id, **plain))
+    assert e.value.field == "replaces_id" and "01.02.2027" in str(e.value)
+    # Eingeschoben statt berichtigt: ein Austritt dazwischen macht den späteren zum ersten.
+    with pytest.raises(Conflict) as e:
+        t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 1, 4), weekly_minutes=0,
+                                                   workdays=[], exit_kind="mutual"))
+    assert e.value.field == "valid_from" and "01.02.2027" in str(e.value)
+    bob = new_person(db, "employee", company=company.object_id, date_of_birth=BORN)
+    own = t.add_contract(db, admin, bob, _wage(company))
+    db.flush()
+    t.add_contract(db, admin, bob, _wage(company, replaces_id=own.id, **plain))
+
+
 def test_rates_only_for_the_admin_and_from_the_first(db, office):
     company, admin, anna = office
     with pytest.raises(Forbidden):

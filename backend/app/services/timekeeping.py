@@ -1147,7 +1147,42 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
         problem = _time_problem(book, data, weekly) or _wage_problem(db, book, data, company)
     if problem is not None:
         return None, problem
-    return _built(book, data, weekly, company), None
+    c = _built(book, data, weekly, company)
+    problem = _sequence_problem(book, c)
+    return (None, problem) if problem is not None else (c, None)
+
+
+def _link_problem(prev: Optional[TimeContract], c: TimeContract) -> Optional[str]:
+    """Passt ``c`` hinter ``prev``? – dieselben Regeln wie beim Anlegen, als Satz."""
+    if c.weekly_minutes == 0:
+        if prev is None or prev.weekly_minutes == 0:
+            return "ein Austritt braucht einen Vertrag davor"
+        return ("nach einem Vertrag mit Lohn fehlt die Art des Austritts"
+                if has_wage(prev) and c.exit_kind is None else None)
+    if c.monthly_wage is None:
+        return "nach einem Vertrag mit Lohn trägt auch er einen Monatslohn" if has_wage(prev) else None
+    if not has_wage(prev):
+        return None if c.service_from is not None else (
+            "als erster Vertrag mit Lohn fehlt ihm der Beginn der Dienstjahre (service_from)")
+    extra = [f for f in FIRST_FIELDS if getattr(c, f) is not None]
+    return f"«{extra[0]}» steht nur am ersten Vertrag des Arbeitsverhältnisses" if extra else None
+
+
+def _sequence_problem(book: Book, new: TimeContract) -> Optional[Rejected]:
+    """►► **Die ganze Folge bleibt gültig** – ein neuer oder berichtigter Vertrag ändert, was
+    vor den späteren steht (ein erster Lohnvertrag, der «ohne Lohn» wird, macht den nächsten
+    zum ersten). Geprüft wird jeder Vertrag danach mit seinem neuen Vorgänger. ◄◄"""
+    old = next((c for c in book.contracts if c.id == new.replaces_id), None)
+    since = min(new.valid_from, old.valid_from) if old is not None else new.valid_from
+    chain = sorted([c for c in book.contracts if c is not old] + [new], key=lambda c: c.valid_from)
+    for prev, c in zip([None, *chain], chain):
+        if c is new or c.valid_from <= since:
+            continue
+        why = _link_problem(prev, c)
+        if why is not None:
+            return Conflict(f"Danach passt der Vertrag ab {_clock.day(c.valid_from)} nicht mehr: "
+                            f"{why}.", field="replaces_id" if old is not None else "valid_from")
+    return None
 
 
 def _built(book: Book, data, weekly: int, company: Optional[int]) -> TimeContract:
