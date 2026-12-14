@@ -7,7 +7,6 @@ ist (nur, was auch draussen ankam). Jede Prüfung nennt ihre Bug-Form.
 """
 
 import base64
-import email
 import time
 
 import pytest
@@ -98,20 +97,29 @@ def test_every_mail_gets_its_own_id_before_it_goes(world):
 
 
 def test_a_request_to_a_bare_address_never_creates_a_person(world, monkeypatch):
-    """Bug-Form: die Bitte um Bestätigung einer Newsletter-Anmeldung von der Website kam beim
-    nächsten Abgleich aus «Gesendet» herein – und ihr Empfänger wurde eine Person."""
+    """Bug-Form (Produktion, 14.12.2026): Bots trugen fremde Adressen ins Newsletter-Feld ein.
+    Die Bitte um Bestätigung kam beim nächsten Abgleich aus «Gesendet» herein, und ihr Empfänger
+    wurde eine Person – **Gmail hatte unsere Kennung ersetzt** (``<CA…@mail.gmail.com>``), der
+    Schutz über ``dc.ours`` griff nie. Erkannt wird sie an Gmails eigener Nummer."""
     db, _staff, box = world
-    sent: dict = {}
+    gid = f"g{time.time_ns()}"
     monkeypatch.setattr(mb, "_access", lambda _mb: "tok")
-    monkeypatch.setattr(mb, "_post", lambda _t, body, _w: (sent.update(body), ({"id": "g"}, ""))[1])
+    monkeypatch.setattr(mb, "_post", lambda _t, _body, _w: ({"id": gid}, ""))
     mail = SimpleNamespace(text="Bitte bestätigen", html="<p>Bitte bestätigen</p>")
-    assert mb.send_direct(db, CH, "neu@kunde.ch", "Bitte bestätigen", mail)
-    rfc = email.message_from_bytes(base64.urlsafe_b64decode(sent["raw"]))["Message-ID"]
-    assert dc.ours(rfc)
-    raw = _gmail(f"Inexxio <{COMPANY}>", to="neu@kunde.ch", labels=("SENT",), rfc=rfc)
+    to = f"neu{gid}@kunde.ch"
+    assert mb.send_direct(db, CH, to, "Bitte bestätigen", mail)
+    raw = _gmail(f"Inexxio <{COMPANY}>", to=to, labels=("SENT",),
+                 rfc=f"<CA{gid}@mail.gmail.com>")
+    raw["id"] = gid
     assert not mb.ingest(db, box, raw)
-    assert db.query(UserProfile).filter(UserProfile.email == "neu@kunde.ch").count() == 0
-
+    assert db.query(UserProfile).filter(UserProfile.email == to).count() == 0
+    # Gegenprobe: was jemand direkt in Gmail an eine neue Adresse schreibt, kommt herein –
+    # und der Empfänger wird eine Person, wie bisher.
+    other = f"direkt{gid}@kunde.ch"
+    typed = _gmail(f"Inexxio <{COMPANY}>", to=other, labels=("SENT",),
+                   rfc=f"<CB{gid}@mail.gmail.com>")
+    assert mb.ingest(db, box, typed)
+    assert db.query(UserProfile).filter(UserProfile.email == other).count() == 1
 
 def test_a_mail_sent_from_gmail_is_written_by_the_company(world):
     """Bug-Form: was jemand direkt in Gmail schrieb, stand im Verlauf als Mail des Admins,

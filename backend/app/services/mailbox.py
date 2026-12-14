@@ -567,7 +567,7 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     rfc = (head.get("message-id") or "").strip()[:255] or None
     if rfc and db.query(Message.id).filter(Message.rfc_id == rfc).first():
         return False
-    if not inbound and dc.ours(rfc):
+    if not inbound and (dc.ours(rfc) or _direct(db, mb.channel, raw.get("id"))):
         return False        # vom ERP ohne Nachricht geschickt (Bitte an eine blosse Adresse)
     sender = (ensure(db, sender_addr, name).object_id if inbound
               else ours.get(sender_addr) or dc.company_of(mb.channel))
@@ -853,11 +853,53 @@ def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> 
     mime["From"] = formataddr((layout.sender_name(None), mb.address))
     mime["To"] = to
     mime["Subject"] = subject
-    mime["Message-ID"] = dc.new_message_id()     # der Abgleich holt sie nie herein
+    mime["Message-ID"] = dc.new_message_id()
     mime.set_content(mail.text)
     mime.add_alternative(mail.html, subtype="html")
     raw = base64.urlsafe_b64encode(mime.as_bytes()).decode()
-    return _post(token, {"raw": raw}, f"an «{to}»")[0] is not None
+    sent = _post(token, {"raw": raw}, f"an «{to}»")[0]
+    if sent is None:
+        return False
+    _note_direct(db, channel, sent.get("id"))
+    return True
+
+
+#: ►►► **Gmail ersetzt unsere ``Message-ID`` beim Senden** (gemessen 14.12.2026: aus
+#: ``<…@mail.inexxio>`` wurde ``<CA…@mail.gmail.com>``). ◄◄◄ Eine Mail an eine blosse Adresse
+#: erkennt der Abgleich darum an **Gmails eigener Nummer**, die das Senden zurückgibt – ohne sie
+#: holte er die Mail herein und legte für den Empfänger eine Person an (Bots auf dem
+#: Newsletter-Feld, 14.12.2026).
+DIRECT = "mail.direct"
+
+
+def _note_direct(db: Session, channel: str, gmail_id: Optional[str]) -> None:
+    """Gmails Nummer **sofort** festhalten – in eigener Sitzung, gespeichert, bevor Gmail den
+    Abgleich anstösst (Push kommt nach 1–2 s, die Anfrage speichert erst an ihrem Ende).
+    Scheitert es, ist die Mail trotzdem hinaus; der Abgleich hält sie dann notfalls über die
+    Kennung (``dc.ours``)."""
+    if not gmail_id:
+        return
+    from ..core.database import ACTOR_KEY, SessionLocal
+    from . import log
+    s = SessionLocal()
+    try:
+        who = db.info.get(ACTOR_KEY) or {}
+        act(s, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
+        log.event(s, DIRECT, None, {"channel": channel, "gmail_id": gmail_id})
+        s.commit()
+    except Exception as exc:        # die Mail ist draussen – das darf hier nicht mehr werfen
+        s.rollback()
+        report.warn(f"MAILBOX direct not noted {channel}/{gmail_id}: {exc!r}")
+    finally:
+        s.close()
+
+
+def _direct(db: Session, channel: str, gmail_id: Optional[str]) -> bool:
+    """Hat das ERP diese Mail an eine blosse Adresse geschickt (``_note_direct``)?"""
+    from ..models import Log
+    return bool(gmail_id) and db.query(Log.id).filter(
+        Log.event == DIRECT, Log.payload["channel"].astext == channel,
+        Log.payload["gmail_id"].astext == gmail_id).first() is not None
 
 
 def _consents(db: Session, msg: Message) -> bool:

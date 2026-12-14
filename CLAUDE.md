@@ -448,7 +448,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
   Postfach; **nie doppelt**: jede Mail, die hinaus soll, bekommt ihre Kennung (`Message-ID`, zufällig,
   `@mail.inexxio`) mit der Nachricht gespeichert (`Message._message_id`), vor jedem Senden fragt Gmail
-  danach, und der Abgleich holt eine eigene Kennung nie herein; nach drei Abweisungen durch Gmail ist
+  danach, und der Abgleich holt eine eigene Kennung nie herein (**Gmail ersetzt sie beim Senden** – eine Mail an eine blosse Adresse, Newsletter-Bitte oder Anmeldelink, erkennt er darum an Gmails eigener Nummer, sofort festgehalten als `mail.direct`; offen für die übrigen: `docs/backlog.md`); nach drei Abweisungen durch Gmail ist
   sie **nicht gesendet** (`communication._FAILED`, an der Mail mit «Neu senden»,
   `POST /erp/messages/{id}/resend`; die Versuche zählen danach von vorn) und der Grund steht als
   interne Nachricht im Verlauf. **Ein Rückläufer** (Unzustellbar-Meldung mit unserer Kennung,
