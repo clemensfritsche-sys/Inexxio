@@ -967,15 +967,16 @@ def _weekly(db: Session, book: Book, data, company: Optional[int]
 
 
 def _correction_problem(book: Book, data, today: date) -> Optional[Rejected]:
-    """Eine Berichtigung: nur der geltende Vertrag, nur innert 7 Tagen nach der Erfassung."""
+    """Eine Berichtigung: nur der geltende Vertrag, solange sein Stichtag nicht abgeschlossen ist
+    (die 7-Tage-Regel gilt für die Tage, die sich ändern – nicht für den Tag der Erfassung)."""
     old = next((c for c in book.contracts if c.id == data.replaces_id), None)
     if old is None:
         return Conflict(f"Vertrag «{data.replaces_id}» gibt es nicht (mehr) – er ist schon "
                         f"berichtigt oder gehört einer anderen Person.", code="stale",
                         field="replaces_id")
-    if tk.closed(_clock.local_day(old.created_at), today):
-        return Conflict(f"Der Vertrag ab {_clock.day(old.valid_from)} ist älter als "
-                        f"{tk.CORRECTION_DAYS} Tage erfasst – geändert wird er durch einen neuen "
+    if tk.closed(old.valid_from, today):
+        return Conflict(f"Der Vertrag ab {_clock.day(old.valid_from)} gilt seit mehr als "
+                        f"{tk.CORRECTION_DAYS} Tagen – geändert wird er durch einen neuen "
                         f"Vertrag.", field="replaces_id")
     return None
 

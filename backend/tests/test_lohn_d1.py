@@ -513,6 +513,24 @@ def test_a_correction_takes_the_place_of_the_contract_once(db, office):
     assert e.value.code == "stale"
 
 
+def test_a_contract_is_correctable_until_its_first_day_is_closed(db, office, monkeypatch):
+    """Die 7-Tage-Regel gilt für die Tage, die sich ändern: ein Vertrag ab 1.1.2027, erfasst am
+    14.12., ist am 5.1. noch zu berichtigen, am 20.1. nicht mehr. Bug-Form: gezählt ab Erfassung."""
+    company, admin, anna = office
+    start = date(2027, 1, 1)
+    first = t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
+    db.flush()
+    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 5, 9, 0, tzinfo=ZONE))
+    fixed = t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
+                                                   monthly_wage=Decimal("5400.00"),
+                                                   replaces_id=first.id))
+    db.flush()
+    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 20, 9, 0, tzinfo=ZONE))
+    with pytest.raises(Conflict):
+        t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
+                                              replaces_id=fixed.id))
+
+
 def test_rates_only_for_the_admin_and_from_the_first(db, office):
     company, admin, anna = office
     with pytest.raises(Forbidden):
