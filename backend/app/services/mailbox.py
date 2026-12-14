@@ -567,7 +567,7 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     rfc = (head.get("message-id") or "").strip()[:255] or None
     if rfc and db.query(Message.id).filter(Message.rfc_id == rfc).first():
         return False
-    if not inbound and (dc.ours(rfc) or _direct(db, mb.channel, raw.get("id"))):
+    if not inbound and _direct(db, mb.channel, raw.get("id")):
         return False        # vom ERP ohne Nachricht geschickt (Bitte an eine blosse Adresse)
     sender = (ensure(db, sender_addr, name).object_id if inbound
               else ours.get(sender_addr) or dc.company_of(mb.channel))
@@ -853,8 +853,7 @@ def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> 
     mime["From"] = formataddr((layout.sender_name(None), mb.address))
     mime["To"] = to
     mime["Subject"] = subject
-    mime["Message-ID"] = dc.new_message_id()
-    mime.set_content(mail.text)
+    mime.set_content(mail.text)     # die Kennung vergibt Gmail selbst (DIRECT)
     mime.add_alternative(mail.html, subtype="html")
     raw = base64.urlsafe_b64encode(mime.as_bytes()).decode()
     sent = _post(token, {"raw": raw}, f"an «{to}»")[0]
@@ -875,8 +874,8 @@ DIRECT = "mail.direct"
 def _note_direct(db: Session, channel: str, gmail_id: Optional[str]) -> None:
     """Gmails Nummer **sofort** festhalten – in eigener Sitzung, gespeichert, bevor Gmail den
     Abgleich anstösst (Push kommt nach 1–2 s, die Anfrage speichert erst an ihrem Ende).
-    Scheitert es, ist die Mail trotzdem hinaus; der Abgleich hält sie dann notfalls über die
-    Kennung (``dc.ours``)."""
+    Scheitert es, ist die Mail trotzdem hinaus – gemeldet als Warnung; der Abgleich holt sie
+    dann herein wie eine Mail, die jemand direkt in Gmail schrieb."""
     if not gmail_id:
         return
     from ..core.database import ACTOR_KEY, SessionLocal
