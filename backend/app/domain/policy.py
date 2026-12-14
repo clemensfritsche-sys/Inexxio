@@ -51,6 +51,8 @@ RULES: dict[str, Rule] = {
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
     "time.booking": Rule(ADMIN, "Buchungen macht nur der Admin."),
     "time.company": Rule(ADMIN, "Feiertage und Regeln der Gesellschaft pflegt nur der Admin."),
+    "pay.see": Rule(SELF, "Die Personalangaben sieht nur die Person selbst oder der Admin."),
+    "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),
     # Der Zugang einer Person: Passkeys, Verbindungen mit Claude (``routers/access``)
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
     # Privates: Gespräche, Aufnahmen, Handgriffe aus dem eigenen Claude, private Dokumentteile
@@ -84,6 +86,8 @@ SELF_SERVICE: dict[str, Any] = {
     "POST /api/v1/auth/me/addresses": f"POST {_REC}/addresses",
     "PATCH /api/v1/auth/me/addresses/{address_id}": f"PATCH {_REC}/addresses/{{address_id}}",
     "DELETE /api/v1/auth/me/addresses/{address_id}": f"DELETE {_REC}/addresses/{{address_id}}",
+    "GET /api/v1/auth/me/staff-facts": f"GET {_REC}/staff-facts",
+    "POST /api/v1/auth/me/staff-facts": f"POST {_REC}/staff-facts",
     "GET /api/v1/auth/me/newsletter": "GET /api/v1/erp/newsletter/{object_id}",
     # Anmelden ist eine Einwilligung: das ERP bittet darum (invite) oder meldet ab.
     "PUT /api/v1/auth/me/newsletter": ("POST /api/v1/erp/newsletter/{object_id}/invite",

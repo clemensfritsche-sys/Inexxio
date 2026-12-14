@@ -31,6 +31,7 @@ from typing import Any, Optional
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
+from ..domain import policy
 from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
 from ..models import Document, DocumentRef, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
@@ -48,8 +49,10 @@ from ..domain.errors import Invalid, NotFound
 #: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus"})
 _EVENTS = sorted(EVENTS_HIDDEN)
-#: Die Zeiterfassung einer Person sieht nur sie selbst und der Admin.
-PRIVATE = frozenset({"time_entries", "time_contracts"})
+#: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
+PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts"})
+#: Die Sätze einer Gesellschaft (Lohn) sieht nur der Admin.
+ADMIN_ONLY = frozenset({"pay_rates"})
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
 RANK = {"change": 0, "document": 1, "message": 2}
@@ -254,6 +257,8 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     hidden = set(HIDDEN)
     if person is not None and not may_see(viewer, person):
         hidden |= PRIVATE
+    if not policy.is_admin(viewer):
+        hidden |= ADMIN_ONLY
     n = limit + 1
     merged = ((_changes(db, oid, sorted(hidden), cursor, n) if changes else [])
               + _documents(db, oid, viewer, cursor, n)

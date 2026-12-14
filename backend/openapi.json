@@ -7341,6 +7341,343 @@
         }
       }
     },
+    "/api/v1/erp/records/{object_id}/staff-facts": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Read Staff Facts",
+        "description": "Die Personalangaben einer Person (AHV-Nummer, Zivilstand, Lohnkonto, Kinder …) – nur sie selbst und der Admin.",
+        "operationId": "read_staff_facts_api_v1_erp_records__object_id__staff_facts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffFactsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Write Staff Fact",
+        "description": "Eine Personalangabe melden (die Person) oder bestätigt eintragen (der Admin) – sie ersetzt die jüngste ihrer Art.",
+        "operationId": "write_staff_fact_api_v1_erp_records__object_id__staff_facts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffFactIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffFactsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/records/{object_id}/staff-facts/{fact_id}/confirm": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Confirm Staff Fact",
+        "description": "Eine gemeldete Personalangabe bestätigen, wie sie ist (nur Admin) – erst dann gilt sie.",
+        "operationId": "confirm_staff_fact_api_v1_erp_records__object_id__staff_facts__fact_id__confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "fact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Fact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffFactsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/rates": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Read Rates",
+        "description": "Die Sätze einer eigenen Gesellschaft (AHV, ALV, UVG, KTG, FAK, Normalarbeitszeit …) – nur Admin.",
+        "operationId": "read_rates_api_v1_erp_pay_companies__object_id__rates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Add Rates",
+        "description": "Neue Sätze einer eigenen Gesellschaft ab dem 1. eines Monats (nur Admin) – der ganze Satz.",
+        "operationId": "add_rates_api_v1_erp_pay_companies__object_id__rates_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me/staff-facts": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "My Staff Facts",
+        "description": "Meine Personalangaben (Konto).",
+        "operationId": "my_staff_facts_api_v1_auth_me_staff_facts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffFactsView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Report Staff Fact",
+        "description": "Eine meiner Personalangaben melden (Konto) – sie gilt mit der Bestätigung des Admins.",
+        "operationId": "report_staff_fact_api_v1_auth_me_staff_facts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffFactIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffFactsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/erp/tasks": {
       "get": {
         "tags": [
@@ -10952,6 +11289,18 @@
             ],
             "title": "Viewers",
             "description": "Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract",
+            "description": "Nur der Admin, für einen Arbeitsvertrag: die Id der Anstellung (Vertrag mit Lohn, aus der Zeiterfassung der Person) – ihre Fakten und die Pflichtpunkte eines Arbeitsvertrags gehen als Vorgabe ins Verfassen; Werte kommen nur von dort."
           }
         },
         "type": "object",
@@ -11061,10 +11410,34 @@
             "description": "Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück."
           },
           "weekly_minutes": {
-            "type": "integer",
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Weekly Minutes",
-            "description": "Sollzeit je Woche in Minuten (42 h = 2520); 0 = Austritt."
+            "description": "Sollzeit je Woche in Minuten (42.5 h = 2550); 0 = Austritt. Oder stattdessen «pensum»."
+          },
+          "pensum": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pensum",
+            "description": "Pensum in % statt weekly_minutes – gerechnet mit der Normalarbeitszeit der Gesellschaft am Stichtag, gespeichert in ganzen Minuten, z. B. 80."
           },
           "workdays": {
             "items": {
@@ -11101,14 +11474,226 @@
             ],
             "title": "Company Object Id",
             "description": "Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist."
+          },
+          "monthly_wage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Wage",
+            "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00, z. B. 5360.00. Leer = Vertrag nur für die Zeiterfassung."
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function",
+            "description": "Funktion laut Vertrag (1–80 Zeichen), Pflicht mit Lohn, z. B. Fahrzeugschlosser."
+          },
+          "thirteenth": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thirteenth",
+            "description": "Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja."
+          },
+          "no_overtime_surcharge": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Overtime Surcharge",
+            "description": "Zuschlag von 25 % auf Überstunden schriftlich ausgeschlossen (nicht für Überzeit nach ArG); leer = nein."
+          },
+          "arg_group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "industry",
+                  "office",
+                  "executive"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arg Group",
+            "description": "Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry."
+          },
+          "flat_expenses": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flat Expenses",
+            "description": "Pauschalspesen je Monat laut genehmigtem Spesenreglement (0.05–5'000.00, auf 5 Rappen), z. B. 150.00 – nur, wenn die Sätze der Gesellschaft ein genehmigtes Reglement nennen."
+          },
+          "flat_expenses_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "small",
+                  "car",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flat Expenses Kind",
+            "description": "Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen, car = Auto, other = übrige (z. B. Homeoffice)."
+          },
+          "probation_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation Months",
+            "description": "Probezeit in Monaten (Gesetz: 1, höchstens 3; 0 nur schriftlich vereinbart), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 1, z. B. 3."
+          },
+          "notice_months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Months",
+            "description": "Schriftlich vereinbarte Kündigungsfrist in Monaten auf Monatsende, leer = Gesetz (1/2/3 Monate nach Dienstjahr), z. B. 2."
+          },
+          "probation_notice_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation Notice Days",
+            "description": "Kündigungsfrist in der Probezeit in Tagen (0–30), leer = 7 Tage (Gesetz), z. B. 14."
+          },
+          "service_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service From",
+            "description": "Dienstjahre zählen ab (≤ Stichtag) – Pflicht am ersten Vertrag mit Lohn; bei Übernahme der Eintritt bei Steiner, z. B. 2015-06-01."
+          },
+          "ahv_allowance_waived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahv Allowance Waived",
+            "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn); leer = nein."
+          },
+          "exit_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "employee",
+                  "company",
+                  "mutual",
+                  "fixed_end",
+                  "death"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Kind",
+            "description": "Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death."
+          },
+          "exit_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Reason",
+            "description": "Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis."
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id",
+            "description": "Id des Vertrags, den dieser berichtigt – nur innert 7 Tagen nach seiner Erfassung."
           }
         },
         "type": "object",
         "required": [
-          "valid_from",
-          "weekly_minutes"
+          "valid_from"
         ],
-        "title": "ContractIn"
+        "title": "ContractIn",
+        "description": "►► **Die Anstellung ab Stichtag** – Zeit und, mit ``monthly_wage``, Lohn. ◄◄ 0 h ist der\nAustritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, der vor höchstens 7 Tagen erfasst\nwurde (er gilt dann nie)."
       },
       "ContractOut": {
         "properties": {
@@ -11166,6 +11751,242 @@
               "replaced"
             ],
             "title": "State"
+          },
+          "monthly_wage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Wage"
+          },
+          "function": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function"
+          },
+          "thirteenth": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thirteenth"
+          },
+          "no_overtime_surcharge": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Overtime Surcharge"
+          },
+          "arg_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arg Group"
+          },
+          "flat_expenses": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flat Expenses"
+          },
+          "flat_expenses_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flat Expenses Kind"
+          },
+          "probation_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation Months"
+          },
+          "notice_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Months"
+          },
+          "probation_notice_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation Notice Days"
+          },
+          "service_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service From"
+          },
+          "ahv_allowance_waived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahv Allowance Waived"
+          },
+          "exit_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Kind"
+          },
+          "exit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Reason"
+          },
+          "pensum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pensum"
+          },
+          "wage_100": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wage 100"
+          },
+          "hourly_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hourly Rate"
+          },
+          "service_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Start"
+          },
+          "probation_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation End"
+          },
+          "service_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Year"
+          },
+          "can_correct": {
+            "type": "boolean",
+            "title": "Can Correct",
+            "default": false
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
           },
           "closing_day": {
             "anyOf": [
@@ -14698,6 +15519,38 @@
         "title": "MissingField",
         "description": "Eine fehlende Pflichtangabe: welches Feld, wie es heisst, wo es steht."
       },
+      "MissingOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "person",
+              "admin"
+            ],
+            "title": "By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "section",
+          "by"
+        ],
+        "title": "MissingOut"
+      },
       "ModelDim": {
         "properties": {
           "id": {
@@ -17651,6 +18504,482 @@
         ],
         "title": "PublicSigner"
       },
+      "Rates": {
+        "properties": {
+          "normal_weekly_minutes": {
+            "type": "integer",
+            "maximum": 2700.0,
+            "minimum": 2100.0,
+            "title": "Normal Weekly Minutes",
+            "description": "Normalarbeitszeit bei 100 % in Minuten je Woche laut Arbeitsverträgen bzw. Personalreglement (35–45 h; Höchstarbeitszeit ArG 45 h), z. B. 2550 (42.5 h)."
+          },
+          "ahv_employee_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 7.0,
+                "minimum": 4.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Ahv Employee Pct",
+            "description": "AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3. In Prozent (4.00–7.00), z. B. 5.30."
+          },
+          "ahv_employer_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 7.0,
+                "minimum": 4.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Ahv Employer Pct",
+            "description": "AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01. In Prozent (4.00–7.00), z. B. 5.30."
+          },
+          "admin_cost_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Admin Cost Pct",
+            "description": "Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse – in Prozent der gesamten AHV/IV/EO-Beiträge (Person und Firma), nicht des Lohns. In Prozent (0.00–5.00), z. B. 1.80."
+          },
+          "admin_cost_tiered": {
+            "type": "boolean",
+            "title": "Admin Cost Tiered",
+            "description": "Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lohnlauf an), z. B. false."
+          },
+          "alv_employee_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2.0,
+                "minimum": 0.5
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Alv Employee Pct",
+            "description": "ALV-Anteil der Person – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10."
+          },
+          "alv_employer_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2.0,
+                "minimum": 0.5
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Alv Employer Pct",
+            "description": "ALV-Anteil der Firma – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10."
+          },
+          "alv_ceiling_year": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 250000.0,
+                "minimum": 100000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Alv Ceiling Year",
+            "description": "Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber keine ALV. In Franken (100000–250000), z. B. 148200."
+          },
+          "fak_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 4.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fak Pct",
+            "description": "Beitrag an die Familienausgleichskasse (nur Firma, Basis AHV-Lohn) aus deren Verfügung. In Prozent (0.00–4.00), z. B. 1.60."
+          },
+          "uvg_bu_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 15.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Uvg Bu Pct",
+            "description": "Berufsunfall-Prämie (Firma) aus der Prämienverfügung der Suva. In Prozent (0.00–15.00), z. B. 0.90."
+          },
+          "uvg_nbu_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Uvg Nbu Pct",
+            "description": "Nichtberufsunfall-Prämie aus der Prämienverfügung der Suva; zieht der Lohn der Person ab. In Prozent (0.00–5.00), z. B. 1.25."
+          },
+          "uvg_nbu_pct_female": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uvg Nbu Pct Female",
+            "description": "Nur wenn die Suva für Frauen einen eigenen NBU-Satz verfügt; leer = derselbe Satz. In Prozent (0.00–5.00), z. B. 1.40."
+          },
+          "uvg_ceiling_year": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 250000.0,
+                "minimum": 100000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Uvg Ceiling Year",
+            "description": "Höchster versicherter Verdienst UVG – Suva. In Franken (100000–250000), z. B. 148200."
+          },
+          "allowance_child": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "minimum": 200.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Allowance Child",
+            "description": "Kinderzulage je Monat im Kanton der Gesellschaft – Familienzulagengesetz TG / Merkblatt FAK. In Franken (200–500), z. B. 215."
+          },
+          "allowance_education": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 600.0,
+                "minimum": 250.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Allowance Education",
+            "description": "Ausbildungszulage je Monat – TG FamZG §1a. In Franken (250–600), z. B. 280."
+          },
+          "allowance_min_wage_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 500.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Allowance Min Wage Month",
+            "description": "Mindestlohn je Monat für den Anspruch auf Familienzulagen (halbe minimale AHV-Rente) – BSV/Merkblatt 6.08. In Franken (500–1000), z. B. 640."
+          },
+          "retiree_allowance_month": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 1000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Retiree Allowance Month",
+            "description": "AHV-Freibetrag je Monat für Personen über dem Referenzalter – Merkblatt AHV 2.01, Ziffer 15–17. In Franken (1000–2000), z. B. 1400."
+          },
+          "low_wage_year": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5000.0,
+                "minimum": 1000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Low Wage Year",
+            "description": "Grenze geringfügiger Lohn je Arbeitsverhältnis und Jahr – Merkblatt AHV 2.01, Ziffer 19 (darunter hält die Person im Lohnlauf an). In Franken (1000–5000), z. B. 2500."
+          },
+          "bvg_entry_threshold_year": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 35000.0,
+                "minimum": 15000.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Bvg Entry Threshold Year",
+            "description": "BVG-Eintrittsschwelle je Jahr – nur für die Warnung «BVG-Betrag fehlt», BSV. In Franken (15000–35000), z. B. 23040."
+          },
+          "ahv_akonto_monthly": {
+            "type": "boolean",
+            "title": "Ahv Akonto Monthly",
+            "description": "Akonto monatlich laut Verfügung der Ausgleichskasse (bei Lohnsumme über 200'000 im Jahr), sonst vierteljährlich, z. B. true."
+          },
+          "ahv_account_number": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Ahv Account Number",
+            "description": "Abrechnungsnummer bei der Ausgleichskasse, aus der Anschlussverfügung, z. B. «100.123»."
+          },
+          "suva_customer_number": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Suva Customer Number",
+            "description": "Kundennummer der Suva, aus der Police, z. B. «1234-56789.0»."
+          },
+          "pk_contract_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pk Contract Number",
+            "description": "Vertragsnummer der Pensionskasse (freiwillig), z. B. «PK-4711»."
+          },
+          "qst_debtor_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^CHE[0-9]{9}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qst Debtor Number",
+            "description": "Abrechnungsnummer Quellensteuer (ID SSL) = UID ohne Satzzeichen, erteilt von der Steuerverwaltung TG – StP 122 Ziff. 4.2; Pflicht, sobald eine Person Quellensteuer zahlt, z. B. CHE123456789."
+          },
+          "qst_commission_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qst Commission Pct",
+            "description": "Bezugsprovision der Quellensteuer nach Einreichungsart: 2 % elektronisch, 1 % sonst – StP 122 Ziff. 6.5; Pflicht, sobald eine Person Quellensteuer zahlt. In Prozent (0.00–5.00), z. B. 2.00."
+          },
+          "expense_rules_approved_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Rules Approved On",
+            "description": "Datum der Genehmigung des Spesenreglements durch die Steuerverwaltung TG – nur dann sind Pauschalspesen möglich; leer = kein genehmigtes Reglement, z. B. 2026-11-30."
+          },
+          "expense_rules_document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Rules Document Id",
+            "description": "Objektnummer des Dokuments mit der Genehmigung – Pflicht, wenn das Datum gesetzt ist."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "normal_weekly_minutes",
+          "ahv_employee_pct",
+          "ahv_employer_pct",
+          "admin_cost_pct",
+          "admin_cost_tiered",
+          "alv_employee_pct",
+          "alv_employer_pct",
+          "alv_ceiling_year",
+          "fak_pct",
+          "uvg_bu_pct",
+          "uvg_nbu_pct",
+          "uvg_ceiling_year",
+          "allowance_child",
+          "allowance_education",
+          "allowance_min_wage_month",
+          "retiree_allowance_month",
+          "low_wage_year",
+          "bvg_entry_threshold_year",
+          "ahv_akonto_monthly",
+          "ahv_account_number",
+          "suva_customer_number"
+        ],
+        "title": "Rates",
+        "description": "►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄\nDer Admin trägt alles aus den Verfügungen ein; das Feld nennt die Quelle."
+      },
+      "RatesIn": {
+        "properties": {
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From",
+            "description": "Gilt ab dem 1. eines Monats (JJJJ-MM-01)."
+          },
+          "rates": {
+            "$ref": "#/components/schemas/Rates",
+            "description": "Die Sätze aus den Verfügungen (je Feld die Quelle)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid_from",
+          "rates"
+        ],
+        "title": "RatesIn",
+        "description": "►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – der ganze Satz, ab dem 1. eines\nMonats; eine Berichtigung ist ein neuer Satz mit demselben Stichtag. ◄◄"
+      },
+      "RatesRowOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From"
+          },
+          "rates": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rates"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "valid_from",
+          "rates",
+          "created_at"
+        ],
+        "title": "RatesRowOut"
+      },
+      "RatesView": {
+        "properties": {
+          "company_object_id": {
+            "type": "integer",
+            "title": "Company Object Id"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RatesRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_object_id",
+          "rows"
+        ],
+        "title": "RatesView"
+      },
       "RecordEntry": {
         "properties": {
           "number": {
@@ -18786,6 +20115,700 @@
           "newsletter"
         ],
         "title": "SiteTotals"
+      },
+      "StaffFactIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ahv_nr",
+              "sex",
+              "civil_status",
+              "nationality",
+              "permit",
+              "church",
+              "iban",
+              "child",
+              "spouse",
+              "other_employment",
+              "allowance",
+              "bvg",
+              "qst_tariff",
+              "sick_days_taken"
+            ],
+            "title": "Kind",
+            "description": "Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin)."
+          },
+          "value": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Value",
+            "description": "Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {\"number\": \"756.1234.5678.97\"}).",
+            "x-value-by-kind": {
+              "ahv_nr": {
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "description": "Die 13-stellige AHV-Nummer von der Krankenkassen- oder AHV-Karte, z. B. 756.9217.0769.85.",
+                    "title": "Number",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "number"
+                ],
+                "title": "AhvNr",
+                "type": "object"
+              },
+              "allowance": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung) · none (keine Zulage ab dem Stichtag), z. B. child.",
+                    "enum": [
+                      "child",
+                      "education",
+                      "difference",
+                      "none"
+                    ],
+                    "title": "Kind",
+                    "type": "string"
+                  },
+                  "amount": {
+                    "anyOf": [
+                      {
+                        "maximum": 1000.0,
+                        "minimum": 0.05,
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Differenzbetrag je Monat laut Verfügung (nur bei difference), z. B. 15.00.",
+                    "title": "Amount"
+                  },
+                  "until": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Letzter Tag laut Verfügung, z. B. 2031-05-31.",
+                    "title": "Until"
+                  },
+                  "disabled": {
+                    "default": false,
+                    "description": "Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.",
+                    "title": "Disabled",
+                    "type": "boolean"
+                  },
+                  "document_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance).",
+                    "title": "Document Id"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "title": "Allowance",
+                "type": "object"
+              },
+              "bvg": {
+                "additionalProperties": false,
+                "properties": {
+                  "employee": {
+                    "anyOf": [
+                      {
+                        "maximum": 5000.0,
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "description": "Anteil der Person je Monat laut Beitragsliste der Pensionskasse (auf den Rappen), z. B. 312.40.",
+                    "title": "Employee"
+                  },
+                  "employer": {
+                    "anyOf": [
+                      {
+                        "maximum": 10000.0,
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "description": "Anteil der Firma je Monat laut Beitragsliste, z. B. 368.15.",
+                    "title": "Employer"
+                  },
+                  "provisional": {
+                    "description": "Vorläufig (Liste fehlt noch, z. B. Betrag des Vorjahres übernommen) – die Aufgabe bleibt, bis der echte Betrag eingetragen ist, z. B. true.",
+                    "title": "Provisional",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "employee",
+                  "employer",
+                  "provisional"
+                ],
+                "title": "Bvg",
+                "type": "object"
+              },
+              "child": {
+                "additionalProperties": false,
+                "properties": {
+                  "first_name": {
+                    "description": "Vorname des Kindes, z. B. Lea.",
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "title": "First Name",
+                    "type": "string"
+                  },
+                  "last_name": {
+                    "description": "Name des Kindes, z. B. Muster.",
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "title": "Last Name",
+                    "type": "string"
+                  },
+                  "born": {
+                    "description": "Geburtsdatum, z. B. 2015-05-04.",
+                    "format": "date",
+                    "title": "Born",
+                    "type": "string"
+                  },
+                  "country": {
+                    "description": "Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH.",
+                    "title": "Country",
+                    "type": "string"
+                  },
+                  "ahv_nr": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "AHV-Nummer des Kindes (für den Antrag an die Familienausgleichskasse), z. B. 756.1234.5678.97.",
+                    "title": "Ahv Nr"
+                  },
+                  "relation": {
+                    "description": "Eigenes Kind, Stiefkind oder Pflegekind, z. B. own.",
+                    "enum": [
+                      "own",
+                      "step",
+                      "foster"
+                    ],
+                    "title": "Relation",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "first_name",
+                  "last_name",
+                  "born",
+                  "country",
+                  "relation"
+                ],
+                "title": "Child",
+                "type": "object"
+              },
+              "church": {
+                "additionalProperties": false,
+                "properties": {
+                  "member": {
+                    "description": "Mitglied einer Landeskirche (evangelisch-reformiert, römisch-katholisch, christkatholisch) – das ergibt bei der Quellensteuer den Buchstaben Y, sonst N, z. B. true.",
+                    "title": "Member",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "member"
+                ],
+                "title": "Church",
+                "type": "object"
+              },
+              "civil_status": {
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "description": "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig) · married (verheiratet) · registered (eingetragene Partnerschaft) · separated (getrennt) · divorced (geschieden) · dissolved (aufgelöste Partnerschaft) · widowed (verwitwet), z. B. married.",
+                    "enum": [
+                      "single",
+                      "married",
+                      "registered",
+                      "separated",
+                      "divorced",
+                      "dissolved",
+                      "widowed"
+                    ],
+                    "title": "Status",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "title": "CivilStatus",
+                "type": "object"
+              },
+              "iban": {
+                "additionalProperties": false,
+                "properties": {
+                  "iban": {
+                    "description": "IBAN des eigenen Lohnkontos in der Schweiz oder in Liechtenstein, z. B. CH93 0076 2011 6238 5295 7.",
+                    "title": "Iban",
+                    "type": "string"
+                  },
+                  "holder": {
+                    "anyOf": [
+                      {
+                        "maxLength": 70,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Kontoinhaber, wenn es nicht der eigene Name ist, z. B. Anna Muster-Keller.",
+                    "title": "Holder"
+                  }
+                },
+                "required": [
+                  "iban"
+                ],
+                "title": "Iban",
+                "type": "object"
+              },
+              "nationality": {
+                "additionalProperties": false,
+                "properties": {
+                  "countries": {
+                    "description": "Alle Staatsangehörigkeiten (ISO-2), die erste ist die, die im Pass steht – mit Schweizer Pass ist keine Bewilligung nötig, z. B. [\"CH\", \"IT\"].",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 3,
+                    "minItems": 1,
+                    "title": "Countries",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "countries"
+                ],
+                "title": "Nationality",
+                "type": "object"
+              },
+              "other_employment": {
+                "additionalProperties": false,
+                "properties": {
+                  "pensum": {
+                    "description": "Pensum bei anderen Arbeitgebern zusammen in % – 0, wenn keine weitere Stelle, z. B. 20.",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "title": "Pensum",
+                    "type": "integer"
+                  },
+                  "replacement_pensum": {
+                    "description": "Anteil eines Ersatzeinkommens (z. B. IV-Rente, Taggeld einer anderen Versicherung) in Prozent eines Vollpensums – 0, wenn keines, z. B. 0.",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "title": "Replacement Pensum",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "pensum",
+                  "replacement_pensum"
+                ],
+                "title": "OtherEmployment",
+                "type": "object"
+              },
+              "permit": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "description": "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt) · C (Niederlassung) · Ci (Familie von Diplomaten) · L (Kurzaufenthalt) · G (Grenzgänger) · F (vorläufig aufgenommen) · N (Asylsuchende) · S (Schutzstatus), z. B. B.",
+                    "enum": [
+                      "B",
+                      "C",
+                      "Ci",
+                      "L",
+                      "G",
+                      "F",
+                      "N",
+                      "S"
+                    ],
+                    "title": "Kind",
+                    "type": "string"
+                  },
+                  "valid_until": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Gültig bis laut Ausweis (Pflicht ausser bei C, dort die Kontrollfrist), z. B. 2029-06-30.",
+                    "title": "Valid Until"
+                  },
+                  "document_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Objektnummer des Dokuments: Foto oder Scan beider Seiten des Ausweises (Feld staff.permit).",
+                    "title": "Document Id"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "title": "Permit",
+                "type": "object"
+              },
+              "qst_tariff": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "description": "Tarifcode laut Verfügung oder eigener Einstufung: Buchstabe (A, B, C, H), Anzahl Kinder, Kirche (Y/N), z. B. A0N.",
+                    "title": "Code",
+                    "type": "string"
+                  },
+                  "canton": {
+                    "description": "Kanton, mit dem abgerechnet wird, z. B. TG.",
+                    "title": "Canton",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "canton"
+                ],
+                "title": "QstTariff",
+                "type": "object"
+              },
+              "sex": {
+                "additionalProperties": false,
+                "properties": {
+                  "sex": {
+                    "description": "Geschlecht wie im AHV-Register – es bestimmt das Referenzalter (Frauen Jahrgang 1961–1963: 64 Jahre plus 3, 6 oder 9 Monate), z. B. female.",
+                    "enum": [
+                      "female",
+                      "male"
+                    ],
+                    "title": "Sex",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sex"
+                ],
+                "title": "Sex",
+                "type": "object"
+              },
+              "sick_days_taken": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "anyOf": [
+                      {
+                        "maximum": 730.0,
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "description": "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5.",
+                    "title": "Days"
+                  }
+                },
+                "required": [
+                  "days"
+                ],
+                "title": "SickDaysTaken",
+                "type": "object"
+              },
+              "spouse": {
+                "additionalProperties": false,
+                "properties": {
+                  "swiss_or_c": {
+                    "description": "Hat der Ehegatte den Schweizer Pass oder die Niederlassung C? Dann entfällt die Quellensteuer, z. B. false.",
+                    "title": "Swiss Or C",
+                    "type": "boolean"
+                  },
+                  "employed": {
+                    "description": "Ist der Ehegatte erwerbstätig (auch Teilzeit, auch im Ausland)? Das unterscheidet Tarif B und C, z. B. true.",
+                    "title": "Employed",
+                    "type": "boolean"
+                  },
+                  "work_country": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Land der Arbeit des Ehegatten (Pflicht, wenn erwerbstätig), z. B. CH.",
+                    "title": "Work Country"
+                  },
+                  "work_canton": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Kanton der Arbeit (Pflicht, wenn in der Schweiz), z. B. SG.",
+                    "title": "Work Canton"
+                  }
+                },
+                "required": [
+                  "swiss_or_c",
+                  "employed"
+                ],
+                "title": "Spouse",
+                "type": "object"
+              }
+            }
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From",
+            "description": "Gilt ab (JJJJ-MM-TT, höchstens ein Jahr voraus); leer = je Art ein sinnvoller Tag (heute bzw. das Datum im Wert)."
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 24,
+            "pattern": "^[0-9A-Za-z\\-]*$",
+            "title": "Key",
+            "description": "Nur bei Kind und Familienzulage: welches Kind (1, 2, …); ein neues Kind ohne key bekommt die nächste Nummer.",
+            "default": ""
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id",
+            "description": "Id der Angabe, die diese ersetzt (die jüngste ihrer Art) – ist sie inzwischen ersetzt, 409."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "StaffFactIn",
+        "description": "►► **Eine Personalangabe melden oder (Admin) eintragen** – sie ersetzt die jüngste ihrer\nArt (und ihres ``key``). ◄◄ Was die Person meldet, gilt erst mit der Bestätigung des Admins."
+      },
+      "StaffFactOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From"
+          },
+          "value": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Value"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "title": "Confirmed"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
+          "in_force": {
+            "type": "boolean",
+            "title": "In Force"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "key",
+          "valid_from",
+          "value",
+          "confirmed",
+          "created_at",
+          "current",
+          "in_force"
+        ],
+        "title": "StaffFactOut"
+      },
+      "StaffFactsView": {
+        "properties": {
+          "person_object_id": {
+            "type": "integer",
+            "title": "Person Object Id"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/StaffFactOut"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingOut"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "qst_liable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qst Liable"
+          },
+          "canton": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canton"
+          },
+          "canton_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canton Problem"
+          },
+          "may_admin": {
+            "type": "boolean",
+            "title": "May Admin",
+            "default": false
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "person_object_id",
+          "facts",
+          "missing"
+        ],
+        "title": "StaffFactsView",
+        "description": "Die Personalangaben einer Person – je Kette alle Zeilen, die neueste zuerst."
       },
       "StampOut": {
         "properties": {

@@ -230,3 +230,29 @@ def pending(db: Session) -> list[StaffFact]:
 def names(db: Session, rows: list[StaffFact]) -> dict[int, str]:
     return people.names(db, {r.created_by for r in rows if r.created_by}
                         | {r.confirmed_by for r in rows if r.confirmed_by})
+
+
+# ─── Die Ansicht ─────────────────────────────────────────────────────────────────────
+
+def view(db: Session, actor: UserProfile, person: UserProfile,
+         warnings: Optional[list[str]] = None) -> dict:
+    """►► **Die Personalangaben einer Person**, wie die Oberfläche (und die KI als die Person)
+    sie liest: je Kette alle Zeilen, was fehlt, Quellensteuer und Wohnkanton. ◄◄"""
+    require_see(actor, person)
+    rows = rows_of(db, person.object_id)
+    today = clock.today()
+    gone = {r.replaces_id for r in rows if r.replaces_id}
+    force = {id(at(db, person.object_id, r.kind, today, r.key, rows=rows))
+             for r in rows}
+    who = names(db, rows)
+    facts = [{
+        "id": r.id, "kind": r.kind, "label": sf.CATALOG[r.kind].label, "key": r.key,
+        "valid_from": r.valid_from, "value": r.value, "confirmed": r.confirmed_by is not None,
+        "confirmed_by": who.get(r.confirmed_by), "created_by": who.get(r.created_by),
+        "created_at": r.created_at, "current": r.id not in gone, "in_force": id(r) in force,
+    } for r in sorted(rows, key=lambda r: r.id, reverse=True) if r.kind in sf.CATALOG]
+    canton, why = residence(db, person)
+    return {"person_object_id": person.object_id, "facts": facts,
+            "missing": missing(db, person, rows), "qst_liable": qst_liable(rows, today),
+            "canton": canton, "canton_problem": why,
+            "may_admin": policy.may(actor, "pay.admin"), "warnings": warnings or []}

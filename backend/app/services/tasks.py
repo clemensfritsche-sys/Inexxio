@@ -280,6 +280,68 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     return out
 
 
+def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
+    """►► **Lohn (D1)** – an der Person, Abschnitt «lohn». ◄◄ Fehlende Pflichtangaben einer
+    Anstellung mit Lohn (die der Person nur sie, ab dem 5. Tag auch der Admin; die des Admins nur
+    er), gemeldete Angaben bestätigen (Admin) und der Arbeitsvertrag: erledigt erst, wenn der
+    unterschriebene Scan das Papier im Feld ``staff.contract`` abgelöst hat (``documents.replace``)
+    – die Unterschrift im ERP allein genügt nicht."""
+    from . import staff_facts, timekeeping
+    from ..domain import staff_facts as sf
+    from ..domain import timekeeping as tk
+    out: list[Task] = []
+    today = clock.local_day(now)
+    for person in staff:
+        oid = person.object_id
+        book = timekeeping.load(db, person)
+        contract = timekeeping.wage_contract(book, today)
+        if contract is None:
+            continue
+        since = contract.created_at
+        for m in staff_facts.missing(db, person, day=today):
+            if m["key"] == "date_of_birth":
+                continue                    # die Stammdaten fragen selbst danach
+            if m["by"] == sf.ADMIN:
+                out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
+                                part=staff_facts.SECTION, since=since, competence=None,
+                                rule="admin"))
+                continue
+            out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid,
+                            part=staff_facts.SECTION, since=since, competence=None, only=oid))
+            if (today - clock.local_day(since)).days >= tk.ESCALATE_DAYS \
+                    and not policy.is_admin(person):
+                out.append(Task(key=f"pay-admin:{oid}:{m['key']}", object_id=oid,
+                                part=staff_facts.SECTION, since=since, competence=None,
+                                rule="admin"))
+        out += [Task(key=f"pay-contract:{c.id}", object_id=oid, part=staff_facts.SECTION,
+                     since=c.created_at, competence=None, rule="admin")
+                for c in _unsigned(db, book, today)]
+    out += [Task(key=f"pay-confirm:{r.id}", object_id=r.person_object_id,
+                 part=staff_facts.SECTION, since=r.created_at, competence=None, rule="admin")
+            for r in staff_facts.pending(db)]
+    return out
+
+
+def _unsigned(db: Session, book, today: date) -> list:
+    """Die Verträge mit Lohn (heute und geplant), deren unterschriebenes Papier noch fehlt."""
+    from ..models import Document, DocumentRef
+    from . import documents, timekeeping
+    now = timekeeping.contract_on(book, today)
+    wanted = [c for c in book.contracts if timekeeping.has_wage(c)
+              and (c is now or c.valid_from > today)]
+    if not wanted:
+        return []
+    parts = {f"staff:{c.id}": c for c in wanted}
+    refs = (db.query(DocumentRef.part, DocumentRef.document_id)
+            .join(Document, Document.id == DocumentRef.document_id)
+            .filter(DocumentRef.object_id == book.person.object_id,
+                    DocumentRef.field == "staff.contract", DocumentRef.is_active.is_(True),
+                    DocumentRef.part.in_(parts), Document.deleted_at.is_(None)).all())
+    at = documents.hanging_at(db, [d for _, d in refs])
+    signed = {part for part, d in refs if at.get(d) is not None}
+    return [c for part, c in parts.items() if part not in signed]
+
+
 def _companies(db: Session) -> list[Task]:
     """An einer eigenen Gesellschaft: fehlende Feiertage und Rechtstexte – nur der Admin."""
     from . import holidays, legal
@@ -329,7 +391,8 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     now = clock.utcnow()
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
              + _unfiled(db) + _onshape(db)
-             + _own_people(db, staff, now) + _companies(db) + _ai_cap(db))
+             + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
+             + _ai_cap(db))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)

@@ -211,6 +211,10 @@ class ComposeIn(BaseModel):
     viewers: Optional[list[int]] = Field(None, max_length=20, description=(
         "Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer "
         "freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf."))
+    contract: Optional[int] = Field(None, description=(
+        "Nur der Admin, für einen Arbeitsvertrag: die Id der Anstellung (Vertrag mit Lohn, aus der "
+        "Zeiterfassung der Person) – ihre Fakten und die Pflichtpunkte eines Arbeitsvertrags gehen "
+        "als Vorgabe ins Verfassen; Werte kommen nur von dort."))
 
 
 class ComposeOut(BaseModel):

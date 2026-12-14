@@ -40,14 +40,19 @@ FIELDS: dict[str, str] = {
     "step.document": "Unterlage eines Arbeitsschritts",
     "company.agb": "AGB der Gesellschaft",
     "company.privacy": "Datenschutzerklärung der Gesellschaft",
+    "staff.contract": "Arbeitsvertrag",
+    "staff.permit": "Ausländerausweis",
+    "staff.allowance": "Verfügung der Familienzulage",
 }
 
 #: Ein Teil ohne eigene Seite: ``step:<id>`` (Modul im Auftrag) · ``time:<id>`` (Absenz) ·
-#: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``).
-PART = re.compile(r"^(step|time|unit):[0-9A-Za-z\-]{1,48}$")
+#: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``) · ``staff:<…>`` (Anstellung und
+#: Personalangaben einer Person: ``staff:<Id des Vertrags>``, ``staff:permit``,
+#: ``staff:allowance-<Kind>``) · ``pay:<…>`` (Lohn einer Person).
+PART = re.compile(r"^(step|time|unit|staff|pay):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``).
-PRIVATE_PARTS = ("time",)
+PRIVATE_PARTS = ("time", "staff", "pay")
 
 ART_MAX, NAME_MAX, REASON_MAX = 80, 200, 300
 

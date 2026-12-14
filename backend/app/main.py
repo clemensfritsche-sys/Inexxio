@@ -22,7 +22,7 @@ from .domain import statuses as st
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    instances, mcp, newsletter, onshape, orders, passkey, payments, payments_list, places,
+    instances, mcp, newsletter, onshape, orders, passkey, pay, payments, payments_list, places,
     public_documents, recordings, site_stats, spam, tasks, timekeeping,
 )
 from .core import report
@@ -330,6 +330,8 @@ app.include_router(newsletter.router)
 app.include_router(newsletter.me_router)
 app.include_router(newsletter.erp_router)
 app.include_router(timekeeping.router)
+app.include_router(pay.router)
+app.include_router(pay.me_router)
 app.include_router(tasks.router)
 app.include_router(spam.router)
 app.include_router(assistant.router)

@@ -106,6 +106,30 @@ def _company(db: Session, actor: UserProfile, doc: Document, object_id: int,
     sites.require_own(db, object_id)
 
 
+def _staff(want: str) -> "Handler":
+    """Anstellung und Personalangaben (Lohn D1): der Arbeitsvertrag an ``staff:<Id des
+    Vertrags>`` (nur der Admin), der Ausweis an ``staff:permit``, die Verfügung einer
+    Familienzulage an ``staff:allowance-<Kind>`` (nur der Admin). Sehen nur Person und Admin
+    (privater Teil, ``domain/documents.PRIVATE_PARTS``)."""
+    def handler(db: Session, actor: UserProfile, doc: Document, object_id: int,
+                part: Optional[str], extra: dict[str, Any]) -> None:
+        from . import staff_facts, timekeeping
+        person = people.by_object_id(db, object_id)
+        if person is None or not staff_facts.may_see(actor, person):
+            raise NotFound("Diese Personalangaben gibt es nicht.")
+        what = (part or "").removeprefix("staff:")
+        fits = {"contract": what.isdigit(), "permit": what == "permit",
+                "allowance": what.startswith("allowance-")}[want]
+        if not (part or "").startswith("staff:") or not fits:
+            raise Invalid(f"«{part}» ist hier kein Teil der Anstellung.", field="part")
+        if want != "permit":
+            policy.require(actor, "pay.admin")
+        if want == "contract" and not any(c.id == int(what) for c in
+                                          timekeeping.load(db, person).contracts):
+            raise NotFound(f"Den Vertrag «{what}» gibt es bei «{person.display_name}» nicht.")
+    return handler
+
+
 #: Ein Handler prüft und löst aus; gibt er einen Teil zurück, steht die Referenz dort (der
 #: Nachweis an der Wurzel seiner Absenz), sonst am gegebenen.
 Handler = Callable[[Session, UserProfile, Document, int, Optional[str], dict[str, Any]],
@@ -120,6 +144,9 @@ HANDLERS: dict[str, Handler] = {
     "capture.photo": _photo,
     "company.agb": _company,
     "company.privacy": _company,
+    "staff.contract": _staff("contract"),
+    "staff.permit": _staff("permit"),
+    "staff.allowance": _staff("allowance"),
 }
 
 

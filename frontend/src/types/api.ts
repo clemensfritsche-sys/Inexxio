@@ -2736,6 +2736,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/staff-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Staff Facts
+         * @description Die Personalangaben einer Person (AHV-Nummer, Zivilstand, Lohnkonto, Kinder …) – nur sie selbst und der Admin.
+         */
+        get: operations["read_staff_facts_api_v1_erp_records__object_id__staff_facts_get"];
+        put?: never;
+        /**
+         * Write Staff Fact
+         * @description Eine Personalangabe melden (die Person) oder bestätigt eintragen (der Admin) – sie ersetzt die jüngste ihrer Art.
+         */
+        post: operations["write_staff_fact_api_v1_erp_records__object_id__staff_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/staff-facts/{fact_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Staff Fact
+         * @description Eine gemeldete Personalangabe bestätigen, wie sie ist (nur Admin) – erst dann gilt sie.
+         */
+        post: operations["confirm_staff_fact_api_v1_erp_records__object_id__staff_facts__fact_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Rates
+         * @description Die Sätze einer eigenen Gesellschaft (AHV, ALV, UVG, KTG, FAK, Normalarbeitszeit …) – nur Admin.
+         */
+        get: operations["read_rates_api_v1_erp_pay_companies__object_id__rates_get"];
+        put?: never;
+        /**
+         * Add Rates
+         * @description Neue Sätze einer eigenen Gesellschaft ab dem 1. eines Monats (nur Admin) – der ganze Satz.
+         */
+        post: operations["add_rates_api_v1_erp_pay_companies__object_id__rates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/staff-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Staff Facts
+         * @description Meine Personalangaben (Konto).
+         */
+        get: operations["my_staff_facts_api_v1_auth_me_staff_facts_get"];
+        put?: never;
+        /**
+         * Report Staff Fact
+         * @description Eine meiner Personalangaben melden (Konto) – sie gilt mit der Bestätigung des Admins.
+         */
+        post: operations["report_staff_fact_api_v1_auth_me_staff_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/tasks": {
         parameters: {
             query?: never;
@@ -4421,6 +4513,11 @@ export interface components {
              * @description Vertraulich (das Schloss): Objektnummern der Personen, die es sehen dürfen (auch von aussen – im ERP sieht nur Personal, nach aussen öffnet es nur, wer angemeldet darin steht) – wer freigibt, steht immer darin; `[]` = nur er. Weggelassen = offen. Nur für den Entwurf.
              */
             viewers?: number[] | null;
+            /**
+             * Contract
+             * @description Nur der Admin, für einen Arbeitsvertrag: die Id der Anstellung (Vertrag mit Lohn, aus der Zeiterfassung der Person) – ihre Fakten und die Pflichtpunkte eines Arbeitsvertrags gehen als Vorgabe ins Verfassen; Werte kommen nur von dort.
+             */
+            contract?: number | null;
         };
         /**
          * ComposeOut
@@ -4476,7 +4573,12 @@ export interface components {
             /** Wording */
             wording?: string | null;
         };
-        /** ContractIn */
+        /**
+         * ContractIn
+         * @description ►► **Die Anstellung ab Stichtag** – Zeit und, mit ``monthly_wage``, Lohn. ◄◄ 0 h ist der
+         *     Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, der vor höchstens 7 Tagen erfasst
+         *     wurde (er gilt dann nie).
+         */
         ContractIn: {
             /**
              * Valid From
@@ -4486,9 +4588,14 @@ export interface components {
             valid_from: string;
             /**
              * Weekly Minutes
-             * @description Sollzeit je Woche in Minuten (42 h = 2520); 0 = Austritt.
+             * @description Sollzeit je Woche in Minuten (42.5 h = 2550); 0 = Austritt. Oder stattdessen «pensum».
              */
-            weekly_minutes: number;
+            weekly_minutes?: number | null;
+            /**
+             * Pensum
+             * @description Pensum in % statt weekly_minutes – gerechnet mit der Normalarbeitszeit der Gesellschaft am Stichtag, gespeichert in ganzen Minuten, z. B. 80.
+             */
+            pensum?: number | string | null;
             /**
              * Workdays
              * @description Arbeitstage: 0 = Montag … 6 = Sonntag.
@@ -4505,6 +4612,81 @@ export interface components {
              * @description Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist.
              */
             company_object_id?: number | null;
+            /**
+             * Monthly Wage
+             * @description Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00, z. B. 5360.00. Leer = Vertrag nur für die Zeiterfassung.
+             */
+            monthly_wage?: number | string | null;
+            /**
+             * Function
+             * @description Funktion laut Vertrag (1–80 Zeichen), Pflicht mit Lohn, z. B. Fahrzeugschlosser.
+             */
+            function?: string | null;
+            /**
+             * Thirteenth
+             * @description Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja.
+             */
+            thirteenth?: boolean | null;
+            /**
+             * No Overtime Surcharge
+             * @description Zuschlag von 25 % auf Überstunden schriftlich ausgeschlossen (nicht für Überzeit nach ArG); leer = nein.
+             */
+            no_overtime_surcharge?: boolean | null;
+            /**
+             * Arg Group
+             * @description Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.
+             */
+            arg_group?: ("industry" | "office" | "executive") | null;
+            /**
+             * Flat Expenses
+             * @description Pauschalspesen je Monat laut genehmigtem Spesenreglement (0.05–5'000.00, auf 5 Rappen), z. B. 150.00 – nur, wenn die Sätze der Gesellschaft ein genehmigtes Reglement nennen.
+             */
+            flat_expenses?: number | string | null;
+            /**
+             * Flat Expenses Kind
+             * @description Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen, car = Auto, other = übrige (z. B. Homeoffice).
+             */
+            flat_expenses_kind?: ("small" | "car" | "other") | null;
+            /**
+             * Probation Months
+             * @description Probezeit in Monaten (Gesetz: 1, höchstens 3; 0 nur schriftlich vereinbart), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 1, z. B. 3.
+             */
+            probation_months?: number | null;
+            /**
+             * Notice Months
+             * @description Schriftlich vereinbarte Kündigungsfrist in Monaten auf Monatsende, leer = Gesetz (1/2/3 Monate nach Dienstjahr), z. B. 2.
+             */
+            notice_months?: number | null;
+            /**
+             * Probation Notice Days
+             * @description Kündigungsfrist in der Probezeit in Tagen (0–30), leer = 7 Tage (Gesetz), z. B. 14.
+             */
+            probation_notice_days?: number | null;
+            /**
+             * Service From
+             * @description Dienstjahre zählen ab (≤ Stichtag) – Pflicht am ersten Vertrag mit Lohn; bei Übernahme der Eintritt bei Steiner, z. B. 2015-06-01.
+             */
+            service_from?: string | null;
+            /**
+             * Ahv Allowance Waived
+             * @description Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn); leer = nein.
+             */
+            ahv_allowance_waived?: boolean | null;
+            /**
+             * Exit Kind
+             * @description Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death.
+             */
+            exit_kind?: ("employee" | "company" | "mutual" | "fixed_end" | "death") | null;
+            /**
+             * Exit Reason
+             * @description Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis.
+             */
+            exit_reason?: string | null;
+            /**
+             * Replaces Id
+             * @description Id des Vertrags, den dieser berichtigt – nur innert 7 Tagen nach seiner Erfassung.
+             */
+            replaces_id?: number | null;
         };
         /** ContractOut */
         ContractOut: {
@@ -4530,6 +4712,56 @@ export interface components {
              * @enum {string}
              */
             state: "current" | "planned" | "replaced";
+            /** Monthly Wage */
+            monthly_wage?: string | null;
+            /** Function */
+            function?: string | null;
+            /** Thirteenth */
+            thirteenth?: boolean | null;
+            /** No Overtime Surcharge */
+            no_overtime_surcharge?: boolean | null;
+            /** Arg Group */
+            arg_group?: string | null;
+            /** Flat Expenses */
+            flat_expenses?: string | null;
+            /** Flat Expenses Kind */
+            flat_expenses_kind?: string | null;
+            /** Probation Months */
+            probation_months?: number | null;
+            /** Notice Months */
+            notice_months?: number | null;
+            /** Probation Notice Days */
+            probation_notice_days?: number | null;
+            /** Service From */
+            service_from?: string | null;
+            /** Ahv Allowance Waived */
+            ahv_allowance_waived?: boolean | null;
+            /** Exit Kind */
+            exit_kind?: string | null;
+            /** Exit Reason */
+            exit_reason?: string | null;
+            /** Pensum */
+            pensum?: string | null;
+            /** Wage 100 */
+            wage_100?: string | null;
+            /** Hourly Rate */
+            hourly_rate?: string | null;
+            /** Service Start */
+            service_start?: string | null;
+            /** Probation End */
+            probation_end?: string | null;
+            /** Service Year */
+            service_year?: number | null;
+            /**
+             * Can Correct
+             * @default false
+             */
+            can_correct: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
             /** Closing Day */
             closing_day?: string | null;
             /** Closing Account */
@@ -6206,6 +6438,20 @@ export interface components {
             /** Section */
             section: string;
         };
+        /** MissingOut */
+        MissingOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Section */
+            section: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "person" | "admin";
+        };
         /**
          * ModelDim
          * @description Ein Mass aus einem 3D-Modell (``domain/step``) – Werte und Grafik in mm.
@@ -7502,6 +7748,200 @@ export interface components {
             declined_at?: string | null;
         };
         /**
+         * Rates
+         * @description ►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄
+         *     Der Admin trägt alles aus den Verfügungen ein; das Feld nennt die Quelle.
+         */
+        Rates: {
+            /**
+             * Normal Weekly Minutes
+             * @description Normalarbeitszeit bei 100 % in Minuten je Woche laut Arbeitsverträgen bzw. Personalreglement (35–45 h; Höchstarbeitszeit ArG 45 h), z. B. 2550 (42.5 h).
+             */
+            normal_weekly_minutes: number;
+            /**
+             * Ahv Employee Pct
+             * @description AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3. In Prozent (4.00–7.00), z. B. 5.30.
+             */
+            ahv_employee_pct: number | string;
+            /**
+             * Ahv Employer Pct
+             * @description AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01. In Prozent (4.00–7.00), z. B. 5.30.
+             */
+            ahv_employer_pct: number | string;
+            /**
+             * Admin Cost Pct
+             * @description Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse – in Prozent der gesamten AHV/IV/EO-Beiträge (Person und Firma), nicht des Lohns. In Prozent (0.00–5.00), z. B. 1.80.
+             */
+            admin_cost_pct: number | string;
+            /**
+             * Admin Cost Tiered
+             * @description Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lohnlauf an), z. B. false.
+             */
+            admin_cost_tiered: boolean;
+            /**
+             * Alv Employee Pct
+             * @description ALV-Anteil der Person – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10.
+             */
+            alv_employee_pct: number | string;
+            /**
+             * Alv Employer Pct
+             * @description ALV-Anteil der Firma – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10.
+             */
+            alv_employer_pct: number | string;
+            /**
+             * Alv Ceiling Year
+             * @description Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber keine ALV. In Franken (100000–250000), z. B. 148200.
+             */
+            alv_ceiling_year: number | string;
+            /**
+             * Fak Pct
+             * @description Beitrag an die Familienausgleichskasse (nur Firma, Basis AHV-Lohn) aus deren Verfügung. In Prozent (0.00–4.00), z. B. 1.60.
+             */
+            fak_pct: number | string;
+            /**
+             * Uvg Bu Pct
+             * @description Berufsunfall-Prämie (Firma) aus der Prämienverfügung der Suva. In Prozent (0.00–15.00), z. B. 0.90.
+             */
+            uvg_bu_pct: number | string;
+            /**
+             * Uvg Nbu Pct
+             * @description Nichtberufsunfall-Prämie aus der Prämienverfügung der Suva; zieht der Lohn der Person ab. In Prozent (0.00–5.00), z. B. 1.25.
+             */
+            uvg_nbu_pct: number | string;
+            /**
+             * Uvg Nbu Pct Female
+             * @description Nur wenn die Suva für Frauen einen eigenen NBU-Satz verfügt; leer = derselbe Satz. In Prozent (0.00–5.00), z. B. 1.40.
+             */
+            uvg_nbu_pct_female?: number | string | null;
+            /**
+             * Uvg Ceiling Year
+             * @description Höchster versicherter Verdienst UVG – Suva. In Franken (100000–250000), z. B. 148200.
+             */
+            uvg_ceiling_year: number | string;
+            /**
+             * Allowance Child
+             * @description Kinderzulage je Monat im Kanton der Gesellschaft – Familienzulagengesetz TG / Merkblatt FAK. In Franken (200–500), z. B. 215.
+             */
+            allowance_child: number | string;
+            /**
+             * Allowance Education
+             * @description Ausbildungszulage je Monat – TG FamZG §1a. In Franken (250–600), z. B. 280.
+             */
+            allowance_education: number | string;
+            /**
+             * Allowance Min Wage Month
+             * @description Mindestlohn je Monat für den Anspruch auf Familienzulagen (halbe minimale AHV-Rente) – BSV/Merkblatt 6.08. In Franken (500–1000), z. B. 640.
+             */
+            allowance_min_wage_month: number | string;
+            /**
+             * Retiree Allowance Month
+             * @description AHV-Freibetrag je Monat für Personen über dem Referenzalter – Merkblatt AHV 2.01, Ziffer 15–17. In Franken (1000–2000), z. B. 1400.
+             */
+            retiree_allowance_month: number | string;
+            /**
+             * Low Wage Year
+             * @description Grenze geringfügiger Lohn je Arbeitsverhältnis und Jahr – Merkblatt AHV 2.01, Ziffer 19 (darunter hält die Person im Lohnlauf an). In Franken (1000–5000), z. B. 2500.
+             */
+            low_wage_year: number | string;
+            /**
+             * Bvg Entry Threshold Year
+             * @description BVG-Eintrittsschwelle je Jahr – nur für die Warnung «BVG-Betrag fehlt», BSV. In Franken (15000–35000), z. B. 23040.
+             */
+            bvg_entry_threshold_year: number | string;
+            /**
+             * Ahv Akonto Monthly
+             * @description Akonto monatlich laut Verfügung der Ausgleichskasse (bei Lohnsumme über 200'000 im Jahr), sonst vierteljährlich, z. B. true.
+             */
+            ahv_akonto_monthly: boolean;
+            /**
+             * Ahv Account Number
+             * @description Abrechnungsnummer bei der Ausgleichskasse, aus der Anschlussverfügung, z. B. «100.123».
+             */
+            ahv_account_number: string;
+            /**
+             * Suva Customer Number
+             * @description Kundennummer der Suva, aus der Police, z. B. «1234-56789.0».
+             */
+            suva_customer_number: string;
+            /**
+             * Pk Contract Number
+             * @description Vertragsnummer der Pensionskasse (freiwillig), z. B. «PK-4711».
+             */
+            pk_contract_number?: string | null;
+            /**
+             * Qst Debtor Number
+             * @description Abrechnungsnummer Quellensteuer (ID SSL) = UID ohne Satzzeichen, erteilt von der Steuerverwaltung TG – StP 122 Ziff. 4.2; Pflicht, sobald eine Person Quellensteuer zahlt, z. B. CHE123456789.
+             */
+            qst_debtor_number?: string | null;
+            /**
+             * Qst Commission Pct
+             * @description Bezugsprovision der Quellensteuer nach Einreichungsart: 2 % elektronisch, 1 % sonst – StP 122 Ziff. 6.5; Pflicht, sobald eine Person Quellensteuer zahlt. In Prozent (0.00–5.00), z. B. 2.00.
+             */
+            qst_commission_pct?: number | string | null;
+            /**
+             * Expense Rules Approved On
+             * @description Datum der Genehmigung des Spesenreglements durch die Steuerverwaltung TG – nur dann sind Pauschalspesen möglich; leer = kein genehmigtes Reglement, z. B. 2026-11-30.
+             */
+            expense_rules_approved_on?: string | null;
+            /**
+             * Expense Rules Document Id
+             * @description Objektnummer des Dokuments mit der Genehmigung – Pflicht, wenn das Datum gesetzt ist.
+             */
+            expense_rules_document_id?: number | null;
+        };
+        /**
+         * RatesIn
+         * @description ►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – der ganze Satz, ab dem 1. eines
+         *     Monats; eine Berichtigung ist ein neuer Satz mit demselben Stichtag. ◄◄
+         */
+        RatesIn: {
+            /**
+             * Valid From
+             * Format: date
+             * @description Gilt ab dem 1. eines Monats (JJJJ-MM-01).
+             */
+            valid_from: string;
+            /** @description Die Sätze aus den Verfügungen (je Feld die Quelle). */
+            rates: components["schemas"]["Rates"];
+        };
+        /** RatesRowOut */
+        RatesRowOut: {
+            /** Id */
+            id: number;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+            /** Rates */
+            rates: {
+                [key: string]: unknown;
+            };
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** RatesView */
+        RatesView: {
+            /** Company Object Id */
+            company_object_id: number;
+            /** Current */
+            current?: {
+                [key: string]: unknown;
+            } | null;
+            /** Rows */
+            rows: components["schemas"]["RatesRowOut"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
          * RecordEntry
          * @description Ein Vorgang an einem Modul, an **einer** Einzelinstanz.
          *
@@ -7964,6 +8404,105 @@ export interface components {
             mails: number;
             /** Newsletter */
             newsletter: number;
+        };
+        /**
+         * StaffFactIn
+         * @description ►► **Eine Personalangabe melden oder (Admin) eintragen** – sie ersetzt die jüngste ihrer
+         *     Art (und ihres ``key``). ◄◄ Was die Person meldet, gilt erst mit der Bestätigung des Admins.
+         */
+        StaffFactIn: {
+            /**
+             * Kind
+             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin).
+             * @enum {string}
+             */
+            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "sick_days_taken";
+            /**
+             * Value
+             * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}).
+             */
+            value: {
+                [key: string]: unknown;
+            };
+            /**
+             * Valid From
+             * @description Gilt ab (JJJJ-MM-TT, höchstens ein Jahr voraus); leer = je Art ein sinnvoller Tag (heute bzw. das Datum im Wert).
+             */
+            valid_from?: string | null;
+            /**
+             * Key
+             * @description Nur bei Kind und Familienzulage: welches Kind (1, 2, …); ein neues Kind ohne key bekommt die nächste Nummer.
+             * @default
+             */
+            key: string;
+            /**
+             * Replaces Id
+             * @description Id der Angabe, die diese ersetzt (die jüngste ihrer Art) – ist sie inzwischen ersetzt, 409.
+             */
+            replaces_id?: number | null;
+        };
+        /** StaffFactOut */
+        StaffFactOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Key */
+            key: string;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+            /** Value */
+            value: {
+                [key: string]: unknown;
+            };
+            /** Confirmed */
+            confirmed: boolean;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /** In Force */
+            in_force: boolean;
+        };
+        /**
+         * StaffFactsView
+         * @description Die Personalangaben einer Person – je Kette alle Zeilen, die neueste zuerst.
+         */
+        StaffFactsView: {
+            /** Person Object Id */
+            person_object_id: number;
+            /** Facts */
+            facts: components["schemas"]["StaffFactOut"][];
+            /** Missing */
+            missing: components["schemas"]["MissingOut"][];
+            /** Qst Liable */
+            qst_liable?: boolean | null;
+            /** Canton */
+            canton?: string | null;
+            /** Canton Problem */
+            canton_problem?: string | null;
+            /**
+             * May Admin
+             * @default false
+             */
+            may_admin: boolean;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** StampOut */
         StampOut: {
@@ -14337,6 +14876,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyTimeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_staff_facts_api_v1_erp_records__object_id__staff_facts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFactsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_staff_fact_api_v1_erp_records__object_id__staff_facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffFactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFactsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_staff_fact_api_v1_erp_records__object_id__staff_facts__fact_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFactsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_rates_api_v1_erp_pay_companies__object_id__rates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_rates_api_v1_erp_pay_companies__object_id__rates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_staff_facts_api_v1_auth_me_staff_facts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFactsView"];
+                };
+            };
+        };
+    };
+    report_staff_fact_api_v1_auth_me_staff_facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffFactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFactsView"];
                 };
             };
             /** @description Validation Error */
