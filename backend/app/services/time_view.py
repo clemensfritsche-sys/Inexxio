@@ -128,12 +128,8 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
 def _employment(db: Session, book: t.Book, c, today: date) -> dict:
     """Die Lohnseite eines Vertrags samt dem, was aus ihr folgt (Soll D1 §C.2)."""
     from ..domain import payroll as pr
-    out: dict = {f: getattr(c, f) for f in (
-        "monthly_wage", "function", "thirteenth", "no_overtime_surcharge", "arg_group",
-        "flat_expenses", "flat_expenses_kind", "probation_months", "notice_months",
-        "probation_notice_days", "service_from", "ahv_allowance_waived", "exit_kind",
-        "exit_reason")}
-    out["can_correct"] = not tk.closed(clock.local_day(c.created_at), today)
+    out: dict = {f: getattr(c, f) for f in pr.CONTRACT_COLUMNS}
+    out["can_correct"] = t.correction_problem(c, today) is None
     if not t.has_wage(c):
         return out
     n = t.normal_minutes(db, c.company_object_id, c.valid_from)

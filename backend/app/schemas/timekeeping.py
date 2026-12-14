@@ -43,8 +43,8 @@ class EntryIn(BaseModel):
 
 class ContractIn(BaseModel):
     """►► **Die Anstellung ab Stichtag** – Zeit und, mit ``monthly_wage``, Lohn. ◄◄ 0 h ist der
-    Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, der vor höchstens 7 Tagen erfasst
-    wurde (er gilt dann nie)."""
+    Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen
+    ist (höchstens 7 Tage zurück; er gilt dann nie)."""
     valid_from: date = Field(description="Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück.")
     weekly_minutes: Optional[int] = Field(None, ge=0, description="Sollzeit je Woche in Minuten (42.5 h = 2550); 0 = Austritt. Oder stattdessen «pensum».")
     pensum: Optional[Decimal] = Field(None, gt=0, le=100, max_digits=5, decimal_places=2, description="Pensum in % statt weekly_minutes – gerechnet mit der Normalarbeitszeit der Gesellschaft am Stichtag, gespeichert in ganzen Minuten, z. B. 80.")
@@ -65,7 +65,7 @@ class ContractIn(BaseModel):
     ahv_allowance_waived: Optional[bool] = Field(None, description="Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn); leer = nein.")
     exit_kind: Optional[Literal[_pr.EXIT_KINDS]] = Field(None, description="Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death.")
     exit_reason: Optional[str] = Field(None, max_length=500, description="Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis.")
-    replaces_id: Optional[int] = Field(None, description="Id des Vertrags, den dieser berichtigt – nur innert 7 Tagen nach seiner Erfassung.")
+    replaces_id: Optional[int] = Field(None, description="Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.")
 
 
 class HolidayIn(BaseModel):
@@ -183,7 +183,8 @@ class ContractOut(BaseModel):
     service_start: Optional[date] = None
     probation_end: Optional[date] = None
     service_year: Optional[int] = None
-    #: Darf noch berichtigt werden (innert 7 Tagen nach der Erfassung).
+    #: Darf noch berichtigt werden – solange sein Stichtag nicht abgeschlossen ist
+    #: (``timekeeping.correction_problem``, dieselbe Regel wie beim Berichtigen).
     can_correct: bool = False
     warnings: list[str] = []
     #: Austritt: Stundenkonto und Ferien am letzten Tag.

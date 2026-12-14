@@ -409,6 +409,14 @@ def test_wage_values_never_stand_in_the_log(db, office):
         assert entry.changes[field] == "[geheim]", (table, entry.changes)
     assert "CH93" not in str(db.query(Log).filter(Log.table_name == "staff_facts").all()[-1].changes)
     assert "5360" not in str(entry.changes)
+    # Jede Lohnspalte des Vertrags – nicht nur der Lohn (Funktion, Dienstjahre ab, Gruppe …).
+    born = (db.query(Log).filter(Log.table_name == "time_contracts", Log.row_key == str(contract.id))
+            .order_by(Log.id).first())
+    for column in pr.CONTRACT_COLUMNS:
+        if column in born.changes and born.changes[column] is not None:
+            assert born.changes[column] == "[geheim]", column
+    assert "Fahrzeugschlosser" not in str(born.changes)
+    assert born.changes["weekly_minutes"] == 2040            # die Zeiterfassung bleibt lesbar
 
 
 def test_the_reader_of_the_ai_sees_no_wage_and_no_staff_fact(db, office):
@@ -529,6 +537,22 @@ def test_a_contract_is_correctable_until_its_first_day_is_closed(db, office, mon
     with pytest.raises(Conflict):
         t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
                                               replaces_id=fixed.id))
+
+
+def test_the_view_says_correctable_exactly_when_the_server_corrects(db, office, monkeypatch):
+    """Zwei Formen EINER Regel: ``can_correct`` der Ansicht ↔ das Tor der Berichtigung. Bug-Form
+    (gegengeprüft): die Ansicht zählt ab der Erfassung – am 5.1. sagte sie «nein», der Dienst «ja»."""
+    from app.services import time_view
+    company, admin, anna = office
+    start = date(2027, 1, 1)
+    first = t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
+    db.flush()
+    for day, ok in ((datetime(2027, 1, 5, 9, 0, tzinfo=ZONE), True),
+                    (datetime(2027, 1, 20, 9, 0, tzinfo=ZONE), False)):
+        monkeypatch.setattr(uhr, "utcnow", lambda day=day: day)
+        shown = time_view._employment(db, t.load(db, anna), first, day.date())["can_correct"]
+        assert shown is ok
+        assert (t.correction_problem(first, day.date()) is None) is ok
 
 
 def test_rates_only_for_the_admin_and_from_the_first(db, office):

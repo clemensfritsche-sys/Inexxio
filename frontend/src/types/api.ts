@@ -4576,8 +4576,8 @@ export interface components {
         /**
          * ContractIn
          * @description ►► **Die Anstellung ab Stichtag** – Zeit und, mit ``monthly_wage``, Lohn. ◄◄ 0 h ist der
-         *     Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, der vor höchstens 7 Tagen erfasst
-         *     wurde (er gilt dann nie).
+         *     Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen
+         *     ist (höchstens 7 Tage zurück; er gilt dann nie).
          */
         ContractIn: {
             /**
@@ -4684,7 +4684,7 @@ export interface components {
             exit_reason?: string | null;
             /**
              * Replaces Id
-             * @description Id des Vertrags, den dieser berichtigt – nur innert 7 Tagen nach seiner Erfassung.
+             * @description Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.
              */
             replaces_id?: number | null;
         };

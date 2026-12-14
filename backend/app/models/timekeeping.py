@@ -26,7 +26,8 @@ class TimeContract(Base, TimestampMixin):
     """Der Vertrag ab Stichtag – zugleich die **Anstellung** des Lohns (Migration 207, Lohn-Bauplan
     §6.1): alle Lohnspalten sind leer an Verträgen ohne Lohn. Je Tag gilt höchstens ein Vertrag –
     geprüft unter der Sperre der Person (``timekeeping.contract_problem``); eine **Berichtigung**
-    (``replaces_id``) ersetzt einen falsch erfassten, auch am selben Tag."""
+    (``replaces_id``) ersetzt einen falsch erfassten, auch am selben Tag – solange sein Stichtag
+    nicht abgeschlossen ist (``timekeeping.correction_problem``)."""
     __tablename__ = "time_contracts"
     __table_args__ = (
         Index("ix_time_contracts_person_from", "person_object_id", "valid_from"),
@@ -67,7 +68,7 @@ class TimeContract(Base, TimestampMixin):
     #: Nur am Austritt: ``employee`` · ``company`` · ``mutual`` · ``fixed_end`` · ``death``.
     exit_kind: Mapped[Optional[str]] = mapped_column(String(12))
     exit_reason: Mapped[Optional[str]] = mapped_column(Text)
-    #: Berichtigung eines falsch erfassten Vertrags (innert 7 Tagen nach seiner Erfassung).
+    #: Berichtigung eines falsch erfassten Vertrags (solange sein Stichtag nicht abgeschlossen ist).
     replaces_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("time_contracts.id", ondelete="RESTRICT"))
 

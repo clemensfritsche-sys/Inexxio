@@ -140,6 +140,14 @@ def rates_valid_from_problem(d: date) -> Optional[str]:
 
 # ─── Die Anstellung (Soll §C) ─────────────────────────────────────────────────────────
 
+#: ►► **Die Lohnspalten eines Vertrags** (``time_contracts``) – alles, was nicht reine
+#: Zeiterfassung ist. EINE Liste: geheim im Log (``domain/log.SECRET_BY_TABLE``), gezeigt in der
+#: Anstellung (``time_view``). ◄◄
+CONTRACT_COLUMNS = ("monthly_wage", "function", "thirteenth", "no_overtime_surcharge", "arg_group",
+                    "flat_expenses", "flat_expenses_kind", "probation_months", "notice_months",
+                    "probation_notice_days", "service_from", "ahv_allowance_waived", "exit_kind",
+                    "exit_reason")
+
 ARG_GROUPS = ("industry", "office", "executive")
 FLAT_KINDS = ("small", "car", "other")
 EXIT_KINDS = ("employee", "company", "mutual", "fixed_end", "death")

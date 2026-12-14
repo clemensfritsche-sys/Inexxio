@@ -22,6 +22,8 @@ dieselbe Bauart wie ``statuses.terminal_guard_sql`` und ``append_only_sql`` (unt
   mit der des Vortags.
 """
 
+from . import payroll as _payroll
+
 #: Wer handelt.
 KINDS = ("person", "ai", "system", "external")
 #: Woher eine Handlung kommt.
@@ -39,7 +41,8 @@ SECRET_COLUMNS = frozenset({"token", "challenge", "public_key", "credential_id"}
 SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "staff_facts": ("value",),
     "pay_rates": ("rates",),
-    "time_contracts": ("monthly_wage", "flat_expenses", "exit_reason"),
+    # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
+    "time_contracts": _payroll.CONTRACT_COLUMNS,
 }
 
 #: ►►► **Was nie geändert und nie gelöscht wird – die eine Liste** (Lohn-Bauplan §6.8). ◄◄◄
