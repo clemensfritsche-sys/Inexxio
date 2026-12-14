@@ -446,12 +446,14 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   Absender wird Person (`people.ensure`), Massenpost nicht; eine eigene Adresse ist nie eine
   Person; eine Mail, die sich nicht verarbeiten lässt, wird übersprungen (Log). Senden: jede
   Mail genau einmal (einzeln gesperrt, sofort festgeschrieben), nur über ein verbundenes
-  Postfach; **nie doppelt**: jede Mail, die hinaus soll, bekommt ihre Kennung (`Message-ID`, zufällig,
-  `@mail.inexxio`) mit der Nachricht gespeichert (`Message._message_id`), vor jedem Senden fragt Gmail
-  danach, und der Abgleich holt eine eigene Kennung nie herein (**Gmail ersetzt sie beim Senden** – eine Mail an eine blosse Adresse, Newsletter-Bitte oder Anmeldelink, erkennt er darum an Gmails eigener Nummer, sofort festgehalten als `mail.direct`; offen für die übrigen: `docs/backlog.md`); nach drei Abweisungen durch Gmail ist
+  Postfach; **die Kennung vergibt Gmail** (eine eigene `Message-ID` ersetzt es beim Senden, gemessen
+  14.12.2026): nach dem Senden hält das ERP **Gmails Nummer sofort fest** (`mail.sent`, eigene Sitzung –
+  der Abgleich holt eine eigene Mail nie herein, auch eine an eine blosse Adresse wie Newsletter-Bitte
+  oder Anmeldelink, die so nie eine Person anlegt) und speichert **Gmails `Message-ID`** an der Nachricht
+  (`rfc_id`, sie trägt den Faden `In-Reply-To`/`References`); nach drei Abweisungen durch Gmail ist
   sie **nicht gesendet** (`communication._FAILED`, an der Mail mit «Neu senden»,
   `POST /erp/messages/{id}/resend`; die Versuche zählen danach von vorn) und der Grund steht als
-  interne Nachricht im Verlauf. **Ein Rückläufer** (Unzustellbar-Meldung mit unserer Kennung,
+  interne Nachricht im Verlauf. **Ein Rückläufer** (Unzustellbar-Meldung, die die Kennung einer Mail im ERP nennt,
   `mail_parse.bounce`) wird keine Nachricht: er steht an der Mail, die nicht ankam (`mail.bounced`,
   «nicht zugestellt» mit Adresse und Grund, `communication.undelivered`), sie beantwortet nichts,
   und eine interne Nachricht sagt es (`mailbox._bounced`). **Was die Gesellschaft schreibt, schreibt die

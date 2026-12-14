@@ -44,16 +44,6 @@ Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursa
    `docs/history/2026-11-11-erp-master-pruefung.md`, Vorschlag 1): heute nur die Person im Konto
    (`policy.SELF_SERVICE`, `SelfOnly`). Vorschlag: Admin-Handlung – ohne je eine Anmeldung direkt
    über das Firebase Admin SDK, sonst der Bestätigungslink an die neue Adresse.
-6. **Gmail ersetzt unsere `Message-ID` beim Senden** (gemessen 14.12.2026 an einer Newsletter-Bitte:
-   aus `<…@mail.inexxio>` wurde `<CA…@mail.gmail.com>`). Für Mails an eine blosse Adresse ist das
-   behoben (`mailbox.DIRECT`: Gmails Nummer wird sofort festgehalten). Vermutlich gilt es für **jede**
-   Mail aus `mailbox.send` – dann wirken drei Dinge nicht, die an der eigenen Kennung hängen: der
-   Schutz gegen doppeltes Senden (`_already_sent` sucht `rfc822msgid`), die Zuordnung von
-   Rückläufern (`mail_parse.bounce`) und `In-Reply-To`/`References` beim Empfänger. Dazu ein Wettlauf:
-   holt der Abgleich (Push) die gesendete Mail, bevor der Takt `gmail_id` gespeichert hat, entsteht
-   eine zweite Zeile, und das Speichern des Takts scheitert am eindeutigen Index. Prüfen: «Original
-   anzeigen» an einer gewöhnlichen Mail aus dem ERP. Vorschlag: nach dem Senden Gmails echte
-   Kennung lesen und als `rfc_id` speichern.
 
 ## Shop
 

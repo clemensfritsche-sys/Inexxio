@@ -139,7 +139,7 @@ def _parts(payload: dict[str, Any]) -> list[dict[str, Any]]:
 @dataclass
 class Bounce:
     """Eine Unzustellbar-Meldung: welche unserer Mails, an wen, warum."""
-    original: str           # die ``Message-ID`` unserer Mail
+    ids: tuple[str, ...]    # jede ``Message-ID``, die er nennt – eine davon ist die Mail
     recipients: str         # an wen sie nicht ging
     reason: str             # der Satz des empfangenden Servers (gekürzt)
 
@@ -150,12 +150,12 @@ _STATUS = re.compile(r"^Status:\s*(.+)$", re.I | re.M)
 
 
 def bounce(payload: dict[str, Any], head: dict[str, str]) -> Optional[Bounce]:
-    """►►► **Ein Rückläufer – erkannt an seiner Form, zugeordnet über unsere Kennung.** ◄◄◄
+    """►►► **Ein Rückläufer – erkannt an seiner Form.** ◄◄◄
 
     Eine Unzustellbar-Meldung (RFC 3464: ``multipart/report`` mit ``delivery-status``, oder
     ``X-Failed-Recipients``, oder ein Absender wie ``mailer-daemon``) trägt die Kopfzeilen der
-    Mail, die nicht ankam. Gesucht wird darin **eine Kennung, die das ERP vergeben hat**
-    (``communication.ours``) – sonst ist es kein Rückläufer einer unserer Mails (``None``)."""
+    Mail, die nicht ankam. Gesammelt werden alle Kennungen darin; welche Mail es war, weiss
+    erst die Datenbank (``mailbox._bounced``). Ohne Kennung ``None``."""
     ctype = head.get("content-type", "").lower()
     sender = parseaddr(head.get("from", ""))[1].split("@")[0]
     if not ("delivery-status" in ctype or "x-failed-recipients" in head
@@ -168,14 +168,14 @@ def bounce(payload: dict[str, Any], head: dict[str, str]) -> Optional[Bounce]:
         if part.get("mimeType", "").startswith(("text/", "message/")):
             texts.append(_decode(part))
     ids += [m for t in texts for m in re.findall(r"^Message-ID:\s*(<[^>]+>)", t, re.I | re.M)]
-    original = next((m for raw in ids for m in _ID.findall(raw) if dc.ours(m)), None)
-    if original is None:
+    found_ids = tuple(dict.fromkeys(m for raw in ids for m in _ID.findall(raw)))
+    if not found_ids:
         return None
     found = re.findall(r"^Final-Recipient:\s*(?:rfc822;\s*)?(\S+)", "\n".join(texts), re.I | re.M)
     recipients = head.get("x-failed-recipients", "") or ", ".join(dict.fromkeys(found))
     diag = _DIAG.search("\n".join(texts)) or _STATUS.search("\n".join(texts))
     reason = " ".join((diag.group(1) if diag else "").split())[:300]
-    return Bounce(original=original, recipients=recipients.strip()[:300], reason=reason)
+    return Bounce(ids=found_ids, recipients=recipients.strip()[:300], reason=reason)
 
 
 def text_and_quote(payload: dict[str, Any]) -> tuple[str, str]:

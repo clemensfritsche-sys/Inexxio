@@ -7,6 +7,7 @@ ist (nur, was auch draussen ankam). Jede Prüfung nennt ihre Bug-Form.
 """
 
 import base64
+import email
 import time
 
 import pytest
@@ -81,20 +82,44 @@ def test_a_reply_that_never_went_out_answers_nothing(world):
     assert comm.answered(db, [asked.id]) == set(), "aufgegeben – erreicht niemanden"
 
 
-def test_every_mail_gets_its_own_id_before_it_goes(world):
-    """Bug-Form: die Kennung war die Nummer der Zeile – nach einem Neuaufbau der Datenbank
-    fand Gmail eine alte Mail mit derselben Nummer, und die neue galt als gesendet."""
+def test_a_sent_mail_carries_gmails_id_and_is_never_fetched_again(world, monkeypatch):
+    """Bug-Form (14.12.2026): Gmail ersetzt die ``Message-ID``, die wir mitgeben. Der Faden
+    (``In-Reply-To``) nannte darum eine Kennung, die der Empfänger nie sah, und die eigene Mail
+    galt beim Abholen als fremd. Jetzt: keine eigene Kennung, gespeichert wird Gmails – und der
+    Abgleich erkennt die Mail an Gmails Nummer, auch bevor die Nachricht gespeichert ist."""
     db, staff, box = world
     lea = _person(db)
-    a, b = (comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject=s, body="x"),
-                        staff) for s in ("A", "B"))
-    a.outgoing = b.outgoing = True
-    db.flush()
-    assert a.rfc_id != b.rfc_id and dc.ours(a.rfc_id) and dc.ours(b.rfc_id)
-    # Der Abgleich findet sie im Ordner «Gesendet» – und erkennt sie wieder (nie doppelt).
-    seen = _gmail(f"Inexxio <{COMPANY}>", to=lea.email, labels=("SENT",), rfc=a.rfc_id)
-    assert not mb.ingest(db, box, seen)
+    posted: list = []
+    n = time.time_ns()
 
+    def post(_t, body, _w):
+        posted.append(email.message_from_bytes(base64.urlsafe_b64decode(body["raw"])))
+        return {"id": f"g{n}-{len(posted)}", "threadId": f"t{n}"}, ""
+
+    def get(_t, path, **_kw):
+        return SimpleNamespace(status_code=200, json=lambda: {"payload": {"headers": [
+            {"name": "Message-Id", "value": f"<CA{path.rsplit('/', 1)[-1]}@mail.gmail.com>"}]}})
+    monkeypatch.setattr(mb, "_token", lambda _mb, _t=None: "tok")
+    monkeypatch.setattr(mb, "_post", post)
+    monkeypatch.setattr(mb, "_get", get)
+    first = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Heukran",
+                                      body="x"), staff)
+    first.outgoing = True
+    assert first.rfc_id is None, "keine eigene Kennung – Gmail vergibt sie"
+    assert mb.send(db, first)
+    assert posted[0]["Message-ID"] is None
+    assert first.rfc_id == f"<CAg{n}-1@mail.gmail.com>"
+    reply = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Re: Heukran",
+                                      body="y"), staff)
+    reply.outgoing = True
+    assert mb.send(db, reply)
+    assert posted[1]["In-Reply-To"] == first.rfc_id, "der Faden nennt Gmails Kennung"
+    # Der Abgleich holt sie aus «Gesendet» – an Gmails Nummer erkannt, nie eine zweite Zeile.
+    seen = _gmail(f"Inexxio <{COMPANY}>", to=lea.email, labels=("SENT",), rfc=reply.rfc_id)
+    seen["id"] = reply.gmail_id
+    reply.gmail_id = reply.rfc_id = None    # als wäre sie noch nicht gespeichert (Push war schneller)
+    db.flush()
+    assert not mb.ingest(db, box, seen)
 
 def test_a_request_to_a_bare_address_never_creates_a_person(world, monkeypatch):
     """Bug-Form (Produktion, 14.12.2026): Bots trugen fremde Adressen ins Newsletter-Feld ein.
@@ -176,7 +201,7 @@ def test_a_reply_names_the_whole_thread(world, monkeypatch):
     assert mb.ingest(db, box, first)
     reply = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Re: Kran",
                                       body="Gerne"), staff)
-    reply.outgoing = True
+    reply.rfc_id = f"<CA{now}@mail.gmail.com>"     # gesendet: Gmails Kennung
     reply.at = datetime.fromtimestamp((now - 2 * 3_600_000) / 1000, timezone.utc)
     db.flush()
     again = _gmail(f"Lea <{lea.email}>", to=COMPANY, subject="Re: Kran", rfc="<b@kunde.ch>")

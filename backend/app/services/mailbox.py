@@ -559,16 +559,15 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     sender_addr = normalize_email(sender_addr)
     inbound = sender_addr not in ours
     back = bounce(payload, head) if inbound and not labels & NEVER else None
-    if back is not None:
-        _bounced(db, back)
+    if back is not None and _bounced(db, back):
         return False        # der Rückläufer selbst wird keine Nachricht – er steht an der Mail
     if labels & NEVER or not sender_addr or (inbound and _bulk(labels, head, sender_addr)):
         return False
     rfc = (head.get("message-id") or "").strip()[:255] or None
     if rfc and db.query(Message.id).filter(Message.rfc_id == rfc).first():
         return False
-    if not inbound and _direct(db, mb.channel, raw.get("id")):
-        return False        # vom ERP ohne Nachricht geschickt (Bitte an eine blosse Adresse)
+    if not inbound and _sent_by_us(db, mb.channel, raw.get("id")):
+        return False        # das ERP hat sie geschickt (``SENT``) – sie steht schon da oder soll nicht
     sender = (ensure(db, sender_addr, name).object_id if inbound
               else ours.get(sender_addr) or dc.company_of(mb.channel))
     roles: dict[str, list[int]] = {"to": [], "cc": [], "bcc": [], "about": []}
@@ -593,19 +592,23 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
     return True
 
 
-def _bounced(db: Session, back: Bounce) -> None:
+def _bounced(db: Session, back: Bounce) -> bool:
     """►►► **Ein Rückläufer steht an der Mail, die nicht ankam** (``mail.bounced``). ◄◄◄
     Einmal je Mail; im Verlauf dazu eine interne Nachricht an den, der sie geschrieben hat
     (sonst an den Inhaber des Postfachs) – wie beim Aufgeben des Versands. Eine Mail ohne
-    Nachricht im ERP (Anmeldelink, Newsletter-Bitte an eine blosse Adresse) bleibt still."""
+    Nachricht im ERP (Anmeldelink, Newsletter-Bitte an eine blosse Adresse) bleibt still.
+    ``False`` = er gilt keiner Mail im ERP – dann ist er eine gewöhnliche Mail."""
     from ..models import Log
     from .communication import write
     from . import log
-    msg = db.query(Message).filter(Message.rfc_id == back.original).first()
-    if msg is None or db.query(Log.id).filter(
+    msg = db.query(Message).filter(Message.rfc_id.in_(back.ids),
+                                   Message.inbound.is_(False)).first()
+    if msg is None:
+        return False
+    if db.query(Log.id).filter(
             Log.event == "mail.bounced", Log.table_name == "messages",
             Log.row_key == str(msg.id)).first() is not None:
-        return
+        return True
     log.event(db, "mail.bounced", msg.sender_object_id,
               {"recipients": back.recipients, "reason": back.reason},
               table="messages", row=msg.id)
@@ -622,6 +625,7 @@ def _bounced(db: Session, back: Bounce) -> None:
                    at=clock.utcnow(), created_by=None)
     write(db, note, {"to": [to], "cc": [], "bcc": [], "about": about})
     report.warn(f"MAILBOX bounced {msg.id}: {back.reason}")
+    return True
 
 
 def attachment(db: Session, msg: Message, index: int) -> tuple[bytes, str, str]:
@@ -796,26 +800,24 @@ def send(db: Session, msg: Message,
     token = _token(mb, tokens) if mb is not None else None
     if not token:
         return False
-    if not msg.rfc_id:      # nie versucht und ohne Kennung (angelegt vor ihrer Einführung)
-        msg.rfc_id = dc.new_message_id()
-        db.flush()
     parent = _parent(db, msg)
     mime = _mime(db, mb, msg, parent)
     body: dict[str, Any] = {"raw": base64.urlsafe_b64encode(mime.as_bytes()).decode()}
     if parent is not None and parent.channel == msg.channel and parent.thread_id:
         body["threadId"] = parent.thread_id
-    # **Nie doppelt**: ging die Mail schon hinaus (der Dienst starb nach dem Senden, vor dem
-    # Speichern), findet Gmail sie unter ihrer Kennung – dann wird sie nur vermerkt.
-    sent = _already_sent(token, mime["Message-ID"])
-    if sent is None:
-        sent, reason = _post(token, body, str(msg.id))
+    # Doppelt ginge sie nur, stürbe der Dienst zwischen Gmails Antwort und dem Speichern (wenige
+    # Millisekunden, ``send_due`` speichert gleich danach). Nachfragen kann man Gmail nicht: es
+    # kennt die Mail erst unter seiner eigenen Kennung (das frühere ``rfc822msgid:`` fand nie etwas).
+    sent, reason = _post(token, body, str(msg.id))
     if sent is None:
         _failed(db, msg, reason)
         return False
     # Ab hier IST die Mail draussen: nichts darf mehr werfen, sonst bliebe ``outgoing``
     # stehen und der nächste Abgleich schickte sie ein zweites Mal.
+    _note_sent(db, msg.channel, sent.get("id"))
     msg.outgoing = False
     msg.gmail_id, msg.thread_id = sent.get("id"), sent.get("threadId")
+    msg.rfc_id = _gmail_message_id(token, sent.get("id"))
     msg.subject = msg.subject or mime["Subject"] or None
     db.flush()
     return True
@@ -853,29 +855,30 @@ def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> 
     mime["From"] = formataddr((layout.sender_name(None), mb.address))
     mime["To"] = to
     mime["Subject"] = subject
-    mime.set_content(mail.text)     # die Kennung vergibt Gmail selbst (DIRECT)
+    mime.set_content(mail.text)     # die Kennung vergibt Gmail selbst (``SENT``)
     mime.add_alternative(mail.html, subtype="html")
     raw = base64.urlsafe_b64encode(mime.as_bytes()).decode()
     sent = _post(token, {"raw": raw}, f"an «{to}»")[0]
     if sent is None:
         return False
-    _note_direct(db, channel, sent.get("id"))
+    _note_sent(db, channel, sent.get("id"))
     return True
 
 
-#: ►►► **Gmail ersetzt unsere ``Message-ID`` beim Senden** (gemessen 14.12.2026: aus
-#: ``<…@mail.inexxio>`` wurde ``<CA…@mail.gmail.com>``). ◄◄◄ Eine Mail an eine blosse Adresse
-#: erkennt der Abgleich darum an **Gmails eigener Nummer**, die das Senden zurückgibt – ohne sie
-#: holte er die Mail herein und legte für den Empfänger eine Person an (Bots auf dem
-#: Newsletter-Feld, 14.12.2026).
-DIRECT = "mail.direct"
+#: ►►► **Was das ERP über Gmail schickt, erkennt es an Gmails eigener Nummer.** ◄◄◄ Eine eigene
+#: ``Message-ID`` mitzugeben nützt nichts: Gmail ersetzt sie beim Senden (gemessen 14.12.2026,
+#: aus ``<…@mail.inexxio>`` wurde ``<CA…@mail.gmail.com>``). Ohne diese Notiz holte der Abgleich
+#: die gesendete Mail aus «Gesendet» herein – eine zweite Zeile, und bei einer Mail an eine
+#: blosse Adresse eine Person für den Empfänger (Bots auf dem Newsletter-Feld, 14.12.2026).
+SENT = "mail.sent"
 
 
-def _note_direct(db: Session, channel: str, gmail_id: Optional[str]) -> None:
+def _note_sent(db: Session, channel: str, gmail_id: Optional[str]) -> None:
     """Gmails Nummer **sofort** festhalten – in eigener Sitzung, gespeichert, bevor Gmail den
-    Abgleich anstösst (Push kommt nach 1–2 s, die Anfrage speichert erst an ihrem Ende).
-    Scheitert es, ist die Mail trotzdem hinaus – gemeldet als Warnung; der Abgleich holt sie
-    dann herein wie eine Mail, die jemand direkt in Gmail schrieb."""
+    Abgleich anstösst (Push kommt nach 1–2 s, die eigene Sitzung speichert erst danach).
+    Scheitert es, ist die Mail trotzdem hinaus – gemeldet als Warnung; der Abgleich erkennt
+    sie dann an der Gmail-Nummer der Nachricht, sobald diese gespeichert ist; eine Mail an eine
+    blosse Adresse käme dann herein wie eine, die jemand direkt in Gmail schrieb."""
     if not gmail_id:
         return
     from ..core.database import ACTOR_KEY, SessionLocal
@@ -884,20 +887,20 @@ def _note_direct(db: Session, channel: str, gmail_id: Optional[str]) -> None:
     try:
         who = db.info.get(ACTOR_KEY) or {}
         act(s, who.get("kind") or "system", who.get("id"), who.get("source") or "job")
-        log.event(s, DIRECT, None, {"channel": channel, "gmail_id": gmail_id})
+        log.event(s, SENT, None, {"channel": channel, "gmail_id": gmail_id})
         s.commit()
     except Exception as exc:        # die Mail ist draussen – das darf hier nicht mehr werfen
         s.rollback()
-        report.warn(f"MAILBOX direct not noted {channel}/{gmail_id}: {exc!r}")
+        report.warn(f"MAILBOX sent not noted {channel}/{gmail_id}: {exc!r}")
     finally:
         s.close()
 
 
-def _direct(db: Session, channel: str, gmail_id: Optional[str]) -> bool:
-    """Hat das ERP diese Mail an eine blosse Adresse geschickt (``_note_direct``)?"""
+def _sent_by_us(db: Session, channel: str, gmail_id: Optional[str]) -> bool:
+    """Hat das ERP diese Mail geschickt (``_note_sent``)?"""
     from ..models import Log
     return bool(gmail_id) and db.query(Log.id).filter(
-        Log.event == DIRECT, Log.payload["channel"].astext == channel,
+        Log.event == SENT, Log.payload["channel"].astext == channel,
         Log.payload["gmail_id"].astext == gmail_id).first() is not None
 
 
@@ -908,16 +911,22 @@ def _consents(db: Session, msg: Message) -> bool:
     return bool(to) and subscribed(db, to) == set(to)
 
 
-def _already_sent(token: str, message_id: str) -> Optional[dict[str, Any]]:
-    """Die schon gesendete Mail mit dieser Kennung (``id``, ``threadId``) – oder ``None``. Ist
-    Gmail nicht erreichbar, gilt sie als nicht gesendet (der Versand meldet dann selbst)."""
-    try:
-        r = _get(token, "messages", q=f"rfc822msgid:{message_id}", includeSpamTrash="true",
-                 maxResults=1)
-        found = r.json().get("messages") if r.status_code == 200 else None
-    except (httpx.HTTPError, ValueError):
+def _gmail_message_id(token: str, gmail_id: Optional[str]) -> Optional[str]:
+    """**Die ``Message-ID``, die Gmail der Mail gab** – sie trägt den Faden (``In-Reply-To``,
+    ``References``) und ordnet Rückläufer zu. Gmail vergibt sie selbst; geht das Lesen nicht,
+    ``None`` – die Mail ist trotzdem draussen, nur ohne Faden (gemeldet)."""
+    if not gmail_id:
         return None
-    return found[0] if found else None
+    try:
+        r = _get(token, f"messages/{gmail_id}", format="metadata", metadataHeaders="Message-ID")
+        head = {h["name"].lower(): h["value"] for h in
+                (r.json().get("payload") or {}).get("headers", [])} if r.status_code == 200 else {}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        head = {}
+    rfc = (head.get("message-id") or "").strip()[:255] or None
+    if rfc is None:
+        report.warn(f"MAILBOX no Message-ID for {gmail_id}")
+    return rfc
 
 
 def _parent(db: Session, msg: Message) -> Optional[Message]:
@@ -969,7 +978,6 @@ def _mime(db: Session, mb: Mailbox, msg: Message, parent: Optional[Message]) -> 
         if addrs:
             mime[header] = ", ".join(addrs)
     mime["Subject"] = msg.subject or ""
-    mime["Message-ID"] = msg.rfc_id
     if msg.newsletter:
         _unsubscribe(mime, parties)
     if parent is not None:
