@@ -65,7 +65,7 @@ white-space:nowrap;padding-bottom:4px}
 .head{margin-top:12mm;display:grid;grid-template-columns:98mm 1fr}
 .to{padding-right:8mm;font-size:13.5px;line-height:1.55}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start;align-items:baseline}
-.lbl{font:600 10px var(--body);text-transform:uppercase;letter-spacing:.1em;color:var(--fg-4)}
+.lbl{font-size:10.5px;color:var(--fg-3)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .fact{font-size:12.5px}
 table.pos{width:100%;border-collapse:collapse;margin-top:14mm}

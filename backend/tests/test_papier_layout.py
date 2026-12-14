@@ -46,3 +46,14 @@ def test_the_word_has_one_size_for_every_voucher_paper():
     for word in ("Offerte", "Auftragsbestätigung", "Zahlungserinnerung", "Proforma-Rechnung"):
         assert f"--size:{a4.WORD_PX}px" in a4._head(word, ""), word
     assert f"--size:{a4.WORD_PX}px" not in a4._head("Geheimhaltungsvereinbarung", "")
+
+
+def test_no_paper_writes_in_capitals():
+    """Inhaber 14.12.2026: die Etiketten («Monat», «AHV-Nr.», «Bestellt» …) stehen wie der
+    Unterschriftsblock in gewöhnlicher Schrift – klein und grau, nie in Grossbuchstaben.
+    Bug-Form: eine Regel der Vorlage setzt ``text-transform:uppercase`` oder Sperrung."""
+    for name, html in _papers().items():
+        style = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.S))
+        assert "uppercase" not in style, name
+        lbl = style.split(".lbl{", 1)[1].split("}", 1)[0]
+        assert "letter-spacing" not in lbl, name

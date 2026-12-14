@@ -234,7 +234,7 @@ Quittung, Stornierung, Gutschrift, Mahnung, verfasstes Papier, AGB, Datenschutz,
 Standard für alle, nie je Papier** (Inhaber 07.12.2026): A4, Ränder 20 mm. **Der Kopf steht auf jeder
 Seite** (`a4._head`): das Wort gross und blass (56 px für jedes Papier; nur ein Wort über 19 Zeichen wird im Verhältnis kleiner), das
 Logo mit Unterzeile (39 mm, Vektor `backend/app/assets/logo-unterzeile.svg`) rechts, darunter «Nr. · Datum» (Rechtstext «Gültig ab …») auf einer Haarlinie. Links die
-Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten); Positionen mit Seriennummer,
+Anschrift (Fensterkuvert), rechts die Fakten (kleine graue Etiketten in gewöhnlicher Schrift wie der Unterschriftsblock, nie in Grossbuchstaben – Inhaber 14.12.2026); Positionen mit Seriennummer,
 Köpfe einzeilig, Beträge rechtsbündig und tabellarisch; die Summe endet mit «Total CHF» fett über
 einer Linie. **Der Absender steht einmal – in der Fusszeile** (Name, Sitz, MWST-Nummer, Seite x von n).
 Rot nur im Logo. Die Schrift steckt im Dokument, die Seiten sind echte A4-Seiten (der Download hat so
