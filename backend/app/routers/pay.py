@@ -28,7 +28,7 @@ def _person(db: Session, actor: UserProfile, object_id: int) -> UserProfile:
 def _write(db: Session, actor: UserProfile, person: UserProfile, data: StaffFactIn) -> dict:
     done = staff_facts.write(db, actor, person, kind=data.kind, value=data.value,
                              valid_from=data.valid_from, key=data.key,
-                             replaces_id=data.replaces_id)
+                             replaces_id=data.replaces_id, correction=data.correction)
     db.flush()
     return staff_facts.view(db, actor, person, done.warnings)
 

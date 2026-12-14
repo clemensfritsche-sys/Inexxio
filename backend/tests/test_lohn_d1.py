@@ -358,6 +358,67 @@ def test_a_new_row_replaces_the_newest_one_and_an_old_one_is_409(db, office):
     assert staff_facts.at(db, anna.object_id, "civil_status", TODAY).id == second.id
 
 
+def _status(db, person, day):
+    row = staff_facts.at(db, person.object_id, "civil_status", day)
+    return row.value["status"] if row else None
+
+
+def test_a_correction_is_not_a_change_from_a_date(db, office):
+    """Befund 7: Heirat am 1.5. erfasst, berichtigt auf den 1.6. – im Mai ledig. Als Änderung
+    ab dem 1.6. (keine Berichtigung) bliebe der Mai verheiratet: das ist die andere Bedeutung."""
+    company, admin, anna = office
+    may, june = date(2026, 5, 15), date(2026, 6, 15)
+    for who in (anna, bob := new_person(db, "employee", company=company.object_id,
+                                        date_of_birth=BORN)):
+        staff_facts.write(db, admin, who, kind="civil_status", value={"status": "single"},
+                          valid_from=BORN)
+        staff_facts.write(db, admin, who, kind="civil_status", value={"status": "married"},
+                          valid_from=date(2026, 5, 1))
+    fixed = staff_facts.write(db, admin, anna, kind="civil_status", value={"status": "married"},
+                              valid_from=date(2026, 6, 1), correction=True).row
+    staff_facts.write(db, admin, bob, kind="civil_status", value={"status": "married"},
+                      valid_from=date(2026, 6, 1))
+    assert fixed.correction
+    assert (_status(db, anna, may), _status(db, anna, june)) == ("single", "married")
+    assert (_status(db, bob, may), _status(db, bob, june)) == ("married", "married")
+
+
+def test_a_reported_correction_counts_only_once_confirmed(db, office):
+    """Befund 7: die Person meldet die Berichtigung – sie gilt erst bestätigt, dann wie berichtigt."""
+    company, admin, anna = office
+    may = date(2026, 5, 15)
+    staff_facts.write(db, admin, anna, kind="civil_status", value={"status": "single"},
+                      valid_from=BORN)
+    staff_facts.write(db, admin, anna, kind="civil_status", value={"status": "married"},
+                      valid_from=date(2026, 5, 1))
+    reported = staff_facts.write(db, anna, anna, kind="civil_status", value={"status": "married"},
+                                 valid_from=date(2026, 6, 1), correction=True).row
+    assert _status(db, anna, may) == "married"
+    confirmed = staff_facts.confirm(db, admin, anna, reported.id).row
+    assert confirmed.correction and _status(db, anna, may) == "single"
+
+
+def test_a_child_entered_by_mistake_ends_with_a_correction(db, office):
+    """Befund 7: «gibt es nicht» – ein irrtümlich erfasstes Kind zählt an keinem Tag mehr; ohne
+    Kette gibt es nichts zu beenden."""
+    company, admin, anna = office
+    child = {"first_name": "Lea", "last_name": "Muster", "born": "2015-05-04", "country": "CH",
+             "relation": "own"}
+    key = staff_facts.write(db, admin, anna, kind="child", value=child).row.key
+    assert set(staff_facts._keys(staff_facts.rows_of(db, anna.object_id), "child", TODAY, True)) == {key}
+    gone = staff_facts.write(db, admin, anna, kind="child", value=None, key=key,
+                             correction=True).row
+    assert gone.value == {} and gone.valid_from == date(2015, 5, 4)
+    rows = staff_facts.rows_of(db, anna.object_id)
+    assert staff_facts._keys(rows, "child", TODAY, True) == {}
+    assert staff_facts._keys(rows, "child", date(2016, 1, 1), True) == {}
+    with pytest.raises(Invalid) as e:
+        staff_facts.write(db, admin, anna, kind="spouse", value=None, correction=True)
+    assert e.value.field == "correction"
+    view = staff_facts.view(db, admin, anna)
+    assert next(f for f in view["facts"] if f["id"] == gone.id)["correction"] is True
+
+
 def test_children_get_the_next_number_and_the_admin_kinds_are_the_admins(db, office):
     _, admin, anna = office
     child = {"first_name": "Lea", "last_name": "Muster", "born": "2015-05-04", "country": "CH",

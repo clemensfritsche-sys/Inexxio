@@ -8419,11 +8419,11 @@ export interface components {
             kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "sick_days_taken";
             /**
              * Value
-             * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}).
+             * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.
              */
             value: {
                 [key: string]: unknown;
-            };
+            } | null;
             /**
              * Valid From
              * @description Gilt ab (JJJJ-MM-TT, höchstens ein Jahr voraus); leer = je Art ein sinnvoller Tag (heute bzw. das Datum im Wert).
@@ -8440,6 +8440,12 @@ export interface components {
              * @description Id der Angabe, die diese ersetzt (die jüngste ihrer Art) – ist sie inzwischen ersetzt, 409.
              */
             replaces_id?: number | null;
+            /**
+             * Correction
+             * @description true = Berichtigung: die jüngste Angabe war falsch und galt nie so (Heirat am 1.6. statt am 1.5.: im Mai ledig); leer valid_from = ihr Stichtag. false = ab valid_from geändert, davor gilt die bisherige (Heirat: bis zum Tag davor ledig).
+             * @default false
+             */
+            correction: boolean;
         };
         /** StaffFactOut */
         StaffFactOut: {
@@ -8475,6 +8481,11 @@ export interface components {
             current: boolean;
             /** In Force */
             in_force: boolean;
+            /**
+             * Correction
+             * @default false
+             */
+            correction: boolean;
         };
         /**
          * StaffFactsView

@@ -103,9 +103,10 @@ def _next_key(rows: list[StaffFact], kind: str) -> str:
 
 def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, value: Any,
           valid_from: Optional[date] = None, key: str = "",
-          replaces_id: Optional[int] = None) -> Written:
+          replaces_id: Optional[int] = None, correction: bool = False) -> Written:
     """►►► **Die EINE Schreibstelle der Personalangaben.** ◄◄◄ Sperren, prüfen, eine Zeile.
-    Committet nicht."""
+    ``correction``: die jüngste galt nie so (``domain/staff_facts.pick``), ohne Stichtag an ihrem;
+    ``value=None``: gibt es (ab dem Stichtag, berichtigt: überhaupt) nicht. Committet nicht."""
     require_see(actor, person)
     k = sf.CATALOG.get(kind)
     if k is not None and k.by == sf.ADMIN:
@@ -114,15 +115,22 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
     rows = rows_of(db, person.object_id)
     if k is not None and k.keyed and not key and kind == "child":
         key = _next_key(rows, kind)
+    last = sf.head(_chain(rows, kind, key or ""))
+    if (value is None or correction) and last is None:
+        raise Invalid(f"«{k.label if k else kind}» gibt es noch nicht – berichtigt oder beendet "
+                      f"wird nur eine Angabe, die schon da ist.",
+                      field="correction" if correction else "value")
+    if correction and valid_from is None:
+        valid_from = last.valid_from
     value, day, warnings = sf.clean(kind, value, valid_from=valid_from, key=key or "",
                                     ctx=context(db, person, rows))
     doc = _document_of(db, actor, person, kind, value)
-    last = sf.head(_chain(rows, kind, key or ""))
     if replaces_id is not None and (last is None or last.id != replaces_id):
         raise Conflict(f"«{k.label}» wurde inzwischen geändert – bitte neu laden.",
                        code="stale", field="replaces_id")
     row = StaffFact(person_object_id=person.object_id, kind=kind, key=key or "", valid_from=day,
                     value=value, replaces_id=last.id if last else None, created_by=actor.id,
+                    correction=correction,
                     confirmed_by=actor.id if policy.may(actor, "pay.admin") else None)
     point = db.begin_nested()
     try:
@@ -200,8 +208,9 @@ def confirm(db: Session, actor: UserProfile, person: UserProfile, fact_id: int) 
         raise NotFound(f"Die Angabe «{fact_id}» gibt es bei «{person.display_name}» nicht.")
     if row.confirmed_by is not None:
         raise Conflict("Diese Angabe ist schon bestätigt.", code="confirmed")
-    return write(db, actor, person, kind=row.kind, value=row.value, valid_from=row.valid_from,
-                 key=row.key, replaces_id=row.id)
+    return write(db, actor, person, kind=row.kind, value=row.value or None,
+                 valid_from=row.valid_from, key=row.key, replaces_id=row.id,
+                 correction=row.correction)
 
 
 # ─── Was fehlt ───────────────────────────────────────────────────────────────────────
@@ -285,6 +294,7 @@ def view(db: Session, actor: UserProfile, person: UserProfile,
         "valid_from": r.valid_from, "value": r.value, "confirmed": r.confirmed_by is not None,
         "confirmed_by": who.get(r.confirmed_by), "created_by": who.get(r.created_by),
         "created_at": r.created_at, "current": r.id not in gone, "in_force": id(r) in force,
+        "correction": r.correction,
     } for r in sorted(rows, key=lambda r: r.id, reverse=True) if r.kind in sf.CATALOG]
     canton, why = residence(db, person)
     return {"person_object_id": person.object_id, "facts": facts,

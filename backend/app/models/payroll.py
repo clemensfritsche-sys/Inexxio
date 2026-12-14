@@ -13,7 +13,7 @@ Beide **append-only** (``domain/log.APPEND_ONLY``): eine Änderung ist eine neue
 from datetime import date
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Date, ForeignKey, Index, String, text
+from sqlalchemy import BigInteger, Boolean, Date, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -45,6 +45,9 @@ class StaffFact(Base, TimestampMixin):
     confirmed_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     replaces_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("staff_facts.id", ondelete="RESTRICT"))
+    #: **Berichtigung**: die Vorgängerin galt nie so – sie zählt an keinem Tag mehr (sonst: ab
+    #: dem Stichtag geändert, davor gilt die Vorgängerin). Ein leerer Wert heisst «gibt es nicht».
+    correction: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 

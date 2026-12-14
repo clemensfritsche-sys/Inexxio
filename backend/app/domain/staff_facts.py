@@ -475,13 +475,16 @@ def clean(kind: str, raw: Any, *, valid_from: Optional[date], key: str, ctx: Con
     k = CATALOG.get(kind)
     if k is None:
         raise Invalid(f"Eine Personalangabe «{kind}» gibt es nicht.", field="kind")
-    if not isinstance(raw, dict):
+    if raw is None:                 # «gibt es nicht» (ab dem Stichtag, oder berichtigt: nie)
+        value: dict = {}
+    elif not isinstance(raw, dict):
         raise Invalid(f"«{k.label}» ist ein Objekt mit {', '.join(k.model.model_fields)}.", field="value")
-    try:
-        value = k.model.model_validate(raw).model_dump(mode="json", exclude_none=True)
-    except ValidationError as e:
-        raise _rejected(k, e) from None
-    day = valid_from or default_from(kind, value, ctx.today)
+    else:
+        try:
+            value = k.model.model_validate(raw).model_dump(mode="json", exclude_none=True)
+        except ValidationError as e:
+            raise _rejected(k, e) from None
+    day = valid_from or (default_from(kind, value, ctx.today) if value else ctx.today)
     if day > ctx.today + timedelta(days=366):
         raise Invalid(f"Der Stichtag {day:%d.%m.%Y} liegt mehr als ein Jahr in der Zukunft.",
                       field="valid_from")
@@ -492,6 +495,8 @@ def clean(kind: str, raw: Any, *, valid_from: Optional[date], key: str, ctx: Con
         raise Invalid(f"«{k.label}» braucht den Schlüssel (welches Kind).", field="key")
     if not k.keyed and key:
         raise Invalid(f"«{k.label}» hat keinen Schlüssel.", field="key")
+    if not value:
+        return value, day, []
     problem = _context_problem(kind, value, day, key, ctx)
     if problem is not None:
         raise Invalid(f"{problem[1]}", field=problem[0])
@@ -516,14 +521,27 @@ def pick(rows: list[Any], day: date, *, confirmed: bool = True) -> Optional[Any]
     """►►► **Was am Tag ``day`` gilt** – die Zeilen EINER Kette (``kind`` + ``key``). ◄◄◄
 
     Gezählt werden nur bestätigte Zeilen (``confirmed``; sonst auch gemeldete – «was die Person
-    angegeben hat»). Eine jüngere Zeile mit einem Stichtag **gleich oder früher** verdrängt eine
-    ältere ganz (Berichtigung); eine mit späterem Stichtag gilt ab dann, davor die ältere
-    (Heirat: ledig bis zum Tag davor). Am Tag gilt die verbleibende Zeile mit dem spätesten
-    Stichtag ≤ ``day``. Eine gemeldete, noch nicht bestätigte Zeile ändert also nichts – bis dahin
-    gilt die vorige bestätigte (Entscheid 14)."""
-    counted = sorted((r for r in rows if r.confirmed_by is not None or not confirmed),
-                     key=lambda r: r.id)
-    alive = [r for i, r in enumerate(counted)
-             if not any(s.valid_from <= r.valid_from for s in counted[i + 1:])]
+    angegeben hat»). Eine **Berichtigung** (``correction``) streicht ihre Vorgängerin ganz – die
+    galt nie so (über gemeldete, nicht gezählte Zwischenzeilen hinweg bis zur gezählten). Sonst
+    verdrängt eine jüngere Zeile mit einem Stichtag **gleich oder früher** eine ältere ganz; eine
+    mit späterem Stichtag gilt **ab dann**, davor die ältere (Heirat: ledig bis zum Tag davor). Am
+    Tag gilt die verbleibende Zeile mit dem spätesten Stichtag ≤ ``day``; ihr Wert leer (``{}``)
+    heisst «gibt es nicht» → ``None``. Eine gemeldete, noch nicht bestätigte Zeile ändert also
+    nichts – bis dahin gilt die vorige bestätigte (Entscheid 14)."""
+    counts = (lambda r: r.confirmed_by is not None or not confirmed)
+    by_id = {r.id: r for r in rows}
+    counted = sorted((r for r in rows if counts(r)), key=lambda r: r.id)
+    dead: set[int] = set()
+    for r in counted:
+        if getattr(r, "correction", False):
+            before = by_id.get(r.replaces_id)
+            while before is not None and not counts(before):
+                before = by_id.get(before.replaces_id)
+            if before is not None:
+                dead.add(before.id)
+    live = [r for r in counted if r.id not in dead]
+    alive = [r for i, r in enumerate(live)
+             if not any(s.valid_from <= r.valid_from for s in live[i + 1:])]
     due = [r for r in alive if r.valid_from <= day]
-    return max(due, key=lambda r: (r.valid_from, r.id)) if due else None
+    found = max(due, key=lambda r: (r.valid_from, r.id)) if due else None
+    return found if found is not None and found.value else None

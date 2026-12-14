@@ -20152,10 +20152,17 @@
             "description": "Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin)."
           },
           "value": {
-            "additionalProperties": true,
-            "type": "object",
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Value",
-            "description": "Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {\"number\": \"756.1234.5678.97\"}).",
+            "description": "Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {\"number\": \"756.1234.5678.97\"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.",
             "x-value-by-kind": {
               "ahv_nr": {
                 "additionalProperties": false,
@@ -20653,6 +20660,12 @@
             ],
             "title": "Replaces Id",
             "description": "Id der Angabe, die diese ersetzt (die jüngste ihrer Art) – ist sie inzwischen ersetzt, 409."
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "description": "true = Berichtigung: die jüngste Angabe war falsch und galt nie so (Heirat am 1.6. statt am 1.5.: im Mai ledig); leer valid_from = ihr Stichtag. false = ab valid_from geändert, davor gilt die bisherige (Heirat: bis zum Tag davor ledig).",
+            "default": false
           }
         },
         "type": "object",
@@ -20729,6 +20742,11 @@
           "in_force": {
             "type": "boolean",
             "title": "In Force"
+          },
+          "correction": {
+            "type": "boolean",
+            "title": "Correction",
+            "default": false
           }
         },
         "type": "object",
