@@ -9,7 +9,7 @@ Summe – es gibt also keine zweite Wahrheit, die veralten könnte.
 Absenz, jede Buchung und jede Rücknahme geht hier durch: die Person wird gesperrt
 (``FOR UPDATE``), die Regel geprüft (``entry_problem`` ↔ ``assert_entry``), dann **ein**
 neuer Eintrag geschrieben. Geändert oder gelöscht wird nie – das verbietet zusätzlich ein
-Trigger in der Datenbank (``domain/timekeeping.append_only_sql``).
+Trigger in der Datenbank (``domain/log.append_only_sql``).
 """
 
 from __future__ import annotations
@@ -19,10 +19,12 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock as _clock
 from ..core.clock import ZONE
+from ..domain import payroll as pr
 from ..domain import timekeeping as tk
 from ..models import CompanySettings, Holiday, TimeContract, TimeEntry, UserProfile
 from . import sites
@@ -77,9 +79,12 @@ class Book:
 
 def load(db: Session, person: UserProfile) -> Book:
     oid = person.object_id
-    contracts = (db.query(TimeContract)
-                 .filter(TimeContract.person_object_id == oid)
-                 .order_by(TimeContract.valid_from).all())
+    every = (db.query(TimeContract)
+             .filter(TimeContract.person_object_id == oid)
+             .order_by(TimeContract.valid_from, TimeContract.id).all())
+    # Eine **Berichtigung** tritt an die Stelle des berichtigten Vertrags – er gilt nie mehr.
+    corrected = {c.replaces_id for c in every if c.replaces_id}
+    contracts = [c for c in every if c.id not in corrected]
     rows = (db.query(TimeEntry).filter(TimeEntry.person_object_id == oid)
             .order_by(TimeEntry.id).all())
     by_id = {r.id: r for r in rows}
@@ -888,68 +893,310 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
     return None
 
 
-# ─── Vertrag ────────────────────────────────────────────────────────────────────────
+# ─── Vertrag (Anstellung: Zeit und Lohn, Soll D1 §C) ───────────────────────────────
 
-def contract_problem(db: Session, actor: UserProfile, book: Book, data) -> Optional[Rejected]:
-    """Darf dieser Vertrag angelegt werden? (Zweite Form: ``add_contract`` weist ab.)"""
+#: Die Lohnfelder eines Vertrags – nur mit Monatslohn, sonst leer.
+WAGE_FIELDS = ("function", "arg_group", "flat_expenses", "flat_expenses_kind", "probation_months",
+               "notice_months", "probation_notice_days", "service_from")
+#: Nur am ersten Vertrag eines Arbeitsverhältnisses (dem mit ``service_from``).
+FIRST_FIELDS = ("service_from", "probation_months", "probation_notice_days")
+
+
+def has_wage(c: Optional[TimeContract]) -> bool:
+    return c is not None and c.weekly_minutes > 0 and c.monthly_wage is not None
+
+
+def wage_contract(book: Book, d: date) -> Optional[TimeContract]:
+    """►► **Die Anstellung mit Lohn** am Tag ``d`` – sonst die nächste, die beginnt. ◄◄
+    ``None``: die Person ist (noch) nicht im Lohn."""
+    now = contract_on(book, d)
+    if has_wage(now):
+        return now
+    later = next((c for c in book.contracts if c.valid_from > d), None)
+    return later if has_wage(later) else None
+
+
+def first_of(book: Book, c: TimeContract) -> Optional[TimeContract]:
+    """Der erste Vertrag mit Lohn des Arbeitsverhältnisses, zu dem ``c`` gehört (er trägt
+    ``service_from`` und die Probezeit)."""
+    start = None
+    for x in book.contracts:
+        if x.valid_from > c.valid_from:
+            break
+        start = (start or x) if has_wage(x) else None
+    return start
+
+
+def employer(db: Session, book: Book) -> Optional[CompanySettings]:
+    """Die Gesellschaft, bei der die Person heute angestellt ist (sonst die des jüngsten
+    Vertrags) – ``None`` ohne Vertrag."""
+    c = contract_on(book, _clock.today()) or (book.contracts[-1] if book.contracts else None)
+    return sites.by_object_id(db, c.company_object_id) if c is not None else None
+
+
+def normal_minutes(db: Session, company: Optional[int], d: date) -> Optional[int]:
+    """``N`` – die Normalarbeitszeit bei 100 % aus den Sätzen der Gesellschaft am Tag."""
+    from . import pay_rates
+    r = pay_rates.at(db, company, d)
+    return r.normal_weekly_minutes if r is not None else None
+
+
+def _before(book: Book, data) -> Optional[TimeContract]:
+    """Der Vertrag, der vor dem neuen gilt (ohne den, den er berichtigt)."""
+    prior = [c for c in book.contracts
+             if c.valid_from < data.valid_from and c.id != data.replaces_id]
+    return prior[-1] if prior else None
+
+
+def _weekly(db: Session, book: Book, data, company: Optional[int]
+            ) -> tuple[Optional[int], Optional[Rejected]]:
+    """Die Sollzeit: in Minuten ODER als Pensum (mit ``N`` der Sätze am Stichtag)."""
+    if data.pensum is None:
+        if data.weekly_minutes is None:
+            return None, Invalid("Sollzeit fehlt – in Minuten (weekly_minutes) oder als Pensum.",
+                                 field="weekly_minutes")
+        return data.weekly_minutes, None
+    if data.weekly_minutes is not None:
+        return None, Invalid("Sollzeit nur einmal – in Minuten oder als Pensum, nicht beides.",
+                             field="pensum")
+    n = normal_minutes(db, company, data.valid_from)
+    if n is None:
+        return None, Invalid(f"Ein Pensum braucht die Sätze der Gesellschaft am "
+                             f"{_clock.day(data.valid_from)} (Normalarbeitszeit).", field="pensum")
+    return pr.minutes_of(data.pensum, n), None
+
+
+def _correction_problem(book: Book, data, today: date) -> Optional[Rejected]:
+    """Eine Berichtigung: nur der geltende Vertrag, nur innert 7 Tagen nach der Erfassung."""
+    old = next((c for c in book.contracts if c.id == data.replaces_id), None)
+    if old is None:
+        return Conflict(f"Vertrag «{data.replaces_id}» gibt es nicht (mehr) – er ist schon "
+                        f"berichtigt oder gehört einer anderen Person.", code="stale",
+                        field="replaces_id")
+    if tk.closed(_clock.local_day(old.created_at), today):
+        return Conflict(f"Der Vertrag ab {_clock.day(old.valid_from)} ist älter als "
+                        f"{tk.CORRECTION_DAYS} Tage erfasst – geändert wird er durch einen neuen "
+                        f"Vertrag.", field="replaces_id")
+    return None
+
+
+def _person_problem(actor: UserProfile, book: Book) -> Optional[Rejected]:
     if not policy.may(actor, "time.contract"):
         return Forbidden(policy.RULES["time.contract"].why)
     if not policy.is_staff(book.person):
         return Invalid(f"«{book.person.display_name}» ist kein Personal – zuerst die Rolle "
                        f"Mitarbeiter geben.")
-    born = book.person.date_of_birth
-    if born is None:
+    if book.person.date_of_birth is None:
         return Invalid("Geburtsdatum fehlt in den Stammdaten – es bestimmt Jugendschutz und "
                        "gesetzliche Ferien.")
-    today = _clock.today()
-    if tk.closed(data.valid_from, today):
-        return Conflict(tk.closed_sentence(data.valid_from, "ein Vertrag ab diesem Tag") + (
-            " Ein neuer Vertrag gilt frühestens ab "
-            f"{_clock.day(today - timedelta(days=tk.CORRECTION_DAYS))}."))
-    if any(c.valid_from == data.valid_from for c in book.contracts):
-        return Conflict(f"Für den {_clock.day(data.valid_from)} gibt es schon einen Vertrag.")
-    if data.weekly_minutes == 0:
-        before = [c for c in book.contracts if c.valid_from < data.valid_from]
-        if not before or before[-1].weekly_minutes == 0:
-            return Invalid("Ein Austritt braucht einen Vertrag davor.")
-        return None
-    if data.weekly_minutes > tk.WEEK_MAX:
-        return Invalid("Mehr als die gesetzliche Höchstarbeitszeit (45 h pro Woche).")
-    if not tk.mask_of(data.workdays):
-        return Invalid("Mindestens einen Arbeitstag wählen.")
-    legal = tk.legal_weeks(born, data.valid_from)
-    weeks = data.vacation_weeks if data.vacation_weeks is not None else legal
-    if weeks < legal:
-        return Invalid(f"Weniger Ferien als gesetzlich ({legal} Wochen am Stichtag).")
-    if weeks > 12:
-        return Invalid("Mehr als 12 Ferienwochen – bitte prüfen.")
-    company = data.company_object_id or book.person.company_object_id
-    if company is None:
-        return Invalid(f"«{book.person.display_name}» braucht eine unserer Gesellschaften.")
-    own = sites.by_object_id(db, company)
-    if own is None or not own.is_own:
-        return Invalid(f"«{company}» ist keine unserer Gesellschaften.")
     return None
 
 
+def _day_problem(book: Book, data, today: date) -> Optional[Rejected]:
+    old = next((c for c in book.contracts if c.id == data.replaces_id), None)
+    same = old is not None and old.valid_from == data.valid_from
+    if tk.closed(data.valid_from, today) and not same:
+        return Conflict(tk.closed_sentence(data.valid_from, "ein Vertrag ab diesem Tag") + (
+            " Ein neuer Vertrag gilt frühestens ab "
+            f"{_clock.day(today - timedelta(days=tk.CORRECTION_DAYS))}."), field="valid_from")
+    if any(c.valid_from == data.valid_from and c.id != data.replaces_id for c in book.contracts):
+        return Conflict(f"Für den {_clock.day(data.valid_from)} gibt es schon einen Vertrag.",
+                        field="valid_from")
+    return None
+
+
+def _exit_problem(book: Book, data) -> Optional[Rejected]:
+    """Ein Austritt (0 h): ein Vertrag davor, ohne Lohn; wie er endet nur nach einem Lohn."""
+    before = _before(book, data)
+    if before is None or before.weekly_minutes == 0:
+        return Invalid("Ein Austritt braucht einen Vertrag davor.")
+    if data.monthly_wage:
+        return Invalid("Beim Austritt gibt es keinen Monatslohn.", field="monthly_wage")
+    for f in WAGE_FIELDS:
+        if getattr(data, f) is not None:
+            return Invalid(f"«{f}» gehört nicht zu einem Austritt.", field=f)
+    if has_wage(before) and data.exit_kind is None:
+        return Invalid("Wie endet das Arbeitsverhältnis? (exit_kind)", field="exit_kind")
+    if data.exit_reason and data.exit_kind is None:
+        return Invalid("Ein Grund nur mit der Art des Austritts.", field="exit_reason")
+    return None
+
+
+def _no_wage_problem(book: Book, data) -> Optional[Rejected]:
+    """Ein Vertrag ohne Lohn (nur Zeit) – nie nach einem Vertrag mit Lohn."""
+    for f in WAGE_FIELDS + ("exit_kind", "exit_reason"):
+        if getattr(data, f) is not None:
+            return Invalid(f"«{f}» gibt es nur mit einem Monatslohn (monthly_wage).", field=f)
+    if has_wage(_before(book, data)):
+        return Invalid("Nach einem Vertrag mit Lohn trägt auch der neue einen Monatslohn.",
+                       field="monthly_wage")
+    return None
+
+
+def _money_problem(db: Session, data, company: int) -> Optional[Rejected]:
+    w = data.monthly_wage
+    if w <= 0 or w > pr.WAGE_MAX or not pr.is_multiple_of_5(w):
+        return Invalid(f"Monatslohn zwischen 0.05 und {pr.WAGE_MAX:,.2f} CHF, auf 5 Rappen.",
+                       field="monthly_wage")
+    if not (data.function or "").strip():
+        return Invalid("Die Funktion laut Vertrag fehlt.", field="function")
+    if data.arg_group is None:
+        return Invalid("Die Gruppe nach Arbeitsgesetz fehlt (arg_group).", field="arg_group")
+    flat, kind = data.flat_expenses, data.flat_expenses_kind
+    if (flat is None) != (kind is None):
+        return Invalid("Pauschalspesen: Betrag und Art gehören zusammen.",
+                       field="flat_expenses_kind" if kind is None else "flat_expenses")
+    if flat is not None:
+        if flat < pr.FIVE or flat > 5000 or not pr.is_multiple_of_5(flat):
+            return Invalid("Pauschalspesen zwischen 0.05 und 5'000.00 CHF, auf 5 Rappen.",
+                           field="flat_expenses")
+        from . import pay_rates
+        rates = pay_rates.at(db, company, data.valid_from)
+        if rates is None or rates.expense_rules_approved_on is None:
+            return Invalid("Pauschalspesen nur mit genehmigtem Spesenreglement.",
+                           field="flat_expenses")
+    return None
+
+
+def _first_problem(book: Book, data) -> Optional[Rejected]:
+    """Service-Beginn und Probezeit nur am ersten Vertrag mit Lohn, dort ``service_from`` Pflicht."""
+    first = not has_wage(_before(book, data))
+    if not first:
+        for f in FIRST_FIELDS:
+            if getattr(data, f) is not None:
+                return Invalid(f"«{f}» steht nur am ersten Vertrag des Arbeitsverhältnisses.",
+                               field=f)
+        return None
+    if data.service_from is None:
+        return Invalid("Ab wann zählen die Dienstjahre? (service_from) – am ersten Vertrag Pflicht.",
+                       field="service_from")
+    if data.service_from > data.valid_from:
+        return Invalid("Die Dienstjahre zählen spätestens ab dem Stichtag des Vertrags.",
+                       field="service_from")
+    if data.probation_notice_days is not None and data.probation_months == 0:
+        return Invalid("Eine Frist in der Probezeit nur mit Probezeit.",
+                       field="probation_notice_days")
+    return None
+
+
+def _wage_problem(db: Session, book: Book, data, company: int) -> Optional[Rejected]:
+    if data.exit_kind is not None or data.exit_reason is not None:
+        return Invalid("Die Art des Austritts gehört zu einem Vertrag mit 0 h.", field="exit_kind")
+    return _money_problem(db, data, company) or _first_problem(book, data)
+
+
+def _time_problem(book: Book, data, weekly: int) -> Optional[Rejected]:
+    if weekly > tk.WEEK_MAX:
+        return Invalid("Mehr als die gesetzliche Höchstarbeitszeit (45 h pro Woche).",
+                       field="weekly_minutes")
+    if not tk.mask_of(data.workdays):
+        return Invalid("Mindestens einen Arbeitstag wählen.", field="workdays")
+    legal = tk.legal_weeks(book.person.date_of_birth, data.valid_from)
+    weeks = data.vacation_weeks if data.vacation_weeks is not None else legal
+    if weeks < legal:
+        return Invalid(f"Weniger Ferien als gesetzlich ({legal} Wochen am Stichtag).",
+                       field="vacation_weeks")
+    if weeks > 12:
+        return Invalid("Mehr als 12 Ferienwochen – bitte prüfen.", field="vacation_weeks")
+    return None
+
+
+def _company(db: Session, book: Book, data) -> tuple[Optional[int], Optional[Rejected]]:
+    if data.weekly_minutes == 0:
+        before = _before(book, data)
+        return (before.company_object_id if before else None), None
+    company = data.company_object_id or book.person.company_object_id
+    if company is None:
+        return None, Invalid(f"«{book.person.display_name}» braucht eine unserer Gesellschaften.",
+                             field="company_object_id")
+    own = sites.by_object_id(db, company)
+    if own is None or not own.is_own:
+        return None, Invalid(f"«{company}» ist keine unserer Gesellschaften.",
+                             field="company_object_id")
+    return company, None
+
+
+def contract_problem(db: Session, actor: UserProfile, book: Book, data
+                     ) -> tuple[Optional[TimeContract], Optional[Rejected]]:
+    """►► **Darf dieser Vertrag angelegt werden?** ◄◄ Zurück der Vertrag, wie er gespeichert
+    würde, oder der Grund (zweite Form: ``add_contract`` weist ab)."""
+    today = _clock.today()
+    problem = _person_problem(actor, book) or (
+        _correction_problem(book, data, today) if data.replaces_id else None) or \
+        _day_problem(book, data, today)
+    if problem is not None:
+        return None, problem
+    company, problem = _company(db, book, data)
+    if problem is not None:
+        return None, problem
+    weekly, problem = _weekly(db, book, data, company)
+    if problem is not None:
+        return None, problem
+    if weekly == 0:
+        problem = _exit_problem(book, data)
+    elif data.monthly_wage is None:
+        problem = _time_problem(book, data, weekly) or _no_wage_problem(book, data)
+    else:
+        problem = _time_problem(book, data, weekly) or _wage_problem(db, book, data, company)
+    if problem is not None:
+        return None, problem
+    return _built(book, data, weekly, company), None
+
+
+def _built(book: Book, data, weekly: int, company: Optional[int]) -> TimeContract:
+    c = TimeContract(person_object_id=book.person.object_id, valid_from=data.valid_from,
+                     weekly_minutes=weekly, company_object_id=company,
+                     replaces_id=data.replaces_id)
+    if weekly == 0:
+        c.workdays, c.vacation_weeks = 0, 0
+        c.exit_kind, c.exit_reason = data.exit_kind, (data.exit_reason or "").strip() or None
+        return c
+    c.workdays = tk.mask_of(data.workdays)
+    # Leer = **gesetzlich**, gespeichert als 0: das Gesetz folgt dem Alter Tag für Tag
+    # (bis zum 20. Geburtstag 5, danach 4 Wochen) – ein eingefrorener Wert täte es nicht.
+    c.vacation_weeks = data.vacation_weeks if data.vacation_weeks is not None else 0
+    if data.monthly_wage is None:
+        return c
+    first = not has_wage(_before(book, data))
+    c.monthly_wage, c.function = data.monthly_wage, data.function.strip()
+    c.thirteenth = data.thirteenth if data.thirteenth is not None else True
+    c.no_overtime_surcharge = bool(data.no_overtime_surcharge)
+    c.ahv_allowance_waived = bool(data.ahv_allowance_waived)
+    c.arg_group, c.notice_months = data.arg_group, data.notice_months
+    c.flat_expenses, c.flat_expenses_kind = data.flat_expenses, data.flat_expenses_kind
+    if first:
+        c.service_from = data.service_from
+        c.probation_months = (data.probation_months if data.probation_months is not None
+                              else pr.PROBATION_DEFAULT)
+        c.probation_notice_days = data.probation_notice_days
+    return c
+
+
 def add_contract(db: Session, actor: UserProfile, person: UserProfile, data) -> TimeContract:
+    """Ein neuer Vertrag ab Stichtag – oder die Berichtigung eines eben erfassten
+    (``replaces_id``). Sperren, prüfen, schreiben; committet nicht."""
     _lock(db, person)
     book = load(db, person)
-    problem = contract_problem(db, actor, book, data)
+    c, problem = contract_problem(db, actor, book, data)
     if problem is not None:
         raise problem
-    if data.weekly_minutes == 0:
-        prev = [c for c in book.contracts if c.valid_from < data.valid_from][-1]
-        company, mask, weeks = prev.company_object_id, 0, 0
-    else:
-        company = data.company_object_id or person.company_object_id
-        mask = tk.mask_of(data.workdays)
-        # Leer = **gesetzlich**, gespeichert als 0: das Gesetz folgt dem Alter Tag für Tag
-        # (bis zum 20. Geburtstag 5, danach 4 Wochen) – ein eingefrorener Wert täte es nicht.
-        weeks = data.vacation_weeks if data.vacation_weeks is not None else 0
-    c = TimeContract(person_object_id=person.object_id, valid_from=data.valid_from,
-                     weekly_minutes=data.weekly_minutes, workdays=mask, vacation_weeks=weeks,
-                     company_object_id=company, created_by=actor.id)
+    c.created_by = actor.id
     db.add(c)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.flush()
+    except IntegrityError:
+        raise Conflict("Dieser Vertrag ist schon berichtigt.", code="stale",
+                       field="replaces_id") from None
     return c
+
+
+def contract_warnings(c: TimeContract, normal: Optional[int]) -> list[str]:
+    """Was auffällt, aber gilt: ein Lohn bei 100 % ausserhalb des Üblichen."""
+    if not has_wage(c) or not normal:
+        return []
+    full = pr.wage_100(c.monthly_wage, c.weekly_minutes, normal)
+    if pr.WAGE_100_LOW <= full <= pr.WAGE_100_HIGH:
+        return []
+    return [f"Lohn bei 100 % {full:,.2f} CHF – ausserhalb von {pr.WAGE_100_LOW:,.0f} bis "
+            f"{pr.WAGE_100_HIGH:,.0f}; bitte prüfen."]

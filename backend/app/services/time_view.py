@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -119,7 +120,33 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
             state=state,
             closing_day=c.valid_from - timedelta(days=1) if c.weekly_minutes == 0 else None,
             closing_account=round(closing[0]) if closing else None,
-            closing_vacation=round(closing[1]) if closing else None))
+            closing_vacation=round(closing[1]) if closing else None,
+            **_employment(db, book, c, today)))
+    return out
+
+
+def _employment(db: Session, book: t.Book, c, today: date) -> dict:
+    """Die Lohnseite eines Vertrags samt dem, was aus ihr folgt (Soll D1 §C.2)."""
+    from ..domain import payroll as pr
+    out: dict = {f: getattr(c, f) for f in (
+        "monthly_wage", "function", "thirteenth", "no_overtime_surcharge", "arg_group",
+        "flat_expenses", "flat_expenses_kind", "probation_months", "notice_months",
+        "probation_notice_days", "service_from", "ahv_allowance_waived", "exit_kind",
+        "exit_reason")}
+    out["can_correct"] = not tk.closed(clock.local_day(c.created_at), today)
+    if not t.has_wage(c):
+        return out
+    n = t.normal_minutes(db, c.company_object_id, c.valid_from)
+    if n:
+        out.update(pensum=pr.pensum(c.weekly_minutes, n).quantize(Decimal("0.1")),
+                   wage_100=pr.wage_100(c.monthly_wage, c.weekly_minutes, n))
+    out["hourly_rate"] = pr.hourly_rate(c.monthly_wage, c.weekly_minutes, bool(c.thirteenth))
+    first = t.first_of(book, c)
+    if first is not None and first.service_from is not None:
+        out.update(service_start=first.service_from,
+                   probation_end=pr.probation_end(first.service_from, first.probation_months),
+                   service_year=pr.service_year(first.service_from, max(today, c.valid_from)))
+    out["warnings"] = t.contract_warnings(c, n)
     return out
 
 

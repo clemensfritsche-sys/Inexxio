@@ -2,7 +2,7 @@
 
 Fachschicht ohne Datenbank-Zugriff: hier stehen die Regeln, aus denen der Start
 (``main._sync_database_rules``) die Funktionen und Trigger **bei jedem Lauf** neu schreibt –
-dieselbe Bauart wie ``statuses.terminal_guard_sql`` und ``timekeeping.append_only_sql``.
+dieselbe Bauart wie ``statuses.terminal_guard_sql`` und ``append_only_sql`` (unten).
 
 * ``log_actor()`` – **wer handelt**, aus der Transaktion (``SET LOCAL inexxio.actor``, gesetzt
   an EINER Stelle: ``services/log.act``). Fehlt er, scheitert das Schreiben – lieber laut als
@@ -31,6 +31,46 @@ SOURCES = ("ui", "capture", "handgriff", "web", "link", "webhook", "login", "pro
 #: Diese Spaltennamen stehen nie im Klartext im Log (Zugangs-Token, Schlüssel, Challenges).
 #: Binäre Spalten (Dateien, Schlüssel) kommen von selbst dazu (``main``, aus den Modellen).
 SECRET_COLUMNS = frozenset({"token", "challenge", "public_key", "credential_id"})
+
+#: ►►► **Geheime Spalten je Tabelle** (Lohn-Bauplan §6.8) – was nur dort geheim ist, wo es steht:
+#:    Lohn, Personalangaben (AHV-Nr., IBAN, Kinder …), Sätze der Gesellschaft. Im Log «[geheim]».
+#:    Vereinigt mit ``SECRET_COLUMNS`` und dem Binären in ``main._log_secrets``; ein Wächter
+#:    (``tests/test_lohn_d1.py``) verlangt, dass jede Spalte hier eine Spalte des Modells ist. ◄◄◄
+SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
+    "staff_facts": ("value",),
+    "pay_rates": ("rates",),
+    "time_contracts": ("monthly_wage", "flat_expenses", "exit_reason"),
+}
+
+#: ►►► **Was nie geändert und nie gelöscht wird – die eine Liste** (Lohn-Bauplan §6.8). ◄◄◄
+#:    Eine Korrektur ist eine neue Zeile (``replaces_id``); je Tabelle ein Trigger
+#:    (``append_only_sql``), geschrieben bei jedem Start.
+APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates")
+
+
+def append_only_sql() -> str:
+    """►►► **Eine Zeile wird nie geändert und nie gelöscht – das steht in der Datenbank.** ◄◄◄
+
+    Dieselbe Bauart wie ``statuses.terminal_guard_sql``: der Schutz sitzt **unter** jeder
+    Anwendung (Reparaturskript, Migration, ein ``UPDATE`` von Hand). Eine Korrektur ist eine
+    neue Zeile, die die alte ersetzt. Idempotent: ``CREATE OR REPLACE`` plus
+    ``DROP TRIGGER IF EXISTS``; ohne Tabelle nichts."""
+    parts = [
+        "CREATE OR REPLACE FUNCTION append_only() RETURNS trigger AS $fn$ "
+        "BEGIN RAISE EXCEPTION '«%» wird nie geändert oder gelöscht – "
+        "eine Korrektur ist eine neue Zeile.', TG_TABLE_NAME USING ERRCODE = 'check_violation'; "
+        "END; $fn$ LANGUAGE plpgsql;",
+    ]
+    for table in APPEND_ONLY:
+        parts.append(
+            f"IF to_regclass('public.{table}') IS NOT NULL THEN "
+            f"DROP TRIGGER IF EXISTS trg_{table}_append_only ON {table}; "
+            f"CREATE TRIGGER trg_{table}_append_only BEFORE UPDATE OR DELETE ON {table} "
+            f"FOR EACH ROW EXECUTE FUNCTION append_only(); END IF;")
+    # Die frühere Funktion der Zeiterfassung trägt keinen Trigger mehr.
+    parts.append("DROP FUNCTION IF EXISTS time_append_only();")
+    return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \
+        " END $guard$;"
 
 #: Tabellen ohne Zeilen-Trigger – mit Grund.
 EXEMPT = {
@@ -92,6 +132,8 @@ OBJECT: dict[str, str | None] = {
     "order_units": _via("order_id", "orders"),
     "orders": _own("object_id"),
     "process_steps": _via("order_id", "orders"),
+    "pay_rates": _own("company_object_id"),
+    "staff_facts": _own("person_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -148,6 +190,8 @@ TABLE_WORDS: dict[str, str] = {
     "order_units": "Zugehörigkeit",
     "orders": "Auftrag",
     "process_steps": "Modul",
+    "pay_rates": "Sätze",
+    "staff_facts": "Personalangabe",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "task_focus": "Aufgabe",

@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, Integer, Numeric, \
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, \
     SmallInteger, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,9 +23,17 @@ from .base import SoftDeleteMixin, TimestampMixin
 
 
 class TimeContract(Base, TimestampMixin):
+    """Der Vertrag ab Stichtag – zugleich die **Anstellung** des Lohns (Migration 207, Lohn-Bauplan
+    §6.1): alle Lohnspalten sind leer an Verträgen ohne Lohn. Je Tag gilt höchstens ein Vertrag –
+    geprüft unter der Sperre der Person (``timekeeping.contract_problem``); eine **Berichtigung**
+    (``replaces_id``) ersetzt einen falsch erfassten, auch am selben Tag."""
     __tablename__ = "time_contracts"
     __table_args__ = (
-        Index("uq_time_contracts_person_from", "person_object_id", "valid_from", unique=True),
+        Index("ix_time_contracts_person_from", "person_object_id", "valid_from"),
+        # Ein Vertrag wird höchstens EINMAL berichtigt – zwei gleichzeitige Berichtigungen
+        # verzweigen sich nicht.
+        Index("uq_time_contracts_replaces", "replaces_id", unique=True,
+              postgresql_where=text("replaces_id IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -39,6 +47,29 @@ class TimeContract(Base, TimestampMixin):
     #: Die Gesellschaft (Objektnummer) – sie bestimmt Feiertage und Nachweis-Regeln.
     company_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # ── Lohn (Soll D1 §C) – leer an einem Vertrag ohne Lohn ──
+    #: Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13.
+    monthly_wage: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    function: Mapped[Optional[str]] = mapped_column(String(80))
+    thirteenth: Mapped[Optional[bool]] = mapped_column(Boolean)
+    no_overtime_surcharge: Mapped[Optional[bool]] = mapped_column(Boolean)
+    #: ArG: ``industry`` · ``office`` · ``executive``.
+    arg_group: Mapped[Optional[str]] = mapped_column(String(12))
+    flat_expenses: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))
+    #: ``small`` · ``car`` · ``other`` (Lohnausweis Ziffer 13.2.1–13.2.3).
+    flat_expenses_kind: Mapped[Optional[str]] = mapped_column(String(8))
+    probation_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    notice_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    probation_notice_days: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    #: «Dienstjahre ab» – nur am ersten Vertrag eines Arbeitsverhältnisses.
+    service_from: Mapped[Optional[date]] = mapped_column(Date)
+    ahv_allowance_waived: Mapped[Optional[bool]] = mapped_column(Boolean)
+    #: Nur am Austritt: ``employee`` · ``company`` · ``mutual`` · ``fixed_end`` · ``death``.
+    exit_kind: Mapped[Optional[str]] = mapped_column(String(12))
+    exit_reason: Mapped[Optional[str]] = mapped_column(Text)
+    #: Berichtigung eines falsch erfassten Vertrags (innert 7 Tagen nach seiner Erfassung).
+    replaces_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("time_contracts.id", ondelete="RESTRICT"))
 
 
 class TimeEntry(Base, TimestampMixin):

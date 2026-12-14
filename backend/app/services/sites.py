@@ -319,7 +319,10 @@ def _apply_entity_fields(company: CompanySettings, data: dict, db: Session) -> N
             from . import phone as tel
             value = tel.tidy(value, data.get("country") or company.country)
         if key == "iban":
-            company.iban = value
+            # Eine Stelle für jede IBAN (``domain/iban``): Form und Prüfziffer – eine QR-IBAN ist
+            # hier richtig (der Einzahlungsschein).
+            from ..domain import iban
+            company.iban = iban.of(value)
         elif key in ENTITY_FIELDS:
             if value is None and key in _KEEP_IF_NONE:
                 continue

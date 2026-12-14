@@ -1,0 +1,529 @@
+"""►►► **Die Personalangaben – der Katalog** (Soll ``tests/payroll_cases/d1_soll.md`` §A). ◄◄◄
+
+Fachschicht ohne Datenbank. Je Art ein Pydantic-Modell – **das Feld erklärt sich** (Beschreibung
+mit Beispiel); ``value`` hat genau diese Felder, ein unbekanntes wird abgewiesen
+(``unknown_field``), nie still verworfen. Was eine Art mit anderen Angaben verbindet (Bewilligung
+nur ohne Schweizer Pass, Ehegatte nur bei Ehe …), prüft ``clean`` mit dem ``Context``.
+
+Jede Art ist lohnrelevant: eine Meldung der Person gilt erst mit der Bestätigung des Admins
+(Entscheid 14). Gespeichert, gelesen und bestätigt wird in ``services/staff_facts``.
+"""
+
+from __future__ import annotations
+
+import calendar
+import re
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any, Callable, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from . import iban as iban_rule
+from .countries import ISO2
+from .errors import Invalid
+from .payroll import MARRIED, TAKEOVER, is_multiple_of_5
+from .timekeeping import CANTON_CODES
+
+PERSON, ADMIN = "person", "admin"
+
+
+def ahv_problem(raw: str) -> Optional[str]:
+    """Die AHV-Nummer (AHVN13): 13 Ziffern, beginnt mit 756, Prüfziffer EAN-13."""
+    digits = re.sub(r"[.\s]", "", raw or "")
+    if not digits.isdigit() or len(digits) != 13:
+        return f"Die AHV-Nummer «{raw}» muss 13 Ziffern haben."
+    if not digits.startswith("756"):
+        return f"Die AHV-Nummer «{raw}» beginnt nicht mit 756."
+    s = sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(digits[:12]))
+    if (10 - s % 10) % 10 != int(digits[12]):
+        return f"Die AHV-Nummer «{raw}» hat eine falsche Prüfziffer."
+    return None
+
+
+def ahv_clean(raw: str) -> str:
+    if (why := ahv_problem(raw)) is not None:
+        raise ValueError(why)
+    d = re.sub(r"[.\s]", "", raw)
+    return f"{d[:3]}.{d[3:7]}.{d[7:11]}.{d[11:]}"
+
+
+def _country(v: str) -> str:
+    v = (v or "").strip().upper()
+    if v not in ISO2:
+        raise ValueError(f"«{v}» ist kein Land (ISO-2, z. B. CH).")
+    return v
+
+
+class _Value(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class AhvNr(_Value):
+    number: str = Field(description="Die 13-stellige AHV-Nummer von der Krankenkassen- oder "
+                                    "AHV-Karte, z. B. 756.9217.0769.85.")
+    _n = field_validator("number")(classmethod(lambda cls, v: ahv_clean(v)))
+
+
+class Sex(_Value):
+    sex: Literal["female", "male"] = Field(description=(
+        "Geschlecht wie im AHV-Register – es bestimmt das Referenzalter (Frauen Jahrgang "
+        "1961–1963: 64 Jahre plus 3, 6 oder 9 Monate), z. B. female."))
+
+
+CIVIL = ("single", "married", "registered", "separated", "divorced", "dissolved", "widowed")
+
+
+class CivilStatus(_Value):
+    status: Literal[CIVIL] = Field(description=(  # type: ignore[valid-type]
+        "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig) · married "
+        "(verheiratet) · registered (eingetragene Partnerschaft) · separated (getrennt) · divorced "
+        "(geschieden) · dissolved (aufgelöste Partnerschaft) · widowed (verwitwet), z. B. married."))
+
+
+class Nationality(_Value):
+    countries: list[str] = Field(min_length=1, max_length=3, description=(
+        "Alle Staatsangehörigkeiten (ISO-2), die erste ist die, die im Pass steht – mit Schweizer "
+        "Pass ist keine Bewilligung nötig, z. B. [\"CH\", \"IT\"]."))
+
+    @field_validator("countries")
+    @classmethod
+    def _iso(cls, v: list[str]) -> list[str]:
+        out = [_country(x) for x in v]
+        if len(set(out)) != len(out):
+            raise ValueError("Jedes Land steht nur einmal da.")
+        return out
+
+
+PERMITS = ("B", "C", "Ci", "L", "G", "F", "N", "S")
+
+
+class Permit(_Value):
+    kind: Literal[PERMITS] = Field(description=(  # type: ignore[valid-type]
+        "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt) · C (Niederlassung) · Ci "
+        "(Familie von Diplomaten) · L (Kurzaufenthalt) · G (Grenzgänger) · F (vorläufig "
+        "aufgenommen) · N (Asylsuchende) · S (Schutzstatus), z. B. B."))
+    valid_until: Optional[date] = Field(None, description=(
+        "Gültig bis laut Ausweis (Pflicht ausser bei C, dort die Kontrollfrist), z. B. 2029-06-30."))
+    document_id: Optional[int] = Field(None, description=(
+        "Objektnummer des Dokuments: Foto oder Scan beider Seiten des Ausweises (Feld staff.permit)."))
+
+    @model_validator(mode="after")
+    def _until(self):
+        if self.kind != "C" and self.valid_until is None:
+            raise ValueError("valid_until: Ohne «gültig bis» ist der Ausweis nicht vollständig "
+                             "(nur bei C freiwillig).")
+        return self
+
+
+class Church(_Value):
+    member: bool = Field(description=(
+        "Mitglied einer Landeskirche (evangelisch-reformiert, römisch-katholisch, christkatholisch) "
+        "– das ergibt bei der Quellensteuer den Buchstaben Y, sonst N, z. B. true."))
+
+
+class Iban(_Value):
+    iban: str = Field(description="IBAN des eigenen Lohnkontos in der Schweiz oder in "
+                                  "Liechtenstein, z. B. CH93 0076 2011 6238 5295 7.")
+    holder: Optional[str] = Field(None, min_length=1, max_length=70, description=(
+        "Kontoinhaber, wenn es nicht der eigene Name ist, z. B. Anna Muster-Keller."))
+
+    @field_validator("iban")
+    @classmethod
+    def _iban(cls, v: str) -> str:
+        if (why := iban_rule.problem(v, wage=True)) is not None:
+            raise ValueError(why)
+        return iban_rule.compact(v)
+
+
+class Child(_Value):
+    first_name: str = Field(min_length=1, max_length=60, description="Vorname des Kindes, z. B. Lea.")
+    last_name: str = Field(min_length=1, max_length=60, description="Name des Kindes, z. B. Muster.")
+    born: date = Field(description="Geburtsdatum, z. B. 2015-05-04.")
+    country: str = Field(description="Land, in dem das Kind wohnt – für die Familienzulagen, z. B. CH.")
+    ahv_nr: Optional[str] = Field(None, description=(
+        "AHV-Nummer des Kindes (für den Antrag an die Familienausgleichskasse), z. B. 756.1234.5678.97."))
+    relation: Literal["own", "step", "foster"] = Field(description=(
+        "Eigenes Kind, Stiefkind oder Pflegekind, z. B. own."))
+
+    _c = field_validator("country")(classmethod(lambda cls, v: _country(v)))
+    _a = field_validator("ahv_nr")(classmethod(lambda cls, v: ahv_clean(v) if v else None))
+
+
+class Spouse(_Value):
+    swiss_or_c: bool = Field(description=(
+        "Hat der Ehegatte den Schweizer Pass oder die Niederlassung C? Dann entfällt die "
+        "Quellensteuer, z. B. false."))
+    employed: bool = Field(description=(
+        "Ist der Ehegatte erwerbstätig (auch Teilzeit, auch im Ausland)? Das unterscheidet Tarif "
+        "B und C, z. B. true."))
+    work_country: Optional[str] = Field(None, description="Land der Arbeit des Ehegatten (Pflicht, "
+                                                          "wenn erwerbstätig), z. B. CH.")
+    work_canton: Optional[str] = Field(None, description="Kanton der Arbeit (Pflicht, wenn in der "
+                                                         "Schweiz), z. B. SG.")
+
+    @model_validator(mode="after")
+    def _work(self):
+        if self.work_country:
+            self.work_country = _country(self.work_country)
+        if self.employed and not self.work_country:
+            raise ValueError("work_country: Bei einem erwerbstätigen Ehegatten fehlt das Land der Arbeit.")
+        if self.work_canton:
+            self.work_canton = self.work_canton.upper()
+            if self.work_canton not in CANTON_CODES:
+                raise ValueError(f"work_canton: «{self.work_canton}» ist kein Kanton (z. B. SG).")
+        if self.employed and self.work_country == "CH" and not self.work_canton:
+            raise ValueError("work_canton: Arbeitet der Ehegatte in der Schweiz, fehlt der Kanton.")
+        return self
+
+
+class OtherEmployment(_Value):
+    pensum: int = Field(ge=0, le=100, description=(
+        "Pensum bei anderen Arbeitgebern zusammen in % – 0, wenn keine weitere Stelle, z. B. 20."))
+    replacement_pensum: int = Field(ge=0, le=100, description=(
+        "Anteil eines Ersatzeinkommens (z. B. IV-Rente, Taggeld einer anderen Versicherung) in "
+        "Prozent eines Vollpensums – 0, wenn keines, z. B. 0."))
+
+
+class Allowance(_Value):
+    kind: Literal["child", "education", "difference", "none"] = Field(description=(
+        "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education "
+        "(Ausbildungszulage) · difference (Differenzzahlung) · none (keine Zulage ab dem Stichtag), "
+        "z. B. child."))
+    amount: Optional[Decimal] = Field(None, ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
+                                      description="Differenzbetrag je Monat laut Verfügung (nur bei "
+                                                  "difference), z. B. 15.00.")
+    until: Optional[date] = Field(None, description="Letzter Tag laut Verfügung, z. B. 2031-05-31.")
+    disabled: bool = Field(False, description="Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.")
+    document_id: Optional[int] = Field(None, description=(
+        "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance)."))
+
+    @model_validator(mode="after")
+    def _shape(self):
+        if self.kind == "difference" and self.amount is None:
+            raise ValueError("amount: Eine Differenzzahlung braucht ihren Betrag.")
+        if self.kind != "difference" and self.amount is not None:
+            raise ValueError("amount: Einen Betrag gibt es nur bei einer Differenzzahlung – die "
+                             "Zulagen stehen in den Sätzen der Gesellschaft.")
+        if self.amount is not None and not is_multiple_of_5(self.amount):
+            raise ValueError(f"amount: {self.amount} ist kein Vielfaches von 0.05.")
+        if self.disabled and self.kind != "child":
+            raise ValueError("disabled: Erwerbsunfähig verlängert nur die Kinderzulage.")
+        return self
+
+
+class Bvg(_Value):
+    employee: Decimal = Field(ge=0, le=Decimal("5000"), decimal_places=2, description=(
+        "Anteil der Person je Monat laut Beitragsliste der Pensionskasse (auf den Rappen), z. B. 312.40."))
+    employer: Decimal = Field(ge=0, le=Decimal("10000"), decimal_places=2, description=(
+        "Anteil der Firma je Monat laut Beitragsliste, z. B. 368.15."))
+    provisional: bool = Field(description=(
+        "Vorläufig (Liste fehlt noch, z. B. Betrag des Vorjahres übernommen) – die Aufgabe bleibt, "
+        "bis der echte Betrag eingetragen ist, z. B. true."))
+
+
+#: Tarife, die Durchlauf 1/2 rechnet (Ansässige ohne Sonderfall).
+QST_LETTERS = "ABCH"
+
+
+class QstTariff(_Value):
+    code: str = Field(description=(
+        "Tarifcode laut Verfügung oder eigener Einstufung: Buchstabe (A, B, C, H), Anzahl Kinder, "
+        "Kirche (Y/N), z. B. A0N."))
+    canton: str = Field(description="Kanton, mit dem abgerechnet wird, z. B. TG.")
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        v = v.upper()
+        if v[:1] and v[0] in "LMNOPQ":
+            raise ValueError(f"Der Grenzgänger-Tarif «{v}» ist nicht unterstützt.")
+        if not re.fullmatch(r"[A-Z][0-9][YN]", v):
+            raise ValueError(f"«{v}» ist kein Tarifcode (Buchstabe, Ziffer, Y/N – z. B. A0N).")
+        if v[0] not in QST_LETTERS:
+            raise ValueError(f"Der Tarif «{v[0]}» ist nicht unterstützt (nur A, B, C, H).")
+        return v
+
+    @field_validator("canton")
+    @classmethod
+    def _canton(cls, v: str) -> str:
+        if v.upper() not in CANTON_CODES:
+            raise ValueError(f"«{v}» ist kein Kanton (z. B. TG).")
+        return v.upper()
+
+
+class SickDaysTaken(_Value):
+    days: Decimal = Field(ge=0, le=730, decimal_places=2, description=(
+        "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in "
+        "Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5."))
+
+
+@dataclass(frozen=True)
+class Kind:
+    key: str
+    label: str
+    model: type[_Value]
+    #: Wer sie einträgt: die Person (gemeldet, Admin bestätigt) oder nur der Admin.
+    by: str
+    #: Mehrere je Person (Kinder, Zulagen) – der Schlüssel unterscheidet sie.
+    keyed: bool = False
+
+
+CATALOG: dict[str, Kind] = {k.key: k for k in (
+    Kind("ahv_nr", "AHV-Nummer", AhvNr, PERSON),
+    Kind("sex", "Geschlecht", Sex, PERSON),
+    Kind("civil_status", "Zivilstand", CivilStatus, PERSON),
+    Kind("nationality", "Staatsangehörigkeit", Nationality, PERSON),
+    Kind("permit", "Ausländerausweis", Permit, PERSON),
+    Kind("church", "Kirchensteuer", Church, PERSON),
+    Kind("iban", "Lohnkonto", Iban, PERSON),
+    Kind("child", "Kind", Child, PERSON, keyed=True),
+    Kind("spouse", "Ehegatte", Spouse, PERSON),
+    Kind("other_employment", "Weitere Erwerbstätigkeit", OtherEmployment, PERSON),
+    Kind("allowance", "Familienzulage", Allowance, ADMIN, keyed=True),
+    Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
+    Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
+    Kind("sick_days_taken", "Krankheitstage bei Steiner", SickDaysTaken, ADMIN),
+)}
+KINDS = tuple(CATALOG)
+
+#: Pflicht für jede Anstellung mit Lohn (Soll §0.1) – ``permit`` nur ohne Schweizer Pass.
+REQUIRED = ("ahv_nr", "sex", "civil_status", "nationality", "iban")
+#: Zusätzlich bei Quellensteuer – ``spouse`` nur bei Ehe.
+REQUIRED_QST = ("church", "other_employment", "qst_tariff")
+
+
+@dataclass
+class Context:
+    """Was eine Angabe von der Person wissen muss – ohne Datenbank."""
+    today: date
+    born: Optional[date] = None
+    #: Was die Person schon angegeben hat (gemeldet oder bestätigt): ``(kind, key, day) → value``.
+    known: Callable[[str, str, date], Optional[dict]] = lambda kind, key, day: None
+    #: Alle Werte einer Art (je Schlüssel der jüngste).
+    keys: Callable[[str], dict[str, dict]] = lambda kind: {}
+    #: Kanton der Gesellschaft (für den Tarif) und «Dienstjahre ab» (für die Übernahme).
+    company_canton: Optional[str] = None
+    service_from: Optional[date] = None
+    warnings: list[str] = field(default_factory=list)
+
+
+_TEXTS = {
+    "missing": "fehlt",
+    "literal_error": "ist keiner der erlaubten Werte",
+    "bool_parsing": "ist weder true noch false",
+    "bool_type": "ist weder true noch false",
+    "int_parsing": "ist keine ganze Zahl",
+    "int_from_float": "ist keine ganze Zahl",
+    "decimal_parsing": "ist keine Zahl",
+    "decimal_max_places": "hat zu viele Nachkommastellen",
+    "greater_than_equal": "ist zu klein",
+    "less_than_equal": "ist zu gross",
+    "date_from_datetime_parsing": "ist kein Datum (JJJJ-MM-TT)",
+    "date_parsing": "ist kein Datum (JJJJ-MM-TT)",
+    "too_short": "ist zu kurz",
+    "too_long": "ist zu lang",
+    "string_type": "ist kein Text",
+    "list_type": "ist keine Liste",
+}
+
+
+def _rejected(kind: Kind, e: ValidationError) -> Invalid:
+    """Der erste Fehler als Satz, am Feld ``value.<feld>``."""
+    err = e.errors()[0]
+    loc = [str(x) for x in err.get("loc") or () if not isinstance(x, int)]
+    msg = str(err.get("msg") or "").removeprefix("Value error, ")
+    if not loc and ": " in msg and msg.split(": ", 1)[0].isidentifier():
+        head, msg = msg.split(": ", 1)
+        loc = [head]
+    where = "value." + loc[0] if loc else "value"
+    if err.get("type") == "extra_forbidden":
+        return Invalid(f"Ein Feld «{loc[-1]}» gibt es bei «{kind.label}» nicht – erlaubt: "
+                       f"{', '.join(kind.model.model_fields)}.", field=where, code="unknown_field")
+    if err.get("type") in _TEXTS:
+        shown = err.get("input")
+        what = f"«{shown}» " if shown is not None and not isinstance(shown, dict) else ""
+        msg = f"{kind.label} · {loc[-1] if loc else 'Wert'}: {what}{_TEXTS[err['type']]}."
+        if err["type"] == "literal_error":
+            allowed = str(err.get("ctx", {}).get("expected", "")).replace("' or '", "', '")
+            msg = msg[:-1] + f" (erlaubt: {allowed})."
+    return Invalid(msg, field=where)
+
+
+def _end_of_month(d: date) -> date:
+    return d.replace(day=calendar.monthrange(d.year, d.month)[1])
+
+
+def _birthday(born: date, years: int) -> date:
+    try:
+        return born.replace(year=born.year + years)
+    except ValueError:              # 29.2.
+        return date(born.year + years, 3, 1)
+
+
+def default_from(kind: str, value: dict, today: date) -> date:
+    """Ohne Stichtag: das eigene Kind gilt ab der Geburt, die Übernahme ab 1.1.2027, sonst heute."""
+    if kind == "child" and value.get("relation") == "own" and value.get("born"):
+        return date.fromisoformat(str(value["born"]))
+    if kind == "sick_days_taken":
+        return TAKEOVER
+    return today
+
+
+def _context_problem(kind: str, v: dict, valid_from: date, key: str, ctx: Context
+                     ) -> Optional[tuple[str, str]]:
+    """Was eine Angabe mit den anderen verbindet – ``(Feld, Satz)`` oder ``None``."""
+    known = ctx.known
+    if kind == "civil_status" and v["status"] == "separated":
+        before = known("civil_status", "", valid_from - timedelta(days=1))
+        if not before or before.get("status") not in MARRIED:
+            return "value.status", "Getrennt setzt eine Ehe oder eingetragene Partnerschaft voraus."
+    if kind == "permit":
+        nat = known("nationality", "", valid_from)
+        if nat and "CH" in (nat.get("countries") or []):
+            return "value.kind", "Schweizer brauchen keine Bewilligung."
+        if v.get("valid_until") and date.fromisoformat(v["valid_until"]) < valid_from:
+            return "value.valid_until", "«Gültig bis» liegt vor «gilt ab»."
+    if kind == "spouse":
+        civil = known("civil_status", "", valid_from)
+        if not civil or civil.get("status") not in MARRIED:
+            return "value", "Angaben zum Ehegatten gibt es nur bei Ehe oder eingetragener Partnerschaft."
+    if kind == "child":
+        return _child_problem(v, valid_from, ctx)
+    if kind == "allowance":
+        return _allowance_problem(v, valid_from, key, ctx)
+    if kind == "sick_days_taken":
+        if valid_from != TAKEOVER:
+            return "valid_from", f"Krankheitstage bei Steiner gelten ab dem {TAKEOVER:%d.%m.%Y} – nicht ab einem anderen Tag."
+        if ctx.service_from is None or ctx.service_from >= TAKEOVER:
+            return "value.days", "Krankheitstage bei Steiner gibt es nur bei einer Übernahme (Dienstjahre vor 2027)."
+    return None
+
+
+def _child_problem(v: dict, valid_from: date, ctx: Context) -> Optional[tuple[str, str]]:
+    born = date.fromisoformat(v["born"])
+    if born > ctx.today:
+        return "value.born", f"Das Geburtsdatum {born:%d.%m.%Y} liegt in der Zukunft."
+    if ctx.born is not None and born < _birthday(ctx.born, 12):
+        return "value.born", "Das Kind ist weniger als 12 Jahre jünger als die Person – bitte prüfen."
+    if v["relation"] == "own" and valid_from != born:
+        return "valid_from", "Ein eigenes Kind gilt ab seiner Geburt."
+    return None
+
+
+def _allowance_problem(v: dict, valid_from: date, key: str, ctx: Context) -> Optional[tuple[str, str]]:
+    child = ctx.keys("child").get(key)
+    if child is None:
+        return "key", f"Ein Kind «{key}» gibt es bei dieser Person nicht – zuerst das Kind erfassen."
+    born = date.fromisoformat(child["born"])
+    until = date.fromisoformat(v["until"]) if v.get("until") else None
+    if until is not None and until < valid_from:
+        return "value.until", "«Bis» liegt vor «gilt ab»."
+    if v["kind"] == "child" and until is not None:
+        limit = _end_of_month(_birthday(born, 20 if v.get("disabled") else 16))
+        if until > limit:
+            return "value.until", (f"Die Kinderzulage endet spätestens am {limit:%d.%m.%Y} (Ende des "
+                                   f"Monats des {'20.' if v.get('disabled') else '16.'} Geburtstags).")
+    if v["kind"] == "education":
+        if _birthday(born, 15) > valid_from:
+            return "valid_from", "Die Ausbildungszulage gibt es ab 15 Jahren – das Kind ist jünger."
+        limit = _end_of_month(_birthday(born, 25))
+        if until is not None and until > limit:
+            return "value.until", f"Die Ausbildungszulage endet spätestens am {limit:%d.%m.%Y}."
+    return None
+
+
+def _warnings(kind: str, v: dict, ctx: Context, day: date) -> list[str]:
+    """Was gespeichert wird, aber geprüft sein will (kein Fehler)."""
+    out = []
+    if kind == "bvg" and Decimal(v["employer"]) < Decimal(v["employee"]):
+        out.append("Die Firma trägt mindestens die Hälfte (Art. 66 BVG) – gilt für alle zusammen, "
+                   "bitte prüfen.")
+    if kind == "qst_tariff":
+        out += tariff_warnings(v, ctx, day)
+    return out
+
+
+def tariff_warnings(v: dict, ctx: Context, day: date) -> list[str]:
+    """►► **Stimmt der Tarif mit den Angaben?** (KS 45) – nur Warnungen, im Lauf erst ab
+    Durchlauf 2 ein Halt. ◄◄"""
+    code, out = v["code"], []
+    civil = (ctx.known("civil_status", "", day) or {}).get("status")
+    spouse = ctx.known("spouse", "", day) or {}
+    church = (ctx.known("church", "", day) or {}).get("member")
+    children = len(ctx.keys("child"))
+    married = civil in MARRIED
+    letter, n, y = code[0], int(code[1]), code[2]
+    expect = ("C" if spouse.get("employed") else "B") if married else ("H" if n >= 1 else "A")
+    if civil is not None and letter != expect:
+        out.append(f"Tarif {letter} passt nicht zu den Angaben (erwartet {expect}).")
+    if church is not None and (y == "Y") != bool(church):
+        out.append(f"Kirche «{y}» passt nicht zur Angabe Kirchensteuer.")
+    if n > children:
+        out.append(f"Der Tarif nennt {n} Kinder, erfasst sind {children}.")
+    if ctx.company_canton and v["canton"] != ctx.company_canton:
+        out.append(f"Abgerechnet wird mit {v['canton']}, die Gesellschaft ist in "
+                   f"{ctx.company_canton} – der Lohnlauf hält für diese Person an.")
+    return out
+
+
+def clean(kind: str, raw: Any, *, valid_from: Optional[date], key: str, ctx: Context
+          ) -> tuple[dict, date, list[str]]:
+    """►►► **Eine Angabe, wie sie gespeichert wird** – Wert (genau die Felder der Art, normiert),
+    Stichtag und Warnungen; sonst abgewiesen mit Satz am Feld (``value.<feld>``). ◄◄◄"""
+    k = CATALOG.get(kind)
+    if k is None:
+        raise Invalid(f"Eine Personalangabe «{kind}» gibt es nicht.", field="kind")
+    if not isinstance(raw, dict):
+        raise Invalid(f"«{k.label}» ist ein Objekt mit {', '.join(k.model.model_fields)}.", field="value")
+    try:
+        value = k.model.model_validate(raw).model_dump(mode="json", exclude_none=True)
+    except ValidationError as e:
+        raise _rejected(k, e) from None
+    day = valid_from or default_from(kind, value, ctx.today)
+    if day > ctx.today + timedelta(days=366):
+        raise Invalid(f"Der Stichtag {day:%d.%m.%Y} liegt mehr als ein Jahr in der Zukunft.",
+                      field="valid_from")
+    if ctx.born is not None and day < ctx.born:
+        raise Invalid(f"Der Stichtag {day:%d.%m.%Y} liegt vor dem Geburtsdatum der Person.",
+                      field="valid_from")
+    if k.keyed and not key:
+        raise Invalid(f"«{k.label}» braucht den Schlüssel (welches Kind).", field="key")
+    if not k.keyed and key:
+        raise Invalid(f"«{k.label}» hat keinen Schlüssel.", field="key")
+    problem = _context_problem(kind, value, day, key, ctx)
+    if problem is not None:
+        raise Invalid(f"{problem[1]}", field=problem[0])
+    return value, day, _warnings(kind, value, ctx, day)
+
+
+def value_schemas() -> dict[str, Any]:
+    """Je Art das JSON-Schema von ``value`` – für die Beschreibung der Route (KI, Oberfläche)."""
+    return {k: c.model.model_json_schema() for k, c in CATALOG.items()}
+
+
+# ─── Lesen: die eine Regel über eine Kette (ohne Datenbank) ─────────────────────────────
+
+def head(rows: list[Any]) -> Optional[Any]:
+    """Die jüngste Zeile einer Kette (``kind`` + ``key``) – die, die keine andere ersetzt hat."""
+    gone = {r.replaces_id for r in rows if r.replaces_id}
+    live = [r for r in rows if r.id not in gone]
+    return max(live, key=lambda r: r.id) if live else None
+
+
+def pick(rows: list[Any], day: date, *, confirmed: bool = True) -> Optional[Any]:
+    """►►► **Was am Tag ``day`` gilt** – die Zeilen EINER Kette (``kind`` + ``key``). ◄◄◄
+
+    Gezählt werden nur bestätigte Zeilen (``confirmed``; sonst auch gemeldete – «was die Person
+    angegeben hat»). Eine jüngere Zeile mit einem Stichtag **gleich oder früher** verdrängt eine
+    ältere ganz (Berichtigung); eine mit späterem Stichtag gilt ab dann, davor die ältere
+    (Heirat: ledig bis zum Tag davor). Am Tag gilt die verbleibende Zeile mit dem spätesten
+    Stichtag ≤ ``day``. Eine gemeldete, noch nicht bestätigte Zeile ändert also nichts – bis dahin
+    gilt die vorige bestätigte (Entscheid 14)."""
+    counted = sorted((r for r in rows if r.confirmed_by is not None or not confirmed),
+                     key=lambda r: r.id)
+    alive = [r for i, r in enumerate(counted)
+             if not any(s.valid_from <= r.valid_from for s in counted[i + 1:])]
+    due = [r for r in alive if r.valid_from <= day]
+    return max(due, key=lambda r: (r.valid_from, r.id)) if due else None

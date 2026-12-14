@@ -25,8 +25,9 @@ from .voucher_money import (
     book, papers_due,
 )
 from ..domain.errors import Conflict, Invalid
+from ..domain import iban
 from .voucher_head import embed_lines, is_export, settle_lines, their_vat
-from .voucher_input import day_of, iban_of, int_of, our_number, text_of, amount_of
+from .voucher_input import day_of, int_of, our_number, text_of, amount_of
 
 
 def reversible(db: Session, row: Voucher) -> list[VoucherEntry]:
@@ -307,7 +308,7 @@ def _entry(db: Session, row: Voucher, *, amount: Decimal, kind: str = vo.PAYMENT
         booked_on=day_of(data.get("booked_on"), "booked_on") or clock.today(),
         reference=text_of(data.get("reference"), 120, field="reference"),
         note=text_of(data.get("note"), 200, field="note"), method=method, reason=reason,
-        reverses_id=reverses, iban=iban_of(data.get("iban")),
+        reverses_id=reverses, iban=iban.of(data.get("iban")),
     )
     book(db, row, entry)
     return entry
@@ -333,7 +334,7 @@ def pay(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     method = _method(row, data.get("method"))
     # **Eine Erstattung per Überweisung braucht das Konto, wohin** – es kommt über den
     # gewöhnlichen Verlauf und wird hier eingetragen (keine Anfrage, kein Formular).
-    if minus(row) and method == vo.TRANSFER and not iban_of(data.get("iban")):
+    if minus(row) and method == vo.TRANSFER and not iban.of(data.get("iban")):
         raise Invalid("Zuerst die IBAN eintragen – wohin die Erstattung geht.")
     _entry(db, row, amount=value, data=data, method=method)
 
@@ -348,7 +349,7 @@ def refund(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if value is None or value <= 0:
         raise Invalid("Hier ist nichts zu erstatten.")
     method = _method(row, data.get("method"))
-    if method == vo.TRANSFER and not iban_of(data.get("iban")):
+    if method == vo.TRANSFER and not iban.of(data.get("iban")):
         raise Invalid("Eine Überweisung braucht die IBAN – sie kommt über den gewöhnlichen Verlauf "
             "und wird hier eingetragen.")
     _entry(db, row, amount=-value, data=data, method=method)

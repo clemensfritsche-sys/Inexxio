@@ -19,7 +19,6 @@ from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
 from .domain import statuses as st
-from .domain import timekeeping as timekeeping_domain
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
@@ -36,12 +35,14 @@ logging.basicConfig(level=logging.INFO, handlers=[report.Handler()], force=True)
 
 def _log_secrets() -> dict[str, list[str]]:
     """Jede Tabelle des Modells → die Spalten, die nie im Klartext ins Log gehen: Geheimes
-    (``domain/log.SECRET_COLUMNS``) und Binäres (Dateien, Schlüssel)."""
+    (``domain/log.SECRET_COLUMNS``, je Tabelle ``SECRET_BY_TABLE``) und Binäres (Dateien,
+    Schlüssel)."""
     from sqlalchemy import LargeBinary
 
     import app.models  # noqa: F401 – füllt die Metadaten
     return {name: sorted(c.name for c in table.columns
                          if c.name in log_domain.SECRET_COLUMNS
+                         or c.name in log_domain.SECRET_BY_TABLE.get(name, ())
                          or isinstance(c.type, LargeBinary))
             for name, table in Base.metadata.tables.items()}
 
@@ -49,13 +50,13 @@ def _log_secrets() -> dict[str, list[str]]:
 def _sync_database_rules(db) -> None:
     """**Endzustände sind terminal, Zeiteinträge append-only, und jede Änderung steht im Log
     – das steht in der Datenbank.** Die Trigger werden bei jedem Start aus der Fachschicht neu
-    geschrieben (``statuses.terminal_guard_sql`` · ``timekeeping.append_only_sql`` ·
+    geschrieben (``statuses.terminal_guard_sql`` · ``log.append_only_sql`` ·
     ``log.triggers_sql``): kommt ein zweiter Endzustand in den Katalog oder eine neue Tabelle
     ins Modell, gilt es ab dem nächsten Start auch unten, ohne dass jemand an eine Migration
     denken muss. Scheitert das (auch: eine Tabelle, von der das Log nicht weiss, an welchem
     Ding sie hängt), startet der Dienst nicht."""
     db.execute(text(st.terminal_guard_sql()))
-    db.execute(text(timekeeping_domain.append_only_sql()))
+    db.execute(text(log_domain.append_only_sql()))
     db.execute(text(log_domain.triggers_sql(_log_secrets())))
 
 

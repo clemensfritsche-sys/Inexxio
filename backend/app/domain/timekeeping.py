@@ -264,26 +264,3 @@ def proof_from(art: Art, overrides: dict) -> Optional[int]:
         v = overrides[art.key]
         return int(v) if v else None
     return art.proof_from
-
-
-def append_only_sql() -> str:
-    """►►► **Ein Eintrag wird nie geändert und nie gelöscht – das steht in der Datenbank.** ◄◄◄
-
-    Dieselbe Bauart wie ``statuses.terminal_guard_sql``: der Schutz sitzt **unter** jeder
-    Anwendung (Reparaturskript, Migration, ein ``UPDATE`` von Hand). Eine Korrektur ist ein
-    neuer Eintrag, der den alten ersetzt; ein Vertrag ändert sich mit einem neuen Vertrag.
-    Idempotent: ``CREATE OR REPLACE`` plus ``DROP TRIGGER IF EXISTS``; ohne Tabelle nichts."""
-    parts = [
-        "CREATE OR REPLACE FUNCTION time_append_only() RETURNS trigger AS $fn$ "
-        "BEGIN RAISE EXCEPTION 'Zeiterfassung: «%» wird nie geändert oder gelöscht – "
-        "eine Korrektur ist ein neuer Eintrag.', TG_TABLE_NAME USING ERRCODE = 'check_violation'; "
-        "END; $fn$ LANGUAGE plpgsql;",
-    ]
-    for table in ("time_entries", "time_contracts"):
-        parts.append(
-            f"IF to_regclass('public.{table}') IS NOT NULL THEN "
-            f"DROP TRIGGER IF EXISTS trg_{table}_append_only ON {table}; "
-            f"CREATE TRIGGER trg_{table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-            f"FOR EACH ROW EXECUTE FUNCTION time_append_only(); END IF;")
-    return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \
-        " END $guard$;"
