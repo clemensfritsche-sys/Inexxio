@@ -209,6 +209,12 @@ export type TimeEntryIn = components['schemas']['EntryIn'];
 export type EntryPreview = components['schemas']['EntryPreview'];
 export type TimeContractIn = components['schemas']['ContractIn'];
 export type CompanyTimeView = components['schemas']['CompanyTimeView'];
+// Lohn (Durchlauf 1): Personalangaben und Sätze der Gesellschaft.
+export type StaffFactsView = components['schemas']['StaffFactsView'];
+export type StaffFact = components['schemas']['StaffFactOut'];
+export type StaffFactIn = components['schemas']['StaffFactIn'];
+export type RatesView = components['schemas']['RatesView'];
+export type Rates = components['schemas']['Rates'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];
 export type Mailbox = components['schemas']['MailboxOut'];

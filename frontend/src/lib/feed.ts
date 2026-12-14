@@ -30,7 +30,7 @@ type FeedList = (typeof FEED_LISTS)[number];
 export const DETAILS = ['order', 'instance', 'article', 'articleProcess', 'stock', 'units',
   'unitOptions', 'document', 'documentsOf', 'payments', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held'] as const;
+  'held', 'pay'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -85,6 +85,11 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).
   ['erp/records/*/passkeys', ['people', 'access', ...LOGGED]],
   ['erp/records/*/mcp', ['access', ...LOGGED]],
+  // Lohn: eine Personalangabe ändert, was fehlt (zu tun) und was der Arbeitsvertrag weiss;
+  // die Sätze rechnen das Pensum der Verträge neu.
+  ['erp/records/*/staff-facts', ['pay', 'todo', ...LOGGED]],
+  ['=auth/me/staff-facts', ['pay', 'todo', ...LOGGED]],
+  ['erp/pay', ['pay', 'time', 'todo', ...LOGGED]],
   ['erp/records', ['people', 'companies', 'todo', ...LOGGED]],
   ['auth/me', ['people', 'companies', 'todo', ...LOGGED]],
   ['erp/newsletter', ['people', 'todo', 'newsletter', ...LOGGED]],
@@ -94,7 +99,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
   ['erp/messages', ['people', 'todo', ...LOGGED]],
-  ['erp/time', ['todo', 'time', ...LOGGED]],
+  ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
   ['erp/tasks', ['todo']],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt

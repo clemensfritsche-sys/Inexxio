@@ -20,7 +20,12 @@ type Paper = Parameters<typeof api.composeDocument>[1];
 /** Ein Vorschlag «Verfassen» (aus dem «+» oder aus Claude): das Gespräch bisher und/oder das
  *  fertige Papier, dazu wer unterschreibt (`signers` – sonst die Nummern im Papier). Der Entwurf
  *  setzt es gleich – ein fertiges Papier ohne KI. */
-export interface ComposeSeed { turns: Turn[]; current: Paper; signers?: number[] }
+export interface ComposeSeed {
+  turns: Turn[]; current: Paper; signers?: number[];
+  /** Ein Arbeitsvertrag: die Id der Anstellung – ihre Fakten und die Pflichtpunkte gehen in jede
+   *  Runde (nur der Admin, `composing.employment_facts`). */
+  contract?: number;
+}
 
 /**
  * ►►► **Verfassen im Gespräch** – der Mensch sagt, was er braucht, die KI schreibt das Papier
@@ -44,7 +49,7 @@ export function ComposeChat({ seed, signers, onPaper }: {
 
   /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
   const round = (next: Turn[], who: number[] | undefined = signers, talk = next.length > 0) => run(async () => {
-    const r = await api.composeDocument(next, current.current, who);
+    const r = await api.composeDocument(next, current.current, who, seed?.contract);
     if (talk && (r.reply || next.length)) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
     if (r.paper && r.html) {
       current.current = r.paper as Paper;

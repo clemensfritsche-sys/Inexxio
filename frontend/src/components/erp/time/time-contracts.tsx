@@ -1,19 +1,28 @@
 'use client';
 
 /**
- * ►►► **Vertrag und Buchungen** – aufgeklappt unter «Vertrag». ◄◄◄
+ * ►►► **Anstellung und Buchungen.** ◄◄◄
  *
- * Ein Vertrag gilt ab seinem Stichtag (Eintritt = erster, Austritt = 0 h); jede Änderung ist
- * ein neuer Vertrag. Buchungen bewegen Stundenkonto und Ferien direkt (Übertrag bei
- * Einführung, Auszahlung, Korrektur) und werden nie geändert – ein Fehler ist eine
- * Gegenbuchung. Anlegen darf beides nur die Administration; prüfen tut der Server.
+ * **Ein Vertrag ist eine Anstellung** (Lohn-Bauplan §6.1): er gilt ab seinem Stichtag (Eintritt =
+ * erster, Austritt = 0 h), jede Änderung ist ein neuer Vertrag; mit `monthly_wage` trägt er den
+ * Lohn. Gezeigt im Abschnitt «Lohn» (`pay/pay-card`), die Buchungen in «Zeit». Ein falsch erfasster
+ * Vertrag wird **berichtigt** (`replaces_id`), solange der Server `can_correct` sagt. Pensum,
+ * Lohn bei 100 %, Stundensatz, Probezeit und Dienstjahr rechnet der Server – hier steht nur, was
+ * er sagt. Buchungen bewegen Stundenkonto und Ferien direkt und werden nie geändert – ein Fehler
+ * ist eine Gegenbuchung. Anlegen darf beides nur die Administration; prüfen tut der Server, und
+ * **seine Abweisung steht am Feld** (`ApiError.fields`).
  */
 import { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, FileSignature, Pencil, Plus } from 'lucide-react';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
+import { Segmented } from '@/components/erp/controls';
+import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { useErpNav } from '@/components/erp/obj-id';
+import { DayField, Field, SelectField } from '@/components/form/field';
+import { CONTRACT_FIELDS } from '@/lib/pay-schema';
+import { formatAmount } from '@/lib/utils';
 import { day as dayText } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
@@ -27,68 +36,229 @@ const STATE = {
   replaced: { tone: 'neutral', label: 'Abgelöst' },
 } as const;
 
-function ContractRow({ c, first, daySoll }: { c: TimeContract; first: boolean; daySoll: number }) {
+type ContractKey = (typeof CONTRACT_FIELDS)[number]['key'];
+type EnumOf<K extends ContractKey> = Extract<(typeof CONTRACT_FIELDS)[number], { key: K; enum: readonly string[] }>['enum'][number];
+
+/** Die Beschreibung des Backends – der Hover am Feld. */
+const INFO = Object.fromEntries(CONTRACT_FIELDS.map((f) => [f.key, f.description])) as Record<ContractKey, string>;
+
+const ARG_WORD: Record<EnumOf<'arg_group'>, string> = {
+  industry: 'Betrieb', office: 'Büro und technisches Personal', executive: 'Höhere leitende Tätigkeit',
+};
+const FLAT_WORD: Record<EnumOf<'flat_expenses_kind'>, string> = {
+  small: 'Klein- und Repräsentationsspesen', car: 'Auto', other: 'Übrige',
+};
+const EXIT_WORD: Record<EnumOf<'exit_kind'>, string> = {
+  employee: 'Kündigung durch die Person', company: 'Kündigung durch die Firma',
+  mutual: 'Im gegenseitigen Einverständnis', fixed_end: 'Befristung endet', death: 'Tod',
+};
+const options = <K extends string>(words: Record<K, string>) =>
+  (Object.keys(words) as K[]).map((value) => ({ value, label: words[value] }));
+
+/** «5'360.00» – ein Betrag in Franken. */
+const chf = (v: string | number | null | undefined) => formatAmount(v);
+
+/** Der Arbeitsvertrag einer Anstellung: unterschrieben ist er erst mit dem von Hand gezeichneten
+ *  Papier (Aufgabe `pay-contract:<Id>`, nur der Admin sieht sie). */
+interface ContractPaper {
+  /** Die Ids der Verträge, deren unterschriebenes Papier fehlt. */
+  unsigned: ReadonlySet<number>;
+  /** «Vertrag verfassen» – öffnet den Dokument-Entwurf (Verfassen, Art «Arbeitsvertrag»). */
+  onCompose: (c: TimeContract) => void;
+}
+
+function WageLines({ c }: { c: TimeContract }) {
+  const facts = [
+    c.wage_100 != null && `bei 100 % = ${chf(c.wage_100)}`,
+    c.hourly_rate != null && `Stundensatz ${Number(c.hourly_rate).toFixed(2)}`,
+    c.probation_end ? `Probezeit bis ${dayText(c.probation_end)}` : c.probation_months === 0 ? 'Keine Probezeit' : null,
+    c.service_year != null && `${c.service_year}. Dienstjahr${c.service_start ? ` (ab ${dayText(c.service_start)})` : ''}`,
+    c.notice_months ? `Kündigung ${c.notice_months} Mt.` : null,
+    c.arg_group && lookupWord(ARG_WORD, c.arg_group),
+    c.no_overtime_surcharge ? 'Überstunden ohne Zuschlag' : null,
+    c.flat_expenses ? `Pauschalspesen ${chf(c.flat_expenses)}${c.flat_expenses_kind ? ` (${lookupWord(FLAT_WORD, c.flat_expenses_kind)})` : ''}` : null,
+  ].filter(Boolean);
+  return (
+    <div style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }} className="tabular-nums">
+      {facts.join(' · ')}
+    </div>
+  );
+}
+
+function lookupWord<K extends string>(words: Record<K, string>, key: string): string {
+  return (Object.prototype.hasOwnProperty.call(words, key) ? words[key as K] : key);
+}
+
+function ContractRow({ c, first, daySoll, admin, paper, onCorrect }: {
+  c: TimeContract; first: boolean; daySoll: number; admin: boolean;
+  paper?: ContractPaper; onCorrect: () => void;
+}) {
   const nav = useErpNav();
   const exit = c.weekly_minutes === 0;
+  const wage = c.monthly_wage != null;
   const company = c.company_object_id != null && (
     <button type="button" className="erp-objid" style={{ font: 'inherit', color: 'var(--accent-ink)' }}
-      data-tip="Gesellschaft öffnen – Feiertage und Regeln"
+      data-tip="Gesellschaft öffnen – Feiertage, Regeln und Lohn-Sätze"
       onClick={() => nav?.(c.company_object_id as number)}>{c.company_name ?? c.company_object_id}</button>
   );
   const s = STATE[c.state];
+  const scope = wage && c.pensum != null
+    ? `${formatAmount(c.pensum, Number(c.pensum) % 1 ? 1 : 0)} % · ${hours(c.weekly_minutes)} h`
+    : `${hours(c.weekly_minutes)} h/Woche`;
+  const unsigned = paper?.unsigned.has(c.id);
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      <LedgerRow ident={`${first ? 'Eintritt' : exit ? 'Austritt' : 'ab'} ${dayText(c.valid_from)}`}
-        meta={<>{!exit && `${hours(c.weekly_minutes)} h/Woche · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : 'Ferien gesetzlich'} · `}{company}</>}
-        amount={<Pill tone={s.tone} label={s.label} />} />
+      <FactLine title={`${first ? 'Eintritt' : exit ? 'Austritt' : 'ab'} ${dayText(c.valid_from)}`}
+        state={<Pill tone={s.tone} label={s.label} />}
+        value={<>{!exit && `${wage && c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : 'Ferien gesetzlich'}`}
+          {wage && !exit && ` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}
+          {exit && c.exit_kind && lookupWord(EXIT_WORD, c.exit_kind)}{!exit || c.exit_kind ? ' · ' : ''}{company}</>} />
+      {wage && !exit && <WageLines c={c} />}
+      {c.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {exit && c.closing_day && c.closing_account != null && c.closing_vacation != null && (
         <Row k={`Schlussstand per ${dayText(c.closing_day)}`}
           v={`${sgn(c.closing_account)} h · Ferien ${Object.values(vacationText(c.closing_vacation, daySoll)).join(' ')}`}
           hint="Stundenkonto und Ferienguthaben am letzten Arbeitstag – der Wert für die Lohnabrechnung." />
       )}
+      {admin && (c.can_correct || (wage && !exit && c.state !== 'replaced' && paper)) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {wage && !exit && c.state !== 'replaced' && paper && (unsigned ? (
+            <>
+              <Pill tone="pending" label="Arbeitsvertrag nicht unterschrieben"
+                tip="Unterschrieben ist er erst, wenn das von Hand gezeichnete Papier abgelegt ist («Unterschriebenes Papier ablegen» am Dokument) – die Unterschrift im ERP genügt nicht (Schriftform, OR 321c, 335b, 335c)." />
+              <button type="button" className="kt-add" onClick={() => paper.onCompose(c)}
+                data-tip="Öffnet den Entwurf «Verfassen» mit den Fakten dieser Anstellung und den Pflichtpunkten eines Arbeitsvertrags">
+                <FileSignature size={16} aria-hidden />Vertrag verfassen</button>
+            </>
+          ) : <Pill tone="done" label="Arbeitsvertrag unterschrieben" />)}
+          {c.can_correct && (
+            <button type="button" className="kt-add" onClick={onCorrect}
+              data-tip="Falsch erfasst? Ein berichtigter Vertrag ersetzt diesen – er gilt dann nie. Nur kurz nach der Erfassung.">
+              <Pencil size={16} aria-hidden />Berichtigen</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-function NewContract({ view, onSave, onCancel }: {
-  view: TimeView; onSave: (c: TimeContractIn) => Promise<string | null>;
-  /** «Abbrechen» – nur, wo man den Entwurf wieder schliessen kann. */
+/** Was im Formular steht – Text, wie getippt. */
+interface Draft {
+  from: string; unit: 'h' | '%'; amount: string; days: number[]; weeks: string;
+  wage: 'time' | 'wage'; monthly: string; fn: string; thirteenth: boolean; arg: string;
+  surcharge: boolean; flat: string; flatKind: string; probation: string; notice: string;
+  probationDays: string; service: string; waived: boolean; exitKind: string; exitReason: string;
+}
+
+function draftOf(base: TimeContract | null, keepDay: boolean): Draft {
+  const wage = base ? base.monthly_wage != null : true;
+  return {
+    from: keepDay && base ? base.valid_from : '',
+    unit: wage && base?.pensum != null ? '%' : 'h',
+    amount: base ? (wage && base.pensum != null ? String(Number(base.pensum)) : hours(base.weekly_minutes)) : '42',
+    days: base?.workdays.length ? [...base.workdays] : [0, 1, 2, 3, 4],
+    weeks: base && Number(base.vacation_weeks) ? String(Number(base.vacation_weeks)) : '',
+    wage: wage ? 'wage' : 'time',
+    monthly: base?.monthly_wage != null ? Number(base.monthly_wage).toFixed(2) : '',
+    fn: base?.function ?? '',
+    thirteenth: base?.thirteenth !== false,
+    arg: base?.arg_group ?? '',
+    surcharge: !!base?.no_overtime_surcharge,
+    flat: base?.flat_expenses != null ? Number(base.flat_expenses).toFixed(2) : '',
+    flatKind: base?.flat_expenses_kind ?? '',
+    probation: keepDay && base?.probation_months != null ? String(base.probation_months) : '',
+    notice: base?.notice_months != null ? String(base.notice_months) : '',
+    probationDays: keepDay && base?.probation_notice_days != null ? String(base.probation_notice_days) : '',
+    service: keepDay && base?.service_from ? base.service_from : '',
+    waived: !!base?.ahv_allowance_waived,
+    exitKind: '', exitReason: '',
+  };
+}
+
+const num = (v: string) => (v.trim() ? v.trim().replace(',', '.') : null);
+
+function payload(d: Draft, first: boolean, replaces: number | null): TimeContractIn | null {
+  const pct = d.unit === '%';
+  const minutes = pct ? null : parseHm(d.amount);
+  if (!d.from || (!pct && minutes == null) || (pct && !num(d.amount))) return null;
+  const exit = !pct && minutes === 0;
+  const wage = d.wage === 'wage' && !exit;
+  const body: TimeContractIn = {
+    valid_from: d.from,
+    weekly_minutes: pct ? null : minutes,
+    pensum: pct ? num(d.amount) : null,
+    workdays: exit ? [] : d.days,
+    vacation_weeks: exit ? null : num(d.weeks),
+    replaces_id: replaces,
+  };
+  if (exit) return { ...body, exit_kind: (d.exitKind || null) as TimeContractIn['exit_kind'], exit_reason: d.exitReason.trim() || null };
+  if (!wage) return body;
+  return {
+    ...body,
+    monthly_wage: num(d.monthly), function: d.fn.trim() || null,
+    thirteenth: d.thirteenth, no_overtime_surcharge: d.surcharge,
+    arg_group: (d.arg || null) as TimeContractIn['arg_group'],
+    flat_expenses: num(d.flat), flat_expenses_kind: (d.flatKind || null) as TimeContractIn['flat_expenses_kind'],
+    notice_months: d.notice.trim() ? Number(d.notice) : null,
+    ahv_allowance_waived: d.waived,
+    ...(first ? {
+      probation_months: d.probation.trim() ? Number(d.probation) : null,
+      probation_notice_days: d.probationDays.trim() ? Number(d.probationDays) : null,
+      service_from: d.service || null,
+    } : {}),
+  };
+}
+
+function NewContract({ view, base, replaces, onSave, onCancel }: {
+  view: TimeView;
+  /** Vorbelegt mit diesem Vertrag (der jüngste; beim Berichtigen der falsche). */
+  base: TimeContract | null;
+  /** Berichtigt diesen Vertrag. */
+  replaces: TimeContract | null;
+  onSave: (c: TimeContractIn) => Promise<unknown>;
   onCancel?: () => void;
 }) {
-  const [from, setFrom] = useState('');
-  const [hours, setHours] = useState('42');
-  const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4]);
-  const [weeks, setWeeks] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const iso = from || null;
-  const minutes = parseHm(hours);
-  const exit = minutes === 0;
-  const w = weeks.trim() === '' ? null : Number(weeks.replace(',', '.'));
-  const ok = !!iso && minutes != null && (exit || days.length > 0) && (w == null || !Number.isNaN(w));
+  const [d, setD] = useState<Draft>(() => draftOf(replaces ?? base, !!replaces));
+  const [err, setErr] = useState<Rejection>(NO_ERROR);
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  // Probezeit und «Dienstjahre ab» gehören zum ersten Vertrag des Arbeitsverhältnisses.
+  const others = view.contracts.filter((c) => c.id !== replaces?.id && c.state !== 'replaced');
+  const last = others[others.length - 1];
+  const first = !others.some((c) => c.service_from) || (!!last && last.weekly_minutes === 0);
+  const body = payload(d, first, replaces?.id ?? null);
+  const exit = d.unit === 'h' && parseHm(d.amount) === 0;
+  const wage = d.wage === 'wage' && !exit;
+  const fe = (k: string) => err.fields[k] ?? null;
   const save = async () => {
-    if (!ok || !iso || minutes == null) return;
-    const e = await onSave({ valid_from: iso, weekly_minutes: minutes, workdays: exit ? [] : days,
-      vacation_weeks: exit ? null : w != null ? String(w) : null });
-    setErr(e);
+    if (!body) return;
+    const e = await onSave(body);
+    setErr(e ? rejection(e, 'Keine Verbindung – nicht gespeichert.') : NO_ERROR);
   };
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gap: 16 }}>
+      {replaces && <Quiet>Berichtigt den Vertrag ab {dayText(replaces.valid_from)} – er gilt dann nie.</Quiet>}
       <div style={ROW_FORM}>
-        <TimeDate name="valid_from" label="Gültig ab" required value={from} onChange={setFrom}
-          info="Stichtag, auch in der Zukunft («Geplant»). Gesellschaft: die der Person." />
-        <TimeField id="nc-hours" name="weekly_minutes" label="Wochenstunden" value={hours} onChange={setHours}
-          bad={minutes == null} placeholder="h" width={110} info="0 h = Austritt" />
+        <TimeDate name="valid_from" label="Gültig ab" required value={d.from} onChange={(v) => set('from', v)}
+          error={fe('valid_from')} info={INFO.valid_from} />
+        <div style={{ display: 'grid', gap: 4 }}>
+          <TimeField id="nc-amount" name={d.unit === '%' ? 'pensum' : 'weekly_minutes'}
+            label={d.unit === '%' ? 'Pensum %' : 'Wochenstunden'} value={d.amount} onChange={(v) => set('amount', v)}
+            bad={d.unit === 'h' ? parseHm(d.amount) == null : !num(d.amount)} width={130}
+            info={d.unit === '%' ? INFO.pensum : `${INFO.weekly_minutes} Eingabe in Stunden («42» oder «41:30»).`} />
+          <Segmented value={d.unit} onChange={(v) => set('unit', v as 'h' | '%')}
+            options={[{ value: 'h', label: 'h' }, { value: '%', label: '%' }]} />
+        </div>
         {!exit && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-3)', display: 'inline-flex', gap: 5, alignItems: 'center' }}
+            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-3)' }}
               data-tip="An diesen Tagen gilt das Soll: Wochenstunden ÷ Anzahl Tage. Samstag oder Sonntag möglich (Sonntag braucht eine Bewilligung).">
               Arbeitstage</span>
-            <div style={{ display: 'flex', gap: 4 }}>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {WEEKDAYS.map((label, i) => {
-                const on = days.includes(i);
+                const on = d.days.includes(i);
                 return (
                   <button key={label} type="button" aria-pressed={on}
-                    onClick={() => setDays(on ? days.filter((x) => x !== i) : [...days, i])}
+                    onClick={() => set('days', on ? d.days.filter((x) => x !== i) : [...d.days, i])}
                     style={{ width: 36, height: 38, borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: 'pointer',
                       border: `1px solid ${on ? 'var(--fg-1)' : 'transparent'}`,
                       background: on ? 'var(--bg-1)' : 'var(--bg-2)', color: on ? 'var(--fg-1)' : 'var(--fg-3)' }}>
@@ -99,18 +269,111 @@ function NewContract({ view, onSave, onCancel }: {
           </div>
         )}
         {!exit && (
-          <TimeField id="nc-weeks" name="vacation_weeks" label="Ferienwochen" value={weeks} onChange={setWeeks}
+          <TimeField id="nc-weeks" name="vacation_weeks" label="Ferienwochen" value={d.weeks} onChange={(v) => set('weeks', v)}
             placeholder="gesetzlich" width={110}
             info="Leer = gesetzlich (bis zum 20. Geburtstag 5, sonst 4 Wochen, Alter am Stichtag). Mehr ist möglich, weniger nicht." />
         )}
       </div>
+      {!exit && (
+        <div style={{ justifySelf: 'start' }}>
+          <Segmented value={d.wage} onChange={(v) => set('wage', v as Draft['wage'])}
+            tip="Mit Lohn ist der Vertrag eine Anstellung für den Lohnlauf; nur Zeit zählt Soll, Ferien und Stundenkonto."
+            options={[{ value: 'wage', label: 'Mit Lohn' }, { value: 'time', label: 'Nur Zeit' }]} />
+        </div>
+      )}
+      {wage && (
+        <div className="kt-grid2">
+          <Field name="monthly_wage" label="Monatslohn brutto (bei diesem Pensum)" value={d.monthly}
+            onChange={(v) => set('monthly', v)} decimals={2} placeholder="5360.00" required
+            info={INFO.monthly_wage} error={fe('monthly_wage')} />
+          <Field name="function" label="Funktion" value={d.fn} onChange={(v) => set('fn', v)} required
+            maxLength={80} placeholder="Fahrzeugschlosser" info={INFO.function} error={fe('function')} />
+          <SelectField name="arg_group" label="Gruppe nach Arbeitsgesetz" value={d.arg} required
+            onChange={(v) => set('arg', v)} info={INFO.arg_group} error={fe('arg_group')}
+            options={[{ value: '', label: 'Wählen …' }, ...options(ARG_WORD)]} />
+          <YesNo label="13. Monatslohn" info={INFO.thirteenth} value={d.thirteenth} onChange={(v) => set('thirteenth', v)} />
+          <Field name="notice_months" label="Kündigungsfrist (Monate)" value={d.notice}
+            onChange={(v) => set('notice', v)} decimals={0} placeholder="Gesetz" info={INFO.notice_months} error={fe('notice_months')} />
+          <YesNo label="Überstundenzuschlag schriftlich ausgeschlossen" info={INFO.no_overtime_surcharge}
+            value={d.surcharge} onChange={(v) => set('surcharge', v)} />
+          {first && <>
+            <DayField name="service_from" label="Dienstjahre ab" value={d.service} required
+              onChange={(v) => set('service', v)} info={INFO.service_from} error={fe('service_from')} />
+            <Field name="probation_months" label="Probezeit (Monate)" value={d.probation}
+              onChange={(v) => set('probation', v)} decimals={0} placeholder="1 (Gesetz)"
+              info={INFO.probation_months} error={fe('probation_months')} />
+            <Field name="probation_notice_days" label="Frist in der Probezeit (Tage)" value={d.probationDays}
+              onChange={(v) => set('probationDays', v)} decimals={0} placeholder="7 (Gesetz)"
+              info={INFO.probation_notice_days} error={fe('probation_notice_days')} />
+          </>}
+          <Field name="flat_expenses" label="Pauschalspesen je Monat" value={d.flat}
+            onChange={(v) => set('flat', v)} decimals={2} placeholder="keine – Spesen gegen Beleg"
+            info={INFO.flat_expenses} error={fe('flat_expenses')} />
+          {d.flat.trim() && (
+            <SelectField name="flat_expenses_kind" label="Art der Pauschale" value={d.flatKind} required
+              onChange={(v) => set('flatKind', v)} info={INFO.flat_expenses_kind} error={fe('flat_expenses_kind')}
+              options={[{ value: '', label: 'Wählen …' }, ...options(FLAT_WORD)]} />
+          )}
+          <YesNo label="Verzicht auf den AHV-Freibetrag" info={INFO.ahv_allowance_waived}
+            value={d.waived} onChange={(v) => set('waived', v)} />
+        </div>
+      )}
+      {exit && (
+        <div className="kt-grid2">
+          <SelectField name="exit_kind" label="Wie das Arbeitsverhältnis endet" value={d.exitKind}
+            onChange={(v) => set('exitKind', v)} info={INFO.exit_kind} error={fe('exit_kind')}
+            options={[{ value: '', label: 'Wählen …' }, ...options(EXIT_WORD)]} />
+          <Field name="exit_reason" label="Grund (freiwillig)" value={d.exitReason}
+            onChange={(v) => set('exitReason', v)} maxLength={500} info={INFO.exit_reason} error={fe('exit_reason')} />
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!ok} onClick={save}>
-          <Plus size={15} />{exit ? 'Austritt anlegen' : 'Vertrag anlegen'}</button>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!body} onClick={save}>
+          <Plus size={15} />{replaces ? 'Berichtigen' : exit ? 'Austritt anlegen' : 'Vertrag anlegen'}</button>
         {onCancel && <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onCancel}>Abbrechen</button>}
       </div>
       {!view.born && <ErrorText msg="Geburtsdatum fehlt in den Stammdaten – es bestimmt Jugendschutz und gesetzliche Ferien." />}
-      {err && <ErrorText msg={err} />}
+      {err.msg && <ErrorText msg={err.msg} />}
+      {Object.entries(err.fields).filter(([k]) => !SHOWN.has(k)).map(([k, m]) => <ErrorText key={k} msg={m} />)}
+    </div>
+  );
+}
+
+/** Felder, an denen die Abweisung schon steht – alle übrigen stehen unter dem Formular. */
+const SHOWN = new Set(['valid_from', 'monthly_wage', 'function', 'arg_group', 'notice_months',
+  'service_from', 'probation_months', 'probation_notice_days', 'flat_expenses', 'flat_expenses_kind',
+  'exit_kind', 'exit_reason']);
+
+/**
+ * ►►► **Die Anstellung – die Verträge einer Person.** ◄◄◄ Der jüngste steht unten; «Neuer
+ * Vertrag» beginnt mit seinen Werten (eine Änderung ist ein neuer Vertrag ab Stichtag).
+ */
+export function Contracts({ view, onContract, paper }: {
+  view: TimeView;
+  /** `null` = gespeichert, sonst die Abweisung (wie sie kam). */
+  onContract: (c: TimeContractIn) => Promise<unknown>;
+  paper?: ContractPaper;
+}) {
+  const [open, setOpen] = useState<null | 'new' | TimeContract>(null);
+  const live = view.contracts.filter((c) => c.state !== 'replaced');
+  const latest = live[live.length - 1] ?? null;
+  const form = open && (
+    <NewContract key={open === 'new' ? 'new' : open.id} view={view}
+      base={latest} replaces={open === 'new' ? null : open}
+      onCancel={view.contracts.length ? () => setOpen(null) : undefined}
+      onSave={async (c) => { const e = await onContract(c); if (!e) setOpen(null); return e; }} />
+  );
+  if (!view.contracts.length) {
+    if (!view.is_admin) return <Quiet>Noch kein Vertrag – ohne Vertrag gibt es kein Soll und keinen Lohn.</Quiet>;
+    return form || <QuietButton icon={Plus} label="Vertrag anlegen" onClick={() => setOpen('new')} />;
+  }
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {view.contracts.map((c, i) => (
+        <ContractRow key={c.id} c={c} first={i === 0} daySoll={view.day_soll} admin={view.is_admin}
+          paper={paper} onCorrect={() => setOpen(c)} />
+      ))}
+      {view.is_admin && (form || <QuietButton icon={Plus} label="Neuer Vertrag" onClick={() => setOpen('new')} />)}
     </div>
   );
 }
@@ -152,35 +415,13 @@ function NewBooking({ view, onSave }: {
   );
 }
 
-export function TimeContracts({ view, onContract, onEntry, startNew, onCancel }: {
-  view: TimeView;
-  onContract: (c: TimeContractIn) => Promise<string | null>;
-  onEntry: (e: TimeEntryIn) => Promise<string | null>;
-  /** Gleich mit dem Entwurf eines neuen Vertrags beginnen (der erste Vertrag). */
-  startNew?: boolean;
-  /** Den Entwurf des ersten Vertrags wieder schliessen. */
-  onCancel?: () => void;
+/** **Die Buchungen** – aufgeklappt unter «Vertrag» in der Zeit. */
+export function Bookings({ view, onEntry }: {
+  view: TimeView; onEntry: (e: TimeEntryIn) => Promise<string | null>;
 }) {
-  const [newC, setNewC] = useState(!!startNew);
   const [newB, setNewB] = useState(false);
-  // Der erste Vertrag: nur der Entwurf – Verträge und Buchungen gibt es noch keine.
-  if (!view.contracts.length) {
-    return view.is_admin
-      ? <NewContract view={view} onCancel={onCancel} onSave={onContract} />
-      : <Quiet>Noch kein Vertrag – ohne Vertrag gibt es kein Soll.</Quiet>;
-  }
   return (
-    <div style={{ display: 'grid', gap: 24 }}>
-      <Sect title="Verträge" info={view.vocab.texts.contract}>
-        <div style={{ display: 'grid', gap: 10 }}>
-          {view.contracts.map((c, i) => <ContractRow key={c.id} c={c} first={i === 0} daySoll={view.day_soll} />)}
-        </div>
-        {view.is_admin && (newC
-          ? <NewContract view={view} onCancel={() => setNewC(false)}
-              onSave={async (c) => { const e = await onContract(c); if (!e) setNewC(false); return e; }} />
-          : <QuietButton icon={Plus} label="Neuer Vertrag" onClick={() => setNewC(true)} />)}
-      </Sect>
-      <Sect title="Buchungen" info={view.vocab.texts.bookings}>
+    <Sect title="Buchungen" info={view.vocab.texts.bookings}>
       {view.bookings.length ? (
         <div style={{ display: 'grid', gap: 10 }}>
           {view.bookings.map((b) => {
@@ -198,7 +439,6 @@ export function TimeContracts({ view, onContract, onEntry, startNew, onCancel }:
       {view.is_admin && (newB
         ? <NewBooking view={view} onSave={onEntry} />
         : <QuietButton icon={Plus} label="Neue Buchung" onClick={() => setNewB(true)} />)}
-      </Sect>
-    </div>
+    </Sect>
   );
 }

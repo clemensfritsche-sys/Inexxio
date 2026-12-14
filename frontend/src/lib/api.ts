@@ -556,8 +556,8 @@ class ApiClient {
   /** **Eine Runde Verfassen** – gespeichert wird nichts. */
   composeDocument(turns: In<'post', '/api/v1/erp/documents/compose'>['turns'],
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
-                  signers?: number[]) {
-    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers } });
+                  signers?: number[], contract?: number) {
+    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers, contract } });
   }
 
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
@@ -832,6 +832,45 @@ class ApiClient {
   timeContract(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/contracts'>, month?: string) {
     return this.call('post', '/api/v1/erp/time/{object_id}/contracts',
       { path: { object_id: person }, query: { month: month || undefined }, body });
+  }
+
+  // ─── Lohn (Durchlauf 1) ────────────────────────────────────────────────────
+  // Jede Schreib-Route antwortet mit der neuen Ansicht.
+
+  /** Die Personalangaben einer Person – nur sie selbst und der Admin. */
+  staffFacts(person: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/staff-facts', { path: { object_id: person } }, req);
+  }
+
+  /** Eine Angabe melden (die Person) bzw. bestätigt eintragen (der Admin). */
+  writeStaffFact(person: number, body: In<'post', '/api/v1/erp/records/{object_id}/staff-facts'>) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/staff-facts', { path: { object_id: person }, body });
+  }
+
+  /** Eine gemeldete Angabe bestätigen, wie sie ist (nur Admin). */
+  confirmStaffFact(person: number, factId: number) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/staff-facts/{fact_id}/confirm',
+      { path: { object_id: person, fact_id: factId } });
+  }
+
+  /** Meine Personalangaben (Konto). */
+  myStaffFacts(req?: Req) {
+    return this.call('get', '/api/v1/auth/me/staff-facts', {}, req);
+  }
+
+  /** Eine meiner Angaben melden (Konto) – sie gilt mit der Bestätigung des Admins. */
+  reportStaffFact(body: In<'post', '/api/v1/auth/me/staff-facts'>) {
+    return this.call('post', '/api/v1/auth/me/staff-facts', { body });
+  }
+
+  /** Die Sätze einer eigenen Gesellschaft je Stichtag (nur Admin). */
+  payRates(company: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/rates', { path: { object_id: company } }, req);
+  }
+
+  /** Neue Sätze ab dem 1. eines Monats – der ganze Satz. */
+  addPayRates(company: number, body: In<'post', '/api/v1/erp/pay/companies/{object_id}/rates'>) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/rates', { path: { object_id: company }, body });
   }
 
   companyTime(company: number, year?: number, req: Req = {}) {

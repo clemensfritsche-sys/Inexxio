@@ -12,17 +12,17 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Clock, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { parseDay } from '@/lib/when';
 import { todoChanged } from '@/lib/todo';
-import type { TimeAbsence, TimeContractIn, TimeEntryIn, TimeView, TodoItem } from '@/types';
+import type { TimeAbsence, TimeEntryIn, TimeView, TodoItem } from '@/types';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { TimeCalendar } from './time-calendar';
-import { TimeContracts } from './time-contracts';
+import { Bookings } from './time-contracts';
 import { type Capture, TimeDayDetail, usePreview } from './time-day';
 import { TimeSwipe } from './time-swipe';
 import { daysLabel, hours, sgn, vacationText } from './time-ui';
@@ -120,16 +120,6 @@ export function TimeCard({ person, todo }: {
   // als Referenz mit Schloss; die Freigabe trägt ihn ein (`services/fields`). ◄◄◄
   const [proofFor, setProofFor] = useState<TimeAbsence | null>(null);
   const proofArt = proofFor ? view?.vocab.arts.find((a) => a.key === proofFor.art)?.proof ?? 'Nachweis' : '';
-  const contract = async (c: TimeContractIn): Promise<string | null> => {
-    try {
-      show(await api.timeContract(person, c, view?.month));
-      todoChanged();
-      return null;
-    } catch (e) {
-      return message(e, OFFLINE);
-    }
-  };
-
   const title = 'Zeit';
   const extra = todo ? <TodoChip items={todo} /> : undefined;
   if (!view) {
@@ -153,8 +143,8 @@ export function TimeCard({ person, todo }: {
     setSel(d);
     setCap(null);
   };
-  // ►►► **Ohne Vertrag gibt es nichts zu zählen** – ein Satz statt Nullen; der Admin legt den
-  // ersten Vertrag gleich hier an. ◄◄◄
+  // ►►► **Ohne Vertrag gibt es nichts zu zählen** – ein Satz statt Nullen. Der Vertrag ist die
+  // Anstellung und steht EINMAL im Abschnitt «Lohn» (`pay/pay-card`). ◄◄◄
   if (!view.contracts.length) {
     return (
       <Card title={title} anchor="zeiterfassung" jump="Zeit" extra={extra} info={view.vocab.texts.card}>
@@ -163,13 +153,9 @@ export function TimeCard({ person, todo }: {
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="kt-card-tag">Zeiterfassung</span>
             <div className="kt-card-text">Kein Vertrag
-              <small>Stempeln, Stundenkonto und Ferien beginnen mit dem ersten Vertrag.</small></div>
+              <small>Stempeln, Stundenkonto und Ferien beginnen mit dem ersten Vertrag – er steht unter «Lohn» · Anstellung.</small></div>
           </div>
         </div>
-        {view.is_admin && (open
-          ? <TimeContracts view={view} onContract={contract} onEntry={entry} startNew onCancel={() => setOpen(false)} />
-          : <button type="button" className="kt-add" onClick={() => setOpen(true)}>
-              <Plus size={16} aria-hidden />Vertrag anlegen</button>)}
       </Card>
     );
   }
@@ -200,7 +186,12 @@ export function TimeCard({ person, todo }: {
           </button>
         </Figure>
       </div>
-      {open && <TimeContracts view={view} onContract={contract} onEntry={entry} />}
+      {open && (
+        <div style={{ display: 'grid', gap: 12 }}>
+          <Quiet>Der Vertrag ist die Anstellung – er steht unter «Lohn» · Anstellung.</Quiet>
+          <Bookings view={view} onEntry={entry} />
+        </div>
+      )}
       {view.has_contract && (
         <>
           <div style={{ height: 1, background: 'var(--border-1)' }} />

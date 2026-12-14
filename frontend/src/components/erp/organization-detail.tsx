@@ -13,6 +13,7 @@ import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyTime } from '@/components/erp/time/company-time';
+import { PayRates } from '@/components/erp/pay/pay-rates';
 import { sectionItems } from '@/lib/todo';
 import { organizationStatus } from '@/lib/record-status';
 import { organizationName } from '@/lib/record-name';
@@ -401,6 +402,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         {own && isAdmin && record.object_id != null && (
           <CompanyTime company={record.object_id} todo={sectionItems(todo, 'feiertage')} />
         )}
+        {/* ►►► **Lohn-Sätze** – je Stichtag der ganze Satz, nur für eine eigene und nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <PayRates company={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}
