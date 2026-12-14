@@ -28,7 +28,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from ..core.database import Base
-from ..domain.communication import new_message_id, topic as _topic_of
+from ..domain.communication import topic as _topic_of
 from .base import SoftDeleteMixin, TimestampMixin, utcnow
 
 
@@ -103,16 +103,6 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
         # «offen» fragt je Anliegen nach späteren Nachrichten (``communication.answered``).
         Index("ix_messages_topic_at", "topic", "at"),
     )
-
-    @validates("outgoing")
-    def _message_id(self, _key: str, outgoing: bool) -> bool:
-        """►►► **Die Kennung einer Mail, die hinaus soll – vergeben, bevor sie geht.** ◄◄◄
-        Zufällig und weltweit eindeutig (``Message-ID``), gespeichert mit der Nachricht:
-        der Versand fragt Gmail danach (nie doppelt), und der Abgleich erkennt die eigene
-        Mail im Ordner «Gesendet» wieder (nie ein zweites Mal hereingeholt)."""
-        if outgoing and not self.rfc_id:
-            self.rfc_id = new_message_id()
-        return outgoing
 
     @validates("subject")
     def _topic(self, _key: str, subject: Optional[str]) -> Optional[str]:

@@ -260,7 +260,6 @@ def test_a_sent_mail_stays_sent_when_the_follow_up_read_fails(world, monkeypatch
     msg = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Offerte",
                                     body="Offerte"), staff)
     msg.outgoing = True
-    given = msg.rfc_id
 
     class Sent:
         status_code, text = 200, ""
@@ -274,7 +273,7 @@ def test_a_sent_mail_stays_sent_when_the_follow_up_read_fails(world, monkeypatch
     monkeypatch.setattr(mb, "_get", down)
     assert mb.send(db, msg)
     assert (msg.outgoing, msg.gmail_id) == (False, "g-sent")
-    assert msg.rfc_id == given and dc.ours(given), "Die eigene Kennung trägt den Faden weiter."
+    assert msg.rfc_id is None, "ohne Gmails Kennung fehlt nur der Faden – gesendet bleibt sie"
 
 
 def test_two_syncs_never_send_the_same_mail_twice(monkeypatch):
@@ -453,28 +452,6 @@ def test_a_subject_is_one_line(world):
     assert m.subject == "Frage Bcc: x@y.ch"
 
 
-def test_a_mail_that_already_went_out_is_never_sent_twice(world, monkeypatch):
-    """Änderungsakte V3 – Bug-Form: der Dienst starb nach dem Senden, vor dem Speichern; der
-    nächste Abgleich schickte dieselbe Mail ein zweites Mal. Jetzt findet Gmail sie unter ihrer
-    Kennung (vergeben, bevor sie hinaus soll), und sie wird nur noch vermerkt."""
-    db, staff, box = world
-    lea = _person(db)
-    msg = comm.create(db, MessageIn(channel=CH, to=[lea.object_id], subject="Offerte 9",
-                                    body="Offerte"), staff)
-    msg.outgoing = True
-    asked: list[str] = []
-
-    def gmail(_t, path, **kw):
-        asked.append(kw.get("q", path))
-        return _Resp({"messages": [{"id": "g-1", "threadId": "t-1"}]} if path == "messages" else {})
-    monkeypatch.setattr(mb, "_token", lambda _mb, _t=None: "tok")
-    monkeypatch.setattr(mb, "_get", gmail)
-    monkeypatch.setattr(mb, "_post", lambda *_a: pytest.fail("ein zweites Mal gesendet"))
-    assert mb.send(db, msg)
-    assert (msg.outgoing, msg.gmail_id, msg.thread_id) == (False, "g-1", "t-1")
-    assert asked[0] == f"rfc822msgid:{msg.rfc_id}" and dc.ours(msg.rfc_id)
-
-
 def test_reconnecting_the_same_mailbox_goes_on_where_it_stopped(world):
     """Änderungsakte V3 – Bug-Form: neu verbunden, begann der Abgleich «ab jetzt»; was dazwischen
     kam, fehlte für immer."""
@@ -536,7 +513,7 @@ def _sent(db, box, to_person, subject="Angekommen – danke für Ihre Anfrage"):
     """Eine Mail, die das ERP hinausschickte (mit unserer Kennung)."""
     from app.core import clock
     msg = Message(sender_object_id=dc.company_of(box.channel), channel=box.channel, subject=subject,
-                  body="Danke.", at=clock.utcnow(), rfc_id=dc.new_message_id(), inbound=False,
+                  body="Danke.", at=clock.utcnow(), rfc_id=f"<CA{random.randint(1, 10**12)}@mail.gmail.com>", inbound=False,
                   gmail_id=f"s{random.randint(1, 10**12)}")
     comm.write(db, msg, {"to": [to_person.object_id], "cc": [], "bcc": [], "about": []})
     return msg
@@ -572,13 +549,14 @@ def test_a_bounced_reply_answers_nothing(world):
     assert _one(db, ask["id"]).open
 
 
-def test_a_bounce_of_someone_else_is_ignored():
-    """Ohne unsere Kennung ist es kein Rückläufer einer unserer Mails – und eine gewöhnliche
-    Mail ist nie einer."""
+def test_a_bounce_of_someone_else_is_ignored(world):
+    """Gilt er keiner Mail im ERP, ist es kein Rückläufer einer unserer Mails – und eine
+    gewöhnliche Mail ist nie einer."""
     from app.services.mail_parse import bounce
+    db, _staff, _box = world
     other = _bounce_of("<x@elsewhere.com>")
     head = {h["name"].lower(): h["value"] for h in other["payload"]["headers"]}
-    assert bounce(other["payload"], head) is None
-    plain = _gmail("lea@kunde.ch", to=COMPANY, body=f"Siehe Message-ID: {dc.new_message_id()}")
+    assert mb._bounced(db, bounce(other["payload"], head)) is False
+    plain = _gmail("lea@kunde.ch", to=COMPANY, body="Siehe Message-ID: <CA1@mail.gmail.com>")
     head = {h["name"].lower(): h["value"] for h in plain["payload"]["headers"]}
     assert bounce(plain["payload"], head) is None

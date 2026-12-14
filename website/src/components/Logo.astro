@@ -34,7 +34,9 @@ const { svg: source, id, label } = SOURCES[variant];
 /** Die Farben des hellen Zeichens → Bezüge; Rot bleibt Rot. */
 const FILLS: Record<string, string> = {
   '#0A0A0B': 'fill="currentColor"',
-  '#E51A14': 'fill="#E51A14"',
+  // Der Schwung: im Kopf zeichnet er sich beim Zeigen neu (Header.astro). Der Schnitt kommt als
+  // geerbte Variable in die <use>-Kopie – ohne sie ist nichts geschnitten.
+  '#E51A14': 'fill="#E51A14" style="clip-path:inset(0 var(--logo-cut,0%) 0 0)"',
 };
 const viewBox = source.match(/viewBox="([^"]+)"/)?.[1];
 const inner = source.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<title>[^<]*<\/title>/, '');

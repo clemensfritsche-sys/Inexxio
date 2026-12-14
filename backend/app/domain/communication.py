@@ -196,23 +196,6 @@ def to_us(*, channel_key: str, inbound: bool, to_staff: bool) -> bool:
     return inbound or (to_staff and not channel(channel_key).outside)
 
 
-#: Der Teil rechts vom «@» jeder Kennung, die wir vergeben – daran erkennt der Abgleich
-#: eine Mail, die das ERP selbst geschrieben hat.
-MESSAGE_ID_HOST = "mail.inexxio"
-
-
-def new_message_id() -> str:
-    """Eine neue ``Message-ID`` (RFC 5322) – zufällig, also auch über Umgebungen und eine
-    neu aufgesetzte Datenbank hinweg eindeutig."""
-    import uuid
-    return f"<{uuid.uuid4().hex}@{MESSAGE_ID_HOST}>"
-
-
-def ours(message_id: Optional[str]) -> bool:
-    """Hat das ERP diese Kennung vergeben?"""
-    return (message_id or "").strip().endswith(f"@{MESSAGE_ID_HOST}>")
-
-
 # ---------------------------------------------------------------------------
 # Die Signatur einer Mail
 # ---------------------------------------------------------------------------

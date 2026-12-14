@@ -80,7 +80,8 @@ eine Skala nur in Zeichnungen (Kran-Szenen) und für einzelne Grautöne.
   `rounded-ds-md`) · Karten, Flächen, Bilder, Dialoge **8 px** (`--r-lg`/`--r-xl`,
   `rounded-ds-lg`) · **im Kopf (Website, Konto, ERP) alles 4 px** – Karte, Kacheln, Knöpfe, Mobil-Menü;
   `Header.astro` setzt die Radien dort einmal (Inhaber 13.12.2026). Der offene Menüpunkt wird nur
-  **fett**, keine Fläche darum. Kreise bleiben rund. **Keine Pillen-Knöpfe**, keine festen Radien in Bausteinen.
+  **fett**, keine Fläche darum – ebenso Sprache und Konto (Striche des Symbols dicker, Kürzel fett).
+  Beim Zeigen auf das Logo zeichnet sich der rote Schwung neu (14.12.2026). Kreise bleiben rund. **Keine Pillen-Knöpfe**, keine festen Radien in Bausteinen.
 - **Schatten** `--shadow-sm` … `-xl` nur für Schwebendes; `--shadow-red` nur beim Zeigen auf den
   roten Knopf, nie im Ruhezustand.
 - **Bewegung:** `--dur-fast` 120 ms (Farbe, Hover) · `--dur-base` 180 ms (Anhebung), Kurve
