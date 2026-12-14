@@ -109,7 +109,7 @@ Abredeversicherung, Arbeitszeugnis (Verfassen).
 Kurzarbeit · Fremdwährung · Grenzgänger · Wohnsitz im Ausland · Quellensteuer in einem anderen
 Kanton als dem der Gesellschaft · Kantonswechsel im Monat · Tarif C ohne Angaben zum Ehegatten ·
 geringfügiger Lohn (≤ 2'500 im Jahr) · Lohnpfändung · negativer Auszahlungsbetrag · gestaffelte
-Verwaltungskosten · Mutterschaft · Leistungen nach dem Austritt · PLZ ohne eindeutigen Kanton.
+Verwaltungskosten · Mutterschaft · Leistungen nach dem Austritt · QST-Person ohne Wohnkanton an der Anschrift.
 
 ### 5.3 Bewusst nicht
 Swissdec/ELM · E-Banking-Anbindung (pain.001 ist ein Upload) · Buchhaltung · Stundenlohn ·
@@ -168,8 +168,9 @@ replaces_id null (unique) · created_by · created_at`
   Was der Admin selbst einträgt, ist bestätigt.
 - Lesen: `staff_facts.at(person, kind, day)` = jüngste bestätigte, nicht ersetzte Zeile mit
   `valid_from ≤ day`. **Eine** Funktion.
-- Wohnkanton = Kanton der privaten Standardanschrift (PLZ → Kanton aus der amtlichen Liste im Repo,
-  `domain/swiss_zip`; mehrdeutig → §5.2).
+- Wohnkanton = `region` der privaten Standardanschrift (Kantonskürzel aus der Adress-Suche; keine
+  PLZ-Tabelle – die PLZ ist für 24 Thurgauer Paare mehrdeutig, die Anschrift nicht). Gebraucht nur bei
+  Quellensteuer; fehlt er dort → §5.2.
 - Geburtsdatum bleibt `user_profiles.date_of_birth`.
 
 ### 6.3 Sätze der Gesellschaft – `pay_rates` (neu, append-only)
@@ -443,7 +444,7 @@ Fehlende Personalangaben laufen über den bestehenden Weg `people.missing_fields
 |---|---|---|
 | Personalangaben vollständig | Anstellung mit Lohn, Pflichtangabe fehlt | Person, ab 5 Tagen Admin |
 | Angabe bestätigen | gemeldet, nicht bestätigt | Admin |
-| Arbeitsvertrag unterschreiben | Anstellung ohne unterschriebenes `staff.contract` | Admin |
+| Arbeitsvertrag unterschreiben | Anstellung ohne unterschriebenes `staff.contract` – **unterschrieben heisst: ein von Hand gezeichnetes Papier ist abgelegt** («Unterschriebenes Papier ablegen», löst das Original ab; OR 321c Abs. 3, 335b, 335c, 327a verlangen Schriftform – die Unterschrift im ERP genügt nicht, Rechtsprüfer B1) | Admin |
 | Anmeldung AHV · PK · FAK · QST | Eintritt ohne `staff.registration` des Teils (QST: 8 Tage) | Admin |
 | BVG-Betrag | Anstellung mit Lohn ohne `bvg`; 25. Geburtstag; Jahreswechsel | Admin |
 | Zulage endet · Ausbildung belegen | 16. Geburtstag des Kindes; `allowance.bis` erreicht; jährlich | Admin |
@@ -471,7 +472,7 @@ Fehlende Personalangaben laufen über den bestehenden Weg `people.missing_fields
 
 | Durchlauf | Inhalt | Fertig bis |
 |---|---|---|
-| **1 · Anstellung und Angaben** | Migration 207 (Anstellung, `staff_facts`, `pay_rates`), append-only und geheime Spalten an einer Stelle, `domain/iban`, `domain/swiss_zip`, Formulare ERP/Konto, Bestätigen, Vertrag verfassen mit Fakten + Unterschrift, Übernahme, Aufgaben Eintritt, Schloss/`reader` | **23.12.2026** |
+| **1 · Anstellung und Angaben** | Migration 207 (Anstellung, `staff_facts`, `pay_rates`), append-only und geheime Spalten an einer Stelle, `domain/iban`, Wohnkanton aus `addresses.region`, Formulare ERP/Konto, Bestätigen, Vertrag verfassen mit Fakten + Unterschrift, Übernahme, Aufgaben Eintritt, Schloss/`reader` | **23.12.2026** |
 | **2a · Lohnlauf Kern** | `wage_slips`, `pay_lines`, Rechenkern (Grundlohn, Teilmonat, Zulagen, Alter, Höchstlöhne, Beiträge, BVG, Rundung), Quellensteuer TG, Vorschau/Freigabe, Lohnabrechnung, pain.001, QST-Abrechnung, Zahlungen-Liste, Aufgaben Lauf/AHV-Akonto | **15.1.2027** |
 | **Parallellauf Januar** | ERP-Lauf gegen die Gegenrechnung, Abweichung 0.00 | **20.1.2027** |
 | **Erster echter Lauf** | Freigabe, Datei, Upload im E-Banking **21.1.** (Ausführung Fr 22.1.), Zahltag Mo 25.1. | **21.1.2027** |
@@ -592,7 +593,7 @@ Test · Vertrag berichtigen (`replaces_id`) · Spalten nullable, bestehende Vert
 neu erstellen · Schlussabrechnung am Austrittstag · Pflichtfeld `staff.contract`, Teile je Anmeldung
 · Zahlungen-Liste nur Admin · Aufgaben nur aus Tatsachen · Konto-Route in `SELF_SERVICE` · keine
 gesetzlichen Werte im Code · `PART`-Regex · Startwerte als bestehende Buchung · append-only und
-geheime Spalten an einer Stelle · `locks.PAYROLL` · `WageSlip` statt `Payslip` · PLZ mehrdeutig.
+geheime Spalten an einer Stelle · `locks.PAYROLL` · `WageSlip` statt `Payslip` · PLZ mehrdeutig (gelöst: Kanton aus der Anschrift).
 
 ## 18 · Risiken
 
