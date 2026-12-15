@@ -768,7 +768,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
   `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
   Anstellung endet an A aus der Kündigung von selbst (`leaving.ends` → `Book.ends`, `contract_on` danach
-  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`). **Nach dem Gesetz, ohne Wahl**:
+  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`). Ein alter
+  Austrittsvertrag (0 h, vor dem 15.12.2026) ist kein Vertrag, sondern ein Ende am Tag davor – ausser eine
+  Kündigung beendet die Anstellung schon (`timekeeping._legacy_ends`). **Nach dem Gesetz, ohne Wahl**:
   Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
   (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
   (`payroll.probation_in_force`, auch im Austrittstag); Überstunden und Überzeit ausbezahlt immer mit 125 % in

@@ -97,7 +97,10 @@ def _load(db: Session, person: UserProfile) -> Book:
              .order_by(TimeContract.valid_from, TimeContract.id).all())
     # Eine **Berichtigung** tritt an die Stelle des berichtigten Vertrags – er gilt nie mehr.
     corrected = {c.replaces_id for c in every if c.replaces_id}
-    contracts = [c for c in every if c.id not in corrected]
+    valid = [c for c in every if c.id not in corrected]
+    # Ein **alter Austrittsvertrag** (0 h, vor dem 15.12.2026 erfasst, append-only) gilt nicht als
+    # Vertrag: er sagt nur, dass die Anstellung am Tag davor endete (``_legacy_ends``).
+    contracts = [c for c in valid if c.weekly_minutes > 0]
     rows = (db.query(TimeEntry).filter(TimeEntry.person_object_id == oid)
             .order_by(TimeEntry.id).all())
     by_id = {r.id: r for r in rows}
@@ -121,7 +124,26 @@ def _load(db: Session, person: UserProfile) -> Book:
     if filed or contracts:
         from . import leaving
         book.ends = tuple(a.day for a in leaving.ends(db, book))
+    book.ends = _legacy_ends(contracts, [c.valid_from for c in valid if c.weekly_minutes == 0],
+                             book.ends)
     return book
+
+
+def _legacy_ends(contracts: list[TimeContract], zeros: list[date],
+                 ends: tuple[date, ...]) -> tuple[date, ...]:
+    """►► **Alte Austrittsverträge (0 h) als Ende** – der Tag vor ihrem Stichtag ist A der Anstellung
+    davor, ausser eine Kündigung beendet sie schon (die Kündigung geht vor, wie vor dem 15.12.2026).
+    ◄◄ Ohne Vertrag davor sagt die Zeile nichts."""
+    out = set(ends)
+    for zero in zeros:
+        before = [c.valid_from for c in contracts if c.valid_from < zero]
+        if not before:
+            continue
+        after = [c.valid_from for c in contracts if c.valid_from >= zero]
+        until = min(after) if after else date.max
+        if not any(before[-1] <= e < until for e in ends):
+            out.add(zero - timedelta(days=1))
+    return tuple(sorted(out))
 
 
 PROOF_PART = "time:"
