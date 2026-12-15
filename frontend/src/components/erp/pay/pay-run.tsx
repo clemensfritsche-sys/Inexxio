@@ -78,12 +78,6 @@ function finalOf(p: PayRunPerson): { exit_day: string; payday: string } | null {
   return f && typeof f.payday === 'string' ? { exit_day: String(f.exit_day ?? ''), payday: f.payday } : null;
 }
 
-/** Vor dem Zahltag ihres Austritts geht eine Schlussabrechnung nicht (409 `early` am Server). */
-function finalEarly(p: PayRunPerson): string | null {
-  const f = finalOf(p);
-  return f && f.payday > today() ? `Schlussabrechnung freigebbar ab ${day(f.payday)}.` : null;
-}
-
 function PersonState({ p }: { p: PayRunPerson }) {
   const final = finalOf(p);
   if (p.halts.length) return <Pill tone="danger" label="Hält an" />;
@@ -114,7 +108,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
           <Amount value={c.payout} currency="CHF" tip="Auszahlung" />
         </> : undefined} />
       {p.halts.map((h, i) => <ErrorText key={i} msg={h} />)}
-      {!p.released && finalEarly(p) && <Quiet>{finalEarly(p)}</Quiet>}
+      {p.early && <Quiet>{p.early}</Quiet>}
       {c?.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {p.released?.document != null && (
         <div><DocLink nr={p.released.document} label={`Lohnabrechnung ${monthTitle(p.released.month)}`} /></div>
@@ -132,9 +126,10 @@ function PersonRun({ p }: { p: PayRunPerson }) {
 }
 
 /** Wer jetzt freigegeben werden kann: gerechnet, nicht angehalten, neu oder geändert – eine
- *  Schlussabrechnung ab dem Zahltag ihres Austritts, jede andere erst, wenn der Monat es erlaubt. */
+ *  Schlussabrechnung vor ihrem Zahltag (`early`) überspringt der Lauf, die übrigen gehen durch; eine
+ *  ab ihrem Zahltag geht auch, solange der Monat sonst noch nicht freigebbar ist. */
 const candidates = (run: PayRunView) => run.people.filter((p) => p.checksum && !p.halts.length && (!p.released || p.changed));
-const releasable = (run: PayRunView) => candidates(run).filter((p) => (finalOf(p) ? !finalEarly(p) : !run.release_problem));
+const releasable = (run: PayRunView) => candidates(run).filter((p) => !p.early && (finalOf(p) || !run.release_problem));
 
 /** **Freigeben** – mit den Prüfsummen der Vorschau; eine Abweisung steht hier, die Vorschau lädt neu. */
 function Release({ run, company }: { run: PayRunView; company: number }) {
@@ -147,7 +142,7 @@ function Release({ run, company }: { run: PayRunView; company: number }) {
   }, () => { void qc.invalidateQueries({ queryKey: qk.payRun(company, run.month) }); });
   const waiting = candidates(run);
   if (!waiting.length && !error) return null;
-  const why = todo.length ? undefined : (run.release_problem ?? waiting.map(finalEarly).find(Boolean) ?? undefined);
+  const why = todo.length ? undefined : (run.release_problem ?? waiting.find((p) => p.early)?.early ?? undefined);
   return (
     <div style={{ display: 'grid', gap: 4 }}>
       <div><span data-tip={why ?? `Je Person ein Papier – ${todo.length} ${todo.length === 1 ? 'Abrechnung' : 'Abrechnungen'}.`}
@@ -165,7 +160,7 @@ function Release({ run, company }: { run: PayRunView; company: number }) {
 /** Eine Zahlungsdatei des Monats – das Dokument, wann erstellt, ob bezahlt. */
 function FileRow({ f }: { f: PayRunFile }) {
   return (
-    <LedgerRow ident={<DocLink nr={f.document} label={`Zahlungsdatei ${f.msg_id}`} />}
+    <LedgerRow ident={<DocLink nr={f.document} label={`${f.final ? 'Schlussabrechnung' : 'Zahlungsdatei'} ${f.msg_id}`} />}
       meta={`erstellt ${day(f.created)}`}
       date={f.paid ? <Pill tone="done" label="Bezahlt" /> : <Pill tone="pending" label="Offen" />}
       amount={f.paid ? day(f.paid) : ''} />

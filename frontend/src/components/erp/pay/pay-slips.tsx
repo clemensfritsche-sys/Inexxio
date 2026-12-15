@@ -95,6 +95,18 @@ export function PaySlips({ view, lineAction, children }: {
           ? <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>{view.slips.map((s) => <SlipRow key={s.id} slip={s} />)}</div>
           : <Quiet>{t('Noch keine Lohnabrechnung.')}</Quiet>}
       </Sect>
+      {view.certificates.length > 0 && (
+        <Sect title={t('Lohnausweise')} info={t('Je Jahr der Lohnausweis für die Steuererklärung.')}>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {view.certificates.map((c) => (
+              <LedgerRow key={`${c.year}-${c.company}`} ident={String(c.year)}
+                meta={<DocLink nr={c.document} url={c.url} label={t('Lohnausweis {jahr}', { jahr: c.year })}
+                  tip={t('Lohnausweis öffnen')} />}
+                amount={null} />
+            ))}
+          </div>
+        </Sect>
+      )}
       {(view.lines.length > 0 || children) && (
         <Sect title={t('Zeilen von Hand')}
           info={t('Bonus, Nachzahlung, Korrektur, Vorschuss – für einen Monat eingetragen; eine Rücknahme ist eine Gegenzeile.')}>

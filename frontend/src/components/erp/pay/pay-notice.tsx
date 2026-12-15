@@ -91,9 +91,8 @@ export function NoticePreview({ preview, loading, error }: {
           : <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--danger)' }}>
               Nichtig{p.earliest ? <> – frühestens ab <span className="ix-tnum">{day(p.earliest)}</span></> : null}</span>}
         {p.probation && <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>in der Probezeit</span>}
-        {p.too_early && <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}
-          data-tip="Der genannte Termin war zu früh – die Kündigung gilt auf den nächsten zulässigen Tag.">Termin zu früh</span>}
       </div>
+      {p.too_early && <Quiet><span style={{ color: 'var(--warning)' }}>{p.too_early}</span></Quiet>}
       {p.void && <Quiet>{p.void}</Quiet>}
       <Steps p={p} />
       {(p.hints ?? []).map((h) => (

@@ -303,5 +303,9 @@
   "Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.": "Scan or as a file – it becomes a document locked to you.",
   "Zeit zeigen": "Show time",
   "Zeit zu": "Hide time",
-  "Ihre Lohnpapiere bleiben hier. Ändert Ihr Lohnkonto, melden Sie es – die Administration bestätigt.": "Your payroll documents stay here. If your salary account changes, report it – the administration confirms it."
+  "Ihre Lohnpapiere bleiben hier. Ändert Ihr Lohnkonto, melden Sie es – die Administration bestätigt.": "Your payroll documents stay here. If your salary account changes, report it – the administration confirms it.",
+  "Lohnausweise": "Salary certificates",
+  "Je Jahr der Lohnausweis für die Steuererklärung.": "The salary certificate for each year, for your tax return.",
+  "Lohnausweis {jahr}": "Salary certificate {jahr}",
+  "Lohnausweis öffnen": "Open salary certificate"
 }

@@ -27,10 +27,12 @@ import { todoChanged } from '@/lib/todo';
 import { useAction } from '@/lib/use-action';
 import { day, nextDay, today } from '@/lib/when';
 import { STAFF_FACT_CHOICES } from '@/lib/vocab';
-import type { StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
+import type { PersonPayView, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
 import { Sect } from '../time/time-ui';
 import { useNoticePreview } from './pay-notice';
 import { DocLink, FactLine, NO_ERROR, type Rejection, rejection } from './pay-ui';
+
+type VacationCut = PersonPayView['vacation_cut'][number];
 
 const BY_WORD: Record<string, string> = STAFF_FACT_CHOICES.notice.by;
 
@@ -148,9 +150,14 @@ function UvgAction({ person }: { person: number }) {
 type Funds = Partial<Record<'pk_name' | 'fak_fund_name' | 'ahv_fund_name', string>>;
 
 /** Die Zeile einer Aufgabe – Titel, Satz, fällig, Handlung. */
-function TaskRow({ item, title, text, action }: { item: TodoItem; title: string; text: ReactNode; action?: ReactNode }) {
+function TaskRow({ item, title, text, action, tip }: {
+  item: TodoItem; title: string; text: ReactNode; action?: ReactNode;
+  /** Was dahinter steht – im Hover am Titel. */
+  tip?: string;
+}) {
   return (
-    <FactLine title={title} state={<TodoChip items={[item]} />}
+    <FactLine title={tip ? <span data-tip={tip} style={{ cursor: 'help' }}>{title}</span> : title}
+      state={<TodoChip items={[item]} />}
       value={<span style={{ color: 'var(--fg-3)' }}>{text}</span>}
       date={`fällig ${day(item.since)}`} actions={action} />
   );
@@ -174,6 +181,15 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
       text="Im Lohnlauf der Gesellschaft freigeben und mit eigener Zahlungsdatei auszahlen – freigebbar ab dem Zahltag." />;
     case 'pay-late': return <TaskRow item={item} title="Nachlauf offen"
       text="Die Schlussabrechnung rechnet heute anders als in der Zahlungsdatei – von Hand richtigstellen; der Lohnausweis wartet darauf." />;
+    case 'pay-void': return <TaskRow item={item} title="Kündigung nichtig"
+      text={<>Neu kündigen ab <span className="ix-tnum">{day(item.since)}</span> – als «Ändern ab …» an der Kündigung.</>}
+      tip="Eine Sperrfrist (Krankheit, Unfall, Militär …) wurde nachgetragen: die Kündigung fiel hinein und ist nichtig (OR 336c Abs. 2)." />;
+    case 'pay-exit-contract': return <TaskRow item={item} title="Austrittsvertrag passt nicht"
+      text="Der Austrittstag hat sich verschoben – den Austrittsvertrag berichtigen."
+      tip="Eine spätere Absenz verschiebt den Austrittstag; der 0-h-Vertrag muss auf den Tag danach lauten." />;
+    case 'pay-fixed-over': return <TaskRow item={item} title="Befristung vorbei"
+      text="Die Person arbeitet nach dem Ende der Befristung – klären, ob das Arbeitsverhältnis weiterläuft."
+      tip="Wer nach dem Ende einer Befristung stillschweigend weiterarbeitet, steht in einem unbefristeten Arbeitsverhältnis (OR 334 Abs. 2)." />;
     case 'pay-uvg': return <TaskRow item={item} title="Abredeversicherung"
       text="Das Merkblatt zur Verlängerung der Nichtberufsunfall-Versicherung ablegen – mit dem Schloss der Person."
       action={<UvgAction person={person} />} />;
@@ -193,7 +209,7 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
 }
 
 /** Die Aufgaben, die dieser Abschnitt zeigt. */
-const LEAVING_TASKS = ['pay-final', 'pay-late', 'pay-pk-out', 'pay-fak-out', 'pay-suva-out', 'pay-uvg',
+const LEAVING_TASKS = ['pay-void', 'pay-exit-contract', 'pay-fixed-over', 'pay-final', 'pay-late', 'pay-pk-out', 'pay-fak-out', 'pay-suva-out', 'pay-uvg',
   'pay-return', 'pay-access', 'pay-reference', 'pay-death'];
 
 /**
@@ -260,13 +276,17 @@ function ReferenceDraft({ person, me, onClose }: { person: number; me?: number |
 
 /** **Ferienkürzung entscheiden** – kürzen um Stunden (eine Buchung `vacation_cut`, negativ) oder
  *  «nicht kürzen» (dieselbe Buchung mit 0); beides mit Grund. Die Abweisung steht am Feld. */
-function CutForm({ person, year, onTime }: { person: number; year: string; onTime: (v: TimeView) => void }) {
-  const [hours, setHours] = useState('');
-  const [note, setNote] = useState('');
+function CutForm({ person, year, proposal, onTime }: {
+  person: number; year: string; proposal?: VacationCut; onTime: (v: TimeView) => void;
+}) {
+  const [hours, setHours] = useState(() => (proposal?.minutes ? (proposal.minutes / 60).toFixed(2) : ''));
+  const [note, setNote] = useState(() => (proposal?.months
+    ? `${proposal.months} ${proposal.months === 1 ? 'voller Monat' : 'volle Monate'} Verhinderung` : ''));
   const [err, setErr] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction();
   const now = today();
-  const on = now.startsWith(year) ? now : `${year}-12-31`;
+  // Bis zu diesem Tag (31.12. bzw. der Austrittstag) – nie später als heute.
+  const on = proposal?.day ? (proposal.day < now ? proposal.day : now) : now.startsWith(year) ? now : `${year}-12-31`;
   const book = (minutes: number, why: string) => run(async () => {
     onTime(await api.timeEntry(person, { kind: 'booking', art: 'vacation_cut', day: on, minutes: 0,
       vacation_minutes: minutes, note: why }));
@@ -279,7 +299,7 @@ function CutForm({ person, year, onTime }: { person: number; year: string; onTim
     <div style={{ display: 'grid', gap: 10 }}>
       <div className="kt-grid2">
         <Field name="vacation_minutes" label="Kürzen um (Stunden)" value={hours} onChange={setHours} decimals={2}
-          error={fe('vacation_minutes')} info="Der Vorschlag steht in der Vorschau der Schlussabrechnung: je vollen Monat Absenz ab dem zweiten ein Zwölftel der Jahresferien." />
+          error={fe('vacation_minutes')} info="Vorschlag des Servers: je vollen Monat Verhinderung ab dem zweiten ein Zwölftel der Jahresferien, abzüglich schon gebuchter Kürzung." />
         <Field name="note" label="Grund" value={note} onChange={setNote} maxLength={300} error={fe('note')}
           placeholder="z. B. Krankheit März–Juni" />
       </div>
@@ -298,16 +318,25 @@ function CutForm({ person, year, onTime }: { person: number; year: string; onTim
 /** **Ferienkürzung** – je offenes Jahr (`pay-cut:<Person>:<Jahr>`) ein Vorschlag mit Entscheid. */
 export function PayCut({ person, todo, onTime }: { person: number; todo: TodoItem[]; onTime: (v: TimeView) => void }) {
   const items = todo.filter((i) => artOf(i) === 'pay-cut');
+  const pay = useQuery({
+    queryKey: qk.paySlips(person),
+    queryFn: ({ signal }) => api.personPay(person, { signal }),
+    enabled: items.length > 0,
+    meta: { what: 'Lohnabrechnungen' },
+  });
   if (!items.length) return null;
   return (
     <Sect title="Ferienkürzung" info="Nach mehr als einem vollen Monat Absenz (Krankheit, Unfall ohne Verschulden) dürfen die Ferien gekürzt werden – OR 329b. Die Administration entscheidet; gebucht ist es eine Buchung «Ferienkürzung».">
       {items.map((i) => {
         const year = i.key.split(':')[2] ?? '';
+        const proposal = pay.data?.vacation_cut.find((c) => String(c.year) === year);
         return (
           <div key={i.key} style={{ display: 'grid', gap: 8 }}>
             <TaskRow item={i} title={`Ferienkürzung ${year}`}
-              text="Eine lange Absenz erlaubt eine Kürzung – kürzen oder bewusst nicht kürzen." />
-            <CutForm person={person} year={year} onTime={onTime} />
+              text={proposal
+                ? <><span className="ix-tnum">{proposal.months}</span> volle Monate Verhinderung – Vorschlag <span className="ix-tnum">{(proposal.minutes / 60).toFixed(2)}</span> h; kürzen oder bewusst nicht kürzen.</>
+                : 'Eine lange Absenz erlaubt eine Kürzung – kürzen oder bewusst nicht kürzen.'} />
+            {pay.data && <CutForm person={person} year={year} proposal={proposal} onTime={onTime} />}
           </div>
         );
       })}

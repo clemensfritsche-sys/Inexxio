@@ -303,5 +303,9 @@
   "Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.": "Scanner ou en fichier – il devient un document verrouillé à votre nom.",
   "Zeit zeigen": "Afficher le temps",
   "Zeit zu": "Masquer le temps",
-  "Ihre Lohnpapiere bleiben hier. Ändert Ihr Lohnkonto, melden Sie es – die Administration bestätigt.": "Vos documents de salaire restent ici. Si votre compte salaire change, annoncez-le – l'administration confirme."
+  "Ihre Lohnpapiere bleiben hier. Ändert Ihr Lohnkonto, melden Sie es – die Administration bestätigt.": "Vos documents de salaire restent ici. Si votre compte salaire change, annoncez-le – l'administration confirme.",
+  "Lohnausweise": "Certificats de salaire",
+  "Je Jahr der Lohnausweis für die Steuererklärung.": "Le certificat de salaire de chaque année, pour la déclaration d'impôt.",
+  "Lohnausweis {jahr}": "Certificat de salaire {jahr}",
+  "Lohnausweis öffnen": "Ouvrir le certificat de salaire"
 }
