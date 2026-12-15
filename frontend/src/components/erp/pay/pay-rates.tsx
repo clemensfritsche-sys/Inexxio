@@ -11,26 +11,30 @@
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { Card } from '@/components/erp/detail-frame';
 import { Row } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { Skeleton } from '@/components/erp/skeleton';
-import { DayField, Field } from '@/components/form/field';
+import { DayField, Field, SelectField } from '@/components/form/field';
 import { api } from '@/lib/api';
-import { RATE_FIELDS } from '@/lib/pay-schema';
+import { QST_CANTON_FIELDS, RATE_FIELDS } from '@/lib/pay-schema';
 import { qk } from '@/lib/queries';
 import { formatAmount } from '@/lib/utils';
 import { NOTHING, day as dayText, today } from '@/lib/when';
+import { CANTONS } from '@/lib/vocab';
 import type { Rates, RatesView } from '@/types';
-import { HR, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
+import { HR, IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
 import { NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
 
-type RateKey = (typeof RATE_FIELDS)[number]['key'];
+type AnyKey = (typeof RATE_FIELDS)[number]['key'];
+/** Die Quellensteuer ist eine Liste je Kanton – sie hat ihr eigenes Feld (`QstList`). */
+type RateKey = Exclude<AnyKey, 'qst'>;
 type RateField = (typeof RATE_FIELDS)[number];
+const SCALAR = RATE_FIELDS.filter((f): f is Extract<RateField, { key: RateKey }> => f.key !== 'qst');
 
-const LABEL: Record<RateKey, string> = {
+const LABEL: Record<AnyKey, string> = {
   normal_weekly_minutes: 'Normalarbeitszeit bei 100 % (h/Woche)',
   ahv_employee_pct: 'AHV/IV/EO Person %', ahv_employer_pct: 'AHV/IV/EO Firma %',
   admin_cost_pct: 'Verwaltungskosten % der AHV-Beiträge', admin_cost_tiered: 'Verwaltungskosten gestaffelt',
@@ -42,8 +46,7 @@ const LABEL: Record<RateKey, string> = {
   retiree_allowance_month: 'AHV-Freibetrag Rentner je Monat', low_wage_year: 'Geringfügiger Lohn je Jahr',
   bvg_entry_threshold_year: 'BVG-Eintrittsschwelle je Jahr', ahv_akonto_monthly: 'AHV-Akonto monatlich',
   ahv_account_number: 'Abrechnungsnummer Ausgleichskasse', suva_customer_number: 'Kundennummer Suva',
-  pk_contract_number: 'Vertragsnummer Pensionskasse', qst_debtor_number: 'Abrechnungsnummer Quellensteuer',
-  qst_commission_pct: 'Bezugsprovision Quellensteuer %',
+  pk_contract_number: 'Vertragsnummer Pensionskasse', qst: 'Quellensteuer je Kanton',
   expense_rules_approved_on: 'Spesenreglement genehmigt am', expense_rules_document_id: 'Genehmigung (Dokument)',
 };
 
@@ -56,11 +59,12 @@ const GROUPS: { title: string; keys: RateKey[] }[] = [
   { title: 'Unfall (UVG)', keys: ['uvg_bu_pct', 'uvg_nbu_pct', 'uvg_nbu_pct_female', 'uvg_ceiling_year',
     'suva_customer_number'] },
   { title: 'Familienzulagen', keys: ['fak_pct', 'allowance_child', 'allowance_education', 'allowance_min_wage_month'] },
-  { title: 'Pensionskasse, Quellensteuer, Spesen', keys: ['bvg_entry_threshold_year', 'pk_contract_number',
-    'qst_debtor_number', 'qst_commission_pct', 'expense_rules_approved_on', 'expense_rules_document_id'] },
+  { title: 'Pensionskasse und Spesen', keys: ['bvg_entry_threshold_year', 'pk_contract_number',
+    'expense_rules_approved_on', 'expense_rules_document_id'] },
 ];
 
-const FIELD = Object.fromEntries(RATE_FIELDS.map((f) => [f.key, f])) as Record<RateKey, RateField>;
+const FIELD_QST = RATE_FIELDS.find((f) => f.key === 'qst')!;
+const FIELD = Object.fromEntries(SCALAR.map((f) => [f.key, f])) as Record<RateKey, RateField>;
 const isChf = (k: RateKey) => /_(year|month)$|^allowance_(child|education)$/.test(k);
 
 /** Ein Wert, wie er in der Zeile steht. */
@@ -78,7 +82,7 @@ function shown(k: RateKey, v: unknown): string {
 type Draft = Record<RateKey, string | boolean | null>;
 
 function draftOf(r: Record<string, unknown> | null | undefined): Draft {
-  return Object.fromEntries(RATE_FIELDS.map((f) => {
+  return Object.fromEntries(SCALAR.map((f) => {
     const v = r?.[f.key];
     if (f.type === 'boolean') return [f.key, v == null ? null : !!v];
     if (f.key === 'normal_weekly_minutes') return [f.key, v == null ? '' : hours(Number(v))];
@@ -86,9 +90,10 @@ function draftOf(r: Record<string, unknown> | null | undefined): Draft {
   })) as Draft;
 }
 
-function payload(d: Draft): Record<string, unknown> {
+function payload(d: Draft, qst: QstDraft[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const f of RATE_FIELDS) {
+  if (qst.length) out.qst = qst.map(qstPayload);
+  for (const f of SCALAR) {
     const v = d[f.key];
     if (f.type === 'boolean') { if (v != null) out[f.key] = v; continue; }
     const s = typeof v === 'string' ? v.trim() : '';
@@ -96,6 +101,68 @@ function payload(d: Draft): Record<string, unknown> {
     out[f.key] = f.key === 'normal_weekly_minutes' ? parseHm(s) ?? s : s;
   }
   return out;
+}
+
+// ─── Quellensteuer je Kanton ─────────────────────────────────────────────────────────
+
+type QstKey = (typeof QST_CANTON_FIELDS)[number]['key'];
+type QstDraft = Record<QstKey, string>;
+type QstField = (typeof QST_CANTON_FIELDS)[number];
+const QST = Object.fromEntries(QST_CANTON_FIELDS.map((f) => [f.key, f])) as
+  { [K in QstKey]: Extract<QstField, { key: K }> };
+const PERIOD_WORD: Record<string, string> = { monthly: 'monatlich', quarterly: 'vierteljährlich' };
+const CANTON_OPTIONS = [{ value: '', label: 'Kanton wählen' },
+  ...CANTONS.map((c) => ({ value: c.code, label: `${c.code} – ${c.name}` }))];
+const PERIOD_OPTIONS = QST.period.enum.map((p) => ({ value: p, label: PERIOD_WORD[p] ?? p }));
+
+function qstDraftOf(r: unknown): QstDraft[] {
+  if (!Array.isArray(r)) return [];
+  return r.map((x: Record<string, unknown>) => ({
+    canton: String(x.canton ?? ''), debtor_number: String(x.debtor_number ?? ''),
+    period: String(x.period ?? 'quarterly'), deadline_days: x.deadline_days == null ? '' : String(x.deadline_days),
+  }));
+}
+
+function qstPayload(q: QstDraft): Record<string, unknown> {
+  return { canton: q.canton, debtor_number: q.debtor_number.trim() || null, period: q.period,
+    deadline_days: q.deadline_days.trim() ? Number(q.deadline_days) : q.deadline_days };
+}
+
+/** Ein Kanton als Zeile, wie er dasteht. */
+function qstText(r: Record<string, unknown>): string {
+  const parts = [PERIOD_WORD[String(r.period)] ?? String(r.period), `Frist ${r.deadline_days} Tage`];
+  if (r.debtor_number) parts.push(`Nr. ${r.debtor_number}`);
+  return parts.join(' · ');
+}
+
+/** **Die Quellensteuer je Kanton** – eine Zeile je Kanton, mit dem abgerechnet wird. */
+function QstList({ rows, onChange, error }: {
+  rows: QstDraft[]; onChange: (rows: QstDraft[]) => void; error?: string | null;
+}) {
+  const set = (i: number, k: QstKey, v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  return (
+    <Sect title={LABEL.qst} info={FIELD_QST.description}>
+      {rows.length === 0 && <Quiet>Kein Kanton – nötig, sobald jemand Quellensteuer zahlt.</Quiet>}
+      {rows.map((r, i) => (
+        <div key={i} style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr)) auto', alignItems: 'end' }}>
+          <SelectField name={`qst.${i}.canton`} label="Kanton" info={QST.canton.description} required
+            value={r.canton} onChange={(v) => set(i, 'canton', v)} options={CANTON_OPTIONS} />
+          <Field name={`qst.${i}.debtor_number`} label="Abrechnungsnummer" info={QST.debtor_number.description}
+            value={r.debtor_number} onChange={(v) => set(i, 'debtor_number', v)} maxLength={QST.debtor_number.maxLength} />
+          <SelectField name={`qst.${i}.period`} label="Periode" info={QST.period.description} required
+            value={r.period} onChange={(v) => set(i, 'period', v)} options={PERIOD_OPTIONS} />
+          <Field name={`qst.${i}.deadline_days`} label="Frist (Tage)" info={QST.deadline_days.description} required
+            value={r.deadline_days} onChange={(v) => set(i, 'deadline_days', v)} decimals={0} />
+          <div style={{ paddingBottom: 6 }}>
+            <IconButton icon={X} label="Kanton entfernen" onClick={() => onChange(rows.filter((_, j) => j !== i))} />
+          </div>
+        </div>
+      ))}
+      <QuietButton icon={Plus} label="Kanton hinzufügen"
+        onClick={() => onChange([...rows, { canton: '', debtor_number: '', period: 'quarterly', deadline_days: '15' }])} />
+      {error && <ErrorText msg={error} />}
+    </Sect>
+  );
 }
 
 /** Der erste des nächsten Monats – der früheste sinnvolle Stichtag. */
@@ -112,14 +179,15 @@ function NewRates({ base, onSave, onCancel }: {
 }) {
   const [from, setFrom] = useState(nextFirst);
   const [d, setD] = useState<Draft>(() => draftOf(base));
+  const [qst, setQst] = useState<QstDraft[]>(() => qstDraftOf(base?.qst));
   const [err, setErr] = useState<Rejection>(NO_ERROR);
   const fe = (k: string) => err.fields[`rates.${k}`] ?? err.fields[k] ?? null;
   const set = (k: RateKey, v: string | boolean) => setD((x) => ({ ...x, [k]: v }));
   const save = async () => {
-    const e = await onSave(from, payload(d) as unknown as Rates);
+    const e = await onSave(from, payload(d, qst) as unknown as Rates);
     setErr(e ? rejection(e, 'Keine Verbindung – nicht gespeichert.') : NO_ERROR);
   };
-  const known = new Set(['valid_from', ...RATE_FIELDS.flatMap((f) => [f.key, `rates.${f.key}`])]);
+  const known = new Set(['valid_from', 'qst', ...SCALAR.flatMap((f) => [f.key, `rates.${f.key}`])]);
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <div className="kt-grid2">
@@ -147,6 +215,7 @@ function NewRates({ base, onSave, onCancel }: {
           </div>
         </Sect>
       ))}
+      <QstList rows={qst} onChange={setQst} error={fe('qst')} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={save}>
           <Check size={15} />Sätze anlegen</button>
@@ -167,6 +236,13 @@ function Current({ rates }: { rates: Record<string, unknown> }) {
           {g.keys.map((k) => <Row key={k} k={LABEL[k]} v={shown(k, rates[k])} hint={FIELD[k].description} />)}
         </div>
       ))}
+      <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
+        <span className="ix-micro">Quellensteuer</span>
+        {Array.isArray(rates.qst) && rates.qst.length
+          ? (rates.qst as Record<string, unknown>[]).map((r) => (
+            <Row key={String(r.canton)} k={String(r.canton)} v={qstText(r)} hint={FIELD_QST.description} />))
+          : <Row k="Kantone" v={NOTHING} hint={FIELD_QST.description} />}
+      </div>
     </div>
   );
 }

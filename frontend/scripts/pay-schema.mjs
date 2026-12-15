@@ -2,7 +2,7 @@
  * ►►► **Die Felder des Lohns – generiert, nicht gespiegelt.** ◄◄◄
  *
  * Liest `backend/openapi.json` und schreibt `src/lib/pay-schema.ts`: je Feld der Sätze einer
- * Gesellschaft (`Rates`), der Anstellung (`ContractIn`) und je Art einer Personalangabe (`StaffFactIn.value`, `x-value-by-kind`)
+ * Gesellschaft (`Rates`, je Kanton der Quellensteuer `QstCanton`), einer Zeile von Hand (`PayLineIn`), der Anstellung (`ContractIn`) und je Art einer Personalangabe (`StaffFactIn.value`, `x-value-by-kind`)
  * Schlüssel, Art, Pflicht, Auswahl, Grenzen und **die Beschreibung des Backends** – sie steht
  * als Hover-Info am Feld (das Feld erklärt sich, für Mensch und KI dasselbe).
  *
@@ -46,6 +46,14 @@ function fieldsOf(schema) {
 export function build(openapi) {
   const s = openapi.components.schemas;
   const rates = fieldsOf(s.Rates);
+  const qst = fieldsOf(s.QstCanton);
+  const line = fieldsOf(s.PayLineIn);
+  const art = s.PayLineIn.properties.art;
+  const words = Object.fromEntries(art.enum.map((k) => {
+    const found = art.description.match(new RegExp(`'${k}' = ([^;]+?)(?:;|\\.$)`));
+    if (!found) throw new Error(`Lohnart ${k} ohne Wort in PayLineIn.art`);
+    return [k, found[1]];
+  }));
   const contract = fieldsOf(s.ContractIn);
   const byKind = s.StaffFactIn.properties.value['x-value-by-kind'];
   const kinds = Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, fieldsOf(v)]));
@@ -72,6 +80,15 @@ interface SchemaField {
 
 /** Die Sätze einer eigenen Gesellschaft – in der Reihenfolge des Backends. */
 export const RATE_FIELDS = ${json(rates)} as const satisfies readonly SchemaField[];
+
+/** Eine Zeile der Quellensteuer in den Sätzen (\`Rates.qst\`): ein Kanton, mit dem abgerechnet wird. */
+export const QST_CANTON_FIELDS = ${json(qst)} as const satisfies readonly SchemaField[];
+
+/** Eine Zeile von Hand (\`POST /erp/records/{nr}/pay/lines\`). */
+export const PAY_LINE_FIELDS = ${json(line)} as const satisfies readonly SchemaField[];
+
+/** Die Lohnarten einer Zeile von Hand und ihr Wort (aus der Beschreibung von \`PayLineIn.art\`). */
+export const PAY_LINE_ARTS = ${json(words)} as const;
 
 /** Die Anstellung (ein Vertrag der Zeiterfassung, mit Lohn) – \`POST /erp/time/{nr}/contracts\`. */
 export const CONTRACT_FIELDS = ${json(contract)} as const satisfies readonly SchemaField[];

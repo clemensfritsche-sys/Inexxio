@@ -218,6 +218,92 @@ export const RATE_FIELDS = [
   }
 ] as const satisfies readonly SchemaField[];
 
+/** Eine Zeile der Quellensteuer in den Sätzen (`Rates.qst`): ein Kanton, mit dem abgerechnet wird. */
+export const QST_CANTON_FIELDS = [
+  {
+    "key": "canton",
+    "type": "string",
+    "required": true,
+    "description": "Kanton, mit dem abgerechnet wird (Kürzel), z. B. SG.",
+    "maxLength": 2
+  },
+  {
+    "key": "debtor_number",
+    "type": "string",
+    "required": false,
+    "description": "Abrechnungsnummer (SG: «Pers.-Nr.» des Arbeitgebers, kommt mit der ersten Tarifeinstufung; bis dahin leer), z. B. CHE123456789.",
+    "maxLength": 30
+  },
+  {
+    "key": "period",
+    "type": "string",
+    "required": true,
+    "description": "Abrechnungsperiode laut Kanton – SG: vierteljährlich unter 10 Personen mit Quellensteuer (Formular 51.2.11), z. B. quarterly.",
+    "enum": [
+      "monthly",
+      "quarterly"
+    ]
+  },
+  {
+    "key": "deadline_days",
+    "type": "integer",
+    "required": true,
+    "description": "Frist in Tagen nach Ende der Periode – SG: 15, z. B. 15.",
+    "min": 1,
+    "max": 90
+  }
+] as const satisfies readonly SchemaField[];
+
+/** Eine Zeile von Hand (`POST /erp/records/{nr}/pay/lines`). */
+export const PAY_LINE_FIELDS = [
+  {
+    "key": "month",
+    "type": "string",
+    "required": true,
+    "description": "Der Monat, JJJJ-MM (ab 2027-01).",
+    "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$"
+  },
+  {
+    "key": "art",
+    "type": "string",
+    "required": true,
+    "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'advance' = Vorschuss / Rückzahlung.",
+    "enum": [
+      "bonus",
+      "back_pay",
+      "back_pay_prior",
+      "correction",
+      "allowance_back_pay",
+      "advance"
+    ]
+  },
+  {
+    "key": "amount",
+    "type": "string",
+    "required": true,
+    "description": "Betrag in CHF, z. B. 500.00 (eine Korrektur auch negativ).",
+    "maxLength": 16,
+    "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$"
+  },
+  {
+    "key": "reason",
+    "type": "string",
+    "required": true,
+    "description": "Der Grund – steht auf der Abrechnung nicht, im Log schon.",
+    "maxLength": 300
+  }
+] as const satisfies readonly SchemaField[];
+
+/** Die Lohnarten einer Zeile von Hand und ihr Wort (aus der Beschreibung von `PayLineIn.art`). */
+export const PAY_LINE_ARTS = {
+  "bonus": "Bonus / Gratifikation",
+  "back_pay": "Nachzahlung laufendes Jahr",
+  "back_pay_prior": "Nachzahlung Vorjahr",
+  "correction": "Korrektur (Lohn)",
+  "allowance_back_pay": "Nachzahlung Familienzulage",
+  "advance": "Vorschuss / Rückzahlung"
+} as const;
+
 /** Die Anstellung (ein Vertrag der Zeiterfassung, mit Lohn) – `POST /erp/time/{nr}/contracts`. */
 export const CONTRACT_FIELDS = [
   {
