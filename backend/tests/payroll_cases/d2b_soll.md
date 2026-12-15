@@ -625,6 +625,11 @@ BVG 368.15 = **835.15**.
 
 ## 6 · Offene Fragen an den Inhaber (mit Vorschlag)
 
+> **Entschieden 15.12.2026** (Inhaber): Frage 1 «so, wie es richtig ist» → die Leitung entscheidet
+> **wie Militär** (Lohn 100 %, EO an die Firma): rechtlich zulässig (mehr als die EO-Mindestleistung
+> 80 %), eine Regel für jeden EO-Fall, Entscheid 19 gilt sinngemäss. Mutterschaft bleibt ein Halt bis
+> zum ersten Fall. Frage 2: **45 h für alle**.
+
 1. **Vaterschaft und Betreuungsurlaub**: Lohn 100 % wie Militär, die EO (80 %, max. 220 je Tag) an die Firma?
    **Vorschlag: ja** – dieselbe Regel wie Entscheid 19, auf der Abrechnung ändert sich nichts. Die Zeiterfassung
    teilt dazu `eltern` in `mutter` und `vater` (B8). **Mutterschaft** bleibt ein Halt bis zum ersten Fall.
