@@ -79,7 +79,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/instances', ['instances', 'orders', 'instance', 'units', 'stock', 'unitOptions', ...LOGGED]],
   ['erp/places', ['instances', 'instance', 'units', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'stock', 'catalog', ...LOGGED]],
-  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
+  // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) ändert dessen Ansicht.
+  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Eine Person kann dabei eine Firma anlegen (`sites.resolve`); fehlende Angaben zählen.
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).

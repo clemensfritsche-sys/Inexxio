@@ -389,46 +389,78 @@ export function Contracts({ view, onContract, paper }: {
   );
 }
 
+/** Die Arten einer Buchung – Schlüssel und Wort vom Server (`vocab.booking_arts`). */
+const PAYOUT = 'payout';
+const BOOKING_TIP: Record<string, string> = {
+  transfer: 'Saldo aus der Zeit vor der Zeiterfassung – einmal bei der Einführung.',
+  payout: 'Stunden in Geld: das Stundenkonto sinkt (negativ), keine Ferien – im Lohn des Folgemonats, Überzeit mit Zuschlag.',
+  correction: 'Ein Fehler in einem abgeschlossenen Tag – Gutschrift oder Abzug.',
+};
+
+/** Felder der Buchung, an denen die Abweisung schon steht. */
+const BOOKING_SHOWN = new Set(['art', 'day', 'minutes', 'vacation_minutes', 'note']);
+const OFFLINE = 'Keine Verbindung – nicht gespeichert. Bitte erneut versuchen, sobald das Netz da ist.';
+
+/** **Eine Buchung** – Art, Datum, Stunden ±, Ferien ±, Grund; die Abweisung steht am Feld. */
 function NewBooking({ view, onSave }: {
-  view: TimeView; onSave: (e: TimeEntryIn) => Promise<string | null>;
+  view: TimeView; onSave: (e: TimeEntryIn) => Promise<unknown>;
 }) {
+  const arts = Object.entries(view.vocab.booking_arts ?? {});
+  const [art, setArt] = useState('');
   const [d, setD] = useState(view.today);
   const [h, setH] = useState('');
   const [f, setF] = useState('');
   const [note, setNote] = useState('');
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<Rejection>(NO_ERROR);
+  const payout = art === PAYOUT;
   const iso = d || null;
   const hours = parseSigned(h);
-  const vac = parseSigned(f);
-  const ok = !!iso && hours != null && vac != null && (!!hours || !!vac) && !!note.trim();
+  const vac = payout ? 0 : parseSigned(f);
+  const ok = !!art && !!iso && hours != null && vac != null && (!!hours || !!vac) && !!note.trim();
+  const fe = (k: string) => err.fields[k] ?? null;
   const save = async () => {
     if (!ok || !iso) return;
-    const e = await onSave({ kind: 'booking', day: iso, minutes: hours, vacation_minutes: vac, note: note.trim() });
-    setErr(e);
-    if (!e) { setH(''); setF(''); setNote(''); }
+    const e = await onSave({ kind: 'booking', art, day: iso, minutes: hours, vacation_minutes: vac, note: note.trim() });
+    setErr(e ? rejection(e, OFFLINE) : NO_ERROR);
+    if (!e) { setArt(''); setH(''); setF(''); setNote(''); }
   };
+  const rest = Object.entries(err.fields).filter(([k]) => !BOOKING_SHOWN.has(k));
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={ROW_FORM}>
-        <TimeDate name="day" label="Datum" required value={d} onChange={setD} />
-        <TimeField id="nb-hours" name="minutes" label="Stunden ±" value={h} onChange={setH} bad={hours == null}
-          placeholder="±H:MM" width={110} info="Positiv = Gutschrift, negativ = Abzug (z. B. −10:00 ausbezahlt)." />
-        <TimeField id="nb-vac" name="vacation_minutes" label="Ferien ±" value={f} onChange={setF} bad={vac == null} placeholder="±H:MM"
-          width={110} info={`In Stunden, wie alles. Ein Tag = Tagessoll des Vertrags (${hm(view.day_soll)} h).`} />
-        <TimeField id="nb-note" name="note" label="Grund" value={note} onChange={setNote} placeholder="z. B. Auszahlung Oktober" width={220} />
+        <div style={{ width: 220, maxWidth: '100%' }}>
+          <SelectField name="art" label="Art" value={art} required onChange={(v) => { setArt(v); setErr(NO_ERROR); }}
+            info={BOOKING_TIP[art] ?? 'Übertrag, Auszahlung oder Korrektur – eine Auszahlung kommt in den Lohn.'}
+            error={fe('art')} options={[{ value: '', label: 'Wählen …' }, ...arts.map(([value, label]) => ({ value, label }))]} />
+        </div>
+        <TimeDate name="day" label="Datum" required value={d} onChange={setD} error={fe('day')} />
+        <TimeField id="nb-hours" name="minutes" label={payout ? 'Stunden −' : 'Stunden ±'} value={h} onChange={setH}
+          bad={hours == null} placeholder={payout ? '−H:MM' : '±H:MM'} width={110} error={fe('minutes')}
+          info={payout ? 'Negativ – so viel sinkt das Stundenkonto (z. B. −10:00), höchstens sein Stand am Vortag.'
+            : 'Positiv = Gutschrift, negativ = Abzug.'} />
+        {!payout && (
+          <TimeField id="nb-vac" name="vacation_minutes" label="Ferien ±" value={f} onChange={setF} bad={vac == null}
+            placeholder="±H:MM" width={110} error={fe('vacation_minutes')}
+            info={`In Stunden, wie alles. Ein Tag = Tagessoll des Vertrags (${hm(view.day_soll)} h). Ferien werden nie ausbezahlt.`} />
+        )}
+        <TimeField id="nb-note" name="note" label="Grund" value={note} onChange={setNote} error={fe('note')}
+          placeholder={payout ? 'z. B. Auszahlung Oktober' : 'z. B. Übertrag aus der Stempeluhr'} width={220} />
       </div>
       <div>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={!ok} onClick={save}>
           <Check size={15} />Buchen</button>
       </div>
-      {err && <ErrorText msg={err} />}
+      {err.msg && <ErrorText msg={err.msg} />}
+      {rest.map(([k, m]) => <ErrorText key={k} msg={m} />)}
     </div>
   );
 }
 
 /** **Die Buchungen** – aufgeklappt unter «Vertrag» in der Zeit. */
-export function Bookings({ view, onEntry }: {
-  view: TimeView; onEntry: (e: TimeEntryIn) => Promise<string | null>;
+export function Bookings({ view, onBook }: {
+  view: TimeView;
+  /** `null` = gebucht, sonst die Abweisung, wie sie kam. */
+  onBook: (e: TimeEntryIn) => Promise<unknown>;
 }) {
   const [newB, setNewB] = useState(false);
   return (
@@ -440,7 +472,8 @@ export function Bookings({ view, onEntry }: {
               b.vacation_minutes ? `Ferien ${Object.values(vacationText(b.vacation_minutes, view.day_soll, true)).join(' ')}` : '']
               .filter(Boolean);
             return (
-              <LedgerRow key={b.id} ident={dayText(b.day)} meta={b.note}
+              <LedgerRow key={b.id} ident={dayText(b.day)}
+                meta={[b.art ? view.vocab.booking_arts?.[b.art] ?? b.art : '', b.note].filter(Boolean).join(' · ')}
                 date={b.by ? <span data-tip={`Gebucht von ${b.by}`} style={{ fontSize: 11.5, cursor: 'help' }}>{b.by}</span> : undefined}
                 amount={parts.join(' · ')} />
             );
@@ -448,7 +481,7 @@ export function Bookings({ view, onEntry }: {
         </div>
       ) : <Quiet>Keine Buchungen.</Quiet>}
       {view.is_admin && (newB
-        ? <NewBooking view={view} onSave={onEntry} />
+        ? <NewBooking view={view} onSave={onBook} />
         : <QuietButton icon={Plus} label="Neue Buchung" onClick={() => setNewB(true)} />)}
     </Sect>
   );

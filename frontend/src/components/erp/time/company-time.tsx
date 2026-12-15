@@ -162,7 +162,7 @@ function Arts({ v, company, onView }: { v: CompanyTimeView; company: number; onV
   return (
     <Sect title="Absenzarten" info={v.vocab.texts.proof}>
       <div style={{ ...GRID, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }}>
-        {v.vocab.arts.map((a) => {
+        {v.vocab.arts.filter((a) => a.selectable).map((a) => {
           const Icon = timeIcon(a.icon);
           if (edit?.key === a.key) {
             return (

@@ -39,12 +39,25 @@ export interface Capture {
   time: string;
   dur: string;
   until: string;
+  /** Unfall: der Unfalltag («JJJJ-MM-TT»), vorbelegt mit dem Beginn. */
+  event: string;
 }
+
+/** Die Absenz, die einen Unfalltag trägt (`domain/timekeeping.ACCIDENT`). */
+const ACCIDENT = 'unfall';
+
+/** **Bis zum letzten Tag** (Soll Lohn 2b §1.0.3): im Lohn zählen Kalendertage – bei diesen Arten
+ *  gehört das Wochenende am Ende dazu, wenn es im Zeugnis bzw. in der Abmachung steht. */
+const UNTIL_HINT: Record<string, string> = {
+  krank: 'Bis zum letzten Tag laut Arztzeugnis, auch wenn es ein Sonntag ist.',
+  unfall: 'Bis zum letzten Tag laut Arztzeugnis, auch wenn es ein Sonntag ist.',
+  unbezahlt: 'Bis zum letzten Tag laut Abmachung, auch wenn es ein Sonntag ist.',
+};
 
 type Preview = EntryPreview;
 
 function captureFor(day: string, what: string | null = null): Capture {
-  return { day, what, scope: 'full', time: '', dur: '', until: day };
+  return { day, what, scope: 'full', time: '', dur: '', until: day, event: day };
 }
 
 /** Werkzeug → Eingang des Servers. */
@@ -54,7 +67,8 @@ function captureEntry(c: Capture): TimeEntryIn | null {
   const until = c.until || null;
   const minutes = c.scope === 'hours' ? parseHm(c.dur) : null;
   if (!until || (c.scope === 'hours' && minutes == null)) return null;
-  return { kind: 'absence', art: c.what, day: c.day, until, minutes };
+  const event = c.what === ACCIDENT ? { event_day: c.event || c.day } : {};
+  return { kind: 'absence', art: c.what, day: c.day, until, minutes, ...event };
 }
 
 function StampRow({ s, editable, onSave, onVoid }: {
@@ -164,7 +178,8 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
       ident={<span data-tip={art ? `${art.effect_label}: ${art.effect_tip}` : undefined} style={{ cursor: 'help' }}>
         <Icon size={13} style={{ display: 'inline', verticalAlign: -2, marginRight: 8, color: 'var(--fg-3)' }} />
         {art?.label ?? a.art}{a.note ? ` · ${a.note}` : ''}</span>}
-      meta={multi ? `${dayShort(a.day)}–${dayShort(a.until)}` : undefined}
+      meta={[multi ? `${dayShort(a.day)}–${dayShort(a.until)}` : '',
+        a.event_day && a.event_day !== a.day ? `Unfall vom ${dayShort(a.event_day)}` : ''].filter(Boolean).join(' · ') || undefined}
       actions={actions}
       date={<>{a.replaces && <Pill tone="neutral" label="ersetzt" icon={Undo2} tip={a.replaces} />}{proof}</>}
       amount={`${hm(a.minutes_on_day)} h`} />
@@ -179,7 +194,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
   const stamps = !d.future ? [
     { value: 'in', label: 'Kommen', icon: LogIn }, { value: 'out', label: 'Gehen', icon: LogOut },
   ] : [];
-  const arts = d.workday ? view.vocab.arts.map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
+  const arts = d.workday ? view.vocab.arts.filter((a) => a.selectable).map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
   const options = [...stamps, ...arts];
   const sel = options.find((o) => o.value === cap.what);
   const isStamp = cap.what === 'in' || cap.what === 'out';
@@ -224,7 +239,13 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
             )}
             <TimeDate name="until" label="Bis" required value={cap.until} onChange={(until) => set({ until })}
               info={view.vocab.texts.until} />
+            {cap.what === ACCIDENT && (
+              <TimeDate name="event_day" label="Unfalltag" required value={cap.event} max={cap.day}
+                onChange={(event) => set({ event })}
+                info="Der Tag, an dem der Unfall geschah – nie nach dem Beginn. Ein Unfall am Samstag, Absenz ab Montag: der Samstag. Die Wartetage im Lohn zählen ab ihm." />
+            )}
           </div>
+          {UNTIL_HINT[art.key] && <Quiet>{UNTIL_HINT[art.key]}</Quiet>}
           {problem && <ErrorText msg={problem} />}
           {preview && !preview.problem && (
             <div style={{ display: 'grid', gap: 6 }}>

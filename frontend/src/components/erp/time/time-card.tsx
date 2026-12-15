@@ -17,7 +17,6 @@ import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { parseDay } from '@/lib/when';
 import { todoChanged } from '@/lib/todo';
 import type { TimeAbsence, TimeEntryIn, TimeView, TodoItem } from '@/types';
 import { DraftSheet } from '@/components/erp/document-draft';
@@ -55,6 +54,26 @@ function Figure({ label, info, children, color }: {
       <div className="tabular-nums" style={{ font: '600 18px var(--font-display)', color: color ?? 'var(--fg-1)',
         marginTop: 6, lineHeight: 1.3 }}>{children}</div>
     </div>
+  );
+}
+
+/** **Überzeit im Jahr** (ArG Art. 12) – geleistete Arbeit über 45 h je Woche, höchstens 170 h im
+ *  Jahr; gerechnet am Server wie im Lohn. Frühere Jahre im Hover. */
+function Overtime({ view }: { view: TimeView }) {
+  const years = view.overtime ?? [];
+  const now = years[years.length - 1];
+  if (!now) return null;
+  const over = now.minutes > now.max_minutes;
+  const tip = [
+    'Stunden über 45 h je Woche (gestempelt, ohne Absenzen), die Woche im Jahr ihres Sonntags – '
+      + 'im Lohn mit 25 % Zuschlag, wenn ausbezahlt.',
+    ...years.slice(0, -1).map((y) => `${y.year}: ${hours(y.minutes)} h`),
+  ].join(' · ');
+  return (
+    <Figure label={`Überzeit ${now.year}`} info={tip} color={over ? 'var(--danger)' : undefined}>
+      {hours(now.minutes)} h <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>
+        von höchstens {hours(now.max_minutes)} h</span>
+    </Figure>
   );
 }
 
@@ -116,6 +135,16 @@ export function TimeCard({ person, todo }: {
       return message(e, OFFLINE);
     }
   };
+  /** Eine Buchung – `null` = gebucht, sonst die Abweisung, wie sie kam (sie steht am Feld). */
+  const book = async (data: TimeEntryIn): Promise<unknown> => {
+    try {
+      show(await api.timeEntry(person, data, view?.month));
+      todoChanged();
+      return null;
+    } catch (e) {
+      return e;
+    }
+  };
   // ►►► **Der Nachweis ist ein Dokument** – derselbe Entwurf wie überall, das Feld der Absenz
   // als Referenz mit Schloss; die Freigabe trägt ihn ein (`services/fields`). ◄◄◄
   const [proofFor, setProofFor] = useState<TimeAbsence | null>(null);
@@ -133,11 +162,11 @@ export function TimeCard({ person, todo }: {
   const vac = vacationText(view.vacation, view.day_soll);
   const selDay = view.days.find((d) => d.day === sel) ?? null;
   const isAbsence = !!cap?.what && cap.what !== 'in' && cap.what !== 'out';
-  const until = cap && isAbsence ? parseDay(cap.until) : null;
+  const until = cap && isAbsence ? cap.until || null : null;
   const pick = (d: string) => {
     // Im Werkzeug für eine Absenz setzt ein späterer Tag das «Bis».
     if (cap && isAbsence && d > cap.day) {
-      setCap({ ...cap, until: d.split('-').reverse().join('.') });
+      setCap({ ...cap, until: d });
       return;
     }
     setSel(d);
@@ -185,11 +214,12 @@ export function TimeCard({ person, todo }: {
             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         </Figure>
+        <Overtime view={view} />
       </div>
       {open && (
         <div style={{ display: 'grid', gap: 12 }}>
           <Quiet>Der Vertrag ist die Anstellung – er steht unter «Lohn» · Anstellung.</Quiet>
-          <Bookings view={view} onEntry={entry} />
+          <Bookings view={view} onBook={book} />
         </div>
       )}
       {view.has_contract && (

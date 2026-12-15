@@ -226,6 +226,9 @@ export type PaySlip = components['schemas']['SlipOut'];
 export type PayLine = components['schemas']['PayLineOut'];
 export type PayLineIn = components['schemas']['PayLineIn'];
 export type PersonPayView = components['schemas']['PersonPayView'];
+// Lohn (Durchlauf 2b): eine Spesenquittung und ihre Bestätigung.
+export type PayExpense = components['schemas']['ExpenseOut'];
+export type PayExpenseIn = components['schemas']['ExpenseConfirmIn'];
 export type PayPaymentsView = components['schemas']['PayPaymentsView'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];

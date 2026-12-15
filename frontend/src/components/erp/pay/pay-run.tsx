@@ -10,7 +10,8 @@
  * **Lohnabrechnung** als Dokument, die **Zahlungsdatei** (pain.001, ein Dokument zum Hochladen im
  * E-Banking) und **bezahlt**. Darunter Quellensteuer (Tarifdatei je Kanton und Jahr als Pflichtfeld
  * `company.qst_tariff`, Abrechnung je Periode) und das AHV-Akonto. Nichts wird hier gerechnet –
- * jede Zahl kommt vom Server (`services/payroll_view`).
+ * jede Zahl kommt vom Server (`services/payroll_view`). Unter den Zeilen einer Person der Block
+ * «Zeit (Vormonat)» (`pay-time.TimeBlock`, Durchlauf 2b); hält sie an, stehen alle Sätze da.
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,6 +32,7 @@ import { HR, Pill, Sect } from '../time/time-ui';
 import { PayQst } from './pay-qst';
 import { SlipState } from './pay-slips';
 import { DocLink, FactLine, monthChoices, rejection } from './pay-ui';
+import { TimeBlock } from './pay-time';
 
 // ─── Die Abrechnung, wie der Server sie rechnet (`domain/payroll.calc`) ─────────────────────
 
@@ -93,7 +95,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
             onClick={() => setOpen(!open)} /></Steady>
           <Amount value={c.payout} currency="CHF" tip="Auszahlung" />
         </> : undefined} />
-      {p.halts.map((h) => <ErrorText key={h} msg={h} />)}
+      {p.halts.map((h, i) => <ErrorText key={i} msg={h} />)}
       {c?.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {p.released?.document != null && (
         <div><DocLink nr={p.released.document} label={`Lohnabrechnung ${monthTitle(p.released.month)}`} /></div>
@@ -103,6 +105,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
           <CalcLines title="Lohn" lines={c.earnings} />
           <CalcLines title="Abzüge" lines={c.deducted} sign="−" />
           <CalcLines title="Nach dem Netto" lines={c.after} />
+          <TimeBlock block={p.slip?.time} />
         </div>
       )}
     </div>

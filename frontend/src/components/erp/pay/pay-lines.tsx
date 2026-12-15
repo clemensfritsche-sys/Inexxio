@@ -21,10 +21,11 @@ import { PAY_LINE_FIELDS } from '@/lib/pay-schema';
 import { qk } from '@/lib/queries';
 import { PAY_LINE_ARTS } from '@/lib/vocab';
 import { monthTitle, today } from '@/lib/when';
-import type { PayLine, PayLineIn, PersonPayView } from '@/types';
+import type { PayLine, PayLineIn, PersonPayView, TodoItem } from '@/types';
 import { QuietButton } from '../time/time-ui';
 import { NO_ERROR, type Rejection, monthChoices, rejection } from './pay-ui';
 import { PaySlips } from './pay-slips';
+import { PayExpenses } from './pay-time';
 
 type Art = PayLineIn['art'];
 const ARTS = Object.keys(PAY_LINE_ARTS) as Art[];
@@ -93,7 +94,7 @@ function VoidLine({ line, onVoid, onClose }: {
   );
 }
 
-export function PayLines({ person, admin }: { person: number; admin: boolean }) {
+export function PayLines({ person, admin, todo }: { person: number; admin: boolean; todo?: TodoItem[] }) {
   const qc = useQueryClient();
   const { data, error } = useQuery({
     queryKey: qk.paySlips(person),
@@ -116,6 +117,7 @@ export function PayLines({ person, admin }: { person: number; admin: boolean }) 
       : <Skeleton lines={3} label="Lohnabrechnungen werden geladen" />;
   }
   return (
+    <>
     <PaySlips view={data}
       lineAction={admin ? (l) => l.voided_reason != null ? null : (
         <ActionButton icon={Undo2} label="Zurücknehmen" onClick={() => { setAdding(false); setVoiding(l); }} />
@@ -128,5 +130,8 @@ export function PayLines({ person, admin }: { person: number; admin: boolean }) 
           : <QuietButton icon={Plus} label="Zeile von Hand" onClick={() => setAdding(true)}
               tip="Bonus, Nachzahlung, Korrektur oder Vorschuss für einen Monat – steht auf seiner Abrechnung." />)}
     </PaySlips>
+    <PayExpenses view={data} admin={admin} todo={todo}
+      onConfirm={(doc, body) => act(() => api.confirmExpense(person, doc, body))} />
+    </>
   );
 }

@@ -14,7 +14,8 @@
  * von Hand gezeichneten Scan – das sagt der Vertrag selbst (`contract_document` · `contract_signed`),
  * nach derselben Regel wie die Aufgabe `pay-contract:<Id>` des Admins.
  *
- * Darunter die **Lohnabrechnungen** und die **Zeilen von Hand** (Durchlauf 2a, `pay-lines`).
+ * Darunter die **Lohnabrechnungen** und die **Zeilen von Hand** (Durchlauf 2a, `pay-lines`), die
+ * **Spesenquittungen** und – für den Admin – die **Anmeldungen** EO und Suva (Durchlauf 2b, `pay-time`).
  */
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +30,7 @@ import type { StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeVie
 import { Contracts } from '../time/time-contracts';
 import { HR, Sect } from '../time/time-ui';
 import { PayLines } from './pay-lines';
+import { PayRegistrations } from './pay-time';
 import { rejection } from './pay-ui';
 import { StaffFacts } from './staff-facts';
 
@@ -86,8 +88,9 @@ export function PayCard({ person, me, todo }: {
               onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
               onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
           </Sect>
+          {facts.data.may_admin && <PayRegistrations person={person} todo={todo ?? []} />}
           {HR}
-          <PayLines person={person} admin={facts.data.may_admin} />
+          <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
         </>
       )}
       {compose && (

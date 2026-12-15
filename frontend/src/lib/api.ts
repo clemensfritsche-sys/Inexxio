@@ -942,6 +942,14 @@ class ApiClient {
       { path: { object_id: person, line_id: lineId }, body: { reason } });
   }
 
+  /** Eine Spesenquittung bestätigen – Betrag CHF, Art, Tag, Wort (nur Admin); kommt mit der nächsten
+   *  Abrechnung nach Netto. */
+  confirmExpense(person: number, document: number,
+    body: In<'post', '/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm'>) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm',
+      { path: { object_id: person, document }, body });
+  }
+
   companyTime(company: number, year?: number, req: Req = {}) {
     return this.call('get', '/api/v1/erp/time/companies/{object_id}',
       { path: { object_id: company }, query: { year: year || undefined } }, req);

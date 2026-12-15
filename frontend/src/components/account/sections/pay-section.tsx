@@ -6,7 +6,8 @@
  * ERP-Abschnitt «Lohn» (`components/erp/pay/staff-facts`), über den Selbstbedienungs-Pfad
  * (`/auth/me/staff-facts`); was nur die Administration einträgt, steht hier nicht. Nur für
  * Personal – wer nicht angestellt ist, hat keinen Lohn. Darunter die eigenen Lohnabrechnungen
- * (`/auth/me/pay`, dieselbe Ansicht wie im ERP, `pay-slips`).
+ * (`/auth/me/pay`, dieselbe Ansicht wie im ERP, `pay-slips`) und die Spesenquittungen – ablegen
+ * über denselben Dokument-Entwurf wie im ERP, bestätigt von der Administration (`pay-time`).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KtSection } from '@/components/form/kt-section';
@@ -14,6 +15,7 @@ import { ErrorText } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { StaffFacts } from '@/components/erp/pay/staff-facts';
 import { PaySlips } from '@/components/erp/pay/pay-slips';
+import { PayExpenses } from '@/components/erp/pay/pay-time';
 import { rejection } from '@/components/erp/pay/pay-ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/lang';
@@ -50,7 +52,11 @@ export function PaySection() {
           ? <ErrorText msg={rejection(error, t('Keine Verbindung – nicht geladen.')).msg ?? t('Nicht geladen.')} />
           : <Skeleton lines={6} label={t('Personalangaben werden geladen')} />}
       {slips.data
-        ? <div style={{ display: 'grid', gap: 24, marginTop: 24 }}><PaySlips view={slips.data} /></div>
+        ? <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
+            <PaySlips view={slips.data} />
+            <PayExpenses view={slips.data}
+              onFiled={() => { void qc.invalidateQueries({ queryKey: qk.paySlips('me') }); }} />
+          </div>
         : !slips.error && <Skeleton lines={2} label={t('Lohnabrechnungen werden geladen')} />}
     </KtSection>
   );
