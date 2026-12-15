@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from . import iban as iban_rule
 from .countries import ISO2
 from .errors import Invalid
-from .payroll import MARRIED, TAKEOVER, is_multiple_of_5
+from .payroll import EXIT_KINDS, MARRIED, TAKEOVER, is_multiple_of_5
 from .timekeeping import CANTON_CODES
 
 PERSON, ADMIN = "person", "admin"
@@ -290,6 +290,51 @@ class SickDaysTaken(_Value):
         "Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5."))
 
 
+#: ►► **Wie das Arbeitsverhältnis endet** – dieselben Werte wie ``exit_kind`` (EINE Liste,
+#:    ``payroll.EXIT_KINDS``), Soll ``d3_recht.md`` §1.2. ◄◄
+NOTICE_BY = {"employee": "Kündigung durch die Person", "company": "Kündigung durch die Firma",
+             "mutual": "Aufhebungsvertrag", "fixed_end": "Befristung endet", "death": "Tod"}
+NOTICE_FORMS = {"letter": "Brief", "email": "E-Mail", "oral": "mündlich"}
+assert tuple(NOTICE_BY) == EXIT_KINDS
+
+
+class Notice(_Value):
+    by: Literal[tuple(NOTICE_BY)] = Field(title="Wie es endet", description=(  # type: ignore[valid-type]
+        "Wie das Arbeitsverhältnis endet: employee (die Person kündigt) · company (die Firma "
+        "kündigt) · mutual (Aufhebungsvertrag) · fixed_end (befristet) · death (Tod), z. B. company. "
+        "Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher "
+        "Abholtag), z. B. 2027-06-15 – nie in der Zukunft."))
+    immediate: bool = Field(False, title="Fristlos", description=(
+        "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false."))
+    form: Optional[Literal[tuple(NOTICE_FORMS)]] = Field(None, title="Form", description=(  # type: ignore[valid-type]
+        "Wie die Kündigung zuging: letter (Brief) · email · oral (mündlich) – nur bei employee · "
+        "company, z. B. letter."))
+    requested_exit: Optional[date] = Field(None, title="Genannter Termin", description=(
+        "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); "
+        "leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31."))
+    bans_checked: bool = Field(False, title="Übrige Sperrgründe geprüft", description=(
+        "Geprüft: keine Schwangerschaft, kein Betreuungsurlaub, kein Einsatz in einer Hilfsaktion "
+        "des Bundes (OR 336c Abs. 1 lit. c–d) – das ERP kennt diese Zeiten nicht. Pflicht true bei "
+        "company, nicht fristlos, nach der Probezeit; gespeichert wird nur das Häkchen, z. B. true."))
+    document_id: Optional[int] = Field(None, title="Schreiben (Dokument)", json_schema_extra=_doc("staff.notice"), description=(
+        "Objektnummer des Dokuments: das Kündigungsschreiben bzw. der von Hand unterschriebene "
+        "Aufhebungsvertrag (Pflicht bei mutual), Feld staff.notice."))
+
+    @model_validator(mode="after")
+    def _shape(self):
+        if self.by not in ("employee", "company"):
+            if self.immediate:
+                raise ValueError("immediate: Fristlos gibt es nur bei einer Kündigung.")
+            if self.form is not None:
+                raise ValueError("form: Eine Form gibt es nur bei einer Kündigung.")
+            if self.requested_exit is None:
+                raise ValueError(f"requested_exit: Bei «{NOTICE_BY[self.by]}» ist der Tag Pflicht.")
+        if self.by == "mutual" and self.document_id is None:
+            raise ValueError("document_id: Ein Aufhebungsvertrag gilt nur schriftlich – das von Hand "
+                             "unterschriebene Papier als Dokument ablegen (OR 341).")
+        return self
+
+
 @dataclass(frozen=True)
 class Kind:
     key: str
@@ -319,6 +364,7 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
     Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
     Kind("sick_days_taken", "Krankheitstage bei Steiner", SickDaysTaken, ADMIN),
+    Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY, "form": NOTICE_FORMS}),
 )}
 KINDS = tuple(CATALOG)
 
@@ -329,6 +375,14 @@ DOCUMENT_FIELDS: dict[str, str] = {
     if isinstance(f.json_schema_extra, dict) and f.json_schema_extra.get("x-pick") == "document"}
 
 
+def literal_values(annotation: Any) -> Optional[tuple]:
+    """Die Werte einer Auswahl – auch einer freiwilligen (``Optional[Literal[…]]``)."""
+    if get_origin(annotation) is Literal:
+        return get_args(annotation)
+    inner = [a for a in get_args(annotation) if get_origin(a) is Literal]
+    return get_args(inner[0]) if inner else None
+
+
 def words_problem(kinds: dict[str, Kind]) -> Optional[str]:
     """►► **Jede Auswahl hat ihre Wörter** – jedes Feld ein Titel, jedes ``Literal`` genau seine
     Werte als Wörter (nicht mehr, nicht weniger); sonst der Satz. Die App startet nicht ohne
@@ -337,7 +391,7 @@ def words_problem(kinds: dict[str, Kind]) -> Optional[str]:
         for name, f in k.model.model_fields.items():
             if not f.title:
                 return f"«{k.label}» · {name}: der Titel fehlt."
-            allowed = get_args(f.annotation) if get_origin(f.annotation) is Literal else None
+            allowed = literal_values(f.annotation)
             have = k.words.get(name)
             if allowed is None and have is not None:
                 return f"«{k.label}» · {name}: Wörter ohne Auswahl."
@@ -457,6 +511,9 @@ def _context_problem(kind: str, v: dict, valid_from: date, key: str, ctx: Contex
         return _child_problem(v, valid_from, ctx)
     if kind == "allowance":
         return _allowance_problem(v, valid_from, key, ctx)
+    if kind == "notice" and valid_from > ctx.today:
+        return "valid_from", (f"Der Zugang {valid_from:%d.%m.%Y} liegt in der Zukunft – erfasst wird "
+                              f"eine Kündigung, die zugegangen ist.")
     if kind == "sick_days_taken":
         if valid_from != TAKEOVER:
             return "valid_from", f"Krankheitstage bei Steiner gelten ab dem {TAKEOVER:%d.%m.%Y} – nicht ab einem anderen Tag."

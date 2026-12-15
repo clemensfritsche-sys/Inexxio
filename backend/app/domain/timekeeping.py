@@ -75,8 +75,11 @@ BOOKING_ARTS: dict[str, str] = {
     "transfer": "Übertrag bei Einführung",
     "payout": "Auszahlung",
     "correction": "Korrektur",
+    "vacation_cut": "Ferienkürzung OR 329b",
 }
 PAYOUT = "payout"
+#: Die Kürzung der Ferien (Lohn 3, Soll d3 B7): nur Ferien, nie mehr, 0 = «nicht gekürzt».
+VACATION_CUT = "vacation_cut"
 #: Die Absenz, die einen Unfalltag trägt (``time_entries.event_day``).
 ACCIDENT = "unfall"
 

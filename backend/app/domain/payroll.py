@@ -366,12 +366,13 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
        "1", False, "2a"),
     _k("allowance_back_pay", "Nachzahlung Familienzulage", "+", False, False, False, "A", False, "1",
        False, "2a", by_hand=True),
-    _k("overtime", "Überstunden", "+", True, True, True, "A", False, "1", True, "2b"),
-    _k("overtime_arg", "Überzeit (ArG)", "+", True, True, True, "A", False, "1", True, "2b"),
+    _k("overtime", "Überstunden", "+", True, True, True, "P", False, "1", True, "2b"),
+    _k("overtime_arg", "Überzeit (ArG)", "+", True, True, True, "P", False, "1", True, "2b"),
     _k("no_pay", "Lohn entfällt", "-", True, True, True, "P", True, "1", True, "2b"),
     _k("accident_allowance", "Unfalltaggeld", "±", False, False, False, "P", False, "1", True, "2b",
        by_hand=True),
-    _k("holiday_pay", "Ferienentschädigung", "+", True, True, True, "A", False, "1", True, "3"),
+    _k("holiday_pay", "Ferienentschädigung", "±", True, True, True, "P", False, "1", True, "3"),
+    _k("time_debit", "Minusstunden", "-", True, True, True, "P", False, "1", True, "3"),
     _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),
     _k("expenses", "Spesen", "+", False, False, False, "-", False, "13.1", False, "2b", after_net=True),
     _k("flat_expenses", "Pauschalspesen", "±", False, False, False, "-", False, "13.2", True, "2b",
@@ -583,6 +584,126 @@ class MonthIn:
     year: Year = field(default_factory=Year)
     #: Die Zeit aus M−1 (2b, ``domain/payroll_time.TimeIn``) – ``None``: keine (vor 2027).
     time: Any = None
+    #: Die Schlussabrechnung (Lohn 3): der Monat des Austritts – ``None``: eine gewöhnliche.
+    final: Optional["FinalIn"] = None
+
+
+@dataclass(frozen=True)
+class FinalIn:
+    """►► **Was die Schlussabrechnung zusätzlich weiss** (Soll ``d3_soll.md`` §1) – rein. ◄◄
+    Der Schlussstand am Ende von A (Minuten), die Art des Austritts und der Vertrag am Tag A."""
+    exit_day: date
+    by: str
+    vacation: int
+    account: int
+    wage: Decimal
+    weekly_minutes: int
+    thirteenth: bool
+    no_surcharge: bool = False
+    #: Zuschlagspflichtige Überzeit bis A (Stunden, ``payroll_time.overtime_due``).
+    overtime_due: Decimal = Decimal(0)
+    #: Der erste Tag der Anstellung im Jahr – für die Zeile des 13. («anteilig Jan–März»).
+    since: date = date(2027, 1, 1)
+    #: Fristlos (``notice.immediate``) – nach einer fristlosen Entlassung darf abgezogen werden.
+    immediate: bool = False
+    #: Der Admin bestätigte für diese Schlussabrechnung: «Der Vertrag enthält die Klausel, der
+    #: Betrag lässt das Existenzminimum» (Gegenrechnung 15.12.2026, Befund 6).
+    deduct: bool = False
+
+
+#: Die Monate im Satz der Zeile des 13. (Soll ``d3_soll.md`` §1.2).
+MONTHS = ("Jan", "Feb", "März", "April", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.",
+          "Dez.")
+#: Wie das Ende im Satz «kein Abzug (…)» heisst.
+END_WORDS = {"company": "Beendigung durch die Firma", "mutual": "Aufhebungsvertrag",
+             "fixed_end": "Befristung", "death": "Tod", "employee": "Kündigung durch die Person"}
+SEIZABLE = "Abzug nur bis zum pfändbaren Betrag (OR 323b Abs. 2) – Existenzminimum prüfen."
+#: Der Vorschlag ohne Bestätigung (H3a ↔ H3b): gerechnet wird ohne Abzug.
+PROPOSE = ("Vorschlag: {what} abziehen ({amount}) – nur, wenn der Vertrag die Klausel enthält und der "
+           "Betrag das Existenzminimum lässt (OR 323b Abs. 2); bestätigen, dann neu rechnen.")
+
+
+#: Gegenrechnung 15.12.2026, Befund 9 (H4): der Lohn fiel vor A unter die Hälfte.
+HALF_LOST = ("Lohnanspruch endete vor dem Austritt: ab {lost} weniger als der halbe Lohn – die "
+             "Nichtberufsunfall-Versicherung deckt nur bis {until} (UVG 3 Abs. 2); die "
+             "Abredeversicherung muss bis dann abgeschlossen sein.")
+NBU_AFTER = 31
+
+
+def half_lost_from(days: dict, exit_day: date) -> Optional[date]:
+    """►► **Ab wann bis A weniger als der halbe Lohn** – der erste Tag einer ununterbrochenen Folge
+    bis A, an der «Lohn entfällt» über der Hälfte liegt und kein Taggeld läuft (UVG 3 Abs. 2);
+    ``None``: am Tag A gab es noch mindestens den halben Lohn. ◄◄"""
+    def lost(d: date) -> bool:
+        x = days.get(d)
+        return x is not None and x.off > Decimal("0.5") and not x.allowance
+    if not lost(exit_day):
+        return None
+    d = exit_day
+    while lost(d - timedelta(days=1)):
+        d -= timedelta(days=1)
+    return d
+
+
+def nbu_until(exit_day: date, lost: Optional[date]) -> date:
+    """►► **Tag N «Nachdeckung endet»** – der 31. Tag nach dem letzten Tag mit halbem Lohn (A, oder
+    der Tag vor ``lost``). ◄◄ EINE Regel für die Schlussabrechnung und das Papier «Abredeversicherung»."""
+    last = exit_day if lost is None else lost - timedelta(days=1)
+    return last + timedelta(days=NBU_AFTER)
+
+
+def may_deduct(by: str, immediate: bool) -> bool:
+    """►► **Darf ein Minus-Saldo abgezogen werden?** (Entscheid 1, Gegenrechnung 15.12.2026) – nur,
+    wenn die Person kündigte oder fristlos entlassen wurde; gerechnet erst mit Bestätigung. ◄◄"""
+    return by == "employee" or (by == "company" and immediate)
+
+
+def hm(minutes: int) -> str:
+    """Minuten als «34:00 h» bzw. «−17:00 h»."""
+    sign = "−" if minutes < 0 else ""
+    m = abs(int(minutes))
+    return f"{sign}{m // 60}:{m % 60:02d} h"
+
+
+def final_lines(m: "MonthIn", paid_arg: Decimal, warnings: list[str]) -> tuple[list, Decimal]:
+    """►► **Ferien und Stundenkonto am Austritt** (Soll ``d3_soll.md`` §1.3/§1.4, Entscheid 1). ◄◄
+    Positiv: Ferienentschädigung bzw. Auszahlung wie 2b (Überzeit zuerst, 125 %). Negativ: darf
+    abgezogen werden (``may_deduct``), wird es erst mit der Bestätigung des Admins (``deduct``) –
+    sonst ein Vorschlag und kein Abzug; sonst ein Satz. Zurück die Zeilen und die als Überzeit
+    bezahlten Stunden."""
+    from . import payroll_time as pt
+    f = m.final
+    rate = pt.hourly(f.wage, f.weekly_minutes, f.thirteenth)
+    shown = hourly_rate(f.wage, f.weekly_minutes, f.thirteenth)
+    out: list[Line] = []
+    if f.vacation > 0:
+        out.append(Line("holiday_pay", round5(Decimal(f.vacation) / 60 * rate),
+                        f"{hm(f.vacation)} × {shown}"))
+    elif f.vacation < 0:
+        _minus(f, Line("holiday_pay", round5(Decimal(f.vacation) / 60 * rate),
+                       f"{hm(f.vacation)} × {shown}", word="Ferien zu viel bezogen"),
+               f"Ferien {hm(-f.vacation)} zu viel bezogen", out, warnings)
+    arg = Decimal(0)
+    if f.account > 0:
+        p = pt.PayoutIn(f.exit_day, Decimal(f.account) / 60, f.wage, f.weekly_minutes,
+                        f.thirteenth, f.no_surcharge, f.overtime_due, Decimal(f.account) / 60)
+        lines, arg = pt.payout_lines(p, paid_arg, f"Stundenkonto am Austritt {hm(f.account)}")
+        out += lines
+    elif f.account < 0:
+        _minus(f, Line("time_debit", round5(Decimal(f.account) / 60 * rate),
+                       f"{hm(f.account)} × {shown}"), f"Stundenkonto {hm(f.account)}", out, warnings)
+    if any(ln.amount < 0 for ln in out):
+        warnings.append(SEIZABLE)
+    return out, arg
+
+
+def _minus(f: "FinalIn", line: "Line", what: str, out: list, warnings: list[str]) -> None:
+    if not may_deduct(f.by, f.immediate):
+        warnings.append(f"{what} – kein Abzug ({END_WORDS[f.by]}).")
+    elif f.deduct:
+        out.append(line)
+    else:
+        warnings.append(PROPOSE.format(what=what, amount=_s(-line.amount)))
 
 
 def _pct_of(base: Decimal, pct: Decimal) -> Decimal:
@@ -612,9 +733,11 @@ class Line:
     rate: Optional[Decimal] = None
     #: Die Ziffer des Lohnausweises mit Unterziffer (nur, wo sie von der Sache abhängt, B3).
     la: Optional[str] = None
+    #: Ein eigenes Wort, wo die Lohnart zwei Gesichter hat («Ferien zu viel bezogen», Lohn 3 B1).
+    word: Optional[str] = None
 
     def json(self) -> dict:
-        out = {"kind": self.kind, "word": WAGE_KINDS[self.kind].word, "note": self.note,
+        out = {"kind": self.kind, "word": self.word or WAGE_KINDS[self.kind].word, "note": self.note,
                "base": _s(self.base), "rate": None if self.rate is None else f"{self.rate:.2f}",
                "amount": _s(self.amount)}
         if self.la is not None:
@@ -684,11 +807,16 @@ def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> 
 
 
 def _thirteenth(m: MonthIn, base13: Decimal) -> list[Line]:
-    """►► **Der 13.** – nur im Dezember, nur mit ``thirteenth``: Summe der Grundlöhne des Jahres
-    (Abschnitte mit 13.) ÷ 12 (Soll §1.2 Schritt 5, B5). ◄◄"""
-    if m.month.month != 12 or not any(s.thirteenth for s in m.sections):
+    """►► **Der 13.** – im Dezember und in der Schlussabrechnung (anteilig, Vertrag Ziffer 9), nur
+    mit ``thirteenth``: Summe der Grundlöhne des Jahres (Abschnitte mit 13.) ÷ 12 (Soll 2a §1.2
+    Schritt 5, B5; Lohn 3 §1.2 Schritt 5). ◄◄"""
+    if (m.month.month != 12 and m.final is None) or not any(s.thirteenth for s in m.sections):
         return []
-    return [Line("thirteenth", round5((m.year.base_13 + base13) / 12))]
+    total = m.year.base_13 + base13
+    note = "" if m.final is None else (
+        f"anteilig {MONTHS[m.final.since.month - 1]}–{MONTHS[m.month.month - 1]} · "
+        f"{_s(total)} ÷ 12")
+    return [Line("thirteenth", round5(total / 12), note)]
 
 
 def _employed_days(m: MonthIn) -> int:
@@ -835,6 +963,17 @@ def calc(m: MonthIn) -> dict:
     base13 += t.base13
     earn += _allowances(m, warnings, t.stop_allowances)
     earn += t.earn
+    if m.final is not None:
+        paid = Decimal(t.sums.get("overtime_arg_hours") or 0)
+        lines, arg = final_lines(m, Decimal(getattr(m.time, "overtime_arg_paid", 0) or 0) + paid,
+                                 warnings)
+        earn += lines
+        t.sums["overtime_arg_hours"] = str(paid + arg)
+        lost = half_lost_from(t.days, m.final.exit_day)
+        if lost is not None:
+            t.sums["nbu_until"] = nbu_until(m.final.exit_day, lost).isoformat()
+            warnings.append(HALF_LOST.format(lost=f"{lost:%d.%m.%Y}",
+                                             until=f"{nbu_until(m.final.exit_day, lost):%d.%m.%Y}"))
     hand = [Line(h.art, _cents(h.amount), h.reason, la=h.la) for h in m.hand]
     earn += [ln for ln in hand if not WAGE_KINDS[ln.kind].after_net]
     earn += _thirteenth(m, base13)

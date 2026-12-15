@@ -358,26 +358,37 @@ def hourly(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
     return Decimal(wage) * (13 if thirteenth else 12) / (Decimal(weekly_minutes) / 60 * 52)
 
 
+def payout_lines(p: PayoutIn, paid: Decimal, label: Optional[str] = None
+                 ) -> tuple[list, Decimal]:
+    """►► **Eine Auszahlung von Stunden** (§1.5): Überzeit zuerst, ``min(H, ÜZ_offen)`` mit 125 %
+    (auch mit Ausschluss), der Rest Überstunden (125 %, mit Ausschluss 100 %). ◄◄ ``paid``: schon
+    als Überzeit bezahlte Stunden; zurück die Zeilen und die Überzeit-Stunden dieser Auszahlung.
+    EINE Stelle für die Buchung im Monat und den Schlussstand am Austritt (Lohn 3 §1.4)."""
+    open_ = max(ZERO, min(p.overtime_due - paid, max(ZERO, p.account_before)))
+    arg = min(p.hours, open_)
+    rest = p.hours - arg
+    rate = hourly(p.wage, p.weekly_minutes, p.thirteenth)
+    shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
+    out = []
+    for kind, h, factor, extra in (
+            ("overtime_arg", arg, SURCHARGE, ""),
+            ("overtime", rest, ONE if p.no_surcharge else SURCHARGE,
+             " (Zuschlag vertraglich ausgeschlossen)" if p.no_surcharge else "")):
+        if h <= 0:
+            continue
+        head = label or f"{p.day:%d.%m.%Y}"
+        out.append(pr.Line(kind, pr.round5(h * rate * factor),
+                           f"{head} · {h:.2f} h × {shown} × {factor * 100:.0f} %" + extra))
+    return out, arg
+
+
 def _payouts(t: TimeIn, out: _Out) -> None:
-    """►► **Auszahlung von Stunden** (§1.5): Überzeit zuerst, ``min(H, ÜZ_offen)`` mit 125 %
-    (auch mit Ausschluss), der Rest Überstunden (125 %, mit Ausschluss 100 %). ◄◄"""
+    """Je Auszahlungs-Buchung die Zeilen (``payout_lines``), die Überzeit läuft mit."""
     paid = Decimal(t.overtime_arg_paid)
     total = ZERO
     for p in t.payouts:
-        open_ = max(ZERO, min(p.overtime_due - paid, max(ZERO, p.account_before)))
-        arg = min(p.hours, open_)
-        rest = p.hours - arg
-        rate = hourly(p.wage, p.weekly_minutes, p.thirteenth)
-        shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
-        for kind, h, factor, extra in (
-                ("overtime_arg", arg, SURCHARGE, ""),
-                ("overtime", rest, ONE if p.no_surcharge else SURCHARGE,
-                 " (Zuschlag vertraglich ausgeschlossen)" if p.no_surcharge else "")):
-            if h <= 0:
-                continue
-            out.earn.append(pr.Line(kind, pr.round5(h * rate * factor),
-                                    f"{p.day:%d.%m.%Y} · {h:.2f} h × {shown} × {factor * 100:.0f} %"
-                                    + extra))
+        lines, arg = payout_lines(p, paid)
+        out.earn += lines
         paid += arg
         total += arg
     out.sums["overtime_arg_hours"] = str(total)

@@ -22,7 +22,7 @@
 | **Austrittstag A** | = letzter Tag des Arbeitsverhältnisses, berechnet nach §1–§3 (Kündigung, Probezeit, Frist, Sperrfristen, Endtermin, Sonderfälle). Der Austrittsvertrag (0 h) gilt **ab A + 1** (so hält die Zeiterfassung den Schlussstand am Vortag fest, `timekeeping.ledger`). | §1.4, §2.5 |
 | **Lohn bis** | immer bis und mit A – auch bei Krankheit über A hinaus (die Lohnfortzahlung OR 324a endet mit dem Arbeitsverhältnis) [G]. Einzige Leistung nach A: der Lohnnachgenuss beim Tod (§3.4). | §3 |
 | **Wann A fest ist** | erst **nach** A: bis dahin kann eine Sperrfrist ihn noch verschieben (§2.4). Der Austrittsvertrag wird darum am Tag nach A oder später erfasst (7-Tage-Regel) [E]. Bis dahin ist A eine Ableitung aus der Kündigung (`staff_facts` `notice`, §1.2) und heisst «angekündigt». | §1.4 |
-| **Negative Saldi** | **Kein Abzug von selbst** – weder zu viel bezogene Ferien noch Minusstunden. Die Schlussabrechnung zeigt den Saldo; ein Abzug ist eine Zeile von Hand des Admins mit Grund und nur in den Fällen von §5.3 [E] · [?] Frage 1. | §5.3 |
+| **Negative Saldi** | Abzug nur, wenn die Person kündigt oder gerechtfertigt fristlos entlassen wurde, und erst mit der Bestätigung des Admins je Schlussabrechnung (Klausel im Vertrag, Existenzminimum) – sonst nur ein Vorschlag *(Gegenrechnung 15.12.2026)*. | §5.3 |
 | **Freistellung** | Lohn läuft bis A wie gearbeitet (inkl. 13.); Ferien und Überstunden gelten nur als bezogen, soweit in der Zeiterfassung so gebucht (§5). Pauschalspesen entfallen in einem Kalendermonat ganz ohne Arbeit (Arbeitsvertrag Nr. 23) – auch in der Freistellung. | §5 |
 | **Ferienentschädigung** | Beim Austritt ist der positive Feriensaldo auszuzahlen – das Abgeltungsverbot (OR 329d Abs. 2) endet mit dem Arbeitsverhältnis [G/P]. Ausser er ist in der Freistellung bezogen (§5). | §5 |
 
@@ -35,7 +35,8 @@
   Tag des Schreibens oder Versands [BGer 113 II 259]. Ein eingeschriebener Brief, der nicht abgeholt wird,
   gilt am Tag als zugegangen, an dem die Abholung nach der Abholungseinladung erstmals möglich und zu
   erwarten war – **nicht** am 7. Tag der Abholfrist (die 7-Tage-Fiktion gilt nur im Prozess)
-  [BGer 137 III 208]. Persönlich übergeben gegen Unterschrift = an diesem Tag.
+  [BGer 137 III 208 – Mietrecht, nur sinngemäss; dazu BGE 143 III 15, 140 III 244] *(Gegenrechnung 15.12.2026)*. Persönlich übergeben
+  gegen Unterschrift = an diesem Tag.
 - **Form**: die Kündigung ist formfrei, ausser der Vertrag verlangt Schriftform (OR 335 Abs. 1) [G]. Der
   Vertrag aus dem Verfassen (`arbeitsvertrag.md` Nr. 25) verlangt keine. Begründet wird sie schriftlich,
   wenn die andere Seite es verlangt (OR 335 Abs. 2) [G]. **[E]:** das ERP verlangt keine Form, aber
@@ -122,9 +123,11 @@ Arbeitstage), die Absenzen der Zeiterfassung (`time_entries`, Art und Tage), die
 ## 2 · Sperrfristen (OR 336c)
 
 ### 2.1 Was eine Verhinderung ist (aus der Zeiterfassung)
-- **Kette** = zusammenhängende Tage mit Absenz derselben Gruppe; Lücken, die nur aus Nicht-Arbeitstagen
-  bestehen (Wochenende, Feiertag, freier Tag laut Vertrag), werden überbrückt und **zählen als Kalendertage
-  mit** [E]. Eine Lücke mit mindestens einem Arbeitstag ohne diese Absenz beendet die Kette.
+- **Kette** = **eine eigene Absenz der Zeiterfassung** (eine Wurzel ihrer Ersatzkette), ihre Kalendertage.
+  **Jede eigene Absenz ist eine neue Verhinderung mit eigener Sperrfrist** – zwei Absenzen werden nie über
+  arbeitsfreie Tage verbunden (KG SG BO.2016.47, BGE 120 II 124) *(Gegenrechnung 15.12.2026)*. Ein Rückfall derselben Krankheit
+  wird nicht erkannt; das geht zu Gunsten der Person (die Kündigung ist im Zweifel eher nichtig). Kein neues
+  Feld; liegen zwei Ketten höchstens 14 Tage auseinander, warnt die Vorschau («Rückfall derselben Krankheit?»).
 - Gruppe **Krankheit/Unfall** (`krank`, `unfall`) – OR 336c Abs. 1 lit. b; **auch Teilarbeitsunfähigkeit**
   (Absenz über einen Teil des Tages) zählt als Tag der Verhinderung [P – Kanton BS, Praxis].
 - **Jede neue Kette ist eine neue Verhinderung mit eigener Sperrfrist** [E]. Recht: eine neue, andere
@@ -178,7 +181,7 @@ sie ihn vertreten muss – ist im KMU denkbar, aber selten: **nicht gebaut**, §
 |---|---|---|---|---|
 | **Fristlos** (`immediate`, Firma oder Person) | **= Z** (Tag des Zugangs) | A | keine Sperrfrist (OR 336c gilt nur für die ordentliche Kündigung); Hinweis an den Admin: «Fristlos nur aus wichtigem Grund, sofort nach Kenntnis (wenige Arbeitstage). Ist sie ungerechtfertigt, schuldet die Firma den Lohn bis zum ordentlichen Ende und bis zu 6 Monatslöhne Entschädigung (OR 337c).» Bei fristlosem Austritt der Person ohne Grund: Hinweis OR 337d (¼ Monatslohn). Die Rechnung macht daraus **nichts von selbst**. | OR 337, 337c, 337d [G] |
 | **Tod** (`death`) | **= Todestag** | A | Das Arbeitsverhältnis erlischt (OR 338 Abs. 1). **Lohnnachgenuss** (OR 338 Abs. 2): ein weiterer Monatslohn, **nach 5 Dienstjahren** (`service_from`) zwei, gerechnet vom Todestag – nur wenn die Person Ehegatte, eingetragene Partnerschaft oder minderjährige Kinder hinterlässt, sonst andere Personen, gegenüber denen sie eine Unterstützungspflicht erfüllt hat. **Er fällt nicht in den Nachlass** und geht an diese Personen, nicht an die Erben [P]. Das ERP fragt: «Hinterlässt die Person Anspruchsberechtigte? Wer, mit welchem Konto?» – gebaut als Aufgabe mit dem Betrag nach dieser Regel, **ausbezahlt ausserhalb von pain.001** [?] Frage 2. Keine Mail an das Konto der verstorbenen Person; Abmeldungen wie beim Austritt. | OR 338 [G] |
-| **Aufhebungsvertrag** (`mutual`) | **= vereinbarter Tag** (`requested_exit`) | A | Keine Frist, keine Sperrfrist. Gültig nur, wenn er schriftlich und **nicht einseitig** ist: der Verzicht der Person auf zwingende Ansprüche (Sperrfrist, Lohn) braucht ein Entgegenkommen der Firma (echter Vergleich) [BGer 119 II 449; P]. Pflicht: das Papier als Dokument Art «Aufhebungsvertrag» (Feld `staff.notice`), **von Hand unterschrieben abgelegt** (Beweis, OR 341 Abs. 1) [E]. Hinweis: «Die Arbeitslosenversicherung kann Einstelltage verhängen.» | OR 335, 341 [G] |
+| **Aufhebungsvertrag** (`mutual`) | **= vereinbarter Tag** (`requested_exit`) | A | Keine Frist, keine Sperrfrist. Gültig nur, wenn er schriftlich und **nicht einseitig** ist: der Verzicht der Person auf zwingende Ansprüche (Sperrfrist, Lohn) braucht ein Entgegenkommen der Firma (echter Vergleich) [BGE 118 II 58, OR 341 – kein einseitiger Verzicht] *(Gegenrechnung 15.12.2026)*. Pflicht: das Papier als Dokument Art «Aufhebungsvertrag» (Feld `staff.notice`), **von Hand unterschrieben abgelegt** (Beweis, OR 341 Abs. 1) [E]. Hinweis: «Die Arbeitslosenversicherung kann Einstelltage verhängen.» | OR 335, 341 [G] |
 | **Befristet** (`fixed_end`) | **= vereinbartes Ende** | A | Endet ohne Kündigung (OR 334 Abs. 1), **Sperrfristen verlängern es nicht**. Läuft die Arbeit stillschweigend weiter, wird es unbefristet (OR 334 Abs. 2) → das ERP warnt, wenn nach A Stempel stehen. Heute verfasst das ERP **keine** befristeten Verträge (`arbeitsvertrag.md` «nie»); `fixed_end` gilt für einen von Hand gezeichneten Vertrag. Kettenverträge ohne sachlichen Grund gelten als unbefristet [P] – nur ein Hinweis. | OR 334 [G] |
 
 ---
@@ -205,7 +208,7 @@ Massenentlassung (OR 335d) ist bei rund 10 Mitarbeitenden nicht möglich (Schwel
   angerechnet werden (OR 324 Abs. 2) [G].
 - **Ferien gelten als bezogen, soweit der Bezug in der Freistellung zumutbar ist**: massgebend ist das
   Verhältnis von Freistellungsdauer zu offenen Ferientagen im Einzelfall; die Stellensuche hat Vorrang
-  [BGer 128 III 271 E. 4]. Ebenso Überstunden, wenn die Freistellung lang genug ist [P].
+  [BGer 128 III 271 E. 4]. Überstunden nie ohne Einverständnis (OR 321c Abs. 2, BGE 123 III 84) *(Gegenrechnung 15.12.2026)*.
 - Krankheit in der Freistellung: Ferien in dieser Zeit sind keine Ferien (die Zeiterfassung gibt sie schon
   heute zurück: «krank in den Ferien»).
 
@@ -215,9 +218,9 @@ Massenentlassung (OR 335d) ist bei rund 10 Mitarbeitenden nicht möglich (Schwel
   - Überstunden-Ausgleich: eine **Buchung** (Admin, Art «Korrektur», minus die Stunden, Grund «Ausgleich in
     der Freistellung») und dafür die Tage als «Bezahlte Absenz»;
   - alle übrigen Tage **«Bezahlte Absenz»**.
-- Die Vorschau der Freistellung schlägt vor [E, Faustregel]: Ferien und Überstunden gelten als bezogen, wenn
-  die Freistellung mindestens **dreimal** so viele Arbeitstage hat wie offene Ferien- und Überstundentage
-  zusammen; sonst nur im Verhältnis (ein Drittel der Freistellungs-Arbeitstage). Der Admin entscheidet.
+- Die Vorschau der Freistellung gibt einen Hinweis **nur für Ferien** [E]: als bezogen gelten sie höchstens zu
+  einem Anteil von ¼–⅓ der Freistellung, im Einzelfall (BGE 128 III 271). **Überstunden gelten nie als bezogen**
+  ohne Einverständnis der Person (OR 321c Abs. 2, BGE 123 III 84) *(Gegenrechnung 15.12.2026)*. Der Admin entscheidet.
 - Das **Freistellungsschreiben** ist ein gewöhnliches Dokument (Art «Freistellung», Feld `staff.notice`);
   es muss sagen, dass Ferien und Überstunden mit der Freistellung als bezogen gelten und Zwischenverdienst
   anzurechnen ist – sonst gilt im Streit nichts als bezogen [P].
@@ -230,10 +233,13 @@ Massenentlassung (OR 335d) ist bei rund 10 Mitarbeitenden nicht möglich (Schwel
 - **Minusstunden**: abziehbar nur, wenn die Person sie selbst zu verantworten hat und hätte ausgleichen
   können; nie, wenn die Firma keine Arbeit hatte, freigestellt hat oder selbst kündigte und kein Ausgleich
   mehr möglich war (OR 324) [P].
-- **[E]**: die Schlussabrechnung zieht **nie von selbst** ab. Der Admin kann bei `by = employee` (oder
-  gerechtfertigt fristlos durch die Firma) eine Zeile von Hand «Rückforderung Ferien/Minusstunden» mit Grund
-  erfassen. Jede Verrechnung mit dem Lohn nur bis zum pfändbaren Teil (OR 323b Abs. 2) – darum ein
-  Hinweis, und ein negativer Auszahlungsbetrag hält an (§5.2 Bauplan, gebaut).
+- **Gilt (Inhaber-Entscheid 1, Gegenrechnung 15.12.2026)**: abgezogen wird nur, wenn die Person kündigt
+  (`by = employee`) oder nach einer gerechtfertigten fristlosen Entlassung (`company`, fristlos); die
+  Vertragsvorlage trägt dafür die Klausel (`arbeitsvertrag.md` Ziffer 15) – auch für die Kürzung nach
+  Kalenderjahr. Weil ältere Verträge die Klausel nicht haben und der pfändbare Teil (OR 323b Abs. 2) nicht
+  rechenbar ist, **schlägt die Vorschau den Abzug nur vor**; gerechnet wird er erst, wenn der Admin je
+  Schlussabrechnung bestätigt: «Der Vertrag enthält die Klausel, der Betrag lässt das Existenzminimum.»
+  Ohne Bestätigung kein Abzug (H3b); ein negativer Auszahlungsbetrag hält an.
 
 ---
 
@@ -255,9 +261,10 @@ Massenentlassung (OR 335d) ist bei rund 10 Mitarbeitenden nicht möglich (Schwel
 - **Aufgabe** «Abredeversicherung» ab der Kündigung (`notice`), fällig **spätestens A**; erledigt, wenn das
   Papier abgelegt ist. Hinaus geht es wie jedes Papier aus der Eingabe an der Person (Senden U20) oder
   wird übergeben.
-- Tag **N** «Nachdeckung endet» = A + 31 [E: Lohn läuft bis A; ist der Lohn vorher unter die Hälfte gefallen
-  (unbezahlter Urlaub, Krankheit über das Budget), ist der Tag früher → dann hält das Papier an mit Satz
-  «Lohnanspruch endete vor dem Austritt – Tag prüfen» und der Admin nennt ihn].
+- Tag **N** «Nachdeckung endet» = der 31. Tag nach dem letzten Tag mit mindestens halbem Lohn – A + 31, wenn der
+  Lohn bis A läuft. Ist er vorher unter die Hälfte gefallen (Krankheit über das Budget, unbezahlter Urlaub; ein
+  Taggeld zählt als Lohn), rechnet das ERP den Tag aus der Schlussabrechnung und warnt «Lohnanspruch endete vor
+  dem Austritt …» (H4: ab 26.6. → N = 26.7.) *(Gegenrechnung 15.12.2026)*.
 
 ### 6.3 Wortlaut – Eckpunkte (fest, ohne Betrag)
 1. Titel «Ihre Unfallversicherung nach dem Austritt»; Person, Firma, Suva als Versicherer.
@@ -456,7 +463,7 @@ für `notice_problem`.
 | **R17** | Militär – während der Frist | wie R16, Zugang Fr 30.7.2027 | 6. DJ → 2 Mt → E = 30.9., B = 1.8., L = 61; gezählt 1.8.–8.8. = 8; Sperr 9.8.–22.10.; Rest 53 ab 23.10. → F = 14.12.2027 | **A = 31.12.2027** |
 | **R18** | Kurzer Dienst (≤ 11 Tage) | wie R17, Dienst nur Mo 13.9.–Mi 15.9.2027 | nur die 3 Diensttage gesperrt → F = 30.9. + 3 = 3.10.2027 | **A = 31.10.2027** |
 | **R19** | Mutterschaft | Mitarbeiterin, Absenz `mutter` ab Mo 14.6.2027 (Niederkunft); Firma, Zugang (a) Fr 1.10.2027 · (b) Di 5.10.2027 | Sperr 14.6.–Mo 4.10.2027 (16 Wochen) | **(a) 422 nichtig · (b) gültig**, Frist ab dort; Lohn: Mutterschaft hält an (Bauplan §5.2) |
-| **R20** | Vaterschaft (OR 335c Abs. 3) | `service_from` 1.3.2027, Probezeit 1 Mt; Kind geboren So 2.5.2027, Vater, 0 Tage `vater` bezogen; Firma, Zugang Do 10.6.2027 | 1 Mt → E = 31.7.; nicht bezogen 2 × 5 = 10 → + 10 Kalendertage, kein Endtermin | **A = 10.8.2027** (Hinweis an den Admin) |
+| **R20** | Vaterschaft (OR 335c Abs. 3) | `service_from` 1.3.2027, Probezeit 1 Mt; Kind geboren So 2.5.2027, Vater, 0 Tage `vater` bezogen; Firma, Zugang Do 10.6.2027 | 1 Mt → E = 31.7.; nicht bezogen 2 × 5 = 10 → + 10 **Arbeitstage** (2.–13.8.), kein Endtermin *(Gegenrechnung 15.12.2026)* | **A = 13.8.2027** (Hinweis an den Admin) |
 | **R21** | Zu früher Termin | `service_from` 1.3.2025 (3. DJ); Person, Zugang So 20.6.2027 «per 31.7.2027» | 2 Mt → frühestens 31.8. → Umdeutung | **A = 31.8.2027**, Satz «… gilt auf den 31.8.2027» |
 | **R22** | Späterer Termin | wie R21, «per 31.12.2027» | später als E → gilt | **A = 31.12.2027** |
 | **R23** | Befristet | von Hand gezeichneter Vertrag bis 30.9.2027; krank ab Mi 15.9. bis 20.10.2027 | endet ohne Kündigung, keine Sperrfrist | **A = 30.9.2027**; Lohn und Lohnfortzahlung bis 30.9. |
@@ -478,7 +485,10 @@ für `notice_problem`.
    und gilt nur für neue, von Hand unterschriebene Verträge.
 2. **Lohnnachgenuss beim Tod** (OR 338). Er geht an Angehörige, nicht an die verstorbene Person – pain.001 kennt
    nur die Person. Vorschlag: **Aufgabe mit dem Betrag nach Regel**, bezahlt von Hand im E-Banking und als
-   Zeile von Hand in der Schlussabrechnung festgehalten (AHV-Behandlung bestimmt der Fachexperte). Ein eigener
+   Zeile von Hand in der Schlussabrechnung festgehalten (AHV-Behandlung bestimmt der Fachexperte).
+   **Entschieden *(Gegenrechnung 15.12.2026)***: die Schlussabrechnung läuft gewöhnlich bis zum Todestag (kein Halt);
+   der Lohnnachgenuss ist eine Aufgabe mit dem Betrag nach Regel, bezahlt von Hand an die Berechtigten, im
+   Lohnausweis Ziffer 4. Ein eigener
    Zahlungsempfänger wird erst beim ersten Fall gebaut (Bauplan §5.2 «Leistungen nach dem Austritt»).
 3. **Unterschrift des Arbeitszeugnisses.** Das Gesetz verlangt keine Schriftform nach OR 13; Arbeitgeber und
    Leser erwarten aber ein eigenhändig unterschriebenes Original. Vorschlag: **von Hand unterschreiben, Scan
@@ -556,6 +566,7 @@ für `notice_problem`.
   Aufbewahrung HR-Daten (WEKA): https://www.weka.ch/themen/datenschutz-und-it-recht/datenschutz-umsetzen/article/hr-daten-diese-aufbewahrungsfristen-gelten-fuer-mitarbeiterdaten/
 - DSG (SR 235.1) Art. 5, 6, 28, 31, 32: https://www.fedlex.admin.ch/eli/cc/2022/491/de
 
-**Nicht am Volltext geprüft** (Praxis-Quellen, vor dem Bau gegenlesen): BGer 137 III 208 (Zugang Einschreiben),
-119 II 449 (Aufhebungsvertrag), 120 II 124 (neue Krankheit), die Faustregel «dreimal» in §5.2 und die Lesart
+**Nicht am Volltext geprüft** (Praxis-Quellen, vor dem Bau gegenlesen): BGer 137 III 208 (Zugang Einschreiben,
+Mietrecht – sinngemäss, dazu 143 III 15 / 140 III 244), 118 II 58 (Aufhebungsvertrag; statt 119 II 449,
+Gegenrechnung 15.12.2026), 120 II 124 (neue Krankheit), die Faustregel «dreimal» in §5.2 und die Lesart
 von OR 335c Abs. 3 ohne Endtermin (R20).

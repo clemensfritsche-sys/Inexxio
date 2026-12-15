@@ -828,7 +828,10 @@ def _other(book: Book, actor: UserProfile, data, now: datetime
     if tk.closed(data.day, today):
         return None, _locked(data.day)
     hours, vac = data.minutes or 0, data.vacation_minutes or 0
-    if not hours and not vac:
+    if data.art == tk.VACATION_CUT and (hours or vac > 0):
+        return None, Invalid("Eine Ferienkürzung senkt nur die Ferien (negativ) – oder 0 mit Grund "
+                             "«nicht gekürzt».", field="minutes" if hours else "vacation_minutes")
+    if not hours and not vac and data.art != tk.VACATION_CUT:
         return None, Invalid("Stunden oder Ferien angeben.")
     if max(abs(hours), abs(vac)) > 5000 * 60:
         return None, Invalid("So viele Stunden auf einmal sind kein Übertrag – bitte prüfen.")

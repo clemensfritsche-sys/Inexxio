@@ -46,7 +46,7 @@
 | Punkt | Soll | Herkunft |
 |---|---|---|
 | Austrittstag A | letzter Tag der Anstellung = Stichtag S des Vertrags mit 0 h **minus 1 Tag** (`time_contracts`, `exit_kind` Pflicht). Wie A zustande kommt (Frist, Sperrfrist, Probezeit): `d3_recht.md`. | [P] D1 C.1 |
-| Art der Beendigung | `exit_kind`: `employee` (Person kündigt) · `company` · `mutual` · `fixed_end` · `death`. Sie entscheidet **nur** über den Abzug zu viel bezogener Ferien und Minusstunden (§1.3, §1.4) und über den Halt bei Tod. | [P][E] |
+| Art der Beendigung | `exit_kind`: `employee` (Person kündigt) · `company` · `mutual` · `fixed_end` · `death`. Sie entscheidet **nur** über den Abzug zu viel bezogener Ferien und Minusstunden (§1.3, §1.4) (nur `employee`, oder fristlos durch die Firma, und erst mit Bestätigung des Admins) *(Gegenrechnung 15.12.2026)*. | [P][E] |
 | Welche Abrechnung | Die Abrechnung des **Monats von A** ist die Schlussabrechnung (`kind = final`); es gibt keine zweite Abrechnung dieses Monats daneben. Danach gibt es für die Person nur noch Nachläufe (§1.10). | [P §8.12] |
 | Welche Zeit | Wie jede Abrechnung die Zeit von **M−1** (2b §1.0.1) **und dazu die Zeit von M bis und mit A**. So wird jeder Kalendertag genau einmal abgerechnet – der letzte Monat gleich mit. | [P §7.6][E] |
 | Schlussstand | Stundenkonto und Ferien **am Ende von A** = `ledger.closings` des Austrittsvertrags (Stand vor S, alle Buchungen bis A eingeschlossen). | [P] Zeiterfassung §4 |
@@ -111,7 +111,9 @@ liest nur den Saldo am Ende von A.
 ### 1.7 Quellensteuer im Austrittsmonat (KS 45, SG)
 
 - Satzbestimmend wie 2a §1.8 Schritt 5: **periodische** Teile × 30 ÷ `days_360(1., A)`, dann die **aperiodischen**
-  (13. anteilig, Ferienentschädigung, Überstunden, Minusstunden) **unverändert** dazu [Q] KS 45; [P] Katalog.
+  (nur der 13. anteilig) **unverändert** dazu [Q] KS 45. **Ferienentschädigung, Überstunden und Minusstunden sind
+  periodisch** (Lohnausweis-Ziffern 1, 2, 7 periodisch, 3, 4, 5 aperiodisch, im Zweifel periodisch – KS 45 FAQ
+  2026 *(Gegenrechnung 15.12.2026)*). Die Periode der QST-Abrechnung richtet sich nach den Sätzen (SG vierteljährlich).
   Familienzulagen sind periodisch und werden mitgerechnet [Q].
 - QST-Abrechnung der Periode: Mutation **A** mit Datum A, Zahltagsperiode 1.–A (gebaut: Spalten 51.2.11). Das ist
   zugleich die Abmeldung beim Steueramt – **keine eigene Aufgabe** [E].
@@ -143,7 +145,7 @@ liest nur den Saldo am Ende von A.
 | Nach der Datei | Aufgabe **«Korrektur nötig»**, sobald die mit der heutigen Zeit neu gerechnete Schlussabrechnung (samt allen Nachläufen) von der freigegebenen abweicht. Auslöser: ein Zeiteintrag mit Tag ≤ A, eine Buchung, eine bestätigte Quittung nach der Datei. | [P §8.12][E] |
 | Nachlauf | eine Abrechnung `kind = late` mit **den Differenzen je Lohnart** (neu − schon freigegeben), `days = 0` (die Plafonds wachsen nicht mehr – kumuliert bleibt die Rechnung richtig), BVG 0. Abzüge, Firma, Papier, Datei, «bezahlt» wie jede Abrechnung. Zeilen von Hand dürfen dazukommen. | [E] |
 | Monat | der Monat, in dem der Nachlauf freigegeben wird, frühestens der Monat nach A; eindeutig je Person, Monat und Art. Freigebbar jederzeit, Zahltag = Tag der Datei. | [E] |
-| Grenzen | Halt (§6): QST-pflichtige Zeile · anderes Kalenderjahr als die Schlussabrechnung · Rückforderung (Auszahlung < 0) · Austritt durch Tod. | [P §5.2][E] |
+| Grenzen | Halt (§6): QST-pflichtige Zeile · anderes Kalenderjahr als die Schlussabrechnung · Rückforderung (Auszahlung < 0) · Austritt durch Tod (Nachlauf; die Schlussabrechnung selbst läuft gewöhnlich bis zum Todestag *(Gegenrechnung 15.12.2026)*). | [P §5.2][E] |
 | Lohnausweis | Ist er schon freigegeben, macht ein Nachlauf die Aufgabe «Lohnausweis» wieder offen; Neu-Freigeben ist das **Rektifikat** (§3.6). | [Q] Rz 66a |
 
 ### 1.11 Katalog – Stand nach 3 (nur die Änderungen)
@@ -358,7 +360,6 @@ Nachlauf.
 | Lage | Satz |
 |---|---|
 | Austritt nach der Datei des Monats (fristlos, spät erfasst) | «Die Abrechnung März 2027 steht schon in einer Zahlungsdatei; der Austritt am 29.3.2027 kam danach – nicht gebaut.» |
-| `exit_kind = death` | «Austritt durch Tod – Lohnnachgenuss (OR 338) ist nicht gebaut.» |
 | Ferienkürzung nicht entschieden | «Ferienkürzung 2027 nicht entschieden (Vorschlag 17:42 h) – vor der Schlussabrechnung buchen oder mit 0 abschliessen.» |
 | Nachlauf mit QST-pflichtiger Zeile | «Nachtrag nach dem Austritt für eine Quellensteuer-Person – nicht gebaut (Steueramt SG).» |
 | Nachlauf in einem anderen Jahr | «Nachtrag für 2027 nach dem Jahreswechsel – nicht gebaut.» |
@@ -442,7 +443,10 @@ unverändert als bestätigt.)
 Grundperson, Austritt **Mo 31.5.2027**, Ende von A: **Ferien −17:00 h** (Vorbezug auf Wunsch), **Stundenkonto
 −5:00 h**. Januar–April Grundabrechnung. 13. = 5 × 6'700 ÷ 12 = 2'791.6667 → **2'791.65**.
 
-**H3a · `exit_kind = employee`** (die Person kündigt) – Abzug:
+**H3a · `exit_kind = employee`** (die Person kündigt) – Abzug, **gerechnet erst, wenn der Admin für diese
+Schlussabrechnung bestätigt**: «Der Vertrag enthält die Klausel, der Betrag lässt das Existenzminimum.» Ohne
+Bestätigung rechnet sie wie H3b und schlägt den Abzug je Saldo nur vor («Vorschlag: Ferien 17:00 h zu viel
+bezogen abziehen (670.00) – nur, wenn …»). Dasselbe nach einer fristlosen Entlassung (`company`, fristlos). *(Gegenrechnung 15.12.2026)*:
 - Ferien zu viel bezogen = −17 × 39.411765 = **−670.00** (exakt)
 - Minusstunden = −5 × 39.411765 = −197.0588 → **−197.05**
 
@@ -497,19 +501,22 @@ Ferien am Ende von A **vor der Kürzung +25:30 h**.
 
 Firma: AHV 484.85 · VK 17.45 · ALV 100.60 · FAK 146.35 · BU 82.35 · BVG 368.15 = **1'199.75**. Block «Zeit»:
 «Krankheit Mai 31 Tage bezahlt, Juni 25 von 30 bezahlt · Lohnfortzahlung 2. Dienstjahr: 0 von 56 Tagen übrig».
-Keine Zeile für Juli. **H4b** (gleich, aber Unfall statt Krankheit): Taggeld bis 30.6. in der Abrechnung wie 2b,
+Keine Zeile für Juli. Ab 26.6. liegt der Lohn unter der Hälfte → Warnung «Lohnanspruch endete vor dem Austritt:
+ab 26.06.2027 weniger als der halbe Lohn – die Nichtberufsunfall-Versicherung deckt nur bis 26.07.2027 (UVG 3
+Abs. 2) …»; das Papier «Abredeversicherung» nennt N = 26.7.2027 (31. Tag nach dem letzten Tag mit halbem Lohn) *(Gegenrechnung 15.12.2026)*.
+**H4b** (gleich, aber Unfall statt Krankheit): Taggeld bis 30.6. in der Abrechnung wie 2b,
 ab 1.7. zahlt die Suva direkt; Warnung und Aufgabe «Austritt der Suva melden» fällig 30.6.
 
 ### H5 · Austritt einer QST-Person (SG)
 Person wie d2a F9 (B, ledig, A0N, Wohnkanton SG, 5'200.00, 13. ja, BVG 225.00 / 260.00), Austritt **Di 20.4.2027**
-(`company`), Ferien am Ende von A **+8:30 h**, Stundenkonto 0. Januar–März je F9 (QST 461.25, Auszahlung 4'115.95).
+(`mutual`, Aufhebungsvertrag – ein Austritt am 20.4. passt zu keiner Kündigungsfrist *(Gegenrechnung 15.12.2026)*), Ferien am Ende von A **+8:30 h**, Stundenkonto 0. Januar–März je F9 (QST 461.25, Auszahlung 4'115.95).
 Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**.
 - Lohn = 5'200 × 20/30 = 3'466.6667 → **3'466.65**
 - Ferienentschädigung = 8.5 × 30.588235 = **260.00** (exakt)
 - 13. = (3 × 5'200 + 3'466.65) ÷ 12 = 19'066.65 ÷ 12 = 1'588.8875 → **1'588.90**
-- satzbestimmend = 3'466.65 × 30 ÷ 20 = 5'199.975 + aperiodisch (260.00 + 1'588.90) = **7'048.88** → 7'048 →
-  Stufe ab 7'001: **11.23 %**
-- QST = 5'315.55 × 11.23 % = 596.9363 → **596.95**
+- satzbestimmend = periodisch (3'466.65 + 260.00) × 30 ÷ 20 = 5'589.975 + aperiodisch 1'588.90 = **7'178.875**
+  → 7'178 → Stufe ab 7'151: **11.39 %** (Ferienentschädigung ist periodisch, KS 45 FAQ 2026 *(Gegenrechnung 15.12.2026)*)
+- QST = 5'315.55 × 11.39 % = 605.4411 → **605.45**
 - BVG 225 × 20/30 = **150.00**; Firma 260 × 20/30 = 173.3333 → **173.33**
 
 | Zeile | Basis | Satz | Betrag |
@@ -522,17 +529,17 @@ Tage 20/30 (Lohn), 20 (30/360). Stundensatz 5'200 × 13 ÷ 2'210 = **30.588235**
 | ALV | 5'315.55 | 1.10 % | −58.45 (58.471) |
 | NBU | 5'315.55 | 1.25 % | −66.45 (66.4444) |
 | BVG 20/30 | 225.00 × 20/30 | | −150.00 |
-| Quellensteuer SG A0N | 5'315.55 (satzbest. 7'048.88) | 11.23 % | −596.95 (596.9363) |
-| **Abzüge** | | | **−1'153.55** |
-| **Auszahlung** | | | **4'162.00** |
+| Quellensteuer SG A0N | 5'315.55 (satzbest. 7'178.88) | 11.39 % | −605.45 (605.4411) |
+| **Abzüge** | | | **−1'162.05** |
+| **Auszahlung** | | | **4'153.50** |
 
 Firma: AHV 281.70 · VK 10.15 · ALV 58.45 · FAK 85.05 · BU 47.85 · BVG 173.33 = **656.53**.
 **QST-Abrechnung SG 2. Quartal 2027** (Zeile der Person): Bruttolohn 5'315.55 · Zulagen 0.00 · satzbestimmend
-7'048.88 · A0N · 0 Kinder · 11.23 % · 596.95 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
-Provision 1 % = round5(5.9695) 5.95 → abzuliefern 591.00 (wenn sie die einzige Person der Periode ist).
+7'178.88 · A0N · 0 Kinder · 11.39 % · 605.45 · Mutation **A 20.4.2027** · Zahltagsperiode 1.4.–20.4.2027;
+Provision 1 % = round5(6.0545) 6.05 → abzuliefern 599.40 (wenn sie die einzige Person der Periode ist).
 **Lohnausweis 2027**: E 01.01.–20.04.2027 · Ziffer 1 = 15'600.00 + 5'315.55 = 20'915.55 → **20'916** · 9 = 3 × 397.80
-+ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 596.95 =
-1'980.70 → **1'981**.
++ 406.60 = 1'600.00 → **1'600** · 10.1 = 3 × 225 + 150 = **825** · 11 = **18'491** · 12 = 3 × 461.25 + 605.45 =
+1'989.20 → **1'989** *(Gegenrechnung 15.12.2026)*.
 
 ### H6 · Lohnausweis, ganzes Jahr
 Grundperson, ganzes Jahr 2027, keine Absenz. Januar–November Grundabrechnung; Dezember: Monatslohn 6'700.00 + 13.
@@ -551,7 +558,7 @@ Grundperson, ganzes Jahr 2027, keine Absenz. Januar–November Grundabrechnung; 
 | 15 | | leer |
 
 ### H7 · Lohnausweis bei Ein- und Austritt im selben Jahr
-Neu angestellt **Mo 15.3.2027**, Grundbedingungen sonst wie die Grundperson, Austritt **Fr 10.9.2027** (`employee`),
+Neu angestellt **Mo 15.3.2027**, Grundbedingungen sonst wie die Grundperson, Austritt **Fr 10.9.2027** (`mutual` *(Gegenrechnung 15.12.2026)*),
 Ferien am Ende von A **+12:45 h**, Stundenkonto 0.
 - März: 6'700 × 17/31 = **3'674.20**, BVG 16/30 = 166.61 (Auszahlung 3'226.49, wie 2b G12b ohne Pauschale)
 - April–August: Grundabrechnung
@@ -767,3 +774,8 @@ War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'9
 6. **Lohnnachgenuss beim Tod** (d3_recht Frage 2): eine Aufgabe mit dem Betrag nach Regel, bezahlt von Hand; ein eigener Empfänger erst beim ersten Fall (Leitung).
 7. **Arbeitszeugnis** (d3_recht Frage 3): von Hand unterschrieben, Scan abgelegt (löst das Original ab), PDF im Konto (Leitung).
 8. **Freistellung** (d3_recht Frage 4): die Faustregel nur als Vorschlag in der Vorschau, der Admin entscheidet (Leitung).
+   Gegenrechnung 15.12.2026: der Hinweis gilt nur für Ferien (höchstens ¼–⅓ der Freistellung, BGE 128 III 271);
+   Überstunden gelten nie als bezogen ohne Einverständnis (OR 321c Abs. 2, BGE 123 III 84).
+9. **Austrittstag aus der Kündigung** (Gegenrechnung 15.12.2026): der Lohn liest A aus der angekündigten
+   Kündigung (`notice`), nicht erst aus dem 0-h-Vertrag – die Schlussabrechnung lässt sich am Tag A freigeben
+   und bezahlen (OR 339). Der Halt «Austritt nach der Datei des Monats» betrifft nur echte Spätfälle.
