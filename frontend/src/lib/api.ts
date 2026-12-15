@@ -873,6 +873,69 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/rates', { path: { object_id: company }, body });
   }
 
+  // ─── Lohn (Durchlauf 2a): der Lohnlauf ─────────────────────────────────────
+
+  /** Der Lohnlauf eines Monats (JJJJ-MM): je Person die Vorschau oder ihr Halt – speichert nichts. */
+  payRun(company: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/runs/{month}',
+      { path: { object_id: company, month } }, req);
+  }
+
+  /** Die gezeigten Abrechnungen freigeben – je Person die Prüfsumme der Vorschau (409, wenn geändert). */
+  releasePayRun(company: number, month: string, people: Record<number, string>) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/release',
+      { path: { object_id: company, month }, body: { people } });
+  }
+
+  /** Die Zahlungsdatei (pain.001) eines Monats – ein Dokument an der Gesellschaft. */
+  payFile(company: number, month: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/file',
+      { path: { object_id: company, month } });
+  }
+
+  /** Die jüngste Zahlungsdatei des Monats ist ausgeführt. */
+  payPaid(company: number, month: string, day: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid',
+      { path: { object_id: company, month }, body: { day } });
+  }
+
+  /** Die Abrechnung der Quellensteuer eines Kantons für die Periode, in die `month` fällt. */
+  payQst(company: number, body: In<'post', '/api/v1/erp/pay/companies/{object_id}/qst'>) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/qst', { path: { object_id: company }, body });
+  }
+
+  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt. */
+  payAkonto(company: number, period: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/akonto',
+      { path: { object_id: company }, body: { period } });
+  }
+
+  /** Die Lohnzahlungen einer Gesellschaft je Monat. */
+  payPayments(company: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/payments', { path: { object_id: company } }, req);
+  }
+
+  /** Die Lohnabrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin. */
+  personPay(person: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/pay', { path: { object_id: person } }, req);
+  }
+
+  /** Meine Lohnabrechnungen (Konto). */
+  myPay(req?: Req) {
+    return this.call('get', '/api/v1/auth/me/pay', {}, req);
+  }
+
+  /** Eine Zeile von Hand für Person und Monat (nur Admin). */
+  addPayLine(person: number, body: In<'post', '/api/v1/erp/records/{object_id}/pay/lines'>) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/lines', { path: { object_id: person }, body });
+  }
+
+  /** Eine Zeile von Hand zurücknehmen – eine Gegenzeile (nur Admin). */
+  voidPayLine(person: number, lineId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/lines/{line_id}/void',
+      { path: { object_id: person, line_id: lineId }, body: { reason } });
+  }
+
   companyTime(company: number, year?: number, req: Req = {}) {
     return this.call('get', '/api/v1/erp/time/companies/{object_id}',
       { path: { object_id: company }, query: { year: year || undefined } }, req);

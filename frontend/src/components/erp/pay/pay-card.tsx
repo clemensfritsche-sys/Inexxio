@@ -13,6 +13,8 @@
  * der Anstellung gehen in jede Runde (`compose.contract`). **Unterschrieben** ist er erst mit dem
  * von Hand gezeichneten Scan – das sagt der Vertrag selbst (`contract_document` · `contract_signed`),
  * nach derselben Regel wie die Aufgabe `pay-contract:<Id>` des Admins.
+ *
+ * Darunter die **Lohnabrechnungen** und die **Zeilen von Hand** (Durchlauf 2a, `pay-lines`).
  */
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +28,7 @@ import { todoChanged } from '@/lib/todo';
 import type { StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
 import { Contracts } from '../time/time-contracts';
 import { HR, Sect } from '../time/time-ui';
+import { PayLines } from './pay-lines';
 import { rejection } from './pay-ui';
 import { StaffFacts } from './staff-facts';
 
@@ -83,6 +86,8 @@ export function PayCard({ person, me, todo }: {
               onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
               onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
           </Sect>
+          {HR}
+          <PayLines person={person} admin={facts.data.may_admin} />
         </>
       )}
       {compose && (

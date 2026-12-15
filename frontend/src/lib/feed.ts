@@ -89,7 +89,10 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // die Sätze rechnen das Pensum der Verträge neu.
   ['erp/records/*/staff-facts', ['pay', 'todo', ...LOGGED]],
   ['=auth/me/staff-facts', ['pay', 'todo', ...LOGGED]],
-  ['erp/pay', ['pay', 'time', 'todo', ...LOGGED]],
+  // Der Lohnlauf legt Papiere als Dokumente an (Lohnabrechnung, Zahlungsdatei, QST-Abrechnung);
+  // eine Zeile von Hand ändert die Vorschau des Laufs.
+  ['erp/pay', ['pay', 'time', 'todo', 'documents', 'document', 'documentsOf', ...LOGGED]],
+  ['erp/records/*/pay', ['pay', 'todo', ...LOGGED]],
   ['erp/records', ['people', 'companies', 'todo', ...LOGGED]],
   ['auth/me', ['people', 'companies', 'todo', ...LOGGED]],
   ['erp/newsletter', ['people', 'todo', 'newsletter', ...LOGGED]],

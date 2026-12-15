@@ -264,5 +264,18 @@
   "Staatsangehörigkeiten": "Cittadinanze",
   "Ausweis (Dokument)": "Permesso (documento)",
   "Wohnland": "Paese di residenza",
-  "Arbeitsland": "Paese di lavoro"
+  "Arbeitsland": "Paese di lavoro",
+  "Bezahlt": "Pagato",
+  "In Zahlungsdatei": "Nel file di pagamento",
+  "Freigegeben": "Approvato",
+  "Lohnabrechnung": "Conteggio salariale",
+  "Lohnabrechnung öffnen": "Apri il conteggio salariale",
+  "Brutto {brutto} · Netto {netto} · Auszahlung {aus}": "Lordo {brutto} · Netto {netto} · Versamento {aus}",
+  "Zeile von Hand – steht auf der Abrechnung ihres Monats.": "Riga manuale – figura sul conteggio del suo mese.",
+  "Lohnabrechnungen": "Conteggi salariali",
+  "Je Monat das Papier der Abrechnung, sein Stand und die Auszahlung.": "Per ogni mese il conteggio salariale, il suo stato e il versamento.",
+  "Noch keine Lohnabrechnung.": "Ancora nessun conteggio salariale.",
+  "Zeilen von Hand": "Righe manuali",
+  "Bonus, Nachzahlung, Korrektur, Vorschuss – für einen Monat eingetragen; eine Rücknahme ist eine Gegenzeile.": "Bonus, arretrato, correzione, anticipo – registrati per un mese; un annullamento è una riga di storno.",
+  "Lohnabrechnungen werden geladen": "Caricamento dei conteggi salariali"
 }

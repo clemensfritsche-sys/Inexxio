@@ -59,6 +59,10 @@ export const qk = {
   /** Lohn: die Personalangaben einer Person (`me` = die eigenen im Konto), die Sätze einer Gesellschaft. */
   pay: (person: number | 'me') => key('pay', person),
   payRates: (company: number) => key('pay', 'rates', company),
+  /** Lohnlauf eines Monats, Lohnzahlungen einer Gesellschaft, Abrechnungen einer Person (`me` im Konto). */
+  payRun: (company: number, month: string) => key('pay', 'run', company, month),
+  payPayments: (company: number) => key('pay', 'payments', company),
+  paySlips: (person: number | 'me') => key('pay', 'slips', person),
   /** Die Website-Statistik eines Zeitraums (Tage) – Reiter «Website» am Betreiber. */
   siteStats: (days: number) => key('siteStats', days),
   /** Die aussortierten Anfragen einer Gesellschaft (Spam der Website, `services/spam`). */

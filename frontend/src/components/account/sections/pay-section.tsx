@@ -5,13 +5,15 @@
  * Zivilstand, Kinder …) und sieht ihren Stand: gemeldet · bestätigt. Dieselbe Ansicht wie im
  * ERP-Abschnitt «Lohn» (`components/erp/pay/staff-facts`), über den Selbstbedienungs-Pfad
  * (`/auth/me/staff-facts`); was nur die Administration einträgt, steht hier nicht. Nur für
- * Personal – wer nicht angestellt ist, hat keinen Lohn.
+ * Personal – wer nicht angestellt ist, hat keinen Lohn. Darunter die eigenen Lohnabrechnungen
+ * (`/auth/me/pay`, dieselbe Ansicht wie im ERP, `pay-slips`).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KtSection } from '@/components/form/kt-section';
 import { ErrorText } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { StaffFacts } from '@/components/erp/pay/staff-facts';
+import { PaySlips } from '@/components/erp/pay/pay-slips';
 import { rejection } from '@/components/erp/pay/pay-ui';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/lang';
@@ -25,6 +27,11 @@ export function PaySection() {
     queryKey: qk.pay('me'),
     queryFn: ({ signal }) => api.myStaffFacts({ signal }),
     meta: { what: t('Personalangaben') },
+  });
+  const slips = useQuery({
+    queryKey: qk.paySlips('me'),
+    queryFn: ({ signal }) => api.myPay({ signal }),
+    meta: { what: t('Lohnabrechnungen') },
   });
   const write = async (body: StaffFactIn): Promise<unknown> => {
     try {
@@ -42,6 +49,9 @@ export function PaySection() {
         : error
           ? <ErrorText msg={rejection(error, t('Keine Verbindung – nicht geladen.')).msg ?? t('Nicht geladen.')} />
           : <Skeleton lines={6} label={t('Personalangaben werden geladen')} />}
+      {slips.data
+        ? <div style={{ display: 'grid', gap: 24, marginTop: 24 }}><PaySlips view={slips.data} /></div>
+        : !slips.error && <Skeleton lines={2} label={t('Lohnabrechnungen werden geladen')} />}
     </KtSection>
   );
 }

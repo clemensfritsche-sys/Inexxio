@@ -264,5 +264,18 @@
   "Staatsangehörigkeiten": "Nationalités",
   "Ausweis (Dokument)": "Permis (document)",
   "Wohnland": "Pays de résidence",
-  "Arbeitsland": "Pays de travail"
+  "Arbeitsland": "Pays de travail",
+  "Bezahlt": "Payé",
+  "In Zahlungsdatei": "Dans le fichier de paiement",
+  "Freigegeben": "Validé",
+  "Lohnabrechnung": "Fiche de salaire",
+  "Lohnabrechnung öffnen": "Ouvrir la fiche de salaire",
+  "Brutto {brutto} · Netto {netto} · Auszahlung {aus}": "Brut {brutto} · Net {netto} · Versement {aus}",
+  "Zeile von Hand – steht auf der Abrechnung ihres Monats.": "Ligne saisie à la main – figure sur la fiche de son mois.",
+  "Lohnabrechnungen": "Fiches de salaire",
+  "Je Monat das Papier der Abrechnung, sein Stand und die Auszahlung.": "Pour chaque mois, la fiche de salaire, son état et le versement.",
+  "Noch keine Lohnabrechnung.": "Pas encore de fiche de salaire.",
+  "Zeilen von Hand": "Lignes saisies à la main",
+  "Bonus, Nachzahlung, Korrektur, Vorschuss – für einen Monat eingetragen; eine Rücknahme ist eine Gegenzeile.": "Bonus, rappel, correction, avance – saisis pour un mois ; une annulation est une contre-écriture.",
+  "Lohnabrechnungen werden geladen": "Chargement des fiches de salaire"
 }

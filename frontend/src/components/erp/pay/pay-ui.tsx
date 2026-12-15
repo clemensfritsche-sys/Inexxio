@@ -5,10 +5,14 @@
  * Feld. ◄◄◄ Gebraucht von Anstellung, Personalangaben (ERP und Konto) und Lohn-Sätzen.
  */
 import type { ReactNode } from 'react';
+import { FileText } from 'lucide-react';
 import { Segmented } from '@/components/erp/controls';
+import { useErpNav } from '@/components/erp/obj-id';
 import { FieldFrame } from '@/components/form/field';
 import { ApiError } from '@/lib/api';
 import { useT } from '@/lib/lang';
+import { formatObjectId } from '@/lib/utils';
+import { monthTitle } from '@/lib/when';
 
 /** Ein Ja/Nein als zwei Knöpfe – mit Beschriftung, Hover und Abweisung wie jedes Feld. */
 export function YesNo({ label, info, value, onChange, error }: {
@@ -60,4 +64,33 @@ export function FactLine({ title, state, value, date, actions }: {
       )}
     </div>
   );
+}
+
+/**
+ * **Ein Dokument des Lohns** (Lohnabrechnung, Zahlungsdatei, QST-Abrechnung) – im ERP öffnet ein
+ * Klick den Datensatz (`useErpNav`), im Konto führt der Link ins ERP (`?open=`, nur Personal hat Lohn).
+ */
+export function DocLink({ nr, label, tip }: { nr: number; label: ReactNode; tip?: string }) {
+  const nav = useErpNav();
+  const style = { display: 'inline-flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', padding: 0,
+    cursor: 'pointer', font: '500 12.5px var(--font-body)', color: 'var(--accent-ink)', textDecoration: 'none',
+    minWidth: 0 } as const;
+  const inner = <><FileText size={13} aria-hidden style={{ flex: 'none' }} /><span className="truncate">{label}</span></>;
+  const tipAttr = { 'data-tip': tip ?? `Dokument ${formatObjectId(nr)} öffnen` };
+  return nav
+    ? <button type="button" onClick={(e) => { e.stopPropagation(); nav(nr); }} style={style} {...tipAttr}>{inner}</button>
+    : <a href={`/erp?open=${nr}`} style={style} {...tipAttr}>{inner}</a>;
+}
+
+/** Ein Monat als «JJJJ-MM», `n` Monate nach `month` (auch zurück). */
+function shiftMonth(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Die Monate zur Wahl – die neusten zuerst, von `ahead` voraus bis `back` zurück. */
+export function monthChoices(around: string, back = 12, ahead = 2): { value: string; label: string }[] {
+  return Array.from({ length: back + ahead + 1 }, (_, i) => shiftMonth(around, ahead - i))
+    .map((m) => ({ value: m, label: monthTitle(m) }));
 }

@@ -215,6 +215,14 @@ export type StaffFact = components['schemas']['StaffFactOut'];
 export type StaffFactIn = components['schemas']['StaffFactIn'];
 export type RatesView = components['schemas']['RatesView'];
 export type Rates = components['schemas']['Rates'];
+// Lohn (Durchlauf 2a): der Lohnlauf, die Abrechnungen einer Person, die Lohnzahlungen.
+export type PayRunView = components['schemas']['RunView'];
+export type PayRunPerson = components['schemas']['RunPersonOut'];
+export type PaySlip = components['schemas']['SlipOut'];
+export type PayLine = components['schemas']['PayLineOut'];
+export type PayLineIn = components['schemas']['PayLineIn'];
+export type PersonPayView = components['schemas']['PersonPayView'];
+export type PayPaymentsView = components['schemas']['PayPaymentsView'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];
 export type Mailbox = components['schemas']['MailboxOut'];
