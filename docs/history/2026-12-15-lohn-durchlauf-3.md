@@ -1,7 +1,7 @@
 # Lohn – Durchlauf 3 «Austritt und Jahresende», Backend (15.12.2026)
 
 Zwei Pakete, je in eigener Arbeit: **A «Austritt»** (dieser Bericht) und **B «Jahresende»** (Lohnausweis,
-Jahreslisten, Akonto – ergänzt B hier).
+Jahreslisten, Akonto-Betrag), zusammengeführt am selben Tag.
 
 ## Paket A «Austritt»
 
@@ -36,8 +36,8 @@ und gegen die DB (`test_lohn_d3`).
 - **Tod**: Lohnnachgenuss (OR 338 Abs. 2) als Aufgabe `pay-death`, erledigt mit einem Dokument im Feld
   `staff.registration`, Teil `staff:death-pay` (Beleg der Zahlung oder Notiz «kein Anspruch»); Monate und Betrag
   zeigt `PersonPayView.death_pay` dem Admin. Die Kündigung «Tod» darf nach dem Todestag erfasst werden (A vor dem
-  Zugang ist nur hier erlaubt). Eine eigene Lohnart legt A nicht an – B bringt `death_pay` «Lohnnachgenuss
-  (OR 338)» (Ziffer 4, aperiodisch, ohne AHV/ALV/UVG); die Zeile von Hand nimmt sie.
+  Zugang ist nur hier erlaubt). Ausbezahlt wird er als Zeile von Hand der Lohnart `death_pay` «Lohnnachgenuss (OR 338)» aus Paket B
+  (Ziffer 4, aperiodisch, ohne AHV/ALV/UVG) – sie erledigt die Aufgabe; `death_due` nennt die Lohnart.
 - **Austrittsvertrag** darf im Voraus erfasst werden; geprüft gegen A aus der Kündigung, ein anderer Tag nur mit
   `exit_reason`. Ohne Kündigung kein Austrittsvertrag.
 - **Aufhebung** (`mutual`) verlangt das Dokument (`document_id`).
@@ -55,8 +55,8 @@ und gegen die DB (`test_lohn_d3`).
 - **Arbeitsvertrag Ziffer 15**: Verrechnung zu viel bezogener Ferien und Minusstunden mit dem letzten Lohn, soweit
   pfändbar, wenn die Person kündigt oder fristlos entlassen wird; dazu die Kürzung OR 329b je Kalenderjahr.
 - **Nachlauf**: gebaut ist nur «offen» (`payroll_final.correction_open(db, person, year)`: eine abgelegte
-  Schlussabrechnung rechnet heute anders), mit der Aufgabe `pay-late`. Die Differenz als eigene Abrechnung
-  (`kind = late`, H11, H12d/e) ist nicht gebaut. B hängt `correction_open` an den Lohnausweis.
+  Schlussabrechnung rechnet heute anders), mit der Aufgabe `pay-late`; der Lohnausweis wartet darauf (409
+  `correction`). Die Differenz als eigene Abrechnung (`kind = late`, H11, H12d/e) ist nicht gebaut.
 
 **Prüfung:** H1 auf den Rappen aus der DB (Vorschau am 8.3. → 409 `early` «freigebbar ab 10.3.2027», Freigabe am
 10.3., Datei mit Ausführung 10.3.); H3a/b, H4, H5, H10, H12a/c/g/h; Austrittstag R1–R30 rein. Jeder Halt und
@@ -76,3 +76,32 @@ zeigen und das Papier über `SlipOut.url` öffnen statt über `/erp`.
 
 **Offen (Fachlich):** Nachlauf als Differenz; QST anderer Kantone; Zahlung des Lohnnachgenusses an wen
 (OR 338 Abs. 2).
+
+## Paket B «Jahresende» (Commit `d9818a05`)
+
+- **Lohnausweis** (Formular 11, Wegleitung 2026) und **Jahreslisten** (AHV-Lohnbescheinigung mit FAK und
+  Akonto-Abgleich, Suva-Lohnsummen mit der erwarteten Lohnsumme des Folgejahres als Vorschlag, PK-Lohnmeldung),
+  rein in `domain/payroll_year`, Dienst `services/payroll_year`: Vorschau, Freigabe mit Prüfsumme (409
+  `not_filed` · `stale` · `released`), Felder `pay.certificate` (Schloss der Person, Rektifikat über
+  `documents.replace`) und `pay.year` (nur Admin), Ereignisse ohne Beträge, Aufgaben am Jahresende.
+- **AHV-Akonto mit Betrag**: Tabelle `pay_akontos` (append-only, Betrag geheim im Log, nicht im Ereignis).
+- Gegenrechnung 15.12.2026: Beiträge der Listen = Σ Abrechnungen (die Rechnung der Kasse nur als Hinweis),
+  Unfalltaggeld Ziffer 7, EO-Tage als Bemerkung, Lohnart `death_pay` und `back_pay_prior` Ziffer 4,
+  Pauschale 13.2.1 nur Kader/Aussendienst. Invariante I16.
+- Oberfläche: das Akonto meldet den Betrag (`pay-qst`); sonst ist das Jahresende ohne Oberfläche.
+
+## Zusammenführen A + B (15.12.2026)
+
+- **Migration**: B hiess 213 und hängt jetzt als **212** (`212_akonto_betrag.py`, `down_revision = "211"`)
+  lückenlos an – A brauchte keine.
+- **Lohnausweis ↔ Nachlauf**: `certificate_problem` ↔ `assert_certificate` sagen zuerst «noch nicht in einer
+  Datei», dann «Nachlauf offen» (`payroll_final.correction_open`, 409 `correction`, Satz
+  `payroll_year.CORRECTION`). Getestet mit Gegenprobe.
+- **Nach A gibt es keine Abrechnung mehr** – EINE Stelle `payroll.paid_until` (A aus `leaving.exit_day`, ein
+  Wiedereintritt danach ausgenommen), gelesen von `payroll.sections(…, until)` in Lauf, Reihe und Jahresende.
+  Vorher hätte der Lohnausweis nach einem Austritt ohne 0-h-Vertrag auf die Abrechnung April gewartet (und der
+  Lauf sie angeboten). Gefunden beim Test des Tors.
+- **`death_pay`** gibt es genau einmal (B, `WAGE_KINDS`); die Aufgabe `pay-death` ist mit einer Zeile von Hand
+  dieser Lohnart erledigt, `PersonPayView.death_pay.art` nennt sie.
+- Doku, Felder (`domain/documents` – die Teile beider Pakete), Route-Importe und `payroll_docs` (Abredeversicherung
+  und Lohnausweis/Jahreslisten) vereint; `pay-rates.tsx` (Kassennamen, A) und `pay-qst.tsx` (Akonto, B) beide.

@@ -751,7 +751,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
-## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn» und 3 A «Austritt»)
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende»)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
   `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
@@ -838,7 +838,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (Probezeit, Frist, Monatsende, Sperrfristen OR 336c – **jede Absenzkette eine eigene Verhinderung**, nie
   überbrückt –, Vaterschaft, befristet, Aufhebung, Tod; Hinweise statt Halt: mündlich, Missbrauch, Freistellung).
   Der **Austrittsvertrag** (0 h) muss zur Kündigung passen (`leaving.exit_contract_problem`, ein anderer Tag nur
-  mit `exit_reason`). A kommt aus dem 0-h-Vertrag, sonst aus der Kündigung (`leaving.exit_day`).
+  mit `exit_reason`). A kommt aus dem 0-h-Vertrag, sonst aus der Kündigung (`leaving.exit_day`); nach A gibt es
+  keine Abrechnung mehr (`payroll.paid_until` → `sections(…, until)`, ein Wiedereintritt ausgenommen).
   **Schlussabrechnung** (`services/payroll_final`, `wage_slips.kind = final`): Abschnitte bis A, Zeit M−1 und M bis
   A, Ferien ± und Stundenkonto ± am Ende von A (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),
   13. anteilig; **ein Abzug nur, wenn die Person kündigt oder fristlos entlassen wird, und erst mit «Abzug
@@ -856,8 +857,22 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Grund, Regeln `assets/ai/arbeitszeugnis.md`), Feld `staff.reference`, unterschrieben = der Scan löst ab.
   **Nach dem Austritt** sieht die Person ihre Papiere weiter (`pay.see` ist `policy.OWN`: sie selbst in jeder
   Rolle; `SlipOut.url`) und meldet nur noch ihr Lohnkonto. Kassennamen optional in `Rates`.
-- Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM; Jahresende
-  (Lohnausweis, Jahreslisten) ist Durchlauf 3 B.
+- **Das Jahresende** (Durchlauf 3 B, Soll `backend/tests/payroll_cases/d3_soll.md` §3–§5): **Lohnausweis**
+  (Formular 11, Wegleitung 2026) und **Jahreslisten** (AHV-Lohnbescheinigung mit FAK und Akonto-Abgleich,
+  Suva-Lohnsummen mit erwarteter Lohnsumme des Folgejahres als Vorschlag, PK-Lohnmeldung) sind Ableitungen aus
+  den gültigen Abrechnungen, gerechnet rein in `domain/payroll_year` (je Zeile entscheidet der LA-Schlüssel der
+  Lohnart; Unfalltaggeld Ziffer 7, `back_pay_prior` und `death_pay` «Lohnnachgenuss» Ziffer 4, EO-Tage als
+  Bemerkung; die Beiträge der Listen = Σ Abrechnungen, die Rechnung der Kasse nur als Hinweis). Vorschau (GET)
+  → Freigeben mit Prüfsumme (`services/payroll_year`), erst wenn jede Abrechnung des Jahres in einer
+  Zahlungsdatei steht (409 `not_filed` · `stale` · `released`); Papiere in den Feldern `pay.certificate` (an der
+  Person, Teil `pay:<JJJJ>`, ihr Schloss, ein neuer ersetzt den alten als Rektifikat) und `pay.year` (an der
+  Gesellschaft, `pay:<JJJJ>-ahv|suva|pk`, nur Admin); die Ereignisse `pay.certificate` · `pay.year` nennen nur
+  die Nummern der Abrechnungen. Das AHV-Akonto trägt seinen Betrag (`pay_akontos`, Migration 212, geheim im Log,
+  nicht im Ereignis). Aufgaben am Jahresende (Admin, ohne Beträge): Lohnausweis je Person (31.1.), AHV (30.1.),
+  Suva (31.1.), ab 1.12. PK, Sätze und Tarifdatei des neuen Jahres. Der Lohnausweis wartet, solange ein
+  Nachlauf offen ist (`payroll_final.correction_open`). Invariante I16: Liste = Σ Abrechnungen.
+- Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Oberfläche von
+  Austritt und Jahresende, Rentenbescheinigung «Besoldungsnachgenuss».
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
@@ -1332,8 +1347,9 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   auf die eine Dokumentseite `/dokument` (annehmen, ablehnen, bezahlen); Zahlungen-Liste an Person und
   Gesellschaft.
 - **Lohn, Durchlauf 1** im Personendatensatz, im Konto und an der Gesellschaft: Anstellung,
-  Personalangaben (melden · bestätigen), Lohn-Sätze, Arbeitsvertrag verfassen (siehe «Lohn»); Durchlauf 3 A
-  «Austritt» im Backend (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis – Oberfläche offen).
+  Personalangaben (melden · bestätigen), Lohn-Sätze, Arbeitsvertrag verfassen (siehe «Lohn»); Durchlauf 3
+  im Backend: Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende
+  (Lohnausweis, Jahreslisten) – Oberfläche offen.
 - **Zeiterfassung** im Personendatensatz: Wischknopf, Stundenkonto und Ferien in Stunden,
   Monat und Tag mit «Erfassen», Verträge und Buchungen (Admin), Feiertage mit Vorschlag
   (OpenHolidays) an der Gesellschaft, «zu tun» am Symbol.

@@ -207,14 +207,52 @@ def assert_akonto(db: Session, company: int, label: str) -> None:
     raise Conflict(why, code="reported", field="period")
 
 
-def akonto(db: Session, actor: UserProfile, company: int, label: str) -> None:
-    """►► **AHV-Akonto bezahlt** – für die Periode ``label`` («2027-Q1», «2027-01»); ein zweites
-    Mal weist ab. ◄◄"""
+#: Höchster Betrag einer Akontorechnung – darüber ist es ein Tippfehler.
+AKONTO_MAX = Decimal("10000000")
+
+
+def amount_problem(amount: Optional[Decimal]) -> Optional[str]:
+    """►► **Der Betrag des Akontos** – Pflicht, über 0, auf Rappen (Soll d3 B4, Entscheid 3). ◄◄
+    Zweite Form: ``akonto`` weist damit ab (400, Feld ``amount``)."""
+    if amount is None:
+        return "Der Betrag der Akontorechnung fehlt."
+    if amount <= 0 or amount > AKONTO_MAX or amount != amount.quantize(Decimal("0.01")):
+        return (f"Der Betrag der Akontorechnung ist ein Betrag in CHF über 0 und höchstens "
+                f"{AKONTO_MAX:,.0f}".replace(",", "'") + ", auf Rappen – z. B. 4500.00.")
+    return None
+
+
+def akonto(db: Session, actor: UserProfile, company: int, label: str,
+           amount: Optional[Decimal]) -> None:
+    """►► **AHV-Akonto bezahlt** – für die Periode ``label`` («2027-Q1», «2027-01») mit dem Betrag
+    der Akontorechnung (Pflicht); ein zweites Mal weist ab. ◄◄ Der Betrag steht in ``pay_akontos``
+    (geheim im Log), das Ereignis ``pay.akonto`` nennt nur Periode und Zeile."""
+    from ..models import PayAkonto
     from . import log
     payroll.require_company(db, actor, company)
+    why = amount_problem(amount)
+    if why is not None:
+        raise Invalid(why, field="amount")
     locks.xact(db, locks.PAYROLL, company)
     assert_akonto(db, company, label)
-    log.event(db, "pay.akonto", company, {"period": label})
+    row = PayAkonto(company_object_id=company, period=label, amount=amount, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    log.event(db, "pay.akonto", company, {"period": label, "row": row.id})
+
+
+def akonto_amounts(db: Session, company: int, year: int) -> dict[str, Optional[Decimal]]:
+    """►► **Die gemeldeten Akontos eines Jahres** – Periode → Betrag; ``None``: gemeldet vor dem
+    Betrag (Ereignis ohne Zeile, Soll d3 B4: zählt 0 und wird im Abgleich genannt). ◄◄"""
+    from ..models import PayAkonto
+    rows = {r.period: Decimal(r.amount) for r in db.query(PayAkonto).filter(
+        PayAkonto.company_object_id == company, PayAkonto.period.like(f"{year}-%")).all()}
+    out: dict[str, Optional[Decimal]] = {}
+    for e in payroll.events(db, company, "pay.akonto"):
+        label = e.payload.get("period") or ""
+        if label.startswith(f"{year}-"):
+            out[label] = rows.get(label)
+    return dict(sorted(out.items()))
 
 
 def _akonto_label_ok(label: str) -> bool:
@@ -241,7 +279,9 @@ def _paying(db: Session) -> list[CompanySettings]:
 
 
 def due(db: Session, today: Optional[date] = None) -> list[Due]:
-    """►►► **Was im Lohn fällig ist** – Lauf, Datei, bezahlt, Quellensteuer, AHV-Akonto. ◄◄◄"""
+    """►►► **Was im Lohn fällig ist** – Lauf, Datei, bezahlt, Quellensteuer, AHV-Akonto und das
+    Jahresende (``payroll_year.due``: Lohnausweise, Jahreslisten, Sätze und Tarifdatei). ◄◄◄"""
+    from . import payroll_year
     today = today or clock.today()
     out: list[Due] = []
     for firm in _paying(db):
@@ -252,6 +292,7 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
                 continue
             out += _run_due(db, c, m, today)
         out += _qst_due(db, c, today) + _akonto_due(db, c, today) + _register_due(db, c, today)
+        out += payroll_year.due(db, c, today)
     return out
 
 

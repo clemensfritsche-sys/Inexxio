@@ -14,6 +14,7 @@ from decimal import Decimal
 import pytest
 
 from app.core.clock import ZONE
+from app.domain import payroll as pr
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.models import Document
 from app.schemas.timekeeping import ContractIn, EntryIn
@@ -397,5 +398,38 @@ def test_after_a_death_the_admin_sees_the_lohnnachgenuss(db, office, clock):  # 
     assert payroll_view.person(db, admin, anna)["death_pay"] is None        # Gegenprobe: lebt
     _notice(db, admin, anna, date(2027, 3, 16), by="death", requested_exit="2027-03-15")
     out = payroll_view.person(db, admin, anna)["death_pay"]
-    assert out == {"day": date(2027, 3, 15), "months": 1, "amount": "6700.00"}
+    assert out == {"day": date(2027, 3, 15), "months": 1, "amount": "6700.00", "art": "death_pay"}
     assert f"pay-death:{anna.object_id}" in _keys(db)
+    payroll.add_line(db, admin, anna, MARCH, "death_pay", D("6700.00"), "Lohnnachgenuss an den Ehemann")
+    db.flush()
+    assert f"pay-death:{anna.object_id}" not in _keys(db)          # die Zeile von Hand erledigt sie
+    assert [k for k in pr.WAGE_KINDS if k == "death_pay"] == ["death_pay"]
+
+
+def test_the_certificate_waits_while_a_correction_is_open(db, leaving_h1, clock):  # noqa: F811
+    """Ein offener Nachlauf hält den Lohnausweis an (409 ``correction``); Gegenprobe: ohne Nachlauf
+    geht er."""
+    from app.services import payroll_year
+    company, admin, anna = leaving_h1
+    _h1_filed(db, admin, company, anna, clock)
+    for m in (JAN, FEB):
+        payroll.make_file(db, admin, company.object_id, m)
+    db.flush()
+    clock["t"] = at(2027, 3, 12)
+    assert payroll_year.certificate(db, anna, company.object_id, 2027).problem is None
+    _entry(db, admin, anna, kind="booking", art="correction", day=A, minutes=0,
+           vacation_minutes=480, note="ein Ferientag zu viel abgezogen")
+    view = payroll_year.certificate(db, anna, company.object_id, 2027)
+    assert view.problem == payroll_year.CORRECTION.format(year=2027, name=anna.display_name)
+    with pytest.raises(Conflict) as e:
+        payroll_year.release_certificate(db, admin, anna, company.object_id, 2027, view.checksum)
+    assert (e.value.code, e.value.field) == ("correction", "year")
+
+
+def test_after_a_there_is_no_slip_even_without_the_exit_contract(db, leaving_h1, clock):  # noqa: F811
+    """A aus der Kündigung begrenzt den Lohn, auch wenn der 0-h-Vertrag fehlt (``payroll.paid_until``);
+    Gegenprobe: der März (mit A) hat seine Abrechnung."""
+    company, admin, anna = leaving_h1
+    clock["t"] = at(2027, 4, 12)
+    assert anna not in payroll.employees(db, company.object_id, date(2027, 4, 1))
+    assert anna in payroll.employees(db, company.object_id, MARCH)

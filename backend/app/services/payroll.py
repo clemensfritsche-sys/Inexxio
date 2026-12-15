@@ -60,12 +60,14 @@ def month_of(text: str) -> date:
 
 # ─── Wer und welche Abschnitte ───────────────────────────────────────────────────────────────
 
-def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Section]:
+def sections(book: timekeeping.Book, company: int, month: date,
+             until: Optional[date] = None) -> list[pr.Section]:
     """►► **Die Vertragsabschnitte im Monat** bei dieser Gesellschaft – je Vertrag mit Lohn die
-    zusammenhängenden Tage (Austritt = 0 h beendet). ◄◄"""
+    zusammenhängenden Tage (Austritt = 0 h beendet; ``until`` = der Austrittstag A aus der Kündigung,
+    auch wenn der 0-h-Vertrag noch fehlt – ``paid_until``). ◄◄"""
     out: list[pr.Section] = []
     current, start, day = None, None, month
-    end = pr.month_end(month)
+    end = pr.month_end(month) if until is None else min(pr.month_end(month), until)
     while day <= end + timedelta(days=1):
         c = timekeeping.contract_on(book, day) if day <= end else None
         if c is not None and not (timekeeping.has_wage(c) and c.company_object_id == company):
@@ -82,6 +84,16 @@ def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Secti
     return out
 
 
+def paid_until(db: Session, person: UserProfile, book: timekeeping.Book) -> Optional[date]:
+    """►► **Bis wann Lohn läuft** – der Austrittstag A (``leaving.exit_day``), sonst ``None``. ◄◄ EINE
+    Stelle für Lauf, Reihe und Jahresende: nach A gibt es keine Abrechnung mehr."""
+    from . import leaving
+    a = leaving.exit_day(db, person, book)
+    wages = [c for c in book.contracts if timekeeping.has_wage(c)]
+    # Ein Wiedereintritt nach A: der alte Austritt begrenzt die neue Anstellung nicht.
+    return a if a is not None and (not wages or a >= wages[-1].valid_from) else None
+
+
 def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     """Die Personen mit einem Lohnvertrag bei der Gesellschaft, der den Monat berührt."""
     oids = {o for (o,) in db.query(TimeContract.person_object_id).filter(
@@ -90,7 +102,8 @@ def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     found = []
     for oid in sorted(oids):
         person = people.by_object_id(db, oid)
-        if person is not None and sections(timekeeping.load(db, person), company, month):
+        book = timekeeping.load(db, person) if person is not None else None
+        if person is not None and sections(book, company, month, paid_until(db, person, book)):
             found.append(person)
     return found
 
@@ -393,7 +406,7 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
                      f"Gesellschaft."]
         return out
     book = timekeeping.load(db, person)
-    secs = sections(book, company, month)
+    secs = sections(book, company, month, paid_until(db, person, book))
     if not secs:
         out.halts = ["Kein Lohnvertrag im Monat."]
         return out
@@ -590,7 +603,8 @@ def order_problem(db: Session, person: UserProfile, company: int, month: date) -
     oder ohne Vertrag im Vormonat) ist frei. Die Zeit von M−1 und die Jahressummen hängen daran. ◄◄
     Zweite Form: ``release`` weist damit ab (409 ``order``)."""
     prev = pr.prev_month(month)
-    if prev < pr.TAKEOVER or not sections(timekeeping.load(db, person), company, prev):
+    book = timekeeping.load(db, person)
+    if prev < pr.TAKEOVER or not sections(book, company, prev, paid_until(db, person, book)):
         return None
     if slips(db, company=company, person=person.object_id, month=prev):
         return None

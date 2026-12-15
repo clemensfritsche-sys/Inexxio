@@ -481,7 +481,7 @@ def test_tasks_of_the_run_carry_no_amount(db, office, clock):
     assert _pay_tasks(db, company) == []
     clock["t"] = datetime(2027, 2, 9, 9, 0, tzinfo=ZONE)
     assert _pay_tasks(db, company) == ["pay-akonto", "pay-run"]
-    payroll_qst.akonto(db, admin, company.object_id, "2027-01")
+    payroll_qst.akonto(db, admin, company.object_id, "2027-01", Decimal("1500.00"))
     db.flush()
     assert _pay_tasks(db, company) == ["pay-run"]
     for task in tasks.collect(db):
@@ -494,7 +494,7 @@ def test_the_withholding_report_is_due_after_the_quarter(db, office, clock):
     assert payroll_qst.akonto_due(payroll_qst.period_of(date(2027, 2, 1), "quarterly")) == date(2027, 4, 10)
     company, admin, anna = office
     with pytest.raises(Invalid):
-        payroll_qst.akonto(db, admin, company.object_id, "2027-Q5")
+        payroll_qst.akonto(db, admin, company.object_id, "2027-Q5", Decimal("1500.00"))
 
 
 # ── Die Türen ──────────────────────────────────────────────────────────────────────
@@ -709,14 +709,14 @@ def test_the_ahv_akonto_is_reported_once_and_the_run_shows_it(db, office, clock,
     assert ak["period"] == "2027-01" and ak["period_word"] == "Januar 2027"   # monatlich (RATES)
     assert ak["reported_at"] is None and ak["problem"] is None and ak["due"] == date(2027, 2, 10)
     url = f"/api/v1/erp/pay/companies/{company.object_id}/akonto"
-    assert as_who(admin).post(url, json={"period": "2027-01"}).status_code == 204
-    again = as_who(admin).post(url, json={"period": "2027-01"})
+    assert as_who(admin).post(url, json={"period": "2027-01", "amount": "1500.00"}).status_code == 204
+    again = as_who(admin).post(url, json={"period": "2027-01", "amount": "1500.00"})
     assert again.status_code == 409 and again.json()["code"] == "reported", again.text
     assert again.json()["field"] == "period"
     ak = payroll_view.run(db, admin, company.object_id, JAN)["akonto"]
     assert ak["reported_at"] is not None and "schon als bezahlt gemeldet" in ak["problem"]
     assert len(payroll.events(db, company.object_id, "pay.akonto")) == 1
-    assert as_who(admin).post(url, json={"period": "2027-02"}).status_code == 204
+    assert as_who(admin).post(url, json={"period": "2027-02", "amount": "1500.00"}).status_code == 204
 
 
 def test_the_open_registration_stands_in_the_run_where_its_task_points(db, office, clock, as_who):

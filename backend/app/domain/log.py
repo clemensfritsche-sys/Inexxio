@@ -43,6 +43,7 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "pay_rates": ("rates",),
     "wage_slips": ("slip", "checksum"),
     "pay_lines": ("amount", "reason"),
+    "pay_akontos": ("amount",),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
     "time_contracts": _payroll.CONTRACT_COLUMNS,
 }
@@ -51,7 +52,7 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
 #:    Eine Korrektur ist eine neue Zeile (``replaces_id``); je Tabelle ein Trigger
 #:    (``append_only_sql``), geschrieben bei jedem Start.
 APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wage_slips",
-               "pay_lines")
+               "pay_lines", "pay_akontos")
 
 
 def append_only_sql() -> str:
@@ -142,6 +143,7 @@ OBJECT: dict[str, str | None] = {
     "staff_facts": _own("person_object_id"),
     "wage_slips": _own("person_object_id"),
     "pay_lines": _own("person_object_id"),
+    "pay_akontos": _own("company_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -202,6 +204,7 @@ TABLE_WORDS: dict[str, str] = {
     "staff_facts": "Personalangabe",
     "wage_slips": "Lohnabrechnung",
     "pay_lines": "Lohnzeile",
+    "pay_akontos": "AHV-Akonto",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "task_focus": "Aufgabe",

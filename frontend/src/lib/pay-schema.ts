@@ -288,7 +288,7 @@ export const PAY_LINE_FIELDS = [
     "key": "art",
     "type": "string",
     "required": true,
-    "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'advance' = Vorschuss / Rückzahlung.",
+    "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'death_pay' = Lohnnachgenuss (OR 338); 'advance' = Vorschuss / Rückzahlung.",
     "enum": [
       "bonus",
       "back_pay",
@@ -296,6 +296,7 @@ export const PAY_LINE_FIELDS = [
       "correction",
       "allowance_back_pay",
       "accident_allowance",
+      "death_pay",
       "advance"
     ]
   },
@@ -402,7 +403,7 @@ export const CONTRACT_FIELDS = [
     "key": "flat_expenses_kind",
     "type": "string",
     "required": false,
-    "description": "Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen, car = Auto, other = übrige (z. B. Homeoffice).",
+    "description": "Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen (Ziffer 13.2.1, nur für leitende Angestellte und Aussendienst, Wegleitung Rz 56), car = Auto (13.2.2, wer das Privatauto oft geschäftlich fährt, Rz 57), other = übrige (13.2.3, z. B. Homeoffice; eine Pauschale, die alle bekommen, Rz 58).",
     "enum": [
       "small",
       "car",

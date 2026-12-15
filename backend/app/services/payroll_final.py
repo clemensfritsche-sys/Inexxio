@@ -246,6 +246,16 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
     return out
 
 
+#: Die Lohnart des Lohnnachgenusses (OR 338 Abs. 2, Lohnausweis Ziffer 4) – die Aufgabe nennt sie.
+DEATH_ART = "death_pay"
+
+
+def death_paid(db: Session, person: int) -> bool:
+    """Steht der Lohnnachgenuss als Zeile von Hand (``death_pay``, nicht zurückgenommen) da?"""
+    from . import payroll
+    return any(x.art == DEATH_ART and v is None for x, v in payroll.lines_with_voids(db, person))
+
+
 def correction_open(db: Session, person: UserProfile, year: int) -> bool:
     """►► **Ist für diese Person und dieses Jahr ein Nachlauf offen?** ◄◄ Eine Schlussabrechnung des
     Jahres steht in einer Zahlungsdatei, rechnet heute aber anders (eine Zeile von Hand, eine
@@ -313,7 +323,7 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
         out.append(Due(f"pay-access:{oid}", oid, a + timedelta(days=1)))
     n = leaving.announced(db, person, book=book, rows=rows)
     if n is not None and n.notice.by == "death":
-        if "staff:death-pay" not in done:
+        if "staff:death-pay" not in done and not death_paid(db, oid):
             out.append(Due(f"pay-death:{oid}", oid, a))
     elif _paper(db, oid, REFERENCE_FIELD, "staff:reference") is not True:
         out.append(Due(f"pay-reference:{oid}", oid, a))

@@ -124,3 +124,21 @@ class PayLine(Base, TimestampMixin):
     voids_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("pay_lines.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PayAkonto(Base, TimestampMixin):
+    """►► **Das AHV-Akonto einer Periode** (Lohn 3, Soll d3 B4, Migration 212) – der Betrag der
+    Akontorechnung der Kasse, wie der Admin ihn bezahlt meldet. ◄◄ Append-only, je Gesellschaft und
+    Periode genau eine Zeile; ``amount`` geheim im Log – das Ereignis ``pay.akonto`` nennt nur die
+    Periode und die Zeile. Gelesen vom Abgleich der AHV-Lohnbescheinigung (``payroll_year``)."""
+    __tablename__ = "pay_akontos"
+    __table_args__ = (
+        Index("uq_pay_akontos_period", "company_object_id", "period", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: «2027-Q1» (vierteljährlich) oder «2027-01» (monatlich).
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

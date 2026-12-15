@@ -214,12 +214,12 @@ inklusive Schlussabrechnung und Nachläufe; je Zeile entscheidet der **LA-Schlü
 
 | Ziffer | Inhalt | Summe aus | Herkunft |
 |---|---|---|---|
-| 1 | Lohn | alle Zeilen LA 1: `wage`, `thirteenth`, `back_pay`, `correction`, `allowance_*`, `overtime`, `overtime_arg`, `no_pay`, `accident_allowance`, `holiday_pay`, `time_debit` | [Q] Rz 13–15 (Taggelder durch den AG, alle Zulagen, 13. in Ziffer 1) |
+| 1 | Lohn | alle Zeilen LA 1: `wage`, `thirteenth`, `back_pay`, `correction`, `allowance_*`, `overtime`, `overtime_arg`, `no_pay`, `holiday_pay`, `time_debit` | [Q] Rz 13–15 (alle Zulagen, 13. in Ziffer 1); Taggeld siehe Ziffer 7 |
 | 2.1 · 2.2 · 2.3 | Gehaltsnebenleistungen | 2.2 = `benefit_car`; 2.1 und 2.3 nicht gebaut (0) | [Q] Rz 19–26 |
 | 3 | Unregelmässige Leistungen, mit Art | `bonus` («Bonus») | [Q] Rz 27; **immer** separat, auch bei ganzjähriger Anstellung [E] |
-| 4 | Kapitalleistungen, mit Art | `back_pay_prior` («Lohnnachzahlung Vorjahr», B3) | [Q] Rz 28 |
+| 4 | Kapitalleistungen, mit Art | `back_pay_prior` («Lohnnachzahlung Vorjahr», B3) · `death_pay` («Lohnnachgenuss») | [Q] Rz 28 «Lohnnachzahlungen (inkl. Lohnnachgenuss)» |
 | 5 · 6 | Beteiligungen · VR-Entschädigung | nicht gebaut (leer) | |
-| 7 | Andere Leistungen | leer (Taggeld steht in 1; EO bleibt bei der Firma) | [Q] Rz 33, 35 |
+| 7 | Andere Leistungen, mit Art | `accident_allowance` («Unfalltaggeld UVG») [A] | [Q] Rz 33, 64 |
 | 8 | Bruttolohn total | Ziffern 1–7 | [Q] |
 | 9 | Beiträge AHV/IV/EO/ALV/NBUV | `ded_ahv` + `ded_alv` + `ded_nbu` | [Q] Rz 42 |
 | 10.1 | BVG ordentlich | `ded_bvg` | [Q] Rz 44 |
@@ -242,12 +242,33 @@ inklusive Schlussabrechnung und Nachläufe; je Zeile entscheidet der **LA-Schlü
 | Rektifikat | «Dieser Lohnausweis ersetzt den Lohnausweis vom 11.3.2027.» | [Q] Rz 66a |
 | ein Vertrag des Jahres < 100 % | «Teilzeitbeschäftigung» | [Q] Rz 67 |
 | `expense_rules_approved_on` an den Sätzen | «Spesenreglement durch Kanton TG am 20.11.2026 genehmigt.» (Kanton = Sitz der Gesellschaft) | [Q] Rz 60, 65 |
-| `accident_allowance` ≠ 0 | «Ziffer 1 enthält Unfalltaggeld UVG von CHF 2'948.25 (durch den Arbeitgeber ausbezahlt).» | [Q] Rz 64 |
+| Tage mit EO (Militär, Vaterschaft) mit Lohnvertrag | «Ziffer 1 enthält Erwerbsausfallentschädigungen (EO) für 5 Tage, durch den Arbeitgeber ausbezahlt (Lohn weiterbezahlt).» | [Q] Rz 64; [A] |
 | `allowance_*` ≠ 0 | «In Ziffer 1 enthaltene Familienzulagen: CHF 2'580.» | [Q] Rz 63 (freiwillig, dienlich); [E] |
 
-Nicht als Bemerkung: Militär/EO (Lohn läuft, die EO erstattet der Firma – nichts der Person zugeflossen ausser dem
-Lohn in Ziffer 1) [E]; Tage mit Erwerbsausfall (Rz 64) gibt es nicht, weil jedes Taggeld während der Anstellung die
-Firma auszahlt [E].
+**Gegenrechnung 15.12.2026 – Taggeld und EO** [A]. Wortlaut Wegleitung 2026: Rz 14 zählt zu Ziffer 1 «die Taggelder
+aus Versicherungen, die durch den Arbeitgeber ausbezahlt werden»; Rz 33 nennt dieselben Taggelder in Ziffer 7,
+«sofern sie nicht unter Ziffer 1 deklariert sind»; Rz 64 entscheidet: «Erhält der Arbeitnehmer die
+Erwerbsausfallentschädigungen durch den Arbeitgeber, ist dieser Betrag **stets** im Lohnausweis (Ziffer 7, resp.
+sofern nicht möglich in Ziffer 1 mit entsprechender Bemerkung in Ziffer 15) zu bescheinigen.» Für unser Modell:
+
+* **Unfalltaggeld**: eine eigene Zeile `accident_allowance` mit Betrag – Ziffer 7 ist möglich, also **Ziffer 7** mit
+  Art «Unfalltaggeld UVG», ohne Bemerkung (die frühere Bemerkung «Ziffer 1 enthält Unfalltaggeld …» entfällt). Die
+  Lohnart trägt LA 7 (`payroll.WAGE_KINDS`); periodisch für die QST wie bisher (KS 45: Ziffer 7 periodisch).
+* **EO** (Militär, Vaterschaft): der Lohn läuft zu 100 % weiter, die EO geht an die Firma – ihr Betrag ist im Lohn
+  nicht bekannt, Ziffer 7 also **nicht möglich**: der Lohn bleibt in Ziffer 1, die Bemerkung nennt die Tage (Kalendertage
+  der Absenz mit Lohnvertrag bei der Gesellschaft, aus der Zeiterfassung).
+
+**Lohnnachgenuss** (OR 338 Abs. 2, Gegenrechnung 15.12.2026): eine Zeile von Hand der Lohnart **`death_pay`**
+«Lohnnachgenuss (OR 338)» – Ziffer 4 mit Art «Lohnnachgenuss», aperiodisch, ohne AHV/ALV/UVG (lohnähnliche Leistung,
+nicht sozialversicherungspflichtig – TG Steuerpraxis StP 19 Nr. 4) [A]. Die Praxis TG verlangt dafür zusätzlich eine
+eigene Rentenbescheinigung «Besoldungsnachgenuss»; die ist **nicht gebaut** (Wegleitung Rz 28 führt ihn im
+Lohnausweis, so steht er dort).
+
+**Pauschalspesen** (Gegenrechnung 15.12.2026): 13.2.1 nur für **leitende Angestellte und Aussendienst** (Rz 56);
+eine Pauschale, die alle bekommen (z. B. Homeoffice), ist 13.2.3 «übrige» (Rz 58). Die Unterziffer wählt der Admin
+am Vertrag (`flat_expenses_kind`, das Feld sagt es); H8 nimmt an, die Grundperson sei im Aussendienst. Werte H8 nach
+dieser Gegenrechnung: Ziffer 1 = **85'723** (85'723.00), Ziffer 7 = **2'948** (2'948.25), 8 = 88'671, 9 = 6'360,
+10.1 = 3'749, 11 = 78'562, 13.2.1 = 2'400; Bemerkungen nur Reglement und Familienzulagen.
 
 ### 3.5 Rundung
 
@@ -291,15 +312,20 @@ haben keinen beitragspflichtigen Lohn) [Q] Merkblatt 2.01; SVA SG Formular 1075.
 | ALV-Lohn | Σ `sums.alv_base` |
 | FAK-Lohn | = AHV-Lohn (FAK folgt der AHV-Basis, 2a §1.4) |
 
-Summenzeile: AHV-Lohn · ALV-Lohn · FAK-Lohn. Darunter die **definitiven Beiträge**, wie die Kasse sie auf der Summe
-rechnet: AHV/IV/EO = AHV-Lohn × (Person + Firma) · VK = Satz × AHV/IV/EO-Beitrag · ALV = ALV-Lohn × (Person + Firma)
-· FAK = FAK-Lohn × Satz (je `round5`); daneben die **Summe der Abrechnungen** (Person + Firma) und der Unterschied
-(Rundung). Zweiter Block **«Ausbezahlte Familienzulagen»**: je Person und Kind Art, Monate, Betrag (Σ `allowance_*`) –
+Summenzeile: AHV-Lohn · ALV-Lohn · FAK-Lohn. Darunter die **Beiträge als Summe der Monatsabrechnungen** (Person +
+Firma) – **Gegenrechnung 15.12.2026**: die Liste meldet Lohnsummen; die definitiven Beiträge rechnet die Kasse selbst
+auf dem Jahr. Daneben **nur als Hinweis** die Rechnung der Kasse auf der Jahressumme (AHV/IV/EO = AHV-Lohn × (Person +
+Firma) · VK = Satz × AHV/IV/EO-Beitrag · ALV = ALV-Lohn × (Person + Firma) · FAK = FAK-Lohn × Satz, je `round5`) und
+der Unterschied, mit dem Satz: «… ein Unterschied von wenigen Rappen ist Rundung (je Monat auf 5 Rappen).» H9 nach
+dieser Rundungsbasis: AHV/IV/EO 11'713.00 · VK **210.75** (Kasse 210.85, +0.10) · ALV 1'916.20 · FAK 1'768.00 →
+**15'607.95** (Kasse 15'608.05). Zweiter Block **«Ausbezahlte Familienzulagen»**: je Person und Kind Art, Monate, Betrag (Σ `allowance_*`) –
 die FAK verrechnet sie [E]. Nachträgliche Lohnzahlungen nach dem Austrittsjahr gibt es nicht (Halt), darum keine
 getrennte Beitragsdauer (Merkblatt Ziffer 23) [E].
 
-**Abgleich Akonto**: Σ `pay.akonto.amount` der Perioden des Jahres → «Ausgleich = definitive Beiträge − Akonto»
-(positiv: Rechnung der Kasse, 30 Tage; negativ: Gutschrift) [Q] Merkblatt 2.01 Ziffer 4/5; B4.
+**Abgleich Akonto**: Σ der Akonto-Beträge der Perioden des Jahres (`pay_akontos.amount`, geheim im Log, nicht im
+Ereignis `pay.akonto` [A]) → «Ausgleich = Summe der Abrechnungen − Akonto» (positiv: Rechnung der Kasse, 30 Tage;
+negativ: Gutschrift; ein gemeldetes Akonto ohne Betrag zählt 0 und wird genannt) [Q] Merkblatt 2.01 Ziffer 4/5; B4.
+H9: 15'607.95 − 18'000.00 = **−2'392.05**.
 
 ### 4.2 Suva-Lohnsummen (bis 31. Januar)
 
@@ -311,7 +337,15 @@ getrennte Beitragsdauer (Merkblatt Ziffer 23) [E].
 | NBU-Lohnsumme | Σ `uvg_base` der Abrechnungen **mit** NBU-Abzug (≥ 8 h) |
 | getrennt nach Frauen und Männern | nur wenn die Sätze einen eigenen NBU-Satz Frauen tragen |
 
-[Q] Suva Lohndeklaration; [P]. Daneben Σ NBU-Abzüge und Σ BU der Abrechnungen mit dem Rundungsunterschied.
+[Q] Suva Lohndeklaration; [P]. Daneben Σ NBU-Abzüge und Σ BU der Abrechnungen – **sie sind die gemeldeten
+Prämien**, die Rechnung der Suva auf der Lohnsumme steht als Hinweis mit dem Unterschied (Gegenrechnung 15.12.2026,
+wie 4.1). H9: BU 1'426.50 (Suva 1'426.50) · NBU **1'981.55** (Suva 1'981.25, −0.30).
+
+**Erwartete Lohnsumme des Folgejahres** (Lohndeklaration bis 31.1., Gegenrechnung 15.12.2026): ein **Vorschlag** aus
+den Verträgen am 1.1. J+1 – je Person mit Lohnvertrag bei der Gesellschaft ihr Jahreslohn (Monatslohn × 13 bzw. × 12),
+höchstens der versicherte Verdienst (`uvg_ceiling_year`); der Admin kann ihn bei der Freigabe ändern (`expected`),
+der Wert steht auf dem Papier, nicht im Ereignis. Ein schon bekannter Austritt im Folgejahr kürzt ihn nicht (der
+Admin ändert). H9: **87'100.00** (nur P1 hat am 1.1.2028 einen Vertrag).
 
 ### 4.3 PK-Lohnmeldung (Jahreslohn des neuen Jahres)
 
@@ -327,7 +361,12 @@ und Form: [Frage 3].
 2. Lohnausweis: Ziffer 1 = Σ LA-1-Zeilen, 9 = Σ der drei Abzüge, 10.1 = Σ `ded_bvg`, 12 = Σ `ded_qst` – je vor der
    Rundung auf Franken gleich der Summe der Abrechnungen.
 3. ALV-Lohn einer Person ≤ 148'200 ÷ 360 × Beschäftigungstage; UVG ebenso.
-4. Beiträge: |Liste − Σ Abrechnungen| je Beitragsart ≤ 0.05 × Anzahl Abrechnungen (nur Rundung).
+4. Beiträge: die Liste **ist** Σ Abrechnungen (Gegenrechnung 15.12.2026); |Rechnung der Kasse − Σ Abrechnungen| je
+   Beitragsart ≤ 0.05 × Anzahl Abrechnungen (nur Rundung).
+
+**QST periodisch/aperiodisch** (Gegenrechnung 15.12.2026): an den Ziffern ändert sich nur `back_pay_prior` (3 → 4,
+aperiodisch wie bisher) und `accident_allowance` (1 → 7, periodisch wie bisher) – beides folgt KS 45 FAQ (1, 2, 7
+periodisch; 3, 4, 5 aperiodisch); neu `death_pay` (4, aperiodisch). Die Rechnung selbst ändert sich nicht.
 
 ---
 

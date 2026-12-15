@@ -203,8 +203,9 @@ def death_pay(service_from: date, died: date, wage) -> tuple[int, Any]:
 def death_due(db: Session, person: UserProfile) -> Optional[dict]:
     """►► **Lohnnachgenuss nach dem Tod** – Monate und Betrag (vom Monatslohn am Todestag), nur wenn die
     Kündigung «Tod» lautet. ◄◄ Gezahlt an Ehegatten, eingetragene Partner, minderjährige Kinder oder
-    unterstützte Personen (OR 338 Abs. 2) – wer, sagt der Admin; erledigt mit dem Beleg im Feld
-    ``staff.registration`` (Teil ``staff:death-pay``)."""
+    unterstützte Personen (OR 338 Abs. 2) – wer, sagt der Admin; ausbezahlt als Zeile von Hand der
+    Lohnart ``death_pay`` (Lohnausweis Ziffer 4), oder erledigt mit dem Beleg im Feld
+    ``staff.registration`` (Teil ``staff:death-pay``, auch «kein Anspruch»)."""
     book = timekeeping.load(db, person)
     a = announced(db, person, book=book)
     if a is None or a.notice.by != "death" or a.day is None:
@@ -214,4 +215,5 @@ def death_due(db: Session, person: UserProfile) -> Optional[dict]:
         return None
     first = timekeeping.first_of(book, c) or c
     months, amount = death_pay(first.service_from or first.valid_from, a.day, c.monthly_wage)
-    return {"day": a.day, "months": months, "amount": f"{amount:.2f}"}
+    from . import payroll_final
+    return {"day": a.day, "months": months, "amount": f"{amount:.2f}", "art": payroll_final.DEATH_ART}

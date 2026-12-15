@@ -904,10 +904,10 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/qst', { path: { object_id: company }, body });
   }
 
-  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt. */
-  payAkonto(company: number, period: string) {
+  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt – mit dem Betrag der Akontorechnung. */
+  payAkonto(company: number, period: string, amount: string) {
     return this.call('post', '/api/v1/erp/pay/companies/{object_id}/akonto',
-      { path: { object_id: company }, body: { period } });
+      { path: { object_id: company }, body: { period, amount } });
   }
 
   /** Eine Person als bei der Quellensteuer angemeldet melden – die Aufgabe «QST-Anmeldung» fällt weg. */
