@@ -1,6 +1,6 @@
 """►►► **Die Handlungen bis zur Zusage: Kopf, Positionen, Anfrage, Angebot, Zusage.** ◄◄◄
 
-Währung, Aussteller, Lieferbedingung, Konditionen, Partei und Anschrift, Eigentum, Preis,
+Währung, Lieferbedingung, Konditionen, Partei und Anschrift, Eigentum, Preis,
 Anfragen, Angebot, Ablehnen, Zusagen, Zurückziehen. Eingetragen in ``voucher_actions.VERBS``;
 ob ein Verb geht, entscheidet dort ``can``.
 """
@@ -17,13 +17,14 @@ from ..models import (
     Order, OrderUnit, ProcessStep,
     UserProfile, Voucher, VoucherQuote,
 )
-from . import address_book, people, sites
+from . import address_book, people
 from .voucher import (
     addressee_of, fingerprint, lines_of, parties_on,
     priced_dicts, quotes_of,
 )
 from .voucher_head import (
     account_for, business_possible, destination, fit_currency, freeze, incoterm_place_of,
+    issuer_company,
     line_input, preset_prices, recipient_business, services_of, settle_lines,
 )
 from ..domain.errors import Conflict, Invalid
@@ -57,15 +58,6 @@ def currency(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if code != row.currency and preset_prices(db, row, step):
         raise Invalid(f"Die Preise sind im Modul in {row.currency} vorgegeben – die Währung bleibt.")
     row.currency = code
-
-
-def issuer(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
-            data: dict[str, Any], actor: Optional[UserProfile]) -> None:
-    """**Wer stellt diesen Beleg?** – nur eine unserer Gesellschaften."""
-    value = int_of(data.get("issuer"))
-    if value is not None:
-        sites.require_own(db, value)
-    row.issuer_company_id = value
 
 
 def incoterm(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
@@ -348,7 +340,9 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
         if other.id != line.id and other.state == vo.CHOSEN:
             other.state = vo.QUOTED
     # **Der Kopf friert ein – VOR dem Stufenwechsel gelesen**, damit ``billing_of`` noch
-    # ableitet statt eine leere Kopie zurückzugeben.
+    # ableitet statt eine leere Kopie zurückzugeben. Mit ihm die stellende Gesellschaft – aus
+    # dem Land der Anschrift dieser Partei (``issuer_company``).
+    row.issuer_company_id = getattr(issuer_company(db, row, number), "object_id", None)
     row.head = freeze(db, row, number)
     line.state = vo.CHOSEN
     row.incoterm_place = incoterm_place_of(db, row)

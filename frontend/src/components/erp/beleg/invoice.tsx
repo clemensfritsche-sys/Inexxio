@@ -12,7 +12,7 @@ import { Segmented } from '@/components/erp/controls';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ACT_H, ActionButton, Amount, FIELD_GAP, LedgerRow, Steady } from '@/components/erp/module-ui';
 import type { TransferInfo } from '@/types';
-import { CASH, TRANSFER, needsIban, startForm, taxed } from './forms';
+import { CASH, TRANSFER, deviates, needsIban, startForm, taxed } from './forms';
 import type { Form } from './forms';
 import { FieldBox, Section, Stacked, may, unsigned } from './shared';
 import type { Filled, Send } from './shared';
@@ -29,8 +29,8 @@ type Way = NonNullable<Filled['ways']>[number];
  *
  * Die Rechnung (eine je Modul, sie IST der Beleg), die Gutschrift aus dem Storno, die
  * Abweichung einer Lieferantenrechnung, jede Geld-Zeile (leise «falsch erfasst?»), der
- * Saldo – und die Entscheidungen, die er verlangt (ausbuchen · erstatten · als Trinkgeld
- * behalten · so annehmen · Ausfuhrnachweis). Erfasst wird im grauen Kasten, abgeschickt
+ * Saldo – und die Entscheidungen, die er verlangt (Rest ausgleichen · erstatten ·
+ * Ausfuhrnachweis). Erfasst wird im grauen Kasten, abgeschickt
  * in der Leiste.
  */
 export function Invoice({ d, busy, form, setForm, way, card, setCard, orderObjectId, stepId,
@@ -48,7 +48,7 @@ export function Invoice({ d, busy, form, setForm, way, card, setCard, orderObjec
         {!invoice && <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>Nichts berechnet</span>}
         {invoice && <InvoiceRow d={d} invoice={invoice} />}
         {invoice && d.credit_number && <CreditRow d={d} invoice={invoice} />}
-        <Deviation d={d} busy={busy} form={form} setForm={setForm} />
+        <Deviation d={d} />
         {d.entries.map((e) => (
           <EntryRow key={e.id} d={d} e={e} busy={busy} onAction={onAction} />
         ))}
@@ -129,60 +129,28 @@ function CreditRow({ d, invoice }: { d: Filled; invoice: NonNullable<Filled['inv
 }
 
 /**
- * **Die Lieferantenrechnung weicht ab** – die Differenz als Zeile; bezahlt wird erst nach
- * dem Entscheid: so annehmen (mit Grund) oder stornieren. Entschieden bleibt die Zeile als
+ * **Die Lieferantenrechnung weicht ab** – die Differenz zur Zusage als Zeile, mit dem Grund,
+ * den die Erfassung verlangte. Entschieden ist sie mit der Erfassung; die Zeile bleibt als
  * Nachweis stehen.
  */
-function Deviation({ d, busy, form, setForm }: {
-  d: Filled; busy: boolean; form: Form | null; setForm: (f: Form | null) => void;
-}) {
-  if (d.deviation_note) {
-    return (
-      <LedgerRow ident="Abweichung angenommen" meta={`Grund: ${d.deviation_note}`}
-        amount={<span />} />
-    );
-  }
+function Deviation({ d }: { d: Filled }) {
   if (!d.deviation || !d.invoice?.amount) return null;
   // Zugesagt ist der Betrag der gewählten Angebotszeile – vom Server (`amount`,
   // `voucher.agreed_amount`), nicht hier aus Rechnung minus Abweichung zurückgerechnet.
   const gap = Number(d.deviation);
   const agreed = d.amount ?? NOTHING;
   const sign = gap > 0 ? '+' : '−';
-  const open = form?.kind === 'accept';
+  const meta = [`zugesagt ${agreed} · in Rechnung ${d.invoice.amount}`,
+                d.deviation_note ? `Grund: ${d.deviation_note}` : null].filter(Boolean).join(' · ');
   return (
-    <>
-      <LedgerRow ident="Abweichung zur Zusage"
-        meta={`zugesagt ${agreed} · in Rechnung ${d.invoice.amount}`}
-        amount={(
-          <span style={{ color: 'var(--warning)' }}>
-            {sign}
-            <Amount value={unsigned(d.deviation)} currency={d.currency}
-              decimals={d.currency_decimals} size={15} weight={400} color="var(--warning)" />
-          </span>
-        )} />
-      <FieldBox tone="warning">
-        <span style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>
-          Die Rechnung liegt {unsigned(d.deviation)} {gap > 0 ? 'über' : 'unter'} der
-          Zusage. Annehmen (mit Grund) – oder stornieren und eine korrigierte Rechnung verlangen.
+    <LedgerRow ident="Abweichung zur Zusage" meta={meta}
+      amount={(
+        <span style={{ color: 'var(--fg-3)' }}>
+          {sign}
+          <Amount value={unsigned(d.deviation)} currency={d.currency}
+            decimals={d.currency_decimals} size={15} weight={400} color="var(--fg-3)" />
         </span>
-        {open ? (
-          <div className="flex items-end" style={{ gap: FIELD_GAP }}>
-            <Cell grow>
-              <Field name="note" label="Grund" required value={form.f.note ?? ''} autoFocus
-                placeholder="z. B. Materialzuschlag"
-                onChange={(note) => setForm({ ...form, f: { ...form.f, note } })} />
-            </Cell>
-            <Cancel onClick={() => setForm(null)} />
-          </div>
-        ) : may(d, 'accept') && (
-          <span>
-            <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
-              style={{ height: ACT_H.main, fontSize: 12.5 }}
-              onClick={() => setForm(startForm('accept', d))}>So annehmen …</button>
-          </span>
-        )}
-      </FieldBox>
-    </>
+      )} />
   );
 }
 
@@ -190,7 +158,7 @@ function Deviation({ d, busy, form, setForm }: {
 function entryName(e: Entry): string {
   if (e.reverses_id != null) return 'Gegenbuchung';
   if (e.kind === 'writeoff') return 'Ausbuchung';
-  if (e.kind === 'tip') return 'Trinkgeld';
+  if (e.kind === 'tip') return 'Überzahlung behalten';
   if (Number(e.amount) < 0) return 'Erstattung';
   return e.method_label || e.reference || 'Zahlung';
 }
@@ -290,7 +258,8 @@ function ExportProof({ d, busy, form, setForm, orderObjectId, stepId }: {
 
 /**
  * **Der Saldo – eine Zahl, und ihre Farbe ist die Aussage**; darunter, was er verlangt:
- * zu wenig → offen lassen oder ausbuchen, zu viel → erstatten oder als Trinkgeld behalten.
+ * zu wenig → offen lassen oder den Rest ausgleichen (ausbuchen, Grund Pflicht), zu viel →
+ * erstatten oder den Rest ausgleichen (behalten).
  */
 function Balance({ d, busy, form, setForm, onAction }: {
   d: Filled; busy: boolean; form: Form | null; setForm: (f: Form | null) => void;
@@ -304,7 +273,8 @@ function Balance({ d, busy, form, setForm, onAction }: {
   const word = settled || credit
     ? d.open_state_label
     : (d.minus ? 'Wir erstatten' : 'Offen');
-  const short = d.state?.key === 'short' && may(d, 'writeoff');
+  const short = d.state?.key === 'short' && may(d, 'settle');
+  const keep = credit && may(d, 'settle');
   const back = may(d, 'refund') && form?.kind !== 'refund';
   return (
     <div className="flex flex-col" style={{ gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
@@ -315,25 +285,25 @@ function Balance({ d, busy, form, setForm, onAction }: {
         <Amount value={unsigned(d.open)} currency={d.currency} decimals={d.currency_decimals}
           size={15} weight={600} color={color} tip={d.open_state_label ?? undefined} />
       </div>
-      {short && form?.kind !== 'writeoff' && (
+      {short && form?.kind !== 'settle' && (
         <Decision text={`Es fehlen ${unsigned(d.open)} ${d.currency}. Der Rest bleibt offen und `
-          + 'kommt in den Mahnlauf – oder Sie buchen ihn aus (Grund Pflicht).'}>
-          <DecisionButton primary busy={busy} label={d.write_off_word}
-            onClick={() => setForm(startForm('writeoff', d))} />
+          + 'kommt in den Mahnlauf – oder Sie gleichen ihn aus: er wird ausgebucht (Grund Pflicht).'}>
+          <DecisionButton primary busy={busy} label={d.settle_word}
+            onClick={() => setForm(startForm('settle', d))} />
         </Decision>
       )}
-      {(back || may(d, 'tip')) && (
+      {(back || keep) && (
         <Decision text={d.stage === VOUCHER_STAGE.cancelled
           ? `${unsigned(d.open)} ${d.currency} gehen zurück – dorthin, woher das Geld kam.`
           : `${unsigned(d.open)} ${d.currency} zu viel bezahlt – erstatten, dorthin, woher das `
-            + `Geld kam${may(d, 'tip') ? ', oder als Trinkgeld behalten' : ''}.`}>
+            + `Geld kam${keep ? ' – oder den Rest ausgleichen: er bleibt bei uns' : ''}.`}>
           {back && (
             <DecisionButton primary busy={busy} label={d.refund_word}
               onClick={() => setForm(startForm('refund', d))} />
           )}
-          {may(d, 'tip') && (
-            <DecisionButton busy={busy} label={d.tip_word}
-              onClick={() => void onAction({ action: 'tip' })} />
+          {keep && (
+            <DecisionButton busy={busy} label={d.settle_word}
+              onClick={() => void onAction({ action: 'settle' })} />
           )}
         </Decision>
       )}
@@ -477,6 +447,12 @@ function BillPaper({ d, form, set, orderObjectId, stepId }: {
             placeholder="CHE-123.456.789 MWST" onChange={(party_uid) => set({ party_uid })} />
         </Cell>
       </div>
+      {deviates(form, d) && (
+        <Field name="note" label="Grund der Abweichung" required value={form.f.note ?? ''} maxLength={200}
+          placeholder="z. B. Fracht nachträglich"
+          info={`Die Rechnung weicht von der Zusage (${d.amount ?? NOTHING}) ab – angenommen wird sie nur mit Grund; er bleibt als Nachweis.`}
+          onChange={(note) => set({ note })} />
+      )}
       <div className="flex flex-col" style={{ minWidth: 0 }}>
         <DocumentField value={form.f.original ? Number(form.f.original) : null} label="Rechnung" field="Originalbeleg"
           target={{ object_id: orderObjectId, part: `step:${stepId}`, field: 'voucher.original', extra: {},

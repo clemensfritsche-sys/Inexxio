@@ -21,7 +21,7 @@ from ..models import (
 )
 # Wer ohnehin alles sieht – Personal hat keine verengte Sicht (die eine Stelle).
 from .voucher import (
-    balance_of, changed_since_offer, deviation,
+    balance_of, changed_since_offer,
     expired, hold, inbound,
     is_billed, minus, next_reminder, of_step, parties_on,
     lapsed, quotes_of, units_problem, where_of,
@@ -116,8 +116,8 @@ PRIMARY: dict[str, tuple[str, ...]] = {
     "draft": ("ask",), "expired": ("ask",), "changed": ("ask",), "declined": ("party",),
     "sent": (), "lapsed": (), "locked": ("revoke",),
     "agreed": ("bill",), "paper": ("release",),
-    "deviation": ("accept",), "proof": ("export",), "done": (),
-    "overpaid": ("refund",), "short": ("writeoff",), "open": ("pay",),
+    "proof": ("export",), "done": (),
+    "overpaid": ("refund",), "short": ("settle",), "open": ("pay",),
     "overdue": ("remind", "pay"), "cancelled": ("refund",),
 }
 #: Die Verben, deren Knopf auch dasteht, wenn ``can`` sie (noch) nicht führt – **gesperrt, mit
@@ -160,20 +160,17 @@ def can(db: Session, row: Voucher, viewer: Optional[UserProfile]) -> list[str]:
     billed = is_billed(row)
     drop: set[str] = _offer_drops(db, row, flow, quotes) if row.stage == vo.OFFER else set()
     if not billed:
-        drop |= {"pay", "pay_online", "writeoff", "tip", "remind", "export", "accept"}
-    if deviation(db, row) is None:
-        drop.add("accept")
-    else:
-        # **Bezahlt wird erst nach dem Entscheid über die Abweichung.**
-        drop |= {"pay", "pay_online", "writeoff", "tip"}
+        drop |= {"pay", "pay_online", "settle", "remind", "export"}
     if not money.owed:
-        drop |= {"pay", "pay_online", "writeoff"}
+        drop |= {"pay", "pay_online"}
     if not money.overpaid:
-        drop |= {"refund", "tip"}
-    if not (flow.collects and not minus(row)):
-        drop.add("tip")
+        drop.add("refund")
+    # **Rest ausgleichen**: zu wenig bezahlt immer; zu viel nur, wo es uns zufliesst (unsere
+    # Rechnung, keine Gutschrift) – sonst geht es zurück («Erstatten»).
+    if not (money.owed or (money.overpaid and flow.collects and not minus(row))):
+        drop.add("settle")
     if row.stage == vo.CANCELLED:
-        drop |= {"writeoff", "tip", "remind", "export"}
+        drop |= {"settle", "remind", "export"}
     nxt = next_reminder(db, row)
     if nxt is None or nxt[1] > clock.today():
         drop.add("remind")
@@ -309,8 +306,6 @@ VERBS: dict[str, Verb] = {
     # den Preis nennt.
     "currency": Verb(stages=(vo.OFFER,), run=offer.currency, party=IF_THEY_PRICE,
                      does="die Währung setzen – eine je Vorgang", fields=("currency",)),
-    "issuer": Verb(stages=(vo.OFFER,), run=offer.issuer,
-                   does="die eigene Gesellschaft wählen, die den Beleg stellt", fields=("issuer",)),
     "incoterm": Verb(stages=(vo.OFFER,), run=offer.incoterm,
                      does="die Lieferbedingung (Incoterms 2020) setzen", fields=("incoterm",)),
     "terms": Verb(stages=(vo.OFFER,), run=offer.terms,
@@ -352,19 +347,19 @@ VERBS: dict[str, Verb] = {
                    fields=("note",)),
     # **DIE Rechnung** – eine Schwelle von ``agreed`` nach ``billed``.
     "bill": Verb(stages=(vo.AGREED,), run=billing.bill, needs=NEEDS["bill"], paper=True,
-                 does="die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine",
-                 fields=("billed_on", "amount", "vat", "reference", "original", "party_uid")),
-    "accept": Verb(stages=(vo.BILLED,), run=billing.accept,
-                   does="eine abweichende Lieferantenrechnung so annehmen", fields=("note",)),
+                 does="die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau "
+                      "eine; weicht sie von der Zusage ab, mit Grund (note)",
+                 fields=("billed_on", "amount", "vat", "reference", "original", "party_uid",
+                         "note")),
     # **Das Geld** – auch nach dem Storno muss es zurückgehen können.
     "pay": Verb(stages=(vo.BILLED,), run=billing.pay, does="eine Zahlung erfassen",
                 fields=_MONEY + ("method", "amount", "iban")),
     "refund": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.refund,
                    does="erstatten, was zu viel kam", fields=_MONEY + ("method", "amount", "iban")),
-    "writeoff": Verb(stages=(vo.BILLED,), run=billing.writeoff, does="den Rest ausbuchen",
-                     fields=_MONEY + ("reason",)),
-    "tip": Verb(stages=(vo.BILLED,), run=billing.tip,
-                does="zu viel Bezahltes als Trinkgeld behalten", fields=_MONEY),
+    "settle": Verb(stages=(vo.BILLED,), run=billing.settle,
+                   does="den Rest ausgleichen – zu wenig bezahlt wird ausgebucht (Grund Pflicht), "
+                        "zu viel bezahlt behalten",
+                   fields=_MONEY + ("reason",)),
     "reverse": Verb(stages=(vo.BILLED, vo.CANCELLED), run=billing.reverse,
                     does="eine falsch erfasste Geld-Zeile gegenbuchen", fields=("entry",)),
     "remind": Verb(stages=(vo.BILLED,), run=billing.remind, paper=True,

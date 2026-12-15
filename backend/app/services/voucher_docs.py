@@ -265,9 +265,9 @@ def _after(db: Session, row: Voucher, kind: str, party: int) -> str:
 
 def _entry_text(e) -> str:
     if e.kind == vo.WRITEOFF:
-        return f"Ausgebucht – {vo.reason_label(e.reason) or ''}".strip(" –")
+        return f"{vo.WRITEOFF_NAME} – {vo.reason_label(e.reason) or ''}".strip(" –")
     if e.kind == vo.TIP:
-        return "Trinkgeld"
+        return vo.KEPT_NAME
     return " · ".join(x for x in (vo.method_name(e.method) or "Zahlung",
                                   e.reference or "") if x)
 

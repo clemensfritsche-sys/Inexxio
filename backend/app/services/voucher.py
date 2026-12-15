@@ -114,7 +114,7 @@ def once(db: Session, key: tuple, read: Callable[[], Any]) -> Any:
 
 
 def entries_of(db: Session, row: Voucher) -> list[VoucherEntry]:
-    """**Die Geld-Zeilen** (Zahlung · Ausbuchung · Trinkgeld), älteste zuerst – nur die
+    """**Die Geld-Zeilen** (Zahlung · Ausbuchung · Überzahlung behalten), älteste zuerst – nur die
     gültigen. Die Forderung ist keine davon: sie ist der Beleg selbst (``billed_on`` & Co.)."""
     return list(once(db, ("entries", row.id), lambda: (
         db.query(VoucherEntry)
@@ -571,8 +571,9 @@ def all_declined(db: Session, row: Voucher) -> bool:
 
 def deviation(db: Session, row: Voucher) -> Optional[Decimal]:
     """►►► **Weicht die Lieferantenrechnung von der Zusage ab?** – der Unterschied. ◄◄◄
-    Nur bei einer Ausgabe, nur bis jemand entschieden hat (``deviation_note``)."""
-    if vo.of(row.direction).collects or not is_billed(row) or row.deviation_note:
+    Nur bei einer Ausgabe; entschieden ist sie mit der Erfassung (der Grund steht in
+    ``deviation_note``, ``voucher_billing.deviation_problem``) – hier nur noch Auskunft."""
+    if vo.of(row.direction).collects or not is_billed(row):
         return None
     agreed = agreed_amount(db, row)
     if agreed is None or row.amount is None:
@@ -703,17 +704,6 @@ def house_currency(db: Session) -> str:
         return cur.DEFAULT
 
 
-def issuer_of(db: Session, actor_id: Optional[int]) -> Optional[int]:
-    """**Welche unserer Gesellschaften stellt den Beleg?** – die des Freigebenden.
-
-    ``None`` heisst «der Betreiber» – der Rückfall bleibt, er ist nur nicht die Regel.
-    """
-    if actor_id is None:
-        return None
-    u = db.query(UserProfile).filter(UserProfile.id == actor_id).first()
-    return getattr(u, "company_object_id", None)
-
-
 def instantiate_for_order(db: Session, order: Order,
                           *, actor_id: Optional[int] = None) -> None:
     """Jedes Beleg-Modul dieses Auftrags bekommt seinen Beleg.
@@ -739,7 +729,6 @@ def instantiate_for_order(db: Session, order: Order,
                 modules.get(step.module_type).direction_of(step.config)),
             # Die Währung kommt vom Betreiber (Hauswährung), nicht aus einem Feld.
             currency=house_currency(db),
-            issuer_company_id=issuer_of(db, actor_id),
             payment_days=fixed.get("payment_days"),
             lead_days=fixed.get("lead_days"),
             valid_days=fixed.get("valid_days"),

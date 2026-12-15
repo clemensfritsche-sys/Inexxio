@@ -310,15 +310,22 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   **Wort für den Storno** («Stornieren»), nach der Rechnung entsteht die Gutschrift über die
   ganze Rechnung von selbst; «Rechnung zurücknehmen» gibt es nicht. Passen die Stücke nicht
   mehr (`units_problem`), bleibt nur «Stornieren». Geld-Zeilen: Zahlung · Ausbuchung (mit
-  Grund) · Trinkgeld, «falsch erfasst?» bucht eine Zeile gegen, **eine Referenz gehört zu
+  Grund) · Überzahlung behalten – die beiden letzten aus **einem Verb «Rest ausgleichen»**
+  (`settle`): das Vorzeichen des Rests entscheidet (`vo.settle_kind`; zu wenig bezahlt →
+  Entgeltsminderung MWSTG Art. 41, Grund Pflicht; zu viel → Entgelt Art. 24, nur wo es uns
+  zufliesst); «falsch erfasst?» bucht eine Zeile gegen, **eine Referenz gehört zu
   genau einer Zahlung** (Unique-Index). Gültigkeit der Offerte in Tagen, **angenommen wird nur
   die aktuelle Fassung** (`offered_hash`). **Die Anschrift entscheidet** Steuersatz (Ware:
   Lieferadresse, Dienstleistung: Sitz; Ausland fest Export bzw. Reverse Charge), Fremdwährung,
-  Zoll und den Ort der Lieferbedingung; die eigene Gesellschaft ist nie Gegenpartei.
+  Zoll, den Ort der Lieferbedingung **und die stellende Gesellschaft** – dieselbe Regel wie die
+  Website (`sites.company_for_country`: Land ≻ Region ≻ Betreiber, aus dem Land der Rechnungsadresse,
+  `voucher_head.issuer_company`), gewählt wird sie nicht; eingefroren mit der Zusage
+  (`issuer_company_id`); die eigene Gesellschaft ist nie Gegenpartei.
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
   `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
-  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
-  Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
+  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); **weicht sie von der Zusage ab, verlangt
+  die Erfassung den Grund in derselben Anfrage** (`note`, `voucher_billing.deviation_problem`,
+  Abweisung am Feld), er bleibt als Nachweis (`deviation_note`) – kein Zwischenzustand; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
   Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
   **Abgeben ohne Preis** (Garantie, Ersatz, Muster; T3 Nr. 34): eine Einnahme über null ist eine
   Rechnung wie jede andere («Rechnung stellen», `voucher_billing.bill`), erledigt wie jede mit Saldo

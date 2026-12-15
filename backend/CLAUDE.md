@@ -360,7 +360,7 @@ Rechtsidentität und fremde (nur `EXTERNAL_FIELDS`: Name, Rechtsform, UID). Gena
 ist **Betreiber** (`is_operator`, partieller Unique-Index; ohne Markierung tolerant die
 älteste). Die EINE Auflösung: `find_operator()` (rein lesend), `by_object_id()`,
 `require_own()`, `company_for_country()` (aus `owners()`: **Land ≻ Region ≻ Betreiber** als EINE
-Regel, einmal geladen – auch Weltkarte `territory_map`/`country_map` und die Aufräum-Regel in
+Regel, einmal geladen – auch die stellende Gesellschaft eines Belegs (`voucher_head.issuer_company`, bis zur Zusage), Weltkarte `territory_map`/`country_map` und die Aufräum-Regel in
 `set_territory` fragen sie; Lesepfade nehmen `find_operator`, `operator()` legt an und gehört dem Start), `resolve()` (erkennen über `uid_key`/`name_key`
 oder anlegen; die Identität – Name, Rechtsform, UID, fremd nur `EXTERNAL_FIELDS` – prüft für Anlegen,
 Ändern und Nennen EINE Regel: `identity_problem` ↔ `assert_identity`), `legal_name()` (Name + Rechtsform, ohne «AG AG»). **Nie**
