@@ -21,6 +21,7 @@ import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ACT_H, ActionButton, RowActions } from '@/components/erp/module-ui';
 import { DayField, Field, SelectField } from '@/components/form/field';
+import { ValidFrom } from '@/components/form/valid-from';
 import { currentLang, useT, useWords } from '@/lib/lang';
 import { STAFF_FACT_FIELDS } from '@/lib/pay-schema';
 import {
@@ -245,8 +246,8 @@ function FactForm({ kind, factKey, head, mode, admin, docs, onSave, onCancel }: 
         {!end && fields.map((f) => (
           <FactField key={f.key} kind={kind} f={f} factKey={factKey} d={d} set={set} fe={fe} docs={docs} />
         ))}
-        <DayField name="valid_from" label={kind === 'notice' ? 'Zugang der Kündigung' : correct ? t('Stichtag') : end ? t('Endet ab') : head ? t('Geändert ab') : t('Gilt ab')}
-          value={from} onChange={setFrom} error={fe('valid_from')} placeholder={t('heute')}
+        <ValidFrom word={kind === 'notice' ? 'Zugang der Kündigung' : correct ? t('Stichtag') : end ? t('Endet ab') : head ? t('Geändert ab') : t('Gilt ab')}
+          value={from} onChange={setFrom} error={fe('valid_from')}
           info={t('Ab wann die Angabe gilt – zum Beispiel der Tag der Heirat. Leer = heute (ein eigenes Kind: ab Geburt).')} />
       </div>
       {notice.on && <NoticePreview preview={notice.preview.data} loading={notice.preview.isFetching}

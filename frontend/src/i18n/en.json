@@ -283,6 +283,7 @@
   "Zurückgenommen {wann}: {grund}": "Reversed on {wann}: {grund}",
   "Stundenkonto {h} h": "Hours balance {h} h",
   "Ferien {h} h": "Holidays {h} h",
+  "Ferien {n} Tage ({h} h)": "Holidays {n} days ({h} h)",
   "{n} Tage": "{n} days",
   "Lohnfortzahlung Krankheit ab {tag} (Karenz)": "Sick pay from {tag} (waiting period)",
   "Lohnfortzahlung Krankheit ({n}. Dienstjahr): noch {rest} von {budget} Tagen": "Sick pay ({n}. year of service): {rest} of {budget} days left",
@@ -307,5 +308,6 @@
   "Lohnausweise": "Salary certificates",
   "Je Jahr der Lohnausweis für die Steuererklärung.": "The salary certificate for each year, for your tax return.",
   "Lohnausweis {jahr}": "Salary certificate {jahr}",
-  "Lohnausweis öffnen": "Open salary certificate"
+  "Lohnausweis öffnen": "Open salary certificate",
+  "ändern": "change"
 }

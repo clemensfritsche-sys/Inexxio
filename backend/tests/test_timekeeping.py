@@ -22,7 +22,7 @@ from app.core.clock import ZONE
 from app.domain import timekeeping as tk
 from app.models import Holiday, TimeEntry, UserProfile
 from app.schemas.timekeeping import ContractIn, EntryIn
-from app.services import people, tasks, time_view, timekeeping as t
+from app.services import people, staff_facts, tasks, time_view, timekeeping as t
 from tests.factories import new_firm, new_person
 
 NOW = datetime(2026, 10, 23, 12, 33, tzinfo=ZONE)
@@ -61,9 +61,22 @@ def _then(d: date):
 
 
 def _contract(db, admin, p, start, hours=42, days=(0, 1, 2, 3, 4), weeks=None):
+    """Ein Vertrag ab ``start`` – jeder trägt den Lohn (es gibt keinen «nur Zeit»); ein Austritt
+    (0 h) folgt einer Befristung, die zuerst als Personalangabe steht."""
     with _then(start):
-        t.add_contract(db, admin, p, ContractIn(valid_from=start, weekly_minutes=hours * 60,
-                                                workdays=list(days), vacation_weeks=weeks))
+        if hours == 0:
+            last = start - timedelta(days=1)
+            staff_facts.write(db, admin, p, kind="notice", valid_from=min(uhr.today(), last),
+                              value={"by": "fixed_end", "requested_exit": last.isoformat()})
+            db.flush()
+            t.add_contract(db, admin, p, ContractIn(valid_from=start, weekly_minutes=0,
+                                                    exit_kind="fixed_end"))
+            return
+        first = not any(t.has_wage(c) for c in t.load(db, p).contracts)
+        t.add_contract(db, admin, p, ContractIn(
+            valid_from=start, weekly_minutes=hours * 60, workdays=list(days), vacation_weeks=weeks,
+            monthly_wage=Decimal("6000.00"), function="Schlosserin", arg_group="industry",
+            service_from=start if first else None))
 
 
 def _stamp(db, actor, p, d, hhmm, kind="in"):
@@ -183,13 +196,38 @@ def test_exit_freezes_the_closing_balance(world):
     assert "kein Vertrag" in e.value.detail
 
 
-def test_vacation_accrues_daily_across_the_year_end(world, clock):
-    """Ferien wachsen jeden Kalendertag – kein Reset zum Jahreswechsel."""
+def test_the_whole_year_is_on_the_account_on_january_first(world, clock):
+    """Jahresanspruch statt täglichem Zuwachs (Runde 15.12.2026): am Eintritt steht der Rest des
+    Jahres anteilig da, am 1.1. der ganze Anspruch; was übrig ist, geht als Übertrag mit."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 12, 1), weeks=Decimal(5))
+    year = 5 * 42 * 60                                               # 5 Wochen × 42 h
+    clock["now"] = datetime(2026, 12, 2, 12, 0, tzinfo=ZONE)
+    led = t.ledger(t.load(db, lena), date(2026, 12, 2), uhr.utcnow())
+    assert round(led.vacation) == round(31 * year / 365)             # Dezember anteilig, ganz
     clock["now"] = datetime(2027, 1, 31, 12, 0, tzinfo=ZONE)
     led = t.ledger(t.load(db, lena), date(2027, 1, 31), uhr.utcnow())
-    assert round(led.vacation) == round(62 * 5 * 42 * 60 / 365)
+    assert led.entitled[2027] == pytest.approx(year)
+    assert led.carry[2027] == pytest.approx(31 * year / 365)
+    assert round(led.vacation) == round(year + 31 * year / 365)
+    v = t.vacation_year(t.load(db, lena), led, date(2027, 1, 31))
+    assert (round(v.entitled), round(v.free)) == (year, round(year + 31 * year / 365))
+
+
+def test_a_known_exit_makes_the_year_pro_rata_and_the_closing_counts_to_a(world, clock):
+    """Mit bekanntem Austritt (31.3.) steht am 1.1. nur der Anspruch bis dahin; der Schlussstand am
+    Austritt ist Übertrag + Anspruch bis A − bezogen (``vacation_until``)."""
+    from app.services import payroll_final
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    _contract(db, admin, lena, date(2027, 4, 1), hours=0, days=())
+    year = 4 * 42 * 60
+    clock["now"] = datetime(2027, 1, 5, 12, 0, tzinfo=ZONE)
+    book = t.load(db, lena)
+    led = t.ledger(book, date(2027, 1, 5), uhr.utcnow())
+    assert led.entitled[2027] == pytest.approx(90 * year / 365)      # 1.1.–31.3.
+    _, vac = payroll_final.closing(book, date(2027, 3, 31))
+    assert vac == round(92 * year / 365 + 90 * year / 365)           # Okt.–Dez. + Jan.–März
 
 
 def test_legal_minimum_applies_until_the_20th_birthday(world):
@@ -700,13 +738,16 @@ def test_a_night_shift_can_end_on_a_full_absence_day(world, clock):
     assert not _view(db, lena, lena).can_stamp              # ganzer Ferientag: kein Knopf
 
 
-def test_unpaid_leave_does_not_lower_vacation_after(world):
+def test_unpaid_leave_lowers_the_entitlement_pro_rata(world):
+    """Unbezahlter Urlaub kürzt den Anspruch tageweise (Abrede im Arbeitsvertrag) – «Ferien danach»
+    ist frei am Ende des Jahres: 5 Arbeitstage weniger Anspruch (4 Wochen × 42 h ÷ 365 je Tag)."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    before = round(t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).vacation)
+    book = t.load(db, lena)
+    before = t.vacation_until(book, t.ledger(book, TODAY, uhr.utcnow()), date(2026, 12, 31))
     p = t.preview(db, lena, lena, EntryIn(kind="absence", art="unbezahlt", day=date(2026, 10, 26),
                                           until=date(2026, 10, 30)))
-    assert p["vacation_after"] == before
+    assert p["vacation_after"] == round(before - 5 * 4 * 2520 / 365)
 
 
 def test_the_repeated_hour_and_the_missing_hour(world, clock):

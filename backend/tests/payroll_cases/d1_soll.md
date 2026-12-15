@@ -359,13 +359,10 @@ gültiger Satz → Person hält an. `ahv_employee_pct + ahv_employer_pct` ≠ 10
 | `monthly_wage` | 2 Nachkommastellen, Vielfaches von 0.05; > 0 und ≤ 100'000 bei `weekly_minutes > 0`; **leer oder 0 beim Austritt** (`weekly_minutes = 0`). Warnung, wenn Lohn bei 100 % < 3'500 oder > 30'000 [A] | Pflicht für jeden neuen Vertrag mit Lohn (`contract_problem`) | «Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., z. B. 5'360.00.» |
 | `function` | 1–80 Zeichen, nicht nur Leerzeichen | Pflicht mit Lohn | «Funktion laut Vertrag, z. B. Fahrzeugschlosser.» |
 | `thirteenth` | Bool, Standard true | – | «Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt).» |
-| `no_overtime_surcharge` | Bool, Standard false | true nur, wenn der unterschriebene Vertrag es sagt (OR 321c Abs. 3 verlangt Schriftlichkeit) – die Vorgabe ins Verfassen trägt den Satz | «Zuschlag von 25 % auf Überstunden schriftlich ausgeschlossen (nicht für Überzeit nach ArG).» |
 | `arg_group` | `industry` · `office` · `executive`; Pflicht mit Lohn | `executive` nur für eine höhere leitende Tätigkeit (ArG Art. 3 lit. d) | «Gruppe nach Arbeitsgesetz: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.» |
 | `flat_expenses` | leer oder 0.05–5'000.00, Vielfaches von 0.05 | **nur, wenn an den Sätzen `expense_rules_approved_on` gesetzt ist** (sonst 422 «Pauschalspesen nur mit genehmigtem Spesenreglement»); verlangt `flat_expenses_kind` | «Pauschalspesen je Monat laut genehmigtem Spesenreglement, z. B. 150.00.» |
 | `flat_expenses_kind` | `small` (Ziffer 13.2.1) · `car` (13.2.2) · `other` (13.2.3) | nur mit Betrag, mit Betrag Pflicht | «Art der Pauschale für den Lohnausweis: small = Klein- und Repräsentationsspesen, car = Auto, other = übrige (z. B. Homeoffice).» |
-| `probation_months` | 0–3 (Ganzzahl); Standard **1** (Gesetz) | nur am **ersten** Vertrag eines Arbeitsverhältnisses (der mit `service_from`), an späteren leer; Übernahme **0** | «Probezeit in Monaten (Gesetz: 1, höchstens 3; 0 nur schriftlich vereinbart), z. B. 3.» |
-| `notice_months` | leer oder 1–12 | gilt nach der Probezeit für **beide** Seiten (OR 335a); leer = Gesetz | «Schriftlich vereinbarte Kündigungsfrist in Monaten auf Monatsende, leer = Gesetz (1/2/3 Monate nach Dienstjahr), z. B. 2.» |
-| `probation_notice_days` | leer oder 0–30 [A] | nur wenn `probation_months > 0`; leer = 7 | «Kündigungsfrist in der Probezeit in Tagen, leer = 7 Tage (Gesetz), z. B. 14.» |
+| `probation_months` | 0–3 (Ganzzahl); Standard **3** (`PROBATION_DEFAULT`) | nur am **ersten** Vertrag eines Arbeitsverhältnisses (der mit `service_from`), an späteren leer; Übernahme **0**; ohne abgelegten unterschriebenen Vertrag gilt 1 Monat (OR 335b Abs. 2, `payroll.probation_in_force`, Hinweis) | «Probezeit in Monaten, leer = 3; über 1 Monat nur mit unterschriebenem Vertrag, die Frist in ihr ist fest 7 Tage.» |
 | `service_from` | Datum ≤ `valid_from` | nur am ersten Vertrag; dort Pflicht; bei Übernahme = Eintritt bei Steiner | «Dienstjahre zählen ab – bei Übernahme der Eintritt bei Steiner, z. B. 1.6.2015.» |
 | `ahv_allowance_waived` | Bool, Standard false | wirkt ab dem 1.1. des Jahres von `valid_from` bzw. ab dem Monat nach dem Referenzalter; gilt fort, bis ein Vertrag es ändert | «Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn), z. B. false.» |
 | `exit_kind` | `employee` · `company` · `mutual` · `fixed_end` · `death` | Pflicht genau dann, wenn `weekly_minutes = 0`; sonst leer | «Wie das Arbeitsverhältnis endet, z. B. employee (Kündigung durch die Person).» |
@@ -409,9 +406,9 @@ nicht, der letzte Tag des Zielmonats. Bei 0 Monaten: keine Probezeit.
 | 4 | 1.1.2027 (Übernahme) | 0 | keine Probezeit |
 
 **Kündigungsfrist und frühester Austrittstag** bei Zugang der Kündigung am Tag Z [G] OR 335b/335c:
-- **In der Probezeit** (Z ≤ Ende der Probezeit): Austritt = Z + (`probation_notice_days` oder 7) Tage, an
+- **In der Probezeit** (Z ≤ Ende der Probezeit): Austritt = Z + 7 Tage (fest, `PROBATION_NOTICE_DAYS`), an
   jedem Wochentag – auch wenn das Ende nach der Probezeit liegt.
-- **Danach**: Frist n Monate = `notice_months`, sonst nach dem Dienstjahr **am Tag Z** [A: Zugang massgebend]:
+- **Danach**: Frist n Monate immer nach dem Gesetz, nach dem Dienstjahr **am Tag Z** [A: Zugang massgebend]:
   1. DJ → 1, 2.–9. DJ → 2, ab 10. DJ → 3. Austritt = **letzter Tag des Monats (Monat von Z + n)**.
 - Gesperrte Zeiten (OR 336c) erst in Durchlauf 3.
 
@@ -420,7 +417,6 @@ nicht, der letzte Tag des Zielmonats. Bei 0 Monaten: keine Probezeit.
 | 1 | Eintritt 1.3.2027, Probezeit 1 Mt, Gesetz | 10.3.2027 | 7 Tage | **17.3.2027** |
 | 2 | Eintritt 1.3.2027, nach Probezeit, Gesetz (1. DJ) | 15.6.2027 | 1 Monat | **31.7.2027** |
 | 3 | Übernahme, service_from 1.6.2015 (12. DJ), Gesetz | 20.1.2027 | 3 Monate | **30.4.2027** |
-| 4 | Eintritt 1.3.2027, `notice_months = 2` | 31.5.2027 | 2 Monate | **31.7.2027** |
 | 5 | service_from 1.6.2025, Gesetz, Zugang im 1. DJ | 31.5.2026 | 1 Monat | **30.6.2026** (Zugang im 1. DJ zählt) [A] |
 
 ---

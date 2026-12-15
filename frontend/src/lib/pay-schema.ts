@@ -328,16 +328,9 @@ export const CONTRACT_FIELDS = [
   {
     "key": "weekly_minutes",
     "type": "integer",
-    "required": false,
-    "description": "Sollzeit je Woche in Minuten (42.5 h = 2550); 0 = Austritt. Oder stattdessen «pensum».",
+    "required": true,
+    "description": "Sollzeit je Woche in Minuten, z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft); 0 = Austritt.",
     "min": 0
-  },
-  {
-    "key": "pensum",
-    "type": "number",
-    "required": false,
-    "description": "Pensum in % statt weekly_minutes – gerechnet mit der Normalarbeitszeit der Gesellschaft am Stichtag, gespeichert in ganzen Minuten, z. B. 80.",
-    "max": 100
   },
   {
     "key": "workdays",
@@ -349,7 +342,7 @@ export const CONTRACT_FIELDS = [
     "key": "vacation_weeks",
     "type": "number",
     "required": false,
-    "description": "Ferienwochen je Jahr (z. B. 5)."
+    "description": "Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5."
   },
   {
     "key": "company_object_id",
@@ -361,7 +354,7 @@ export const CONTRACT_FIELDS = [
     "key": "monthly_wage",
     "type": "number",
     "required": false,
-    "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00, z. B. 5360.00. Leer = Vertrag nur für die Zeiterfassung."
+    "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht ausser beim Austritt (0 h), z. B. 5360.00."
   },
   {
     "key": "function",
@@ -375,12 +368,6 @@ export const CONTRACT_FIELDS = [
     "type": "boolean",
     "required": false,
     "description": "Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja."
-  },
-  {
-    "key": "no_overtime_surcharge",
-    "type": "boolean",
-    "required": false,
-    "description": "Zuschlag von 25 % auf Überstunden schriftlich ausgeschlossen (nicht für Überzeit nach ArG); leer = nein."
   },
   {
     "key": "arg_group",
@@ -414,25 +401,9 @@ export const CONTRACT_FIELDS = [
     "key": "probation_months",
     "type": "integer",
     "required": false,
-    "description": "Probezeit in Monaten (Gesetz: 1, höchstens 3; 0 nur schriftlich vereinbart), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 1, z. B. 3.",
+    "description": "Probezeit in Monaten (0–3), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 3. Gilt nur mit unterschriebenem Arbeitsvertrag, sonst 1 Monat (OR 335b Abs. 2); Frist darin fest 7 Tage, z. B. 3.",
     "min": 0,
     "max": 3
-  },
-  {
-    "key": "notice_months",
-    "type": "integer",
-    "required": false,
-    "description": "Schriftlich vereinbarte Kündigungsfrist in Monaten auf Monatsende, leer = Gesetz (1/2/3 Monate nach Dienstjahr), z. B. 2.",
-    "min": 1,
-    "max": 12
-  },
-  {
-    "key": "probation_notice_days",
-    "type": "integer",
-    "required": false,
-    "description": "Kündigungsfrist in der Probezeit in Tagen (0–30), leer = 7 Tage (Gesetz), z. B. 14.",
-    "min": 0,
-    "max": 30
   },
   {
     "key": "service_from",
@@ -444,7 +415,7 @@ export const CONTRACT_FIELDS = [
     "key": "ahv_allowance_waived",
     "type": "boolean",
     "required": false,
-    "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn); leer = nein."
+    "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein."
   },
   {
     "key": "exit_kind",

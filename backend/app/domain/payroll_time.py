@@ -121,7 +121,6 @@ class PayoutIn:
     wage: Decimal
     weekly_minutes: int
     thirteenth: bool
-    no_surcharge: bool
     overtime_due: Decimal
     account_before: Decimal
 
@@ -360,25 +359,23 @@ def hourly(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
 
 def payout_lines(p: PayoutIn, paid: Decimal, label: Optional[str] = None
                  ) -> tuple[list, Decimal]:
-    """►► **Eine Auszahlung von Stunden** (§1.5): Überzeit zuerst, ``min(H, ÜZ_offen)`` mit 125 %
-    (auch mit Ausschluss), der Rest Überstunden (125 %, mit Ausschluss 100 %). ◄◄ ``paid``: schon
-    als Überzeit bezahlte Stunden; zurück die Zeilen und die Überzeit-Stunden dieser Auszahlung.
-    EINE Stelle für die Buchung im Monat und den Schlussstand am Austritt (Lohn 3 §1.4)."""
+    """►► **Eine Auszahlung von Stunden** (§1.5) – **immer mit 125 %** (OR 321c Abs. 3, ArG 13; ein
+    Ausschluss wird nie vereinbart, Inhaber 15.12.2026): Überzeit zuerst, ``min(H, ÜZ_offen)``, der
+    Rest Überstunden. ◄◄ ``paid``: schon als Überzeit bezahlte Stunden; zurück die Zeilen und die
+    Überzeit-Stunden dieser Auszahlung. EINE Stelle für die Buchung im Monat und den Schlussstand am
+    Austritt (Lohn 3 §1.4) – ausgeglichen wird sonst 1:1 in Freizeit."""
     open_ = max(ZERO, min(p.overtime_due - paid, max(ZERO, p.account_before)))
     arg = min(p.hours, open_)
     rest = p.hours - arg
     rate = hourly(p.wage, p.weekly_minutes, p.thirteenth)
     shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
     out = []
-    for kind, h, factor, extra in (
-            ("overtime_arg", arg, SURCHARGE, ""),
-            ("overtime", rest, ONE if p.no_surcharge else SURCHARGE,
-             " (Zuschlag vertraglich ausgeschlossen)" if p.no_surcharge else "")):
+    for kind, h in (("overtime_arg", arg), ("overtime", rest)):
         if h <= 0:
             continue
         head = label or f"{p.day:%d.%m.%Y}"
-        out.append(pr.Line(kind, pr.round5(h * rate * factor),
-                           f"{head} · {h:.2f} h × {shown} × {factor * 100:.0f} %" + extra))
+        out.append(pr.Line(kind, pr.round5(h * rate * SURCHARGE),
+                           f"{head} · {h:.2f} h × {shown} × {SURCHARGE * 100:.0f} %"))
     return out, arg
 
 
@@ -532,8 +529,9 @@ def time_lines(block: Optional[dict]) -> list[str]:
     if block.get("account") is not None:
         parts.append(f"Stundenkonto {_hm(block['account'])} h")
     if block.get("vacation") is not None:
-        days = f" ({_num(block['vacation_days'])} Tage)" if block.get("vacation_days") else ""
-        parts.append(f"Ferien {_hm(block['vacation']).lstrip('+')} h{days}")
+        hours = f"{_hm(block['vacation']).lstrip('+')} h"
+        parts.append(f"Ferien {_num(block['vacation_days'])} Tage ({hours})"
+                     if block.get("vacation_days") else f"Ferien {hours}")
     s = block.get("sick")
     if s:
         if s.get("karenz_until"):

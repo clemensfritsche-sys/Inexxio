@@ -200,12 +200,15 @@ def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
         + (f" (bei 100 %: CHF {pr.wage_100(c.monthly_wage, c.weekly_minutes, n):,.2f})".replace(",", "'")
            if n else ""),
         f"- 13. Monatslohn: {'ja' if c.thirteenth else 'nein'}",
-        f"- Überstundenzuschlag ausgeschlossen: {'ja' if c.no_overtime_surcharge else 'nein'}",
+        "- Überstunden und Überzeit: Ausgleich durch Freizeit gleicher Dauer nach Rücksprache, "
+        "Überzeit innert 12 Monaten; sonst ausbezahlt mit 25 % Zuschlag (fest, Ziffer 13)",
         f"- Gruppe nach Arbeitsgesetz: {c.arg_group}",
-        f"- Ferienwochen: {c.vacation_weeks or 'gesetzlich'}",
+        f"- Ferienwochen: {c.vacation_weeks or tk.legal_weeks_label(person.date_of_birth, c.valid_from)}"
+        "; unbezahlter Urlaub kürzt den Anspruch anteilig",
         f"- Probezeit: {first.probation_months} Monat(e); Frist in der Probezeit: "
-        f"{first.probation_notice_days if first.probation_notice_days is not None else 7} Tage",
-        f"- Kündigungsfrist: {f'{c.notice_months} Monat(e)' if c.notice_months else 'Gesetz'}",
+        f"{pr.PROBATION_NOTICE_DAYS} Tage (Gesetz)",
+        "- Kündigungsfrist: Gesetz – auf das Ende eines Monats, im 1. Dienstjahr 1 Monat, im 2. bis "
+        "9. Dienstjahr 2 Monate, danach 3 Monate; schriftlich",
         "- Pauschalspesen: " + (f"CHF {c.flat_expenses} je Monat ({_FLAT[c.flat_expenses_kind]}),"
                                  f" Spesenreglement genehmigt am "
                                  f"{clock.day(rates.expense_rules_approved_on)}"

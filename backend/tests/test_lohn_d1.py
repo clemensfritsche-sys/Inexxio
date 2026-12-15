@@ -257,14 +257,14 @@ def test_an_approved_expense_rule_needs_its_document():
 
 # ═══ C · Was aus der Anstellung folgt ════════════════════════════════════════════════
 
-@pytest.mark.parametrize("pct,wage,thirteenth,minutes,pensum,full,hourly", [
-    ("100", "6700.00", True, 2550, "100.0", "6700.00", "39.4118"),
-    ("80", "5360.00", True, 2040, "80.0", "6700.00", "39.4118"),
-    ("50", "3100.00", False, 1275, "50.0", "6200.00", "33.6652"),
-    ("47", "2900.00", True, 1199, "47.0", "6167.65", "36.2802"),
+@pytest.mark.parametrize("wage,thirteenth,minutes,pensum,full,hourly", [
+    ("6700.00", True, 2550, "100.0", "6700.00", "39.4118"),
+    ("5360.00", True, 2040, "80.0", "6700.00", "39.4118"),
+    ("3100.00", False, 1275, "50.0", "6200.00", "33.6652"),
+    ("2900.00", True, 1199, "47.0", "6167.65", "36.2802"),
 ])
-def test_pensum_wage_at_100_and_hourly_rate(pct, wage, thirteenth, minutes, pensum, full, hourly):
-    assert pr.minutes_of(Decimal(pct), 2550) == minutes
+def test_pensum_wage_at_100_and_hourly_rate(wage, thirteenth, minutes, pensum, full, hourly):
+    """Eingegeben werden nur Wochenstunden – das Pensum ist eine Ableitung (Runde 15.12.2026)."""
     assert pr.pensum(minutes, 2550).quantize(Decimal("0.1")) == Decimal(pensum)
     assert pr.wage_100(Decimal(wage), minutes, 2550) == Decimal(full)
     assert pr.hourly_rate(Decimal(wage), minutes, thirteenth) == Decimal(hourly)
@@ -287,16 +287,26 @@ def test_the_end_of_probation(start, months, end):
     assert pr.probation_end(start, months) == end
 
 
-@pytest.mark.parametrize("start,probation,notice,received,exit_", [
-    (date(2027, 3, 1), 1, None, date(2027, 3, 10), date(2027, 3, 17)),
-    (date(2027, 3, 1), 1, None, date(2027, 6, 15), date(2027, 7, 31)),
-    (date(2015, 6, 1), 0, None, date(2027, 1, 20), date(2027, 4, 30)),
-    (date(2027, 3, 1), 1, 2, date(2027, 5, 31), date(2027, 7, 31)),
-    (date(2025, 6, 1), 0, None, date(2026, 5, 31), date(2026, 6, 30)),
+@pytest.mark.parametrize("start,probation,received,exit_", [
+    (date(2027, 3, 1), 1, date(2027, 3, 10), date(2027, 3, 17)),
+    (date(2027, 3, 1), 3, date(2027, 5, 20), date(2027, 5, 27)),      # Probezeit: fest 7 Tage
+    (date(2027, 3, 1), 1, date(2027, 6, 15), date(2027, 7, 31)),
+    (date(2015, 6, 1), 0, date(2027, 1, 20), date(2027, 4, 30)),
+    (date(2025, 6, 1), 0, date(2026, 5, 31), date(2026, 6, 30)),
 ])
-def test_the_earliest_exit(start, probation, notice, received, exit_):
-    assert pr.earliest_exit(start=start, probation_months=probation, probation_notice_days=None,
-                            notice_months=notice, received=received) == exit_
+def test_the_earliest_exit(start, probation, received, exit_):
+    """Fristen nach Gesetz – keine Abrede (OR 335b Abs. 1, 335c Abs. 1)."""
+    assert pr.earliest_exit(start=start, probation_months=probation, received=received) == exit_
+
+
+@pytest.mark.parametrize("months,written,shown,why", [
+    (3, True, 3, False), (3, False, 1, True), (0, False, 1, True), (1, False, 1, False),
+    (0, True, 0, False),
+])
+def test_a_longer_probation_needs_the_written_contract(months, written, shown, why):
+    """OR 335b Abs. 2: ohne unterschriebenen Vertrag gilt 1 Monat – mit Satz."""
+    got, sentence = pr.probation_in_force(months, written)
+    assert got == shown and (sentence is not None) == why
 
 
 # ═══ D · Wohnkanton ══════════════════════════════════════════════════════════════════
@@ -329,7 +339,7 @@ def office(db, clock):
 
 
 def _wage(company, **kw):
-    base = dict(valid_from=TODAY, pensum=Decimal("80"), workdays=[0, 1, 2, 3, 4],
+    base = dict(valid_from=TODAY, weekly_minutes=2040, workdays=[0, 1, 2, 3, 4],
                 company_object_id=company.object_id, monthly_wage=Decimal("5360.00"),
                 function="Fahrzeugschlosser", arg_group="industry", service_from=TODAY)
     return ContractIn(**{**base, **kw})
@@ -525,10 +535,11 @@ def test_a_document_at_a_staff_part_is_private(db, office):
 
 # ── Die Anstellung ──────────────────────────────────────────────────────────────────
 
-def test_a_contract_with_wage_from_a_pensum(db, office):
+def test_a_contract_with_wage_from_weekly_hours(db, office):
+    """Wochenstunden sind die Eingabe; die Probezeit ist vorbelegt mit 3 Monaten (Runde 15.12.2026)."""
     company, admin, anna = office
     c = t.add_contract(db, admin, anna, _wage(company))
-    assert (c.weekly_minutes, c.thirteenth, c.probation_months) == (2040, True, 1)
+    assert (c.weekly_minutes, c.thirteenth, c.probation_months) == (2040, True, 3)
     assert t.wage_contract(t.load(db, anna), TODAY) is c
 
 
@@ -541,7 +552,7 @@ def test_a_contract_with_wage_from_a_pensum(db, office):
     (dict(flat_expenses=Decimal("150.00"), flat_expenses_kind="small"), "flat_expenses"),
     (dict(flat_expenses_kind="small"), "flat_expenses"),
     (dict(exit_kind="employee"), "exit_kind"),
-    (dict(weekly_minutes=2040), "pensum"),
+    (dict(monthly_wage=None), "monthly_wage"),      # «Nur Zeit» gibt es nicht
 ])
 def test_a_contract_with_wage_says_what_is_wrong(db, office, change, field):
     company, admin, anna = office
@@ -633,8 +644,9 @@ def test_the_view_says_correctable_exactly_when_the_server_corrects(db, office, 
 
 
 def test_a_correction_keeps_the_whole_sequence_valid(db, office):
-    """Befund 6: wird der erste Lohnvertrag zu «ohne Lohn» berichtigt, wäre der spätere (ohne
-    service_from) der erste – abgewiesen, mit Datum. Ohne spätere Verträge geht es."""
+    """Befund 6: ein eingeschobener Austritt machte den späteren Vertrag (ohne service_from) zum
+    ersten – abgewiesen, mit Datum. Einen Vertrag «ohne Lohn» gibt es nicht mehr: auch die
+    Berichtigung trägt den Lohn (Runde 15.12.2026)."""
     company, admin, anna = office
     first = t.add_contract(db, admin, anna, _wage(company))
     later = date(2027, 2, 1)
@@ -642,18 +654,13 @@ def test_a_correction_keeps_the_whole_sequence_valid(db, office):
                                           monthly_wage=Decimal("5500.00")))
     db.flush()
     plain = dict(monthly_wage=None, function=None, arg_group=None, service_from=None)
-    with pytest.raises(Conflict) as e:
+    with pytest.raises(Invalid) as e:
         t.add_contract(db, admin, anna, _wage(company, replaces_id=first.id, **plain))
-    assert e.value.field == "replaces_id" and "01.02.2027" in str(e.value)
-    # Eingeschoben statt berichtigt: ein Austritt dazwischen macht den späteren zum ersten.
+    assert e.value.field == "monthly_wage"
     with pytest.raises(Conflict) as e:
         t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 1, 4), weekly_minutes=0,
                                                    workdays=[], exit_kind="mutual"))
     assert e.value.field == "valid_from" and "01.02.2027" in str(e.value)
-    bob = new_person(db, "employee", company=company.object_id, date_of_birth=BORN)
-    own = t.add_contract(db, admin, bob, _wage(company))
-    db.flush()
-    t.add_contract(db, admin, bob, _wage(company, replaces_id=own.id, **plain))
 
 
 def test_rates_only_for_the_admin_and_from_the_first(db, office):

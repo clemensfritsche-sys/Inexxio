@@ -49,7 +49,7 @@
 | Art der Beendigung | `exit_kind`: `employee` (Person kündigt) · `company` · `mutual` · `fixed_end` · `death`. Sie entscheidet **nur** über den Abzug zu viel bezogener Ferien und Minusstunden (§1.3, §1.4) (nur `employee`, oder fristlos durch die Firma, und erst mit Bestätigung des Admins) *(Gegenrechnung 15.12.2026)*. | [P][E] |
 | Welche Abrechnung | Die Abrechnung des **Monats von A** ist die Schlussabrechnung (`kind = final`); es gibt keine zweite Abrechnung dieses Monats daneben. Danach gibt es für die Person nur noch Nachläufe (§1.10). | [P §8.12] |
 | Welche Zeit | Wie jede Abrechnung die Zeit von **M−1** (2b §1.0.1) **und dazu die Zeit von M bis und mit A**. So wird jeder Kalendertag genau einmal abgerechnet – der letzte Monat gleich mit. | [P §7.6][E] |
-| Schlussstand | Stundenkonto und Ferien **am Ende von A** = `ledger.closings` des Austrittsvertrags (Stand vor S, alle Buchungen bis A eingeschlossen). | [P] Zeiterfassung §4 |
+| Schlussstand | Stundenkonto **am Ende von A** (alle Buchungen bis A eingeschlossen). Ferien = **Übertrag aus dem Vorjahr + Anspruch pro rata bis A − bezogen bis A** ± Buchungen des Jahres bis A (`timekeeping.vacation_until`, aus `payroll_final.closing`) – der Anspruch des Jahres steht am 1.1. ganz auf dem Konto, am Austritt zählt nur der Teil bis A. | [G] OR 329a Abs. 3; [P] Zeiterfassung §4 |
 
 ### 1.2 Die Rechnung (Reihenfolge wie `calc`, nur die neuen Schritte)
 
@@ -87,7 +87,7 @@ liest nur den Saldo am Ende von A.
 
 | Lage | Soll | Herkunft |
 |---|---|---|
-| Konto > 0 | **ausbezahlt** wie eine 2b-Auszahlung über den ganzen Saldo: `overtime_arg` zuerst (offene Überzeit, immer 125 %), der Rest `overtime` (125 %, mit Ausschluss 100 %). Keine Buchung nötig – die Schlussabrechnung liest den Schlussstand. | [G] OR 321c Abs. 3, ArG 13; [P] 2b §1.5 |
+| Konto > 0 | **ausbezahlt** wie eine 2b-Auszahlung über den ganzen Saldo: `overtime_arg` zuerst (offene Überzeit, immer 125 %), der Rest `overtime` (ebenfalls 125 % – ausbezahlt wird immer mit Zuschlag; die Schlussabrechnung rechnet die Überzeit wie die Auszahlung, `pt.overtime_due`). Keine Buchung nötig – die Schlussabrechnung liest den Schlussstand. | [G] OR 321c Abs. 3, ArG 13; [P] 2b §1.5 |
 | Konto < 0, `exit_kind = employee` | **Abzug** `time_debit` = `round5(Saldo h × Stundensatz)` (ohne Zuschlag). | [Frage 1]; [E] |
 | Konto < 0, sonst | kein Abzug, Satz in der Vorschau wie bei den Ferien. Was die Firma nicht zur Arbeit abrief, ist Annahmeverzug. | [G] OR 324; [E] |
 
@@ -165,7 +165,7 @@ liest nur den Saldo am Ende von A.
 | Punkt | Soll | Herkunft |
 |---|---|---|
 | Ferienjahr | das **Kalenderjahr** (Vertrag Ziffer 15 «je Kalenderjahr»), ab 1.1.2027 (Entscheid 11). | [P] d1_vertrag; [E] |
-| Was zählt | Kalendertage der Absenzen **`krank` · `unfall` · `militaer`** × Grad (2b §1.0.3/4, dieselbe Zählung) im Ferienjahr, zusammengezählt. **Nie**: `mutter`, `vater`, `eltern`, Betreuung, `bezahlt`, `ferien`. `unbezahlt` baut schon keine Ferien auf – nicht noch einmal kürzen. | [G] OR 329b Abs. 2 und 3; [E] |
+| Was zählt | Kalendertage der Absenzen **`krank` · `unfall` · `militaer`** × Grad (2b §1.0.3/4, dieselbe Zählung) im Ferienjahr, zusammengezählt. **Nie**: `mutter`, `vater`, `eltern`, Betreuung, `bezahlt`, `ferien`. `unbezahlt` mindert den Anspruch schon anteilig – nicht noch einmal kürzen. | [G] OR 329b Abs. 2 und 3; [E] |
 | Volle Monate | `n = ⌊Tage ÷ 30⌋`. | [Q] Praxis; [E] |
 | Kürzung | `max(0, n − 1) ÷ 12 × Jahresanspruch`, Jahresanspruch = Ferienwochen × Wochenminuten des Vertrags am 31.12. bzw. am Tag A; auf **ganze Minuten abgerundet** (zu Gunsten der Person). Der erste volle Monat ist frei. | [G] OR 329b Abs. 2 |
 | Verschuldet (Abs. 1) | nicht gebaut – die Zeiterfassung kennt keine verschuldete Absenz (§11). | [E] |

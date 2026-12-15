@@ -18,11 +18,12 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
+import { ValidFrom } from '@/components/form/valid-from';
 import { api } from '@/lib/api';
 import { QST_CANTON_FIELDS, RATE_FIELDS } from '@/lib/pay-schema';
 import { qk } from '@/lib/queries';
 import { formatAmount } from '@/lib/utils';
-import { NOTHING, day as dayText, today } from '@/lib/when';
+import { NOTHING, day as dayText, nextMonthFirst, today } from '@/lib/when';
 import { CANTONS } from '@/lib/vocab';
 import type { Rates, RatesView } from '@/types';
 import { HR, IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
@@ -173,19 +174,13 @@ function QstList({ rows, onChange, error, errorAt }: {
   );
 }
 
-/** Der erste des nächsten Monats – der früheste sinnvolle Stichtag. */
-function nextFirst(): string {
-  const n = new Date();
-  const d = new Date(n.getFullYear(), n.getMonth() + 1, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-}
 
 function NewRates({ base, onSave, onCancel }: {
   base: Record<string, unknown> | null | undefined;
   onSave: (validFrom: string, rates: Rates) => Promise<unknown>;
   onCancel?: () => void;
 }) {
-  const [from, setFrom] = useState(nextFirst);
+  const [from, setFrom] = useState(() => nextMonthFirst());
   const [d, setD] = useState<Draft>(() => draftOf(base));
   const [qst, setQst] = useState<QstDraft[]>(() => qstDraftOf(base?.qst));
   const [err, setErr] = useState<Rejection>(NO_ERROR);
@@ -204,7 +199,7 @@ function NewRates({ base, onSave, onCancel }: {
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <div className="kt-grid2">
-        <DayField name="valid_from" label="Gilt ab (1. eines Monats)" required value={from} onChange={setFrom}
+        <ValidFrom word="Gilt ab" required value={from} onChange={setFrom} fallback={nextMonthFirst()}
           error={err.fields.valid_from ?? null}
           info="Ein neuer Satz gilt immer ganz, ab dem 1. eines Monats – die bisherigen bleiben für ihre Monate." />
       </div>

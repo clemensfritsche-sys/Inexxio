@@ -24,7 +24,7 @@ import { TimeCalendar } from './time-calendar';
 import { Bookings } from './time-contracts';
 import { type Capture, TimeDayDetail, usePreview } from './time-day';
 import { TimeSwipe } from './time-swipe';
-import { daysLabel, hours, sgn, vacationText } from './time-ui';
+import { daysLabel, hm, hours, sgn, vacationText } from './time-ui';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
 import { Skeleton } from '../skeleton';
@@ -54,6 +54,39 @@ function Figure({ label, info, children, color }: {
       <div className="tabular-nums" style={{ font: '600 18px var(--font-display)', color: color ?? 'var(--fg-1)',
         marginTop: 6, lineHeight: 1.3 }}>{children}</div>
     </div>
+  );
+}
+
+/** «12» oder «2.5» – Tage aus Minuten (Tagessoll des Vertrags). */
+function daysOf(min: number, daySoll: number): string {
+  const d = Math.round((min / daySoll) * 10) / 10;
+  return `${d < 0 ? '−' : ''}${Math.abs(d).toFixed(1).replace(/\.0$/, '')}`;
+}
+
+/** **Die Ferien des Jahres** – «12 Tage frei», darunter Anspruch · bezogen · geplant und der Übertrag
+ *  aus dem Vorjahr; in Tagen (Tagessoll), die Stunden im Hover. Gerechnet am Server
+ *  (`TimeView.vacation_year`): am 1. Januar steht der ganze Anspruch da, bei Ein- oder Austritt anteilig. */
+function VacationFigure({ view }: { view: TimeView }) {
+  const y = view.vacation_year;
+  const soll = view.day_soll;
+  if (!y || !soll) {
+    const vac = vacationText(view.vacation, soll);
+    return (
+      <Figure label="Ferien" info={view.vocab.texts.vacation} color={view.vacation < 0 ? 'var(--danger)' : undefined}>
+        {vac.h} <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>{vac.d}</span></Figure>
+    );
+  }
+  const parts = [`${daysOf(y.entitled, soll)} Tage Anspruch`, `${daysOf(y.used, soll)} bezogen`,
+    y.planned ? `${daysOf(y.planned, soll)} geplant` : '', y.booked ? `${y.booked > 0 ? '+' : ''}${daysOf(y.booked, soll)} gebucht` : '']
+    .filter(Boolean);
+  const tip = `${hm(y.free)} h frei · Anspruch ${hm(y.entitled)} h · bezogen ${hm(y.used)} h · geplant ${hm(y.planned)} h`
+    + `${y.carry ? ` · Übertrag ${sgn(y.carry)} h` : ''}. Bei Ein- oder Austritt im Jahr anteilig.`;
+  return (
+    <Figure label={`Ferien ${y.year}`} info={view.vocab.texts.vacation} color={y.free < 0 ? 'var(--danger)' : undefined}>
+      <span data-tip={tip}>{daysOf(y.free, soll)} Tage frei</span>
+      <span style={{ display: 'block', color: 'var(--fg-3)', fontWeight: 500, fontSize: 12.5, fontFamily: 'var(--font-body)' }}>
+        {parts.join(' · ')}{y.carry ? ` (inkl. ${daysOf(y.carry, soll)} Tage Übertrag aus ${y.year - 1})` : ''}</span>
+    </Figure>
   );
 }
 
@@ -159,7 +192,6 @@ export function TimeCard({ person, todo }: {
     );
   }
   const current = view.contracts.find((c) => c.state === 'current');
-  const vac = vacationText(view.vacation, view.day_soll);
   const selDay = view.days.find((d) => d.day === sel) ?? null;
   const isAbsence = !!cap?.what && cap.what !== 'in' && cap.what !== 'out';
   const until = cap && isAbsence ? cap.until || null : null;
@@ -203,9 +235,7 @@ export function TimeCard({ person, todo }: {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '20px 24px' }}>
         <Figure label="Stundenkonto" info={view.vocab.texts.account}
           color={view.account < 0 ? 'var(--danger)' : undefined}>{sgn(view.account)} h</Figure>
-        <Figure label="Ferien" info={view.vocab.texts.vacation}
-          color={view.vacation < 0 ? 'var(--danger)' : undefined}>
-          {vac.h} <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>{vac.d}</span></Figure>
+        <VacationFigure view={view} />
         <Figure label="Vertrag" info={view.vocab.texts.contract}>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
             style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: 'var(--accent-ink)',

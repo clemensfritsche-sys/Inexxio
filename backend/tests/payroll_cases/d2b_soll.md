@@ -130,10 +130,10 @@ entfällt – unbezahlter Urlaub 12.–18.4.2027 · 7.00 Tage × 6'700.00 ÷ 30�
 | Zuschlagspflichtig | je Kalenderjahr `max(0, Σ ÜZ_w − T)` mit **T = 0 (`industry`) · 60 h (`office`)**; zusammen über alle Jahre seit 1.1.2027 = `ÜZ_pflichtig`. | [G] ArG Art. 13 Abs. 1 |
 | Offen | `ÜZ_offen = min(ÜZ_pflichtig (Wochen bis zum Buchungstag) − schon als Überzeit ausbezahlte Stunden, max(0, Stundenkonto am Vortag))` – was nicht mehr im Konto steht, ist durch Freizeit ausgeglichen (ArG Art. 13 Abs. 2). | [E] |
 | Aufteilung | Auszahlung H h: `overtime_arg` = `min(H, ÜZ_offen)` **zuerst**, der Rest `overtime`. Immer beide Zeilen getrennt (der Zähler der ausbezahlten Überzeit liest `overtime_arg`), eine Zeile mit 0 h entfällt. | [P §8.7][E] |
-| Zuschlag | `overtime_arg`: **immer 125 %** (auch mit Ausschluss am Vertrag). `overtime`: 125 %, mit `no_overtime_surcharge` 100 %. Betrag `round5(h × Stundensatz × Faktor)`. | [G] OR 321c Abs. 3, ArG 13 Abs. 1 |
+| Zuschlag | **immer 125 %**, `overtime_arg` wie `overtime` – ein Ausschluss am Vertrag gibt es nicht (Entscheid des Inhabers 15.12.2026: ausgeglichen wird 1:1 in Freizeit, ausbezahlt immer mit Zuschlag). Betrag `round5(h × Stundensatz × Faktor)`. | [G] OR 321c Abs. 3, ArG 13 Abs. 1 |
 | Basen | beide: AHV, ALV, UVG ja · QST **A** · 13. **nein** (der Stundensatz enthält ihn) · LA 1. | [P Katalog 2a] |
 | Hinweis | Zeiterfassung zeigt je Jahr «Überzeit 2027: 42 h von höchstens 170 h» (ArG Art. 12 Abs. 2). | [G] |
-| Abrechnung zeigt | «Überzeit (ArG) 8.00 h × 39.4118 × 125 %» · «Überstunden 12.00 h × 39.4118 × 100 % (Zuschlag vertraglich ausgeschlossen)»; Block «Zeit»: Stundenkonto am Monatsende des Vormonats. | [E] |
+| Abrechnung zeigt | «Überzeit (ArG) 8.00 h × 39.4118 × 125 %» · «Überstunden 12.00 h × 39.4118 × 125 %»; Block «Zeit»: Stundenkonto am Monatsende des Vormonats. | [E] |
 
 ### 1.6 Spesen und Pauschalspesen (OR 327a, Wegleitung Lohnausweis)
 
@@ -215,7 +215,7 @@ Der Rechenkern bleibt rein: `MonthIn` bekommt diese Zahlen, `calc` liest keine D
 
 Unter den Zeilen, vor dem Fuss, ein Block **«Zeit (Vormonat)»** [E] – ersetzt den Satz in d2a §5 «Ferien- und
 Stundensaldo nicht (gehören zur Zeit, 2b)»:
-«Stand 31.1.2027: Stundenkonto +12:30 h · Ferien 148:45 h (17.5 Tage) · Lohnfortzahlung Krankheit
+«Stand 31.1.2027: Stundenkonto +12:30 h · Ferien 17.5 Tage (148:45 h) · Lohnfortzahlung Krankheit
 (12. Dienstjahr): noch 113.5 von 126 Tagen» und je Absenz des Vormonats eine Zeile (Art, Spanne, Tage,
 bezahlt/entfällt). Keine Beträge darin, die nicht oben als Zeile stehen.
 
@@ -470,30 +470,15 @@ Stundensatz = 6'700 × 13 ÷ (42.5 × 52) = **39.411765**. Überstunden = 10 × 
 Firma: AHV 381.20 · VK (762.40 × 1.8 % = 13.7232) 13.70 · ALV 79.10 · FAK (115.0824) 115.10 · BU (64.7339) 64.75 ·
 BVG 368.15 = **1'022.00**. Stundenkonto danach +4:00 h.
 
-### G9 · Überstunden mit Ausschluss
-Wie G8, aber `no_overtime_surcharge` = true. Überstunden = 10 × 39.411765 × 1.00 = 394.1176 → **394.10**.
+### G9 · entfallen
+Der Ausschluss des Zuschlags am Vertrag ist weg (15.12.2026) – ausbezahlte Stunden tragen immer 125 %.
 
-| Zeile | Basis | Satz | Betrag |
-|---|---|---|---|
-| Monatslohn | | | 6'700.00 |
-| Überstunden 10.00 h × 39.4118 (Zuschlag vertraglich ausgeschlossen) | | 100 % | 394.10 |
-| **Bruttolohn** | | | **7'094.10** |
-| AHV/IV/EO | 7'094.10 | 5.30 % | −376.00 (375.9873) |
-| ALV | 7'094.10 | 1.10 % | −78.05 (78.0351) |
-| NBU | 7'094.10 | 1.25 % | −88.70 (88.6763) |
-| BVG | | | −312.40 |
-| **Abzüge** | | | **−855.15** |
-| **Auszahlung** | | | **6'238.95** |
-
-Firma: AHV 376.00 · VK (752.00 × 1.8 % = 13.536) 13.55 · ALV 78.05 · FAK (113.5056) 113.50 · BU (63.8469) 63.85 ·
-BVG 368.15 = **1'013.10**.
-
-### G10 · Überzeit `industry`, mit Ausschluss
-Grundperson, `industry`, **mit** Ausschluss. Januar 2027: Woche 4.–10.1. Ist 49:00 h, Woche 11.–17.1. Ist 49:00 h
+### G10 · Überzeit `industry`
+Grundperson, `industry`. Januar 2027: Woche 4.–10.1. Ist 49:00 h, Woche 11.–17.1. Ist 49:00 h
 → ÜZ je 4 h, **ÜZ_pflichtig 8 h** (T = 0); keine Überzeit ausbezahlt; Stundenkonto am Vortag +30:00 h.
 Buchung `payout` **20 h** am 29.1.2027 → `ÜZ_offen` = min(8, 30) = 8 → **8 h Überzeit, 12 h Überstunden**.
-- Überzeit 8 × 39.411765 × 1.25 = 394.1176 → **394.10** (Zuschlag trotz Ausschluss, ArG 13)
-- Überstunden 12 × 39.411765 × 1.00 = 472.9412 → **472.95**
+- Überzeit 8 × 39.411765 × 1.25 = 394.1176 → **394.10** (ArG 13)
+- Überstunden 12 × 39.411765 × 1.25 = 591.1765 → **591.20**
 
 **Abrechnung Februar 2027**
 
@@ -501,24 +486,24 @@ Buchung `payout` **20 h** am 29.1.2027 → `ÜZ_offen` = min(8, 30) = 8 → **8 
 |---|---|---|---|
 | Monatslohn | | | 6'700.00 |
 | Überzeit (ArG) 8.00 h × 39.4118 | | 125 % | 394.10 |
-| Überstunden 12.00 h × 39.4118 (Zuschlag vertraglich ausgeschlossen) | | 100 % | 472.95 |
-| **Bruttolohn** | | | **7'567.05** |
-| AHV/IV/EO | 7'567.05 | 5.30 % | −401.05 (401.0537) |
-| ALV | 7'567.05 | 1.10 % | −83.25 (83.2376) |
-| NBU | 7'567.05 | 1.25 % | −94.60 (94.5881) |
+| Überstunden 12.00 h × 39.4118 | | 125 % | 591.20 |
+| **Bruttolohn** | | | **7'685.30** |
+| AHV/IV/EO | 7'685.30 | 5.30 % | −407.30 (407.3209) |
+| ALV | 7'685.30 | 1.10 % | −84.55 (84.5383) |
+| NBU | 7'685.30 | 1.25 % | −96.05 (96.0663) |
 | BVG | | | −312.40 |
-| **Abzüge** | | | **−891.30** |
-| **Auszahlung** | | | **6'675.75** |
+| **Abzüge** | | | **−900.30** |
+| **Auszahlung** | | | **6'785.00** |
 
-Firma: AHV 401.05 · VK (802.10 × 1.8 % = 14.4378) 14.45 · ALV 83.25 · FAK (121.0728) 121.05 · BU (68.1035) 68.10 ·
-BVG 368.15 = **1'056.05**. `sums.overtime_arg_hours` = 8.
+Firma: AHV 407.30 · VK (814.60 × 1.8 % = 14.6628) 14.65 · ALV 84.55 · FAK (122.9648) 122.95 · BU (69.1677) 69.15 ·
+BVG 368.15 = **1'066.75**. `sums.overtime_arg_hours` = 8.
 
-### G11 · Überzeit `office`, mit Ausschluss
-Grundperson, aber `office`, **mit** Ausschluss. Überzeit im Jahr 2027 bis Ende Oktober **70 h**, davon nichts
+### G11 · Überzeit `office`
+Grundperson, aber `office`. Überzeit im Jahr 2027 bis Ende Oktober **70 h**, davon nichts
 ausbezahlt → `ÜZ_pflichtig` = 70 − 60 = **10 h**. Stundenkonto am Vortag +45:00 h. Buchung `payout` **20 h** am
-29.10.2027 → **10 h Überzeit (125 %), 10 h Überstunden (100 %)**.
+29.10.2027 → **10 h Überzeit, 10 h Überstunden**, beide 125 %.
 - Überzeit 10 × 39.411765 × 1.25 = 492.6471 → **492.65**
-- Überstunden 10 × 39.411765 × 1.00 = 394.1176 → **394.10**
+- Überstunden 10 × 39.411765 × 1.25 = 492.6471 → **492.65**
 
 **Abrechnung November 2027**
 
@@ -526,18 +511,13 @@ ausbezahlt → `ÜZ_pflichtig` = 70 − 60 = **10 h**. Stundenkonto am Vortag +4
 |---|---|---|---|
 | Monatslohn | | | 6'700.00 |
 | Überzeit (ArG) 10.00 h × 39.4118 | | 125 % | 492.65 |
-| Überstunden 10.00 h × 39.4118 (Zuschlag vertraglich ausgeschlossen) | | 100 % | 394.10 |
-| **Bruttolohn** | | | **7'586.75** |
-| AHV/IV/EO | 7'586.75 | 5.30 % | −402.10 (402.0978) |
-| ALV | 7'586.75 | 1.10 % | −83.45 (83.4543) |
-| NBU | 7'586.75 | 1.25 % | −94.85 (94.8344) |
-| BVG | | | −312.40 |
-| **Abzüge** | | | **−892.80** |
-| **Auszahlung** | | | **6'693.95** |
+| Überstunden 10.00 h × 39.4118 | | 125 % | 492.65 |
+| **Bruttolohn** | | | **7'685.30** |
+| AHV/IV/EO · ALV · NBU · BVG | | | wie G10: **−900.30** |
+| **Auszahlung** | | | **6'785.00** |
 
-Firma: AHV 402.10 · VK (804.20 × 1.8 % = 14.4756) 14.50 · ALV 83.45 · FAK (121.388) 121.40 · BU (68.2808) 68.30 ·
-BVG 368.15 = **1'057.90**. Ohne Ausschluss wären beide Zeilen 125 % (= G8 × 2 = 985.30); mit `industry` wären es
-20 h Überzeit.
+Firma wie G10: **1'066.75**. Mit `industry` wären es 20 h Überzeit – derselbe Betrag, aber 20 h im Zähler
+`overtime_arg_hours`.
 
 ### G12 · Pauschale mit Reglement (= d2a F13, bestätigt)
 Januar 2027, Grundperson, `flat_expenses` 200.00 `small`, Spesenreglement an den Sätzen genehmigt.

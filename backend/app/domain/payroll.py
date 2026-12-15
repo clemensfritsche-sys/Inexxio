@@ -190,17 +190,18 @@ def rates_valid_from_problem(d: date) -> Optional[str]:
 #: ►► **Die Lohnspalten eines Vertrags** (``time_contracts``) – alles, was nicht reine
 #: Zeiterfassung ist. EINE Liste: geheim im Log (``domain/log.SECRET_BY_TABLE``), gezeigt in der
 #: Anstellung (``time_view``). ◄◄
-CONTRACT_COLUMNS = ("monthly_wage", "function", "thirteenth", "no_overtime_surcharge", "arg_group",
-                    "flat_expenses", "flat_expenses_kind", "probation_months", "notice_months",
-                    "probation_notice_days", "service_from", "ahv_allowance_waived", "exit_kind",
-                    "exit_reason")
+CONTRACT_COLUMNS = ("monthly_wage", "function", "thirteenth", "arg_group", "flat_expenses",
+                    "flat_expenses_kind", "probation_months", "service_from", "ahv_allowance_waived",
+                    "exit_kind", "exit_reason")
 
 ARG_GROUPS = ("industry", "office", "executive")
 FLAT_KINDS = ("small", "car", "other")
 EXIT_KINDS = ("employee", "company", "mutual", "fixed_end", "death")
-#: Probezeit: Gesetz 1 Monat, höchstens 3 (OR 335b).
-PROBATION_DEFAULT, PROBATION_MAX = 1, 3
-PROBATION_NOTICE_DEFAULT = 7
+#: Probezeit: vorbelegt 3 Monate, höchstens 3 (OR 335b Abs. 2, schriftlich); ohne Schriftform gilt
+#: das Gesetz – 1 Monat (``probation_in_force``).
+PROBATION_DEFAULT, PROBATION_MAX, PROBATION_LEGAL = 3, 3, 1
+#: Kündigungsfrist in der Probezeit: fest 7 Tage (OR 335b Abs. 1) – keine Abrede.
+PROBATION_NOTICE_DAYS = 7
 #: Plausibel bei 100 % – ausserhalb eine Warnung.
 WAGE_100_LOW, WAGE_100_HIGH = Decimal("3500"), Decimal("30000")
 WAGE_MAX = Decimal("100000")
@@ -211,11 +212,6 @@ TAKEOVER = date(2027, 1, 1)
 def pensum(weekly_minutes: int, normal: int) -> Decimal:
     """Pensum in % – ``weekly_minutes ÷ N × 100``, ungerundet (gezeigt mit einer Stelle)."""
     return Decimal(weekly_minutes) * 100 / Decimal(normal)
-
-
-def minutes_of(pct: Decimal, normal: int) -> int:
-    """Eingabe in % → ganze Minuten (``round_half_up``); die Minuten sind die Wahrheit."""
-    return int((Decimal(pct) * normal / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def wage_100(wage: Decimal, weekly_minutes: int, normal: int) -> Decimal:
@@ -267,17 +263,25 @@ def legal_notice_months(year: int) -> int:
     return 1 if year <= 1 else 2 if year <= 9 else 3
 
 
-def earliest_exit(*, start: date, probation_months: Optional[int],
-                  probation_notice_days: Optional[int], notice_months: Optional[int],
-                  received: date) -> date:
+def probation_in_force(months: Optional[int], written: bool) -> tuple[Optional[int], Optional[str]]:
+    """►► **Die Probezeit, die gilt** (OR 335b Abs. 2) – vereinbart nur mit Schriftform: ohne
+    unterschriebenen Arbeitsvertrag gilt 1 Monat, dazu der Satz. ◄◄ EINE Regel für den Austrittstag
+    (``domain/leaving``) und die Anzeige der Anstellung (``time_view``)."""
+    if written or months == PROBATION_LEGAL:
+        return months, None
+    return PROBATION_LEGAL, (
+        f"Probezeit 1 Monat statt {months or 0}: ohne unterschriebenen Arbeitsvertrag gilt die "
+        f"gesetzliche Probezeit – eine andere braucht die Schriftform (OR 335b Abs. 2).")
+
+
+def earliest_exit(*, start: date, probation_months: Optional[int], received: date) -> date:
     """►► **Frühester Austritt** bei Zugang der Kündigung am Tag ``received`` (OR 335b/335c). ◄◄
-    In der Probezeit: Zugang + Tage (Standard 7), an jedem Wochentag. Danach: n Monate auf das
-    Monatsende – vereinbart oder nach dem Dienstjahr am Tag des Zugangs."""
+    In der Probezeit: Zugang + 7 Tage, an jedem Wochentag. Danach: das Gesetz – 1/2/3 Monate nach
+    dem Dienstjahr am Tag des Zugangs, auf das Monatsende."""
     end = probation_end(start, probation_months)
     if end is not None and received <= end:
-        return received + timedelta(days=probation_notice_days
-                                    if probation_notice_days is not None else PROBATION_NOTICE_DEFAULT)
-    n = notice_months or legal_notice_months(service_year(start, received))
+        return received + timedelta(days=PROBATION_NOTICE_DAYS)
+    n = legal_notice_months(service_year(start, received))
     target, _ = _shift(received.replace(day=1), months=n)
     return target.replace(day=calendar.monthrange(target.year, target.month)[1])
 
@@ -461,6 +465,13 @@ def reference_day(born: date, sex: Optional[str]) -> date:
     return _shift(born, years=64, months=months)[0]
 
 
+def ahv_waiver_matters(born: date, sex: Optional[str], until: date) -> bool:
+    """►► **Zählt der Verzicht auf den AHV-Freibetrag?** – erst ab dem Referenzalter
+    (``reference_day``): gefragt wird nur, wer es bis ``until`` erreicht oder erreicht hat. ◄◄
+    Ohne bekanntes Geschlecht die frühere Regel (Frauen), damit die Frage nie fehlt."""
+    return reference_day(born, sex or "female") <= until
+
+
 def retired(month: date, born: date, sex: Optional[str]) -> bool:
     """Ab dem Monat **nach** dem Referenzalter: kein ALV, Freibetrag."""
     return month >= next_month(reference_day(born, sex))
@@ -615,7 +626,6 @@ class FinalIn:
     wage: Decimal
     weekly_minutes: int
     thirteenth: bool
-    no_surcharge: bool = False
     #: Zuschlagspflichtige Überzeit bis A (Stunden, ``payroll_time.overtime_due``).
     overtime_due: Decimal = Decimal(0)
     #: Der erste Tag der Anstellung im Jahr – für die Zeile des 13. («anteilig Jan–März»).
@@ -711,7 +721,7 @@ def final_lines(m: "MonthIn", paid_arg: Decimal, warnings: list[str]) -> tuple[l
     arg = Decimal(0)
     if f.account > 0:
         p = pt.PayoutIn(f.exit_day, Decimal(f.account) / 60, f.wage, f.weekly_minutes,
-                        f.thirteenth, f.no_surcharge, f.overtime_due, Decimal(f.account) / 60)
+                        f.thirteenth, f.overtime_due, Decimal(f.account) / 60)
         lines, arg = pt.payout_lines(p, paid_arg, f"Stundenkonto am Austritt {hm(f.account)}")
         out += lines
     elif f.account < 0:

@@ -67,40 +67,36 @@ def clip(secs: list[pr.Section], day: date) -> list[pr.Section]:
 
 
 def closing(book: timekeeping.Book, day: date, now: Optional[datetime] = None) -> tuple[int, int]:
-    """►► **Der Schlussstand am Ende von A** – (Stundenkonto, Ferien) in Minuten. ◄◄ Ist A vorbei,
-    der Stand des Ledgers am Anfang von A + 1; sonst die Vorschau: der Stand von heute, dazu die
-    Buchungen bis A und der Ferienaufbau abzüglich geplanter Ferien bis A (gearbeitet wird nach
-    Plan). Ändert sich danach etwas, ist es ein Nachlauf (``Korrektur nötig``)."""
+    """►► **Der Schlussstand am Ende von A** – (Stundenkonto, Ferien) in Minuten. ◄◄ Ferien
+    ausdrücklich **Übertrag + Anspruch anteilig bis A − bezogen** (``timekeeping.vacation_until``) –
+    nie der Stand des Kontos, der den ganzen Jahresanspruch trägt. Das Stundenkonto: ist A vorbei,
+    der Stand am Anfang von A + 1; sonst die Vorschau – der Stand von heute und die Buchungen bis A
+    (gearbeitet wird nach Plan). Ändert sich danach etwas, ist es ein Nachlauf (``Korrektur nötig``)."""
     now = now or clock.utcnow()
     today = clock.local_day(now)
     after = day + timedelta(days=1)
     led = timekeeping.ledger(book, after, now)
+    vac = timekeeping.vacation_until(book, led, day)
     if after <= today:
-        acc, vac = led.opening[after]
-        return round(acc), round(vac)
-    acc, vac = led.opening[today]
-    for r in book.live:
-        if r.kind == "booking" and today <= r.day <= day:
-            acc += r.minutes or 0
-            vac += r.vacation_minutes or 0
-    d = today
-    while d <= day:
-        x = led.days.get(d)
-        if x is not None:
-            vac += x.accrual - x.vacation_used
-        d += timedelta(days=1)
+        return round(led.opening[after][0]), round(vac)
+    acc = led.opening[today][0] + sum(r.minutes or 0 for r in book.live
+                                      if r.kind == "booking" and today <= r.day <= day)
     return round(acc), round(vac)
 
 
-def final_in(book: timekeeping.Book, leave: Leave, overtime_due: Decimal = Decimal(0)
-             ) -> pr.FinalIn:
+def final_in(book: timekeeping.Book, leave: Leave) -> pr.FinalIn:
+    """►► **Was die Schlussabrechnung weiss** – Schlussstand, Vertrag am Tag A und die
+    zuschlagspflichtige Überzeit bis A (sie wird zuerst ausbezahlt; alles mit 125 %). ◄◄"""
     c = timekeeping.contract_on(book, leave.day)
     first = timekeeping.first_of(book, c) or c
     start = first.service_from or first.valid_from
     acc, vac = closing(book, leave.day)
+    led = timekeeping.ledger(book, leave.day + timedelta(days=1), clock.utcnow())
+    due = pt.overtime_due(timekeeping.week_ist(led, pr.TAKEOVER, leave.day + timedelta(days=1)),
+                          c.arg_group)
     return pr.FinalIn(leave.day, leave.by, vac, acc, Decimal(c.monthly_wage), c.weekly_minutes,
-                      bool(c.thirteenth), bool(c.no_overtime_surcharge), overtime_due,
-                      max(start, date(leave.day.year, 1, 1)), leave.immediate, leave.deduct)
+                      bool(c.thirteenth), due, max(start, date(leave.day.year, 1, 1)),
+                      leave.immediate, leave.deduct)
 
 
 def time_until(book: timekeeping.Book, company: int, month: date, day: date,

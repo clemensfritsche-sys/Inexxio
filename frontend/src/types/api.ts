@@ -5023,9 +5023,10 @@ export interface components {
         };
         /**
          * ContractIn
-         * @description ►► **Die Anstellung ab Stichtag** – Zeit und, mit ``monthly_wage``, Lohn. ◄◄ 0 h ist der
-         *     Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen
-         *     ist (höchstens 7 Tage zurück; er gilt dann nie).
+         * @description ►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ 0 h ist der Austritt (ohne Lohn). Jeder
+         *     andere Vertrag trägt den Lohn; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+         *     Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
+         *     (höchstens 7 Tage zurück; er gilt dann nie).
          */
         ContractIn: {
             /**
@@ -5036,14 +5037,9 @@ export interface components {
             valid_from: string;
             /**
              * Weekly Minutes
-             * @description Sollzeit je Woche in Minuten (42.5 h = 2550); 0 = Austritt. Oder stattdessen «pensum».
+             * @description Sollzeit je Woche in Minuten, z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft); 0 = Austritt.
              */
-            weekly_minutes?: number | null;
-            /**
-             * Pensum
-             * @description Pensum in % statt weekly_minutes – gerechnet mit der Normalarbeitszeit der Gesellschaft am Stichtag, gespeichert in ganzen Minuten, z. B. 80.
-             */
-            pensum?: number | string | null;
+            weekly_minutes: number;
             /**
              * Workdays
              * @description Arbeitstage: 0 = Montag … 6 = Sonntag.
@@ -5052,7 +5048,7 @@ export interface components {
             workdays: number[];
             /**
              * Vacation Weeks
-             * @description Ferienwochen je Jahr (z. B. 5).
+             * @description Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5.
              */
             vacation_weeks?: number | string | null;
             /**
@@ -5062,7 +5058,7 @@ export interface components {
             company_object_id?: number | null;
             /**
              * Monthly Wage
-             * @description Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00, z. B. 5360.00. Leer = Vertrag nur für die Zeiterfassung.
+             * @description Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht ausser beim Austritt (0 h), z. B. 5360.00.
              */
             monthly_wage?: number | string | null;
             /**
@@ -5075,11 +5071,6 @@ export interface components {
              * @description Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja.
              */
             thirteenth?: boolean | null;
-            /**
-             * No Overtime Surcharge
-             * @description Zuschlag von 25 % auf Überstunden schriftlich ausgeschlossen (nicht für Überzeit nach ArG); leer = nein.
-             */
-            no_overtime_surcharge?: boolean | null;
             /**
              * Arg Group
              * @description Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.
@@ -5097,19 +5088,9 @@ export interface components {
             flat_expenses_kind?: ("small" | "car" | "other") | null;
             /**
              * Probation Months
-             * @description Probezeit in Monaten (Gesetz: 1, höchstens 3; 0 nur schriftlich vereinbart), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 1, z. B. 3.
+             * @description Probezeit in Monaten (0–3), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 3. Gilt nur mit unterschriebenem Arbeitsvertrag, sonst 1 Monat (OR 335b Abs. 2); Frist darin fest 7 Tage, z. B. 3.
              */
             probation_months?: number | null;
-            /**
-             * Notice Months
-             * @description Schriftlich vereinbarte Kündigungsfrist in Monaten auf Monatsende, leer = Gesetz (1/2/3 Monate nach Dienstjahr), z. B. 2.
-             */
-            notice_months?: number | null;
-            /**
-             * Probation Notice Days
-             * @description Kündigungsfrist in der Probezeit in Tagen (0–30), leer = 7 Tage (Gesetz), z. B. 14.
-             */
-            probation_notice_days?: number | null;
             /**
              * Service From
              * @description Dienstjahre zählen ab (≤ Stichtag) – Pflicht am ersten Vertrag mit Lohn; bei Übernahme der Eintritt bei Steiner, z. B. 2015-06-01.
@@ -5117,7 +5098,7 @@ export interface components {
             service_from?: string | null;
             /**
              * Ahv Allowance Waived
-             * @description Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn); leer = nein.
+             * @description Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein.
              */
             ahv_allowance_waived?: boolean | null;
             /**
@@ -5166,8 +5147,6 @@ export interface components {
             function?: string | null;
             /** Thirteenth */
             thirteenth?: boolean | null;
-            /** No Overtime Surcharge */
-            no_overtime_surcharge?: boolean | null;
             /** Arg Group */
             arg_group?: string | null;
             /** Flat Expenses */
@@ -5176,10 +5155,6 @@ export interface components {
             flat_expenses_kind?: string | null;
             /** Probation Months */
             probation_months?: number | null;
-            /** Notice Months */
-            notice_months?: number | null;
-            /** Probation Notice Days */
-            probation_notice_days?: number | null;
             /** Service From */
             service_from?: string | null;
             /** Ahv Allowance Waived */
@@ -5200,6 +5175,10 @@ export interface components {
             probation_end?: string | null;
             /** Service Year */
             service_year?: number | null;
+            /** Notice Months */
+            notice_months?: number | null;
+            /** Vacation Legal */
+            vacation_legal?: string | null;
             /**
              * Can Correct
              * @default false
@@ -10270,6 +10249,16 @@ export interface components {
              * @default []
              */
             overtime: components["schemas"]["OvertimeOut"][];
+            vacation_year?: components["schemas"]["VacationYearOut"] | null;
+            /** Vacation Legal */
+            vacation_legal?: string | null;
+            /** Normal Minutes */
+            normal_minutes?: number | null;
+            /**
+             * Ahv Waiver
+             * @default false
+             */
+            ahv_waiver: boolean;
         };
         /**
          * TimeVocab
@@ -10623,6 +10612,26 @@ export interface components {
              * @description Bis zu diesem Tag zu buchen (31.12. bzw. der Austrittstag)
              */
             day: string;
+        };
+        /**
+         * VacationYearOut
+         * @description Die Ferien eines Jahres in Minuten – frei = Übertrag + Anspruch ± Buchungen − bezogen − geplant.
+         */
+        VacationYearOut: {
+            /** Year */
+            year: number;
+            /** Carry */
+            carry: number;
+            /** Entitled */
+            entitled: number;
+            /** Booked */
+            booked: number;
+            /** Used */
+            used: number;
+            /** Planned */
+            planned: number;
+            /** Free */
+            free: number;
         };
         /** ValidationError */
         ValidationError: {

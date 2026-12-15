@@ -109,7 +109,7 @@ def test_h12c_the_run_goes_on_without_the_final_slip(db, leaving_h1, clock):  # 
     _facts(db, admin, bob)
     _home(db, bob)
     t.add_contract(db, admin, bob, ContractIn(
-        valid_from=MARCH, pensum=D("100"), workdays=[0, 1, 2, 3, 4],
+        valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
         arg_group="industry", service_from=MARCH))
     db.flush()
@@ -186,7 +186,7 @@ def _five_weeks(db, admin, company):
     """Die Grundperson des Solls: 6'700, 42.5 h, 5 Ferienwochen (Jahresanspruch 12'750 Min.)."""
     p = new_person(db, "employee", company=company.object_id, date_of_birth=date(1985, 1, 1))
     t.add_contract(db, admin, p, ContractIn(
-        valid_from=JAN, pensum=D("100"), workdays=[0, 1, 2, 3, 4], vacation_weeks=D("5"),
+        valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], vacation_weeks=D("5"),
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
         arg_group="industry", service_from=JAN))
     db.flush()

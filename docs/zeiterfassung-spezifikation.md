@@ -45,9 +45,9 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 |---|---|
 | `person_object_id` | Pflicht |
 | `valid_from` | Stichtag, eindeutig je Person |
-| `weekly_minutes` | Wochenstunden; **0 = Austritt** |
+| `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze); **0 = Austritt** |
 | `workdays` | Arbeitstage (Mo–So, Bitmaske), mindestens einer |
-| `vacation_weeks` | mindestens gesetzlich (Alter am Stichtag: bis 20 → 5, sonst 4); leer = gesetzlich |
+| `vacation_weeks` | mindestens gesetzlich (Alter am Stichtag: bis 20 → 5, sonst 4); leer = gesetzlich – die Maske zeigt den Wert der Person («4 Wochen (Gesetz)», `vacation_legal`) |
 | `company_object_id` | eine **eigene** Gesellschaft (vorbelegt mit der Firma der Person) – bestimmt Feiertage und Nachweis-Regeln |
 
 - Gültig ist am Tag D der Vertrag mit dem neuesten Stichtag ≤ D. Eintritt = erster Vertrag,
@@ -55,6 +55,8 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 - **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage** (25 h an Mo–Mi = 8:20 h);
   an einem Feiertag 0.
 - Verlangt das Geburtsdatum der Person (Jugendschutz, gesetzliche Ferien).
+- **Jeder Vertrag ausser dem Austritt trägt den Lohn** (die Lohnfelder, `docs/konzept/lohn-bauplan.md`) –
+  einen Vertrag «nur Zeit» gibt es nicht.
 - Ein Vertrag wird nie geändert; ein Fehler wird mit einem neuen Vertrag oder einer Buchung
   behoben.
 
@@ -102,7 +104,7 @@ je Absenzart, ab welchem Arbeitstag ein Nachweis nötig ist.
 | Militär/Zivildienst | Erfüllt | Dienstbescheinigung immer |
 | Mutter-/Vaterschaft | Erfüllt | Bescheinigung immer |
 | Bezahlte Absenz | Erfüllt | – |
-| Unbezahlter Urlaub | **Entfällt** – Soll fällt weg, keine Ferien wachsen an | – |
+| Unbezahlter Urlaub | **Entfällt** – Soll fällt weg, der Ferienanspruch sinkt anteilig | – |
 
 Nicht zusammengelegt: Krankheit (KTG/OR 324a) und Unfall (UVG) zahlen verschiedene
 Versicherungen, Militär und Elternschaft die EO. Eine feste gesetzliche Frist fürs
@@ -134,13 +136,19 @@ Zeitumstellung).
 - **Saldo(D)** = Ist + Gutschrift − Soll (bei «Entfällt» sinkt das Soll).
 - **Stundenkonto** = Summe der Saldi bis **gestern** (ein offener Tag zählt erst, wenn er
   vollständig ist) + Buchungen.
-- **Ferien** = Anspruch Tag für Tag (Ferienwochen × Wochenstunden ÷ 365, auch am Wochenende,
-  nicht bei «Entfällt»), minus Bezug bis heute, plus Buchungen. **Anzeige in Stunden**, in
-  Klammern in Tagen (÷ Tagessoll des aktuellen Vertrags): `121:48 h (14.5 Tage)`. **Negativ
-  erlaubt** (Ferien im Voraus), dann rot. Kein Reset zum Jahreswechsel.
-- **Austritt**: Schlussstand (Konto, Ferien) am Vortag – der Wert für die Lohnabrechnung. Er
+- **Ferien = Jahresanspruch** (`timekeeping.entitlement`, OR 329a): am 1. Januar bzw. am Eintritt
+  steht der **ganze Anspruch des Jahres** auf dem Konto – anteilig bis 31.12. bzw. bis zu einem
+  bekannten Austritt, je Vertragsabschnitt mit seinen Ferienwochen und Wochenstunden (Kalendertage,
+  nicht bei «Entfällt»: unbezahlter Urlaub mindert ihn anteilig). Ein neuer Vertrag rechnet den Rest
+  des Jahres neu. **Frei = Übertrag aus dem Vorjahr + Anspruch ± Buchungen − bezogen − geplant**
+  (`timekeeping.vacation_year`, an `TimeView.vacation_year`); der Übertrag steht von selbst da und
+  verfällt nicht. Intern in Minuten; **Anzeige in Tagen** (÷ Tagessoll des aktuellen Vertrags), die
+  Stunden im Hover: «Ferien 2027 · 12 Tage frei · 25 Tage Anspruch · 8 bezogen · 5 geplant (inkl. 2
+  Tage Übertrag aus 2026)». **Negativ erlaubt** (Ferien im Voraus), dann rot.
+- **Austritt**: Schlussstand (Konto, Ferien) am Vortag – der Wert für die Lohnabrechnung; die Ferien
+  sind dort Übertrag + Anspruch pro rata bis zum Austritt − bezogen (`timekeeping.vacation_until`). Er
   steht erst da, wenn der Austrittstag erreicht ist; ein geplanter Austritt hat noch keinen.
-- **Ferien danach** (Vorschau): Guthaben heute minus alle geplanten Ferien, mit dieser Absenz.
+- **Ferien danach** (Vorschau): frei am Ende des Jahres der Absenz, mit dieser Absenz.
 
 ---
 
@@ -197,7 +205,7 @@ keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungs
 ### 5.4 Vertrag und Buchungen (Admin)
 Unter «Vertrag» (aufklappbar): die Verträge (Eintritt/ab/Austritt, «42 h/Woche · Mo–Fr ·
 5 Wochen Ferien · INEXXIO GmbH», Aktuell/Geplant/Abgelöst; Austritt mit Schlussstand), «Neuer
-Vertrag» (Gültig ab, Wochenstunden, Arbeitstage Mo–So, Ferienwochen), die Buchungen (Datum ·
+Vertrag» («Gilt ab heute · ändern», Wochenstunden mit «= 80 % von 42.5 h» darunter, Arbeitstage Mo–So, Ferienwochen, Lohn), die Buchungen (Datum ·
 Grund · wer · «+4:00 h · Ferien +25:12 h (+3 Tage)») und «Neue Buchung» (Übertrag bei
 Einführung, Auszahlung, Korrektur – nie geändert, Fehler = Gegenbuchung).
 

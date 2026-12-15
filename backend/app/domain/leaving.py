@@ -97,11 +97,17 @@ def six_months_before(end: date) -> date:
 
 @dataclass(frozen=True)
 class Employment:
+    """Die Anstellung, wie der Austrittstag sie braucht – Fristen nach Gesetz (OR 335b/335c); die
+    vereinbarte Probezeit gilt nur mit unterschriebenem Arbeitsvertrag (``written``)."""
     service_from: date
     probation_months: Optional[int] = None
-    probation_notice_days: Optional[int] = None
-    notice_months: Optional[int] = None
     workdays_per_week: int = 5
+    written: bool = True
+
+    @property
+    def probation(self) -> Optional[int]:
+        """Die Probezeit in Monaten, die gilt (``payroll.probation_in_force``)."""
+        return pr.probation_in_force(self.probation_months, self.written)[0]
 
 
 @dataclass(frozen=True)
@@ -230,7 +236,7 @@ def probation_end(inp: Inputs) -> Optional[date]:
     """►► **Probezeitende P, verlängert** (OR 335b Abs. 3, §1.3 Schritt 1) um die Kalendertage
     ganztägiger Krankheit, Unfall, Dienst in der Probezeit – schrittweise. ◄◄"""
     e = inp.employment
-    p0 = pr.probation_end(e.service_from, e.probation_months)
+    p0 = pr.probation_end(e.service_from, e.probation)
     if p0 is None:
         return None
     days = {d for a, b in chains(inp, PROBATION_ARTS, full_only=True) for d in _span(a, b)}
@@ -266,8 +272,14 @@ def compute(inp: Inputs, n: Notice) -> Exit:
                               "OR 337"))
         out.hints.append(HINTS["immediate_" + n.by])
         return out
+    e = inp.employment
+    _, unwritten = pr.probation_in_force(e.probation_months, e.written)
+    ends = [x for x in (pr.probation_end(e.service_from, e.probation_months),
+                        pr.probation_end(e.service_from, pr.PROBATION_LEGAL)) if x is not None]
+    if unwritten is not None and n.received <= max(ends):
+        out.hints.append(unwritten)        # nur, solange es um die Probezeit geht
     p = probation_end(inp)
-    p0 = pr.probation_end(inp.employment.service_from, inp.employment.probation_months)
+    p0 = pr.probation_end(e.service_from, e.probation)
     if p is not None:
         more = f" (verlängert um {(p - p0).days} Tage Verhinderung)" if p != p0 else ""
         out.steps.append(Step(p, f"Probezeit bis {short(p)}{more}.", "OR 335b"))
@@ -277,8 +289,7 @@ def compute(inp: Inputs, n: Notice) -> Exit:
 
 
 def _in_probation(inp: Inputs, n: Notice, out: Exit) -> Exit:
-    days = inp.employment.probation_notice_days
-    days = pr.PROBATION_NOTICE_DEFAULT if days is None else days
+    days = pr.PROBATION_NOTICE_DAYS
     a = n.received + timedelta(days=days)
     out.probation = True
     out.steps.append(Step(a, f"Zugang {short(n.received)} in der Probezeit: + {days} Tage = "
@@ -298,9 +309,9 @@ def _in_probation(inp: Inputs, n: Notice, out: Exit) -> Exit:
 def _ordinary(inp: Inputs, n: Notice, out: Exit) -> Exit:
     e = inp.employment
     year = pr.service_year(e.service_from, n.received)
-    months = e.notice_months or pr.legal_notice_months(year)
+    months = pr.legal_notice_months(year)
     end = month_end(_add_months(n.received.replace(day=1), months))
-    src = "vereinbart" if e.notice_months else f"{year}. Dienstjahr"
+    src = f"{year}. Dienstjahr"
     out.steps.append(Step(end, f"Frist {months} Monat{'e' if months > 1 else ''} ({src}) auf das "
                                f"Monatsende: E = {short(end)}.", "OR 335c Abs. 1"))
     if n.requested is not None and n.requested < end:

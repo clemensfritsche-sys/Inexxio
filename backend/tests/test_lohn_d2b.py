@@ -269,7 +269,7 @@ def test_flat_expenses_without_rules_are_rejected_at_the_contract(db, office, cl
     company, admin, anna = office
     with pytest.raises(Invalid, match="Spesenreglement"):
         t.add_contract(db, admin, anna, ContractIn(
-            valid_from=date(2027, 1, 18), pensum=D("100"), workdays=[0, 1, 2, 3, 4],
+            valid_from=date(2027, 1, 18), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
             company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
             arg_group="industry", flat_expenses=D("200.00"), flat_expenses_kind="small"))
 
@@ -286,7 +286,7 @@ def _bob(db, admin, company, start):
     _facts(db, admin, bob)
     _home(db, bob)
     t.add_contract(db, admin, bob, ContractIn(
-        valid_from=start, pensum=D("100"), workdays=[0, 1, 2, 3, 4], service_from=start,
+        valid_from=start, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=start,
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
         arg_group="industry"))
     db.flush()
@@ -463,7 +463,7 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
     t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 2, 22), weekly_minutes=0,
                                                 exit_kind="employee", exit_reason="Wiedereintritt"))
     t.add_contract(db, admin, anna, ContractIn(
-        valid_from=MARCH, pensum=D("100"), workdays=[0, 1, 2, 3, 4], service_from=MARCH,
+        valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=MARCH,
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
         arg_group="industry"))
     db.flush()

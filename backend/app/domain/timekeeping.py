@@ -32,7 +32,7 @@ SOURCES = ("swipe", "manual")
 EFFECTS: dict[str, tuple[str, str]] = {
     "fulfilled": ("Erfüllt", "Zählt als Arbeitszeit."),
     "vacation": ("Ferien", "Zählt als Arbeitszeit, wird vom Ferienguthaben abgezogen."),
-    "unpaid": ("Entfällt", "Die Sollzeit fällt weg, in dieser Zeit wachsen keine Ferien an."),
+    "unpaid": ("Entfällt", "Die Sollzeit fällt weg, der Ferienanspruch sinkt anteilig."),
 }
 
 
@@ -175,10 +175,12 @@ TEXTS: dict[str, str] = {
     "account": ("Stand gestern – heute zählt ab morgen. Mehr- und Minderzeit landen hier; "
                 "Ausgleich durch Freizeit, abgesprochen mit dem Team. Ein Tag mit fehlendem "
                 "«Gehen» zählt erst, wenn er vollständig ist."),
-    "vacation": ("Guthaben heute, in Stunden – die Bemessungsgrundlage; in Klammern in Tagen "
-                 "(Tagessoll des Vertrags). Die Ferien wachsen jeden Tag an. Anspruch gemäss "
-                 "Vertrag, mindestens 4 Wochen, bis zum 20. Geburtstag 5. Ins Minus gehen ist "
-                 "erlaubt (Ferien im Voraus). Eintragen: Tag wählen → «Erfassen»."),
+    "vacation": ("Am 1. Januar steht der ganze Anspruch des Jahres auf dem Konto – bei Ein- oder "
+                 "Austritt im Jahr anteilig. Frei = Übertrag aus dem Vorjahr + Anspruch − bezogen − "
+                 "geplant; in Tagen (Tagessoll des Vertrags), die Stunden dahinter. Anspruch gemäss "
+                 "Vertrag, mindestens 4 Wochen, bis zum 20. Geburtstag 5; unbezahlter Urlaub kürzt "
+                 "ihn anteilig. Was übrig bleibt, geht ins nächste Jahr. Eintragen: Tag wählen → "
+                 "«Erfassen»."),
     "contract": ("Soll pro Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage (z. B. 25 h an "
                  "Mo–Mi = 8:20 h); an Feiertagen 0. Eintritt = erster Vertrag, jede Änderung "
                  "= neuer Vertrag ab Stichtag, Austritt = 0 h. Die Gesellschaft im Vertrag "
@@ -226,6 +228,14 @@ def age(born: date, on: date) -> int:
 def legal_weeks(born: date, on: date) -> int:
     """Gesetzliche Ferienwochen (OR 329a): bis zum vollendeten 20. Altersjahr 5, sonst 4."""
     return 5 if age(born, on) < 20 else 4
+
+
+def legal_weeks_label(born: Optional[date], on: date) -> str:
+    """►► **Die gesetzlichen Ferien als Wort** – «4 Wochen (Gesetz)» bzw. «5 Wochen (Gesetz, bis 20)»
+    (OR 329a, Alter am Tag ``on``; ohne Geburtsdatum das Minimum für Erwachsene). ◄◄"""
+    if born is not None and legal_weeks(born, on) == 5:
+        return "5 Wochen (Gesetz, bis 20)"
+    return "4 Wochen (Gesetz)"
 
 
 def needed_pause(work: float) -> int:

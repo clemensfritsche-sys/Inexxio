@@ -20,7 +20,8 @@ import { TodoChip } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ActionButton, Amount } from '@/components/erp/module-ui';
-import { DayField, Field } from '@/components/form/field';
+import { Field } from '@/components/form/field';
+import { ValidFrom } from '@/components/form/valid-from';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
@@ -60,7 +61,7 @@ function ExitContractForm({ person, a, by, onSaved }: {
   const [err, setErr] = useState<Rejection>(NO_ERROR);
   const { busy, run } = useAction();
   const save = () => run(async () => {
-    const body: TimeContractIn = { valid_from: nextDay(last), weekly_minutes: 0, pensum: null, workdays: [],
+    const body: TimeContractIn = { valid_from: nextDay(last), weekly_minutes: 0, workdays: [],
       vacation_weeks: null, exit_kind: by as TimeContractIn['exit_kind'], exit_reason: reason.trim() || null };
     onSaved(await api.timeContract(person, body));
     setErr(NO_ERROR);
@@ -70,7 +71,7 @@ function ExitContractForm({ person, a, by, onSaved }: {
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <div className="kt-grid2">
-        <DayField name="valid_from" label="Letzter Arbeitstag" value={last} onChange={setLast} required
+        <ValidFrom word="Letzter Arbeitstag" value={last} onChange={setLast} fallback={a} required
           error={fe('valid_from')} info={`Aus der Kündigung: ${day(a)}. Der Vertrag mit 0 h gilt ab dem Tag danach.`} />
         {(last !== a || fe('exit_reason')) && (
           <Field name="exit_reason" label="Grund" value={reason} onChange={setReason} maxLength={500}

@@ -153,7 +153,7 @@ def payouts(book: timekeeping.Book, led: timekeeping.Ledger, company: int, prev:
         weeks = timekeeping.week_ist(led, pr.TAKEOVER, r.day)
         account, _ = timekeeping.balance_before(led, r.day)
         out.append(pt.PayoutIn(r.day, Decimal(-(r.minutes or 0)) / 60, Decimal(c.monthly_wage),
-                               c.weekly_minutes, bool(c.thirteenth), bool(c.no_overtime_surcharge),
+                               c.weekly_minutes, bool(c.thirteenth),
                                pt.overtime_due(weeks, c.arg_group), Decimal(str(account)) / 60))
     return out
 

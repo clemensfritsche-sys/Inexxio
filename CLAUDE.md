@@ -723,10 +723,13 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
   (`timekeeping.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
 - **Gespeichert wird nur Eingegebenes**: `time_contracts` (Vertrag ab Stichtag – Wochenstunden,
-  Arbeitstage, Ferienwochen, Gesellschaft; 0 h = Austritt), `time_entries` (Stempel, Absenz,
+  Arbeitstage, Ferienwochen, Gesellschaft, Lohn; 0 h = Austritt), `time_entries` (Stempel, Absenz,
   Buchung, Rücknahme – eine Änderung **ersetzt** per `replaces_id`), `holidays`,
   `company_settings.time_rules`. Verträge und Einträge sind **append-only per DB-Trigger**.
-  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`timekeeping.ledger`).
+  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`timekeeping.ledger`). **Ferien sind ein
+  Jahresanspruch**: am 1. Januar (bzw. Eintritt) steht der ganze Anspruch da, anteilig bei Ein- oder
+  Austritt im Jahr, je Vertragsabschnitt; frei = Übertrag aus dem Vorjahr (verfällt nicht) + Anspruch ±
+  Buchungen − bezogen − geplant (`timekeeping.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
 - **Eine Schreibstelle** `timekeeping.record` (Person gesperrt, `entry_problem` ↔
   `assert_entry`, ein neuer Eintrag); der Wisch `timekeeping.swipe` (Serverzeit,
   Idempotenz-Schlüssel, 60-s-Sperre); die Vorschau `timekeeping.preview` prüft mit derselben
@@ -754,7 +757,14 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 ## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
-  `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
+  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen, Austritt. **Jeder
+  Vertrag ausser dem Austritt (0 h) trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur
+  Wochenstunden (das Pensum ist abgeleitet, «= 80 % von 42.5 h»). **Nach dem Gesetz, ohne Wahl**:
+  Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
+  (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
+  (`payroll.probation_in_force`, auch im Austrittstag); Überstunden ausbezahlt immer mit 125 %, ausgeglichen
+  1:1 in Freizeit (fester Satz im Arbeitsvertrag). Den AHV-Verzicht zeigt die Maske nur, wenn die Person im
+  Jahr das Referenzalter erreicht (`TimeView.ahv_waiver`).
   Abgeleitet (`domain/payroll`): Lohn bei 100 %, Stundensatz, Dienstbeginn, Probezeitende, Dienstjahr.
   **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist – EINE Regel
   `timekeeping.correction_problem` für Knopf und Tor; nach jeder Änderung muss die ganze Folge gelten.
@@ -812,8 +822,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
   **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
   und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
-  Auszahlung · Korrektur, Pflicht an jeder Buchung), Überzeit (über 45 h je Woche, `overtime_due`) zuerst mit
-  125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
+  Auszahlung · Korrektur, Pflicht an jeder Buchung), Überzeit (über 45 h je Woche, `overtime_due`) zuerst, alles
+  mit 125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
   rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
   Auszahlung nimmt man über die gewöhnliche Rücknahme zurück (7-Tage-Regel, ihre Abrechnung in keiner Datei,
   `BookingOut.voidable`); Überzeit je Jahr in `TimeView.overtime`. **Spesen**: Quittung im
@@ -841,7 +851,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   mit `exit_reason`). A kommt aus dem 0-h-Vertrag, sonst aus der Kündigung (`leaving.exit_day`); nach A gibt es
   keine Abrechnung mehr (`payroll.paid_until` → `sections(…, until)`, ein Wiedereintritt ausgenommen).
   **Schlussabrechnung** (`services/payroll_final`, `wage_slips.kind = final`): Abschnitte bis A, Zeit M−1 und M bis
-  A, Ferien ± und Stundenkonto ± am Ende von A (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),
+  A, Ferien ± (Übertrag + Anspruch pro rata bis A − bezogen) und Stundenkonto ± am Ende von A (Überzeit
+  darin wie jede Auszahlung, 125 %) (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),
   13. anteilig; **ein Abzug nur, wenn die Person kündigt oder fristlos entlassen wird, und erst mit «Abzug
   bestätigt»** (sonst ein Vorschlag in den Warnungen, `pr.PROPOSE`); freigegeben ab dem Zahltag A (409 `early`,
   am Werktag davor), in **eigener Zahlungsdatei** am Tag der Datei; Halt, wenn der Monat schon in einer Datei

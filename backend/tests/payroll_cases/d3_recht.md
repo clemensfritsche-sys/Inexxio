@@ -72,7 +72,7 @@ die Firma die Kündigung abschickt – derselbe Satz wie beim Speichern.
 gibt nichts zu speichern; nie still.
 
 ### 1.3 Der Vorschlag des Austrittstags – Schritt für Schritt
-Eingaben: die Anstellung (`service_from`, `probation_months`, `probation_notice_days`, `notice_months`,
+Eingaben: die Anstellung (`service_from`, `probation_months` – ohne abgelegten unterschriebenen Vertrag 1 Monat –,
 Arbeitstage), die Absenzen der Zeiterfassung (`time_entries`, Art und Tage), die Kinder
 (`staff_facts` `child`), `sex`, die Kündigung (§1.2).
 
@@ -84,10 +84,10 @@ Arbeitstage), die Absenzen der Zeiterfassung (`time_entries`, Art und Tage), die
      sind die einfache und für die Person günstigere Lesart];
    - schrittweise: fällt eine Verhinderung in die schon verlängerte Probezeit, verlängert sie weiter.
    - Keine Probezeit (`probation_months = 0`, Übernahme) → P gibt es nicht.
-2. **In der Probezeit** (Z ≤ P): A = Z + (`probation_notice_days` oder 7) Kalendertage, an jedem Wochentag,
+2. **In der Probezeit** (Z ≤ P): A = Z + 7 Kalendertage (fest, OR 335b Abs. 1), an jedem Wochentag,
    auch über P hinaus (OR 335b Abs. 1) [G]. **Sperrfristen gelten in der Probezeit nicht** (OR 336c Abs. 1:
    «nach Ablauf der Probezeit») [G]. Fertig.
-3. **Danach**: Frist n Monate = `notice_months`, sonst nach dem Dienstjahr **am Tag Z** (1. DJ 1, 2.–9. DJ 2,
+3. **Danach**: Frist n Monate nach dem Gesetz, nach dem Dienstjahr **am Tag Z** (1. DJ 1, 2.–9. DJ 2,
    ab 10. DJ 3 – OR 335c Abs. 1, gebaut `legal_notice_months`). Ordentliches Ende **E** = letzter Tag des
    Monats (Monat von Z + n) – OR 335c: «auf das Ende eines Monats» [G].
 4. **Fristfenster**: die Frist wird **vom Endtermin rückwärts** gerechnet [BGer 134 III 354 E. 2; 131 III 467]:

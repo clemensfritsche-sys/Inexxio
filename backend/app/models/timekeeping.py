@@ -24,7 +24,10 @@ from .base import SoftDeleteMixin, TimestampMixin
 
 class TimeContract(Base, TimestampMixin):
     """Der Vertrag ab Stichtag – zugleich die **Anstellung** des Lohns (Migration 207, Lohn-Bauplan
-    §6.1): alle Lohnspalten sind leer an Verträgen ohne Lohn. Je Tag gilt höchstens ein Vertrag –
+    §6.1): jeder Vertrag ausser dem Austritt (0 h) trägt den Lohn – die Spalten sind nullbar nur für
+    den Austritt (geprüft in ``timekeeping.contract_problem``). Kündigungsfristen und Überstunden
+    folgen dem Gesetz – keine Spalte (``notice_months`` · ``probation_notice_days`` ·
+    ``no_overtime_surcharge`` warten auf ihren Drop, ``docs/backlog.md``). Je Tag gilt höchstens ein Vertrag –
     geprüft unter der Sperre der Person (``timekeeping.contract_problem``); eine **Berichtigung**
     (``replaces_id``) ersetzt einen falsch erfassten, auch am selben Tag – solange sein Stichtag
     nicht abgeschlossen ist (``timekeeping.correction_problem``)."""
@@ -48,20 +51,17 @@ class TimeContract(Base, TimestampMixin):
     #: Die Gesellschaft (Objektnummer) – sie bestimmt Feiertage und Nachweis-Regeln.
     company_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
-    # ── Lohn (Soll D1 §C) – leer an einem Vertrag ohne Lohn ──
+    # ── Lohn (Soll D1 §C) – leer nur am Austritt ──
     #: Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13.
     monthly_wage: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
     function: Mapped[Optional[str]] = mapped_column(String(80))
     thirteenth: Mapped[Optional[bool]] = mapped_column(Boolean)
-    no_overtime_surcharge: Mapped[Optional[bool]] = mapped_column(Boolean)
     #: ArG: ``industry`` · ``office`` · ``executive``.
     arg_group: Mapped[Optional[str]] = mapped_column(String(12))
     flat_expenses: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))
     #: ``small`` · ``car`` · ``other`` (Lohnausweis Ziffer 13.2.1–13.2.3).
     flat_expenses_kind: Mapped[Optional[str]] = mapped_column(String(8))
     probation_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
-    notice_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
-    probation_notice_days: Mapped[Optional[int]] = mapped_column(SmallInteger)
     #: «Dienstjahre ab» – nur am ersten Vertrag eines Arbeitsverhältnisses.
     service_from: Mapped[Optional[date]] = mapped_column(Date)
     ahv_allowance_waived: Mapped[Optional[bool]] = mapped_column(Boolean)

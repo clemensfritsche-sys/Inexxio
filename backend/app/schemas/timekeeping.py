@@ -50,27 +50,24 @@ class EntryIn(BaseModel):
 
 
 class ContractIn(BaseModel):
-    """►► **Die Anstellung ab Stichtag** – Zeit und, mit ``monthly_wage``, Lohn. ◄◄ 0 h ist der
-    Austritt. Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen
-    ist (höchstens 7 Tage zurück; er gilt dann nie)."""
+    """►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ 0 h ist der Austritt (ohne Lohn). Jeder
+    andere Vertrag trägt den Lohn; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+    Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
+    (höchstens 7 Tage zurück; er gilt dann nie)."""
     valid_from: date = Field(description="Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück.")
-    weekly_minutes: Optional[int] = Field(None, ge=0, description="Sollzeit je Woche in Minuten (42.5 h = 2550); 0 = Austritt. Oder stattdessen «pensum».")
-    pensum: Optional[Decimal] = Field(None, gt=0, le=100, max_digits=5, decimal_places=2, description="Pensum in % statt weekly_minutes – gerechnet mit der Normalarbeitszeit der Gesellschaft am Stichtag, gespeichert in ganzen Minuten, z. B. 80.")
+    weekly_minutes: int = Field(ge=0, description="Sollzeit je Woche in Minuten, z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft); 0 = Austritt.")
     workdays: list[int] = Field([], description="Arbeitstage: 0 = Montag … 6 = Sonntag.")
-    vacation_weeks: Optional[Decimal] = Field(None, description="Ferienwochen je Jahr (z. B. 5).")
+    vacation_weeks: Optional[Decimal] = Field(None, description="Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5.")
     company_object_id: Optional[int] = Field(None, description="Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist.")
-    monthly_wage: Optional[Decimal] = Field(None, max_digits=8, decimal_places=2, description="Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00, z. B. 5360.00. Leer = Vertrag nur für die Zeiterfassung.")
+    monthly_wage: Optional[Decimal] = Field(None, max_digits=8, decimal_places=2, description="Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht ausser beim Austritt (0 h), z. B. 5360.00.")
     function: Optional[str] = Field(None, max_length=80, description="Funktion laut Vertrag (1–80 Zeichen), Pflicht mit Lohn, z. B. Fahrzeugschlosser.")
     thirteenth: Optional[bool] = Field(None, description="Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja.")
-    no_overtime_surcharge: Optional[bool] = Field(None, description="Zuschlag von 25 % auf Überstunden schriftlich ausgeschlossen (nicht für Überzeit nach ArG); leer = nein.")
     arg_group: Optional[Literal[_pr.ARG_GROUPS]] = Field(None, description="Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.")
     flat_expenses: Optional[Decimal] = Field(None, max_digits=6, decimal_places=2, description="Pauschalspesen je Monat laut genehmigtem Spesenreglement (0.05–5'000.00, auf 5 Rappen), z. B. 150.00 – nur, wenn die Sätze der Gesellschaft ein genehmigtes Reglement nennen.")
     flat_expenses_kind: Optional[Literal[_pr.FLAT_KINDS]] = Field(None, description="Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen (Ziffer 13.2.1, nur für leitende Angestellte und Aussendienst, Wegleitung Rz 56), car = Auto (13.2.2, wer das Privatauto oft geschäftlich fährt, Rz 57), other = übrige (13.2.3, z. B. Homeoffice; eine Pauschale, die alle bekommen, Rz 58).")
-    probation_months: Optional[int] = Field(None, ge=0, le=_pr.PROBATION_MAX, description="Probezeit in Monaten (Gesetz: 1, höchstens 3; 0 nur schriftlich vereinbart), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 1, z. B. 3.")
-    notice_months: Optional[int] = Field(None, ge=1, le=12, description="Schriftlich vereinbarte Kündigungsfrist in Monaten auf Monatsende, leer = Gesetz (1/2/3 Monate nach Dienstjahr), z. B. 2.")
-    probation_notice_days: Optional[int] = Field(None, ge=0, le=30, description="Kündigungsfrist in der Probezeit in Tagen (0–30), leer = 7 Tage (Gesetz), z. B. 14.")
+    probation_months: Optional[int] = Field(None, ge=0, le=_pr.PROBATION_MAX, description="Probezeit in Monaten (0–3), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 3. Gilt nur mit unterschriebenem Arbeitsvertrag, sonst 1 Monat (OR 335b Abs. 2); Frist darin fest 7 Tage, z. B. 3.")
     service_from: Optional[date] = Field(None, description="Dienstjahre zählen ab (≤ Stichtag) – Pflicht am ersten Vertrag mit Lohn; bei Übernahme der Eintritt bei Steiner, z. B. 2015-06-01.")
-    ahv_allowance_waived: Optional[bool] = Field(None, description="Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn); leer = nein.")
+    ahv_allowance_waived: Optional[bool] = Field(None, description="Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein.")
     exit_kind: Optional[Literal[_pr.EXIT_KINDS]] = Field(None, description="Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death.")
     exit_reason: Optional[str] = Field(None, max_length=500, description="Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis.")
     replaces_id: Optional[int] = Field(None, description="Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.")
@@ -174,13 +171,10 @@ class ContractOut(BaseModel):
     monthly_wage: Optional[Decimal] = None
     function: Optional[str] = None
     thirteenth: Optional[bool] = None
-    no_overtime_surcharge: Optional[bool] = None
     arg_group: Optional[str] = None
     flat_expenses: Optional[Decimal] = None
     flat_expenses_kind: Optional[str] = None
     probation_months: Optional[int] = None
-    notice_months: Optional[int] = None
-    probation_notice_days: Optional[int] = None
     service_from: Optional[date] = None
     ahv_allowance_waived: Optional[bool] = None
     exit_kind: Optional[str] = None
@@ -193,6 +187,10 @@ class ContractOut(BaseModel):
     service_start: Optional[date] = None
     probation_end: Optional[date] = None
     service_year: Optional[int] = None
+    #: Die Kündigungsfrist nach Gesetz im heutigen Dienstjahr (OR 335c: 1/2/3 Monate auf Monatsende).
+    notice_months: Optional[int] = None
+    #: Ferien laut Gesetz für diese Person am Stichtag (OR 329a) – «4 Wochen (Gesetz)».
+    vacation_legal: Optional[str] = None
     #: Darf noch berichtigt werden – solange sein Stichtag nicht abgeschlossen ist
     #: (``timekeeping.correction_problem``, dieselbe Regel wie beim Berichtigen).
     can_correct: bool = False
@@ -241,6 +239,17 @@ class ArtOut(BaseModel):
     proof_from: Optional[int] = None
     #: Neu wählbar – eine alte Art (``eltern``) steht nur noch an alten Einträgen.
     selectable: bool = True
+
+
+class VacationYearOut(BaseModel):
+    """Die Ferien eines Jahres in Minuten – frei = Übertrag + Anspruch ± Buchungen − bezogen − geplant."""
+    year: int
+    carry: int
+    entitled: int
+    booked: int
+    used: int
+    planned: int
+    free: int
 
 
 class OvertimeOut(BaseModel):
@@ -299,6 +308,16 @@ class TimeView(BaseModel):
     vocab: TimeVocab
     #: Überzeit je Jahr seit 2027 (nur mit Lohnvertrag, nicht für höhere leitende Tätigkeit).
     overtime: list[OvertimeOut] = []
+    #: Die Ferien des laufenden Jahres – Anspruch, Übertrag, bezogen, geplant, frei.
+    vacation_year: Optional[VacationYearOut] = None
+    #: Ferien laut Gesetz heute (OR 329a) – der Platzhalter eines neuen Vertrags, «4 Wochen (Gesetz)».
+    vacation_legal: Optional[str] = None
+    #: Die Normalarbeitszeit bei 100 % (Minuten) aus den Sätzen der Gesellschaft heute – für «= 80 %
+    #: von 42.5 h» unter den Wochenstunden; leer ohne Sätze.
+    normal_minutes: Optional[int] = None
+    #: Zählt der Verzicht auf den AHV-Freibetrag? – die Person erreicht das Referenzalter bis Ende
+    #: dieses Jahres oder hat es erreicht (``payroll.ahv_waiver_matters``); sonst steht das Feld nicht da.
+    ahv_waiver: bool = False
 
 
 class EntryPreview(BaseModel):

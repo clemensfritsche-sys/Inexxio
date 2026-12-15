@@ -16,15 +16,15 @@ import { useState } from 'react';
 import { Check, FileSignature, Pencil, Plus, Undo2 } from 'lucide-react';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
-import { Segmented } from '@/components/erp/controls';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
 import { LedgerRow } from '@/components/erp/module-ui';
 import { useErpNav } from '@/components/erp/obj-id';
 import { DocLink } from '@/components/erp/document-field';
 import { DayField, Field, SelectField } from '@/components/form/field';
+import { ValidFrom } from '@/components/form/valid-from';
 import { CONTRACT_FIELDS } from '@/lib/pay-schema';
 import { formatAmount, formatObjectId } from '@/lib/utils';
-import { day as dayText } from '@/lib/when';
+import { day as dayText, today } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
   IconButton, Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
@@ -93,9 +93,8 @@ function WageLines({ c }: { c: TimeContract }) {
     c.hourly_rate != null && `Stundensatz ${Number(c.hourly_rate).toFixed(2)}`,
     c.probation_end ? `Probezeit bis ${dayText(c.probation_end)}` : c.probation_months === 0 ? 'Keine Probezeit' : null,
     c.service_year != null && `${c.service_year}. Dienstjahr${c.service_start ? ` (ab ${dayText(c.service_start)})` : ''}`,
-    c.notice_months ? `Kündigung ${c.notice_months} Mt.` : null,
+    c.notice_months ? `Kündigung ${c.notice_months} Mt. (Gesetz)` : null,
     c.arg_group && lookupWord(ARG_WORD, c.arg_group),
-    c.no_overtime_surcharge ? 'Überstunden ohne Zuschlag' : null,
     c.flat_expenses ? `Pauschalspesen ${chf(c.flat_expenses)}${c.flat_expenses_kind ? ` (${lookupWord(FLAT_WORD, c.flat_expenses_kind)})` : ''}` : null,
   ].filter(Boolean);
   return (
@@ -129,7 +128,7 @@ function ContractRow({ c, first, daySoll, admin, paper, onCorrect }: {
     <div style={{ display: 'grid', gap: 6 }}>
       <FactLine title={`${first ? 'Eintritt' : exit ? 'Austritt' : 'ab'} ${dayText(c.valid_from)}`}
         state={<Pill tone={s.tone} label={s.label} />}
-        value={<>{!exit && `${wage && c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : 'Ferien gesetzlich'}`}
+        value={<>{!exit && `${wage && c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : `Ferien ${c.vacation_legal ?? 'gesetzlich'}`}`}
           {wage && !exit && ` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}
           {exit && c.exit_kind && lookupWord(EXIT_WORD, c.exit_kind)}{!exit || c.exit_kind ? ' · ' : ''}{company}</>} />
       {wage && !exit && <WageLines c={c} />}
@@ -155,31 +154,25 @@ function ContractRow({ c, first, daySoll, admin, paper, onCorrect }: {
 
 /** Was im Formular steht – Text, wie getippt. */
 interface Draft {
-  from: string; unit: 'h' | '%'; amount: string; days: number[]; weeks: string;
-  wage: 'time' | 'wage'; monthly: string; fn: string; thirteenth: boolean; arg: string;
-  surcharge: boolean; flat: string; flatKind: string; probation: string; notice: string;
-  probationDays: string; service: string; waived: boolean; exitKind: string; exitReason: string;
+  from: string; amount: string; days: number[]; weeks: string;
+  monthly: string; fn: string; thirteenth: boolean; arg: string;
+  flat: string; flatKind: string; probation: string;
+  service: string; waived: boolean; exitKind: string; exitReason: string;
 }
 
 function draftOf(base: TimeContract | null, keepDay: boolean): Draft {
-  const wage = base ? base.monthly_wage != null : true;
   return {
-    from: keepDay && base ? base.valid_from : '',
-    unit: wage && base?.pensum != null ? '%' : 'h',
-    amount: base ? (wage && base.pensum != null ? String(Number(base.pensum)) : hours(base.weekly_minutes)) : '42',
+    from: keepDay && base ? base.valid_from : today(),
+    amount: base ? hours(base.weekly_minutes) : '42',
     days: base?.workdays.length ? [...base.workdays] : [0, 1, 2, 3, 4],
     weeks: base && Number(base.vacation_weeks) ? String(Number(base.vacation_weeks)) : '',
-    wage: wage ? 'wage' : 'time',
     monthly: base?.monthly_wage != null ? Number(base.monthly_wage).toFixed(2) : '',
     fn: base?.function ?? '',
     thirteenth: base?.thirteenth !== false,
     arg: base?.arg_group ?? '',
-    surcharge: !!base?.no_overtime_surcharge,
     flat: base?.flat_expenses != null ? Number(base.flat_expenses).toFixed(2) : '',
     flatKind: base?.flat_expenses_kind ?? '',
     probation: keepDay && base?.probation_months != null ? String(base.probation_months) : '',
-    notice: base?.notice_months != null ? String(base.notice_months) : '',
-    probationDays: keepDay && base?.probation_notice_days != null ? String(base.probation_notice_days) : '',
     service: keepDay && base?.service_from ? base.service_from : '',
     waived: !!base?.ahv_allowance_waived,
     exitKind: '', exitReason: '',
@@ -188,36 +181,102 @@ function draftOf(base: TimeContract | null, keepDay: boolean): Draft {
 
 const num = (v: string) => (v.trim() ? v.trim().replace(',', '.') : null);
 
+/** Jeder Vertrag ausser dem Austritt (0 h) trägt den Lohn – ohne Lohn gibt es keine Anstellung. */
 function payload(d: Draft, first: boolean, replaces: number | null): TimeContractIn | null {
-  const pct = d.unit === '%';
-  const minutes = pct ? null : parseHm(d.amount);
-  if (!d.from || (!pct && minutes == null) || (pct && !num(d.amount))) return null;
-  const exit = !pct && minutes === 0;
-  const wage = d.wage === 'wage' && !exit;
+  const minutes = parseHm(d.amount);
+  if (!d.from || minutes == null) return null;
+  const exit = minutes === 0;
   const body: TimeContractIn = {
     valid_from: d.from,
-    weekly_minutes: pct ? null : minutes,
-    pensum: pct ? num(d.amount) : null,
+    weekly_minutes: minutes,
     workdays: exit ? [] : d.days,
     vacation_weeks: exit ? null : num(d.weeks),
     replaces_id: replaces,
   };
   if (exit) return { ...body, exit_kind: (d.exitKind || null) as TimeContractIn['exit_kind'], exit_reason: d.exitReason.trim() || null };
-  if (!wage) return body;
   return {
     ...body,
     monthly_wage: num(d.monthly), function: d.fn.trim() || null,
-    thirteenth: d.thirteenth, no_overtime_surcharge: d.surcharge,
+    thirteenth: d.thirteenth,
     arg_group: (d.arg || null) as TimeContractIn['arg_group'],
     flat_expenses: num(d.flat), flat_expenses_kind: (d.flatKind || null) as TimeContractIn['flat_expenses_kind'],
-    notice_months: d.notice.trim() ? Number(d.notice) : null,
     ahv_allowance_waived: d.waived,
     ...(first ? {
       probation_months: d.probation.trim() ? Number(d.probation) : null,
-      probation_notice_days: d.probationDays.trim() ? Number(d.probationDays) : null,
       service_from: d.service || null,
     } : {}),
   };
+}
+
+/** «= 80 % von 42.5 h» – das Pensum aus der Normalarbeitszeit der Gesellschaft (Lohn-Sätze). */
+function pensumOf(minutes: number | null, normal: number | null | undefined): string | null {
+  if (minutes == null || !minutes || !normal) return null;
+  const pct = Math.round((minutes / normal) * 1000) / 10;
+  return `= ${formatAmount(pct, pct % 1 ? 1 : 0)} % von ${hours(normal)} h`;
+}
+
+function Workdays({ days, onChange }: { days: number[]; onChange: (d: number[]) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-3)' }}
+        data-tip="An diesen Tagen gilt das Soll: Wochenstunden ÷ Anzahl Tage. Samstag oder Sonntag möglich (Sonntag braucht eine Bewilligung).">
+        Arbeitstage</span>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {WEEKDAYS.map((label, i) => {
+          const on = days.includes(i);
+          return (
+            <button key={label} type="button" aria-pressed={on}
+              onClick={() => onChange(on ? days.filter((x) => x !== i) : [...days, i])}
+              style={{ width: 36, height: 38, borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: 'pointer',
+                border: `1px solid ${on ? 'var(--fg-1)' : 'transparent'}`,
+                background: on ? 'var(--bg-1)' : 'var(--bg-2)', color: on ? 'var(--fg-1)' : 'var(--fg-3)' }}>
+              {label}</button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type SetDraft = <K extends keyof Draft>(k: K, v: Draft[K]) => void;
+
+/** Die Lohnfelder – Pflicht an jedem Vertrag ausser dem Austritt. Kündigungsfrist und Frist in der
+ *  Probezeit stehen nicht zur Wahl: sie gelten nach dem Gesetz (OR 335b, 335c). */
+function WageFields({ d, set, fe, first, waiver }: {
+  d: Draft; set: SetDraft; fe: (k: string) => string | null; first: boolean; waiver: boolean;
+}) {
+  return (
+    <div className="kt-grid2">
+      <Field name="monthly_wage" label="Monatslohn brutto (bei diesem Pensum)" value={d.monthly}
+        onChange={(v) => set('monthly', v)} decimals={2} placeholder="5360.00" required
+        info={INFO.monthly_wage} error={fe('monthly_wage')} />
+      <Field name="function" label="Funktion" value={d.fn} onChange={(v) => set('fn', v)} required
+        maxLength={80} placeholder="Fahrzeugschlosser" info={INFO.function} error={fe('function')} />
+      <SelectField name="arg_group" label="Gruppe nach Arbeitsgesetz" value={d.arg} required
+        onChange={(v) => set('arg', v)} info={INFO.arg_group} error={fe('arg_group')}
+        options={[{ value: '', label: 'Wählen …' }, ...options(ARG_WORD)]} />
+      <YesNo label="13. Monatslohn" info={INFO.thirteenth} value={d.thirteenth} onChange={(v) => set('thirteenth', v)} />
+      {first && <>
+        <DayField name="service_from" label="Dienstjahre ab" value={d.service} required
+          onChange={(v) => set('service', v)} info={INFO.service_from} error={fe('service_from')} />
+        <Field name="probation_months" label="Probezeit (Monate)" value={d.probation}
+          onChange={(v) => set('probation', v)} decimals={0} placeholder="3"
+          info={INFO.probation_months} error={fe('probation_months')} />
+      </>}
+      <Field name="flat_expenses" label="Pauschalspesen je Monat" value={d.flat}
+        onChange={(v) => set('flat', v)} decimals={2} placeholder="keine – Spesen gegen Beleg"
+        info={INFO.flat_expenses} error={fe('flat_expenses')} />
+      {d.flat.trim() && (
+        <SelectField name="flat_expenses_kind" label="Art der Pauschale" value={d.flatKind} required
+          onChange={(v) => set('flatKind', v)} info={INFO.flat_expenses_kind} error={fe('flat_expenses_kind')}
+          options={[{ value: '', label: 'Wählen …' }, ...options(FLAT_WORD)]} />
+      )}
+      {waiver && (
+        <YesNo label="Verzicht auf den AHV-Freibetrag" info={INFO.ahv_allowance_waived}
+          value={d.waived} onChange={(v) => set('waived', v)} />
+      )}
+    </div>
+  );
 }
 
 function NewContract({ view, base, replaces, onSave, onCancel }: {
@@ -231,104 +290,43 @@ function NewContract({ view, base, replaces, onSave, onCancel }: {
 }) {
   const [d, setD] = useState<Draft>(() => draftOf(replaces ?? base, !!replaces));
   const [err, setErr] = useState<Rejection>(NO_ERROR);
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const set: SetDraft = (k, v) => setD((x) => ({ ...x, [k]: v }));
   // Probezeit und «Dienstjahre ab» gehören zum ersten Vertrag des Arbeitsverhältnisses.
   const others = view.contracts.filter((c) => c.id !== replaces?.id && c.state !== 'replaced');
   const last = others[others.length - 1];
   const first = !others.some((c) => c.service_from) || (!!last && last.weekly_minutes === 0);
   const body = payload(d, first, replaces?.id ?? null);
-  const exit = d.unit === 'h' && parseHm(d.amount) === 0;
-  const wage = d.wage === 'wage' && !exit;
+  const minutes = parseHm(d.amount);
+  const exit = minutes === 0;
   const fe = (k: string) => err.fields[k] ?? null;
   const save = async () => {
     if (!body) return;
     const e = await onSave(body);
     setErr(e ? rejection(e, 'Keine Verbindung – nicht gespeichert.') : NO_ERROR);
   };
+  const pensum = pensumOf(minutes, view.normal_minutes);
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       {replaces && <Quiet>Berichtigt den Vertrag ab {dayText(replaces.valid_from)} – er gilt dann nie.</Quiet>}
+      <ValidFrom word="Gilt ab" value={d.from} onChange={(v) => set('from', v)} required
+        error={fe('valid_from')} info={INFO.valid_from} />
       <div style={ROW_FORM}>
-        <TimeDate name="valid_from" label="Gültig ab" required value={d.from} onChange={(v) => set('from', v)}
-          error={fe('valid_from')} info={INFO.valid_from} />
         <div style={{ display: 'grid', gap: 4 }}>
-          <TimeField id="nc-amount" name={d.unit === '%' ? 'pensum' : 'weekly_minutes'}
-            label={d.unit === '%' ? 'Pensum %' : 'Wochenstunden'} value={d.amount} onChange={(v) => set('amount', v)}
-            bad={d.unit === 'h' ? parseHm(d.amount) == null : !num(d.amount)} width={130}
-            info={d.unit === '%' ? INFO.pensum : `${INFO.weekly_minutes} Eingabe in Stunden («42» oder «41:30»).`} />
-          <Segmented value={d.unit} onChange={(v) => set('unit', v as 'h' | '%')}
-            options={[{ value: 'h', label: 'h' }, { value: '%', label: '%' }]} />
+          <TimeField id="nc-amount" name="weekly_minutes" label="Wochenstunden" value={d.amount}
+            onChange={(v) => set('amount', v)} bad={minutes == null} width={130} error={fe('weekly_minutes')}
+            info={`${INFO.weekly_minutes} Eingabe in Stunden («42» oder «41:30»).`} />
+          {pensum && <span style={{ fontSize: 12.5, color: 'var(--fg-3)' }} className="tabular-nums"
+            data-tip="Das Pensum ist eine Ableitung: Wochenstunden ÷ Normalarbeitszeit der Gesellschaft (Lohn-Sätze).">{pensum}</span>}
         </div>
-        {!exit && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-3)' }}
-              data-tip="An diesen Tagen gilt das Soll: Wochenstunden ÷ Anzahl Tage. Samstag oder Sonntag möglich (Sonntag braucht eine Bewilligung).">
-              Arbeitstage</span>
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {WEEKDAYS.map((label, i) => {
-                const on = d.days.includes(i);
-                return (
-                  <button key={label} type="button" aria-pressed={on}
-                    onClick={() => set('days', on ? d.days.filter((x) => x !== i) : [...d.days, i])}
-                    style={{ width: 36, height: 38, borderRadius: 'var(--r-md)', font: '600 12px var(--font-body)', cursor: 'pointer',
-                      border: `1px solid ${on ? 'var(--fg-1)' : 'transparent'}`,
-                      background: on ? 'var(--bg-1)' : 'var(--bg-2)', color: on ? 'var(--fg-1)' : 'var(--fg-3)' }}>
-                    {label}</button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {!exit && <Workdays days={d.days} onChange={(v) => set('days', v)} />}
         {!exit && (
           <TimeField id="nc-weeks" name="vacation_weeks" label="Ferienwochen" value={d.weeks} onChange={(v) => set('weeks', v)}
-            placeholder="gesetzlich" width={110}
-            info="Leer = gesetzlich (bis zum 20. Geburtstag 5, sonst 4 Wochen, Alter am Stichtag). Mehr ist möglich, weniger nicht." />
+            placeholder={view.vacation_legal ?? 'Gesetz'} width={200} error={fe('vacation_weeks')}
+            info="Leer = gesetzlich (bis zum 20. Geburtstag 5, sonst 4 Wochen, OR 329a). Mehr ist möglich, weniger nicht." />
         )}
       </div>
-      {!exit && (
-        <div style={{ justifySelf: 'start' }}>
-          <Segmented value={d.wage} onChange={(v) => set('wage', v as Draft['wage'])}
-            tip="Mit Lohn ist der Vertrag eine Anstellung für den Lohnlauf; nur Zeit zählt Soll, Ferien und Stundenkonto."
-            options={[{ value: 'wage', label: 'Mit Lohn' }, { value: 'time', label: 'Nur Zeit' }]} />
-        </div>
-      )}
-      {wage && (
-        <div className="kt-grid2">
-          <Field name="monthly_wage" label="Monatslohn brutto (bei diesem Pensum)" value={d.monthly}
-            onChange={(v) => set('monthly', v)} decimals={2} placeholder="5360.00" required
-            info={INFO.monthly_wage} error={fe('monthly_wage')} />
-          <Field name="function" label="Funktion" value={d.fn} onChange={(v) => set('fn', v)} required
-            maxLength={80} placeholder="Fahrzeugschlosser" info={INFO.function} error={fe('function')} />
-          <SelectField name="arg_group" label="Gruppe nach Arbeitsgesetz" value={d.arg} required
-            onChange={(v) => set('arg', v)} info={INFO.arg_group} error={fe('arg_group')}
-            options={[{ value: '', label: 'Wählen …' }, ...options(ARG_WORD)]} />
-          <YesNo label="13. Monatslohn" info={INFO.thirteenth} value={d.thirteenth} onChange={(v) => set('thirteenth', v)} />
-          <Field name="notice_months" label="Kündigungsfrist (Monate)" value={d.notice}
-            onChange={(v) => set('notice', v)} decimals={0} placeholder="Gesetz" info={INFO.notice_months} error={fe('notice_months')} />
-          <YesNo label="Überstundenzuschlag schriftlich ausgeschlossen" info={INFO.no_overtime_surcharge}
-            value={d.surcharge} onChange={(v) => set('surcharge', v)} />
-          {first && <>
-            <DayField name="service_from" label="Dienstjahre ab" value={d.service} required
-              onChange={(v) => set('service', v)} info={INFO.service_from} error={fe('service_from')} />
-            <Field name="probation_months" label="Probezeit (Monate)" value={d.probation}
-              onChange={(v) => set('probation', v)} decimals={0} placeholder="1 (Gesetz)"
-              info={INFO.probation_months} error={fe('probation_months')} />
-            <Field name="probation_notice_days" label="Frist in der Probezeit (Tage)" value={d.probationDays}
-              onChange={(v) => set('probationDays', v)} decimals={0} placeholder="7 (Gesetz)"
-              info={INFO.probation_notice_days} error={fe('probation_notice_days')} />
-          </>}
-          <Field name="flat_expenses" label="Pauschalspesen je Monat" value={d.flat}
-            onChange={(v) => set('flat', v)} decimals={2} placeholder="keine – Spesen gegen Beleg"
-            info={INFO.flat_expenses} error={fe('flat_expenses')} />
-          {d.flat.trim() && (
-            <SelectField name="flat_expenses_kind" label="Art der Pauschale" value={d.flatKind} required
-              onChange={(v) => set('flatKind', v)} info={INFO.flat_expenses_kind} error={fe('flat_expenses_kind')}
-              options={[{ value: '', label: 'Wählen …' }, ...options(FLAT_WORD)]} />
-          )}
-          <YesNo label="Verzicht auf den AHV-Freibetrag" info={INFO.ahv_allowance_waived}
-            value={d.waived} onChange={(v) => set('waived', v)} />
-        </div>
-      )}
+      {!exit && <WageFields d={d} set={set} fe={fe} first={first}
+        waiver={view.ahv_waiver || !!(replaces ?? base)?.ahv_allowance_waived} />}
       {exit && (
         <div className="kt-grid2">
           <SelectField name="exit_kind" label="Wie das Arbeitsverhältnis endet" value={d.exitKind}
@@ -351,9 +349,8 @@ function NewContract({ view, base, replaces, onSave, onCancel }: {
 }
 
 /** Felder, an denen die Abweisung schon steht – alle übrigen stehen unter dem Formular. */
-const SHOWN = new Set(['valid_from', 'monthly_wage', 'function', 'arg_group', 'notice_months',
-  'service_from', 'probation_months', 'probation_notice_days', 'flat_expenses', 'flat_expenses_kind',
-  'exit_kind', 'exit_reason']);
+const SHOWN = new Set(['valid_from', 'weekly_minutes', 'vacation_weeks', 'monthly_wage', 'function', 'arg_group',
+  'service_from', 'probation_months', 'flat_expenses', 'flat_expenses_kind', 'exit_kind', 'exit_reason']);
 
 /**
  * ►►► **Die Anstellung – die Verträge einer Person.** ◄◄◄ Der jüngste steht unten; «Neuer

@@ -159,3 +159,12 @@ def test_a_positive_account_pays_overtime_arg_first():
     s = pr.calc(month(first, bvg=BVG, final=f, year=year_until(first)))
     assert earned(s)["overtime_arg"] == pr.round5(4 * pt.hourly(WAGE, 2550, True) * D("1.25"))
     assert s["sums"]["overtime_arg_hours"] == "4"
+
+
+def test_the_exit_pays_the_account_with_125_percent_without_any_overtime_arg():
+    """Befund 15.12.2026: die Schlussabrechnung kannte die Überzeit nicht und zahlte 100 % –
+    ausbezahlt wird immer mit 125 % (OR 321c Abs. 3), mit oder ohne Überzeit nach ArG."""
+    s = schluss(date(2027, 4, 30), "company", account=8 * 60)
+    line = next(ln for ln in s["earnings"] if ln["kind"] == "overtime")
+    assert D(line["amount"]) == pr.round5(8 * pt.hourly(WAGE, 2550, True) * D("1.25"))
+    assert "125 %" in line["note"]

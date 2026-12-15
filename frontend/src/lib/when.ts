@@ -179,6 +179,18 @@ export function dayShort(value: string | Date | null | undefined): string {
   return d ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.` : NOTHING;
 }
 
+/** **Ein Tag ausgeschrieben** – «1. Februar 2027» (wie in den Mails, `core/clock.written`). */
+export function dayWritten(value: string | Date | null | undefined): string {
+  const d = parse(value);
+  return d ? `${d.getDate()}. ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` : NOTHING;
+}
+
+/** **Der Erste des nächsten Monats** als «JJJJ-MM-TT» – der Vorschlag für einen Stichtag, der am
+ *  1. eines Monats liegen muss. */
+export function nextMonthFirst(now: Date = new Date()): string {
+  return today(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+}
+
 /** «Oktober 2026» aus «2026-10». */
 export function monthTitle(month: string): string {
   const [y, m] = month.split('-').map(Number);

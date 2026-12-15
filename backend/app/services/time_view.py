@@ -17,8 +17,7 @@ from ..domain import timekeeping as tk
 from ..models import CompanySettings, TimeEntry, UserProfile
 from ..schemas.timekeeping import (
     AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, HintOut, Mark, OvertimeOut, StampOut,
-    TaskOut,
-    TimeVocab, TimeView,
+    TaskOut, TimeVocab, TimeView, VacationYearOut,
 )
 from . import timekeeping as t
 from ..domain import policy
@@ -130,6 +129,7 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
     from . import staff_facts
     papers = staff_facts.contract_papers(db, book.person.object_id,
                                          [c.id for c in book.contracts if t.has_wage(c)])
+    born = book.person.date_of_birth
     out = []
     for c in book.contracts:
         paper = papers.get(c.id)
@@ -145,12 +145,15 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
             closing_vacation=round(closing[1]) if closing else None,
             contract_document=paper.document if paper else None,
             contract_signed=paper.signed if paper else None,
-            **_employment(db, book, c, today)))
+            vacation_legal=tk.legal_weeks_label(born, c.valid_from) if c.weekly_minutes else None,
+            **_employment(db, book, c, today, papers)))
     return out
 
 
-def _employment(db: Session, book: t.Book, c, today: date) -> dict:
-    """Die Lohnseite eines Vertrags samt dem, was aus ihr folgt (Soll D1 §C.2)."""
+def _employment(db: Session, book: t.Book, c, today: date, papers: Optional[dict] = None) -> dict:
+    """Die Lohnseite eines Vertrags samt dem, was aus ihr folgt (Soll D1 §C.2) – die Probezeit, die
+    gilt (ohne unterschriebenen Vertrag 1 Monat, ``payroll.probation_in_force``), und die
+    Kündigungsfrist nach Gesetz im heutigen Dienstjahr."""
     from ..domain import payroll as pr
     out: dict = {f: getattr(c, f) for f in pr.CONTRACT_COLUMNS}
     out["can_correct"] = t.correction_problem(c, today) is None
@@ -162,11 +165,18 @@ def _employment(db: Session, book: t.Book, c, today: date) -> dict:
                    wage_100=pr.wage_100(c.monthly_wage, c.weekly_minutes, n))
     out["hourly_rate"] = pr.hourly_rate(c.monthly_wage, c.weekly_minutes, bool(c.thirteenth))
     first = t.first_of(book, c)
+    warnings = t.contract_warnings(c, n)
     if first is not None and first.service_from is not None:
+        paper = (papers or {}).get(first.id)
+        months, why = pr.probation_in_force(first.probation_months,
+                                            paper is not None and paper.signed is not None)
+        year = pr.service_year(first.service_from, max(today, c.valid_from))
         out.update(service_start=first.service_from,
-                   probation_end=pr.probation_end(first.service_from, first.probation_months),
-                   service_year=pr.service_year(first.service_from, max(today, c.valid_from)))
-    out["warnings"] = t.contract_warnings(c, n)
+                   probation_end=pr.probation_end(first.service_from, months),
+                   service_year=year, notice_months=pr.legal_notice_months(year))
+        if why is not None and c is first:
+            warnings.append(why)
+    out["warnings"] = warnings
     return out
 
 
@@ -230,7 +240,39 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         default_day=opened[-1] if opened else today,
         tasks=[TaskOut(kind=k, day=x, label=label, age=(today - x).days)
                for k, x, label in led.tasks],
-        vocab=vocab(t.proof_rules(book, today)), overtime=overtime(book, led, today))
+        vocab=vocab(t.proof_rules(book, today)), overtime=overtime(book, led, today),
+        vacation_year=_vacation_year(book, led, today),
+        vacation_legal=tk.legal_weeks_label(person.date_of_birth, today),
+        normal_minutes=t.normal_minutes(db, _company_of(book, person, today), today),
+        ahv_waiver=_ahv_waiver(db, person, today))
+
+
+def _vacation_year(book: t.Book, led: t.Ledger, today: date) -> Optional[VacationYearOut]:
+    v = t.vacation_year(book, led, today)
+    if v is None:
+        return None
+    return VacationYearOut(year=v.year, carry=round(v.carry), entitled=round(v.entitled),
+                           booked=round(v.booked), used=round(v.used), planned=round(v.planned),
+                           free=round(v.free))
+
+
+def _company_of(book: t.Book, person: UserProfile, today: date) -> Optional[int]:
+    """Die Gesellschaft des Vertrags heute (sonst des jüngsten, sonst die der Person)."""
+    c = t.contract_on(book, today) or (book.contracts[-1] if book.contracts else None)
+    return (c.company_object_id if c is not None else None) or person.company_object_id
+
+
+def _ahv_waiver(db: Session, person: UserProfile, today: date) -> bool:
+    """►► **Steht das Feld «Verzicht auf den AHV-Freibetrag» da?** – nur, wenn die Person das
+    Referenzalter bis Ende dieses Jahres erreicht oder erreicht hat (``payroll.ahv_waiver_matters``). ◄◄"""
+    from ..domain import payroll as pr
+    from . import staff_facts
+    if person.date_of_birth is None:
+        return False
+    sex = staff_facts.at(db, person.object_id, "sex", today)
+    return pr.ahv_waiver_matters(person.date_of_birth,
+                                 (sex.value or {}).get("sex") if sex is not None else None,
+                                 date(today.year, 12, 31))
 
 
 def _month(month: Optional[str], today: date) -> date:

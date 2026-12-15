@@ -68,7 +68,9 @@ export function TimeBlock({ block }: { block: unknown }) {
   if (!b) return null;
   const parts = [
     b.account != null ? t('Stundenkonto {h} h', { h: sgn(b.account) }) : '',
-    b.vacation != null ? t('Ferien {h} h', { h: hm(b.vacation) }) + (b.vacationDays ? ` (${t('{n} Tage', { n: num(b.vacationDays) })})` : '') : '',
+    b.vacation != null ? (b.vacationDays
+      ? t('Ferien {n} Tage ({h} h)', { n: num(b.vacationDays), h: hm(b.vacation) })
+      : t('Ferien {h} h', { h: hm(b.vacation) })) : '',
     b.sick ? (b.sick.karenz_until
       ? t('Lohnfortzahlung Krankheit ab {tag} (Karenz)', { tag: day(b.sick.karenz_until) })
       : t('Lohnfortzahlung Krankheit ({n}. Dienstjahr): noch {rest} von {budget} Tagen',

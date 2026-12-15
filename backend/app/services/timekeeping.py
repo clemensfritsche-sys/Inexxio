@@ -14,6 +14,7 @@ Trigger in der Datenbank (``domain/log.append_only_sql``).
 
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
@@ -372,6 +373,10 @@ class Ledger:
     opening: dict[date, tuple[float, float]] = field(default_factory=dict)
     #: Je Tag das Konto gleich nach seinen Buchungen (vor dem Saldo des Tages).
     booked: dict[date, float] = field(default_factory=dict)
+    #: Je Jahr der Übertrag (Ferien am Ende des Vorjahrs) und der Anspruch des Jahres (Minuten) –
+    #: nur für Jahre, deren 1.1. (bzw. Eintritt) erreicht ist.
+    carry: dict[int, float] = field(default_factory=dict)
+    entitled: dict[int, float] = field(default_factory=dict)
 
 
 def _born(book: Book) -> Optional[date]:
@@ -402,10 +407,56 @@ def _day(book: Book, d: date, blocks: list[Block], now: datetime) -> Day:
                 day.running = True
             else:
                 day.open = True
-    c = contract_on(book, d)
-    if c is not None:
-        day.accrual = vacation_weeks(book, c, d) * c.weekly_minutes / 365 * _accrues(book, d, base)
+    day.accrual = accrual(book, d)
     return day
+
+
+def accrual(book: Book, d: date) -> float:
+    """►► **Der Ferienanspruch, der auf den Tag ``d`` fällt** (Minuten) – Wochen × Wochenstunden ÷
+    Tage des Jahres, gekürzt durch unbezahlten Urlaub (``_accrues``). ◄◄ Die Hilfsgrösse für
+    «anteilig»: die Summe über ein Jahr ist sein Anspruch (``entitlement``), die Summe bis A der
+    Anspruch bis zum Austritt (``vacation_until``)."""
+    c = contract_on(book, d)
+    if c is None or not c.weekly_minutes:
+        return 0.0
+    days = 366 if calendar.isleap(d.year) else 365
+    return vacation_weeks(book, c, d) * c.weekly_minutes / days * _accrues(book, d, soll(book, d))
+
+
+def vacation_used(book: Book, d: date) -> float:
+    """Die Ferien, die am Tag ``d`` bezogen werden (Minuten) – auch geplant."""
+    a = absence_on(book, d)
+    if a is None or tk.ART_BY_KEY.get(a.art or "") is None or tk.ART_BY_KEY[a.art].effect != "vacation":
+        return 0.0
+    return absence_minutes(book, a, d)
+
+
+def entitlement(book: Book, year: int) -> float:
+    """►► **Der Ferienanspruch eines Jahres** (Minuten) – am 1.1. bzw. am Eintritt ganz auf dem
+    Konto: anteilig bis 31.12. bzw. bis zum bekannten Austritt (0 h), je Vertragsabschnitt mit
+    seinem Pensum; ein neuer Vertrag rechnet den Rest des Jahres neu. ◄◄"""
+    d, total = date(year, 1, 1), 0.0
+    while d.year == year:
+        total += accrual(book, d)
+        d += timedelta(days=1)
+    return total
+
+
+def vacation_until(book: Book, led: "Ledger", day: date) -> float:
+    """►► **Ferien am Ende des Tages ``day``, anteilig gerechnet** (Minuten) = Übertrag ins Jahr +
+    Anspruch bis ``day`` − bezogen (auch geplant) ± Buchungen bis ``day``. ◄◄ EINE Regel für den
+    Schlussstand am Austritt (``payroll_final.closing``) und «Ferien danach» der Vorschau."""
+    y = day.year
+    carry = led.carry.get(y)
+    if carry is None:
+        first = min((c.valid_from.year for c in book.contracts), default=y)
+        carry = 0.0 if y <= first else vacation_until(book, led, date(y - 1, 12, 31))
+    total, d = carry, date(y, 1, 1)
+    while d <= day:
+        total += accrual(book, d) - vacation_used(book, d)
+        d += timedelta(days=1)
+    return total + sum(r.vacation_minutes or 0 for r in book.live
+                       if r.kind == "booking" and date(y, 1, 1) <= r.day <= day)
 
 
 def vacation_weeks(book: Book, c: TimeContract, d: date) -> float:
@@ -416,9 +467,10 @@ def vacation_weeks(book: Book, c: TimeContract, d: date) -> float:
 
 
 def _accrues(book: Book, d: date, base: float) -> float:
-    """►► **Welcher Anteil des Tages Ferien aufbaut** – 1, ausser unbezahlter Urlaub deckt ihn:
-    am Arbeitstag um seine Minuten gekürzt, an einem freien Tag mitten in einem ganztägigen
-    unbezahlten Urlaub gar nicht (sonst wüchsen Wochenenden weiter). ◄◄"""
+    """►► **Welcher Anteil des Tages zum Ferienanspruch zählt** – 1, ausser unbezahlter Urlaub deckt
+    ihn: am Arbeitstag um seine Minuten gekürzt, an einem freien Tag mitten in einem ganztägigen
+    unbezahlten Urlaub gar nicht. Tageweise, wie es der Arbeitsvertrag abmacht («unbezahlter Urlaub
+    kürzt den Ferienanspruch anteilig» – OR 329b Abs. 1 allein erlaubte erst 1/12 je vollen Monat). ◄◄"""
     a = covering(book, d)
     if a is None or tk.ART_BY_KEY.get(a.art or "") is None or tk.ART_BY_KEY[a.art].effect != "unpaid":
         return 1.0
@@ -470,9 +522,10 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
     """►►► **Das Konto – vom Eintritt bis ``until``, Tag für Tag gerechnet.** ◄◄◄
 
     Stundenkonto = Summe der Tagessaldi bis **gestern** (ein offener Tag zählt erst, wenn er
-    vollständig ist) plus die Buchungen. Ferien = Anspruch Tag für Tag (auch am Wochenende;
-    nicht bei «Entfällt») minus Bezug bis heute, plus Buchungen. Ein Austritt hält den
-    Schlussstand am Vortag fest – sobald der Austrittstag erreicht ist."""
+    vollständig ist) plus die Buchungen. Ferien = **der Jahresanspruch**, ganz am 1.1. bzw. am
+    Eintritt (``entitlement``, anteilig bis 31.12. bzw. bis zum Austritt), plus Übertrag, minus Bezug
+    bis heute, plus Buchungen. Ein Austritt hält den Schlussstand am Vortag fest – sobald der
+    Austrittstag erreicht ist."""
     now = now or _clock.utcnow()
     today = _clock.local_day(now)
     blocks_by_day: dict[date, list[Block]] = defaultdict(list)
@@ -490,6 +543,8 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
     closings: dict[int, tuple[float, float]] = {}
     opening: dict[date, tuple[float, float]] = {}
     booked: dict[date, float] = {}
+    carry: dict[int, float] = {}
+    entitled: dict[int, float] = {}
     exits = {c.valid_from: c.id for c in book.contracts if c.weekly_minutes == 0}
     prev_end: Optional[datetime] = None
     week = 0.0
@@ -500,6 +555,10 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
             # Stand von gestern unter falschem Datum.
             closings[exits[d]] = (account, vacation)
         opening[d] = (account, vacation)
+        if d <= today and (d == first or (d.month, d.day) == (1, 1)):
+            carry[d.year] = vacation
+            entitled[d.year] = entitlement(book, d.year)
+            vacation += entitled[d.year]
         if d <= today:
             # Eine Buchung wirkt ab ihrem Tag – im Schlussstand eines späteren Austritts
             # ist sie also enthalten.
@@ -522,12 +581,13 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
         if d < today and not day.open and not day.running:
             account += day.saldo
         if d <= today:
-            vacation += day.accrual - day.vacation_used
+            vacation -= day.vacation_used
         if day.open:
             day.hints.insert(0, "open")
         days[d] = day
         d += timedelta(days=1)
-    return Ledger(days, account, vacation, closings, tasks(book, now), opening, booked)
+    return Ledger(days, account, vacation, closings, tasks(book, now), opening, booked, carry,
+                  entitled)
 
 
 def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, str]]:
@@ -895,6 +955,40 @@ def payout_problem(book: Book, day: date, minutes_: int, vacation: int, now: dat
     return None
 
 
+@dataclass
+class VacationYear:
+    """►► **Die Ferien eines Jahres** (Minuten) – frei = Übertrag + Anspruch ± Buchungen − bezogen
+    − geplant. ◄◄"""
+    year: int
+    carry: float
+    entitled: float
+    booked: float
+    used: float
+    planned: float
+
+    @property
+    def free(self) -> float:
+        return self.carry + self.entitled + self.booked - self.used - self.planned
+
+
+def vacation_year(book: Book, led: Ledger, today: date) -> Optional[VacationYear]:
+    """Die Ferien des laufenden Jahres – ``None``, solange es keinen Anspruch hat."""
+    y = today.year
+    if y not in led.entitled:
+        return None
+    used = planned = 0.0
+    d = date(y, 1, 1)
+    while d.year == y:
+        if d <= today:
+            used += vacation_used(book, d)
+        else:
+            planned += vacation_used(book, d)
+        d += timedelta(days=1)
+    booked = sum(r.vacation_minutes or 0 for r in book.live
+                 if r.kind == "booking" and date(y, 1, 1) <= r.day <= today)
+    return VacationYear(y, led.carry.get(y, 0.0), led.entitled[y], booked, used, planned)
+
+
 def balance_before(led: Ledger, day: date) -> tuple[float, float]:
     """►► **Stundenkonto und Ferien am Ende des Vortags** von ``day`` (Minuten) – aus dem
     gerechneten Konto (``ledger``, ``opening``); vor dem ersten Tag null. ◄◄"""
@@ -960,9 +1054,8 @@ def record(db: Session, actor: UserProfile, person: UserProfile, data) -> Option
 def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
     """►►► **Die Wirkung vor dem Speichern** – dieselbe Prüfung wie ``record``, ohne zu
     schreiben. Für eine Absenz: Arbeitstage, Stunden, was sie ersetzt und die Ferien danach
-    (Guthaben heute minus alle geplanten Ferien, mit dieser Absenz)."""
+    (frei am Ende ihres Jahres: Übertrag + Anspruch − bezogen und geplant, mit dieser Absenz)."""
     now = _clock.utcnow()
-    today = _clock.local_day(now)
     book = load(db, person)
     entry, problem = entry_problem(book, actor, data, now)
     out: dict = {"problem": problem.detail if problem else None}
@@ -981,6 +1074,9 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
         book.replaced[entry.id] = gone
     new = ledger(book, horizon, now)
     due = proof_due(book, entry)                 # solange sie gilt – an ihren eigenen Tagen
+    # Ferien danach = frei am Ende des Jahres der Absenz (Übertrag + Anspruch − bezogen und
+    # geplant, mit dieser Absenz) – unbezahlter Urlaub kürzt den Anspruch.
+    after = vacation_until(book, new, date(until.year, 12, 31))
     book.live = live
     book.replaced.pop(entry.id, None)
     days = workdays_in(book, entry.day, until)
@@ -989,15 +1085,12 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
         was = old.days[d].absence
         if was is not None and was is not gone and was.art in tk.ART_BY_KEY:
             labels[tk.ART_BY_KEY[was.art].label] += 1
-    # Ferien danach = Guthaben heute minus geplanten Bezug. Künftiger Anspruch steht auch
-    # sonst nicht im Guthaben – also fehlt er hier ebenso (unbezahlter Urlaub senkt nichts).
-    planned = sum(new.days[d].vacation_used for d in new.days if d > today)
     art = tk.ART_BY_KEY[entry.art]
     out.update(
         workdays=len(days), minutes=round(sum(absence_minutes(book, entry, d) for d in days)),
         replaces=", ".join(f"{k} an {n} Tag{'en' if n > 1 else ''}" for k, n in labels.items())
         or None,
-        vacation_after=round(new.vacation - planned),
+        vacation_after=round(after),
         proof=art.proof if due is not None else None,
         proof_from=tk.proof_from(art, proof_rules(book, entry.day)) if due is not None else None)
     return out
@@ -1037,14 +1130,15 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
 
 # ─── Vertrag (Anstellung: Zeit und Lohn, Soll D1 §C) ───────────────────────────────
 
-#: Die Lohnfelder eines Vertrags – nur mit Monatslohn, sonst leer.
+#: Die Lohnfelder eines Vertrags – nie am Austritt (0 h).
 WAGE_FIELDS = ("function", "arg_group", "flat_expenses", "flat_expenses_kind", "probation_months",
-               "notice_months", "probation_notice_days", "service_from")
+               "service_from")
 #: Nur am ersten Vertrag eines Arbeitsverhältnisses (dem mit ``service_from``).
-FIRST_FIELDS = ("service_from", "probation_months", "probation_notice_days")
+FIRST_FIELDS = ("service_from", "probation_months")
 
 
 def has_wage(c: Optional[TimeContract]) -> bool:
+    """Eine Anstellung – jeder Vertrag ausser dem Austritt (0 h) trägt den Lohn."""
     return c is not None and c.weekly_minutes > 0 and c.monthly_wage is not None
 
 
@@ -1088,24 +1182,6 @@ def _before(book: Book, data) -> Optional[TimeContract]:
     prior = [c for c in book.contracts
              if c.valid_from < data.valid_from and c.id != data.replaces_id]
     return prior[-1] if prior else None
-
-
-def _weekly(db: Session, book: Book, data, company: Optional[int]
-            ) -> tuple[Optional[int], Optional[Rejected]]:
-    """Die Sollzeit: in Minuten ODER als Pensum (mit ``N`` der Sätze am Stichtag)."""
-    if data.pensum is None:
-        if data.weekly_minutes is None:
-            return None, Invalid("Sollzeit fehlt – in Minuten (weekly_minutes) oder als Pensum.",
-                                 field="weekly_minutes")
-        return data.weekly_minutes, None
-    if data.weekly_minutes is not None:
-        return None, Invalid("Sollzeit nur einmal – in Minuten oder als Pensum, nicht beides.",
-                             field="pensum")
-    n = normal_minutes(db, company, data.valid_from)
-    if n is None:
-        return None, Invalid(f"Ein Pensum braucht die Sätze der Gesellschaft am "
-                             f"{_clock.day(data.valid_from)} (Normalarbeitszeit).", field="pensum")
-    return pr.minutes_of(data.pensum, n), None
 
 
 def correction_problem(c: TimeContract, today: date) -> Optional[str]:
@@ -1155,7 +1231,7 @@ def _day_problem(book: Book, data, today: date) -> Optional[Rejected]:
 
 
 def _exit_problem(book: Book, data) -> Optional[Rejected]:
-    """Ein Austritt (0 h): ein Vertrag davor, ohne Lohn; wie er endet nur nach einem Lohn."""
+    """Ein Austritt (0 h): ein Vertrag davor, ohne Lohn, und wie das Arbeitsverhältnis endet."""
     before = _before(book, data)
     if before is None or before.weekly_minutes == 0:
         return Invalid("Ein Austritt braucht einen Vertrag davor.")
@@ -1164,26 +1240,18 @@ def _exit_problem(book: Book, data) -> Optional[Rejected]:
     for f in WAGE_FIELDS:
         if getattr(data, f) is not None:
             return Invalid(f"«{f}» gehört nicht zu einem Austritt.", field=f)
-    if has_wage(before) and data.exit_kind is None:
+    if data.exit_kind is None:
         return Invalid("Wie endet das Arbeitsverhältnis? (exit_kind)", field="exit_kind")
     if data.exit_reason and data.exit_kind is None:
         return Invalid("Ein Grund nur mit der Art des Austritts.", field="exit_reason")
     return None
 
 
-def _no_wage_problem(book: Book, data) -> Optional[Rejected]:
-    """Ein Vertrag ohne Lohn (nur Zeit) – nie nach einem Vertrag mit Lohn."""
-    for f in WAGE_FIELDS + ("exit_kind", "exit_reason"):
-        if getattr(data, f) is not None:
-            return Invalid(f"«{f}» gibt es nur mit einem Monatslohn (monthly_wage).", field=f)
-    if has_wage(_before(book, data)):
-        return Invalid("Nach einem Vertrag mit Lohn trägt auch der neue einen Monatslohn.",
-                       field="monthly_wage")
-    return None
-
-
 def _money_problem(db: Session, data, company: int) -> Optional[Rejected]:
     w = data.monthly_wage
+    if w is None:
+        return Invalid("Der Monatslohn fehlt – jeder Vertrag ausser dem Austritt (0 h) trägt den Lohn.",
+                       field="monthly_wage")
     if w <= 0 or w > pr.WAGE_MAX or not pr.is_multiple_of_5(w):
         return Invalid(f"Monatslohn zwischen 0.05 und {pr.WAGE_MAX:,.2f} CHF, auf 5 Rappen.",
                        field="monthly_wage")
@@ -1222,9 +1290,6 @@ def _first_problem(book: Book, data) -> Optional[Rejected]:
     if data.service_from > data.valid_from:
         return Invalid("Die Dienstjahre zählen spätestens ab dem Stichtag des Vertrags.",
                        field="service_from")
-    if data.probation_notice_days is not None and data.probation_months == 0:
-        return Invalid("Eine Frist in der Probezeit nur mit Probezeit.",
-                       field="probation_notice_days")
     return None
 
 
@@ -1278,13 +1343,9 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
     company, problem = _company(db, book, data)
     if problem is not None:
         return None, problem
-    weekly, problem = _weekly(db, book, data, company)
-    if problem is not None:
-        return None, problem
+    weekly = data.weekly_minutes
     if weekly == 0:
         problem = _exit_problem(book, data)
-    elif data.monthly_wage is None:
-        problem = _time_problem(book, data, weekly) or _no_wage_problem(book, data)
     else:
         problem = _time_problem(book, data, weekly) or _wage_problem(db, book, data, company)
     if problem is not None:
@@ -1302,10 +1363,7 @@ def _link_problem(prev: Optional[TimeContract], c: TimeContract) -> Optional[str
     if c.weekly_minutes == 0:
         if prev is None or prev.weekly_minutes == 0:
             return "ein Austritt braucht einen Vertrag davor"
-        return ("nach einem Vertrag mit Lohn fehlt die Art des Austritts"
-                if has_wage(prev) and c.exit_kind is None else None)
-    if c.monthly_wage is None:
-        return "nach einem Vertrag mit Lohn trägt auch er einen Monatslohn" if has_wage(prev) else None
+        return "es fehlt die Art des Austritts" if c.exit_kind is None else None
     if not has_wage(prev):
         return None if c.service_from is not None else (
             "als erster Vertrag mit Lohn fehlt ihm der Beginn der Dienstjahre (service_from)")
@@ -1315,8 +1373,7 @@ def _link_problem(prev: Optional[TimeContract], c: TimeContract) -> Optional[str
 
 def _sequence_problem(book: Book, new: TimeContract) -> Optional[Rejected]:
     """►► **Die ganze Folge bleibt gültig** – ein neuer oder berichtigter Vertrag ändert, was
-    vor den späteren steht (ein erster Lohnvertrag, der «ohne Lohn» wird, macht den nächsten
-    zum ersten). Geprüft wird jeder Vertrag danach mit seinem neuen Vorgänger. ◄◄"""
+    vor den späteren steht (ein Austritt dazwischen macht den nächsten Vertrag zum ersten). Geprüft wird jeder Vertrag danach mit seinem neuen Vorgänger. ◄◄"""
     old = next((c for c in book.contracts if c.id == new.replaces_id), None)
     since = min(new.valid_from, old.valid_from) if old is not None else new.valid_from
     chain = sorted([c for c in book.contracts if c is not old] + [new], key=lambda c: c.valid_from)
@@ -1342,20 +1399,16 @@ def _built(book: Book, data, weekly: int, company: Optional[int]) -> TimeContrac
     # Leer = **gesetzlich**, gespeichert als 0: das Gesetz folgt dem Alter Tag für Tag
     # (bis zum 20. Geburtstag 5, danach 4 Wochen) – ein eingefrorener Wert täte es nicht.
     c.vacation_weeks = data.vacation_weeks if data.vacation_weeks is not None else 0
-    if data.monthly_wage is None:
-        return c
     first = not has_wage(_before(book, data))
     c.monthly_wage, c.function = data.monthly_wage, data.function.strip()
     c.thirteenth = data.thirteenth if data.thirteenth is not None else True
-    c.no_overtime_surcharge = bool(data.no_overtime_surcharge)
     c.ahv_allowance_waived = bool(data.ahv_allowance_waived)
-    c.arg_group, c.notice_months = data.arg_group, data.notice_months
+    c.arg_group = data.arg_group
     c.flat_expenses, c.flat_expenses_kind = data.flat_expenses, data.flat_expenses_kind
     if first:
         c.service_from = data.service_from
         c.probation_months = (data.probation_months if data.probation_months is not None
                               else pr.PROBATION_DEFAULT)
-        c.probation_notice_days = data.probation_notice_days
     return c
 
 

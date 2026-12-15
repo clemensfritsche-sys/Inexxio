@@ -354,6 +354,10 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   `day()` = Tag auf dem Papier (Beleg), `formatWhen()` gibt beides (Hover), `happened()`
   setzt Zeit + Zustandswort. Die Wörter stehen im Modul, nicht im ICU. Wächter:
   `scripts/when.test.mjs`.
+- **Ein Stichtag = «Gilt ab heute · ändern»** (`components/form/valid-from.tsx`, `ValidFrom`): der
+  vorgeschlagene Tag als Satz (heute, `nextMonthFirst()`, der Tag der Kündigung), ein anderer
+  ausgeschrieben («1. Februar 2027», `when.dayWritten`); «ändern» bzw. eine Abweisung am Stichtag
+  öffnet das Datumsfeld. Gebraucht an Vertrag, Personalangaben, Lohn-Sätzen und Austrittsvertrag.
 - **Beträge** über `module-ui.Amount` (Währung als Kind der Zahl, gleiche Farbe, Stellenzahl
   der Währung, Vorzeichen über `sign`).
 - **Ein Knopf, der nie etwas tun kann, steht nicht da**; ein Knopf, der *noch nicht* kann,

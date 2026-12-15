@@ -121,26 +121,29 @@ V6 (§8.9) · ein eigener Datensatz-Typ «Lohnlauf» (§4).
 
 ### 6.1 Anstellung = `time_contracts` erweitert
 Neue Spalten, **alle nullable** (bestehende Zeilen bleiben unverändert – der Trigger verbietet
-UPDATE; Lohn gibt es erst ab dem ersten Vertrag mit `monthly_wage`). Pflicht prüft
-`contract_problem` nur für neue Verträge mit Lohn.
+UPDATE; Lohn gibt es erst ab dem ersten Vertrag mit `monthly_wage`). **Jeder neue Vertrag ausser dem
+Austritt (0 h) trägt den Lohn** – geprüft von `contract_problem`; «nur Zeit» gibt es nicht (15.12.2026).
 
 | Spalte | Art | Regel |
 |---|---|---|
 | `monthly_wage` | Numeric(10,2) | effektiver Monatslohn brutto beim Pensum, > 0 ausser Austritt |
 | `function` | Text ≤ 80 | Funktion |
 | `thirteenth` | Bool | 13. Monatslohn (Standard ja) |
-| `no_overtime_surcharge` | Bool | Zuschlag OR 321c schriftlich ausgeschlossen (Standard nein) |
 | `arg_group` | Text | ArG: `industry` (Betrieb) · `office` (Büro/technisch) · `executive` (höhere leitende Tätigkeit – ArG gilt nicht) |
 | `flat_expenses` · `flat_expenses_kind` | Numeric(8,2) · Text | Pauschale je Monat; Art `small` (Ziffer 13.2.1) · `car` (13.2.2) · `other` (13.2.3) |
-| `probation_months` | SmallInt | 0–3; Übernahme 0 |
-| `notice_months` · `probation_notice_days` | SmallInt null | schriftlich vereinbarte Fristen; leer = Gesetz (OR 335b/335c) |
+| `probation_months` | SmallInt | 0–3, leer = 3 (`PROBATION_DEFAULT`); Übernahme 0; ohne abgelegten unterschriebenen Vertrag gilt 1 Monat (OR 335b Abs. 2); die Frist darin ist fest 7 Tage |
 | `service_from` | Date null | «Dienstjahre ab», nur am ersten Vertrag |
 | `ahv_allowance_waived` | Bool | Verzicht auf den Rentner-Freibetrag |
 | `exit_kind` · `exit_reason` | Text null | nur am Austritt: `employee` · `company` · `mutual` · `fixed_end` · `death`; Grund freiwillig |
 | `replaces_id` | FK null, unique | **Berichtigung** eines falsch erfassten Vertrags: innerhalb von 7 Tagen und solange kein Monat damit freigegeben ist |
 
-- Wochenstunden bleiben die Wahrheit; das Pensum ist abgeleitet aus der Normalarbeitszeit der
-  Gesellschaft. Eingabe in %, angezeigt «80 % · 34 h · bei 100 % = 6'700».
+- Wochenstunden sind die einzige Eingabe; das Pensum ist abgeleitet aus der Normalarbeitszeit der
+  Gesellschaft (unter dem Feld «= 80 % von 42.5 h», angezeigt «80 % · 34 h · bei 100 % = 6'700»).
+- Kündigungsfrist und Frist in der Probezeit gelten immer nach dem Gesetz (OR 335b, 335c); der
+  Überstundenzuschlag ist nie ausgeschlossen (ausbezahlt immer 125 %). Die Spalten `notice_months`,
+  `probation_notice_days`, `no_overtime_surcharge` warten auf ihren Drop (`docs/backlog.md`).
+- Der AHV-Freibetrag-Verzicht steht nur in der Maske, wenn die Person im Jahr das Referenzalter
+  erreicht oder erreicht hat (`TimeView.ahv_waiver`).
 - **Arbeitgeber** = `company_object_id` (gibt es), vorbelegt mit der Firma der Person; die Wahl
   erscheint nur bei mehreren eigenen Gesellschaften.
 - Abgeleitet: Pensum, Lohn bei 100 %, Stundensatz, Kündigungsfrist, Ende der Probezeit (verlängert

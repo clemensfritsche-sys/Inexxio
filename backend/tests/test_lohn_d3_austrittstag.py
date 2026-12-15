@@ -23,9 +23,9 @@ def _days(*spans):
     return out
 
 
-def _calc(by, received, *, start, probation=0, notice=None, spans=(), requested=None,
-          immediate=False, births=(), male=False):
-    inp = lv.Inputs(lv.Employment(start, probation, None, notice), _days(*spans),
+def _calc(by, received, *, start, probation=0, spans=(), requested=None,
+          immediate=False, births=(), male=False, written=True):
+    inp = lv.Inputs(lv.Employment(start, probation, written=written), _days(*spans),
                     lambda d: d.weekday() < 5, tuple(births), male)
     return lv.compute(inp, lv.Notice(by, received, immediate, requested))
 
@@ -45,6 +45,18 @@ TAKEN = D(2027, 3, 1)
 ])
 def test_probation_and_service_years(case, kw, exit_):
     assert _calc(start=TAKEN, **kw).day == exit_, case
+
+
+def test_without_the_signed_contract_the_probation_is_one_month():
+    """OR 335b Abs. 2: 3 Monate gelten nur schriftlich – ohne unterschriebenen Vertrag 1 Monat, mit
+    Hinweis. Zugang am 20.5. liegt dann nach der Probezeit: 1. Dienstjahr, 1 Monat auf Monatsende."""
+    e = _calc("company", D(2027, 5, 20), start=TAKEN, probation=3, written=False)
+    assert e.day == D(2027, 6, 30) and not e.probation
+    assert any("OR 335b Abs. 2" in h for h in e.hints)
+    early = _calc("company", D(2027, 3, 10), start=TAKEN, probation=3, written=False)
+    assert early.day == D(2027, 3, 17) and early.probation        # im ersten Monat: 7 Tage
+    late = _calc("company", D(2028, 5, 20), start=TAKEN, probation=3, written=False)
+    assert not any("OR 335b Abs. 2" in h for h in late.hints)     # längst vorbei: kein Hinweis
 
 
 def test_r2_without_the_extension_it_would_be_july():

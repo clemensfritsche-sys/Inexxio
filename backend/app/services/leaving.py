@@ -33,19 +33,20 @@ def _wages(book: timekeeping.Book) -> list[TimeContract]:
     return [c for c in book.contracts if timekeeping.has_wage(c)]
 
 
-def inputs(book: timekeeping.Book, rows, day: date) -> Optional[lv.Inputs]:
+def inputs(db: Session, book: timekeeping.Book, rows, day: date) -> Optional[lv.Inputs]:
     """►► **Was der Austrittstag braucht** – Anstellung (am Tag ``day`` bzw. die letzte mit Lohn
-    davor), die Absenz-Tage je Wurzel, Arbeitstage, Kinder, Geschlecht. ``None``: keine Anstellung
-    mit Lohn. ◄◄"""
+    davor) samt der Frage, ob ihr Arbeitsvertrag unterschrieben ist (``staff_facts.contract_papers``
+    – sonst gilt 1 Monat Probezeit), die Absenz-Tage je Wurzel, Arbeitstage, Kinder, Geschlecht.
+    ``None``: keine Anstellung mit Lohn. ◄◄"""
     wages = [c for c in _wages(book) if c.valid_from <= day]
     if not wages:
         return None
     c = wages[-1]
     first = timekeeping.first_of(book, c) or c
+    paper = staff_facts.contract_papers(db, book.person.object_id, [first.id]).get(first.id)
     emp = lv.Employment(first.service_from or first.valid_from, first.probation_months,
-                        first.probation_notice_days,
-                        c.notice_months if c.notice_months is not None else first.notice_months,
-                        bin(c.workdays).count("1") or 5)
+                        bin(c.workdays).count("1") or 5,
+                        written=paper is not None and paper.signed is not None)
     days: dict[date, lv.Day] = {}
     for a in timekeeping.absences(book):
         if a.art not in ARTS:
@@ -93,7 +94,7 @@ def announced(db: Session, person: UserProfile, *, book: Optional[timekeeping.Bo
         return None
     book = book or timekeeping.load(db, person)
     n = notice_of(fact.value, fact.valid_from)
-    inp = inputs(book, rows, fact.valid_from)
+    inp = inputs(db, book, rows, fact.valid_from)
     if inp is None:
         return None
     return Announced(fact, n, lv.compute(inp, n), fact.value)
@@ -112,7 +113,7 @@ def notice_problem(db: Session, person: UserProfile, value: dict, received: date
     if not timekeeping.has_wage(timekeeping.contract_on(book, on)):
         return (f"Am {lv.short(on)} hat «{person.display_name}» keine Anstellung mit Lohn.",
                 "valid_from")
-    e = lv.compute(inputs(book, rows, received), n)
+    e = lv.compute(inputs(db, book, rows, received), n)
     if e.void:
         return e.void, "valid_from"
     if n.by == "company" and not n.immediate and not e.probation and not value.get("bans_checked"):
@@ -135,7 +136,7 @@ def preview(db: Session, person: UserProfile, value: dict, received: date) -> di
     schreiben (dieselbe Rechnung wie beim Speichern). ◄◄"""
     book = timekeeping.load(db, person)
     rows = staff_facts.rows_of(db, person.object_id)
-    inp = inputs(book, rows, received)
+    inp = inputs(db, book, rows, received)
     if inp is None:
         raise Invalid(f"Am {lv.short(received)} hat «{person.display_name}» keine Anstellung mit Lohn.",
                       field="valid_from")

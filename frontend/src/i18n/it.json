@@ -283,6 +283,7 @@
   "Zurückgenommen {wann}: {grund}": "Annullata il {wann}: {grund}",
   "Stundenkonto {h} h": "Conto ore {h} h",
   "Ferien {h} h": "Vacanze {h} h",
+  "Ferien {n} Tage ({h} h)": "Vacanze {n} giorni ({h} h)",
   "{n} Tage": "{n} giorni",
   "Lohnfortzahlung Krankheit ab {tag} (Karenz)": "Continuazione del salario per malattia dal {tag} (periodo di carenza)",
   "Lohnfortzahlung Krankheit ({n}. Dienstjahr): noch {rest} von {budget} Tagen": "Continuazione del salario per malattia ({n}° anno di servizio): ancora {rest} di {budget} giorni",
@@ -307,5 +308,6 @@
   "Lohnausweise": "Certificati di salario",
   "Je Jahr der Lohnausweis für die Steuererklärung.": "Il certificato di salario di ogni anno, per la dichiarazione d'imposta.",
   "Lohnausweis {jahr}": "Certificato di salario {jahr}",
-  "Lohnausweis öffnen": "Aprire il certificato di salario"
+  "Lohnausweis öffnen": "Aprire il certificato di salario",
+  "ändern": "modifica"
 }
