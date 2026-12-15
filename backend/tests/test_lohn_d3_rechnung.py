@@ -153,17 +153,9 @@ def test_h5_qst_person_leaving():
     check(s, "5315.55", "1162.05", "4153.50", "656.53")
 
 
-def test_a_positive_account_pays_overtime_arg_first():
-    first = date(2027, 4, 1)
-    f = final(date(2027, 4, 30), "company", 0, 10 * 60, overtime_due=D(4))
-    s = pr.calc(month(first, bvg=BVG, final=f, year=year_until(first)))
-    assert earned(s)["overtime_arg"] == pr.round5(4 * pt.hourly(WAGE, 2550, True) * D("1.25"))
-    assert s["sums"]["overtime_arg_hours"] == "4"
-
-
-def test_the_exit_pays_the_account_with_125_percent_without_any_overtime_arg():
+def test_the_exit_pays_the_account_with_125_percent():
     """Befund 15.12.2026: die Schlussabrechnung kannte die Überzeit nicht und zahlte 100 % –
-    ausbezahlt wird immer mit 125 % (OR 321c Abs. 3), mit oder ohne Überzeit nach ArG."""
+    ausbezahlt wird immer mit 125 % (OR 321c Abs. 3), Überzeit nach ArG darin, EINE Lohnart."""
     s = schluss(date(2027, 4, 30), "company", account=8 * 60)
     line = next(ln for ln in s["earnings"] if ln["kind"] == "overtime")
     assert D(line["amount"]) == pr.round5(8 * pt.hourly(WAGE, 2550, True) * D("1.25"))

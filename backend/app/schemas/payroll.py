@@ -124,7 +124,6 @@ class RatesView(BaseModel):
     #: Die Sätze heute (sonst leer).
     current: Optional[dict[str, Any]] = None
     rows: list[RatesRowOut]
-    warnings: list[str] = []
 
 
 # ─── Durchlauf 2a: der Lohnlauf ─────────────────────────────────────────────────────────────
@@ -219,13 +218,6 @@ class YearPaperOut(BaseModel):
     current: bool = False
 
 
-class QstRegisteredIn(BaseModel):
-    """►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet; damit fällt
-    die Aufgabe «QST-Anmeldung» weg. ◄◄"""
-    person: int = Field(ge=100_000_001, le=999_999_999,
-                        description="Objektnummer der Person (9-stellig), die angemeldet ist.")
-
-
 class SlipOut(BaseModel):
     id: int
     month: str
@@ -308,17 +300,6 @@ class RunAkontoOut(BaseModel):
     problem: Optional[str] = None
 
 
-class RunRegistrationOut(BaseModel):
-    """Eine Person, deren Anmeldung bei der Quellensteuer offen ist."""
-    object_id: int
-    name: str
-    #: Beginn der Pflicht und fällig (Beginn + 8 Tage).
-    start: date
-    due: date
-    #: Die Stelle der Aufgabe (``data-todo``).
-    part: str
-
-
 class RunView(BaseModel):
     """Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."""
     company_object_id: int
@@ -335,7 +316,6 @@ class RunView(BaseModel):
     qst: list[RunQstOut] = []
     akonto: Optional[RunAkontoOut] = None
     #: Wessen Anmeldung bei der Quellensteuer heute offen ist.
-    qst_registration: list[RunRegistrationOut] = []
 
 
 class ExpenseReadOut(BaseModel):
@@ -345,12 +325,13 @@ class ExpenseReadOut(BaseModel):
 
 
 class RegistrationOut(BaseModel):
-    """Eine offene Anmeldung – EO (Militär, Vaterschaft) oder Suva (Unfall), nur für den Admin."""
-    task: str = Field(description="Schlüssel der Aufgabe, z. B. pay-eo:100000006:12.")
-    kind: Literal["eo", "suva"]
-    part: str = Field(description="Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12.")
-    art: str = Field(description="Absenzart (Schlüssel der Zeiterfassung).")
-    label: str = Field(description="Wort der Absenzart, z. B. Militär/Zivildienst.")
+    """Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn
+    der Pflicht, fällig nach 8 Tagen), nur für den Admin."""
+    task: str = Field(description="Schlüssel der Aufgabe, z. B. pay-eo:100000006:12 · pay-qst:100000006.")
+    kind: Literal["eo", "suva", "qst"]
+    part: str = Field(description="Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12 · staff:qst-in.")
+    art: str = Field(description="Absenzart (Schlüssel der Zeiterfassung), bei der Quellensteuer «qst».")
+    label: str = Field(description="Wort der Absenzart, z. B. Militär/Zivildienst; bei der Quellensteuer «Quellensteuer».")
     day: date
     until: date
     since: datetime

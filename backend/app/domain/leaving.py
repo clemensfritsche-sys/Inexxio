@@ -25,13 +25,13 @@ from typing import Callable, Mapping, Optional
 
 from . import payroll as pr
 
-#: Wer bzw. was das Arbeitsverhältnis beendet – dieselbe Liste wie ``exit_kind``.
-BY = pr.EXIT_KINDS
-#: Kündigungen im engen Sinn (mit Form, fristlos möglich).
+#: Kündigungen im engen Sinn (Zugang zu beweisen, fristlos möglich).
 NOTICES = ("employee", "company")
 #: Diese Arten nennen ihren Tag selbst (``requested_exit`` Pflicht).
 FIXED = ("mutual", "fixed_end", "death")
-FORMS = ("letter", "email", "oral")
+#: ►► Wer bzw. was das Arbeitsverhältnis beendet – **jede Art endet über die Kündigung**
+#:    (Personalangabe ``notice``), es gibt keinen Austrittsvertrag daneben. ◄◄
+BY = NOTICES + FIXED
 
 SICK = ("krank", "unfall")
 SERVICE = ("militaer",)
@@ -46,7 +46,8 @@ MOTHER_DAYS = 112
 BRIDGE = 14
 
 HINTS = {
-    "oral": "Den Zugang muss beweisen, wer kündigt – schriftlich bestätigen lassen.",
+    # Wer kündigt, muss den Zugang beweisen – fehlt das Schreiben (``staff.notice``), ein Satz.
+    "proof": "Zugang der Kündigung beweisen – Schreiben ablegen.",
     "immediate_company": (
         "Fristlos nur aus wichtigem Grund, sofort nach Kenntnis (wenige Arbeitstage). Ist sie "
         "ungerechtfertigt, schuldet die Firma den Lohn bis zum ordentlichen Ende und bis zu 6 "

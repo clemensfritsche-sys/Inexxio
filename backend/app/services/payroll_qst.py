@@ -22,7 +22,7 @@ from ..core import clock, locks
 from ..domain import payroll as pr
 from ..domain.errors import Conflict, Invalid
 from ..models import CompanySettings, PayRate, UserProfile
-from . import pay_rates, payroll, people, sites
+from . import pay_rates, payroll, people, sites, timekeeping
 
 
 @dataclass(frozen=True)
@@ -291,17 +291,16 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
             if m < pr.TAKEOVER:
                 continue
             out += _run_due(db, c, m, today)
-        out += _qst_due(db, c, today) + _akonto_due(db, c, today) + _register_due(db, c, today)
+        out += _qst_due(db, c, today) + _akonto_due(db, c, today)
         out += payroll_year.due(db, c, today)
     return out
 
 
 def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
     out: list[Due] = []
-    from . import leaving
     # Eine Schlussabrechnung hat ihre eigene Aufgabe (``payroll_final.due``) – nicht im Lauf.
     staff = [p for p in payroll.employees(db, c, m)
-             if (leaving.exit_day(db, p) or date.min).replace(day=1) != m]
+             if not any(a.replace(day=1) == m for a in timekeeping.load(db, p).ends)]
     released = {s.person_object_id: s for s in payroll.slips(db, company=c, month=m)}
     if today >= m.replace(day=payroll.RELEASE_FROM_DAY) and any(
             p.object_id not in released for p in staff):
@@ -359,30 +358,3 @@ def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
     return [Due(f"pay-akonto:{c}:{period.label}", c, akonto_due(period))]
 
 
-def _register_due(db: Session, c: int, today: date) -> list[Due]:
-    """Die Anmeldung bei der Quellensteuer – binnen 8 Tagen ab Beginn der Pflicht (Soll F10), bis
-    «Angemeldet» (``pay.qst_registered``). Gefragt wird, wer diesen oder letzten Monat angestellt
-    ist."""
-    return [Due(f"pay-qst-reg:{c}:{person.object_id}", c, day, register_part(person.object_id))
-            for person, _start, day in registrations_open(db, c, today)]
-
-
-def register_part(person: int) -> str:
-    """Die Stelle der Anmeldung einer Person im Abschnitt «Lohn» – dort steht «Angemeldet»."""
-    return f"{payroll.SECTION}:qst-reg:{person}"
-
-
-def registrations_open(db: Session, c: int, today: date) -> list[tuple[UserProfile, date, date]]:
-    """►► **Wessen Anmeldung bei der Quellensteuer offen ist** – (Person, Beginn der Pflicht,
-    fällig). ◄◄ Gefragt wird, wer diesen oder letzten Monat angestellt ist; EINE Stelle für die
-    Aufgabe und die Ansicht des Laufs."""
-    month = today.replace(day=1)
-    staff = {p.object_id: p for m in (pr.prev_month(month), month) if m >= pr.TAKEOVER
-             for p in payroll.employees(db, c, m)}
-    out = []
-    for oid, person in sorted(staff.items()):
-        start = payroll.qst_start(db, person, c, today)
-        if start is None or payroll.is_registered(db, oid, c):
-            continue
-        out.append((person, start, start + timedelta(days=payroll.QST_REGISTER_DAYS)))
-    return out

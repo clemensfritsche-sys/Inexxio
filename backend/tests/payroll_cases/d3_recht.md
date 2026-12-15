@@ -12,6 +12,8 @@
 > Herkunft: **[G]** Gesetz · **[BGer]** Bundesgericht · **[P]** herrschende Praxis/Lehre · **[E]** vom
 > Rechtsprüfer entschieden (der Inhaber kann widersprechen, der Bau folgt dem Text hier) · **[?]** offene
 > Frage an den Inhaber (§11). Alle Personen und Daten sind Musterfälle.
+>
+> **Nachtrag 15.12.2026 – Vereinfachung (Entscheide des Inhabers, gilt vor dem Text unten):** Die Kündigung hat keine Form; fehlt das Schreiben (Dokument `staff.notice`), sagt die Vorschau «Zugang der Kündigung beweisen – Schreiben ablegen.». A kommt nur aus der Kündigung, die Anstellung endet dort von selbst – einen Austrittsvertrag (0 h), `exit_kind`, `exit_reason`, R29 und die Aufgaben «Austritt erfassen» · «befristet, nach A gestempelt» gibt es nicht; arbeitet eine befristet Angestellte weiter (OR 334 Abs. 2), berichtigt der Admin die Befristung.
 
 ---
 

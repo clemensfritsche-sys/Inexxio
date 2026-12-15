@@ -219,7 +219,6 @@ export type Rates = components['schemas']['Rates'];
 export type PayRunView = components['schemas']['RunView'];
 export type PayRunQst = components['schemas']['RunQstOut'];
 export type PayRunAkonto = components['schemas']['RunAkontoOut'];
-export type PayRunRegistration = components['schemas']['RunRegistrationOut'];
 export type PayRunFile = components['schemas']['RunFileOut'];
 export type PayRunPerson = components['schemas']['RunPersonOut'];
 export type PaySlip = components['schemas']['SlipOut'];

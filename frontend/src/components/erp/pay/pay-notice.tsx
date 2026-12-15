@@ -5,7 +5,7 @@
  *
  * Die Kündigung ist eine gewöhnliche Personalangabe (`notice`, nur der Admin); ihre Felder kommen
  * aus dem Schema wie jede andere (`staff-facts.FactForm`). Hier steht nur, was die Kündigung
- * dazu braucht: **welche Felder** zur Art passen (`noticeShows` – fristlos und Form nur bei einer
+ * dazu braucht: **welche Felder** zur Art passen (`noticeShows` – fristlos nur bei einer
  * Kündigung, «Sperrgründe geprüft» nur, wenn die Firma ordentlich kündigt, «Abzug bestätigt» nur,
  * wo er erlaubt ist) und die **Vorschau** vom Server (`POST …/staff-facts/notice/preview`,
  * `leaving.preview`): der Austrittstag A Schritt für Schritt mit Rechtsgrundlage, die Hinweise,
@@ -29,7 +29,7 @@ const NOTICE = [PERSON, FIRM];
 export function noticeShows(key: string, v: Value, probation = false): boolean {
   const by = String(v.by ?? '');
   const immediate = v.immediate === true;
-  if (key === 'immediate' || key === 'form') return NOTICE.includes(by);
+  if (key === 'immediate') return NOTICE.includes(by);
   if (key === 'bans_checked') return by === FIRM && !immediate && !probation;
   if (key === 'deduct_ok') return by === PERSON || (by === FIRM && immediate);
   return true;

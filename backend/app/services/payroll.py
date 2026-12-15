@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import payroll as pr
+from ..domain import payroll_federal
 from ..domain import policy
 from ..domain import qst_tariff as qt
 from ..domain import staff_facts as sf
@@ -61,14 +62,13 @@ def month_of(text: str) -> date:
 
 # ─── Wer und welche Abschnitte ───────────────────────────────────────────────────────────────
 
-def sections(book: timekeeping.Book, company: int, month: date,
-             until: Optional[date] = None) -> list[pr.Section]:
+def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Section]:
     """►► **Die Vertragsabschnitte im Monat** bei dieser Gesellschaft – je Vertrag mit Lohn die
-    zusammenhängenden Tage (Austritt = 0 h beendet; ``until`` = der Austrittstag A aus der Kündigung,
-    auch wenn der 0-h-Vertrag noch fehlt – ``paid_until``). ◄◄"""
+    zusammenhängenden Tage; nach dem Austrittstag A gilt kein Vertrag (``timekeeping.contract_on``
+    liest das Ende aus der Kündigung), nach A gibt es also keine Abrechnung. ◄◄"""
     out: list[pr.Section] = []
     current, start, day = None, None, month
-    end = pr.month_end(month) if until is None else min(pr.month_end(month), until)
+    end = pr.month_end(month)
     while day <= end + timedelta(days=1):
         c = timekeeping.contract_on(book, day) if day <= end else None
         if c is not None and not (timekeeping.has_wage(c) and c.company_object_id == company):
@@ -85,13 +85,6 @@ def sections(book: timekeeping.Book, company: int, month: date,
     return out
 
 
-def paid_until(db: Session, person: UserProfile, book: timekeeping.Book) -> Optional[date]:
-    """►► **Bis wann Lohn läuft** – der Austrittstag A (``leaving.exit_day``, mit dem
-    Wiedereintritt), sonst ``None``. ◄◄ Nach A gibt es keine Abrechnung mehr."""
-    from . import leaving
-    return leaving.exit_day(db, person, book)
-
-
 def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     """Die Personen mit einem Lohnvertrag bei der Gesellschaft, der den Monat berührt."""
     oids = {o for (o,) in db.query(TimeContract.person_object_id).filter(
@@ -101,7 +94,7 @@ def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     for oid in sorted(oids):
         person = people.by_object_id(db, oid)
         book = timekeeping.load(db, person) if person is not None else None
-        if person is not None and sections(book, company, month, paid_until(db, person, book)):
+        if person is not None and sections(book, company, month):
             found.append(person)
     return found
 
@@ -347,10 +340,8 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
         halts += _final_halts(db, person, book, company, month, leave)
     last = secs[-1]
     if pr.low_wage(last.wage, last.thirteenth, _months_employed(book, company, month.year),
-                   rates.low_wage_year):
+                   payroll_federal.of(month.year).low_wage_year):
         halts.append("Geringfügiger Lohn – nicht gebaut.")
-    if rates.admin_cost_tiered:
-        halts.append("Gestaffelte Verwaltungskosten – nicht gebaut.")
     qst, why = _qst_in(db, person, rows, company, month, rates)
     halts += why
     if halts:
@@ -407,8 +398,12 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
         out.halts = [f"Für {clock.MONTHS[month.month - 1]} {month.year} fehlen die Sätze der "
                      f"Gesellschaft."]
         return out
+    federal = payroll_federal.missing_problem(month.year)
+    if federal is not None:
+        out.halts = [federal]
+        return out
     book = timekeeping.load(db, person)
-    secs = sections(book, company, month, paid_until(db, person, book))
+    secs = sections(book, company, month)
     if not secs:
         out.halts = ["Kein Lohnvertrag im Monat."]
         return out
@@ -615,7 +610,7 @@ def order_problem(db: Session, person: UserProfile, company: int, month: date) -
     Zweite Form: ``release`` weist damit ab (409 ``order``)."""
     prev = pr.prev_month(month)
     book = timekeeping.load(db, person)
-    if prev < pr.TAKEOVER or not sections(book, company, prev, paid_until(db, person, book)):
+    if prev < pr.TAKEOVER or not sections(book, company, prev):
         return None
     if slips(db, company=company, person=person.object_id, month=prev):
         return None
@@ -894,20 +889,3 @@ def qst_start(db: Session, person: UserProfile, company: int, today: date) -> Op
     rows = staff_facts.rows_of(db, person.object_id)
     days = sorted({entry} | {r.valid_from for r in rows if entry < r.valid_from <= today})
     return next((d for d in days if d <= today and staff_facts.qst_liable(rows, d)), None)
-
-
-def qst_registered(db: Session, actor: UserProfile, person: UserProfile, company: int) -> None:
-    """►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet (Ereignis
-    ``pay.qst_registered`` an der Person); ohne diese Tatsache bliebe die Aufgabe. ◄◄ Nur der
-    Admin; zweimal ist einmal."""
-    from . import log
-    require_company(db, actor, company)
-    if is_registered(db, person.object_id, company):
-        return
-    log.event(db, "pay.qst_registered", person.object_id, {"company": company})
-
-
-def is_registered(db: Session, person: int, company: int) -> bool:
-    return db.query(Log.id).filter(
-        Log.event == "pay.qst_registered", Log.object_id == person,
-        Log.payload["company"].astext == str(company)).first() is not None

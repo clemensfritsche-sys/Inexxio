@@ -3,29 +3,27 @@
 /**
  * ►►► **Quellensteuer und AHV-Akonto im Lohnlauf** – nur der Admin (Durchlauf 2a). ◄◄◄
  *
- * Alles steht in der Ansicht des Laufs (`RunView.qst` · `akonto` · `qst_registration`), die
+ * Alles steht in der Ansicht des Laufs (`RunView.qst` · `akonto`), die
  * Oberfläche rechnet nichts nach: je Kanton der Sätze die **Tarifdatei** des Jahres – ein
  * Pflichtfeld `company.qst_tariff` am Teil `qst:<Kanton>-<Jahr>` (ohne sie hält der Lauf an) – und
  * die **Abrechnung** der Periode, in die der Monat fällt (erst nach ihrem Ende; der Grund vom
- * Server steht am Knopf). Dann wessen **Anmeldung** beim Kanton offen ist – je Person «Angemeldet»
- * an der Stelle, auf die ihre Aufgabe zeigt (`data-todo`). Darunter das **AHV-Akonto** der Periode:
+ * Server steht am Knopf). Die **Anmeldung** einer Person beim Kanton ist ein Dokument an ihr
+ * (`pay-time.PayRegistrations`, Teil `staff:qst-in`). Darunter das **AHV-Akonto** der Periode:
  * gemeldet ist gemeldet, ein zweites Mal weist der Server ab.
  */
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, FileSpreadsheet, UserCheck } from 'lucide-react';
-import { TodoAt } from '@/components/erp/detail-frame';
+import { Check, FileSpreadsheet } from 'lucide-react';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Field } from '@/components/form/field';
-import { ObjId } from '@/components/erp/obj-id';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day } from '@/lib/when';
-import type { PayRunAkonto, PayRunQst, PayRunRegistration, PayRunView } from '@/types';
+import type { PayRunAkonto, PayRunQst, PayRunView } from '@/types';
 import { Pill, Sect } from '../time/time-ui';
-import { DocLink, FactLine } from './pay-ui';
+import { DocLink } from './pay-ui';
 
 type Canton = Parameters<typeof api.payQst>[1]['canton'];
 const TARIFF = 'company.qst_tariff';
@@ -63,28 +61,6 @@ function CantonQst({ company, month, q }: { company: number; month: string; q: P
   );
 }
 
-/** **Bei der Quellensteuer angemeldet** – je Person eine Zeile, dort sitzt ihre Aufgabe. */
-function Registration({ company, month, r }: { company: number; month: string; r: PayRunRegistration }) {
-  const reload = useReload(company, month);
-  const { busy, error, run } = useAction();
-  return (
-    <TodoAt part={r.part} objectId={company}>
-      <div style={{ paddingRight: 16 }}><FactLine
-        title={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline', minWidth: 0 }}>
-          <ObjId value={r.object_id} /><span style={{ color: 'var(--fg-1)' }}>{r.name}</span></span>}
-        state={<Pill tone="pending" label={`bis ${day(r.due)}`} tip={`Pflichtig ab ${day(r.start)} – beim Kanton anmelden, binnen 8 Tagen.`} />}
-        value={<span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Anmeldung beim Kanton offen</span>}
-        actions={
-          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
-            data-tip="Beim Kanton gemeldet – damit fällt die Aufgabe weg."
-            onClick={() => run(async () => { await api.payQstRegistered(company, r.object_id); await reload(); })}>
-            <UserCheck size={15} />Angemeldet</button>
-        } /></div>
-      {error && <ErrorText msg={error} />}
-    </TodoAt>
-  );
-}
-
 function Akonto({ company, month, a }: { company: number; month: string; a: PayRunAkonto }) {
   const reload = useReload(company, month);
   const { busy, error, run } = useAction();
@@ -110,19 +86,12 @@ function Akonto({ company, month, a }: { company: number; month: string; a: PayR
 }
 
 export function PayQst({ company, run }: { company: number; run: PayRunView }) {
-  const regs = run.qst_registration ?? [];
   return (
     <>
       <Sect title="Quellensteuer" info="Je Kanton die Tarifdatei der ESTV für das Jahr und die Abrechnung je Periode – nach deren Ende.">
         {run.qst?.length
           ? run.qst.map((q) => <CantonQst key={q.canton} company={company} month={run.month} q={q} />)
           : <Quiet>Kein Kanton in den Sätzen dieses Monats.</Quiet>}
-        {regs.length > 0 && (
-          <div style={{ display: 'grid', gap: 8 }}>
-            <span className="ix-micro">Anmeldung offen</span>
-            {regs.map((r) => <Registration key={r.object_id} company={company} month={run.month} r={r} />)}
-          </div>
-        )}
       </Sect>
       {run.akonto && <Akonto company={company} month={run.month} a={run.akonto} />}
     </>

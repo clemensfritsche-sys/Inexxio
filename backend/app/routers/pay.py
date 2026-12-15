@@ -13,7 +13,7 @@ from ..domain import policy
 from ..domain import staff_facts as sf_domain
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstRegisteredIn, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                CertificateIn, YearListIn, YearPaperOut,
                                StaffFactIn, StaffFactsView, VoidIn)
 from ..services import (leaving, pay_rates, payroll, payroll_final, payroll_qst, payroll_time, payroll_view,
@@ -88,7 +88,7 @@ def report_staff_fact(data: StaffFactIn, db: Session = DB,
     return _write(db, user, user, data)
 
 
-def _rates(db: Session, object_id: int, warnings: list[str] | None = None) -> RatesView:
+def _rates(db: Session, object_id: int) -> RatesView:
     sites.require_own(db, object_id)
     rows = pay_rates.rows_of(db, object_id)
     now = pay_rates.at(db, object_id, clock.today())
@@ -97,13 +97,12 @@ def _rates(db: Session, object_id: int, warnings: list[str] | None = None) -> Ra
         company_object_id=object_id, current=now.model_dump(mode="json") if now else None,
         rows=[{"id": r.id, "valid_from": r.valid_from, "rates": r.rates,
                "created_by": who.get(r.created_by), "created_at": r.created_at}
-              for r in reversed(rows)],
-        warnings=warnings or [])
+              for r in reversed(rows)])
 
 
 @router.get("/pay/companies/{object_id}/rates", response_model=RatesView, openapi_extra=policy.PRIVATE_ROUTE)
 def read_rates(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_admin)):
-    """Die Sätze einer eigenen Gesellschaft (AHV, ALV, UVG, KTG, FAK, Normalarbeitszeit …) – nur Admin."""
+    """Die Sätze einer eigenen Gesellschaft (Verwaltungskosten, FAK, Suva, Zulagen, Normalarbeitszeit …) – nur Admin."""
     return _rates(db, object_id)
 
 
@@ -111,9 +110,9 @@ def read_rates(object_id: int, db: Session = DB, actor: UserProfile = Depends(re
 def add_rates(object_id: int, data: RatesIn, db: Session = DB,
               actor: UserProfile = Depends(require_admin)):
     """Neue Sätze einer eigenen Gesellschaft ab dem 1. eines Monats (nur Admin) – der ganze Satz."""
-    _, warnings = pay_rates.add(db, actor, object_id, data.valid_from, data.rates)
+    pay_rates.add(db, actor, object_id, data.valid_from, data.rates)
     db.flush()
-    return _rates(db, object_id, warnings)
+    return _rates(db, object_id)
 
 
 # ─── Durchlauf 2a: der Lohnlauf ─────────────────────────────────────────────────────────────
@@ -222,16 +221,6 @@ def release_year_list(object_id: int, year: str, kind: str, data: YearListIn, db
                               Decimal(data.expected) if data.expected is not None else None)
     db.flush()
     return _paper(payroll_year.year_list(db, object_id, y, kind), kind, object_id)
-
-
-@router.post("/pay/companies/{object_id}/qst-registered", status_code=204, openapi_extra=_PRIVATE)
-def qst_registered(object_id: int, data: QstRegisteredIn, db: Session = DB,
-                   actor: UserProfile = Depends(require_admin)):
-    """Eine Person als bei der Quellensteuer angemeldet melden – damit fällt die Aufgabe «QST-Anmeldung» weg (nur Admin)."""
-    person = people.by_object_id(db, data.person)
-    if person is None:
-        raise NotFound(f"«{data.person}» ist keine Person.")
-    payroll.qst_registered(db, actor, person, object_id)
 
 
 @router.get("/pay/companies/{object_id}/payments", response_model=PayPaymentsView, openapi_extra=_PRIVATE)

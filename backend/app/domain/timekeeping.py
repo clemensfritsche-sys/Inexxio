@@ -47,7 +47,7 @@ class Art:
     #: Welcher Nachweis – ``None`` = keiner.
     proof: Optional[str] = None
     #: Ab dem wievielten Arbeitstag der Nachweis nötig ist (1 = immer). Das Gesetz kennt
-    #: keine feste Frist, der Betrieb legt sie fest (je Gesellschaft änderbar).
+    #: keine feste Frist; sie gilt fest je Art (Inhaber 15.12.2026).
     proof_from: Optional[int] = None
     #: Neu wählbar – eine alte Art bleibt lesbar, wird aber nicht mehr erfasst (``eltern``).
     selectable: bool = True
@@ -118,8 +118,6 @@ def closed(d: date, today: date) -> bool:
 def closed_sentence(d: date, what: str = "Tag") -> str:
     return (f"Der {clock.day(d)} ist abgeschlossen (älter als {CORRECTION_DAYS} Tage) – {what} lässt sich "
             f"nicht mehr ändern. Korrigiert wird mit einer Buchung.")
-#: Ein zweiter Wisch innerhalb dieser Sekunden gilt als derselbe.
-DOUBLE_SWIPE_S = 60
 #: Eine Aufgabe ist ab so vielen Tagen dringend (rot).
 URGENT_DAYS = 5
 #: Feiertage fürs nächste Jahr: ab diesem Monat fällig, ab jenem dringend.
@@ -128,7 +126,6 @@ HOLIDAYS_DUE_MONTH, HOLIDAYS_URGENT_MONTH = 10, 12
 #: Die Regeln als Sätze – die Karte «Regeln · Schweiz» an der Gesellschaft.
 RULE_FACTS: tuple[tuple[str, str], ...] = (
     ("Arbeitstage", "Mo–Fr (Vorschlag)"),
-    ("Wochenstunden", "42 h (Vorschlag)"),
     ("Höchstens", "45 h pro Woche"),
     ("Ruhezeit", "11 h · unter 18: 12 h"),
     ("Pausen", "15 · 30 · 60 min ab 5½ · 7 · 9 h"),
@@ -183,7 +180,7 @@ TEXTS: dict[str, str] = {
                  "«Erfassen»."),
     "contract": ("Soll pro Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage (z. B. 25 h an "
                  "Mo–Mi = 8:20 h); an Feiertagen 0. Eintritt = erster Vertrag, jede Änderung "
-                 "= neuer Vertrag ab Stichtag, Austritt = 0 h. Die Gesellschaft im Vertrag "
+                 "= neuer Vertrag ab Stichtag; die Anstellung endet am Austrittstag aus der Kündigung. Die Gesellschaft im Vertrag "
                  "bestimmt Feiertage und Gesetz. Die Verträge pflegt die Administration."),
     "calendar": ("Punkt orange: Hinweis oder es fehlt etwas. Punkt rot: gesetzliche Grenze. "
                  "Grau hinterlegt: ganztägige Absenz. Blass: abgeschlossen (älter als "
@@ -207,8 +204,8 @@ TEXTS: dict[str, str] = {
     "bookings": ("Wirken direkt auf Stundenkonto und Ferien: Übertrag bei Einführung, "
                  "ausbezahlte Stunden, Korrektur. Nie geändert, nie gelöscht – ein Fehler "
                  "wird mit einer Gegenbuchung behoben."),
-    "proof": ("Das Gesetz kennt keine feste Frist – der Arbeitgeber legt sie fest. Üblich ist "
-              "ab dem 3. Tag; 1 = immer, leer = nie."),
+    "proof": ("Das Gesetz kennt keine feste Frist – sie gilt fest je Art, z. B. ein Arztzeugnis "
+              "ab dem 3. Arbeitstag."),
     "holidays": ("Feiertage gelten für alle, deren Vertrag auf diese Gesellschaft lautet; an "
                  "einem Feiertag ist das Soll 0. Der Vorschlag kommt aus OpenHolidays "
                  "(openholidaysapi.org, CC BY 4.0) für den gewählten Kanton – es zählt nur, "
@@ -284,12 +281,6 @@ def clock_minute(raw: Optional[str]) -> Optional[int]:
     return hour * 60 + minute if hour < 24 and minute < 60 else None
 
 
-def proof_from(art: Art, overrides: dict) -> Optional[int]:
-    """Ab welchem Arbeitstag diese Art einen Nachweis braucht – die Gesellschaft kann es
-    festlegen (``company_settings.time_rules['proof']``), sonst gilt die Vorgabe."""
-    if art.proof is None:
-        return None
-    if art.key in overrides:
-        v = overrides[art.key]
-        return int(v) if v else None
-    return art.proof_from
+def proof_from(art: Art) -> Optional[int]:
+    """Ab welchem Arbeitstag diese Art einen Nachweis braucht – fest je Art (``ARTS``)."""
+    return art.proof_from if art.proof is not None else None

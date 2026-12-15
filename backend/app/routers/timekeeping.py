@@ -77,7 +77,7 @@ def preview_entry(object_id: int, data: EntryIn, db: Session = DB,
 @router.post("/time/{object_id}/contracts", response_model=TimeView, openapi_extra=policy.PRIVATE_ROUTE)
 def add_contract(object_id: int, data: ContractIn, month: Optional[str] = MONTH,
                  db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Neuer Vertrag ab Stichtag (nur Admin); 0 h = Austritt."""
+    """Neuer Vertrag ab Stichtag (nur Admin), immer mit Lohn – der Austritt ist die Kündigung."""
     person = _person(db, actor, object_id)
     timekeeping.add_contract(db, actor, person, data)
     return _done(db, actor, person, month)
@@ -86,7 +86,7 @@ def add_contract(object_id: int, data: ContractIn, month: Optional[str] = MONTH,
 @router.get("/time/companies/{object_id}", response_model=CompanyTimeView)
 def company_time(object_id: int, year: Optional[int] = Query(None, ge=2000, le=2100),
                  db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Feiertage, Nachweis-Regeln und Regeln des Landes einer eigenen Gesellschaft."""
+    """Feiertage, Absenzarten mit ihrer Nachweis-Frist und Regeln des Landes einer eigenen Gesellschaft."""
     return holidays.view(db, actor, object_id, year)
 
 
@@ -120,7 +120,7 @@ def remove_holiday(object_id: int, holiday_id: int, year: Optional[int] = Query(
 @router.put("/time/companies/{object_id}/rules", response_model=CompanyTimeView)
 def set_rules(object_id: int, data: TimeRulesIn, year: Optional[int] = Query(None),
               db: Session = DB, actor: UserProfile = Depends(require_employee)):
-    """Kanton und Nachweis-Regeln einer eigenen Gesellschaft setzen – nur ein Admin."""
+    """Den Kanton einer eigenen Gesellschaft setzen (für den Vorschlag der Feiertage) – nur ein Admin."""
     holidays.set_rules(db, actor, object_id, data)
     db.flush()
     return holidays.view(db, actor, object_id, year)

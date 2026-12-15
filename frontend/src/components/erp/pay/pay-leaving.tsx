@@ -5,8 +5,8 @@
  *
  * Erfasst wird die Kündigung als Personalangabe (`staff-facts`, mit Vorschau `pay-notice`). Hier
  * steht, was daraus folgt: der **Austrittstag** aus der Kündigung (die Vorschau des Servers, nie
- * hier gerechnet), der **Austrittsvertrag** (0 h, Stichtag = A + 1, dieselbe Art wie die
- * Kündigung; ein anderer Tag nur mit Grund – `leaving.exit_contract_problem`) und **jede Aufgabe
+ * hier gerechnet) – an ihm **endet die Anstellung von selbst** (`timekeeping.employment_end`, kein
+ * Austrittsvertrag; Tod und Aufhebung sind Arten der Kündigung) – und **jede Aufgabe
  * des Austritts** (`payroll_final.due`, Schlüssel `pay-…`): Schlussabrechnung, Nachlauf,
  * Abmeldungen PK · FAK · Suva (ein Dokument im Feld `staff.registration`), Abredeversicherung
  * (`…/pay/uvg`), Rückgabe, Zugang, Zeugnis (Verfassen mit `reference`), Lohnnachgenuss und die
@@ -15,20 +15,19 @@
  */
 import { type ReactNode, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FilePlus2, FileSignature, LogOut, ShieldCheck } from 'lucide-react';
+import { Check, FilePlus2, FileSignature, ShieldCheck } from 'lucide-react';
 import { TodoChip } from '@/components/erp/detail-frame';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ActionButton, Amount } from '@/components/erp/module-ui';
 import { Field } from '@/components/form/field';
-import { ValidFrom } from '@/components/form/valid-from';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
 import { useAction } from '@/lib/use-action';
-import { day, nextDay, today } from '@/lib/when';
+import { day, today } from '@/lib/when';
 import { STAFF_FACT_CHOICES } from '@/lib/vocab';
-import type { PersonPayView, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
+import type { PersonPayView, StaffFactsView, TimeView, TodoItem } from '@/types';
 import { Sect } from '../time/time-ui';
 import { useNoticePreview } from './pay-notice';
 import { DocLink, FactLine, NO_ERROR, type Rejection, rejection } from './pay-ui';
@@ -43,61 +42,14 @@ function noticeOf(facts: StaffFactsView) {
   return f && f.value && Object.keys(f.value).length ? f : null;
 }
 
-/** Ein Austrittsvertrag (0 h) nach dem jüngsten Vertrag mit Lohn – oder keiner. */
-function exitContract(contracts: TimeContract[]): TimeContract | null {
-  const live = contracts.filter((c) => c.state !== 'replaced');
-  const wages = live.filter((c) => c.monthly_wage != null);
-  const last = wages[wages.length - 1];
-  return live.find((c) => last && c.valid_from > last.valid_from && c.weekly_minutes === 0) ?? null;
-}
-
-/** **Den Austrittsvertrag anlegen** – letzter Arbeitstag vorbelegt mit A, die Art aus der
- *  Kündigung; weicht der Tag ab, verlangt der Server den Grund (am Feld). */
-function ExitContractForm({ person, a, by, onSaved }: {
-  person: number; a: string; by: string; onSaved: (v: TimeView) => void;
-}) {
-  const [last, setLast] = useState(a);
-  const [reason, setReason] = useState('');
-  const [err, setErr] = useState<Rejection>(NO_ERROR);
-  const { busy, run } = useAction();
-  const save = () => run(async () => {
-    const body: TimeContractIn = { valid_from: nextDay(last), weekly_minutes: 0, workdays: [],
-      vacation_weeks: null, exit_kind: by as TimeContractIn['exit_kind'], exit_reason: reason.trim() || null };
-    onSaved(await api.timeContract(person, body));
-    setErr(NO_ERROR);
-    todoChanged();
-  }, (e) => setErr(rejection(e, 'Keine Verbindung – nicht gespeichert.')));
-  const fe = (k: string) => err.fields[k] ?? null;
-  return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <div className="kt-grid2">
-        <ValidFrom word="Letzter Arbeitstag" value={last} onChange={setLast} fallback={a} required
-          error={fe('valid_from')} info={`Aus der Kündigung: ${day(a)}. Der Vertrag mit 0 h gilt ab dem Tag danach.`} />
-        {(last !== a || fe('exit_reason')) && (
-          <Field name="exit_reason" label="Grund" value={reason} onChange={setReason} maxLength={500}
-            required={last !== a} error={fe('exit_reason')}
-            info="Warum der Austritt nicht auf den Tag der Kündigung fällt – erscheint nicht im Zeugnis." />
-        )}
-      </div>
-      <div><button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !last} onClick={save}>
-        <LogOut size={15} />Austritt anlegen</button></div>
-      {err.msg && <ErrorText msg={err.msg} />}
-      {fe('exit_kind') && <ErrorText msg={fe('exit_kind') as string} />}
-    </div>
-  );
-}
-
-/** **Austrittstag und Austrittsvertrag** – A aus der Vorschau der gespeicherten Kündigung. */
-function ExitDay({ person, facts, time, onTime }: {
-  person: number; facts: StaffFactsView; time: TimeView; onTime: (v: TimeView) => void;
-}) {
+/** **Austrittstag** – A aus der Vorschau der gespeicherten Kündigung; an ihm endet die Anstellung. */
+function ExitDay({ person, facts }: { person: number; facts: StaffFactsView }) {
   const n = noticeOf(facts);
   const value = (n?.value ?? {}) as Record<string, unknown>;
   const preview = useNoticePreview(person, n ? value : {}, n?.valid_from ?? '');
   if (!n) return null;
   const by = String(value.by ?? '');
   const p = preview.data;
-  const done = exitContract(time.contracts);
   return (
     <>
       <FactLine title="Austrittstag"
@@ -105,10 +57,7 @@ function ExitDay({ person, facts, time, onTime }: {
           : p ? <span style={{ fontSize: 12.5, color: 'var(--danger)' }}>nichtig</span> : null}
         value={<span style={{ color: 'var(--fg-3)' }}>{BY_WORD[by] ?? by} · zugegangen {day(n.valid_from)}</span>} />
       {p?.void && <Quiet>{p.void}</Quiet>}
-      {done
-        ? <FactLine title="Austrittsvertrag" state={<span className="ix-tnum" style={{ fontSize: 13 }}>ab {day(done.valid_from)}</span>}
-            value={done.exit_reason ? <span style={{ color: 'var(--fg-3)' }}>{done.exit_reason}</span> : undefined} />
-        : p?.day && time.is_admin && <ExitContractForm person={person} a={p.day} by={by} onSaved={onTime} />}
+      {p?.day && <Quiet>Die Anstellung endet an diesem Tag von selbst – ein Vertrag danach ist ein Wiedereintritt.</Quiet>}
     </>
   );
 }
@@ -185,12 +134,6 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
     case 'pay-void': return <TaskRow item={item} title="Kündigung nichtig"
       text={<>Neu kündigen ab <span className="ix-tnum">{day(item.since)}</span> – als «Ändern ab …» an der Kündigung.</>}
       tip="Eine Sperrfrist (Krankheit, Unfall, Militär …) wurde nachgetragen: die Kündigung fiel hinein und ist nichtig (OR 336c Abs. 2)." />;
-    case 'pay-exit-contract': return <TaskRow item={item} title="Austrittsvertrag passt nicht"
-      text="Der Austrittstag hat sich verschoben – den Austrittsvertrag berichtigen."
-      tip="Eine spätere Absenz verschiebt den Austrittstag; der 0-h-Vertrag muss auf den Tag danach lauten." />;
-    case 'pay-fixed-over': return <TaskRow item={item} title="Befristung vorbei"
-      text="Die Person arbeitet nach dem Ende der Befristung – klären, ob das Arbeitsverhältnis weiterläuft."
-      tip="Wer nach dem Ende einer Befristung stillschweigend weiterarbeitet, steht in einem unbefristeten Arbeitsverhältnis (OR 334 Abs. 2)." />;
     case 'pay-uvg': return <TaskRow item={item} title="Abredeversicherung"
       text="Das Merkblatt zur Verlängerung der Nichtberufsunfall-Versicherung ablegen – mit dem Schloss der Person."
       action={<UvgAction person={person} />} />;
@@ -210,16 +153,15 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
 }
 
 /** Die Aufgaben, die dieser Abschnitt zeigt. */
-const LEAVING_TASKS = ['pay-void', 'pay-exit-contract', 'pay-fixed-over', 'pay-final', 'pay-late', 'pay-pk-out', 'pay-fak-out', 'pay-suva-out', 'pay-uvg',
+const LEAVING_TASKS = ['pay-void', 'pay-final', 'pay-late', 'pay-pk-out', 'pay-fak-out', 'pay-suva-out', 'pay-uvg',
   'pay-return', 'pay-access', 'pay-reference', 'pay-death'];
 
 /**
- * ►►► **Austritt** – Kündigung, Austrittstag, Austrittsvertrag und die Aufgaben. Ohne Kündigung
+ * ►►► **Austritt** – Kündigung, Austrittstag und die Aufgaben. Ohne Kündigung
  * und ohne Aufgabe steht nichts da.
  */
-export function PayLeaving({ person, me, facts, time, todo, onTime }: {
+export function PayLeaving({ person, me, facts, time, todo }: {
   person: number; me?: number | null; facts: StaffFactsView; time: TimeView; todo: TodoItem[];
-  onTime: (v: TimeView) => void;
 }) {
   const qc = useQueryClient();
   const tasks = todo.filter((i) => LEAVING_TASKS.includes(artOf(i)));
@@ -241,8 +183,8 @@ export function PayLeaving({ person, me, facts, time, todo, onTime }: {
   if (!noticeOf(facts) && !tasks.length) return null;
   const funds = (rates.data?.current ?? {}) as Funds;
   return (
-    <Sect title="Austritt" info="Aus der Kündigung folgt der Austrittstag; danach der Austrittsvertrag (0 h) und was beim Austritt zu tun ist – jede Aufgabe geht, sobald sie erledigt ist.">
-      <ExitDay person={person} facts={facts} time={time} onTime={onTime} />
+    <Sect title="Austritt" info="Aus der Kündigung folgt der Austrittstag – an ihm endet die Anstellung; danach, was beim Austritt zu tun ist – jede Aufgabe geht, sobald sie erledigt ist.">
+      <ExitDay person={person} facts={facts} />
       {tasks.map((i) => (
         <LeavingTask key={i.key} item={i} person={person} funds={funds} death={pay.data?.death_pay}
           onFile={setFiling} onCompose={() => setCompose(true)} />

@@ -117,7 +117,7 @@ export function PayCard({ person, me, todo }: {
           </Sect>
           {facts.data.may_admin && <>
             <PayRegistrations person={person} todo={todo ?? []} />
-            <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} onTime={showTime} />
+            <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} />
             <PayCut person={person} todo={todo ?? []} onTime={showTime} />
           </>}
           {HR}

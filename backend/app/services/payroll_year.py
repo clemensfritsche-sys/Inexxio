@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import payroll as pr
+from ..domain import payroll_federal
 from ..domain import payroll_year as py
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CompanySettings, Log, UserProfile, WageSlip
@@ -83,8 +84,7 @@ def open_month(db: Session, person: UserProfile, company: int, year: int) -> Opt
     book = timekeeping.load(db, person)
     valid = payroll.slips(db, company=company, person=person.object_id, year=year)
     have = {s.month for s in valid}
-    until = payroll.paid_until(db, person, book)
-    gaps = [m for m in _months(year) if payroll.sections(book, company, m, until) and m not in have]
+    gaps = [m for m in _months(year) if payroll.sections(book, company, m) and m not in have]
     filed = {s.id for m in have for s in valid if s.id in payroll.filed_slips(db, company, m)}
     gaps += [s.month for s in valid if Decimal(s.slip["payout"]) > 0 and s.id not in filed]
     return min(gaps) if gaps else None
@@ -426,13 +426,15 @@ def year_list(db: Session, company: int, year: int, kind: str) -> ListView:
     slips = [s for _, rows in pairs for s in rows]
     problem = year_problem(db, company, src)
     rates = pay_rates.at(db, company, date(src, 12, 1))
-    if not slips or rates is None:
-        return ListView(kind, year, slips, None, None, problem, released, {})
+    fed = payroll_federal.YEARS.get(src)
+    if not slips or rates is None or fed is None:
+        return ListView(kind, year, slips, None, None,
+                        problem or payroll_federal.missing_problem(src), released, {})
     group = [person_year(db, p, company, src, rows) for p, rows in pairs if p is not None]
     if kind == "ahv":
-        data = py.ahv_list(group, rates, payroll_qst.akonto_amounts(db, company, src))
+        data = py.ahv_list(group, rates, fed, payroll_qst.akonto_amounts(db, company, src))
     elif kind == "suva":
-        data = py.suva_list(group, rates)
+        data = py.suva_list(group, rates, fed)
     else:
         data = py.pk_list(group, year)
     head = {"people": [[g.number, g.name, g.ahv_nr, g.canton,
@@ -526,8 +528,9 @@ def _employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
 
 
 def _new_year_due(db: Session, c: int, year: int) -> list:
-    """Für das neue Jahr ``year`` ab dem 1.12. davor: die Sätze mit Stichtag 1.1., wenn eine
-    Anstellung über den 31.12. läuft, und die Tarifdatei je Kanton, wenn am 1.1. eine
+    """Für das neue Jahr ``year`` ab dem 1.12. davor: die Sätze der Gesellschaft mit Stichtag 1.1.
+    (Verwaltungskosten, UVG, FAK, Akonto – die Werte des Bundes stehen im Code,
+    ``domain/payroll_federal``), wenn eine Anstellung über den 31.12. läuft, und die Tarifdatei je Kanton, wenn am 1.1. eine
     Quellensteuer-Person angestellt ist – fällig am 31.12."""
     from ..models import PayRate
     from . import documents

@@ -6926,7 +6926,7 @@
           "timekeeping"
         ],
         "summary": "Add Contract",
-        "description": "Neuer Vertrag ab Stichtag (nur Admin); 0 h = Austritt.",
+        "description": "Neuer Vertrag ab Stichtag (nur Admin), immer mit Lohn – der Austritt ist die Kündigung.",
         "operationId": "add_contract_api_v1_erp_time__object_id__contracts_post",
         "security": [
           {
@@ -7002,7 +7002,7 @@
           "timekeeping"
         ],
         "summary": "Company Time",
-        "description": "Feiertage, Nachweis-Regeln und Regeln des Landes einer eigenen Gesellschaft.",
+        "description": "Feiertage, Absenzarten mit ihrer Nachweis-Frist und Regeln des Landes einer eigenen Gesellschaft.",
         "operationId": "company_time_api_v1_erp_time_companies__object_id__get",
         "security": [
           {
@@ -7278,7 +7278,7 @@
           "timekeeping"
         ],
         "summary": "Set Rules",
-        "description": "Kanton und Nachweis-Regeln einer eigenen Gesellschaft setzen – nur ein Admin.",
+        "description": "Den Kanton einer eigenen Gesellschaft setzen (für den Vorschlag der Feiertage) – nur ein Admin.",
         "operationId": "set_rules_api_v1_erp_time_companies__object_id__rules_put",
         "security": [
           {
@@ -7575,7 +7575,7 @@
           "pay"
         ],
         "summary": "Read Rates",
-        "description": "Die Sätze einer eigenen Gesellschaft (AHV, ALV, UVG, KTG, FAK, Normalarbeitszeit …) – nur Admin.",
+        "description": "Die Sätze einer eigenen Gesellschaft (Verwaltungskosten, FAK, Suva, Zulagen, Normalarbeitszeit …) – nur Admin.",
         "operationId": "read_rates_api_v1_erp_pay_companies__object_id__rates_get",
         "security": [
           {
@@ -8311,58 +8311,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "x-private": true
-      }
-    },
-    "/api/v1/erp/pay/companies/{object_id}/qst-registered": {
-      "post": {
-        "tags": [
-          "pay"
-        ],
-        "summary": "Qst Registered",
-        "description": "Eine Person als bei der Quellensteuer angemeldet melden – damit fällt die Aufgabe «QST-Anmeldung» weg (nur Admin).",
-        "operationId": "qst_registered_api_v1_erp_pay_companies__object_id__qst_registered_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "object_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Object Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QstRegisteredIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -12423,20 +12371,6 @@
             "type": "array",
             "title": "Holidays"
           },
-          "proof": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "object",
-            "title": "Proof"
-          },
           "rules": {
             "items": {
               "prefixItems": [
@@ -12476,7 +12410,6 @@
           "cantons",
           "year",
           "holidays",
-          "proof",
           "rules",
           "tasks",
           "can_edit",
@@ -12679,9 +12612,9 @@
           },
           "weekly_minutes": {
             "type": "integer",
-            "minimum": 0.0,
+            "minimum": 1.0,
             "title": "Weekly Minutes",
-            "description": "Sollzeit je Woche in Minuten, z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft); 0 = Austritt."
+            "description": "Sollzeit je Woche in Minuten (mindestens 1), z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft). Ein Austritt ist kein Vertrag, sondern die Kündigung."
           },
           "workdays": {
             "items": {
@@ -12732,7 +12665,7 @@
               }
             ],
             "title": "Monthly Wage",
-            "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht ausser beim Austritt (0 h), z. B. 5360.00."
+            "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht, z. B. 5360.00."
           },
           "function": {
             "anyOf": [
@@ -12758,23 +12691,6 @@
             ],
             "title": "Thirteenth",
             "description": "Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja."
-          },
-          "arg_group": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "industry",
-                  "office",
-                  "executive"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Arg Group",
-            "description": "Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry."
           },
           "flat_expenses": {
             "anyOf": [
@@ -12847,38 +12763,6 @@
             "title": "Ahv Allowance Waived",
             "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein."
           },
-          "exit_kind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "employee",
-                  "company",
-                  "mutual",
-                  "fixed_end",
-                  "death"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exit Kind",
-            "description": "Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death."
-          },
-          "exit_reason": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exit Reason",
-            "description": "Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis."
-          },
           "replaces_id": {
             "anyOf": [
               {
@@ -12898,7 +12782,7 @@
           "weekly_minutes"
         ],
         "title": "ContractIn",
-        "description": "►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ 0 h ist der Austritt (ohne Lohn). Jeder\nandere Vertrag trägt den Lohn; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.\nMit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist\n(höchstens 7 Tage zurück; er gilt dann nie)."
+        "description": "►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die\nAnstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von\nselbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.\nMit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist\n(höchstens 7 Tage zurück; er gilt dann nie)."
       },
       "ContractOut": {
         "properties": {
@@ -12953,7 +12837,8 @@
             "enum": [
               "current",
               "planned",
-              "replaced"
+              "replaced",
+              "ended"
             ],
             "title": "State"
           },
@@ -12989,17 +12874,6 @@
               }
             ],
             "title": "Thirteenth"
-          },
-          "arg_group": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Arg Group"
           },
           "flat_expenses": {
             "anyOf": [
@@ -13056,28 +12930,6 @@
               }
             ],
             "title": "Ahv Allowance Waived"
-          },
-          "exit_kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exit Kind"
-          },
-          "exit_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exit Reason"
           },
           "pensum": {
             "anyOf": [
@@ -20371,23 +20223,6 @@
         "title": "QstCanton",
         "description": "Die Quellensteuer eines Kantons in den Sätzen der Gesellschaft (Befund B1)."
       },
-      "QstRegisteredIn": {
-        "properties": {
-          "person": {
-            "type": "integer",
-            "maximum": 999999999.0,
-            "minimum": 100000001.0,
-            "title": "Person",
-            "description": "Objektnummer der Person (9-stellig), die angemeldet ist."
-          }
-        },
-        "type": "object",
-        "required": [
-          "person"
-        ],
-        "title": "QstRegisteredIn",
-        "description": "►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet; damit fällt\ndie Aufgabe «QST-Anmeldung» weg. ◄◄"
-      },
       "QstReportIn": {
         "properties": {
           "canton": {
@@ -20420,34 +20255,6 @@
             "title": "Normal Weekly Minutes",
             "description": "Normalarbeitszeit bei 100 % in Minuten je Woche laut Arbeitsverträgen bzw. Personalreglement (35–45 h; Höchstarbeitszeit ArG 45 h), z. B. 2550 (42.5 h)."
           },
-          "ahv_employee_pct": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 7.0,
-                "minimum": 4.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Ahv Employee Pct",
-            "description": "AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3. In Prozent (4.00–7.00), z. B. 5.30."
-          },
-          "ahv_employer_pct": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 7.0,
-                "minimum": 4.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Ahv Employer Pct",
-            "description": "AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01. In Prozent (4.00–7.00), z. B. 5.30."
-          },
           "admin_cost_pct": {
             "anyOf": [
               {
@@ -20461,53 +20268,6 @@
             ],
             "title": "Admin Cost Pct",
             "description": "Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse – in Prozent der gesamten AHV/IV/EO-Beiträge (Person und Firma), nicht des Lohns. In Prozent (0.00–5.00), z. B. 1.80."
-          },
-          "admin_cost_tiered": {
-            "type": "boolean",
-            "title": "Admin Cost Tiered",
-            "description": "Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lohnlauf an), z. B. false."
-          },
-          "alv_employee_pct": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 2.0,
-                "minimum": 0.5
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Alv Employee Pct",
-            "description": "ALV-Anteil der Person – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10."
-          },
-          "alv_employer_pct": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 2.0,
-                "minimum": 0.5
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Alv Employer Pct",
-            "description": "ALV-Anteil der Firma – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10."
-          },
-          "alv_ceiling_year": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 250000.0,
-                "minimum": 100000.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Alv Ceiling Year",
-            "description": "Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber keine ALV. In Franken (100000–250000), z. B. 148200."
           },
           "fak_pct": {
             "anyOf": [
@@ -20568,20 +20328,6 @@
             "title": "Uvg Nbu Pct Female",
             "description": "Nur wenn die Suva für Frauen einen eigenen NBU-Satz verfügt; leer = derselbe Satz. In Prozent (0.00–5.00), z. B. 1.40."
           },
-          "uvg_ceiling_year": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 250000.0,
-                "minimum": 100000.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Uvg Ceiling Year",
-            "description": "Höchster versicherter Verdienst UVG – Suva. In Franken (100000–250000), z. B. 148200."
-          },
           "allowance_child": {
             "anyOf": [
               {
@@ -20609,62 +20355,6 @@
             ],
             "title": "Allowance Education",
             "description": "Ausbildungszulage je Monat – TG FamZG §1a. In Franken (250–600), z. B. 280."
-          },
-          "allowance_min_wage_month": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000.0,
-                "minimum": 500.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Allowance Min Wage Month",
-            "description": "Mindestlohn je Monat für den Anspruch auf Familienzulagen (halbe minimale AHV-Rente) – BSV/Merkblatt 6.08. In Franken (500–1000), z. B. 640."
-          },
-          "retiree_allowance_month": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 2000.0,
-                "minimum": 1000.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Retiree Allowance Month",
-            "description": "AHV-Freibetrag je Monat für Personen über dem Referenzalter – Merkblatt AHV 2.01, Ziffer 15–17. In Franken (1000–2000), z. B. 1400."
-          },
-          "low_wage_year": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 5000.0,
-                "minimum": 1000.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Low Wage Year",
-            "description": "Grenze geringfügiger Lohn je Arbeitsverhältnis und Jahr – Merkblatt AHV 2.01, Ziffer 19 (darunter hält die Person im Lohnlauf an). In Franken (1000–5000), z. B. 2500."
-          },
-          "bvg_entry_threshold_year": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 35000.0,
-                "minimum": 15000.0
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Bvg Entry Threshold Year",
-            "description": "BVG-Eintrittsschwelle je Jahr – nur für die Warnung «BVG-Betrag fehlt», BSV. In Franken (15000–35000), z. B. 23040."
           },
           "ahv_akonto_monthly": {
             "type": "boolean",
@@ -20780,29 +20470,18 @@
         "type": "object",
         "required": [
           "normal_weekly_minutes",
-          "ahv_employee_pct",
-          "ahv_employer_pct",
           "admin_cost_pct",
-          "admin_cost_tiered",
-          "alv_employee_pct",
-          "alv_employer_pct",
-          "alv_ceiling_year",
           "fak_pct",
           "uvg_bu_pct",
           "uvg_nbu_pct",
-          "uvg_ceiling_year",
           "allowance_child",
           "allowance_education",
-          "allowance_min_wage_month",
-          "retiree_allowance_month",
-          "low_wage_year",
-          "bvg_entry_threshold_year",
           "ahv_akonto_monthly",
           "ahv_account_number",
           "suva_customer_number"
         ],
         "title": "Rates",
-        "description": "►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄\nDer Admin trägt alles aus den Verfügungen ein; das Feld nennt die Quelle."
+        "description": "►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄\nDer Admin trägt nur ein, was aus den eigenen Verfügungen kommt (FAK, Suva, Verwaltungskosten,\nZulagen des Kantons, Nummern, Quellensteuer, Spesen, Normalarbeitszeit); das Feld nennt die\nQuelle. Was überall gleich gilt (AHV/IV/EO, ALV, Höchstlöhne, Grenzen), steht fest im Code\n(``domain/payroll_federal``)."
       },
       "RatesIn": {
         "properties": {
@@ -20891,14 +20570,6 @@
             },
             "type": "array",
             "title": "Rows"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Warnings",
-            "default": []
           }
         },
         "type": "object",
@@ -21283,30 +20954,31 @@
           "task": {
             "type": "string",
             "title": "Task",
-            "description": "Schlüssel der Aufgabe, z. B. pay-eo:100000006:12."
+            "description": "Schlüssel der Aufgabe, z. B. pay-eo:100000006:12 · pay-qst:100000006."
           },
           "kind": {
             "type": "string",
             "enum": [
               "eo",
-              "suva"
+              "suva",
+              "qst"
             ],
             "title": "Kind"
           },
           "part": {
             "type": "string",
             "title": "Part",
-            "description": "Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12."
+            "description": "Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12 · staff:qst-in."
           },
           "art": {
             "type": "string",
             "title": "Art",
-            "description": "Absenzart (Schlüssel der Zeiterfassung)."
+            "description": "Absenzart (Schlüssel der Zeiterfassung), bei der Quellensteuer «qst»."
           },
           "label": {
             "type": "string",
             "title": "Label",
-            "description": "Wort der Absenzart, z. B. Militär/Zivildienst."
+            "description": "Wort der Absenzart, z. B. Militär/Zivildienst; bei der Quellensteuer «Quellensteuer»."
           },
           "day": {
             "type": "string",
@@ -21336,7 +21008,7 @@
           "since"
         ],
         "title": "RegistrationOut",
-        "description": "Eine offene Anmeldung – EO (Militär, Vaterschaft) oder Suva (Unfall), nur für den Admin."
+        "description": "Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn\nder Pflicht, fällig nach 8 Tagen), nur für den Admin."
       },
       "RelatedOrder": {
         "properties": {
@@ -21757,42 +21429,6 @@
         "title": "RunQstOut",
         "description": "Die Quellensteuer eines Kantons im Lauf: Tarifdatei des Jahres, Abrechnung der Periode."
       },
-      "RunRegistrationOut": {
-        "properties": {
-          "object_id": {
-            "type": "integer",
-            "title": "Object Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "start": {
-            "type": "string",
-            "format": "date",
-            "title": "Start"
-          },
-          "due": {
-            "type": "string",
-            "format": "date",
-            "title": "Due"
-          },
-          "part": {
-            "type": "string",
-            "title": "Part"
-          }
-        },
-        "type": "object",
-        "required": [
-          "object_id",
-          "name",
-          "start",
-          "due",
-          "part"
-        ],
-        "title": "RunRegistrationOut",
-        "description": "Eine Person, deren Anmeldung bei der Quellensteuer offen ist."
-      },
       "RunView": {
         "properties": {
           "company_object_id": {
@@ -21866,14 +21502,6 @@
                 "type": "null"
               }
             ]
-          },
-          "qst_registration": {
-            "items": {
-              "$ref": "#/components/schemas/RunRegistrationOut"
-            },
-            "type": "array",
-            "title": "Qst Registration",
-            "default": []
           }
         },
         "type": "object",
@@ -22544,12 +22172,11 @@
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung) · none (keine Zulage ab dem Stichtag), z. B. child.",
+                    "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung), z. B. child. Endet die Zulage, wird die Angabe beendet.",
                     "enum": [
                       "child",
                       "education",
-                      "difference",
-                      "none"
+                      "difference"
                     ],
                     "title": "Art",
                     "type": "string"
@@ -22827,23 +22454,6 @@
                     "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false.",
                     "title": "Fristlos",
                     "type": "boolean"
-                  },
-                  "form": {
-                    "anyOf": [
-                      {
-                        "enum": [
-                          "letter",
-                          "email",
-                          "oral"
-                        ],
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Wie die Kündigung zuging: letter (Brief) · email · oral (mündlich) – nur bei employee · company, z. B. letter.",
-                    "title": "Form"
                   },
                   "requested_exit": {
                     "anyOf": [
@@ -24302,33 +23912,11 @@
             ],
             "title": "Canton",
             "description": "Kanton als Kürzel (z. B. ZH) – für den Vorschlag der Feiertage."
-          },
-          "proof": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Proof",
-            "description": "Je Absenzart, ab welchem Arbeitstag ein Nachweis nötig ist (leer/0 = nie)."
           }
         },
         "type": "object",
         "title": "TimeRulesIn",
-        "description": "Was die Gesellschaft festlegt: der Kanton und ab welchem Arbeitstag ein Nachweis\nnötig ist (je Absenzart; ``None``/0 = nie)."
+        "description": "Was die Gesellschaft festlegt: der Kanton (für den Vorschlag der Feiertage). Die Frist des\nNachweises gilt fest je Absenzart."
       },
       "TimeView": {
         "properties": {

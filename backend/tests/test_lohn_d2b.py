@@ -17,7 +17,7 @@ from app.core.clock import ZONE
 from app.domain.errors import Conflict, Invalid
 from app.models import Log, PayLine
 from app.schemas.timekeeping import ContractIn, EntryIn
-from app.services import (documents, fields, history, payroll, payroll_time, payroll_view,
+from app.services import (documents, fields, history, leaving, payroll, payroll_time, payroll_view,
                           staff_facts, tasks, time_view)
 from app.services import timekeeping as t
 from tests.test_lohn_d2a import JAN, _release, clock, office  # noqa: F401 – die Fixtures
@@ -185,8 +185,9 @@ def test_payout_is_checked_against_the_account_and_never_pays_vacation(db, offic
     assert view.overtime == [] or view.overtime[0].max_minutes == 170 * 60
 
 
-def test_overtime_arg_from_long_weeks(db, office, clock):  # noqa: F811
-    """Zwei Wochen à 49 h (Woche 11.–17.1.: Mo–Fr 9.8 h) → 8 h Überzeit zuerst, mit 125 %."""
+def test_overtime_by_law_is_paid_like_any_overtime(db, office, clock):  # noqa: F811
+    """Zwei Wochen à 49 h → 8 h Überzeit; ausbezahlt in EINER Lohnart mit 125 %, die Überzeit
+    steht nur als Anzeige im Jahr (≤ 170 h). Bug-Form: eine zweite Lohnart «Überzeit»."""
     company, admin, anna = office
     _paid_january(db, admin, anna, clock)
     for week in (11, 18):
@@ -202,8 +203,8 @@ def test_overtime_arg_from_long_weeks(db, office, clock):  # noqa: F811
            note="Auszahlung")
     clock["t"] = at(2027, 2, 9)
     pm = _one(db, admin, company, FEB)
-    assert D(pm.slip["sums"]["overtime_arg_hours"]) == D(8)
-    assert earned(pm)["overtime_arg"] == D("394.10")
+    assert earned(pm)["overtime"] == D("985.30") and "overtime_arg" not in earned(pm)
+    assert "overtime_arg_hours" not in pm.slip["sums"]
     assert time_view.view(db, admin, anna, "2027-01").overtime[0].minutes == 8 * 60
 
 
@@ -271,7 +272,7 @@ def test_flat_expenses_without_rules_are_rejected_at_the_contract(db, office, cl
         t.add_contract(db, admin, anna, ContractIn(
             valid_from=date(2027, 1, 18), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
             company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-            arg_group="industry", flat_expenses=D("200.00"), flat_expenses_kind="small"))
+            flat_expenses=D("200.00"), flat_expenses_kind="small"))
 
 
 # ── Prüfung 2b: die Befunde und ihre Wächter ─────────────────────────────────────────────
@@ -287,8 +288,7 @@ def _bob(db, admin, company, start):
     _home(db, bob)
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=start, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=start,
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry"))
+        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
     return bob
 
@@ -458,14 +458,14 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
     company, admin, anna = office
     clock["t"] = at(2027, 2, 15, 15)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 2, 15), until=date(2027, 2, 19))
-    staff_facts.write(db, admin, anna, kind="notice", value={"by": "employee", "form": "letter"},
+    staff_facts.write(db, admin, anna, kind="notice",
+                      value={"by": "fixed_end", "requested_exit": "2027-02-21"},
                       valid_from=date(2027, 2, 15))
-    t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 2, 22), weekly_minutes=0,
-                                                exit_kind="employee", exit_reason="Wiedereintritt"))
+    db.flush()
+    assert leaving.exit_day(db, anna) == date(2027, 2, 21)
     t.add_contract(db, admin, anna, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=MARCH,
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry"))
+        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
     book = t.load(db, anna)
     sick = payroll_time._sick(book, [], [], FEB)

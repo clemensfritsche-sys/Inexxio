@@ -24,13 +24,12 @@ from ..domain import policy
 from ..core import clock
 
 
-def vocab(proof: Optional[dict] = None) -> TimeVocab:
-    """Die Wörter – die Nachweis-Regel der Gesellschaft eingesetzt."""
-    proof = proof or {}
+def vocab() -> TimeVocab:
+    """Die Wörter der Zeiterfassung."""
     return TimeVocab(
         arts=[ArtOut(key=a.key, label=a.label, icon=a.icon, effect=a.effect,
                      effect_label=tk.EFFECTS[a.effect][0], effect_tip=tk.EFFECTS[a.effect][1],
-                     proof=a.proof, proof_from=tk.proof_from(a, proof), selectable=a.selectable)
+                     proof=a.proof, proof_from=tk.proof_from(a), selectable=a.selectable)
               for a in tk.ARTS],
         hints=[HintOut(key=k, label=v[0], tone=v[1], icon=v[2]) for k, v in tk.HINTS.items()],
         texts=tk.TEXTS, correction_days=tk.CORRECTION_DAYS, week_max=tk.WEEK_MAX,
@@ -39,12 +38,11 @@ def vocab(proof: Optional[dict] = None) -> TimeVocab:
 
 def overtime(book: t.Book, led: t.Ledger, today: date) -> list[OvertimeOut]:
     """►► **Überzeit je Jahr** (ArG Art. 12 Abs. 2: höchstens 170 h) – seit 2027, nur mit
-    Lohnvertrag und nicht für höhere leitende Tätigkeit; dieselbe Rechnung wie der Lohn
-    (``payroll_time.overtime_weeks``). ◄◄"""
+    Lohnvertrag, für jede Person (über 45 h je Woche, ``payroll_time.overtime_weeks``). ◄◄"""
     from ..domain import payroll as pr
     from ..domain import payroll_time as pt
     c = t.wage_contract(book, today)
-    if c is None or c.arg_group == "executive":
+    if c is None:
         return []
     years = pt.overtime_weeks(t.week_ist(led, pr.TAKEOVER, today))
     return [OvertimeOut(year=y, minutes=m, max_minutes=pt.OVERTIME_YEAR_MAX * 60)
@@ -133,19 +131,22 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
     out = []
     for c in book.contracts:
         paper = papers.get(c.id)
-        state = "planned" if c.valid_from > today else ("current" if c is current else "replaced")
-        closing = led.closings.get(c.id) if c.weekly_minutes == 0 else None
+        end = t.closes(book, c)
+        state = "planned" if c.valid_from > today else (
+            "ended" if end is not None and end < today and c is current else
+            "current" if c is current else "replaced")
+        closing = led.closings.get(end) if end is not None else None
         out.append(ContractOut(
             id=c.id, valid_from=c.valid_from, weekly_minutes=c.weekly_minutes,
             workdays=tk.days_of(c.workdays), vacation_weeks=c.vacation_weeks,
             company_object_id=c.company_object_id, company_name=names.get(c.company_object_id),
             state=state,
-            closing_day=c.valid_from - timedelta(days=1) if c.weekly_minutes == 0 else None,
+            closing_day=end,
             closing_account=round(closing[0]) if closing else None,
             closing_vacation=round(closing[1]) if closing else None,
             contract_document=paper.document if paper else None,
             contract_signed=paper.signed if paper else None,
-            vacation_legal=tk.legal_weeks_label(born, c.valid_from) if c.weekly_minutes else None,
+            vacation_legal=tk.legal_weeks_label(born, c.valid_from),
             **_employment(db, book, c, today, papers)))
     return out
 
@@ -184,8 +185,8 @@ def _day_soll(book: t.Book, today: date) -> float:
     """Ein «Tag» der Ferienanzeige: das Tagessoll des aktuellen (sonst letzten) Vertrags."""
     c = t.contract_on(book, today)
     if c is None:
-        past = [x for x in book.contracts if x.weekly_minutes > 0 and x.valid_from <= today]
-        c = past[-1] if past else next((x for x in book.contracts if x.weekly_minutes > 0), None)
+        past = [x for x in book.contracts if x.valid_from <= today]
+        c = past[-1] if past else (book.contracts[0] if book.contracts else None)
     return t.daily_soll(c) if c is not None else 0.0
 
 
@@ -240,7 +241,7 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         default_day=opened[-1] if opened else today,
         tasks=[TaskOut(kind=k, day=x, label=label, age=(today - x).days)
                for k, x, label in led.tasks],
-        vocab=vocab(t.proof_rules(book, today)), overtime=overtime(book, led, today),
+        vocab=vocab(), overtime=overtime(book, led, today),
         vacation_year=_vacation_year(book, led, today),
         vacation_legal=tk.legal_weeks_label(person.date_of_birth, today),
         normal_minutes=t.normal_minutes(db, _company_of(book, person, today), today),

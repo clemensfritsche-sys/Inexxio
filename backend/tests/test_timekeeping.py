@@ -61,22 +61,23 @@ def _then(d: date):
 
 
 def _contract(db, admin, p, start, hours=42, days=(0, 1, 2, 3, 4), weeks=None):
-    """Ein Vertrag ab ``start`` – jeder trägt den Lohn (es gibt keinen «nur Zeit»); ein Austritt
-    (0 h) folgt einer Befristung, die zuerst als Personalangabe steht."""
+    """Ein Vertrag ab ``start`` – jeder trägt den Lohn (es gibt keinen «nur Zeit»). ``hours=0``
+    heisst: die Anstellung endet am Tag davor – eine Befristung als Kündigung (Personalangabe);
+    einen Austrittsvertrag gibt es nicht (Runde 15.12.2026). Nach einem Ende beginnt ein Vertrag neu."""
     with _then(start):
         if hours == 0:
             last = start - timedelta(days=1)
-            staff_facts.write(db, admin, p, kind="notice", valid_from=min(uhr.today(), last),
+            agreed = t.load(db, p).contracts[0].valid_from           # befristet seit dem Eintritt
+            staff_facts.write(db, admin, p, kind="notice", valid_from=agreed,
                               value={"by": "fixed_end", "requested_exit": last.isoformat()})
             db.flush()
-            t.add_contract(db, admin, p, ContractIn(valid_from=start, weekly_minutes=0,
-                                                    exit_kind="fixed_end"))
             return
-        first = not any(t.has_wage(c) for c in t.load(db, p).contracts)
+        book = t.load(db, p)
+        prev = next((c for c in reversed(book.contracts) if c.valid_from < start), None)
         t.add_contract(db, admin, p, ContractIn(
             valid_from=start, weekly_minutes=hours * 60, workdays=list(days), vacation_weeks=weeks,
-            monthly_wage=Decimal("6000.00"), function="Schlosserin", arg_group="industry",
-            service_from=start if first else None))
+            monthly_wage=Decimal("6000.00"), function="Schlosserin",
+            service_from=start if t.starts_anew(book, prev, start) else None))
 
 
 def _stamp(db, actor, p, d, hhmm, kind="in"):
@@ -182,13 +183,14 @@ def test_contract_change_in_the_middle_of_an_absence_counts_per_day(world):
 
 
 def test_exit_freezes_the_closing_balance(world):
-    """Austritt = 0 h: ab dann kein Soll, keine Ferien; Schlussstand am Vortag."""
+    """Die Anstellung endet am Austrittstag aus der Kündigung: danach kein Soll, keine Ferien; der
+    Vertrag nennt den Tag und den Schlussstand (es gibt keinen 0-h-Vertrag)."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     _contract(db, admin, lena, date(2026, 10, 20), hours=0, days=())
     v = _view(db, admin, lena)
-    exit_ = next(c for c in v.contracts if c.weekly_minutes == 0)
-    assert exit_.closing_day == date(2026, 10, 19)
+    [exit_] = v.contracts
+    assert exit_.closing_day == date(2026, 10, 19) and exit_.state == "ended"
     assert exit_.closing_account == -13 * 504         # 13 Arbeitstage ohne Stempel
     assert _days(v)[date(2026, 10, 21)].soll == 0
     with pytest.raises(Rejected) as e:
@@ -244,15 +246,14 @@ def test_legal_minimum_applies_until_the_20th_birthday(world):
 
 # ─── Stempel ────────────────────────────────────────────────────────────────────────
 
-def test_swipe_is_idempotent_and_ignores_a_double_swipe(world, clock):
+def test_swipe_is_idempotent_and_a_direction_that_holds_writes_nothing(world, clock):
+    """Derselbe Schlüssel ist derselbe Wisch; eine Richtung, die schon gilt, schreibt nichts. Eine
+    Sperre von 60 s gibt es nicht mehr (Runde 15.12.2026): wer gleich wieder geht, geht."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     t.swipe(db, lena, lena, "in", "key-0000001")
     t.swipe(db, lena, lena, "in", "key-0000001")            # dasselbe Netzpaket
-    clock["now"] = NOW + timedelta(seconds=20)
-    t.swipe(db, lena, lena, "out", "key-0000002")           # Doppelklick
-    stamps = [r for r in t.load(db, lena).live if r.kind in tk.STAMPS]
-    assert [s.kind for s in stamps] == ["in"]
+    assert [s.kind for s in t.load(db, lena).live if s.kind in tk.STAMPS] == ["in"]
     clock["now"] = NOW + timedelta(hours=4)
     t.swipe(db, lena, lena, "out", "key-0000003")
     t.swipe(db, lena, lena, "out", "key-0000004")           # zweites Gerät, schon weg
@@ -661,7 +662,7 @@ def test_the_closing_balance_contains_earlier_bookings(world):
         t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=date(2026, 10, 1), minutes=1200,
                                           note="Übertrag"))
     _contract(db, admin, lena, date(2026, 10, 3), hours=0, days=())
-    exit_ = next(c for c in _view(db, admin, lena).contracts if c.weekly_minutes == 0)
+    [exit_] = _view(db, admin, lena).contracts
     assert exit_.closing_account == 1200 - 2 * 504          # +20:00 − zwei Tage Soll
 
 
@@ -770,7 +771,9 @@ def test_a_second_swipe_says_why_it_did_nothing(world, clock):
     _contract(db, admin, lena, date(2026, 10, 1))
     assert t.swipe(db, lena, lena, "in", "key-say-0001") is None
     assert "läuft" in t.swipe(db, lena, lena, "in", "key-say-0002")
-    assert "innert einer Minute" in t.swipe(db, lena, lena, "out", "key-say-0003")
+    clock["now"] = NOW + timedelta(minutes=1)
+    assert t.swipe(db, lena, lena, "out", "key-say-0003") is None     # keine 60-s-Sperre
+    assert "Schon gegangen" in t.swipe(db, lena, lena, "out", "key-say-0004")
 
 
 def test_contracts_only_for_staff(world):
@@ -921,8 +924,8 @@ def test_a_planned_exit_has_no_closing_balance_yet(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     _contract(db, admin, lena, date(2026, 11, 2), hours=0, days=())
     # Der Monat des Austritts: das Konto wird bis zu seinem Ende gerechnet.
-    exit_ = next(c for c in _view(db, admin, lena, "2026-11").contracts if c.weekly_minutes == 0)
-    assert exit_.state == "planned"
+    [exit_] = _view(db, admin, lena, "2026-11").contracts
+    assert exit_.closing_day == date(2026, 11, 1) and exit_.state != "ended"
     assert exit_.closing_account is None and exit_.closing_vacation is None
 
 

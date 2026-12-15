@@ -93,11 +93,9 @@ def _akonto(db: Session, company: int, month: date, rates) -> Optional[dict]:
             "problem": payroll_qst.akonto_problem(db, company, period.label)}
 
 
-def _registrations(db: Session, company: int, today: date) -> list[dict]:
-    from . import payroll_qst
-    return [{"object_id": p.object_id, "name": p.display_name, "start": start, "due": due,
-             "part": payroll_qst.register_part(p.object_id)}
-            for p, start, due in payroll_qst.registrations_open(db, company, today)]
+def _label(art: str) -> str:
+    """Das Wort einer Anmeldung: die Absenzart, bei der Quellensteuer «Quellensteuer»."""
+    return "Quellensteuer" if art == "qst" else tk.ART_BY_KEY[art].label
 
 
 def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
@@ -135,7 +133,6 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
         "files": out,
         "qst": _qst(db, company, month, rates, today),
         "akonto": _akonto(db, company, month, rates),
-        "qst_registration": _registrations(db, company, today),
     }
 
 
@@ -156,7 +153,7 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
                           "line_id": done.get(d.id)}
                          for d in reversed(payroll_time.expense_documents(db, who.object_id))],
             "registrations": [{"task": r.key(who.object_id), "kind": r.kind, "part": r.part,
-                               "art": r.art, "label": tk.ART_BY_KEY[r.art].label, "day": r.day,
+                               "art": r.art, "label": _label(r.art), "day": r.day,
                                "until": r.until, "since": r.since} for r in regs],
             "death_pay": leaving.death_due(db, who) if admin else None,
             "vacation_cut": _cuts(db, who) if admin else [],

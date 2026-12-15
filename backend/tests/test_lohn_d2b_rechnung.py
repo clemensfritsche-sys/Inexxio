@@ -195,45 +195,26 @@ def test_g7_military_and_paternity_pay_full(art):
 
 # ═══ Überstunden und Überzeit (§1.5) ═══════════════════════════════════════════════════════
 
-def payout(hours, account, due="0"):
-    return pt.PayoutIn(date(2027, 1, 29), D(hours), WAGE, 2550, True, D(due), D(account))
+def payout(hours, day=date(2027, 1, 29)):
+    return pt.PayoutIn(day, D(hours), WAGE, 2550, True)
 
 
 def test_g8_overtime_always_with_the_surcharge():
     """Ausbezahlt wird immer mit 125 % – einen Ausschluss gibt es nicht (Runde 15.12.2026)."""
-    s = slip(date(2027, 2, 1), time_in(date(2027, 1, 1), payouts=[payout(10, 14)]))
+    s = slip(date(2027, 2, 1), time_in(date(2027, 1, 1), payouts=[payout(10)]))
     assert earned(s)["overtime"] == D("492.65") and "overtime_arg" not in earned(s)
     check(s, "7192.65", "862.60", "6330.05", "1022.00")
 
 
-def test_g10_overtime_arg_industry_first():
-    weeks = {date(2027, 1, 10): 49 * 60, date(2027, 1, 17): 49 * 60, date(2027, 1, 24): 40 * 60}
-    due = pt.overtime_due(weeks, "industry")
-    assert due == D(8)
-    s = slip(date(2027, 2, 1), time_in(date(2027, 1, 1), payouts=[payout(20, 30, due)]))
-    e = earned(s)
-    assert (e["overtime_arg"], e["overtime"]) == (D("394.10"), D("591.20"))   # 12 h × 125 %
-    check(s, "7685.30", "900.30", "6785.00", "1066.75")
-    assert D(s["sums"]["overtime_arg_hours"]) == D(8)
-
-
-def test_g11_overtime_arg_office_above_60_hours():
-    weeks = {date(2027, 1, 3) + timedelta(weeks=i): 52 * 60 for i in range(10)}   # 10 × 7 h = 70 h
-    assert pt.overtime_due(weeks, "office") == D(10)
-    assert pt.overtime_due(weeks, "executive") == 0
-    p = pt.PayoutIn(date(2027, 10, 29), D(20), WAGE, 2550, True, D(10), D(45))
-    s = slip(date(2027, 11, 1), time_in(date(2027, 10, 1), payouts=[p]))
-    e = earned(s)
-    assert (e["overtime_arg"], e["overtime"]) == (D("492.65"), D("492.65"))
-    check(s, "7685.30", "900.30", "6785.00", "1066.75")
-
-
-def test_overtime_arg_is_capped_by_the_account_and_by_what_was_paid():
-    s = slip(date(2027, 2, 1), time_in(date(2027, 1, 1), payouts=[payout(20, 5, "8")]))
-    assert D(s["sums"]["overtime_arg_hours"]) == D(5)
-    s = slip(date(2027, 2, 1), time_in(date(2027, 1, 1), payouts=[payout(20, 30, "8")],
-                                       overtime_arg_paid=D(8)))
-    assert "overtime_arg" not in earned(s)
+def test_g10_overtime_and_overtime_by_law_are_one_wage_kind():
+    """Überstunden und Überzeit (ArG) sind EINE Lohnart zu 125 % – eine Trennung änderte keinen
+    Franken (Inhaber 15.12.2026). Bug-Form: zwei Zeilen oder ein Satz ohne Zuschlag."""
+    s = slip(date(2027, 2, 1), time_in(date(2027, 1, 1), payouts=[payout(20)]))
+    lines = [ln for ln in s["earnings"] if ln["kind"].startswith("overtime")]
+    assert [ln["kind"] for ln in lines] == ["overtime"]
+    assert D(lines[0]["amount"]) == pt.payout_lines(payout(20))[0].amount
+    assert pt.payout_lines(payout(20))[0].amount == pr.round5(2 * pt.payout_lines(payout(10))[0].amount)
+    assert "overtime_arg" not in pr.WAGE_KINDS and "overtime_arg_hours" not in s["sums"]
 
 
 def test_the_week_belongs_to_the_year_of_its_sunday():

@@ -319,7 +319,7 @@ export const STAFF_FACT_TITLES = {
   "bvg": {"employee": "Anteil Person je Monat", "employer": "Anteil Firma je Monat", "provisional": "Vorläufig"},
   "qst_tariff": {"code": "Tarifcode", "canton": "Kanton"},
   "sick_days_taken": {"days": "Tage"},
-  "notice": {"by": "Wie es endet", "immediate": "Fristlos", "form": "Form", "requested_exit": "Genannter Termin", "bans_checked": "Übrige Sperrgründe geprüft", "document_id": "Schreiben (Dokument)", "deduct_ok": "Abzug bestätigt"},
+  "notice": {"by": "Wie es endet", "immediate": "Fristlos", "requested_exit": "Genannter Termin", "bans_checked": "Übrige Sperrgründe geprüft", "document_id": "Schreiben (Dokument)", "deduct_ok": "Abzug bestätigt"},
 } as const;
 
 /** Je Art die Wörter der Auswahlfelder: Feld → Wert → Wort (`Kind.words`). */
@@ -328,8 +328,8 @@ export const STAFF_FACT_CHOICES = {
   "civil_status": {"status": {"single": "ledig", "married": "verheiratet", "registered": "eingetragene Partnerschaft", "separated": "getrennt", "divorced": "geschieden", "dissolved": "aufgelöste Partnerschaft", "widowed": "verwitwet"}},
   "permit": {"kind": {"B": "B – Aufenthalt", "C": "C – Niederlassung", "Ci": "Ci – Familie von Diplomaten", "L": "L – Kurzaufenthalt", "G": "G – Grenzgänger", "F": "F – vorläufig aufgenommen", "N": "N – Asylsuchende", "S": "S – Schutzstatus"}},
   "child": {"relation": {"own": "eigenes Kind", "step": "Stiefkind", "foster": "Pflegekind"}},
-  "allowance": {"kind": {"child": "Kinderzulage", "education": "Ausbildungszulage", "difference": "Differenzzahlung", "none": "Keine Zulage"}},
-  "notice": {"by": {"employee": "Kündigung durch die Person", "company": "Kündigung durch die Firma", "mutual": "Aufhebungsvertrag", "fixed_end": "Befristung endet", "death": "Tod"}, "form": {"letter": "Brief", "email": "E-Mail", "oral": "mündlich"}},
+  "allowance": {"kind": {"child": "Kinderzulage", "education": "Ausbildungszulage", "difference": "Differenzzahlung"}},
+  "notice": {"by": {"employee": "Kündigung durch die Person", "company": "Kündigung durch die Firma", "mutual": "Aufhebungsvertrag", "fixed_end": "Befristung endet", "death": "Tod"}},
 } as const;
 
 /** Was die Person davon im Konto liest – jedes Wort ist in jeder Sprache übersetzt (`src/i18n`, Wächter `scripts/i18n.test.mjs`). */
@@ -356,6 +356,9 @@ export type PayLineArt = keyof typeof PAY_LINE_ARTS;
 /** Zivilstände einer Ehe (`payroll.MARRIED`) – nur dann gibt es den Ehegatten. */
 export const MARRIED = ["married", "registered"] as const;
 export type MarriedStatus = (typeof MARRIED)[number];
+
+/** Die Lohnwerte des Bundes je Jahr – fest im Code, nur gezeigt: [Schlüssel, Wort, Wert] (`domain/payroll_federal`). */
+export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, string, string])[]>> = {"2026": [["ahv_employee_pct", "AHV/IV/EO Person %", "5.30"], ["ahv_employer_pct", "AHV/IV/EO Firma %", "5.30"], ["alv_employee_pct", "ALV Person %", "1.10"], ["alv_employer_pct", "ALV Firma %", "1.10"], ["alv_ceiling_year", "ALV-Höchstlohn je Jahr", "148200"], ["uvg_ceiling_year", "UVG-Höchstverdienst je Jahr", "148200"], ["allowance_min_wage_month", "Mindestlohn für Familienzulagen je Monat", "630"], ["retiree_allowance_month", "AHV-Freibetrag Rentner je Monat", "1400"], ["low_wage_year", "Geringfügiger Lohn je Jahr", "2500"], ["bvg_entry_threshold_year", "BVG-Eintrittsschwelle je Jahr", "22680"]], "2027": [["ahv_employee_pct", "AHV/IV/EO Person %", "5.30"], ["ahv_employer_pct", "AHV/IV/EO Firma %", "5.30"], ["alv_employee_pct", "ALV Person %", "1.10"], ["alv_employer_pct", "ALV Firma %", "1.10"], ["alv_ceiling_year", "ALV-Höchstlohn je Jahr", "148200"], ["uvg_ceiling_year", "UVG-Höchstverdienst je Jahr", "148200"], ["allowance_min_wage_month", "Mindestlohn für Familienzulagen je Monat", "640"], ["retiree_allowance_month", "AHV-Freibetrag Rentner je Monat", "1400"], ["low_wage_year", "Geringfügiger Lohn je Jahr", "2500"], ["bvg_entry_threshold_year", "BVG-Eintrittsschwelle je Jahr", "23040"]]} as const;
 
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;

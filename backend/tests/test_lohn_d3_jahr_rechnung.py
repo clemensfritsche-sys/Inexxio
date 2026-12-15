@@ -18,7 +18,7 @@ from app.domain import payroll as pr
 from app.domain import payroll_time as pt
 from app.domain import payroll_year as py
 
-from tests.test_lohn_d2a_rechnung import RATES, month
+from tests.test_lohn_d2a_rechnung import FED, RATES, month
 from tests.test_lohn_d2b_rechnung import _accident, time_in
 
 D = Decimal
@@ -240,7 +240,7 @@ def _p3():
 def test_h9_ahv_wage_certificate_with_fak_and_akonto():
     people = [_p1(), _p2(), _p3()]
     akonto = {f"2027-Q{q}": D("4500.00") for q in (1, 2, 3, 4)}
-    out = py.ahv_list(people, RATES, akonto)
+    out = py.ahv_list(people, RATES, FED, akonto)
     rows = {r["number"]: r for r in out["rows"]}
     assert set(rows) == {1, 2}                                  # P3 hat keinen AHV-pflichtigen Lohn
     assert (rows[1]["ahv_due"], rows[1]["allowance"], rows[1]["ahv_base"], rows[1]["alv_base"],
@@ -260,12 +260,12 @@ def test_h9_ahv_wage_certificate_with_fak_and_akonto():
 
 
 def test_an_akonto_without_amount_counts_zero_and_is_named():
-    out = py.ahv_list([_p1()], RATES, {"2027-Q1": None, "2027-Q2": D("4500.00")})
+    out = py.ahv_list([_p1()], RATES, FED, {"2027-Q1": None, "2027-Q2": D("4500.00")})
     assert out["akonto_total"] == "4500.00" and out["akonto_missing"] == ["2027-Q1"]
 
 
 def test_h9_suva_wage_sums():
-    out = py.suva_list([_p1(), _p2(), _p3()], RATES)
+    out = py.suva_list([_p1(), _p2(), _p3()], RATES, FED)
     assert (out["uvg_due"], out["over"], out["bu"], out["nbu"]) == (
         "158500.00", "0.00", "158500.00", "158500.00")
     c = {x["key"]: (x["amount"], x["kasse"], x["difference"]) for x in out["control"]}
@@ -280,18 +280,18 @@ def test_h9_suva_wage_sums():
 def test_the_expected_sum_is_capped_at_the_insured_earnings():
     p = _p1()
     p.yearly = D("200000.00")
-    assert py.expected_next([p, _p2()], RATES) == RATES.uvg_ceiling_year
+    assert py.expected_next([p, _p2()], FED) == FED.uvg_ceiling_year
 
 
 def test_nbu_counts_only_slips_with_nbu_and_splits_by_sex_with_a_female_rate():
     small = py.PersonYear(4, "Klein, Kurt", None, "", "TG", chain(
         lambda m: {"wage": "1000.00", "minutes": 420}, range(1, 2)))       # unter 8 h: kein NBU
-    out = py.suva_list([small], RATES)
+    out = py.suva_list([small], RATES, FED)
     assert (out["bu"], out["nbu"]) == ("1000.00", "0.00")
     rates = RATES.model_copy(update={"uvg_nbu_pct_female": D("1.40")})
     p1 = _p1()
     p1.sex = "female"
-    out = py.suva_list([p1, _p2()], rates)
+    out = py.suva_list([p1, _p2()], rates, FED)
     assert out["groups"]["female"]["nbu"] == "87100.00" and out["groups"]["male"]["nbu"] == "40200.00"
 
 
@@ -307,8 +307,8 @@ def test_the_lists_equal_the_slips_to_the_cent():
     """Invariante §4.4 Nr. 1 und 4: je Person und Spalte die Summe der Abrechnungen; die Beiträge
     nur um die Rundung daneben."""
     people = [_p1(), _p2(), _p3()]
-    ahv = {r["number"]: r for r in py.ahv_list(people, RATES, {})["rows"]}
-    suva = {r["number"]: r for r in py.suva_list(people, RATES)["rows"]}
+    ahv = {r["number"]: r for r in py.ahv_list(people, RATES, FED, {})["rows"]}
+    suva = {r["number"]: r for r in py.suva_list(people, RATES, FED)["rows"]}
     for p in people:
         for key in py.SUMS:
             total = sum(D(s["sums"][key]) for s in p.slips)
@@ -317,5 +317,5 @@ def test_the_lists_equal_the_slips_to_the_cent():
                 assert D(row[key]) == total, (p.name, key)
         assert D(suva[p.number]["uvg_due"]) == sum(D(s["sums"]["uvg_due"]) for s in p.slips)
     n = sum(len(p.slips) for p in people)
-    for c in py.ahv_list(people, RATES, {})["contributions"]:
+    for c in py.ahv_list(people, RATES, FED, {})["contributions"]:
         assert abs(D(c["difference"])) <= D("0.05") * n

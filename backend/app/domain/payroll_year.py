@@ -22,6 +22,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable, Optional
 
 from . import payroll as pr
+from .payroll_federal import Federal
 
 ZERO = Decimal(0)
 
@@ -254,23 +255,24 @@ def _row(key: str, word: str, slips_: Decimal, kasse: Decimal) -> dict:
             "difference": _s(kasse - slips_)}
 
 
-def _contributions(people: list[PersonYear], totals: dict[str, Decimal], rates: pr.Rates) -> list[dict]:
+def _contributions(people: list[PersonYear], totals: dict[str, Decimal], rates: pr.Rates,
+                   fed: Federal) -> list[dict]:
     """►► **Die Beiträge = die Summe der Abrechnungen** (Person + Firma, Invariante §4.4) – daneben
     nur als Hinweis, was die Kasse auf der Jahressumme rechnet (je ``round5``), und der Unterschied
     (Rundung; Gegenrechnung 15.12.2026). ◄◄"""
     slips = [s for p in people for s in p.slips]
-    ahv = pr.round5(totals["ahv_base"] * (rates.ahv_employee_pct + rates.ahv_employer_pct) / 100)
+    ahv = pr.round5(totals["ahv_base"] * (fed.ahv_employee_pct + fed.ahv_employer_pct) / 100)
     return [
         _row("ahv", "AHV/IV/EO", _ded(slips, "ded_ahv") + _firm(slips, "ahv"), ahv),
         _row("admin", "Verwaltungskosten", _firm(slips, "admin"),
              pr.round5(ahv * rates.admin_cost_pct / 100)),
         _row("alv", "ALV", _ded(slips, "ded_alv") + _firm(slips, "alv"),
-             pr.round5(totals["alv_base"] * (rates.alv_employee_pct + rates.alv_employer_pct) / 100)),
+             pr.round5(totals["alv_base"] * (fed.alv_employee_pct + fed.alv_employer_pct) / 100)),
         _row("fak", "FAK", _firm(slips, "fak"), pr.round5(totals["ahv_base"] * rates.fak_pct / 100)),
     ]
 
 
-def ahv_list(people: list[PersonYear], rates: pr.Rates,
+def ahv_list(people: list[PersonYear], rates: pr.Rates, fed: Federal,
              akonto: dict[str, Optional[Decimal]]) -> dict:
     """►►► **AHV-Lohnbescheinigung mit FAK** (§4.1) – je Person mit AHV-Basis oder Freibetrag
     eine Zeile; die Summe; die Beiträge als Summe der Abrechnungen (die Rechnung der Kasse als
@@ -287,7 +289,7 @@ def ahv_list(people: list[PersonYear], rates: pr.Rates,
             totals[k] += v
         rows.append({**_head(p), **{k: _s(v) for k, v in values.items()},
                      "fak_base": _s(values["ahv_base"]), "waived": p.waived})
-    contributions = _contributions(listed, totals, rates)
+    contributions = _contributions(listed, totals, rates, fed)
     total = sum((Decimal(c["amount"]) for c in contributions), ZERO)
     kasse = sum((Decimal(c["kasse"]) for c in contributions), ZERO)
     paid = sum((a or ZERO for a in akonto.values()), ZERO)
@@ -301,11 +303,11 @@ def ahv_list(people: list[PersonYear], rates: pr.Rates,
             "akonto_missing": [k for k, v in akonto.items() if v is None]}
 
 
-def expected_next(people: list[PersonYear], rates: pr.Rates) -> Decimal:
+def expected_next(people: list[PersonYear], fed: Federal) -> Decimal:
     """►► **Die erwartete UVG-Lohnsumme des Folgejahres** (Lohndeklaration bis 31.1.) – ein
     Vorschlag: je Person mit Vertrag am 1.1. ihr Jahreslohn (Monatslohn × 13 bzw. × 12), höchstens
     der versicherte Verdienst; der Admin kann ihn bei der Freigabe ändern. ◄◄"""
-    return sum((min(p.yearly, rates.uvg_ceiling_year) for p in people if p.yearly), ZERO)
+    return sum((min(p.yearly, fed.uvg_ceiling_year) for p in people if p.yearly), ZERO)
 
 
 def with_expected(data: dict, value: Decimal) -> dict:
@@ -315,7 +317,7 @@ def with_expected(data: dict, value: Decimal) -> dict:
                                  "changed": _s(value) != e["proposal"]}}
 
 
-def suva_list(people: list[PersonYear], rates: pr.Rates) -> dict:
+def suva_list(people: list[PersonYear], rates: pr.Rates, fed: Federal) -> dict:
     """►►► **Suva-Lohnsummen** (§4.2) – UVG-pflichtig, über dem Höchstbetrag, BU, NBU (nur
     Abrechnungen mit NBU-Abzug), nach Frauen und Männern nur mit eigenem NBU-Satz Frauen; dazu die
     Kontrolle gegen die Summen der Abrechnungen. ◄◄◄"""
@@ -346,8 +348,8 @@ def suva_list(people: list[PersonYear], rates: pr.Rates) -> dict:
             "control": [_row("bu", "BU-Prämie", _firm(slips, "bu"), bu_final),
                         _row("nbu", "NBU-Prämie", _ded(slips, "ded_nbu"), nbu_final)],
             "rounding": ROUNDING,
-            "expected": {"proposal": _s(expected_next(people, rates)),
-                         "value": _s(expected_next(people, rates)), "changed": False}}
+            "expected": {"proposal": _s(expected_next(people, fed)),
+                         "value": _s(expected_next(people, fed)), "changed": False}}
 
 
 def pk_list(people: list[PersonYear], year: int) -> dict:

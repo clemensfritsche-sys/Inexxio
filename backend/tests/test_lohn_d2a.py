@@ -8,6 +8,7 @@ Tarifdatei und Abrechnung, wer was sieht, das Log, die Aufgaben.
 """
 
 import re
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -26,7 +27,7 @@ from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
 from app.models import Document, Log, WageSlip
 from app.services import (access, address_book, ai_tools, documents, fields, history, pay_rates,
-                          payroll, payroll_qst, payroll_view, staff_facts, tasks)
+                          payroll, payroll_qst, payroll_time, payroll_view, staff_facts, tasks)
 from app.services import timekeeping as t
 from app.schemas.timekeeping import ContractIn
 from tests.factories import new_firm, new_person
@@ -65,7 +66,7 @@ def _contract(db, admin, person, company, wage="6700.00"):
     t.add_contract(db, admin, person, ContractIn(
         valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=Decimal(wage),
-        function="Fahrzeugschlosser", arg_group="industry", service_from=JAN))
+        function="Fahrzeugschlosser", service_from=JAN))
 
 
 @pytest.fixture()
@@ -616,28 +617,37 @@ def test_a_new_home_within_the_month_halts(db, office, clock):
     assert not payroll.compute(db, ivo, company.object_id, JAN).halts
 
 
-def test_the_withholding_registration_is_due_eight_days_after_the_start(db, office, clock, as_who):
-    """Befund Review W5, Soll F10: Eintritt 15.3.2027 → fällig 23.3.2027, bis «Angemeldet»."""
+def test_the_withholding_registration_is_due_eight_days_after_the_start(db, office, clock):
+    """Befund Review W5, Soll F10: Eintritt 15.3.2027 → fällig 23.3.2027. Die Anmeldung ist ein
+    Dokument an der Person (Feld ``staff.registration``, Teil ``staff:qst-in``) – wie EO und Suva,
+    EINE Lesart ``payroll_time.registrations_open`` (Runde 15.12.2026). Gegenprobe: ohne Dokument
+    bleibt sie offen, ein falscher Teil wird abgewiesen."""
     company, admin, anna = office
     ivo = _foreign(db, admin, company)
     clock["t"] = datetime(2027, 3, 16, 9, 0, tzinfo=ZONE)
     t.add_contract(db, admin, ivo, ContractIn(
         valid_from=date(2027, 3, 15), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=Decimal("7050.00"),
-        function="Schlosser", arg_group="industry", service_from=date(2027, 3, 15)))
+        function="Schlosser", service_from=date(2027, 3, 15)))
     db.flush()
-    key = f"pay-qst-reg:{company.object_id}:{ivo.object_id}"
+    key = f"pay-qst:{ivo.object_id}"
     [task] = [x for x in tasks.collect(db) if x.key == key]
     assert task.since.astimezone(ZONE).date() == date(2027, 3, 23) and task.rule == "pay.admin"
-    assert task.object_id == company.object_id
-    assert not [x for x in tasks.collect(db) if x.key.endswith(f":{anna.object_id}")
-                and x.key.startswith("pay-qst-reg")]                      # Anna ist Schweizerin
-    r = as_who(admin).post(f"/api/v1/erp/pay/companies/{company.object_id}/qst-registered",
-                           json={"person": ivo.object_id})
-    assert r.status_code == 204, r.text
-    assert not [x for x in tasks.collect(db) if x.key == key]
-    assert as_who(anna).post(f"/api/v1/erp/pay/companies/{company.object_id}/qst-registered",
-                             json={"person": ivo.object_id}).status_code == 403
+    assert task.object_id == ivo.object_id
+    assert f"pay-qst:{anna.object_id}" not in {x.key for x in tasks.collect(db)}   # Schweizerin
+    [reg] = [r for r in payroll_time.registrations_open(db, ivo) if r.kind == "qst"]
+    assert (reg.part, reg.day) == ("staff:qst-in", date(2027, 3, 15))
+    doc, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="qst.pdf",
+                            mime="application/pdf", art="Anmeldung Quellensteuer", name="QST",
+                            source="file", refs=[], actor=admin)
+    with pytest.raises(Invalid):
+        fields.apply(db, actor=admin, doc=doc, object_id=ivo.object_id,
+                     part="staff:qst-out", field="staff.registration")
+    fields.apply(db, actor=admin, doc=doc, object_id=ivo.object_id,
+                 part="staff:qst-in", field="staff.registration")
+    db.flush()
+    assert key not in {x.key for x in tasks.collect(db)}
+    assert not [r for r in payroll_time.registrations_open(db, ivo) if r.kind == "qst"]
 
 
 def test_without_the_canton_in_the_rates_the_halt_says_so(db, office, clock):
@@ -717,28 +727,6 @@ def test_the_ahv_akonto_is_reported_once_and_the_run_shows_it(db, office, clock,
     assert ak["reported_at"] is not None and "schon als bezahlt gemeldet" in ak["problem"]
     assert len(payroll.events(db, company.object_id, "pay.akonto")) == 1
     assert as_who(admin).post(url, json={"period": "2027-02", "amount": "1500.00"}).status_code == 204
-
-
-def test_the_open_registration_stands_in_the_run_where_its_task_points(db, office, clock, as_who):
-    """Die Aufgabe «QST-Anmeldung» zeigt auf die Zeile der Person im Abschnitt (``data-todo``) –
-    dieselbe Stelle nennt die Ansicht; mit «Angemeldet» fällt beides weg."""
-    company, admin, anna = office
-    clock["t"] = EARLY
-    ivo = _foreign(db, admin, company)
-    _contract(db, admin, ivo, company, wage="7050.00")
-    db.flush()
-    [reg] = payroll_view.run(db, admin, company.object_id, JAN)["qst_registration"]
-    assert reg["object_id"] == ivo.object_id and reg["due"] == date(2027, 1, 9)
-    assert reg["part"] == f"lohn:qst-reg:{ivo.object_id}"
-    [task] = [x for x in tasks.collect(db) if x.key.startswith("pay-qst-reg")]
-    assert task.part == reg["part"] and task.object_id == company.object_id
-    assert all(x.part == "lohn" for x in tasks.collect(db)
-               if x.key.startswith("pay-") and not x.key.startswith("pay-qst-reg")
-               and x.object_id == company.object_id)
-    r = as_who(admin).post(f"/api/v1/erp/pay/companies/{company.object_id}/qst-registered",
-                           json={"person": ivo.object_id})
-    assert r.status_code == 204, r.text
-    assert payroll_view.run(db, admin, company.object_id, JAN)["qst_registration"] == []
 
 
 def test_a_rejected_rate_names_its_exact_field(db, office, as_who):

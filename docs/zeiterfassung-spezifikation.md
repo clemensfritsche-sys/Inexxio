@@ -48,10 +48,13 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 | `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze); **0 = Austritt** |
 | `workdays` | Arbeitstage (Mo–So, Bitmaske), mindestens einer |
 | `vacation_weeks` | mindestens gesetzlich (Alter am Stichtag: bis 20 → 5, sonst 4); leer = gesetzlich – die Maske zeigt den Wert der Person («4 Wochen (Gesetz)», `vacation_legal`) |
-| `company_object_id` | eine **eigene** Gesellschaft (vorbelegt mit der Firma der Person) – bestimmt Feiertage und Nachweis-Regeln |
+| `company_object_id` | eine **eigene** Gesellschaft (vorbelegt mit der Firma der Person) – bestimmt die Feiertage |
 
 - Gültig ist am Tag D der Vertrag mit dem neuesten Stichtag ≤ D. Eintritt = erster Vertrag,
-  jede Änderung = neuer Vertrag (auch in der Zukunft: «Geplant»), Austritt = 0 h.
+  jede Änderung = neuer Vertrag (auch in der Zukunft: «Geplant»). **Einen Austrittsvertrag gibt es
+  nicht**: die Anstellung endet am Austrittstag A aus der Kündigung (`leaving.ends` → `Book.ends`),
+  danach gilt kein Vertrag; ein Vertrag nach A ist ein Wiedereintritt (mit «Dienstjahre ab»).
+  Die Wochenstunden sind mit der Normalarbeitszeit der Gesellschaft vorbelegt (`TimeView.normal_minutes`).
 - **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage** (25 h an Mo–Mi = 8:20 h);
   an einem Feiertag 0.
 - Verlangt das Geburtsdatum der Person (Jugendschutz, gesetzliche Ferien).
@@ -91,12 +94,13 @@ Feiertag wird entfernt (Soft-Delete, Audit-Log).
 
 ### 3.4 Regeln der Gesellschaft – `company_settings.time_rules`
 
-`{"canton": "TG", "proof": {"krank": 3}}` – der Kanton (für den Vorschlag der Feiertage) und
-je Absenzart, ab welchem Arbeitstag ein Nachweis nötig ist.
+`{"canton": "TG"}` – der Kanton (für den Vorschlag der Feiertage). Ab welchem Arbeitstag ein
+Nachweis nötig ist, steht **fest je Absenzart** (`domain/timekeeping.ARTS`) – keine Abweichung der
+Gesellschaft, nichts zu ändern.
 
 ### 3.5 Absenzarten (Katalog im Code, je EINE Wirkung)
 
-| Art | Wirkung | Nachweis (Vorgabe) |
+| Art | Wirkung | Nachweis (fest) |
 |---|---|---|
 | Ferien | **Ferien** – zählt als Arbeitszeit, geht vom Guthaben ab | – |
 | Krankheit | **Erfüllt** – zählt als Arbeitszeit | Arztzeugnis ab Tag 3 |
@@ -159,8 +163,9 @@ Zeitumstellung).
   «4:51 / 8:24 h»; Hover: «Anwesend seit 07:42 · heute 4:51 h von 8:24 h».
 - Abwesend → links grün «Kommen ›», nach rechts wischen; anwesend → rechts rot «‹ Gehen»,
   nach links. Ausgelöst ab 70 % des Weges; Tastatur Pfeil/Enter.
-- Serverzeit. Ein Schlüssel je Wisch (zweimal gesendet = einmal geschrieben); ein zweiter
-  Wisch innert 60 s und eine schon geltende Richtung (zweites Gerät) schreiben nichts.
+- Serverzeit. Ein Schlüssel je Wisch (zweimal gesendet = einmal geschrieben); eine schon
+  geltende Richtung (zweites Gerät, veraltete Seite) schreibt nichts und sagt es. Eine Sperre
+  von 60 s gibt es nicht.
 
 ### 5.2 Ein Tag – Einträge und «Erfassen»
 - Tag antippen → rechts (schmal: darunter) der Tag: Titel «Freitag, 23.10.2026» mit Hinweisen,
@@ -275,7 +280,7 @@ daraus den Fortschritt («Profil zu 80 % vollständig»), das ERP die Zahl – E
 | Nachweis nachreichen | ✓ jederzeit | ✓ |
 | Vertrag, Buchungen sehen | ✓ | ✓ |
 | Vertrag anlegen, buchen | – | ✓, Stichtag/Datum höchstens 7 Tage zurück |
-| Feiertage, Kanton, Nachweis-Regeln | – | ✓ |
+| Feiertage, Kanton | – | ✓ |
 
 ---
 

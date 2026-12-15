@@ -15,6 +15,7 @@ import pytest
 
 from app.core.clock import ZONE
 from app.domain import payroll as pr
+from app.domain import leaving as lv
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.models import Document
 from app.schemas.timekeeping import ContractIn, EntryIn
@@ -111,7 +112,7 @@ def test_h12c_the_run_goes_on_without_the_final_slip(db, leaving_h1, clock):  # 
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry", service_from=MARCH))
+        service_from=MARCH))
     db.flush()
     shown = _shown(db, admin, company, MARCH)
     rows = payroll.release(db, admin, company.object_id, MARCH, {bob.object_id: shown[bob.object_id]})
@@ -128,7 +129,7 @@ def test_a_void_notice_is_rejected_with_the_first_allowed_day(db, office, clock)
     clock["t"] = at(2027, 3, 3)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 3, 1), until=date(2027, 3, 5))
     with pytest.raises(Invalid) as e:
-        _notice(db, admin, anna, date(2027, 3, 3), by="company", form="letter", bans_checked=True)
+        _notice(db, admin, anna, date(2027, 3, 3), by="company", bans_checked=True)
     assert e.value.field == "valid_from" and "Frühestens am 6.3.2027 neu kündigen" in e.value.detail
 
 
@@ -136,36 +137,32 @@ def test_the_company_must_check_the_other_bans(db, office, clock):  # noqa: F811
     company, admin, anna = office
     clock["t"] = at(2027, 6, 1)
     with pytest.raises(Invalid) as e:
-        _notice(db, admin, anna, date(2027, 6, 1), by="company", form="letter")
+        _notice(db, admin, anna, date(2027, 6, 1), by="company")
     assert e.value.field == "bans_checked"
-    _notice(db, admin, anna, date(2027, 6, 1), by="company", form="letter", bans_checked=True)
+    _notice(db, admin, anna, date(2027, 6, 1), by="company", bans_checked=True)
     assert leaving.announced(db, anna).day == date(2027, 7, 31)
 
 
 def test_the_preview_says_the_steps_and_writes_nothing(db, office, clock):  # noqa: F811
     company, admin, anna = office
     clock["t"] = at(2027, 6, 1)
-    out = leaving.preview(db, anna, {"by": "company", "form": "oral"}, date(2027, 6, 1))
+    out = leaving.preview(db, anna, {"by": "company"}, date(2027, 6, 1))
     assert out["day"] == date(2027, 7, 31) and out["field"] == "bans_checked"
+    assert out["hints"][0] == lv.HINTS["proof"]           # ohne abgelegtes Schreiben
     assert leaving.FREE in out["hints"] and staff_facts.at(db, anna.object_id, "notice",
                                                            date(2027, 6, 1)) is None
 
 
-def test_the_exit_contract_must_fit_the_notice(db, office, clock):  # noqa: F811
+def test_the_employment_ends_at_a_by_itself(db, office, clock):  # noqa: F811
+    """Ein Austrittsvertrag ist nicht nötig: die Kündigung beendet die Anstellung an A; ein Vertrag
+    danach ist ein Wiedereintritt. Bug-Form: ein Vertrag gilt über A hinaus."""
     company, admin, anna = office
     clock["t"] = at(2027, 6, 1)
-    gone = ContractIn(valid_from=date(2027, 8, 1), weekly_minutes=0, exit_kind="employee")
-    with pytest.raises(Invalid) as e:                     # ohne Kündigung
-        t.add_contract(db, admin, anna, gone)
-    assert e.value.field == "exit_kind"
-    _notice(db, admin, anna, date(2027, 6, 1), by="employee", form="letter")
-    with pytest.raises(Invalid) as e:                     # andere Art
-        t.add_contract(db, admin, anna, gone.model_copy(update={"exit_kind": "company"}))
-    assert e.value.field == "exit_kind"
-    with pytest.raises(Invalid) as e:                     # anderer Tag ohne Grund
-        t.add_contract(db, admin, anna, gone.model_copy(update={"valid_from": date(2027, 8, 2)}))
-    assert e.value.field == "exit_reason" and "statt am 31.7.2027" in e.value.detail
-    assert t.add_contract(db, admin, anna, gone).exit_kind == "employee"
+    _notice(db, admin, anna, date(2027, 6, 1), by="employee")
+    book = t.load(db, anna)
+    assert leaving.exit_day(db, anna, book) == date(2027, 7, 31)
+    assert t.contract_on(book, date(2027, 7, 31)) is not None
+    assert t.contract_on(book, date(2027, 8, 1)) is None
 
 
 def test_after_the_exit_the_person_only_reports_her_account(db, office, clock):  # noqa: F811
@@ -188,7 +185,7 @@ def _five_weeks(db, admin, company):
     t.add_contract(db, admin, p, ContractIn(
         valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], vacation_weeks=D("5"),
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry", service_from=JAN))
+        service_from=JAN))
     db.flush()
     return p
 
@@ -426,9 +423,8 @@ def test_the_certificate_waits_while_a_correction_is_open(db, leaving_h1, clock)
     assert (e.value.code, e.value.field) == ("correction", "year")
 
 
-def test_after_a_there_is_no_slip_even_without_the_exit_contract(db, leaving_h1, clock):  # noqa: F811
-    """A aus der Kündigung begrenzt den Lohn, auch wenn der 0-h-Vertrag fehlt (``payroll.paid_until``);
-    Gegenprobe: der März (mit A) hat seine Abrechnung."""
+def test_after_a_there_is_no_slip(db, leaving_h1, clock):  # noqa: F811
+    """A aus der Kündigung begrenzt den Lohn; Gegenprobe: der März (mit A) hat seine Abrechnung."""
     company, admin, anna = leaving_h1
     clock["t"] = at(2027, 4, 12)
     assert anna not in payroll.employees(db, company.object_id, date(2027, 4, 1))

@@ -2,7 +2,7 @@
 
 Rein, ohne Datenbank – wie ``domain/payroll``. Die Abrechnung des Monats M liest die Zeit von **M−1**
 (§1.0.1): je Kalendertag einer Absenz ihren Grad (``AbsenceDay``), die Auszahlungs-Buchungen
-(``PayoutIn``), was die gültigen Abrechnungen davor schon verbraucht haben (Skala, Überzeit) und den
+(``PayoutIn``), was die gültigen Abrechnungen davor schon verbraucht haben (Skala) und den
 Stand am Monatsende. Zusammengetragen wird das in ``services/payroll_time.time_in`` (EINE Stelle).
 
 Was hier steht:
@@ -114,15 +114,12 @@ class SickIn:
 
 @dataclass(frozen=True)
 class PayoutIn:
-    """►► **Eine Auszahlungs-Buchung** in M−1 (§1.5) – Stunden, Vertrag am Buchungstag, die
-    zuschlagspflichtige Überzeit bis dahin und das Stundenkonto am Vortag. ◄◄"""
+    """►► **Eine Auszahlungs-Buchung** in M−1 (§1.5) – Stunden und der Vertrag am Buchungstag. ◄◄"""
     day: date
     hours: Decimal
     wage: Decimal
     weekly_minutes: int
     thirteenth: bool
-    overtime_due: Decimal
-    account_before: Decimal
 
 
 @dataclass(frozen=True)
@@ -142,8 +139,6 @@ class TimeIn:
     absences: list[AbsenceIn] = field(default_factory=list)
     sick: Optional[SickIn] = None
     payouts: list[PayoutIn] = field(default_factory=list)
-    #: Schon als Überzeit ausbezahlte Stunden (alle gültigen Abrechnungen davor).
-    overtime_arg_paid: Decimal = ZERO
     #: Die Pauschale in der Abrechnung M−1 (positiv) und ob M−1 ganz ohne Arbeit war.
     prev_flat: Decimal = ZERO
     prev_no_work: bool = False
@@ -170,8 +165,7 @@ RELAPSE_DAYS = 7
 ACCIDENT_PCT = Decimal("0.80")
 #: Wartetage nach dem Unfalltag (UVG Art. 16 Abs. 2): Lohn 80 %, «Lohn entfällt» 20 %.
 WAITING_DAYS, WAITING_SHARE = 2, Decimal("0.20")
-#: Überzeit: über 45 h je Woche (ArG 9, alle – Inhaber Frage 2); zuschlagspflichtig ab Stunde.
-OVERTIME_FREE_HOURS = {"industry": 0, "office": 60}
+#: Überzeit: über 45 h je Woche (ArG 9, alle – Inhaber Frage 2), höchstens 170 h je Jahr (ArG 12).
 OVERTIME_YEAR_MAX = 170
 SURCHARGE = Decimal("1.25")
 
@@ -302,7 +296,7 @@ def _no_pay_line(off: list, cause: str, out: _Out) -> None:
         out.days.setdefault(d.day, _Day()).off += share
 
 
-def _absences(t: TimeIn, out: _Out, rates) -> None:
+def _absences(t: TimeIn, out: _Out, fed) -> None:
     """Je Absenz von M−1 die Zeilen «Lohn entfällt» und «Unfalltaggeld» (§1.1–1.4)."""
     sick = _sick(t, [a for a in t.absences if a.art == SICK], out)
     for a in t.absences:
@@ -321,7 +315,7 @@ def _absences(t: TimeIn, out: _Out, rates) -> None:
             _no_pay_line(off, f"Unfall vom {ev:%d.%m.%Y}", out)
             if grades:
                 insured, rate = accident_rate(a.event_wage, a.event_thirteenth,
-                                              a.event_allowances, rates.uvg_ceiling_year)
+                                              a.event_allowances, fed.uvg_ceiling_year)
                 taggeld = [d for d, _, c in off if c == "Taggeld"]
                 out.earn.append(pr.Line(
                     "accident_allowance", pr.round5(grades * rate),
@@ -343,52 +337,30 @@ def overtime_weeks(weeks: dict[date, int]) -> dict[int, int]:
     return dict(out)
 
 
-def overtime_due(weeks: dict[date, int], group: Optional[str]) -> Decimal:
-    """►► **Zuschlagspflichtige Überzeit** in Stunden (ArG 13): je Jahr über T (industry 0,
-    office 60 h), ``executive`` nie. ◄◄"""
-    if group not in OVERTIME_FREE_HOURS:
-        return ZERO
-    free = OVERTIME_FREE_HOURS[group] * 60
-    return Decimal(sum(max(0, m - free) for m in overtime_weeks(weeks).values())) / 60
-
-
 def hourly(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
     """Der Stundensatz ungerundet (§1.5) – ``payroll.hourly_rate`` zeigt ihn auf 4 Stellen."""
     return Decimal(wage) * (13 if thirteenth else 12) / (Decimal(weekly_minutes) / 60 * 52)
 
 
-def payout_lines(p: PayoutIn, paid: Decimal, label: Optional[str] = None
-                 ) -> tuple[list, Decimal]:
+def payout_lines(p: PayoutIn, label: Optional[str] = None) -> list:
     """►► **Eine Auszahlung von Stunden** (§1.5) – **immer mit 125 %** (OR 321c Abs. 3, ArG 13; ein
-    Ausschluss wird nie vereinbart, Inhaber 15.12.2026): Überzeit zuerst, ``min(H, ÜZ_offen)``, der
-    Rest Überstunden. ◄◄ ``paid``: schon als Überzeit bezahlte Stunden; zurück die Zeilen und die
-    Überzeit-Stunden dieser Auszahlung. EINE Stelle für die Buchung im Monat und den Schlussstand am
-    Austritt (Lohn 3 §1.4) – ausgeglichen wird sonst 1:1 in Freizeit."""
-    open_ = max(ZERO, min(p.overtime_due - paid, max(ZERO, p.account_before)))
-    arg = min(p.hours, open_)
-    rest = p.hours - arg
+    Ausschluss wird nie vereinbart, Inhaber 15.12.2026), EINE Lohnart «Überstunden und Überzeit»:
+    Überzeit und Überstunden kosten gleich viel, eine Trennung ändert keinen Franken
+    (Inhaber 15.12.2026). ◄◄ EINE Stelle für die Buchung im Monat und den Schlussstand am Austritt
+    (Lohn 3 §1.4) – ausgeglichen wird sonst 1:1 in Freizeit."""
+    if p.hours <= 0:
+        return []
     rate = hourly(p.wage, p.weekly_minutes, p.thirteenth)
     shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
-    out = []
-    for kind, h in (("overtime_arg", arg), ("overtime", rest)):
-        if h <= 0:
-            continue
-        head = label or f"{p.day:%d.%m.%Y}"
-        out.append(pr.Line(kind, pr.round5(h * rate * SURCHARGE),
-                           f"{head} · {h:.2f} h × {shown} × {SURCHARGE * 100:.0f} %"))
-    return out, arg
+    head = label or f"{p.day:%d.%m.%Y}"
+    return [pr.Line("overtime", pr.round5(p.hours * rate * SURCHARGE),
+                    f"{head} · {p.hours:.2f} h × {shown} × {SURCHARGE * 100:.0f} %")]
 
 
 def _payouts(t: TimeIn, out: _Out) -> None:
-    """Je Auszahlungs-Buchung die Zeilen (``payout_lines``), die Überzeit läuft mit."""
-    paid = Decimal(t.overtime_arg_paid)
-    total = ZERO
+    """Je Auszahlungs-Buchung ihre Zeile (``payout_lines``)."""
     for p in t.payouts:
-        lines, arg = payout_lines(p, paid)
-        out.earn += lines
-        paid += arg
-        total += arg
-    out.sums["overtime_arg_hours"] = str(total)
+        out.earn += payout_lines(p)
 
 
 # ─── Pauschalspesen (§1.6) ───────────────────────────────────────────────────────────────────
@@ -500,7 +472,7 @@ def apply(m, t: Optional[TimeIn]) -> _Out:
     if t is None:
         out.after = flat_lines(m, None, out)
         return out
-    _absences(t, out, m.rates)
+    _absences(t, out, m.fed)
     _payouts(t, out)
     _after_absences(t, out)
     out.after = flat_lines(m, t, out)

@@ -32,11 +32,17 @@ def at(db: Session, company_object_id: Optional[int], day: date) -> Optional[pr.
     row = (db.query(PayRate).filter(PayRate.company_object_id == company_object_id,
                                     PayRate.valid_from <= day)
            .order_by(PayRate.valid_from.desc(), PayRate.id.desc()).first())
-    return pr.Rates.model_validate(row.rates) if row is not None else None
+    return of_row(row.rates) if row is not None else None
+
+
+def of_row(stored: dict) -> pr.Rates:
+    """Ein gespeicherter Satz – Felder, die es nicht mehr gibt (die Werte des Bundes stehen seit
+    15.12.2026 im Code, ``domain/payroll_federal``), liest niemand mehr."""
+    return pr.Rates.model_validate({k: v for k, v in stored.items() if k in pr.Rates.model_fields})
 
 
 def add(db: Session, actor: UserProfile, company_object_id: int, valid_from: date,
-        rates: pr.Rates) -> tuple[PayRate, list[str]]:
+        rates: pr.Rates) -> PayRate:
     """Ein neuer Satz ab Stichtag – nur der Admin, nur eine eigene Gesellschaft. Committet nicht."""
     policy.require(actor, "pay.admin")
     sites.require_own(db, company_object_id)
@@ -54,4 +60,4 @@ def add(db: Session, actor: UserProfile, company_object_id: int, valid_from: dat
                   created_by=actor.id)
     db.add(row)
     db.flush()
-    return row, pr.rates_warnings(rates)
+    return row

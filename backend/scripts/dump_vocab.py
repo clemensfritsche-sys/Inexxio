@@ -22,7 +22,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import capture_types, communication, competences, content, countries, incoterms, loop  # noqa: E402
-from app.domain import modules, order_date, payroll, policy, staff_facts, step, timekeeping, voucher  # noqa: E402
+from app.domain import modules, order_date, payroll, payroll_federal, policy, staff_facts, step, timekeeping, voucher  # noqa: E402
 from app.models.instance import KINDS  # noqa: E402
 from app.schemas.order import DRAFT_OBJECT_ID  # noqa: E402
 from app.schemas.process import CapturePoint, PointModel  # noqa: E402
@@ -101,6 +101,11 @@ def _staff_facts() -> list[str]:
                   {k: payroll.WAGE_KINDS[k].word for k in payroll.BY_HAND}, "PayLineArt")
     lines += _list("MARRIED", "Zivilstände einer Ehe (`payroll.MARRIED`) – nur dann gibt es den "
                    "Ehegatten.", list(payroll.MARRIED), "MarriedStatus")
+    lines.append("/** Die Lohnwerte des Bundes je Jahr – fest im Code, nur gezeigt: [Schlüssel, Wort, "
+                 "Wert] (`domain/payroll_federal`). */")
+    lines.append("export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, "
+                 "string, string])[]>> = " + json.dumps(payroll_federal.table(), ensure_ascii=False)
+                 + " as const;\n")
     return lines
 
 

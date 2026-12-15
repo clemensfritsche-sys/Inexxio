@@ -7,7 +7,7 @@ die Anstellung, die Aufgaben.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -27,7 +27,7 @@ from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
 from app.models import Log, StaffFact
 from app.schemas.timekeeping import ContractIn
-from app.services import ai_tools, documents, fields, history, pay_rates, staff_facts, tasks
+from app.services import ai_tools, documents, fields, history, leaving, pay_rates, staff_facts, tasks
 from app.services import timekeeping as t
 from tests.factories import new_firm, new_person
 
@@ -42,12 +42,8 @@ def clock(monkeypatch):
 
 
 RATES = dict(
-    normal_weekly_minutes=2550, ahv_employee_pct="5.30", ahv_employer_pct="5.30",
-    admin_cost_pct="1.80", admin_cost_tiered=False, alv_employee_pct="1.10",
-    alv_employer_pct="1.10", alv_ceiling_year="148200", fak_pct="1.60", uvg_bu_pct="0.90",
-    uvg_nbu_pct="1.25", uvg_ceiling_year="148200", allowance_child="215",
-    allowance_education="280", allowance_min_wage_month="640", retiree_allowance_month="1400",
-    low_wage_year="2500", bvg_entry_threshold_year="23040", ahv_akonto_monthly=True,
+    normal_weekly_minutes=2550, admin_cost_pct="1.80", fak_pct="1.60", uvg_bu_pct="0.90",
+    uvg_nbu_pct="1.25", allowance_child="215", allowance_education="280", ahv_akonto_monthly=True,
     ahv_account_number="100.123", suva_customer_number="1234-56789.0",
     qst=[{"canton": "SG", "debtor_number": "CHE123456789", "period": "quarterly",
           "deadline_days": 15}])
@@ -143,7 +139,7 @@ CASES = [
     ("allowance", {"kind": "child", "until": "2031-06-30"}, date(2027, 1, 1), "1", {}, "value.until"),
     ("allowance", {"kind": "education"}, date(2027, 1, 1), "1", {}, "valid_from"),
     ("allowance", {"kind": "difference"}, date(2027, 1, 1), "1", {}, "value.amount"),
-    ("allowance", {"kind": "none"}, date(2027, 6, 1), "1", {}, OK),
+    ("allowance", {"kind": "none"}, date(2027, 6, 1), "1", {}, "value.kind"),   # «keine» = «Beenden»
     # A.12 Pensionskasse
     ("bvg", {"employee": "312.40", "employer": "368.15", "provisional": False}, None, "", {}, OK),
     ("bvg", {"employee": "0", "employer": "0", "provisional": False}, None, "", {}, OK),
@@ -229,15 +225,30 @@ def test_who_pays_withholding_tax(nationality, permit, civil, spouse, liable):
 
 # ═══ B · Die Sätze ═══════════════════════════════════════════════════════════════════
 
-def test_the_rates_of_2027_are_valid_and_add_up():
-    r = pr.Rates.model_validate(RATES)
-    assert pr.rates_warnings(r) == []
-    off = pr.Rates.model_validate({**RATES, "ahv_employer_pct": "5.20"})
-    assert pr.rates_warnings(off)
+def test_the_rates_of_2027_are_valid_and_hold_only_company_values():
+    """Die Sätze der Gesellschaft tragen nur Eigenes; die Werte des Bundes stehen im Code
+    (``domain/payroll_federal``) – ein Bundeswert in den Sätzen wird abgewiesen."""
+    pr.Rates.model_validate(RATES)
+    for federal in ("ahv_employee_pct", "alv_ceiling_year", "bvg_entry_threshold_year", "admin_cost_tiered"):
+        with pytest.raises(ValidationError):
+            pr.Rates.model_validate({**RATES, federal: "1"})
+
+
+def test_the_federal_values_stand_per_year_and_a_missing_year_halts():
+    """Gegenprobe: 2026 und 2027 stehen da (FAK-Mindestlohn 630 → 640, BVG 22'680 → 23'040);
+    ein Jahr ohne Werte ist ein Satz, nie ein geratener Wert."""
+    from app.domain import payroll_federal as pf
+    assert pf.of(2026).allowance_min_wage_month == Decimal("630")
+    assert pf.of(2027).allowance_min_wage_month == Decimal("640")
+    assert pf.of(2027).bvg_entry_threshold_year == Decimal("23040")
+    assert pf.missing_problem(2027) is None
+    assert pf.missing_problem(2031) == "Bundeswerte 2031 fehlen im Code (domain/payroll_federal)."
+    with pytest.raises(KeyError):
+        pf.of(2031)
 
 
 @pytest.mark.parametrize("field,value", [
-    ("normal_weekly_minutes", 2800), ("ahv_employee_pct", "8.00"), ("alv_ceiling_year", "99999"),
+    ("normal_weekly_minutes", 2800), ("fak_pct", "8.00"),
     ("qst", [{"canton": "XX", "period": "monthly", "deadline_days": 15}]),
     ("qst", [{"canton": "SG", "period": "monthly", "deadline_days": 15},
              {"canton": "SG", "period": "quarterly", "deadline_days": 15}]),
@@ -341,7 +352,7 @@ def office(db, clock):
 def _wage(company, **kw):
     base = dict(valid_from=TODAY, weekly_minutes=2040, workdays=[0, 1, 2, 3, 4],
                 company_object_id=company.object_id, monthly_wage=Decimal("5360.00"),
-                function="Fahrzeugschlosser", arg_group="industry", service_from=TODAY)
+                function="Fahrzeugschlosser", service_from=TODAY)
     return ContractIn(**{**base, **kw})
 
 
@@ -545,13 +556,11 @@ def test_a_contract_with_wage_from_weekly_hours(db, office):
 
 @pytest.mark.parametrize("change,field", [
     (dict(function="  "), "function"),
-    (dict(arg_group=None), "arg_group"),
     (dict(monthly_wage=Decimal("5360.03")), "monthly_wage"),
     (dict(service_from=None), "service_from"),
     (dict(service_from=date(2027, 1, 1)), "service_from"),
     (dict(flat_expenses=Decimal("150.00"), flat_expenses_kind="small"), "flat_expenses"),
     (dict(flat_expenses_kind="small"), "flat_expenses"),
-    (dict(exit_kind="employee"), "exit_kind"),
     (dict(monthly_wage=None), "monthly_wage"),      # «Nur Zeit» gibt es nicht
 ])
 def test_a_contract_with_wage_says_what_is_wrong(db, office, change, field):
@@ -561,7 +570,10 @@ def test_a_contract_with_wage_says_what_is_wrong(db, office, change, field):
     assert e.value.field == field, e.value.detail
 
 
-def test_only_the_first_contract_carries_probation_and_service_and_an_exit_says_how(db, office):
+def test_only_the_first_contract_carries_probation_and_service_and_the_end_is_the_notice(db, office):
+    """Es gibt keinen Austrittsvertrag (Runde 15.12.2026): die Anstellung endet am Austrittstag A
+    aus der Kündigung von selbst; ein Vertrag nach A ist ein Wiedereintritt und beginnt neu
+    (mit «Dienstjahre ab»). Bug-Form: der Vertrag gilt über A hinaus weiter."""
     company, admin, anna = office
     t.add_contract(db, admin, anna, _wage(company, valid_from=TODAY))
     later = date(2027, 3, 1)
@@ -576,14 +588,21 @@ def test_only_the_first_contract_carries_probation_and_service_and_an_exit_says_
         t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 4, 1), weekly_minutes=2040,
                                                    workdays=[0, 1, 2, 3, 4]))
     assert e.value.field == "monthly_wage"
-    with pytest.raises(Invalid) as e:
-        t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 6, 1), weekly_minutes=0))
-    assert e.value.field == "exit_kind"
-    staff_facts.write(db, admin, anna, kind="notice", value={"by": "employee", "form": "letter"},
-                      valid_from=TODAY)
-    gone = t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 6, 1), weekly_minutes=0,
-                                                      exit_kind="employee", exit_reason="Test"))
-    assert gone.exit_kind == "employee"
+    bob = new_person(db, "employee", company=company.object_id, date_of_birth=BORN)
+    t.add_contract(db, admin, bob, _wage(company, valid_from=TODAY))
+    staff_facts.write(db, admin, bob, kind="notice", value={"by": "employee"}, valid_from=TODAY)
+    db.flush()
+    a = leaving.exit_day(db, bob)
+    assert a is not None
+    book = t.load(db, bob)
+    assert t.contract_on(book, a) is not None and t.contract_on(book, a + timedelta(days=1)) is None
+    back = a + timedelta(days=30)
+    with pytest.raises(Invalid) as e:      # ein Wiedereintritt beginnt neu
+        t.add_contract(db, admin, bob, _wage(company, valid_from=back, service_from=None))
+    assert e.value.field == "service_from"
+    t.add_contract(db, admin, bob, _wage(company, valid_from=back, service_from=back))
+    db.flush()
+    assert leaving.exit_day(db, bob) is None and t.contract_on(t.load(db, bob), back) is not None
 
 
 def test_flat_expenses_only_with_an_approved_rule(db, office):
@@ -644,23 +663,18 @@ def test_the_view_says_correctable_exactly_when_the_server_corrects(db, office, 
 
 
 def test_a_correction_keeps_the_whole_sequence_valid(db, office):
-    """Befund 6: ein eingeschobener Austritt machte den späteren Vertrag (ohne service_from) zum
-    ersten – abgewiesen, mit Datum. Einen Vertrag «ohne Lohn» gibt es nicht mehr: auch die
-    Berichtigung trägt den Lohn (Runde 15.12.2026)."""
+    """Einen Vertrag «ohne Lohn» gibt es nicht mehr: auch die Berichtigung trägt den Lohn
+    (Runde 15.12.2026)."""
     company, admin, anna = office
     first = t.add_contract(db, admin, anna, _wage(company))
     later = date(2027, 2, 1)
     t.add_contract(db, admin, anna, _wage(company, valid_from=later, service_from=None,
                                           monthly_wage=Decimal("5500.00")))
     db.flush()
-    plain = dict(monthly_wage=None, function=None, arg_group=None, service_from=None)
+    plain = dict(monthly_wage=None, function=None, service_from=None)
     with pytest.raises(Invalid) as e:
         t.add_contract(db, admin, anna, _wage(company, replaces_id=first.id, **plain))
     assert e.value.field == "monthly_wage"
-    with pytest.raises(Conflict) as e:
-        t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 1, 4), weekly_minutes=0,
-                                                   workdays=[], exit_kind="mutual"))
-    assert e.value.field == "valid_from" and "01.02.2027" in str(e.value)
 
 
 def test_rates_only_for_the_admin_and_from_the_first(db, office):
@@ -669,7 +683,7 @@ def test_rates_only_for_the_admin_and_from_the_first(db, office):
         pay_rates.add(db, anna, company.object_id, date(2027, 1, 1), pr.Rates.model_validate(RATES))
     with pytest.raises(Invalid):
         pay_rates.add(db, admin, company.object_id, date(2027, 1, 2), pr.Rates.model_validate(RATES))
-    newer, _ = pay_rates.add(db, admin, company.object_id, date(2026, 12, 1),
+    pay_rates.add(db, admin, company.object_id, date(2026, 12, 1),
                              pr.Rates.model_validate({**RATES, "normal_weekly_minutes": 2520}))
     assert pay_rates.at(db, company.object_id, TODAY).normal_weekly_minutes == 2520
     assert pay_rates.at(db, company.object_id, date(2026, 11, 30)) is None

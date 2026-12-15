@@ -372,8 +372,7 @@ def _ai_cap(db: Session) -> list[Task]:
 
 def _payroll(db: Session) -> list[Task]:
     """Der Lohnlauf an der Gesellschaft (Plan §10): Lauf, Datei, bezahlt, Quellensteuer,
-    AHV-Akonto, QST-Anmeldung – nur der Admin, **ohne Beträge** (``payroll_qst.due``); die
-    Anmeldung zeigt auf ihre Zeile im Abschnitt (``payroll_qst.register_part``)."""
+    AHV-Akonto, Jahresende – nur der Admin, **ohne Beträge** (``payroll_qst.due``)."""
     from . import payroll_qst
     return [Task(key=d.key, object_id=d.company, part=d.part, since=_at(d.day),
                  competence=None, rule="pay.admin") for d in payroll_qst.due(db)]
@@ -381,7 +380,8 @@ def _payroll(db: Session) -> list[Task]:
 
 def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
     """Die Zeit im Lohn (2b) an der Person, Abschnitt «lohn» – nur der Admin, ohne Beträge: EO
-    anmelden, Unfall der Suva melden, Spesen bestätigen (``payroll_time.due``)."""
+    anmelden, Unfall der Suva melden, bei der Quellensteuer anmelden, Spesen bestätigen
+    (``payroll_time.due``)."""
     from . import payroll_time, staff_facts
     return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=d.since,
                  competence=None, rule="pay.admin") for d in payroll_time.due(db, staff)]

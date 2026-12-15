@@ -728,7 +728,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
   (`timekeeping.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
 - **Gespeichert wird nur Eingegebenes**: `time_contracts` (Vertrag ab Stichtag – Wochenstunden,
-  Arbeitstage, Ferienwochen, Gesellschaft, Lohn; 0 h = Austritt), `time_entries` (Stempel, Absenz,
+  Arbeitstage, Ferienwochen, Gesellschaft, Lohn; das Ende ist der Austrittstag A aus der Kündigung,
+  `Book.ends`), `time_entries` (Stempel, Absenz,
   Buchung, Rücknahme – eine Änderung **ersetzt** per `replaces_id`), `holidays`,
   `company_settings.time_rules`. Verträge und Einträge sind **append-only per DB-Trigger**.
   Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`timekeeping.ledger`). **Ferien sind ein
@@ -737,7 +738,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Buchungen − bezogen − geplant (`timekeeping.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
 - **Eine Schreibstelle** `timekeeping.record` (Person gesperrt, `entry_problem` ↔
   `assert_entry`, ein neuer Eintrag); der Wisch `timekeeping.swipe` (Serverzeit,
-  Idempotenz-Schlüssel, 60-s-Sperre); die Vorschau `timekeeping.preview` prüft mit derselben
+  Idempotenz-Schlüssel; eine Richtung, die schon gilt, schreibt nichts und sagt es); die Vorschau `timekeeping.preview` prüft mit derselben
   Regel, ohne zu schreiben. Alles in Minuten, Tage in Europe/Zurich.
 - Sieben Absenzarten mit je EINER Wirkung (Erfüllt · Ferien · Entfällt), Regeln Schweiz und
   die Reglement-Sätze (ⓘ) in `domain/timekeeping`; geschickt mit der Ansicht (`vocab`).
@@ -762,12 +763,16 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 ## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
-  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen, Austritt. **Jeder
-  Vertrag ausser dem Austritt (0 h) trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur
-  Wochenstunden (das Pensum ist abgeleitet, «= 80 % von 42.5 h»). **Nach dem Gesetz, ohne Wahl**:
+  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Jeder
+  Vertrag trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur Wochenstunden (das Pensum ist
+  abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
+  `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
+  Anstellung endet an A aus der Kündigung von selbst (`leaving.ends` → `Book.ends`, `contract_on` danach
+  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`). **Nach dem Gesetz, ohne Wahl**:
   Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
   (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
-  (`payroll.probation_in_force`, auch im Austrittstag); Überstunden ausbezahlt immer mit 125 %, ausgeglichen
+  (`payroll.probation_in_force`, auch im Austrittstag); Überstunden und Überzeit ausbezahlt immer mit 125 % in
+  EINER Lohnart, ausgeglichen
   1:1 in Freizeit (fester Satz im Arbeitsvertrag). Den AHV-Verzicht zeigt die Maske nur, wenn die Person im
   Jahr das Referenzalter erreicht (`TimeView.ahv_waiver`).
   Abgeleitet (`domain/payroll`): Lohn bei 100 %, Stundensatz, Dienstbeginn, Probezeitende, Dienstjahr.
@@ -778,8 +783,12 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Bestätigtes zählt (`staff_facts.at`, EINE Lesefunktion). «Ändern ab» ↔ «Berichtigen» (`correction`:
   die ersetzte Zeile gilt nie) ↔ «Beenden»/«Entfernen» (`value=null`). AHV-Nr. EAN-13, IBAN `domain/iban`
   (EINE Prüfung, auch für Belege). Wohnkanton = `region` der privaten Anschrift (nur für QST).
-- **Sätze der Gesellschaft** (`pay_rates`, append-only, je Stichtag der ganze Satz, `domain/payroll.Rates`,
-  nichts davon fest im Code; nur Admin).
+- **Sätze der Gesellschaft** (`pay_rates`, append-only, je Stichtag der ganze Satz, `domain/payroll.Rates`;
+  nur Admin) tragen nur, was die Gesellschaft wählt (Normalarbeitszeit, FAK, UVG/KTG, BVG, QST-Angaben …).
+  **Die Bundeswerte stehen im Code** (`domain/payroll_federal`, je Jahr eine Tabelle mit Quelle: AHV/IV/EO, ALV,
+  Plafonds, FAK-Mindestlohn, Freibetrag, geringer Lohn, BVG-Eintrittsschwelle; generiert als
+  `lib/vocab.FEDERAL_RATES`, nur angezeigt) – fehlt das Jahr, hält der Lauf an («Bundeswerte JJJJ fehlen im
+  Code», `payroll_federal.missing_problem`). Eine amtliche Schnittstelle dafür gibt es nicht.
 - **Schloss**: Lohn sehen nur die Person und der Admin (`policy` `pay.see` · `pay.admin`); Dokumente der
   Anstellung (`staff.*`) tragen das Schloss der Person; private Routen tragen `policy.PRIVATE_ROUTE` –
   nie aus einer Mail vorbereitet, nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
@@ -810,10 +819,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel der privaten Anschrift im
   Monat hält an (`payroll.moved_in`). Familienzulage anteilig über die ganze Kette im Monat. **AHV-Akonto**
   bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`);
-  **QST-Anmeldung** → `pay.qst_registered` an der Person (Route `…/qst-registered`; offen: `registrations_open`).
+  **QST-Anmeldung** = ein Dokument im Feld `staff.registration`, Teil `staff:qst-in` (wie EO und Suva; offen:
+  `payroll_time.registrations_open`, EINE Lesart).
   Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei · bezahlt ·
-  QST-Abrechnung · AHV-Akonto · QST-Anmeldung (Beginn der Pflicht + 8 Tage; sie zeigt auf die Zeile der Person,
-  Teil `lohn:qst-reg:<Nr>`). Ansichten `services/payroll_view` (Lauf mit Zahlungsdateien, Tarifdatei und Abrechnung
+  QST-Abrechnung · AHV-Akonto; die QST-Anmeldung (Beginn der Pflicht + 8 Tage) steht an der Person. Ansichten `services/payroll_view` (Lauf mit Zahlungsdateien, Tarifdatei und Abrechnung
   je Kanton, AHV-Akonto der Periode, offene Anmeldungen; Person mit zurückgenommenen Zeilen samt Grund; Lohnzahlungen);
   die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENT_PREFIX`).
 - Oberfläche: Abschnitt «Lohnlauf» an der eigenen Gesellschaft (nur Admin), Lohnabrechnungen und Zeilen von
@@ -827,11 +836,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
   **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
   und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
-  Auszahlung · Korrektur, Pflicht an jeder Buchung), Überzeit (über 45 h je Woche, `overtime_due`) zuerst, alles
-  mit 125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
+  Auszahlung · Korrektur, Pflicht an jeder Buchung), EINE Lohnart «Überstunden und Überzeit» mit 125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
   rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
   Auszahlung nimmt man über die gewöhnliche Rücknahme zurück (7-Tage-Regel, ihre Abrechnung in keiner Datei,
-  `BookingOut.voidable`); Überzeit je Jahr in `TimeView.overtime`. **Spesen**: Quittung im
+  `BookingOut.voidable`); Überzeit (über 45 h je Woche) je Jahr nur als Anzeige in `TimeView.overtime` (≤ 170 h). **Spesen**: Quittung im
   Feld `pay.expense` (Teil `pay:expense-…`, Person oder Admin), «Bestätigen» (`payroll_time.confirm_expense`,
   `POST …/pay/expenses/{nr}/confirm`, nur Admin, genau einmal – Index Migration 211) schreibt eine
   `pay_lines`-Zeile (LA 13.1.1 · 13.1.2) in den frühesten Monat ab dem Vormonat mit Lohnvertrag und ohne
@@ -841,20 +849,21 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `payroll.order_problem`). Die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin – eine Regel über das Präfix
   (`history.ADMIN_EVENT_PREFIX`). Halt mit mehreren Sätzen (`Halt.sentences`). Block
   «Zeit (Vormonat)» in der Abrechnung (`slip.time`, ohne Beträge; auch an `SlipOut.time`). Aufgaben (Admin): EO anmelden,
-  Unfall melden (Dokument im Feld `staff.registration`, Teil `staff:eo-<Id>` · `staff:suva-<Id>`; EINE Lesart
+  Unfall melden, QST anmelden (Dokument im Feld `staff.registration`, Teil `staff:eo-<Id>` · `staff:suva-<Id>` ·
+  `staff:qst-in`; EINE Lesart
   `payroll_time.registrations_open` für Aufgabe und Ansicht `PersonPayView.registrations` mit Art und Spanne), Quittung
   bestätigen. **Eine Quittung wird in fester Form gelesen** (Hinweis `pay.expense:<Person>` → `requirements.expense`,
   Gesamtbetrag und Datum in `facts`, `payroll_time.expense_read` → `ExpenseOut.read`), «Bestätigen» ist damit vorbelegt.
 - **Austritt** (Durchlauf 3 A, Soll `backend/tests/payroll_cases/d3_soll.md` · `d3_recht.md`): **die Kündigung ist
-  eine Personalangabe** `notice` (nur Admin: wer, fristlos, Form, Termin, «Sperrgründe geprüft», Dokument
+  eine Personalangabe** `notice` (nur Admin: wer – auch Aufhebung und Tod –, fristlos, Termin, «Sperrgründe geprüft», Dokument
   `staff.notice`, «Abzug bestätigt»), geprüft von `leaving.notice_problem` ↔ `assert_notice` (nichtig in einer
   Sperrfrist → abgewiesen mit dem ersten Tag, an dem neu gekündigt werden kann); **Vorschau**
   `POST …/staff-facts/notice/preview`. Der Austrittstag A rechnet rein `domain/leaving.compute` Schritt für Schritt
   (Probezeit, Frist, Monatsende, Sperrfristen OR 336c – **jede Absenzkette eine eigene Verhinderung**, nie
-  überbrückt –, Vaterschaft, befristet, Aufhebung, Tod; Hinweise statt Halt: mündlich, Missbrauch, Freistellung).
-  Der **Austrittsvertrag** (0 h) muss zur Kündigung passen (`leaving.exit_contract_problem`, ein anderer Tag nur
-  mit `exit_reason`). A kommt aus dem 0-h-Vertrag, sonst aus der Kündigung (`leaving.exit_day`); nach A gibt es
-  keine Abrechnung mehr (`payroll.paid_until` → `sections(…, until)`, ein Wiedereintritt ausgenommen).
+  überbrückt –, Vaterschaft, befristet, Aufhebung, Tod; Hinweise statt Halt: fehlt das Schreiben «Zugang der
+  Kündigung beweisen», Missbrauch, Freistellung). **A kommt nur aus der Kündigung** (`leaving.exit_day`): dort
+  endet die Anstellung, danach gibt es keinen Vertrag, keinen Stempel und keine Abrechnung mehr (ein Wiedereintritt
+  ausgenommen); arbeitet eine befristet Angestellte weiter, berichtigt der Admin die Befristung.
   **Schlussabrechnung** (`services/payroll_final`, `wage_slips.kind = final`): Abschnitte bis A, Zeit M−1 und M bis
   A, Ferien ± (Übertrag + Anspruch pro rata bis A − bezogen) und Stundenkonto ± am Ende von A (Überzeit
   darin wie jede Auszahlung, 125 %) (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),

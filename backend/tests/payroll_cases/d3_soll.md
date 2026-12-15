@@ -19,6 +19,8 @@
 > Entscheide des Inhabers, die hier gelten: keine KTG, Lohnfortzahlung bei Krankheit nach der Zürcher Skala ·
 > NBU trägt die Person · Militär/Vaterschaft: Lohn 100 %, EO an die Firma · kein GAV · Zahltag am 25. ·
 > Ferien- und Überstundensaldi aus der Übernahme = 0. Alle Personen und Beträge sind **Musterwerte**.
+>
+> **Nachtrag 15.12.2026 – Vereinfachung (Entscheide des Inhabers, gilt vor dem Text unten):** A kommt nur aus der Kündigung (`notice.by` auch für Aufhebung und Tod); einen Austrittsvertrag (0 h), `exit_kind`, `exit_reason` und die Aufgabe «Austritt erfassen» gibt es nicht – die Anstellung endet an A von selbst, ein Vertrag danach ist ein Wiedereintritt. Wo unten `exit_kind` steht, gilt `notice.by`. Das Stundenkonto geht in EINE Lohnart `overtime` zu 125 % (kein `overtime_arg`).
 
 ---
 

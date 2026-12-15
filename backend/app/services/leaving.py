@@ -1,14 +1,16 @@
 """►►► **Lohn 3 · Der Austritt** (Soll ``tests/payroll_cases/d3_recht.md`` §1–§7, ``d3_soll.md``). ◄◄◄
 
-Die Kündigung ist eine Personalangabe (``notice``, nur Admin); der Austrittstag A ist eine Ableitung
-(``domain/leaving.compute``) aus ihr, der Anstellung und den Absenzen der Zeiterfassung – **der Lohn
-liest A aus der Kündigung** (Gegenrechnung 15.12.2026, Befund 5), der Austrittsvertrag (0 h) muss zu
-ihr passen. EINE Regel je Frage, je zwei Formen: ``notice_problem`` ↔ ``assert_notice``,
-``exit_contract_problem`` (das Tor des Vertrags, ``timekeeping.contract_problem``).
+Die Kündigung ist eine Personalangabe (``notice``, nur Admin) – **jede Art des Austritts** (auch
+Aufhebung, Befristung, Tod); der Austrittstag A ist eine Ableitung (``domain/leaving.compute``) aus
+ihr, der Anstellung und den Absenzen der Zeiterfassung. **Mit A endet die Anstellung von selbst**
+(``ends`` → ``timekeeping.Book.ends`` → ``contract_on``): Zeiterfassung und Lohn lesen das Ende an
+EINER Stelle, einen Austrittsvertrag gibt es nicht (Inhaber 15.12.2026). EINE Regel je Frage, je zwei
+Formen: ``notice_problem`` ↔ ``assert_notice``.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Optional
@@ -18,7 +20,8 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import leaving as lv
 from ..domain import payroll as pr
-from ..domain.errors import Invalid, Rejected
+from ..domain import staff_facts as sf
+from ..domain.errors import Invalid
 from ..models import TimeContract, UserProfile
 from . import staff_facts, timekeeping
 
@@ -37,7 +40,8 @@ def inputs(db: Session, book: timekeeping.Book, rows, day: date) -> Optional[lv.
     """►► **Was der Austrittstag braucht** – Anstellung (am Tag ``day`` bzw. die letzte mit Lohn
     davor) samt der Frage, ob ihr Arbeitsvertrag unterschrieben ist (``staff_facts.contract_papers``
     – sonst gilt 1 Monat Probezeit), die Absenz-Tage je Wurzel, Arbeitstage, Kinder, Geschlecht.
-    ``None``: keine Anstellung mit Lohn. ◄◄"""
+    ``None``: keine Anstellung mit Lohn. Die Arbeitstage liest A ohne das Ende, das sie erst
+    rechnet (``ends``). ◄◄"""
     wages = [c for c in _wages(book) if c.valid_from <= day]
     if not wages:
         return None
@@ -60,7 +64,8 @@ def inputs(db: Session, book: timekeeping.Book, rows, day: date) -> Optional[lv.
                    if r.kind == "child" and r.value and r.value.get("born")
                    and r.confirmed_by is not None)
     sex = staff_facts.at(None, 0, "sex", day, rows=rows)
-    return lv.Inputs(emp, days, lambda d: timekeeping.is_workday(book, d), births,
+    open_ = dataclasses.replace(book, ends=tuple(e for e in book.ends if e < c.valid_from))
+    return lv.Inputs(emp, days, lambda d: timekeeping.is_workday(open_, d), births,
                      bool(sex and sex.value and sex.value.get("sex") == "male"))
 
 
@@ -81,6 +86,35 @@ class Announced:
     @property
     def day(self) -> Optional[date]:
         return self.exit.day
+
+
+def ends(db: Session, book: timekeeping.Book, rows=None,
+         today: Optional[date] = None) -> list[Announced]:
+    """►►► **Das Ende jeder Anstellung** – je Arbeitsverhältnis die geltende Kündigung mit ihrem A,
+    aufsteigend (``timekeeping.Book.ends``). ◄◄◄ Die Kündigungen nach Stichtag (``sf.alive``): eine
+    spätere mit Stichtag bis A ersetzt die vorige (dasselbe Arbeitsverhältnis), eine nach A gehört
+    zum nächsten (Wiedereintritt); «Beenden» vor A nimmt sie zurück; eine nichtige gibt kein Ende."""
+    rows = staff_facts.rows_of(db, book.person.object_id) if rows is None else rows
+    today = today or clock.today()
+    chain = [r for r in sf.alive([r for r in rows if r.kind == "notice" and r.key == ""])
+             if r.valid_from <= today]
+    out: list[Announced] = []
+    pending: Optional[Announced] = None
+    for r in chain:
+        if pending is not None and r.valid_from > pending.day:
+            out.append(pending)
+        pending = None
+        if not r.value:
+            continue
+        part = dataclasses.replace(book, ends=tuple(a.day for a in out))
+        inp = inputs(db, part, rows, r.valid_from)
+        if inp is None:
+            continue
+        n = notice_of(r.value, r.valid_from)
+        e = lv.compute(inp, n)
+        if e.day is not None:
+            pending = Announced(r, n, e, r.value)
+    return out + ([pending] if pending is not None else [])
 
 
 def announced(db: Session, person: UserProfile, *, book: Optional[timekeeping.Book] = None,
@@ -143,6 +177,8 @@ def preview(db: Session, person: UserProfile, value: dict, received: date) -> di
     n = notice_of(value, received)
     e = lv.compute(inp, n)
     hints = list(e.hints)
+    if n.by in lv.NOTICES and not value.get("document_id"):
+        hints.insert(0, lv.HINTS["proof"])
     if not n.immediate and n.by != "death":
         hints.append(FREE)
     why = notice_problem(db, person, value, received, rows)
@@ -153,71 +189,16 @@ def preview(db: Session, person: UserProfile, value: dict, received: date) -> di
             "field": why[1] if why else None}
 
 
-def exit_contract_problem(db: Session, book: timekeeping.Book, data) -> Optional[Rejected]:
-    """►► **Passt der Austrittsvertrag (0 h) zur Kündigung?** ◄◄ Nach einer Anstellung mit Lohn
-    braucht er die Kündigung (``notice``), dieselbe Art, und sein Stichtag ist A + 1 – sonst ein
-    Grund (``exit_reason``). Er darf vor A erfasst werden; verschiebt danach eine Absenz oder eine
-    berichtigte Kündigung A, ist das eine Aufgabe (``contract_mismatch``) – A kommt nie aus ihm."""
-    a = announced(db, book.person, book=book)
-    if a is None:
-        return Invalid("Zuerst die Kündigung erfassen (Personalangabe «Kündigung») – aus ihr folgt "
-                       "der Austrittstag.", field="exit_kind")
-    if data.exit_kind != a.notice.by:
-        from ..domain import staff_facts as sf
-        return Invalid(f"Die Art des Austritts passt nicht zur Kündigung («{sf.NOTICE_BY[a.notice.by]}»).",
-                       field="exit_kind")
-    if a.day is None:
-        return Invalid(a.exit.void or "Die Kündigung hat keinen Austrittstag.", field="valid_from")
-    last = data.valid_from - timedelta(days=1)
-    if last != a.day and not (data.exit_reason or "").strip():
-        return Invalid(f"Austritt am {lv.short(last)} statt am {lv.short(a.day)} – Grund? "
-                       f"(exit_reason)", field="exit_reason")
-    return None
-
-
-def _exit_contract(book: timekeeping.Book):
-    """Der Austrittsvertrag (0 h) gleich nach der letzten Anstellung mit Lohn – oder ``None``."""
-    wages = _wages(book)
-    after = [c for c in book.contracts if wages and c.valid_from > wages[-1].valid_from]
-    return after[0] if after and after[0].weekly_minutes == 0 else None
-
-
-def exit_day(db: Session, person: UserProfile, book: Optional[timekeeping.Book] = None,
-             rows=None) -> Optional[date]:
-    """►►► **Der Austrittstag A – EINE Quelle** (Prüfung 15.12.2026, K2). ◄◄◄ Gilt eine Kündigung,
-    ihr heute gerechneter Tag (``None``, wenn sie nichtig ist) – nie still der Austrittsvertrag;
-    ohne Kündigung der Austrittsvertrag (0 h) nach der letzten Anstellung mit Lohn (vor Lohn 3
-    erfasst). **Ein Wiedereintritt** – eine Anstellung mit Lohn beginnt nach A – heisst: kein
-    Austritt (``None``); dieselbe Regel für Lohn, Aufgaben, Selbstbedienung und Zeugnis."""
+def exit_day(db: Session, person: UserProfile, book: Optional[timekeeping.Book] = None
+             ) -> Optional[date]:
+    """►►► **Der Austrittstag A** – das Ende der letzten Anstellung (``timekeeping.Book.ends``). ◄◄◄
+    **Ein Wiedereintritt** – ein Vertrag beginnt nach A – heisst: kein Austritt (``None``); dieselbe
+    Regel für Lohn, Aufgaben, Selbstbedienung und Zeugnis."""
     book = book or timekeeping.load(db, person)
-    a = announced(db, person, book=book, rows=rows)
-    if a is not None:
-        day = a.day
-    else:
-        c = _exit_contract(book)
-        day = c.valid_from - timedelta(days=1) if c is not None else None
-    if day is not None and any(c.valid_from > day for c in _wages(book)):
+    if not book.ends:
         return None
-    return day
-
-
-def contract_mismatch(db: Session, person: UserProfile, book: timekeeping.Book,
-                      rows=None) -> Optional[date]:
-    """►► **Passt der Austrittsvertrag nicht mehr zur Kündigung?** – sein Stichtag, wenn nicht. ◄◄
-    Eine Absenz oder eine berichtigte Kündigung verschob A, die Kündigung ist nichtig oder
-    zurückgenommen. Ein späterer Tag mit Grund (``exit_reason``) passt: der Lohn endet ohnehin an A.
-    Die Aufgabe «Austrittsvertrag berichtigen» (``payroll_final.due``)."""
-    c = _exit_contract(book)
-    if c is None:
-        return None
-    rows = staff_facts.rows_of(db, person.object_id) if rows is None else rows
-    if not any(r.kind == "notice" for r in rows):
-        return None                        # vor Lohn 3: der Vertrag ist der Austritt
-    a = announced(db, person, book=book, rows=rows)
-    last = c.valid_from - timedelta(days=1)
-    if a is None or a.day is None or last < a.day or (last > a.day and not c.exit_reason):
-        return c.valid_from
-    return None
+    day = book.ends[-1]
+    return None if any(c.valid_from > day for c in book.contracts) else day
 
 
 def has_left(db: Session, person: UserProfile, today: Optional[date] = None) -> bool:

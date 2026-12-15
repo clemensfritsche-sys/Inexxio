@@ -3,8 +3,7 @@
 EINE Stelle liest, was ``domain/payroll_time`` aus der Zeit braucht: die Absenz-Tage von M−1 (aus dem
 ``Book`` der Zeiterfassung – die jüngste Absenz je Kalendertag, freie Tage zwischen zwei Absenzen
 derselben Art mit), die Auszahlungs-Buchungen mit Überzeit und Stundenkonto am Vortag (``ledger``),
-was die gültigen Abrechnungen davor schon verbraucht haben (``sums.sick`` · ``overtime_arg_hours``
-· ``flat`` · ``paid_until``) und ``sick_days_taken``. Keine zweite Erfassung: jede Zeit kommt aus der
+was die gültigen Abrechnungen davor schon verbraucht haben (``sums.sick`` · ``flat`` · ``paid_until``) und ``sick_days_taken``. Keine zweite Erfassung: jede Zeit kommt aus der
 Zeiterfassung, jeder Franken aus ``pay_lines``.
 
 Dazu die zwei Handlungen, die 2b braucht: **Spesen bestätigen** (``confirm_expense`` – eine Zeile
@@ -140,21 +139,16 @@ def _sick(book: timekeeping.Book, rows, before: list, prev: date) -> Optional[pt
                      Decimal(taken["days"]) if taken else None)
 
 
-def payouts(book: timekeeping.Book, led: timekeeping.Ledger, company: int, prev: date
-            ) -> list[pt.PayoutIn]:
-    """►► **Die Auszahlungen von Stunden in M−1** – mit der zuschlagspflichtigen Überzeit bis zum
-    Buchungstag und dem Stundenkonto am Vortag (Soll §1.5). ◄◄"""
+def payouts(book: timekeeping.Book, company: int, prev: date) -> list[pt.PayoutIn]:
+    """►► **Die Auszahlungen von Stunden in M−1** – mit dem Vertrag am Buchungstag (Soll §1.5). ◄◄"""
     out = []
     for r in sorted((r for r in book.live if r.kind == "booking" and r.art == tk.PAYOUT
                      and prev <= r.day <= pr.month_end(prev)), key=lambda r: (r.day, r.id)):
         c = _wage(book, company, r.day)
         if c is None:
             continue
-        weeks = timekeeping.week_ist(led, pr.TAKEOVER, r.day)
-        account, _ = timekeeping.balance_before(led, r.day)
         out.append(pt.PayoutIn(r.day, Decimal(-(r.minutes or 0)) / 60, Decimal(c.monthly_wage),
-                               c.weekly_minutes, bool(c.thirteenth),
-                               pt.overtime_due(weeks, c.arg_group), Decimal(str(account)) / 60))
+                               c.weekly_minutes, bool(c.thirteenth)))
     return out
 
 
@@ -206,9 +200,7 @@ def time_in(db: Session, book: timekeeping.Book, rows, company: int, month: date
                  if s.slip["sums"].get("paid_until")), None)
     return pt.TimeIn(
         month=prev, absences=absences, sick=_sick(book, rows, before, prev),
-        payouts=payouts(book, led, company, prev),
-        overtime_arg_paid=sum((Decimal(s.slip["sums"].get("overtime_arg_hours") or 0)
-                               for s in before), ZERO),
+        payouts=payouts(book, company, prev),
         prev_flat=Decimal(last.slip["sums"].get("flat") or 0) if last else ZERO,
         prev_no_work=_no_work(book, led, company, prev),
         paid_before=date.fromisoformat(paid) if paid else prev - timedelta(days=1),
@@ -346,6 +338,9 @@ REGISTRATION_FIELD = "staff.registration"
 REGISTRATIONS = {"militaer": "eo", "vater": "eo", "unfall": "suva"}
 
 
+#: Die Anmeldung bei der Quellensteuer (Plan §10, Soll F10) – binnen 8 Tagen ab Beginn der Pflicht.
+QST_PART = "staff:qst-in"
+
 #: Die Abmeldungen beim Austritt (Lohn 3, Soll ``d3_soll.md`` §5).
 #: ``staff:death-pay``: der Beleg des Lohnnachgenusses (OR 338, bezahlt von Hand) bzw. die Notiz,
 #: dass niemand Anspruch hat.
@@ -366,7 +361,8 @@ def _registered(db: Session, person: int) -> set[str]:
 
 @dataclass
 class Registration:
-    """Eine offene Anmeldung (EO bzw. Suva) – die Absenz mit Art und Spanne, wie sie jetzt gilt."""
+    """Eine offene Anmeldung (EO, Suva, Quellensteuer) – bei EO und Suva die Absenz mit Art und
+    Spanne, wie sie jetzt gilt; bei der Quellensteuer der Beginn der Pflicht."""
     kind: str
     root: int
     art: str
@@ -375,17 +371,18 @@ class Registration:
     since: datetime
 
     def key(self, person: int) -> str:
-        return f"pay-{self.kind}:{person}:{self.root}"
+        return f"pay-{self.kind}:{person}" + (f":{self.root}" if self.root else "")
 
     @property
     def part(self) -> str:
-        return registration_part(self.kind, self.root)
+        return QST_PART if self.kind == "qst" else registration_part(self.kind, self.root)
 
 
 def registrations_open(db: Session, person: UserProfile) -> list[Registration]:
     """►► **Welche Anmeldungen bei der Person offen sind** – je Absenz Militär/Vaterschaft «EO
-    anmelden», je Unfall «der Suva melden», bis ein Dokument im Feld ``staff.registration`` mit
-    ihrem Teil liegt. EINE Lesart für die Aufgabe und die Ansicht des Lohns. ◄◄"""
+    anmelden», je Unfall «der Suva melden», mit Beginn der Quellensteuer-Pflicht «bei der
+    Quellensteuer anmelden» (fällig nach 8 Tagen), bis ein Dokument im Feld ``staff.registration``
+    mit ihrem Teil liegt. EINE Lesart für die Aufgabe und die Ansicht des Lohns. ◄◄"""
     book = timekeeping.load(db, person)
     if not any(timekeeping.has_wage(c) for c in book.contracts):
         return []
@@ -399,7 +396,21 @@ def registrations_open(db: Session, person: UserProfile) -> list[Registration]:
         if registration_part(kind, root) not in done:
             first = next((r for r in book.rows if r.id == root), a)
             out.append(Registration(kind, root, a.art, a.day, a.until or a.day, first.created_at))
+    qst = None if QST_PART in done else _qst_start(db, person, book)
+    if qst is not None:
+        from .payroll import QST_REGISTER_DAYS
+        due = timekeeping.instant(qst + timedelta(days=QST_REGISTER_DAYS), 0)
+        out.append(Registration("qst", 0, "qst", qst, qst, due))
     return out
+
+
+def _qst_start(db: Session, person: UserProfile, book: timekeeping.Book) -> Optional[date]:
+    """Der erste Tag der Quellensteuer-Pflicht bei einer Gesellschaft der Person, ab der Übernahme."""
+    from .payroll import qst_start
+    today = clock.today()
+    firms = dict.fromkeys(c.company_object_id for c in book.contracts if timekeeping.has_wage(c))
+    starts = [d for d in (qst_start(db, person, f, today) for f in firms if f) if d is not None]
+    return min(starts) if starts else None
 
 
 @dataclass
@@ -428,7 +439,11 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
 def registration_problem(db: Session, person: UserProfile, part: Optional[str]) -> Optional[str]:
     """Passt der Teil ``staff:eo-<Id>`` · ``staff:suva-<Id>`` zu einer Absenz der Person? Beim
     Austritt (Lohn 3): ``staff:pk-out`` · ``staff:fak-out`` nur mit einem Austritt,
-    ``staff:suva-<Id>-out`` nur zu einem Unfall."""
+    ``staff:suva-<Id>-out`` nur zu einem Unfall; ``staff:qst-in`` nur, wenn die Person
+    quellensteuerpflichtig ist."""
+    if part == QST_PART:
+        return None if _qst_start(db, person, timekeeping.load(db, person)) is not None else (
+            f"«{person.display_name}» ist nicht quellensteuerpflichtig – nichts anzumelden.")
     if part in OUT_PARTS:
         from . import leaving
         return None if leaving.exit_day(db, person) is not None else (
@@ -439,7 +454,7 @@ def registration_problem(db: Session, person: UserProfile, part: Optional[str]) 
             return f"«{part}-out» ist keine Abmeldung (staff:pk-out · staff:fak-out · staff:suva-<Id>-out)."
     head, _, rest = (part or "").removeprefix("staff:").partition("-")
     if not (part or "").startswith("staff:") or head not in ("eo", "suva") or not rest.isdigit():
-        return f"«{part}» ist kein Teil einer Anmeldung (staff:eo-<Id> · staff:suva-<Id>)."
+        return f"«{part}» ist kein Teil einer Anmeldung (staff:eo-<Id> · staff:suva-<Id> · {QST_PART})."
     book = timekeeping.load(db, person)
     for a in timekeeping.absences(book):
         if book.root(a) == int(rest) and REGISTRATIONS.get(a.art or "") == head:

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from app.domain import payroll as pr
+from app.domain import payroll_federal as pf
 from app.domain import qst_tariff as qt
 from app.domain.errors import Invalid
 
@@ -19,14 +20,14 @@ D = Decimal
 HERE = Path(__file__).parent / "payroll_cases"
 
 RATES = pr.Rates.model_validate(dict(
-    normal_weekly_minutes=2550, ahv_employee_pct="5.30", ahv_employer_pct="5.30",
-    admin_cost_pct="1.80", admin_cost_tiered=False, alv_employee_pct="1.10",
-    alv_employer_pct="1.10", alv_ceiling_year="148200", fak_pct="1.60", uvg_bu_pct="0.90",
-    uvg_nbu_pct="1.25", uvg_ceiling_year="148200", allowance_child="215",
-    allowance_education="280", allowance_min_wage_month="640", retiree_allowance_month="1400",
-    low_wage_year="2500", bvg_entry_threshold_year="23040", ahv_akonto_monthly=False,
+    normal_weekly_minutes=2550, admin_cost_pct="1.80", fak_pct="1.60", uvg_bu_pct="0.90",
+    uvg_nbu_pct="1.25", allowance_child="215",
+    allowance_education="280", ahv_akonto_monthly=False,
     ahv_account_number="100.123", suva_customer_number="1234-56789.0",
     qst=[{"canton": "SG", "period": "quarterly", "deadline_days": 15}]))
+
+#: Die Werte des Bundes 2027 (``domain/payroll_federal``) – fest im Code.
+FED = pf.of(2027)
 
 JAN = date(2027, 1, 1)
 BORN = date(1997, 3, 3)
@@ -141,10 +142,12 @@ def test_f6_retiree_with_allowance_and_waiver():
     assert employer(w)["total"] == D("267.70")
 
 
-def test_the_retiree_allowance_counts_only_months_after_the_reference_age():
+def test_the_retiree_allowance_counts_only_months_after_the_reference_age(monkeypatch):
     """Befund Review 15.12.2026 (AHVV 6quater, Fall des Prüfers): Frau geb. 31.8.1963, Referenzalter
     31.5.2028. Die Monate davor mindert der Freibetrag nie; eine AHV-Basis ist nie negativ, ein
-    späterer Monat holt nach. Bug-Form (alte Formel über das ganze Jahr): Juni −400.00."""
+    späterer Monat holt nach. Bug-Form (alte Formel über das ganze Jahr): Juni −400.00.
+    Die Bundeswerte 2028 stehen noch nicht im Code – der Fall rechnet mit denen von 2027."""
+    monkeypatch.setitem(pf.YEARS, 2028, pf.YEARS[2027])
     y = pr.Year()
     for i in range(1, 6):
         s = pr.calc(month(m=date(2028, i, 1), wage="6000.00", born=date(1963, 8, 31), sex="female",
@@ -237,8 +240,8 @@ def test_f12_no_nbu_below_8_hours():
     assert amounts(s) == {"ded_ahv": D("53.25"), "ded_alv": D("11.05")}
     assert D(s["payout"]) == D("940.70") and employer(s)["total"] == D("91.35")
     assert "Unter 8 h je Woche – nicht gegen Nichtberufsunfall versichert." in s["warnings"]
-    assert not pr.low_wage(D("1005"), True, 12, RATES.low_wage_year)
-    assert pr.low_wage(D("150"), True, 12, RATES.low_wage_year)        # F17
+    assert not pr.low_wage(D("1005"), True, 12, FED.low_wage_year)
+    assert pr.low_wage(D("150"), True, 12, FED.low_wage_year)        # F17
 
 
 def test_other_employment_scales_the_rate_income():
@@ -372,7 +375,6 @@ def _fact_row(i, kind, key, valid_from, value, replaces=None):
 @pytest.mark.parametrize("change, end", [
     ({"kind": "child", "document_id": 5}, date(2027, 3, 31)),    # Ändern ab 15.3.: durchgehend
     ({}, date(2027, 3, 14)),                                     # Beenden ab 15.3.
-    ({"kind": "none"}, date(2027, 3, 14)),                       # «keine» ab 15.3.
 ])
 def test_the_family_allowance_follows_the_whole_chain_in_the_month(change, end):
     """Befund Review W1 – Bug-Form: die Angabe am Monatsende allein (Beenden ab 15.3. → keine

@@ -3,7 +3,7 @@
 /**
  * ►►► **Lohn-Sätze einer eigenen Gesellschaft** – nur der Admin (Lohn-Bauplan §6.4). ◄◄◄
  *
- * Die Sätze (AHV, ALV, UVG, FAK, Normalarbeitszeit, Nummern der Kassen …) gelten **je Stichtag**:
+ * Die Sätze der Gesellschaft (Verwaltungskosten, UVG, FAK, Normalarbeitszeit, Nummern der Kassen …) gelten **je Stichtag**:
  * ein neuer Satz ist immer der **ganze** Satz ab dem 1. eines Monats, nie eine einzelne Zahl
  * (`pay_rates`, append-only). Die Felder und ihre Beschreibungen kommen aus dem Backend
  * (`lib/pay-schema.RATE_FIELDS`) – der Hover am Feld ist der Satz von dort, mit Quelle und Bereich.
@@ -24,7 +24,7 @@ import { QST_CANTON_FIELDS, RATE_FIELDS } from '@/lib/pay-schema';
 import { qk } from '@/lib/queries';
 import { formatAmount } from '@/lib/utils';
 import { NOTHING, day as dayText, nextMonthFirst, today } from '@/lib/when';
-import { CANTONS } from '@/lib/vocab';
+import { CANTONS, FEDERAL_RATES } from '@/lib/vocab';
 import type { Rates, RatesView } from '@/types';
 import { HR, IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
 import { NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
@@ -37,15 +37,11 @@ const SCALAR = RATE_FIELDS.filter((f): f is Extract<RateField, { key: RateKey }>
 
 const LABEL: Record<AnyKey, string> = {
   normal_weekly_minutes: 'Normalarbeitszeit bei 100 % (h/Woche)',
-  ahv_employee_pct: 'AHV/IV/EO Person %', ahv_employer_pct: 'AHV/IV/EO Firma %',
-  admin_cost_pct: 'Verwaltungskosten % der AHV-Beiträge', admin_cost_tiered: 'Verwaltungskosten gestaffelt',
-  alv_employee_pct: 'ALV Person %', alv_employer_pct: 'ALV Firma %', alv_ceiling_year: 'ALV-Höchstlohn je Jahr',
+  admin_cost_pct: 'Verwaltungskosten % der AHV-Beiträge',
   fak_pct: 'FAK-Beitrag %', uvg_bu_pct: 'UVG Berufsunfall %', uvg_nbu_pct: 'UVG Nichtberufsunfall %',
-  uvg_nbu_pct_female: 'UVG Nichtberufsunfall Frauen %', uvg_ceiling_year: 'UVG-Höchstverdienst je Jahr',
+  uvg_nbu_pct_female: 'UVG Nichtberufsunfall Frauen %',
   allowance_child: 'Kinderzulage je Monat', allowance_education: 'Ausbildungszulage je Monat',
-  allowance_min_wage_month: 'Mindestlohn für Familienzulagen je Monat',
-  retiree_allowance_month: 'AHV-Freibetrag Rentner je Monat', low_wage_year: 'Geringfügiger Lohn je Jahr',
-  bvg_entry_threshold_year: 'BVG-Eintrittsschwelle je Jahr', ahv_akonto_monthly: 'AHV-Akonto monatlich',
+  ahv_akonto_monthly: 'AHV-Akonto monatlich',
   ahv_account_number: 'Abrechnungsnummer Ausgleichskasse', suva_customer_number: 'Kundennummer Suva',
   pk_contract_number: 'Vertragsnummer Pensionskasse', ahv_fund_name: 'Name der Ausgleichskasse',
   fak_fund_name: 'Name der Familienausgleichskasse', pk_name: 'Name der Pensionskasse', qst: 'Quellensteuer je Kanton',
@@ -55,20 +51,16 @@ const LABEL: Record<AnyKey, string> = {
 /** In Abschnitten – wie auf den Verfügungen der Kassen. */
 const GROUPS: { title: string; keys: RateKey[] }[] = [
   { title: 'Arbeitszeit', keys: ['normal_weekly_minutes'] },
-  { title: 'AHV/IV/EO und ALV', keys: ['ahv_employee_pct', 'ahv_employer_pct', 'admin_cost_pct', 'admin_cost_tiered',
-    'ahv_akonto_monthly', 'alv_employee_pct', 'alv_employer_pct', 'alv_ceiling_year', 'retiree_allowance_month',
-    'low_wage_year', 'ahv_account_number', 'ahv_fund_name'] },
-  { title: 'Unfall (UVG)', keys: ['uvg_bu_pct', 'uvg_nbu_pct', 'uvg_nbu_pct_female', 'uvg_ceiling_year',
-    'suva_customer_number'] },
-  { title: 'Familienzulagen', keys: ['fak_pct', 'allowance_child', 'allowance_education', 'allowance_min_wage_month',
-    'fak_fund_name'] },
-  { title: 'Pensionskasse und Spesen', keys: ['bvg_entry_threshold_year', 'pk_name', 'pk_contract_number',
+  { title: 'Ausgleichskasse', keys: ['admin_cost_pct', 'ahv_akonto_monthly', 'ahv_account_number', 'ahv_fund_name'] },
+  { title: 'Unfall (UVG)', keys: ['uvg_bu_pct', 'uvg_nbu_pct', 'uvg_nbu_pct_female', 'suva_customer_number'] },
+  { title: 'Familienzulagen', keys: ['fak_pct', 'allowance_child', 'allowance_education', 'fak_fund_name'] },
+  { title: 'Pensionskasse und Spesen', keys: ['pk_name', 'pk_contract_number',
     'expense_rules_approved_on', 'expense_rules_document_id'] },
 ];
 
 const FIELD_QST = RATE_FIELDS.find((f) => f.key === 'qst')!;
 const FIELD = Object.fromEntries(SCALAR.map((f) => [f.key, f])) as Record<RateKey, RateField>;
-const isChf = (k: RateKey) => /_(year|month)$|^allowance_(child|education)$/.test(k);
+const isChf = (k: RateKey) => /^allowance_(child|education)$|^ahv_akonto_monthly$/.test(k);
 
 /** Ein Wert, wie er in der Zeile steht. */
 function shown(k: RateKey, v: unknown): string {
@@ -255,6 +247,27 @@ function Current({ rates }: { rates: Record<string, unknown> }) {
   );
 }
 
+/** **Die Werte des Bundes** – fest im Code je Jahr (`domain/payroll_federal`), nur gelesen. */
+function Federal() {
+  const years = Object.keys(FEDERAL_RATES).sort();
+  const pct = (k: string) => k.endsWith('_pct');
+  return (
+    <Sect title="Werte des Bundes" info={'AHV/IV/EO, ALV, Höchstlöhne, Mindestlohn der Familienzulagen, Freibetrag, '
+      + 'geringfügiger Lohn und BVG-Schwelle stehen je Jahr fest im ERP (Merkblätter AHV/IV, BSV, UVV, BVV 2). '
+      + 'Fehlt ein Jahr, hält der Lohnlauf an.'}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px 32px' }}>
+        {years.map((y) => (
+          <div key={y} style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
+            <span className="ix-micro">{y}</span>
+            {FEDERAL_RATES[y].map(([k, word, v]) => (
+              <Row key={k} k={word} v={pct(k) ? `${formatAmount(v)} %` : formatAmount(v)} />))}
+          </div>
+        ))}
+      </div>
+    </Sect>
+  );
+}
+
 export function PayRates({ company }: { company: number }) {
   const qc = useQueryClient();
   const { data, error } = useQuery({
@@ -287,9 +300,10 @@ export function PayRates({ company }: { company: number }) {
   const newest = data.rows[0]?.rates as Record<string, unknown> | undefined;
   return (
     <Card title="Lohn-Sätze" anchor="lohn-saetze" jump="Lohn-Sätze" info={info} wide>
-      {data.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {data.current ? <Current rates={data.current} />
         : <Quiet>Noch keine Sätze – ohne sie rechnet kein Lohnlauf.</Quiet>}
+      {HR}
+      <Federal />
       {data.rows.length > 0 && (
         <>
           {HR}

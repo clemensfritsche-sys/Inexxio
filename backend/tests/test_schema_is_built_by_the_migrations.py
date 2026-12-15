@@ -150,6 +150,8 @@ PENDING_DROP: set[str] = {
     "time_contracts.no_overtime_surcharge",
     # Website-Statistik nur noch «Was bringt Anfragen?» (15.12.2026): kein Messwert mehr.
     "site_hits.value",
+    # Lohn einfach (Runde 15.12.2026): Austritt nur über die Kündigung, eine Lohnart für Überzeit.
+    "time_contracts.exit_kind", "time_contracts.exit_reason", "time_contracts.arg_group",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).

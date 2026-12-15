@@ -29,58 +29,12 @@ export const RATE_FIELDS = [
     "max": 2700
   },
   {
-    "key": "ahv_employee_pct",
-    "type": "number",
-    "required": true,
-    "description": "AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3. In Prozent (4.00–7.00), z. B. 5.30.",
-    "min": 4,
-    "max": 7
-  },
-  {
-    "key": "ahv_employer_pct",
-    "type": "number",
-    "required": true,
-    "description": "AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01. In Prozent (4.00–7.00), z. B. 5.30.",
-    "min": 4,
-    "max": 7
-  },
-  {
     "key": "admin_cost_pct",
     "type": "number",
     "required": true,
     "description": "Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse – in Prozent der gesamten AHV/IV/EO-Beiträge (Person und Firma), nicht des Lohns. In Prozent (0.00–5.00), z. B. 1.80.",
     "min": 0,
     "max": 5
-  },
-  {
-    "key": "admin_cost_tiered",
-    "type": "boolean",
-    "required": true,
-    "description": "Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lohnlauf an), z. B. false."
-  },
-  {
-    "key": "alv_employee_pct",
-    "type": "number",
-    "required": true,
-    "description": "ALV-Anteil der Person – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10.",
-    "min": 0.5,
-    "max": 2
-  },
-  {
-    "key": "alv_employer_pct",
-    "type": "number",
-    "required": true,
-    "description": "ALV-Anteil der Firma – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10.",
-    "min": 0.5,
-    "max": 2
-  },
-  {
-    "key": "alv_ceiling_year",
-    "type": "number",
-    "required": true,
-    "description": "Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber keine ALV. In Franken (100000–250000), z. B. 148200.",
-    "min": 100000,
-    "max": 250000
   },
   {
     "key": "fak_pct",
@@ -115,14 +69,6 @@ export const RATE_FIELDS = [
     "max": 5
   },
   {
-    "key": "uvg_ceiling_year",
-    "type": "number",
-    "required": true,
-    "description": "Höchster versicherter Verdienst UVG – Suva. In Franken (100000–250000), z. B. 148200.",
-    "min": 100000,
-    "max": 250000
-  },
-  {
     "key": "allowance_child",
     "type": "number",
     "required": true,
@@ -137,38 +83,6 @@ export const RATE_FIELDS = [
     "description": "Ausbildungszulage je Monat – TG FamZG §1a. In Franken (250–600), z. B. 280.",
     "min": 250,
     "max": 600
-  },
-  {
-    "key": "allowance_min_wage_month",
-    "type": "number",
-    "required": true,
-    "description": "Mindestlohn je Monat für den Anspruch auf Familienzulagen (halbe minimale AHV-Rente) – BSV/Merkblatt 6.08. In Franken (500–1000), z. B. 640.",
-    "min": 500,
-    "max": 1000
-  },
-  {
-    "key": "retiree_allowance_month",
-    "type": "number",
-    "required": true,
-    "description": "AHV-Freibetrag je Monat für Personen über dem Referenzalter – Merkblatt AHV 2.01, Ziffer 15–17. In Franken (1000–2000), z. B. 1400.",
-    "min": 1000,
-    "max": 2000
-  },
-  {
-    "key": "low_wage_year",
-    "type": "number",
-    "required": true,
-    "description": "Grenze geringfügiger Lohn je Arbeitsverhältnis und Jahr – Merkblatt AHV 2.01, Ziffer 19 (darunter hält die Person im Lohnlauf an). In Franken (1000–5000), z. B. 2500.",
-    "min": 1000,
-    "max": 5000
-  },
-  {
-    "key": "bvg_entry_threshold_year",
-    "type": "number",
-    "required": true,
-    "description": "BVG-Eintrittsschwelle je Jahr – nur für die Warnung «BVG-Betrag fehlt», BSV. In Franken (15000–35000), z. B. 23040.",
-    "min": 15000,
-    "max": 35000
   },
   {
     "key": "ahv_akonto_monthly",
@@ -329,8 +243,8 @@ export const CONTRACT_FIELDS = [
     "key": "weekly_minutes",
     "type": "integer",
     "required": true,
-    "description": "Sollzeit je Woche in Minuten, z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft); 0 = Austritt.",
-    "min": 0
+    "description": "Sollzeit je Woche in Minuten (mindestens 1), z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft). Ein Austritt ist kein Vertrag, sondern die Kündigung.",
+    "min": 1
   },
   {
     "key": "workdays",
@@ -354,7 +268,7 @@ export const CONTRACT_FIELDS = [
     "key": "monthly_wage",
     "type": "number",
     "required": false,
-    "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht ausser beim Austritt (0 h), z. B. 5360.00."
+    "description": "Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht, z. B. 5360.00."
   },
   {
     "key": "function",
@@ -368,17 +282,6 @@ export const CONTRACT_FIELDS = [
     "type": "boolean",
     "required": false,
     "description": "Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja."
-  },
-  {
-    "key": "arg_group",
-    "type": "string",
-    "required": false,
-    "description": "Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.",
-    "enum": [
-      "industry",
-      "office",
-      "executive"
-    ]
   },
   {
     "key": "flat_expenses",
@@ -418,26 +321,6 @@ export const CONTRACT_FIELDS = [
     "description": "Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein."
   },
   {
-    "key": "exit_kind",
-    "type": "string",
-    "required": false,
-    "description": "Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death.",
-    "enum": [
-      "employee",
-      "company",
-      "mutual",
-      "fixed_end",
-      "death"
-    ]
-  },
-  {
-    "key": "exit_reason",
-    "type": "string",
-    "required": false,
-    "description": "Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis.",
-    "maxLength": 500
-  },
-  {
     "key": "replaces_id",
     "type": "integer",
     "required": false,
@@ -460,12 +343,11 @@ export const STAFF_FACT_FIELDS = {
       "key": "kind",
       "type": "string",
       "required": true,
-      "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung) · none (keine Zulage ab dem Stichtag), z. B. child.",
+      "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung), z. B. child. Endet die Zulage, wird die Angabe beendet.",
       "enum": [
         "child",
         "education",
-        "difference",
-        "none"
+        "difference"
       ]
     },
     {
@@ -636,17 +518,6 @@ export const STAFF_FACT_FIELDS = {
       "type": "boolean",
       "required": false,
       "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false."
-    },
-    {
-      "key": "form",
-      "type": "string",
-      "required": false,
-      "description": "Wie die Kündigung zuging: letter (Brief) · email · oral (mündlich) – nur bei employee · company, z. B. letter.",
-      "enum": [
-        "letter",
-        "email",
-        "oral"
-      ]
     },
     {
       "key": "requested_exit",

@@ -2627,7 +2627,7 @@ export interface paths {
         put?: never;
         /**
          * Add Contract
-         * @description Neuer Vertrag ab Stichtag (nur Admin); 0 h = Austritt.
+         * @description Neuer Vertrag ab Stichtag (nur Admin), immer mit Lohn – der Austritt ist die Kündigung.
          */
         post: operations["add_contract_api_v1_erp_time__object_id__contracts_post"];
         delete?: never;
@@ -2645,7 +2645,7 @@ export interface paths {
         };
         /**
          * Company Time
-         * @description Feiertage, Nachweis-Regeln und Regeln des Landes einer eigenen Gesellschaft.
+         * @description Feiertage, Absenzarten mit ihrer Nachweis-Frist und Regeln des Landes einer eigenen Gesellschaft.
          */
         get: operations["company_time_api_v1_erp_time_companies__object_id__get"];
         put?: never;
@@ -2726,7 +2726,7 @@ export interface paths {
         get?: never;
         /**
          * Set Rules
-         * @description Kanton und Nachweis-Regeln einer eigenen Gesellschaft setzen – nur ein Admin.
+         * @description Den Kanton einer eigenen Gesellschaft setzen (für den Vorschlag der Feiertage) – nur ein Admin.
          */
         put: operations["set_rules_api_v1_erp_time_companies__object_id__rules_put"];
         post?: never;
@@ -2809,7 +2809,7 @@ export interface paths {
         };
         /**
          * Read Rates
-         * @description Die Sätze einer eigenen Gesellschaft (AHV, ALV, UVG, KTG, FAK, Normalarbeitszeit …) – nur Admin.
+         * @description Die Sätze einer eigenen Gesellschaft (Verwaltungskosten, FAK, Suva, Zulagen, Normalarbeitszeit …) – nur Admin.
          */
         get: operations["read_rates_api_v1_erp_pay_companies__object_id__rates_get"];
         put?: never;
@@ -3018,26 +3018,6 @@ export interface paths {
          * @description Eine Jahresliste prüfen und freigeben (nur Admin) – ein Dokument an der Gesellschaft mit Schloss, eine neue Fassung löst die vorige ab; bei der Suva auf Wunsch mit eigener erwarteter Lohnsumme des Folgejahres.
          */
         post: operations["release_year_list_api_v1_erp_pay_companies__object_id__years__year___kind__release_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/erp/pay/companies/{object_id}/qst-registered": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Qst Registered
-         * @description Eine Person als bei der Quellensteuer angemeldet melden – damit fällt die Aufgabe «QST-Anmeldung» weg (nur Admin).
-         */
-        post: operations["qst_registered_api_v1_erp_pay_companies__object_id__qst_registered_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4916,10 +4896,6 @@ export interface components {
             year: number;
             /** Holidays */
             holidays: components["schemas"]["HolidayOut"][];
-            /** Proof */
-            proof: {
-                [key: string]: number | null;
-            };
             /** Rules */
             rules: [
                 string,
@@ -5023,8 +4999,9 @@ export interface components {
         };
         /**
          * ContractIn
-         * @description ►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ 0 h ist der Austritt (ohne Lohn). Jeder
-         *     andere Vertrag trägt den Lohn; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+         * @description ►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die
+         *     Anstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von
+         *     selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
          *     Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
          *     (höchstens 7 Tage zurück; er gilt dann nie).
          */
@@ -5037,7 +5014,7 @@ export interface components {
             valid_from: string;
             /**
              * Weekly Minutes
-             * @description Sollzeit je Woche in Minuten, z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft); 0 = Austritt.
+             * @description Sollzeit je Woche in Minuten (mindestens 1), z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft). Ein Austritt ist kein Vertrag, sondern die Kündigung.
              */
             weekly_minutes: number;
             /**
@@ -5058,7 +5035,7 @@ export interface components {
             company_object_id?: number | null;
             /**
              * Monthly Wage
-             * @description Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht ausser beim Austritt (0 h), z. B. 5360.00.
+             * @description Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht, z. B. 5360.00.
              */
             monthly_wage?: number | string | null;
             /**
@@ -5071,11 +5048,6 @@ export interface components {
              * @description Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja.
              */
             thirteenth?: boolean | null;
-            /**
-             * Arg Group
-             * @description Gruppe nach Arbeitsgesetz, Pflicht mit Lohn: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.
-             */
-            arg_group?: ("industry" | "office" | "executive") | null;
             /**
              * Flat Expenses
              * @description Pauschalspesen je Monat laut genehmigtem Spesenreglement (0.05–5'000.00, auf 5 Rappen), z. B. 150.00 – nur, wenn die Sätze der Gesellschaft ein genehmigtes Reglement nennen.
@@ -5101,16 +5073,6 @@ export interface components {
              * @description Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein.
              */
             ahv_allowance_waived?: boolean | null;
-            /**
-             * Exit Kind
-             * @description Wie das Arbeitsverhältnis endet – Pflicht beim Austritt (0 h) nach einem Vertrag mit Lohn: employee (Kündigung durch die Person), company, mutual, fixed_end, death.
-             */
-            exit_kind?: ("employee" | "company" | "mutual" | "fixed_end" | "death") | null;
-            /**
-             * Exit Reason
-             * @description Grund des Austritts, freiwillig, nur mit exit_kind – erscheint nicht im Zeugnis.
-             */
-            exit_reason?: string | null;
             /**
              * Replaces Id
              * @description Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.
@@ -5140,15 +5102,13 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "current" | "planned" | "replaced";
+            state: "current" | "planned" | "replaced" | "ended";
             /** Monthly Wage */
             monthly_wage?: string | null;
             /** Function */
             function?: string | null;
             /** Thirteenth */
             thirteenth?: boolean | null;
-            /** Arg Group */
-            arg_group?: string | null;
             /** Flat Expenses */
             flat_expenses?: string | null;
             /** Flat Expenses Kind */
@@ -5159,10 +5119,6 @@ export interface components {
             service_from?: string | null;
             /** Ahv Allowance Waived */
             ahv_allowance_waived?: boolean | null;
-            /** Exit Kind */
-            exit_kind?: string | null;
-            /** Exit Reason */
-            exit_reason?: string | null;
             /** Pensum */
             pensum?: string | null;
             /** Wage 100 */
@@ -8529,18 +8485,6 @@ export interface components {
             deadline_days: number;
         };
         /**
-         * QstRegisteredIn
-         * @description ►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet; damit fällt
-         *     die Aufgabe «QST-Anmeldung» weg. ◄◄
-         */
-        QstRegisteredIn: {
-            /**
-             * Person
-             * @description Objektnummer der Person (9-stellig), die angemeldet ist.
-             */
-            person: number;
-        };
-        /**
          * QstReportIn
          * @description ►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt;
          *     erst nach dem Ende der Periode. ◄◄
@@ -8561,7 +8505,10 @@ export interface components {
         /**
          * Rates
          * @description ►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄
-         *     Der Admin trägt alles aus den Verfügungen ein; das Feld nennt die Quelle.
+         *     Der Admin trägt nur ein, was aus den eigenen Verfügungen kommt (FAK, Suva, Verwaltungskosten,
+         *     Zulagen des Kantons, Nummern, Quellensteuer, Spesen, Normalarbeitszeit); das Feld nennt die
+         *     Quelle. Was überall gleich gilt (AHV/IV/EO, ALV, Höchstlöhne, Grenzen), steht fest im Code
+         *     (``domain/payroll_federal``).
          */
         Rates: {
             /**
@@ -8570,40 +8517,10 @@ export interface components {
              */
             normal_weekly_minutes: number;
             /**
-             * Ahv Employee Pct
-             * @description AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3. In Prozent (4.00–7.00), z. B. 5.30.
-             */
-            ahv_employee_pct: number | string;
-            /**
-             * Ahv Employer Pct
-             * @description AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01. In Prozent (4.00–7.00), z. B. 5.30.
-             */
-            ahv_employer_pct: number | string;
-            /**
              * Admin Cost Pct
              * @description Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse – in Prozent der gesamten AHV/IV/EO-Beiträge (Person und Firma), nicht des Lohns. In Prozent (0.00–5.00), z. B. 1.80.
              */
             admin_cost_pct: number | string;
-            /**
-             * Admin Cost Tiered
-             * @description Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lohnlauf an), z. B. false.
-             */
-            admin_cost_tiered: boolean;
-            /**
-             * Alv Employee Pct
-             * @description ALV-Anteil der Person – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10.
-             */
-            alv_employee_pct: number | string;
-            /**
-             * Alv Employer Pct
-             * @description ALV-Anteil der Firma – Merkblatt AHV 2.08. In Prozent (0.50–2.00), z. B. 1.10.
-             */
-            alv_employer_pct: number | string;
-            /**
-             * Alv Ceiling Year
-             * @description Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber keine ALV. In Franken (100000–250000), z. B. 148200.
-             */
-            alv_ceiling_year: number | string;
             /**
              * Fak Pct
              * @description Beitrag an die Familienausgleichskasse (nur Firma, Basis AHV-Lohn) aus deren Verfügung. In Prozent (0.00–4.00), z. B. 1.60.
@@ -8625,11 +8542,6 @@ export interface components {
              */
             uvg_nbu_pct_female?: number | string | null;
             /**
-             * Uvg Ceiling Year
-             * @description Höchster versicherter Verdienst UVG – Suva. In Franken (100000–250000), z. B. 148200.
-             */
-            uvg_ceiling_year: number | string;
-            /**
              * Allowance Child
              * @description Kinderzulage je Monat im Kanton der Gesellschaft – Familienzulagengesetz TG / Merkblatt FAK. In Franken (200–500), z. B. 215.
              */
@@ -8639,26 +8551,6 @@ export interface components {
              * @description Ausbildungszulage je Monat – TG FamZG §1a. In Franken (250–600), z. B. 280.
              */
             allowance_education: number | string;
-            /**
-             * Allowance Min Wage Month
-             * @description Mindestlohn je Monat für den Anspruch auf Familienzulagen (halbe minimale AHV-Rente) – BSV/Merkblatt 6.08. In Franken (500–1000), z. B. 640.
-             */
-            allowance_min_wage_month: number | string;
-            /**
-             * Retiree Allowance Month
-             * @description AHV-Freibetrag je Monat für Personen über dem Referenzalter – Merkblatt AHV 2.01, Ziffer 15–17. In Franken (1000–2000), z. B. 1400.
-             */
-            retiree_allowance_month: number | string;
-            /**
-             * Low Wage Year
-             * @description Grenze geringfügiger Lohn je Arbeitsverhältnis und Jahr – Merkblatt AHV 2.01, Ziffer 19 (darunter hält die Person im Lohnlauf an). In Franken (1000–5000), z. B. 2500.
-             */
-            low_wage_year: number | string;
-            /**
-             * Bvg Entry Threshold Year
-             * @description BVG-Eintrittsschwelle je Jahr – nur für die Warnung «BVG-Betrag fehlt», BSV. In Franken (15000–35000), z. B. 23040.
-             */
-            bvg_entry_threshold_year: number | string;
             /**
              * Ahv Akonto Monthly
              * @description Akonto monatlich laut Verfügung der Ausgleichskasse (bei Lohnsumme über 200'000 im Jahr), sonst vierteljährlich, z. B. true.
@@ -8756,11 +8648,6 @@ export interface components {
             } | null;
             /** Rows */
             rows: components["schemas"]["RatesRowOut"][];
-            /**
-             * Warnings
-             * @default []
-             */
-            warnings: string[];
         };
         /**
          * RecordEntry
@@ -8929,32 +8816,33 @@ export interface components {
         };
         /**
          * RegistrationOut
-         * @description Eine offene Anmeldung – EO (Militär, Vaterschaft) oder Suva (Unfall), nur für den Admin.
+         * @description Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn
+         *     der Pflicht, fällig nach 8 Tagen), nur für den Admin.
          */
         RegistrationOut: {
             /**
              * Task
-             * @description Schlüssel der Aufgabe, z. B. pay-eo:100000006:12.
+             * @description Schlüssel der Aufgabe, z. B. pay-eo:100000006:12 · pay-qst:100000006.
              */
             task: string;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "eo" | "suva";
+            kind: "eo" | "suva" | "qst";
             /**
              * Part
-             * @description Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12.
+             * @description Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12 · staff:qst-in.
              */
             part: string;
             /**
              * Art
-             * @description Absenzart (Schlüssel der Zeiterfassung).
+             * @description Absenzart (Schlüssel der Zeiterfassung), bei der Quellensteuer «qst».
              */
             art: string;
             /**
              * Label
-             * @description Wort der Absenzart, z. B. Militär/Zivildienst.
+             * @description Wort der Absenzart, z. B. Militär/Zivildienst; bei der Quellensteuer «Quellensteuer».
              */
             label: string;
             /**
@@ -9151,28 +9039,6 @@ export interface components {
             report_problem?: string | null;
         };
         /**
-         * RunRegistrationOut
-         * @description Eine Person, deren Anmeldung bei der Quellensteuer offen ist.
-         */
-        RunRegistrationOut: {
-            /** Object Id */
-            object_id: number;
-            /** Name */
-            name: string;
-            /**
-             * Start
-             * Format: date
-             */
-            start: string;
-            /**
-             * Due
-             * Format: date
-             */
-            due: string;
-            /** Part */
-            part: string;
-        };
-        /**
          * RunView
          * @description Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei.
          */
@@ -9207,11 +9073,6 @@ export interface components {
              */
             qst: components["schemas"]["RunQstOut"][];
             akonto?: components["schemas"]["RunAkontoOut"] | null;
-            /**
-             * Qst Registration
-             * @default []
-             */
-            qst_registration: components["schemas"]["RunRegistrationOut"][];
         };
         /** Section */
         Section: {
@@ -10112,8 +9973,8 @@ export interface components {
         };
         /**
          * TimeRulesIn
-         * @description Was die Gesellschaft festlegt: der Kanton und ab welchem Arbeitstag ein Nachweis
-         *     nötig ist (je Absenzart; ``None``/0 = nie).
+         * @description Was die Gesellschaft festlegt: der Kanton (für den Vorschlag der Feiertage). Die Frist des
+         *     Nachweises gilt fest je Absenzart.
          */
         TimeRulesIn: {
             /**
@@ -10121,13 +9982,6 @@ export interface components {
              * @description Kanton als Kürzel (z. B. ZH) – für den Vorschlag der Feiertage.
              */
             canton?: string | null;
-            /**
-             * Proof
-             * @description Je Absenzart, ab welchem Arbeitstag ein Nachweis nötig ist (leer/0 = nie).
-             */
-            proof?: {
-                [key: string]: number | null;
-            } | null;
         };
         /** TimeView */
         TimeView: {
@@ -16597,39 +16451,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["YearPaperOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    qst_registered_api_v1_erp_pay_companies__object_id__qst_registered_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                object_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QstRegisteredIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

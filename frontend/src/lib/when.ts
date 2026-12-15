@@ -160,7 +160,6 @@ export function happened(value: string | Date | null | undefined, what: string,
   return { text, title: whenTitle(value) };
 }
 
-
 // ─── Kalendertage als Text (Zeiterfassung) ───────────────────────────────────────────
 
 const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -200,13 +199,6 @@ export function monthTitle(month: string): string {
 /** **Heute als «JJJJ-MM-TT»** (Kalendertag hier, nicht UTC) – z. B. die Grenze eines Datumsfelds. */
 export function today(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** **Der Tag danach** als «JJJJ-MM-TT» (`delta` Tage, auch zurück) – z. B. der Stichtag des
- *  Austrittsvertrags nach dem letzten Arbeitstag. */
-export function nextDay(iso: string, delta = 1): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return today(new Date(y, m - 1, d + delta));
 }
 
 /**

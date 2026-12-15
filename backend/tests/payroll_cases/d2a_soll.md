@@ -14,6 +14,8 @@
 > GAV, keine KTG, NBU trägt die Person, Pauschalspesen möglich, Überstunden nach Gesetz.
 > **Quellensteuer: der erste Fall wohnt im Kanton SG** (Bewilligung B) → abgerechnet wird mit SG.
 > Alle Personen und Beträge unten sind **Musterwerte**.
+>
+> **Nachtrag 15.12.2026 – Vereinfachung (Entscheide des Inhabers, gilt vor dem Text unten):** Vertragsabschnitte enden an A aus der Kündigung (kein Vertrag mit 0 h); `overtime_arg` gibt es nicht – EINE Lohnart `overtime` «Überstunden und Überzeit»; die Bundeswerte kommen aus `domain/payroll_federal`, nicht aus `pay_rates`; keine gestaffelten Verwaltungskosten; die QST-Anmeldung ist ein Dokument im Feld `staff.registration` (Teil `staff:qst-in`), kein Ereignis.
 
 ---
 

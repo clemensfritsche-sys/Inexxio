@@ -24,18 +24,13 @@ def _keys(db):
     return {x.key for x in tasks.collect(db)}
 
 
-def _exit_contract(db, admin, person, day, by, **kw):
-    t.add_contract(db, admin, person, ContractIn(valid_from=day, weekly_minutes=0, exit_kind=by, **kw))
-    db.flush()
-
-
 # ── K1: die Kündigung zurücknehmen ─────────────────────────────────────────────────────────
 
 def test_k1_a_notice_can_be_withdrawn(db, office, clock):  # noqa: F811
     """Bug-Form: ``value=None`` wurde ``{}`` und lief in die Prüfung der Kündigung (500)."""
     company, admin, anna = office
     clock["t"] = at(2027, 6, 1)
-    _notice(db, admin, anna, date(2027, 6, 1), by="employee", form="letter")
+    _notice(db, admin, anna, date(2027, 6, 1), by="employee")
     assert leaving.exit_day(db, anna) == date(2027, 7, 31)
     clock["t"] = at(2027, 6, 3)
     staff_facts.write(db, admin, anna, kind="notice", value=None, valid_from=date(2027, 6, 3))
@@ -45,39 +40,17 @@ def test_k1_a_notice_can_be_withdrawn(db, office, clock):  # noqa: F811
 
 # ── K2: A hat EINE Quelle ──────────────────────────────────────────────────────────────────
 
-def test_k2_a_from_the_notice_never_from_the_exit_contract(db, office, clock):  # noqa: F811
-    """Bug-Form: der Austrittsvertrag vor A hielt A fest – eine spätere Krankheit verschob A nicht."""
+def test_k2_a_comes_from_the_notice_and_moves_with_it(db, office, clock):  # noqa: F811
+    """A hat EINE Quelle, die Kündigung – eine spätere Krankheit verschiebt A, der Lohn folgt."""
     company, admin, anna = office
-    oid = anna.object_id
     clock["t"] = at(2027, 6, 1)
-    _notice(db, admin, anna, date(2027, 6, 1), by="company", form="letter", bans_checked=True)
-    _exit_contract(db, admin, anna, date(2027, 8, 1), "company")
+    _notice(db, admin, anna, date(2027, 6, 1), by="company", bans_checked=True)
     assert leaving.exit_day(db, anna) == date(2027, 7, 31)
-    assert f"pay-exit-contract:{oid}" not in _keys(db)    # Gegenprobe: er passt
     clock["t"] = at(2027, 7, 5)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 7, 1), until=date(2027, 7, 5))
-    assert leaving.exit_day(db, anna) == date(2027, 8, 31)                 # aus der Kündigung
-    assert leaving.contract_mismatch(db, anna, t.load(db, anna)) == date(2027, 8, 1)
-    assert f"pay-exit-contract:{oid}" in _keys(db)
-    zero = t.load(db, anna).contracts[-1]
-    t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 9, 1), weekly_minutes=0,
-                                               exit_kind="company", replaces_id=zero.id))
-    db.flush()
-    assert leaving.contract_mismatch(db, anna, t.load(db, anna)) is None
-    assert f"pay-exit-contract:{oid}" not in _keys(db)
+    assert leaving.exit_day(db, anna) == date(2027, 8, 31)
+    assert t.contract_on(t.load(db, anna), date(2027, 8, 31)) is not None
     assert payroll.compute(db, anna, company.object_id, date(2027, 8, 1)).leave.day == date(2027, 8, 31)
-
-
-def test_k2_a_withdrawn_notice_makes_the_exit_contract_a_task(db, office, clock):  # noqa: F811
-    company, admin, anna = office
-    clock["t"] = at(2027, 1, 20)
-    _notice(db, admin, anna, date(2027, 1, 20), by="fixed_end", requested_exit="2027-01-31")
-    clock["t"] = at(2027, 2, 2)
-    _exit_contract(db, admin, anna, date(2027, 2, 1), "fixed_end")
-    assert f"pay-exit-contract:{anna.object_id}" not in _keys(db)
-    staff_facts.write(db, admin, anna, kind="notice", value=None, valid_from=date(2027, 2, 2))
-    db.flush()
-    assert f"pay-exit-contract:{anna.object_id}" in _keys(db)
 
 
 # ── W1: nichtig geworden ───────────────────────────────────────────────────────────────────
@@ -86,7 +59,7 @@ def test_w1_a_notice_that_became_void_is_a_task_with_the_first_day(db, office, c
     company, admin, anna = office
     oid = anna.object_id
     clock["t"] = at(2027, 6, 1)
-    _notice(db, admin, anna, date(2027, 6, 1), by="company", form="letter", bans_checked=True)
+    _notice(db, admin, anna, date(2027, 6, 1), by="company", bans_checked=True)
     assert f"pay-void:{oid}" not in _keys(db)             # Gegenprobe
     clock["t"] = at(2027, 6, 3)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 5, 31), until=date(2027, 6, 3))
@@ -104,14 +77,13 @@ def test_w2_after_a_reentry_there_is_no_exit_anywhere(db, office, clock):  # noq
     clock["t"] = at(2027, 1, 20)
     _notice(db, admin, anna, date(2027, 1, 20), by="fixed_end", requested_exit="2027-01-31")
     clock["t"] = at(2027, 2, 2)
-    _exit_contract(db, admin, anna, date(2027, 2, 1), "fixed_end")
     assert leaving.exit_day(db, anna) == date(2027, 1, 31) and leaving.has_left(db, anna)
     assert f"pay-access:{oid}" in _keys(db)               # Gegenprobe: ausgetreten
     clock["t"] = at(2027, 4, 1)
     t.add_contract(db, admin, anna, ContractIn(
         valid_from=date(2027, 4, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry", service_from=date(2027, 4, 1)))
+        service_from=date(2027, 4, 1)))
     db.flush()
     clock["t"] = at(2027, 4, 20)
     assert leaving.exit_day(db, anna) is None and not leaving.has_left(db, anna)
@@ -141,15 +113,20 @@ def test_w3_a_customer_reports_no_staff_facts(db, office, clock):  # noqa: F811
 
 # ── W5: befristet, aber weitergearbeitet ──────────────────────────────────────────────────
 
-def test_w5_stamping_after_a_fixed_end_is_a_task(db, office, clock):  # noqa: F811
+def test_w5_after_a_fixed_end_nobody_stamps_until_the_end_is_withdrawn(db, office, clock):  # noqa: F811
+    """Die Anstellung endet an A von selbst: ein Stempel danach wird abgewiesen. Arbeitet die Person
+    weiter (OR 334 Abs. 2), berichtigt der Admin die Befristung («gab es nie») – der Vertrag gilt weiter."""
     company, admin, anna = office
-    oid = anna.object_id
     clock["t"] = at(2027, 1, 20)
     _notice(db, admin, anna, date(2027, 1, 20), by="fixed_end", requested_exit="2027-01-29")
     clock["t"] = at(2027, 2, 2)
-    assert f"pay-fixed-over:{oid}" not in _keys(db)       # Gegenprobe
-    _entry(db, anna, anna, kind="in", day=date(2027, 2, 1), time="0700")
-    assert f"pay-fixed-over:{oid}" in _keys(db)
+    with pytest.raises(Invalid, match="kein Vertrag"):
+        _entry(db, anna, anna, kind="in", day=date(2027, 2, 1), time="0700")
+    fixed = staff_facts.rows_of(db, anna.object_id)[-1]
+    staff_facts.write(db, admin, anna, kind="notice", value=None, replaces_id=fixed.id, correction=True)
+    db.flush()
+    _entry(db, anna, anna, kind="in", day=date(2027, 2, 1), time="0700")   # Gegenprobe
+    assert leaving.exit_day(db, anna) is None
 
 
 # ── W4: die Aufgaben fragen jede Person einmal ─────────────────────────────────────────────
@@ -222,7 +199,7 @@ def test_the_run_skips_a_final_slip_before_its_payday(db, leaving_h1, clock):  #
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry", service_from=MARCH))
+        service_from=MARCH))
     db.flush()
     shown = _shown(db, admin, company, MARCH)
     assert set(shown) == {anna.object_id, bob.object_id}  # die Vorschau zeigt beide
@@ -246,7 +223,7 @@ def test_a_stale_regular_slip_does_not_hold_the_file_of_the_final_slip(db, leavi
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
-        arg_group="industry", service_from=MARCH))
+        service_from=MARCH))
     db.flush()
     clock["t"] = at(2027, 3, 10)
     _zero_vacation(db, admin, anna)
@@ -280,7 +257,7 @@ def test_the_notice_preview_answers_through_its_route(db, office, clock, as_who)
     company, admin, anna = office
     clock["t"] = at(2027, 6, 1)
     r = as_who(admin).post(f"/api/v1/erp/records/{anna.object_id}/staff-facts/notice/preview",
-                           json={"value": {"by": "employee", "form": "letter",
+                           json={"value": {"by": "employee",
                                            "requested_exit": "2027-06-15"},
                                  "valid_from": "2027-06-01"})
     assert r.status_code == 200, r.text

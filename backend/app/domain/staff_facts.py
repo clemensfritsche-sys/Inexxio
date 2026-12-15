@@ -23,7 +23,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from . import iban as iban_rule
 from .countries import ISO2
 from .errors import Invalid
-from .payroll import EXIT_KINDS, MARRIED, TAKEOVER, is_multiple_of_5
+from . import leaving as _leaving
+from .payroll import MARRIED, TAKEOVER, is_multiple_of_5
 from .timekeeping import CANTON_CODES
 
 PERSON, ADMIN = "person", "admin"
@@ -213,15 +214,15 @@ class OtherEmployment(_Value):
 
 
 ALLOWANCES = {"child": "Kinderzulage", "education": "Ausbildungszulage",
-              "difference": "Differenzzahlung", "none": "Keine Zulage"}
+              "difference": "Differenzzahlung"}
 
 
 class Allowance(_Value):
     kind: Literal[tuple(ALLOWANCES)] = Field(  # type: ignore[valid-type]
         title="Art", description=(
         "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education "
-        "(Ausbildungszulage) · difference (Differenzzahlung) · none (keine Zulage ab dem Stichtag), "
-        "z. B. child."))
+        "(Ausbildungszulage) · difference (Differenzzahlung), z. B. child. Endet die Zulage, wird "
+        "die Angabe beendet."))
     amount: Optional[Decimal] = Field(None, title="Differenzbetrag je Monat", ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
                                       description="Differenzbetrag je Monat laut Verfügung (nur bei "
                                                   "difference), z. B. 15.00.")
@@ -290,12 +291,11 @@ class SickDaysTaken(_Value):
         "Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5."))
 
 
-#: ►► **Wie das Arbeitsverhältnis endet** – dieselben Werte wie ``exit_kind`` (EINE Liste,
-#:    ``payroll.EXIT_KINDS``), Soll ``d3_recht.md`` §1.2. ◄◄
+#: ►► **Wie das Arbeitsverhältnis endet** – jede Art endet über diese Angabe (auch Aufhebung,
+#:    Befristung und Tod), es gibt keinen Austrittsvertrag daneben; Soll ``d3_recht.md`` §1.2. ◄◄
 NOTICE_BY = {"employee": "Kündigung durch die Person", "company": "Kündigung durch die Firma",
              "mutual": "Aufhebungsvertrag", "fixed_end": "Befristung endet", "death": "Tod"}
-NOTICE_FORMS = {"letter": "Brief", "email": "E-Mail", "oral": "mündlich"}
-assert tuple(NOTICE_BY) == EXIT_KINDS
+assert set(NOTICE_BY) == set(_leaving.BY), "Jede Art des Austritts braucht ihren Wert der Kündigung."
 
 
 class Notice(_Value):
@@ -306,9 +306,6 @@ class Notice(_Value):
         "Abholtag), z. B. 2027-06-15 – nie in der Zukunft."))
     immediate: bool = Field(False, title="Fristlos", description=(
         "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false."))
-    form: Optional[Literal[tuple(NOTICE_FORMS)]] = Field(None, title="Form", description=(  # type: ignore[valid-type]
-        "Wie die Kündigung zuging: letter (Brief) · email · oral (mündlich) – nur bei employee · "
-        "company, z. B. letter."))
     requested_exit: Optional[date] = Field(None, title="Genannter Termin", description=(
         "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); "
         "leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31."))
@@ -332,8 +329,6 @@ class Notice(_Value):
         if self.by not in ("employee", "company"):
             if self.immediate:
                 raise ValueError("immediate: Fristlos gibt es nur bei einer Kündigung.")
-            if self.form is not None:
-                raise ValueError("form: Eine Form gibt es nur bei einer Kündigung.")
             if self.requested_exit is None:
                 raise ValueError(f"requested_exit: Bei «{NOTICE_BY[self.by]}» ist der Tag Pflicht.")
         if self.by == "mutual" and self.document_id is None:
@@ -371,7 +366,7 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
     Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
     Kind("sick_days_taken", "Krankheitstage bei Steiner", SickDaysTaken, ADMIN),
-    Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY, "form": NOTICE_FORMS}),
+    Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY}),
 )}
 KINDS = tuple(CATALOG)
 
@@ -662,6 +657,16 @@ def pick(rows: list[Any], day: date, *, confirmed: bool = True) -> Optional[Any]
     Tag gilt die verbleibende Zeile mit dem spätesten Stichtag ≤ ``day``; ihr Wert leer (``{}``)
     heisst «gibt es nicht» → ``None``. Eine gemeldete, noch nicht bestätigte Zeile ändert also
     nichts – bis dahin gilt die vorige bestätigte (Entscheid 14)."""
+    due = [r for r in alive(rows, confirmed=confirmed) if r.valid_from <= day]
+    found = due[-1] if due else None
+    return found if found is not None and found.value else None
+
+
+def alive(rows: list[Any], *, confirmed: bool = True) -> list[Any]:
+    """►► **Die Zeilen einer Kette, die je gelten** – nach Stichtag, die erste ab ihrem Stichtag bis
+    zur nächsten (``pick`` liest daraus den Tag; die Kündigung liest daraus jedes Arbeitsverhältnis,
+    ``services/leaving.ends``). ◄◄ Berichtigt ist gestrichen, eine jüngere Zeile mit gleichem oder
+    früherem Stichtag verdrängt eine ältere ganz."""
     counts = (lambda r: r.confirmed_by is not None or not confirmed)
     by_id = {r.id: r for r in rows}
     counted = sorted((r for r in rows if counts(r)), key=lambda r: r.id)
@@ -674,8 +679,6 @@ def pick(rows: list[Any], day: date, *, confirmed: bool = True) -> Optional[Any]
             if before is not None:
                 dead.add(before.id)
     live = [r for r in counted if r.id not in dead]
-    alive = [r for i, r in enumerate(live)
-             if not any(s.valid_from <= r.valid_from for s in live[i + 1:])]
-    due = [r for r in alive if r.valid_from <= day]
-    found = max(due, key=lambda r: (r.valid_from, r.id)) if due else None
-    return found if found is not None and found.value else None
+    return sorted((r for i, r in enumerate(live)
+                   if not any(s.valid_from <= r.valid_from for s in live[i + 1:])),
+                  key=lambda r: (r.valid_from, r.id))

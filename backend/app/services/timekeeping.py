@@ -62,13 +62,16 @@ class Book:
     live: list[TimeEntry]
     replaced: dict[int, TimeEntry]          # neuer Eintrag → der, den er ersetzt hat
     holidays: dict[tuple[int, date], str]   # (Gesellschaft, Tag) → Name
-    rules: dict[int, dict]                  # Gesellschaft → time_rules
     names: dict[int, str]                   # user_profiles.id → Name
     #: Nachweise: Wurzel der Ersatzkette einer Absenz → Link der Datei (Feld ``time.proof``).
     proofs: dict[int, Optional[str]] = field(default_factory=dict)
     #: Monate, deren Abrechnung der Person in einer Zahlungsdatei steht (Lohn 2b) – eine
     #: Auszahlung, die dort bezahlt wird, nimmt man nicht mehr zurück.
     filed: set[date] = field(default_factory=set)
+    #: ►► **Das Ende jeder Anstellung** – der Austrittstag A aus der Kündigung (Personalangabe
+    #: ``notice``, ``leaving.ends``), aufsteigend. Nach A gilt kein Vertrag mehr (``contract_on``);
+    #: ein Vertrag mit späterem Stichtag ist ein Wiedereintritt. ◄◄
+    ends: tuple[date, ...] = ()
 
     def root(self, r: TimeEntry) -> int:
         """►► **Welche Sache ist dieser Eintrag?** – die Id der ersten Zeile seiner
@@ -103,14 +106,10 @@ def _load(db: Session, person: UserProfile) -> Book:
     replaced = {r.id: by_id[r.replaces_id] for r in rows if r.replaces_id in by_id}
     companies = {c.company_object_id for c in contracts if c.company_object_id}
     holidays = {}
-    rules = {}
     if companies:
         for h in db.query(Holiday).filter(Holiday.company_object_id.in_(companies),
                                           Holiday.is_active.is_(True)).all():
             holidays[(h.company_object_id, h.day)] = h.name
-        for c in db.query(CompanySettings).filter(
-                CompanySettings.object_id.in_(companies)).all():
-            rules[c.object_id] = c.time_rules or {}
     actors = {r.created_by for r in rows if r.created_by}
     names = {u.id: u.display_name for u in
              db.query(UserProfile).filter(UserProfile.id.in_(actors)).all()} if actors else {}
@@ -118,8 +117,11 @@ def _load(db: Session, person: UserProfile) -> Book:
     if any(has_wage(c) for c in contracts):
         from .payroll import filed_months
         filed = filed_months(db, oid)
-    return Book(person, contracts, rows, live, replaced, holidays, rules, names,
-                _proofs(db, oid), filed)
+    book = Book(person, contracts, rows, live, replaced, holidays, names, _proofs(db, oid), filed)
+    if filed or contracts:
+        from . import leaving
+        book.ends = tuple(a.day for a in leaving.ends(db, book))
+    return book
 
 
 PROOF_PART = "time:"
@@ -157,13 +159,29 @@ def proof_url(book: Book, a: TimeEntry) -> Optional[str]:
 # ─── Vertrag und Soll ───────────────────────────────────────────────────────────────
 
 def contract_on(book: Book, d: date) -> Optional[TimeContract]:
-    """Der Vertrag am Tag ``d`` (neuester Stichtag ≤ d); ``None`` vor dem Eintritt und ab
-    dem Austritt (0 h)."""
+    """Der Vertrag am Tag ``d`` (neuester Stichtag ≤ d); ``None`` vor dem Eintritt und nach dem
+    Ende der Anstellung (``employment_end``)."""
     found = None
     for c in book.contracts:
         if c.valid_from <= d:
             found = c
-    return found if found is not None and found.weekly_minutes > 0 else None
+    if found is None:
+        return None
+    end = employment_end(book, found)
+    return None if end is not None and end < d else found
+
+
+def employment_end(book: Book, c: TimeContract) -> Optional[date]:
+    """►►► **Das Ende der Anstellung, zu der ``c`` gehört** – der Austrittstag A aus der Kündigung
+    (``Book.ends``), ``None``: sie läuft. EINE Stelle für Soll, Ferien anteilig, Schlussstand,
+    Lohnabschnitte, Schlussabrechnung und die Aufgaben der Zeit – sie alle fragen ``contract_on``. ◄◄◄"""
+    return next((e for e in book.ends if e >= c.valid_from), None)
+
+
+def closes(book: Book, c: TimeContract) -> Optional[date]:
+    """Endet die Anstellung mit diesem Vertrag? – A, wenn ``c`` am Tag A gilt, sonst ``None``."""
+    end = employment_end(book, c)
+    return end if end is not None and contract_on(book, end) is c else None
 
 
 def daily_soll(c: TimeContract) -> float:
@@ -187,11 +205,6 @@ def is_workday(book: Book, d: date) -> bool:
 
 def soll(book: Book, d: date) -> float:
     return daily_soll(contract_on(book, d)) if is_workday(book, d) else 0.0
-
-
-def proof_rules(book: Book, d: date) -> dict:
-    c = contract_on(book, d)
-    return (book.rules.get(c.company_object_id) or {}).get("proof", {}) if c else {}
 
 
 # ─── Stempel → Blöcke ───────────────────────────────────────────────────────────────
@@ -331,7 +344,7 @@ def proof_due(book: Book, a: TimeEntry) -> Optional[date]:
     art = tk.ART_BY_KEY.get(a.art or "")
     if art is None:
         return None
-    n = tk.proof_from(art, proof_rules(book, a.day))
+    n = tk.proof_from(art)
     # Gezählt werden nur die Tage, an denen DIESE Absenz gilt – eine später erfasste andere
     # (Ferien über die Krankheit) nimmt ihr die Tage und damit den Nachweis.
     days = [d for d in workdays_in(book, a.day, a.until or a.day) if absence_on(book, d) is a]
@@ -367,7 +380,7 @@ class Ledger:
     days: dict[date, Day]
     account: float              # Stundenkonto, Stand gestern (+ Buchungen)
     vacation: float             # Ferienguthaben heute (Minuten)
-    closings: dict[int, tuple[float, float]]   # Austritts-Vertrag → (Konto, Ferien)
+    closings: dict[date, tuple[float, float]]  # Austrittstag A → (Konto, Ferien) am Ende von A
     tasks: list[tuple[str, date, str]]         # (Art, Tag, Satz)
     #: Je Tag (Konto, Ferien) am Ende des Vortags – vor den Buchungen dieses Tages.
     opening: dict[date, tuple[float, float]] = field(default_factory=dict)
@@ -417,7 +430,7 @@ def accrual(book: Book, d: date) -> float:
     «anteilig»: die Summe über ein Jahr ist sein Anspruch (``entitlement``), die Summe bis A der
     Anspruch bis zum Austritt (``vacation_until``)."""
     c = contract_on(book, d)
-    if c is None or not c.weekly_minutes:
+    if c is None:
         return 0.0
     days = 366 if calendar.isleap(d.year) else 365
     return vacation_weeks(book, c, d) * c.weekly_minutes / days * _accrues(book, d, soll(book, d))
@@ -433,7 +446,7 @@ def vacation_used(book: Book, d: date) -> float:
 
 def entitlement(book: Book, year: int) -> float:
     """►► **Der Ferienanspruch eines Jahres** (Minuten) – am 1.1. bzw. am Eintritt ganz auf dem
-    Konto: anteilig bis 31.12. bzw. bis zum bekannten Austritt (0 h), je Vertragsabschnitt mit
+    Konto: anteilig bis 31.12. bzw. bis zum Austrittstag A (``employment_end``), je Vertragsabschnitt mit
     seinem Pensum; ein neuer Vertrag rechnet den Rest des Jahres neu. ◄◄"""
     d, total = date(year, 1, 1), 0.0
     while d.year == year:
@@ -540,12 +553,12 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
     first = min(starts) if starts else today
     days: dict[date, Day] = {}
     account = vacation = 0.0
-    closings: dict[int, tuple[float, float]] = {}
+    closings: dict[date, tuple[float, float]] = {}
     opening: dict[date, tuple[float, float]] = {}
     booked: dict[date, float] = {}
     carry: dict[int, float] = {}
     entitled: dict[int, float] = {}
-    exits = {c.valid_from: c.id for c in book.contracts if c.weekly_minutes == 0}
+    exits = {e + timedelta(days=1): e for e in book.ends}
     prev_end: Optional[datetime] = None
     week = 0.0
     d = first
@@ -658,7 +671,7 @@ def stamp_problem(book: Book, kind: str, at: datetime, now: datetime,
     d, today = _clock.local_day(at), _clock.local_day(now)
     if tk.closed(d, today) or (old is not None and tk.closed(old.day, today)):
         return _locked(old.day if old is not None and old.day < d else d)
-    if at > now + timedelta(seconds=tk.DOUBLE_SWIPE_S):
+    if at > now:
         return Invalid(f"Liegt in der Zukunft – jetzt ist es {clock(now)}.")
     if contract_on(book, d) is None:
         return _no_contract(d)
@@ -1092,16 +1105,16 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
         or None,
         vacation_after=round(after),
         proof=art.proof if due is not None else None,
-        proof_from=tk.proof_from(art, proof_rules(book, entry.day)) if due is not None else None)
+        proof_from=tk.proof_from(art) if due is not None else None)
     return out
 
 
 def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
           key: str) -> Optional[str]:
     """Ein Wisch – Serverzeit. Derselbe Schlüssel zweimal schreibt nichts (es ist derselbe
-    Wisch); ein zweiter Wisch innert ``DOUBLE_SWIPE_S`` und eine Richtung, die schon gilt
-    (zweites Gerät, veraltete Seite), schreiben auch nichts – dann kommt der Satz zurück,
-    der es sagt. ``None`` = geschrieben (oder derselbe Wisch noch einmal)."""
+    Wisch); eine Richtung, die schon gilt (zweites Gerät, veraltete Seite), schreibt auch nichts
+    – dann kommt der Satz zurück, der es sagt. ``None`` = geschrieben (oder derselbe Wisch noch
+    einmal)."""
     _lock(db, person)
     # Der Schlüssel gilt je Person: derselbe Schlüssel einer anderen Person ist ein anderer Wisch.
     if db.query(TimeEntry.id).filter(TimeEntry.person_object_id == person.object_id,
@@ -1115,11 +1128,6 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
         return f"Schon da – «Kommen» um {clock(run.at)} läuft. Jetzt ist «Gehen» dran."
     if run is None and direction == "out":
         return "Schon gegangen – jetzt ist «Kommen» dran."
-    # Ein Wisch trägt seinen Zeitpunkt selbst (Serverzeit) – gefragt wird der letzte Wisch,
-    # nicht ein von Hand verschobener Stempel.
-    swiped = [r.at for r in book.live if r.kind in tk.STAMPS and r.source == "swipe"]
-    if swiped and now - max(swiped) < timedelta(seconds=tk.DOUBLE_SWIPE_S):
-        return "Eben gestempelt – ein zweiter Wisch innert einer Minute zählt nicht."
     problem = stamp_problem(book, direction, now, now)
     if problem is not None:
         raise problem
@@ -1130,16 +1138,13 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
 
 # ─── Vertrag (Anstellung: Zeit und Lohn, Soll D1 §C) ───────────────────────────────
 
-#: Die Lohnfelder eines Vertrags – nie am Austritt (0 h).
-WAGE_FIELDS = ("function", "arg_group", "flat_expenses", "flat_expenses_kind", "probation_months",
-               "service_from")
 #: Nur am ersten Vertrag eines Arbeitsverhältnisses (dem mit ``service_from``).
 FIRST_FIELDS = ("service_from", "probation_months")
 
 
 def has_wage(c: Optional[TimeContract]) -> bool:
-    """Eine Anstellung – jeder Vertrag ausser dem Austritt (0 h) trägt den Lohn."""
-    return c is not None and c.weekly_minutes > 0 and c.monthly_wage is not None
+    """Eine Anstellung – jeder Vertrag trägt den Lohn."""
+    return c is not None and c.monthly_wage is not None
 
 
 def wage_contract(book: Book, d: date) -> Optional[TimeContract]:
@@ -1154,13 +1159,26 @@ def wage_contract(book: Book, d: date) -> Optional[TimeContract]:
 
 def first_of(book: Book, c: TimeContract) -> Optional[TimeContract]:
     """Der erste Vertrag mit Lohn des Arbeitsverhältnisses, zu dem ``c`` gehört (er trägt
-    ``service_from`` und die Probezeit)."""
-    start = None
+    ``service_from`` und die Probezeit) – nach einem Ende (``employment_end``) beginnt ein neues."""
+    start, prev = None, None
     for x in book.contracts:
         if x.valid_from > c.valid_from:
             break
-        start = (start or x) if has_wage(x) else None
+        if not has_wage(x):
+            start = None
+        elif start is None or starts_anew(book, prev, x.valid_from):
+            start = x
+        prev = x
     return start
+
+
+def starts_anew(book: Book, prev: Optional[TimeContract], d: date) -> bool:
+    """Beginnt am Tag ``d`` ein neues Arbeitsverhältnis? – kein Vertrag mit Lohn davor, oder seine
+    Anstellung endete vorher (ein Wiedereintritt)."""
+    if not has_wage(prev):
+        return True
+    end = employment_end(book, prev)
+    return end is not None and end < d
 
 
 def employer(db: Session, book: Book) -> Optional[CompanySettings]:
@@ -1230,35 +1248,15 @@ def _day_problem(book: Book, data, today: date) -> Optional[Rejected]:
     return None
 
 
-def _exit_problem(book: Book, data) -> Optional[Rejected]:
-    """Ein Austritt (0 h): ein Vertrag davor, ohne Lohn, und wie das Arbeitsverhältnis endet."""
-    before = _before(book, data)
-    if before is None or before.weekly_minutes == 0:
-        return Invalid("Ein Austritt braucht einen Vertrag davor.")
-    if data.monthly_wage:
-        return Invalid("Beim Austritt gibt es keinen Monatslohn.", field="monthly_wage")
-    for f in WAGE_FIELDS:
-        if getattr(data, f) is not None:
-            return Invalid(f"«{f}» gehört nicht zu einem Austritt.", field=f)
-    if data.exit_kind is None:
-        return Invalid("Wie endet das Arbeitsverhältnis? (exit_kind)", field="exit_kind")
-    if data.exit_reason and data.exit_kind is None:
-        return Invalid("Ein Grund nur mit der Art des Austritts.", field="exit_reason")
-    return None
-
-
 def _money_problem(db: Session, data, company: int) -> Optional[Rejected]:
     w = data.monthly_wage
     if w is None:
-        return Invalid("Der Monatslohn fehlt – jeder Vertrag ausser dem Austritt (0 h) trägt den Lohn.",
-                       field="monthly_wage")
+        return Invalid("Der Monatslohn fehlt – jeder Vertrag trägt den Lohn.", field="monthly_wage")
     if w <= 0 or w > pr.WAGE_MAX or not pr.is_multiple_of_5(w):
         return Invalid(f"Monatslohn zwischen 0.05 und {pr.WAGE_MAX:,.2f} CHF, auf 5 Rappen.",
                        field="monthly_wage")
     if not (data.function or "").strip():
         return Invalid("Die Funktion laut Vertrag fehlt.", field="function")
-    if data.arg_group is None:
-        return Invalid("Die Gruppe nach Arbeitsgesetz fehlt (arg_group).", field="arg_group")
     flat, kind = data.flat_expenses, data.flat_expenses_kind
     if (flat is None) != (kind is None):
         return Invalid("Pauschalspesen: Betrag und Art gehören zusammen.",
@@ -1277,7 +1275,7 @@ def _money_problem(db: Session, data, company: int) -> Optional[Rejected]:
 
 def _first_problem(book: Book, data) -> Optional[Rejected]:
     """Service-Beginn und Probezeit nur am ersten Vertrag mit Lohn, dort ``service_from`` Pflicht."""
-    first = not has_wage(_before(book, data))
+    first = starts_anew(book, _before(book, data), data.valid_from)
     if not first:
         for f in FIRST_FIELDS:
             if getattr(data, f) is not None:
@@ -1294,8 +1292,6 @@ def _first_problem(book: Book, data) -> Optional[Rejected]:
 
 
 def _wage_problem(db: Session, book: Book, data, company: int) -> Optional[Rejected]:
-    if data.exit_kind is not None or data.exit_reason is not None:
-        return Invalid("Die Art des Austritts gehört zu einem Vertrag mit 0 h.", field="exit_kind")
     return _money_problem(db, data, company) or _first_problem(book, data)
 
 
@@ -1316,9 +1312,6 @@ def _time_problem(book: Book, data, weekly: int) -> Optional[Rejected]:
 
 
 def _company(db: Session, book: Book, data) -> tuple[Optional[int], Optional[Rejected]]:
-    if data.weekly_minutes == 0:
-        before = _before(book, data)
-        return (before.company_object_id if before else None), None
     company = data.company_object_id or book.person.company_object_id
     if company is None:
         return None, Invalid(f"«{book.person.display_name}» braucht eine unserer Gesellschaften.",
@@ -1344,27 +1337,17 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
     if problem is not None:
         return None, problem
     weekly = data.weekly_minutes
-    if weekly == 0:
-        problem = _exit_problem(book, data)
-    else:
-        problem = _time_problem(book, data, weekly) or _wage_problem(db, book, data, company)
+    problem = _time_problem(book, data, weekly) or _wage_problem(db, book, data, company)
     if problem is not None:
         return None, problem
     c = _built(book, data, weekly, company)
     problem = _sequence_problem(book, c)
-    if problem is None and weekly == 0 and has_wage(_before(book, data)):
-        from . import leaving       # Lohn 3: der Austritt passt zur Kündigung
-        problem = leaving.exit_contract_problem(db, book, data)
     return (None, problem) if problem is not None else (c, None)
 
 
-def _link_problem(prev: Optional[TimeContract], c: TimeContract) -> Optional[str]:
+def _link_problem(book: Book, prev: Optional[TimeContract], c: TimeContract) -> Optional[str]:
     """Passt ``c`` hinter ``prev``? – dieselben Regeln wie beim Anlegen, als Satz."""
-    if c.weekly_minutes == 0:
-        if prev is None or prev.weekly_minutes == 0:
-            return "ein Austritt braucht einen Vertrag davor"
-        return "es fehlt die Art des Austritts" if c.exit_kind is None else None
-    if not has_wage(prev):
+    if starts_anew(book, prev, c.valid_from):
         return None if c.service_from is not None else (
             "als erster Vertrag mit Lohn fehlt ihm der Beginn der Dienstjahre (service_from)")
     extra = [f for f in FIRST_FIELDS if getattr(c, f) is not None]
@@ -1373,37 +1356,32 @@ def _link_problem(prev: Optional[TimeContract], c: TimeContract) -> Optional[str
 
 def _sequence_problem(book: Book, new: TimeContract) -> Optional[Rejected]:
     """►► **Die ganze Folge bleibt gültig** – ein neuer oder berichtigter Vertrag ändert, was
-    vor den späteren steht (ein Austritt dazwischen macht den nächsten Vertrag zum ersten). Geprüft wird jeder Vertrag danach mit seinem neuen Vorgänger. ◄◄"""
+    vor den späteren steht (ein Ende der Anstellung dazwischen macht den nächsten Vertrag zum ersten). Geprüft wird jeder Vertrag danach mit seinem neuen Vorgänger. ◄◄"""
     old = next((c for c in book.contracts if c.id == new.replaces_id), None)
     since = min(new.valid_from, old.valid_from) if old is not None else new.valid_from
     chain = sorted([c for c in book.contracts if c is not old] + [new], key=lambda c: c.valid_from)
     for prev, c in zip([None, *chain], chain):
         if c is new or c.valid_from <= since:
             continue
-        why = _link_problem(prev, c)
+        why = _link_problem(book, prev, c)
         if why is not None:
             return Conflict(f"Danach passt der Vertrag ab {_clock.day(c.valid_from)} nicht mehr: "
                             f"{why}.", field="replaces_id" if old is not None else "valid_from")
     return None
 
 
-def _built(book: Book, data, weekly: int, company: Optional[int]) -> TimeContract:
+def _built(book: Book, data, weekly: int, company: int) -> TimeContract:
     c = TimeContract(person_object_id=book.person.object_id, valid_from=data.valid_from,
                      weekly_minutes=weekly, company_object_id=company,
                      replaces_id=data.replaces_id)
-    if weekly == 0:
-        c.workdays, c.vacation_weeks = 0, 0
-        c.exit_kind, c.exit_reason = data.exit_kind, (data.exit_reason or "").strip() or None
-        return c
     c.workdays = tk.mask_of(data.workdays)
     # Leer = **gesetzlich**, gespeichert als 0: das Gesetz folgt dem Alter Tag für Tag
     # (bis zum 20. Geburtstag 5, danach 4 Wochen) – ein eingefrorener Wert täte es nicht.
     c.vacation_weeks = data.vacation_weeks if data.vacation_weeks is not None else 0
-    first = not has_wage(_before(book, data))
+    first = starts_anew(book, _before(book, data), data.valid_from)
     c.monthly_wage, c.function = data.monthly_wage, data.function.strip()
     c.thirteenth = data.thirteenth if data.thirteenth is not None else True
     c.ahv_allowance_waived = bool(data.ahv_allowance_waived)
-    c.arg_group = data.arg_group
     c.flat_expenses, c.flat_expenses_kind = data.flat_expenses, data.flat_expenses_kind
     if first:
         c.service_from = data.service_from

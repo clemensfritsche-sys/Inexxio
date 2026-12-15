@@ -46,19 +46,16 @@ class Leave:
 
 def leave_in(db: Session, person: UserProfile, book: timekeeping.Book, rows, company: int,
              month: date) -> Optional[Leave]:
-    """►► **Liegt der Austritt der Person in diesem Monat?** ◄◄ A aus ``leaving.exit_day`` (die
-    Kündigung; ohne sie der Austrittsvertrag); die Art aus der Kündigung, sonst aus dem Vertrag."""
-    a = leaving.exit_day(db, person, book, rows)
-    if a is None or (a.year, a.month) != (month.year, month.month):
+    """►► **Endet in diesem Monat eine Anstellung der Person?** ◄◄ A und die Art aus der Kündigung
+    (``leaving.ends`` – auch die einer früheren Anstellung vor einem Wiedereintritt)."""
+    n = next((x for x in leaving.ends(db, book, rows)
+              if (x.day.year, x.day.month) == (month.year, month.month)), None)
+    if n is None:
         return None
-    c = timekeeping.contract_on(book, a)
+    c = timekeeping.contract_on(book, n.day)
     if not timekeeping.has_wage(c) or c.company_object_id != company:
         return None
-    n = leaving.announced(db, person, book=book, rows=rows)
-    if n is not None:
-        return Leave(a, n.notice.by, n.notice.immediate, bool(n.value.get("deduct_ok")))
-    after = next((x for x in book.contracts if x.valid_from == a + timedelta(days=1)), None)
-    return Leave(a, (after.exit_kind if after else None) or "employee")
+    return Leave(n.day, n.notice.by, n.notice.immediate, bool(n.value.get("deduct_ok")))
 
 
 def clip(secs: list[pr.Section], day: date) -> list[pr.Section]:
@@ -85,17 +82,14 @@ def closing(book: timekeeping.Book, day: date, now: Optional[datetime] = None) -
 
 
 def final_in(book: timekeeping.Book, leave: Leave) -> pr.FinalIn:
-    """►► **Was die Schlussabrechnung weiss** – Schlussstand, Vertrag am Tag A und die
-    zuschlagspflichtige Überzeit bis A (sie wird zuerst ausbezahlt; alles mit 125 %). ◄◄"""
+    """►► **Was die Schlussabrechnung weiss** – Schlussstand und Vertrag am Tag A (ein Plus im
+    Stundenkonto wird mit 125 % ausbezahlt). ◄◄"""
     c = timekeeping.contract_on(book, leave.day)
     first = timekeeping.first_of(book, c) or c
     start = first.service_from or first.valid_from
     acc, vac = closing(book, leave.day)
-    led = timekeeping.ledger(book, leave.day + timedelta(days=1), clock.utcnow())
-    due = pt.overtime_due(timekeeping.week_ist(led, pr.TAKEOVER, leave.day + timedelta(days=1)),
-                          c.arg_group)
     return pr.FinalIn(leave.day, leave.by, vac, acc, Decimal(c.monthly_wage), c.weekly_minutes,
-                      bool(c.thirteenth), due, max(start, date(leave.day.year, 1, 1)),
+                      bool(c.thirteenth), max(start, date(leave.day.year, 1, 1)),
                       leave.immediate, leave.deduct)
 
 
@@ -115,8 +109,7 @@ def time_until(book: timekeeping.Book, company: int, month: date, day: date,
         old = merged.get(a.id)
         merged[a.id] = a if old is None else dataclasses.replace(old, days=old.days + a.days,
                                                                  end=a.end)
-    led = timekeeping.ledger(book, day + timedelta(days=1), clock.utcnow())
-    pays = [p for p in payroll_time.payouts(book, led, company, month) if p.day <= day]
+    pays = [p for p in payroll_time.payouts(book, company, month) if p.day <= day]
     return dataclasses.replace(t, absences=list(merged.values()), payouts=t.payouts + pays)
 
 
@@ -238,7 +231,7 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
         if not any(timekeeping.has_wage(c) for c in book.contracts):
             continue
         rows = staff_facts.rows_of(db, oid)
-        a = leaving.exit_day(db, person, book, rows)
+        a = leaving.exit_day(db, person, book)
         out += _cut_due(book, oid, a, today)
         out += _notice_due(db, person, book, rows, a)
         if a is None or a.year < pr.TAKEOVER.year:
@@ -250,22 +243,14 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
 def _notice_due(db: Session, person: UserProfile, book: timekeeping.Book, rows,
                 a: Optional[date]) -> list[Due]:
     """►► **Was an der Kündigung nicht mehr stimmt** (Prüfung 15.12.2026): sie ist nichtig geworden
-    (eine nachgetragene Sperrfrist – frühestens am Tag ``earliest`` neu kündigen, ``pay-void``) · der
-    Austrittsvertrag passt nicht mehr zu A (``pay-exit-contract``, an seinem Stichtag) · befristet,
-    aber die Person stempelt nach A (OR 334 Abs. 2: das Verhältnis gilt als unbefristet,
-    ``pay-fixed-over``). ◄◄"""
+    (eine nachgetragene Sperrfrist – frühestens am Tag ``earliest`` neu kündigen, ``pay-void``). Nach A
+    stempelt niemand mehr – die Anstellung endet dort von selbst; arbeitet eine befristet Angestellte
+    weiter (OR 334 Abs. 2), nimmt der Admin die Befristung zurück. ◄◄"""
     oid = person.object_id
     out: list[Due] = []
     n = leaving.announced(db, person, book=book, rows=rows)
     if n is not None and n.exit.void:
         out.append(Due(f"pay-void:{oid}", oid, n.exit.earliest or n.notice.received))
-    wrong = leaving.contract_mismatch(db, person, book, rows)
-    if wrong is not None:
-        out.append(Due(f"pay-exit-contract:{oid}", oid, wrong))
-    if n is not None and n.notice.by == "fixed_end" and a is not None:
-        over = [r.day for r in book.live if r.kind == "in" and r.day > a]
-        if over:
-            out.append(Due(f"pay-fixed-over:{oid}", oid, min(over)))
     return out
 
 
@@ -343,8 +328,7 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
     if any(r.kind == "bvg" and r.value and float(r.value.get("employee") or 0) > 0 for r in year) \
             and "staff:pk-out" not in done:
         out.append(Due(f"pay-pk-out:{oid}", oid, a))
-    if any(r.kind == "allowance" and r.value and r.value.get("kind") not in (None, "none")
-           for r in year) and "staff:fak-out" not in done:
+    if any(r.kind == "allowance" and r.value for r in year) and "staff:fak-out" not in done:
         out.append(Due(f"pay-fak-out:{oid}", oid, a))
     for x in timekeeping.absences(book):
         root = book.root(x)

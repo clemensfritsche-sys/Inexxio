@@ -202,7 +202,6 @@ def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
         f"- 13. Monatslohn: {'ja' if c.thirteenth else 'nein'}",
         "- Überstunden und Überzeit: Ausgleich durch Freizeit gleicher Dauer nach Rücksprache, "
         "Überzeit innert 12 Monaten; sonst ausbezahlt mit 25 % Zuschlag (fest, Ziffer 13)",
-        f"- Gruppe nach Arbeitsgesetz: {c.arg_group}",
         f"- Ferienwochen: {c.vacation_weeks or tk.legal_weeks_label(person.date_of_birth, c.valid_from)}"
         "; unbezahlter Urlaub kürzt den Anspruch anteilig",
         f"- Probezeit: {first.probation_months} Monat(e); Frist in der Probezeit: "

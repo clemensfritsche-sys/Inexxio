@@ -7,6 +7,8 @@
 > Herkunft: **[Q]** an einer amtlichen Quelle geprüft · **[G]** Gesetz (OR, AHVG, DBG …) ·
 > **[A]** Annahme/Festlegung des Fachexperten – darf der Inhaber ändern, der Bau folgt dem Text hier.
 > Alle Beispielnummern sind **Musterwerte** (ZAS, SIX), keine realen Personen.
+>
+> **Nachtrag 15.12.2026 – Vereinfachung (Entscheide des Inhabers, gilt vor dem Text unten):** `admin_cost_tiered` ist weg (kein Halt); die Bundeswerte (AHV/IV/EO, ALV, Höchstlöhne, FAK-Mindestlohn, Rentner-Freibetrag, geringer Lohn, BVG-Schwelle) stehen nicht in `pay_rates`, sondern je Jahr in `domain/payroll_federal` (fehlt das Jahr: Halt «Bundeswerte JJJJ fehlen im Code»); `arg_group`, `exit_kind` und `exit_reason` gibt es nicht mehr – ein Vertrag hat immer Wochenstunden > 0, die Anstellung endet an A aus der Kündigung; die Familienzulage kennt kein «keine» (enden = «Beenden»); die Kündigung hat keine Form.
 
 ---
 
@@ -321,7 +323,6 @@ Bereich = Plausibilität (ausserhalb → 422 mit Satz). Beispielwerte 2027: **[Q
 | `ahv_employee_pct` | % | 4.00–7.00 | ja | «AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3.» | 5.30 [Q] |
 | `ahv_employer_pct` | % | 4.00–7.00 | ja | «AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01.» | 5.30 [Q] |
 | `admin_cost_pct` | % der **gesamten** AHV/IV/EO-Beiträge (Person + Firma) | 0.00–5.00 | ja | «Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse (in Prozent der AHV/IV/EO-Beiträge, nicht des Lohns).» | 1.80 [Bsp] |
-| `admin_cost_tiered` | Bool | – | ja | «Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lauf an, §5.2).» | false [Bsp] |
 | `alv_employee_pct` | % | 0.50–2.00 | ja | «ALV-Anteil der Person – Merkblatt AHV 2.08.» | 1.10 [Q] |
 | `alv_employer_pct` | % | 0.50–2.00 | ja | «ALV-Anteil der Firma – Merkblatt AHV 2.08.» | 1.10 [Q] |
 | `alv_ceiling_year` | CHF/Jahr | 100'000–250'000 | ja | «Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber keine ALV.» | 148'200 [Q] |
@@ -359,14 +360,11 @@ gültiger Satz → Person hält an. `ahv_employee_pct + ahv_employer_pct` ≠ 10
 | `monthly_wage` | 2 Nachkommastellen, Vielfaches von 0.05; > 0 und ≤ 100'000 bei `weekly_minutes > 0`; **leer oder 0 beim Austritt** (`weekly_minutes = 0`). Warnung, wenn Lohn bei 100 % < 3'500 oder > 30'000 [A] | Pflicht für jeden neuen Vertrag mit Lohn (`contract_problem`) | «Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., z. B. 5'360.00.» |
 | `function` | 1–80 Zeichen, nicht nur Leerzeichen | Pflicht mit Lohn | «Funktion laut Vertrag, z. B. Fahrzeugschlosser.» |
 | `thirteenth` | Bool, Standard true | – | «Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt).» |
-| `arg_group` | `industry` · `office` · `executive`; Pflicht mit Lohn | `executive` nur für eine höhere leitende Tätigkeit (ArG Art. 3 lit. d) | «Gruppe nach Arbeitsgesetz: industry = Werkstatt/Betrieb, office = Büro und technisches Personal, executive = höhere leitende Tätigkeit (ohne Überzeit), z. B. industry.» |
 | `flat_expenses` | leer oder 0.05–5'000.00, Vielfaches von 0.05 | **nur, wenn an den Sätzen `expense_rules_approved_on` gesetzt ist** (sonst 422 «Pauschalspesen nur mit genehmigtem Spesenreglement»); verlangt `flat_expenses_kind` | «Pauschalspesen je Monat laut genehmigtem Spesenreglement, z. B. 150.00.» |
 | `flat_expenses_kind` | `small` (Ziffer 13.2.1) · `car` (13.2.2) · `other` (13.2.3) | nur mit Betrag, mit Betrag Pflicht | «Art der Pauschale für den Lohnausweis: small = Klein- und Repräsentationsspesen, car = Auto, other = übrige (z. B. Homeoffice).» |
 | `probation_months` | 0–3 (Ganzzahl); Standard **3** (`PROBATION_DEFAULT`) | nur am **ersten** Vertrag eines Arbeitsverhältnisses (der mit `service_from`), an späteren leer; Übernahme **0**; ohne abgelegten unterschriebenen Vertrag gilt 1 Monat (OR 335b Abs. 2, `payroll.probation_in_force`, Hinweis) | «Probezeit in Monaten, leer = 3; über 1 Monat nur mit unterschriebenem Vertrag, die Frist in ihr ist fest 7 Tage.» |
 | `service_from` | Datum ≤ `valid_from` | nur am ersten Vertrag; dort Pflicht; bei Übernahme = Eintritt bei Steiner | «Dienstjahre zählen ab – bei Übernahme der Eintritt bei Steiner, z. B. 1.6.2015.» |
 | `ahv_allowance_waived` | Bool, Standard false | wirkt ab dem 1.1. des Jahres von `valid_from` bzw. ab dem Monat nach dem Referenzalter; gilt fort, bis ein Vertrag es ändert | «Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn), z. B. false.» |
-| `exit_kind` | `employee` · `company` · `mutual` · `fixed_end` · `death` | Pflicht genau dann, wenn `weekly_minutes = 0`; sonst leer | «Wie das Arbeitsverhältnis endet, z. B. employee (Kündigung durch die Person).» |
-| `exit_reason` | ≤ 500 Zeichen, freiwillig | nur mit `exit_kind` | «Grund, freiwillig – erscheint nicht im Zeugnis.» |
 | `replaces_id` | FK, eindeutig | nur innert 7 Tagen nach `created_at` und solange kein Monat mit dem Vertrag freigegeben ist | – |
 
 ### C.2 Abgeleitete Werte (Formeln, `N` = `normal_weekly_minutes` der Sätze am Stichtag)

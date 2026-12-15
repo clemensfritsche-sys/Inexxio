@@ -16,6 +16,8 @@
 > NBU trägt die Person · Pauschalspesen freiwillig · Militär: Lohn 100 %, die EO an die Firma · Ferien- und
 > Überstundensaldi aus der Übernahme = 0 · kein GAV · Zahltag am 25. Alle Personen und Beträge sind
 > **Musterwerte**.
+>
+> **Nachtrag 15.12.2026 – Vereinfachung (Entscheide des Inhabers, gilt vor dem Text unten):** EINE Lohnart `overtime` «Überstunden und Überzeit» zu 125 % – keine Aufteilung in `overtime_arg`, kein `sums.overtime_arg_hours`; die Überzeit (über 45 h je Woche) ist nur noch Anzeige im Jahr (≤ 170 h, `TimeView.overtime`) für alle; `arg_group` gibt es nicht. Die Nachweisfrist gilt fest je Absenzart.
 
 ---
 

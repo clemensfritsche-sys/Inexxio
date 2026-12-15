@@ -5,6 +5,14 @@
 > https://claude.ai/artifact/5HGtKt6C8mLXcHFnbTrfy6. **Wo Mockup oder Konzept diesem Plan
 > widersprechen, gilt der Plan.** Gilt, bis es gebaut ist; danach gilt CLAUDE.md, und dieser Plan
 > bekommt «gebaut» in den Kopf.
+>
+> **Vereinfacht am 15.12.2026** (Entscheide des Inhabers, `docs/history/2026-12-15-lohn-einfach.md`): keine
+> Form der Kündigung (fehlt das Schreiben: Hinweis «Zugang beweisen») · keine gestaffelten Verwaltungskosten ·
+> Normalarbeitszeit als Vorbelegung der Wochenstunden · keine Zulage «keine» · Nachweisfrist fest je Absenzart ·
+> QST-Anmeldung als Dokument (`staff.registration`, Teil `staff:qst-in`) · keine 60-s-Sperre beim Wisch · **kein
+> Austrittsvertrag** (die Anstellung endet an A aus der Kündigung; `exit_kind` · `exit_reason` · `arg_group` weg) ·
+> **eine** Lohnart «Überstunden und Überzeit» zu 125 % · **die Bundeswerte stehen im Code**
+> (`domain/payroll_federal`). Wo dieser Plan anderes sagt, gilt CLAUDE.md.
 
 ## 1 · Ziel
 
@@ -86,7 +94,7 @@ Massgebend ist, **was in der Schweiz üblich und richtig ist – nicht ein beste
 
 | Wort | Bedeutung |
 |---|---|
-| **Anstellung** | Der Vertrag der Zeiterfassung (`time_contracts`), erweitert um Lohn. Gilt ab Stichtag; jede Änderung ein neuer Vertrag; Austritt = 0 h. |
+| **Anstellung** | Der Vertrag der Zeiterfassung (`time_contracts`), erweitert um Lohn. Gilt ab Stichtag; jede Änderung ein neuer Vertrag; das Ende ist A aus der Kündigung. |
 | **Personalangabe** | Eine lohnrelevante Angabe ab Stichtag (AHV-Nr., Zivilstand, Kind, Bewilligung, IBAN, BVG-Betrag, QST-Tarif …). Von der Person **gemeldet**, vom Admin **bestätigt**. |
 | **Sätze** | Die Beitragssätze einer eigenen Gesellschaft ab Stichtag (aus Verfügungen und Policen). |
 | **Lohnart** | Eine Zeile der Abrechnung mit festen Basen (AHV, ALV, UVG-Prämie, QST, 13., Ziffer Lohnausweis). |
@@ -108,8 +116,7 @@ Abredeversicherung, Arbeitszeugnis (Verfassen).
 ### 5.2 Was die Person anhält (mit Satz – gebaut erst beim ersten echten Fall, mit eigenem Soll-Fall)
 Kurzarbeit · Fremdwährung · Grenzgänger · Wohnsitz im Ausland · Quellensteuer in einem anderen
 Kanton als dem der Gesellschaft · Kantonswechsel im Monat · Tarif C ohne Angaben zum Ehegatten ·
-geringfügiger Lohn (≤ 2'500 im Jahr) · Lohnpfändung · negativer Auszahlungsbetrag · gestaffelte
-Verwaltungskosten · Mutterschaft · Leistungen nach dem Austritt · QST-Person ohne Wohnkanton an der Anschrift.
+geringfügiger Lohn (≤ 2'500 im Jahr) · Lohnpfändung · negativer Auszahlungsbetrag · Mutterschaft · Leistungen nach dem Austritt · QST-Person ohne Wohnkanton an der Anschrift.
 
 ### 5.3 Bewusst nicht
 Swissdec/ELM · E-Banking-Anbindung (pain.001 ist ein Upload) · Buchhaltung · Stundenlohn ·
@@ -121,20 +128,17 @@ V6 (§8.9) · ein eigener Datensatz-Typ «Lohnlauf» (§4).
 
 ### 6.1 Anstellung = `time_contracts` erweitert
 Neue Spalten, **alle nullable** (bestehende Zeilen bleiben unverändert – der Trigger verbietet
-UPDATE; Lohn gibt es erst ab dem ersten Vertrag mit `monthly_wage`). **Jeder neue Vertrag ausser dem
-Austritt (0 h) trägt den Lohn** – geprüft von `contract_problem`; «nur Zeit» gibt es nicht (15.12.2026).
+UPDATE; Lohn gibt es erst ab dem ersten Vertrag mit `monthly_wage`). **Jeder neue Vertrag trägt den Lohn** – geprüft von `contract_problem`; «nur Zeit» gibt es nicht (15.12.2026).
 
 | Spalte | Art | Regel |
 |---|---|---|
 | `monthly_wage` | Numeric(10,2) | effektiver Monatslohn brutto beim Pensum, > 0 ausser Austritt |
 | `function` | Text ≤ 80 | Funktion |
 | `thirteenth` | Bool | 13. Monatslohn (Standard ja) |
-| `arg_group` | Text | ArG: `industry` (Betrieb) · `office` (Büro/technisch) · `executive` (höhere leitende Tätigkeit – ArG gilt nicht) |
 | `flat_expenses` · `flat_expenses_kind` | Numeric(8,2) · Text | Pauschale je Monat; Art `small` (Ziffer 13.2.1) · `car` (13.2.2) · `other` (13.2.3) |
 | `probation_months` | SmallInt | 0–3, leer = 3 (`PROBATION_DEFAULT`); Übernahme 0; ohne abgelegten unterschriebenen Vertrag gilt 1 Monat (OR 335b Abs. 2); die Frist darin ist fest 7 Tage |
 | `service_from` | Date null | «Dienstjahre ab», nur am ersten Vertrag |
 | `ahv_allowance_waived` | Bool | Verzicht auf den Rentner-Freibetrag |
-| `exit_kind` · `exit_reason` | Text null | nur am Austritt: `employee` · `company` · `mutual` · `fixed_end` · `death`; Grund freiwillig |
 | `replaces_id` | FK null, unique | **Berichtigung** eines falsch erfassten Vertrags: innerhalb von 7 Tagen und solange kein Monat damit freigegeben ist |
 
 - Wochenstunden sind die einzige Eingabe; das Pensum ist abgeleitet aus der Normalarbeitszeit der
@@ -179,13 +183,13 @@ replaces_id null (unique) · created_by · created_at`
 ### 6.3 Sätze der Gesellschaft – `pay_rates` (neu, append-only)
 `id · company_object_id · valid_from · rates (JSONB) · created_by · created_at` – je Stichtag **der
 ganze Satz**. Inhalt (`domain/payroll.Rates`, jedes Feld beschrieben): Normalarbeitszeit 100 % ·
-AHV/IV/EO Person/Firma · Verwaltungskosten (% **aller** AHV/IV/EO-Beiträge) · ALV Person/Firma +
-Höchstlohn · FAK (% Firma, Basis AHV-Lohn) · UVG BU (Firma), NBU (Person), Höchstlohn · Familien-
-zulagen je Art · Mindestlohn für Zulagen · Rentner-Freibetrag · BVG-Eintrittsschwelle (nur
-Warnung) · AHV-Akonto monatlich ja/nein · Quellensteuer (Kanton der Gesellschaft: Schuldnernummer,
+Verwaltungskosten (% **aller** AHV/IV/EO-Beiträge) · FAK (% Firma, Basis AHV-Lohn) · UVG BU (Firma), NBU
+(Person), Höchstlohn · Familienzulagen je Art · AHV-Akonto monatlich ja/nein · Quellensteuer (Kanton der Gesellschaft: Schuldnernummer,
 Bezugsprovision) · Nummern (AHV-Abrechnung, Suva, PK) · Spesenreglement genehmigt am (mit Dokument).
-**Kein Wert steht im Code**: der Admin trägt alles aus den Verfügungen ein (das Formular nennt je
-Feld die Quelle, z. B. «Merkblatt AHV 2.01»). Fehlt ein Satz für den Monat, hält der Lauf an.
+**Die Bundeswerte stehen im Code** (`domain/payroll_federal`, je Jahr mit Quelle: AHV/IV/EO, ALV und
+Höchstlohn, FAK-Mindestlohn, Rentner-Freibetrag, geringer Lohn, BVG-Eintrittsschwelle) – eine amtliche
+Schnittstelle gibt es nicht; fehlt das Jahr, hält der Lauf an. Der Admin trägt nur die Werte der
+Gesellschaft aus ihren Verfügungen ein. Fehlt ein Satz für den Monat, hält der Lauf an.
 
 ### 6.4 Quellensteuer-Tarif – ein Dokument
 Die amtliche Tarifdatei (ESTV-Recordformat, je Kanton und Jahr) ist ein Dokument an der eigenen
@@ -399,7 +403,7 @@ nicht zur Laufzeit (keine neue Abhängigkeit im Dienst).
 1. Kündigung erfassen: Datum, wer kündigt → Vorschlag des Austrittstags (vereinbarte Frist oder
    OR 335c ab «Dienstjahre ab»; Probezeit 7 Tage oder vereinbart); bei Kündigung durch die Firma
    Prüfung der **Sperrfristen** (OR 336c) gegen die Absenzen – Satz, wenn sie nichtig wäre.
-2. Austrittsvertrag (0 h) mit Art und Grund.
+2. Die Anstellung endet an A von selbst – kein Austrittsvertrag.
 3. **Schlussabrechnung** (`kind = final`): Lohn bis zum Austritt, anteiliger 13., Ferien-
    entschädigung bzw. -abzug, Überstunden, Ausgleich Höchstlöhne/Freibetrag – fällig mit dem
    Austritt (OR 339), **freigebbar ab dem Austrittstag**; ändert sich danach die Zeit, wird es eine
@@ -460,7 +464,7 @@ Fehlende Personalangaben laufen über den bestehenden Weg `people.missing_fields
 | AHV-Akonto | am 10., wenn an den Sätzen «monatlich» | Admin |
 | Unfall melden · EO anmelden | Absenz Unfall · Militär | Admin |
 | Probezeit endet | 14 Tage vorher | Admin |
-| Austritt: Abmeldungen, Lohnausweis, Abredeversicherung, Rückgabe | nach dem Austrittsvertrag | Admin |
+| Austritt: Abmeldungen, Lohnausweis, Abredeversicherung, Rückgabe | nach A | Admin |
 | Jahresende: Lohnausweis, Lohnbescheinigung, Suva, Sätze, Tarifdatei | Dezember/Januar | Admin |
 | Spesen bestätigen | `pay.expense` ohne Bestätigung | Admin |
 | Korrektur nötig | Zeit ändert sich nach einer freigegebenen Schlussabrechnung | Admin |

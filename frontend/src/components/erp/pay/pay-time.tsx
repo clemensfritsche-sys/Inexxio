@@ -11,10 +11,11 @@
  *   Dokument im Pflichtfeld `pay.expense`, Teil `pay:expense-<…>`, die Person selbst oder der
  *   Admin; gelesen mit dem Hinweis `pay.expense:<Person>`), der Admin **bestätigt** mit Betrag, Art,
  *   Tag (`api.confirmExpense`), vorbelegt mit dem Gelesenen (`read`); im ERP und im Konto.
- * - `PayRegistrations` – **EO anmelden** bzw. **Unfall der Suva melden**: die offenen Anmeldungen
+ * - `PayRegistrations` – **EO anmelden**, **Unfall der Suva melden** bzw. **bei der Quellensteuer
+ *   anmelden** (Beginn der Pflicht, binnen 8 Tagen): die offenen Anmeldungen
  *   der Ansicht (`registrations`: Art, Spanne, Teil, Schlüssel der Aufgabe) mit dem Dokument im Feld
  *   `staff.registration`, Teil
- *   `staff:eo-<Wurzel>` · `staff:suva-<Wurzel>`; mit der Freigabe ist die Aufgabe erledigt.
+ *   `staff:eo-<Wurzel>` · `staff:suva-<Wurzel>` · `staff:qst-in`; mit der Freigabe ist die Aufgabe erledigt.
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -212,13 +213,15 @@ export function PayExpenses({ view, admin, todo = [], onConfirm, onFiled }: {
   );
 }
 
-// ─── EO anmelden · Unfall melden ────────────────────────────────────────────────────────────
+// ─── EO anmelden · Unfall melden · Quellensteuer ────────────────────────────────────────────────────────────
 
 const REG_WORD = {
   eo: { title: 'EO anmelden', art: 'EO-Anmeldung',
     tip: 'Militär, Zivildienst oder Vaterschaft: der Lohn läuft, die EO steht der Firma zu – die Anmeldung bei der Ausgleichskasse ablegen.' },
   suva: { title: 'Unfall der Suva melden', art: 'Unfallmeldung',
     tip: 'Die Unfallmeldung an die Suva ablegen – das Taggeld zahlt die Firma mit dem Lohn, die Suva vergütet es.' },
+  qst: { title: 'Bei der Quellensteuer anmelden', art: 'Anmeldung Quellensteuer',
+    tip: 'Die Person ist quellensteuerpflichtig – binnen 8 Tagen beim Kanton anmelden und die Anmeldung ablegen.' },
 } as const;
 
 /** **Anmeldungen** – je offene Anmeldung (`PersonPayView.registrations`, nur Admin) eine Zeile
@@ -233,14 +236,16 @@ export function PayRegistrations({ person, todo }: { person: number; todo: TodoI
   const rows = data?.registrations ?? [];
   if (!rows.length && !filing) return null;
   return (
-    <Sect title="Anmeldungen" info="Was der Ausgleichskasse bzw. der Suva zu melden ist – erledigt, sobald das Dokument abgelegt ist.">
+    <Sect title="Anmeldungen" info="Was der Ausgleichskasse, der Suva bzw. dem Kanton (Quellensteuer) zu melden ist – erledigt, sobald das Dokument abgelegt ist.">
       <div style={{ display: 'grid', gap: 8 }}>
         {rows.map((r) => (
           <FactLine key={r.task} title={REG_WORD[r.kind].title}
             state={<span data-tip={REG_WORD[r.kind].tip} style={{ display: 'inline-flex' }}>
               <TodoChip items={todo.filter((i) => i.key === r.task)} /></span>}
             value={<span style={{ color: 'var(--fg-3)' }}>
-              {r.label} {r.day === r.until ? day(r.day) : `${dayShort(r.day)}–${day(r.until)}`} · erfasst {when(r.since)}</span>}
+              {r.kind === 'qst'
+                ? `pflichtig ab ${day(r.day)} · anmelden bis ${day(r.since)}`
+                : `${r.label} ${r.day === r.until ? day(r.day) : `${dayShort(r.day)}–${day(r.until)}`} · erfasst ${when(r.since)}`}</span>}
             actions={<ActionButton icon={FilePlus2} label="Ablegen" onClick={() => setFiling(r)} />} />
         ))}
       </div>

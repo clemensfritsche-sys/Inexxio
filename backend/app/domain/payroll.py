@@ -78,25 +78,18 @@ class QstCanton(BaseModel):
 
 class Rates(BaseModel):
     """►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄
-    Der Admin trägt alles aus den Verfügungen ein; das Feld nennt die Quelle."""
+    Der Admin trägt nur ein, was aus den eigenen Verfügungen kommt (FAK, Suva, Verwaltungskosten,
+    Zulagen des Kantons, Nummern, Quellensteuer, Spesen, Normalarbeitszeit); das Feld nennt die
+    Quelle. Was überall gleich gilt (AHV/IV/EO, ALV, Höchstlöhne, Grenzen), steht fest im Code
+    (``domain/payroll_federal``)."""
     model_config = ConfigDict(extra="forbid")
 
     normal_weekly_minutes: int = Field(ge=2100, le=2700, description=(
         "Normalarbeitszeit bei 100 % in Minuten je Woche laut Arbeitsverträgen bzw. "
         "Personalreglement (35–45 h; Höchstarbeitszeit ArG 45 h), z. B. 2550 (42.5 h)."))
-    ahv_employee_pct: Decimal = _pct("4.00", "7.00", "AHV/IV/EO-Anteil der Person – Merkblatt AHV 2.01, Ziffer 3.", "5.30")
-    ahv_employer_pct: Decimal = _pct("4.00", "7.00", "AHV/IV/EO-Anteil der Firma – Merkblatt AHV 2.01.", "5.30")
     admin_cost_pct: Decimal = _pct("0.00", "5.00", (
         "Verwaltungskosten aus der Beitragsverfügung der Ausgleichskasse – in Prozent der gesamten "
         "AHV/IV/EO-Beiträge (Person und Firma), nicht des Lohns."), "1.80")
-    admin_cost_tiered: bool = Field(description=(
-        "Die Kasse staffelt die Verwaltungskosten nach der Lohnsumme (dann hält der Lohnlauf an), "
-        "z. B. false."))
-    alv_employee_pct: Decimal = _pct("0.50", "2.00", "ALV-Anteil der Person – Merkblatt AHV 2.08.", "1.10")
-    alv_employer_pct: Decimal = _pct("0.50", "2.00", "ALV-Anteil der Firma – Merkblatt AHV 2.08.", "1.10")
-    alv_ceiling_year: Decimal = _chf("100000", "250000", (
-        "Höchster ALV-pflichtiger Jahreslohn je Arbeitsverhältnis – Merkblatt AHV 2.08; darüber "
-        "keine ALV."), "148200")
     fak_pct: Decimal = _pct("0.00", "4.00", (
         "Beitrag an die Familienausgleichskasse (nur Firma, Basis AHV-Lohn) aus deren Verfügung."), "1.60")
     uvg_bu_pct: Decimal = _pct("0.00", "15.00", "Berufsunfall-Prämie (Firma) aus der Prämienverfügung der Suva.", "0.90")
@@ -105,21 +98,9 @@ class Rates(BaseModel):
     uvg_nbu_pct_female: Optional[Decimal] = _pct("0.00", "5.00", (
         "Nur wenn die Suva für Frauen einen eigenen NBU-Satz verfügt; leer = derselbe Satz."), "1.40",
         required=False)
-    uvg_ceiling_year: Decimal = _chf("100000", "250000", "Höchster versicherter Verdienst UVG – Suva.", "148200")
     allowance_child: Decimal = _chf("200", "500", (
         "Kinderzulage je Monat im Kanton der Gesellschaft – Familienzulagengesetz TG / Merkblatt FAK."), "215")
     allowance_education: Decimal = _chf("250", "600", "Ausbildungszulage je Monat – TG FamZG §1a.", "280")
-    allowance_min_wage_month: Decimal = _chf("500", "1000", (
-        "Mindestlohn je Monat für den Anspruch auf Familienzulagen (halbe minimale AHV-Rente) – "
-        "BSV/Merkblatt 6.08."), "640")
-    retiree_allowance_month: Decimal = _chf("1000", "2000", (
-        "AHV-Freibetrag je Monat für Personen über dem Referenzalter – Merkblatt AHV 2.01, Ziffer "
-        "15–17."), "1400")
-    low_wage_year: Decimal = _chf("1000", "5000", (
-        "Grenze geringfügiger Lohn je Arbeitsverhältnis und Jahr – Merkblatt AHV 2.01, Ziffer 19 "
-        "(darunter hält die Person im Lohnlauf an)."), "2500")
-    bvg_entry_threshold_year: Decimal = _chf("15000", "35000", (
-        "BVG-Eintrittsschwelle je Jahr – nur für die Warnung «BVG-Betrag fehlt», BSV."), "23040")
     ahv_akonto_monthly: bool = Field(description=(
         "Akonto monatlich laut Verfügung der Ausgleichskasse (bei Lohnsumme über 200'000 im "
         "Jahr), sonst vierteljährlich, z. B. true."))
@@ -168,18 +149,6 @@ class Rates(BaseModel):
         return self
 
 
-#: AHV/IV/EO zusammen – weicht die Summe ab, ist das eine Warnung (kein Fehler).
-AHV_TOTAL = Decimal("10.60")
-
-
-def rates_warnings(r: Rates) -> list[str]:
-    out = []
-    if r.ahv_employee_pct + r.ahv_employer_pct != AHV_TOTAL:
-        out.append(f"AHV/IV/EO zusammen {r.ahv_employee_pct + r.ahv_employer_pct} % – üblich sind "
-                   f"{AHV_TOTAL} %; bitte prüfen.")
-    return out
-
-
 def rates_valid_from_problem(d: date) -> Optional[str]:
     """Sätze wechseln nie mitten im Monat."""
     return None if d.day == 1 else f"Sätze gelten ab dem 1. eines Monats – nicht ab dem {d.day}."
@@ -190,13 +159,10 @@ def rates_valid_from_problem(d: date) -> Optional[str]:
 #: ►► **Die Lohnspalten eines Vertrags** (``time_contracts``) – alles, was nicht reine
 #: Zeiterfassung ist. EINE Liste: geheim im Log (``domain/log.SECRET_BY_TABLE``), gezeigt in der
 #: Anstellung (``time_view``). ◄◄
-CONTRACT_COLUMNS = ("monthly_wage", "function", "thirteenth", "arg_group", "flat_expenses",
-                    "flat_expenses_kind", "probation_months", "service_from", "ahv_allowance_waived",
-                    "exit_kind", "exit_reason")
+CONTRACT_COLUMNS = ("monthly_wage", "function", "thirteenth", "flat_expenses",
+                    "flat_expenses_kind", "probation_months", "service_from", "ahv_allowance_waived")
 
-ARG_GROUPS = ("industry", "office", "executive")
 FLAT_KINDS = ("small", "car", "other")
-EXIT_KINDS = ("employee", "company", "mutual", "fixed_end", "death")
 #: Probezeit: vorbelegt 3 Monate, höchstens 3 (OR 335b Abs. 2, schriftlich); ohne Schriftform gilt
 #: das Gesetz – 1 Monat (``probation_in_force``).
 PROBATION_DEFAULT, PROBATION_MAX, PROBATION_LEGAL = 3, 3, 1
@@ -380,8 +346,7 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
        "1", False, "2a"),
     _k("allowance_back_pay", "Nachzahlung Familienzulage", "+", False, False, False, "A", False, "1",
        False, "2a", by_hand=True),
-    _k("overtime", "Überstunden", "+", True, True, True, "P", False, "1", True, "2b"),
-    _k("overtime_arg", "Überzeit (ArG)", "+", True, True, True, "P", False, "1", True, "2b"),
+    _k("overtime", "Überstunden und Überzeit", "+", True, True, True, "P", False, "1", True, "2b"),
     _k("no_pay", "Lohn entfällt", "-", True, True, True, "P", True, "1", True, "2b"),
     # Ziffer 7: ein Taggeld, das der Arbeitgeber auszahlt, «stets» dort, wo es möglich ist
     # (Wegleitung 2026 Rz 33 und 64; Rz 14 lässt Ziffer 1 zu) – d3 §3, Gegenrechnung 15.12.2026.
@@ -614,6 +579,16 @@ class MonthIn:
     #: Die Schlussabrechnung (Lohn 3): der Monat des Austritts – ``None``: eine gewöhnliche.
     final: Optional["FinalIn"] = None
 
+    @property
+    def fed(self):
+        """Die Werte des Bundes im Jahr des Monats (``domain/payroll_federal``) – fehlen sie,
+        hält die Abrechnung an (nie ein geratener Wert)."""
+        from . import payroll_federal
+        why = payroll_federal.missing_problem(self.month.year)
+        if why is not None:
+            raise Halt(why)
+        return payroll_federal.YEARS[self.month.year]
+
 
 @dataclass(frozen=True)
 class FinalIn:
@@ -626,8 +601,6 @@ class FinalIn:
     wage: Decimal
     weekly_minutes: int
     thirteenth: bool
-    #: Zuschlagspflichtige Überzeit bis A (Stunden, ``payroll_time.overtime_due``).
-    overtime_due: Decimal = Decimal(0)
     #: Der erste Tag der Anstellung im Jahr – für die Zeile des 13. («anteilig Jan–März»).
     since: date = date(2027, 1, 1)
     #: Fristlos (``notice.immediate``) – nach einer fristlosen Entlassung darf abgezogen werden.
@@ -700,12 +673,11 @@ def hm(minutes: int) -> str:
     return f"{sign}{m // 60}:{m % 60:02d} h"
 
 
-def final_lines(m: "MonthIn", paid_arg: Decimal, warnings: list[str]) -> tuple[list, Decimal]:
+def final_lines(m: "MonthIn", warnings: list[str]) -> list:
     """►► **Ferien und Stundenkonto am Austritt** (Soll ``d3_soll.md`` §1.3/§1.4, Entscheid 1). ◄◄
-    Positiv: Ferienentschädigung bzw. Auszahlung wie 2b (Überzeit zuerst, 125 %). Negativ: darf
-    abgezogen werden (``may_deduct``), wird es erst mit der Bestätigung des Admins (``deduct``) –
-    sonst ein Vorschlag und kein Abzug; sonst ein Satz. Zurück die Zeilen und die als Überzeit
-    bezahlten Stunden."""
+    Positiv: Ferienentschädigung bzw. Auszahlung wie 2b (125 %). Negativ: darf abgezogen werden
+    (``may_deduct``), wird es erst mit der Bestätigung des Admins (``deduct``) – sonst ein Vorschlag
+    und kein Abzug; sonst ein Satz."""
     from . import payroll_time as pt
     f = m.final
     rate = pt.hourly(f.wage, f.weekly_minutes, f.thirteenth)
@@ -718,18 +690,15 @@ def final_lines(m: "MonthIn", paid_arg: Decimal, warnings: list[str]) -> tuple[l
         _minus(f, Line("holiday_pay", round5(Decimal(f.vacation) / 60 * rate),
                        f"{hm(f.vacation)} × {shown}", word="Ferien zu viel bezogen"),
                f"Ferien {hm(-f.vacation)} zu viel bezogen", out, warnings)
-    arg = Decimal(0)
     if f.account > 0:
-        p = pt.PayoutIn(f.exit_day, Decimal(f.account) / 60, f.wage, f.weekly_minutes,
-                        f.thirteenth, f.overtime_due, Decimal(f.account) / 60)
-        lines, arg = pt.payout_lines(p, paid_arg, f"Stundenkonto am Austritt {hm(f.account)}")
-        out += lines
+        p = pt.PayoutIn(f.exit_day, Decimal(f.account) / 60, f.wage, f.weekly_minutes, f.thirteenth)
+        out += pt.payout_lines(p, f"Stundenkonto am Austritt {hm(f.account)}")
     elif f.account < 0:
         _minus(f, Line("time_debit", round5(Decimal(f.account) / 60 * rate),
                        f"{hm(f.account)} × {shown}"), f"Stundenkonto {hm(f.account)}", out, warnings)
     if any(ln.amount < 0 for ln in out):
         warnings.append(SEIZABLE)
-    return out, arg
+    return out
 
 
 def _minus(f: "FinalIn", line: "Line", what: str, out: list, warnings: list[str]) -> None:
@@ -817,8 +786,8 @@ def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> 
     Gesellschaft (Arbeitgeberkanton, FamZG Art. 12). ◄◄"""
     if not m.allowances:
         return []
-    if max(Decimal(s.wage) for s in m.sections) < m.rates.allowance_min_wage_month:
-        warnings.append(f"Monatslohn unter {m.rates.allowance_min_wage_month} – kein Anspruch auf "
+    if max(Decimal(s.wage) for s in m.sections) < m.fed.allowance_min_wage_month:
+        warnings.append(f"Monatslohn unter {m.fed.allowance_min_wage_month} – kein Anspruch auf "
                         f"Familienzulagen.")
         return []
     first, last = m.sections[0].start, m.sections[-1].end
@@ -866,7 +835,7 @@ def _bases(m: MonthIn, lines: list[Line], days: int) -> dict[str, Decimal]:
     """►► **Die Basen des Monats** (Soll §1.3–1.5): Altersregeln, Freibetrag kumuliert nur über die
     Monate mit Freibetrag (AHVV Art. 6quater) – die AHV-Basis ist nie negativ –, Höchstlöhne ALV
     und UVG kumuliert nach 30/360 (dort darf ein Monat negativ werden). ◄◄"""
-    y, r = m.year, m.rates
+    y, r = m.year, m.fed
     liable = m.month >= ahv_start(m.born)
     old = retired(m.month, m.born, m.sex)
     waived = any(s.waived for s in m.sections)
@@ -942,11 +911,11 @@ def _bvg(m: MonthIn, days: int) -> Optional[tuple[Decimal, Decimal]]:
 
 def _deductions(m: MonthIn, b: dict, days: int, warnings: list[str]) -> list[Line]:
     """►► **Die Abzüge der Person** (Soll §1.6): AHV/IV/EO, ALV, NBU (ab 8 h), Pensionskasse. ◄◄"""
-    r, out = m.rates, []
-    out.append(Line("ded_ahv", _pct_of(b["ahv_base"], r.ahv_employee_pct), "",
-                    b["ahv_base"], r.ahv_employee_pct))
-    out.append(Line("ded_alv", _pct_of(b["alv_base"], r.alv_employee_pct), "",
-                    b["alv_base"], r.alv_employee_pct))
+    r, f, out = m.rates, m.fed, []
+    out.append(Line("ded_ahv", _pct_of(b["ahv_base"], f.ahv_employee_pct), "",
+                    b["ahv_base"], f.ahv_employee_pct))
+    out.append(Line("ded_alv", _pct_of(b["alv_base"], f.alv_employee_pct), "",
+                    b["alv_base"], f.alv_employee_pct))
     nbu = r.uvg_nbu_pct_female if (m.sex == "female" and r.uvg_nbu_pct_female is not None) \
         else r.uvg_nbu_pct
     if m.sections[-1].minutes >= NBU_MINUTES:
@@ -960,19 +929,19 @@ def _deductions(m: MonthIn, b: dict, days: int, warnings: list[str]) -> list[Lin
             warnings.append("Pensionskasse nach dem Referenzalter – bitte prüfen.")
     last = m.sections[-1]
     yearly = Decimal(last.wage) * (13 if last.thirteenth else 12)
-    if bvg is None and b["liable"] and yearly >= r.bvg_entry_threshold_year:
+    if bvg is None and b["liable"] and yearly >= f.bvg_entry_threshold_year:
         warnings.append("Der Betrag der Pensionskasse fehlt (Jahreslohn über der Eintrittsschwelle).")
     return out
 
 
 def _employer(m: MonthIn, b: dict, ded: list[Line], days: int) -> dict[str, str]:
     """►► **Die Beiträge der Firma** (Soll §1.9) – nicht auf dem Papier der Person. ◄◄"""
-    r = m.rates
+    r, f = m.rates, m.fed
     ahv_ee = next(ln.amount for ln in ded if ln.kind == "ded_ahv")
-    ahv = _pct_of(b["ahv_base"], r.ahv_employer_pct)
+    ahv = _pct_of(b["ahv_base"], f.ahv_employer_pct)
     bvg = _bvg(m, days)
     out = {"ahv": ahv, "admin": _pct_of(ahv_ee + ahv, r.admin_cost_pct),
-           "alv": _pct_of(b["alv_base"], r.alv_employer_pct),
+           "alv": _pct_of(b["alv_base"], f.alv_employer_pct),
            "fak": _pct_of(b["ahv_base"], r.fak_pct), "bu": _pct_of(b["uvg_base"], r.uvg_bu_pct),
            "bvg": bvg[1] if bvg is not None else Decimal(0)}
     out["total"] = sum(out.values(), Decimal(0))
@@ -999,11 +968,7 @@ def calc(m: MonthIn) -> dict:
     earn += _allowances(m, warnings, t.stop_allowances)
     earn += t.earn
     if m.final is not None:
-        paid = Decimal(t.sums.get("overtime_arg_hours") or 0)
-        lines, arg = final_lines(m, Decimal(getattr(m.time, "overtime_arg_paid", 0) or 0) + paid,
-                                 warnings)
-        earn += lines
-        t.sums["overtime_arg_hours"] = str(paid + arg)
+        earn += final_lines(m, warnings)
         lost = half_lost_from(t.days, m.final.exit_day)
         if lost is not None:
             t.sums["nbu_until"] = nbu_until(m.final.exit_day, lost).isoformat()
@@ -1042,7 +1007,7 @@ def _cum(m: MonthIn, b: dict) -> dict[str, str]:
     y = m.year
     return {"ahv": _s(y.ahv_base + b["ahv_base"]), "alv": _s(y.alv_base + b["alv_base"]),
             "uvg": _s(y.uvg_base + b["uvg_base"]), "allowance": _s(y.allowance + b["allowance"]),
-            "alv_ceiling": _s(m.rates.alv_ceiling_year * (y.days + int(b["days"])) / 360)}
+            "alv_ceiling": _s(m.fed.alv_ceiling_year * (y.days + int(b["days"])) / 360)}
 
 
 def checksum(slip: dict) -> str:

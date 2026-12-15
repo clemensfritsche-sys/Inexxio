@@ -71,9 +71,8 @@ def view(db: Session, actor: UserProfile, object_id: int, year: Optional[int]) -
     return CompanyTimeView(
         company_object_id=c.object_id, canton=rules.get("canton"), cantons=list(tk.CANTONS),
         year=year, holidays=[HolidayOut(id=h.id, day=h.day, name=h.name) for h in rows],
-        proof={a.key: tk.proof_from(a, rules.get("proof", {})) for a in tk.ARTS if a.proof},
         rules=list(tk.RULE_FACTS), tasks=holiday_tasks(db, c, today),
-        can_edit=policy.may(actor, "time.company"), vocab=vocab(rules.get("proof", {})))
+        can_edit=policy.may(actor, "time.company"), vocab=vocab())
 
 
 def _closed_note(d: date) -> str:
@@ -124,16 +123,6 @@ def set_rules(db: Session, actor: UserProfile, object_id: int, data) -> None:
         if fields["canton"] not in (None, *tk.CANTON_CODES):
             raise Invalid(f"«{fields['canton']}» ist kein Kanton.")
         rules["canton"] = fields["canton"]
-    if fields.get("proof") is not None:
-        proof = dict(rules.get("proof", {}))
-        for key, n in fields["proof"].items():
-            art = tk.ART_BY_KEY.get(key)
-            if art is None or art.proof is None:
-                raise Invalid(f"«{key}» braucht keinen Nachweis.")
-            if n is not None and not 0 <= n <= 30:
-                raise Invalid("Nachweis ab Tag 1 bis 30 (leer = nie).")
-            proof[key] = n or 0
-        rules["proof"] = proof
     c.time_rules = rules
 
 
