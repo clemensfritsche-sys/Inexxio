@@ -8,6 +8,9 @@
  * Personal – wer nicht angestellt ist, hat keinen Lohn. Darunter die eigenen Lohnabrechnungen
  * (`/auth/me/pay`, dieselbe Ansicht wie im ERP, `pay-slips`) und die Spesenquittungen – ablegen
  * über denselben Dokument-Entwurf wie im ERP, bestätigt von der Administration (`pay-time`).
+ *
+ * **Nach dem Austritt** (`former`: kein Personal mehr, aber Lohnpapiere) bleiben die Papiere; melden
+ * kann die Person nur noch ihr Lohnkonto (der Server lässt nur `iban` zu), Spesen nicht mehr.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KtSection } from '@/components/form/kt-section';
@@ -22,7 +25,18 @@ import { useT } from '@/lib/lang';
 import { qk } from '@/lib/queries';
 import type { StaffFactIn } from '@/types';
 
-export function PaySection() {
+/** Ist die Person ausgetreten, hat aber Lohnpapiere? – gefragt nur, wenn sie kein Personal ist. */
+export function useFormerPay(ask: boolean) {
+  const { data } = useQuery({
+    queryKey: qk.paySlips('me'),
+    queryFn: ({ signal }) => api.myPay({ signal }),
+    enabled: ask,
+    meta: { what: 'Lohnabrechnungen' },
+  });
+  return ask && !!data && data.slips.length > 0;
+}
+
+export function PaySection({ former = false }: { former?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const { data, error } = useQuery({
@@ -45,17 +59,19 @@ export function PaySection() {
   };
   return (
     <KtSection id="lohn" title={t('Lohn')}
-      text={t('Was die Lohnabrechnung von Ihnen braucht. Sie melden es, die Administration bestätigt – erst dann gilt es.')}>
+      text={former
+        ? t('Ihre Lohnpapiere bleiben hier. Ändert Ihr Lohnkonto, melden Sie es – die Administration bestätigt.')
+        : t('Was die Lohnabrechnung von Ihnen braucht. Sie melden es, die Administration bestätigt – erst dann gilt es.')}>
       {data
-        ? <StaffFacts view={data} onWrite={write} />
+        ? <StaffFacts view={data} onWrite={write} only={former ? ['iban'] : undefined} />
         : error
           ? <ErrorText msg={rejection(error, t('Keine Verbindung – nicht geladen.')).msg ?? t('Nicht geladen.')} />
           : <Skeleton lines={6} label={t('Personalangaben werden geladen')} />}
       {slips.data
         ? <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
             <PaySlips view={slips.data} />
-            <PayExpenses view={slips.data}
-              onFiled={() => { void qc.invalidateQueries({ queryKey: qk.paySlips('me') }); }} />
+            {!former && <PayExpenses view={slips.data}
+              onFiled={() => { void qc.invalidateQueries({ queryKey: qk.paySlips('me') }); }} />}
           </div>
         : !slips.error && <Skeleton lines={2} label={t('Lohnabrechnungen werden geladen')} />}
     </KtSection>

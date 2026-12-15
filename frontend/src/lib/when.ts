@@ -190,6 +190,13 @@ export function today(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** **Der Tag danach** als «JJJJ-MM-TT» (`delta` Tage, auch zurück) – z. B. der Stichtag des
+ *  Austrittsvertrags nach dem letzten Arbeitstag. */
+export function nextDay(iso: string, delta = 1): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return today(new Date(y, m - 1, d + delta));
+}
+
 /**
  * ►►► **Ein Tag, wie man ihn tippt** → «JJJJ-MM-TT» (ein Tag, den es gibt), sonst `null`. ◄◄◄
  * Reihenfolge immer Tag.Monat: «3.12.2026», «03.12.26», «3.12» (= laufendes Jahr), «031226»,

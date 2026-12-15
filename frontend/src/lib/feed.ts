@@ -66,6 +66,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/read', []],
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
+  // Eine Kündigung prüfen (Lohn 3) speichert nichts.
+  ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
   // Die Nummer nach Onshape: ein Ereignis am Artikel, eine Aufgabe weniger (oder mehr).
   ['erp/onshape/number', ['todo', 'article', ...LOGGED]],

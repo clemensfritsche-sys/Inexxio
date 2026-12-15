@@ -68,9 +68,14 @@ export function FactLine({ title, state, value, date, actions }: {
 
 /**
  * **Ein Dokument des Lohns** (Lohnabrechnung, Zahlungsdatei, QST-Abrechnung) – im ERP öffnet ein
- * Klick den Datensatz (`useErpNav`), im Konto führt der Link ins ERP (`?open=`, nur Personal hat Lohn).
+ * Klick den Datensatz (`useErpNav`), im Konto der Link des Papiers (`url`, auch nach dem Austritt),
+ * sonst ins ERP (`?open=`).
  */
-export function DocLink({ nr, label, tip }: { nr: number; label: ReactNode; tip?: string }) {
+export function DocLink({ nr, label, tip, url }: {
+  nr: number; label: ReactNode; tip?: string;
+  /** Ausserhalb des ERP (Konto): der Link des Papiers vom Server (`SlipOut.url`, `/dokument?t=…`). */
+  url?: string | null;
+}) {
   const nav = useErpNav();
   const style = { display: 'inline-flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', padding: 0,
     cursor: 'pointer', font: '500 12.5px var(--font-body)', color: 'var(--accent-ink)', textDecoration: 'none',
@@ -79,7 +84,7 @@ export function DocLink({ nr, label, tip }: { nr: number; label: ReactNode; tip?
   const tipAttr = { 'data-tip': tip ?? `Dokument ${formatObjectId(nr)} öffnen` };
   return nav
     ? <button type="button" onClick={(e) => { e.stopPropagation(); nav(nr); }} style={style} {...tipAttr}>{inner}</button>
-    : <a href={`/erp?open=${nr}`} style={style} {...tipAttr}>{inner}</a>;
+    : <a href={url ?? `/erp?open=${nr}`} style={style} {...tipAttr}>{inner}</a>;
 }
 
 /** Ein Monat als «JJJJ-MM», `n` Monate nach `month` (auch zurück). */

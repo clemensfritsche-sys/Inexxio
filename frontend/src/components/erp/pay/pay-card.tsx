@@ -15,8 +15,19 @@
  * nach derselben Regel wie die Aufgabe `pay-contract:<Id>` des Admins.
  *
  * Darunter die **Lohnabrechnungen** und die **Zeilen von Hand** (Durchlauf 2a, `pay-lines`), die
- * **Spesenquittungen** und – für den Admin – die **Anmeldungen** EO und Suva (Durchlauf 2b, `pay-time`).
+ * **Spesenquittungen** und – für den Admin – die **Anmeldungen** EO und Suva (Durchlauf 2b, `pay-time`),
+ * der **Austritt** mit seinen Aufgaben, die **Ferienkürzung** (`pay-leaving`) und der **Lohnausweis**
+ * (Durchlauf 3, `pay-year`).
  */
+
+/** Die Gesellschaften der Verträge einer Person – für den Lohnausweis je Gesellschaft. */
+function companiesOf(view: TimeView) {
+  const seen = new Map<number, string>();
+  for (const c of view.contracts) {
+    if (c.company_object_id != null && !seen.has(c.company_object_id)) seen.set(c.company_object_id, c.company_name ?? '');
+  }
+  return [...seen].map(([object_id, name]) => ({ object_id, name }));
+}
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
@@ -29,10 +40,26 @@ import { todoChanged } from '@/lib/todo';
 import type { StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
 import { Contracts } from '../time/time-contracts';
 import { HR, Sect } from '../time/time-ui';
+import { PayCut, PayLeaving } from './pay-leaving';
 import { PayLines } from './pay-lines';
 import { PayRegistrations } from './pay-time';
 import { rejection } from './pay-ui';
+import { PayCertificate } from './pay-year';
 import { StaffFacts } from './staff-facts';
+
+/**
+ * **Nach dem Austritt** (Rolle `user`) bleibt «Lohn» für den Admin, solange die Person Lohnpapiere
+ * hat – gefragt wird nur, wenn sie kein Personal mehr ist (`ask`).
+ */
+export function useFormerPay(person: number | null | undefined, ask: boolean) {
+  const { data } = useQuery({
+    queryKey: qk.paySlips(person ?? 0),
+    queryFn: ({ signal }) => api.personPay(person ?? 0, { signal }),
+    enabled: ask && person != null,
+    meta: { what: 'Lohnabrechnungen' },
+  });
+  return !!data && data.slips.length > 0;
+}
 
 const INFO = 'Anstellung und Personalangaben für die Lohnabrechnung – sichtbar nur für die Person selbst und '
   + 'die Administration. Was die Person meldet, gilt mit der Bestätigung der Administration.';
@@ -88,9 +115,17 @@ export function PayCard({ person, me, todo }: {
               onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
               onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
           </Sect>
-          {facts.data.may_admin && <PayRegistrations person={person} todo={todo ?? []} />}
+          {facts.data.may_admin && <>
+            <PayRegistrations person={person} todo={todo ?? []} />
+            <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} onTime={showTime} />
+            <PayCut person={person} todo={todo ?? []} onTime={showTime} />
+          </>}
           {HR}
           <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
+          {facts.data.may_admin && <>
+            {HR}
+            <PayCertificate person={person} companies={companiesOf(time.data)} todo={todo ?? []} />
+          </>}
         </>
       )}
       {compose && (

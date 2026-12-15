@@ -41,7 +41,7 @@ function SlipRow({ slip }: { slip: PaySlip }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <LedgerRow ident={monthTitle(slip.month)}
             meta={slip.document != null
-              ? <DocLink nr={slip.document} label={t('Lohnabrechnung')} tip={t('Lohnabrechnung öffnen')} /> : null}
+              ? <DocLink nr={slip.document} url={slip.url} label={t('Lohnabrechnung')} tip={t('Lohnabrechnung öffnen')} /> : null}
             date={<SlipState state={slip.state} />}
             amount={<Amount value={slip.payout} currency="CHF" />}
             tip={t('Brutto {brutto} · Netto {netto} · Auszahlung {aus}',

@@ -27,9 +27,10 @@ import {
   CANTONS, COUNTRIES, MARRIED, STAFF_FACT_CHOICES, STAFF_FACT_KINDS, STAFF_FACT_REQUIRED, STAFF_FACT_TITLES,
   type StaffFactKind, lookup,
 } from '@/lib/vocab';
-import { NOTHING, day as dayText } from '@/lib/when';
+import { NOTHING, day as dayText, today } from '@/lib/when';
 import type { StaffFact, StaffFactIn, StaffFactsView } from '@/types';
 import { Pill, QuietButton } from '../time/time-ui';
+import { NoticePreview, noticeShows, noticeValue, useNoticePreview } from './pay-notice';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
 
 type Kind = StaffFactKind;
@@ -189,6 +190,24 @@ function FactField({ kind, f, factKey, d, set, fe, docs }: {
 
 type Mode = 'change' | 'correct' | 'end';
 
+/** **Die Kündigung im Formular** – welche Felder zu ihrer Art gehören, was sie sendet und die
+ *  Vorschau vom Server (nur im ERP, `pay-notice`); jede andere Art geht unverändert durch. */
+function useNotice(kind: Kind, d: Draft, from: string, docs?: Docs) {
+  const on = kind === 'notice' && !!docs;
+  const raw = factValue(kind, d);
+  const preview = useNoticePreview(docs?.person ?? 0, noticeValue(raw), on ? from || today() : '');
+  const probation = !!preview.data?.probation;
+  const fields: Record<string, string> = {};
+  if (on && preview.error) Object.assign(fields, rejection(preview.error, '').fields);
+  const p = preview.data;
+  if (on && p?.problem && p.field) fields[p.field === 'valid_from' ? p.field : `value.${p.field}`] = p.problem;
+  return {
+    on, preview, fields,
+    value: on || kind === 'notice' ? noticeValue(raw, probation) : raw,
+    shows: (key: string) => kind !== 'notice' || noticeShows(key, raw, probation),
+  };
+}
+
 /** **Eine Angabe eingeben** – die Felder der Art aus dem Schema, dazu der Stichtag. «Beenden»
  *  fragt nur den Tag: ab dann gibt es die Angabe nicht mehr (Wert `null`). */
 function FactForm({ kind, factKey, head, mode, admin, docs, onSave, onCancel }: {
@@ -201,14 +220,19 @@ function FactForm({ kind, factKey, head, mode, admin, docs, onSave, onCancel }: 
   const end = mode === 'end';
   const [from, setFrom] = useState(correct && head ? head.valid_from : '');
   const [err, setErr] = useState<Rejection>(NO_ERROR);
-  const fe = (k: string) => err.fields[k] ?? null;
+  const notice = useNotice(kind, d, from, docs);
+  const fe = (k: string) => {
+    const bare = k.startsWith('value.') ? k.slice(6) : k;
+    return err.fields[k] ?? err.fields[bare] ?? notice.fields[k] ?? null;
+  };
   const set = (k: string, v: string | boolean) => setD((x) => ({ ...x, [k]: v }));
   const save = async () => {
-    const e = await onSave({ kind, value: end ? null : factValue(kind, d), valid_from: from || null, key: factKey,
+    const e = await onSave({ kind, value: end ? null : notice.value, valid_from: from || null, key: factKey,
       replaces_id: head?.id ?? null, correction: correct });
     setErr(e ? rejection(e, t('Keine Verbindung – nicht gespeichert.')) : NO_ERROR);
   };
-  const shown = new Set([...(end ? [] : FIELDS[kind].map((f) => `value.${f.key}`)), 'valid_from']);
+  const fields = FIELDS[kind].filter((f) => notice.shows(f.key));
+  const shown = new Set([...(end ? [] : fields.flatMap((f) => [`value.${f.key}`, f.key])), 'valid_from']);
   return (
     <div style={{ display: 'grid', gap: 14, paddingBlock: 4 }}>
       {head && (
@@ -218,13 +242,15 @@ function FactForm({ kind, factKey, head, mode, admin, docs, onSave, onCancel }: 
             : t('Ändern ab einem Tag: bis zum Tag davor gilt die bisherige Angabe.')}</Quiet>
       )}
       <div className="kt-grid2">
-        {!end && FIELDS[kind].map((f) => (
+        {!end && fields.map((f) => (
           <FactField key={f.key} kind={kind} f={f} factKey={factKey} d={d} set={set} fe={fe} docs={docs} />
         ))}
-        <DayField name="valid_from" label={correct ? t('Stichtag') : end ? t('Endet ab') : head ? t('Geändert ab') : t('Gilt ab')}
+        <DayField name="valid_from" label={kind === 'notice' ? 'Zugang der Kündigung' : correct ? t('Stichtag') : end ? t('Endet ab') : head ? t('Geändert ab') : t('Gilt ab')}
           value={from} onChange={setFrom} error={fe('valid_from')} placeholder={t('heute')}
           info={t('Ab wann die Angabe gilt – zum Beispiel der Tag der Heirat. Leer = heute (ein eigenes Kind: ab Geburt).')} />
       </div>
+      {notice.on && <NoticePreview preview={notice.preview.data} loading={notice.preview.isFetching}
+        error={notice.preview.error} />}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={save}>
           <Check size={15} />{admin ? t('Speichern') : t('Melden')}</button>
@@ -322,13 +348,15 @@ function FactRow({ kind, title: name, chain, missing, admin, open, error, onOpen
 /**
  * ►►► **Die Personalangaben einer Person.** ◄◄◄ `onWrite` und `onConfirm` geben `null` zurück,
  * wenn es geklappt hat, sonst die Abweisung, wie sie kam. `docs`: im ERP – dort wählt ein Feld
- * mit Dokument (Ausweis, Verfügung) über `DocumentField`; im Konto steht es nicht.
+ * mit Dokument (Ausweis, Verfügung) über `DocumentField`; im Konto steht es nicht. `only`: nur diese
+ * Arten (nach dem Austritt meldet die Person nur noch ihr Lohnkonto).
  */
-export function StaffFacts({ view, onWrite, onConfirm, docs }: {
+export function StaffFacts({ view, onWrite, onConfirm, docs, only }: {
   view: StaffFactsView;
   onWrite: (body: StaffFactIn) => Promise<unknown>;
   onConfirm?: (id: number) => Promise<unknown>;
   docs?: Docs;
+  only?: Kind[];
 }) {
   const t = useT();
   const w = useWords();
@@ -377,6 +405,7 @@ export function StaffFacts({ view, onWrite, onConfirm, docs }: {
   };
   const label = (k: Kind) => w(STAFF_FACT_KINDS[k].label);
   const childName = (c: StaffFact) => ended(c) ? t('entfernt') : `${String(c.value?.first_name ?? '')} ${String(c.value?.last_name ?? '')}`.trim();
+  if (only) return <div style={{ display: 'grid', gap: 14 }}>{only.map((k) => row(k, '', label(k)))}</div>;
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {missing.has('date_of_birth') && (

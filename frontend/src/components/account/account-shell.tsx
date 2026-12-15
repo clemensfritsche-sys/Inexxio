@@ -17,7 +17,7 @@ import { isStaff } from '@/lib/record-status';
 import { useProfileCompletion } from '@/lib/use-profile-completion';
 import { ProfileSection } from './sections/profile-section';
 import { SecuritySection } from './sections/security-section';
-import { PaySection } from './sections/pay-section';
+import { PaySection, useFormerPay } from './sections/pay-section';
 import { Skeleton } from '@/components/erp/skeleton';
 import { useT, type T } from '@/lib/lang';
 
@@ -81,6 +81,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
   const completion = useProfileCompletion(profile);
   const active = useActiveSection(!!profile);
   const t = useT();
+  const former = useFormerPay(!!profile && !isStaff(profile.role));
 
   if (isLoading || !profile) {
     return (
@@ -120,7 +121,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
 
       <nav className="kt-nav" aria-label={t('Konto')}>
         <div>
-          {NAV(t, isStaff(profile.role)).map((n) => (
+          {NAV(t, isStaff(profile.role) || former).map((n) => (
             <a key={n.id} href={`#${n.id}`} aria-current={active === n.id ? 'true' : undefined}>{n.label}</a>
           ))}
         </div>
@@ -130,8 +131,9 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         {/* Personal (Admin wie Mitarbeiter) sieht seine Anstellung und ändert seine
             Gesellschaft nicht selbst – dieselbe Frage wie überall: `isStaff`. */}
         <ProfileSection profile={profile} onSave={onSave} isStaff={isStaff(profile.role)} />
-        {/* Lohn nur für Personal – die Personalangaben meldet die Person selbst. */}
-        {isStaff(profile.role) && <PaySection />}
+        {/* Lohn für Personal – die Personalangaben meldet die Person selbst; nach dem Austritt
+            bleiben die Papiere und das Lohnkonto (`former`). */}
+        {(isStaff(profile.role) || former) && <PaySection former={former} />}
         <SecuritySection profile={profile} />
       </div>
     </div>

@@ -72,10 +72,28 @@ function CalcLines({ title, lines, sign }: { title: string; lines: CalcLine[]; s
   );
 }
 
+/** Die Schlussabrechnung einer Person (`slip.final`: Austrittstag, wer kündigte, Zahltag) – sonst null. */
+function finalOf(p: PayRunPerson): { exit_day: string; payday: string } | null {
+  const f = p.slip?.final as Record<string, unknown> | null | undefined;
+  return f && typeof f.payday === 'string' ? { exit_day: String(f.exit_day ?? ''), payday: f.payday } : null;
+}
+
+/** Vor dem Zahltag ihres Austritts geht eine Schlussabrechnung nicht (409 `early` am Server). */
+function finalEarly(p: PayRunPerson): string | null {
+  const f = finalOf(p);
+  return f && f.payday > today() ? `Schlussabrechnung freigebbar ab ${day(f.payday)}.` : null;
+}
+
 function PersonState({ p }: { p: PayRunPerson }) {
+  const final = finalOf(p);
   if (p.halts.length) return <Pill tone="danger" label="Hält an" />;
+  if (final && p.released && p.changed && p.released.state !== 'released') {
+    return <Pill tone="danger" label="Nachlauf offen"
+      tip="Die Schlussabrechnung ist ausbezahlt, rechnet heute aber anders – die Differenz rechnet das ERP noch nicht." />;
+  }
   if (p.released && p.changed) return <Pill tone="pending" label="Geändert" tip="Freigegeben, aber die Rechnung ist heute anders – neu freigeben." />;
   if (p.released) return <SlipState state={p.released.state} />;
+  if (final) return <Pill tone="neutral" label="Schlussabrechnung" tip={`Austritt am ${day(final.exit_day)} – eigene Zahlungsdatei.`} />;
   return <Pill tone="neutral" label="Vorschau" />;
 }
 
@@ -96,6 +114,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
           <Amount value={c.payout} currency="CHF" tip="Auszahlung" />
         </> : undefined} />
       {p.halts.map((h, i) => <ErrorText key={i} msg={h} />)}
+      {!p.released && finalEarly(p) && <Quiet>{finalEarly(p)}</Quiet>}
       {c?.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {p.released?.document != null && (
         <div><DocLink nr={p.released.document} label={`Lohnabrechnung ${monthTitle(p.released.month)}`} /></div>
@@ -112,8 +131,10 @@ function PersonRun({ p }: { p: PayRunPerson }) {
   );
 }
 
-/** Wer jetzt freigegeben werden kann: gerechnet, nicht angehalten, neu oder geändert. */
-const releasable = (run: PayRunView) => run.people.filter((p) => p.checksum && !p.halts.length && (!p.released || p.changed));
+/** Wer jetzt freigegeben werden kann: gerechnet, nicht angehalten, neu oder geändert – eine
+ *  Schlussabrechnung ab dem Zahltag ihres Austritts, jede andere erst, wenn der Monat es erlaubt. */
+const candidates = (run: PayRunView) => run.people.filter((p) => p.checksum && !p.halts.length && (!p.released || p.changed));
+const releasable = (run: PayRunView) => candidates(run).filter((p) => (finalOf(p) ? !finalEarly(p) : !run.release_problem));
 
 /** **Freigeben** – mit den Prüfsummen der Vorschau; eine Abweisung steht hier, die Vorschau lädt neu. */
 function Release({ run, company }: { run: PayRunView; company: number }) {
@@ -124,8 +145,9 @@ function Release({ run, company }: { run: PayRunView; company: number }) {
     const people = Object.fromEntries(todo.map((p) => [p.object_id, p.checksum ?? '']));
     qc.setQueryData(qk.payRun(company, run.month), await api.releasePayRun(company, run.month, people));
   }, () => { void qc.invalidateQueries({ queryKey: qk.payRun(company, run.month) }); });
-  if (!todo.length && !error) return null;
-  const why = run.release_problem ?? undefined;
+  const waiting = candidates(run);
+  if (!waiting.length && !error) return null;
+  const why = todo.length ? undefined : (run.release_problem ?? waiting.map(finalEarly).find(Boolean) ?? undefined);
   return (
     <div style={{ display: 'grid', gap: 4 }}>
       <div><span data-tip={why ?? `Je Person ein Papier – ${todo.length} ${todo.length === 1 ? 'Abrechnung' : 'Abrechnungen'}.`}
@@ -159,7 +181,9 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
   const paid = useAction();
   const [on, setOn] = useState(today());
   const reload = () => { void qc.invalidateQueries({ queryKey: qk.payRun(company, run.month) }); };
-  const open = run.people.some((p) => p.released?.state === 'released' && Number(p.released.payout) > 0);
+  const unfiled = run.people.filter((p) => p.released?.state === 'released' && Number(p.released.payout) > 0);
+  const open = unfiled.length > 0;
+  const finals = unfiled.some((p) => finalOf(p));
   const files = run.files ?? [];
   const f = run.file && !run.file.paid ? run.file : null;
   if (!files.length && !open) return null;
@@ -168,9 +192,10 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
       {files.length > 0 && <div style={{ display: 'grid', gap: 6 }}>{files.map((x) => <FileRow key={x.msg_id} f={x} />)}</div>}
       {open && (
         <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={make.busy}
-          data-tip={files.length ? 'Nur die Abrechnungen, die noch in keiner Datei stehen – die bisherigen Dateien bleiben.' : undefined}
+          data-tip={finals ? 'Die Schlussabrechnungen kommen in eine eigene Datei, ausgeführt heute – die übrigen danach.'
+            : files.length ? 'Nur die Abrechnungen, die noch in keiner Datei stehen – die bisherigen Dateien bleiben.' : undefined}
           onClick={() => make.run(() => api.payFile(company, run.month), reload)}>
-          <FileDown size={15} />{files.length ? 'Weitere Zahlungsdatei' : 'Zahlungsdatei erstellen'}</button></div>
+          <FileDown size={15} />{finals ? 'Zahlungsdatei Schlussabrechnung' : files.length ? 'Weitere Zahlungsdatei' : 'Zahlungsdatei erstellen'}</button></div>
       )}
       {make.error && <ErrorText msg={make.error} />}
       {f && (

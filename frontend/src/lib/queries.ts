@@ -63,6 +63,9 @@ export const qk = {
   payRun: (company: number, month: string) => key('pay', 'run', company, month),
   payPayments: (company: number) => key('pay', 'payments', company),
   paySlips: (person: number | 'me') => key('pay', 'slips', person),
+  /** Das Jahresende: Lohnausweis einer Person, Jahresliste (`ahv` · `suva` · `pk`) einer Gesellschaft. */
+  payCertificate: (person: number, company: string, year: string) => key('pay', 'certificate', person, company, year),
+  payYear: (company: number, year: string, kind: string) => key('pay', 'year', company, year, kind),
   /** Die Website-Statistik eines Zeitraums (Tage) – Reiter «Website» am Betreiber. */
   siteStats: (days: number) => key('siteStats', days),
   /** Die aussortierten Anfragen einer Gesellschaft (Spam der Website, `services/spam`). */

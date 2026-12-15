@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip } from '@/components/erp/detail-frame';
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
-import { PayCard } from '@/components/erp/pay/pay-card';
+import { PayCard, useFormerPay } from '@/components/erp/pay/pay-card';
 import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
 import { sectionItems, todoChanged } from '@/lib/todo';
 // **ERP ist Master, das Profil ist der Spiegel** – der Profil-Teil nutzt dieselben Bausteine
@@ -306,6 +306,7 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
   // «Änderungen zeigen» im Verlauf – standardmässig aus.
   const [changes, setChanges] = useState(false);
   const id = record.object_id;
+  const formerPay = useFormerPay(id, isAdmin && !isStaff(record.role));
 
   // Eine Person wird nicht deaktiviert – sie wechselt die Rolle (Abschnitt «Mitarbeit»).
 
@@ -334,8 +335,9 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
           {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
             <TimeCard person={id} todo={sectionItems(todo, 'zeiterfassung')} />
           )}
-          {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit»: Anstellung und Personalangaben. */}
-          {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
+          {/* ►►► **Lohn** – dieselbe Sicht wie «Zeit»: Anstellung und Personalangaben; nach dem
+              Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
+          {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
             <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
           )}
           {/* ►►► **Zahlungen** – jede Zahlung, in der diese Person Partei ist; eine Ableitung, keine

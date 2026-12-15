@@ -556,8 +556,9 @@ class ApiClient {
   /** **Eine Runde Verfassen** – gespeichert wird nichts. */
   composeDocument(turns: In<'post', '/api/v1/erp/documents/compose'>['turns'],
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
-                  signers?: number[], contract?: number) {
-    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers, contract } });
+                  signers?: number[], contract?: number,
+                  reference?: In<'post', '/api/v1/erp/documents/compose'>['reference']) {
+    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers, contract, reference } });
   }
 
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
@@ -948,6 +949,43 @@ class ApiClient {
     body: In<'post', '/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm'>) {
     return this.call('post', '/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm',
       { path: { object_id: person, document }, body });
+  }
+
+  // ─── Lohn (Durchlauf 3): Austritt und Jahresende ───────────────────────────
+
+  /** Eine Kündigung prüfen, ohne sie zu speichern: Austrittstag Schritt für Schritt (nur Admin). */
+  noticePreview(person: number, body: In<'post', '/api/v1/erp/records/{object_id}/staff-facts/notice/preview'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/staff-facts/notice/preview',
+      { path: { object_id: person }, body }, req);
+  }
+
+  /** Das Papier «Abredeversicherung» zum Austritt ablegen (nur Admin). */
+  payUvg(person: number) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/uvg', { path: { object_id: person } });
+  }
+
+  /** Der Lohnausweis eines Jahres, wie er jetzt wäre – speichert nichts (nur Admin). */
+  payCertificate(person: number, company: number, year: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}',
+      { path: { object_id: person, company, year } }, req);
+  }
+
+  /** Den Lohnausweis freigeben – mit der Prüfsumme der Vorschau (409 not_filed · correction · stale · released). */
+  releaseCertificate(person: number, company: number, year: string, checksum: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}/release',
+      { path: { object_id: person, company, year }, body: { checksum } });
+  }
+
+  /** Eine Jahresliste (ahv · suva · pk), wie sie jetzt wäre – speichert nichts (nur Admin). */
+  payYearList(company: number, year: string, kind: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}',
+      { path: { object_id: company, year, kind } }, req);
+  }
+
+  /** Eine Jahresliste freigeben – bei der Suva auf Wunsch mit eigener erwarteter Lohnsumme. */
+  releaseYearList(company: number, year: string, kind: string, checksum: string, expected?: string | null) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}/release',
+      { path: { object_id: company, year, kind }, body: { checksum, expected: expected ?? null } });
   }
 
   companyTime(company: number, year?: number, req: Req = {}) {
