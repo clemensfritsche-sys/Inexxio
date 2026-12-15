@@ -116,6 +116,14 @@ Offen:
   (AGB Ziff. 12 mit Muster-Formular).
 - **Rechtstexte in FR · EN · IT**: siehe «Website in weiteren Sprachen»; massgebend bleibt Deutsch.
 
+## Überzeit älter als 12 Monate (ArGV 1 Art. 25 Abs. 2)
+
+Der Arbeitsvertrag verlängert die Frist für den Ausgleich von Überzeit auf 12 Monate; was dann
+nicht ausgeglichen ist, wird mit 25 % ausbezahlt. Eine Aufgabe dafür gibt es nicht (Inhaber
+15.12.2026: vorerst ohne). Grund: das Stundenkonto weiss nicht, welche Freizeit welche
+Überzeit-Woche ausgleicht. Ein Bau beginnt mit dem Entscheid, wie zugeordnet wird (z. B. älteste
+Überzeit zuerst) – danach ist es eine Ableitung aus `overtime_due` und dem Stundenkonto.
+
 ## Website in weiteren Sprachen: was noch deutsch ist
 
 Die Website baut jede Sprache vollständig, und der Server antwortet in der Sprache der Seite
