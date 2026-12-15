@@ -21,7 +21,6 @@ from ..models import (
     UserProfile, Voucher, VoucherEntry, VoucherQuote,
 )
 from ..models.process_event import KIND_STEP
-from . import sites
 # Wer ohnehin alles sieht – Personal hat keine verengte Sicht (die eine Stelle).
 from . import mail_link
 from .voucher import (
@@ -183,12 +182,6 @@ def _offer_state(db: Session, row: Voucher, flow: vo.Direction) -> dict[str, Any
 def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
                   party: str) -> dict[str, Any]:
     money = balance_of(db, row)
-    gap = deviation(db, row)
-    if gap is not None:
-        sign = "+" if gap > 0 else "−"
-        return _state("deviation", "Rechnung weicht ab", "danger",
-                      f"{sign}{amount_text(abs(gap), row.currency)} zur Zusage – Sie sind dran",
-                      ours=True)
     export_open = proof_missing(db, row)
     if money.even:
         if export_open:
@@ -209,7 +202,7 @@ def _billed_state(db: Session, row: Voucher, flow: vo.Direction,
     if money.paid > 0 and money.open < vo.SMALL_REST:
         return _state("short", "Zu wenig bezahlt", "pending",
                       f"es fehlen {amount_text(money.open, row.currency)} – offen lassen oder "
-                      f"ausbuchen", ours=True)
+                      f"den Rest ausgleichen", ours=True)
     if minus(row):
         return _state("open", "Gutschrift gestellt", "pending",
                       f"wir erstatten {amount_text(money.open, row.currency)}{proof}",
@@ -256,7 +249,7 @@ def _done_text(db: Session, row: Voucher) -> str:
     if last.kind == vo.WRITEOFF:
         return f"{amount} ausgebucht ({vo.reason_label(last.reason) or ''})".replace(" ()", "")
     if last.kind == vo.TIP:
-        return f"{amount} als Trinkgeld behalten"
+        return f"{amount} Überzahlung behalten"
     if last.amount < 0 or minus(row):
         return f"{amount} erstattet"
     if last.method == vo.CARD:
@@ -385,7 +378,7 @@ def _embed_words(v: _View) -> dict[str, Any]:
         "sent_word": vo.SENT_WORD, "taken_word": vo.TAKEN_WORD,
         "cancelled_word": vo.CANCELLED_WORD, "pay_online_word": vo.PAY_ONLINE_WORD,
         "refund_online_word": vo.REFUND_ONLINE_WORD, "refund_word": vo.REFUND_WORD,
-        "tip_word": vo.TIP_WORD, "write_off_word": vo.WRITE_OFF_WORD,
+        "settle_word": vo.SETTLE_WORD,
         "write_off_reasons": [{"key": k, "label": t} for k, t in vo.WRITE_OFF_REASONS],
         "reverse_word": vo.REVERSE_WORD, "method_label": vo.METHOD_LABEL,
         "payment_terms": [{"days": d, "label": name} for d, name in vo.PAYMENT_TERMS],
@@ -454,8 +447,6 @@ def _embed_goods(v: _View) -> dict[str, Any]:
         "currency_label": cur.label(row.currency),
         "currency_decimals": cur.minor_units(row.currency),
         "issuer": getattr(issuer_company(db, row), "object_id", None),
-        "issuers": ([{"object_id": c.object_id, "name": sites.legal_name(c)}
-                     for c in sites.selectable_companies(db)] if v.internal else []),
     }
 
 

@@ -107,13 +107,6 @@ class CurrencyOut(BaseModel):
     label: str
 
 
-class IssuerOut(BaseModel):
-    """Eine unserer Gesellschaften, die den Beleg stellen kann."""
-
-    object_id: Optional[int] = None
-    name: str = ""
-
-
 class VatShare(BaseModel):
     """Eine Zeile der Steuer-Aufteilung – **je Katalogzeile**, nicht je Zahl."""
 
@@ -270,7 +263,8 @@ class VoucherEntryOut(BaseModel):
     booked_at: Optional[datetime] = None
     method: Optional[str] = None
     method_label: Optional[str] = None
-    #: ``payment`` · ``writeoff`` · ``tip`` – und der Grund einer Ausbuchung.
+    #: ``payment`` · ``writeoff`` (ausgebucht) · ``tip`` (Überzahlung behalten) – und der Grund
+    #: einer Ausbuchung. Beide letzten schreibt das Verb ``settle``.
     kind: str = "payment"
     reason: Optional[str] = None
     reason_label: Optional[str] = None
@@ -482,7 +476,6 @@ class VoucherEmbed(BaseModel):
     currencies: list[CurrencyOut] = Field(default_factory=list)
     issuer: Optional[int] = None
     issuer_label: str = ""
-    issuers: list[IssuerOut] = Field(default_factory=list)
     # ─── Wörter der Handlungen ──────────────────────────────────────────────────
     charge_word: str = ""
     payment_word: str = ""
@@ -492,8 +485,7 @@ class VoucherEmbed(BaseModel):
     pay_online_word: str = ""
     refund_online_word: str = ""
     refund_word: str = ""
-    tip_word: str = ""
-    write_off_word: str = ""
+    settle_word: str = ""
     write_off_reasons: list[VoucherOption] = Field(default_factory=list)
     reverse_word: str = ""
     #: Die nächste Mahnstufe («Zahlungserinnerung» …) und ab wann – oder ``None``.
@@ -617,9 +609,9 @@ class VoucherUpdate(BaseModel):
     lead_days: Optional[int] = Field(None, description="terms: Lieferfrist in Tagen.")
     payment_days: Optional[int] = Field(None, description="terms: Zahlungsfrist in Tagen.")
     #: Als **String**, weil es ein Eingabefeld ist.
-    amount: Optional[str] = Field(None, description="Betrag in der Währung des Belegs, z. B. «46.50» (quote, pay, refund, writeoff, tip, bill).")
+    amount: Optional[str] = Field(None, description="Betrag in der Währung des Belegs, z. B. «46.50» (quote, pay, refund, bill).")
     reference: Optional[str] = Field(None, description="Referenz einer Zahlung (Bank, Quittung) – eine Referenz gehört zu genau einer Zahlung; bill: die Rechnungsnummer des Lieferanten.")
-    note: Optional[str] = Field(None, description="Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · accept: Grund, die Abweichung anzunehmen – Pflicht · pay, refund, writeoff, tip: Vermerk der Geld-Zeile.")
+    note: Optional[str] = Field(None, description="Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · bill bei einer Ausgabe: Grund, warum die Lieferantenrechnung von der Zusage abweicht – Pflicht, wenn sie abweicht · pay, refund, settle: Vermerk der Geld-Zeile.")
     booked_on: Optional[date] = Field(None, description="pay: Tag der Zahlung, JJJJ-MM-TT (leer = heute).")
     #: Welche **Karten-Zahlung** erstattet wird (``refund_online``).
     entry: Optional[int] = Field(None, description="Id der Geld-Zeile, die gegengebucht (reverse) bzw. auf die Karte erstattet wird.")
@@ -638,7 +630,6 @@ class VoucherUpdate(BaseModel):
     method: Optional[str] = Field(None, description="pay: Weg des Geldes – " + ", ".join(f"'{k}' ({w})" for k, w in _vo.METHODS if k in _vo.MANUAL_METHODS) + "; eine Karte bucht nur der Zahlungsdienst.")
     #: Die Klausel der Lieferbedingung – der Ort folgt aus ihr und den Anschriften.
     incoterm: Optional[str] = Field(None, description="incoterm: Klausel der Incoterms 2020 (z. B. EXW, DAP) – der Ort folgt aus den Anschriften.")
-    issuer: Optional[int] = Field(None, description="issuer: Objektnummer der eigenen Gesellschaft, die den Beleg stellt.")
     #: **An wen und wohin** (``address``) – nur Gesendetes wirkt; ``null`` heisst «der
     #: Standard» bzw. «die Vorgabe».
     bill_to_company: Optional[bool] = Field(None, description="address: Rechnung an die Firma der Person («z. H.»)?")
@@ -648,9 +639,9 @@ class VoucherUpdate(BaseModel):
     valid_days: Optional[int] = Field(None, description="terms: Gültigkeit der Offerte in Tagen.")
     #: **Eigentum danach** (``ownership``): ``party`` · ``us``.
     ownership: Optional[str] = Field(None, description="ownership: wem die Stücke danach gehören – " + ", ".join(f"'{k}' ({w})" for k, w in _vo.OWNERSHIP) + " (Verkauf: Partei, Einkauf: uns). Pflicht vor dem Anbieten.")
-    #: Grund einer Ausbuchung (``writeoff``) – aus der Liste. Storno und angenommene
-    #: Abweichung tragen ihren Grund in ``note``.
-    reason: Optional[str] = Field(None, description="writeoff: Grund der Ausbuchung – Pflicht, einer von " + ", ".join(f"'{k}' ({w})" for k, w in _vo.WRITE_OFF_REASONS) + ".")
+    #: Grund einer Ausbuchung (``settle`` bei zu wenig bezahlt) – aus der Liste. Storno und
+    #: Abweichung der Lieferantenrechnung tragen ihren Grund in ``note``.
+    reason: Optional[str] = Field(None, description="settle bei zu wenig bezahlt (Ausbuchung): Grund – Pflicht, einer von " + ", ".join(f"'{k}' ({w})" for k, w in _vo.WRITE_OFF_REASONS) + ".")
     #: Die Geld-Zeile, die gegengebucht wird (``reverse``) – wie ``entry``.
     iban: Optional[str] = Field(None, description="refund per Überweisung: IBAN, auf die erstattet wird.")
     #: **Das Dokument** (Dokumentnummer) – Lieferantenrechnung (``bill``) bzw.

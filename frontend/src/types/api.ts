@@ -6492,19 +6492,6 @@ export interface components {
             created_at: string;
         };
         /**
-         * IssuerOut
-         * @description Eine unserer Gesellschaften, die den Beleg stellen kann.
-         */
-        IssuerOut: {
-            /** Object Id */
-            object_id?: number | null;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-        };
-        /**
          * JourneyNeighbour
          * @description Ein Nachbar-Auftrag in der Journey – **gruppiert**, nicht je Stück.
          *
@@ -10914,8 +10901,6 @@ export interface components {
              * @default
              */
             issuer_label: string;
-            /** Issuers */
-            issuers?: components["schemas"]["IssuerOut"][];
             /**
              * Charge Word
              * @default
@@ -10957,15 +10942,10 @@ export interface components {
              */
             refund_word: string;
             /**
-             * Tip Word
+             * Settle Word
              * @default
              */
-            tip_word: string;
-            /**
-             * Write Off Word
-             * @default
-             */
-            write_off_word: string;
+            settle_word: string;
             /** Write Off Reasons */
             write_off_reasons?: components["schemas"]["VoucherOption"][];
             /**
@@ -11556,10 +11536,10 @@ export interface components {
         VoucherUpdate: {
             /**
              * Action
-             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: die eigene Gesellschaft wählen, die den Beleg stellt (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine (billed_on, amount, vat, reference, original, party_uid) · accept: eine abweichende Lieferantenrechnung so annehmen (note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · writeoff: den Rest ausbuchen (booked_on, reference, note, reason) · tip: zu viel Bezahltes als Trinkgeld behalten (booked_on, reference, note) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
+             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine; weicht sie von der Zusage ab, mit Grund (note) (billed_on, amount, vat, reference, original, party_uid, note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · settle: den Rest ausgleichen – zu wenig bezahlt wird ausgebucht (Grund Pflicht), zu viel bezahlt behalten (booked_on, reference, note, reason) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
              * @enum {string}
              */
-            action: "currency" | "issuer" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "accept" | "pay" | "refund" | "writeoff" | "tip" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
+            action: "currency" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "pay" | "refund" | "settle" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
             /**
              * Kind
              * @description release: welches Papier – 'confirmation' (AB) oder 'receipt' (Quittung).
@@ -11587,7 +11567,7 @@ export interface components {
             payment_days?: number | null;
             /**
              * Amount
-             * @description Betrag in der Währung des Belegs, z. B. «46.50» (quote, pay, refund, writeoff, tip, bill).
+             * @description Betrag in der Währung des Belegs, z. B. «46.50» (quote, pay, refund, bill).
              */
             amount?: string | null;
             /**
@@ -11597,7 +11577,7 @@ export interface components {
             reference?: string | null;
             /**
              * Note
-             * @description Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · accept: Grund, die Abweichung anzunehmen – Pflicht · pay, refund, writeoff, tip: Vermerk der Geld-Zeile.
+             * @description Höchstens 200 Zeichen. revoke: Grund des Stornos (bleibt intern) · bill bei einer Ausgabe: Grund, warum die Lieferantenrechnung von der Zusage abweicht – Pflicht, wenn sie abweicht · pay, refund, settle: Vermerk der Geld-Zeile.
              */
             note?: string | null;
             /**
@@ -11646,11 +11626,6 @@ export interface components {
              */
             incoterm?: string | null;
             /**
-             * Issuer
-             * @description issuer: Objektnummer der eigenen Gesellschaft, die den Beleg stellt.
-             */
-            issuer?: number | null;
-            /**
              * Bill To Company
              * @description address: Rechnung an die Firma der Person («z. H.»)?
              */
@@ -11677,7 +11652,7 @@ export interface components {
             ownership?: string | null;
             /**
              * Reason
-             * @description writeoff: Grund der Ausbuchung – Pflicht, einer von 'rounding' (Rundung), 'bank' (Bankspesen), 'discount' (Skonto), 'goodwill' (Kulanz), 'loss' (Uneinbringlich).
+             * @description settle bei zu wenig bezahlt (Ausbuchung): Grund – Pflicht, einer von 'rounding' (Rundung), 'bank' (Bankspesen), 'discount' (Skonto), 'goodwill' (Kulanz), 'loss' (Uneinbringlich).
              */
             reason?: string | null;
             /**

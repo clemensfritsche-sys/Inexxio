@@ -676,7 +676,8 @@ Menge, nie negativ getippt (`minus`, `inbound`).
 
 #### Geld, Zustand, Mahnung
 
-Geld-Zeilen (`voucher_entries`): Zahlung · Ausbuchung (mit Grund) · Trinkgeld; «falsch erfasst?»
+Geld-Zeilen (`voucher_entries`): Zahlung · Ausbuchung (mit Grund) · Überzahlung behalten – beide
+letzten aus einem Verb «Rest ausgleichen» (`settle`, das Vorzeichen des Rests entscheidet); «falsch erfasst?»
 bucht gegen; **eine Referenz gehört zu genau einer aktiven Zahlung**. Drei Wege (`_ways`): bar ·
 Überweisung (Swiss QR-Rechnung) · Karte (Stripe, gebucht **nur vom Webhook**). Der Zustand der
 Rechnung ist abgeleitet (`invoice_state`). Teilbetrag je Position. **Mahnung** drei Stufen à 10
@@ -686,8 +687,9 @@ Tage, von Hand (`remind`).
 
 Steuer je Position (MWSTG Art. 26; Ware nach Lieferadresse, Dienstleistung nach Sitz;
 `domain/voucher.VAT_RATES`), Fremdwährung (nur ins Ausland, eine je Vorgang), Zoll (nur Export) und
-der Ort der Lieferbedingung (Incoterms 2020). **Lieferantenrechnung** mit Dokument
-(`voucher.original`), Abweichung → «So annehmen» mit Grund; **Ausfuhrnachweis** mit Dokument
+der Ort der Lieferbedingung (Incoterms 2020) und die stellende Gesellschaft
+(`sites.company_for_country`, wie die Website; eingefroren mit der Zusage). **Lieferantenrechnung**
+mit Dokument (`voucher.original`), eine Abweichung zur Zusage verlangt den Grund beim Erfassen; **Ausfuhrnachweis** mit Dokument
 (`voucher.export`).
 
 #### Die Papiere

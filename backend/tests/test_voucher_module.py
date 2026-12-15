@@ -162,9 +162,9 @@ def test_a_verb_is_declared_in_exactly_one_place():
             f"sind genau die Form, in der die vierte ein neues nicht mitbekommt."
         )
     # (b) **Jedes Verb, das irgendwo vorkommt, steht in `VERBS`.**
-    for verb in ("ask", "quote", "decline", "agree", "revoke", "bill", "accept",
-                 "correct", "pay", "refund", "writeoff", "tip", "reverse", "remind",
-                 "export", "price", "currency", "issuer", "incoterm", "terms",
+    for verb in ("ask", "quote", "decline", "agree", "revoke", "bill",
+                 "correct", "pay", "refund", "settle", "reverse", "remind",
+                 "export", "price", "currency", "incoterm", "terms",
                  "ownership", "pay_online", "refund_online"):
         assert verb in voucher_actions.VERBS, f"«{verb}» fehlt in VERBS (b)."
     assert "unbill" not in voucher_actions.VERBS, "«Rechnung zurücknehmen» ist zurück."
@@ -1190,7 +1190,7 @@ def test_the_door_knows_every_field_it_accepts():
                   "reference", "note", "booked_on", "billed_on",
                   "corrects", "entry",
                   "lines", "vat", "currency", "method", "incoterm",
-                  "issuer"):
+                  "reason"):
         assert field in known, (
             f"«{field}» fehlt an der Tür – es käme nie an, und niemand würde es merken."
         )

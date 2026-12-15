@@ -356,15 +356,27 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
 # ►► DER BELEGKOPF — beide Parteien, wie das Gesetz sie nennt
 # ---------------------------------------------------------------------------
 
-def issuer_company(db: Session, row: Voucher):
-    """**Unsere Seite des Belegs** – die eingefrorene Gesellschaft.
+def issuer_company(db: Session, row: Voucher, party_id: Optional[int] = None):
+    """►►► **Unsere Seite des Belegs** – welche eigene Gesellschaft ihn stellt. ◄◄◄
 
+    **Dieselbe Regel wie die Website** (``sites.company_for_country``: Land ≻ Region ≻
+    Betreiber): massgebend ist das Land der Rechnungsadresse der Partei (``party_id``, sonst die
+    gebundene bzw. angefragte); ohne Partei oder Land der Betreiber – es kommt also immer eine
+    Gesellschaft heraus, gewählt wird nichts. **Eingefroren mit der Zusage**
+    (``issuer_company_id``, ``voucher_offer.agree``); ein eingefrorener Beleg bleibt bei seiner.
     **Eine Lesestelle**, damit Belegkopf, Lückenprüfung und Einzahlungsschein nicht drei
-    Antworten geben. Der **Betreiber** bleibt der Rückfall: ein Beleg ohne Aussteller wäre
-    schlimmer als einer mit dem Betreiber.
+    Antworten geben.
     """
-    return once(db, ("issuer", row.issuer_company_id), lambda: (
-        sites.by_object_id(db, row.issuer_company_id) or sites.find_operator(db)))
+    if row.issuer_company_id is not None:
+        return once(db, ("issuer", row.issuer_company_id), lambda: (
+            sites.by_object_id(db, row.issuer_company_id) or sites.find_operator(db)))
+    number = party_id if party_id is not None else (party_of(db, row) or addressee_of(db, row))
+
+    def derive():
+        who = billing_of(db, row, number) if number is not None else {}
+        return sites.company_for_country(db, (who.get("address") or {}).get("country"))
+    return once(db, ("issuer-of", getattr(row, "id", None), number, row.bill_to_company,
+                     row.billing_address_id), derive)
 
 
 def account_for(u: UserProfile, row: Voucher) -> str:

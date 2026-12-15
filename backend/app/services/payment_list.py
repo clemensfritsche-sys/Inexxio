@@ -18,7 +18,6 @@ from ..core import clock
 from ..domain import currency as cur
 from ..domain import voucher as vo
 from ..models import Order, UserProfile, Voucher, VoucherQuote
-from . import sites
 from . import voucher as vs
 
 
@@ -91,16 +90,15 @@ def of_person(db: Session, object_id: int) -> list[dict[str, Any]]:
 
 def of_company(db: Session, object_id: int) -> list[dict[str, Any]]:
     """Alle Zahlungen, die im Namen dieser eigenen Gesellschaft laufen – mit der Partei je
-    Zeile. Ohne Angabe am Beleg stellt ihn der Betreiber."""
-    operator = sites.find_operator(db)
-    q = db.query(Voucher)
-    if operator is not None and operator.object_id == object_id:
-        q = q.filter((Voucher.issuer_company_id == object_id)
-                     | Voucher.issuer_company_id.is_(None))
-    else:
-        q = q.filter(Voucher.issuer_company_id == object_id)
+    Zeile. Ohne eingefrorene Gesellschaft (vor der Zusage) stellt ihn, wem das Land der
+    Anschrift gehört (``voucher_head.issuer_company``, dieselbe Regel wie die Website)."""
+    from .voucher_head import issuer_company
+    q = db.query(Voucher).filter((Voucher.issuer_company_id == object_id)
+                                 | Voucher.issuer_company_id.is_(None))
     with vs.reading(db):
-        rows = [r for r in q.all() if vs.quotes_of(db, r) or r.stage != vo.OFFER]
+        rows = [r for r in q.all()
+                if (vs.quotes_of(db, r) or r.stage != vo.OFFER)
+                and getattr(issuer_company(db, r), "object_id", None) == object_id]
         return _sorted(db, rows, None)
 
 

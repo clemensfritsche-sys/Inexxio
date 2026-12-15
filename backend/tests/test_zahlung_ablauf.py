@@ -283,32 +283,64 @@ def test_when_units_leave_only_storno_remains(db):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def test_write_off_settles_the_rest_not_doubles_it(db):
-    """Der alte Fehler: aus 0.42 offen wurden 0.84. Jetzt: Ausbuchen mit Grund → null."""
+    """Der alte Fehler: aus 0.42 offen wurden 0.84. Jetzt: Rest ausgleichen mit Grund → null."""
     from app.services import voucher as svc, voucher_head, voucher_view
     order, step, row, who = _billed(db)
     _do(db, order, step, "pay", amount="1037.34", method="transfer")
     assert svc.balance_of(db, row).open == Decimal("0.42")
     assert voucher_view.situation(db, row, order=order, step=step)["key"] == "short"
     with pytest.raises(Exception):
-        _do(db, order, step, "writeoff")                      # ohne Grund
-    _do(db, order, step, "writeoff", reason="rounding")
+        _do(db, order, step, "settle")                        # ohne Grund
+    _do(db, order, step, "settle", reason="rounding")
+    from app.domain import voucher as vo
+    assert svc.entries_of(db, row)[-1].kind == vo.WRITEOFF, "Zu wenig bezahlt = Ausbuchung (Art. 41)."
     assert svc.balance_of(db, row).open == 0 and voucher_head.is_done(db, row)
     _do(db, order, step, "release", kind="receipt")
     assert "ausgebucht (Rundung)" in voucher_view.situation(db, row, order=order, step=step)["text"]
 
 
-def test_overpaid_refund_or_tip(db):
+def test_overpaid_refund_or_keep(db):
     from app.domain import voucher as vo
     from app.services import voucher as svc, voucher_actions, voucher_head
     order, step, row, who = _billed(db)
     _do(db, order, step, "pay", amount="1091.84", method="cash")
     assert svc.balance_of(db, row).open == Decimal("-54.08")
-    assert {"refund", "tip"} <= set(voucher_actions.can(db, row, None))
-    _do(db, order, step, "tip")
+    assert {"refund", "settle"} <= set(voucher_actions.can(db, row, None))
+    _do(db, order, step, "settle")                        # zu viel: kein Grund nötig
     assert voucher_head.is_done(db, row)
     tip = svc.entries_of(db, row)[-1]
     assert tip.kind == vo.TIP and tip.amount == Decimal("54.08")
 
+
+
+def test_the_issuing_company_follows_the_country_of_the_address(db):
+    """Die stellende Gesellschaft ist dieselbe Regel wie die Website
+    (``sites.company_for_country``): das Land der Anschrift entscheidet, sonst der Betreiber;
+    mit der Zusage eingefroren – eine spätere Zuteilung ändert sie nicht mehr.
+
+    Bug-Formen: (a) der Beleg nimmt den Betreiber bzw. die Gesellschaft des Freigebenden statt
+    der des Landes; (b) eine Wahl von Hand gibt es wieder; (c) nach der Zusage folgt sie einer
+    neuen Zuteilung."""
+    from app.services import sites, voucher_actions, voucher_head
+    from tests.factories import new_firm
+    op = sites.find_operator(db)
+    de = new_firm(db, "Inexxio Deutschland", "GmbH", own=True, street="Hauptstrasse",
+                  street_nr="1", zip_code="80331", city="München", country="DE",
+                  vat_number="DE123456789", email="de@inexxio.test", iban="DE89370400440532013000")
+    scene.legal_documents(db, de)
+    order, step, row, who = _scene(db, party=_person(db, country="DE"), first=True)
+    assert voucher_head.issuer_company(db, row).id == op.id, "Ohne Gebiet: der Betreiber."
+    sites.set_territory(db, "DE", de.object_id)
+    db.flush()
+    assert voucher_head.issuer_company(db, row).id == de.id, "(a) das Land entscheidet"
+    assert "issuer" not in voucher_actions.VERBS, "(b)"
+    _ready(db, order, step, row)
+    _do(db, order, step, "ask")
+    _do(db, order, step, "agree", party=who.object_id)
+    assert row.issuer_company_id == de.object_id, "Mit der Zusage eingefroren."
+    sites.set_territory(db, "DE", op.object_id)
+    db.flush()
+    assert voucher_head.issuer_company(db, row).id == de.id, "(c)"
 
 
 def test_the_same_reference_is_booked_only_once(db):
@@ -497,8 +529,13 @@ def test_our_own_company_is_never_the_counterparty(db):
 # ►► EINKAUF: LIEFERANTENRECHNUNG MIT ABWEICHUNG
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def test_supplier_invoice_needs_photo_and_a_decision_on_deviation(db):
-    from app.domain.errors import Rejected
+def test_supplier_invoice_needs_photo_and_a_reason_for_its_deviation(db):
+    """Weicht die Lieferantenrechnung von der Zusage ab, verlangt die Erfassung den Grund in
+    derselben Anfrage (422 am Feld ``note``) – kein Zwischenzustand, danach wird bezahlt.
+
+    Bug-Form: die Rechnung wird ohne Grund gebucht, oder das Bezahlen wartet auf ein zweites
+    Verb."""
+    from app.domain.errors import Invalid, Rejected
     from app.services import voucher as svc, voucher_actions, voucher_head
     order, step, row, who = _scene(db, direction="out", first=True)
     _do(db, order, step, "incoterm", incoterm="EXW")
@@ -508,11 +545,16 @@ def test_supplier_invoice_needs_photo_and_a_decision_on_deviation(db):
     _do(db, order, step, "agree", party=who.object_id)
     with pytest.raises(Rejected):
         _do(db, order, step, "bill", amount="450.00", reference="R-77")
-    _do(db, order, step, "bill", amount="450.00", reference="R-77", original=_file(db).object_id,
-        party_uid="CHE-111.222.333 MWST", vat="normal")
+    original = _file(db).object_id
+    with pytest.raises(Invalid) as no_reason:
+        _do(db, order, step, "bill", amount="450.00", reference="R-77", original=original,
+            party_uid="CHE-111.222.333 MWST", vat="normal")
+    assert no_reason.value.field == "note"
+    _do(db, order, step, "bill", amount="450.00", reference="R-77", original=original,
+        party_uid="CHE-111.222.333 MWST", vat="normal", note="Fracht nachträglich")
     assert svc.deviation(db, row) == Decimal("23.00")
-    assert "pay" not in voucher_actions.can(db, row, None), "Bezahlt wird erst nach dem Entscheid."
-    _do(db, order, step, "accept", note="Fracht nachträglich")
+    assert row.deviation_note == "Fracht nachträglich", "Der Grund bleibt als Nachweis."
+    assert "pay" in voucher_actions.can(db, row, None), "Kein Zwischenzustand: jetzt wird bezahlt."
     _do(db, order, step, "pay", amount="450.00", method="card")
     assert voucher_head.is_done(db, row)
 
@@ -553,8 +595,7 @@ def test_prepaid_purchase_counts_the_accepted_invoice_not_the_quote(db):
                                                   ProcessEvent.kind == "step").count()
     assert count() == 0, "Vorauszahlung: die Stücke warten auf das Geld."
     _do(db, order, step, "bill", amount="32.04", reference="R-B47", original=_file(db).object_id,
-        party_uid="CHE-111.222.333 MWST", vat="normal")
-    _do(db, order, step, "accept", note="Rabatt")
+        party_uid="CHE-111.222.333 MWST", vat="normal", note="Rabatt")
     assert svc.pass_problem(db, step=step), "Vor der Zahlung zieht nichts weiter."
     _do(db, order, step, "pay", amount="32.04", method="card")
     assert svc.pass_problem(db, step=step) is None, "Bezahlt ist die angenommene Rechnung, nicht die Zusage."

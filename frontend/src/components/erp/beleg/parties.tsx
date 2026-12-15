@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -8,7 +8,7 @@ import { NOTHING, day } from '@/lib/when';
 import { ObjId } from '@/components/erp/obj-id';
 import type { VoucherCorrectable, VoucherSide } from '@/types';
 import {
-  DocFind, DocPick, DocRef, Missing, Section, may,
+  DocFind, DocPick, Missing, Section, may,
 } from './shared';
 import type { Filled, Send } from './shared';
 import { useQuery } from '@tanstack/react-query';
@@ -101,7 +101,7 @@ const PERSON = 'person';
  */
 function SideName({ side, d, onAction }: { side: VoucherSide | null; d: Filled; onAction: Send }) {
   if (!side) return <span style={{ ...NAME_FACE, color: 'var(--fg-3)' }}>{NOTHING}</span>;
-  if (side.ours) return <Issuer d={d} side={side} onAction={onAction} />;
+  if (side.ours) return <Issuer d={d} side={side} />;
   const c = side.choice;
   if (c?.company) {
     return (
@@ -197,22 +197,14 @@ function Contact({ side }: { side: VoucherSide | null }) {
 }
 
 /**
- * **Welche unserer Gesellschaften den Beleg stellt** – wählbar, solange `can` es sagt; die
- * Liste reist mit dem Vorgang und wird in ihr gesucht.
+ * **Welche unserer Gesellschaften den Beleg stellt** – nicht gewählt: sie folgt aus dem Land
+ * der Anschrift (dieselbe Regel wie die Website), mit der Zusage eingefroren. Der Hover sagt es.
  */
-function Issuer({ d, side, onAction }: { d: Filled; side: VoucherSide; onAction: Send }) {
-  const options = useMemo(() => (d.issuers ?? [])
-    .filter((o) => o.object_id != null)
-    .map((o) => ({ object_id: o.object_id as number, name: o.name })), [d.issuers]);
-  const find = useCallback(async (q: string) => options.filter((o) => !q.trim()
-    || o.name.toLowerCase().includes(q.toLowerCase())
-    || String(o.object_id).includes(q.trim())), [options]);
-  const chosen = options.find((o) => o.object_id === d.issuer) ?? null;
+function Issuer({ d, side }: { d: Filled; side: VoucherSide }) {
   return (
-    <DocRef on={may(d, 'issuer')} text={side.name || <Missing what="Firma" />}
-      placeholder={d.issuer_label} tip={d.issuer_label} face={NAME_FACE}
-      value={d.issuer ?? null} selected={chosen} find={find}
-      onChange={(n) => void onAction({ action: 'issuer', issuer: n })} />
+    <span className="truncate" style={{ ...NAME_FACE, minWidth: 0 }} data-tip={d.issuer_label}>
+      {side.name || <Missing what="Firma" />}
+    </span>
   );
 }
 
