@@ -6,14 +6,19 @@ Beide **append-only** (``domain/log.APPEND_ONLY``): eine Änderung ist eine neue
   je Art und Schlüssel EINE Kette, jede neue Zeile ersetzt die vorige (``replaces_id``,
   eindeutig; die erste Zeile einer Kette ist ebenso eindeutig). Bestätigt = ``confirmed_by``.
 * ``pay_rates`` – je eigene Gesellschaft und Stichtag der **ganze** Satz (``domain/payroll.Rates``).
+* ``wage_slips`` – die freigegebene Abrechnung je Person, Gesellschaft und Monat (Migration 209):
+  eingefroren, ein Neu-Freigeben ersetzt sie (``replaces_id``).
+* ``pay_lines`` – Zeilen von Hand je Person und Monat; zurückgenommen mit ``voids_id``.
 
-``value`` und ``rates`` sind geheim im Log (``domain/log.SECRET_BY_TABLE``).
+``value``, ``rates``, ``slip``, ``amount`` und ``reason`` sind geheim im Log
+(``domain/log.SECRET_BY_TABLE``).
 """
 
 from datetime import date
+from decimal import Decimal
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Boolean, Date, ForeignKey, Index, String, text
+from sqlalchemy import BigInteger, Boolean, Date, ForeignKey, Index, Numeric, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -62,4 +67,57 @@ class PayRate(Base, TimestampMixin):
     #: Ab diesem Tag (immer der 1. eines Monats).
     valid_from: Mapped[date] = mapped_column(Date, nullable=False)
     rates: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class WageSlip(Base, TimestampMixin):
+    __tablename__ = "wage_slips"
+    __table_args__ = (
+        Index("ix_wage_slips_company_month", "company_object_id", "month"),
+        Index("ix_wage_slips_person", "person_object_id", "month"),
+        Index("uq_wage_slips_replaces", "replaces_id", unique=True,
+              postgresql_where=text("replaces_id IS NOT NULL")),
+        # Je Person, Gesellschaft, Monat und Art gibt es nur eine erste Abrechnung.
+        Index("uq_wage_slips_root", "person_object_id", "company_object_id", "month", "kind",
+              unique=True, postgresql_where=text("replaces_id IS NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    person_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Der Monat (immer der 1.).
+    month: Mapped[date] = mapped_column(Date, nullable=False)
+    #: ``regular`` (der Monat) · ``final`` (Schlussabrechnung, Durchlauf 3).
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    #: Die ganze Abrechnung, wie sie freigegeben wurde (``domain/payroll.Slip``).
+    slip: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Das Papier (``documents.id``, Feld ``pay.slip``).
+    document_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    replaces_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("wage_slips.id", ondelete="RESTRICT"))
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PayLine(Base, TimestampMixin):
+    __tablename__ = "pay_lines"
+    __table_args__ = (
+        Index("ix_pay_lines_person_month", "person_object_id", "month"),
+        Index("uq_pay_lines_voids", "voids_id", unique=True,
+              postgresql_where=text("voids_id IS NOT NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    person_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    month: Mapped[date] = mapped_column(Date, nullable=False)
+    #: Die Lohnart (``domain/payroll.WAGE_KINDS``, nur ``by_hand``).
+    art: Mapped[str] = mapped_column(String(24), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    document_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    #: Nimmt diese Zeile zurück (sie gilt dann nie).
+    voids_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("pay_lines.id", ondelete="RESTRICT"))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

@@ -66,14 +66,13 @@ def context(db: Session, person: UserProfile, rows: list[StaffFact]) -> sf.Conte
     from . import timekeeping
     book = timekeeping.load(db, person)
     first = next((c for c in book.contracts if c.service_from is not None), None)
-    company = timekeeping.employer(db, book)
-    rules = (company.time_rules or {}) if company is not None else {}
     return sf.Context(
         today=clock.today(), born=person.date_of_birth,
         known=lambda kind, key, day: (lambda r: r.value if r is not None else None)(
             sf.pick(_chain(rows, kind, key), day, confirmed=False)),
         keys=lambda kind: _keys(rows, kind, clock.today(), False),
-        company_canton=rules.get("canton"), service_from=first.service_from if first else None)
+        residence_canton=residence(db, person)[0],
+        service_from=first.service_from if first else None)
 
 
 # ─── Wer darf ────────────────────────────────────────────────────────────────────────

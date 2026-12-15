@@ -41,6 +41,8 @@ SECRET_COLUMNS = frozenset({"token", "challenge", "public_key", "credential_id"}
 SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
     "staff_facts": ("value",),
     "pay_rates": ("rates",),
+    "wage_slips": ("slip", "checksum"),
+    "pay_lines": ("amount", "reason"),
     # Alles, was nicht reine Zeiterfassung ist (Wochenstunden, Tage, Ferien, Gesellschaft).
     "time_contracts": _payroll.CONTRACT_COLUMNS,
 }
@@ -48,7 +50,8 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
 #: ►►► **Was nie geändert und nie gelöscht wird – die eine Liste** (Lohn-Bauplan §6.8). ◄◄◄
 #:    Eine Korrektur ist eine neue Zeile (``replaces_id``); je Tabelle ein Trigger
 #:    (``append_only_sql``), geschrieben bei jedem Start.
-APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates")
+APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wage_slips",
+               "pay_lines")
 
 
 def append_only_sql() -> str:
@@ -137,6 +140,8 @@ OBJECT: dict[str, str | None] = {
     "process_steps": _via("order_id", "orders"),
     "pay_rates": _own("company_object_id"),
     "staff_facts": _own("person_object_id"),
+    "wage_slips": _own("person_object_id"),
+    "pay_lines": _own("person_object_id"),
     "time_contracts": _own("person_object_id"),
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
@@ -195,6 +200,8 @@ TABLE_WORDS: dict[str, str] = {
     "process_steps": "Modul",
     "pay_rates": "Sätze",
     "staff_facts": "Personalangabe",
+    "wage_slips": "Lohnabrechnung",
+    "pay_lines": "Lohnzeile",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
     "task_focus": "Aufgabe",

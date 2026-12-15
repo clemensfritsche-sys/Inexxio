@@ -49,7 +49,8 @@ RATES = dict(
     allowance_education="280", allowance_min_wage_month="640", retiree_allowance_month="1400",
     low_wage_year="2500", bvg_entry_threshold_year="23040", ahv_akonto_monthly=True,
     ahv_account_number="100.123", suva_customer_number="1234-56789.0",
-    qst_debtor_number="CHE123456789", qst_commission_pct="2.00")
+    qst=[{"canton": "SG", "debtor_number": "CHE123456789", "period": "quarterly",
+          "deadline_days": 15}])
 
 
 # ═══ A · Der Katalog – ohne Datenbank ════════════════════════════════════════════════
@@ -59,7 +60,7 @@ def _ctx(known=None, children=None, canton="TG", service_from=None):
     return sf.Context(today=TODAY, born=BORN,
                       known=lambda kind, key, day: known.get((kind, key)),
                       keys=lambda kind: (children or {}) if kind == "child" else {},
-                      company_canton=canton, service_from=service_from)
+                      residence_canton=canton, service_from=service_from)
 
 
 MARRIED = {("civil_status", ""): {"status": "married"}}
@@ -197,6 +198,16 @@ def test_warnings_save_but_say_so():
     assert any("Kirche" in x for x in w)
 
 
+def test_the_tariff_canton_is_compared_with_the_residence():
+    """Befund B2 (Soll 2a): abgerechnet wird mit dem Wohnkanton, nicht mit dem der Gesellschaft."""
+    _, _, w = sf.clean("qst_tariff", {"code": "A0N", "canton": "TG"}, valid_from=None, key="",
+                       ctx=_ctx(SINGLE, canton="SG"))
+    assert any(x.startswith("Der Tarif nennt TG, die Person wohnt in SG.") for x in w)
+    _, _, w = sf.clean("qst_tariff", {"code": "A0N", "canton": "SG"}, valid_from=None, key="",
+                       ctx=_ctx(SINGLE, canton="SG"))
+    assert not any("wohnt" in x for x in w)
+
+
 def test_a_qr_iban_is_fine_for_a_bill_but_never_a_wage_account():
     assert iban.problem("CH44 3199 9123 0008 8901 2") is None
     assert iban.problem("CH44 3199 9123 0008 8901 2", wage=True)
@@ -227,7 +238,10 @@ def test_the_rates_of_2027_are_valid_and_add_up():
 
 @pytest.mark.parametrize("field,value", [
     ("normal_weekly_minutes", 2800), ("ahv_employee_pct", "8.00"), ("alv_ceiling_year", "99999"),
-    ("qst_debtor_number", "CHE12345678"), ("unbekannt", 1),
+    ("qst", [{"canton": "XX", "period": "monthly", "deadline_days": 15}]),
+    ("qst", [{"canton": "SG", "period": "monthly", "deadline_days": 15},
+             {"canton": "SG", "period": "quarterly", "deadline_days": 15}]),
+    ("qst", [{"canton": "SG", "period": "weekly", "deadline_days": 15}]), ("unbekannt", 1),
 ])
 def test_rates_outside_their_range_are_rejected(field, value):
     with pytest.raises(ValidationError):

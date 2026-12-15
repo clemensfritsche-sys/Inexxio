@@ -366,8 +366,9 @@ class Context:
     known: Callable[[str, str, date], Optional[dict]] = lambda kind, key, day: None
     #: Alle Werte einer Art (je Schlüssel der jüngste).
     keys: Callable[[str], dict[str, dict]] = lambda kind: {}
-    #: Kanton der Gesellschaft (für den Tarif) und «Dienstjahre ab» (für die Übernahme).
-    company_canton: Optional[str] = None
+    #: Wohnkanton (für den Tarif, Befund B2 – abgerechnet wird mit ihm) und «Dienstjahre ab»
+    #: (für die Übernahme).
+    residence_canton: Optional[str] = None
     service_from: Optional[date] = None
     warnings: list[str] = field(default_factory=list)
 
@@ -508,9 +509,15 @@ def _warnings(kind: str, v: dict, ctx: Context, day: date) -> list[str]:
     return out
 
 
+def canton_mismatch(tariff: str, residence: str) -> str:
+    """Der Satz, wenn der Tarif einen anderen Kanton nennt als den Wohnkanton (Soll 2a F17) –
+    Warnung beim Speichern, Halt im Lohnlauf."""
+    return f"Der Tarif nennt {tariff}, die Person wohnt in {residence}."
+
+
 def tariff_warnings(v: dict, ctx: Context, day: date) -> list[str]:
-    """►► **Stimmt der Tarif mit den Angaben?** (KS 45) – nur Warnungen, im Lauf erst ab
-    Durchlauf 2 ein Halt. ◄◄"""
+    """►► **Stimmt der Tarif mit den Angaben?** (KS 45) – Warnungen beim Speichern; der Kanton
+    ist der **Wohnkanton** (Befund B2), im Lohnlauf ein Halt. ◄◄"""
     code, out = v["code"], []
     civil = (ctx.known("civil_status", "", day) or {}).get("status")
     spouse = ctx.known("spouse", "", day) or {}
@@ -525,9 +532,9 @@ def tariff_warnings(v: dict, ctx: Context, day: date) -> list[str]:
         out.append(f"Kirche «{y}» passt nicht zur Angabe Kirchensteuer.")
     if n > children:
         out.append(f"Der Tarif nennt {n} Kinder, erfasst sind {children}.")
-    if ctx.company_canton and v["canton"] != ctx.company_canton:
-        out.append(f"Abgerechnet wird mit {v['canton']}, die Gesellschaft ist in "
-                   f"{ctx.company_canton} – der Lohnlauf hält für diese Person an.")
+    if ctx.residence_canton and v["canton"] != ctx.residence_canton:
+        out.append(f"{canton_mismatch(v['canton'], ctx.residence_canton)} Der Lohnlauf hält für "
+                   f"diese Person an.")
     return out
 
 

@@ -13,12 +13,16 @@ Ohne Datenbank. Durchlauf 1 bringt:
 from __future__ import annotations
 
 import calendar
+import hashlib
+import json
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .errors import Invalid
 from .timekeeping import CANTON_CODES
 
 FIVE = Decimal("0.05")
@@ -44,6 +48,31 @@ def _pct(lo: str, hi: str, why: str, example: str, required: bool = True):
 def _chf(lo: str, hi: str, why: str, example: str):
     return Field(..., ge=Decimal(lo), le=Decimal(hi), decimal_places=2,
                  description=f"{why} In Franken ({lo}–{hi}), z. B. {example}.")
+
+
+QST_PERIODS = ("monthly", "quarterly")
+
+
+class QstCanton(BaseModel):
+    """Die Quellensteuer eines Kantons in den Sätzen der Gesellschaft (Befund B1)."""
+    model_config = ConfigDict(extra="forbid")
+
+    canton: str = Field(min_length=2, max_length=2, description=(
+        "Kanton, mit dem abgerechnet wird (Kürzel), z. B. SG."))
+    debtor_number: Optional[str] = Field(None, min_length=1, max_length=30, description=(
+        "Abrechnungsnummer (SG: «Pers.-Nr.» des Arbeitgebers, kommt mit der ersten "
+        "Tarifeinstufung; bis dahin leer), z. B. CHE123456789."))
+    period: Literal["monthly", "quarterly"] = Field(description=(
+        "Abrechnungsperiode laut Kanton – SG: vierteljährlich unter 10 Personen mit "
+        "Quellensteuer (Formular 51.2.11), z. B. quarterly."))
+    deadline_days: int = Field(ge=1, le=90, description=(
+        "Frist in Tagen nach Ende der Periode – SG: 15, z. B. 15."))
+
+    @model_validator(mode="after")
+    def _known(self):
+        if self.canton not in CANTON_CODES:
+            raise ValueError(f"canton: «{self.canton}» ist kein Kantonskürzel.")
+        return self
 
 
 class Rates(BaseModel):
@@ -99,19 +128,26 @@ class Rates(BaseModel):
         "Kundennummer der Suva, aus der Police, z. B. «1234-56789.0»."))
     pk_contract_number: Optional[str] = Field(None, min_length=1, max_length=30, description=(
         "Vertragsnummer der Pensionskasse (freiwillig), z. B. «PK-4711»."))
-    qst_debtor_number: Optional[str] = Field(None, pattern=r"^CHE[0-9]{9}$", description=(
-        "Abrechnungsnummer Quellensteuer (ID SSL) = UID ohne Satzzeichen, erteilt von der "
-        "Steuerverwaltung TG – StP 122 Ziff. 4.2; Pflicht, sobald eine Person Quellensteuer "
-        "zahlt, z. B. CHE123456789."))
-    qst_commission_pct: Optional[Decimal] = _pct("0.00", "5.00", (
-        "Bezugsprovision der Quellensteuer nach Einreichungsart: 2 % elektronisch, 1 % sonst – "
-        "StP 122 Ziff. 6.5; Pflicht, sobald eine Person Quellensteuer zahlt."), "2.00",
-        required=False)
+    qst: list[QstCanton] = Field(default_factory=list, max_length=26, description=(
+        "Quellensteuer je Kanton, mit dem abgerechnet wird (dem Wohnkanton der Person, Art. 107 "
+        "DBG): Abrechnungsnummer, Periode, Frist. Die Bezugsprovision steht in der Tarifdatei. "
+        "Pflicht für den Wohnkanton jeder Person mit Quellensteuer, z. B. "
+        "[{\"canton\": \"SG\", \"period\": \"quarterly\", \"deadline_days\": 15}]."))
     expense_rules_approved_on: Optional[date] = Field(None, description=(
         "Datum der Genehmigung des Spesenreglements durch die Steuerverwaltung TG – nur dann "
         "sind Pauschalspesen möglich; leer = kein genehmigtes Reglement, z. B. 2026-11-30."))
     expense_rules_document_id: Optional[int] = Field(None, description=(
         "Objektnummer des Dokuments mit der Genehmigung – Pflicht, wenn das Datum gesetzt ist."))
+
+    def qst_of(self, canton: Optional[str]) -> Optional[QstCanton]:
+        return next((q for q in self.qst if q.canton == canton), None)
+
+    @model_validator(mode="after")
+    def _one_per_canton(self):
+        seen = [q.canton for q in self.qst]
+        if len(seen) != len(set(seen)):
+            raise ValueError("qst: je Kanton nur ein Eintrag.")
+        return self
 
     @model_validator(mode="after")
     def _expense_rules(self):
@@ -269,3 +305,526 @@ def canton_of(address: Any) -> tuple[Optional[str], Optional[str]]:
         return None, "Wohnkanton fehlt – private Anschrift über die Suche wählen."
     return region, None
 
+
+
+# ═══ Durchlauf 2a – der Rechenkern (Soll ``tests/payroll_cases/d2a_soll.md`` §1) ══════════════
+
+class Halt(Exception):
+    """►► **Die Person hält an** – mit einem Satz (Soll §5.2/F17); die übrigen laufen weiter. ◄◄"""
+
+    def __init__(self, sentence: str):
+        super().__init__(sentence)
+        self.sentence = sentence
+
+
+@dataclass(frozen=True)
+class WageKind:
+    """►► **Eine Lohnart** (Soll §1.1) – jede trägt alle Basen; ``None`` nur bei einem Abzug. ◄◄"""
+    key: str
+    word: str
+    #: ``+`` · ``-`` · ``±``.
+    sign: str
+    ahv: Optional[bool]
+    alv: Optional[bool]
+    uvg: Optional[bool]
+    #: ``P`` periodisch · ``A`` aperiodisch · ``-`` nicht quellensteuerpflichtig.
+    qst: Optional[str]
+    thirteenth: Optional[bool]
+    #: Ziffer Lohnausweis.
+    la: str
+    #: Vom System auf 0.05 gerundet.
+    rounded: bool
+    #: In welchem Durchlauf gerechnet: ``2a`` · ``2b`` · ``3``.
+    built: str
+    after_net: bool = False
+    #: Eine Zeile von Hand (``pay_lines``) darf diese Art tragen.
+    by_hand: bool = False
+    deduction: bool = False
+
+
+def _k(key, word, sign, ahv, alv, uvg, qst, th, la, r, built, **kw) -> WageKind:
+    return WageKind(key, word, sign, ahv, alv, uvg, qst, th, la, r, built, **kw)
+
+
+#: ►►► **Der Katalog der Lohnarten** – Soll §1.1, Zeile für Zeile. ◄◄◄
+WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
+    _k("wage", "Monatslohn", "+", True, True, True, "P", True, "1", True, "2a"),
+    _k("thirteenth", "13. Monatslohn", "+", True, True, True, "A", False, "1", True, "2a"),
+    _k("bonus", "Bonus / Gratifikation", "+", True, True, True, "A", False, "3", False, "2a", by_hand=True),
+    _k("back_pay", "Nachzahlung laufendes Jahr", "+", True, True, True, "A", False, "1", False, "2a",
+       by_hand=True),
+    _k("back_pay_prior", "Nachzahlung Vorjahr", "+", True, True, True, "A", False, "3", False, "2a",
+       by_hand=True),
+    _k("correction", "Korrektur (Lohn)", "±", True, True, True, "P", False, "1", False, "2a", by_hand=True),
+    _k("allowance_child", "Kinderzulage", "+", False, False, False, "P", False, "1", True, "2a"),
+    _k("allowance_education", "Ausbildungszulage", "+", False, False, False, "P", False, "1", True, "2a"),
+    _k("allowance_difference", "Differenzzahlung Familienzulage", "+", False, False, False, "P", False,
+       "1", False, "2a"),
+    _k("allowance_back_pay", "Nachzahlung Familienzulage", "+", False, False, False, "A", False, "1",
+       False, "2a", by_hand=True),
+    _k("overtime", "Überstunden", "+", True, True, True, "A", False, "1", True, "2b"),
+    _k("overtime_arg", "Überzeit (ArG)", "+", True, True, True, "A", False, "1", True, "2b"),
+    _k("sick_pay", "Lohnfortzahlung Krankheit", "+", True, True, True, "P", True, "1", True, "2b"),
+    _k("no_pay", "Lohn entfällt", "-", True, True, True, "P", True, "1", True, "2b"),
+    _k("accident_allowance", "Unfalltaggeld", "+", False, False, False, "P", False, "1", True, "2b"),
+    _k("holiday_pay", "Ferienentschädigung", "+", True, True, True, "A", False, "1", True, "3"),
+    _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),
+    _k("expenses", "Spesen", "+", False, False, False, "-", False, "13.1.1", False, "2b", after_net=True),
+    _k("flat_expenses", "Pauschalspesen", "+", False, False, False, "-", False, "13.2", False, "2b",
+       after_net=True),
+    _k("advance", "Vorschuss / Rückzahlung", "±", False, False, False, "-", False, "-", False, "2a",
+       after_net=True, by_hand=True),
+    _k("ded_ahv", "AHV/IV/EO", "-", None, None, None, None, None, "9", True, "2a", deduction=True),
+    _k("ded_alv", "ALV", "-", None, None, None, None, None, "9", True, "2a", deduction=True),
+    _k("ded_nbu", "NBU", "-", None, None, None, None, None, "9", True, "2a", deduction=True),
+    _k("ded_bvg", "Pensionskasse", "-", None, None, None, None, None, "10.1", False, "2a", deduction=True),
+    _k("ded_qst", "Quellensteuer", "-", None, None, None, None, None, "12", True, "2a", deduction=True),
+)}
+#: Was eine Zeile von Hand tragen darf.
+BY_HAND = tuple(k for k, v in WAGE_KINDS.items() if v.by_hand)
+
+
+def kinds_problem(kinds: dict[str, WageKind]) -> Optional[str]:
+    """►► **Keine Lohnart ohne alle Basen** (Wächter, Plan §14) – oder der Satz. ◄◄"""
+    for k in kinds.values():
+        bases = (k.ahv, k.alv, k.uvg, k.qst, k.thirteenth)
+        if k.deduction and any(b is not None for b in bases):
+            return f"Lohnart «{k.key}»: ein Abzug hat keine Basen."
+        if not k.deduction and any(b is None for b in bases):
+            return f"Lohnart «{k.key}»: eine Basis fehlt."
+        if not k.deduction and k.qst not in ("P", "A", "-"):
+            return f"Lohnart «{k.key}»: Quellensteuer ist P, A oder -."
+        if k.after_net and (k.ahv or k.alv or k.uvg or k.qst != "-"):
+            return f"Lohnart «{k.key}»: nach Netto zählt zu keiner Basis."
+        if k.sign not in ("+", "-", "±") or not k.la or k.built not in ("2a", "2b", "3"):
+            return f"Lohnart «{k.key}»: Vorzeichen, Ziffer oder Durchlauf fehlt."
+    return None
+
+
+if (_why := kinds_problem(WAGE_KINDS)) is not None:
+    raise RuntimeError(_why)
+
+
+# ─── Tage und Alter (Soll §1.3, §1.5) ─────────────────────────────────────────────────────
+
+def month_end(month: date) -> date:
+    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
+
+
+def next_month(month: date) -> date:
+    return _shift(month.replace(day=1), months=1)[0]
+
+
+def days_360(start: date, end: date) -> int:
+    """►► **Tage nach 30/360 im Monat** – der letzte Tag des Monats zählt als 30 (auch im
+    Februar), ein Beginn am 31. als 30. ◄◄"""
+    last = 30 if end == month_end(end) else min(end.day, 30)
+    return max(0, last - min(start.day, 30) + 1)
+
+
+def ahv_start(born: date) -> date:
+    """AHV/IV/EO ab dem 1.1. des Jahres nach dem 17. Geburtstag (AHVG Art. 3)."""
+    return date(born.year + 18, 1, 1)
+
+
+def reference_day(born: date, sex: Optional[str]) -> date:
+    """►► **Der Tag des Referenzalters** (AHVG Art. 21, AHV 21): Männer 65; Frauen Jg. ≤ 1960
+    64, 1961 64 J. 3 Mt., 1962 + 6 Mt., 1963 + 9 Mt., ab 1964 65. ◄◄"""
+    if sex != "female" or born.year >= 1964:
+        return _shift(born, years=65)[0]
+    months = {1961: 3, 1962: 6, 1963: 9}.get(born.year, 0)
+    return _shift(born, years=64, months=months)[0]
+
+
+def retired(month: date, born: date, sex: Optional[str]) -> bool:
+    """Ab dem Monat **nach** dem Referenzalter: kein ALV, Freibetrag."""
+    return month >= next_month(reference_day(born, sex))
+
+
+# ─── Zahltag (Soll §1.10) ──────────────────────────────────────────────────────────────────
+
+def easter(year: int) -> date:
+    """Ostersonntag (gregorianisch, Gauss/Meeus)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    lv = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * lv) // 451
+    mo = (h + lv - 7 * m + 114) // 31
+    return date(year, mo, (h + lv - 7 * m + 114) % 31 + 1)
+
+
+def bank_holidays(year: int) -> set[date]:
+    """►► **Bankfeiertage CH** (SIC: kein Zahlungsverkehr) [A]: Neujahr, Berchtoldstag,
+    Karfreitag, Ostermontag, Auffahrt, Pfingstmontag, Bundesfeier, Weihnachten, Stephanstag. ◄◄"""
+    e = easter(year)
+    return {date(year, 1, 1), date(year, 1, 2), e - timedelta(days=2), e + timedelta(days=1),
+            e + timedelta(days=39), e + timedelta(days=50), date(year, 8, 1),
+            date(year, 12, 25), date(year, 12, 26)}
+
+
+PAYDAY = 25
+
+
+def payday(month: date, holidays: set[date] = frozenset()) -> date:
+    """Der Zahltag: der 25.; Samstag, Sonntag oder Feiertag der Gesellschaft → der Werktag davor."""
+    d = month.replace(day=PAYDAY)
+    while d.weekday() >= 5 or d in holidays:
+        d -= timedelta(days=1)
+    return d
+
+
+def execution_day(pay: date) -> date:
+    """Die Ausführung: der Bankwerktag **vor** dem Zahltag (Bankkalender CH)."""
+    d = pay - timedelta(days=1)
+    while d.weekday() >= 5 or d in bank_holidays(d.year):
+        d -= timedelta(days=1)
+    return d
+
+
+def low_wage(wage: Decimal, thirteenth: bool, months: int, limit: Decimal) -> bool:
+    """►► **Geringfügig?** – Monatslohn × (13/12) × Monate der Anstellung im Jahr ≤ Grenze. ◄◄"""
+    year = Decimal(wage) * (Decimal(13) / 12 if thirteenth else 1) * months
+    return year <= limit
+
+
+# ─── Eingabe und Ausgabe der Rechnung (Plan §7.1) ──────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Section:
+    """Ein Vertragsabschnitt im Monat (Tage einschliesslich)."""
+    start: date
+    end: date
+    wage: Decimal
+    minutes: int
+    thirteenth: bool
+    waived: bool = False
+
+
+@dataclass(frozen=True)
+class AllowanceIn:
+    """Eine Familienzulage im Monat: ``child`` · ``education`` · ``difference`` (Betrag aus der
+    Angabe), ihr Anspruch von–bis (im Monat)."""
+    kind: str
+    name: str
+    start: date
+    end: date
+    amount: Optional[Decimal] = None
+
+
+@dataclass(frozen=True)
+class HandIn:
+    """Eine Zeile von Hand (``pay_lines``)."""
+    art: str
+    amount: Decimal
+    reason: str
+
+
+@dataclass(frozen=True)
+class QstIn:
+    """Die Quellensteuer einer Person im Monat – die Tarifdatei ist ein ``qst_tariff.Tariff``."""
+    tariff: Any
+    code: str
+    canton: str
+    #: Weitere Stelle(n) und Ersatzeinkommen in Prozent (``other_employment``).
+    other_pct: int = 0
+
+
+@dataclass
+class Year:
+    """►► **Das Jahr bis zum Vormonat** – summiert aus den gültigen Abrechnungen dieses
+    Arbeitsverhältnisses (Plan §6.5, keine zweite Quelle). ◄◄"""
+    ahv_due: Decimal = Decimal(0)
+    ahv_base: Decimal = Decimal(0)
+    allowance: Decimal = Decimal(0)
+    alv_base: Decimal = Decimal(0)
+    uvg_due: Decimal = Decimal(0)
+    uvg_base: Decimal = Decimal(0)
+    days: int = 0
+    base_13: Decimal = Decimal(0)
+
+    def add(self, sums: dict) -> None:
+        for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due", "uvg_base",
+                  "base_13"):
+            setattr(self, k, getattr(self, k) + Decimal(sums.get(k, "0")))
+        self.days += int(sums.get("days", 0))
+
+
+@dataclass
+class MonthIn:
+    month: date
+    rates: Rates
+    sections: list[Section]
+    born: date
+    sex: Optional[str]
+    allowances: list[AllowanceIn] = field(default_factory=list)
+    hand: list[HandIn] = field(default_factory=list)
+    #: ``bvg`` am letzten Tag des Monats: (Person, Firma) – ``None``: keine Angabe.
+    bvg: Optional[tuple[Decimal, Decimal]] = None
+    qst: Optional[QstIn] = None
+    year: Year = field(default_factory=Year)
+
+
+def _pct_of(base: Decimal, pct: Decimal) -> Decimal:
+    """Satz × Basis ungerundet, dann ``round5`` (Soll §1.7)."""
+    return round5(Decimal(base) * Decimal(pct) / 100)
+
+
+def _cents(x: Decimal) -> Decimal:
+    return Decimal(x).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _s(x: Optional[Decimal]) -> Optional[str]:
+    return None if x is None else str(_cents(x))
+
+
+def _span(a: date, b: date) -> str:
+    return f"{a:%d.%m.}–{b:%d.%m.%Y}"
+
+
+@dataclass
+class Line:
+    """Eine Zeile der Abrechnung – Lohnart, Zusatz (Zeitraum, Kind), Basis, Satz, Betrag."""
+    kind: str
+    amount: Decimal
+    note: str = ""
+    base: Optional[Decimal] = None
+    rate: Optional[Decimal] = None
+
+    def json(self) -> dict:
+        return {"kind": self.kind, "word": WAGE_KINDS[self.kind].word, "note": self.note,
+                "base": _s(self.base), "rate": None if self.rate is None else f"{self.rate:.2f}",
+                "amount": _s(self.amount)}
+
+
+def _full(m: MonthIn) -> bool:
+    """Ein Abschnitt über den ganzen Monat."""
+    s = m.sections
+    return len(s) == 1 and s[0].start == m.month and s[0].end == month_end(m.month)
+
+
+def _wages(m: MonthIn) -> tuple[list[Line], Decimal]:
+    """►► **Grundlohn je Abschnitt** nach Kalendertagen (Soll §1.2 Schritt 2); ganzer Monat ohne
+    Wechsel genau der Monatslohn. Dazu die Summe für den 13. (nur Abschnitte mit 13.). ◄◄"""
+    days = calendar.monthrange(m.month.year, m.month.month)[1]
+    out, base13 = [], Decimal(0)
+    for s in m.sections:
+        if _full(m):
+            amount, note = Decimal(s.wage), ""
+        else:
+            amount = round5(Decimal(s.wage) * ((s.end - s.start).days + 1) / days)
+            note = _span(s.start, s.end)
+        out.append(Line("wage", _cents(amount), note))
+        if s.thirteenth:
+            base13 += _cents(amount)
+    return out, base13
+
+
+def _allowances(m: MonthIn, warnings: list[str]) -> list[Line]:
+    """►► **Familienzulagen** (Soll §1.2 Schritt 3): voll, wenn Anspruch und Anstellung den Monat
+    decken, sonst ``× days_360 ÷ 30``; nur mit Monatslohn ≥ Mindestlohn. Die Sätze sind die der
+    Gesellschaft (Arbeitgeberkanton, FamZG Art. 12). ◄◄"""
+    if not m.allowances:
+        return []
+    if max(Decimal(s.wage) for s in m.sections) < m.rates.allowance_min_wage_month:
+        warnings.append(f"Monatslohn unter {m.rates.allowance_min_wage_month} – kein Anspruch auf "
+                        f"Familienzulagen.")
+        return []
+    first, last = m.sections[0].start, m.sections[-1].end
+    out = []
+    for a in m.allowances:
+        start, end = max(a.start, first), min(a.end, last)
+        if end < start:
+            continue
+        full = start == m.month and end == month_end(m.month)
+        if a.kind == "difference":
+            amount = Decimal(a.amount or 0)
+            value = amount if full else _cents(amount * days_360(start, end) / 30)
+        else:
+            amount = m.rates.allowance_child if a.kind == "child" else m.rates.allowance_education
+            value = amount if full else round5(amount * days_360(start, end) / 30)
+        out.append(Line(f"allowance_{a.kind}", _cents(value),
+                        a.name if full else f"{a.name}, {_span(start, end)}".strip(", ")))
+    return out
+
+
+def _thirteenth(m: MonthIn, base13: Decimal) -> list[Line]:
+    """►► **Der 13.** – nur im Dezember, nur mit ``thirteenth``: Summe der Grundlöhne des Jahres
+    (Abschnitte mit 13.) ÷ 12 (Soll §1.2 Schritt 5, B5). ◄◄"""
+    if m.month.month != 12 or not any(s.thirteenth for s in m.sections):
+        return []
+    return [Line("thirteenth", round5((m.year.base_13 + base13) / 12))]
+
+
+def _employed_days(m: MonthIn) -> int:
+    return sum(days_360(s.start, s.end) for s in m.sections)
+
+
+def _sum(lines: list[Line], flag: str) -> Decimal:
+    return sum((ln.amount for ln in lines if getattr(WAGE_KINDS[ln.kind], flag)), Decimal(0))
+
+
+def _bases(m: MonthIn, lines: list[Line], days: int) -> dict[str, Decimal]:
+    """►► **Die Basen des Monats** (Soll §1.3–1.5): Altersregeln, Freibetrag kumuliert,
+    Höchstlöhne ALV und UVG kumuliert nach 30/360 – ein Monat darf negativ werden. ◄◄"""
+    y, r = m.year, m.rates
+    liable = m.month >= ahv_start(m.born)
+    old = retired(m.month, m.born, m.sex)
+    waived = any(s.waived for s in m.sections)
+    due = _sum(lines, "ahv") if liable else Decimal(0)
+    allowance = r.retiree_allowance_month if (old and not waived and liable) else Decimal(0)
+    ahv_cum = max(Decimal(0), y.ahv_due + due - (y.allowance + allowance))
+    ahv_base = ahv_cum - y.ahv_base
+    all_days = y.days + days
+    alv_base = Decimal(0)
+    if liable and not old:
+        alv_cum = min(ahv_cum, _cents(r.alv_ceiling_year * all_days / 360))
+        alv_base = alv_cum - y.alv_base
+    uvg_due = _sum(lines, "uvg")
+    uvg_cum = min(y.uvg_due + uvg_due, _cents(r.uvg_ceiling_year * all_days / 360))
+    return {"ahv_due": due, "ahv_base": ahv_base, "allowance": allowance, "alv_base": alv_base,
+            "uvg_due": uvg_due, "uvg_base": uvg_cum - y.uvg_base, "days": Decimal(days),
+            "liable": Decimal(int(liable)), "retired": Decimal(int(old))}
+
+
+def _rate_income(periodic: Decimal, aperiodic: Decimal, days: int, own: Decimal,
+                 other: int) -> Decimal:
+    """►► **Satzbestimmendes Einkommen** (Soll §1.8 Schritt 5): periodisch, im Teilmonat auf 30
+    Tage hochgerechnet, mit weiterer Stelle auf den Gesamtgrad (höchstens 100), dann die
+    aperiodischen Teile unverändert. ◄◄"""
+    x = periodic
+    if 0 < days < 30:
+        x = x * 30 / days
+    if other > 0 and own > 0:
+        x = x * min(own + other, Decimal(100)) / own
+    return _cents(x + aperiodic)
+
+
+def _qst(m: MonthIn, lines: list[Line], days: int) -> Optional[tuple[Line, dict]]:
+    """►► **Die Quellensteuer** (Soll §1.8): QST-Lohn = alle Lohnarten P und A (mit Zulagen),
+    Satz aus der Tarifdatei des Wohnkantons, nie unter der Mindeststeuer. ◄◄"""
+    q = m.qst
+    if q is None:
+        return None
+    periodic = sum((ln.amount for ln in lines if WAGE_KINDS[ln.kind].qst == "P"), Decimal(0))
+    aperiodic = sum((ln.amount for ln in lines if WAGE_KINDS[ln.kind].qst == "A"), Decimal(0))
+    allowances = sum((ln.amount for ln in lines if ln.kind.startswith("allowance_")), Decimal(0))
+    own = pensum(m.sections[-1].minutes, m.rates.normal_weekly_minutes)
+    income = _rate_income(periodic, aperiodic, days, own, q.other_pct)
+    try:
+        row, tax = q.tariff.tax(q.code, periodic + aperiodic, income)
+    except Invalid as e:
+        raise Halt(str(e)) from None
+    facts = {"canton": q.canton, "code": q.code, "kids": row.kids, "rate": f"{row.rate:.2f}",
+             "income": _s(income), "base": _s(periodic + aperiodic), "aperiodic": _s(aperiodic),
+             "allowances": _s(allowances), "tax": _s(tax), "own_pct": f"{own:.1f}",
+             "total_pct": f"{min(own + q.other_pct, Decimal(100)):.1f}"}
+    return Line("ded_qst", tax, f"{q.canton} {q.code}", periodic + aperiodic, row.rate), facts
+
+
+#: Wochenstunden, ab denen eine Person gegen Nichtberufsunfall versichert ist (UVV Art. 13).
+NBU_MINUTES = 480
+
+
+def _bvg(m: MonthIn, days: int) -> Optional[tuple[Decimal, Decimal]]:
+    """``bvg`` der Angabe; im Teilmonat ``× days_360 ÷ 30`` auf Rappen (Soll §1.6)."""
+    if m.bvg is None:
+        return None
+    ee, er = (Decimal(x) for x in m.bvg)
+    if days >= 30:
+        return ee, er
+    return _cents(ee * days / 30), _cents(er * days / 30)
+
+
+def _deductions(m: MonthIn, b: dict, days: int, warnings: list[str]) -> list[Line]:
+    """►► **Die Abzüge der Person** (Soll §1.6): AHV/IV/EO, ALV, NBU (ab 8 h), Pensionskasse. ◄◄"""
+    r, out = m.rates, []
+    out.append(Line("ded_ahv", _pct_of(b["ahv_base"], r.ahv_employee_pct), "",
+                    b["ahv_base"], r.ahv_employee_pct))
+    out.append(Line("ded_alv", _pct_of(b["alv_base"], r.alv_employee_pct), "",
+                    b["alv_base"], r.alv_employee_pct))
+    nbu = r.uvg_nbu_pct_female if (m.sex == "female" and r.uvg_nbu_pct_female is not None) \
+        else r.uvg_nbu_pct
+    if m.sections[-1].minutes >= NBU_MINUTES:
+        out.append(Line("ded_nbu", _pct_of(b["uvg_base"], nbu), "", b["uvg_base"], nbu))
+    else:
+        warnings.append("Unter 8 h je Woche – nicht gegen Nichtberufsunfall versichert.")
+    bvg = _bvg(m, days)
+    if bvg is not None and bvg[0] > 0:
+        out.append(Line("ded_bvg", bvg[0], "" if days >= 30 else f"{days}/30"))
+        if b["retired"]:
+            warnings.append("Pensionskasse nach dem Referenzalter – bitte prüfen.")
+    last = m.sections[-1]
+    yearly = Decimal(last.wage) * (13 if last.thirteenth else 12)
+    if bvg is None and b["liable"] and yearly >= r.bvg_entry_threshold_year:
+        warnings.append("Der Betrag der Pensionskasse fehlt (Jahreslohn über der Eintrittsschwelle).")
+    return out
+
+
+def _employer(m: MonthIn, b: dict, ded: list[Line], days: int) -> dict[str, str]:
+    """►► **Die Beiträge der Firma** (Soll §1.9) – nicht auf dem Papier der Person. ◄◄"""
+    r = m.rates
+    ahv_ee = next(ln.amount for ln in ded if ln.kind == "ded_ahv")
+    ahv = _pct_of(b["ahv_base"], r.ahv_employer_pct)
+    bvg = _bvg(m, days)
+    out = {"ahv": ahv, "admin": _pct_of(ahv_ee + ahv, r.admin_cost_pct),
+           "alv": _pct_of(b["alv_base"], r.alv_employer_pct),
+           "fak": _pct_of(b["ahv_base"], r.fak_pct), "bu": _pct_of(b["uvg_base"], r.uvg_bu_pct),
+           "bvg": bvg[1] if bvg is not None else Decimal(0)}
+    out["total"] = sum(out.values(), Decimal(0))
+    return {k: _s(v) for k, v in out.items()}
+
+
+def _total(lines: list[Line]) -> Decimal:
+    return sum((ln.amount for ln in lines), Decimal(0))
+
+
+def calc(m: MonthIn) -> dict:
+    """►►► **Die Abrechnung eines Monats** (Soll §1.2) – rein, deterministisch, als JSON. ◄◄◄
+    Hält an (``Halt``) bei einem Tarif ohne Treffer oder einer negativen Auszahlung."""
+    if not m.sections:
+        raise Halt("Kein Lohnvertrag im Monat.")
+    warnings: list[str] = []
+    days = _employed_days(m)
+    earn, base13 = _wages(m)
+    earn += _allowances(m, warnings)
+    hand = [Line(h.art, _cents(h.amount), h.reason) for h in m.hand]
+    earn += [ln for ln in hand if not WAGE_KINDS[ln.kind].after_net]
+    earn += _thirteenth(m, base13)
+    after = [ln for ln in hand if WAGE_KINDS[ln.kind].after_net]
+    gross = _total(earn)
+    b = _bases(m, earn, days)
+    ded = _deductions(m, b, days, warnings)
+    qst = _qst(m, earn, days)
+    if qst is not None:
+        ded.append(qst[0])
+    net = gross - _total(ded)
+    payout = net + _total(after)
+    if payout < 0:
+        raise Halt("Die Auszahlung wäre negativ.")
+    sums = {k: _s(b[k]) for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due",
+                                  "uvg_base")}
+    sums.update(days=int(b["days"]), base_13=_s(base13))
+    return {"month": m.month.isoformat(), "earnings": [ln.json() for ln in earn],
+            "deductions": [ln.json() for ln in ded], "after_net": [ln.json() for ln in after],
+            "gross": _s(gross), "total_deductions": _s(_total(ded)), "net": _s(net),
+            "payout": _s(payout), "employer": _employer(m, b, ded, days), "sums": sums,
+            "cum": _cum(m, b), "qst": qst[1] if qst is not None else None,
+            "ahv_from": None if b["liable"] else ahv_start(m.born).isoformat(),
+            "warnings": warnings}
+
+
+def _cum(m: MonthIn, b: dict) -> dict[str, str]:
+    """Kumuliert im Jahr bis und mit diesem Monat – für den Fuss des Papiers."""
+    y = m.year
+    return {"ahv": _s(y.ahv_base + b["ahv_base"]), "alv": _s(y.alv_base + b["alv_base"]),
+            "uvg": _s(y.uvg_base + b["uvg_base"]), "allowance": _s(y.allowance + b["allowance"]),
+            "alv_ceiling": _s(m.rates.alv_ceiling_year * (y.days + int(b["days"])) / 360)}
+
+
+def checksum(slip: dict) -> str:
+    """Die Prüfsumme einer Abrechnung – was die Vorschau zeigte, wird freigegeben (sonst 409)."""
+    return hashlib.sha256(json.dumps(slip, sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=False).encode()).hexdigest()
