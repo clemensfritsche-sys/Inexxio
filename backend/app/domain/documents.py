@@ -49,6 +49,8 @@ FIELDS: dict[str, str] = {
     "pay.slip": "Lohnabrechnung",
     "pay.file": "Zahlungsdatei der Löhne",
     "pay.qst": "Quellensteuer-Abrechnung",
+    "pay.certificate": "Lohnausweis",
+    "pay.year": "Jahresliste des Lohns",
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
 }
 
@@ -56,8 +58,9 @@ FIELDS: dict[str, str] = {
 #: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``) · ``staff:<…>`` (Anstellung und
 #: Personalangaben einer Person: ``staff:<Id des Vertrags>``, ``staff:permit``,
 #: ``staff:allowance-<Kind>``, die Anmeldung einer Absenz ``staff:eo-<Id>`` · ``staff:suva-<Id>``) ·
-#: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, eine Spesenquittung ``pay:expense-<…>``, an der
-#: Gesellschaft die Zahlungsdatei ``pay:2027-01`` und die Quellensteuer ``pay:qst-SG-2027-Q1``) ·
+#: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, der Lohnausweis ``pay:2027``, eine Spesenquittung
+#: ``pay:expense-<…>``, an der Gesellschaft die Zahlungsdatei ``pay:2027-01``, die Quellensteuer
+#: ``pay:qst-SG-2027-Q1`` und die Jahreslisten ``pay:2027-ahv`` · ``-suva`` · ``-pk``) ·
 #: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).
 PART = re.compile(r"^(step|time|unit|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
 

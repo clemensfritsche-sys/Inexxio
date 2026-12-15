@@ -150,10 +150,43 @@ class QstReportIn(BaseModel):
 
 
 class AkontoIn(BaseModel):
-    """►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg; je Periode
-    einmal (sonst 409). ◄◄"""
+    """►► **AHV-Akonto bezahlt** für eine Periode mit dem Betrag der Akontorechnung – damit fällt
+    die Aufgabe weg; je Periode einmal (sonst 409). ◄◄"""
     period: str = Field(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2]|Q[1-4])$",
                         description="Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich).")
+    amount: str = Field(max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description=(
+        "Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – "
+        "Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich."))
+
+
+class CertificateIn(BaseModel):
+    """►► **Lohnausweis prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄ Geändert seit
+    der Vorschau → 409 ``stale``; schon so freigegeben → 409 ``released``."""
+    checksum: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$",
+                          description="Die Prüfsumme (64 Zeichen) aus der Vorschau (``checksum``).")
+
+
+class YearListIn(BaseModel):
+    """►► **Eine Jahresliste prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄"""
+    checksum: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$",
+                          description="Die Prüfsumme (64 Zeichen) aus der Vorschau (``checksum``).")
+    expected: Optional[str] = Field(None, max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$", description=(
+        "Nur Suva-Lohnsummen: die erwartete UVG-Lohnsumme des Folgejahres in CHF, z. B. 90000.00 – "
+        "leer = der Vorschlag aus den Verträgen am 1.1. (``data.expected.proposal``)."))
+
+
+class YearPaperOut(BaseModel):
+    """►► **Lohnausweis oder Jahresliste, wie sie jetzt wären** (nur Admin) – die Rechnung,
+    die Prüfsumme für die Freigabe, warum es (noch) nicht geht, das zuletzt freigegebene Papier. ◄◄"""
+    year: int
+    kind: str = Field(description="certificate · ahv · suva · pk")
+    object_id: int = Field(description="Die Person (Lohnausweis) bzw. die Gesellschaft (Liste).")
+    data: Optional[dict[str, Any]] = None
+    checksum: Optional[str] = None
+    problem: Optional[str] = None
+    released_document: Optional[int] = None
+    #: Freigegeben mit genau diesen Abrechnungen und Stammdaten.
+    current: bool = False
 
 
 class QstRegisteredIn(BaseModel):

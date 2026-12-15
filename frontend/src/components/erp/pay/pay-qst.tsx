@@ -11,11 +11,13 @@
  * an der Stelle, auf die ihre Aufgabe zeigt (`data-todo`). Darunter das **AHV-Akonto** der Periode:
  * gemeldet ist gemeldet, ein zweites Mal weist der Server ab.
  */
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, FileSpreadsheet, UserCheck } from 'lucide-react';
 import { TodoAt } from '@/components/erp/detail-frame';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { Field } from '@/components/form/field';
 import { ObjId } from '@/components/erp/obj-id';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -86,16 +88,21 @@ function Registration({ company, month, r }: { company: number; month: string; r
 function Akonto({ company, month, a }: { company: number; month: string; a: PayRunAkonto }) {
   const reload = useReload(company, month);
   const { busy, error, run } = useAction();
+  const [amount, setAmount] = useState('');
   return (
     <Sect title="AHV-Akonto" info={`Die Akontozahlung an die Ausgleichskasse – fällig am ${day(a.due)}; gemeldet, sobald sie bezahlt ist, einmal je Periode.`}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         {a.reported_at
           ? <Pill tone="done" label={`${a.period_word} gemeldet am ${day(a.reported_at)}`} />
-          : <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy || !!a.problem}
-              data-tip={a.problem ?? undefined}
-              onClick={() => run(async () => { await api.payAkonto(company, a.period); await reload(); },
-                () => { void reload(); })}>
-              <Check size={15} />Bezahlt für {a.period_word}</button>}
+          : <>
+              <Field name="amount" label="Betrag CHF" value={amount} onChange={setAmount} decimals={2} required
+                info="Der bezahlte Betrag der Akontorechnung – daraus rechnet die AHV-Lohnbescheinigung den Ausgleich." />
+              <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy || !!a.problem || !amount.trim()}
+                data-tip={a.problem ?? undefined}
+                onClick={() => run(async () => { await api.payAkonto(company, a.period, amount.trim()); await reload(); },
+                  () => { void reload(); })}>
+                <Check size={15} />Bezahlt für {a.period_word}</button>
+            </>}
       </div>
       {error && <ErrorText msg={error} />}
     </Sect>

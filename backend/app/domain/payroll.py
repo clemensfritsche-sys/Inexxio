@@ -357,7 +357,8 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
     _k("bonus", "Bonus / Gratifikation", "+", True, True, True, "A", False, "3", False, "2a", by_hand=True),
     _k("back_pay", "Nachzahlung laufendes Jahr", "+", True, True, True, "A", False, "1", False, "2a",
        by_hand=True),
-    _k("back_pay_prior", "Nachzahlung Vorjahr", "+", True, True, True, "A", False, "3", False, "2a",
+    # Ziffer 4 Kapitalleistungen – eine Lohnnachzahlung für ein Vorjahr (Wegleitung Rz 28, d3 B3).
+    _k("back_pay_prior", "Nachzahlung Vorjahr", "+", True, True, True, "A", False, "4", False, "2a",
        by_hand=True),
     _k("correction", "Korrektur (Lohn)", "±", True, True, True, "P", False, "1", False, "2a", by_hand=True),
     _k("allowance_child", "Kinderzulage", "+", False, False, False, "P", False, "1", True, "2a"),
@@ -369,7 +370,13 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
     _k("overtime", "Überstunden", "+", True, True, True, "A", False, "1", True, "2b"),
     _k("overtime_arg", "Überzeit (ArG)", "+", True, True, True, "A", False, "1", True, "2b"),
     _k("no_pay", "Lohn entfällt", "-", True, True, True, "P", True, "1", True, "2b"),
-    _k("accident_allowance", "Unfalltaggeld", "±", False, False, False, "P", False, "1", True, "2b",
+    # Ziffer 7: ein Taggeld, das der Arbeitgeber auszahlt, «stets» dort, wo es möglich ist
+    # (Wegleitung 2026 Rz 33 und 64; Rz 14 lässt Ziffer 1 zu) – d3 §3, Gegenrechnung 15.12.2026.
+    _k("accident_allowance", "Unfalltaggeld", "±", False, False, False, "P", False, "7", True, "2b",
+       by_hand=True),
+    # Lohnnachgenuss an die Hinterbliebenen (OR 338 Abs. 2): Ziffer 4 wie eine Lohnnachzahlung
+    # (Rz 28 «inkl. Lohnnachgenuss»), keine Lohnbeiträge (lohnähnliche Leistung, d3 §3).
+    _k("death_pay", "Lohnnachgenuss (OR 338)", "+", False, False, False, "A", False, "4", False, "3",
        by_hand=True),
     _k("holiday_pay", "Ferienentschädigung", "+", True, True, True, "A", False, "1", True, "3"),
     _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),

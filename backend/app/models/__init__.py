@@ -24,7 +24,7 @@ from .message import MailLink, Message, MessageParty
 from .mailbox import Mailbox
 from .newsletter import NewsletterConsent
 from .timekeeping import Holiday, TimeContract, TimeEntry
-from .payroll import PayLine, PayRate, StaffFact, WageSlip
+from .payroll import PayAkonto, PayLine, PayRate, StaffFact, WageSlip
 from .ai_memory import AiMemory
 from .recording_chunk import RecordingChunk
 from .task_focus import TaskFocus
@@ -40,5 +40,5 @@ __all__ = [
     "Log", "LogSeal", "ObjectRef",
     "MailLink", "Message", "MessageParty", "Mailbox", "NewsletterConsent",
     "TimeContract", "TimeEntry", "Holiday", "AiMemory", "RecordingChunk", "TaskFocus",
-    "SiteHit", "SiteSalt", "StaffFact", "PayRate", "WageSlip", "PayLine",
+    "SiteHit", "SiteSalt", "StaffFact", "PayRate", "WageSlip", "PayLine", "PayAkonto",
 ]

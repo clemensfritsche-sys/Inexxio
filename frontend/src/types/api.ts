@@ -2915,9 +2915,89 @@ export interface paths {
         put?: never;
         /**
          * Akonto Paid
-         * @description Das AHV-Akonto einer Periode als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.
+         * @description Das AHV-Akonto einer Periode mit dem Betrag der Akontorechnung als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.
          */
         post: operations["akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Certificate
+         * @description Der Lohnausweis einer Person für ein Jahr bei einer eigenen Gesellschaft, wie er jetzt wäre – Ziffern, Bemerkungen, Prüfsumme; speichert nichts, nur Admin.
+         */
+        get: operations["read_certificate_api_v1_erp_records__object_id__pay_certificates__company___year__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Certificate
+         * @description Den Lohnausweis prüfen und freigeben (nur Admin) – ein Papier mit dem Schloss der Person, ein früheres wird abgelöst (Rektifikat); noch nicht alles in einer Zahlungsdatei oder geändert seit der Vorschau → 409.
+         */
+        post: operations["release_certificate_api_v1_erp_records__object_id__pay_certificates__company___year__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Year List
+         * @description Eine Jahresliste (ahv = AHV-Lohnbescheinigung · suva = Suva-Lohnsummen · pk = PK-Lohnmeldung für das Jahr des neuen Jahreslohns), wie sie jetzt wäre; speichert nichts, nur Admin.
+         */
+        get: operations["read_year_list_api_v1_erp_pay_companies__object_id__years__year___kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Year List
+         * @description Eine Jahresliste prüfen und freigeben (nur Admin) – ein Dokument an der Gesellschaft mit Schloss, eine neue Fassung löst die vorige ab; bei der Suva auf Wunsch mit eigener erwarteter Lohnsumme des Folgejahres.
+         */
+        post: operations["release_year_list_api_v1_erp_pay_companies__object_id__years__year___kind__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3839,8 +3919,8 @@ export interface components {
         };
         /**
          * AkontoIn
-         * @description ►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg; je Periode
-         *     einmal (sonst 409). ◄◄
+         * @description ►► **AHV-Akonto bezahlt** für eine Periode mit dem Betrag der Akontorechnung – damit fällt
+         *     die Aufgabe weg; je Periode einmal (sonst 409). ◄◄
          */
         AkontoIn: {
             /**
@@ -3848,6 +3928,11 @@ export interface components {
              * @description Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich).
              */
             period: string;
+            /**
+             * Amount
+             * @description Der bezahlte Betrag der Akontorechnung der Ausgleichskasse in CHF, über 0, z. B. 4500.00 – Pflicht: daraus rechnet die AHV-Lohnbescheinigung den Ausgleich.
+             */
+            amount: string;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -4461,6 +4546,18 @@ export interface components {
             label: string;
         };
         /**
+         * CertificateIn
+         * @description ►► **Lohnausweis prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄ Geändert seit
+         *     der Vorschau → 409 ``stale``; schon so freigegeben → 409 ``released``.
+         */
+        CertificateIn: {
+            /**
+             * Checksum
+             * @description Die Prüfsumme (64 Zeichen) aus der Vorschau (``checksum``).
+             */
+            checksum: string;
+        };
+        /**
          * Change
          * @description Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde.
          */
@@ -4930,7 +5027,7 @@ export interface components {
             flat_expenses?: number | string | null;
             /**
              * Flat Expenses Kind
-             * @description Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen, car = Auto, other = übrige (z. B. Homeoffice).
+             * @description Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen (Ziffer 13.2.1, nur für leitende Angestellte und Aussendienst, Wegleitung Rz 56), car = Auto (13.2.2, wer das Privatauto oft geschäftlich fährt, Rz 57), other = übrige (13.2.3, z. B. Homeoffice; eine Pauschale, die alle bekommen, Rz 58).
              */
             flat_expenses_kind?: ("small" | "car" | "other") | null;
             /**
@@ -7608,10 +7705,10 @@ export interface components {
             month: string;
             /**
              * Art
-             * @description Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'advance' = Vorschuss / Rückzahlung.
+             * @description Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'death_pay' = Lohnnachgenuss (OR 338); 'advance' = Vorschuss / Rückzahlung.
              * @enum {string}
              */
-            art: "bonus" | "back_pay" | "back_pay_prior" | "correction" | "allowance_back_pay" | "accident_allowance" | "advance";
+            art: "bonus" | "back_pay" | "back_pay_prior" | "correction" | "allowance_back_pay" | "accident_allowance" | "death_pay" | "advance";
             /**
              * Amount
              * @description Betrag in CHF, z. B. 500.00 (eine Korrektur auch negativ).
@@ -11388,6 +11485,56 @@ export interface components {
              * @default false
              */
             info: boolean;
+        };
+        /**
+         * YearListIn
+         * @description ►► **Eine Jahresliste prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄
+         */
+        YearListIn: {
+            /**
+             * Checksum
+             * @description Die Prüfsumme (64 Zeichen) aus der Vorschau (``checksum``).
+             */
+            checksum: string;
+            /**
+             * Expected
+             * @description Nur Suva-Lohnsummen: die erwartete UVG-Lohnsumme des Folgejahres in CHF, z. B. 90000.00 – leer = der Vorschlag aus den Verträgen am 1.1. (``data.expected.proposal``).
+             */
+            expected?: string | null;
+        };
+        /**
+         * YearPaperOut
+         * @description ►► **Lohnausweis oder Jahresliste, wie sie jetzt wären** (nur Admin) – die Rechnung,
+         *     die Prüfsumme für die Freigabe, warum es (noch) nicht geht, das zuletzt freigegebene Papier. ◄◄
+         */
+        YearPaperOut: {
+            /** Year */
+            year: number;
+            /**
+             * Kind
+             * @description certificate · ahv · suva · pk
+             */
+            kind: string;
+            /**
+             * Object Id
+             * @description Die Person (Lohnausweis) bzw. die Gesellschaft (Liste).
+             */
+            object_id: number;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            } | null;
+            /** Checksum */
+            checksum?: string | null;
+            /** Problem */
+            problem?: string | null;
+            /** Released Document */
+            released_document?: number | null;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
         };
     };
     responses: never;
@@ -16069,6 +16216,146 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_certificate_api_v1_erp_records__object_id__pay_certificates__company___year__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                company: number;
+                year: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_certificate_api_v1_erp_records__object_id__pay_certificates__company___year__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                company: number;
+                year: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_year_list_api_v1_erp_pay_companies__object_id__years__year___kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_year_list_api_v1_erp_pay_companies__object_id__years__year___kind__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                year: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearPaperOut"];
+                };
             };
             /** @description Validation Error */
             422: {

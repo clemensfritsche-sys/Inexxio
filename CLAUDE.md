@@ -751,7 +751,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
-## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern» und 2b «Zeit im Lohn»)
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn» und 3 B «Jahresende»)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
   `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
@@ -830,8 +830,21 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `payroll_time.registrations_open` für Aufgabe und Ansicht `PersonPayView.registrations` mit Art und Spanne), Quittung
   bestätigen. **Eine Quittung wird in fester Form gelesen** (Hinweis `pay.expense:<Person>` → `requirements.expense`,
   Gesamtbetrag und Datum in `facts`, `payroll_time.expense_read` → `ExpenseOut.read`), «Bestätigen» ist damit vorbelegt.
-- Noch nicht gebaut: Mutterschaft, Austritt/Korrekturlauf, QST anderer Kantone, ELM,
-  Lohnausweis (Durchläufe 2c–3).
+- **Das Jahresende** (Durchlauf 3 B, Soll `backend/tests/payroll_cases/d3_soll.md` §3–§5): **Lohnausweis**
+  (Formular 11, Wegleitung 2026) und **Jahreslisten** (AHV-Lohnbescheinigung mit FAK und Akonto-Abgleich,
+  Suva-Lohnsummen mit erwarteter Lohnsumme des Folgejahres als Vorschlag, PK-Lohnmeldung) sind Ableitungen aus
+  den gültigen Abrechnungen, gerechnet rein in `domain/payroll_year` (je Zeile entscheidet der LA-Schlüssel der
+  Lohnart; Unfalltaggeld Ziffer 7, `back_pay_prior` und `death_pay` «Lohnnachgenuss» Ziffer 4, EO-Tage als
+  Bemerkung; die Beiträge der Listen = Σ Abrechnungen, die Rechnung der Kasse nur als Hinweis). Vorschau (GET)
+  → Freigeben mit Prüfsumme (`services/payroll_year`), erst wenn jede Abrechnung des Jahres in einer
+  Zahlungsdatei steht (409 `not_filed` · `stale` · `released`); Papiere in den Feldern `pay.certificate` (an der
+  Person, Teil `pay:<JJJJ>`, ihr Schloss, ein neuer ersetzt den alten als Rektifikat) und `pay.year` (an der
+  Gesellschaft, `pay:<JJJJ>-ahv|suva|pk`, nur Admin); die Ereignisse `pay.certificate` · `pay.year` nennen nur
+  die Nummern der Abrechnungen. Das AHV-Akonto trägt seinen Betrag (`pay_akontos`, Migration 213, geheim im Log,
+  nicht im Ereignis). Aufgaben am Jahresende (Admin, ohne Beträge): Lohnausweis je Person (31.1.), AHV (30.1.),
+  Suva (31.1.), ab 1.12. PK, Sätze und Tarifdatei des neuen Jahres. Invariante I16: Liste = Σ Abrechnungen.
+- Noch nicht gebaut: Mutterschaft, Austritt/Korrekturlauf (3 A), QST anderer Kantone, ELM, Oberfläche des
+  Jahresendes, Rentenbescheinigung «Besoldungsnachgenuss».
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
