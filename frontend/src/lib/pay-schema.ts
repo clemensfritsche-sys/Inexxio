@@ -198,6 +198,27 @@ export const RATE_FIELDS = [
     "maxLength": 30
   },
   {
+    "key": "ahv_fund_name",
+    "type": "string",
+    "required": false,
+    "description": "Name der AHV-Ausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. «Ausgleichskasse Thurgau».",
+    "maxLength": 80
+  },
+  {
+    "key": "fak_fund_name",
+    "type": "string",
+    "required": false,
+    "description": "Name der Familienausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. «Familienausgleichskasse Thurgau».",
+    "maxLength": 80
+  },
+  {
+    "key": "pk_name",
+    "type": "string",
+    "required": false,
+    "description": "Name der Pensionskasse (freiwillig; im Arbeitsvertrag Ziffer 20 und für die Abmeldung), z. B. «Sammelstiftung BVG der Allianz Suisse».",
+    "maxLength": 80
+  },
+  {
     "key": "qst",
     "type": "list",
     "required": false,
@@ -622,6 +643,64 @@ export const STAFF_FACT_FIELDS = {
       "description": "Alle Staatsangehörigkeiten (ISO-2), die erste ist die, die im Pass steht – mit Schweizer Pass ist keine Bewilligung nötig, z. B. [\"CH\", \"IT\"].",
       "pick": "country",
       "maxItems": 3
+    }
+  ],
+  "notice": [
+    {
+      "key": "by",
+      "type": "string",
+      "required": true,
+      "description": "Wie das Arbeitsverhältnis endet: employee (die Person kündigt) · company (die Firma kündigt) · mutual (Aufhebungsvertrag) · fixed_end (befristet) · death (Tod), z. B. company. Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher Abholtag), z. B. 2027-06-15 – nie in der Zukunft.",
+      "enum": [
+        "employee",
+        "company",
+        "mutual",
+        "fixed_end",
+        "death"
+      ]
+    },
+    {
+      "key": "immediate",
+      "type": "boolean",
+      "required": false,
+      "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false."
+    },
+    {
+      "key": "form",
+      "type": "string",
+      "required": false,
+      "description": "Wie die Kündigung zuging: letter (Brief) · email · oral (mündlich) – nur bei employee · company, z. B. letter.",
+      "enum": [
+        "letter",
+        "email",
+        "oral"
+      ]
+    },
+    {
+      "key": "requested_exit",
+      "type": "date",
+      "required": false,
+      "description": "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31."
+    },
+    {
+      "key": "bans_checked",
+      "type": "boolean",
+      "required": false,
+      "description": "Geprüft: keine Schwangerschaft, kein Betreuungsurlaub, kein Einsatz in einer Hilfsaktion des Bundes (OR 336c Abs. 1 lit. c–d) – das ERP kennt diese Zeiten nicht. Pflicht true bei company, nicht fristlos, nach der Probezeit; gespeichert wird nur das Häkchen, z. B. true."
+    },
+    {
+      "key": "document_id",
+      "type": "integer",
+      "required": false,
+      "description": "Objektnummer des Dokuments: das Kündigungsschreiben bzw. der von Hand unterschriebene Aufhebungsvertrag (Pflicht bei mutual), Feld staff.notice.",
+      "pick": "document",
+      "docField": "staff.notice"
+    },
+    {
+      "key": "deduct_ok",
+      "type": "boolean",
+      "required": false,
+      "description": "Der Admin bestätigt für die Schlussabrechnung: «Der Vertrag enthält die Klausel, der Betrag lässt das Existenzminimum» (OR 323b Abs. 2) – erst dann werden zu viel bezogene Ferien und Minusstunden abgezogen; nur bei employee oder fristlos durch company, z. B. false."
     }
   ],
   "other_employment": [

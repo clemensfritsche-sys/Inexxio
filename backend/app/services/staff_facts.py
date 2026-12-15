@@ -123,6 +123,12 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
         valid_from = last.valid_from
     value, day, warnings = sf.clean(kind, value, valid_from=valid_from, key=key or "",
                                     ctx=context(db, person, rows))
+    from . import leaving
+    if kind == "notice" and value is not None:
+        leaving.assert_notice(db, person, value, day, rows)
+    if kind != "iban" and not policy.may(actor, "pay.admin") and leaving.has_left(db, person):
+        raise Forbidden("Nach dem Austritt meldet die Person nur noch ihr Lohnkonto – alles andere "
+                        "trägt der Admin ein.", field="kind")
     doc = _document_of(db, actor, person, kind, value)
     if replaces_id is not None and (last is None or last.id != replaces_id):
         raise Conflict(f"«{k.label}» wurde inzwischen geändert – bitte neu laden.",

@@ -2780,6 +2780,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/staff-facts/notice/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Notice
+         * @description Eine Kündigung prüfen, ohne sie zu speichern: Austrittstag Schritt für Schritt, Sperrfristen, Hinweise (nur Admin).
+         */
+        post: operations["preview_notice_api_v1_erp_records__object_id__staff_facts_notice_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/pay/companies/{object_id}/rates": {
         parameters: {
             query?: never;
@@ -3038,6 +3058,26 @@ export interface paths {
          * @description Eine Spesenquittung bestätigen – Betrag in CHF, Art, Datum; ausbezahlt mit der nächsten Abrechnung nach Netto (nur Admin).
          */
         post: operations["confirm_expense_api_v1_erp_records__object_id__pay_expenses__document__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/pay/uvg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uvg Paper
+         * @description Das Papier «Abredeversicherung» zum Austritt ablegen – fester Text, ohne Betrag, mit dem Schloss der Person (nur Admin).
+         */
+        post: operations["uvg_paper_api_v1_erp_records__object_id__pay_uvg_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4804,6 +4844,8 @@ export interface components {
              * @description Nur der Admin, für einen Arbeitsvertrag: die Id der Anstellung (Vertrag mit Lohn, aus der Zeiterfassung der Person) – ihre Fakten und die Pflichtpunkte eines Arbeitsvertrags gehen als Vorgabe ins Verfassen; Werte kommen nur von dort.
              */
             contract?: number | null;
+            /** @description Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch. */
+            reference?: components["schemas"]["ReferenceIn"] | null;
         };
         /**
          * ComposeOut
@@ -5177,6 +5219,25 @@ export interface components {
             /** Agb */
             agb?: string | null;
         };
+        /** DeathPayOut */
+        DeathPayOut: {
+            /**
+             * Day
+             * Format: date
+             * @description Todestag (= Austrittstag)
+             */
+            day: string;
+            /**
+             * Months
+             * @description Ein Monat, nach fünf Dienstjahren zwei
+             */
+            months: number;
+            /**
+             * Amount
+             * @description Monatslohn am Todestag × Monate, CHF
+             */
+            amount: string;
+        };
         /** DeclineIn */
         DeclineIn: {
             /** Reason */
@@ -5459,7 +5520,7 @@ export interface components {
             until?: string | null;
             /**
              * Art
-             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
+             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
              */
             art?: string | null;
             /**
@@ -7097,6 +7158,95 @@ export interface components {
             link?: string | null;
         };
         /**
+         * NoticeIn
+         * @description Eine Kündigung prüfen, ohne sie zu speichern (dieselbe Rechnung wie beim Speichern).
+         */
+        NoticeIn: {
+            /**
+             * Value
+             * @description Der Wert wie bei der Personalangabe «notice» (siehe StaffFactIn.value, x-value-by-kind.notice).
+             */
+            value: {
+                [key: string]: unknown;
+            };
+            /**
+             * Valid From
+             * Format: date
+             * @description Tag des Zugangs der Kündigung (JJJJ-MM-TT).
+             */
+            valid_from: string;
+        };
+        /**
+         * NoticePreviewOut
+         * @description ►► **Was diese Kündigung bewirkt** – der Austrittstag A Schritt für Schritt, Hinweise,
+         *     nichtig, und ob sie so gespeichert werden kann. ◄◄
+         */
+        NoticePreviewOut: {
+            /**
+             * Day
+             * @description Der Austrittstag A (leer: nichtig)
+             */
+            day?: string | null;
+            /** Steps */
+            steps?: components["schemas"]["NoticeStepOut"][];
+            /**
+             * Hints
+             * @description Hinweise (mündlich, Missbrauch, Freistellung …) – nie ein Halt
+             */
+            hints?: string[];
+            /**
+             * Void
+             * @description Nichtig (OR 336c Abs. 2): der Satz
+             */
+            void?: string | null;
+            /**
+             * Earliest
+             * @description Nichtig: der erste Tag, an dem neu gekündigt werden kann
+             */
+            earliest?: string | null;
+            /**
+             * Too Early
+             * @description Der gewünschte Termin war zu früh – sie gilt auf A
+             * @default false
+             */
+            too_early: boolean;
+            /**
+             * Probation
+             * @description Zugang in der Probezeit
+             * @default false
+             */
+            probation: boolean;
+            /**
+             * Problem
+             * @description Warum sie so nicht gespeichert wird (sonst leer)
+             */
+            problem?: string | null;
+            /**
+             * Field
+             * @description Das Feld des Problems
+             */
+            field?: string | null;
+        };
+        /** NoticeStepOut */
+        NoticeStepOut: {
+            /**
+             * Day
+             * @description Der Tag nach diesem Schritt (leer: nichtig)
+             */
+            day?: string | null;
+            /**
+             * Text
+             * @description Was dieser Schritt rechnet, in einem Satz
+             */
+            text: string;
+            /**
+             * Source
+             * @description Die Rechtsgrundlage, z. B. «OR 336c Abs. 2»
+             * @default
+             */
+            source: string;
+        };
+        /**
          * ObjectResolution
          * @description Auflösung einer universellen Objektnummer auf ihren Typ (für Scan/Quer-Refs).
          */
@@ -7849,6 +7999,8 @@ export interface components {
              * @default []
              */
             registrations: components["schemas"]["RegistrationOut"][];
+            /** @description Nur der Admin, nach dem Tod: Lohnnachgenuss (OR 338 Abs. 2) – Monate und Betrag */
+            death_pay?: components["schemas"]["DeathPayOut"] | null;
         };
         /**
          * PersonRef
@@ -8429,6 +8581,21 @@ export interface components {
              */
             pk_contract_number?: string | null;
             /**
+             * Ahv Fund Name
+             * @description Name der AHV-Ausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. «Ausgleichskasse Thurgau».
+             */
+            ahv_fund_name?: string | null;
+            /**
+             * Fak Fund Name
+             * @description Name der Familienausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. «Familienausgleichskasse Thurgau».
+             */
+            fak_fund_name?: string | null;
+            /**
+             * Pk Name
+             * @description Name der Pensionskasse (freiwillig; im Arbeitsvertrag Ziffer 20 und für die Abmeldung), z. B. «Sammelstiftung BVG der Allianz Suisse».
+             */
+            pk_name?: string | null;
+            /**
              * Qst
              * @description Quellensteuer je Kanton, mit dem abgerechnet wird (dem Wohnkanton der Person, Art. 107 DBG): Abrechnungsnummer, Periode, Frist. Die Bezugsprovision steht in der Tarifdatei. Pflicht für den Wohnkanton jeder Person mit Quellensteuer, z. B. [{"canton": "SG", "period": "quarterly", "deadline_days": 15}].
              */
@@ -8642,6 +8809,24 @@ export interface components {
              * @description Objektnummer des Datensatzes, an dem das Dokument erscheinen soll.
              */
             object_id: number;
+        };
+        /**
+         * ReferenceIn
+         * @description Ein Arbeitszeugnis: wessen und welche Sorte.
+         */
+        ReferenceIn: {
+            /**
+             * Person
+             * @description Objektnummer der Person, für die das Zeugnis ist (9-stellig, Personal mit Anstellung)
+             */
+            person: number;
+            /**
+             * Sort
+             * @description Sorte: «full» Vollzeugnis (Art, Dauer, Leistung, Verhalten) · «interim» Zwischenzeugnis (während der Anstellung) · «confirmation» Arbeitsbestätigung (nur Art und Dauer, OR 330a Abs. 2)
+             * @default full
+             * @enum {string}
+             */
+            sort: "full" | "interim" | "confirmation";
         };
         /**
          * RegistrationOut
@@ -9181,6 +9366,11 @@ export interface components {
             /** Document */
             document?: number | null;
             /**
+             * Url
+             * @description Link der Datei des Papiers – so öffnet die Person es auch nach dem Austritt im Konto (ohne ERP)
+             */
+            url?: string | null;
+            /**
              * State
              * @enum {string}
              */
@@ -9200,10 +9390,10 @@ export interface components {
         StaffFactIn: {
             /**
              * Kind
-             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin).
+             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin); 'notice' = Kündigung (nur Admin).
              * @enum {string}
              */
-            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "sick_days_taken";
+            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "sick_days_taken" | "notice";
             /**
              * Value
              * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.
@@ -15811,6 +16001,41 @@ export interface operations {
             };
         };
     };
+    preview_notice_api_v1_erp_records__object_id__staff_facts_notice_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_rates_api_v1_erp_pay_companies__object_id__rates_get: {
         parameters: {
             query?: never;
@@ -16270,6 +16495,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonPayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uvg_paper_api_v1_erp_records__object_id__pay_uvg_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
                 };
             };
             /** @description Validation Error */

@@ -387,6 +387,15 @@ def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
                  competence=None, rule="pay.admin") for d in payroll_time.due(db, staff)]
 
 
+def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
+    """Der Austritt (Lohn 3) an der Person, Abschnitt «lohn» – nur der Admin, ohne Beträge:
+    Schlussabrechnung, Abmeldungen, Abredeversicherung, Rückgabe, Zugang, Zeugnis, Lohnnachgenuss,
+    Ferienkürzung (``payroll_final.due``)."""
+    from . import payroll_final, staff_facts
+    return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=_at(d.day),
+                 competence=None, rule="pay.admin") for d in payroll_final.due(db, staff)]
+
+
 def _staff(db: Session) -> list[UserProfile]:
     return (db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES),
                                          UserProfile.object_id.isnot(None))
@@ -400,7 +409,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
              + _unfiled(db) + _onshape(db)
              + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
-             + _ai_cap(db) + _payroll(db) + _pay_time(db, staff))
+             + _ai_cap(db) + _payroll(db) + _pay_time(db, staff) + _leaving(db, staff))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)

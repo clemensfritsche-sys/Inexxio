@@ -257,7 +257,10 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
 
 def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
     out: list[Due] = []
-    staff = payroll.employees(db, c, m)
+    from . import leaving
+    # Eine Schlussabrechnung hat ihre eigene Aufgabe (``payroll_final.due``) – nicht im Lauf.
+    staff = [p for p in payroll.employees(db, c, m)
+             if (leaving.exit_day(db, p) or date.min).replace(day=1) != m]
     released = {s.person_object_id: s for s in payroll.slips(db, company=c, month=m)}
     if today >= m.replace(day=payroll.RELEASE_FROM_DAY) and any(
             p.object_id not in released for p in staff):

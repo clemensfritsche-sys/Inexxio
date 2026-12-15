@@ -319,9 +319,16 @@ class Notice(_Value):
     document_id: Optional[int] = Field(None, title="Schreiben (Dokument)", json_schema_extra=_doc("staff.notice"), description=(
         "Objektnummer des Dokuments: das Kündigungsschreiben bzw. der von Hand unterschriebene "
         "Aufhebungsvertrag (Pflicht bei mutual), Feld staff.notice."))
+    deduct_ok: bool = Field(False, title="Abzug bestätigt", description=(
+        "Der Admin bestätigt für die Schlussabrechnung: «Der Vertrag enthält die Klausel, der Betrag "
+        "lässt das Existenzminimum» (OR 323b Abs. 2) – erst dann werden zu viel bezogene Ferien und "
+        "Minusstunden abgezogen; nur bei employee oder fristlos durch company, z. B. false."))
 
     @model_validator(mode="after")
     def _shape(self):
+        if self.deduct_ok and not (self.by == "employee" or (self.by == "company" and self.immediate)):
+            raise ValueError("deduct_ok: Abgezogen wird nur, wenn die Person kündigt oder fristlos "
+                             "entlassen wurde.")
         if self.by not in ("employee", "company"):
             if self.immediate:
                 raise ValueError("immediate: Fristlos gibt es nur bei einer Kündigung.")

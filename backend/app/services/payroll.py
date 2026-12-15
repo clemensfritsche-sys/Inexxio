@@ -16,6 +16,7 @@ Person und der Admin (``policy`` «pay.see» · «pay.admin»).
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -169,6 +170,19 @@ class PersonMonth:
     halts: list[str] = field(default_factory=list)
     released: Optional[WageSlip] = None
     filed: bool = False
+    #: Die Schlussabrechnung (Lohn 3): der Austritt und ihr Zahltag – freigebbar ab dem Zahltag.
+    leave: Optional[object] = None
+    payday: Optional[date] = None
+
+    @property
+    def kind(self) -> str:
+        return "final" if self.leave is not None else "regular"
+
+    def release_problem(self, today: date) -> Optional[str]:
+        """Eine Schlussabrechnung ist freigebbar ab ihrem Zahltag (Soll §1.9)."""
+        if self.payday is not None and today < self.payday:
+            return f"Schlussabrechnung freigebbar ab {short(self.payday)}."
+        return None
 
 
 def _fact(rows, kind: str, day: date, key: str = "") -> Optional[dict]:
@@ -307,8 +321,11 @@ def _months_employed(book: timekeeping.Book, company: int, year: int) -> int:
 
 
 def _month_in(db: Session, person: UserProfile, rows, book, company: int, month: date,
-              rates: pr.Rates, secs: list[pr.Section]) -> tuple[Optional[pr.MonthIn], list[str]]:
+              rates: pr.Rates, secs: list[pr.Section], leave=None
+              ) -> tuple[Optional[pr.MonthIn], list[str]]:
     halts = _required_halts(person, rows, pr.month_end(month))
+    if leave is not None:
+        halts += _final_halts(db, person, book, company, month, leave)
     last = secs[-1]
     if pr.low_wage(last.wage, last.thirteenth, _months_employed(book, company, month.year),
                    rates.low_wage_year):
@@ -325,11 +342,42 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
     la = payroll_time.la_of_lines(db, person.object_id)
     hand = [pr.HandIn(h.art, Decimal(h.amount), h.reason, la=la.get(h.id))
             for h in hand_lines(db, person.object_id, month)]
+    time = payroll_time.time_in(db, book, rows, company, month, rates)
+    final = None
+    if leave is not None:
+        from . import payroll_final
+        time = payroll_final.time_until(book, company, month, leave.day, time)
+        final = payroll_final.final_in(book, leave)
+    allowances = [a for a in _allowances(rows, month) if leave is None or a.start <= leave.day]
+    if leave is not None:
+        allowances = [dataclasses.replace(a, end=min(a.end, leave.day)) for a in allowances]
     return pr.MonthIn(month=month, rates=rates, sections=secs, born=person.date_of_birth,
-                      sex=sex, allowances=_allowances(rows, month), hand=hand,
+                      sex=sex, allowances=allowances, hand=hand,
                       bvg=(Decimal(bvg["employee"]), Decimal(bvg["employer"])) if bvg else None,
                       qst=qst, year=year_of(db, person.object_id, company, month),
-                      time=payroll_time.time_in(db, book, rows, company, month, rates)), []
+                      time=time, final=final), []
+
+
+def _final_halts(db: Session, person: UserProfile, book, company: int, month: date,
+                 leave) -> list[str]:
+    """►► **Halt der Schlussabrechnung** (Soll §6): die Abrechnung des Monats steht schon in einer
+    Zahlungsdatei (ein echter Spätfall) · die Ferienkürzung ist nicht entschieden. ◄◄"""
+    from . import payroll_final
+    out = []
+    regular = [s for s in slips(db, company=company, person=person.object_id, month=month)
+               if s.kind == "regular"]
+    if regular and regular[-1].id in filed_slips(db, company, month):
+        out.append(f"Die Abrechnung {clock.MONTHS[month.month - 1]} {month.year} steht schon in "
+                   f"einer Zahlungsdatei; der Austritt am {short(leave.day)} kam danach – nicht "
+                   f"gebaut.")
+    c = payroll_final.cut(book, leave.day.year, leave.day)
+    if c is not None and c.open:
+        out.append(c.sentence())
+    return out
+
+
+def short(d: date) -> str:
+    return f"{d.day}.{d.month}.{d.year}"
 
 
 def compute(db: Session, person: UserProfile, company: int, month: date) -> PersonMonth:
@@ -350,7 +398,13 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
         out.halts = ["Kein Lohnvertrag im Monat."]
         return out
     rows = staff_facts.rows_of(db, person.object_id)
-    m, out.halts = _month_in(db, person, rows, book, company, month, rates, secs)
+    from . import payroll_final
+    leave = payroll_final.leave_in(db, person, book, rows, company, month)
+    if leave is not None:
+        secs = payroll_final.clip(secs, leave.day)
+        out.leave = leave
+        out.payday = leave.payday(holidays_of(db, company, month.year))
+    m, out.halts = _month_in(db, person, rows, book, company, month, rates, secs, leave)
     if m is None:
         return out
     try:
@@ -360,6 +414,9 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
         return out
     if out.slip.get("qst"):
         out.slip["qst"]["town"] = _town(db, person)
+    if leave is not None:
+        out.slip["final"] = {"exit_day": leave.day.isoformat(), "by": leave.by,
+                             "payday": out.payday.isoformat()}
     out.halts = _payout_halts(db, person, rows, out.slip)
     out.checksum = pr.checksum(out.slip)
     return out
@@ -485,13 +542,17 @@ def _paper(db: Session, actor: UserProfile, person: UserProfile, company: Compan
     from . import documents, payroll_docs
     rows = staff_facts.rows_of(db, person.object_id)
     head = _head(db, person, company, rows, month, slip)
-    pay = pr.payday(month, holidays_of(db, company.object_id, month.year))
+    final = slip.get("final")
+    pay = (date.fromisoformat(final["payday"]) if final else
+           pr.payday(month, holidays_of(db, company.object_id, month.year)))
     html = payroll_docs.slip_html(slip, head, month=month, pay=pay)
+    word = "Schlussabrechnung" if final else "Lohnabrechnung"
     doc, _ = documents.file(
-        db, raw=html.encode("utf-8"), filename=f"lohnabrechnung-{month:%Y-%m}.html",
-        mime="text/html", art="Lohnabrechnung",
-        name=f"Lohnabrechnung {payroll_docs.month_word(month)}", source="pay", refs=[], actor=actor,
-        facts={"month": f"{month:%Y-%m}", "kind": "regular"}, viewers=[person.object_id])
+        db, raw=html.encode("utf-8"), filename=f"{word.lower()}-{month:%Y-%m}.html",
+        mime="text/html", art=word,
+        name=f"{word} {payroll_docs.month_word(month)}", source="pay", refs=[], actor=actor,
+        facts={"month": f"{month:%Y-%m}", "kind": "final" if final else "regular"},
+        viewers=[person.object_id])
     staff_facts.lock(db, doc, person)
     documents.set_field(db, document_object_id=doc.object_id, object_id=person.object_id,
                         part=slip_part(month), field="pay.slip")
@@ -511,7 +572,7 @@ def _write(db: Session, actor: UserProfile, pm: PersonMonth, company: CompanySet
     old = pm.released
     doc = _paper(db, actor, pm.person, company, month, pm.slip)
     row = WageSlip(person_object_id=pm.person.object_id, company_object_id=company.object_id,
-                   month=month, kind="regular", slip=pm.slip, checksum=pm.checksum,
+                   month=month, kind=pm.kind, slip=pm.slip, checksum=pm.checksum,
                    document_id=doc.id, replaces_id=old.id if old else None, created_by=actor.id)
     db.add(row)
     db.flush()
@@ -545,7 +606,7 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
     Zahlungsdatei → 409. Gleiche Abrechnung wie freigegeben: nichts. Committet nicht."""
     firm = require_company(db, actor, company)
     why = release_problem(month, clock.today())
-    if why is not None:
+    if month < pr.TAKEOVER:
         raise Invalid(why, field="month")
     locks.xact(db, locks.PAYROLL, company)
     if not shown:
@@ -558,6 +619,11 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
         pm = compute(db, person, company, month)
         if pm.halts or pm.slip is None:
             raise Conflict(f"«{person.display_name}»: {' '.join(pm.halts)}", code="halt")
+        early = pm.release_problem(clock.today()) if pm.leave is not None else why
+        if early is not None:
+            if pm.leave is None:
+                raise Invalid(early, field="month")
+            raise Conflict(f"«{person.display_name}»: {early}", code="early")
         if pm.checksum != checksum:
             raise Conflict(f"Die Abrechnung von «{person.display_name}» hat sich inzwischen "
                            f"geändert – bitte die Vorschau neu laden.", code="stale")
@@ -695,6 +761,9 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
     valid = slips(db, company=company, month=month)
     _no_stale(db, company, month, [s for s in valid if s.id not in filed])
     todo = [s for s in valid if s.id not in filed and Decimal(s.slip["payout"]) > 0]
+    # Lohn 3: eine Schlussabrechnung geht in eine eigene Datei, ausgeführt am Tag der Datei.
+    finals = [s for s in todo if s.kind != "regular"]
+    todo = finals or todo
     if not todo:
         raise Invalid("Für diesen Monat ist keine Auszahlung freigegeben, die noch in keiner "
                       "Zahlungsdatei steht.", field="month")
@@ -712,8 +781,9 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
     msg_id = f"LOHN-{month:%Y-%m}-{company}-{n}"
     created = clock.utcnow().astimezone(clock.ZONE).replace(microsecond=0)
     pay = pr.payday(month, holidays_of(db, company, month.year))
+    execution = clock.today() if finals else pr.execution_day(pay)
     raw = pain001.build(msg_id=msg_id, created=created, prefix=f"LOHN-{month:%Y-%m}",
-                        execution=pr.execution_day(pay), debtor=debtor, payments=payments,
+                        execution=execution, debtor=debtor, payments=payments,
                         remittance=f"Lohn {payroll_docs.month_word(month)}")
     doc, _ = documents.file(db, raw=raw, filename=f"{msg_id}.xml", mime="application/xml",
                             art="Zahlungsdatei", name=f"Lohnzahlungen {payroll_docs.month_word(month)}"

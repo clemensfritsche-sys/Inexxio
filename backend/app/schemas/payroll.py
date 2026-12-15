@@ -30,6 +30,35 @@ class StaffFactIn(BaseModel):
     correction: bool = Field(False, description="true = Berichtigung: die jüngste Angabe war falsch und galt nie so (Heirat am 1.6. statt am 1.5.: im Mai ledig); leer valid_from = ihr Stichtag. false = ab valid_from geändert, davor gilt die bisherige (Heirat: bis zum Tag davor ledig).")
 
 
+class NoticeIn(BaseModel):
+    """Eine Kündigung prüfen, ohne sie zu speichern (dieselbe Rechnung wie beim Speichern)."""
+    value: dict[str, Any] = Field(description="Der Wert wie bei der Personalangabe «notice» "
+                                              "(siehe StaffFactIn.value, x-value-by-kind.notice).")
+    valid_from: date = Field(description="Tag des Zugangs der Kündigung (JJJJ-MM-TT).")
+
+
+class NoticeStepOut(BaseModel):
+    day: Optional[date] = Field(None, description="Der Tag nach diesem Schritt (leer: nichtig)")
+    text: str = Field(description="Was dieser Schritt rechnet, in einem Satz")
+    source: str = Field("", description="Die Rechtsgrundlage, z. B. «OR 336c Abs. 2»")
+
+
+class NoticePreviewOut(BaseModel):
+    """►► **Was diese Kündigung bewirkt** – der Austrittstag A Schritt für Schritt, Hinweise,
+    nichtig, und ob sie so gespeichert werden kann. ◄◄"""
+    day: Optional[date] = Field(None, description="Der Austrittstag A (leer: nichtig)")
+    steps: list[NoticeStepOut] = Field(default_factory=list)
+    hints: list[str] = Field(default_factory=list, description="Hinweise (mündlich, Missbrauch, "
+                                                               "Freistellung …) – nie ein Halt")
+    void: Optional[str] = Field(None, description="Nichtig (OR 336c Abs. 2): der Satz")
+    earliest: Optional[date] = Field(None, description="Nichtig: der erste Tag, an dem neu gekündigt "
+                                                       "werden kann")
+    too_early: bool = Field(False, description="Der gewünschte Termin war zu früh – sie gilt auf A")
+    probation: bool = Field(False, description="Zugang in der Probezeit")
+    problem: Optional[str] = Field(None, description="Warum sie so nicht gespeichert wird (sonst leer)")
+    field: Optional[str] = Field(None, description="Das Feld des Problems")
+
+
 class StaffFactOut(BaseModel):
     id: int
     kind: str
@@ -172,6 +201,8 @@ class SlipOut(BaseModel):
     net: str
     payout: str
     document: Optional[int] = None
+    url: Optional[str] = Field(None, description="Link der Datei des Papiers – so öffnet die Person es "
+                                                 "auch nach dem Austritt im Konto (ohne ERP)")
     #: released (freigegeben) · filed (in einer Zahlungsdatei) · paid (bezahlt).
     state: Literal["released", "filed", "paid"]
     checksum: str
@@ -300,6 +331,12 @@ class ExpenseOut(BaseModel):
     line_id: Optional[int] = None
 
 
+class DeathPayOut(BaseModel):
+    day: date = Field(description="Todestag (= Austrittstag)")
+    months: int = Field(description="Ein Monat, nach fünf Dienstjahren zwei")
+    amount: str = Field(description="Monatslohn am Todestag × Monate, CHF")
+
+
 class PersonPayView(BaseModel):
     """Die Abrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin."""
     object_id: int
@@ -309,6 +346,8 @@ class PersonPayView(BaseModel):
     expenses: list[ExpenseOut] = []
     #: Offene Anmeldungen EO/Suva (nur der Admin sieht sie).
     registrations: list[RegistrationOut] = []
+    death_pay: Optional[DeathPayOut] = Field(None, description=(
+        "Nur der Admin, nach dem Tod: Lohnnachgenuss (OR 338 Abs. 2) – Monate und Betrag"))
 
 
 class PayMonthOut(BaseModel):

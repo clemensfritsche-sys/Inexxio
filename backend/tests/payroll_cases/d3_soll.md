@@ -152,8 +152,8 @@ liest nur den Saldo am Ende von A.
 
 | Lohnart | Wort | ± | AHV | ALV | UVG | QST | 13. | LA | R | Bau |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `holiday_pay` | Ferienentschädigung / Ferien zu viel bezogen | **±** | ja | ja | ja | A | nein | 1 | ja | 3 |
-| `time_debit` | Minusstunden | − | ja | ja | ja | A | nein | 1 | ja | 3 (neu) |
+| `holiday_pay` | Ferienentschädigung / Ferien zu viel bezogen | **±** | ja | ja | ja | **P** | nein | 1 | ja | 3 |
+| `time_debit` | Minusstunden | − | ja | ja | ja | **P** | nein | 1 | ja | 3 (neu) |
 | `back_pay_prior` | Nachzahlung Vorjahr | + | ja | ja | ja | A | nein | **4** | nein | 2a |
 
 `kinds_problem` bleibt: jede Lohnart mit `built` ∈ {2a, 2b, 3}.

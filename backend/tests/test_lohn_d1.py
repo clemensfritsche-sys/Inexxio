@@ -568,8 +568,10 @@ def test_only_the_first_contract_carries_probation_and_service_and_an_exit_says_
     with pytest.raises(Invalid) as e:
         t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 6, 1), weekly_minutes=0))
     assert e.value.field == "exit_kind"
+    staff_facts.write(db, admin, anna, kind="notice", value={"by": "employee", "form": "letter"},
+                      valid_from=TODAY)
     gone = t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 6, 1), weekly_minutes=0,
-                                                      exit_kind="employee"))
+                                                      exit_kind="employee", exit_reason="Test"))
     assert gone.exit_kind == "employee"
 
 

@@ -10,11 +10,12 @@ from ..core.auth import get_current_user, require_admin, require_employee
 from ..core import clock
 from ..core.database import DB
 from ..domain import policy
+from ..domain import staff_facts as sf_domain
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstRegisteredIn, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstRegisteredIn, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                StaffFactIn, StaffFactsView, VoidIn)
-from ..services import (pay_rates, payroll, payroll_qst, payroll_time, payroll_view, people,
+from ..services import (leaving, pay_rates, payroll_final, payroll, payroll_qst, payroll_time, payroll_view, people,
                         sites, staff_facts)
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pay"])
@@ -60,6 +61,17 @@ def confirm_staff_fact(object_id: int, fact_id: int, db: Session = DB,
     done = staff_facts.confirm(db, actor, person, fact_id)
     db.flush()
     return staff_facts.view(db, actor, person, done.warnings)
+
+
+@router.post("/records/{object_id}/staff-facts/notice/preview", response_model=NoticePreviewOut,
+             openapi_extra=policy.PRIVATE_ROUTE)
+def preview_notice(object_id: int, data: NoticeIn, db: Session = DB,
+                   actor: UserProfile = Depends(require_admin)):
+    """Eine Kündigung prüfen, ohne sie zu speichern: Austrittstag Schritt für Schritt, Sperrfristen, Hinweise (nur Admin)."""
+    person = _person(db, actor, object_id)
+    value, day, _ = sf_domain.clean("notice", data.value, valid_from=data.valid_from, key="",
+                                    ctx=staff_facts.context(db, person, staff_facts.rows_of(db, object_id)))
+    return leaving.preview(db, person, value, day)
 
 
 @me_router.get("", response_model=StaffFactsView, openapi_extra=policy.PRIVATE_ROUTE)
@@ -208,6 +220,14 @@ def confirm_expense(object_id: int, document: int, data: ExpenseConfirmIn, db: S
     payroll_time.confirm_expense(db, actor, person, document, payroll_time.ExpenseIn(
         Decimal(data.amount), data.kind, data.day, data.word or ""))
     return payroll_view.person(db, actor, person)
+
+
+@router.post("/records/{object_id}/pay/uvg", response_model=DocumentOut, openapi_extra=_PRIVATE)
+def uvg_paper(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_admin)):
+    """Das Papier «Abredeversicherung» zum Austritt ablegen – fester Text, ohne Betrag, mit dem Schloss der Person (nur Admin)."""
+    doc = payroll_final.uvg_paper(db, actor, _person(db, actor, object_id))
+    db.flush()
+    return {"object_id": doc.object_id, "name": doc.name or ""}
 
 
 @me_pay_router.get("", response_model=PersonPayView, openapi_extra=_PRIVATE)

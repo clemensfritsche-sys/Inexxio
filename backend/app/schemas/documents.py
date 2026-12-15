@@ -1,7 +1,7 @@
 """Dokumente – was über die API-Grenze geht (``services/documents``)."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -189,6 +189,15 @@ class TurnIn(BaseModel):
     text: str = Field(max_length=4000, description="Was gesagt wurde.")
 
 
+class ReferenceIn(BaseModel):
+    """Ein Arbeitszeugnis: wessen und welche Sorte."""
+    person: int = Field(description="Objektnummer der Person, für die das Zeugnis ist (9-stellig, Personal "
+                                    "mit Anstellung)")
+    sort: Literal["full", "interim", "confirmation"] = Field("full", description=(
+        "Sorte: «full» Vollzeugnis (Art, Dauer, Leistung, Verhalten) · «interim» Zwischenzeugnis (während "
+        "der Anstellung) · «confirmation» Arbeitsbestätigung (nur Art und Dauer, OR 330a Abs. 2)"))
+
+
 class ComposeIn(BaseModel):
     """Eine Runde Verfassen: das Gespräch und der letzte Stand (lebt im Browser) – oder, ohne
     Gespräch, ein **fertiges Papier**, das nur gesetzt wird (ohne KI)."""
@@ -215,6 +224,10 @@ class ComposeIn(BaseModel):
         "Nur der Admin, für einen Arbeitsvertrag: die Id der Anstellung (Vertrag mit Lohn, aus der "
         "Zeiterfassung der Person) – ihre Fakten und die Pflichtpunkte eines Arbeitsvertrags gehen "
         "als Vorgabe ins Verfassen; Werte kommen nur von dort."))
+    reference: Optional[ReferenceIn] = Field(None, description=(
+        "Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, "
+        "Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins "
+        "Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch."))
 
 
 class ComposeOut(BaseModel):

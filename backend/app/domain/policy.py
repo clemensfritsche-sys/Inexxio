@@ -10,6 +10,8 @@ Regeln. Ein Wächter (``tests/test_policy.py``) verbietet Rollenvergleiche ausse
 * ``STAFF`` – jedes Personal (Admin, Mitarbeitende).
 * ``ADMIN`` – nur der Admin.
 * ``SELF`` – die Person selbst (``owner`` = ihre Objektnummer) und der Admin.
+* ``OWN`` – die Person selbst **in jeder Rolle** und der Admin: was ihr bleibt, wenn sie nicht mehr
+  Personal ist (Lohnpapiere und -angaben nach dem Austritt, OR 330a/OR 328b, d3_recht §9.4).
 
 Die Rolle ist der Zugang (``ROLES``); ins ERP darf ``STAFF_ROLES``. Wer handelt, ist eine Person
 (``role``, ``object_id``) – oder niemand (``None``: das System, z. B. der Takt). Das System ist
@@ -26,7 +28,7 @@ ROLES = (ADMIN_ROLE, EMPLOYEE_ROLE, USER_ROLE)
 #: Wer ins ERP darf – im Frontend gespiegelt (``lib/record-status.isStaff``).
 STAFF_ROLES = (ADMIN_ROLE, EMPLOYEE_ROLE)
 
-STAFF, ADMIN, SELF = "staff", "admin", "self"
+STAFF, ADMIN, SELF, OWN = "staff", "admin", "self", "own"
 
 
 @dataclass(frozen=True)
@@ -51,7 +53,7 @@ RULES: dict[str, Rule] = {
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
     "time.booking": Rule(ADMIN, "Buchungen macht nur der Admin."),
     "time.company": Rule(ADMIN, "Feiertage und Regeln der Gesellschaft pflegt nur der Admin."),
-    "pay.see": Rule(SELF, "Die Personalangaben sieht nur die Person selbst oder der Admin."),
+    "pay.see": Rule(OWN, "Die Personalangaben sieht nur die Person selbst oder der Admin."),
     "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),
     # Der Zugang einer Person: Passkeys, Verbindungen mit Claude (``routers/access``)
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
@@ -138,11 +140,14 @@ def inside(who: Any) -> bool:
 def may(who: Any, action: str, owner: Optional[int] = None) -> bool:
     """►► **Darf ``who`` das?** – die Auskunft. ``owner`` = wessen Sache (bei ``SELF``). ◄◄"""
     rule = RULES[action]
+    if rule.who == OWN and who is not None and owner is not None \
+            and getattr(who, "object_id", None) == owner:
+        return True                                  # auch nach dem Austritt (Rolle ``user``)
     if not is_staff(who):
         return False
     if rule.who == STAFF or is_admin(who):
         return True
-    if rule.who == SELF:
+    if rule.who in (SELF, OWN):
         return owner is not None and getattr(who, "object_id", None) == owner
     return False
 

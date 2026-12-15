@@ -123,7 +123,12 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
     if q:
         facts += [("Quellensteuer", f"{q['canton']} · Tarif {q['code']} · {q['rate']} %"),
                   ("Satzbestimmend", chf(q["income"]))]
-    doc = a4.Doc(word="Lohnabrechnung", number="", numbered=True, to=head.person,
+    final = slip.get("final")
+    if final:
+        a = date.fromisoformat(final["exit_day"])
+        facts.insert(1, ("Austritt", f"{a.day}.{a.month}.{a.year}"))
+    doc = a4.Doc(word="Schlussabrechnung" if final else "Lohnabrechnung", number="", numbered=True,
+                 to=head.person,
                  facts=[(a, escape(b)) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
                  letter=_lines(slip) + _time(slip) + _foot(slip, pay, head.iban), sender=head.sender)
     return a4.render(doc)
@@ -193,4 +198,34 @@ def qst_html(*, canton: str, label: str, start: date, end: date, employer: str, 
                  sums=[("Total Quellensteuer", chf(total)),
                        (f"abzüglich {commission_pct:.2f} % Bezugsprovision", "−" + chf(provision))],
                  total=chf(due), total_label="Ablieferungspflichtig", sender=sender)
+    return a4.render(doc)
+
+
+def uvg_html(*, person: list[str], employer: str, sender: str, exit_day: date, until: date,
+             today: date) -> str:
+    """►►► **Das Papier «Abredeversicherung»** (UVG Art. 3, UVV Art. 72 Abs. 2) – fester Text, ohne
+    Betrag (die Prämie gehört der Suva), keine Unterschrift (d3_recht §6.3). ◄◄◄"""
+    a, n = clock.written(exit_day), clock.written(until)
+    paras = [
+        f"Ihr Arbeitsverhältnis endet am {a}. Gegen Unfälle in der Freizeit (Nichtberufsunfälle) "
+        f"sind Sie noch bis und mit {n} bei der Suva versichert.",
+        "Mit einer Abredeversicherung der Suva verlängern Sie diesen Schutz um einen bis höchstens "
+        f"sechs Monate. Sie muss <strong>bis {n} abgeschlossen und bezahlt</strong> sein; danach ist "
+        "es nicht mehr möglich.",
+        "Abschliessen: online bei der Suva (suva.ch/abredeversicherung). Die Prämie legt die Suva fest.",
+        "Sie brauchen keine Abredeversicherung, wenn Sie gleich danach mindestens 8 Stunden je Woche "
+        "bei einer neuen Arbeitgeberin arbeiten oder Arbeitslosenentschädigung beziehen – dann sind "
+        "Sie dort versichert.",
+        "Ohne Erwerb sind Unfälle sonst über Ihre Krankenkasse versichert (mit Franchise und "
+        "Selbstbehalt); melden Sie dort die Unfalldeckung wieder an.",
+        "Eine Krankentaggeld-Versicherung hat die Firma nicht; es gibt darum kein Übertrittsrecht.",
+    ]
+    letter = ('<h2 style="font-size:15px;margin:0 0 12px">Ihre Unfallversicherung nach dem Austritt</h2>'
+              + "".join(f"<p>{p if '<strong>' in p else escape(p)}</p>" for p in paras)
+              + f'<p style="font-size:11px;color:#666">{escape(employer)} · Versicherer: Suva · '
+                'UVG Art. 3 Abs. 2 und 3, UVV Art. 72 Abs. 2</p>')
+    doc = a4.Doc(word="Abredeversicherung", number="", to=person,
+                 facts=[("Arbeitgeberin", escape(employer)), ("Austritt", f"{exit_day:%d.%m.%Y}"),
+                        ("Versichert bis", f"{until:%d.%m.%Y}")],
+                 day=f"{today:%d.%m.%Y}", letter=letter, sender=sender)
     return a4.render(doc)

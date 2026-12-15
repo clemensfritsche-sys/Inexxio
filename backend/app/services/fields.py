@@ -121,7 +121,8 @@ def _staff(want: str) -> "Handler":
             raise NotFound("Diese Personalangaben gibt es nicht.")
         what = (part or "").removeprefix("staff:")
         fits = {"contract": what.isdigit(), "permit": what == "permit",
-                "allowance": what.startswith("allowance-")}[want]
+                "allowance": what.startswith("allowance-"), "notice": what == "notice",
+                "uvg": what == "uvg", "reference": what == "reference"}[want]
         if not (part or "").startswith("staff:") or not fits:
             raise Invalid(f"«{part}» ist hier kein Teil der Anstellung.", field="part")
         if want != "permit":
@@ -209,6 +210,9 @@ HANDLERS: dict[str, Handler] = {
     "staff.permit": _staff("permit"),
     "staff.allowance": _staff("allowance"),
     "staff.registration": _registration,
+    "staff.notice": _staff("notice"),
+    "staff.uvg": _staff("uvg"),
+    "staff.reference": _staff("reference"),
     "pay.expense": _expense,
     "company.qst_tariff": _tariff,
 }

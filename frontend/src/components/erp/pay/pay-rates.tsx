@@ -46,7 +46,8 @@ const LABEL: Record<AnyKey, string> = {
   retiree_allowance_month: 'AHV-Freibetrag Rentner je Monat', low_wage_year: 'Geringfügiger Lohn je Jahr',
   bvg_entry_threshold_year: 'BVG-Eintrittsschwelle je Jahr', ahv_akonto_monthly: 'AHV-Akonto monatlich',
   ahv_account_number: 'Abrechnungsnummer Ausgleichskasse', suva_customer_number: 'Kundennummer Suva',
-  pk_contract_number: 'Vertragsnummer Pensionskasse', qst: 'Quellensteuer je Kanton',
+  pk_contract_number: 'Vertragsnummer Pensionskasse', ahv_fund_name: 'Name der Ausgleichskasse',
+  fak_fund_name: 'Name der Familienausgleichskasse', pk_name: 'Name der Pensionskasse', qst: 'Quellensteuer je Kanton',
   expense_rules_approved_on: 'Spesenreglement genehmigt am', expense_rules_document_id: 'Genehmigung (Dokument)',
 };
 
@@ -55,11 +56,12 @@ const GROUPS: { title: string; keys: RateKey[] }[] = [
   { title: 'Arbeitszeit', keys: ['normal_weekly_minutes'] },
   { title: 'AHV/IV/EO und ALV', keys: ['ahv_employee_pct', 'ahv_employer_pct', 'admin_cost_pct', 'admin_cost_tiered',
     'ahv_akonto_monthly', 'alv_employee_pct', 'alv_employer_pct', 'alv_ceiling_year', 'retiree_allowance_month',
-    'low_wage_year', 'ahv_account_number'] },
+    'low_wage_year', 'ahv_account_number', 'ahv_fund_name'] },
   { title: 'Unfall (UVG)', keys: ['uvg_bu_pct', 'uvg_nbu_pct', 'uvg_nbu_pct_female', 'uvg_ceiling_year',
     'suva_customer_number'] },
-  { title: 'Familienzulagen', keys: ['fak_pct', 'allowance_child', 'allowance_education', 'allowance_min_wage_month'] },
-  { title: 'Pensionskasse und Spesen', keys: ['bvg_entry_threshold_year', 'pk_contract_number',
+  { title: 'Familienzulagen', keys: ['fak_pct', 'allowance_child', 'allowance_education', 'allowance_min_wage_month',
+    'fak_fund_name'] },
+  { title: 'Pensionskasse und Spesen', keys: ['bvg_entry_threshold_year', 'pk_name', 'pk_contract_number',
     'expense_rules_approved_on', 'expense_rules_document_id'] },
 ];
 

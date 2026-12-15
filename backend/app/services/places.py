@@ -452,3 +452,8 @@ def within(db: Session, places: Iterable[Optional[Place]], holder: Place) -> set
         if head == holder or any(place == holder for place, _ in row)
     }
 
+
+
+def holds_any(db: Session, holder: int) -> bool:
+    """Liegt mindestens ein Stück direkt bei diesem Halter (Person, Firma, Instanz)?"""
+    return db.query(InstanceUnit.id).filter_by(place_object_id=holder).first() is not None

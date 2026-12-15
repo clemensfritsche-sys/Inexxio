@@ -19,7 +19,7 @@ from ..domain import payroll as pr
 from ..domain import policy
 from ..domain import timekeeping as tk
 from ..models import Document, UserProfile, WageSlip
-from . import payroll, staff_facts
+from . import documents, leaving, payroll, staff_facts
 
 RELEASED, FILED, PAID = "released", "filed", "paid"
 STATE_WORDS = {RELEASED: "freigegeben", FILED: "in Datei", PAID: "bezahlt"}
@@ -28,6 +28,12 @@ STATE_WORDS = {RELEASED: "freigegeben", FILED: "in Datei", PAID: "bezahlt"}
 def _doc_nr(db: Session, document_id: Optional[int]) -> Optional[int]:
     doc = db.get(Document, document_id) if document_id else None
     return doc.object_id if doc is not None else None
+
+
+def _file(db: Session, document_id: Optional[int]) -> Optional[str]:
+    """Der Link der Datei – auch nach dem Austritt öffnet die Person ihr Papier damit (Konto, ohne ERP)."""
+    doc = db.get(Document, document_id) if document_id else None
+    return documents.file_url(db, doc) if doc is not None else None
 
 
 def state_of(db: Session, slip: WageSlip) -> str:
@@ -43,6 +49,7 @@ def _slip_out(db: Session, s: WageSlip) -> dict:
     return {"id": s.id, "month": f"{s.month:%Y-%m}", "company_object_id": s.company_object_id,
             "kind": s.kind, "gross": s.slip["gross"], "net": s.slip["net"],
             "payout": s.slip["payout"], "document": _doc_nr(db, s.document_id),
+            "url": _file(db, s.document_id),
             "state": state_of(db, s), "checksum": s.checksum, "time": s.slip.get("time")}
 
 
@@ -144,7 +151,8 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
                          for d in reversed(payroll_time.expense_documents(db, who.object_id))],
             "registrations": [{"task": r.key(who.object_id), "kind": r.kind, "part": r.part,
                                "art": r.art, "label": tk.ART_BY_KEY[r.art].label, "day": r.day,
-                               "until": r.until, "since": r.since} for r in regs]}
+                               "until": r.until, "since": r.since} for r in regs],
+            "death_pay": leaving.death_due(db, who) if policy.may(actor, "pay.admin") else None}
 
 
 def payments(db: Session, actor: UserProfile, company: int) -> dict:

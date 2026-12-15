@@ -129,6 +129,15 @@ class Rates(BaseModel):
         "Kundennummer der Suva, aus der Police, z. B. «1234-56789.0»."))
     pk_contract_number: Optional[str] = Field(None, min_length=1, max_length=30, description=(
         "Vertragsnummer der Pensionskasse (freiwillig), z. B. «PK-4711»."))
+    ahv_fund_name: Optional[str] = Field(None, min_length=1, max_length=80, description=(
+        "Name der AHV-Ausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. "
+        "«Ausgleichskasse Thurgau»."))
+    fak_fund_name: Optional[str] = Field(None, min_length=1, max_length=80, description=(
+        "Name der Familienausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. "
+        "«Familienausgleichskasse Thurgau»."))
+    pk_name: Optional[str] = Field(None, min_length=1, max_length=80, description=(
+        "Name der Pensionskasse (freiwillig; im Arbeitsvertrag Ziffer 20 und für die Abmeldung), "
+        "z. B. «Sammelstiftung BVG der Allianz Suisse»."))
     qst: list[QstCanton] = Field(default_factory=list, max_length=26, description=(
         "Quellensteuer je Kanton, mit dem abgerechnet wird (dem Wohnkanton der Person, Art. 107 "
         "DBG): Abrechnungsnummer, Periode, Frist. Die Bezugsprovision steht in der Tarifdatei. "
@@ -650,6 +659,15 @@ def nbu_until(exit_day: date, lost: Optional[date]) -> date:
     der Tag vor ``lost``). ◄◄ EINE Regel für die Schlussabrechnung und das Papier «Abredeversicherung»."""
     last = exit_day if lost is None else lost - timedelta(days=1)
     return last + timedelta(days=NBU_AFTER)
+
+
+def vacation_cut(months: int, weeks, weekly_minutes: int) -> int:
+    """►► **Ferienkürzung OR 329b Abs. 2** – der erste volle Monat ist frei, je weiterer 1/12 des
+    Jahresanspruchs (Wochen × Wochenminuten), auf ganze Minuten **abgerundet** (zu Gunsten der
+    Person). ◄◄ Soll ``d3_soll.md`` §2."""
+    if months < 2:
+        return 0
+    return int(Decimal(months - 1) / 12 * Decimal(str(weeks)) * weekly_minutes // 1)
 
 
 def may_deduct(by: str, immediate: bool) -> bool:

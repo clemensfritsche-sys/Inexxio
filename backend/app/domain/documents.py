@@ -45,6 +45,9 @@ FIELDS: dict[str, str] = {
     "staff.permit": "Ausländerausweis",
     "staff.allowance": "Verfügung der Familienzulage",
     "staff.registration": "Anmeldung EO bzw. Unfallmeldung",
+    "staff.notice": "Kündigung bzw. Aufhebungsvertrag",
+    "staff.uvg": "Abredeversicherung",
+    "staff.reference": "Arbeitszeugnis",
     "pay.expense": "Spesenquittung",
     "pay.slip": "Lohnabrechnung",
     "pay.file": "Zahlungsdatei der Löhne",
@@ -55,7 +58,9 @@ FIELDS: dict[str, str] = {
 #: Ein Teil ohne eigene Seite: ``step:<id>`` (Modul im Auftrag) · ``time:<id>`` (Absenz) ·
 #: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``) · ``staff:<…>`` (Anstellung und
 #: Personalangaben einer Person: ``staff:<Id des Vertrags>``, ``staff:permit``,
-#: ``staff:allowance-<Kind>``, die Anmeldung einer Absenz ``staff:eo-<Id>`` · ``staff:suva-<Id>``) ·
+#: ``staff:allowance-<Kind>``, die Anmeldung einer Absenz ``staff:eo-<Id>`` · ``staff:suva-<Id>``, beim
+#: Austritt ``staff:notice`` · ``staff:uvg`` · ``staff:reference`` · die Abmeldungen ``staff:pk-out`` ·
+#: ``staff:fak-out`` · ``staff:suva-<Id>-out``) ·
 #: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, eine Spesenquittung ``pay:expense-<…>``, an der
 #: Gesellschaft die Zahlungsdatei ``pay:2027-01`` und die Quellensteuer ``pay:qst-SG-2027-Q1``) ·
 #: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).

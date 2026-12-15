@@ -398,11 +398,15 @@ def _day(book: Book, d: date, blocks: list[Block], now: datetime) -> Day:
                 day.open = True
     c = contract_on(book, d)
     if c is not None:
-        # 0 = gesetzlich; ohne Geburtsdatum das Minimum für Erwachsene.
-        legal = tk.legal_weeks(_born(book), d) if _born(book) else 4
-        weeks = max(float(c.vacation_weeks), legal)
-        day.accrual = weeks * c.weekly_minutes / 365 * _accrues(book, d, base)
+        day.accrual = vacation_weeks(book, c, d) * c.weekly_minutes / 365 * _accrues(book, d, base)
     return day
+
+
+def vacation_weeks(book: Book, c: TimeContract, d: date) -> float:
+    """►► **Die Ferienwochen am Tag** – vertraglich, mindestens gesetzlich (0 = gesetzlich; ohne
+    Geburtsdatum das Minimum für Erwachsene). EINE Regel für den Aufbau und die Kürzung. ◄◄"""
+    legal = tk.legal_weeks(_born(book), d) if _born(book) else 4
+    return max(float(c.vacation_weeks), legal)
 
 
 def _accrues(book: Book, d: date, base: float) -> float:
@@ -1281,6 +1285,9 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
         return None, problem
     c = _built(book, data, weekly, company)
     problem = _sequence_problem(book, c)
+    if problem is None and weekly == 0 and has_wage(_before(book, data)):
+        from . import leaving       # Lohn 3: der Austritt passt zur Kündigung
+        problem = leaving.exit_contract_problem(db, book, data)
     return (None, problem) if problem is not None else (c, None)
 
 

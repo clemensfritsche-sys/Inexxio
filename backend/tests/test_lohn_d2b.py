@@ -458,8 +458,10 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
     company, admin, anna = office
     clock["t"] = at(2027, 2, 15, 15)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 2, 15), until=date(2027, 2, 19))
+    staff_facts.write(db, admin, anna, kind="notice", value={"by": "employee", "form": "letter"},
+                      valid_from=date(2027, 2, 15))
     t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 2, 22), weekly_minutes=0,
-                                                exit_kind="employee"))
+                                                exit_kind="employee", exit_reason="Wiedereintritt"))
     t.add_contract(db, admin, anna, ContractIn(
         valid_from=MARCH, pensum=D("100"), workdays=[0, 1, 2, 3, 4], service_from=MARCH,
         company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",

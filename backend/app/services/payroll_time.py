@@ -346,6 +346,12 @@ REGISTRATION_FIELD = "staff.registration"
 REGISTRATIONS = {"militaer": "eo", "vater": "eo", "unfall": "suva"}
 
 
+#: Die Abmeldungen beim Austritt (Lohn 3, Soll ``d3_soll.md`` §5).
+#: ``staff:death-pay``: der Beleg des Lohnnachgenusses (OR 338, bezahlt von Hand) bzw. die Notiz,
+#: dass niemand Anspruch hat.
+OUT_PARTS = ("staff:pk-out", "staff:fak-out", "staff:death-pay")
+
+
 def registration_part(kind: str, root: int) -> str:
     return f"staff:{kind}-{root}"
 
@@ -420,7 +426,17 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
 
 
 def registration_problem(db: Session, person: UserProfile, part: Optional[str]) -> Optional[str]:
-    """Passt der Teil ``staff:eo-<Id>`` · ``staff:suva-<Id>`` zu einer Absenz der Person?"""
+    """Passt der Teil ``staff:eo-<Id>`` · ``staff:suva-<Id>`` zu einer Absenz der Person? Beim
+    Austritt (Lohn 3): ``staff:pk-out`` · ``staff:fak-out`` nur mit einem Austritt,
+    ``staff:suva-<Id>-out`` nur zu einem Unfall."""
+    if part in OUT_PARTS:
+        from . import leaving
+        return None if leaving.exit_day(db, person) is not None else (
+            f"«{person.display_name}» hat keinen Austritt – nichts abzumelden.")
+    if (part or "").endswith("-out"):
+        part = part.removesuffix("-out")
+        if not part.startswith("staff:suva-"):
+            return f"«{part}-out» ist keine Abmeldung (staff:pk-out · staff:fak-out · staff:suva-<Id>-out)."
     head, _, rest = (part or "").removeprefix("staff:").partition("-")
     if not (part or "").startswith("staff:") or head not in ("eo", "suva") or not rest.isdigit():
         return f"«{part}» ist kein Teil einer Anmeldung (staff:eo-<Id> · staff:suva-<Id>)."

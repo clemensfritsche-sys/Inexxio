@@ -7510,6 +7510,65 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/records/{object_id}/staff-facts/notice/preview": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Preview Notice",
+        "description": "Eine Kündigung prüfen, ohne sie zu speichern: Austrittstag Schritt für Schritt, Sperrfristen, Hinweise (nur Admin).",
+        "operationId": "preview_notice_api_v1_erp_records__object_id__staff_facts_notice_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticePreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/erp/pay/companies/{object_id}/rates": {
       "get": {
         "tags": [
@@ -8306,6 +8365,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonPayView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/records/{object_id}/pay/uvg": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Uvg Paper",
+        "description": "Das Papier «Abredeversicherung» zum Austritt ablegen – fester Text, ohne Betrag, mit dem Schloss der Person (nur Admin).",
+        "operationId": "uvg_paper_api_v1_erp_records__object_id__pay_uvg_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
                 }
               }
             }
@@ -12098,6 +12206,17 @@
             ],
             "title": "Contract",
             "description": "Nur der Admin, für einen Arbeitsvertrag: die Id der Anstellung (Vertrag mit Lohn, aus der Zeiterfassung der Person) – ihre Fakten und die Pflichtpunkte eines Arbeitsvertrags gehen als Vorgabe ins Verfassen; Werte kommen nur von dort."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur der Admin, für ein Arbeitszeugnis (OR 330a): Person und Sorte – ihre Fakten (ohne Lohn, Absenzen und Grund des Austritts) und die Regeln eines Zeugnisses gehen als Vorgabe ins Verfassen; Aufgaben und Beurteilung kommen aus dem Gespräch."
           }
         },
         "type": "object",
@@ -13081,6 +13200,33 @@
         "title": "DealOut",
         "description": "**Ist das Dokument ein Papier eines Belegs** (Offerte, Rechnung …), steht hier der\nVorgang: der Weg, was die Partei jetzt tun kann, was offen ist."
       },
+      "DeathPayOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Todestag (= Austrittstag)"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months",
+            "description": "Ein Monat, nach fünf Dienstjahren zwei"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Monatslohn am Todestag × Monate, CHF"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "months",
+          "amount"
+        ],
+        "title": "DeathPayOut"
+      },
       "DeclineIn": {
         "properties": {
           "reason": {
@@ -13745,7 +13891,7 @@
               }
             ],
             "title": "Art",
-            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
+            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur), 'vacation_cut' (Ferienkürzung OR 329b) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
           },
           "event_day": {
             "anyOf": [
@@ -17423,6 +17569,158 @@
         "title": "NoteOut",
         "description": "Ein Satz statt einer Handlung – abgelaufen, überholt, storniert."
       },
+      "NoticeIn": {
+        "properties": {
+          "value": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Value",
+            "description": "Der Wert wie bei der Personalangabe «notice» (siehe StaffFactIn.value, x-value-by-kind.notice)."
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid From",
+            "description": "Tag des Zugangs der Kündigung (JJJJ-MM-TT)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "valid_from"
+        ],
+        "title": "NoticeIn",
+        "description": "Eine Kündigung prüfen, ohne sie zu speichern (dieselbe Rechnung wie beim Speichern)."
+      },
+      "NoticePreviewOut": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Austrittstag A (leer: nichtig)"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hints",
+            "description": "Hinweise (mündlich, Missbrauch, Freistellung …) – nie ein Halt"
+          },
+          "void": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Void",
+            "description": "Nichtig (OR 336c Abs. 2): der Satz"
+          },
+          "earliest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest",
+            "description": "Nichtig: der erste Tag, an dem neu gekündigt werden kann"
+          },
+          "too_early": {
+            "type": "boolean",
+            "title": "Too Early",
+            "description": "Der gewünschte Termin war zu früh – sie gilt auf A",
+            "default": false
+          },
+          "probation": {
+            "type": "boolean",
+            "title": "Probation",
+            "description": "Zugang in der Probezeit",
+            "default": false
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Warum sie so nicht gespeichert wird (sonst leer)"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field",
+            "description": "Das Feld des Problems"
+          }
+        },
+        "type": "object",
+        "title": "NoticePreviewOut",
+        "description": "►► **Was diese Kündigung bewirkt** – der Austrittstag A Schritt für Schritt, Hinweise,\nnichtig, und ob sie so gespeichert werden kann. ◄◄"
+      },
+      "NoticeStepOut": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Tag nach diesem Schritt (leer: nichtig)"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Was dieser Schritt rechnet, in einem Satz"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Die Rechtsgrundlage, z. B. «OR 336c Abs. 2»",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "NoticeStepOut"
+      },
       "ObjectResolution": {
         "properties": {
           "object_id": {
@@ -18968,6 +19266,17 @@
             "type": "array",
             "title": "Registrations",
             "default": []
+          },
+          "death_pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeathPayOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur der Admin, nach dem Tod: Lohnnachgenuss (OR 338 Abs. 2) – Monate und Betrag"
           }
         },
         "type": "object",
@@ -20126,6 +20435,48 @@
             "title": "Pk Contract Number",
             "description": "Vertragsnummer der Pensionskasse (freiwillig), z. B. «PK-4711»."
           },
+          "ahv_fund_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahv Fund Name",
+            "description": "Name der AHV-Ausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. «Ausgleichskasse Thurgau»."
+          },
+          "fak_fund_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fak Fund Name",
+            "description": "Name der Familienausgleichskasse (freiwillig, für die Abmeldung beim Austritt), z. B. «Familienausgleichskasse Thurgau»."
+          },
+          "pk_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pk Name",
+            "description": "Name der Pensionskasse (freiwillig; im Arbeitsvertrag Ziffer 20 und für die Abmeldung), z. B. «Sammelstiftung BVG der Allianz Suisse»."
+          },
           "qst": {
             "items": {
               "$ref": "#/components/schemas/QstCanton"
@@ -20636,6 +20987,32 @@
           "object_id"
         ],
         "title": "RefIn"
+      },
+      "ReferenceIn": {
+        "properties": {
+          "person": {
+            "type": "integer",
+            "title": "Person",
+            "description": "Objektnummer der Person, für die das Zeugnis ist (9-stellig, Personal mit Anstellung)"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "full",
+              "interim",
+              "confirmation"
+            ],
+            "title": "Sort",
+            "description": "Sorte: «full» Vollzeugnis (Art, Dauer, Leistung, Verhalten) · «interim» Zwischenzeugnis (während der Anstellung) · «confirmation» Arbeitsbestätigung (nur Art und Dauer, OR 330a Abs. 2)",
+            "default": "full"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person"
+        ],
+        "title": "ReferenceIn",
+        "description": "Ein Arbeitszeugnis: wessen und welche Sorte."
       },
       "RegistrationOut": {
         "properties": {
@@ -21895,6 +22272,18 @@
             ],
             "title": "Document"
           },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Link der Datei des Papiers – so öffnet die Person es auch nach dem Austritt im Konto (ohne ERP)"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -21953,10 +22342,11 @@
               "allowance",
               "bvg",
               "qst_tariff",
-              "sick_days_taken"
+              "sick_days_taken",
+              "notice"
             ],
             "title": "Kind",
-            "description": "Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin)."
+            "description": "Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin); 'notice' = Kündigung (nur Admin)."
           },
           "value": {
             "anyOf": [
@@ -22251,6 +22641,90 @@
                   "countries"
                 ],
                 "title": "Nationality",
+                "type": "object"
+              },
+              "notice": {
+                "additionalProperties": false,
+                "properties": {
+                  "by": {
+                    "description": "Wie das Arbeitsverhältnis endet: employee (die Person kündigt) · company (die Firma kündigt) · mutual (Aufhebungsvertrag) · fixed_end (befristet) · death (Tod), z. B. company. Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher Abholtag), z. B. 2027-06-15 – nie in der Zukunft.",
+                    "enum": [
+                      "employee",
+                      "company",
+                      "mutual",
+                      "fixed_end",
+                      "death"
+                    ],
+                    "title": "Wie es endet",
+                    "type": "string"
+                  },
+                  "immediate": {
+                    "default": false,
+                    "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false.",
+                    "title": "Fristlos",
+                    "type": "boolean"
+                  },
+                  "form": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "letter",
+                          "email",
+                          "oral"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Wie die Kündigung zuging: letter (Brief) · email · oral (mündlich) – nur bei employee · company, z. B. letter.",
+                    "title": "Form"
+                  },
+                  "requested_exit": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31.",
+                    "title": "Genannter Termin"
+                  },
+                  "bans_checked": {
+                    "default": false,
+                    "description": "Geprüft: keine Schwangerschaft, kein Betreuungsurlaub, kein Einsatz in einer Hilfsaktion des Bundes (OR 336c Abs. 1 lit. c–d) – das ERP kennt diese Zeiten nicht. Pflicht true bei company, nicht fristlos, nach der Probezeit; gespeichert wird nur das Häkchen, z. B. true.",
+                    "title": "Übrige Sperrgründe geprüft",
+                    "type": "boolean"
+                  },
+                  "document_id": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Objektnummer des Dokuments: das Kündigungsschreiben bzw. der von Hand unterschriebene Aufhebungsvertrag (Pflicht bei mutual), Feld staff.notice.",
+                    "title": "Schreiben (Dokument)",
+                    "x-field": "staff.notice",
+                    "x-pick": "document"
+                  },
+                  "deduct_ok": {
+                    "default": false,
+                    "description": "Der Admin bestätigt für die Schlussabrechnung: «Der Vertrag enthält die Klausel, der Betrag lässt das Existenzminimum» (OR 323b Abs. 2) – erst dann werden zu viel bezogene Ferien und Minusstunden abgezogen; nur bei employee oder fristlos durch company, z. B. false.",
+                    "title": "Abzug bestätigt",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "by"
+                ],
+                "title": "Notice",
                 "type": "object"
               },
               "other_employment": {
