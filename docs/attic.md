@@ -296,3 +296,10 @@ jüngste Log-Id am Datensatz selbst; das Wissen kommt nur auf Knopfdruck, also g
 die Schritte des Anfrage-Formulars; Auswertungen Geschwindigkeit, Trichter, Sekunden je Seite).
 **Entscheidung (Inhaber 15.12.2026):** die Statistik beantwortet eine Frage – «Was bringt
 Anfragen?»; Ansicht mit Herkunft, Klick auf Telefon/Mail/Route, Anfrage und Newsletter genügen.
+
+**Die Wiederholung «nach Anzahl»** (`LoopIn.count`, 1–1000, im `loop.set` als `left`, beim
+Nachfolger eins weniger; die Wahl «Anzahl» in der Karte «Wiederholen»). **Entscheidung (Inhaber
+15.12.2026):** eine Wiederholung endet am Datum («Bis») oder von Hand («Beenden») – zwei Wege
+genügen. Ein `count` in neuer Eingabe wird abgewiesen (`unknown_field`), nie still verworfen; ein
+`loop.set` von früher mit `left` steht unveränderlich im Log und läuft gelesen weiter wie
+eingestellt (`domain/loop.go_on` · `follow` · `sentence`). Letzte Fassung: Commit `59be0ab9`.

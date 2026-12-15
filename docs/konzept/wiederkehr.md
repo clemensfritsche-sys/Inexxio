@@ -3,7 +3,7 @@
 > **Kopfstatus:** **gebaut** – Runde 1 (08.11.2026: `Verkauft` regulär, Preise als Vorgabe; Bericht
 > `docs/history/2026-11-08-wiederkehr-runde1.md`) · Runde 2 (08.11.2026: die Schlaufe; Bericht
 > `docs/history/2026-11-08-wiederkehr-runde2.md`) · Lead: Claude · Entscheid: Clemens Fritsche ·
-> seit 06.11.2026 · zuletzt 08.11.2026 (neunte Runde) · Bauplan in §8
+> seit 06.11.2026 · zuletzt 15.12.2026 («nach Anzahl» entfernt) · Bauplan in §8
 > Bild (Ist-Stand 1:1, Schlaufe, Abo): https://claude.ai/artifact/Lk5AKy8G1CTWi68ZxA57uj
 > Diese Akte ist die **eine** Quelle für Ziel, Grundsätze, Vorschläge und Entscheide. Das Bild
 > zeigt, die Akte hält fest. Was hier nicht als entschieden steht, ist nicht entschieden.
@@ -16,8 +16,8 @@
    der Schalter «einmalig ↔ wiederholt sich»; die Linie läuft vom Ziel zurück an den Anfang. Mit
    der Freigabe ist sie eingefroren wie alles am Auftrag. Nach der Freigabe lässt sich keine mehr
    einschalten.
-2. **Eingestellt wie ein Dauerauftrag:** wie oft, ab wann, bis wann (unbefristet · Datum ·
-   Anzahl). Je Lager-Zeile: «gleiche Einzelinstanzen» oder «FIFO»; eine Zeile «Neu» erzeugt jedes
+2. **Eingestellt wie ein Dauerauftrag:** wie oft, ab wann, bis wann (unbefristet · Datum;
+   sonst endet sie mit «Beenden»). Je Lager-Zeile: «gleiche Einzelinstanzen» oder «FIFO»; eine Zeile «Neu» erzeugt jedes
    Mal neu. Fällt der Tag auf den 29.–31., gilt in kürzeren Monaten der letzte Tag.
 3. **Der Takt prüft alle 5 Minuten:** Ist der nächste Termin eines Auftrags mit Schlaufe erreicht
    und hat er noch keinen Nachfolger, stellt er dieselbe Frage wie der Knopf «Freigeben», dazu:
@@ -108,7 +108,8 @@ Lieferung unterscheiden sich nur in der Konfiguration des Auftrags, nicht im Mod
     (07.11.2026, → V3).
 15. **Eingestellt wird wie ein Dauerauftrag im E-Banking**: wiederholen (wöchentlich ·
     monatlich · vierteljährlich · halbjährlich · jährlich), erste Ausführung, Ende
-    (unbefristet · am Datum · nach Anzahl). Nichts Eigenes erfinden (07.11.2026, → O10).
+    (unbefristet · am Datum). Nichts Eigenes erfinden (07.11.2026, → O10). «Nach Anzahl» ist
+    entfernt (Inhaber 15.12.2026, `docs/attic.md`): es endet am Datum oder mit «Beenden».
 16. **Setzen, ändern und beenden darf jede Person mit ERP-Zugang** (07.11.2026, O11).
 17. **Jede Wiederholung ist eine 1:1-Kopie ihres Vorgängers, Schlaufe eingeschlossen**
     (entschieden 08.11.2026). Es gibt keine Vorlage und keine Urreferenz; jeder Auftrag hat
@@ -207,16 +208,16 @@ nachbauen.
 
 | Ereignis | an | Nutzlast | wann |
 |---|---|---|---|
-| `loop.set` | der Auftrag | Takt, sein Termin, Ende (Datum oder verbleibende Anzahl), je Lager-Zeile «gleiche Einzelinstanzen» oder «FIFO» | mit seiner Freigabe, **in derselben Transaktion** |
+| `loop.set` | der Auftrag | Takt, sein Termin, Ende (Datum oder leer), je Lager-Zeile «gleiche Einzelinstanzen» oder «FIFO» | mit seiner Freigabe, **in derselben Transaktion** |
 | `loop.next` | der Nachfolger | Vorgänger, Termin | wenn der Takt den Nachfolger anlegt, **in derselben Transaktion** |
 | `loop.ended` | der Auftrag | – | beim Beenden (nur am neuesten der Kette) |
 
 - **Nie doppelt:** ein eindeutiger Index auf den Vorgänger in `loop.next`, gebaut wie
   `ix_log_decided` – je Auftrag höchstens ein Nachfolger. Ein zweiter Lauf scheitert an der
   Datenbank, nicht an einer Prüfung.
-- **Der Nachfolger** bekommt sein eigenes `loop.set`: dieselbe Einstellung, der nächste Termin, bei
-  «nach Anzahl» eins weniger. Bei 0 oder nach dem Enddatum entsteht keins mehr – die Kette endet
-  von selbst.
+- **Der Nachfolger** bekommt sein eigenes `loop.set`: dieselbe Einstellung, der nächste Termin.
+  Nach dem Enddatum entsteht keins mehr – die Kette endet von selbst; ohne Enddatum nur mit
+  «Beenden». (Ein `loop.set` von früher mit `left` läuft weiter wie eingestellt, `docs/attic.md`.)
 - **Abgeleitet:** «läuft» = `loop.set`, kein `loop.next` mit ihm als Vorgänger, kein
   `loop.ended`; «fällig» = sein Termin plus Takt ist erreicht; «wartet» = fällig, und die
   Freigabe-Prüfung sagt «fehlt»; «weiter in Auftrag …» = sein Nachfolger aus `loop.next`.
@@ -472,9 +473,9 @@ Abhängigkeiten.
 
 #### 3 · Die Schlaufe: Kalender und Speicherung
 - `domain/loop.py` (rein, ohne Datenbank): Takte (wöchentlich · monatlich · vierteljährlich ·
-  halbjährlich · jährlich), **Perioden** ab «erste Ausführung», Ende (unbefristet · Datum ·
-  Anzahl), Monatsende → letzter Tag, Tage in Europe/Zurich. Tests: 31. im Februar, Schaltjahr,
-  Jahreswechsel, Ende nach Anzahl.
+  halbjährlich · jährlich), **Perioden** ab «erste Ausführung», Ende (unbefristet · Datum),
+  Monatsende → letzter Tag, Tage in Europe/Zurich. Tests: 31. im Februar, Schaltjahr,
+  Jahreswechsel, Ende am Datum.
 - Log-Ereignisse `loop.set` · `loop.next` · `loop.ended` (§4b) mit Schema (Pydantic).
   **Migration:** eindeutiger Index auf den Vorgänger in `loop.next`, gebaut wie
   `ix_log_decided`; dazu ein Index zum Lesen laufender Schlaufen.
@@ -500,7 +501,7 @@ Abhängigkeiten.
   Kette (rot bei «geht nicht mehr»).
 - Tests: nie doppelt (zwei Läufe gleichzeitig) · wartet und entsteht, sobald frei · mehrere
   Perioden nacheinander · verschrottet ⇒ geht nicht mehr · beendet ⇒ nichts mehr · Abweichung in
-  einer Wiederholung stört die nächste nicht · nach Anzahl endet die Kette von selbst.
+  einer Wiederholung stört die nächste nicht · nach dem Enddatum endet die Kette von selbst.
 
 #### 5 · Die Zahlung in der Wiederholung
 - Die Offerte (Papier) nennt die Schlaufe, wenn es eine gibt; der Satz gehört zur **angenommenen

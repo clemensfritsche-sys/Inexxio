@@ -6613,7 +6613,10 @@ export interface components {
          * @description ►► **Die Schlaufe im Entwurf** – eingestellt wie ein Dauerauftrag (``domain/loop``). ◄◄
          *
          *     Geprüft wird sie im Dienst (``loop.draft_problems``), nicht hier: so nennt die Prüfung des
-         *     Entwurfs jeden fehlenden Teil als Satz, statt mit 422 abzubrechen.
+         *     Entwurfs jeden fehlenden Teil als Satz, statt mit 422 abzubrechen. **Ein Feld, das es nicht
+         *     gibt, wird abgewiesen** (``unknown_field``), nie still verworfen: ein früheres ``count``
+         *     («nach Anzahl», entfernt Dezember 2026) machte sonst aus einer endlichen Wiederholung eine
+         *     unbefristete.
          */
         LoopIn: {
             /**
@@ -6629,14 +6632,9 @@ export interface components {
             first?: string | null;
             /**
              * Until
-             * @description Letzter Tag (JJJJ-MM-TT) – oder count, nie beides; beides leer = unbefristet.
+             * @description Letzter Tag (JJJJ-MM-TT); leer = unbefristet, bis jemand die Wiederholung beendet.
              */
             until?: string | null;
-            /**
-             * Count
-             * @description Anzahl Wiederholungen (1–1000) – oder until, nie beides.
-             */
-            count?: number | null;
             /**
              * Takes
              * @description Je Zeile (gleiche Reihenfolge), was die Wiederholung nimmt: 'same' (gleiche Einzelinstanzen) oder 'fifo'; bei 'neu' null. Ohne Vorbelegung – bei 'lager' Pflicht.
@@ -6676,8 +6674,6 @@ export interface components {
             next: string;
             /** Until */
             until?: string | null;
-            /** Left */
-            left?: number | null;
             /**
              * Sentence
              * @default

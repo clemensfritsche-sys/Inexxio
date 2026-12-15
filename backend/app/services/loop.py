@@ -260,7 +260,7 @@ def create_next(db: Session, order: Order) -> Optional[Order]:
     """►►► **Den Nachfolger anlegen** – wenn nichts fehlt; sonst nichts. ◄◄◄
 
     Über ``orders.create_order``, in derselben Transaktion ``loop.next`` und das ``loop.set``
-    des Nachfolgers (der nächste Termin, bei «nach Anzahl» eins weniger). Danach die Zahlung:
+    des Nachfolgers (der nächste Termin). Danach die Zahlung:
     stützt sie sich auf eine Zusage zur Schlaufe, führt das System Anbieten und Zusagen aus
     (``_carry_agreement``)."""
     from . import orders
@@ -397,7 +397,7 @@ def view(db: Session, order: Order) -> Optional[dict[str, Any]]:
               .order_by(Log.id).first())
     return {
         "every": loop["every"], "every_label": dl.label(loop["every"]),
-        "next": loop["next"], "until": loop.get("until"), "left": loop.get("left"),
+        "next": loop["next"], "until": loop.get("until"),
         "sentence": dl.sentence(loop),
         "lines": [{"position": i, "article_name": names[i] if i < len(names) else "",
                    "take": r.get("take"), "take_label": dl.TAKES.get(r.get("take"), "")}

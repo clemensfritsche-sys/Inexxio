@@ -16228,19 +16228,7 @@
               }
             ],
             "title": "Until",
-            "description": "Letzter Tag (JJJJ-MM-TT) – oder count, nie beides; beides leer = unbefristet."
-          },
-          "count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Count",
-            "description": "Anzahl Wiederholungen (1–1000) – oder until, nie beides."
+            "description": "Letzter Tag (JJJJ-MM-TT); leer = unbefristet, bis jemand die Wiederholung beendet."
           },
           "takes": {
             "items": {
@@ -16256,9 +16244,10 @@
             "description": "Je Zeile (gleiche Reihenfolge), was die Wiederholung nimmt: 'same' (gleiche Einzelinstanzen) oder 'fifo'; bei 'neu' null. Ohne Vorbelegung – bei 'lager' Pflicht."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "LoopIn",
-        "description": "►► **Die Schlaufe im Entwurf** – eingestellt wie ein Dauerauftrag (``domain/loop``). ◄◄\n\nGeprüft wird sie im Dienst (``loop.draft_problems``), nicht hier: so nennt die Prüfung des\nEntwurfs jeden fehlenden Teil als Satz, statt mit 422 abzubrechen."
+        "description": "►► **Die Schlaufe im Entwurf** – eingestellt wie ein Dauerauftrag (``domain/loop``). ◄◄\n\nGeprüft wird sie im Dienst (``loop.draft_problems``), nicht hier: so nennt die Prüfung des\nEntwurfs jeden fehlenden Teil als Satz, statt mit 422 abzubrechen. **Ein Feld, das es nicht\ngibt, wird abgewiesen** (``unknown_field``), nie still verworfen: ein früheres ``count``\n(«nach Anzahl», entfernt Dezember 2026) machte sonst aus einer endlichen Wiederholung eine\nunbefristete."
       },
       "LoopLineView": {
         "properties": {
@@ -16319,17 +16308,6 @@
               }
             ],
             "title": "Until"
-          },
-          "left": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Left"
           },
           "sentence": {
             "type": "string",

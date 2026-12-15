@@ -80,12 +80,33 @@ def test_month_end_takes_the_last_day_and_returns_to_the_anchor():
     assert dl.after(date(2026, 12, 30), "week", 30) == date(2027, 1, 6)
 
 
-def test_count_and_until_end_the_chain():
-    base = {"every": "year", "next": "2027-11-14", "anchor": 14, "until": None, "left": 1}
-    assert dl.go_on(base)
-    nxt = dl.follow(base)
+def test_until_ends_the_chain_and_without_it_only_the_hand_does():
+    base = {"every": "year", "next": "2027-11-14", "anchor": 14, "until": None}
+    assert dl.go_on(base) and dl.go_on(dl.follow(base))
+    assert "bis auf Widerruf" in dl.sentence(base)
+    assert not dl.go_on({**base, "until": "2027-01-01"})
+    assert dl.go_on({**base, "until": "2027-11-14"})
+
+
+def test_an_old_loop_by_count_still_runs_as_it_was_set():
+    """«Nach Anzahl» wird nicht mehr eingestellt; ein ``loop.set`` von früher steht
+    unveränderlich im Log und läuft weiter wie eingestellt (``domain/loop.go_on``)."""
+    old = {"every": "year", "next": "2027-11-14", "anchor": 14, "until": None, "left": 1}
+    assert dl.go_on(old) and "noch 1 Mal" in dl.sentence(old)
+    nxt = dl.follow(old)
     assert nxt["next"] == "2028-11-14" and nxt["left"] == 0 and not dl.go_on(nxt)
-    assert not dl.go_on({**base, "left": None, "until": "2027-01-01"})
+
+
+def test_new_input_by_count_is_refused_not_dropped():
+    """Ein ``count`` still zu verwerfen machte aus einer endlichen Wiederholung eine
+    unbefristete – das Feld gibt es nicht mehr, also wird es abgewiesen."""
+    from pydantic import ValidationError
+    from app.schemas.order import LoopIn
+    with pytest.raises(ValidationError) as e:
+        LoopIn(every="month", first="2027-01-01", count=3)
+    assert e.value.errors()[0]["type"] == "extra_forbidden"
+    assert dl.clean({"every": "month", "first": "2027-01-01", "count": 3}, [],
+                    date(2026, 12, 1)).get("left") is None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -99,8 +120,8 @@ def test_the_loop_is_checked_in_the_draft_and_frozen_with_the_release(db):
     assert any("gleiche Einzelinstanzen oder FIFO" in m for m in orders.validate_draft(db, bad))
     past = _draft(art, numbers, first=(clock.today() - timedelta(days=1)).isoformat())
     assert any("Vergangenheit" in m for m in orders.validate_draft(db, past))
-    both = _draft(art, numbers, until="2030-01-01", count=3)
-    assert any("nicht beides" in m for m in orders.validate_draft(db, both))
+    early = _draft(art, numbers, until=(clock.today() - timedelta(days=1)).isoformat())
+    assert any("vor der ersten Wiederholung" in m for m in orders.validate_draft(db, early))
     good = _draft(art, numbers, first=(clock.today() + timedelta(days=1)).isoformat())
     assert orders.validate_draft(db, good) == []
     order = _create(db, good)
@@ -213,13 +234,13 @@ def test_ending_happens_only_at_the_newest_order(db):
     assert loop.view(db, second)["state"] == loop.ENDED_STATE
 
 
-def test_after_the_last_count_the_chain_ends_by_itself(db):
+def test_after_the_end_date_the_chain_ends_by_itself(db):
     from app.services import loop
     art, numbers = _units(db)
-    first = _create(db, _draft(art, numbers, count=1))
+    first = _create(db, _draft(art, numbers, until=clock.today().isoformat()))
     _run_capture(db, first)
     second = loop.create_next(db, first)
-    assert second is not None and loop.settings(db, second)["left"] == 0
+    assert second is not None and not dl.go_on(loop.settings(db, second))
     _run_capture(db, second)
     assert loop.view(db, second)["state"] == loop.DONE
     assert second not in loop.due(db)

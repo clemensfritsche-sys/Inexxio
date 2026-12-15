@@ -169,8 +169,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Rückführung.
 - **Die Wiederholung** (PROCESS_CORE §6.6, Projektakte `docs/konzept/wiederkehr.md`,
   `domain/loop.py` · `services/loop.py` · `components/erp/loop-card.tsx`): eingeschaltet nur im
-  Entwurf eines regulären Auftrags (Takt, Ab, Bis, je Lager-Zeile «gleiche Einzelinstanzen» oder
-  «FIFO»), eingefroren als Ereignis `loop.set`. **Jeder Auftrag hat höchstens einen Nachfolger**,
+  Entwurf eines regulären Auftrags (Takt, Ab, Bis – unbefristet oder ein Datum, «nach Anzahl» gibt
+  es nicht, `docs/attic.md` –, je Lager-Zeile «gleiche Einzelinstanzen» oder «FIFO»), eingefroren
+  als Ereignis `loop.set`. **Jeder Auftrag hat höchstens einen Nachfolger**,
   eine 1:1-Kopie über `orders.create_order` (`loop.next`, eindeutiger Index); der Takt legt ihn am
   Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
   «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die

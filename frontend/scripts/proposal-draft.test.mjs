@@ -44,7 +44,7 @@ test('ein Auftrag kommt mit allen Zeilen, allen Schritten und der Wiederholung a
         units: [{ number: '100000300-1', from_order: 100000400 }, { number: '100000300-2' }], returns: false },
     ],
     steps: STEPS,
-    loop: { every: 'week', first: '2026-12-01', count: 4, takes: [null, 'fifo'] },
+    loop: { every: 'week', first: '2026-12-01', until: '2027-06-30', takes: [null, 'fifo'] },
     date: { kind: 'until', on: '2026-12-20' },
   });
   assert.deepEqual(got.left, []);
@@ -68,9 +68,15 @@ test('ein Auftrag kommt mit allen Zeilen, allen Schritten und der Wiederholung a
   assert.deepEqual(out[3].config.prices, [{ article: 100000101, price: '120.00' }]);
   assert.deepEqual(out[4].config, { mode: 'block', reason: 'Riss im Gehäuse' });
   assert.equal(got.loop.every, 'week');
-  assert.equal(got.loop.end, 'count');
-  assert.equal(got.loop.count, '4');
+  assert.equal(got.loop.end, 'until');
+  assert.equal(got.loop.until, '2027-06-30');
   assert.equal(got.loop.takes[got.lines[1].key], 'fifo');
+});
+
+test('eine Wiederholung «nach Anzahl» gibt es nicht mehr – der Entwurf nennt sie oben', () => {
+  const got = orderFromProposal({ loop: { every: 'month', first: '2026-12-01', count: 4 } });
+  assert.equal(got.loop.end, 'never');
+  assert.match(got.left.join(' | '), /Wiederholung: count/);
 });
 
 test('ein Datum, das der Entwurf nicht kennt, nennt er oben', () => {

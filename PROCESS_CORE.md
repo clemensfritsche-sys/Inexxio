@@ -343,7 +343,7 @@ Projektakte `docs/konzept/wiederkehr.md`, Sätze `SYSTEM_LOGIC.md` §5.10, Code 
 Takt wiederholt — im **Prozess**, nicht am Preis.
 
 - **Eingeschaltet nur im Entwurf** eines regulären Auftrags (`OrderCreate.loop`), eingefroren als
-  `loop.set`: Takt (wöchentlich bis jährlich), Ab, Bis (unbefristet, Datum, Anzahl); je Lager-Zeile
+  `loop.set`: Takt (wöchentlich bis jährlich), Ab, Bis (unbefristet oder Datum); je Lager-Zeile
   **gleiche Einzelinstanzen** oder **FIFO** (Pflicht, ohne Vorbelegung).
 - **Höchstens ein Nachfolger je Auftrag**, eine 1:1-Kopie (`loop.next`, Index `ix_log_loop_next`),
   vom Takt am Termin angelegt über **denselben Weg wie «Freigeben»** (`orders.create_order`); nie
