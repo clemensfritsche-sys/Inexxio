@@ -95,3 +95,129 @@ class RatesView(BaseModel):
     current: Optional[dict[str, Any]] = None
     rows: list[RatesRowOut]
     warnings: list[str] = []
+
+
+# ─── Durchlauf 2a: der Lohnlauf ─────────────────────────────────────────────────────────────
+
+_MONTH = r"^20[0-9]{2}-(0[1-9]|1[0-2])$"
+
+
+class ReleaseIn(BaseModel):
+    """►► **Prüfen und freigeben** – je Person die Prüfsumme der Vorschau, die man gesehen hat. ◄◄
+    Hat sich eine Abrechnung inzwischen geändert, 409 – die Vorschau neu laden."""
+    people: dict[int, str] = Field(
+        min_length=1, description="Objektnummer der Person → Prüfsumme (64 Zeichen) aus der Vorschau "
+                                  "(``people[].checksum``).")
+
+
+class PayLineIn(BaseModel):
+    """►► **Eine Zeile von Hand** für Person und Monat (nur Admin) – sie übersteht ein Neu-Freigeben. ◄◄"""
+    month: str = Field(pattern=_MONTH, description="Der Monat, JJJJ-MM (ab 2027-01).")
+    art: Literal[tuple(_pr.BY_HAND)] = Field(description="Die Lohnart: " + "; ".join(
+        f"'{k}' = {_pr.WAGE_KINDS[k].word}" for k in _pr.BY_HAND) + ".")
+    amount: str = Field(max_length=16, pattern=r"^-?[0-9]+(\.[0-9]{1,2})?$",
+                        description="Betrag in CHF, z. B. 500.00 (eine Korrektur auch negativ).")
+    reason: str = Field(min_length=1, max_length=300, description="Der Grund – steht auf der Abrechnung nicht, im Log schon.")
+
+
+class VoidIn(BaseModel):
+    """Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile)."""
+    reason: str = Field(min_length=1, max_length=300, description="Warum die Zeile falsch war.")
+
+
+class PaidIn(BaseModel):
+    """►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄"""
+    day: date = Field(description="Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft.")
+
+
+class QstReportIn(BaseModel):
+    """►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄"""
+    canton: Literal["SG"] = Field(description="Der Kanton (heute nur SG).")
+    month: str = Field(pattern=_MONTH, description="Ein Monat der Periode, JJJJ-MM.")
+
+
+class AkontoIn(BaseModel):
+    """►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg. ◄◄"""
+    period: str = Field(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2]|Q[1-4])$",
+                        description="Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich).")
+
+
+class SlipOut(BaseModel):
+    id: int
+    month: str
+    company_object_id: int
+    kind: str
+    gross: str
+    net: str
+    payout: str
+    document: Optional[int] = None
+    #: released (freigegeben) · filed (in einer Zahlungsdatei) · paid (bezahlt).
+    state: Literal["released", "filed", "paid"]
+    checksum: str
+
+
+class PayLineOut(BaseModel):
+    id: int
+    month: str
+    art: str
+    word: str
+    amount: str
+    reason: str
+    created_at: datetime
+
+
+class RunPersonOut(BaseModel):
+    object_id: int
+    name: str
+    #: Die Abrechnung, wie sie jetzt wäre (Rappen als Text) – leer, wenn sie anhält.
+    slip: Optional[dict[str, Any]] = None
+    checksum: Optional[str] = None
+    #: Warum die Person anhält (je ein Satz) – dann kein Freigeben.
+    halts: list[str] = []
+    released: Optional[SlipOut] = None
+    #: Freigegeben, aber die Rechnung ist heute anders – neu freigeben.
+    changed: bool = False
+    lines: list[PayLineOut] = []
+
+
+class RunFileOut(BaseModel):
+    msg_id: str
+    document: int
+    created: str
+    paid: Optional[str] = None
+
+
+class RunView(BaseModel):
+    """Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."""
+    company_object_id: int
+    month: str
+    release_problem: Optional[str] = None
+    payday: date
+    execution: date
+    people: list[RunPersonOut]
+    file: Optional[RunFileOut] = None
+
+
+class PersonPayView(BaseModel):
+    """Die Abrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin."""
+    object_id: int
+    slips: list[SlipOut]
+    lines: list[PayLineOut]
+
+
+class PayMonthOut(BaseModel):
+    month: str
+    count: int
+    payout: str
+    state: Literal["released", "filed", "paid"]
+    payday: date
+
+
+class PayPaymentsView(BaseModel):
+    company_object_id: int
+    months: list[PayMonthOut]
+
+
+class DocumentOut(BaseModel):
+    object_id: int
+    name: str

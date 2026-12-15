@@ -176,6 +176,9 @@ class Doc:
     terms_of: Optional[legal.Text] = None
     #: Statt der Positionen nur ein Text (Mahnung, Stornierung ohne Rechnung).
     letter: str = ""
+    #: Die Nummer ist die des Dokuments – erst nach dem Ablegen bekannt, eingesetzt beim Zeigen
+    #: (``NR_MARK``, ``signing.signed_html``): die Lohnabrechnung.
+    numbered: bool = False
 
 
 def render(doc: Doc) -> str:
@@ -316,7 +319,8 @@ def _first_page(doc: Doc, pages: int) -> str:
                  f'1fr)">{cells}</div>')
     agbline = (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen vom '
                f'{doc.terms_of.day}.</p>' if doc.terms_of is not None else "")
-    return (f'<section class="sheet">{_head(doc.word, _nr_day(doc.number, doc.day))}'
+    meta = f"{NR_MARK}{escape(doc.day)}" if doc.numbered else _nr_day(doc.number, doc.day)
+    return (f'<section class="sheet">{_head(doc.word, meta)}'
             f'<div class="head"><div class="to">{to}</div><div class="facts">{facts}</div>'
             f'</div>{body}{terms}{agbline}{doc.after}{_foot(doc.sender, 1, pages)}'
             f'{_slip(doc.payslip) if doc.payslip else ""}</section>')

@@ -136,6 +136,27 @@ def _staff(want: str) -> "Handler":
     return handler
 
 
+def _tariff(db: Session, actor: UserProfile, doc: Document, object_id: int,
+            part: Optional[str], extra: dict[str, Any]) -> None:
+    """Die Quellensteuer-Tarifdatei eines Kantons und Jahres an einer eigenen Gesellschaft
+    (``qst:SG-2027``, nur der Admin) – nur, was der Leser annimmt und zu Teil und Jahr passt."""
+    import re
+    from ..domain import qst_tariff
+    from . import sites
+    policy.require(actor, "pay.admin")
+    sites.require_own(db, object_id)
+    found = re.fullmatch(r"qst:([A-Z]{2})-(20[0-9]{2})", part or "")
+    if found is None:
+        raise Invalid(f"«{part}» ist kein Teil einer Tarifdatei (qst:SG-2027).", field="part")
+    raw = documents.raw_of(db, doc)
+    if not raw:
+        raise Invalid("Die Tarifdatei ist leer.", field="document")
+    tariff = qst_tariff.parse(raw)
+    if (tariff.canton, tariff.year) != (found[1], int(found[2])):
+        raise Invalid(f"Die Datei ist der Tarif {tariff.canton} {tariff.year}, nicht "
+                      f"{found[1]} {found[2]}.", field="document")
+
+
 #: Ein Handler prüft und löst aus; gibt er einen Teil zurück, steht die Referenz dort (der
 #: Nachweis an der Wurzel seiner Absenz), sonst am gegebenen.
 Handler = Callable[[Session, UserProfile, Document, int, Optional[str], dict[str, Any]],
@@ -153,6 +174,7 @@ HANDLERS: dict[str, Handler] = {
     "staff.contract": _staff("contract"),
     "staff.permit": _staff("permit"),
     "staff.allowance": _staff("allowance"),
+    "company.qst_tariff": _tariff,
 }
 
 

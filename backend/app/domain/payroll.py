@@ -415,6 +415,10 @@ def next_month(month: date) -> date:
     return _shift(month.replace(day=1), months=1)[0]
 
 
+def prev_month(month: date) -> date:
+    return _shift(month.replace(day=1), months=-1)[0]
+
+
 def days_360(start: date, end: date) -> int:
     """►► **Tage nach 30/360 im Monat** – der letzte Tag des Monats zählt als 30 (auch im
     Februar), ein Beginn am 31. als 30. ◄◄"""
@@ -807,7 +811,8 @@ def calc(m: MonthIn) -> dict:
     sums = {k: _s(b[k]) for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due",
                                   "uvg_base")}
     sums.update(days=int(b["days"]), base_13=_s(base13))
-    return {"month": m.month.isoformat(), "earnings": [ln.json() for ln in earn],
+    return {"month": m.month.isoformat(), "from": m.sections[0].start.isoformat(),
+            "to": m.sections[-1].end.isoformat(), "earnings": [ln.json() for ln in earn],
             "deductions": [ln.json() for ln in ded], "after_net": [ln.json() for ln in after],
             "gross": _s(gross), "total_deductions": _s(_total(ded)), "net": _s(net),
             "payout": _s(payout), "employer": _employer(m, b, ded, days), "sums": sums,

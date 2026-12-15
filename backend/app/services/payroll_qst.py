@@ -1,0 +1,236 @@
+"""►►► **Die Abrechnung der Quellensteuer und die Fristen des Lohns** (Soll 2a §2, Schnittstellen
+§2.4, §3; Plan §10). ◄◄◄
+
+* ``report`` – das Dokument ``pay.qst`` je Kanton und Periode (Spalten von Formular 51.2.11),
+  aus den gültigen Abrechnungen; die Bezugsprovision aus der Tarifdatei (``12 PEL``).
+* ``period_of`` – Monat oder Quartal laut den Sätzen der Gesellschaft (je Kanton), Frist in Tagen.
+* ``akonto`` – «AHV-Akonto bezahlt» (Ereignis ``pay.akonto``): ohne diese Tatsache bliebe die
+  Aufgabe für immer.
+* ``tasks`` – die Aufgaben des Lohnlaufs an der Gesellschaft (nur Admin, **ohne Beträge**).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import clock
+from ..domain import payroll as pr
+from ..domain.errors import Invalid
+from ..models import CompanySettings, PayRate, UserProfile
+from . import pay_rates, payroll, people, sites
+
+
+@dataclass(frozen=True)
+class Period:
+    label: str
+    start: date
+    end: date
+
+    def months(self) -> list[date]:
+        out, m = [], self.start
+        while m <= self.end:
+            out.append(m)
+            m = pr.next_month(m)
+        return out
+
+    @property
+    def last_day(self) -> date:
+        return pr.month_end(self.end)
+
+
+def period_of(month: date, kind: str) -> Period:
+    """Die Periode, in die ``month`` fällt – ``monthly`` («2027-01») oder ``quarterly`` («2027-Q1»)."""
+    month = month.replace(day=1)
+    if kind == "monthly":
+        return Period(f"{month:%Y-%m}", month, month)
+    q = (month.month - 1) // 3
+    start = date(month.year, 3 * q + 1, 1)
+    return Period(f"{month.year}-Q{q + 1}", start, date(month.year, 3 * q + 3, 1))
+
+
+def qst_part(canton: str, period: Period) -> str:
+    return f"pay:qst-{canton}-{period.label}"
+
+
+def _rows(db: Session, company: int, canton: str, period: Period) -> list:
+    from . import address_book, payroll_docs
+    out = []
+    for s in payroll.slips(db, company=company):
+        q = s.slip.get("qst")
+        if q is None or q["canton"] != canton or s.month not in period.months():
+            continue
+        person = people.by_object_id(db, s.person_object_id)
+        earlier = [x for x in payroll.slips(db, company=company, person=s.person_object_id)
+                   if x.month < s.month]
+        start, end = date.fromisoformat(s.slip["from"]), date.fromisoformat(s.slip["to"])
+        mutation = [f"E {start:%d.%m.%Y}"] if not earlier else []
+        before = earlier[-1].slip.get("qst") if earlier else None
+        if before and before["code"] != q["code"]:
+            mutation.append(f"TW {s.month:%d.%m.%Y}")
+        if end < pr.month_end(s.month):
+            mutation.append(f"A {end:%d.%m.%Y}")
+        a = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
+        out.append(payroll_docs.QstRow(
+            number=person.object_id, born=person.date_of_birth,
+            name=", ".join(x for x in (person.last_name, person.first_name) if x) or person.display_name,
+            bg=f"{q['own_pct']} / {q['total_pct']}", town=a.city if a else "",
+            mutation=" ".join(mutation), start=start, end=end, gross=Decimal(q["base"]),
+            allowances=Decimal(q["allowances"]) + Decimal(q["aperiodic"]),
+            income=Decimal(q["income"]), code=q["code"], kids=q["kids"], rate=q["rate"],
+            tax=Decimal(q["tax"])))
+    return sorted(out, key=lambda r: (r.name, r.start))
+
+
+def report(db: Session, actor: UserProfile, company: int, canton: str, month: date):
+    """►►► **Die Abrechnung der Quellensteuer** eines Kantons für die Periode, in die ``month``
+    fällt – ein Dokument im Feld ``pay.qst`` an der Gesellschaft (nur Admin). ◄◄◄ Eine neue
+    Fassung derselben Periode löst die vorige ab. Committet nicht."""
+    from . import documents, payroll_docs
+    firm = payroll.require_company(db, actor, company)
+    rates = pay_rates.at(db, company, month)
+    setting = rates.qst_of(canton) if rates is not None else None
+    if setting is None:
+        raise Invalid(f"Quellensteuer {canton}: Abrechnungsnummer fehlt an den Sätzen.", field="canton")
+    period = period_of(month, setting.period)
+    rows = _rows(db, company, canton, period)
+    if not rows:
+        raise Invalid(f"In {period.label} hat niemand Quellensteuer {canton}.", field="month")
+    tariff = payroll.tariff_of(db, company, canton, period.start.year)
+    if tariff is None or tariff.commission_pct("PEL") is None:
+        raise Invalid(f"Die Quellensteuer-Tarifdatei {canton} {period.start.year} fehlt an der "
+                      f"Gesellschaft.", field="canton")
+    html = payroll_docs.qst_html(canton=canton, label=period.label, start=period.start,
+                                 end=period.last_day, employer=sites.legal_name(firm),
+                                 sender=sites.legal_name(firm), debtor=setting.debtor_number,
+                                 rows=rows, commission_pct=tariff.commission_pct("PEL"))
+    part = qst_part(canton, period)
+    old = documents.field_document(db, company, "pay.qst", part)
+    doc, _ = documents.file(db, raw=html.encode("utf-8"), filename=f"quellensteuer-{canton}-"
+                            f"{period.label}.html", mime="text/html", art="Quellensteuer-Abrechnung",
+                            name=f"Quellensteuer {canton} {period.label}", source="pay", refs=[],
+                            actor=actor, facts={"canton": canton, "period": period.label})
+    documents.set_field(db, document_object_id=doc.object_id, object_id=company, part=part,
+                        field="pay.qst")
+    if old is not None and old.id != doc.id:
+        documents.replace(db, doc, old.object_id, actor)
+    return doc
+
+
+# ─── AHV-Akonto (Schnittstellen §3) ─────────────────────────────────────────────────────────
+
+AKONTO_DAY = 10
+
+
+def akonto_period(month: date, monthly: bool) -> Period:
+    return period_of(month, "monthly" if monthly else "quarterly")
+
+
+def akonto_due(period: Period) -> date:
+    """Fällig am 10. nach dem Ende der Periode (Merkblatt AHV 2.01)."""
+    return pr.next_month(period.end).replace(day=AKONTO_DAY)
+
+
+def akonto(db: Session, actor: UserProfile, company: int, label: str) -> None:
+    """►► **AHV-Akonto bezahlt** – für die Periode ``label`` («2027-Q1», «2027-01»). ◄◄"""
+    from . import log
+    payroll.require_company(db, actor, company)
+    if not _akonto_label_ok(label):
+        raise Invalid(f"«{label}» ist keine Periode (JJJJ-MM oder JJJJ-Qn).", field="period")
+    if any(e.payload.get("period") == label for e in payroll.events(db, company, "pay.akonto")):
+        return
+    log.event(db, "pay.akonto", company, {"period": label})
+
+
+def _akonto_label_ok(label: str) -> bool:
+    import re
+    return bool(re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2]|Q[1-4])", label or ""))
+
+
+# ─── Aufgaben (Plan §10 – aus billigen Tatsachen, ohne Beträge) ──────────────────────────────
+
+@dataclass(frozen=True)
+class Due:
+    """Eine fällige Sache des Lohns an der Gesellschaft – der Schlüssel und das Datum."""
+    key: str
+    company: int
+    day: date
+
+
+def _paying(db: Session) -> list[CompanySettings]:
+    """Die eigenen Gesellschaften mit Sätzen – nur sie zahlen Lohn."""
+    oids = {o for (o,) in db.query(PayRate.company_object_id).distinct().all()}
+    return [c for c in sites.selectable_companies(db) if c.object_id in oids]
+
+
+def due(db: Session, today: Optional[date] = None) -> list[Due]:
+    """►►► **Was im Lohn fällig ist** – Lauf, Datei, bezahlt, Quellensteuer, AHV-Akonto. ◄◄◄"""
+    today = today or clock.today()
+    out: list[Due] = []
+    for firm in _paying(db):
+        c = firm.object_id
+        month = today.replace(day=1)
+        for m in (pr.prev_month(month), month):
+            if m < pr.TAKEOVER:
+                continue
+            out += _run_due(db, c, m, today)
+        out += _qst_due(db, c, today) + _akonto_due(db, c, today)
+    return out
+
+
+def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
+    out: list[Due] = []
+    staff = payroll.employees(db, c, m)
+    released = {s.person_object_id: s for s in payroll.slips(db, company=c, month=m)}
+    if today >= m.replace(day=payroll.RELEASE_FROM_DAY) and any(
+            p.object_id not in released for p in staff):
+        out.append(Due(f"pay-run:{c}:{m:%Y-%m}", c, m.replace(day=payroll.RELEASE_FROM_DAY)))
+    pay = pr.payday(m, payroll.holidays_of(db, c, m.year))
+    filed = payroll.filed_slips(db, c, m)
+    if any(s.id not in filed and Decimal(s.slip["payout"]) > 0 for s in released.values()):
+        out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, pr.execution_day(pay)))
+    files = payroll.events(db, c, "pay.file", m)
+    paid = {e.payload["msg_id"] for e in payroll.events(db, c, "pay.paid", m)}
+    if files and files[-1].payload["msg_id"] not in paid and today > pay:
+        out.append(Due(f"pay-paid:{c}:{m:%Y-%m}", c, pay))
+    return out
+
+
+def _qst_due(db: Session, c: int, today: date) -> list[Due]:
+    """Die Periode davor, deren Abrechnung fehlt (Frist: Ende + Tage laut Sätzen)."""
+    from . import documents
+    out: list[Due] = []
+    m = today.replace(day=1)
+    for _ in range(3):
+        m = pr.prev_month(m)
+        rates = pay_rates.at(db, c, m)
+        if rates is None or m < pr.TAKEOVER:
+            continue
+        for setting in rates.qst:
+            period = period_of(m, setting.period)
+            if period.last_day >= today or not _rows(db, c, setting.canton, period):
+                continue
+            part = qst_part(setting.canton, period)
+            if documents.field_document(db, c, "pay.qst", part) is None:
+                out.append(Due(f"pay-qst:{c}:{part}", c,
+                               period.last_day + timedelta(days=setting.deadline_days)))
+    return list({d.key: d for d in out}.values())
+
+
+def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
+    rates = pay_rates.at(db, c, today)
+    if rates is None:
+        return []
+    last = pr.prev_month(today)
+    period = akonto_period(last, rates.ahv_akonto_monthly)
+    if period.last_day >= today or period.start < pr.TAKEOVER:
+        return []
+    if not any(payroll.employees(db, c, m) for m in period.months()):
+        return []
+    if any(e.payload.get("period") == period.label for e in payroll.events(db, c, "pay.akonto")):
+        return []
+    return [Due(f"pay-akonto:{c}:{period.label}", c, akonto_due(period))]

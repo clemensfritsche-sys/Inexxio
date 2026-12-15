@@ -50,9 +50,11 @@ from ..domain.errors import Invalid, NotFound
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus"})
 _EVENTS = sorted(EVENTS_HIDDEN)
 #: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
-PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts"})
+PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
 #: Die Sätze einer Gesellschaft (Lohn) sieht nur der Admin.
 ADMIN_ONLY = frozenset({"pay_rates"})
+#: Die Ereignisse des Lohnlaufs an der Gesellschaft (Freigabe, Datei, bezahlt, Akonto) ebenso.
+ADMIN_EVENTS = frozenset({"pay.released", "pay.file", "pay.paid", "pay.akonto"})
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
 RANK = {"change": 0, "document": 1, "message": 2}
@@ -157,15 +159,15 @@ SELECT request_id, actor_kind, actor_id, source, action, table_name, row_key, ev
  ORDER BY id""")
 
 
-def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n: int
-             ) -> list[HistoryEntry]:
+def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n: int,
+             events: list[str] = _EVENTS) -> list[HistoryEntry]:
     bound = _bound(before, "change") or (datetime(9999, 1, 1, tzinfo=timezone.utc), _BIG)
-    blocks = db.execute(_BLOCKS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS, "bat": bound[0],
+    blocks = db.execute(_BLOCKS, {"o": oid, "hidden": hidden, "hidden_events": events, "bat": bound[0],
                                   "bid": bound[1], "n": n, "scan": n * _SCAN}).all()
     if not blocks:
         return []
     rows: dict[Any, list[Any]] = {}
-    for r in db.execute(_ROWS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
+    for r in db.execute(_ROWS, {"o": oid, "hidden": hidden, "hidden_events": events,
                                 "r": [str(b.request_id) for b in blocks]}):
         rows.setdefault(r.request_id, []).append(r)
     actors = _names(db, {r[0].actor_id for r in rows.values() if r[0].actor_id})
@@ -257,10 +259,12 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     hidden = set(HIDDEN)
     if person is not None and not may_see(viewer, person):
         hidden |= PRIVATE
+    events = list(_EVENTS)
     if not policy.is_admin(viewer):
         hidden |= ADMIN_ONLY
+        events += sorted(ADMIN_EVENTS)
     n = limit + 1
-    merged = ((_changes(db, oid, sorted(hidden), cursor, n) if changes else [])
+    merged = ((_changes(db, oid, sorted(hidden), cursor, n, events) if changes else [])
               + _documents(db, oid, viewer, cursor, n)
               + _messages(db, oid, viewer, cursor, n))
     merged.sort(key=lambda e: (e.at, RANK[e.kind], int(e.key.rsplit("~", 1)[1])), reverse=True)

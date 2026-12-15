@@ -1,6 +1,8 @@
 """Lohn (Durchlauf 1) – dünn: Personalangaben an der Person (ERP und Konto), Sätze der
 Gesellschaft. Jede Schreib-Route antwortet mit der neuen Ansicht."""
 
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -10,11 +12,14 @@ from ..core.database import DB
 from ..domain import policy
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import RatesIn, RatesView, StaffFactIn, StaffFactsView
-from ..services import pay_rates, people, sites, staff_facts
+from ..schemas.payroll import (AkontoIn, DocumentOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+                               StaffFactIn, StaffFactsView, VoidIn)
+from ..services import (pay_rates, payroll, payroll_qst, payroll_view, people, sites,
+                        staff_facts)
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pay"])
 me_router = APIRouter(prefix="/api/v1/auth/me/staff-facts", tags=["pay"])
+me_pay_router = APIRouter(prefix="/api/v1/auth/me/pay", tags=["pay"])
 
 
 def _person(db: Session, actor: UserProfile, object_id: int) -> UserProfile:
@@ -96,3 +101,95 @@ def add_rates(object_id: int, data: RatesIn, db: Session = DB,
     _, warnings = pay_rates.add(db, actor, object_id, data.valid_from, data.rates)
     db.flush()
     return _rates(db, object_id, warnings)
+
+
+# ─── Durchlauf 2a: der Lohnlauf ─────────────────────────────────────────────────────────────
+
+_PRIVATE = policy.PRIVATE_ROUTE
+_RUN = "/pay/companies/{object_id}/runs/{month}"
+
+
+@router.get(_RUN, response_model=RunView, openapi_extra=_PRIVATE)
+def read_run(object_id: int, month: str, db: Session = DB,
+             actor: UserProfile = Depends(require_admin)):
+    """Der Lohnlauf eines Monats (JJJJ-MM): je Person die Abrechnung, wie sie jetzt wäre, oder warum sie anhält – speichert nichts, nur Admin."""
+    return payroll_view.run(db, actor, object_id, payroll.month_of(month))
+
+
+@router.post(_RUN + "/release", response_model=RunView, openapi_extra=_PRIVATE)
+def release_run(object_id: int, month: str, data: ReleaseIn, db: Session = DB,
+                actor: UserProfile = Depends(require_admin)):
+    """Die gezeigten Abrechnungen eines Monats prüfen und freigeben (nur Admin) – je Person ein Papier mit ihrem Schloss; geändert seit der Vorschau → 409."""
+    m = payroll.month_of(month)
+    payroll.release(db, actor, object_id, m, data.people)
+    db.flush()
+    return payroll_view.run(db, actor, object_id, m)
+
+
+@router.post(_RUN + "/file", response_model=DocumentOut, openapi_extra=_PRIVATE)
+def make_pay_file(object_id: int, month: str, db: Session = DB,
+                  actor: UserProfile = Depends(require_admin)):
+    """Die Zahlungsdatei (pain.001) eines Monats erstellen – ein Dokument an der Gesellschaft, das man im E-Banking hochlädt (nur Admin)."""
+    doc, _ = payroll.make_file(db, actor, object_id, payroll.month_of(month))
+    return DocumentOut(object_id=doc.object_id, name=doc.name)
+
+
+@router.post(_RUN + "/paid", response_model=RunView, openapi_extra=_PRIVATE)
+def mark_paid(object_id: int, month: str, data: PaidIn, db: Session = DB,
+              actor: UserProfile = Depends(require_admin)):
+    """Die jüngste Zahlungsdatei eines Monats als ausgeführt melden (nur Admin)."""
+    m = payroll.month_of(month)
+    payroll.paid(db, actor, object_id, m, data.day)
+    return payroll_view.run(db, actor, object_id, m)
+
+
+@router.post("/pay/companies/{object_id}/qst", response_model=DocumentOut, openapi_extra=_PRIVATE)
+def report_qst(object_id: int, data: QstReportIn, db: Session = DB,
+               actor: UserProfile = Depends(require_admin)):
+    """Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – eine neue Fassung löst die vorige ab (nur Admin)."""
+    doc = payroll_qst.report(db, actor, object_id, data.canton, payroll.month_of(data.month))
+    return DocumentOut(object_id=doc.object_id, name=doc.name)
+
+
+@router.post("/pay/companies/{object_id}/akonto", status_code=204, openapi_extra=_PRIVATE)
+def akonto_paid(object_id: int, data: AkontoIn, db: Session = DB,
+                actor: UserProfile = Depends(require_admin)):
+    """Das AHV-Akonto einer Periode als bezahlt melden (nur Admin)."""
+    payroll_qst.akonto(db, actor, object_id, data.period)
+
+
+@router.get("/pay/companies/{object_id}/payments", response_model=PayPaymentsView, openapi_extra=_PRIVATE)
+def pay_payments(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_admin)):
+    """Die Lohnzahlungen einer Gesellschaft je Monat – Zahl, Summe, Zustand (nur Admin)."""
+    return payroll_view.payments(db, actor, object_id)
+
+
+@router.get("/records/{object_id}/pay", response_model=PersonPayView, openapi_extra=_PRIVATE)
+def person_pay(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_employee)):
+    """Die Lohnabrechnungen und Zeilen von Hand einer Person – nur sie selbst und der Admin."""
+    return payroll_view.person(db, actor, _person(db, actor, object_id))
+
+
+@router.post("/records/{object_id}/pay/lines", response_model=PersonPayView, openapi_extra=_PRIVATE)
+def add_pay_line(object_id: int, data: PayLineIn, db: Session = DB,
+                 actor: UserProfile = Depends(require_admin)):
+    """Eine Zeile von Hand (Bonus, Nachzahlung, Korrektur, Vorschuss …) für Person und Monat eintragen (nur Admin)."""
+    person = _person(db, actor, object_id)
+    payroll.add_line(db, actor, person, payroll.month_of(data.month), data.art,
+                     Decimal(data.amount), data.reason)
+    return payroll_view.person(db, actor, person)
+
+
+@router.post("/records/{object_id}/pay/lines/{line_id}/void", response_model=PersonPayView, openapi_extra=_PRIVATE)
+def void_pay_line(object_id: int, line_id: int, data: VoidIn, db: Session = DB,
+                  actor: UserProfile = Depends(require_admin)):
+    """Eine Zeile von Hand zurücknehmen, solange ihr Monat in keiner Zahlungsdatei steht (nur Admin)."""
+    person = _person(db, actor, object_id)
+    payroll.void_line(db, actor, person, line_id, data.reason)
+    return payroll_view.person(db, actor, person)
+
+
+@me_pay_router.get("", response_model=PersonPayView, openapi_extra=_PRIVATE)
+def my_pay(db: Session = DB, user: UserProfile = Depends(get_current_user)):
+    """Meine Lohnabrechnungen (Konto)."""
+    return payroll_view.person(db, user, user)

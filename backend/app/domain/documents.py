@@ -26,6 +26,7 @@ SOURCES: dict[str, str] = {
     "form": "Kontaktformular",
     "capture": "Datenerfassung",
     "voucher": "Beleg",
+    "pay": "Lohn",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der

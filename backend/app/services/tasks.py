@@ -370,6 +370,14 @@ def _ai_cap(db: Session) -> list[Task]:
                  since=_at(clock.today()), competence=None, rule="admin")]
 
 
+def _payroll(db: Session) -> list[Task]:
+    """Der Lohnlauf an der Gesellschaft (Plan §10): Lauf, Datei, bezahlt, Quellensteuer,
+    AHV-Akonto – nur der Admin, **ohne Beträge** (``payroll_qst.due``)."""
+    from . import payroll, payroll_qst
+    return [Task(key=d.key, object_id=d.company, part=payroll.SECTION, since=_at(d.day),
+                 competence=None, rule="pay.admin") for d in payroll_qst.due(db)]
+
+
 def _staff(db: Session) -> list[UserProfile]:
     return (db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES),
                                          UserProfile.object_id.isnot(None))
@@ -383,7 +391,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
              + _unfiled(db) + _onshape(db)
              + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
-             + _ai_cap(db))
+             + _ai_cap(db) + _payroll(db))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)
