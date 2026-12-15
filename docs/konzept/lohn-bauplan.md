@@ -1,7 +1,7 @@
 # Lohn · Bauplan
 
 > **Kopfstatus:** **freigegeben** vom Inhaber am 14.12.2026 (Fassung 2, nach zwei unabhängigen
-> Prüfungen – §17; Entscheide 17 und 18 vom Inhaber geändert). Durchlauf 1 **gebaut** (14.12.2026, auf Staging, `docs/history/2026-12-14-lohn-durchlauf-1.md`); als Nächstes Durchlauf 2a. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
+> Prüfungen – §17; Entscheide 17 und 18 vom Inhaber geändert). Durchlauf 1 **gebaut** (14.12.2026, auf Staging, `docs/history/2026-12-14-lohn-durchlauf-1.md`); als Nächstes Durchlauf 2a. Inhaber 15.12.2026: kein GAV; Quellensteuer hat der Inhaber selbst, Wohnkanton SG. Konzept und klickbares Mockup: https://claude.ai/artifact/7r4RWZb4fomcb7nEhWggmu ·
 > https://claude.ai/artifact/5HGtKt6C8mLXcHFnbTrfy6. **Wo Mockup oder Konzept diesem Plan
 > widersprechen, gilt der Plan.** Gilt, bis es gebaut ist; danach gilt CLAUDE.md, und dieser Plan
 > bekommt «gebaut» in den Kopf.
@@ -186,7 +186,7 @@ Feld die Quelle, z. B. «Merkblatt AHV 2.01»). Fehlt ein Satz für den Monat, h
 
 ### 6.4 Quellensteuer-Tarif – ein Dokument
 Die amtliche Tarifdatei (ESTV-Recordformat, je Kanton und Jahr) ist ein Dokument an der eigenen
-Gesellschaft, Pflichtfeld `company.qst_tariff`, Teil `qst:TG-2027`. Leser `domain/qst_tariff.parse`
+Gesellschaft, Pflichtfeld `company.qst_tariff`, Teil `qst:<Kanton>-2027` (z. B. `qst:SG-2027`). Leser `domain/qst_tariff.parse`
 (rein, getestet gegen die echte Datei), Ergebnis im Speicher je Instanz (Prüfsumme als Schlüssel,
 keine Tabelle). Fehlt die Datei, hält die Person an. Kein Entwickler für den Jahreswechsel.
 
@@ -300,7 +300,9 @@ Wochenende + Bankfeiertage der Schweiz, eine Liste im Code).
 ### 7.5 Quellensteuer
 - **Pflicht** (`qst.liable`): ohne Schweizer Pass und ohne C; **nicht**, wenn verheiratet mit
   Schweizer Pass oder C. Ende ab dem Monat nach C, Einbürgerung oder Heirat.
-- Nur der **Kanton der Gesellschaft** (TG); wohnt die Person anderswo → §5.2.
+- **Kanton = Wohnkanton der Person** (Art. 107 DBG: berechtigt ist der Wohnsitzkanton; die Firma rechnet
+  direkt mit ihm ab, nach seinen Regeln). Erster Fall: **SG** (Inhaber 15.12.2026). Je Kanton eine
+  Tarifdatei und eine Schuldnernummer; wohnt die Person im Ausland → §5.2.
 - **Satzbestimmendes Einkommen**: periodische Teile im Teilmonat auf 30 Tage hochgerechnet;
   **nur mit weiterer Stelle** (`other_employment` > 0) auf den Gesamtbeschäftigungsgrad bzw. 100 %
   umgerechnet – wer nur hier arbeitet, wird mit seinem tatsächlichen Lohn eingestuft. Aperiodische
@@ -473,7 +475,7 @@ Fehlende Personalangaben laufen über den bestehenden Weg `people.missing_fields
 | Durchlauf | Inhalt | Fertig bis |
 |---|---|---|
 | **1 · Anstellung und Angaben** | Migration 207 (Anstellung, `staff_facts`, `pay_rates`), append-only und geheime Spalten an einer Stelle, `domain/iban`, Wohnkanton aus `addresses.region`, Formulare ERP/Konto, Bestätigen, Vertrag verfassen mit Fakten + Unterschrift, Übernahme, Aufgaben Eintritt, Schloss/`reader` | **23.12.2026** |
-| **2a · Lohnlauf Kern** | `wage_slips`, `pay_lines`, Rechenkern (Grundlohn, Teilmonat, Zulagen, Alter, Höchstlöhne, Beiträge, BVG, Rundung), Quellensteuer TG, Vorschau/Freigabe, Lohnabrechnung, pain.001, QST-Abrechnung, Zahlungen-Liste, Aufgaben Lauf/AHV-Akonto | **15.1.2027** |
+| **2a · Lohnlauf Kern** | `wage_slips`, `pay_lines`, Rechenkern (Grundlohn, Teilmonat, Zulagen, Alter, Höchstlöhne, Beiträge, BVG, Rundung), Quellensteuer (Wohnkanton, erst SG), Vorschau/Freigabe, Lohnabrechnung, pain.001, QST-Abrechnung, Zahlungen-Liste, Aufgaben Lauf/AHV-Akonto | **15.1.2027** |
 | **Parallellauf Januar** | ERP-Lauf gegen die Gegenrechnung, Abweichung 0.00 | **20.1.2027** |
 | **Erster echter Lauf** | Freigabe, Datei, Upload im E-Banking **21.1.** (Ausführung Fr 22.1.), Zahltag Mo 25.1. | **21.1.2027** |
 | **2b · Zeit im Lohn** | Krankheit (Zürcher Skala), Unfalltaggeld, Militär-Zähler, Überstunden-Auszahlung/Überzeit, Spesen, Pauschalen, Neu-Freigeben | **5.2.2027** (vor dem Februar-Lauf; der Januar braucht nichts davon – der Dezember gehört Steiner) |
@@ -552,11 +554,11 @@ UPDATE/DELETE auf jeder append-only-Tabelle scheitert.
 **Bis 5.1.2027**
 4. **Ausgleichskasse**: Verfügung 2027 (Abrechnungsnummer, Verwaltungskosten, Akonto monatlich?).
 5. **FAK**: Beitragssatz 2027. **Suva**: Prämienverfügung 2027 (BU, NBU, Kundennummer).
-6. **Quellensteuer TG**: Schuldnernummer, Tarifdatei 2027 (ESTV), Auskunft 2 % oder 1 %; Anmeldung
+6. **Quellensteuer SG** (Wohnkanton des ersten Falls): Schuldnernummer, Tarifdatei 2027 (ESTV), Auskunft 2 % oder 1 %; Anmeldung
    der QST-Personen **bis 8.1.2027**.
 7. **Je Person**: AHV-Nr., IBAN, Zivilstand, Kinder, Bewilligung, Konfession (nur QST), weitere
    Stelle (nur QST), Wohnadresse – die Personen melden es im Konto, du bestätigst.
-8. **Sonderfälle melden** (§5.2): wohnt jemand im Ausland oder ausserhalb TG mit Quellensteuer, ist
+8. **Sonderfälle melden** (§5.2): wohnt jemand mit Quellensteuer im Ausland, ist
    jemand Grenzgänger, verheiratet mit Doppelverdienst (Tarif C), ist ein Lohn gepfändet?
 9. **Bank**: unterstützt sie `CND` (vertrauliche Lohnzahlung) und pain.001.001.09?
 10. **Spesenreglement**: nur wenn Pauschalspesen bezahlt werden.
@@ -577,7 +579,7 @@ Tarifdatei QST.
 nie umgerechnet · Unfall ohne Doppelzahlung, Taggeld selbst gerechnet (§7.3.4) · EO nicht als
 Zusatzzeile (Entscheid 19) · 13. ohne Taggeld-Tage · Karenz 3 Monate · Rundung mit Fremdbeträgen ·
 VK auf allen Beiträgen · Überzeit ⊂ Überstunden, 61. Stunde, × 12 ohne 13. · Bankkalender · pain.001
-Länge, CND bei der Bank · QST je Kanton → nur TG (§5.2) · Mutationen 8 Tage · vereinbarte Fristen ·
+Länge, CND bei der Bank · QST je Wohnkanton (erst SG) · Mutationen 8 Tage · vereinbarte Fristen ·
 Zulagen anteilig, Ausbildungsbestätigung · Pauschale ohne Arbeit · Januar ohne Dezember (§7.6) ·
 BVG-Liste spät, FAK-Anträge jetzt, Akonto in 2a, Upload 21.1., Sonderfälle bis 5.1. (§15) ·
 Ferienkürzung (§8.13) · Soll-Fälle ergänzt (§14). Offen bei der Steuerverwaltung TG: bis wann der
