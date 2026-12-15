@@ -19,7 +19,7 @@ from ..domain import payroll as pr
 from ..domain import policy
 from ..domain import timekeeping as tk
 from ..models import Document, UserProfile, WageSlip
-from . import documents, leaving, payroll, staff_facts
+from . import documents, leaving, payroll, payroll_year, staff_facts, timekeeping
 
 RELEASED, FILED, PAID = "released", "filed", "paid"
 STATE_WORDS = {RELEASED: "freigegeben", FILED: "in Datei", PAID: "bezahlt"}
@@ -111,8 +111,12 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
     files = payroll.events(db, company, "pay.file", month)
     paid = {e.payload["msg_id"]: e.payload["day"]
             for e in payroll.events(db, company, "pay.paid", month)}
+    finals = {s.id for s in db.query(WageSlip).filter(WageSlip.company_object_id == company,
+                                                       WageSlip.month == month,
+                                                       WageSlip.kind == "final")}
     out = [{"msg_id": f.payload["msg_id"], "document": f.payload["document"],
-            "created": f.payload["created"], "paid": paid.get(f.payload["msg_id"])} for f in files]
+            "created": f.payload["created"], "paid": paid.get(f.payload["msg_id"]),
+            "final": any(int(i) in finals for i in f.payload["slips"])} for f in files]
     current = next((f for f in out if f["paid"] is None), out[-1] if out else None)
     return {
         "company_object_id": company, "month": f"{month:%Y-%m}",
@@ -125,6 +129,7 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
             "changed": pm.released is not None and pm.checksum is not None
                        and pm.released.checksum != pm.checksum,
             "lines": [_line_out(x) for x in payroll.hand_lines(db, pm.person.object_id, month)],
+            "early": pm.release_problem(today) if pm.leave is not None else None,
         } for pm in rows],
         "file": current,
         "files": out,
@@ -141,7 +146,8 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
     lines = payroll.lines_with_voids(db, who.object_id)
     from . import payroll_time
     done = payroll_time.confirmed(db, who.object_id)
-    regs = payroll_time.registrations_open(db, who) if policy.may(actor, "pay.admin") else []
+    admin = policy.may(actor, "pay.admin")
+    regs = payroll_time.registrations_open(db, who) if admin else []
     return {"object_id": who.object_id,
             "slips": [_slip_out(db, s) for s in reversed(slips)],
             "lines": [_line_out(x, v) for x, v in reversed(lines)],
@@ -152,7 +158,18 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
             "registrations": [{"task": r.key(who.object_id), "kind": r.kind, "part": r.part,
                                "art": r.art, "label": tk.ART_BY_KEY[r.art].label, "day": r.day,
                                "until": r.until, "since": r.since} for r in regs],
-            "death_pay": leaving.death_due(db, who) if policy.may(actor, "pay.admin") else None}
+            "death_pay": leaving.death_due(db, who) if admin else None,
+            "vacation_cut": _cuts(db, who) if admin else [],
+            "certificates": payroll_year.certificates(db, who)}
+
+
+def _cuts(db: Session, who: UserProfile) -> list[dict]:
+    """Die offenen Ferienkürzungen mit Vorschlag – dieselbe Lesart wie die Aufgabe ``pay-cut``."""
+    from . import payroll_final
+    book = timekeeping.load(db, who)
+    a = leaving.exit_day(db, who, book)
+    return [{"year": c.year, "months": c.months, "minutes": c.rest, "day": end}
+            for c, end in payroll_final.open_cuts(book, a, clock.today())]
 
 
 def payments(db: Session, actor: UserProfile, company: int) -> dict:

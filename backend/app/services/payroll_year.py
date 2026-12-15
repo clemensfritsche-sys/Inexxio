@@ -129,7 +129,12 @@ def assert_certificate(db: Session, person: UserProfile, company: int, year: int
 
 def staff_of(db: Session, company: int, year: int) -> list[UserProfile]:
     """Wer im Jahr bei der Gesellschaft Lohn hatte – ein Vertrag in einem Monat oder eine
-    Abrechnung."""
+    Abrechnung. Im Lesedurchgang (``core/reading``) einmal je Gesellschaft und Jahr."""
+    from ..core import reading
+    return reading.cached(("staff_of", company, year), lambda: _staff_of(db, company, year))
+
+
+def _staff_of(db: Session, company: int, year: int) -> list[UserProfile]:
     oids = {s.person_object_id for s in payroll.slips(db, company=company, year=year)}
     for m in _months(year):
         oids |= {p.object_id for p in payroll.employees(db, company, m)}
@@ -365,6 +370,24 @@ def release_certificate(db: Session, actor: UserProfile, person: UserProfile, co
         "year": year, "company": company, "document": doc.object_id,
         **_stamp(view.slips, view.head)})
     return doc
+
+
+def certificates(db: Session, person: UserProfile) -> list[dict]:
+    """►► **Die gültigen Lohnausweise einer Person** – je Jahr das Dokument im Feld (ein Rektifikat
+    ersetzte den alten, der steht nicht da), mit der Gesellschaft aus seiner Freigabe. ◄◄"""
+    from . import documents
+    events = db.query(Log).filter(Log.event == "pay.certificate",
+                                  Log.object_id == person.object_id).order_by(Log.id).all()
+    out = []
+    for year in sorted({int(e.payload["year"]) for e in events}, reverse=True):
+        doc = documents.field_document(db, person.object_id, CERT_FIELD, cert_part(year))
+        if doc is None:
+            continue
+        mine = [e for e in events if e.payload.get("document") == doc.object_id] or \
+            [e for e in events if int(e.payload["year"]) == year]
+        out.append({"year": year, "company": int(mine[-1].payload["company"]),
+                    "document": doc.object_id, "url": documents.file_url(db, doc)})
+    return out
 
 
 # ─── Die Jahreslisten ───────────────────────────────────────────────────────────────────────

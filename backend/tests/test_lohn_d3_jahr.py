@@ -116,6 +116,10 @@ def test_a_changed_master_record_makes_a_rectification_that_replaces_the_old(db,
     assert documents.field_document(db, anna.object_id, "pay.certificate", f"pay:{YEAR}").id == second.id
     assert documents.hanging_at(db, [first.id])[first.id] == second.object_id   # hängt am neuen
     assert "ersetzt den Lohnausweis" in _cert(db, anna, company).data["remarks"][0]
+    from app.services import payroll_view
+    [shown] = payroll_view.person(db, anna, anna)["certificates"]             # nur der gültige
+    assert (shown["year"], shown["company"], shown["document"]) == (YEAR, company.object_id,
+                                                                    second.object_id)
 
 
 # ── Jahreslisten ─────────────────────────────────────────────────────────────────

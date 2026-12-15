@@ -89,6 +89,12 @@ def _add_months(d: date, n: int) -> date:
     return date(d.year + m // 12, m % 12 + 1, 1)
 
 
+def six_months_before(end: date) -> date:
+    """Der Tag 6 Monate vor ``end`` – am Monatsende sauber (31.8. → 28.2., nie in den März)."""
+    m = _add_months(end.replace(day=1), -6)
+    return m.replace(day=min(end.day, calendar.monthrange(m.year, m.month)[1]))
+
+
 @dataclass(frozen=True)
 class Employment:
     service_from: date
@@ -356,14 +362,16 @@ def _bans(inp: Inputs, n: Notice, out: Exit, end: date, months: int) -> Optional
 
 
 def _father(inp: Inputs, out: Exit, end: date, a: date) -> date:
-    """OR 335c Abs. 3: Kind in den 6 Monaten vor E, Vater → + nicht bezogene Urlaubstage."""
-    if not inp.male:
-        return a
-    six = _add_months(end.replace(day=1), -6) + timedelta(days=end.day - 1)
+    """OR 335c Abs. 3: Kind in den 6 Monaten vor E, der andere Elternteil → + nicht bezogene
+    Urlaubstage. Der andere Elternteil: wer schon Urlaub des anderen Elternteils (``vater``) seit der
+    Geburt bezog – sonst, wer als Mann erfasst ist (eine Mutter bezieht Mutterschaft)."""
+    six = six_months_before(end)
     born = [b for b in inp.births if six < b <= end]
     if not born:
         return a
     birth = max(born)
+    if not inp.male and not any(x.art == FATHER and d >= birth for d, x in inp.days.items()):
+        return a
     taken = sum(1 for d, x in inp.days.items() if x.art == FATHER and d >= birth and inp.workday(d))
     left = max(0, 2 * inp.employment.workdays_per_week - taken)
     if not left:

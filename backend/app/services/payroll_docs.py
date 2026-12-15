@@ -17,6 +17,7 @@ from typing import Optional
 from ..core import clock
 from ..domain import currency
 from ..domain import iban as ib
+from ..domain.leaving import short
 from ..domain import payroll as pr
 from . import a4
 
@@ -126,7 +127,7 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
     final = slip.get("final")
     if final:
         a = date.fromisoformat(final["exit_day"])
-        facts.insert(1, ("Austritt", f"{a.day}.{a.month}.{a.year}"))
+        facts.insert(1, ("Austritt", short(a)))
     doc = a4.Doc(word="Schlussabrechnung" if final else "Lohnabrechnung", number="", numbered=True,
                  to=head.person,
                  facts=[(a, escape(b)) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",

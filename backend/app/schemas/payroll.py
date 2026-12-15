@@ -53,7 +53,8 @@ class NoticePreviewOut(BaseModel):
     void: Optional[str] = Field(None, description="Nichtig (OR 336c Abs. 2): der Satz")
     earliest: Optional[date] = Field(None, description="Nichtig: der erste Tag, an dem neu gekündigt "
                                                        "werden kann")
-    too_early: bool = Field(False, description="Der gewünschte Termin war zu früh – sie gilt auf A")
+    too_early: Optional[str] = Field(None, description="Der gewünschte Termin war zu früh: der Satz, "
+                                     "auf welchen Tag sie gilt (sonst leer)")
     probation: bool = Field(False, description="Zugang in der Probezeit")
     problem: Optional[str] = Field(None, description="Warum sie so nicht gespeichert wird (sonst leer)")
     field: Optional[str] = Field(None, description="Das Feld des Problems")
@@ -268,6 +269,8 @@ class RunPersonOut(BaseModel):
     #: Freigegeben, aber die Rechnung ist heute anders – neu freigeben.
     changed: bool = False
     lines: list[PayLineOut] = []
+    early: Optional[str] = Field(None, description="Eine Schlussabrechnung vor ihrem Zahltag: der "
+                                 "Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)")
 
 
 class RunFileOut(BaseModel):
@@ -275,6 +278,8 @@ class RunFileOut(BaseModel):
     document: int
     created: str
     paid: Optional[str] = None
+    final: bool = Field(False, description="Die Datei enthält Schlussabrechnungen (eigene Datei, "
+                                           "ausgeführt am Tag der Datei)")
 
 
 class RunQstOut(BaseModel):
@@ -372,6 +377,22 @@ class DeathPayOut(BaseModel):
                                               "wird (Lohnausweis Ziffer 4) – damit ist die Aufgabe erledigt")
 
 
+class VacationCutOut(BaseModel):
+    """Der Vorschlag der Ferienkürzung (OR 329b) – zum Vorbelegen der Buchung ``vacation_cut``."""
+    year: int = Field(description="Das Kalenderjahr der Kürzung")
+    months: int = Field(description="Volle Monate Verhinderung (Σ Grad ÷ 30, abgerundet)")
+    minutes: int = Field(description="Noch zu kürzen, Minuten Ferien (Vorschlag − schon gebucht)")
+    day: date = Field(description="Bis zu diesem Tag zu buchen (31.12. bzw. der Austrittstag)")
+
+
+class CertificateOut(BaseModel):
+    """Ein gültiger Lohnausweis (ein Rektifikat ersetzt den alten – der steht nicht da)."""
+    year: int
+    company: int = Field(description="Die Gesellschaft, die ihn ausstellt (Objektnummer)")
+    document: int = Field(description="Das Dokument im Feld pay.certificate")
+    url: Optional[str] = Field(None, description="Link der Datei – auch nach dem Austritt im Konto")
+
+
 class PersonPayView(BaseModel):
     """Die Abrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin."""
     object_id: int
@@ -383,6 +404,9 @@ class PersonPayView(BaseModel):
     registrations: list[RegistrationOut] = []
     death_pay: Optional[DeathPayOut] = Field(None, description=(
         "Nur der Admin, nach dem Tod: Lohnnachgenuss (OR 338 Abs. 2) – Monate und Betrag"))
+    vacation_cut: list[VacationCutOut] = Field([], description=(
+        "Nur der Admin: offene Ferienkürzungen (OR 329b) mit Vorschlag – leer, wenn keine offen ist"))
+    certificates: list[CertificateOut] = Field([], description="Die gültigen Lohnausweise, neueste zuerst")
 
 
 class PayMonthOut(BaseModel):

@@ -46,8 +46,8 @@ class Leave:
 
 def leave_in(db: Session, person: UserProfile, book: timekeeping.Book, rows, company: int,
              month: date) -> Optional[Leave]:
-    """►► **Liegt der Austritt der Person in diesem Monat?** ◄◄ A aus dem Austrittsvertrag bzw. der
-    angekündigten Kündigung; die Art aus der Kündigung, sonst aus dem Vertrag."""
+    """►► **Liegt der Austritt der Person in diesem Monat?** ◄◄ A aus ``leaving.exit_day`` (die
+    Kündigung; ohne sie der Austrittsvertrag); die Art aus der Kündigung, sonst aus dem Vertrag."""
     a = leaving.exit_day(db, person, book, rows)
     if a is None or (a.year, a.month) != (month.year, month.month):
         return None
@@ -153,8 +153,11 @@ class Cut:
 def cut_days(book: timekeeping.Book, year: int, until: date) -> list[tuple[date, Decimal]]:
     """Je Kalendertag des Jahres bis ``until`` der Grad einer Absenz, die kürzt."""
     from . import payroll_time
-    out = []
-    d = date(year, 1, 1)
+    out: list[tuple[date, Decimal]] = []
+    spans = [(a.day, a.until or a.day) for a in timekeeping.absences(book) if a.art in CUT_ARTS]
+    if not any(a <= until and b >= date(year, 1, 1) for a, b in spans):
+        return out                  # keine Absenz, die kürzt – nicht 365 Tage einzeln fragen
+    d = max(date(year, 1, 1), min(a for a, _b in spans))
     while d <= until:
         a = timekeeping.covering(book, d) or payroll_time.bridged(book, d, CUT_ARTS)
         c = timekeeping.contract_on(book, d)
@@ -225,7 +228,8 @@ def _held_by(db: Session, person: int) -> bool:
 def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> list[Due]:
     """►►► **Was der Admin beim Austritt tun muss** – Schlussabrechnung, Abmeldungen PK · FAK ·
     Suva, Abredeversicherung, Rückgabe, Zugang beenden, Arbeitszeugnis, Lohnnachgenuss; dazu die
-    Ferienkürzung jeder Anstellung. ◄◄◄ Abgeleitet, nichts gespeichert; ohne Beträge."""
+    Ferienkürzung jeder Anstellung und was an der Kündigung nicht mehr stimmt. ◄◄◄ Abgeleitet,
+    nichts gespeichert; ohne Beträge."""
     from . import payroll, payroll_time, staff_facts
     today = today or clock.today()
     out: list[Due] = []
@@ -240,9 +244,32 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
         rows = staff_facts.rows_of(db, oid)
         a = leaving.exit_day(db, person, book, rows)
         out += _cut_due(book, oid, a, today)
+        out += _notice_due(db, person, book, rows, a)
         if a is None or a.year < pr.TAKEOVER.year:
             continue
         out += _exit_due(db, person, book, rows, a, today, payroll, payroll_time)
+    return out
+
+
+def _notice_due(db: Session, person: UserProfile, book: timekeeping.Book, rows,
+                a: Optional[date]) -> list[Due]:
+    """►► **Was an der Kündigung nicht mehr stimmt** (Prüfung 15.12.2026): sie ist nichtig geworden
+    (eine nachgetragene Sperrfrist – frühestens am Tag ``earliest`` neu kündigen, ``pay-void``) · der
+    Austrittsvertrag passt nicht mehr zu A (``pay-exit-contract``, an seinem Stichtag) · befristet,
+    aber die Person stempelt nach A (OR 334 Abs. 2: das Verhältnis gilt als unbefristet,
+    ``pay-fixed-over``). ◄◄"""
+    oid = person.object_id
+    out: list[Due] = []
+    n = leaving.announced(db, person, book=book, rows=rows)
+    if n is not None and n.exit.void:
+        out.append(Due(f"pay-void:{oid}", oid, n.exit.earliest or n.notice.received))
+    wrong = leaving.contract_mismatch(db, person, book, rows)
+    if wrong is not None:
+        out.append(Due(f"pay-exit-contract:{oid}", oid, wrong))
+    if n is not None and n.notice.by == "fixed_end" and a is not None:
+        over = [r.day for r in book.live if r.kind == "in" and r.day > a]
+        if over:
+            out.append(Due(f"pay-fixed-over:{oid}", oid, min(over)))
     return out
 
 
@@ -278,12 +305,25 @@ def _with_exit(db: Session) -> set[int]:
         StaffFact.kind == "notice").distinct().all()}
 
 
+def open_cuts(book: timekeeping.Book, a: Optional[date], today: date) -> list[tuple[Cut, date]]:
+    """►► **Die offenen Ferienkürzungen** – (Kürzung, bis wann zu buchen) des Jahres und des Vorjahrs,
+    solange dessen letzter Tag (31.12. bzw. A) noch zu buchen ist (7-Tage-Regel): am 1.1.
+    verschwindet sie nicht still. EINE Lesart für Aufgabe und Ansicht. ◄◄"""
+    out: list[tuple[Cut, date]] = []
+    for year in (today.year - 1, today.year):
+        if a is not None and a.year < year:
+            continue
+        end = a if a is not None and a.year == year else date(year, 12, 31)
+        if year < today.year and tk.closed(end, today):
+            continue
+        c = cut(book, year, min(today, end))
+        if c is not None and c.open:
+            out.append((c, end))
+    return out
+
+
 def _cut_due(book: timekeeping.Book, oid: int, a: Optional[date], today: date) -> list[Due]:
-    end = date(today.year, 12, 31) if a is None or a.year != today.year else a
-    c = cut(book, today.year, min(today, end))
-    if c is None or not c.open:
-        return []
-    return [Due(f"pay-cut:{oid}:{today.year}", oid, min(end, date(today.year, 12, 31)))]
+    return [Due(f"pay-cut:{oid}:{c.year}", oid, end) for c, end in open_cuts(book, a, today)]
 
 
 def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date,

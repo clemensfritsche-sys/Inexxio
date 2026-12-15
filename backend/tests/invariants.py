@@ -408,11 +408,13 @@ def i16(db: Session) -> list[str]:
                     ("ahv_due", "allowance", "ahv_base", "alv_base")]
             cols += [("suva", insured.get(person), k, v) for k, v in
                      (("uvg_due", "uvg_due"), ("bu", "uvg_base"))]
+            missing: set[str] = set()
             for lst, row, col, src in cols:
-                if row is None:
-                    if lst == "suva" or want["ahv_base"] or want["allowance"]:
+                if row is None:         # je Liste einmal melden, die andere Liste trotzdem prüfen
+                    if lst not in missing and (lst == "suva" or want["ahv_base"] or want["allowance"]):
                         out.append(f"Gesellschaft {company} {year}: Person {person} fehlt in {lst}")
-                    break
+                    missing.add(lst)
+                    continue
                 if Decimal(row[col]) != want[src]:
                     out.append(f"Gesellschaft {company} {year} Person {person}: {lst}.{col} "
                                f"{row[col]} ≠ Σ {want[src]}")

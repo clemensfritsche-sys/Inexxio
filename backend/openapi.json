@@ -11742,6 +11742,44 @@
         "title": "CertificateIn",
         "description": "►► **Lohnausweis prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄ Geändert seit\nder Vorschau → 409 ``stale``; schon so freigegeben → 409 ``released``."
       },
+      "CertificateOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "company": {
+            "type": "integer",
+            "title": "Company",
+            "description": "Die Gesellschaft, die ihn ausstellt (Objektnummer)"
+          },
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Das Dokument im Feld pay.certificate"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Link der Datei – auch nach dem Austritt im Konto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "company",
+          "document"
+        ],
+        "title": "CertificateOut",
+        "description": "Ein gültiger Lohnausweis (ein Rektifikat ersetzt den alten – der steht nicht da)."
+      },
       "Change": {
         "properties": {
           "field": {
@@ -17968,10 +18006,16 @@
             "description": "Nichtig: der erste Tag, an dem neu gekündigt werden kann"
           },
           "too_early": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Too Early",
-            "description": "Der gewünschte Termin war zu früh – sie gilt auf A",
-            "default": false
+            "description": "Der gewünschte Termin war zu früh: der Satz, auf welchen Tag sie gilt (sonst leer)"
           },
           "probation": {
             "type": "boolean",
@@ -19598,6 +19642,24 @@
               }
             ],
             "description": "Nur der Admin, nach dem Tod: Lohnnachgenuss (OR 338 Abs. 2) – Monate und Betrag"
+          },
+          "vacation_cut": {
+            "items": {
+              "$ref": "#/components/schemas/VacationCutOut"
+            },
+            "type": "array",
+            "title": "Vacation Cut",
+            "description": "Nur der Admin: offene Ferienkürzungen (OR 329b) mit Vorschlag – leer, wenn keine offen ist",
+            "default": []
+          },
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/CertificateOut"
+            },
+            "type": "array",
+            "title": "Certificates",
+            "description": "Die gültigen Lohnausweise, neueste zuerst",
+            "default": []
           }
         },
         "type": "object",
@@ -21637,6 +21699,12 @@
               }
             ],
             "title": "Paid"
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final",
+            "description": "Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)",
+            "default": false
           }
         },
         "type": "object",
@@ -21725,6 +21793,18 @@
             "type": "array",
             "title": "Lines",
             "default": []
+          },
+          "early": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Early",
+            "description": "Eine Schlussabrechnung vor ihrem Zahltag: der Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)"
           }
         },
         "type": "object",
@@ -25303,6 +25383,40 @@
         "type": "object",
         "title": "UserProfileUpdate",
         "description": "Self-service update — only fields a user may edit themselves.\nEmployment/role fields are intentionally excluded; use ErpAdminUpdate for those."
+      },
+      "VacationCutOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year",
+            "description": "Das Kalenderjahr der Kürzung"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months",
+            "description": "Volle Monate Verhinderung (Σ Grad ÷ 30, abgerundet)"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Noch zu kürzen, Minuten Ferien (Vorschlag − schon gebucht)"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Bis zu diesem Tag zu buchen (31.12. bzw. der Austrittstag)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "months",
+          "minutes",
+          "day"
+        ],
+        "title": "VacationCutOut",
+        "description": "Der Vorschlag der Ferienkürzung (OR 329b) – zum Vorbelegen der Buchung ``vacation_cut``."
       },
       "ValidationError": {
         "properties": {

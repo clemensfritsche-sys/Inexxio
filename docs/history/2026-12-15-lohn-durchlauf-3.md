@@ -105,3 +105,85 @@ zeigen und das Papier über `SlipOut.url` öffnen statt über `/erp`.
   dieser Lohnart erledigt, `PersonPayView.death_pay.art` nennt sie.
 - Doku, Felder (`domain/documents` – die Teile beider Pakete), Route-Importe und `payroll_docs` (Abredeversicherung
   und Lohnausweis/Jahreslisten) vereint; `pay-rates.tsx` (Kassennamen, A) und `pay-qst.tsx` (Akonto, B) beide.
+
+## Review (Prüfung des Stands `76e42684`, 15.12.2026)
+
+Der unabhängige Prüfer fand zwei kritische, fünf wichtige und neun kleine Punkte. Die Entscheide traf der
+Koordinator. Behoben ist alles im Backend; jeder Fall steht mit Gegenprobe in `tests/test_lohn_d3_pruefung.py`.
+
+**Kritisch**
+- **K1 – Kündigung zurücknehmen gab 500.** `staff_facts.write` prüfte `value is not None`, aber
+  `sf.clean(…, None)` liefert `{}`; jetzt `if kind == "notice" and value:`.
+- **K2 – A hat EINE Quelle.**
+  - `leaving.exit_day` nimmt bei einer geltenden Kündigung immer ihr heute gerechnetes A (`None`, wenn sie
+    nichtig ist), nie still den Austrittsvertrag. Ohne Kündigung gilt der 0-h-Vertrag (Daten vor Lohn 3).
+  - Passt der Vertrag nicht mehr (A verschoben, Kündigung nichtig oder zurückgenommen), entsteht die Aufgabe
+    `pay-exit-contract:<Person>` an seinem Stichtag (`leaving.contract_mismatch`). Ein späterer Tag mit
+    `exit_reason` passt, denn der Lohn endet ohnehin an A.
+  - Damit ist auch Klein 7 erledigt: eine berichtigte Kündigung wird so neu geprüft.
+  - **Verworfen:** einen Austrittsvertrag mit Stichtag in der Zukunft abzuweisen, solange eine Kündigung gilt.
+    Mit der 7-Tage-Regel liesse er sich nur in den 7 Tagen nach A erfassen. Danach ginge es nur noch mit Grund,
+    und das ergäbe genau den Fall «passt nicht». Auch die Berichtigung auf einen späteren Tag stiesse daran.
+    Die Aufgabe deckt jeden Fall ab; die Abweisung hätte eine zweite Regel neben sie gestellt.
+
+**Wichtig**
+- **W1 – nichtig geworden:** Eine nachgetragene Sperrfrist macht die Kündigung nichtig. Dann gibt es die
+  Aufgabe `pay-void:<Person>`, datiert auf den ersten Tag, an dem neu gekündigt werden kann (`Exit.earliest`).
+- **W2 – Wiedereintritt:**
+  - Die Regel steht in `leaving.exit_day`: beginnt nach A eine Anstellung mit Lohn, gibt es keinen Austritt.
+  - `payroll.paid_until` ruft nur noch sie. Damit stimmen auch `has_left`, `pay-access`, `reference_facts`,
+    `_run_due`, `uvg_paper` und die Selbstbedienung.
+- **W3 – wer meldet:** `staff_facts.report_problem` ist die EINE Regel für `write`, die Form wird mit
+  Forbidden abgewiesen.
+  - Melden darf nur, wer Personal ist oder einen Vertrag der Zeiterfassung hat bzw. hatte.
+  - Nach A meldet die Person nur noch die IBAN.
+- **W4 – Abfragen der Aufgaben:**
+  - `core/reading.once()` ist ein Lesedurchgang um `tasks.collect` (ContextVar, nur dort).
+  - Je Frage einmal gelesen werden darin: `timekeeping.load`, `staff_facts.rows_of`, `payroll.slips`,
+    `payroll.events` (die Zahlungsdateien je Monat einmal), `people.by_object_id` und `payroll_year.staff_of`
+    (je Gesellschaft und Jahr einmal).
+  - `filed_months` braucht noch EINE Abfrage statt einer je Monat.
+  - `cut_days` fragt nur noch ab der ersten Absenz, die kürzt; ohne eine solche Absenz gibt es keine 365 Tage
+    einzeln.
+  - `correction_open` blieb, wie es war: es rechnet nur Schlussabrechnungen, die in einer Datei stehen, und das
+    ist mit dem Durchgang billig.
+  - **Gemessen** mit dem Szenario des Prüfers (10 Personen, 10.12.2027, frische DB): **6'701 → 229 Abfragen,
+    5.39 s → 0.27 s**; ohne die Lohn-3-Quellen 1'115 → 186. Der Wächter `test_w4_…` verlangt weniger als 600.
+- **W5 – befristet und weitergearbeitet:** Eine Befristung (`fixed_end`) mit einem Stempel «Kommen» nach A
+  ergibt die Aufgabe `pay-fixed-over:<Person>` (OR 334 Abs. 2). Sie ist klein gehalten.
+
+**Klein**
+1. **Vaterschaft:**
+   - Die 6 Monate vor E rechnet `domain/leaving.six_months_before` am Monatsende sauber (31.8. → 28.2.).
+   - Als anderer Elternteil gilt, wer als Mann erfasst ist **oder** seit der Geburt schon eine Absenz `vater`
+     bezog.
+   - Offen bleibt die andere Mutter, die noch keinen Tag bezog: sie lässt sich ohne eigene Angabe nicht
+     erkennen.
+2. **I16** meldet je Liste einmal und prüft die andere Liste weiter (`continue` statt `break`).
+3. **`pay_akontos`** steht in `history.ADMIN_ONLY`.
+4. **Ferienkürzung des Vorjahrs:** Am 1.1. bleibt sie offen, solange ihr letzter Tag (31.12. bzw. A) noch zu
+   buchen ist (7 Tage). Danach lässt sie sich nicht mehr buchen, und die Aufgabe fällt weg.
+5. **`release`:** Eine Schlussabrechnung vor ihrem Zahltag wird im Lauf übersprungen; nur wenn sie allein
+   gewählt war, kommt 409 `early`. Die Vorschau zeigt sie weiter (`shown` enthielt sie). Neu trägt sie
+   `RunPersonOut.early` mit dem Satz, so kann die Oberfläche sie aus der Wahl nehmen.
+6. **`make_file`:** «Inzwischen anders» prüft nur die Art der Datei. Eine veraltete reguläre Abrechnung hält die
+   Datei der Schlussabrechnung nicht mehr auf.
+7. Mit K2 erledigt.
+8. **`short()`** gibt es nur noch in `domain/leaving` (auch für `payroll` und `payroll_docs`).
+9. **Soll-Dokumente:**
+   - d3_recht §1.3 Schritt 7: Arbeitstage, und die Grenze am Monatsende.
+   - d3_soll H9: Ausgleich −2'392.05.
+   - H8 (Tabelle und Bemerkung) und §10: Unfalltaggeld in Ziffer 7.
+
+**Rückmeldungen des UI-Agenten (15.12.2026)**
+- **Vorschau der Kündigung gab immer 500**: `NoticePreviewOut.too_early` war `bool`, der Dienst liefert den
+  Satz. Jetzt ist es `str | None`, mit einem Test über die Route.
+- **`PersonPayView.vacation_cut`** (nur Admin): `[{year, months, minutes, day}]`, also der Rest des
+  Vorschlags und bis wann er zu buchen ist. Er kommt aus derselben Lesart wie die Aufgabe `pay-cut`
+  (`payroll_final.open_cuts`).
+- **`PersonPayView.certificates`**: `[{year, company, document, url}]`, auch in `/auth/me/pay`. Je Jahr steht
+  das Dokument im Feld `pay.certificate`; ein Rektifikat ersetzt den alten Ausweis, der dann nicht mehr
+  erscheint (`payroll_year.certificates`).
+- **`RunPersonOut.early`** trägt den Satz «freigebbar ab …»; den Tag gibt es schon in `slip.final.payday`.
+- **`RunFileOut.final`** sagt, ob die Datei Schlussabrechnungen enthält.
+- «Zugang beenden» bleibt ein Satz ohne eigene Route: die Rolle ändert man am Datensatz.

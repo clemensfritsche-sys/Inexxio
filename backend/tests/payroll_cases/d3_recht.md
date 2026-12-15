@@ -102,10 +102,11 @@ Arbeitstage), die Absenzen der Zeiterfassung (`time_entries`, Art und Tage), die
 6. **Nur bei `by = company`, nicht fristlos**: Sperrfristen nach §2 gegen das Fenster (Restfrist §2.4).
    Bei `by = employee` entfällt der Schritt (OR 336c schützt nur vor der Kündigung durch die Firma) [G].
 7. **Vaterschaft** (OR 335c Abs. 3) [G], nur bei `by = company`: hat die Person Anspruch auf den Urlaub des
-   anderen Elternteils (OR 329g: Kind mit Geburtsdatum in den letzten 6 Monaten vor E, `sex` männlich oder
-   als anderer Elternteil erfasst), verlängert sich die Frist um die **nicht bezogenen Urlaubstage**:
-   Anspruch = 2 × Arbeitstage je Woche aus dem Vertrag, minus die Tage mit Absenz `vater` seit der Geburt.
-   Verlängert wird um diese Zahl Kalendertage, **ohne** weiteren Endtermin [E – der Wortlaut sagt nur «um
+   anderen Elternteils (OR 329g: Kind mit Geburtsdatum in den letzten 6 Monaten vor E – am Monatsende sauber,
+   E = 31.8. → nach dem 28.2. –, `sex` männlich oder schon eine Absenz `vater` seit der Geburt), verlängert sich
+   die Frist um die **nicht bezogenen Urlaubstage**: Anspruch = 2 × Arbeitstage je Woche aus dem Vertrag, minus
+   die Tage mit Absenz `vater` seit der Geburt. Verlängert wird um diese Zahl **Arbeitstage** (Prüfung
+   15.12.2026: so rechnet der Code, `domain/leaving._father`), **ohne** weiteren Endtermin [E – der Wortlaut sagt nur «um
    die Anzahl Tage»; OR 336c Abs. 3 gilt hier nicht. Lehre uneinheitlich, darum ein Hinweis an den Admin].
 8. **Ergebnis A** = das Ende nach 6–7; die Vorschau zeigt jeden Schritt mit Datum und Artikel.
 

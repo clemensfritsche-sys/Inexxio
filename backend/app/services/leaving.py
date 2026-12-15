@@ -155,7 +155,8 @@ def preview(db: Session, person: UserProfile, value: dict, received: date) -> di
 def exit_contract_problem(db: Session, book: timekeeping.Book, data) -> Optional[Rejected]:
     """►► **Passt der Austrittsvertrag (0 h) zur Kündigung?** ◄◄ Nach einer Anstellung mit Lohn
     braucht er die Kündigung (``notice``), dieselbe Art, und sein Stichtag ist A + 1 – sonst ein
-    Grund (``exit_reason``)."""
+    Grund (``exit_reason``). Er darf vor A erfasst werden; verschiebt danach eine Absenz oder eine
+    berichtigte Kündigung A, ist das eine Aufgabe (``contract_mismatch``) – A kommt nie aus ihm."""
     a = announced(db, book.person, book=book)
     if a is None:
         return Invalid("Zuerst die Kündigung erfassen (Personalangabe «Kündigung») – aus ihr folgt "
@@ -173,18 +174,49 @@ def exit_contract_problem(db: Session, book: timekeeping.Book, data) -> Optional
     return None
 
 
+def _exit_contract(book: timekeeping.Book):
+    """Der Austrittsvertrag (0 h) gleich nach der letzten Anstellung mit Lohn – oder ``None``."""
+    wages = _wages(book)
+    after = [c for c in book.contracts if wages and c.valid_from > wages[-1].valid_from]
+    return after[0] if after and after[0].weekly_minutes == 0 else None
+
+
 def exit_day(db: Session, person: UserProfile, book: Optional[timekeeping.Book] = None,
              rows=None) -> Optional[date]:
-    """►► **Der Austrittstag A** – aus dem Austrittsvertrag, wenn er da ist, sonst aus der
-    angekündigten Kündigung. ``None``: kein Austritt. ◄◄"""
+    """►►► **Der Austrittstag A – EINE Quelle** (Prüfung 15.12.2026, K2). ◄◄◄ Gilt eine Kündigung,
+    ihr heute gerechneter Tag (``None``, wenn sie nichtig ist) – nie still der Austrittsvertrag;
+    ohne Kündigung der Austrittsvertrag (0 h) nach der letzten Anstellung mit Lohn (vor Lohn 3
+    erfasst). **Ein Wiedereintritt** – eine Anstellung mit Lohn beginnt nach A – heisst: kein
+    Austritt (``None``); dieselbe Regel für Lohn, Aufgaben, Selbstbedienung und Zeugnis."""
     book = book or timekeeping.load(db, person)
-    wages = _wages(book)
-    if wages:
-        after = [c for c in book.contracts if c.valid_from > wages[-1].valid_from]
-        if after and after[0].weekly_minutes == 0:
-            return after[0].valid_from - timedelta(days=1)
     a = announced(db, person, book=book, rows=rows)
-    return a.day if a is not None else None
+    if a is not None:
+        day = a.day
+    else:
+        c = _exit_contract(book)
+        day = c.valid_from - timedelta(days=1) if c is not None else None
+    if day is not None and any(c.valid_from > day for c in _wages(book)):
+        return None
+    return day
+
+
+def contract_mismatch(db: Session, person: UserProfile, book: timekeeping.Book,
+                      rows=None) -> Optional[date]:
+    """►► **Passt der Austrittsvertrag nicht mehr zur Kündigung?** – sein Stichtag, wenn nicht. ◄◄
+    Eine Absenz oder eine berichtigte Kündigung verschob A, die Kündigung ist nichtig oder
+    zurückgenommen. Ein späterer Tag mit Grund (``exit_reason``) passt: der Lohn endet ohnehin an A.
+    Die Aufgabe «Austrittsvertrag berichtigen» (``payroll_final.due``)."""
+    c = _exit_contract(book)
+    if c is None:
+        return None
+    rows = staff_facts.rows_of(db, person.object_id) if rows is None else rows
+    if not any(r.kind == "notice" for r in rows):
+        return None                        # vor Lohn 3: der Vertrag ist der Austritt
+    a = announced(db, person, book=book, rows=rows)
+    last = c.valid_from - timedelta(days=1)
+    if a is None or a.day is None or last < a.day or (last > a.day and not c.exit_reason):
+        return c.valid_from
+    return None
 
 
 def has_left(db: Session, person: UserProfile, today: Optional[date] = None) -> bool:

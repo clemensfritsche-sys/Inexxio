@@ -403,13 +403,17 @@ def _staff(db: Session) -> list[UserProfile]:
 
 
 def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task]:
-    """►► **Alles, was zu tun ist** – jede Quelle einmal gefragt, nichts gespeichert. ◄◄"""
+    """►► **Alles, was zu tun ist** – jede Quelle einmal gefragt, nichts gespeichert; als EIN
+    Lesedurchgang (``core/reading``: Zeiterfassung, Personalangaben, Abrechnungen je Person einmal).
+    ◄◄"""
+    from ..core import reading
     staff = _staff(db) if staff is None else staff
     now = clock.utcnow()
-    found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
-             + _unfiled(db) + _onshape(db)
-             + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
-             + _ai_cap(db) + _payroll(db) + _pay_time(db, staff) + _leaving(db, staff))
+    with reading.once():
+        found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db)
+                 + _proposals(db) + _unfiled(db) + _onshape(db)
+                 + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
+                 + _ai_cap(db) + _payroll(db) + _pay_time(db, staff) + _leaving(db, staff))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)

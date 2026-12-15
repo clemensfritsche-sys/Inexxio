@@ -81,6 +81,12 @@ class Book:
 
 
 def load(db: Session, person: UserProfile) -> Book:
+    """Die Zeiterfassung einer Person – im Lesedurchgang (``core/reading``) einmal."""
+    from ..core import reading
+    return reading.cached(("book", person.object_id), lambda: _load(db, person))
+
+
+def _load(db: Session, person: UserProfile) -> Book:
     oid = person.object_id
     every = (db.query(TimeContract)
              .filter(TimeContract.person_object_id == oid)

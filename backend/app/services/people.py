@@ -229,10 +229,12 @@ def normalize_email(email: Optional[str]) -> str:
 
 
 def by_object_id(db: Session, object_id: Optional[int]) -> Optional[UserProfile]:
-    """Die Person zu einer Objektnummer – oder ``None``."""
+    """Die Person zu einer Objektnummer – oder ``None`` (im Lesedurchgang ``core/reading`` einmal)."""
     if object_id is None:
         return None
-    return db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+    from ..core import reading
+    return reading.cached(("person", object_id), lambda: db.query(UserProfile).filter(
+        UserProfile.object_id == object_id).first())
 
 
 def get(db: Session, object_id: int) -> UserProfile:

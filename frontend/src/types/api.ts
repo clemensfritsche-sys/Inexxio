@@ -4598,6 +4598,29 @@ export interface components {
             checksum: string;
         };
         /**
+         * CertificateOut
+         * @description Ein gültiger Lohnausweis (ein Rektifikat ersetzt den alten – der steht nicht da).
+         */
+        CertificateOut: {
+            /** Year */
+            year: number;
+            /**
+             * Company
+             * @description Die Gesellschaft, die ihn ausstellt (Objektnummer)
+             */
+            company: number;
+            /**
+             * Document
+             * @description Das Dokument im Feld pay.certificate
+             */
+            document: number;
+            /**
+             * Url
+             * @description Link der Datei – auch nach dem Austritt im Konto
+             */
+            url?: string | null;
+        };
+        /**
          * Change
          * @description Was ein Vorschlag an einem Feld ändert – wie es jetzt ist und wie es würde.
          */
@@ -7309,10 +7332,9 @@ export interface components {
             earliest?: string | null;
             /**
              * Too Early
-             * @description Der gewünschte Termin war zu früh – sie gilt auf A
-             * @default false
+             * @description Der gewünschte Termin war zu früh: der Satz, auf welchen Tag sie gilt (sonst leer)
              */
-            too_early: boolean;
+            too_early?: string | null;
             /**
              * Probation
              * @description Zugang in der Probezeit
@@ -8104,6 +8126,18 @@ export interface components {
             registrations: components["schemas"]["RegistrationOut"][];
             /** @description Nur der Admin, nach dem Tod: Lohnnachgenuss (OR 338 Abs. 2) – Monate und Betrag */
             death_pay?: components["schemas"]["DeathPayOut"] | null;
+            /**
+             * Vacation Cut
+             * @description Nur der Admin: offene Ferienkürzungen (OR 329b) mit Vorschlag – leer, wenn keine offen ist
+             * @default []
+             */
+            vacation_cut: components["schemas"]["VacationCutOut"][];
+            /**
+             * Certificates
+             * @description Die gültigen Lohnausweise, neueste zuerst
+             * @default []
+             */
+            certificates: components["schemas"]["CertificateOut"][];
         };
         /**
          * PersonRef
@@ -9087,6 +9121,12 @@ export interface components {
             created: string;
             /** Paid */
             paid?: string | null;
+            /**
+             * Final
+             * @description Die Datei enthält Schlussabrechnungen (eigene Datei, ausgeführt am Tag der Datei)
+             * @default false
+             */
+            final: boolean;
         };
         /** RunOut */
         RunOut: {
@@ -9122,6 +9162,11 @@ export interface components {
              * @default []
              */
             lines: components["schemas"]["PayLineOut"][];
+            /**
+             * Early
+             * @description Eine Schlussabrechnung vor ihrem Zahltag: der Satz «freigebbar ab …» – sie geht nicht mit dem Lauf (übersprungen)
+             */
+            early?: string | null;
         };
         /**
          * RunQstOut
@@ -10551,6 +10596,33 @@ export interface components {
             company_object_id?: number | null;
             /** @description Statt einer Nummer: die Firma nennen – sie wird erkannt oder angelegt. */
             new_company?: components["schemas"]["NewCompany"] | null;
+        };
+        /**
+         * VacationCutOut
+         * @description Der Vorschlag der Ferienkürzung (OR 329b) – zum Vorbelegen der Buchung ``vacation_cut``.
+         */
+        VacationCutOut: {
+            /**
+             * Year
+             * @description Das Kalenderjahr der Kürzung
+             */
+            year: number;
+            /**
+             * Months
+             * @description Volle Monate Verhinderung (Σ Grad ÷ 30, abgerundet)
+             */
+            months: number;
+            /**
+             * Minutes
+             * @description Noch zu kürzen, Minuten Ferien (Vorschlag − schon gebucht)
+             */
+            minutes: number;
+            /**
+             * Day
+             * Format: date
+             * @description Bis zu diesem Tag zu buchen (31.12. bzw. der Austrittstag)
+             */
+            day: string;
         };
         /** ValidationError */
         ValidationError: {

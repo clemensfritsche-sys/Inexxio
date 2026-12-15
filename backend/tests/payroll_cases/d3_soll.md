@@ -634,14 +634,15 @@ Abzüge −824.95 · Netto 6'090.05 · Pauschale +200.00 · Auszahlung 6'290.05.
 
 | Ziffer | Exakt | Ausweis |
 |---|---|---|
-| 1 Lohn | Löhne 80'400.00 − Lohn entfällt 3'652.60 + Zulagen 2'580.00 + Taggeld 2'948.25 + 13. 6'395.60 = 88'671.25 | **88'671** |
-| 8 | | **88'671** |
+| 1 Lohn | Löhne 80'400.00 − Lohn entfällt 3'652.60 + Zulagen 2'580.00 + 13. 6'395.60 = 85'723.00 | **85'723** |
+| 7 Andere Leistungen «Unfalltaggeld UVG» | 2'948.25 | **2'948** |
+| 8 | 85'723 + 2'948 | **88'671** |
 | 9 | 6'360.40 | **6'360** |
 | 10.1 | 3'748.80 | **3'749** |
 | 11 | 88'671 − 6'360 − 3'749 | **78'562** |
 | 13.1.1 | mit Reglement: leer, kein Kreuz | – |
 | 13.2.1 Pauschale Repräsentation/Kleinspesen | 12 × 200.00 | **2'400** |
-| 15 | «Spesenreglement durch Kanton TG am 20.11.2026 genehmigt.» · «Ziffer 1 enthält Unfalltaggeld UVG von CHF 2'948.25 (durch den Arbeitgeber ausbezahlt).» · «In Ziffer 1 enthaltene Familienzulagen: CHF 2'580.» | |
+| 15 | «Spesenreglement durch Kanton TG am 20.11.2026 genehmigt.» · «In Ziffer 1 enthaltene Familienzulagen: CHF 2'580.» (das Unfalltaggeld steht in Ziffer 7, ohne Bemerkung – §3, Gegenrechnung 15.12.2026) | |
 
 Kontrolle: Σ Auszahlungen 80'962.05 = Netto 78'562.05 + Pauschale 2'400.00. AHV-Lohn des Jahres 83'143.00 (ohne
 Zulagen und Taggeld).
@@ -669,8 +670,8 @@ P3 steht nicht darin (kein beitragspflichtiger Lohn 2027).
 | FAK 110'500 × 1.60 % | 1'768.00 | 1'393.60 + 374.40 = 1'768.00 | 0.00 |
 | **Total** | **15'608.05** | | |
 
-**Akonto**: 4 Quartale × 4'500.00 (Musterwert, `pay.akonto.amount`) = 18'000.00 → **Ausgleich −2'391.95**
-(Gutschrift der Kasse).
+**Akonto**: 4 Quartale × 4'500.00 (Musterwert, `pay.akonto.amount`) = 18'000.00 → **Ausgleich −2'392.05**
+(Gutschrift der Kasse; Σ Abrechnungen 15'607.95, §3 – nicht die Rechnung der Kasse 15'608.05, Prüfung 15.12.2026).
 
 **Suva-Lohnsummen 2027**: UVG-pflichtig P1 87'100.00 + P2 40'200.00 + P3 31'200.00 = **158'500.00** · über dem
 Höchstbetrag **0.00** · BU-Lohnsumme **158'500.00** · NBU-Lohnsumme **158'500.00** (alle ≥ 8 h). Kontrolle: BU
@@ -759,7 +760,7 @@ War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'9
 - **Ferienkürzung** als Vorschlag mit eigener Buchungsart `vacation_cut`, Kalenderjahr, Tage × Grad ÷ 30, erster
   Monat frei, abgerundet auf Minuten; offen bei der Schlussabrechnung → Halt.
 - **Lohnausweis als A4-Papier im Aufbau von Formular 11**, kein ELM; ganze Franken je Ziffer, 8 und 11 aus den
-  gerundeten; Unfalltaggeld in Ziffer 1 mit Bemerkung, Bonus immer in Ziffer 3, Nachzahlung Vorjahr in Ziffer 4;
+  gerundeten; Unfalltaggeld in Ziffer 7 «Unfalltaggeld UVG» ohne Bemerkung (Gegenrechnung 15.12.2026), Bonus immer in Ziffer 3, Nachzahlung Vorjahr in Ziffer 4;
   Kreuz 13.1.1 nie; keine Unterschrift; Rektifikat über `documents.replace`.
 - **Jahreslisten als Ableitung**, ein Feld `pay.year` mit Teilen; FAK in der AHV-Lohnbescheinigung; Jugendliche
   ohne AHV-Pflicht nicht darin, aber in der Suva-Liste; Invariante Σ Abrechnungen = Liste auf den Rappen.

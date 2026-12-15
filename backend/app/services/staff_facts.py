@@ -35,8 +35,10 @@ SECTION = "lohn"
 
 
 def rows_of(db: Session, person_object_id: int) -> list[StaffFact]:
-    return (db.query(StaffFact).filter(StaffFact.person_object_id == person_object_id)
-            .order_by(StaffFact.id).all())
+    from ..core import reading
+    return reading.cached(("staff_facts", person_object_id), lambda: (
+        db.query(StaffFact).filter(StaffFact.person_object_id == person_object_id)
+        .order_by(StaffFact.id).all()))
 
 
 def _chain(rows: list[StaffFact], kind: str, key: str = "") -> list[StaffFact]:
@@ -87,6 +89,19 @@ def require_see(actor: Optional[UserProfile], person: UserProfile) -> None:
         raise Forbidden(policy.RULES["pay.see"].why)
 
 
+def report_problem(db: Session, person: UserProfile, kind: str) -> Optional[str]:
+    """►► **Darf die Person diese Angabe selbst melden?** ◄◄ Nur wer bei uns angestellt ist oder war
+    (Personal, oder ein Vertrag der Zeiterfassung) – ein Kunde meldet nichts; nach dem Austritt nur
+    noch das Lohnkonto. ``None`` = ja; zweite Form: ``write`` weist damit ab (403)."""
+    from . import leaving, timekeeping
+    if not policy.is_staff(person) and not timekeeping.load(db, person).contracts:
+        return "Personalangaben meldet nur, wer bei uns angestellt ist oder war."
+    if kind != "iban" and leaving.has_left(db, person):
+        return ("Nach dem Austritt meldet die Person nur noch ihr Lohnkonto – alles andere trägt der "
+                "Admin ein.")
+    return None
+
+
 # ─── Schreiben ───────────────────────────────────────────────────────────────────────
 
 @dataclass
@@ -124,11 +139,12 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
     value, day, warnings = sf.clean(kind, value, valid_from=valid_from, key=key or "",
                                     ctx=context(db, person, rows))
     from . import leaving
-    if kind == "notice" and value is not None:
+    if kind == "notice" and value:     # leer (``{}``) = zurückgenommen – nichts zu prüfen
         leaving.assert_notice(db, person, value, day, rows)
-    if kind != "iban" and not policy.may(actor, "pay.admin") and leaving.has_left(db, person):
-        raise Forbidden("Nach dem Austritt meldet die Person nur noch ihr Lohnkonto – alles andere "
-                        "trägt der Admin ein.", field="kind")
+    if not policy.may(actor, "pay.admin"):
+        why = report_problem(db, person, kind)
+        if why is not None:
+            raise Forbidden(why, field="kind")
     doc = _document_of(db, actor, person, kind, value)
     if replaces_id is not None and (last is None or last.id != replaces_id):
         raise Conflict(f"«{k.label}» wurde inzwischen geändert – bitte neu laden.",
