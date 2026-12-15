@@ -267,13 +267,14 @@ export const PAY_LINE_FIELDS = [
     "key": "art",
     "type": "string",
     "required": true,
-    "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'advance' = Vorschuss / Rückzahlung.",
+    "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'advance' = Vorschuss / Rückzahlung.",
     "enum": [
       "bonus",
       "back_pay",
       "back_pay_prior",
       "correction",
       "allowance_back_pay",
+      "accident_allowance",
       "advance"
     ]
   },

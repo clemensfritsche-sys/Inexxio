@@ -73,7 +73,9 @@ def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Secti
             if current is not None:
                 out.append(pr.Section(start, day - timedelta(days=1), Decimal(current.monthly_wage),
                                       current.weekly_minutes, bool(current.thirteenth),
-                                      bool(current.ahv_allowance_waived)))
+                                      bool(current.ahv_allowance_waived),
+                                      Decimal(current.flat_expenses or 0),
+                                      current.flat_expenses_kind))
             current, start = c, day
         day += timedelta(days=1)
     return out
@@ -306,12 +308,15 @@ def _month_in(db: Session, person: UserProfile, rows, book, company: int, month:
         return None, halts
     bvg = _fact(rows, "bvg", last.end)
     sex = (_fact(rows, "sex", last.end) or {}).get("sex")
-    hand = [pr.HandIn(h.art, Decimal(h.amount), h.reason)
+    from . import payroll_time
+    la = payroll_time.la_of_lines(db, person.object_id)
+    hand = [pr.HandIn(h.art, Decimal(h.amount), h.reason, la=la.get(h.id))
             for h in hand_lines(db, person.object_id, month)]
     return pr.MonthIn(month=month, rates=rates, sections=secs, born=person.date_of_birth,
                       sex=sex, allowances=_allowances(rows, month), hand=hand,
                       bvg=(Decimal(bvg["employee"]), Decimal(bvg["employer"])) if bvg else None,
-                      qst=qst, year=year_of(db, person.object_id, company, month)), []
+                      qst=qst, year=year_of(db, person.object_id, company, month),
+                      time=payroll_time.time_in(db, book, rows, company, month, rates)), []
 
 
 def compute(db: Session, person: UserProfile, company: int, month: date) -> PersonMonth:
@@ -338,7 +343,7 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
     try:
         out.slip = pr.calc(m)
     except pr.Halt as h:
-        out.halts = [h.sentence]
+        out.halts = list(h.sentences)
         return out
     if out.slip.get("qst"):
         out.slip["qst"]["town"] = _town(db, person)

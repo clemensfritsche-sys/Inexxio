@@ -312,11 +312,13 @@ def canton_of(address: Any) -> tuple[Optional[str], Optional[str]]:
 # ═══ Durchlauf 2a – der Rechenkern (Soll ``tests/payroll_cases/d2a_soll.md`` §1) ══════════════
 
 class Halt(Exception):
-    """►► **Die Person hält an** – mit einem Satz (Soll §5.2/F17); die übrigen laufen weiter. ◄◄"""
+    """►► **Die Person hält an** – mit einem Satz (Soll §5.2/F17), in 2b auch mit mehreren; die
+    übrigen laufen weiter. ◄◄"""
 
-    def __init__(self, sentence: str):
+    def __init__(self, sentence: str, *more: str):
         super().__init__(sentence)
         self.sentence = sentence
+        self.sentences = [sentence, *more]
 
 
 @dataclass(frozen=True)
@@ -366,13 +368,13 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
        False, "2a", by_hand=True),
     _k("overtime", "Überstunden", "+", True, True, True, "A", False, "1", True, "2b"),
     _k("overtime_arg", "Überzeit (ArG)", "+", True, True, True, "A", False, "1", True, "2b"),
-    _k("sick_pay", "Lohnfortzahlung Krankheit", "+", True, True, True, "P", True, "1", True, "2b"),
     _k("no_pay", "Lohn entfällt", "-", True, True, True, "P", True, "1", True, "2b"),
-    _k("accident_allowance", "Unfalltaggeld", "+", False, False, False, "P", False, "1", True, "2b"),
+    _k("accident_allowance", "Unfalltaggeld", "±", False, False, False, "P", False, "1", True, "2b",
+       by_hand=True),
     _k("holiday_pay", "Ferienentschädigung", "+", True, True, True, "A", False, "1", True, "3"),
     _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),
-    _k("expenses", "Spesen", "+", False, False, False, "-", False, "13.1.1", False, "2b", after_net=True),
-    _k("flat_expenses", "Pauschalspesen", "+", False, False, False, "-", False, "13.2", False, "2b",
+    _k("expenses", "Spesen", "+", False, False, False, "-", False, "13.1", False, "2b", after_net=True),
+    _k("flat_expenses", "Pauschalspesen", "±", False, False, False, "-", False, "13.2", True, "2b",
        after_net=True),
     _k("advance", "Vorschuss / Rückzahlung", "±", False, False, False, "-", False, "-", False, "2a",
        after_net=True, by_hand=True),
@@ -507,6 +509,9 @@ class Section:
     minutes: int
     thirteenth: bool
     waived: bool = False
+    #: Pauschalspesen des Vertrags je Monat (2b, §1.6) und ihre Art (``flat_expenses_kind``).
+    flat: Decimal = Decimal(0)
+    flat_kind: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -526,6 +531,8 @@ class HandIn:
     art: str
     amount: Decimal
     reason: str
+    #: Die Ziffer des Lohnausweises, wenn die Zeile die Unterziffer kennt (Spesen, 2b B3).
+    la: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -574,6 +581,8 @@ class MonthIn:
     bvg: Optional[tuple[Decimal, Decimal]] = None
     qst: Optional[QstIn] = None
     year: Year = field(default_factory=Year)
+    #: Die Zeit aus M−1 (2b, ``domain/payroll_time.TimeIn``) – ``None``: keine (vor 2027).
+    time: Any = None
 
 
 def _pct_of(base: Decimal, pct: Decimal) -> Decimal:
@@ -601,11 +610,16 @@ class Line:
     note: str = ""
     base: Optional[Decimal] = None
     rate: Optional[Decimal] = None
+    #: Die Ziffer des Lohnausweises mit Unterziffer (nur, wo sie von der Sache abhängt, B3).
+    la: Optional[str] = None
 
     def json(self) -> dict:
-        return {"kind": self.kind, "word": WAGE_KINDS[self.kind].word, "note": self.note,
-                "base": _s(self.base), "rate": None if self.rate is None else f"{self.rate:.2f}",
-                "amount": _s(self.amount)}
+        out = {"kind": self.kind, "word": WAGE_KINDS[self.kind].word, "note": self.note,
+               "base": _s(self.base), "rate": None if self.rate is None else f"{self.rate:.2f}",
+               "amount": _s(self.amount)}
+        if self.la is not None:
+            out["la"] = self.la
+        return out
 
 
 def _full(m: MonthIn) -> bool:
@@ -631,7 +645,7 @@ def _wages(m: MonthIn) -> tuple[list[Line], Decimal]:
     return out, base13
 
 
-def _allowances(m: MonthIn, warnings: list[str]) -> list[Line]:
+def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> list[Line]:
     """►► **Familienzulagen** (Soll §1.2 Schritt 3): voll, wenn Anspruch und Anstellung den Monat
     decken, sonst ``× days_360 ÷ 30``; nur mit Monatslohn ≥ Mindestlohn. Die Sätze sind die der
     Gesellschaft (Arbeitgeberkanton, FamZG Art. 12). ◄◄"""
@@ -644,6 +658,9 @@ def _allowances(m: MonthIn, warnings: list[str]) -> list[Line]:
     first, last = m.sections[0].start, m.sections[-1].end
     out = []
     for a in m.allowances:
+        if stop is not None:
+            warnings.append(f"Familienzulage für {a.name}: {stop}")
+            continue
         start, end = max(a.start, first), min(a.end, last)
         if end < start:
             continue
@@ -799,16 +816,23 @@ def _total(lines: list[Line]) -> Decimal:
 def calc(m: MonthIn) -> dict:
     """►►► **Die Abrechnung eines Monats** (Soll §1.2) – rein, deterministisch, als JSON. ◄◄◄
     Hält an (``Halt``) bei einem Tarif ohne Treffer oder einer negativen Auszahlung."""
+    from . import payroll_time
     if not m.sections:
         raise Halt("Kein Lohnvertrag im Monat.")
+    t = payroll_time.apply(m, m.time)
+    if t.halts:
+        raise Halt(*t.halts)
     warnings: list[str] = []
     days = _employed_days(m)
     earn, base13 = _wages(m)
-    earn += _allowances(m, warnings)
-    hand = [Line(h.art, _cents(h.amount), h.reason) for h in m.hand]
+    base13 += t.base13
+    earn += _allowances(m, warnings, t.stop_allowances)
+    earn += t.earn
+    hand = [Line(h.art, _cents(h.amount), h.reason, la=h.la) for h in m.hand]
     earn += [ln for ln in hand if not WAGE_KINDS[ln.kind].after_net]
     earn += _thirteenth(m, base13)
-    after = [ln for ln in hand if WAGE_KINDS[ln.kind].after_net]
+    after = [ln for ln in hand if WAGE_KINDS[ln.kind].after_net] + t.after
+    warnings += t.warnings
     gross = _total(earn)
     b = _bases(m, earn, days)
     ded = _deductions(m, b, days, warnings)
@@ -821,7 +845,7 @@ def calc(m: MonthIn) -> dict:
         raise Halt("Die Auszahlung wäre negativ.")
     sums = {k: _s(b[k]) for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due",
                                   "uvg_base", "retired_due", "retired_base")}
-    sums.update(days=int(b["days"]), base_13=_s(base13))
+    sums.update(days=int(b["days"]), base_13=_s(base13), **t.sums)
     return {"month": m.month.isoformat(), "from": m.sections[0].start.isoformat(),
             "to": m.sections[-1].end.isoformat(), "earnings": [ln.json() for ln in earn],
             "deductions": [ln.json() for ln in ded], "after_net": [ln.json() for ln in after],
@@ -829,7 +853,7 @@ def calc(m: MonthIn) -> dict:
             "payout": _s(payout), "employer": _employer(m, b, ded, days), "sums": sums,
             "cum": _cum(m, b), "qst": qst[1] if qst is not None else None,
             "ahv_from": None if b["liable"] else ahv_start(m.born).isoformat(),
-            "warnings": warnings}
+            "warnings": warnings, "time": t.block}
 
 
 def _cum(m: MonthIn, b: dict) -> dict[str, str]:

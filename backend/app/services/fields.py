@@ -136,6 +136,40 @@ def _staff(want: str) -> "Handler":
     return handler
 
 
+def _registration(db: Session, actor: UserProfile, doc: Document, object_id: int,
+                  part: Optional[str], extra: dict[str, Any]) -> None:
+    """Die Anmeldung einer Absenz im Lohn (2b): EO-Anmeldung an ``staff:eo-<Id der Absenz>``,
+    Unfallmeldung an ``staff:suva-<Id>`` – nur der Admin, Schloss der Person; damit ist die Aufgabe
+    erledigt (``payroll_time.due``)."""
+    from . import payroll_time, staff_facts
+    person = people.by_object_id(db, object_id)
+    if person is None or not staff_facts.may_see(actor, person):
+        raise NotFound("Diese Personalangaben gibt es nicht.")
+    policy.require(actor, "pay.admin")
+    why = payroll_time.registration_problem(db, person, part)
+    if why is not None:
+        raise Invalid(why, field="part")
+    staff_facts.lock(db, doc, person)
+
+
+def _expense(db: Session, actor: UserProfile, doc: Document, object_id: int,
+             part: Optional[str], extra: dict[str, Any]) -> None:
+    """Eine Spesenquittung (2b) an ``pay:expense-<…>`` der Person – sie selbst oder der Admin;
+    Schloss der Person. Gezahlt wird erst, wenn der Admin sie bestätigt
+    (``payroll_time.confirm_expense``)."""
+    import re
+    from . import staff_facts
+    person = people.by_object_id(db, object_id)
+    if person is None or not staff_facts.may_see(actor, person):
+        raise NotFound("Diese Personalangaben gibt es nicht.")
+    if re.fullmatch(r"pay:expense-[0-9A-Za-z]{1,40}", part or "") is None:
+        raise Invalid(f"«{part}» ist kein Teil einer Quittung (pay:expense-<…>).", field="part")
+    why = staff_facts.document_problem(db, doc, person)
+    if why is not None:
+        raise Invalid(why, field="document")
+    staff_facts.lock(db, doc, person)
+
+
 def _tariff(db: Session, actor: UserProfile, doc: Document, object_id: int,
             part: Optional[str], extra: dict[str, Any]) -> None:
     """Die Quellensteuer-Tarifdatei eines Kantons und Jahres an einer eigenen Gesellschaft
@@ -174,6 +208,8 @@ HANDLERS: dict[str, Handler] = {
     "staff.contract": _staff("contract"),
     "staff.permit": _staff("permit"),
     "staff.allowance": _staff("allowance"),
+    "staff.registration": _registration,
+    "pay.expense": _expense,
     "company.qst_tariff": _tariff,
 }
 

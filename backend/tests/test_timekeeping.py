@@ -360,11 +360,11 @@ def test_seven_day_rule_locks_everyone_and_a_booking_corrects(world):
             t.record(db, who, lena, EntryIn(kind="in", day=old, time="07:00"))
         assert e.value.status == 409 and "abgeschlossen" in e.value.detail
     with pytest.raises(Rejected, match="abgeschlossen"):
-        t.record(db, admin, lena, EntryIn(kind="booking", day=old, minutes=60, note="x"))
+        t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=old, minutes=60, note="x"))
     with pytest.raises(Rejected, match="frühestens"):
         t.add_contract(db, admin, lena, ContractIn(valid_from=old, weekly_minutes=2400,
                                                    workdays=[0, 1, 2, 3, 4]))
-    t.record(db, admin, lena, EntryIn(kind="booking", day=TODAY, minutes=540, note="Nachtrag 15.10."))
+    t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=540, note="Nachtrag 15.10."))
     days = _days(_view(db, admin, lena))
     assert days[old].locked and not days[date(2026, 10, 16)].locked
 
@@ -491,8 +491,8 @@ def test_bookings_move_account_and_vacation_and_are_admin_only(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 23))
     with pytest.raises(Rejected):
-        t.record(db, lena, lena, EntryIn(kind="booking", day=TODAY, minutes=600, note="x"))
-    t.record(db, admin, lena, EntryIn(kind="booking", day=TODAY, minutes=240,
+        t.record(db, lena, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=600, note="x"))
+    t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=240,
                                       vacation_minutes=1512, note="Übertrag bei Einführung"))
     v = _view(db, lena, lena)
     assert v.account == 240 and v.vacation >= 1512 and v.bookings[0].by == admin.display_name
@@ -609,7 +609,8 @@ def test_a_proof_does_not_make_an_absence_newer(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
                                      until=date(2026, 10, 23)))
-    t.record(db, lena, lena, EntryIn(kind="absence", art="unfall", day=date(2026, 10, 21)))
+    t.record(db, lena, lena, EntryIn(kind="absence", art="unfall", day=date(2026, 10, 21),
+                                     event_day=date(2026, 10, 21)))
     sick = next(r for r in t.load(db, lena).live if r.art == "krank")
     _proof(db, lena, sick.id)
     assert t.absence_on(t.load(db, lena), date(2026, 10, 21)).art == "unfall"
@@ -619,7 +620,7 @@ def test_the_closing_balance_contains_earlier_bookings(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     with _then(date(2026, 10, 1)):
-        t.record(db, admin, lena, EntryIn(kind="booking", day=date(2026, 10, 1), minutes=1200,
+        t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=date(2026, 10, 1), minutes=1200,
                                           note="Übertrag"))
     _contract(db, admin, lena, date(2026, 10, 3), hours=0, days=())
     exit_ = next(c for c in _view(db, admin, lena).contracts if c.weekly_minutes == 0)

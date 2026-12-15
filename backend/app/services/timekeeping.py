@@ -629,11 +629,36 @@ def _stamp(book: Book, data, now: datetime
     return None, first
 
 
+def event_problem(art: Optional[str], day: Optional[date], event_day: Optional[date]
+                  ) -> Optional[Rejected]:
+    """►► **Der Unfalltag** (Lohn 2b, Soll d2b §1.2) – Pflicht bei «Unfall», nie nach dem ersten
+    Tag der Absenz, bei jeder anderen Art leer. ◄◄ Ein Unfalltag weit vor der Absenz ist erlaubt
+    (Rückfall, Spätfolge) – der Lohn hält dann an, er sagt warum."""
+    if art != tk.ACCIDENT:
+        if event_day is not None:
+            return Invalid("Einen Unfalltag gibt es nur bei einer Absenz «Unfall».", field="event_day")
+        return None
+    if event_day is None:
+        return Invalid("Der Unfalltag fehlt – der Tag, an dem der Unfall geschah.", field="event_day")
+    if day is not None and event_day > day:
+        return Invalid(f"Der Unfalltag liegt nach dem ersten Tag der Absenz ({_clock.day(day)}).",
+                       field="event_day")
+    return None
+
+
 def _absence(book: Book, data, now: datetime
              ) -> tuple[Optional[TimeEntry], Optional[Rejected]]:
     art = tk.ART_BY_KEY.get(data.art or "")
     if art is None:
-        return None, Invalid(f"«{data.art}» ist keine Absenzart.")
+        return None, Invalid(f"«{data.art}» ist keine Absenzart.", field="art")
+    if not art.selectable:
+        return None, Invalid(f"«{art.label}» wird nicht mehr erfasst – "
+                             + " oder ".join(f"«{a.label}»" for a in tk.ARTS
+                                            if a.icon == art.icon and a.selectable)
+                             + " wählen.", field="art")
+    event = event_problem(art.key, data.day, data.event_day)
+    if event is not None:
+        return None, event
     if data.day is None:
         return None, Invalid("Für eine Absenz fehlt der Tag.")
     d, until, today = data.day, data.until or data.day, _clock.local_day(now)
@@ -651,7 +676,8 @@ def _absence(book: Book, data, now: datetime
     if span is not None:
         return None, span
     return TimeEntry(kind="absence", day=d, until=until, art=art.key, minutes=data.minutes,
-                     note=(data.note or "").strip() or None, source="manual"), None
+                     event_day=data.event_day, note=(data.note or "").strip() or None,
+                     source="manual"), None
 
 
 def _span_problem(book: Book, per_day: Optional[int], a: date, b: date) -> Optional[Rejected]:
@@ -695,7 +721,8 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
     if old is None:
         return None, NotFound(f"Die Absenz «{data.replaces_id}» gibt es nicht (mehr).")
     if (data.day not in (None, old.day) or data.art or data.minutes is not None or data.note
-            or data.time or data.vacation_minutes is not None):
+            or data.time or data.vacation_minutes is not None
+            or data.event_day not in (None, old.event_day)):
         return None, Invalid("An einer Absenz lässt sich nur das Ende ändern – sonst zurücknehmen "
                                      "und neu erfassen.")
     if data.until is None:
@@ -718,7 +745,8 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
         if span is not None:
             return None, span
     return TimeEntry(kind="absence", day=old.day, until=until, art=old.art, minutes=old.minutes,
-                     note=old.note, source=old.source, replaces_id=old.id), None
+                     event_day=old.event_day, note=old.note, source=old.source,
+                     replaces_id=old.id), None
 
 
 def _void_problem(old: TimeEntry, today: date) -> Optional[Rejected]:
@@ -764,9 +792,66 @@ def _other(book: Book, actor: UserProfile, data, now: datetime
     if max(abs(hours), abs(vac)) > 5000 * 60:
         return None, Invalid("So viele Stunden auf einmal sind kein Übertrag – bitte prüfen.")
     if not (data.note or "").strip():
-        return None, Invalid("Grund angeben – er steht später an der Buchung.")
-    return TimeEntry(kind="booking", day=data.day, minutes=hours, vacation_minutes=vac,
-                     note=data.note.strip()), None
+        return None, Invalid("Grund angeben – er steht später an der Buchung.", field="note")
+    if data.art not in tk.BOOKING_ARTS:
+        return None, Invalid("Die Art der Buchung fehlt: " + ", ".join(
+            f"«{v}» ({k})" for k, v in tk.BOOKING_ARTS.items()) + ".", field="art")
+    if data.art == tk.PAYOUT:
+        payout = payout_problem(book, data.day, hours, vac, now)
+        if payout is not None:
+            return None, payout
+    return TimeEntry(kind="booking", day=data.day, art=data.art, minutes=hours,
+                     vacation_minutes=vac, note=data.note.strip()), None
+
+
+def payout_problem(book: Book, day: date, minutes_: int, vacation: int, now: datetime
+                   ) -> Optional[Rejected]:
+    """►► **Darf das Stundenkonto ausbezahlt werden?** (Lohn 2b, Soll d2b §1.5) ◄◄ Nur mit
+    Lohnvertrag, nur Stunden (Ferien nie in Geld, OR 329d Abs. 2), das Konto sinkt, und höchstens,
+    was es am Vortag zeigt."""
+    if vacation:
+        return Invalid("Ferien dürfen während des Arbeitsverhältnisses nicht durch Geld abgegolten "
+                       "werden (OR 329d).", field="vacation_minutes")
+    if minutes_ >= 0:
+        return Invalid("Eine Auszahlung senkt das Stundenkonto – Stunden negativ angeben, z. B. "
+                       "−10:00.", field="minutes")
+    if wage_contract(book, day) is None:
+        return Invalid(f"Am {_clock.day(day)} besteht kein Vertrag mit Lohn – ausbezahlt wird nur "
+                       f"mit Lohn.", field="day")
+    led = ledger(book, day, now)
+    account, _ = balance_before(book, led, day)
+    if -minutes_ > account:
+        before = day - timedelta(days=1)
+        return Invalid(f"Das Stundenkonto am {_clock.day(before)} beträgt nur {tk.hm(max(0, account))} h.",
+                       field="minutes")
+    return None
+
+
+def balance_before(book: Book, led: Ledger, day: date) -> tuple[float, float]:
+    """►► **Stundenkonto und Ferien am Ende des Vortags** von ``day`` (Minuten) – aus dem
+    gerechneten Konto (``ledger``), dieselbe Rechnung: ein offener Tag zählt nicht, eine Buchung ab
+    ihrem Tag. ◄◄"""
+    account = vacation = 0.0
+    for d, x in led.days.items():
+        if d < day:
+            if not x.open and not x.running:
+                account += x.saldo
+            vacation += x.accrual - x.vacation_used
+    for r in book.live:
+        if r.kind == "booking" and r.day < day:
+            account += r.minutes or 0
+            vacation += r.vacation_minutes or 0
+    return account, vacation
+
+
+def week_ist(led: Ledger, since: date, before: date) -> dict[date, int]:
+    """►► **Die gestempelte Arbeit je Woche** (Mo–So, Schlüssel = ihr Sonntag) von ``since`` bis vor
+    ``before`` – für die Überzeit nach ArG (geleistete Arbeit, keine Absenz-Gutschrift). ◄◄"""
+    out: dict[date, int] = defaultdict(int)
+    for d, x in led.days.items():
+        if since <= d < before:
+            out[d + timedelta(days=6 - d.weekday())] += round(x.ist)
+    return dict(out)
 
 
 def entry_problem(book: Book, actor: UserProfile, data, now: datetime

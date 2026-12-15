@@ -379,6 +379,14 @@ def _payroll(db: Session) -> list[Task]:
                  competence=None, rule="pay.admin") for d in payroll_qst.due(db)]
 
 
+def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
+    """Die Zeit im Lohn (2b) an der Person, Abschnitt «lohn» – nur der Admin, ohne Beträge: EO
+    anmelden, Unfall der Suva melden, Spesen bestätigen (``payroll_time.due``)."""
+    from . import payroll_time, staff_facts
+    return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=d.since,
+                 competence=None, rule="pay.admin") for d in payroll_time.due(db, staff)]
+
+
 def _staff(db: Session) -> list[UserProfile]:
     return (db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES),
                                          UserProfile.object_id.isnot(None))
@@ -392,7 +400,7 @@ def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task
     found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db) + _proposals(db)
              + _unfiled(db) + _onshape(db)
              + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
-             + _ai_cap(db) + _payroll(db))
+             + _ai_cap(db) + _payroll(db) + _pay_time(db, staff))
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)

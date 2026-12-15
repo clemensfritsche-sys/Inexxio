@@ -8256,6 +8256,74 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Confirm Expense",
+        "description": "Eine Spesenquittung bestätigen – Betrag in CHF, Art, Datum; ausbezahlt mit der nächsten Abrechnung nach Netto (nur Admin).",
+        "operationId": "confirm_expense_api_v1_erp_records__object_id__pay_expenses__document__confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "document",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Document"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPayView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/auth/me/staff-facts": {
       "get": {
         "tags": [
@@ -9637,6 +9705,18 @@
             "format": "date",
             "title": "Until"
           },
+          "event_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Day"
+          },
           "minutes": {
             "anyOf": [
               {
@@ -10081,6 +10161,11 @@
               }
             ],
             "title": "Proof From"
+          },
+          "selectable": {
+            "type": "boolean",
+            "title": "Selectable",
+            "default": true
           }
         },
         "type": "object",
@@ -11164,6 +11249,17 @@
             "type": "string",
             "format": "date",
             "title": "Day"
+          },
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
           },
           "note": {
             "type": "string",
@@ -13636,14 +13732,28 @@
           "art": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 20
               },
               {
                 "type": "null"
               }
             ],
             "title": "Art",
-            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'eltern' (Mutter-/Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub)."
+            "description": "Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."
+          },
+          "event_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Day",
+            "description": "Absenz «Unfall» (Pflicht, nur dort): der Tag des Unfalls (JJJJ-MM-TT), nie nach day – die Wartetage im Lohn zählen ab ihm, z. B. ein Unfall am Samstag, Absenz ab Montag."
           },
           "minutes": {
             "anyOf": [
@@ -13655,7 +13765,7 @@
               }
             ],
             "title": "Minutes",
-            "description": "Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±)."
+            "description": "Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±), bei einer Auszahlung negativ (z. B. -600 = 10 h ausbezahlt)."
           },
           "vacation_minutes": {
             "anyOf": [
@@ -13700,7 +13810,7 @@
           "kind"
         ],
         "title": "EntryIn",
-        "description": "EIN Eingang für alles, was einen Tag füllt oder ein Konto bewegt.\n\n* ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``\n  die Korrektur eines Stempels.\n* ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.\n  Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.\n* ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.\n* ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht)."
+        "description": "EIN Eingang für alles, was einen Tag füllt oder ein Konto bewegt.\n\n* ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``\n  die Korrektur eines Stempels.\n* ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.\n  Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.\n* ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``\n  (Stundenkonto ±), ``vacation_minutes``, ``note``. Eine Auszahlung kommt in den Lohn des\n  Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.\n* ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht)."
       },
       "EntryPreview": {
         "properties": {
@@ -13902,6 +14012,102 @@
         "type": "object",
         "title": "ErpAdminUpdate",
         "description": "Was am **ERP-Benutzer-Datensatz** änderbar ist.\n\n**ERP ist Master:** das sind ALLE Felder, die die Person selbst pflegen kann\n(geerbt von ``UserProfileUpdate``) **plus** die Anstellungsdaten. Vorher war\ndies eine schmale Extra-Liste – das ERP konnte Name, Adresse, Firmenangaben und\nBankverbindung nur ANZEIGEN, editieren konnte sie allein die Person in ihrem\nKonto. Damit lag die Wahrheit ausserhalb des ERP, also genau verkehrt herum.\nDurch die Vererbung kann die Liste auch nicht mehr auseinanderlaufen."
+      },
+      "ExpenseConfirmIn": {
+        "properties": {
+          "amount": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+            "title": "Amount",
+            "description": "Betrag in CHF, über 0, z. B. 86.40."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "travel",
+              "other"
+            ],
+            "title": "Kind",
+            "description": "Art für den Lohnausweis: travel = Reise, Verpflegung, Übernachtung (13.1.1), other = übrige (13.1.2, mit «word»)."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Datum der Quittung (JJJJ-MM-TT), nicht in der Zukunft."
+          },
+          "word": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word",
+            "description": "Bei «other» Pflicht: wofür, z. B. Fachbuch."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "kind",
+          "day"
+        ],
+        "title": "ExpenseConfirmIn",
+        "description": "►► **Eine Spesenquittung bestätigen** (nur Admin) – Betrag in CHF (eine Fremdwährung rechnet\nder Admin um), Art und Datum; ausbezahlt mit der nächsten Abrechnung nach Netto. ◄◄"
+      },
+      "ExpenseOut": {
+        "properties": {
+          "document": {
+            "type": "integer",
+            "title": "Document",
+            "description": "Objektnummer des Dokuments."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts"
+          },
+          "line_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "name",
+          "created_at"
+        ],
+        "title": "ExpenseOut",
+        "description": "Eine Spesenquittung im Feld ``pay.expense`` – offen, bis der Admin sie bestätigt."
       },
       "FieldChange": {
         "properties": {
@@ -17884,6 +18090,30 @@
         "title": "OrderValidation",
         "description": "Antwort auf «wäre dieser Entwurf freigebbar?» – ohne etwas anzulegen."
       },
+      "OvertimeOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "max_minutes": {
+            "type": "integer",
+            "title": "Max Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "minutes",
+          "max_minutes"
+        ],
+        "title": "OvertimeOut",
+        "description": "Überzeit nach ArG je Kalenderjahr (Wochen über 45 h, die Woche im Jahr ihres Sonntags)."
+      },
       "PageOut": {
         "properties": {
           "page": {
@@ -18197,10 +18427,11 @@
               "back_pay_prior",
               "correction",
               "allowance_back_pay",
+              "accident_allowance",
               "advance"
             ],
             "title": "Art",
-            "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'advance' = Vorschuss / Rückzahlung."
+            "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'advance' = Vorschuss / Rückzahlung."
           },
           "amount": {
             "type": "string",
@@ -18681,6 +18912,14 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "expenses": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseOut"
+            },
+            "type": "array",
+            "title": "Expenses",
+            "default": []
           }
         },
         "type": "object",
@@ -23468,6 +23707,14 @@
           },
           "vocab": {
             "$ref": "#/components/schemas/TimeVocab"
+          },
+          "overtime": {
+            "items": {
+              "$ref": "#/components/schemas/OvertimeOut"
+            },
+            "type": "array",
+            "title": "Overtime",
+            "default": []
           }
         },
         "type": "object",
@@ -23524,6 +23771,14 @@
           "week_max": {
             "type": "integer",
             "title": "Week Max"
+          },
+          "booking_arts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Booking Arts",
+            "default": {}
           }
         },
         "type": "object",

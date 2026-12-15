@@ -26,7 +26,9 @@ class EntryIn(BaseModel):
       die Korrektur eines Stempels.
     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
-    * ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.
+    * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
+      (Stundenkonto ±), ``vacation_minutes``, ``note``. Eine Auszahlung kommt in den Lohn des
+      Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.
     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
     """
     kind: Literal["in", "out", "absence", "booking", "void"] = Field(
@@ -34,8 +36,14 @@ class EntryIn(BaseModel):
     day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
     time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
-    art: Optional[str] = Field(None, description="Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS) + ".")
-    minutes: Optional[int] = Field(None, description="Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±).")
+    art: Optional[str] = Field(None, max_length=20, description=(
+        "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS if a.selectable)
+        + ". Buchung (Pflicht): " + ", ".join(f"'{k}' ({v})" for k, v in _tk.BOOKING_ARTS.items())
+        + " – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."))
+    event_day: Optional[date] = Field(None, description=(
+        "Absenz «Unfall» (Pflicht, nur dort): der Tag des Unfalls (JJJJ-MM-TT), nie nach day – "
+        "die Wartetage im Lohn zählen ab ihm, z. B. ein Unfall am Samstag, Absenz ab Montag."))
+    minutes: Optional[int] = Field(None, description="Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±), bei einer Auszahlung negativ (z. B. -600 = 10 h ausbezahlt).")
     vacation_minutes: Optional[int] = Field(None, description="Buchung: Minuten ins Ferienkonto (±).")
     note: Optional[str] = Field(None, max_length=500, description="Bemerkung (bei einer Buchung der Grund).")
     replaces_id: Optional[int] = Field(None, description="Id des Eintrags, den dieser ersetzt oder zurücknimmt.")
@@ -111,6 +119,8 @@ class AbsenceOut(BaseModel):
     art: str
     day: date
     until: date
+    #: Absenz «Unfall»: der Unfalltag.
+    event_day: Optional[date] = None
     minutes: Optional[int]
     #: Was sie an DIESEM Tag zählt.
     minutes_on_day: int
@@ -203,6 +213,8 @@ class ContractOut(BaseModel):
 class BookingOut(BaseModel):
     id: int
     day: date
+    #: Übertrag · Auszahlung · Korrektur (``BOOKING_ARTS``) – ältere Buchungen ohne.
+    art: Optional[str] = None
     note: str
     minutes: int
     vacation_minutes: int
@@ -225,6 +237,16 @@ class ArtOut(BaseModel):
     effect_tip: str
     proof: Optional[str] = None
     proof_from: Optional[int] = None
+    #: Neu wählbar – eine alte Art (``eltern``) steht nur noch an alten Einträgen.
+    selectable: bool = True
+
+
+class OvertimeOut(BaseModel):
+    """Überzeit nach ArG je Kalenderjahr (Wochen über 45 h, die Woche im Jahr ihres Sonntags)."""
+    year: int
+    minutes: int
+    #: Höchstens im Jahr (ArG Art. 12 Abs. 2): 170 h.
+    max_minutes: int
 
 
 class HintOut(BaseModel):
@@ -241,6 +263,8 @@ class TimeVocab(BaseModel):
     texts: dict[str, str]
     correction_days: int
     week_max: int
+    #: Die Arten einer Buchung: Schlüssel → Wort.
+    booking_arts: dict[str, str] = {}
 
 
 class TimeView(BaseModel):
@@ -271,6 +295,8 @@ class TimeView(BaseModel):
     default_day: date
     tasks: list[TaskOut]
     vocab: TimeVocab
+    #: Überzeit je Jahr seit 2027 (nur mit Lohnvertrag, nicht für höhere leitende Tätigkeit).
+    overtime: list[OvertimeOut] = []
 
 
 class EntryPreview(BaseModel):

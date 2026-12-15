@@ -130,9 +130,14 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
     staff_facts.require_see(actor, who)
     slips = payroll.slips(db, person=who.object_id)
     lines = payroll.lines_with_voids(db, who.object_id)
+    from . import payroll_time
+    done = payroll_time.confirmed(db, who.object_id)
     return {"object_id": who.object_id,
             "slips": [_slip_out(db, s) for s in reversed(slips)],
-            "lines": [_line_out(x, v) for x, v in reversed(lines)]}
+            "lines": [_line_out(x, v) for x, v in reversed(lines)],
+            "expenses": [{"document": d.object_id, "name": d.name or "", "created_at": d.created_at,
+                          "facts": d.facts, "line_id": done.get(d.id)}
+                         for d in reversed(payroll_time.expense_documents(db, who.object_id))]}
 
 
 def payments(db: Session, actor: UserProfile, company: int) -> dict:

@@ -87,6 +87,17 @@ def _lines(slip: dict) -> str:
             f'<tbody>{"".join(rows)}</tbody></table>')
 
 
+def _time(slip: dict) -> str:
+    """Der Block «Zeit (Vormonat)» (Lohn 2b, Soll d2b §1.9) – Stand und Absenzen, keine Beträge."""
+    from ..domain import payroll_time as pt
+    lines = pt.time_lines(slip.get("time"))
+    if not lines:
+        return ""
+    body = "".join(f'<div>{escape(x)}</div>' for x in lines)
+    return (f'<p style="margin:14px 0 4px;font-size:12px;font-weight:600">Zeit (Vormonat)</p>'
+            f'<div style="font-size:11.5px;color:var(--fg-2)">{body}</div>')
+
+
 def _foot(slip: dict, pay: date, iban: str) -> str:
     cum = slip["cum"]
     capped = Decimal(cum["alv"]) >= Decimal(cum["alv_ceiling"]) and Decimal(cum["alv"]) > 0
@@ -114,7 +125,7 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
                   ("Satzbestimmend", chf(q["income"]))]
     doc = a4.Doc(word="Lohnabrechnung", number="", numbered=True, to=head.person,
                  facts=[(a, escape(b)) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
-                 letter=_lines(slip) + _foot(slip, pay, head.iban), sender=head.sender)
+                 letter=_lines(slip) + _time(slip) + _foot(slip, pay, head.iban), sender=head.sender)
     return a4.render(doc)
 
 

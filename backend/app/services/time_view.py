@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 from ..domain import timekeeping as tk
 from ..models import CompanySettings, TimeEntry, UserProfile
 from ..schemas.timekeeping import (
-    AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, HintOut, Mark, StampOut, TaskOut,
+    AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, HintOut, Mark, OvertimeOut, StampOut,
+    TaskOut,
     TimeVocab, TimeView,
 )
 from . import timekeeping as t
@@ -30,9 +31,25 @@ def vocab(proof: Optional[dict] = None) -> TimeVocab:
     return TimeVocab(
         arts=[ArtOut(key=a.key, label=a.label, icon=a.icon, effect=a.effect,
                      effect_label=tk.EFFECTS[a.effect][0], effect_tip=tk.EFFECTS[a.effect][1],
-                     proof=a.proof, proof_from=tk.proof_from(a, proof)) for a in tk.ARTS],
+                     proof=a.proof, proof_from=tk.proof_from(a, proof), selectable=a.selectable)
+              for a in tk.ARTS],
         hints=[HintOut(key=k, label=v[0], tone=v[1], icon=v[2]) for k, v in tk.HINTS.items()],
-        texts=tk.TEXTS, correction_days=tk.CORRECTION_DAYS, week_max=tk.WEEK_MAX)
+        texts=tk.TEXTS, correction_days=tk.CORRECTION_DAYS, week_max=tk.WEEK_MAX,
+        booking_arts=dict(tk.BOOKING_ARTS))
+
+
+def overtime(book: t.Book, led: t.Ledger, today: date) -> list[OvertimeOut]:
+    """►► **Überzeit je Jahr** (ArG Art. 12 Abs. 2: höchstens 170 h) – seit 2027, nur mit
+    Lohnvertrag und nicht für höhere leitende Tätigkeit; dieselbe Rechnung wie der Lohn
+    (``payroll_time.overtime_weeks``). ◄◄"""
+    from ..domain import payroll as pr
+    from ..domain import payroll_time as pt
+    c = t.wage_contract(book, today)
+    if c is None or c.arg_group == "executive":
+        return []
+    years = pt.overtime_weeks(t.week_ist(led, pr.TAKEOVER, today))
+    return [OvertimeOut(year=y, minutes=m, max_minutes=pt.OVERTIME_YEAR_MAX * 60)
+            for y, m in sorted(years.items())]
 
 
 def _when(book: t.Book, r: TimeEntry) -> tuple[str, str]:
@@ -76,7 +93,8 @@ def _absence(book: t.Book, actor: UserProfile, a: TimeEntry, d: date, today: dat
         note = (f"Bis zum {clock.day(earliest)} ist abgeschlossen – das Ende lässt sich frühestens "
                 f"auf diesen Tag setzen.")
     return AbsenceOut(
-        id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, minutes=a.minutes,
+        id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, event_day=a.event_day,
+        minutes=a.minutes,
         minutes_on_day=round(t.absence_minutes(book, a, d)), note=a.note,
         proof_url=t.proof_url(book, a), proof_needed=due is not None,
         proof_missing=due is not None and due <= today and not t.has_proof(book, a),
@@ -201,7 +219,8 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
             t.contract_on(book, today) is not None and not full_today)),
         is_admin=policy.is_admin(actor),
         contracts=_contracts(db, book, led, today),
-        bookings=[BookingOut(id=r.id, day=r.day, note=r.note or "", minutes=r.minutes or 0,
+        bookings=[BookingOut(id=r.id, day=r.day, art=r.art, note=r.note or "",
+                             minutes=r.minutes or 0,
                              vacation_minutes=r.vacation_minutes or 0,
                              by=book.names.get(r.created_by or 0))
                   for r in sorted((r for r in book.live if r.kind == "booking"),
@@ -210,7 +229,7 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         default_day=opened[-1] if opened else today,
         tasks=[TaskOut(kind=k, day=x, label=label, age=(today - x).days)
                for k, x, label in led.tasks],
-        vocab=vocab(t.proof_rules(book, today)))
+        vocab=vocab(t.proof_rules(book, today)), overtime=overtime(book, led, today))
 
 
 def _month(month: Optional[str], today: date) -> date:

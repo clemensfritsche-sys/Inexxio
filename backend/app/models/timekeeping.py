@@ -96,11 +96,15 @@ class TimeEntry(Base, TimestampMixin):
     at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     #: Absenz: der letzte Tag.
     until: Mapped[Optional[date]] = mapped_column(Date)
+    #: Absenz: die Art (``domain/timekeeping.ARTS``); Buchung: Übertrag · Auszahlung · Korrektur
+    #: (``BOOKING_ARTS``, ältere Buchungen ohne).
     art: Mapped[Optional[str]] = mapped_column(String(20))
     #: Absenz: Minuten je Tag (``NULL`` = ganzer Tag = Tagessoll); Buchung: Stundenkonto ±.
     minutes: Mapped[Optional[int]] = mapped_column(Integer)
     #: Buchung: Ferien ± in Minuten.
     vacation_minutes: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Absenz «Unfall»: der Unfalltag (Lohn 2b) – die Wartetage zählen ab ihm.
+    event_day: Mapped[Optional[date]] = mapped_column(Date)
     note: Mapped[Optional[str]] = mapped_column(Text)
     source: Mapped[Optional[str]] = mapped_column(String(10))
     replaces_id: Mapped[Optional[int]] = mapped_column(

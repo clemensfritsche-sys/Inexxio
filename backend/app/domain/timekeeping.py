@@ -49,6 +49,8 @@ class Art:
     #: Ab dem wievielten Arbeitstag der Nachweis nötig ist (1 = immer). Das Gesetz kennt
     #: keine feste Frist, der Betrieb legt sie fest (je Gesellschaft änderbar).
     proof_from: Optional[int] = None
+    #: Neu wählbar – eine alte Art bleibt lesbar, wird aber nicht mehr erfasst (``eltern``).
+    selectable: bool = True
 
 
 #: ►►► **Die Absenzarten – nicht zusammengelegt.** ◄◄◄ Krankheit und Unfall zahlen
@@ -58,11 +60,25 @@ ARTS: tuple[Art, ...] = (
     Art("krank", "Krankheit", "thermometer", "fulfilled", "Arztzeugnis", 3),
     Art("unfall", "Unfall", "activity", "fulfilled", "Arztzeugnis", 3),
     Art("militaer", "Militär/Zivildienst", "shield", "fulfilled", "Dienstbescheinigung", 1),
-    Art("eltern", "Mutter-/Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    Art("mutter", "Mutterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    Art("vater", "Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    # Vor Lohn 2b ohne Unterscheidung erfasst (Soll d2b B8) – im Lohn ein Halt.
+    Art("eltern", "Mutter-/Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1, selectable=False),
     Art("bezahlt", "Bezahlte Absenz", "calendar-check", "fulfilled"),
     Art("unbezahlt", "Unbezahlter Urlaub", "calendar-x", "unpaid"),
 )
 ART_BY_KEY = {a.key: a for a in ARTS}
+
+#: ►► **Die Art einer Buchung** (Lohn 2b, Soll d2b B9, §1.5) – Pflicht bei jeder neuen Buchung.
+#: ``payout`` ist die Auszahlung von Stunden: sie kommt in den Lohn des Folgemonats. ◄◄
+BOOKING_ARTS: dict[str, str] = {
+    "transfer": "Übertrag bei Einführung",
+    "payout": "Auszahlung",
+    "correction": "Korrektur",
+}
+PAYOUT = "payout"
+#: Die Absenz, die einen Unfalltag trägt (``time_entries.event_day``).
+ACCIDENT = "unfall"
 
 # ─── Regeln des Landes (Schweiz) ───────────────────────────────────────────────────
 

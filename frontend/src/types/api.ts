@@ -3024,6 +3024,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Expense
+         * @description Eine Spesenquittung bestätigen – Betrag in CHF, Art, Datum; ausbezahlt mit der nächsten Abrechnung nach Netto (nur Admin).
+         */
+        post: operations["confirm_expense_api_v1_erp_records__object_id__pay_expenses__document__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/staff-facts": {
         parameters: {
             query?: never;
@@ -3680,6 +3700,8 @@ export interface components {
              * Format: date
              */
             until: string;
+            /** Event Day */
+            event_day?: string | null;
             /** Minutes */
             minutes: number | null;
             /** Minutes On Day */
@@ -3860,6 +3882,11 @@ export interface components {
             proof?: string | null;
             /** Proof From */
             proof_from?: number | null;
+            /**
+             * Selectable
+             * @default true
+             */
+            selectable: boolean;
         };
         /**
          * ArticleBom
@@ -4407,6 +4434,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** Art */
+            art?: string | null;
             /** Note */
             note: string;
             /** Minutes */
@@ -5396,7 +5425,9 @@ export interface components {
          *       die Korrektur eines Stempels.
          *     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
          *       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
-         *     * ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.
+         *     * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
+         *       (Stundenkonto ±), ``vacation_minutes``, ``note``. Eine Auszahlung kommt in den Lohn des
+         *       Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.
          *     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
          */
         EntryIn: {
@@ -5423,12 +5454,17 @@ export interface components {
             until?: string | null;
             /**
              * Art
-             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'eltern' (Mutter-/Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub).
+             * @description Absenz: 'ferien' (Ferien), 'krank' (Krankheit), 'unfall' (Unfall), 'militaer' (Militär/Zivildienst), 'mutter' (Mutterschaft), 'vater' (Vaterschaft), 'bezahlt' (Bezahlte Absenz), 'unbezahlt' (Unbezahlter Urlaub). Buchung (Pflicht): 'transfer' (Übertrag bei Einführung), 'payout' (Auszahlung), 'correction' (Korrektur) – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats.
              */
             art?: string | null;
             /**
+             * Event Day
+             * @description Absenz «Unfall» (Pflicht, nur dort): der Tag des Unfalls (JJJJ-MM-TT), nie nach day – die Wartetage im Lohn zählen ab ihm, z. B. ein Unfall am Samstag, Absenz ab Montag.
+             */
+            event_day?: string | null;
+            /**
              * Minutes
-             * @description Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±).
+             * @description Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±), bei einer Auszahlung negativ (z. B. -600 = 10 h ausbezahlt).
              */
             minutes?: number | null;
             /**
@@ -5528,6 +5564,59 @@ export interface components {
              * @description Was die Person kann (nur Personal, nur der Admin): Wörter aus der Liste der Kompetenzen.
              */
             competences?: string[] | null;
+        };
+        /**
+         * ExpenseConfirmIn
+         * @description ►► **Eine Spesenquittung bestätigen** (nur Admin) – Betrag in CHF (eine Fremdwährung rechnet
+         *     der Admin um), Art und Datum; ausbezahlt mit der nächsten Abrechnung nach Netto. ◄◄
+         */
+        ExpenseConfirmIn: {
+            /**
+             * Amount
+             * @description Betrag in CHF, über 0, z. B. 86.40.
+             */
+            amount: string;
+            /**
+             * Kind
+             * @description Art für den Lohnausweis: travel = Reise, Verpflegung, Übernachtung (13.1.1), other = übrige (13.1.2, mit «word»).
+             * @enum {string}
+             */
+            kind: "travel" | "other";
+            /**
+             * Day
+             * Format: date
+             * @description Datum der Quittung (JJJJ-MM-TT), nicht in der Zukunft.
+             */
+            day: string;
+            /**
+             * Word
+             * @description Bei «other» Pflicht: wofür, z. B. Fachbuch.
+             */
+            word?: string | null;
+        };
+        /**
+         * ExpenseOut
+         * @description Eine Spesenquittung im Feld ``pay.expense`` – offen, bis der Admin sie bestätigt.
+         */
+        ExpenseOut: {
+            /**
+             * Document
+             * @description Objektnummer des Dokuments.
+             */
+            document: number;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Facts */
+            facts?: {
+                [key: string]: unknown;
+            } | null;
+            /** Line Id */
+            line_id?: number | null;
         };
         /**
          * FieldChange
@@ -7301,6 +7390,18 @@ export interface components {
             parents?: components["schemas"]["RelatedOrder"][];
         };
         /**
+         * OvertimeOut
+         * @description Überzeit nach ArG je Kalenderjahr (Wochen über 45 h, die Woche im Jahr ihres Sonntags).
+         */
+        OvertimeOut: {
+            /** Year */
+            year: number;
+            /** Minutes */
+            minutes: number;
+            /** Max Minutes */
+            max_minutes: number;
+        };
+        /**
          * PageOut
          * @description **Eine Seite eines Dokuments als Text** (``services/pages``).
          */
@@ -7485,10 +7586,10 @@ export interface components {
             month: string;
             /**
              * Art
-             * @description Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'advance' = Vorschuss / Rückzahlung.
+             * @description Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'accident_allowance' = Unfalltaggeld; 'advance' = Vorschuss / Rückzahlung.
              * @enum {string}
              */
-            art: "bonus" | "back_pay" | "back_pay_prior" | "correction" | "allowance_back_pay" | "advance";
+            art: "bonus" | "back_pay" | "back_pay_prior" | "correction" | "allowance_back_pay" | "accident_allowance" | "advance";
             /**
              * Amount
              * @description Betrag in CHF, z. B. 500.00 (eine Korrektur auch negativ).
@@ -7716,6 +7817,11 @@ export interface components {
             slips: components["schemas"]["SlipOut"][];
             /** Lines */
             lines: components["schemas"]["PayLineOut"][];
+            /**
+             * Expenses
+             * @default []
+             */
+            expenses: components["schemas"]["ExpenseOut"][];
         };
         /**
          * PersonRef
@@ -9744,6 +9850,11 @@ export interface components {
             /** Tasks */
             tasks: components["schemas"]["TaskOut"][];
             vocab: components["schemas"]["TimeVocab"];
+            /**
+             * Overtime
+             * @default []
+             */
+            overtime: components["schemas"]["OvertimeOut"][];
         };
         /**
          * TimeVocab
@@ -9762,6 +9873,13 @@ export interface components {
             correction_days: number;
             /** Week Max */
             week_max: number;
+            /**
+             * Booking Arts
+             * @default {}
+             */
+            booking_arts: {
+                [key: string]: string;
+            };
         };
         /**
          * TransferInfo
@@ -16029,6 +16147,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["VoidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_expense_api_v1_erp_records__object_id__pay_expenses__document__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                document: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseConfirmIn"];
             };
         };
         responses: {

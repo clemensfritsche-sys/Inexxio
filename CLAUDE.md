@@ -751,7 +751,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
-## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben» und 2a «Lohnlauf Kern»)
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern» und das Backend von 2b «Zeit im Lohn»)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
   `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
@@ -804,8 +804,24 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - Oberfläche: Abschnitt «Lohnlauf» an der eigenen Gesellschaft (nur Admin), Lohnabrechnungen und Zeilen von
   Hand an der Person und im Konto (`components/erp/pay/`). Die Wörter der Lohnarten sind generiert
   (`lib/vocab.PAY_LINE_ARTS`).
-- Noch nicht gebaut: Austritt/Korrekturlauf, QST anderer Kantone, ELM, Lohnausweis
-  (Durchläufe 2b–3).
+- **Zeit im Lohn** (Durchlauf 2b, Soll `backend/tests/payroll_cases/d2b_soll.md`, nur Backend): die Zeit des
+  **Vormonats** (ab 2027) rechnet rein `domain/payroll_time` (`apply`, aus `calc`), zusammengetragen aus der
+  Zeiterfassung von `services/payroll_time.time_in` – keine zweite Erfassung. Krankheit nach der Zürcher Skala
+  (je Dienstjahr, Karenz 3 Monate, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
+  Migration 210, `timekeeping.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
+  Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
+  **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
+  und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
+  Auszahlung · Korrektur, Pflicht an jeder Buchung), Überzeit (über 45 h je Woche, `overtime_due`) zuerst mit
+  125 %, Ferien nie (OR 329d, `payout_problem`); Überzeit je Jahr in `TimeView.overtime`. **Spesen**: Quittung im
+  Feld `pay.expense` (Teil `pay:expense-…`, Person oder Admin), «Bestätigen» (`payroll_time.confirm_expense`,
+  `POST …/pay/expenses/{nr}/confirm`, nur Admin) schreibt eine `pay_lines`-Zeile (LA 13.1.1 · 13.1.2) und
+  `pay.expense_ok` ohne Betrag; Pauschale voll oder anteilig, LA 13.2.x. **Familienzulage** endet nach Monat des
+  Beginns + 3 bei voller Verhinderung (FamZV 10, Warnung). Halt mit mehreren Sätzen (`Halt.sentences`). Block
+  «Zeit (Vormonat)» in der Abrechnung (`slip.time`, ohne Beträge). Aufgaben (Admin): EO anmelden, Unfall melden
+  (Dokument im Feld `staff.registration`, Teil `staff:eo-<Id>` · `staff:suva-<Id>`), Quittung bestätigen.
+- Noch nicht gebaut: Oberfläche von 2b, Mutterschaft, Austritt/Korrekturlauf, QST anderer Kantone, ELM,
+  Lohnausweis (Durchläufe 2c–3).
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 

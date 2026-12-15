@@ -88,7 +88,7 @@
 |---|---|---|
 | Eingabe | Absenz `unfall` mit Spanne und Grad; **neu: `event_day` = Unfalltag**, Pflicht bei `unfall`, `day − 7 ≤ event_day ≤ day`, vorbelegt mit `day` (B9). | [E] |
 | Unfalltag | voll bezahlt – keine Zeile. | [P] Vertrag |
-| Wartetage | die **zwei Kalendertage** nach dem Unfalltag: Lohn 80 % → `no_pay` 20 % je Tag (× Grad). | [G] OR 324b Abs. 3; UVG Art. 16 Abs. 2 |
+| Wartetage | die **zwei Kalendertage** nach dem Unfalltag: Lohn 80 % → `no_pay` 20 % je Tag (× Grad). **Auch in den ersten drei Monaten (Karenz)**: die Wartetage zahlen wir immer zu 80 % – zu Gunsten der Person und einfach (Gegenrechnung 15.12.2026). | [G] OR 324b Abs. 3; UVG Art. 16 Abs. 2; [E] Karenz |
 | Taggeld-Tage | ab dem **3. Kalendertag nach dem Unfalltag** bis Ende der Spanne: `no_pay` 100 % × Grad **und** `accident_allowance` = Tagessatz × Grad. | [G] UVG Art. 16 Abs. 2, 17 Abs. 1; [P] Vertrag «ein Lohnanspruch besteht für diese Tage nicht» |
 | Entscheid: wer zahlt | **Die Firma zahlt das Taggeld mit dem Lohn aus, die Suva vergütet es der Firma** (ATSG Art. 19 Abs. 2). Der Lauf wartet nie auf die Suva. Weicht ihre Abrechnung ab, erfasst der Admin eine Zeile von Hand `accident_allowance` ± mit Grund (B5). | [P §7.3.4] |
 | Versicherter Verdienst | am Unfalltag: `Monatslohn × 12` + (bei `thirteenth`) `Monatslohn` + **Familienzulagen × 12** (der bestätigten Zulagen am Unfalltag), höchstens `uvg_ceiling_year` (148'200). Bonus nur, wenn er vertraglich zugesichert ist – heute nie. | [G] UVV Art. 22 Abs. 2 lit. b, Abs. 3; [Q] WEKA (Familienzulagen im Taggeld, nicht prämienpflichtig) |
@@ -165,14 +165,24 @@ entfällt – unbezahlter Urlaub 12.–18.4.2027 · 7.00 Tage × 6'700.00 ÷ 30�
 
 ### 1.7 Familienzulagen während eines Ausfalls (Plan §7.3.2, §14 «Weiterzahlung 3 Monate»)
 
+> **Berichtigt – Gegenrechnung 15.12.2026, FamZV 10.** Die drei Monate zählen ab dem **Beginn der
+> Verhinderung** (dem ersten Tag der Absenz-Kette), nicht ab dem ersten Tag, an dem der Lohn entfällt.
+
 Die Zulage läuft nach 2a weiter, auch wenn der Lohn entfällt – **im Monat, in dem die Verhinderung
-beginnt, und in den drei folgenden Monaten** [G] FamZV Art. 10 Abs. 1. Danach ist sie nicht mehr geschuldet.
-Regel im Lauf des Monats M [E]: waren **M−1, M−2 und M−3 ganz ohne Lohnanspruch** (jeder Kalendertag `no_pay`
-mit Grad 1 – Taggeld-Tage zählen als ohne Lohnanspruch, FamZV meint den Lohn) **und** hatte M−4 mindestens
-einen solchen Tag, entfällt die Zulage in M mit der Warnung «Familienzulage für Lea: seit Februar 2027 ohne
-Lohnanspruch – Anspruch endet nach 3 Monaten (FamZV Art. 10). Bei Wiederaufnahme der Arbeit im Juni:
-Nachzahlung von Hand.» Beispiel: Ausfall ab 15.1. → Zulage bis April, im Mai nicht; Ausfall ab 1.2. → bis
-Mai, im Juni nicht. Kein Halt: die Richtung «nicht zahlen, nachzahlen» kann nichts verlieren.
+beginnt, und in den drei folgenden Monaten**, auch wenn der gesetzliche Lohnanspruch erloschen ist
+[G] FamZV Art. 10 Abs. 1. Danach ist sie nicht mehr geschuldet; nimmt die Person die Arbeit wieder auf,
+beginnt sie ab dem 1. dieses Monats wieder (Abs. 1ter).
+Regel im Lauf des Monats M [E]: **die Absenz-Kette** ist die ununterbrochene Folge von Kalendertagen mit
+einer Absenz `krank`, `unfall`, `unbezahlt`, `militaer` oder `vater` (arbeitsfreie Tage zwischen zwei
+Absenzen zählen mit, §1.0.3); ihr erster Tag ist der Beginn der Verhinderung. Deckt die Kette den
+**letzten Tag von M−1**, ist dieser Tag **ohne Lohnanspruch** (`no_pay` mit Grad 1 – Taggeld-Tage zählen
+als ohne Lohnanspruch, FamZV meint den Lohn) **und** liegt M **nach** dem Monat des Beginns + 3, entfällt
+die Zulage in M mit der Warnung «Familienzulage für Lea: seit Februar 2027 an der Arbeit verhindert –
+Anspruch endet nach 3 Monaten (FamZV Art. 10). Bei Wiederaufnahme der Arbeit im Juni: Nachzahlung von
+Hand.» Beispiel: Verhinderung ab 15.1. → Zulage bis April, im Mai nicht (wenn dann kein Lohnanspruch mehr
+besteht); Verhinderung ab 1.2. → bis Mai, im Juni nicht. Krank ab 15.1., Lohn bis 4.2., danach ohne Lohn
+→ ebenfalls bis April (gezählt ab 15.1., nicht ab 5.2.). Kein Halt: die Richtung «nicht zahlen, nachzahlen»
+kann nichts verlieren.
 
 ### 1.8 Die Eingaben, die `gather` für 2b zusätzlich liefert (EINE Stelle, aus `services/timekeeping`)
 
@@ -185,7 +195,7 @@ Mai, im Juni nicht. Kein Halt: die Richtung «nicht zahlen, nachzahlen» kann ni
 | bisher ausbezahlte Überzeit-Stunden | gültige `wage_slips` (`sums.overtime_arg_hours`) | 1.5 |
 | bestätigte Spesen ohne gültige Abrechnung | `pay.expense` + `pay.expense_ok` | 1.6 |
 | «M−1 ohne Arbeit», Pauschale in M−1 | `ledger` + gültige Abrechnung M−1 | 1.6 |
-| Lohnanspruch je Monat M−4…M−1 | gültige `wage_slips` (`sums.unpaid_days` je Monat) | 1.7 |
+| Beginn der Absenz-Kette, die den letzten Tag von M−1 deckt | `Book` (lebende Absenzen) | 1.7 |
 | Stand am Ende M−1: Stundenkonto, Ferien, Skala-Rest | `ledger` + oben | Block «Zeit» |
 
 Der Rechenkern bleibt rein: `MonthIn` bekommt diese Zahlen, `calc` liest keine Datenbank.
@@ -600,6 +610,7 @@ BVG 368.15 = **835.15**.
 | b | Krankheit Fr 5.3.–Fr 5.3. und Mo 8.3.–Mi 10.3. (zwei Absenzen) | Wochenende 6./7.3. zählt mit (§1.0.3): 6 Tage, nicht 4 |
 | c | Unfall Sa 6.3.2027, Absenz ab Mo 8.3., `event_day` 6.3. | Wartetage 7.3. und 8.3. (7.3. liegt ausserhalb der Spanne – nichts abzuziehen; 8.3.: 20 %), Taggeld ab **9.3.** |
 | d | Familienzulage, Ausfall ganz ab 1.2.2027 ohne Lohn | Zulage Februar–Mai; im Juni entfällt sie mit Warnung (§1.7) |
+| d2 | Krank ab 15.1.2027, Lohn bis 4.2., danach ohne Lohn (Gegenrechnung 15.12.2026, FamZV 10) | Zulage bis April; im Mai entfällt sie (gezählt ab 15.1.) |
 | e | Auszahlung 10 h, Stundenkonto am Vortag +6 h | 422 «Das Stundenkonto am 28.1.2027 beträgt nur 6:00 h.» |
 | f | Buchung `payout` mit `vacation_minutes` | 422 (OR 329d) |
 | g | Neu-Freigeben Februar nach einer neu bestätigten Quittung | die Quittung steht in der neuen Februar-Abrechnung, nicht noch einmal im März |
@@ -651,7 +662,7 @@ BVG 368.15 = **835.15**.
   Stundenkonto (was nicht mehr darin steht, ist durch Freizeit ausgeglichen).
 - **Pauschale im laufenden Monat**, im Folgemonat zurückgenommen, wenn der Monat ganz ohne Arbeit war; ohne
   genehmigtes Reglement Halt.
-- **Familienzulage** nach 3 Monaten ohne Lohnanspruch: nicht zahlen, warnen, Nachzahlung von Hand.
+- **Familienzulage** im Monat des Beginns der Verhinderung + 3 Monate, danach ohne Lohnanspruch: nicht zahlen, warnen, Nachzahlung von Hand (berichtigt, Gegenrechnung 15.12.2026, FamZV 10).
 - **Unbezahlter Urlaub** erzeugt «Lohn entfällt» (sonst bezahlte die Firma den Urlaub).
 
 ---

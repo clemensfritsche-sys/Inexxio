@@ -344,6 +344,7 @@ export const PAY_LINE_ARTS = {
   "back_pay_prior": "Nachzahlung Vorjahr",
   "correction": "Korrektur (Lohn)",
   "allowance_back_pay": "Nachzahlung Familienzulage",
+  "accident_allowance": "Unfalltaggeld",
   "advance": "Vorschuss / Rückzahlung",
 } as const;
 export type PayLineArt = keyof typeof PAY_LINE_ARTS;

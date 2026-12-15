@@ -12,10 +12,10 @@ from ..core.database import DB
 from ..domain import policy
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import (AkontoIn, DocumentOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstRegisteredIn, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstRegisteredIn, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                StaffFactIn, StaffFactsView, VoidIn)
-from ..services import (pay_rates, payroll, payroll_qst, payroll_view, people, sites,
-                        staff_facts)
+from ..services import (pay_rates, payroll, payroll_qst, payroll_time, payroll_view, people,
+                        sites, staff_facts)
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pay"])
 me_router = APIRouter(prefix="/api/v1/auth/me/staff-facts", tags=["pay"])
@@ -196,6 +196,17 @@ def void_pay_line(object_id: int, line_id: int, data: VoidIn, db: Session = DB,
     """Eine Zeile von Hand zurücknehmen, solange ihr Monat in keiner Zahlungsdatei steht (nur Admin)."""
     person = _person(db, actor, object_id)
     payroll.void_line(db, actor, person, line_id, data.reason)
+    return payroll_view.person(db, actor, person)
+
+
+@router.post("/records/{object_id}/pay/expenses/{document}/confirm", response_model=PersonPayView,
+             openapi_extra=_PRIVATE)
+def confirm_expense(object_id: int, document: int, data: ExpenseConfirmIn, db: Session = DB,
+                    actor: UserProfile = Depends(require_admin)):
+    """Eine Spesenquittung bestätigen – Betrag in CHF, Art, Datum; ausbezahlt mit der nächsten Abrechnung nach Netto (nur Admin)."""
+    person = _person(db, actor, object_id)
+    payroll_time.confirm_expense(db, actor, person, document, payroll_time.ExpenseIn(
+        Decimal(data.amount), data.kind, data.day, data.word or ""))
     return payroll_view.person(db, actor, person)
 
 

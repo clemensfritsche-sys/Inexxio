@@ -120,6 +120,18 @@ class PayLineIn(BaseModel):
     reason: str = Field(min_length=1, max_length=300, description="Der Grund – steht auf der Abrechnung nicht, im Log schon.")
 
 
+class ExpenseConfirmIn(BaseModel):
+    """►► **Eine Spesenquittung bestätigen** (nur Admin) – Betrag in CHF (eine Fremdwährung rechnet
+    der Admin um), Art und Datum; ausbezahlt mit der nächsten Abrechnung nach Netto. ◄◄"""
+    amount: str = Field(max_length=16, pattern=r"^[0-9]+(\.[0-9]{1,2})?$",
+                        description="Betrag in CHF, über 0, z. B. 86.40.")
+    kind: Literal["travel", "other"] = Field(description=(
+        "Art für den Lohnausweis: travel = Reise, Verpflegung, Übernachtung (13.1.1), other = übrige "
+        "(13.1.2, mit «word»)."))
+    day: date = Field(description="Datum der Quittung (JJJJ-MM-TT), nicht in der Zukunft.")
+    word: Optional[str] = Field(None, max_length=80, description="Bei «other» Pflicht: wofür, z. B. Fachbuch.")
+
+
 class VoidIn(BaseModel):
     """Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile)."""
     reason: str = Field(min_length=1, max_length=300, description="Warum die Zeile falsch war.")
@@ -255,11 +267,24 @@ class RunView(BaseModel):
     qst_registration: list[RunRegistrationOut] = []
 
 
+class ExpenseOut(BaseModel):
+    """Eine Spesenquittung im Feld ``pay.expense`` – offen, bis der Admin sie bestätigt."""
+    document: int = Field(description="Objektnummer des Dokuments.")
+    name: str
+    created_at: datetime
+    #: Die Angaben, die das Lesen vorschlug (Betrag, Datum, Art) – zum Vorbelegen der Bestätigung.
+    facts: Optional[dict[str, Any]] = None
+    #: Bestätigt: die Zeile ``expenses`` (und damit der Monat der Abrechnung).
+    line_id: Optional[int] = None
+
+
 class PersonPayView(BaseModel):
     """Die Abrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin."""
     object_id: int
     slips: list[SlipOut]
     lines: list[PayLineOut]
+    #: Die Spesenquittungen (2b), neueste zuerst.
+    expenses: list[ExpenseOut] = []
 
 
 class PayMonthOut(BaseModel):
