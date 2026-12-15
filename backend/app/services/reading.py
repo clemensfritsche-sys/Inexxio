@@ -28,7 +28,7 @@ from ..models import Document, Order, UserProfile, Voucher, VoucherQuote
 from ..core import clock
 from ..domain import number, step, uid
 from . import ai, objects, record_labels
-from .requirements import FIELD_KEYS, Requirement, open_for
+from .requirements import FIELD_KEYS, Requirement, expense, open_for
 
 
 class Fact(BaseModel):
@@ -242,6 +242,9 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
     ``hint`` ist die Anforderung, aus der der Mensch kam (er öffnete das Feld im Modul): sie
     geht dann vor, ohne dass die KI sie wählen muss."""
     reqs = open_for(db, actor)
+    receipt = expense(db, actor, hint)
+    if receipt is not None:
+        reqs = [receipt] + reqs
     if hint:
         reqs = [r for r in reqs if r.key == hint] + [r for r in reqs if r.key != hint]
     hinted = hint if reqs and reqs[0].key == hint else None
@@ -270,6 +273,11 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
                         f" · {chosen.label.replace(' fehlt', '')}", chosen.part, chosen.field)]
         out.values = values
         out.requirement = chosen.key
+        if chosen.field == "pay.expense":
+            # Die Quittung behält, was gelesen ist, unter den Namen ihrer Felder (``facts``) –
+            # so belegt «Bestätigen» Betrag und Tag vor (``payroll_time.expense_read``).
+            out.facts.update({f: values[FIELD_KEYS[f]] for f in chosen.fields
+                              if values.get(FIELD_KEYS[f])})
         out.why = f"Das Modul wartet auf genau dieses Dokument. {why}"
         return out
     hit = _by_number(db, found.numbers) if found is not None else None

@@ -14093,6 +14093,9 @@
             ],
             "title": "Facts"
           },
+          "read": {
+            "$ref": "#/components/schemas/ExpenseReadOut"
+          },
           "line_id": {
             "anyOf": [
               {
@@ -14113,6 +14116,38 @@
         ],
         "title": "ExpenseOut",
         "description": "Eine Spesenquittung im Feld ``pay.expense`` – offen, bis der Admin sie bestätigt."
+      },
+      "ExpenseReadOut": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Datum der Quittung."
+          }
+        },
+        "type": "object",
+        "title": "ExpenseReadOut",
+        "description": "Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``)."
       },
       "FieldChange": {
         "properties": {
@@ -18925,6 +18960,14 @@
             "type": "array",
             "title": "Expenses",
             "default": []
+          },
+          "registrations": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationOut"
+            },
+            "type": "array",
+            "title": "Registrations",
+            "default": []
           }
         },
         "type": "object",
@@ -20594,6 +20637,66 @@
         ],
         "title": "RefIn"
       },
+      "RegistrationOut": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "title": "Task",
+            "description": "Schlüssel der Aufgabe, z. B. pay-eo:100000006:12."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "eo",
+              "suva"
+            ],
+            "title": "Kind"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part",
+            "description": "Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12."
+          },
+          "art": {
+            "type": "string",
+            "title": "Art",
+            "description": "Absenzart (Schlüssel der Zeiterfassung)."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Wort der Absenzart, z. B. Militär/Zivildienst."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "title": "Until"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "kind",
+          "part",
+          "art",
+          "label",
+          "day",
+          "until",
+          "since"
+        ],
+        "title": "RegistrationOut",
+        "description": "Eine offene Anmeldung – EO (Militär, Vaterschaft) oder Suva (Unfall), nur für den Admin."
+      },
       "RelatedOrder": {
         "properties": {
           "object_id": {
@@ -21804,6 +21907,18 @@
           "checksum": {
             "type": "string",
             "title": "Checksum"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
           }
         },
         "type": "object",

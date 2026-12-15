@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import payroll as pr
+from ..domain import policy
+from ..domain import timekeeping as tk
 from ..models import Document, UserProfile, WageSlip
 from . import payroll, staff_facts
 
@@ -41,7 +43,7 @@ def _slip_out(db: Session, s: WageSlip) -> dict:
     return {"id": s.id, "month": f"{s.month:%Y-%m}", "company_object_id": s.company_object_id,
             "kind": s.kind, "gross": s.slip["gross"], "net": s.slip["net"],
             "payout": s.slip["payout"], "document": _doc_nr(db, s.document_id),
-            "state": state_of(db, s), "checksum": s.checksum}
+            "state": state_of(db, s), "checksum": s.checksum, "time": s.slip.get("time")}
 
 
 def _line_out(line, void=None) -> dict:
@@ -132,12 +134,17 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
     lines = payroll.lines_with_voids(db, who.object_id)
     from . import payroll_time
     done = payroll_time.confirmed(db, who.object_id)
+    regs = payroll_time.registrations_open(db, who) if policy.may(actor, "pay.admin") else []
     return {"object_id": who.object_id,
             "slips": [_slip_out(db, s) for s in reversed(slips)],
             "lines": [_line_out(x, v) for x, v in reversed(lines)],
             "expenses": [{"document": d.object_id, "name": d.name or "", "created_at": d.created_at,
-                          "facts": d.facts, "line_id": done.get(d.id)}
-                         for d in reversed(payroll_time.expense_documents(db, who.object_id))]}
+                          "facts": d.facts, "read": payroll_time.expense_read(d.facts),
+                          "line_id": done.get(d.id)}
+                         for d in reversed(payroll_time.expense_documents(db, who.object_id))],
+            "registrations": [{"task": r.key(who.object_id), "kind": r.kind, "part": r.part,
+                               "art": r.art, "label": tk.ART_BY_KEY[r.art].label, "day": r.day,
+                               "until": r.until, "since": r.since} for r in regs]}
 
 
 def payments(db: Session, actor: UserProfile, company: int) -> dict:

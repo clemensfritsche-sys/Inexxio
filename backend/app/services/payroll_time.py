@@ -232,6 +232,23 @@ def expense_documents(db: Session, person: int) -> list:
             .order_by(Document.id).all())
 
 
+def expense_read(facts: Optional[dict]) -> dict:
+    """►► **Was von einer Quittung gelesen ist** – Betrag (Text, zwei Stellen) und Tag, aus den
+    Angaben unter den Namen der Felder ``requirements.SENTENCES["pay.expense"]`` und durch denselben
+    Leser (``reading.clean``); was fehlt oder sich nicht lesen lässt, ist ``None``. ◄◄"""
+    from .reading import clean
+    from .requirements import SENTENCES
+    labels = SENTENCES["pay.expense"][2]
+    got = clean({k: str(v) for k, v in (facts or {}).items() if k in labels})
+    day = None
+    if got.get("date"):
+        try:
+            day = datetime.strptime(got["date"], "%d.%m.%Y").date()
+        except ValueError:
+            day = None
+    return {"amount": got.get("amount"), "day": day}
+
+
 def confirmed(db: Session, person: int) -> dict[int, int]:
     """Bestätigte Quittungen: Dokument-Id → Zeile. Eine Quittung wird genau einmal bestätigt
     (Index ``uq_pay_lines_expense_document``); eine falsche Zeile nimmt man zurück und korrigiert
@@ -342,6 +359,44 @@ def _registered(db: Session, person: int) -> set[str]:
 
 
 @dataclass
+class Registration:
+    """Eine offene Anmeldung (EO bzw. Suva) – die Absenz mit Art und Spanne, wie sie jetzt gilt."""
+    kind: str
+    root: int
+    art: str
+    day: date
+    until: date
+    since: datetime
+
+    def key(self, person: int) -> str:
+        return f"pay-{self.kind}:{person}:{self.root}"
+
+    @property
+    def part(self) -> str:
+        return registration_part(self.kind, self.root)
+
+
+def registrations_open(db: Session, person: UserProfile) -> list[Registration]:
+    """►► **Welche Anmeldungen bei der Person offen sind** – je Absenz Militär/Vaterschaft «EO
+    anmelden», je Unfall «der Suva melden», bis ein Dokument im Feld ``staff.registration`` mit
+    ihrem Teil liegt. EINE Lesart für die Aufgabe und die Ansicht des Lohns. ◄◄"""
+    book = timekeeping.load(db, person)
+    if not any(timekeeping.has_wage(c) for c in book.contracts):
+        return []
+    done = _registered(db, person.object_id)
+    out: list[Registration] = []
+    for a in timekeeping.absences(book):
+        kind = REGISTRATIONS.get(a.art or "")
+        if kind is None or (a.until or a.day) < pr.TAKEOVER:
+            continue
+        root = book.root(a)
+        if registration_part(kind, root) not in done:
+            first = next((r for r in book.rows if r.id == root), a)
+            out.append(Registration(kind, root, a.art, a.day, a.until or a.day, first.created_at))
+    return out
+
+
+@dataclass
 class Due:
     key: str
     person: int
@@ -349,24 +404,14 @@ class Due:
 
 
 def due(db: Session, staff: list[UserProfile]) -> list[Due]:
-    """►► **Was der Admin zur Zeit im Lohn tun muss** – je Absenz Militär/Vaterschaft «EO
-    anmelden», je Unfall «der Suva melden» (erledigt mit dem Dokument im Feld
-    ``staff.registration``), je Quittung «bestätigen». Seit der Erfassung; ohne Beträge. ◄◄"""
+    """►► **Was der Admin zur Zeit im Lohn tun muss** – die offenen Anmeldungen
+    (``registrations_open``) und je Quittung «bestätigen». Seit der Erfassung; ohne Beträge. ◄◄"""
     out: list[Due] = []
     for person in staff:
         oid = person.object_id
-        book = timekeeping.load(db, person)
-        if not any(timekeeping.has_wage(c) for c in book.contracts):
+        if not any(timekeeping.has_wage(c) for c in timekeeping.load(db, person).contracts):
             continue
-        done = _registered(db, oid)
-        for a in timekeeping.absences(book):
-            kind = REGISTRATIONS.get(a.art or "")
-            if kind is None or (a.until or a.day) < pr.TAKEOVER:
-                continue
-            root = book.root(a)
-            if registration_part(kind, root) not in done:
-                first = next((r for r in book.rows if r.id == root), a)
-                out.append(Due(f"pay-{kind}:{oid}:{root}", oid, first.created_at))
+        out += [Due(r.key(oid), oid, r.since) for r in registrations_open(db, person)]
         ok = confirmed(db, oid)
         for doc in expense_documents(db, oid):
             if doc.id not in ok:

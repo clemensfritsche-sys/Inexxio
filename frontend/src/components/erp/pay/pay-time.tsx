@@ -9,12 +9,15 @@
  *   Beträge, die stehen oben als Zeilen.
  * - `PayExpenses` – die **Spesenquittungen** einer Person (`PersonPayView.expenses`): hochladen (ein
  *   Dokument im Pflichtfeld `pay.expense`, Teil `pay:expense-<…>`, die Person selbst oder der
- *   Admin), der Admin **bestätigt** mit Betrag, Art, Tag (`api.confirmExpense`); im ERP und im Konto.
- * - `PayRegistrations` – **EO anmelden** bzw. **Unfall der Suva melden**: die Aufgaben des Admins
- *   (`pay-eo:` · `pay-suva:<Person>:<Wurzel>`) mit dem Dokument im Feld `staff.registration`, Teil
+ *   Admin; gelesen mit dem Hinweis `pay.expense:<Person>`), der Admin **bestätigt** mit Betrag, Art,
+ *   Tag (`api.confirmExpense`), vorbelegt mit dem Gelesenen (`read`); im ERP und im Konto.
+ * - `PayRegistrations` – **EO anmelden** bzw. **Unfall der Suva melden**: die offenen Anmeldungen
+ *   der Ansicht (`registrations`: Art, Spanne, Teil, Schlüssel der Aufgabe) mit dem Dokument im Feld
+ *   `staff.registration`, Teil
  *   `staff:eo-<Wurzel>` · `staff:suva-<Wurzel>`; mit der Freigabe ist die Aufgabe erledigt.
  */
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Check, FilePlus2, Upload } from 'lucide-react';
 import { Segmented } from '@/components/erp/controls';
 import { TodoChip } from '@/components/erp/detail-frame';
@@ -22,10 +25,12 @@ import { DraftSheet } from '@/components/erp/document-draft';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ActionButton, Amount, LedgerRow } from '@/components/erp/module-ui';
 import { DayField, Field } from '@/components/form/field';
+import { api } from '@/lib/api';
 import { useT } from '@/lib/lang';
+import { qk } from '@/lib/queries';
 import { todoChanged } from '@/lib/todo';
 import { day, dayShort, today, when } from '@/lib/when';
-import type { PayExpense, PayExpenseIn, PersonPayView, TodoItem } from '@/types';
+import type { PayExpense, PayExpenseIn, PayRegistration, PersonPayView, TodoItem } from '@/types';
 import { Pill, QuietButton, Sect, hm, sgn } from '../time/time-ui';
 import { DocLink, FactLine, NO_ERROR, type Rejection, rejection } from './pay-ui';
 
@@ -102,9 +107,10 @@ const ROW = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, m
 function ConfirmExpense({ e, onConfirm, onClose }: {
   e: PayExpense; onConfirm: (body: PayExpenseIn) => Promise<unknown>; onClose: () => void;
 }) {
-  const [amount, setAmount] = useState('');
+  // Vorbelegt mit dem, was die KI auf der Quittung las (`read`) – sonst leer bzw. der Tag der Ablage.
+  const [amount, setAmount] = useState(e.read?.amount ?? '');
   const [kind, setKind] = useState<Kind>('travel');
-  const [on, setOn] = useState(() => e.created_at.slice(0, 10));
+  const [on, setOn] = useState(() => e.read?.day ?? e.created_at.slice(0, 10));
   const [word, setWord] = useState('');
   const [err, setErr] = useState<Rejection>(NO_ERROR);
   const fe = (k: string) => err.fields[k] ?? null;
@@ -195,7 +201,7 @@ export function PayExpenses({ view, admin, todo = [], onConfirm, onFiled }: {
         tip={t('Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.')} />
       {part && (
         <DraftSheet onCancel={() => setPart(null)}
-          seed={{ source: 'scan', art: 'Spesenquittung',
+          seed={{ source: 'scan', art: 'Spesenquittung', hint: `pay.expense:${view.object_id}`,
                   target: { object_id: view.object_id, part, field: 'pay.expense', extra: {},
                             label: 'Spesen', lock: 'Spesenquittung' } }}
           onFiled={() => { setPart(null); todoChanged(); onFiled?.(); }} />
@@ -206,7 +212,6 @@ export function PayExpenses({ view, admin, todo = [], onConfirm, onFiled }: {
 
 // ─── EO anmelden · Unfall melden ────────────────────────────────────────────────────────────
 
-const REGISTRATION = /^pay-(eo|suva):\d+:(\d+)$/;
 const REG_WORD = {
   eo: { title: 'EO anmelden', art: 'EO-Anmeldung',
     tip: 'Militär, Zivildienst oder Vaterschaft: der Lohn läuft, die EO steht der Firma zu – die Anmeldung bei der Ausgleichskasse ablegen.' },
@@ -214,28 +219,33 @@ const REG_WORD = {
     tip: 'Die Unfallmeldung an die Suva ablegen – das Taggeld zahlt die Firma mit dem Lohn, die Suva vergütet es.' },
 } as const;
 
-/** **Anmeldungen** – je offene Aufgabe EO bzw. Suva eine Zeile mit «Ablegen» (nur Admin). */
+/** **Anmeldungen** – je offene Anmeldung (`PersonPayView.registrations`, nur Admin) eine Zeile
+ *  mit Art und Spanne der Absenz und «Ablegen»; das Zeichen ist die Aufgabe dazu. */
 export function PayRegistrations({ person, todo }: { person: number; todo: TodoItem[] }) {
-  const [filing, setFiling] = useState<{ kind: 'eo' | 'suva'; root: string } | null>(null);
-  const rows = todo.flatMap((i) => {
-    const m = REGISTRATION.exec(i.key);
-    return m ? [{ item: i, kind: m[1] as 'eo' | 'suva', root: m[2] }] : [];
+  const { data } = useQuery({
+    queryKey: qk.paySlips(person),
+    queryFn: ({ signal }) => api.personPay(person, { signal }),
+    meta: { what: 'Lohnabrechnungen' },
   });
+  const [filing, setFiling] = useState<PayRegistration | null>(null);
+  const rows = data?.registrations ?? [];
   if (!rows.length && !filing) return null;
   return (
     <Sect title="Anmeldungen" info="Was der Ausgleichskasse bzw. der Suva zu melden ist – erledigt, sobald das Dokument abgelegt ist.">
       <div style={{ display: 'grid', gap: 8 }}>
-        {rows.map(({ item, kind, root }) => (
-          <FactLine key={item.key} title={REG_WORD[kind].title}
-            state={<span data-tip={REG_WORD[kind].tip} style={{ display: 'inline-flex' }}><TodoChip items={[item]} /></span>}
-            value={<span style={{ color: 'var(--fg-3)' }}>Absenz {root} · erfasst {when(item.since)}</span>}
-            actions={<ActionButton icon={FilePlus2} label="Ablegen" onClick={() => setFiling({ kind, root })} />} />
+        {rows.map((r) => (
+          <FactLine key={r.task} title={REG_WORD[r.kind].title}
+            state={<span data-tip={REG_WORD[r.kind].tip} style={{ display: 'inline-flex' }}>
+              <TodoChip items={todo.filter((i) => i.key === r.task)} /></span>}
+            value={<span style={{ color: 'var(--fg-3)' }}>
+              {r.label} {r.day === r.until ? day(r.day) : `${dayShort(r.day)}–${day(r.until)}`} · erfasst {when(r.since)}</span>}
+            actions={<ActionButton icon={FilePlus2} label="Ablegen" onClick={() => setFiling(r)} />} />
         ))}
       </div>
       {filing && (
         <DraftSheet onCancel={() => setFiling(null)}
           seed={{ source: 'scan', art: REG_WORD[filing.kind].art,
-                  target: { object_id: person, part: `staff:${filing.kind}-${filing.root}`, field: 'staff.registration',
+                  target: { object_id: person, part: filing.part, field: 'staff.registration',
                             extra: {}, label: 'Anmeldung', lock: REG_WORD[filing.kind].art } }}
           onFiled={() => { setFiling(null); todoChanged(); }} />
       )}

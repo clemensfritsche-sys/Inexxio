@@ -175,6 +175,8 @@ class SlipOut(BaseModel):
     #: released (freigegeben) · filed (in einer Zahlungsdatei) · paid (bezahlt).
     state: Literal["released", "filed", "paid"]
     checksum: str
+    #: Der Block «Zeit (Vormonat)» der Abrechnung (``slip.time``, ohne Beträge) – leer vor 2b.
+    time: Optional[dict[str, Any]] = None
 
 
 class PayLineOut(BaseModel):
@@ -267,13 +269,33 @@ class RunView(BaseModel):
     qst_registration: list[RunRegistrationOut] = []
 
 
+class ExpenseReadOut(BaseModel):
+    """Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``)."""
+    amount: Optional[str] = Field(None, description="Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40.")
+    day: Optional[date] = Field(None, description="Datum der Quittung.")
+
+
+class RegistrationOut(BaseModel):
+    """Eine offene Anmeldung – EO (Militär, Vaterschaft) oder Suva (Unfall), nur für den Admin."""
+    task: str = Field(description="Schlüssel der Aufgabe, z. B. pay-eo:100000006:12.")
+    kind: Literal["eo", "suva"]
+    part: str = Field(description="Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12.")
+    art: str = Field(description="Absenzart (Schlüssel der Zeiterfassung).")
+    label: str = Field(description="Wort der Absenzart, z. B. Militär/Zivildienst.")
+    day: date
+    until: date
+    since: datetime
+
+
 class ExpenseOut(BaseModel):
     """Eine Spesenquittung im Feld ``pay.expense`` – offen, bis der Admin sie bestätigt."""
     document: int = Field(description="Objektnummer des Dokuments.")
     name: str
     created_at: datetime
-    #: Die Angaben, die das Lesen vorschlug (Betrag, Datum, Art) – zum Vorbelegen der Bestätigung.
+    #: Die Angaben, die das Lesen vorschlug (frei, wie gelesen).
     facts: Optional[dict[str, Any]] = None
+    #: Was gelesen ist, in fester Form – belegt «Bestätigen» vor; ``None``, was niemand las.
+    read: ExpenseReadOut = Field(default_factory=lambda: ExpenseReadOut())
     #: Bestätigt: die Zeile ``expenses`` (und damit der Monat der Abrechnung).
     line_id: Optional[int] = None
 
@@ -285,6 +307,8 @@ class PersonPayView(BaseModel):
     lines: list[PayLineOut]
     #: Die Spesenquittungen (2b), neueste zuerst.
     expenses: list[ExpenseOut] = []
+    #: Offene Anmeldungen EO/Suva (nur der Admin sieht sie).
+    registrations: list[RegistrationOut] = []
 
 
 class PayMonthOut(BaseModel):

@@ -300,5 +300,7 @@
   "Quittungen für Auslagen – abgelegt als Dokument, bezahlt mit der nächsten Abrechnung, sobald die Administration sie bestätigt.": "Justificatifs de dépenses – déposés comme document, remboursés avec la prochaine fiche de salaire dès que l’administration les a confirmés.",
   "Noch keine Quittung.": "Pas encore de justificatif.",
   "Quittung ablegen": "Déposer un justificatif",
-  "Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.": "Scanner ou en fichier – il devient un document verrouillé à votre nom."
+  "Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.": "Scanner ou en fichier – il devient un document verrouillé à votre nom.",
+  "Zeit zeigen": "Afficher le temps",
+  "Zeit zu": "Masquer le temps"
 }

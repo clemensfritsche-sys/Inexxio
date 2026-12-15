@@ -6,7 +6,7 @@
  * Monat wählen → die **Vorschau** vom Server (`GET …/runs/{JJJJ-MM}`, speichert nichts): je Person
  * Brutto, Abzüge, Netto und Auszahlung – oder die Sätze, warum sie anhält. **Freigeben** schickt je
  * Person die Prüfsumme, die man gesehen hat; hat sich inzwischen etwas geändert (409 `stale` ·
- * `halt` · `filed` · `later`), steht der Satz an der Stelle und die Vorschau lädt neu. Danach je Person die
+ * `halt` · `filed` · `later` · `order` – erst der Vormonat), steht der Satz an der Stelle und die Vorschau lädt neu. Danach je Person die
  * **Lohnabrechnung** als Dokument, die **Zahlungsdatei** (pain.001, ein Dokument zum Hochladen im
  * E-Banking) und **bezahlt**. Darunter Quellensteuer (Tarifdatei je Kanton und Jahr als Pflichtfeld
  * `company.qst_tariff`, Abrechnung je Periode) und das AHV-Akonto. Nichts wird hier gerechnet –

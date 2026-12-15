@@ -489,3 +489,65 @@ def test_the_grade_of_a_day_is_minutes_over_the_daily_soll():
     assert payroll_time.grade(c, SimpleNamespace(minutes=252)) == D("0.5")
     assert payroll_time.grade(c, SimpleNamespace(minutes=None)) == D(1)
     assert payroll_time.grade(c, SimpleNamespace(minutes=9999)) == D(1)
+
+
+# ── Was die Oberfläche liest: Anmeldungen, Zeit an der Abrechnung, gelesene Quittung ──────────
+
+def test_the_pay_view_names_each_open_registration_for_the_admin_only(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    clock["t"] = at(2027, 1, 12)
+    _entry(db, anna, anna, kind="absence", art="militaer", day=date(2027, 1, 11),
+           until=date(2027, 1, 15))
+    root = t.load(db, anna).live[-1].id
+    [reg] = payroll_view.person(db, admin, anna)["registrations"]
+    assert (reg["kind"], reg["part"], reg["task"]) == ("eo", f"staff:eo-{root}",
+                                                       f"pay-eo:{anna.object_id}:{root}")
+    assert (reg["day"], reg["until"], reg["art"]) == (date(2027, 1, 11), date(2027, 1, 15), "militaer")
+    assert reg["task"] in {x.key for x in tasks.collect(db)}          # dieselbe Lesart wie die Aufgabe
+    assert payroll_view.person(db, anna, anna)["registrations"] == []  # die Person sieht sie nicht
+    doc, _ = documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename="eo.pdf",
+                            mime="application/pdf", art="EO-Anmeldung", name="EO", source="file",
+                            refs=[], actor=admin)
+    fields.apply(db, actor=admin, doc=doc, object_id=anna.object_id, part=reg["part"],
+                 field="staff.registration")
+    db.flush()
+    assert payroll_view.person(db, admin, anna)["registrations"] == []
+
+
+def test_a_released_slip_carries_its_time_block_without_amounts(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    _paid_january(db, admin, anna, clock)
+    clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
+    _release(db, admin, company, FEB)
+    slips = payroll_view.person(db, anna, anna)["slips"]
+    feb = next(s for s in slips if s["month"] == "2027-02")
+    assert feb["time"]["month"] == "2027-01-01" and feb["time"]["account"] == 14 * 60
+    assert not any(k in feb["time"] for k in ("amount", "gross", "net"))
+
+
+def test_a_receipt_keeps_what_was_read_in_a_fixed_form(db, office, monkeypatch):  # noqa: F811
+    from app.services import ai, reading, requirements
+    from tests.factories import new_person
+    company, admin, anna = office
+    got = {}
+
+    def ask(*a, content, **k):
+        got["prompt"] = content[-1]["text"]
+        return reading.Read(art="Spesenquittung", name="SBB", text="", keywords_de=[], keywords_en=[],
+                            numbers=[], facts=[reading.Fact(label="Zug", value="Bern")],
+                            requirement=1, values=[reading.Fact(label="Gesamtbetrag", value="CHF 86.40"),
+                                                   reading.Fact(label="Datum", value="18.01.2027")])
+    monkeypatch.setattr(ai, "ask", ask)
+    p = reading.propose(db, raw=b"%PDF-1.4\n", mime="application/pdf", actor=anna,
+                        hint=f"pay.expense:{anna.object_id}")
+    assert "Quittung für Auslagen" in got["prompt"] and p.requirement == f"pay.expense:{anna.object_id}"
+    assert payroll_time.expense_read(p.facts) == {"amount": "86.40", "day": date(2027, 1, 18)}
+    assert p.facts["Zug"] == "Bern"                                   # das Freie bleibt
+    # Gegenprobe: ohne Hinweis keine Quittung; wer Annas Zeit nicht sieht, bekommt keine Form
+    p = reading.propose(db, raw=b"%PDF-1.4\n", mime="application/pdf", actor=anna, hint=None)
+    assert not (p.requirement or "").startswith("pay.expense") and "Gesamtbetrag" not in p.facts
+    other = new_person(db, "employee")
+    assert requirements.expense(db, other, f"pay.expense:{anna.object_id}") is None
+    assert payroll_time.expense_read(None) == {"amount": None, "day": None}
+    assert payroll_time.expense_read({"Datum": "kein Tag"}) == {"amount": None, "day": None}

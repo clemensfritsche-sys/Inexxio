@@ -13,7 +13,7 @@
  * **seine Abweisung steht am Feld** (`ApiError.fields`).
  */
 import { useState } from 'react';
-import { Check, FileSignature, Pencil, Plus } from 'lucide-react';
+import { Check, FileSignature, Pencil, Plus, Undo2 } from 'lucide-react';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { Segmented } from '@/components/erp/controls';
@@ -27,7 +27,7 @@ import { formatAmount, formatObjectId } from '@/lib/utils';
 import { day as dayText } from '@/lib/when';
 import type { TimeContract, TimeContractIn, TimeEntryIn, TimeView } from '@/types';
 import {
-  Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
+  IconButton, Pill, QuietButton, ROW_FORM, Sect, TimeDate, TimeField, WEEKDAYS, daysLabel, hm, hours, parseHm, parseSigned,
   sgn, vacationText,
 } from './time-ui';
 
@@ -463,6 +463,12 @@ export function Bookings({ view, onBook }: {
   onBook: (e: TimeEntryIn) => Promise<unknown>;
 }) {
   const [newB, setNewB] = useState(false);
+  /** Die Rücknahme einer Buchung (`voidable`) – ihre Abweisung (409 `filed` …) steht an ihr. */
+  const [voidErr, setVoidErr] = useState<{ id: number; msg: string } | null>(null);
+  const undo = async (id: number) => {
+    const e = await onBook({ kind: 'void', replaces_id: id });
+    setVoidErr(e ? { id, msg: rejection(e, OFFLINE).msg ?? 'Nicht zurückgenommen.' } : null);
+  };
   return (
     <Sect title="Buchungen" info={view.vocab.texts.bookings}>
       {view.bookings.length ? (
@@ -472,10 +478,16 @@ export function Bookings({ view, onBook }: {
               b.vacation_minutes ? `Ferien ${Object.values(vacationText(b.vacation_minutes, view.day_soll, true)).join(' ')}` : '']
               .filter(Boolean);
             return (
-              <LedgerRow key={b.id} ident={dayText(b.day)}
-                meta={[b.art ? view.vocab.booking_arts?.[b.art] ?? b.art : '', b.note].filter(Boolean).join(' · ')}
-                date={b.by ? <span data-tip={`Gebucht von ${b.by}`} style={{ fontSize: 11.5, cursor: 'help' }}>{b.by}</span> : undefined}
-                amount={parts.join(' · ')} />
+              <div key={b.id} style={{ display: 'grid', gap: 4 }}>
+                <LedgerRow ident={dayText(b.day)}
+                  meta={[b.art ? view.vocab.booking_arts?.[b.art] ?? b.art : '', b.note].filter(Boolean).join(' · ')}
+                  actions={view.is_admin && b.voidable
+                    ? <IconButton icon={Undo2} label="Zurücknehmen – wird festgehalten, nicht gelöscht" onClick={() => void undo(b.id)} />
+                    : undefined}
+                  date={b.by ? <span data-tip={`Gebucht von ${b.by}`} style={{ fontSize: 11.5, cursor: 'help' }}>{b.by}</span> : undefined}
+                  amount={parts.join(' · ')} />
+                {voidErr?.id === b.id && <ErrorText msg={voidErr.msg} />}
+              </div>
             );
           })}
         </div>

@@ -6,19 +6,21 @@
  *
  * Je Monat eine Zeile: Monat, das Papier (ein Dokument mit dem Schloss der Person), der Zustand
  * (freigegeben → in Datei → bezahlt, abgeleitet am Server) und rechts die Auszahlung; Brutto und
- * Netto im Hover. Darunter die **Zeilen von Hand** (Bonus, Nachzahlung, Vorschuss …) mit Monat
+ * Netto im Hover; aufgeklappt der Block «Zeit (Vormonat)» (`slip.time`, `pay-time.TimeBlock`). Darunter die **Zeilen von Hand** (Bonus, Nachzahlung, Vorschuss …) mit Monat
  * und Betrag – eine Rücknahme ist eine Gegenzeile, nie ein Löschen. Was der Admin daran tun
  * kann (eintragen, zurücknehmen), bringt er über `lineAction` und `children` mit
  * (`pay-lines.tsx`) – hier steht nur, was auch die Person sieht.
  */
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Quiet } from '@/components/erp/hints';
 import { Amount, LedgerRow } from '@/components/erp/module-ui';
 import { useT } from '@/lib/lang';
 import { formatAmount } from '@/lib/utils';
 import { day, monthTitle } from '@/lib/when';
 import type { PayLine, PaySlip, PersonPayView } from '@/types';
-import { Pill, Sect } from '../time/time-ui';
+import { IconButton, Pill, Sect } from '../time/time-ui';
+import { TimeBlock } from './pay-time';
 import { DocLink, FactLine } from './pay-ui';
 
 /** Der Zustand einer Abrechnung als Pille – das Wort und sein Ton. */
@@ -29,16 +31,27 @@ export function SlipState({ state }: { state: PaySlip['state'] }) {
   return <Pill tone="neutral" label={t('Freigegeben')} />;
 }
 
+/** Eine Abrechnung – aufgeklappt mit dem Block «Zeit (Vormonat)», wie er auf dem Papier steht. */
 function SlipRow({ slip }: { slip: PaySlip }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   return (
-    <LedgerRow ident={monthTitle(slip.month)}
-      meta={slip.document != null
-        ? <DocLink nr={slip.document} label={t('Lohnabrechnung')} tip={t('Lohnabrechnung öffnen')} /> : null}
-      date={<SlipState state={slip.state} />}
-      amount={<Amount value={slip.payout} currency="CHF" />}
-      tip={t('Brutto {brutto} · Netto {netto} · Auszahlung {aus}',
-        { brutto: formatAmount(slip.gross), netto: formatAmount(slip.net), aus: formatAmount(slip.payout) })} />
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <LedgerRow ident={monthTitle(slip.month)}
+            meta={slip.document != null
+              ? <DocLink nr={slip.document} label={t('Lohnabrechnung')} tip={t('Lohnabrechnung öffnen')} /> : null}
+            date={<SlipState state={slip.state} />}
+            amount={<Amount value={slip.payout} currency="CHF" />}
+            tip={t('Brutto {brutto} · Netto {netto} · Auszahlung {aus}',
+              { brutto: formatAmount(slip.gross), netto: formatAmount(slip.net), aus: formatAmount(slip.payout) })} />
+        </div>
+        {slip.time && <IconButton icon={open ? ChevronUp : ChevronDown} label={open ? t('Zeit zu') : t('Zeit zeigen')}
+          onClick={() => setOpen(!open)} />}
+      </div>
+      {open && <TimeBlock block={slip.time} />}
+    </div>
   );
 }
 
@@ -79,7 +92,7 @@ export function PaySlips({ view, lineAction, children }: {
       <Sect title={t('Lohnabrechnungen')}
         info={t('Je Monat das Papier der Abrechnung, sein Stand und die Auszahlung.')}>
         {view.slips.length
-          ? <div style={{ display: 'grid', gap: 8 }}>{view.slips.map((s) => <SlipRow key={s.id} slip={s} />)}</div>
+          ? <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>{view.slips.map((s) => <SlipRow key={s.id} slip={s} />)}</div>
           : <Quiet>{t('Noch keine Lohnabrechnung.')}</Quiet>}
       </Sect>
       {(view.lines.length > 0 || children) && (

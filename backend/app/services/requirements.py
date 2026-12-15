@@ -56,6 +56,11 @@ SENTENCES = {
         "Nachweis",
         "{proof} von {party} für die Absenz «{art}» ab {day}.",
         ("Datum", "Gültig von", "Gültig bis")),
+    "pay.expense": (
+        "Spesenquittung",
+        "Eine Quittung für Auslagen von {party} (Bahn, Hotel, Essen, Material) – mit dem "
+        "Gesamtbetrag und dem Datum der Quittung.",
+        ("Gesamtbetrag", "Datum")),
 }
 
 
@@ -135,6 +140,26 @@ def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
                 fields=fields, object_id=person.object_id, part=f"time:{a.id}",
                 field="time.proof", party_object_id=person.object_id))
     return out
+
+
+EXPENSE_HINT = "pay.expense:"
+
+
+def expense(db: Session, viewer: UserProfile, hint: Optional[str]) -> Optional[Requirement]:
+    """►► **Die Quittung, die jemand eben für eine Person ablegt** (``pay.expense:<Nummer>``) –
+    keine offene Anforderung (eine Quittung wartet nie), aber mit derselben Form gelesen: Betrag
+    und Datum, damit «Bestätigen» vorbelegt ist. Nur, wer die Zeit der Person sieht (sie selbst,
+    der Admin). ◄◄"""
+    rest = (hint or "").removeprefix(EXPENSE_HINT)
+    if not (hint or "").startswith(EXPENSE_HINT) or not rest.isdigit():
+        return None
+    person = db.query(UserProfile).filter(UserProfile.object_id == int(rest)).first()
+    if person is None or not timekeeping.may_see(viewer, person):
+        return None
+    art, text, fields = SENTENCES["pay.expense"]
+    return Requirement(key=hint or "", label=art, sentence=text.format(party=person.display_name or ""),
+                       fields=fields, object_id=person.object_id, part=None, field="pay.expense",
+                       party_object_id=person.object_id)
 
 
 def open_for(db: Session, viewer: UserProfile) -> list[Requirement]:

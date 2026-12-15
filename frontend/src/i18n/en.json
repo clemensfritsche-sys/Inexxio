@@ -300,5 +300,7 @@
   "Quittungen für Auslagen – abgelegt als Dokument, bezahlt mit der nächsten Abrechnung, sobald die Administration sie bestätigt.": "Receipts for expenses – filed as a document, paid with the next payslip once the administration confirms them.",
   "Noch keine Quittung.": "No receipt yet.",
   "Quittung ablegen": "File a receipt",
-  "Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.": "Scan or as a file – it becomes a document locked to you."
+  "Scannen oder als Datei – sie wird ein Dokument mit Ihrem Schloss.": "Scan or as a file – it becomes a document locked to you.",
+  "Zeit zeigen": "Show time",
+  "Zeit zu": "Hide time"
 }

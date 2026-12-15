@@ -5620,8 +5620,25 @@ export interface components {
             facts?: {
                 [key: string]: unknown;
             } | null;
+            read?: components["schemas"]["ExpenseReadOut"];
             /** Line Id */
             line_id?: number | null;
+        };
+        /**
+         * ExpenseReadOut
+         * @description Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``).
+         */
+        ExpenseReadOut: {
+            /**
+             * Amount
+             * @description Gesamtbetrag in CHF mit zwei Stellen, z. B. 86.40.
+             */
+            amount?: string | null;
+            /**
+             * Day
+             * @description Datum der Quittung.
+             */
+            day?: string | null;
         };
         /**
          * FieldChange
@@ -7827,6 +7844,11 @@ export interface components {
              * @default []
              */
             expenses: components["schemas"]["ExpenseOut"][];
+            /**
+             * Registrations
+             * @default []
+             */
+            registrations: components["schemas"]["RegistrationOut"][];
         };
         /**
          * PersonRef
@@ -8622,6 +8644,52 @@ export interface components {
             object_id: number;
         };
         /**
+         * RegistrationOut
+         * @description Eine offene Anmeldung – EO (Militär, Vaterschaft) oder Suva (Unfall), nur für den Admin.
+         */
+        RegistrationOut: {
+            /**
+             * Task
+             * @description Schlüssel der Aufgabe, z. B. pay-eo:100000006:12.
+             */
+            task: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "eo" | "suva";
+            /**
+             * Part
+             * @description Teil des Dokuments im Feld staff.registration, z. B. staff:eo-12.
+             */
+            part: string;
+            /**
+             * Art
+             * @description Absenzart (Schlüssel der Zeiterfassung).
+             */
+            art: string;
+            /**
+             * Label
+             * @description Wort der Absenzart, z. B. Militär/Zivildienst.
+             */
+            label: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /**
          * RelatedOrder
          * @description Ein **benachbarter Auftrag** – links der übergeordnete, rechts eine Abweichung.
          *
@@ -9119,6 +9187,10 @@ export interface components {
             state: "released" | "filed" | "paid";
             /** Checksum */
             checksum: string;
+            /** Time */
+            time?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * StaffFactIn
