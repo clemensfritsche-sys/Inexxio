@@ -751,7 +751,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
-## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut ist Durchlauf 1 «Anstellung und Angaben»)
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben» und 2a «Lohnlauf Kern»)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
   `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
@@ -773,7 +773,24 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (`compose` `contract`, Regeln `assets/ai/arbeitsvertrag.md`); **unterschrieben erst, wenn das von
   Hand gezeichnete Papier abgelegt ist** (Scan löst das Original ab; Schriftform OR 321c/335b/335c),
   `staff_facts.contract_papers` – dieselbe Regel für Anzeige und Aufgabe.
-- Noch nicht gebaut: Lohnlauf, Abrechnung, Zahlungsdatei, QST, Lohnausweis (Durchläufe 2–3).
+- **Der Lohnlauf** (Durchlauf 2a, Soll `backend/tests/payroll_cases/d2a_soll.md`): **keine Lauf-Tabelle,
+  kein Objekttyp**. Gerechnet wird rein in `domain/payroll.calc` (Lohnarten `WAGE_KINDS`, Teilmonat nach
+  Kalendertagen, 13. nur im Dezember, Plafonds kumuliert, QST über `domain/qst_tariff` – die ESTV-Tarifdatei
+  als Dokument im Pflichtfeld `company.qst_tariff`, Teil `qst:<Kanton>-<Jahr>`, Bezugsprovision aus der
+  Datei; QST nach Wohnkanton, heute nur SG; Kantonsangaben in `Rates.qst`). Die **Vorschau** ist ein GET
+  (`services/payroll.compute`, schreibt nichts; Halt = ein Satz je Person); **Freigeben** ab dem 8. unter
+  `locks.PAYROLL` mit der Prüfsumme der Vorschau (409 `stale` · `halt` · `filed`) schreibt `wage_slips`
+  (append-only, Neu-Freigeben ersetzt über `replaces_id` und `documents.replace`) und das Papier
+  «Lohnabrechnung» (`services/payroll_docs`, A4, Feld `pay.slip`, Schloss der Person, keine Beträge in den
+  Angaben), Ereignis `pay.released`. Zeilen von Hand `pay_lines` (append-only, Rücknahme = Gegenzeile).
+  **Zahlungsdatei** pain.001.001.09 (`domain/pain001`, Feld `pay.file`, je Datei eine neue MsgId,
+  EndToEndId je Person und Monat fest) → `pay.file`; **bezahlt** → `pay.paid`. **QST-Abrechnung** je Kanton
+  und Periode (`services/payroll_qst.report`, Feld `pay.qst`, Spalten 51.2.11); **AHV-Akonto** bezahlt →
+  `pay.akonto`. Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei ·
+  bezahlt · QST-Abrechnung · AHV-Akonto. Ansichten `services/payroll_view` (Lauf, Person, Lohnzahlungen);
+  die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENTS`).
+- Noch nicht gebaut: Oberfläche des Lohnlaufs, Austritt/Korrekturlauf, QST anderer Kantone, ELM, Lohnausweis
+  (Durchläufe 2b–3).
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 

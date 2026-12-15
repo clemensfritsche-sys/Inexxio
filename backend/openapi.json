@@ -7616,6 +7616,594 @@
         "x-private": true
       }
     },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Read Run",
+        "description": "Der Lohnlauf eines Monats (JJJJ-MM): je Person die Abrechnung, wie sie jetzt wäre, oder warum sie anhält – speichert nichts, nur Admin.",
+        "operationId": "read_run_api_v1_erp_pay_companies__object_id__runs__month__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/release": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Release Run",
+        "description": "Die gezeigten Abrechnungen eines Monats prüfen und freigeben (nur Admin) – je Person ein Papier mit ihrem Schloss; geändert seit der Vorschau → 409.",
+        "operationId": "release_run_api_v1_erp_pay_companies__object_id__runs__month__release_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Make Pay File",
+        "description": "Die Zahlungsdatei (pain.001) eines Monats erstellen – ein Dokument an der Gesellschaft, das man im E-Banking hochlädt (nur Admin).",
+        "operationId": "make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Mark Paid",
+        "description": "Die jüngste Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).",
+        "operationId": "mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Month"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaidIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/qst": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Report Qst",
+        "description": "Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – eine neue Fassung löst die vorige ab (nur Admin).",
+        "operationId": "report_qst_api_v1_erp_pay_companies__object_id__qst_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QstReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/akonto": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Akonto Paid",
+        "description": "Das AHV-Akonto einer Periode als bezahlt melden (nur Admin).",
+        "operationId": "akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AkontoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/payments": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Pay Payments",
+        "description": "Die Lohnzahlungen einer Gesellschaft je Monat – Zahl, Summe, Zustand (nur Admin).",
+        "operationId": "pay_payments_api_v1_erp_pay_companies__object_id__payments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayPaymentsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/records/{object_id}/pay": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Person Pay",
+        "description": "Die Lohnabrechnungen und Zeilen von Hand einer Person – nur sie selbst und der Admin.",
+        "operationId": "person_pay_api_v1_erp_records__object_id__pay_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPayView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/records/{object_id}/pay/lines": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Add Pay Line",
+        "description": "Eine Zeile von Hand (Bonus, Nachzahlung, Korrektur, Vorschuss …) für Person und Monat eintragen (nur Admin).",
+        "operationId": "add_pay_line_api_v1_erp_records__object_id__pay_lines_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayLineIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPayView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/records/{object_id}/pay/lines/{line_id}/void": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Void Pay Line",
+        "description": "Eine Zeile von Hand zurücknehmen, solange ihr Monat in keiner Zahlungsdatei steht (nur Admin).",
+        "operationId": "void_pay_line_api_v1_erp_records__object_id__pay_lines__line_id__void_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPayView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
     "/api/v1/auth/me/staff-facts": {
       "get": {
         "tags": [
@@ -7677,6 +8265,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-private": true
+      }
+    },
+    "/api/v1/auth/me/pay": {
+      "get": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "My Pay",
+        "description": "Meine Lohnabrechnungen (Konto).",
+        "operationId": "my_pay_api_v1_auth_me_pay_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPayView"
                 }
               }
             }
@@ -9318,6 +9934,22 @@
         "title": "AidInstance",
         "description": "Eine Instanz eines Hilfsmittels und wo sie liegt (``None``: kein gemeinsamer Ort)."
       },
+      "AkontoIn": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2]|Q[1-4])$",
+            "title": "Period",
+            "description": "Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period"
+        ],
+        "title": "AkontoIn",
+        "description": "►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg. ◄◄"
+      },
       "ApproveIn": {
         "properties": {
           "r": {
@@ -10319,7 +10951,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg), 'pay' (Lohn).",
             "default": "file"
           },
           "refs": {
@@ -12672,6 +13304,24 @@
         ],
         "title": "DocumentEntry",
         "description": "Ein Dokument, das an diesem Datensatz hängt (seine Referenz)."
+      },
+      "DocumentOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name"
+        ],
+        "title": "DocumentOut"
       },
       "DocumentRefOut": {
         "properties": {
@@ -17211,6 +17861,22 @@
         "title": "PageOut",
         "description": "**Eine Seite eines Dokuments als Text** (``services/pages``)."
       },
+      "PaidIn": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day"
+        ],
+        "title": "PaidIn",
+        "description": "►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄"
+      },
       "Paper": {
         "properties": {
           "reply": {
@@ -17462,6 +18128,156 @@
         ],
         "title": "PasskeyResponse",
         "description": "Ein registrierter Passkey (Auflistung/Verwaltung im Konto). Ohne Krypto-Material."
+      },
+      "PayLineIn": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "description": "Der Monat, JJJJ-MM (ab 2027-01)."
+          },
+          "art": {
+            "type": "string",
+            "enum": [
+              "bonus",
+              "back_pay",
+              "back_pay_prior",
+              "correction",
+              "allowance_back_pay",
+              "advance"
+            ],
+            "title": "Art",
+            "description": "Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'advance' = Vorschuss / Rückzahlung."
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,2})?$",
+            "title": "Amount",
+            "description": "Betrag in CHF, z. B. 500.00 (eine Korrektur auch negativ)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund – steht auf der Abrechnung nicht, im Log schon."
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "art",
+          "amount",
+          "reason"
+        ],
+        "title": "PayLineIn",
+        "description": "►► **Eine Zeile von Hand** für Person und Monat (nur Admin) – sie übersteht ein Neu-Freigeben. ◄◄"
+      },
+      "PayLineOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "art": {
+            "type": "string",
+            "title": "Art"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "month",
+          "art",
+          "word",
+          "amount",
+          "reason",
+          "created_at"
+        ],
+        "title": "PayLineOut"
+      },
+      "PayMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "payout": {
+            "type": "string",
+            "title": "Payout"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "released",
+              "filed",
+              "paid"
+            ],
+            "title": "State"
+          },
+          "payday": {
+            "type": "string",
+            "format": "date",
+            "title": "Payday"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "count",
+          "payout",
+          "state",
+          "payday"
+        ],
+        "title": "PayMonthOut"
+      },
+      "PayPaymentsView": {
+        "properties": {
+          "company_object_id": {
+            "type": "integer",
+            "title": "Company Object Id"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/PayMonthOut"
+            },
+            "type": "array",
+            "title": "Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_object_id",
+          "months"
+        ],
+        "title": "PayPaymentsView"
       },
       "PaymentAddress": {
         "properties": {
@@ -17770,6 +18586,36 @@
         ],
         "title": "PersonCreate",
         "description": "►►► **Eine Person anlegen** – das Minimum ist Vorname, Nachname, E-Mail und Rolle.\n◄◄◄ Sie bekommt sofort eine Objektnummer und ein Firebase-Konto; meldet sie sich\nspäter mit dieser E-Mail an, ist sie **dieser** Datensatz, samt Historie.\n\n**Was man schon weiss, kommt gleich mit** (Telefon, Sprache, Geburtsdatum) – ein Vorschlag\nstatt zwei (Testlauf 29.11.2026, B12) – **auch die Anschriften** (``addresses``, dieselbe Form\nund dieselbe Stelle wie das Adressbuch, T3). **Eine Firma wird nie nebenbei angelegt** (B14):\nsie ist ein eigener Datensatz und damit ein eigener Schritt – zuerst die Firma, dann die\nPerson, die auf sie zeigt."
+      },
+      "PersonPayView": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "slips": {
+            "items": {
+              "$ref": "#/components/schemas/SlipOut"
+            },
+            "type": "array",
+            "title": "Slips"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "slips",
+          "lines"
+        ],
+        "title": "PersonPayView",
+        "description": "Die Abrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin."
       },
       "PersonRef": {
         "properties": {
@@ -18540,6 +19386,79 @@
         ],
         "title": "PublicSigner"
       },
+      "QstCanton": {
+        "properties": {
+          "canton": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Canton",
+            "description": "Kanton, mit dem abgerechnet wird (Kürzel), z. B. SG."
+          },
+          "debtor_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debtor Number",
+            "description": "Abrechnungsnummer (SG: «Pers.-Nr.» des Arbeitgebers, kommt mit der ersten Tarifeinstufung; bis dahin leer), z. B. CHE123456789."
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "quarterly"
+            ],
+            "title": "Period",
+            "description": "Abrechnungsperiode laut Kanton – SG: vierteljährlich unter 10 Personen mit Quellensteuer (Formular 51.2.11), z. B. quarterly."
+          },
+          "deadline_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Deadline Days",
+            "description": "Frist in Tagen nach Ende der Periode – SG: 15, z. B. 15."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "canton",
+          "period",
+          "deadline_days"
+        ],
+        "title": "QstCanton",
+        "description": "Die Quellensteuer eines Kantons in den Sätzen der Gesellschaft (Befund B1)."
+      },
+      "QstReportIn": {
+        "properties": {
+          "canton": {
+            "type": "string",
+            "const": "SG",
+            "title": "Canton",
+            "description": "Der Kanton (heute nur SG)."
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "description": "Ein Monat der Periode, JJJJ-MM."
+          }
+        },
+        "type": "object",
+        "required": [
+          "canton",
+          "month"
+        ],
+        "title": "QstReportIn",
+        "description": "►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄"
+      },
       "Rates": {
         "properties": {
           "normal_weekly_minutes": {
@@ -18828,35 +19747,14 @@
             "title": "Pk Contract Number",
             "description": "Vertragsnummer der Pensionskasse (freiwillig), z. B. «PK-4711»."
           },
-          "qst_debtor_number": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^CHE[0-9]{9}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Qst Debtor Number",
-            "description": "Abrechnungsnummer Quellensteuer (ID SSL) = UID ohne Satzzeichen, erteilt von der Steuerverwaltung TG – StP 122 Ziff. 4.2; Pflicht, sobald eine Person Quellensteuer zahlt, z. B. CHE123456789."
-          },
-          "qst_commission_pct": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 5.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Qst Commission Pct",
-            "description": "Bezugsprovision der Quellensteuer nach Einreichungsart: 2 % elektronisch, 1 % sonst – StP 122 Ziff. 6.5; Pflicht, sobald eine Person Quellensteuer zahlt. In Prozent (0.00–5.00), z. B. 2.00."
+          "qst": {
+            "items": {
+              "$ref": "#/components/schemas/QstCanton"
+            },
+            "type": "array",
+            "maxItems": 26,
+            "title": "Qst",
+            "description": "Quellensteuer je Kanton, mit dem abgerechnet wird (dem Wohnkanton der Person, Art. 107 DBG): Abrechnungsnummer, Periode, Frist. Die Bezugsprovision steht in der Tarifdatei. Pflicht für den Wohnkanton jeder Person mit Quellensteuer, z. B. [{\"canton\": \"SG\", \"period\": \"quarterly\", \"deadline_days\": 15}]."
           },
           "expense_rules_approved_on": {
             "anyOf": [
@@ -19415,6 +20313,25 @@
         "title": "RelatedOrder",
         "description": "Ein **benachbarter Auftrag** – links der übergeordnete, rechts eine Abweichung.\n\nEr bringt seinen **vollständigen Ablauf** mit (``steps`` + ``flow`` +\n``active_step_id``), damit die Spalte daneben dieselbe Komponente rendern kann wie\ndie Mitte. Eine Zusammenfassung oder ein Symbol wäre eine zweite Darstellungsform\nfür dieselbe Sache – und die läuft irgendwann von der ersten weg.\n\n``unit_count`` ist die Zahl der Stücke, die **zwischen den beiden** unterwegs sind;\n``returns`` sagt, ob sie zurückkommen. Beides ist die Beschriftung der Verbindung."
       },
+      "ReleaseIn": {
+        "properties": {
+          "people": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "People",
+            "description": "Objektnummer der Person → Prüfsumme (64 Zeichen) aus der Vorschau (``people[].checksum``)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "people"
+        ],
+        "title": "ReleaseIn",
+        "description": "►► **Prüfen und freigeben** – je Person die Prüfsumme der Vorschau, die man gesehen hat. ◄◄\nHat sich eine Abrechnung inzwischen geändert, 409 – die Vorschau neu laden."
+      },
       "ReleasedOut": {
         "properties": {
           "message": {
@@ -19511,6 +20428,40 @@
         "title": "RetiredInput",
         "description": "Ein **ausser Betrieb genommener** Artikel in der Stückliste dieses Artikels."
       },
+      "RunFileOut": {
+        "properties": {
+          "msg_id": {
+            "type": "string",
+            "title": "Msg Id"
+          },
+          "document": {
+            "type": "integer",
+            "title": "Document"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "msg_id",
+          "document",
+          "created"
+        ],
+        "title": "RunFileOut"
+      },
       "RunOut": {
         "properties": {
           "handgriff": {
@@ -19525,6 +20476,138 @@
           "handgriff"
         ],
         "title": "RunOut"
+      },
+      "RunPersonOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slip": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slip"
+          },
+          "checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum"
+          },
+          "halts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Halts",
+            "default": []
+          },
+          "released": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlipOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed",
+            "default": false
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PayLineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name"
+        ],
+        "title": "RunPersonOut"
+      },
+      "RunView": {
+        "properties": {
+          "company_object_id": {
+            "type": "integer",
+            "title": "Company Object Id"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "release_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Problem"
+          },
+          "payday": {
+            "type": "string",
+            "format": "date",
+            "title": "Payday"
+          },
+          "execution": {
+            "type": "string",
+            "format": "date",
+            "title": "Execution"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/RunPersonOut"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunFileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_object_id",
+          "month",
+          "payday",
+          "execution",
+          "people"
+        ],
+        "title": "RunView",
+        "description": "Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."
       },
       "Section": {
         "properties": {
@@ -20151,6 +21234,75 @@
           "newsletter"
         ],
         "title": "SiteTotals"
+      },
+      "SlipOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "company_object_id": {
+            "type": "integer",
+            "title": "Company Object Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "payout": {
+            "type": "string",
+            "title": "Payout"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "released",
+              "filed",
+              "paid"
+            ],
+            "title": "State"
+          },
+          "checksum": {
+            "type": "string",
+            "title": "Checksum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "month",
+          "company_object_id",
+          "kind",
+          "gross",
+          "net",
+          "payout",
+          "state",
+          "checksum"
+        ],
+        "title": "SlipOut"
       },
       "StaffFactIn": {
         "properties": {
@@ -22864,6 +24016,23 @@
         ],
         "title": "ViewersIn",
         "description": "**Das Schloss ändern** – an einem Dokument oder einer Nachricht."
+      },
+      "VoidIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Warum die Zeile falsch war."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "VoidIn",
+        "description": "Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile)."
       },
       "VoucherAddressing": {
         "properties": {

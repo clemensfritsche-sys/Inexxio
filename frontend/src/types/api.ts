@@ -2804,6 +2804,206 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Run
+         * @description Der Lohnlauf eines Monats (JJJJ-MM): je Person die Abrechnung, wie sie jetzt wäre, oder warum sie anhält – speichert nichts, nur Admin.
+         */
+        get: operations["read_run_api_v1_erp_pay_companies__object_id__runs__month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Run
+         * @description Die gezeigten Abrechnungen eines Monats prüfen und freigeben (nur Admin) – je Person ein Papier mit ihrem Schloss; geändert seit der Vorschau → 409.
+         */
+        post: operations["release_run_api_v1_erp_pay_companies__object_id__runs__month__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pay File
+         * @description Die Zahlungsdatei (pain.001) eines Monats erstellen – ein Dokument an der Gesellschaft, das man im E-Banking hochlädt (nur Admin).
+         */
+        post: operations["make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Paid
+         * @description Die jüngste Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).
+         */
+        post: operations["mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/qst": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Qst
+         * @description Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – eine neue Fassung löst die vorige ab (nur Admin).
+         */
+        post: operations["report_qst_api_v1_erp_pay_companies__object_id__qst_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/akonto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Akonto Paid
+         * @description Das AHV-Akonto einer Periode als bezahlt melden (nur Admin).
+         */
+        post: operations["akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pay Payments
+         * @description Die Lohnzahlungen einer Gesellschaft je Monat – Zahl, Summe, Zustand (nur Admin).
+         */
+        get: operations["pay_payments_api_v1_erp_pay_companies__object_id__payments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Person Pay
+         * @description Die Lohnabrechnungen und Zeilen von Hand einer Person – nur sie selbst und der Admin.
+         */
+        get: operations["person_pay_api_v1_erp_records__object_id__pay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/pay/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Pay Line
+         * @description Eine Zeile von Hand (Bonus, Nachzahlung, Korrektur, Vorschuss …) für Person und Monat eintragen (nur Admin).
+         */
+        post: operations["add_pay_line_api_v1_erp_records__object_id__pay_lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/records/{object_id}/pay/lines/{line_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void Pay Line
+         * @description Eine Zeile von Hand zurücknehmen, solange ihr Monat in keiner Zahlungsdatei steht (nur Admin).
+         */
+        post: operations["void_pay_line_api_v1_erp_records__object_id__pay_lines__line_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/staff-facts": {
         parameters: {
             query?: never;
@@ -2822,6 +3022,26 @@ export interface paths {
          * @description Eine meiner Personalangaben melden (Konto) – sie gilt mit der Bestätigung des Admins.
          */
         post: operations["report_staff_fact_api_v1_auth_me_staff_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Pay
+         * @description Meine Lohnabrechnungen (Konto).
+         */
+        get: operations["my_pay_api_v1_auth_me_pay_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3575,6 +3795,17 @@ export interface components {
             object_id: number;
             place?: components["schemas"]["PlaceRef"] | null;
         };
+        /**
+         * AkontoIn
+         * @description ►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg. ◄◄
+         */
+        AkontoIn: {
+            /**
+             * Period
+             * @description Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich).
+             */
+            period: string;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** R */
@@ -4046,7 +4277,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'capture' (Datenerfassung), 'voucher' (Beleg), 'pay' (Lohn).
              * @default file
              */
             source: string;
@@ -5045,6 +5276,13 @@ export interface components {
              * @default false
              */
             deleted: boolean;
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
         };
         /** DocumentRefOut */
         DocumentRefOut: {
@@ -7062,6 +7300,18 @@ export interface components {
             text: string;
         };
         /**
+         * PaidIn
+         * @description ►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt. ◄◄
+         */
+        PaidIn: {
+            /**
+             * Day
+             * Format: date
+             * @description Ausgeführt am (JJJJ-MM-TT), nie in der Zukunft.
+             */
+            day: string;
+        };
+        /**
          * Paper
          * @description Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt.
          */
@@ -7201,6 +7451,79 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at?: string | null;
+        };
+        /**
+         * PayLineIn
+         * @description ►► **Eine Zeile von Hand** für Person und Monat (nur Admin) – sie übersteht ein Neu-Freigeben. ◄◄
+         */
+        PayLineIn: {
+            /**
+             * Month
+             * @description Der Monat, JJJJ-MM (ab 2027-01).
+             */
+            month: string;
+            /**
+             * Art
+             * @description Die Lohnart: 'bonus' = Bonus / Gratifikation; 'back_pay' = Nachzahlung laufendes Jahr; 'back_pay_prior' = Nachzahlung Vorjahr; 'correction' = Korrektur (Lohn); 'allowance_back_pay' = Nachzahlung Familienzulage; 'advance' = Vorschuss / Rückzahlung.
+             * @enum {string}
+             */
+            art: "bonus" | "back_pay" | "back_pay_prior" | "correction" | "allowance_back_pay" | "advance";
+            /**
+             * Amount
+             * @description Betrag in CHF, z. B. 500.00 (eine Korrektur auch negativ).
+             */
+            amount: string;
+            /**
+             * Reason
+             * @description Der Grund – steht auf der Abrechnung nicht, im Log schon.
+             */
+            reason: string;
+        };
+        /** PayLineOut */
+        PayLineOut: {
+            /** Id */
+            id: number;
+            /** Month */
+            month: string;
+            /** Art */
+            art: string;
+            /** Word */
+            word: string;
+            /** Amount */
+            amount: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PayMonthOut */
+        PayMonthOut: {
+            /** Month */
+            month: string;
+            /** Count */
+            count: number;
+            /** Payout */
+            payout: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "released" | "filed" | "paid";
+            /**
+             * Payday
+             * Format: date
+             */
+            payday: string;
+        };
+        /** PayPaymentsView */
+        PayPaymentsView: {
+            /** Company Object Id */
+            company_object_id: number;
+            /** Months */
+            months: components["schemas"]["PayMonthOut"][];
         };
         /**
          * PaymentAddress
@@ -7356,6 +7679,18 @@ export interface components {
              * @description Ihre Anschriften, wenn bekannt – wie im Adressbuch: je Eintrag 'account' ('private' oder 'business', nur mit Firma), Strasse, PLZ, Ort, Land; die erste eines Kontos ist Rechnungs- und Lieferadresse. Leer = keine.
              */
             addresses?: components["schemas"]["AddressIn"][];
+        };
+        /**
+         * PersonPayView
+         * @description Die Abrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin.
+         */
+        PersonPayView: {
+            /** Object Id */
+            object_id: number;
+            /** Slips */
+            slips: components["schemas"]["SlipOut"][];
+            /** Lines */
+            lines: components["schemas"]["PayLineOut"][];
         };
         /**
          * PersonRef
@@ -7758,6 +8093,50 @@ export interface components {
             declined_at?: string | null;
         };
         /**
+         * QstCanton
+         * @description Die Quellensteuer eines Kantons in den Sätzen der Gesellschaft (Befund B1).
+         */
+        QstCanton: {
+            /**
+             * Canton
+             * @description Kanton, mit dem abgerechnet wird (Kürzel), z. B. SG.
+             */
+            canton: string;
+            /**
+             * Debtor Number
+             * @description Abrechnungsnummer (SG: «Pers.-Nr.» des Arbeitgebers, kommt mit der ersten Tarifeinstufung; bis dahin leer), z. B. CHE123456789.
+             */
+            debtor_number?: string | null;
+            /**
+             * Period
+             * @description Abrechnungsperiode laut Kanton – SG: vierteljährlich unter 10 Personen mit Quellensteuer (Formular 51.2.11), z. B. quarterly.
+             * @enum {string}
+             */
+            period: "monthly" | "quarterly";
+            /**
+             * Deadline Days
+             * @description Frist in Tagen nach Ende der Periode – SG: 15, z. B. 15.
+             */
+            deadline_days: number;
+        };
+        /**
+         * QstReportIn
+         * @description ►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄
+         */
+        QstReportIn: {
+            /**
+             * Canton
+             * @description Der Kanton (heute nur SG).
+             * @constant
+             */
+            canton: "SG";
+            /**
+             * Month
+             * @description Ein Monat der Periode, JJJJ-MM.
+             */
+            month: string;
+        };
+        /**
          * Rates
          * @description ►►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – je Stichtag der ganze Satz. ◄◄◄
          *     Der Admin trägt alles aus den Verfügungen ein; das Feld nennt die Quelle.
@@ -7879,15 +8258,10 @@ export interface components {
              */
             pk_contract_number?: string | null;
             /**
-             * Qst Debtor Number
-             * @description Abrechnungsnummer Quellensteuer (ID SSL) = UID ohne Satzzeichen, erteilt von der Steuerverwaltung TG – StP 122 Ziff. 4.2; Pflicht, sobald eine Person Quellensteuer zahlt, z. B. CHE123456789.
+             * Qst
+             * @description Quellensteuer je Kanton, mit dem abgerechnet wird (dem Wohnkanton der Person, Art. 107 DBG): Abrechnungsnummer, Periode, Frist. Die Bezugsprovision steht in der Tarifdatei. Pflicht für den Wohnkanton jeder Person mit Quellensteuer, z. B. [{"canton": "SG", "period": "quarterly", "deadline_days": 15}].
              */
-            qst_debtor_number?: string | null;
-            /**
-             * Qst Commission Pct
-             * @description Bezugsprovision der Quellensteuer nach Einreichungsart: 2 % elektronisch, 1 % sonst – StP 122 Ziff. 6.5; Pflicht, sobald eine Person Quellensteuer zahlt. In Prozent (0.00–5.00), z. B. 2.00.
-             */
-            qst_commission_pct?: number | string | null;
+            qst?: components["schemas"]["QstCanton"][];
             /**
              * Expense Rules Approved On
              * @description Datum der Genehmigung des Spesenreglements durch die Steuerverwaltung TG – nur dann sind Pauschalspesen möglich; leer = kein genehmigtes Reglement, z. B. 2026-11-30.
@@ -8130,6 +8504,20 @@ export interface components {
              */
             returns: boolean;
         };
+        /**
+         * ReleaseIn
+         * @description ►► **Prüfen und freigeben** – je Person die Prüfsumme der Vorschau, die man gesehen hat. ◄◄
+         *     Hat sich eine Abrechnung inzwischen geändert, 409 – die Vorschau neu laden.
+         */
+        ReleaseIn: {
+            /**
+             * People
+             * @description Objektnummer der Person → Prüfsumme (64 Zeichen) aus der Vorschau (``people[].checksum``).
+             */
+            people: {
+                [key: string]: string;
+            };
+        };
         /** ReleasedOut */
         ReleasedOut: {
             /**
@@ -8165,11 +8553,76 @@ export interface components {
             via?: components["schemas"]["ArticleLink"][];
             replaced_by?: components["schemas"]["ArticleLink"] | null;
         };
+        /** RunFileOut */
+        RunFileOut: {
+            /** Msg Id */
+            msg_id: string;
+            /** Document */
+            document: number;
+            /** Created */
+            created: string;
+            /** Paid */
+            paid?: string | null;
+        };
         /** RunOut */
         RunOut: {
             handgriff: components["schemas"]["HandgriffOut"];
             /** Data */
             data?: unknown;
+        };
+        /** RunPersonOut */
+        RunPersonOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /** Slip */
+            slip?: {
+                [key: string]: unknown;
+            } | null;
+            /** Checksum */
+            checksum?: string | null;
+            /**
+             * Halts
+             * @default []
+             */
+            halts: string[];
+            released?: components["schemas"]["SlipOut"] | null;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["PayLineOut"][];
+        };
+        /**
+         * RunView
+         * @description Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei.
+         */
+        RunView: {
+            /** Company Object Id */
+            company_object_id: number;
+            /** Month */
+            month: string;
+            /** Release Problem */
+            release_problem?: string | null;
+            /**
+             * Payday
+             * Format: date
+             */
+            payday: string;
+            /**
+             * Execution
+             * Format: date
+             */
+            execution: string;
+            /** People */
+            people: components["schemas"]["RunPersonOut"][];
+            file?: components["schemas"]["RunFileOut"] | null;
         };
         /** Section */
         Section: {
@@ -8414,6 +8867,32 @@ export interface components {
             mails: number;
             /** Newsletter */
             newsletter: number;
+        };
+        /** SlipOut */
+        SlipOut: {
+            /** Id */
+            id: number;
+            /** Month */
+            month: string;
+            /** Company Object Id */
+            company_object_id: number;
+            /** Kind */
+            kind: string;
+            /** Gross */
+            gross: string;
+            /** Net */
+            net: string;
+            /** Payout */
+            payout: string;
+            /** Document */
+            document?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "released" | "filed" | "paid";
+            /** Checksum */
+            checksum: string;
         };
         /**
          * StaffFactIn
@@ -9538,6 +10017,17 @@ export interface components {
              * @description null = offen; eine Liste = nur diese Personen (Objektnummern; im ERP sieht nur Personal), dazu immer der Admin und wer es angelegt hat ([] = nur sie).
              */
             viewers: number[] | null;
+        };
+        /**
+         * VoidIn
+         * @description Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile).
+         */
+        VoidIn: {
+            /**
+             * Reason
+             * @description Warum die Zeile falsch war.
+             */
+            reason: string;
         };
         /**
          * VoucherAddressing
@@ -15077,6 +15567,343 @@ export interface operations {
             };
         };
     };
+    read_run_api_v1_erp_pay_companies__object_id__runs__month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_run_api_v1_erp_pay_companies__object_id__runs__month__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_qst_api_v1_erp_pay_companies__object_id__qst_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QstReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AkontoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pay_payments_api_v1_erp_pay_companies__object_id__payments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayPaymentsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    person_pay_api_v1_erp_records__object_id__pay_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_pay_line_api_v1_erp_records__object_id__pay_lines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayLineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_pay_line_api_v1_erp_records__object_id__pay_lines__line_id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_staff_facts_api_v1_auth_me_staff_facts_get: {
         parameters: {
             query?: never;
@@ -15126,6 +15953,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_pay_api_v1_auth_me_pay_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPayView"];
                 };
             };
         };

@@ -198,19 +198,11 @@ export const RATE_FIELDS = [
     "maxLength": 30
   },
   {
-    "key": "qst_debtor_number",
-    "type": "string",
+    "key": "qst",
+    "type": "list",
     "required": false,
-    "description": "Abrechnungsnummer Quellensteuer (ID SSL) = UID ohne Satzzeichen, erteilt von der Steuerverwaltung TG – StP 122 Ziff. 4.2; Pflicht, sobald eine Person Quellensteuer zahlt, z. B. CHE123456789.",
-    "pattern": "^CHE[0-9]{9}$"
-  },
-  {
-    "key": "qst_commission_pct",
-    "type": "number",
-    "required": false,
-    "description": "Bezugsprovision der Quellensteuer nach Einreichungsart: 2 % elektronisch, 1 % sonst – StP 122 Ziff. 6.5; Pflicht, sobald eine Person Quellensteuer zahlt. In Prozent (0.00–5.00), z. B. 2.00.",
-    "min": 0,
-    "max": 5
+    "description": "Quellensteuer je Kanton, mit dem abgerechnet wird (dem Wohnkanton der Person, Art. 107 DBG): Abrechnungsnummer, Periode, Frist. Die Bezugsprovision steht in der Tarifdatei. Pflicht für den Wohnkanton jeder Person mit Quellensteuer, z. B. [{\"canton\": \"SG\", \"period\": \"quarterly\", \"deadline_days\": 15}].",
+    "maxItems": 26
   },
   {
     "key": "expense_rules_approved_on",
