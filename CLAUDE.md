@@ -751,7 +751,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
 
-## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende»)
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
   `replaces_id`): Pensum, Monatslohn × 12/13, Funktion, Probezeit, Kündigung, Pauschalspesen, Austritt.
@@ -871,8 +871,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   nicht im Ereignis). Aufgaben am Jahresende (Admin, ohne Beträge): Lohnausweis je Person (31.1.), AHV (30.1.),
   Suva (31.1.), ab 1.12. PK, Sätze und Tarifdatei des neuen Jahres. Der Lohnausweis wartet, solange ein
   Nachlauf offen ist (`payroll_final.correction_open`). Invariante I16: Liste = Σ Abrechnungen.
-- Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Oberfläche von
-  Austritt und Jahresende, Rentenbescheinigung «Besoldungsnachgenuss».
+- Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
@@ -1346,10 +1345,10 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Papier als Dokument (A4-HTML, AGB als letzte Seiten), vorher als Vorschau, per Mail mit Link
   auf die eine Dokumentseite `/dokument` (annehmen, ablehnen, bezahlen); Zahlungen-Liste an Person und
   Gesellschaft.
-- **Lohn, Durchlauf 1** im Personendatensatz, im Konto und an der Gesellschaft: Anstellung,
-  Personalangaben (melden · bestätigen), Lohn-Sätze, Arbeitsvertrag verfassen (siehe «Lohn»); Durchlauf 3
-  im Backend: Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende
-  (Lohnausweis, Jahreslisten) – Oberfläche offen.
+- **Lohn** im Personendatensatz, im Konto und an der Gesellschaft (siehe «Lohn»): Anstellung,
+  Personalangaben, Lohn-Sätze, Arbeitsvertrag; Lohnlauf mit Zahlungsdatei und Quellensteuer; Zeit im
+  Lohn; Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende
+  (Lohnausweis, Jahreslisten).
 - **Zeiterfassung** im Personendatensatz: Wischknopf, Stundenkonto und Ferien in Stunden,
   Monat und Tag mit «Erfassen», Verträge und Buchungen (Admin), Feiertage mit Vorschlag
   (OpenHolidays) an der Gesellschaft, «zu tun» am Symbol.
