@@ -645,6 +645,14 @@ def _wages(m: MonthIn) -> tuple[list[Line], Decimal]:
     return out, base13
 
 
+def allowance_amount(rates: Rates, kind: str, amount=None) -> Decimal:
+    """►► **Die Familienzulage je Monat** – Kinder- bzw. Ausbildungszulage nach den Sätzen der
+    Gesellschaft, die Differenzzahlung mit ihrem Betrag. EINE Stelle (Monat und Unfalltag). ◄◄"""
+    if kind == "difference":
+        return Decimal(amount or 0)
+    return rates.allowance_child if kind == "child" else rates.allowance_education
+
+
 def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> list[Line]:
     """►► **Familienzulagen** (Soll §1.2 Schritt 3): voll, wenn Anspruch und Anstellung den Monat
     decken, sonst ``× days_360 ÷ 30``; nur mit Monatslohn ≥ Mindestlohn. Die Sätze sind die der
@@ -665,11 +673,10 @@ def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> 
         if end < start:
             continue
         full = start == m.month and end == month_end(m.month)
+        amount = allowance_amount(m.rates, a.kind, a.amount)
         if a.kind == "difference":
-            amount = Decimal(a.amount or 0)
             value = amount if full else _cents(amount * days_360(start, end) / 30)
         else:
-            amount = m.rates.allowance_child if a.kind == "child" else m.rates.allowance_education
             value = amount if full else round5(amount * days_360(start, end) / 30)
         out.append(Line(f"allowance_{a.kind}", _cents(value),
                         a.name if full else f"{a.name}, {_span(start, end)}".strip(", ")))

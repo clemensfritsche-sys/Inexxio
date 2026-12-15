@@ -4444,6 +4444,11 @@ export interface components {
             vacation_minutes: number;
             /** By */
             by: string | null;
+            /**
+             * Voidable
+             * @default false
+             */
+            voidable: boolean;
         };
         /**
          * CaptureTypeInfo

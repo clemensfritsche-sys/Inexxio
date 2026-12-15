@@ -222,7 +222,8 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         bookings=[BookingOut(id=r.id, day=r.day, art=r.art, note=r.note or "",
                              minutes=r.minutes or 0,
                              vacation_minutes=r.vacation_minutes or 0,
-                             by=book.names.get(r.created_by or 0))
+                             by=book.names.get(r.created_by or 0),
+                             voidable=t.voidable(book, actor, r, today))
                   for r in sorted((r for r in book.live if r.kind == "booking"),
                                   key=lambda r: (r.day, r.id))],
         month=f"{first:%Y-%m}", days=month_days,

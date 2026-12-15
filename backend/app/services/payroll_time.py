@@ -41,14 +41,12 @@ def _wage(book: timekeeping.Book, company: int, d: date) -> Optional[TimeContrac
 
 
 def grade(c: TimeContract, a: TimeEntry) -> Decimal:
-    """►► **Der Grad eines Tages** = Minuten ÷ Tagessoll des Vertrags, ganzer Tag = 1, höchstens 1
-    (Soll §1.0.4). ◄◄"""
-    if a.minutes is None:
+    """►► **Der Grad eines Tages** = Minuten ÷ Tagessoll des Vertrags (``daily_soll``), ganzer Tag
+    = 1, höchstens 1 (Soll §1.0.4). ◄◄"""
+    soll = timekeeping.daily_soll(c)
+    if a.minutes is None or not soll:
         return Decimal(1)
-    n = len(tk.days_of(c.workdays))
-    if not n or not c.weekly_minutes:
-        return Decimal(1)
-    return min(Decimal(1), Decimal(a.minutes) * n / Decimal(c.weekly_minutes))
+    return min(Decimal(1), Decimal(a.minutes) / Decimal(str(soll)))
 
 
 def _free(book: timekeeping.Book, d: date) -> bool:
@@ -111,23 +109,25 @@ def _event(book: timekeeping.Book, company: int, rows, rates: pr.Rates, a: pt.Ab
 
 
 def allowances_on(rows, rates: pr.Rates, d: date) -> Decimal:
-    """Die bestätigten Familienzulagen je Monat am Tag ``d`` (versicherter Verdienst, UVV 22)."""
-    from .payroll import _fact
+    """Die bestätigten Familienzulagen je Monat am Tag ``d`` (versicherter Verdienst, UVV 22) –
+    derselbe Anspruch (``payroll.claim_on``) und derselbe Betrag (``pr.allowance_amount``) wie im
+    Monat."""
+    from .payroll import allowance_keys, claim_on
     total = ZERO
-    for key in dict.fromkeys(r.key for r in rows if r.kind == "allowance"):
-        v = _fact(rows, "allowance", d, key)
-        if not v or v.get("kind") in (None, "none"):
-            continue
-        if v.get("until") and date.fromisoformat(v["until"]) < d:
-            continue
-        total += {"child": rates.allowance_child, "education": rates.allowance_education}.get(
-            v["kind"], Decimal(v.get("amount") or 0))
+    for key in allowance_keys(rows):
+        claim = claim_on(rows, key, d)
+        if claim is not None:
+            total += pr.allowance_amount(rates, *claim)
     return total
 
 
 def _sick(book: timekeeping.Book, rows, before: list, prev: date) -> Optional[pt.SickIn]:
     from .payroll import _fact
-    c = timekeeping.contract_on(book, pr.month_end(prev))
+    end = pr.month_end(prev)
+    # Der Lohnvertrag am letzten Tag mit Lohn in M−1 – sonst (Eintritt in M) der nächste.
+    c = next((x for x in (timekeeping.contract_on(book, end - timedelta(days=i))
+                          for i in range(end.day)) if timekeeping.has_wage(x)), None) \
+        or timekeeping.wage_contract(book, end)
     first = timekeeping.first_of(book, c) if c is not None else None
     if first is None:
         return None
@@ -151,7 +151,7 @@ def payouts(book: timekeeping.Book, led: timekeeping.Ledger, company: int, prev:
         if c is None:
             continue
         weeks = timekeeping.week_ist(led, pr.TAKEOVER, r.day)
-        account, _ = timekeeping.balance_before(book, led, r.day)
+        account, _ = timekeeping.balance_before(led, r.day)
         out.append(pt.PayoutIn(r.day, Decimal(-(r.minutes or 0)) / 60, Decimal(c.monthly_wage),
                                c.weekly_minutes, bool(c.thirteenth), bool(c.no_overtime_surcharge),
                                pt.overtime_due(weeks, c.arg_group), Decimal(str(account)) / 60))
@@ -184,7 +184,7 @@ def _no_work(book: timekeeping.Book, led: timekeeping.Ledger, company: int, prev
 
 def _balance(book: timekeeping.Book, led: timekeeping.Ledger, prev: date) -> pt.Balance:
     end = pr.month_end(prev)
-    account, vacation = timekeeping.balance_before(book, led, end + timedelta(days=1))
+    account, vacation = timekeeping.balance_before(led, end + timedelta(days=1))
     c = timekeeping.contract_on(book, end)
     return pt.Balance(end, round(account), round(vacation),
                       round(timekeeping.daily_soll(c)) if c is not None else 0)
@@ -198,7 +198,7 @@ def time_in(db: Session, book: timekeeping.Book, rows, company: int, month: date
     if prev < pr.TAKEOVER:
         return None
     before = [s for s in slips(db, company=company, person=book.person.object_id) if s.month < month]
-    led = timekeeping.ledger(book, pr.month_end(prev), clock.utcnow())
+    led = timekeeping.ledger(book, pr.month_end(prev) + timedelta(days=1), clock.utcnow())
     absences = [(_event(book, company, rows, rates, a) if a.art == pt.ACCIDENT else a)
                 for a in absence_days(book, company, prev)]
     last = next((s for s in reversed(before) if s.month == prev), None)
@@ -233,10 +233,13 @@ def expense_documents(db: Session, person: int) -> list:
 
 
 def confirmed(db: Session, person: int) -> dict[int, int]:
-    """Bestätigte Quittungen: Dokument-Id → Zeile (gilt, nicht zurückgenommen)."""
-    from .payroll import lines_with_voids
-    return {line.document_id: line.id for line, void in lines_with_voids(db, person)
-            if line.art == "expenses" and line.document_id is not None and void is None}
+    """Bestätigte Quittungen: Dokument-Id → Zeile. Eine Quittung wird genau einmal bestätigt
+    (Index ``uq_pay_lines_expense_document``); eine falsche Zeile nimmt man zurück und korrigiert
+    mit einer Zeile von Hand – die Quittung bleibt bestätigt."""
+    from ..models import PayLine
+    return {d: i for d, i in db.query(PayLine.document_id, PayLine.id).filter(
+        PayLine.person_object_id == person, PayLine.art == "expenses",
+        PayLine.document_id.isnot(None)).all()}
 
 
 def la_of_lines(db: Session, person: int) -> dict[int, str]:
@@ -247,15 +250,23 @@ def la_of_lines(db: Session, person: int) -> dict[int, str]:
 
 
 def _expense_month(db: Session, person: UserProfile, today: date) -> date:
-    """In welche Abrechnung eine bestätigte Quittung kommt: die nächste, die noch gerechnet wird –
-    der Vormonat, solange er in keiner Zahlungsdatei steht (Neu-Freigeben nimmt sie mit), sonst der
-    laufende Monat."""
-    from .payroll import filed_slips, slips
-    prev, now = pr.prev_month(today.replace(day=1)), today.replace(day=1)
-    if prev >= pr.TAKEOVER and not any(s.id in filed_slips(db, s.company_object_id, prev)
-                                       for s in slips(db, person=person.object_id, month=prev)):
-        return prev
-    return max(now, pr.TAKEOVER)
+    """►► **In welche Abrechnung eine bestätigte Quittung kommt** (Soll §1.6, Prüfung K1): der
+    früheste Monat ab dem Vormonat, in dem die Person einen Lohnvertrag hat und dessen Abrechnung
+    in keiner Zahlungsdatei steht (Neu-Freigeben nimmt sie mit); gibt es keinen, der nächste. ◄◄"""
+    from .payroll import filed_months
+    book = timekeeping.load(db, person)
+    filed = filed_months(db, person.object_id)
+    now = max(today.replace(day=1), pr.TAKEOVER)
+    for month in (pr.prev_month(today.replace(day=1)), now):
+        if month >= pr.TAKEOVER and month not in filed and _paid_in(book, month):
+            return month
+    return pr.next_month(now)
+
+
+def _paid_in(book: timekeeping.Book, month: date) -> bool:
+    """Hat die Person in diesem Monat an irgendeinem Tag einen Lohnvertrag?"""
+    return any(timekeeping.has_wage(timekeeping.contract_on(book, month + timedelta(days=i)))
+               for i in range(pr.month_end(month).day))
 
 
 @dataclass
@@ -287,7 +298,7 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     Dokument, in der nächsten Abrechnung; das Ereignis ``pay.expense_ok`` nennt keinen Betrag. ◄◄◄"""
     from ..models import PayLine
     from . import log
-    from .payroll import _lock_person
+    from .payroll import _lock_person, _not_filed
     policy.require(actor, "pay.admin")
     doc = next((d for d in expense_documents(db, person.object_id) if d.object_id == document), None)
     if doc is None:
@@ -299,6 +310,7 @@ def confirm_expense(db: Session, actor: UserProfile, person: UserProfile, docume
     if doc.id in confirmed(db, person.object_id):
         raise Conflict(f"Die Quittung {document} ist schon bestätigt.", code="confirmed")
     month = _expense_month(db, person, clock.today())
+    _not_filed(db, person, month)
     word = EXPENSE_KINDS[data.kind][0] if data.kind == "travel" else data.word.strip()
     row = PayLine(person_object_id=person.object_id, month=month, art="expenses",
                   amount=Decimal(data.amount), document_id=doc.id, created_by=actor.id,

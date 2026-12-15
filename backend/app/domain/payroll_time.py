@@ -256,7 +256,7 @@ def _sick(t: TimeIn, absences: list[AbsenceIn], out: _Out) -> dict[int, list]:
     return off
 
 
-def _accident(t: TimeIn, a: AbsenceIn, out: _Out, rates) -> tuple[list, Decimal]:
+def _accident(a: AbsenceIn, out: _Out) -> tuple[list, Decimal]:
     """►► **Ein Unfall** (§1.2) – die Tage, die entfallen, und der Taggeld-Grad; Rückfall und
     unter 8 h halten an. ◄◄ Die Wartetage zählen ab dem Unfalltag, auch über den Monatswechsel."""
     ev = a.event_day or a.start
@@ -280,7 +280,7 @@ def _accident(t: TimeIn, a: AbsenceIn, out: _Out, rates) -> tuple[list, Decimal]
     return off, grades
 
 
-def _no_pay_line(a: AbsenceIn, off: list, cause: str, out: _Out) -> None:
+def _no_pay_line(off: list, cause: str, out: _Out) -> None:
     """Eine Zeile «Lohn entfällt» je Absenz (§1.0.5): Σ Anteil × Monatslohn ÷ Kalendertage,
     ``round5`` einmal; der Teil mit 13. mindert die Basis des 13. (§1.0.7)."""
     if not off:
@@ -313,13 +313,13 @@ def _absences(t: TimeIn, out: _Out, rates) -> None:
             off = sick.get(a.id, [])
             causes = {c for _, _, c in off}
             cause = next(iter(causes)) if len(causes) == 1 else "Karenz und Skala"
-            _no_pay_line(a, off, f"Krankheit ({cause})", out)
+            _no_pay_line(off, f"Krankheit ({cause})", out)
         elif a.art == UNPAID:
-            _no_pay_line(a, [(d, d.grade, "") for d in a.days], "unbezahlter Urlaub", out)
+            _no_pay_line([(d, d.grade, "") for d in a.days], "unbezahlter Urlaub", out)
         elif a.art == ACCIDENT and a.days:
-            off, grades = _accident(t, a, out, rates)
+            off, grades = _accident(a, out)
             ev = a.event_day or a.start
-            _no_pay_line(a, off, f"Unfall vom {ev:%d.%m.%Y}", out)
+            _no_pay_line(off, f"Unfall vom {ev:%d.%m.%Y}", out)
             if grades:
                 insured, rate = accident_rate(a.event_wage, a.event_thirteenth,
                                               a.event_allowances, rates.uvg_ceiling_year)

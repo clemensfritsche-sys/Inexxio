@@ -17,7 +17,8 @@ from app.core.clock import ZONE
 from app.domain.errors import Conflict, Invalid
 from app.models import Log, PayLine
 from app.schemas.timekeeping import ContractIn, EntryIn
-from app.services import documents, fields, payroll, payroll_time, payroll_view, tasks, time_view
+from app.services import (documents, fields, history, payroll, payroll_time, payroll_view,
+                          staff_facts, tasks, time_view)
 from app.services import timekeeping as t
 from tests.test_lohn_d2a import JAN, _release, clock, office  # noqa: F401 – die Fixtures
 
@@ -51,24 +52,37 @@ def _paid_january(db, admin, anna, clock):  # noqa: F811
            note="Übertrag Steiner")
 
 
-# ── Unfall über den Monatswechsel (G6, ohne Kinderzulage) ──────────────────────────────
+def _child(db, admin, anna):
+    """Lea, Kinderzulage ab Januar (215 – im versicherten Verdienst des Unfalls, UVV 22)."""
+    child = {"first_name": "Lea", "last_name": "Muster", "born": "2015-05-04", "country": "CH",
+             "relation": "own"}
+    key = staff_facts.write(db, admin, anna, kind="child", value=child).row.key
+    staff_facts.write(db, admin, anna, kind="allowance", value={"kind": "child"}, key=key,
+                      valid_from=JAN)
+    db.flush()
+
+
+# ── Unfall über den Monatswechsel (G6, mit Kinderzulage – die Werte des Solls) ─────────────────
 
 def test_accident_over_the_month_change_pays_each_day_once(db, office, clock):  # noqa: F811
     company, admin, anna = office
+    _child(db, admin, anna)
     clock["t"] = at(2027, 1, 28, 15)
     _entry(db, anna, anna, kind="absence", art="unfall", day=date(2027, 1, 28),
            until=date(2027, 2, 14), event_day=date(2027, 1, 28))
     clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
     feb = _one(db, admin, company, FEB)
     assert not feb.halts, feb.halts
-    # 6'700 × 13 = 87'100 ÷ 365 × 80 % = 190.90 je Tag; Januar: 1.40 Tage entfallen, 1 Taggeld-Tag
-    assert (earned(feb)["no_pay"], earned(feb)["accident_allowance"]) == (D("-302.60"), D("190.90"))
+    # (6'700 × 13 + 215 × 12) = 89'680 ÷ 365 × 80 % = 196.55 je Tag; Januar: 1.40 Tage entfallen
+    assert (earned(feb)["no_pay"], earned(feb)["accident_allowance"]) == (D("-302.60"), D("196.55"))
+    assert earned(feb)["allowance_child"] == D("215.00")
     assert D(feb.slip["sums"]["ahv_due"]) == D("6397.40")
     _release(db, admin, company, FEB)
     clock["t"] = at(2027, 3, 9)
     march = _one(db, admin, company, MARCH)
     assert (earned(march)["no_pay"], earned(march)["accident_allowance"]) == (
-        D("-3350.00"), D("2672.60"))
+        D("-3350.00"), D("2751.70"))
     assert march.slip["time"]["absences"][0]["from"] == "2027-02-01"
 
 
@@ -239,6 +253,7 @@ def test_a_receipt_after_the_release_goes_into_the_re_release_not_the_next_month
     """G17 g: Februar freigegeben, noch in keiner Datei → die Quittung kommt in den Februar."""
     company, admin, anna = office
     clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
     _release(db, admin, company, FEB)
     clock["t"] = at(2027, 3, 3)
     doc = _receipt(db, anna, anna)
@@ -257,3 +272,220 @@ def test_flat_expenses_without_rules_are_rejected_at_the_contract(db, office, cl
             valid_from=date(2027, 1, 18), pensum=D("100"), workdays=[0, 1, 2, 3, 4],
             company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
             arg_group="industry", flat_expenses=D("200.00"), flat_expenses_kind="small"))
+
+
+# ── Prüfung 2b: die Befunde und ihre Wächter ─────────────────────────────────────────────
+
+APRIL = date(2027, 4, 1)
+
+
+def _bob(db, admin, company, start):
+    from tests.factories import new_person
+    from tests.test_lohn_d2a import _facts, _home
+    bob = new_person(db, "employee", company=company.object_id, date_of_birth=date(1990, 1, 1))
+    _facts(db, admin, bob)
+    _home(db, bob)
+    t.add_contract(db, admin, bob, ContractIn(
+        valid_from=start, pensum=D("100"), workdays=[0, 1, 2, 3, 4], service_from=start,
+        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        arg_group="industry"))
+    db.flush()
+    return bob
+
+
+def _confirm(db, admin, person, day):
+    doc = _receipt(db, person, person)
+    return payroll_time.confirm_expense(db, admin, person, doc.object_id,
+                                        payroll_time.ExpenseIn(D("50.00"), "travel", day))
+
+
+def test_k1_an_expense_never_lands_in_a_filed_month(db, office, clock):  # noqa: F811
+    """Bug-Form (a): Vormonat UND laufender Monat stehen in einer Datei → der nächste Monat."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
+    _release(db, admin, company, FEB)
+    payroll.make_file(db, admin, company.object_id, FEB)
+    clock["t"] = at(2027, 3, 9)
+    _release(db, admin, company, MARCH)
+    payroll.make_file(db, admin, company.object_id, MARCH)
+    clock["t"] = at(2027, 3, 28)
+    assert _confirm(db, admin, anna, date(2027, 3, 20)).month == APRIL
+    with pytest.raises(Conflict):                                   # das Tor: _not_filed
+        payroll._not_filed(db, anna, MARCH)
+
+
+def test_k1_a_new_hire_gets_the_expense_in_the_month_with_a_contract(db, office, clock):  # noqa: F811
+    """Bug-Form (b): Eintritt im März, der Vormonat hat keinen Vertrag → März, nicht Februar."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 3, 1)
+    bob = _bob(db, admin, company, MARCH)
+    clock["t"] = at(2027, 3, 5)
+    assert _confirm(db, admin, bob, date(2027, 3, 4)).month == MARCH
+    # Gegenprobe: wer im Vormonat angestellt war, bekommt den Vormonat (noch in keiner Datei).
+    assert _confirm(db, admin, anna, date(2027, 2, 26)).month == FEB
+
+
+def test_a_receipt_is_confirmed_once_even_by_the_database(db, office, clock):  # noqa: F811
+    from sqlalchemy.exc import IntegrityError
+    company, admin, anna = office
+    line = _confirm(db, admin, anna, date(2027, 1, 18))
+    db.flush()
+    with db.begin_nested():                                         # Gegenprobe: andere Art geht
+        db.add(PayLine(person_object_id=anna.object_id, month=JAN, art="correction", amount=D(1),
+                       reason="x", document_id=line.document_id))
+        db.flush()
+    with pytest.raises(IntegrityError), db.begin_nested():
+        db.add(PayLine(person_object_id=anna.object_id, month=JAN, art="expenses", amount=D(1),
+                       reason="x", document_id=line.document_id))
+        db.flush()
+
+
+def test_w1_payouts_on_the_same_day_count_together(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    _paid_january(db, admin, anna, clock)
+    clock["t"] = at(2027, 1, 29, 16)
+    _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-14 * 60,
+           note="A")
+    with pytest.raises(Invalid) as e:
+        _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29),
+               minutes=-14 * 60, note="B")
+    assert e.value.field == "minutes" and "beträgt nur 0:00 h" in e.value.detail
+    # Gegenprobe: ein Übertrag am selben Tag zählt ebenso mit – danach geht es.
+    _entry(db, admin, anna, kind="booking", art="transfer", day=date(2027, 1, 29), minutes=14 * 60,
+           note="Nachtrag")
+    _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-14 * 60,
+           note="B")
+
+
+def test_w1_a_backdated_payout_never_breaks_a_later_one(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    _paid_january(db, admin, anna, clock)
+    clock["t"] = at(2027, 1, 29, 16)
+    _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-14 * 60,
+           note="A")
+    with pytest.raises(Invalid) as e:
+        _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 27),
+               minutes=-14 * 60, note="B")
+    assert "Auszahlung vom 29.01.2027" in e.value.detail and "höchstens 0:00 h" in e.value.detail
+    with pytest.raises(Invalid) as e:                               # ein Tag in der Zukunft
+        _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 30),
+               minutes=-60, note="C")
+    assert e.value.field == "day"
+
+
+def test_w2_pay_events_are_in_the_admins_history_only(db, office, clock):  # noqa: F811
+    from tests.factories import new_person
+    company, admin, anna = office
+    other = new_person(db, "employee", company=company.object_id)
+    _confirm(db, admin, anna, date(2027, 1, 18))
+    db.flush()
+    def shown(viewer):
+        return str(history.page(db, anna.object_id, viewer).model_dump())
+    assert "pay.expense_ok" in shown(admin)                          # Gegenprobe: es steht da
+    assert "pay.expense_ok" not in shown(other) and "pay.expense_ok" not in shown(anna)
+
+
+def test_w2_any_pay_event_is_hidden_by_its_prefix(db, office, clock):  # noqa: F811
+    """Ein Ereignis ``pay.*``, das keine Liste kennt, ist trotzdem verborgen."""
+    from app.services import log
+    from tests.factories import new_person
+    company, admin, anna = office
+    other = new_person(db, "employee", company=company.object_id)
+    log.event(db, "pay.neu_erfunden", anna.object_id, {"x": 1})
+    log.event(db, "payroll_like", anna.object_id, {"x": 1})          # kein «pay.» – sichtbar
+    db.flush()
+    seen = str(history.page(db, anna.object_id, other).model_dump())
+    assert "pay.neu_erfunden" not in seen and "payroll_like" in seen
+
+
+def test_w3_a_payout_is_voided_the_ordinary_way(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    _paid_january(db, admin, anna, clock)
+    clock["t"] = at(2027, 1, 29, 16)
+    _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-10 * 60,
+           note="Auszahlung")
+    view = time_view.view(db, admin, anna, "2027-01")
+    payout = next(b for b in view.bookings if b.art == "payout")
+    transfer = next(b for b in view.bookings if b.art == "transfer")
+    assert payout.voidable and not transfer.voidable
+    with pytest.raises(Invalid):                                     # Gegenprobe: kein Übertrag
+        _entry(db, admin, anna, kind="void", replaces_id=transfer.id)
+    with pytest.raises(Exception):                                   # nur wer bucht
+        _entry(db, anna, anna, kind="void", replaces_id=payout.id)
+    _entry(db, admin, anna, kind="void", replaces_id=payout.id)
+    clock["t"] = at(2027, 2, 9)
+    assert "overtime" not in earned(_one(db, admin, company, FEB))
+
+
+def test_w3_a_payout_in_a_filed_slip_is_not_voided(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    _paid_january(db, admin, anna, clock)
+    clock["t"] = at(2027, 1, 29, 16)
+    _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-10 * 60,
+           note="Auszahlung")
+    book = t.load(db, anna)
+    row = next(r for r in book.live if r.art == "payout")
+    assert t._payout_void_problem(book, admin, row) is None
+    book.filed = {FEB}                    # (die 7-Tage-Regel schliesst den Tag sonst vorher)
+    assert t._payout_void_problem(book, admin, row).code == "filed"
+    assert not t.voidable(book, admin, row, date(2027, 1, 29))
+
+
+def test_months_are_released_in_order(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    clock["t"] = at(2027, 2, 9)
+    with pytest.raises(Conflict) as e:
+        _release(db, admin, company, FEB)
+    assert e.value.code == "order" and "zuerst Januar 2027" in e.value.detail
+    _release(db, admin, company, JAN)
+    _release(db, admin, company, FEB)
+
+
+def test_the_first_month_of_a_new_hire_is_free(db, office, clock):  # noqa: F811
+    company, admin, anna = office
+    clock["t"] = at(2027, 2, 1)
+    bob = _bob(db, admin, company, FEB)
+    clock["t"] = at(2027, 2, 9)
+    shown = {p.person.object_id: p.checksum for p in payroll.preview(db, admin, company.object_id, FEB)}
+    payroll.release(db, admin, company.object_id, FEB, {bob.object_id: shown[bob.object_id]})
+    assert payroll.order_problem(db, anna, company.object_id, FEB) is not None
+
+
+def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, clock):  # noqa: F811
+    """Austritt am 22.2., Wiedereintritt am 1.3.: am letzten Tag von M−1 gilt kein Lohnvertrag –
+    die Skala nimmt den Vertrag der kranken Tage (Dienstbeginn 1.1.), keine Lücke."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 2, 15, 15)
+    _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 2, 15), until=date(2027, 2, 19))
+    t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 2, 22), weekly_minutes=0,
+                                                exit_kind="employee"))
+    t.add_contract(db, admin, anna, ContractIn(
+        valid_from=MARCH, pensum=D("100"), workdays=[0, 1, 2, 3, 4], service_from=MARCH,
+        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        arg_group="industry"))
+    db.flush()
+    book = t.load(db, anna)
+    sick = payroll_time._sick(book, [], [], FEB)
+    assert sick is not None and sick.service_from == JAN
+
+
+def test_one_reading_of_the_allowance_claim():
+    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll.claim_on``)."""
+    from tests.test_lohn_d2a_rechnung import _fact_row
+
+    class R:
+        allowance_child, allowance_education = D(215), D(268)
+    rows = [_fact_row(1, "child", "k1", date(2015, 5, 4), {"first_name": "Lea", "born": "2015-05-04"}),
+            _fact_row(2, "allowance", "k1", JAN, {"kind": "child", "until": "2027-02-15"})]
+    assert payroll_time.allowances_on(rows, R, date(2027, 1, 28)) == D(215)
+    assert payroll_time.allowances_on(rows, R, date(2027, 2, 16)) == D(0)
+    assert [a.end for a in payroll._allowances(rows, FEB)] == [date(2027, 2, 15)]
+
+
+def test_the_grade_of_a_day_is_minutes_over_the_daily_soll():
+    from types import SimpleNamespace
+    c = SimpleNamespace(workdays=0b11111, weekly_minutes=2520)
+    assert payroll_time.grade(c, SimpleNamespace(minutes=252)) == D("0.5")
+    assert payroll_time.grade(c, SimpleNamespace(minutes=None)) == D(1)
+    assert payroll_time.grade(c, SimpleNamespace(minutes=9999)) == D(1)

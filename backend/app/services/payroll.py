@@ -267,19 +267,32 @@ def moved_in(db: Session, person: UserProfile, month: date) -> Optional[str]:
             f"gebaut.")
 
 
+def claim_on(rows, key: str, day: date) -> Optional[tuple[str, Optional[str]]]:
+    """►► **Der Anspruch auf eine Familienzulage an einem Tag** – (Art, Betrag) aus der bestätigten
+    Angabe ``allowance`` des Kindes ``key``; ``None`` ohne Anspruch («keine», beendet, abgelaufen).
+    EINE Lesart für den Monat (``_allowances``) und für den Unfalltag (``payroll_time``). ◄◄"""
+    v = _fact(rows, "allowance", day, key)
+    if v is None or v.get("kind") in (None, "none"):
+        return None
+    if v.get("until") and date.fromisoformat(v["until"]) < day:
+        return None
+    return v["kind"], v.get("amount")
+
+
+def allowance_keys(rows) -> list[str]:
+    return list(dict.fromkeys(r.key for r in rows if r.kind == "allowance"))
+
+
 def _allowances(rows, month: date) -> list[pr.AllowanceIn]:
     """►► **Die bestätigten Familienzulagen im Monat** – je Kind der Anspruch Tag für Tag über die
     ganze Kette (Ändern ab, Beenden, «keine» ab Mitte Monat): je gleicher Art und gleichem Betrag
     ein Abschnitt, mit dem Vornamen des Kindes. ◄◄"""
     out = []
-    for key in dict.fromkeys(r.key for r in rows if r.kind == "allowance"):
+    for key in allowance_keys(rows):
         child = _fact(rows, "child", pr.month_end(month), key) or {}
         current, start, prev = None, None, None
         for day in days_of(month) + [None]:
-            v = _fact(rows, "allowance", day, key) if day is not None else None
-            if v is not None and v.get("until") and date.fromisoformat(v["until"]) < day:
-                v = None
-            claim = (v["kind"], v.get("amount")) if v and v.get("kind") not in (None, "none") else None
+            claim = claim_on(rows, key, day) if day is not None else None
             if claim != current:
                 if current is not None:
                     out.append(pr.AllowanceIn(current[0], child.get("first_name", ""), start, prev,
@@ -411,6 +424,15 @@ def filed_slips(db: Session, company: int, month: date) -> set[int]:
     return {int(i) for e in events(db, company, "pay.file", month) for i in e.payload["slips"]}
 
 
+def filed_months(db: Session, person: int) -> set[date]:
+    """►► **Die Monate einer Person, deren Abrechnung in einer Zahlungsdatei steht.** ◄◄"""
+    out: set[date] = set()
+    for s in slips(db, person=person):
+        if s.id in filed_slips(db, s.company_object_id, s.month):
+            out.add(s.month)
+    return out
+
+
 def paid_slips(db: Session, company: int, month: date) -> set[int]:
     """Die Abrechnungen einer Datei, die als bezahlt gemeldet ist."""
     files = {e.payload["msg_id"]: e.payload["slips"] for e in events(db, company, "pay.file", month)}
@@ -501,6 +523,20 @@ def _write(db: Session, actor: UserProfile, pm: PersonMonth, company: CompanySet
     return row
 
 
+def order_problem(db: Session, person: UserProfile, company: int, month: date) -> Optional[str]:
+    """►► **Der Reihe nach freigeben** – Monat M erst, wenn M−1 der Person bei dieser Gesellschaft
+    freigegeben ist, sofern sie in M−1 einen Lohnvertrag hatte; der erste Monat (vor der Übernahme
+    oder ohne Vertrag im Vormonat) ist frei. Die Zeit von M−1 und die Jahressummen hängen daran. ◄◄
+    Zweite Form: ``release`` weist damit ab (409 ``order``)."""
+    prev = pr.prev_month(month)
+    if prev < pr.TAKEOVER or not sections(timekeeping.load(db, person), company, prev):
+        return None
+    if slips(db, company=company, person=person.object_id, month=prev):
+        return None
+    return (f"«{person.display_name}»: zuerst {clock.MONTHS[prev.month - 1]} {prev.year} "
+            f"freigeben – die Monate gehen der Reihe nach.")
+
+
 def release(db: Session, actor: UserProfile, company: int, month: date,
             shown: dict[int, str]) -> list[WageSlip]:
     """►►► **Prüfen und freigeben** – je Person, die die Vorschau zeigte (``shown``: Objektnummer
@@ -537,6 +573,9 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
             raise Conflict(f"Die Abrechnung von «{person.display_name}» steht schon in einer "
                            f"Zahlungsdatei – korrigiert wird im nächsten Monat mit einer Zeile.",
                            code="filed")
+        gap = order_problem(db, person, company, month)
+        if gap is not None:
+            raise Conflict(gap, code="order")
         written.append(_write(db, actor, pm, firm, month))
     if written:
         from . import log
@@ -584,6 +623,8 @@ def _lock_person(db: Session, person: UserProfile) -> None:
         TimeContract.person_object_id == person.object_id).distinct().all() if c is not None}
     for c in sorted(firms):
         locks.xact(db, locks.PAYROLL, c)
+    # Auch ohne Vertrag läuft eine Person nach der anderen (Spesen einer Person ohne Lohn).
+    db.query(UserProfile.id).filter(UserProfile.id == person.id).with_for_update().one()
 
 
 def _not_filed(db: Session, person: UserProfile, month: date) -> None:

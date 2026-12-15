@@ -65,6 +65,9 @@ class Book:
     names: dict[int, str]                   # user_profiles.id → Name
     #: Nachweise: Wurzel der Ersatzkette einer Absenz → Link der Datei (Feld ``time.proof``).
     proofs: dict[int, Optional[str]] = field(default_factory=dict)
+    #: Monate, deren Abrechnung der Person in einer Zahlungsdatei steht (Lohn 2b) – eine
+    #: Auszahlung, die dort bezahlt wird, nimmt man nicht mehr zurück.
+    filed: set[date] = field(default_factory=set)
 
     def root(self, r: TimeEntry) -> int:
         """►► **Welche Sache ist dieser Eintrag?** – die Id der ersten Zeile seiner
@@ -104,8 +107,12 @@ def load(db: Session, person: UserProfile) -> Book:
     actors = {r.created_by for r in rows if r.created_by}
     names = {u.id: u.display_name for u in
              db.query(UserProfile).filter(UserProfile.id.in_(actors)).all()} if actors else {}
+    filed: set[date] = set()
+    if any(has_wage(c) for c in contracts):
+        from .payroll import filed_months
+        filed = filed_months(db, oid)
     return Book(person, contracts, rows, live, replaced, holidays, rules, names,
-                _proofs(db, oid))
+                _proofs(db, oid), filed)
 
 
 PROOF_PART = "time:"
@@ -355,6 +362,10 @@ class Ledger:
     vacation: float             # Ferienguthaben heute (Minuten)
     closings: dict[int, tuple[float, float]]   # Austritts-Vertrag → (Konto, Ferien)
     tasks: list[tuple[str, date, str]]         # (Art, Tag, Satz)
+    #: Je Tag (Konto, Ferien) am Ende des Vortags – vor den Buchungen dieses Tages.
+    opening: dict[date, tuple[float, float]] = field(default_factory=dict)
+    #: Je Tag das Konto gleich nach seinen Buchungen (vor dem Saldo des Tages).
+    booked: dict[date, float] = field(default_factory=dict)
 
 
 def _born(book: Book) -> Optional[date]:
@@ -467,6 +478,8 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
     days: dict[date, Day] = {}
     account = vacation = 0.0
     closings: dict[int, tuple[float, float]] = {}
+    opening: dict[date, tuple[float, float]] = {}
+    booked: dict[date, float] = {}
     exits = {c.valid_from: c.id for c in book.contracts if c.weekly_minutes == 0}
     prev_end: Optional[datetime] = None
     week = 0.0
@@ -476,12 +489,14 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
             # Der Schlussstand steht erst, wenn der Austritt erreicht ist – vorher wäre er der
             # Stand von gestern unter falschem Datum.
             closings[exits[d]] = (account, vacation)
+        opening[d] = (account, vacation)
         if d <= today:
             # Eine Buchung wirkt ab ihrem Tag – im Schlussstand eines späteren Austritts
             # ist sie also enthalten.
             for r in bookings.get(d, []):
                 account += r.minutes or 0
                 vacation += r.vacation_minutes or 0
+        booked[d] = account
         if d.weekday() == 0:
             week = 0.0
         day = _day(book, d, blocks_by_day.get(d, []), now)
@@ -502,7 +517,7 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
             day.hints.insert(0, "open")
         days[d] = day
         d += timedelta(days=1)
-    return Ledger(days, account, vacation, closings, tasks(book, now))
+    return Ledger(days, account, vacation, closings, tasks(book, now), opening, booked)
 
 
 def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, str]]:
@@ -763,15 +778,41 @@ def _void_problem(old: TimeEntry, today: date) -> Optional[Rejected]:
                     f"{_clock.day(earliest)}.")
 
 
+def _payout_void_problem(book: Book, actor: UserProfile, old: TimeEntry) -> Optional[Rejected]:
+    """►► **Eine Buchung zurücknehmen** – nur eine Auszahlung (sonst bucht man gegen), nur wer
+    bucht, und nur, solange die Abrechnung, die sie bezahlt (der Folgemonat), in keiner
+    Zahlungsdatei steht (Lohn 2b, W3). ◄◄ Die 7-Tage-Regel prüft ``_void_problem``."""
+    if old.kind != "booking":
+        return None
+    if old.art != tk.PAYOUT:
+        return Invalid("Eine Buchung nimmt man nicht zurück – eine Gegenbuchung korrigiert sie; "
+                       "zurückgenommen wird nur eine Auszahlung.", field="replaces_id")
+    if not policy.may(actor, "time.booking"):
+        return Forbidden(policy.RULES["time.booking"].why)
+    paid = pr.next_month(old.day.replace(day=1))
+    if paid in book.filed:
+        return Conflict(f"Die Auszahlung vom {_clock.day(old.day)} steht mit der Abrechnung "
+                        f"{_clock.MONTHS[paid.month - 1]} {paid.year} in einer Zahlungsdatei – "
+                        f"zurückgenommen wird sie nicht mehr.", code="filed")
+    return None
+
+
+def voidable(book: Book, actor: UserProfile, r: TimeEntry, today: date) -> bool:
+    """►► **Lässt sich diese Buchung zurücknehmen?** – Auskunft für den Knopf, dieselbe Regel wie
+    das Tor der Rücknahme (``_void_problem`` · ``_payout_void_problem``). ◄◄"""
+    return r.kind == "booking" and r.art == tk.PAYOUT and _void_problem(r, today) is None \
+        and _payout_void_problem(book, actor, r) is None
+
+
 def _other(book: Book, actor: UserProfile, data, now: datetime
            ) -> tuple[Optional[TimeEntry], Optional[Rejected]]:
     """Rücknahme, Buchung."""
     today = _clock.local_day(now)
     if data.kind == "void":
-        old = _live_row(book, data.replaces_id, tk.STAMPS + ("absence",))
+        old = _live_row(book, data.replaces_id, tk.STAMPS + ("absence", "booking"))
         if old is None:
             return None, (404, f"Den Eintrag «{data.replaces_id}» gibt es nicht (mehr).")
-        void = _void_problem(old, today)
+        void = _payout_void_problem(book, actor, old) or _void_problem(old, today)
         if void is not None:
             return None, void
         if old.kind in tk.STAMPS:
@@ -807,41 +848,44 @@ def _other(book: Book, actor: UserProfile, data, now: datetime
 def payout_problem(book: Book, day: date, minutes_: int, vacation: int, now: datetime
                    ) -> Optional[Rejected]:
     """►► **Darf das Stundenkonto ausbezahlt werden?** (Lohn 2b, Soll d2b §1.5) ◄◄ Nur mit
-    Lohnvertrag, nur Stunden (Ferien nie in Geld, OR 329d Abs. 2), das Konto sinkt, und höchstens,
-    was es am Vortag zeigt."""
+    Lohnvertrag, nur Stunden (Ferien nie in Geld, OR 329d Abs. 2), das Konto sinkt – und **die
+    ganze Folge** hält: mit dieser Buchung bleibt das Konto nach jeder Auszahlung ab ihrem Tag
+    (Buchungen desselben Tages mit) bei null oder darüber."""
     if vacation:
         return Invalid("Ferien dürfen während des Arbeitsverhältnisses nicht durch Geld abgegolten "
                        "werden (OR 329d).", field="vacation_minutes")
     if minutes_ >= 0:
         return Invalid("Eine Auszahlung senkt das Stundenkonto – Stunden negativ angeben, z. B. "
                        "−10:00.", field="minutes")
+    if day > _clock.local_day(now):
+        return Invalid("Eine Auszahlung trägt keinen Tag in der Zukunft.", field="day")
     if wage_contract(book, day) is None:
         return Invalid(f"Am {_clock.day(day)} besteht kein Vertrag mit Lohn – ausbezahlt wird nur "
                        f"mit Lohn.", field="day")
-    led = ledger(book, day, now)
-    account, _ = balance_before(book, led, day)
-    if -minutes_ > account:
-        before = day - timedelta(days=1)
-        return Invalid(f"Das Stundenkonto am {_clock.day(before)} beträgt nur {tk.hm(max(0, account))} h.",
-                       field="minutes")
+    entry = TimeEntry(kind="booking", art=tk.PAYOUT, day=day, minutes=minutes_)
+    live = book.live
+    book.live = live + [entry]
+    try:
+        days = sorted({r.day for r in book.live if r.kind == "booking" and r.art == tk.PAYOUT
+                       and r.day >= day})
+        led = ledger(book, days[-1], now)
+    finally:
+        book.live = live
+    worst = min(days, key=lambda d: led.booked.get(d, 0.0))
+    if led.booked.get(worst, 0.0) < 0:
+        most = tk.hm(max(0, round(led.booked[worst] - minutes_)))
+        if worst == day:
+            return Invalid(f"Das Stundenkonto am {_clock.day(day - timedelta(days=1))} beträgt nur "
+                           f"{most} h.", field="minutes")
+        return Invalid(f"Sonst reicht das Stundenkonto nicht mehr für die Auszahlung vom "
+                       f"{_clock.day(worst)} – höchstens {most} h.", field="minutes")
     return None
 
 
-def balance_before(book: Book, led: Ledger, day: date) -> tuple[float, float]:
+def balance_before(led: Ledger, day: date) -> tuple[float, float]:
     """►► **Stundenkonto und Ferien am Ende des Vortags** von ``day`` (Minuten) – aus dem
-    gerechneten Konto (``ledger``), dieselbe Rechnung: ein offener Tag zählt nicht, eine Buchung ab
-    ihrem Tag. ◄◄"""
-    account = vacation = 0.0
-    for d, x in led.days.items():
-        if d < day:
-            if not x.open and not x.running:
-                account += x.saldo
-            vacation += x.accrual - x.vacation_used
-    for r in book.live:
-        if r.kind == "booking" and r.day < day:
-            account += r.minutes or 0
-            vacation += r.vacation_minutes or 0
-    return account, vacation
+    gerechneten Konto (``ledger``, ``opening``); vor dem ersten Tag null. ◄◄"""
+    return led.opening.get(day, (0.0, 0.0))
 
 
 def week_ist(led: Ledger, since: date, before: date) -> dict[date, int]:

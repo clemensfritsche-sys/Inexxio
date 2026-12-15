@@ -98,7 +98,7 @@
 | unter 8 h je Woche | Nur Berufsunfall versichert; ob es einer war, weiss das System nicht → Halt (§2). | [G] UVV Art. 13 |
 | Basen | `no_pay` wie 1.1. `accident_allowance`: AHV/ALV/UVG **nein**, QST **P**, 13. nein, LA **1** (durch den Arbeitgeber ausbezahlt). | [G] AHVV Art. 6 Abs. 2 lit. b; DBG Art. 84 Abs. 2; [Q] Wegleitung Rz 14 |
 | Familienzulagen | laufen weiter (§1.7). BVG: Betrag der Liste läuft weiter. | [G] FamZV Art. 10; [P] |
-| Aufgabe | Absenz `unfall` → «Unfall der Suva melden» (Admin, am Tag der Erfassung). | [P §10] |
+| Aufgabe | Absenz `unfall` → «Unfall der Suva melden» (Admin, am Tag der Erfassung), erledigt mit einem Dokument im Feld `staff.registration` Teil `staff:suva-<Id der Absenz>`. | [P §10] |
 | Abrechnung zeigt | «Lohn entfällt – Unfall vom 28.1.2027 · 29.–31.1.: 2 Wartetage × 20 % + 1 Tag = 1.40 Tage × 6'700.00 ÷ 31» und «Unfalltaggeld 31.1.2027 · 1.00 Tag × 196.55 (80 % von 89'680.00 ÷ 365)». | [E] |
 
 ### 1.3 Unbezahlter Urlaub
@@ -115,7 +115,7 @@ entfällt – unbezahlter Urlaub 12.–18.4.2027 · 7.00 Tage × 6'700.00 ÷ 30�
 | Lohn | läuft zu **100 %** – keine Zeile, kein Budget der Skala. | [P] Entscheid 19, Vertrag Ziffer 19 |
 | EO | steht der Firma zu (sie zahlt den Lohn); die Ausgleichskasse zahlt sie samt Arbeitgeberbeiträgen an die Firma – das ist Buchhaltung, nicht Lohn. Beiträge rechnet der Lohnlauf auf dem ganzen Lohn wie immer. | [G] EOG Art. 19 Abs. 2, 19a |
 | Zähler / Ausweis | **keiner** (B6). | [E] |
-| Aufgabe | Absenz `militaer` → «EO anmelden» (Admin), erledigt, wenn ein Dokument im Feld `staff.registration` Teil `eo:<Id der Absenz>` liegt [E]. | [P §10] |
+| Aufgabe | Absenz `militaer` → «EO anmelden» (Admin), erledigt, wenn ein Dokument im Feld `staff.registration` Teil `staff:eo-<Id der Absenz>` liegt (Id = Wurzel der Ersatzkette; gebaut so, weil die Teil-Regel `eo:` nicht kennt) [E]. Ebenso Vaterschaft (`vater`); ein Unfall `staff:suva-<Id>`. | [P §10] |
 | Abrechnung zeigt | nur im Block «Zeit»: «Militär 1.–19.2.2027 (19 Tage) – Lohn läuft, EO an die Firma». | [E] |
 
 ### 1.5 Überstunden (OR 321c) und Überzeit (ArG 9, 12, 13)
@@ -183,6 +183,17 @@ Hand.» Beispiel: Verhinderung ab 15.1. → Zulage bis April, im Mai nicht (wenn
 besteht); Verhinderung ab 1.2. → bis Mai, im Juni nicht. Krank ab 15.1., Lohn bis 4.2., danach ohne Lohn
 → ebenfalls bis April (gezählt ab 15.1., nicht ab 5.2.). Kein Halt: die Richtung «nicht zahlen, nachzahlen»
 kann nichts verlieren.
+
+> **Geprüft 15.12.2026 (Prüfung W5) – unbezahlter Urlaub gehört dazu.** Wortlaut FamZV Art. 10
+> **Abs. 1bis** (in Kraft seit 1.1.2012): «Bezieht der Arbeitnehmer oder die Arbeitnehmerin einen
+> unbezahlten Urlaub, so werden die Familienzulagen nach Antritt des Urlaubs noch während des laufenden
+> Monats und der drei darauf folgenden Monate ausgerichtet.» **Abs. 1ter**: «Nach einem Unterbruch nach
+> Absatz 1 oder 1bis besteht der Anspruch auf Familienzulagen ab dem ersten Tag des Monats, in dem die
+> Arbeit wieder aufgenommen wird.» Quelle: BSV, Mitteilung über die Durchführung der Familienzulagen
+> Nr. 2 vom 26.10.2011 (koordination.ch/fileadmin/files/famzul/mitteilungen/Fam-2.pdf), die den Text der
+> Änderung wiedergibt; Anlass BGer 8C_713/2010. **Entscheid:** `unbezahlt` bleibt in der Kette, gezählt
+> ab Antritt des Urlaubs – wie gebaut. Abs. 1 (Verhinderung) und 1bis (Urlaub) haben dieselbe Frist; eine
+> Kette aus beiden zählt ab ihrem ersten Tag [E].
 
 ### 1.8 Die Eingaben, die `gather` für 2b zusätzlich liefert (EINE Stelle, aus `services/timekeeping`)
 

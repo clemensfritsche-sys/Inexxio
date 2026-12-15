@@ -800,7 +800,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   QST-Abrechnung · AHV-Akonto · QST-Anmeldung (Beginn der Pflicht + 8 Tage; sie zeigt auf die Zeile der Person,
   Teil `lohn:qst-reg:<Nr>`). Ansichten `services/payroll_view` (Lauf mit Zahlungsdateien, Tarifdatei und Abrechnung
   je Kanton, AHV-Akonto der Periode, offene Anmeldungen; Person mit zurückgenommenen Zeilen samt Grund; Lohnzahlungen);
-  die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENTS`).
+  die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENT_PREFIX`).
 - Oberfläche: Abschnitt «Lohnlauf» an der eigenen Gesellschaft (nur Admin), Lohnabrechnungen und Zeilen von
   Hand an der Person und im Konto (`components/erp/pay/`). Die Wörter der Lohnarten sind generiert
   (`lib/vocab.PAY_LINE_ARTS`).
@@ -813,11 +813,18 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
   und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
   Auszahlung · Korrektur, Pflicht an jeder Buchung), Überzeit (über 45 h je Woche, `overtime_due`) zuerst mit
-  125 %, Ferien nie (OR 329d, `payout_problem`); Überzeit je Jahr in `TimeView.overtime`. **Spesen**: Quittung im
+  125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
+  rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
+  Auszahlung nimmt man über die gewöhnliche Rücknahme zurück (7-Tage-Regel, ihre Abrechnung in keiner Datei,
+  `BookingOut.voidable`); Überzeit je Jahr in `TimeView.overtime`. **Spesen**: Quittung im
   Feld `pay.expense` (Teil `pay:expense-…`, Person oder Admin), «Bestätigen» (`payroll_time.confirm_expense`,
-  `POST …/pay/expenses/{nr}/confirm`, nur Admin) schreibt eine `pay_lines`-Zeile (LA 13.1.1 · 13.1.2) und
-  `pay.expense_ok` ohne Betrag; Pauschale voll oder anteilig, LA 13.2.x. **Familienzulage** endet nach Monat des
-  Beginns + 3 bei voller Verhinderung (FamZV 10, Warnung). Halt mit mehreren Sätzen (`Halt.sentences`). Block
+  `POST …/pay/expenses/{nr}/confirm`, nur Admin, genau einmal – Index Migration 211) schreibt eine
+  `pay_lines`-Zeile (LA 13.1.1 · 13.1.2) in den frühesten Monat ab dem Vormonat mit Lohnvertrag und ohne
+  Zahlungsdatei (sonst den nächsten) und `pay.expense_ok` ohne Betrag; Pauschale voll oder anteilig, LA 13.2.x. **Familienzulage** endet nach Monat des
+  Beginns + 3 bei voller Verhinderung oder unbezahltem Urlaub (FamZV 10 Abs. 1 · 1bis, Warnung). **Der
+  Reihe nach freigeben**: Monat M erst nach M−1, wenn die Person in M−1 einen Lohnvertrag hatte (409 `order`,
+  `payroll.order_problem`). Die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin – eine Regel über das Präfix
+  (`history.ADMIN_EVENT_PREFIX`). Halt mit mehreren Sätzen (`Halt.sentences`). Block
   «Zeit (Vormonat)» in der Abrechnung (`slip.time`, ohne Beträge). Aufgaben (Admin): EO anmelden, Unfall melden
   (Dokument im Feld `staff.registration`, Teil `staff:eo-<Id>` · `staff:suva-<Id>`), Quittung bestätigen.
 - Noch nicht gebaut: Oberfläche von 2b, Mutterschaft, Austritt/Korrekturlauf, QST anderer Kantone, ELM,

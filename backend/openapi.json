@@ -11283,6 +11283,11 @@
               }
             ],
             "title": "By"
+          },
+          "voidable": {
+            "type": "boolean",
+            "title": "Voidable",
+            "default": false
           }
         },
         "type": "object",

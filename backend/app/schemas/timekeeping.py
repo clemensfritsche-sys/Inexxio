@@ -219,6 +219,8 @@ class BookingOut(BaseModel):
     minutes: int
     vacation_minutes: int
     by: Optional[str]
+    #: Zurücknehmen geht (nur eine Auszahlung, 7-Tage-Regel, ihre Abrechnung in keiner Datei).
+    voidable: bool = False
 
 
 class TaskOut(BaseModel):

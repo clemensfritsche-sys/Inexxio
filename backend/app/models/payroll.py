@@ -106,6 +106,9 @@ class PayLine(Base, TimestampMixin):
         Index("ix_pay_lines_person_month", "person_object_id", "month"),
         Index("uq_pay_lines_voids", "voids_id", unique=True,
               postgresql_where=text("voids_id IS NOT NULL")),
+        #: Eine Quittung wird genau einmal bestätigt (Migration 211).
+        Index("uq_pay_lines_expense_document", "document_id", unique=True,
+              postgresql_where=text("art = 'expenses' AND document_id IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
