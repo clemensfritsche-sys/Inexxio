@@ -756,3 +756,14 @@ War der Lohnausweis schon am 11.3.2027 freigegeben: **Rektifikat** Ziffer 1 16'9
 - ESTV, Tarifdatei `tar26sg.txt` (Stand 10.12.2025) – Platzhalter, bis `tar27sg` publiziert ist.
 - Gesetze: OR 321c, 323b, 324, 324a, 329b, 329d, 335c, 338, 339; ArG 13; AHVG 3, AHVV 6quater; AVIG 3; UVG 16;
   ATSG 19; FamZG 13; FamZV 10; DBG 84, 89.
+
+## Entscheide 15.12.2026 (Inhaber und Leitung) – gelten vor den offenen Fragen oben und in d3_recht.md
+
+1. **Minus-Saldo** (zu viel bezogene Ferien, Minusstunden): abgezogen **nur, wenn die Person selbst kündigt** (Inhaber), gerechnet wie H3a, nur bis zum pfändbaren Teil (OR 323b Abs. 2); kündigt die Firma: nie (H3b). Die Vertragsvorlage bekommt die Klausel (Ziffer 15).
+2. **Zahltag der Schlussabrechnung** = Austrittstag A (OR 339; Leitung).
+3. **AHV-Akonto bezahlt** trägt den Betrag als Pflicht (Leitung).
+4. **Lohnausweis F/G**: gibt es nicht, leer (Inhaber).
+5. **Kassen** sind noch offen (Inhaber): Name der AHV-/FAK-Kasse und der Pensionskasse werden Angaben in den Lohn-Sätzen der Gesellschaft; Abmeldung PK und FAK als Aufgabe am Austrittstag, AHV über die Lohnbescheinigung.
+6. **Lohnnachgenuss beim Tod** (d3_recht Frage 2): eine Aufgabe mit dem Betrag nach Regel, bezahlt von Hand; ein eigener Empfänger erst beim ersten Fall (Leitung).
+7. **Arbeitszeugnis** (d3_recht Frage 3): von Hand unterschrieben, Scan abgelegt (löst das Original ab), PDF im Konto (Leitung).
+8. **Freistellung** (d3_recht Frage 4): die Faustregel nur als Vorschlag in der Vorschau, der Admin entscheidet (Leitung).
