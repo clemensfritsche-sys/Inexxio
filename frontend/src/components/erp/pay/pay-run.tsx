@@ -6,7 +6,7 @@
  * Monat wählen → die **Vorschau** vom Server (`GET …/runs/{JJJJ-MM}`, speichert nichts): je Person
  * Brutto, Abzüge, Netto und Auszahlung – oder die Sätze, warum sie anhält. **Freigeben** schickt je
  * Person die Prüfsumme, die man gesehen hat; hat sich inzwischen etwas geändert (409 `stale` ·
- * `halt` · `filed`), steht der Satz an der Stelle und die Vorschau lädt neu. Danach je Person die
+ * `halt` · `filed` · `later`), steht der Satz an der Stelle und die Vorschau lädt neu. Danach je Person die
  * **Lohnabrechnung** als Dokument, die **Zahlungsdatei** (pain.001, ein Dokument zum Hochladen im
  * E-Banking) und **bezahlt**. Darunter Quellensteuer (Tarifdatei je Kanton und Jahr als Pflichtfeld
  * `company.qst_tariff`, Abrechnung je Periode) und das AHV-Akonto. Nichts wird hier gerechnet –
@@ -26,7 +26,7 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { formatAmount } from '@/lib/utils';
 import { day, monthTitle, today } from '@/lib/when';
-import type { PayRunPerson, PayRunView, TodoItem } from '@/types';
+import type { PayRunFile, PayRunPerson, PayRunView, TodoItem } from '@/types';
 import { HR, Pill, Sect } from '../time/time-ui';
 import { PayQst } from './pay-qst';
 import { SlipState } from './pay-slips';
@@ -137,39 +137,49 @@ function Release({ run, company }: { run: PayRunView; company: number }) {
   );
 }
 
-/** **Zahlungsdatei und bezahlt** – die Datei ist ein Dokument; bezahlt meldet der Admin mit dem Tag. */
+/** Eine Zahlungsdatei des Monats – das Dokument, wann erstellt, ob bezahlt. */
+function FileRow({ f }: { f: PayRunFile }) {
+  return (
+    <LedgerRow ident={<DocLink nr={f.document} label={`Zahlungsdatei ${f.msg_id}`} />}
+      meta={`erstellt ${day(f.created)}`}
+      date={f.paid ? <Pill tone="done" label="Bezahlt" /> : <Pill tone="pending" label="Offen" />}
+      amount={f.paid ? day(f.paid) : ''} />
+  );
+}
+
+/** **Zahlungsdateien und bezahlt** – jede Datei eines Monats bleibt (eine Abrechnung steht in
+ *  genau einer); «Als bezahlt markieren» meint die älteste offene (`run.file`). Eine Abweisung
+ *  (409 `stale`: eine Abrechnung rechnet inzwischen anders) steht am Knopf, die Vorschau lädt neu. */
 function PayFile({ run, company }: { run: PayRunView; company: number }) {
   const qc = useQueryClient();
   const make = useAction();
   const paid = useAction();
   const [on, setOn] = useState(today());
+  const reload = () => { void qc.invalidateQueries({ queryKey: qk.payRun(company, run.month) }); };
   const open = run.people.some((p) => p.released?.state === 'released' && Number(p.released.payout) > 0);
-  const f = run.file;
-  if (!f && !open) return null;
+  const files = run.files ?? [];
+  const f = run.file && !run.file.paid ? run.file : null;
+  if (!files.length && !open) return null;
   return (
     <Sect title="Zahlungsdatei" info={`pain.001 zum Hochladen im E-Banking – Ausführung ${day(run.execution)}, Zahltag ${day(run.payday)}.`}>
-      {f && (
-        <LedgerRow ident={<DocLink nr={f.document} label={`Zahlungsdatei ${f.msg_id}`} />}
-          meta={`erstellt ${day(f.created)}`}
-          date={f.paid ? <Pill tone="done" label="Bezahlt" /> : <Pill tone="pending" label="Offen" />}
-          amount={f.paid ? day(f.paid) : ''} />
-      )}
+      {files.length > 0 && <div style={{ display: 'grid', gap: 6 }}>{files.map((x) => <FileRow key={x.msg_id} f={x} />)}</div>}
       {open && (
         <div><button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={make.busy}
-          data-tip={f ? 'Neu Freigegebenes dazu – die neue Datei löst die bisherige ab.' : undefined}
-          onClick={() => make.run(() => api.payFile(company, run.month))}>
-          <FileDown size={15} />{f ? 'Neue Zahlungsdatei' : 'Zahlungsdatei erstellen'}</button></div>
+          data-tip={files.length ? 'Nur die Abrechnungen, die noch in keiner Datei stehen – die bisherigen Dateien bleiben.' : undefined}
+          onClick={() => make.run(() => api.payFile(company, run.month), reload)}>
+          <FileDown size={15} />{files.length ? 'Weitere Zahlungsdatei' : 'Zahlungsdatei erstellen'}</button></div>
       )}
       {make.error && <ErrorText msg={make.error} />}
-      {f && !f.paid && (
+      {f && (
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ width: 160, maxWidth: '100%' }}>
             <DayField name="day" label="Ausgeführt am" value={on} onChange={setOn} max={today()} required />
           </div>
           <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={paid.busy || !on}
+            data-tip={`Die Datei ${f.msg_id} vom ${day(f.created)} ist ausgeführt.`}
             style={{ marginBottom: 6 }} onClick={() => paid.run(async () => {
               qc.setQueryData(qk.payRun(company, run.month), await api.payPaid(company, run.month, on));
-            })}>
+            }, reload)}>
             <Receipt size={15} />Als bezahlt markieren</button>
         </div>
       )}
@@ -187,6 +197,8 @@ function RunBody({ run, company }: { run: PayRunView; company: number }) {
         : <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>}
       <Release run={run} company={company} />
       <PayFile run={run} company={company} />
+      {HR}
+      <PayQst company={company} run={run} />
     </>
   );
 }
@@ -209,8 +221,6 @@ export function PayRun({ company, todo }: { company: number; todo?: TodoItem[] }
         : run.error
           ? <ErrorText msg={rejection(run.error, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
           : <Skeleton lines={4} label="Lohnlauf wird geladen" />}
-      {HR}
-      <PayQst company={company} month={month} />
     </Card>
   );
 }

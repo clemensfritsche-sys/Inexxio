@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .errors import Invalid
 from .timekeeping import CANTON_CODES
@@ -68,11 +68,12 @@ class QstCanton(BaseModel):
     deadline_days: int = Field(ge=1, le=90, description=(
         "Frist in Tagen nach Ende der Periode – SG: 15, z. B. 15."))
 
-    @model_validator(mode="after")
-    def _known(self):
-        if self.canton not in CANTON_CODES:
-            raise ValueError(f"canton: «{self.canton}» ist kein Kantonskürzel.")
-        return self
+    @field_validator("canton")
+    @classmethod
+    def _known(cls, v: str) -> str:
+        if v not in CANTON_CODES:
+            raise ValueError(f"«{v}» ist kein Kantonskürzel.")
+        return v
 
 
 class Rates(BaseModel):
@@ -142,12 +143,13 @@ class Rates(BaseModel):
     def qst_of(self, canton: Optional[str]) -> Optional[QstCanton]:
         return next((q for q in self.qst if q.canton == canton), None)
 
-    @model_validator(mode="after")
-    def _one_per_canton(self):
-        seen = [q.canton for q in self.qst]
+    @field_validator("qst")
+    @classmethod
+    def _one_per_canton(cls, v: list[QstCanton]) -> list[QstCanton]:
+        seen = [q.canton for q in v]
         if len(seen) != len(set(seen)):
-            raise ValueError("qst: je Kanton nur ein Eintrag.")
-        return self
+            raise ValueError("Je Kanton nur ein Eintrag.")
+        return v
 
     @model_validator(mode="after")
     def _expense_rules(self):

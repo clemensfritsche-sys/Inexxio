@@ -129,6 +129,16 @@ def hand_lines(db: Session, person: int, month: date) -> list[PayLine]:
     return [r for r in rows if r.voids_id is None and r.id not in voided]
 
 
+def lines_with_voids(db: Session, person: int) -> list[tuple[PayLine, Optional[PayLine]]]:
+    """►► **Jede Zeile von Hand einer Person mit ihrer Rücknahme** – (Zeile, Gegenzeile oder
+    ``None``). ◄◄ Was gilt, sagt ``hand_lines``; hier bleibt eine zurückgenommene Zeile sichtbar,
+    mit dem Grund der Rücknahme (append-only: nichts verschwindet)."""
+    rows = (db.query(PayLine).filter(PayLine.person_object_id == person)
+            .order_by(PayLine.month, PayLine.id).all())
+    voids = {r.voids_id: r for r in rows if r.voids_id}
+    return [(r, voids.get(r.id)) for r in rows if r.voids_id is None]
+
+
 # ─── Die Tarifdatei ─────────────────────────────────────────────────────────────────────────
 
 TARIFF_FIELD = "company.qst_tariff"

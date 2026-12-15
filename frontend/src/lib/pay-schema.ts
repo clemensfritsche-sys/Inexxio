@@ -294,16 +294,6 @@ export const PAY_LINE_FIELDS = [
   }
 ] as const satisfies readonly SchemaField[];
 
-/** Die Lohnarten einer Zeile von Hand und ihr Wort (aus der Beschreibung von `PayLineIn.art`). */
-export const PAY_LINE_ARTS = {
-  "bonus": "Bonus / Gratifikation",
-  "back_pay": "Nachzahlung laufendes Jahr",
-  "back_pay_prior": "Nachzahlung Vorjahr",
-  "correction": "Korrektur (Lohn)",
-  "allowance_back_pay": "Nachzahlung Familienzulage",
-  "advance": "Vorschuss / Rückzahlung"
-} as const;
-
 /** Die Anstellung (ein Vertrag der Zeiterfassung, mit Lohn) – `POST /erp/time/{nr}/contracts`. */
 export const CONTRACT_FIELDS = [
   {

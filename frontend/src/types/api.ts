@@ -2895,7 +2895,7 @@ export interface paths {
         put?: never;
         /**
          * Report Qst
-         * @description Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – eine neue Fassung löst die vorige ab (nur Admin).
+         * @description Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – erst nach dem Ende der Periode; eine neue Fassung löst die vorige ab (nur Admin).
          */
         post: operations["report_qst_api_v1_erp_pay_companies__object_id__qst_post"];
         delete?: never;
@@ -2915,7 +2915,7 @@ export interface paths {
         put?: never;
         /**
          * Akonto Paid
-         * @description Das AHV-Akonto einer Periode als bezahlt melden (nur Admin).
+         * @description Das AHV-Akonto einer Periode als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.
          */
         post: operations["akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post"];
         delete?: never;
@@ -3817,7 +3817,8 @@ export interface components {
         };
         /**
          * AkontoIn
-         * @description ►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg. ◄◄
+         * @description ►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg; je Periode
+         *     einmal (sonst 409). ◄◄
          */
         AkontoIn: {
             /**
@@ -7518,6 +7519,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Voided Reason */
+            voided_reason?: string | null;
+            /** Voided At */
+            voided_at?: string | null;
         };
         /** PayMonthOut */
         PayMonthOut: {
@@ -8153,7 +8158,8 @@ export interface components {
         };
         /**
          * QstReportIn
-         * @description ►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄
+         * @description ►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt;
+         *     erst nach dem Ende der Periode. ◄◄
          */
         QstReportIn: {
             /**
@@ -8585,6 +8591,25 @@ export interface components {
             via?: components["schemas"]["ArticleLink"][];
             replaced_by?: components["schemas"]["ArticleLink"] | null;
         };
+        /**
+         * RunAkontoOut
+         * @description Das AHV-Akonto der Periode, in die der Monat fällt.
+         */
+        RunAkontoOut: {
+            /** Period */
+            period: string;
+            /** Period Word */
+            period_word: string;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Reported At */
+            reported_at?: string | null;
+            /** Problem */
+            problem?: string | null;
+        };
         /** RunFileOut */
         RunFileOut: {
             /** Msg Id */
@@ -8632,6 +8657,48 @@ export interface components {
             lines: components["schemas"]["PayLineOut"][];
         };
         /**
+         * RunQstOut
+         * @description Die Quellensteuer eines Kantons im Lauf: Tarifdatei des Jahres, Abrechnung der Periode.
+         */
+        RunQstOut: {
+            /** Canton */
+            canton: string;
+            /** Year */
+            year: number;
+            /** Period */
+            period: string;
+            /** Period Word */
+            period_word: string;
+            /** Tariff */
+            tariff?: number | null;
+            /** Report */
+            report?: number | null;
+            /** Report Problem */
+            report_problem?: string | null;
+        };
+        /**
+         * RunRegistrationOut
+         * @description Eine Person, deren Anmeldung bei der Quellensteuer offen ist.
+         */
+        RunRegistrationOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Part */
+            part: string;
+        };
+        /**
          * RunView
          * @description Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei.
          */
@@ -8660,6 +8727,17 @@ export interface components {
              * @default []
              */
             files: components["schemas"]["RunFileOut"][];
+            /**
+             * Qst
+             * @default []
+             */
+            qst: components["schemas"]["RunQstOut"][];
+            akonto?: components["schemas"]["RunAkontoOut"] | null;
+            /**
+             * Qst Registration
+             * @default []
+             */
+            qst_registration: components["schemas"]["RunRegistrationOut"][];
         };
         /** Section */
         Section: {

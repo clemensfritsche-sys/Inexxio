@@ -131,13 +131,15 @@ class PaidIn(BaseModel):
 
 
 class QstReportIn(BaseModel):
-    """►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄"""
+    """►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt;
+    erst nach dem Ende der Periode. ◄◄"""
     canton: Literal["SG"] = Field(description="Der Kanton (heute nur SG).")
     month: str = Field(pattern=_MONTH, description="Ein Monat der Periode, JJJJ-MM.")
 
 
 class AkontoIn(BaseModel):
-    """►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg. ◄◄"""
+    """►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg; je Periode
+    einmal (sonst 409). ◄◄"""
     period: str = Field(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2]|Q[1-4])$",
                         description="Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich).")
 
@@ -171,6 +173,9 @@ class PayLineOut(BaseModel):
     amount: str
     reason: str
     created_at: datetime
+    #: Zurückgenommen (eine Gegenzeile) – der Grund der Rücknahme; die Zeile gilt dann nicht.
+    voided_reason: Optional[str] = None
+    voided_at: Optional[datetime] = None
 
 
 class RunPersonOut(BaseModel):
@@ -194,6 +199,43 @@ class RunFileOut(BaseModel):
     paid: Optional[str] = None
 
 
+class RunQstOut(BaseModel):
+    """Die Quellensteuer eines Kantons im Lauf: Tarifdatei des Jahres, Abrechnung der Periode."""
+    canton: str
+    year: int
+    #: Die Periode, in die der Monat fällt – «2027-Q1» oder «2027-01» – und wie sie heisst.
+    period: str
+    period_word: str
+    #: Objektnummer der Tarifdatei im Pflichtfeld ``company.qst_tariff`` (Teil ``qst:<Kanton>-<Jahr>``).
+    tariff: Optional[int] = None
+    #: Objektnummer der geltenden Abrechnung der Periode (Feld ``pay.qst``).
+    report: Optional[int] = None
+    #: Warum die Abrechnung jetzt nicht geht (``payroll_qst.report_problem``) – leer: sie geht.
+    report_problem: Optional[str] = None
+
+
+class RunAkontoOut(BaseModel):
+    """Das AHV-Akonto der Periode, in die der Monat fällt."""
+    period: str
+    period_word: str
+    due: date
+    #: Wann es als bezahlt gemeldet wurde – leer: noch nicht.
+    reported_at: Optional[datetime] = None
+    #: Warum es sich nicht (mehr) melden lässt (``payroll_qst.akonto_problem``).
+    problem: Optional[str] = None
+
+
+class RunRegistrationOut(BaseModel):
+    """Eine Person, deren Anmeldung bei der Quellensteuer offen ist."""
+    object_id: int
+    name: str
+    #: Beginn der Pflicht und fällig (Beginn + 8 Tage).
+    start: date
+    due: date
+    #: Die Stelle der Aufgabe (``data-todo``).
+    part: str
+
+
 class RunView(BaseModel):
     """Der Lohnlauf eines Monats (nur Admin) – Vorschau, Freigegebenes, Zahlungsdatei."""
     company_object_id: int
@@ -206,6 +248,11 @@ class RunView(BaseModel):
     file: Optional[RunFileOut] = None
     #: Jede Zahlungsdatei des Monats, älteste zuerst – eine Abrechnung steht in genau einer.
     files: list[RunFileOut] = []
+    #: Je Kanton der Sätze im Monat: Tarifdatei, Abrechnung, Grund.
+    qst: list[RunQstOut] = []
+    akonto: Optional[RunAkontoOut] = None
+    #: Wessen Anmeldung bei der Quellensteuer heute offen ist.
+    qst_registration: list[RunRegistrationOut] = []
 
 
 class PersonPayView(BaseModel):

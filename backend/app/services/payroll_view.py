@@ -44,16 +44,60 @@ def _slip_out(db: Session, s: WageSlip) -> dict:
             "state": state_of(db, s), "checksum": s.checksum}
 
 
-def _line_out(line) -> dict:
+def _line_out(line, void=None) -> dict:
     return {"id": line.id, "month": f"{line.month:%Y-%m}", "art": line.art,
             "word": pr.WAGE_KINDS[line.art].word, "amount": str(line.amount),
-            "reason": line.reason, "created_at": line.created_at}
+            "reason": line.reason, "created_at": line.created_at,
+            "voided_reason": void.reason if void is not None else None,
+            "voided_at": void.created_at if void is not None else None}
+
+
+def _qst(db: Session, company: int, month: date, rates, today: date) -> list[dict]:
+    """Je Kanton der Sätze: die Tarifdatei des Jahres, die Abrechnung der Periode und warum sie
+    jetzt nicht geht."""
+    from . import documents, payroll_qst
+    out = []
+    for setting in (rates.qst if rates is not None else []):
+        period = payroll_qst.period_of(month, setting.period)
+        tariff = documents.field_document(db, company, payroll.TARIFF_FIELD,
+                                          payroll.tariff_part(setting.canton, month.year))
+        report = documents.field_document(db, company, "pay.qst",
+                                          payroll_qst.qst_part(setting.canton, period))
+        out.append({"canton": setting.canton, "year": month.year, "period": period.label,
+                    "period_word": period.word,
+                    "tariff": tariff.object_id if tariff is not None else None,
+                    "report": report.object_id if report is not None else None,
+                    "report_problem": payroll_qst.report_problem(db, company, setting.canton,
+                                                                 month, today)})
+    return out
+
+
+def _akonto(db: Session, company: int, month: date, rates) -> Optional[dict]:
+    """Das AHV-Akonto der Periode, in die der Monat fällt – ob und wann es gemeldet ist."""
+    from . import payroll_qst
+    if rates is None:
+        return None
+    period = payroll_qst.akonto_period(month, rates.ahv_akonto_monthly)
+    return {"period": period.label, "period_word": period.word,
+            "due": payroll_qst.akonto_due(period),
+            "reported_at": payroll_qst.akonto_reported(db, company, period.label),
+            "problem": payroll_qst.akonto_problem(db, company, period.label)}
+
+
+def _registrations(db: Session, company: int, today: date) -> list[dict]:
+    from . import payroll_qst
+    return [{"object_id": p.object_id, "name": p.display_name, "start": start, "due": due,
+             "part": payroll_qst.register_part(p.object_id)}
+            for p, start, due in payroll_qst.registrations_open(db, company, today)]
 
 
 def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
     """►► **Der Lauf eines Monats** (Admin): je Person die Vorschau – Abrechnung oder Halt –,
     was freigegeben ist, die Zahlungsdatei und ob sie bezahlt ist. Schreibt nichts. ◄◄"""
+    from . import pay_rates
     rows = payroll.preview(db, actor, company, month)
+    today = clock.today()
+    rates = pay_rates.at(db, company, month)
     pay = pr.payday(month, payroll.holidays_of(db, company, month.year))
     files = payroll.events(db, company, "pay.file", month)
     paid = {e.payload["msg_id"]: e.payload["day"]
@@ -75,6 +119,9 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
         } for pm in rows],
         "file": current,
         "files": out,
+        "qst": _qst(db, company, month, rates, today),
+        "akonto": _akonto(db, company, month, rates),
+        "qst_registration": _registrations(db, company, today),
     }
 
 
@@ -82,17 +129,10 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
     """►► **Die Abrechnungen einer Person** – sie selbst und der Admin (``pay.see``). ◄◄"""
     staff_facts.require_see(actor, who)
     slips = payroll.slips(db, person=who.object_id)
-    lines = [x for s_month in sorted({s.month for s in slips} | _line_months(db, who))
-             for x in payroll.hand_lines(db, who.object_id, s_month)]
+    lines = payroll.lines_with_voids(db, who.object_id)
     return {"object_id": who.object_id,
             "slips": [_slip_out(db, s) for s in reversed(slips)],
-            "lines": [_line_out(x) for x in reversed(lines)]}
-
-
-def _line_months(db: Session, who: UserProfile) -> set[date]:
-    from ..models import PayLine
-    return {m for (m,) in db.query(PayLine.month).filter(
-        PayLine.person_object_id == who.object_id).distinct().all()}
+            "lines": [_line_out(x, v) for x, v in reversed(lines)]}
 
 
 def payments(db: Session, actor: UserProfile, company: int) -> dict:

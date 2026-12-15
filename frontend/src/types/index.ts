@@ -217,6 +217,10 @@ export type RatesView = components['schemas']['RatesView'];
 export type Rates = components['schemas']['Rates'];
 // Lohn (Durchlauf 2a): der Lohnlauf, die Abrechnungen einer Person, die Lohnzahlungen.
 export type PayRunView = components['schemas']['RunView'];
+export type PayRunQst = components['schemas']['RunQstOut'];
+export type PayRunAkonto = components['schemas']['RunAkontoOut'];
+export type PayRunRegistration = components['schemas']['RunRegistrationOut'];
+export type PayRunFile = components['schemas']['RunFileOut'];
 export type PayRunPerson = components['schemas']['RunPersonOut'];
 export type PaySlip = components['schemas']['SlipOut'];
 export type PayLine = components['schemas']['PayLineOut'];

@@ -36,6 +36,8 @@ from tests.test_lohn_d2a_rechnung import tariff_file
 JAN = date(2027, 1, 1)
 EARLY = datetime(2027, 1, 4, 9, 0, tzinfo=ZONE)
 LATE = datetime(2027, 1, 20, 9, 0, tzinfo=ZONE)
+#: Nach dem 1. Quartal – erst dann geht die Abrechnung der Quellensteuer (vierteljährlich).
+AFTER_Q1 = datetime(2027, 4, 2, 9, 0, tzinfo=ZONE)
 COMPANY_IBAN = "CH56 0483 5012 3456 7800 9"
 WAGE_IBAN = "CH93 0076 2011 6238 5295 7"
 
@@ -385,6 +387,7 @@ def test_withholding_tax_halts_without_the_tariff_then_reports(db, office, clock
     q = pm.slip["qst"]
     assert q["code"] == "A0N" and q["rate"] == "11.00" and q["tax"] == "775.50"
     _release(db, admin, company)
+    clock["t"] = AFTER_Q1
     doc = payroll_qst.report(db, admin, company.object_id, "SG", JAN)
     db.flush()
     html = documents.raw_of(db, doc).decode()
@@ -554,6 +557,7 @@ def test_pay_papers_are_never_seen_by_other_staff_not_even_a_replaced_one(db, of
     clock["t"] = LATE
     _tariff(db, admin, company)
     _release(db, admin, company)
+    clock["t"] = AFTER_Q1
     first = payroll_qst.report(db, admin, company.object_id, "SG", JAN)
     db.flush()
     payroll.add_line(db, admin, ivo, JAN, "bonus", Decimal("300.00"), "Nachtrag")
@@ -588,6 +592,7 @@ def test_the_report_reads_the_town_frozen_in_the_slip(db, office, clock):
     a = address_book.default(db, ivo.id, "delivery", address_book.PRIVATE)
     address_book.change(db, ivo, a.id, {"city": "Gossau", "zip": "9200"})
     db.flush()
+    clock["t"] = AFTER_Q1
     html = documents.raw_of(db, payroll_qst.report(db, admin, company.object_id, "SG", JAN)).decode()
     assert "St. Gallen" in html and "Gossau" not in html
 
@@ -646,3 +651,125 @@ def test_without_the_canton_in_the_rates_the_halt_says_so(db, office, clock):
     halts = payroll._qst_in(db, ivo, staff_facts.rows_of(db, ivo.object_id), company.object_id,
                             JAN, rates.model_copy(update={"qst": []}))[1]
     assert any("Der Kanton SG fehlt in den Sätzen der Gesellschaft" in h for h in halts), halts
+
+
+# ── Oberfläche 2a: was die Ansicht des Laufs sagt, die Regeln dazu ───────────────────
+
+def test_the_withholding_report_waits_for_the_end_of_its_period(db, office, clock):
+    """Bug-Form: eine Abrechnung mitten im Quartal fehlte die Monate danach. Zwei Formen einer
+    Regel – der Satz in der Ansicht ist der, mit dem ``report`` abweist; nach dem Ende geht sie."""
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ivo = _foreign(db, admin, company)
+    _contract(db, admin, ivo, company, wage="7050.00")
+    _tariff(db, admin, company)
+    db.flush()
+    clock["t"] = LATE
+    _release(db, admin, company)
+    why = payroll_qst.report_problem(db, company.object_id, "SG", JAN, uhr.today())
+    assert why and "erst nach dem Ende der Periode, ab dem 01.04.2027" in why
+    [shown] = payroll_view.run(db, admin, company.object_id, JAN)["qst"]
+    assert shown["report_problem"] == why and shown["period"] == "2027-Q1"
+    assert shown["period_word"] == "1. Quartal 2027"
+    with pytest.raises(Invalid, match="erst nach dem Ende") as e:
+        payroll_qst.report(db, admin, company.object_id, "SG", JAN)
+    assert e.value.field == "month"
+    clock["t"] = datetime(2027, 3, 31, 23, 0, tzinfo=ZONE)            # noch der letzte Tag
+    assert payroll_qst.report_problem(db, company.object_id, "SG", JAN, uhr.today())
+    clock["t"] = AFTER_Q1
+    assert payroll_qst.report_problem(db, company.object_id, "SG", JAN, uhr.today()) is None
+    doc = payroll_qst.report(db, admin, company.object_id, "SG", JAN)
+    db.flush()
+    [shown] = payroll_view.run(db, admin, company.object_id, JAN)["qst"]
+    assert shown["report"] == doc.object_id and shown["report_problem"] is None
+
+
+def test_the_run_names_the_tariff_of_each_canton(db, office, clock):
+    """Befund 1 der Oberfläche: die Tarifdatei steht in der Ansicht – ohne sie leer, mit ihr ihre
+    Nummer; ein anderes Jahr zählt nicht."""
+    company, admin, anna = office
+    [shown] = payroll_view.run(db, admin, company.object_id, JAN)["qst"]
+    assert shown["canton"] == "SG" and shown["year"] == 2027 and shown["tariff"] is None
+    assert "Tarifdatei SG 2027 fehlt" in (shown["report_problem"] or "") or shown["report_problem"]
+    doc = _tariff(db, admin, company)
+    db.flush()
+    [shown] = payroll_view.run(db, admin, company.object_id, JAN)["qst"]
+    assert shown["tariff"] == doc.object_id
+    clock["t"] = datetime(2028, 1, 20, 9, 0, tzinfo=ZONE)
+    [shown] = payroll_view.run(db, admin, company.object_id, date(2028, 1, 1))["qst"]
+    assert shown["tariff"] is None and shown["year"] == 2028
+
+
+def test_the_ahv_akonto_is_reported_once_and_the_run_shows_it(db, office, clock, as_who):
+    """Befund 2: je Periode genau eine Meldung. Bug-Form (vorher): die zweite ging still durch
+    und die Ansicht wusste nichts davon."""
+    company, admin, anna = office
+    clock["t"] = datetime(2027, 2, 9, 9, 0, tzinfo=ZONE)
+    ak = payroll_view.run(db, admin, company.object_id, JAN)["akonto"]
+    assert ak["period"] == "2027-01" and ak["period_word"] == "Januar 2027"   # monatlich (RATES)
+    assert ak["reported_at"] is None and ak["problem"] is None and ak["due"] == date(2027, 2, 10)
+    url = f"/api/v1/erp/pay/companies/{company.object_id}/akonto"
+    assert as_who(admin).post(url, json={"period": "2027-01"}).status_code == 204
+    again = as_who(admin).post(url, json={"period": "2027-01"})
+    assert again.status_code == 409 and again.json()["code"] == "reported", again.text
+    assert again.json()["field"] == "period"
+    ak = payroll_view.run(db, admin, company.object_id, JAN)["akonto"]
+    assert ak["reported_at"] is not None and "schon als bezahlt gemeldet" in ak["problem"]
+    assert len(payroll.events(db, company.object_id, "pay.akonto")) == 1
+    assert as_who(admin).post(url, json={"period": "2027-02"}).status_code == 204
+
+
+def test_the_open_registration_stands_in_the_run_where_its_task_points(db, office, clock, as_who):
+    """Die Aufgabe «QST-Anmeldung» zeigt auf die Zeile der Person im Abschnitt (``data-todo``) –
+    dieselbe Stelle nennt die Ansicht; mit «Angemeldet» fällt beides weg."""
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ivo = _foreign(db, admin, company)
+    _contract(db, admin, ivo, company, wage="7050.00")
+    db.flush()
+    [reg] = payroll_view.run(db, admin, company.object_id, JAN)["qst_registration"]
+    assert reg["object_id"] == ivo.object_id and reg["due"] == date(2027, 1, 9)
+    assert reg["part"] == f"lohn:qst-reg:{ivo.object_id}"
+    [task] = [x for x in tasks.collect(db) if x.key.startswith("pay-qst-reg")]
+    assert task.part == reg["part"] and task.object_id == company.object_id
+    assert all(x.part == "lohn" for x in tasks.collect(db)
+               if x.key.startswith("pay-") and not x.key.startswith("pay-qst-reg")
+               and x.object_id == company.object_id)
+    r = as_who(admin).post(f"/api/v1/erp/pay/companies/{company.object_id}/qst-registered",
+                           json={"person": ivo.object_id})
+    assert r.status_code == 204, r.text
+    assert payroll_view.run(db, admin, company.object_id, JAN)["qst_registration"] == []
+
+
+def test_a_rejected_rate_names_its_exact_field(db, office, as_who):
+    """Befund 5: ein 422 in den Sätzen nennt das genaue Feld (``rates.qst.0.debtor_number``) –
+    und daneben das Feld oben, wie es eine Maske ohne Unterfelder liest."""
+    company, admin, anna = office
+    url = f"/api/v1/erp/pay/companies/{company.object_id}/rates"
+    bad = {**RATES, "qst": [{"canton": "SG", "debtor_number": "", "period": "quarterly",
+                             "deadline_days": 15}]}
+    r = as_who(admin).post(url, json={"valid_from": "2027-02-01", "rates": bad})
+    assert r.status_code == 422, r.text
+    body = r.json()
+    assert body["field"] == "rates.qst.0.debtor_number" and "rates" in body["fields"], body
+    bad = {**RATES, "qst": [{"canton": "XX", "period": "quarterly", "deadline_days": 15}]}
+    body = as_who(admin).post(url, json={"valid_from": "2027-02-01", "rates": bad}).json()
+    assert "kein Kantonskürzel" in body["fields"]["rates.qst.0.canton"], body
+    two = {"canton": "SG", "period": "quarterly", "deadline_days": 15}
+    body = as_who(admin).post(url, json={"valid_from": "2027-02-01",
+                                         "rates": {**RATES, "qst": [two, two]}}).json()
+    assert body["fields"].get("rates.qst") == "Je Kanton nur ein Eintrag.", body
+
+
+def test_a_voided_line_stays_visible_to_the_person_with_its_reason(db, office):
+    """Befund 6: die Rücknahme verschwindet nicht – die Person sieht die Zeile mit dem Vermerk
+    und dem Grund; gerechnet wird sie nicht mehr."""
+    company, admin, anna = office
+    line = payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("400.00"), "Projekt Kran")
+    payroll.void_line(db, admin, anna, line.id, "Doppelt erfasst")
+    db.flush()
+    [shown] = payroll_view.person(db, anna, anna)["lines"]
+    assert shown["id"] == line.id and shown["reason"] == "Projekt Kran"
+    assert shown["voided_reason"] == "Doppelt erfasst" and shown["voided_at"] is not None
+    assert payroll.hand_lines(db, anna.object_id, JAN) == []
+    assert payroll_view.run(db, admin, company.object_id, JAN)["people"][0]["lines"] == []

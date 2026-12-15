@@ -277,5 +277,8 @@
   "Noch keine Lohnabrechnung.": "No payslip yet.",
   "Zeilen von Hand": "Manual lines",
   "Bonus, Nachzahlung, Korrektur, Vorschuss – für einen Monat eingetragen; eine Rücknahme ist eine Gegenzeile.": "Bonus, back pay, correction, advance – entered for one month; a reversal is an offsetting line.",
-  "Lohnabrechnungen werden geladen": "Loading payslips"
+  "Lohnabrechnungen werden geladen": "Loading payslips",
+  "Zurückgenommen": "Reversed",
+  "Zurückgenommen – gilt nicht, steht auf keiner Abrechnung.": "Reversed – does not count and appears on no payslip.",
+  "Zurückgenommen {wann}: {grund}": "Reversed on {wann}: {grund}"
 }

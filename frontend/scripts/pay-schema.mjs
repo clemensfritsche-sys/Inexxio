@@ -48,12 +48,6 @@ export function build(openapi) {
   const rates = fieldsOf(s.Rates);
   const qst = fieldsOf(s.QstCanton);
   const line = fieldsOf(s.PayLineIn);
-  const art = s.PayLineIn.properties.art;
-  const words = Object.fromEntries(art.enum.map((k) => {
-    const found = art.description.match(new RegExp(`'${k}' = ([^;]+?)(?:;|\\.$)`));
-    if (!found) throw new Error(`Lohnart ${k} ohne Wort in PayLineIn.art`);
-    return [k, found[1]];
-  }));
   const contract = fieldsOf(s.ContractIn);
   const byKind = s.StaffFactIn.properties.value['x-value-by-kind'];
   const kinds = Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, fieldsOf(v)]));
@@ -86,9 +80,6 @@ export const QST_CANTON_FIELDS = ${json(qst)} as const satisfies readonly Schema
 
 /** Eine Zeile von Hand (\`POST /erp/records/{nr}/pay/lines\`). */
 export const PAY_LINE_FIELDS = ${json(line)} as const satisfies readonly SchemaField[];
-
-/** Die Lohnarten einer Zeile von Hand und ihr Wort (aus der Beschreibung von \`PayLineIn.art\`). */
-export const PAY_LINE_ARTS = ${json(words)} as const;
 
 /** Die Anstellung (ein Vertrag der Zeiterfassung, mit Lohn) – \`POST /erp/time/{nr}/contracts\`. */
 export const CONTRACT_FIELDS = ${json(contract)} as const satisfies readonly SchemaField[];

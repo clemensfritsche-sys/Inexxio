@@ -277,5 +277,8 @@
   "Noch keine Lohnabrechnung.": "Pas encore de fiche de salaire.",
   "Zeilen von Hand": "Lignes saisies à la main",
   "Bonus, Nachzahlung, Korrektur, Vorschuss – für einen Monat eingetragen; eine Rücknahme ist eine Gegenzeile.": "Bonus, rappel, correction, avance – saisis pour un mois ; une annulation est une contre-écriture.",
-  "Lohnabrechnungen werden geladen": "Chargement des fiches de salaire"
+  "Lohnabrechnungen werden geladen": "Chargement des fiches de salaire",
+  "Zurückgenommen": "Annulée",
+  "Zurückgenommen – gilt nicht, steht auf keiner Abrechnung.": "Annulée – ne compte pas, ne figure sur aucun décompte.",
+  "Zurückgenommen {wann}: {grund}": "Annulée le {wann} : {grund}"
 }

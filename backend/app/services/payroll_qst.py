@@ -12,15 +12,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, locks
 from ..domain import payroll as pr
-from ..domain.errors import Invalid
+from ..domain.errors import Conflict, Invalid
 from ..models import CompanySettings, PayRate, UserProfile
 from . import pay_rates, payroll, people, sites
 
@@ -41,6 +41,13 @@ class Period:
     @property
     def last_day(self) -> date:
         return pr.month_end(self.end)
+
+    @property
+    def word(self) -> str:
+        """Wie die Periode heisst – «Januar 2027» oder «1. Quartal 2027»."""
+        if self.start == self.end:
+            return f"{clock.MONTHS[self.start.month - 1]} {self.start.year}"
+        return f"{(self.start.month - 1) // 3 + 1}. Quartal {self.start.year}"
 
 
 def period_of(month: date, kind: str) -> Period:
@@ -94,6 +101,39 @@ def _rows(db: Session, company: int, canton: str, period: Period,
     return sorted(out, key=lambda r: (r.name, r.start))
 
 
+def _report_why(db: Session, company: int, canton: str, month: date,
+                today: date) -> Optional[tuple[str, str]]:
+    """Warum die Abrechnung jetzt nicht geht – (Feld, Satz); ``None``: sie geht."""
+    rates = pay_rates.at(db, company, month)
+    setting = rates.qst_of(canton) if rates is not None else None
+    if setting is None:
+        return "canton", f"Der Kanton {canton} fehlt in den Sätzen der Gesellschaft (Quellensteuer)."
+    period = period_of(month, setting.period)
+    if today <= period.last_day:
+        return "month", (f"Die Abrechnung {canton} für {period.word} geht erst nach dem Ende der "
+                         f"Periode, ab dem {clock.day(period.last_day + timedelta(days=1))}.")
+    tariff = payroll.tariff_of(db, company, canton, period.start.year)
+    if tariff is None or tariff.commission_pct("PEL") is None:
+        return "canton", (f"Die Quellensteuer-Tarifdatei {canton} {period.start.year} fehlt an der "
+                          f"Gesellschaft.")
+    return None
+
+
+def report_problem(db: Session, company: int, canton: str, month: date,
+                   today: date) -> Optional[str]:
+    """►► **Ob die Abrechnung der Quellensteuer jetzt geht** – erst nach dem Ende der Periode,
+    mit dem Kanton in den Sätzen und der Tarifdatei des Jahres. ◄◄ Zweite Form:
+    ``assert_report`` (``report`` weist damit ab); die Ansicht des Laufs zeigt den Satz am Knopf."""
+    why = _report_why(db, company, canton, month, today)
+    return why[1] if why else None
+
+
+def assert_report(db: Session, company: int, canton: str, month: date, today: date) -> None:
+    why = _report_why(db, company, canton, month, today)
+    if why is not None:
+        raise Invalid(why[1], field=why[0])
+
+
 def report(db: Session, actor: UserProfile, company: int, canton: str, month: date):
     """►►► **Die Abrechnung der Quellensteuer** eines Kantons für die Periode, in die ``month``
     fällt – ein Dokument im Feld ``pay.qst`` an der Gesellschaft, mit Schloss (nur Admin). ◄◄◄
@@ -101,19 +141,13 @@ def report(db: Session, actor: UserProfile, company: int, canton: str, month: da
     nicht."""
     from . import documents, payroll_docs
     firm = payroll.require_company(db, actor, company)
-    rates = pay_rates.at(db, company, month)
-    setting = rates.qst_of(canton) if rates is not None else None
-    if setting is None:
-        raise Invalid(f"Der Kanton {canton} fehlt in den Sätzen der Gesellschaft (Quellensteuer).",
-                      field="canton")
+    assert_report(db, company, canton, month, clock.today())
+    setting = pay_rates.at(db, company, month).qst_of(canton)
     period = period_of(month, setting.period)
     rows = _rows(db, company, canton, period)
     if not rows:
         raise Invalid(f"In {period.label} hat niemand Quellensteuer {canton}.", field="month")
     tariff = payroll.tariff_of(db, company, canton, period.start.year)
-    if tariff is None or tariff.commission_pct("PEL") is None:
-        raise Invalid(f"Die Quellensteuer-Tarifdatei {canton} {period.start.year} fehlt an der "
-                      f"Gesellschaft.", field="canton")
     html = payroll_docs.qst_html(canton=canton, label=period.label, start=period.start,
                                  end=period.last_day, employer=sites.legal_name(firm),
                                  sender=sites.legal_name(firm), debtor=setting.debtor_number,
@@ -146,14 +180,40 @@ def akonto_due(period: Period) -> date:
     return pr.next_month(period.end).replace(day=AKONTO_DAY)
 
 
+def akonto_reported(db: Session, company: int, label: str) -> Optional[datetime]:
+    """Wann das AHV-Akonto der Periode ``label`` als bezahlt gemeldet wurde – ``None``: nie."""
+    hit = next((e for e in payroll.events(db, company, "pay.akonto")
+                if e.payload.get("period") == label), None)
+    return hit.at if hit is not None else None
+
+
+def akonto_problem(db: Session, company: int, label: str) -> Optional[str]:
+    """►► **Ob sich das AHV-Akonto melden lässt** – je Periode genau einmal. ◄◄ Zweite Form:
+    ``assert_akonto`` (``akonto`` weist damit ab, 409 ``reported``)."""
+    if not _akonto_label_ok(label):
+        return f"«{label}» ist keine Periode (JJJJ-MM oder JJJJ-Qn)."
+    at = akonto_reported(db, company, label)
+    if at is not None:
+        return f"Das AHV-Akonto {label} ist schon als bezahlt gemeldet ({clock.day(at)})."
+    return None
+
+
+def assert_akonto(db: Session, company: int, label: str) -> None:
+    why = akonto_problem(db, company, label)
+    if why is None:
+        return
+    if not _akonto_label_ok(label):
+        raise Invalid(why, field="period")
+    raise Conflict(why, code="reported", field="period")
+
+
 def akonto(db: Session, actor: UserProfile, company: int, label: str) -> None:
-    """►► **AHV-Akonto bezahlt** – für die Periode ``label`` («2027-Q1», «2027-01»). ◄◄"""
+    """►► **AHV-Akonto bezahlt** – für die Periode ``label`` («2027-Q1», «2027-01»); ein zweites
+    Mal weist ab. ◄◄"""
     from . import log
     payroll.require_company(db, actor, company)
-    if not _akonto_label_ok(label):
-        raise Invalid(f"«{label}» ist keine Periode (JJJJ-MM oder JJJJ-Qn).", field="period")
-    if any(e.payload.get("period") == label for e in payroll.events(db, company, "pay.akonto")):
-        return
+    locks.xact(db, locks.PAYROLL, company)
+    assert_akonto(db, company, label)
     log.event(db, "pay.akonto", company, {"period": label})
 
 
@@ -170,6 +230,8 @@ class Due:
     key: str
     company: int
     day: date
+    #: Die Stelle am Abschnitt «Lohn» (``data-todo``) – sonst der Abschnitt selbst.
+    part: str = payroll.SECTION
 
 
 def _paying(db: Session) -> list[CompanySettings]:
@@ -257,14 +319,26 @@ def _register_due(db: Session, c: int, today: date) -> list[Due]:
     """Die Anmeldung bei der Quellensteuer – binnen 8 Tagen ab Beginn der Pflicht (Soll F10), bis
     «Angemeldet» (``pay.qst_registered``). Gefragt wird, wer diesen oder letzten Monat angestellt
     ist."""
+    return [Due(f"pay-qst-reg:{c}:{person.object_id}", c, day, register_part(person.object_id))
+            for person, _start, day in registrations_open(db, c, today)]
+
+
+def register_part(person: int) -> str:
+    """Die Stelle der Anmeldung einer Person im Abschnitt «Lohn» – dort steht «Angemeldet»."""
+    return f"{payroll.SECTION}:qst-reg:{person}"
+
+
+def registrations_open(db: Session, c: int, today: date) -> list[tuple[UserProfile, date, date]]:
+    """►► **Wessen Anmeldung bei der Quellensteuer offen ist** – (Person, Beginn der Pflicht,
+    fällig). ◄◄ Gefragt wird, wer diesen oder letzten Monat angestellt ist; EINE Stelle für die
+    Aufgabe und die Ansicht des Laufs."""
     month = today.replace(day=1)
     staff = {p.object_id: p for m in (pr.prev_month(month), month) if m >= pr.TAKEOVER
              for p in payroll.employees(db, c, m)}
     out = []
-    for oid, person in staff.items():
+    for oid, person in sorted(staff.items()):
         start = payroll.qst_start(db, person, c, today)
         if start is None or payroll.is_registered(db, oid, c):
             continue
-        out.append(Due(f"pay-qst-reg:{c}:{oid}", c,
-                       start + timedelta(days=payroll.QST_REGISTER_DAYS)))
+        out.append((person, start, start + timedelta(days=payroll.QST_REGISTER_DAYS)))
     return out

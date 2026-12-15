@@ -146,7 +146,7 @@ def mark_paid(object_id: int, month: str, data: PaidIn, db: Session = DB,
 @router.post("/pay/companies/{object_id}/qst", response_model=DocumentOut, openapi_extra=_PRIVATE)
 def report_qst(object_id: int, data: QstReportIn, db: Session = DB,
                actor: UserProfile = Depends(require_admin)):
-    """Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – eine neue Fassung löst die vorige ab (nur Admin)."""
+    """Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – erst nach dem Ende der Periode; eine neue Fassung löst die vorige ab (nur Admin)."""
     doc = payroll_qst.report(db, actor, object_id, data.canton, payroll.month_of(data.month))
     return DocumentOut(object_id=doc.object_id, name=doc.name)
 
@@ -154,7 +154,7 @@ def report_qst(object_id: int, data: QstReportIn, db: Session = DB,
 @router.post("/pay/companies/{object_id}/akonto", status_code=204, openapi_extra=_PRIVATE)
 def akonto_paid(object_id: int, data: AkontoIn, db: Session = DB,
                 actor: UserProfile = Depends(require_admin)):
-    """Das AHV-Akonto einer Periode als bezahlt melden (nur Admin)."""
+    """Das AHV-Akonto einer Periode als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409."""
     payroll_qst.akonto(db, actor, object_id, data.period)
 
 

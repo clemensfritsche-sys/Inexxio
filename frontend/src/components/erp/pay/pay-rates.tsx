@@ -136,24 +136,30 @@ function qstText(r: Record<string, unknown>): string {
 }
 
 /** **Die Quellensteuer je Kanton** – eine Zeile je Kanton, mit dem abgerechnet wird. */
-function QstList({ rows, onChange, error }: {
+function QstList({ rows, onChange, error, errorAt }: {
   rows: QstDraft[]; onChange: (rows: QstDraft[]) => void; error?: string | null;
+  /** Der Satz des Servers an einem Feld einer Zeile (`rates.qst.<i>.<feld>`). */
+  errorAt: (i: number, k: QstKey) => string | null;
 }) {
   const set = (i: number, k: QstKey, v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
     <Sect title={LABEL.qst} info={FIELD_QST.description}>
       {rows.length === 0 && <Quiet>Kein Kanton – nötig, sobald jemand Quellensteuer zahlt.</Quiet>}
       {rows.map((r, i) => (
-        <div key={i} style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr)) auto', alignItems: 'end' }}>
+        <div key={i} style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'start' }}>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', alignItems: 'start' }}>
           <SelectField name={`qst.${i}.canton`} label="Kanton" info={QST.canton.description} required
-            value={r.canton} onChange={(v) => set(i, 'canton', v)} options={CANTON_OPTIONS} />
+            value={r.canton} onChange={(v) => set(i, 'canton', v)} options={CANTON_OPTIONS} error={errorAt(i, 'canton')} />
           <Field name={`qst.${i}.debtor_number`} label="Abrechnungsnummer" info={QST.debtor_number.description}
-            value={r.debtor_number} onChange={(v) => set(i, 'debtor_number', v)} maxLength={QST.debtor_number.maxLength} />
+            value={r.debtor_number} onChange={(v) => set(i, 'debtor_number', v)} maxLength={QST.debtor_number.maxLength}
+            error={errorAt(i, 'debtor_number')} />
           <SelectField name={`qst.${i}.period`} label="Periode" info={QST.period.description} required
-            value={r.period} onChange={(v) => set(i, 'period', v)} options={PERIOD_OPTIONS} />
+            value={r.period} onChange={(v) => set(i, 'period', v)} options={PERIOD_OPTIONS} error={errorAt(i, 'period')} />
           <Field name={`qst.${i}.deadline_days`} label="Frist (Tage)" info={QST.deadline_days.description} required
-            value={r.deadline_days} onChange={(v) => set(i, 'deadline_days', v)} decimals={0} />
-          <div style={{ paddingBottom: 6 }}>
+            value={r.deadline_days} onChange={(v) => set(i, 'deadline_days', v)} decimals={0}
+            error={errorAt(i, 'deadline_days')} />
+          </div>
+          <div style={{ paddingTop: 30 }}>
             <IconButton icon={X} label="Kanton entfernen" onClick={() => onChange(rows.filter((_, j) => j !== i))} />
           </div>
         </div>
@@ -187,7 +193,12 @@ function NewRates({ base, onSave, onCancel }: {
     const e = await onSave(from, payload(d, qst) as unknown as Rates);
     setErr(e ? rejection(e, 'Keine Verbindung – nicht gespeichert.') : NO_ERROR);
   };
-  const known = new Set(['valid_from', 'qst', ...SCALAR.flatMap((f) => [f.key, `rates.${f.key}`])]);
+  const atQst = (i: number, k: QstKey) => err.fields[`rates.qst.${i}.${k}`] ?? null;
+  const known = new Set(['valid_from', 'qst', 'rates.qst', ...SCALAR.flatMap((f) => [f.key, `rates.${f.key}`]),
+    ...qst.flatMap((_, i) => QST_CANTON_FIELDS.map((f) => `rates.qst.${i}.${f.key}`))]);
+  // Der Server nennt das genaue Feld und das Feld oben («rates») – der Satz steht einmal, am genauen.
+  const loose = Object.entries(err.fields).filter(([k]) => !known.has(k)
+    && !Object.keys(err.fields).some((other) => other.startsWith(`${k}.`)));
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <div className="kt-grid2">
@@ -215,14 +226,14 @@ function NewRates({ base, onSave, onCancel }: {
           </div>
         </Sect>
       ))}
-      <QstList rows={qst} onChange={setQst} error={fe('qst')} />
+      <QstList rows={qst} onChange={setQst} error={fe('qst')} errorAt={atQst} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={save}>
           <Check size={15} />Sätze anlegen</button>
         {onCancel && <button type="button" className="erp-actbtn erp-actbtn-neutral" onClick={onCancel}>Abbrechen</button>}
       </div>
       {err.msg && <ErrorText msg={err.msg} />}
-      {Object.entries(err.fields).filter(([k]) => !known.has(k)).map(([k, m]) => <ErrorText key={k} msg={m} />)}
+      {loose.map(([k, m]) => <ErrorText key={k} msg={m} />)}
     </div>
   );
 }

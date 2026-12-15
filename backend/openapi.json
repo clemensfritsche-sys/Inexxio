@@ -7874,7 +7874,7 @@
           "pay"
         ],
         "summary": "Report Qst",
-        "description": "Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – eine neue Fassung löst die vorige ab (nur Admin).",
+        "description": "Die Abrechnung der Quellensteuer eines Kantons für eine Periode als Dokument erstellen – erst nach dem Ende der Periode; eine neue Fassung löst die vorige ab (nur Admin).",
         "operationId": "report_qst_api_v1_erp_pay_companies__object_id__qst_post",
         "security": [
           {
@@ -7933,7 +7933,7 @@
           "pay"
         ],
         "summary": "Akonto Paid",
-        "description": "Das AHV-Akonto einer Periode als bezahlt melden (nur Admin).",
+        "description": "Das AHV-Akonto einer Periode als bezahlt melden (nur Admin) – je Periode einmal, ein zweites Mal 409.",
         "operationId": "akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post",
         "security": [
           {
@@ -10000,7 +10000,7 @@
           "period"
         ],
         "title": "AkontoIn",
-        "description": "►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg. ◄◄"
+        "description": "►► **AHV-Akonto bezahlt** für eine Periode – damit fällt die Aufgabe weg; je Periode\neinmal (sonst 409). ◄◄"
       },
       "ApproveIn": {
         "properties": {
@@ -18257,6 +18257,29 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "voided_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided Reason"
+          },
+          "voided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voided At"
           }
         },
         "type": "object",
@@ -19526,7 +19549,7 @@
           "month"
         ],
         "title": "QstReportIn",
-        "description": "►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄"
+        "description": "►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt;\nerst nach dem Ende der Periode. ◄◄"
       },
       "Rates": {
         "properties": {
@@ -20497,6 +20520,54 @@
         "title": "RetiredInput",
         "description": "Ein **ausser Betrieb genommener** Artikel in der Stückliste dieses Artikels."
       },
+      "RunAkontoOut": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "period_word": {
+            "type": "string",
+            "title": "Period Word"
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "title": "Due"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "period_word",
+          "due"
+        ],
+        "title": "RunAkontoOut",
+        "description": "Das AHV-Akonto der Periode, in die der Monat fällt."
+      },
       "RunFileOut": {
         "properties": {
           "msg_id": {
@@ -20618,6 +20689,104 @@
         ],
         "title": "RunPersonOut"
       },
+      "RunQstOut": {
+        "properties": {
+          "canton": {
+            "type": "string",
+            "title": "Canton"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "period_word": {
+            "type": "string",
+            "title": "Period Word"
+          },
+          "tariff": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "report_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canton",
+          "year",
+          "period",
+          "period_word"
+        ],
+        "title": "RunQstOut",
+        "description": "Die Quellensteuer eines Kantons im Lauf: Tarifdatei des Jahres, Abrechnung der Periode."
+      },
+      "RunRegistrationOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "title": "Due"
+          },
+          "part": {
+            "type": "string",
+            "title": "Part"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name",
+          "start",
+          "due",
+          "part"
+        ],
+        "title": "RunRegistrationOut",
+        "description": "Eine Person, deren Anmeldung bei der Quellensteuer offen ist."
+      },
       "RunView": {
         "properties": {
           "company_object_id": {
@@ -20672,6 +20841,32 @@
             },
             "type": "array",
             "title": "Files",
+            "default": []
+          },
+          "qst": {
+            "items": {
+              "$ref": "#/components/schemas/RunQstOut"
+            },
+            "type": "array",
+            "title": "Qst",
+            "default": []
+          },
+          "akonto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunAkontoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qst_registration": {
+            "items": {
+              "$ref": "#/components/schemas/RunRegistrationOut"
+            },
+            "type": "array",
+            "title": "Qst Registration",
             "default": []
           }
         },

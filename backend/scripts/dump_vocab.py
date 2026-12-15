@@ -96,6 +96,9 @@ def _staff_facts() -> list[str]:
                    words, "StaffFactWord")
     lines += _list("STAFF_FACT_REQUIRED", "Pflicht für jede Anstellung mit Lohn "
                    "(`staff_facts.REQUIRED`).", list(staff_facts.REQUIRED), "RequiredStaffFact")
+    lines += _map("PAY_LINE_ARTS", "Die Lohnarten einer Zeile von Hand und ihr Wort "
+                  "(`payroll.BY_HAND` · `WAGE_KINDS`).",
+                  {k: payroll.WAGE_KINDS[k].word for k in payroll.BY_HAND}, "PayLineArt")
     lines += _list("MARRIED", "Zivilstände einer Ehe (`payroll.MARRIED`) – nur dann gibt es den "
                    "Ehegatten.", list(payroll.MARRIED), "MarriedStatus")
     return lines

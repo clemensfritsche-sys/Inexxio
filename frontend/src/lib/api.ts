@@ -910,6 +910,12 @@ class ApiClient {
       { path: { object_id: company }, body: { period } });
   }
 
+  /** Eine Person als bei der Quellensteuer angemeldet melden – die Aufgabe «QST-Anmeldung» fällt weg. */
+  payQstRegistered(company: number, person: number) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/qst-registered',
+      { path: { object_id: company }, body: { person } });
+  }
+
   /** Die Lohnzahlungen einer Gesellschaft je Monat. */
   payPayments(company: number, req?: Req) {
     return this.call('get', '/api/v1/erp/pay/companies/{object_id}/payments', { path: { object_id: company } }, req);

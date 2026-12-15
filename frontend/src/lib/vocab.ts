@@ -337,6 +337,17 @@ export type StaffFactWord = (typeof STAFF_FACT_WORDS)[number];
 export const STAFF_FACT_REQUIRED = ["ahv_nr", "sex", "civil_status", "nationality", "iban"] as const;
 export type RequiredStaffFact = (typeof STAFF_FACT_REQUIRED)[number];
 
+/** Die Lohnarten einer Zeile von Hand und ihr Wort (`payroll.BY_HAND` · `WAGE_KINDS`). */
+export const PAY_LINE_ARTS = {
+  "bonus": "Bonus / Gratifikation",
+  "back_pay": "Nachzahlung laufendes Jahr",
+  "back_pay_prior": "Nachzahlung Vorjahr",
+  "correction": "Korrektur (Lohn)",
+  "allowance_back_pay": "Nachzahlung Familienzulage",
+  "advance": "Vorschuss / Rückzahlung",
+} as const;
+export type PayLineArt = keyof typeof PAY_LINE_ARTS;
+
 /** Zivilstände einer Ehe (`payroll.MARRIED`) – nur dann gibt es den Ehegatten. */
 export const MARRIED = ["married", "registered"] as const;
 export type MarriedStatus = (typeof MARRIED)[number];

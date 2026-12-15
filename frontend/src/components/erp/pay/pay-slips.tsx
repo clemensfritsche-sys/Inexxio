@@ -16,7 +16,7 @@ import { Quiet } from '@/components/erp/hints';
 import { Amount, LedgerRow } from '@/components/erp/module-ui';
 import { useT } from '@/lib/lang';
 import { formatAmount } from '@/lib/utils';
-import { monthTitle } from '@/lib/when';
+import { day, monthTitle } from '@/lib/when';
 import type { PayLine, PaySlip, PersonPayView } from '@/types';
 import { Pill, Sect } from '../time/time-ui';
 import { DocLink, FactLine } from './pay-ui';
@@ -42,13 +42,25 @@ function SlipRow({ slip }: { slip: PaySlip }) {
   );
 }
 
+/** Eine Zeile von Hand – eine zurückgenommene bleibt stehen, durchgestrichen, mit dem Grund. */
 function LineRow({ line, action }: { line: PayLine; action?: ReactNode }) {
   const t = useT();
+  const voided = line.voided_reason != null;
   return (
-    <div data-tip={t('Zeile von Hand – steht auf der Abrechnung ihres Monats.')}>
+    <div data-tip={voided ? t('Zurückgenommen – gilt nicht, steht auf keiner Abrechnung.')
+      : t('Zeile von Hand – steht auf der Abrechnung ihres Monats.')}>
       <FactLine title={`${monthTitle(line.month)} · ${line.word}`}
-        state={<Amount value={line.amount} currency="CHF" />}
-        value={<span style={{ color: 'var(--fg-3)' }}>{line.reason}</span>}
+        state={voided
+          ? <span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline' }}>
+              <Pill tone="neutral" label={t('Zurückgenommen')} />
+              <span style={{ textDecoration: 'line-through', color: 'var(--fg-3)' }}>
+                <Amount value={line.amount} currency="CHF" /></span>
+            </span>
+          : <Amount value={line.amount} currency="CHF" />}
+        value={<span style={{ color: 'var(--fg-3)' }}>
+          {line.reason}
+          {voided && <><br />{t('Zurückgenommen {wann}: {grund}', { wann: day(line.voided_at), grund: line.voided_reason ?? '' })}</>}
+        </span>}
         actions={action} />
     </div>
   );

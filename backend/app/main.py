@@ -264,8 +264,16 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     # das Feld schreibt und die KI weiss, welchen Wert sie korrigieren muss.
     fields: dict[str, str] = {}
     for err in exc.errors():
-        key = next((str(x) for x in (err.get("loc") or ()) if x not in ("body", "query", "path")
-                    and not isinstance(x, int)), "")
+        # Das **genaue Feld**: der Pfad im Rumpf, Listen mit ihrem Index ab 0 – «rates.qst.0.
+        # debtor_number» –, dazu das Feld oben («rates»), wie es eine Maske ohne Unterfelder
+        # liest. Eine Liste allein am Anfang (Rumpf als Liste) und die Zweige einer Union
+        # («function-after[…]») nennen kein Feld.
+        steps = [str(x) for x in (err.get("loc") or ()) if x not in ("body", "query", "path")
+                 and not re.search(r"[^\w]", str(x))]
+        while steps and steps[0].isdigit():
+            steps.pop(0)
+        top = next((x for x in steps if not x.isdigit()), "")
+        key = ".".join(steps)
         where = _field_path(tuple(err.get("loc") or ()))
         # ``Value error, …`` ist Pydantic-Rahmen um eine **selbst geschriebene** Meldung
         # aus einem Feld-Validator. Die ist bereits Klartext – sie braucht die Übersetzung
@@ -279,8 +287,9 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             f"{where}: {what}" if where else what)
         if line not in seen:
             seen.append(line)
-        if key and key not in fields:
-            fields[key] = what
+        for name in dict.fromkeys((key, top)):
+            if name and name not in fields:
+                fields[name] = what
     shape = [(list(e.get("loc") or ()), e.get("type")) for e in exc.errors()]
     report.warn(f"422 on {request.method} {request.url.path} – {shape}")
     # **Ein Feld, das es nicht gibt, ist kein fehlender Wert** (``extra="forbid"``): eigener Code –

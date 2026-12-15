@@ -3,113 +3,121 @@
 /**
  * ►►► **Quellensteuer und AHV-Akonto im Lohnlauf** – nur der Admin (Durchlauf 2a). ◄◄◄
  *
- * Je Kanton aus den Sätzen (`Rates.qst`) die **Tarifdatei** des Jahres – ein Pflichtfeld
- * `company.qst_tariff` am Teil `qst:<Kanton>-<Jahr>` (ohne sie hält der Lauf an) – und die
- * **Abrechnung** der Periode, in die der gewählte Monat fällt (eine neue Fassung löst die vorige ab).
- * Darunter das **AHV-Akonto** dieser Periode als bezahlt melden. Welche Periode gilt (Monat oder
- * Quartal), sagen die Sätze; was fällig ist, steht als Aufgabe am Abschnitt.
+ * Alles steht in der Ansicht des Laufs (`RunView.qst` · `akonto` · `qst_registration`), die
+ * Oberfläche rechnet nichts nach: je Kanton der Sätze die **Tarifdatei** des Jahres – ein
+ * Pflichtfeld `company.qst_tariff` am Teil `qst:<Kanton>-<Jahr>` (ohne sie hält der Lauf an) – und
+ * die **Abrechnung** der Periode, in die der Monat fällt (erst nach ihrem Ende; der Grund vom
+ * Server steht am Knopf). Dann wessen **Anmeldung** beim Kanton offen ist – je Person «Angemeldet»
+ * an der Stelle, auf die ihre Aufgabe zeigt (`data-todo`). Darunter das **AHV-Akonto** der Periode:
+ * gemeldet ist gemeldet, ein zweites Mal weist der Server ab.
  */
-import { useState } from 'react';
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { Check, FileSpreadsheet } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Check, FileSpreadsheet, UserCheck } from 'lucide-react';
+import { TodoAt } from '@/components/erp/detail-frame';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ObjId } from '@/components/erp/obj-id';
 import { api } from '@/lib/api';
-import { qk, useDocumentsOf } from '@/lib/queries';
+import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { monthTitle } from '@/lib/when';
-import type { DocumentDetail } from '@/types';
-import { Sect } from '../time/time-ui';
-import { DocLink } from './pay-ui';
+import { day } from '@/lib/when';
+import type { PayRunAkonto, PayRunQst, PayRunRegistration, PayRunView } from '@/types';
+import { Pill, Sect } from '../time/time-ui';
+import { DocLink, FactLine } from './pay-ui';
 
 type Canton = Parameters<typeof api.payQst>[1]['canton'];
-interface QstSetting { canton: string; period: string }
 const TARIFF = 'company.qst_tariff';
 
-/** Die Periode eines Monats: «2027-03» oder «2027-Q1» – und wie sie heisst. */
-function periodOf(month: string, monthly: boolean): { key: string; word: string } {
-  if (monthly) return { key: month, word: monthTitle(month) };
-  const [y, m] = month.split('-').map(Number);
-  const q = Math.floor((m - 1) / 3) + 1;
-  return { key: `${y}-Q${q}`, word: `${q}. Quartal ${y}` };
+/** Nach einer Handlung die Ansicht des Laufs neu laden – sie sagt, was jetzt gilt. */
+function useReload(company: number, month: string) {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: qk.payRun(company, month) });
 }
 
-/** Welches Dokument im Pflichtfeld am Teil steht – die Kacheln nennen das Feld, die Referenz den Teil. */
-function useFieldDocument(company: number, field: string, part: string): number | null {
-  const docs = (useDocumentsOf(company).data ?? []).filter((d) => (d.fields ?? []).includes(field));
-  const details = useQueries({
-    queries: docs.map((d) => ({
-      queryKey: qk.document(d.object_id),
-      queryFn: ({ signal }: { signal: AbortSignal }) => api.getDocument(d.object_id, { signal }),
-      meta: { what: 'Tarifdatei' },
-    })),
-  });
-  const hit = details.map((q) => q.data).find((d?: DocumentDetail) =>
-    d?.refs?.some((r) => r.object_id === company && r.field === field && r.part === part));
-  return hit?.object_id ?? null;
-}
-
-function CantonQst({ company, month, setting }: { company: number; month: string; setting: QstSetting }) {
-  const year = month.slice(0, 4);
-  const part = `qst:${setting.canton}-${year}`;
-  const tariff = useFieldDocument(company, TARIFF, part);
-  const period = periodOf(month, setting.period === 'monthly');
+function CantonQst({ company, month, q }: { company: number; month: string; q: PayRunQst }) {
+  const reload = useReload(company, month);
   const { busy, error, run } = useAction();
-  const [made, setMade] = useState<{ nr: number; name: string } | null>(null);
+  const part = `qst:${q.canton}-${q.year}`;
   const report = () => run(async () => {
-    const d = await api.payQst(company, { canton: setting.canton as Canton, month });
-    setMade({ nr: d.object_id, name: d.name });
-  });
+    await api.payQst(company, { canton: q.canton as Canton, month });
+  }, () => { void reload(); });
+  const why = q.report_problem ?? undefined;
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <DocumentField value={tariff} label={`Tarif ${setting.canton} ${year}`} field={`Tarifdatei ${setting.canton} ${year}`}
-        target={{ object_id: company, part, field: TARIFF, extra: {}, label: 'Gesellschaft', lock: `Tarif ${setting.canton} ${year}` }}
+      <DocumentField value={q.tariff ?? null} label={`Tarif ${q.canton} ${q.year}`} field={`Tarifdatei ${q.canton} ${q.year}`}
+        target={{ object_id: company, part, field: TARIFF, extra: {}, label: 'Gesellschaft', lock: `Tarif ${q.canton} ${q.year}` }}
         seed={{ art: 'Quellensteuer-Tarif' }} />
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy} onClick={report}
-          data-tip={`Die Abrechnung ${setting.canton} für ${period.word} – eine neue Fassung löst die vorige ab.`}>
-          <FileSpreadsheet size={15} />Abrechnung {period.word}</button>
-        {made && <DocLink nr={made.nr} label={made.name} />}
+        <span data-tip={why ?? `Die Abrechnung ${q.canton} für ${q.period_word}${q.report ? ' – eine neue Fassung löst die bisherige ab' : ''}.`}
+          style={{ display: 'inline-flex' }}>
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy || !!why} onClick={report}>
+            <FileSpreadsheet size={15} />{q.report ? 'Neue Abrechnung' : 'Abrechnung'} {q.period_word}</button>
+        </span>
+        {q.report != null && <DocLink nr={q.report} label={`Quellensteuer ${q.canton} ${q.period}`} />}
       </div>
+      {why && !error && <Quiet>{why}</Quiet>}
       {error && <ErrorText msg={error} />}
     </div>
   );
 }
 
-function Akonto({ company, month, monthly }: { company: number; month: string; monthly: boolean }) {
-  const period = periodOf(month, monthly);
+/** **Bei der Quellensteuer angemeldet** – je Person eine Zeile, dort sitzt ihre Aufgabe. */
+function Registration({ company, month, r }: { company: number; month: string; r: PayRunRegistration }) {
+  const reload = useReload(company, month);
   const { busy, error, run } = useAction();
-  const [done, setDone] = useState<string | null>(null);
   return (
-    <Sect title="AHV-Akonto" info="Die Akontozahlung an die Ausgleichskasse – gemeldet, sobald sie bezahlt ist; damit fällt die Aufgabe weg.">
+    <TodoAt part={r.part} objectId={company}>
+      <div style={{ paddingRight: 16 }}><FactLine
+        title={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline', minWidth: 0 }}>
+          <ObjId value={r.object_id} /><span style={{ color: 'var(--fg-1)' }}>{r.name}</span></span>}
+        state={<Pill tone="pending" label={`bis ${day(r.due)}`} tip={`Pflichtig ab ${day(r.start)} – beim Kanton anmelden, binnen 8 Tagen.`} />}
+        value={<span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Anmeldung beim Kanton offen</span>}
+        actions={
+          <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
+            data-tip="Beim Kanton gemeldet – damit fällt die Aufgabe weg."
+            onClick={() => run(async () => { await api.payQstRegistered(company, r.object_id); await reload(); })}>
+            <UserCheck size={15} />Angemeldet</button>
+        } /></div>
+      {error && <ErrorText msg={error} />}
+    </TodoAt>
+  );
+}
+
+function Akonto({ company, month, a }: { company: number; month: string; a: PayRunAkonto }) {
+  const reload = useReload(company, month);
+  const { busy, error, run } = useAction();
+  return (
+    <Sect title="AHV-Akonto" info={`Die Akontozahlung an die Ausgleichskasse – fällig am ${day(a.due)}; gemeldet, sobald sie bezahlt ist, einmal je Periode.`}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy}
-          onClick={() => run(async () => { await api.payAkonto(company, period.key); setDone(period.key); })}>
-          <Check size={15} />Bezahlt für {period.word}</button>
-        {done === period.key && <Quiet>Gemeldet.</Quiet>}
+        {a.reported_at
+          ? <Pill tone="done" label={`${a.period_word} gemeldet am ${day(a.reported_at)}`} />
+          : <button type="button" className="erp-actbtn erp-actbtn-neutral" disabled={busy || !!a.problem}
+              data-tip={a.problem ?? undefined}
+              onClick={() => run(async () => { await api.payAkonto(company, a.period); await reload(); },
+                () => { void reload(); })}>
+              <Check size={15} />Bezahlt für {a.period_word}</button>}
       </div>
       {error && <ErrorText msg={error} />}
     </Sect>
   );
 }
 
-export function PayQst({ company, month }: { company: number; month: string }) {
-  const { data } = useQuery({
-    queryKey: qk.payRates(company),
-    queryFn: ({ signal }) => api.payRates(company, { signal }),
-    meta: { what: 'Lohn-Sätze' },
-  });
-  const rates = data?.current as { qst?: QstSetting[]; ahv_akonto_monthly?: boolean } | null | undefined;
-  if (!rates) return null;
-  const cantons = rates.qst ?? [];
+export function PayQst({ company, run }: { company: number; run: PayRunView }) {
+  const regs = run.qst_registration ?? [];
   return (
     <>
-      <Sect title="Quellensteuer" info="Je Kanton die Tarifdatei der ESTV für das Jahr und die Abrechnung je Periode.">
-        {cantons.length
-          ? cantons.map((s) => <CantonQst key={s.canton} company={company} month={month} setting={s} />)
-          : <Quiet>Kein Kanton in den Sätzen.</Quiet>}
+      <Sect title="Quellensteuer" info="Je Kanton die Tarifdatei der ESTV für das Jahr und die Abrechnung je Periode – nach deren Ende.">
+        {run.qst?.length
+          ? run.qst.map((q) => <CantonQst key={q.canton} company={company} month={run.month} q={q} />)
+          : <Quiet>Kein Kanton in den Sätzen dieses Monats.</Quiet>}
+        {regs.length > 0 && (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <span className="ix-micro">Anmeldung offen</span>
+            {regs.map((r) => <Registration key={r.object_id} company={company} month={run.month} r={r} />)}
+          </div>
+        )}
       </Sect>
-      <Akonto company={company} month={month} monthly={!!rates.ahv_akonto_monthly} />
+      {run.akonto && <Akonto company={company} month={run.month} a={run.akonto} />}
     </>
   );
 }

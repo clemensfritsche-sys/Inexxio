@@ -6,7 +6,7 @@
  * Die Ansicht ist dieselbe wie im Konto (`pay-slips.PaySlips`); der Admin trägt hier dazu eine
  * **Zeile von Hand** ein (Bonus, Nachzahlung, Korrektur, Vorschuss – Monat, Lohnart, Betrag,
  * Grund) und **nimmt eine zurück** (mit Grund – am Server eine Gegenzeile, append-only). Die
- * Lohnarten und die Sätze an den Feldern kommen aus dem Backend (`lib/pay-schema`). Jede
+ * Lohnarten (`lib/vocab`) und die Sätze an den Feldern (`lib/pay-schema`) kommen aus dem Backend. Jede
  * Handlung antwortet mit der neuen Ansicht; die Vorschau des Laufs lädt über `lib/feed` nach.
  */
 import { useState } from 'react';
@@ -17,8 +17,9 @@ import { ActionButton } from '@/components/erp/module-ui';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Field, SelectField } from '@/components/form/field';
 import { api } from '@/lib/api';
-import { PAY_LINE_ARTS, PAY_LINE_FIELDS } from '@/lib/pay-schema';
+import { PAY_LINE_FIELDS } from '@/lib/pay-schema';
 import { qk } from '@/lib/queries';
+import { PAY_LINE_ARTS } from '@/lib/vocab';
 import { monthTitle, today } from '@/lib/when';
 import type { PayLine, PayLineIn, PersonPayView } from '@/types';
 import { QuietButton } from '../time/time-ui';
@@ -116,7 +117,7 @@ export function PayLines({ person, admin }: { person: number; admin: boolean }) 
   }
   return (
     <PaySlips view={data}
-      lineAction={admin ? (l) => (
+      lineAction={admin ? (l) => l.voided_reason != null ? null : (
         <ActionButton icon={Undo2} label="Zurücknehmen" onClick={() => { setAdding(false); setVoiding(l); }} />
       ) : undefined}>
       {admin && (voiding

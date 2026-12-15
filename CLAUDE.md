@@ -789,15 +789,22 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   eine freigegebene Abrechnung anders rechnet; **bezahlt** (die älteste offene Datei) → `pay.paid`.
   Neu-Freigeben nach einem späteren Monat derselben Person: 409 `later`. Zeilen von Hand unter
   `locks.PAYROLL`. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
-  Spalten 51.2.11, Gemeinde aus der Abrechnung, eingefroren bei der Freigabe; Provision unter CHF 10 = 0).
+  Spalten 51.2.11, Gemeinde aus der Abrechnung, eingefroren bei der Freigabe; Provision unter CHF 10 = 0),
+  **erst nach dem Ende der Periode** (`report_problem` ↔ `assert_report`).
   Zahlungsdatei und QST-Abrechnung tragen das Schloss (nur Admin, `payroll.admin_only`), auch abgelöst.
   QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel der privaten Anschrift im
   Monat hält an (`payroll.moved_in`). Familienzulage anteilig über die ganze Kette im Monat. **AHV-Akonto**
-  bezahlt → `pay.akonto`; **QST-Anmeldung** → `pay.qst_registered` an der Person (Route `…/qst-registered`).
+  bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`);
+  **QST-Anmeldung** → `pay.qst_registered` an der Person (Route `…/qst-registered`; offen: `registrations_open`).
   Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei · bezahlt ·
-  QST-Abrechnung · AHV-Akonto · QST-Anmeldung (Beginn der Pflicht + 8 Tage). Ansichten `services/payroll_view` (Lauf, Person, Lohnzahlungen);
+  QST-Abrechnung · AHV-Akonto · QST-Anmeldung (Beginn der Pflicht + 8 Tage; sie zeigt auf die Zeile der Person,
+  Teil `lohn:qst-reg:<Nr>`). Ansichten `services/payroll_view` (Lauf mit Zahlungsdateien, Tarifdatei und Abrechnung
+  je Kanton, AHV-Akonto der Periode, offene Anmeldungen; Person mit zurückgenommenen Zeilen samt Grund; Lohnzahlungen);
   die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENTS`).
-- Noch nicht gebaut: Oberfläche des Lohnlaufs, Austritt/Korrekturlauf, QST anderer Kantone, ELM, Lohnausweis
+- Oberfläche: Abschnitt «Lohnlauf» an der eigenen Gesellschaft (nur Admin), Lohnabrechnungen und Zeilen von
+  Hand an der Person und im Konto (`components/erp/pay/`). Die Wörter der Lohnarten sind generiert
+  (`lib/vocab.PAY_LINE_ARTS`).
+- Noch nicht gebaut: Austritt/Korrekturlauf, QST anderer Kantone, ELM, Lohnausweis
   (Durchläufe 2b–3).
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
@@ -908,7 +915,8 @@ Eine Regel steht **am Feld** (Länge, Muster, Einheit, Bereich, Beispiel, worauf
 `Field(description=…)`, Beschreibungen aus der Fachschicht erzeugt, wo es Listen sind) und gelangt
 von dort ins JSON-Schema, das die KI über `handlung` liest; was sich nicht am Feld sagen lässt,
 lehrt die Route im Probelauf mit einem Satz. **Nie still korrigieren** (zu lang wird abgewiesen,
-nicht gekürzt), **jede Abweisung nennt ihr Feld** (422: `field` und `fields` = je Feld der Satz –
+nicht gekürzt), **jede Abweisung nennt ihr Feld** (422: `field` und `fields` = je Feld der Satz, das genaue
+Feld als Pfad – `rates.qst.0.debtor_number` – und dazu das Feld oben –
 die Oberfläche schreibt ihn ans Feld, statt die Regel nachzubauen). Wächter
 `tests/test_felder_erklaert.py`: jedes Feld einer Handlung beschrieben · kein Feld kürzt still ·
 Abweisung mit Feld · Partner ist eine Person. Der Auftrag der KI nennt keine Route (`test_auftrag_ohne_routen`): was sie
