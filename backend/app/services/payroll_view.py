@@ -58,7 +58,9 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
     files = payroll.events(db, company, "pay.file", month)
     paid = {e.payload["msg_id"]: e.payload["day"]
             for e in payroll.events(db, company, "pay.paid", month)}
-    last = files[-1].payload if files else None
+    out = [{"msg_id": f.payload["msg_id"], "document": f.payload["document"],
+            "created": f.payload["created"], "paid": paid.get(f.payload["msg_id"])} for f in files]
+    current = next((f for f in out if f["paid"] is None), out[-1] if out else None)
     return {
         "company_object_id": company, "month": f"{month:%Y-%m}",
         "release_problem": payroll.release_problem(month, clock.today()),
@@ -71,9 +73,8 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
                        and pm.released.checksum != pm.checksum,
             "lines": [_line_out(x) for x in payroll.hand_lines(db, pm.person.object_id, month)],
         } for pm in rows],
-        "file": None if last is None else {
-            "msg_id": last["msg_id"], "document": last["document"], "created": last["created"],
-            "paid": paid.get(last["msg_id"])},
+        "file": current,
+        "files": out,
     }
 
 

@@ -142,6 +142,13 @@ class AkontoIn(BaseModel):
                         description="Die Periode: JJJJ-Qn (vierteljährlich) oder JJJJ-MM (monatlich).")
 
 
+class QstRegisteredIn(BaseModel):
+    """►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet; damit fällt
+    die Aufgabe «QST-Anmeldung» weg. ◄◄"""
+    person: int = Field(ge=100_000_001, le=999_999_999,
+                        description="Objektnummer der Person (9-stellig), die angemeldet ist.")
+
+
 class SlipOut(BaseModel):
     id: int
     month: str
@@ -195,7 +202,10 @@ class RunView(BaseModel):
     payday: date
     execution: date
     people: list[RunPersonOut]
+    #: Die älteste noch nicht bezahlte Zahlungsdatei, sonst die jüngste – die, die «Bezahlt» meint.
     file: Optional[RunFileOut] = None
+    #: Jede Zahlungsdatei des Monats, älteste zuerst – eine Abrechnung steht in genau einer.
+    files: list[RunFileOut] = []
 
 
 class PersonPayView(BaseModel):

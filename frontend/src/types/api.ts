@@ -2855,7 +2855,7 @@ export interface paths {
         put?: never;
         /**
          * Make Pay File
-         * @description Die Zahlungsdatei (pain.001) eines Monats erstellen – ein Dokument an der Gesellschaft, das man im E-Banking hochlädt (nur Admin).
+         * @description Die Zahlungsdatei (pain.001) eines Monats erstellen – nur mit den Abrechnungen, die noch in keiner Datei stehen; ein Dokument an der Gesellschaft mit Schloss, das man im E-Banking hochlädt (nur Admin).
          */
         post: operations["make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post"];
         delete?: never;
@@ -2875,7 +2875,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Paid
-         * @description Die jüngste Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).
+         * @description Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).
          */
         post: operations["mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post"];
         delete?: never;
@@ -2918,6 +2918,26 @@ export interface paths {
          * @description Das AHV-Akonto einer Periode als bezahlt melden (nur Admin).
          */
         post: operations["akonto_paid_api_v1_erp_pay_companies__object_id__akonto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/pay/companies/{object_id}/qst-registered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qst Registered
+         * @description Eine Person als bei der Quellensteuer angemeldet melden – damit fällt die Aufgabe «QST-Anmeldung» weg (nur Admin).
+         */
+        post: operations["qst_registered_api_v1_erp_pay_companies__object_id__qst_registered_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8120,6 +8140,18 @@ export interface components {
             deadline_days: number;
         };
         /**
+         * QstRegisteredIn
+         * @description ►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet; damit fällt
+         *     die Aufgabe «QST-Anmeldung» weg. ◄◄
+         */
+        QstRegisteredIn: {
+            /**
+             * Person
+             * @description Objektnummer der Person (9-stellig), die angemeldet ist.
+             */
+            person: number;
+        };
+        /**
          * QstReportIn
          * @description ►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt. ◄◄
          */
@@ -8623,6 +8655,11 @@ export interface components {
             /** People */
             people: components["schemas"]["RunPersonOut"][];
             file?: components["schemas"]["RunFileOut"] | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["RunFileOut"][];
         };
         /** Section */
         Section: {
@@ -15750,6 +15787,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AkontoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    qst_registered_api_v1_erp_pay_companies__object_id__qst_registered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QstRegisteredIn"];
             };
         };
         responses: {

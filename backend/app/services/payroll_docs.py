@@ -140,10 +140,17 @@ class QstRow:
     tax: Decimal
 
 
+#: Unter diesem Betrag gibt es keine Bezugsprovision (Schnittstellen §2.4).
+PROVISION_MIN = Decimal(10)
+
+
 def qst_totals(rows: list[QstRow], commission_pct: Decimal) -> tuple[Decimal, Decimal, Decimal]:
-    """Total, Bezugsprovision (``round5``) und ablieferungspflichtiger Betrag."""
+    """Total, Bezugsprovision (``round5``) und ablieferungspflichtiger Betrag. Eine Provision
+    unter CHF 10 gibt es nicht (Schnittstellen §2.4) – dann 0."""
     total = sum((r.tax for r in rows), Decimal(0))
     provision = pr.round5(total * commission_pct / 100)
+    if provision < PROVISION_MIN:
+        provision = Decimal(0)
     return total, provision, total - provision
 
 

@@ -141,6 +141,26 @@ def test_f6_retiree_with_allowance_and_waiver():
     assert employer(w)["total"] == D("267.70")
 
 
+def test_the_retiree_allowance_counts_only_months_after_the_reference_age():
+    """Befund Review 15.12.2026 (AHVV 6quater, Fall des Prüfers): Frau geb. 31.8.1963, Referenzalter
+    31.5.2028. Die Monate davor mindert der Freibetrag nie; eine AHV-Basis ist nie negativ, ein
+    späterer Monat holt nach. Bug-Form (alte Formel über das ganze Jahr): Juni −400.00."""
+    y = pr.Year()
+    for i in range(1, 6):
+        s = pr.calc(month(m=date(2028, i, 1), wage="6000.00", born=date(1963, 8, 31), sex="female",
+                          year=y))
+        assert D(s["sums"]["ahv_base"]) == D("6000.00")
+        y.add(s["sums"])
+    bases = []
+    for i, wage in ((6, "1000.00"), (7, "3000.00"), (8, "500.00"), (9, "3000.00")):
+        s = pr.calc(month(m=date(2028, i, 1), wage=wage, born=date(1963, 8, 31), sex="female",
+                          year=y))
+        bases.append(D(s["sums"]["ahv_base"]))
+        y.add(s["sums"])
+    assert bases == [D("0.00"), D("1200.00"), D("0.00"), D("700.00")]
+    assert y.ahv_base == D("31900.00")          # 30'000 + (7'500 − 4 × 1'400)
+
+
 def _year(slips) -> pr.Year:
     y = pr.Year()
     for s in slips:
@@ -339,3 +359,49 @@ def test_a_broken_file_is_rejected_with_its_line():
         qt.parse(tariff_file(rows=[("A0N", "1", "50", "5", "1"), ("A0N", "40", "50", "5", "1")]))
     with pytest.raises(Invalid, match="Transaktionsart"):
         qt.parse(EXCERPT.replace(b"0601SGA0Y", b"0602SGA0Y"))
+
+
+# ── Befunde Review 15.12.2026 ──────────────────────────────────────────────────────
+
+def _fact_row(i, kind, key, valid_from, value, replaces=None):
+    from types import SimpleNamespace
+    return SimpleNamespace(id=i, kind=kind, key=key, valid_from=valid_from, value=value,
+                           confirmed_by=1, replaces_id=replaces, correction=False)
+
+
+@pytest.mark.parametrize("change, end", [
+    ({"kind": "child", "document_id": 5}, date(2027, 3, 31)),    # Ändern ab 15.3.: durchgehend
+    ({}, date(2027, 3, 14)),                                     # Beenden ab 15.3.
+    ({"kind": "none"}, date(2027, 3, 14)),                       # «keine» ab 15.3.
+])
+def test_the_family_allowance_follows_the_whole_chain_in_the_month(change, end):
+    """Befund Review W1 – Bug-Form: die Angabe am Monatsende allein (Beenden ab 15.3. → keine
+    Zulage für März, Ändern ab 15.3. → Zulage erst ab 15.3.)."""
+    from app.services import payroll as svc
+    rows = [_fact_row(1, "child", "k1", date(2015, 5, 4), {"first_name": "Lea", "born": "2015-05-04"}),
+            _fact_row(2, "allowance", "k1", date(2027, 1, 1), {"kind": "child"}),
+            _fact_row(3, "allowance", "k1", date(2027, 3, 15), change, replaces=2)]
+    [a] = svc._allowances(rows, date(2027, 3, 1))
+    assert (a.kind, a.name, a.start, a.end) == ("child", "Lea", date(2027, 3, 1), end)
+
+
+def test_withholding_liability_is_any_day_of_the_month():
+    """Befund Review W4, Soll §1.8: C ab 10.3. – der März hat noch Quellensteuer, der April nicht.
+    Bug-Form: nur der Monatsletzte zählte."""
+    from app.services import payroll as svc
+    rows = [_fact_row(1, "nationality", "", date(2026, 12, 20), {"countries": ["DE"]}),
+            _fact_row(2, "permit", "", date(2026, 12, 20), {"kind": "B"}),
+            _fact_row(3, "permit", "", date(2027, 3, 10), {"kind": "C"}, replaces=2)]
+    march = svc.liable_days(rows, date(2027, 3, 1))
+    assert march and march[0] == date(2027, 3, 1) and march[-1] == date(2027, 3, 9)
+    assert svc.liable_days(rows, date(2027, 4, 1)) == []
+
+
+def test_no_commission_below_ten_francs():
+    """Schnittstellen §2.4: eine Bezugsprovision unter CHF 10 gibt es nicht."""
+    from app.services import payroll_docs as d
+    def row(tax):
+        return d.QstRow(1, date(1990, 1, 1), "X", "100 / 100", "St. Gallen", "", date(2027, 1, 1),
+                        date(2027, 1, 31), Decimal(0), Decimal(0), Decimal(0), "A0N", 0, "1", Decimal(tax))
+    assert d.qst_totals([row("300.00")], Decimal("2")) == (Decimal("300.00"), 0, Decimal("300.00"))
+    assert d.qst_totals([row("600.00")], Decimal("2"))[1] == Decimal("12.00")

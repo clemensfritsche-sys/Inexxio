@@ -223,19 +223,74 @@ def test_the_payment_file_its_rules_and_paid(db, office):
     with pytest.raises(Conflict) as filed:
         payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("1.00"), "zu spät")
     assert filed.value.code == "filed"
-    # Eine zweite Datei: neue MsgId, dieselbe EndToEndId, die vorige abgelöst.
-    doc2, msg2 = payroll.make_file(db, admin, company.object_id, JAN)
-    db.flush()
-    assert msg2.endswith("-2") and f"LOHN-2027-01-{anna.object_id}" in documents.raw_of(db, doc2).decode()
-    assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01").id == doc2.id
+    # Steht alles in einer Datei, gibt es keine zweite – eine Doppelzahlung ist ausgeschlossen.
+    with pytest.raises(Invalid, match="in keiner Zahlungsdatei"):
+        payroll.make_file(db, admin, company.object_id, JAN)
     with pytest.raises(Invalid):
         payroll.paid(db, admin, company.object_id, JAN, date(2027, 2, 1))       # Zukunft
-    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg2
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg_id
     with pytest.raises(Conflict):
         payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20))
     db.flush()
     assert payroll_view.state_of(db, row) == "paid"
     assert payroll_view.payments(db, admin, company.object_id)["months"][0]["state"] == "paid"
+
+
+def test_a_second_file_holds_only_the_slips_in_no_file(db, office, clock):
+    """Befund Review W3 – Bug-Form: die zweite Datei zahlte Anna noch einmal."""
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ben = new_person(db, "employee", company=company.object_id, date_of_birth=date(1985, 3, 1))
+    _facts(db, admin, ben, iban="CH56 0483 5012 3456 7800 9")
+    _home(db, ben)
+    _contract(db, admin, ben, company, wage="5000.00")
+    db.flush()
+    clock["t"] = LATE
+    shown = _shown(db, admin, company)
+    payroll.release(db, admin, company.object_id, JAN, {anna.object_id: shown[anna.object_id]})
+    db.flush()
+    doc1, msg1 = payroll.make_file(db, admin, company.object_id, JAN)
+    payroll.release(db, admin, company.object_id, JAN, {ben.object_id: shown[ben.object_id]})
+    db.flush()
+    doc2, msg2 = payroll.make_file(db, admin, company.object_id, JAN)
+    db.flush()
+    xml2 = documents.raw_of(db, doc2).decode()
+    assert msg2.endswith("-2") and "<NbOfTxs>1</NbOfTxs>" in xml2
+    assert f"LOHN-2027-01-{ben.object_id}" in xml2 and f"LOHN-2027-01-{anna.object_id}" not in xml2
+    # Beide Dateien bleiben, jede in ihrem Teil; «bezahlt» nimmt die älteste offene zuerst.
+    assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01-1").id == doc1.id
+    assert documents.field_document(db, company.object_id, "pay.file", "pay:2027-01-2").id == doc2.id
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg1
+    db.flush()
+    view = payroll_view.run(db, admin, company.object_id, JAN)
+    assert [f["msg_id"] for f in view["files"]] == [msg1, msg2] and view["file"]["msg_id"] == msg2
+    assert payroll.paid(db, admin, company.object_id, JAN, date(2027, 1, 20)) == msg2
+
+
+def test_a_file_waits_while_a_released_slip_changed(db, office):
+    """Befund Review W2 – Bug-Form: die Datei zahlte den alten Betrag ohne den Bonus."""
+    company, admin, anna = office
+    _release(db, admin, company)
+    payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("1000.00"), "Bonus")
+    db.flush()
+    with pytest.raises(Conflict) as stale:
+        payroll.make_file(db, admin, company.object_id, JAN)
+    assert stale.value.code == "stale"
+    [row] = _release(db, admin, company)
+    doc, _ = payroll.make_file(db, admin, company.object_id, JAN)
+    assert f"<CtrlSum>{row.slip['payout']}</CtrlSum>" in documents.raw_of(db, doc).decode()
+
+
+def test_releasing_a_month_again_after_a_later_one_is_409(db, office, clock):
+    company, admin, anna = office
+    _release(db, admin, company)
+    clock["t"] = datetime(2027, 2, 10, 9, 0, tzinfo=ZONE)
+    _release(db, admin, company, date(2027, 2, 1))
+    payroll.add_line(db, admin, anna, JAN, "bonus", Decimal("100.00"), "vergessen")
+    db.flush()
+    with pytest.raises(Conflict) as later:
+        _release(db, admin, company)
+    assert later.value.code == "later" and "Februar 2027" in str(later.value)
 
 
 def test_a_file_needs_an_account_the_bank_takes(db, office):
@@ -476,3 +531,118 @@ def test_the_routes_of_the_run(db, office, as_who):
     assert as_who(new_person(db, "employee")).get(
         f"/api/v1/erp/records/{anna.object_id}/pay").status_code == 403
     assert as_who(admin).get(base.replace("2027-01", "2027-13")).status_code in (400, 422)
+
+
+# ── Befunde Review 15.12.2026 ──────────────────────────────────────────────────────
+
+def _pay_documents_seen_by_others(db, company):
+    """Die Papiere des Lohns (``source`` pay), die ein anderes Personal oder ``reader`` sieht."""
+    others = (new_person(db, "employee", company=company.object_id), ai_tools.reader())
+    pay = {d.id for d in db.query(Document).filter(Document.source == "pay")}
+    return {d.id for who in others for d in access.visible(db.query(Document), who)} & pay
+
+
+def test_pay_papers_are_never_seen_by_other_staff_not_even_a_replaced_one(db, office, clock):
+    """Befund Review K1 – Zahlungsdatei und QST-Abrechnung tragen das Schloss, auch die
+    abgelöste Fassung. Gegenprobe: ohne Schloss sähe das übrige Personal die abgelöste
+    Abrechnung mit Namen und Beträgen."""
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ivo = _foreign(db, admin, company)
+    _contract(db, admin, ivo, company, wage="7050.00")
+    db.flush()
+    clock["t"] = LATE
+    _tariff(db, admin, company)
+    _release(db, admin, company)
+    first = payroll_qst.report(db, admin, company.object_id, "SG", JAN)
+    db.flush()
+    payroll.add_line(db, admin, ivo, JAN, "bonus", Decimal("300.00"), "Nachtrag")
+    db.flush()
+    payroll.release(db, admin, company.object_id, JAN,
+                    {ivo.object_id: payroll.compute(db, ivo, company.object_id, JAN).checksum})
+    db.flush()
+    second = payroll_qst.report(db, admin, company.object_id, "SG", JAN)       # löst ab
+    file_doc, _ = payroll.make_file(db, admin, company.object_id, JAN)
+    db.flush()
+    assert second.id != first.id
+    assert db.query(Document).filter(Document.source == "pay").count() >= 5
+    assert _pay_documents_seen_by_others(db, company) == set()
+    for doc in (file_doc, first, second):
+        assert access.may(admin, documents.refs_of(db, [doc.id])[doc.id], viewers=doc.viewers)
+    first.viewers = None              # die Bug-Form: abgelöst, ohne Schloss, ohne privaten Teil
+    db.flush()
+    assert _pay_documents_seen_by_others(db, company) == {first.id}
+
+
+def test_the_report_reads_the_town_frozen_in_the_slip(db, office, clock):
+    """Befund Review W6 – die Anschrift von heute ist nicht die des Monats."""
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ivo = _foreign(db, admin, company)
+    _contract(db, admin, ivo, company, wage="7050.00")
+    db.flush()
+    clock["t"] = LATE
+    _tariff(db, admin, company)
+    [_, row] = sorted(_release(db, admin, company), key=lambda r: r.person_object_id != anna.object_id)
+    assert row.slip["qst"]["town"] == "St. Gallen"
+    a = address_book.default(db, ivo.id, "delivery", address_book.PRIVATE)
+    address_book.change(db, ivo, a.id, {"city": "Gossau", "zip": "9200"})
+    db.flush()
+    html = documents.raw_of(db, payroll_qst.report(db, admin, company.object_id, "SG", JAN)).decode()
+    assert "St. Gallen" in html and "Gossau" not in html
+
+
+def test_a_new_home_within_the_month_halts(db, office, clock):
+    """Befund Review W6 – ein Wechsel im Monat hält an (Kantonswechsel im Monat ist nicht gebaut).
+    Gegenprobe: im Januar (die Anschrift kam mit dem Eintritt) hält nichts an."""
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ivo = _foreign(db, admin, company)
+    _contract(db, admin, ivo, company, wage="7050.00")
+    _tariff(db, admin, company)
+    db.flush()
+    clock["t"] = datetime(2027, 2, 3, 9, 0, tzinfo=ZONE)
+    assert not payroll.compute(db, ivo, company.object_id, date(2027, 2, 1)).halts
+    address_book.add(db, ivo, {"street1": "Dorfstrasse 1", "zip": "9200", "city": "Gossau",
+                               "country": "CH", "region": "SG", "is_default_delivery": True})
+    db.flush()
+    feb = payroll.compute(db, ivo, company.object_id, date(2027, 2, 1))
+    assert any("Anschrift änderte sich im Februar 2027" in h for h in feb.halts), feb.halts
+    assert not payroll.compute(db, ivo, company.object_id, JAN).halts
+
+
+def test_the_withholding_registration_is_due_eight_days_after_the_start(db, office, clock, as_who):
+    """Befund Review W5, Soll F10: Eintritt 15.3.2027 → fällig 23.3.2027, bis «Angemeldet»."""
+    company, admin, anna = office
+    ivo = _foreign(db, admin, company)
+    clock["t"] = datetime(2027, 3, 16, 9, 0, tzinfo=ZONE)
+    t.add_contract(db, admin, ivo, ContractIn(
+        valid_from=date(2027, 3, 15), pensum=Decimal("100"), workdays=[0, 1, 2, 3, 4],
+        company_object_id=company.object_id, monthly_wage=Decimal("7050.00"),
+        function="Schlosser", arg_group="industry", service_from=date(2027, 3, 15)))
+    db.flush()
+    key = f"pay-qst-reg:{company.object_id}:{ivo.object_id}"
+    [task] = [x for x in tasks.collect(db) if x.key == key]
+    assert task.since.astimezone(ZONE).date() == date(2027, 3, 23) and task.rule == "pay.admin"
+    assert task.object_id == company.object_id
+    assert not [x for x in tasks.collect(db) if x.key.endswith(f":{anna.object_id}")
+                and x.key.startswith("pay-qst-reg")]                      # Anna ist Schweizerin
+    r = as_who(admin).post(f"/api/v1/erp/pay/companies/{company.object_id}/qst-registered",
+                           json={"person": ivo.object_id})
+    assert r.status_code == 204, r.text
+    assert not [x for x in tasks.collect(db) if x.key == key]
+    assert as_who(anna).post(f"/api/v1/erp/pay/companies/{company.object_id}/qst-registered",
+                             json={"person": ivo.object_id}).status_code == 403
+
+
+def test_without_the_canton_in_the_rates_the_halt_says_so(db, office, clock):
+    company, admin, anna = office
+    clock["t"] = EARLY
+    ivo = _foreign(db, admin, company)
+    _contract(db, admin, ivo, company, wage="7050.00")
+    db.flush()
+    clock["t"] = LATE
+    rates = pay_rates.at(db, company.object_id, JAN)
+    halts = payroll._qst_in(db, ivo, staff_facts.rows_of(db, ivo.object_id), company.object_id,
+                            JAN, rates.model_copy(update={"qst": []}))[1]
+    assert any("Der Kanton SG fehlt in den Sätzen der Gesellschaft" in h for h in halts), halts

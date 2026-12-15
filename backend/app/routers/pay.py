@@ -12,7 +12,7 @@ from ..core.database import DB
 from ..domain import policy
 from ..domain.errors import NotFound
 from ..models import UserProfile
-from ..schemas.payroll import (AkontoIn, DocumentOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
+from ..schemas.payroll import (AkontoIn, DocumentOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstRegisteredIn, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                StaffFactIn, StaffFactsView, VoidIn)
 from ..services import (pay_rates, payroll, payroll_qst, payroll_view, people, sites,
                         staff_facts)
@@ -129,7 +129,7 @@ def release_run(object_id: int, month: str, data: ReleaseIn, db: Session = DB,
 @router.post(_RUN + "/file", response_model=DocumentOut, openapi_extra=_PRIVATE)
 def make_pay_file(object_id: int, month: str, db: Session = DB,
                   actor: UserProfile = Depends(require_admin)):
-    """Die Zahlungsdatei (pain.001) eines Monats erstellen – ein Dokument an der Gesellschaft, das man im E-Banking hochlädt (nur Admin)."""
+    """Die Zahlungsdatei (pain.001) eines Monats erstellen – nur mit den Abrechnungen, die noch in keiner Datei stehen; ein Dokument an der Gesellschaft mit Schloss, das man im E-Banking hochlädt (nur Admin)."""
     doc, _ = payroll.make_file(db, actor, object_id, payroll.month_of(month))
     return DocumentOut(object_id=doc.object_id, name=doc.name)
 
@@ -137,7 +137,7 @@ def make_pay_file(object_id: int, month: str, db: Session = DB,
 @router.post(_RUN + "/paid", response_model=RunView, openapi_extra=_PRIVATE)
 def mark_paid(object_id: int, month: str, data: PaidIn, db: Session = DB,
               actor: UserProfile = Depends(require_admin)):
-    """Die jüngste Zahlungsdatei eines Monats als ausgeführt melden (nur Admin)."""
+    """Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin)."""
     m = payroll.month_of(month)
     payroll.paid(db, actor, object_id, m, data.day)
     return payroll_view.run(db, actor, object_id, m)
@@ -156,6 +156,16 @@ def akonto_paid(object_id: int, data: AkontoIn, db: Session = DB,
                 actor: UserProfile = Depends(require_admin)):
     """Das AHV-Akonto einer Periode als bezahlt melden (nur Admin)."""
     payroll_qst.akonto(db, actor, object_id, data.period)
+
+
+@router.post("/pay/companies/{object_id}/qst-registered", status_code=204, openapi_extra=_PRIVATE)
+def qst_registered(object_id: int, data: QstRegisteredIn, db: Session = DB,
+                   actor: UserProfile = Depends(require_admin)):
+    """Eine Person als bei der Quellensteuer angemeldet melden – damit fällt die Aufgabe «QST-Anmeldung» weg (nur Admin)."""
+    person = people.by_object_id(db, data.person)
+    if person is None:
+        raise NotFound(f"«{data.person}» ist keine Person.")
+    payroll.qst_registered(db, actor, person, object_id)
 
 
 @router.get("/pay/companies/{object_id}/payments", response_model=PayPaymentsView, openapi_extra=_PRIVATE)

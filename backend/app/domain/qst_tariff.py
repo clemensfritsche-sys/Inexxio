@@ -18,10 +18,11 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Optional
 
 from .errors import Invalid
+from .payroll import round5
 
 #: Das Pflichtfeld, an dem eine Abweisung steht.
 FIELD = "company.qst_tariff"
@@ -31,7 +32,6 @@ BODY = ("06", "11", "12", "13")
 #: Sondervereinbarung», die Kinderzahl 00 – gemessen an ``tar26sg``).
 KIDS_IN_CODE = "ABCH"
 CENT = Decimal("0.01")
-FIVE = Decimal("0.05")
 
 
 @dataclass(frozen=True)
@@ -81,7 +81,7 @@ class Tariff:
             return self.row(code, low), Decimal("0.00")
         r = self.row(code, income)
         raw = Decimal(base) * r.rate / 100
-        tax = ((raw / FIVE).quantize(Decimal(1), rounding=ROUND_HALF_UP) * FIVE).quantize(CENT)
+        tax = round5(raw)
         return r, max(tax, r.min_tax)
 
     def commission_pct(self, way: str = "PEL") -> Optional[Decimal]:

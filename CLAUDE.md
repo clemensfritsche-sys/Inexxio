@@ -783,11 +783,19 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (append-only, Neu-Freigeben ersetzt über `replaces_id` und `documents.replace`) und das Papier
   «Lohnabrechnung» (`services/payroll_docs`, A4, Feld `pay.slip`, Schloss der Person, keine Beträge in den
   Angaben), Ereignis `pay.released`. Zeilen von Hand `pay_lines` (append-only, Rücknahme = Gegenzeile).
-  **Zahlungsdatei** pain.001.001.09 (`domain/pain001`, Feld `pay.file`, je Datei eine neue MsgId,
-  EndToEndId je Person und Monat fest) → `pay.file`; **bezahlt** → `pay.paid`. **QST-Abrechnung** je Kanton
-  und Periode (`services/payroll_qst.report`, Feld `pay.qst`, Spalten 51.2.11); **AHV-Akonto** bezahlt →
-  `pay.akonto`. Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei ·
-  bezahlt · QST-Abrechnung · AHV-Akonto. Ansichten `services/payroll_view` (Lauf, Person, Lohnzahlungen);
+  **Zahlungsdatei** pain.001.001.09 (`domain/pain001`, Feld `pay.file` je Datei `pay:<Monat>-<n>`, je Datei
+  eine neue MsgId, EndToEndId je Person und Monat fest) → `pay.file`: **nur Abrechnungen, die noch in keiner
+  Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), 409 `stale`, solange
+  eine freigegebene Abrechnung anders rechnet; **bezahlt** (die älteste offene Datei) → `pay.paid`.
+  Neu-Freigeben nach einem späteren Monat derselben Person: 409 `later`. Zeilen von Hand unter
+  `locks.PAYROLL`. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
+  Spalten 51.2.11, Gemeinde aus der Abrechnung, eingefroren bei der Freigabe; Provision unter CHF 10 = 0).
+  Zahlungsdatei und QST-Abrechnung tragen das Schloss (nur Admin, `payroll.admin_only`), auch abgelöst.
+  QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel der privaten Anschrift im
+  Monat hält an (`payroll.moved_in`). Familienzulage anteilig über die ganze Kette im Monat. **AHV-Akonto**
+  bezahlt → `pay.akonto`; **QST-Anmeldung** → `pay.qst_registered` an der Person (Route `…/qst-registered`).
+  Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei · bezahlt ·
+  QST-Abrechnung · AHV-Akonto · QST-Anmeldung (Beginn der Pflicht + 8 Tage). Ansichten `services/payroll_view` (Lauf, Person, Lohnzahlungen);
   die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENTS`).
 - Noch nicht gebaut: Oberfläche des Lohnlaufs, Austritt/Korrekturlauf, QST anderer Kantone, ELM, Lohnausweis
   (Durchläufe 2b–3).

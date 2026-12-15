@@ -17,7 +17,7 @@ Person und der Admin (``policy`` «pay.see» · «pay.admin»).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 
@@ -29,7 +29,7 @@ from ..domain import policy
 from ..domain import qst_tariff as qt
 from ..domain import staff_facts as sf
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import CompanySettings, Log, PayLine, TimeContract, UserProfile, WageSlip
+from ..models import Address, CompanySettings, Log, PayLine, TimeContract, UserProfile, WageSlip
 from . import pay_rates, people, sites, staff_facts, timekeeping
 
 #: Wo am Personendatensatz und an der Gesellschaft (``data-todo``).
@@ -181,14 +181,18 @@ def _qst_in(db: Session, person: UserProfile, rows, company: int, month: date,
             rates: pr.Rates) -> tuple[Optional[pr.QstIn], list[str]]:
     """►► **Die Quellensteuer der Person** – oder die Sätze, warum sie anhält (Soll F17). ◄◄"""
     last = pr.month_end(month)
-    if not staff_facts.qst_liable(rows, last):
+    liable = liable_days(rows, month)
+    if not liable:
         return None, []
     canton, why = staff_facts.residence(db, person)
     if canton is None:
         return None, [why]
     if canton not in QST_CANTONS:
         return None, [f"Quellensteuer {canton} ist nicht gebaut – nur {', '.join(QST_CANTONS)}."]
-    tariff_fact = _fact(rows, "qst_tariff", month) or _fact(rows, "qst_tariff", last)
+    moved = moved_in(db, person, month)
+    if moved:
+        return None, [moved]
+    tariff_fact = _fact(rows, "qst_tariff", liable[0]) or _fact(rows, "qst_tariff", last)
     other = _fact(rows, "other_employment", last)
     halts = []
     if tariff_fact is None:
@@ -200,7 +204,8 @@ def _qst_in(db: Session, person: UserProfile, rows, company: int, month: date,
     if other is None:
         halts.append("Weitere Erwerbstätigkeit fehlt – 0 eintragen, wenn keine.")
     if rates.qst_of(canton) is None:
-        halts.append(f"Quellensteuer {canton}: Abrechnungsnummer fehlt an den Sätzen.")
+        halts.append(f"Der Kanton {canton} fehlt in den Sätzen der Gesellschaft (Quellensteuer: "
+                     f"Abrechnungsnummer, Periode, Frist).")
     tariff = tariff_of(db, company, canton, month.year)
     if tariff is None:
         halts.append(f"Die Quellensteuer-Tarifdatei {canton} {month.year} fehlt an der Gesellschaft.")
@@ -212,20 +217,63 @@ def _qst_in(db: Session, person: UserProfile, rows, company: int, month: date,
     return pr.QstIn(tariff, tariff_fact["code"], canton, total), []
 
 
+def days_of(month: date) -> list[date]:
+    return [month + timedelta(days=i) for i in range(pr.month_end(month).day)]
+
+
+def liable_days(rows, month: date) -> list[date]:
+    """►► **Quellensteuer-pflichtig im Monat** ist, wer an irgendeinem Tag des Monats pflichtig ist
+    (Soll §1.8): die Pflicht beginnt mit dem Monat des Beginns und endet erst nach dem Monat, in dem
+    C, Einbürgerung oder Heirat eintritt. ◄◄ Die pflichtigen Tage, ältester zuerst."""
+    return [d for d in days_of(month) if staff_facts.qst_liable(rows, d)]
+
+
+_ADDRESS_KEYS = ("region", "zip", "city", "country", "is_default_delivery", "is_active", "account")
+
+
+def moved_in(db: Session, person: UserProfile, month: date) -> Optional[str]:
+    """►► **Ein Wechsel der privaten Anschrift im Monat** – der Satz, oder ``None``. ◄◄ Gilt nur,
+    wenn die Person schon vor dem Monat eine private Anschrift hatte (ein Eintritt mit neuer
+    Anschrift ist kein Wechsel); geändert heisst: eine neue private Standardanschrift seit
+    Monatsbeginn oder eine Änderung an Ort, PLZ, Kanton, Land oder Standard (aus dem Log). Die Abrechnung des
+    Monats friert Kanton und Gemeinde ein; ein Kantonswechsel im Monat ist nicht gebaut."""
+    since = datetime.combine(month, datetime.min.time(), tzinfo=clock.ZONE)
+    mine = db.query(Address).filter(Address.owner_id == person.id,
+                                    Address.account == "private").all()
+    if not any(a.created_at < since for a in mine):
+        return None
+    changed = any(a.created_at >= since and a.is_active and a.is_default_delivery for a in mine)
+    if not changed:
+        rows = db.query(Log.changes).filter(
+            Log.table_name == "addresses", Log.row_key.in_([str(a.id) for a in mine]),
+            Log.at >= since).all()
+        changed = any(set(c or {}) & set(_ADDRESS_KEYS) for (c,) in rows)
+    if not changed:
+        return None
+    return (f"Die private Anschrift änderte sich im {clock.MONTHS[month.month - 1]} {month.year} – "
+            f"Wohnort und Kanton gelten für den ganzen Monat; ein Wechsel im Monat ist nicht "
+            f"gebaut.")
+
+
 def _allowances(rows, month: date) -> list[pr.AllowanceIn]:
-    """Die bestätigten Familienzulagen im Monat – mit dem Vornamen des Kindes."""
+    """►► **Die bestätigten Familienzulagen im Monat** – je Kind der Anspruch Tag für Tag über die
+    ganze Kette (Ändern ab, Beenden, «keine» ab Mitte Monat): je gleicher Art und gleichem Betrag
+    ein Abschnitt, mit dem Vornamen des Kindes. ◄◄"""
     out = []
-    last = pr.month_end(month)
     for key in dict.fromkeys(r.key for r in rows if r.kind == "allowance"):
-        found = staff_facts.at(None, 0, "allowance", last, key, rows=rows) or \
-            staff_facts.at(None, 0, "allowance", month, key, rows=rows)
-        if found is None or found.value.get("kind") in (None, "none"):
-            continue
-        v = found.value
-        until = date.fromisoformat(v["until"]) if v.get("until") else last
-        child = _fact(rows, "child", last, key) or {}
-        out.append(pr.AllowanceIn(v["kind"], child.get("first_name", ""), found.valid_from,
-                                  until, Decimal(v["amount"]) if v.get("amount") else None))
+        child = _fact(rows, "child", pr.month_end(month), key) or {}
+        current, start, prev = None, None, None
+        for day in days_of(month) + [None]:
+            v = _fact(rows, "allowance", day, key) if day is not None else None
+            if v is not None and v.get("until") and date.fromisoformat(v["until"]) < day:
+                v = None
+            claim = (v["kind"], v.get("amount")) if v and v.get("kind") not in (None, "none") else None
+            if claim != current:
+                if current is not None:
+                    out.append(pr.AllowanceIn(current[0], child.get("first_name", ""), start, prev,
+                                              Decimal(current[1]) if current[1] else None))
+                current, start = claim, day
+            prev = day
     return out
 
 
@@ -282,9 +330,19 @@ def compute(db: Session, person: UserProfile, company: int, month: date) -> Pers
     except pr.Halt as h:
         out.halts = [h.sentence]
         return out
+    if out.slip.get("qst"):
+        out.slip["qst"]["town"] = _town(db, person)
     out.halts = _payout_halts(db, person, rows, out.slip)
     out.checksum = pr.checksum(out.slip)
     return out
+
+
+def _town(db: Session, person: UserProfile) -> str:
+    """Die Gemeinde der privaten Anschrift – eingefroren in der Abrechnung (mit dem Kanton in
+    ``qst``); die QST-Abrechnung liest sie dort, nie die Anschrift von heute."""
+    from . import address_book
+    a = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
+    return (a.city or "") if a else ""
 
 
 def _payout_halts(db: Session, person: UserProfile, rows, slip: dict) -> list[str]:
@@ -454,6 +512,12 @@ def release(db: Session, actor: UserProfile, company: int, month: date,
                            f"geändert – bitte die Vorschau neu laden.", code="stale")
         if pm.released is not None and pm.released.checksum == pm.checksum:
             continue
+        later = [x for x in slips(db, company=company, person=oid) if x.month > month]
+        if pm.released is not None and later:
+            raise Conflict(f"«{person.display_name}» ist für {clock.MONTHS[later[0].month.month - 1]} "
+                           f"{later[0].month.year} schon freigegeben – {clock.MONTHS[month.month - 1]} "
+                           f"neu freigeben ginge an deren Jahressummen vorbei; korrigiert wird im "
+                           f"nächsten offenen Monat mit einer Zeile.", code="later")
         if pm.filed:
             raise Conflict(f"Die Abrechnung von «{person.display_name}» steht schon in einer "
                            f"Zahlungsdatei – korrigiert wird im nächsten Monat mit einer Zeile.",
@@ -489,12 +553,22 @@ def add_line(db: Session, actor: UserProfile, person: UserProfile, month: date, 
         raise Invalid(f"Der Grund ist Pflicht (höchstens {REASON_MAX} Zeichen).", field="reason")
     if month < pr.TAKEOVER:
         raise Invalid(f"Löhne vor dem {pr.TAKEOVER:%d.%m.%Y} rechnet das ERP nicht.", field="month")
+    _lock_person(db, person)
     _not_filed(db, person, month)
     row = PayLine(person_object_id=person.object_id, month=month, art=art, amount=amount,
                   reason=reason, created_by=actor.id)
     db.add(row)
     db.flush()
     return row
+
+
+def _lock_person(db: Session, person: UserProfile) -> None:
+    """Eine Zeile von Hand ändert die Rechnung – sie läuft unter ``locks.PAYROLL`` jeder
+    Gesellschaft, mit der die Person einen Vertrag hat (wie Freigeben und Zahlungsdatei)."""
+    firms = {c for (c,) in db.query(TimeContract.company_object_id).filter(
+        TimeContract.person_object_id == person.object_id).distinct().all() if c is not None}
+    for c in sorted(firms):
+        locks.xact(db, locks.PAYROLL, c)
 
 
 def _not_filed(db: Session, person: UserProfile, month: date) -> None:
@@ -512,6 +586,7 @@ def void_line(db: Session, actor: UserProfile, person: UserProfile, line_id: int
     line = db.get(PayLine, line_id)
     if line is None or line.person_object_id != person.object_id or line.voids_id is not None:
         raise NotFound(f"Die Zeile «{line_id}» gibt es bei «{person.display_name}» nicht.")
+    _lock_person(db, person)
     if all(x.id != line.id for x in hand_lines(db, person.object_id, line.month)):
         raise Conflict("Diese Zeile ist schon zurückgenommen.", code="voided")
     _not_filed(db, person, line.month)
@@ -544,20 +619,29 @@ def _debtor(company: CompanySettings):
     return party
 
 
+def file_part(month: date, n: int) -> str:
+    """Der Teil der n-ten Zahlungsdatei eines Monats im Feld ``pay.file`` – jede Datei bleibt."""
+    return f"pay:{month:%Y-%m}-{n}"
+
+
 def make_file(db: Session, actor: UserProfile, company: int, month: date):
-    """►►► **Zahlungsdatei erstellen** – pain.001 aus den gültigen, nicht bezahlten Abrechnungen
-    des Monats mit Auszahlung. ◄◄◄ Je Datei eine neue ``MsgId``; die ``EndToEndId`` bleibt je
-    Person gleich. Eine neue Datei löst die vorige ab (``documents.replace``). Committet nicht."""
+    """►►► **Zahlungsdatei erstellen** – pain.001 aus den gültigen Abrechnungen des Monats mit
+    Auszahlung, **die noch in keiner Datei stehen**. ◄◄◄ Eine Abrechnung steht so in genau einer
+    Datei – eine Doppelzahlung ist ausgeschlossen; eine verlorene Datei lädt man als Dokument neu
+    herunter. Ist eine freigegebene Abrechnung heute anders (``changed``) → 409 ``stale``: erst neu
+    freigeben. Je Datei eine neue ``MsgId``, die ``EndToEndId`` bleibt je Person und Monat gleich;
+    das Dokument trägt das Schloss (nur Admin). Committet nicht."""
     from ..domain import pain001
     from . import documents, log, payroll_docs
     firm = require_company(db, actor, company)
     locks.xact(db, locks.PAYROLL, company)
-    paid = paid_slips(db, company, month)
-    todo = [s for s in slips(db, company=company, month=month)
-            if s.id not in paid and Decimal(s.slip["payout"]) > 0]
+    filed = filed_slips(db, company, month)
+    valid = slips(db, company=company, month=month)
+    _no_stale(db, company, month, [s for s in valid if s.id not in filed])
+    todo = [s for s in valid if s.id not in filed and Decimal(s.slip["payout"]) > 0]
     if not todo:
-        raise Invalid("Für diesen Monat ist keine Auszahlung freigegeben, die noch offen ist.",
-                      field="month")
+        raise Invalid("Für diesen Monat ist keine Auszahlung freigegeben, die noch in keiner "
+                      "Zahlungsdatei steht.", field="month")
     debtor = _debtor(firm)
     payments = []
     for s in todo:
@@ -575,35 +659,98 @@ def make_file(db: Session, actor: UserProfile, company: int, month: date):
     raw = pain001.build(msg_id=msg_id, created=created, prefix=f"LOHN-{month:%Y-%m}",
                         execution=pr.execution_day(pay), debtor=debtor, payments=payments,
                         remittance=f"Lohn {payroll_docs.month_word(month)}")
-    old = documents.field_document(db, company, "pay.file", slip_part(month))
     doc, _ = documents.file(db, raw=raw, filename=f"{msg_id}.xml", mime="application/xml",
-                            art="Zahlungsdatei", name=f"Lohnzahlungen {payroll_docs.month_word(month)}",
-                            source="pay", refs=[], actor=actor,
+                            art="Zahlungsdatei", name=f"Lohnzahlungen {payroll_docs.month_word(month)}"
+                            + (f" ({n})" if n > 1 else ""),
+                            source="pay", refs=[], actor=actor, viewers=[],
                             facts={"month": f"{month:%Y-%m}", "msg_id": msg_id})
+    admin_only(db, doc)
     documents.set_field(db, document_object_id=doc.object_id, object_id=company,
-                        part=slip_part(month), field="pay.file")
-    if old is not None and old.id != doc.id:
-        documents.replace(db, doc, old.object_id, actor)
+                        part=file_part(month, n), field="pay.file")
     log.event(db, "pay.file", company, {"month": f"{month:%Y-%m}", "n": n, "msg_id": msg_id,
                                         "slips": [s.id for s in todo], "document": doc.object_id,
                                         "created": created.isoformat()})
     return doc, msg_id
 
 
+def admin_only(db: Session, doc) -> None:
+    """►► **Das Schloss eines Papiers der Gesellschaft** (Zahlungsdatei, QST-Abrechnung): niemand
+    ausser dem Admin und wer es anlegte. ◄◄ Auch ein schon vorhandenes Dokument mit derselben
+    Datei (``documents.file`` erkennt es) bekommt es – ein offenes bleibt nie offen."""
+    if doc.viewers is None:
+        doc.viewers = []
+        db.flush()
+
+
+def _no_stale(db: Session, company: int, month: date, open_slips: list[WageSlip]) -> None:
+    """409 ``stale``, solange eine freigegebene Abrechnung heute anders rechnet – die Datei
+    zahlte sonst einen Betrag, den niemand mehr so freigeben würde."""
+    for s in open_slips:
+        person = people.by_object_id(db, s.person_object_id)
+        pm = compute(db, person, company, month)
+        if pm.checksum is not None and pm.checksum != s.checksum:
+            raise Conflict(f"Die Abrechnung von «{person.display_name}» rechnet inzwischen anders "
+                           f"– erst neu freigeben, dann die Zahlungsdatei.", code="stale")
+
+
+def unpaid_files(db: Session, company: int, month: date) -> list[Log]:
+    """Die Zahlungsdateien des Monats, die noch nicht als bezahlt gemeldet sind – älteste zuerst."""
+    paid_ids = {e.payload["msg_id"] for e in events(db, company, "pay.paid", month)}
+    return [e for e in events(db, company, "pay.file", month) if e.payload["msg_id"] not in paid_ids]
+
+
 def paid(db: Session, actor: UserProfile, company: int, month: date, day: date) -> str:
-    """►► **Bezahlt** – die jüngste Zahlungsdatei des Monats ist ausgeführt (Ereignis
+    """►► **Bezahlt** – die älteste noch offene Zahlungsdatei des Monats ist ausgeführt (Ereignis
     ``pay.paid``). ◄◄ Eine Datei nur einmal; der Tag nie in der Zukunft."""
     from . import log
     require_company(db, actor, company)
     locks.xact(db, locks.PAYROLL, company)
-    files = events(db, company, "pay.file", month)
-    if not files:
+    if not events(db, company, "pay.file", month):
         raise Invalid("Für diesen Monat gibt es keine Zahlungsdatei.", field="month")
-    msg_id = files[-1].payload["msg_id"]
-    if any(e.payload["msg_id"] == msg_id for e in events(db, company, "pay.paid", month)):
-        raise Conflict(f"Die Datei {msg_id} ist schon als bezahlt gemeldet.", code="paid")
+    files = unpaid_files(db, company, month)
+    if not files:
+        raise Conflict("Jede Zahlungsdatei dieses Monats ist schon als bezahlt gemeldet.",
+                       code="paid")
+    msg_id = files[0].payload["msg_id"]
     if day > clock.today():
         raise Invalid("Bezahlt wird nicht in der Zukunft.", field="day")
     log.event(db, "pay.paid", company, {"month": f"{month:%Y-%m}", "msg_id": msg_id,
                                         "day": day.isoformat()})
     return msg_id
+
+
+# ─── Quellensteuer: Anmeldung beim Kanton (Plan §10, Soll F10) ───────────────────────────────
+
+QST_REGISTER_DAYS = 8
+
+
+def qst_start(db: Session, person: UserProfile, company: int, today: date) -> Optional[date]:
+    """►► **Der erste Tag der Quellensteuer-Pflicht bei der Gesellschaft** – ``None``: bis heute
+    keiner. ◄◄ Der Eintritt (erster Lohnvertrag) oder der Tag, ab dem eine Angabe die Person
+    pflichtig macht (Bewilligung, Zivilstand …), was später kommt."""
+    book = timekeeping.load(db, person)
+    begins = [c.valid_from for c in book.contracts
+              if c.company_object_id == company and c.monthly_wage is not None]
+    if not begins:
+        return None
+    entry = max(min(begins), pr.TAKEOVER)
+    rows = staff_facts.rows_of(db, person.object_id)
+    days = sorted({entry} | {r.valid_from for r in rows if entry < r.valid_from <= today})
+    return next((d for d in days if d <= today and staff_facts.qst_liable(rows, d)), None)
+
+
+def qst_registered(db: Session, actor: UserProfile, person: UserProfile, company: int) -> None:
+    """►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet (Ereignis
+    ``pay.qst_registered`` an der Person); ohne diese Tatsache bliebe die Aufgabe. ◄◄ Nur der
+    Admin; zweimal ist einmal."""
+    from . import log
+    require_company(db, actor, company)
+    if is_registered(db, person.object_id, company):
+        return
+    log.event(db, "pay.qst_registered", person.object_id, {"company": company})
+
+
+def is_registered(db: Session, person: int, company: int) -> bool:
+    return db.query(Log.id).filter(
+        Log.event == "pay.qst_registered", Log.object_id == person,
+        Log.payload["company"].astext == str(company)).first() is not None

@@ -7748,7 +7748,7 @@
           "pay"
         ],
         "summary": "Make Pay File",
-        "description": "Die Zahlungsdatei (pain.001) eines Monats erstellen – ein Dokument an der Gesellschaft, das man im E-Banking hochlädt (nur Admin).",
+        "description": "Die Zahlungsdatei (pain.001) eines Monats erstellen – nur mit den Abrechnungen, die noch in keiner Datei stehen; ein Dokument an der Gesellschaft mit Schloss, das man im E-Banking hochlädt (nur Admin).",
         "operationId": "make_pay_file_api_v1_erp_pay_companies__object_id__runs__month__file_post",
         "security": [
           {
@@ -7806,7 +7806,7 @@
           "pay"
         ],
         "summary": "Mark Paid",
-        "description": "Die jüngste Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).",
+        "description": "Die älteste noch offene Zahlungsdatei eines Monats als ausgeführt melden (nur Admin).",
         "operationId": "mark_paid_api_v1_erp_pay_companies__object_id__runs__month__paid_post",
         "security": [
           {
@@ -7957,6 +7957,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AkontoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-private": true
+      }
+    },
+    "/api/v1/erp/pay/companies/{object_id}/qst-registered": {
+      "post": {
+        "tags": [
+          "pay"
+        ],
+        "summary": "Qst Registered",
+        "description": "Eine Person als bei der Quellensteuer angemeldet melden – damit fällt die Aufgabe «QST-Anmeldung» weg (nur Admin).",
+        "operationId": "qst_registered_api_v1_erp_pay_companies__object_id__qst_registered_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QstRegisteredIn"
               }
             }
           }
@@ -19436,6 +19488,23 @@
         "title": "QstCanton",
         "description": "Die Quellensteuer eines Kantons in den Sätzen der Gesellschaft (Befund B1)."
       },
+      "QstRegisteredIn": {
+        "properties": {
+          "person": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 100000001.0,
+            "title": "Person",
+            "description": "Objektnummer der Person (9-stellig), die angemeldet ist."
+          }
+        },
+        "type": "object",
+        "required": [
+          "person"
+        ],
+        "title": "QstRegisteredIn",
+        "description": "►► **Bei der Quellensteuer angemeldet** – die Person ist beim Kanton gemeldet; damit fällt\ndie Aufgabe «QST-Anmeldung» weg. ◄◄"
+      },
       "QstReportIn": {
         "properties": {
           "canton": {
@@ -20596,6 +20665,14 @@
                 "type": "null"
               }
             ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RunFileOut"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
           }
         },
         "type": "object",

@@ -54,7 +54,8 @@ PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slip
 #: Die Sätze einer Gesellschaft (Lohn) sieht nur der Admin.
 ADMIN_ONLY = frozenset({"pay_rates"})
 #: Die Ereignisse des Lohnlaufs an der Gesellschaft (Freigabe, Datei, bezahlt, Akonto) ebenso.
-ADMIN_EVENTS = frozenset({"pay.released", "pay.file", "pay.paid", "pay.akonto"})
+ADMIN_EVENTS = frozenset({"pay.released", "pay.file", "pay.paid", "pay.akonto",
+                          "pay.qst_registered"})
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
 RANK = {"change": 0, "document": 1, "message": 2}

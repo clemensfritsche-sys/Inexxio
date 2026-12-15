@@ -119,9 +119,12 @@ Lohnart alle Basen hat. Familienzulagen sind AHV-, ALV- und UVG-frei, aber **que
 
 - `retiree_allowance_month` (1'400) **je Monat mit Anstellung** ab dem Monat nach dem Referenzalter;
   ein angebrochener Monat (Ein-/Austritt) zählt **ganz** [A – Frage an die Ausgleichskasse].
-- **Kumuliert im Jahr**: `AHV-Basis kum = max(0, AHV-pflichtig kum − Freibetrag kum)`; Basis des Monats =
-  `AHV-Basis kum − AHV-Basis kum bis Vormonat` (darf negativ sein: ein Monat unter 1'400 gibt den Rest des
-  Freibetrags zurück). Kumuliert aus den gültigen `wage_slips` des Jahres [P].
+- **Kumuliert im Jahr, nur über die Monate mit Freibetrag** (Befund Review 15.12.2026, AHVV 6quater):
+  `Basis kum (Freibetragsmonate) = max(0, AHV-pflichtig kum (Freibetragsmonate) − Freibetrag kum)`; Basis
+  des Monats = `max(0, Basis kum − Basis kum bis Vormonat (Freibetragsmonate))` – **nie negativ**; die
+  Monate vor dem Referenzalter zählen nicht mit (sonst minderte der Freibetrag rückwirkend Beiträge, die
+  vor der Rente geschuldet waren). Ein Monat unter 1'400 gibt keinen Rest zurück; ein späterer Monat holt
+  nach, was der Freibetrag kum nicht deckt. Kumuliert aus den gültigen `wage_slips` des Jahres [P].
 - Verzicht (`ahv_allowance_waived`): kein Freibetrag, ab dem 1.1. des Jahres des Vertrags [P].
 - FAK und VK folgen der AHV-Basis nach Freibetrag. **UVG nicht**: die NBU/BU-Basis ist der ganze Lohn [G].
 

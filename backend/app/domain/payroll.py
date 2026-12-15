@@ -548,10 +548,13 @@ class Year:
     uvg_base: Decimal = Decimal(0)
     days: int = 0
     base_13: Decimal = Decimal(0)
+    #: Nur die Monate mit Rentner-Freibetrag (AHVV Art. 6quater): AHV-pflichtig und Basis.
+    retired_due: Decimal = Decimal(0)
+    retired_base: Decimal = Decimal(0)
 
     def add(self, sums: dict) -> None:
         for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due", "uvg_base",
-                  "base_13"):
+                  "base_13", "retired_due", "retired_base"):
             setattr(self, k, getattr(self, k) + Decimal(sums.get(k, "0")))
         self.days += int(sums.get("days", 0))
 
@@ -671,16 +674,21 @@ def _sum(lines: list[Line], flag: str) -> Decimal:
 
 
 def _bases(m: MonthIn, lines: list[Line], days: int) -> dict[str, Decimal]:
-    """►► **Die Basen des Monats** (Soll §1.3–1.5): Altersregeln, Freibetrag kumuliert,
-    Höchstlöhne ALV und UVG kumuliert nach 30/360 – ein Monat darf negativ werden. ◄◄"""
+    """►► **Die Basen des Monats** (Soll §1.3–1.5): Altersregeln, Freibetrag kumuliert nur über die
+    Monate mit Freibetrag (AHVV Art. 6quater) – die AHV-Basis ist nie negativ –, Höchstlöhne ALV
+    und UVG kumuliert nach 30/360 (dort darf ein Monat negativ werden). ◄◄"""
     y, r = m.year, m.rates
     liable = m.month >= ahv_start(m.born)
     old = retired(m.month, m.born, m.sex)
     waived = any(s.waived for s in m.sections)
     due = _sum(lines, "ahv") if liable else Decimal(0)
     allowance = r.retiree_allowance_month if (old and not waived and liable) else Decimal(0)
-    ahv_cum = max(Decimal(0), y.ahv_due + due - (y.allowance + allowance))
-    ahv_base = ahv_cum - y.ahv_base
+    ahv_cum = y.ahv_due + due
+    ahv_base, retired_due, retired_base = due, Decimal(0), Decimal(0)
+    if allowance:
+        cum = max(Decimal(0), y.retired_due + due - (y.allowance + allowance))
+        ahv_base = retired_base = max(Decimal(0), cum - y.retired_base)
+        retired_due = due
     all_days = y.days + days
     alv_base = Decimal(0)
     if liable and not old:
@@ -690,7 +698,8 @@ def _bases(m: MonthIn, lines: list[Line], days: int) -> dict[str, Decimal]:
     uvg_cum = min(y.uvg_due + uvg_due, _cents(r.uvg_ceiling_year * all_days / 360))
     return {"ahv_due": due, "ahv_base": ahv_base, "allowance": allowance, "alv_base": alv_base,
             "uvg_due": uvg_due, "uvg_base": uvg_cum - y.uvg_base, "days": Decimal(days),
-            "liable": Decimal(int(liable)), "retired": Decimal(int(old))}
+            "liable": Decimal(int(liable)), "retired": Decimal(int(old)),
+            "retired_due": retired_due, "retired_base": retired_base}
 
 
 def _rate_income(periodic: Decimal, aperiodic: Decimal, days: int, own: Decimal,
@@ -809,7 +818,7 @@ def calc(m: MonthIn) -> dict:
     if payout < 0:
         raise Halt("Die Auszahlung wäre negativ.")
     sums = {k: _s(b[k]) for k in ("ahv_due", "ahv_base", "allowance", "alv_base", "uvg_due",
-                                  "uvg_base")}
+                                  "uvg_base", "retired_due", "retired_base")}
     sums.update(days=int(b["days"]), base_13=_s(base13))
     return {"month": m.month.isoformat(), "from": m.sections[0].start.isoformat(),
             "to": m.sections[-1].end.isoformat(), "earnings": [ln.json() for ln in earn],
