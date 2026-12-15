@@ -12,7 +12,7 @@ Technisch und ohne Datensatz – darum nicht im Log (``domain/log.EXEMPT``).
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, Date, Index, Integer, LargeBinary, String
+from sqlalchemy import BigInteger, Boolean, Date, Index, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -27,8 +27,8 @@ class SiteHit(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     #: Der Tag in Europe/Zurich.
     day: Mapped[date] = mapped_column(Date, nullable=False)
-    #: view · leave · call · mail · route · form_view · form_start · form_step · lcp · cls ·
-    #: inquiry · newsletter (``site_stats.KINDS``).
+    #: view · call · mail · route (``site_stats.BEACON_KINDS``) · inquiry · newsletter
+    #: (``SERVER_KINDS``). Ältere Zeilen tragen auch leave · lcp · cls · form_* – nicht gelesen.
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     #: Der Besuch dieses Tages (leer bei Anfrage und Newsletter).
     visitor: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
@@ -45,8 +45,6 @@ class SiteHit(Base, TimestampMixin):
     country: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
     #: mobile · tablet · desktop
     device: Mapped[str] = mapped_column(String(8), nullable=False)
-    #: Lesezeit in Sekunden (leave) · Ladezeit in ms (lcp) · Verschiebung × 1000 (cls).
-    value: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     #: Die Nachricht einer Anfrage.
     message_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 

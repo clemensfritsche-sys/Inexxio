@@ -103,13 +103,13 @@ def done(handgriff_id: int, data: DoneIn, db: Session = DB,
 
 @router.get("/pins/{object_id}", response_model=PinnedOut)
 def pinned(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = im Umfeld
+    """**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz
     hat sich seit der letzten Wahl etwas geändert."""
     return pins.pinned(db, object_id, user)
 
 
 @router.post("/pins/{object_id}/refresh", response_model=PinnedOut)
 def refresh(object_id: int, db: Session = DB, user: UserProfile = Depends(require_employee)):
-    """Das Wissen neu wählen – nur, wenn sich im Umfeld etwas geändert hat (sonst kein Aufruf)."""
+    """Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf)."""
     with ai.until(50):
         return pins.refresh(db, object_id, user)

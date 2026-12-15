@@ -57,7 +57,7 @@ export function useUnfinished(): { count: number } {
 
 /**
  * ►►► **Auf einen Blick** – die offenen Vorschläge kommen sofort; das **Wissen nur auf Bedarf**:
- * erst `ask` fragt die KI, und auch dann nur, wenn sich im Umfeld seither etwas geändert hat
+ * erst `ask` fragt die KI, und auch dann nur, wenn sich am Datensatz seither etwas geändert hat
  * (sonst bleibt der letzte Stand – kein Aufruf, keine Kosten, `services/pins`). ◄◄◄
  */
 export function usePinned(objectId: number) {

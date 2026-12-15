@@ -420,10 +420,8 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. **Wo eine Nachricht hingehört, steht sichtbar in der Eingabe**: ist die Person, an der geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden, Mail an den Lieferanten wegen eines Kunden) – ✕ nimmt sie weg, sobald jemand anderes die Nachricht bekommt; nie still angehängt. Verlauf einer Firma = der ihrer
   Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
-  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; gehört sie woandershin, wird
-  korrigiert, nicht gelöscht (`communication.move_note`: Vermerk «ungültig – gehört zu …» am
-  falschen, Inhalt mit «verschoben von …» am richtigen Datensatz; eine Oberfläche dafür gibt es
-  noch nicht).
+  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; «Notiz gehört woandershin»
+  gibt es noch nicht (entfernt bis zur Handlung, `docs/attic.md`).
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
   `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Auftrag,
   Artikel, Instanz, Dokument –, gemischt nach Zeit und **in Seiten** (30, Cursor `before` =
@@ -667,10 +665,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
   Vorschläge (aus Mails für jedes Personal, aus Gesprächen nur die eigenen), dann **das Wissen, das
   jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf
-  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich im Umfeld etwas geändert
-  hat (`services/surroundings`: was in denselben Handlungen geschah und worauf die eigenen Zeilen
-  zeigen, eine Stufe, höchstens 50; die Marke ist die jüngste Log-Id) – sonst kommt der letzte
-  Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
+  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich am Datensatz etwas geändert
+  hat (die Marke ist die jüngste Log-Id an ihm, `pins._mark`; Ereignisse des Assistenten und das
+  Lesen zählen nicht) – sonst kommt der letzte Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
 - **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
@@ -936,9 +933,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 
 - **Was bringt Anfragen?** Eine eigene Statistik statt Google Analytics – ohne Cookies, ohne
   Speicher im Browser, **ohne IP**, ohne Banner. Die statische Website meldet sich selbst
-  (`website/src/scripts/stats.ts` → `POST /api/v1/public/page`, `sendBeacon`): Ansicht (mit
-  Herkunft und `utm_*`), sichtbare Lesezeit, Klick auf Telefon/Mail/Route, die Schritte des
-  Anfrage-Formulars, Ladezeit (LCP, CLS). **Anfrage und Newsletter-Anmeldung zählt der Dienst**,
+  (`website/src/scripts/stats.ts` → `POST /api/v1/public/page`, `sendBeacon`): nur, was die Frage
+  braucht – Ansicht (mit Herkunft und `utm_*`) und Klick auf Telefon/Mail/Route
+  (`site_stats.BEACON_KINDS`; Lesezeit, Ladezeit und Formular-Schritte gibt es nicht, `docs/attic.md`,
+  ältere Zeilen liest die Auswertung nicht). **Anfrage und Newsletter-Anmeldung zählt der Dienst**,
   wo sie entstehen (`site_stats.convert` in `routers/contact` · `routers/newsletter`, als Kür in
   einem Savepoint – scheitert sie, gilt die Anfrage trotzdem).
 - **Ein Besuch = ein Besucher an einem Tag**: `visitor` ist eine Prüfsumme aus dem zufälligen
@@ -954,7 +952,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote · Newsletter mit
   Vorzeitraum, Verlauf, Quellen, Weltkarte (`components/erp/geo-map.tsx`, dieselbe wie die
   Gebietskarte; Ausschnitt Welt · Europa),
-  Seiten nach Anfragen, Formular, Gerät und Sprache, Ladezeit, die Anfragen mit Quelle.
+  Seiten nach Anfragen, Gerät und Sprache, die Anfragen mit Quelle.
 - Offen: Suchbegriffe aus der Google Search Console (Etappe 3).
 
 ## Leitbild (VERBINDLICH)
@@ -1373,7 +1371,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
-  wird erst beim Senden; gezeichnet, als Foto oder mit der **hinterlegten Unterschrift** der
+  wird erst beim Senden; gezeichnet oder mit der **hinterlegten Unterschrift** der
   angemeldeten Person – sie gehört ihr wie der Passkey, im Konto unter «Sicherheit»).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
   ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
@@ -1405,7 +1403,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
 - **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
-  was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, Formular, Ladezeit.
+  was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, die Anfragen.
 - **Speichern an einer Stelle**: jede Anfrage speichert einmal, am Ende (`core/database.get_db`,
   ganz oder gar nicht); was nach aussen geht (Mails, Dateien, Zahlung, KI), geschieht erst danach
   bzw. nie in einem Probelauf (`core/outside`).
@@ -1424,7 +1422,7 @@ Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buc
 - Dokumente: automatische Freigabe einzelner Papiere (nicht gebaut – heute gibt jedes ein Mensch frei); Zugriff von
   aussen auf Dokumente (heute nur über einen Link).
 - Der Assistent: Lektionen (ab ~100 Fällen) · «Notiz gehört woandershin» als Handlung
-  (`communication.move_note` steht bereit) · Massenänderungen
+  (`docs/attic.md`) · Massenänderungen
   (eine eigene Handlung im ERP, dann kann die KI sie) · Schwärzen der Bedeutungs-Zahlen.
 - Bewusst offen: Werkzeug-/Prüfmittel-Nachweis (`SYSTEM_LOGIC.md` §5.9), Shop
   (`docs/backlog.md`), offene-Posten-Liste je Partner, TOTP-MFA.

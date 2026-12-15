@@ -271,3 +271,28 @@ Datum, das rote Zeichen und `task_focus` (eine Person, eine Aufgabe) bleiben.
 **Die Entscheidung darin:** der Mensch wählt, das System ordnet – ein Zuteilen, das Anwesenheit
 aus Stempeln erraten muss, ist eine Regel mehr, als zehn Leute brauchen. Wer ein Zuteilen wieder
 will, beginnt bei der Frage, woraus «da» folgt, nicht bei der alten Schleife.
+
+## Kleine Entfernungen (Dezember 2026)
+
+**`communication.move_note`** – «eine Notiz gehört woandershin»: am falschen Datensatz ein Vermerk
+«ungültig – gehört zu …», am richtigen der Inhalt mit «verschoben von …»; die Notiz selbst blieb.
+Es gab weder Route noch Oberfläche noch Vorschlag der KI – nur einen Test. **Entscheidung
+(Inhaber 15.12.2026):** gebaut wird es, wenn die Handlung «Notiz gehört woandershin» kommt – dann
+als Route, damit Mensch und KI denselben Weg haben. Die Regel bleibt: korrigiert wird, nicht
+gelöscht. Letzte Fassung: Commit `4f3d9347`,
+`backend/app/services/communication.py` (mit Test in `tests/test_verlauf.py`).
+
+**Die Unterschrift als Foto** (`signature-pad` «Foto oder Datei», `lib/signature-ink.drawPhoto` mit
+Otsu-Schwelle) – der Browser nahm Papier und Schatten von einem Foto der Unterschrift weg.
+**Entscheidung (Inhaber 15.12.2026):** unterschrieben wird gezeichnet, mit der hinterlegten
+Unterschrift oder auf Papier, dessen Scan das Original ablöst – ein vierter Weg war einer zu viel. Letzte Fassung: Commit `4f3d9347`.
+
+**«Auf einen Blick» mit Umfeld** (`services/surroundings`: was in denselben Handlungen geschah und
+worauf die eigenen Zeilen zeigen, eine Stufe, höchstens 50, als Marke für «hat sich etwas
+geändert» und als Stoff für die KI). **Entscheidung (Inhaber 15.12.2026):** die Marke ist die
+jüngste Log-Id am Datensatz selbst; das Wissen kommt nur auf Knopfdruck, also genügt das.
+
+**Die Website-Statistik über Lesezeit, Ladezeit und Formular-Schritte** (`leave`, `lcp`, `cls`,
+die Schritte des Anfrage-Formulars; Auswertungen Geschwindigkeit, Trichter, Sekunden je Seite).
+**Entscheidung (Inhaber 15.12.2026):** die Statistik beantwortet eine Frage – «Was bringt
+Anfragen?»; Ansicht mit Herkunft, Klick auf Telefon/Mail/Route, Anfrage und Newsletter genügen.

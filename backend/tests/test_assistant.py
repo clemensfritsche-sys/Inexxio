@@ -336,16 +336,19 @@ def test_a_handgriff_from_a_mail_counts_at_its_record(db, house):
 
 def test_the_pinned_knowledge_asks_the_ai_only_after_a_change(db, house, monkeypatch):
     """(i) Zweimal öffnen ohne Änderung: ein Aufruf der KI. Ändert sich etwas am Datensatz, wählt
-    sie neu."""
-    boss, _staff, firm = house
+    sie neu; eine Änderung an einem anderen Datensatz zählt nicht (die Marke ist die jüngste Log-Id
+    am Datensatz selbst – Bug-Form: jede Änderung irgendwo macht das Wissen alt)."""
+    boss, staff, firm = house
     script = _Script(_answer(parsed=pins.PinAnswer(items=[])), _answer(parsed=pins.PinAnswer(items=[])))
     _ready(monkeypatch, script)
     assert pins.pinned(db, firm.object_id, boss).stale
     pins.refresh(db, firm.object_id, boss)
     assert not pins.pinned(db, firm.object_id, boss).stale
+    act(db, "person", boss.object_id, "ui")
+    log.event(db, "test.change", staff.object_id, {})     # anderswo
+    assert not pins.pinned(db, firm.object_id, boss).stale
     pins.refresh(db, firm.object_id, boss)
     assert len(script.seen) == 1, "(i) ohne Änderung keine zweite Frage"
-    act(db, "person", boss.object_id, "ui")
     log.event(db, "test.change", firm.object_id, {})
     assert pins.pinned(db, firm.object_id, boss).stale
     pins.refresh(db, firm.object_id, boss)

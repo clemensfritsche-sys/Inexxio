@@ -39,7 +39,6 @@ class SitePage(BaseModel):
     path: str
     visits: int
     entries: int
-    read_seconds: int
     calls: int
     #: Anfragen, deren Besuch auf dieser Seite begann.
     inquiries: int
@@ -51,30 +50,6 @@ class SiteSplit(BaseModel):
     key: str
     visits: int
     inquiries: int
-
-
-class SiteFunnel(BaseModel):
-    seen: int
-    started: int
-    step2: int
-    sent: int
-
-
-class SiteLcp(BaseModel):
-    lcp: int
-    samples: int
-
-
-class SiteSlowPage(BaseModel):
-    path: str
-    lcp: int
-    samples: int
-
-
-class SiteSpeed(BaseModel):
-    by_device: dict[str, SiteLcp]
-    cls: Optional[int]
-    slowest: list[SiteSlowPage]
 
 
 class SiteInquiry(BaseModel):
@@ -101,6 +76,4 @@ class SiteStatsOut(BaseModel):
     countries: list[SiteSplit]
     devices: list[SiteSplit]
     languages: list[SiteSplit]
-    funnel: SiteFunnel
-    speed: SiteSpeed
     inquiries: list[SiteInquiry]

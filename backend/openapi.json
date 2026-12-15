@@ -9485,7 +9485,7 @@
           "assistent"
         ],
         "summary": "Pinned",
-        "description": "**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = im Umfeld\nhat sich seit der letzten Wahl etwas geändert.",
+        "description": "**Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz\nhat sich seit der letzten Wahl etwas geändert.",
         "operationId": "pinned_api_v1_erp_assistant_pins__object_id__get",
         "security": [
           {
@@ -9533,7 +9533,7 @@
           "assistent"
         ],
         "summary": "Refresh",
-        "description": "Das Wissen neu wählen – nur, wenn sich im Umfeld etwas geändert hat (sonst kein Aufruf).",
+        "description": "Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf).",
         "operationId": "refresh_api_v1_erp_assistant_pins__object_id__refresh_post",
         "security": [
           {
@@ -10003,7 +10003,7 @@
           "site-stats"
         ],
         "summary": "Page Seen",
-        "description": "Eine Seite der Website meldet sich (Ansicht, Lesezeit, Klick, Formular, Ladezeit) – ohne Cookie, die IP wird nicht gespeichert.",
+        "description": "Eine Seite der Website meldet sich (Ansicht mit Herkunft, Klick auf Telefon, Mail oder Route) – ohne Cookie, die IP wird nicht gespeichert.",
         "operationId": "page_seen_api_v1_public_page_post",
         "responses": {
           "204": {
@@ -10018,7 +10018,7 @@
           "site-stats"
         ],
         "summary": "Read Site Stats",
-        "description": "Die Statistik der Website für einen Zeitraum (7, 30, 90 oder 365 Tage bis heute): Besuche, Quellen, Seiten, Länder, Formular, Ladezeit, Anfragen.",
+        "description": "Die Statistik der Website für einen Zeitraum (7, 30, 90 oder 365 Tage bis heute): Besuche, Quellen, Seiten, Länder, Gerät, Sprache, Anfragen.",
         "operationId": "read_site_stats_api_v1_erp_site_stats_get",
         "security": [
           {
@@ -22132,34 +22132,6 @@
         ],
         "title": "SiteDay"
       },
-      "SiteFunnel": {
-        "properties": {
-          "seen": {
-            "type": "integer",
-            "title": "Seen"
-          },
-          "started": {
-            "type": "integer",
-            "title": "Started"
-          },
-          "step2": {
-            "type": "integer",
-            "title": "Step2"
-          },
-          "sent": {
-            "type": "integer",
-            "title": "Sent"
-          }
-        },
-        "type": "object",
-        "required": [
-          "seen",
-          "started",
-          "step2",
-          "sent"
-        ],
-        "title": "SiteFunnel"
-      },
       "SiteInquiry": {
         "properties": {
           "at": {
@@ -22236,24 +22208,6 @@
         ],
         "title": "SiteInquiry"
       },
-      "SiteLcp": {
-        "properties": {
-          "lcp": {
-            "type": "integer",
-            "title": "Lcp"
-          },
-          "samples": {
-            "type": "integer",
-            "title": "Samples"
-          }
-        },
-        "type": "object",
-        "required": [
-          "lcp",
-          "samples"
-        ],
-        "title": "SiteLcp"
-      },
       "SitePage": {
         "properties": {
           "path": {
@@ -22267,10 +22221,6 @@
           "entries": {
             "type": "integer",
             "title": "Entries"
-          },
-          "read_seconds": {
-            "type": "integer",
-            "title": "Read Seconds"
           },
           "calls": {
             "type": "integer",
@@ -22290,35 +22240,11 @@
           "path",
           "visits",
           "entries",
-          "read_seconds",
           "calls",
           "inquiries",
           "sent"
         ],
         "title": "SitePage"
-      },
-      "SiteSlowPage": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "lcp": {
-            "type": "integer",
-            "title": "Lcp"
-          },
-          "samples": {
-            "type": "integer",
-            "title": "Samples"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path",
-          "lcp",
-          "samples"
-        ],
-        "title": "SiteSlowPage"
       },
       "SiteSource": {
         "properties": {
@@ -22357,42 +22283,6 @@
           "calls"
         ],
         "title": "SiteSource"
-      },
-      "SiteSpeed": {
-        "properties": {
-          "by_device": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/SiteLcp"
-            },
-            "type": "object",
-            "title": "By Device"
-          },
-          "cls": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cls"
-          },
-          "slowest": {
-            "items": {
-              "$ref": "#/components/schemas/SiteSlowPage"
-            },
-            "type": "array",
-            "title": "Slowest"
-          }
-        },
-        "type": "object",
-        "required": [
-          "by_device",
-          "cls",
-          "slowest"
-        ],
-        "title": "SiteSpeed"
       },
       "SiteSplit": {
         "properties": {
@@ -22486,12 +22376,6 @@
             "type": "array",
             "title": "Languages"
           },
-          "funnel": {
-            "$ref": "#/components/schemas/SiteFunnel"
-          },
-          "speed": {
-            "$ref": "#/components/schemas/SiteSpeed"
-          },
           "inquiries": {
             "items": {
               "$ref": "#/components/schemas/SiteInquiry"
@@ -22514,8 +22398,6 @@
           "countries",
           "devices",
           "languages",
-          "funnel",
-          "speed",
           "inquiries"
         ],
         "title": "SiteStatsOut"

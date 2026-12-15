@@ -133,9 +133,9 @@ Absenz, Bild der Datenerfassung, Anhang einer Mail, Foto aus dem Kontaktformular
   selbst – im Konto unter «Sicherheit» (`signature-card`) oder beim Unterschreiben mit dem Häkchen
   «Für weitere Unterschriften merken» (nie vorgewählt); Routen `/api/v1/auth/me/signature`
   (`SelfOnly`). Angeboten wird sie nur, wer **angemeldet ist und für sich selbst unterschreibt**
-  (`person` = wer auf der Seite handelt, `mail_link.acting`) – ein weitergeleiteter Link zeigt sie nie. Statt zu
-  zeichnen geht auch ein **Foto der Unterschrift** auf Papier: der Browser nimmt Papier, Linien und
-  Schatten weg und schneidet zu (`lib/signature-ink`, Otsu-Schwelle, ohne Server und ohne KI). Am
+  (`person` = wer auf der Seite handelt, `mail_link.acting`) – ein weitergeleiteter Link zeigt sie nie. Ein Foto
+  der Unterschrift gibt es nicht (entfernt 15.12.2026): von Hand gezeichnet wird auf dem Papier, und
+  der Scan löst das Original ab. Am
   Papier liegt immer eine **Kopie**: Ersetzen oder Entfernen ändert kein unterschriebenes Papier.
   Bei der Datenerfassung (Punkt «Signatur») wird sie nicht angeboten – dort unterschreibt oft
   jemand anderes auf dem Gerät. Rechtlich ist sie dasselbe wie die gezeichnete: eine einfache

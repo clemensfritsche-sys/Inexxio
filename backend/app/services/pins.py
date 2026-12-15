@@ -5,9 +5,9 @@ Unten im Verlauf jedes Datensatzes, zwei Teile:
 * **offene Handgriffe** (immer, zuerst) – aus Mails für jedes Personal, aus Gesprächen nur die
   eigenen (``handgriff.open_at``);
 * **das Wissen, das jetzt zählt** – höchstens ``MAX`` Aussagen, jede mit Datum und Quelle (eine
-  Notiz, ein Dokument). Gewählt von der KI, als Ereignis ``pin`` mit der **Marke des Umfelds**
-  (``surroundings.mark``). **Nur auf Bedarf**: erst wenn die Person danach fragt, wählt
-  ``refresh`` – und auch dann nur, wenn sich im Umfeld seither etwas geändert hat (``stale``),
+  Notiz, ein Dokument). Gewählt von der KI, als Ereignis ``pin`` mit der **Marke** – der jüngsten
+  Log-Id am Datensatz selbst (``_mark``). **Nur auf Bedarf**: erst wenn die Person danach fragt,
+  wählt ``refresh`` – und auch dann nur, wenn sich am Datensatz seither etwas geändert hat (``stale``),
   sonst bleibt der letzte Stand (kein Aufruf, keine Kosten). Der Takt rechnet nichts vorab. Am
   Deckel oder ohne KI bleibt der letzte Stand.
 
@@ -24,8 +24,9 @@ from sqlalchemy.orm import Session
 
 from ..models import UserProfile
 from ..schemas.assistant import KnowledgeOut, PinnedOut
-from . import ai, handgriff, history, log, surroundings
+from . import ai, handgriff, history, log
 from ..domain.errors import Rejected
+from ..domain.log import EVENTS_QUIET
 
 #: So viele Aussagen höchstens – «so wenig wie möglich, auch nichts».
 MAX = 3
@@ -44,8 +45,8 @@ class PinAnswer(BaseModel):
 
 
 FORMAT = """
-Jemand öffnet diesen Datensatz. Was ist hier jetzt wichtig – aus dem Verlauf, dem Umfeld und dem
-Wissen der Firma (Werkzeug `wissen`)? Höchstens drei Aussagen, je ein Satz mit Datum und Quelle;
+Jemand öffnet diesen Datensatz. Was ist hier jetzt wichtig – aus dem Verlauf und dem Wissen der
+Firma (Werkzeug `wissen`)? Höchstens drei Aussagen, je ein Satz mit Datum und Quelle;
 Neues vor Altem; widersprechen sich zwei Einträge, sag es. Nichts Wichtiges: leer.
 Antwortformat: `items` – je Aussage `text` und `entry` (die Nummer [n] des Eintrags, sonst null).
 """
@@ -56,8 +57,20 @@ def _latest(db: Session, object_id: int) -> Optional[Any]:
                            "AND object_id = :o ORDER BY id DESC LIMIT 1"), {"o": object_id}).first()
 
 
+#: Die jüngste Änderung am Datensatz (eine Log-Id) – was keine Änderung am Ding ist
+#: (``EVENTS_QUIET``: der Assistent, ein Aufruf der KI, das Lesen), zählt nicht.
+_MARK = text("""
+SELECT coalesce(max(id), 0) FROM log
+ WHERE object_id = :o AND NOT (coalesce(event, '') = ANY(:quiet))""")
+
+
+def _mark(db: Session, object_id: int) -> int:
+    return int(db.execute(_MARK, {"o": object_id, "quiet": sorted(EVENTS_QUIET)}).scalar() or 0)
+
+
 def _stale(db: Session, object_id: int, pin: Optional[Any]) -> tuple[bool, int]:
-    now = surroundings.mark(db, surroundings.of(db, object_id))
+    """Hat sich am Datensatz seit der letzten Wahl etwas geändert? (Und die Marke von jetzt.)"""
+    now = _mark(db, object_id)
     seen = int(((pin.payload or {}).get("seen") or 0)) if pin is not None else -1
     return now > seen, now
 
@@ -78,20 +91,17 @@ def pinned(db: Session, object_id: int, viewer: UserProfile, *,
 PRIVATE = "Diesen Datensatz sieht nicht jedes Personal – die KI sieht ihn nicht an."
 
 
-def _content(db: Session, object_id: int, reader: UserProfile, entries: list[Any],
-             near: list[int]) -> list[dict[str, Any]]:
-    from . import ai_tools, record_labels
-    names = record_labels.labels(db, near[1:])
+def _content(db: Session, object_id: int, reader: UserProfile,
+             entries: list[Any]) -> list[dict[str, Any]]:
+    from . import ai_tools
     lines = ["Der Datensatz, der gerade geöffnet wird:", ai_tools.record(db, reader, object_id), "",
              "Sein Verlauf, die neuesten zuerst:"]
     lines += [f"[{i}] {ai_tools.entry_line(e)}" for i, e in enumerate(entries, 1)] or ["(leer)"]
-    if names:
-        lines += ["", "Sein Umfeld:"] + [f"- {r.object_id} {r.type}: {r.name}" for r in names.values()]
     return [{"type": "text", "text": "\n".join(lines)}]
 
 
 def refresh(db: Session, object_id: int, viewer: UserProfile) -> PinnedOut:
-    """►►► **Auf Bedarf neu wählen – nur, wenn sich im Umfeld etwas geändert hat.** ◄◄◄ Ohne KI
+    """►►► **Auf Bedarf neu wählen – nur, wenn sich am Datensatz etwas geändert hat.** ◄◄◄ Ohne KI
     oder ohne Änderung bleibt der letzte Stand."""
     history.assert_visible(db, object_id, viewer)
     problem = _choose(db, object_id, viewer)
@@ -100,7 +110,7 @@ def refresh(db: Session, object_id: int, viewer: UserProfile) -> PinnedOut:
 
 def _choose(db: Session, object_id: int, actor: UserProfile) -> Optional[str]:
     """Das Wissen wählen, wenn es fällig ist: ein neues ``pin`` mit der Marke, auch ein leeres.
-    Die KI liest den Datensatz, seinen Verlauf und sein Umfeld als ``reader``; ``actor`` handelt
+    Die KI liest den Datensatz und seinen Verlauf als ``reader``; ``actor`` handelt
     (die Person, die fragt). ``None`` = gewählt oder nichts fällig,
     sonst warum nicht."""
     from . import ai_tools
@@ -114,8 +124,7 @@ def _choose(db: Session, object_id: int, actor: UserProfile) -> Optional[str]:
         entries = history.page(db, object_id, reader, limit=ENTRIES).entries
     except Rejected:
         return PRIVATE
-    near = surroundings.of(db, object_id)
-    content = _content(db, object_id, reader, entries, near) if ai.available(db) else []
+    content = _content(db, object_id, reader, entries) if ai.available(db) else []
     answer = ai.converse(db, task="pin", actor=actor, system=AUFTRAG + "\n" + FORMAT,
                          content=content, schema=PinAnswer, tools=ai_tools.tools_for(db))
     if answer is None:

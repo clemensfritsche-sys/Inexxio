@@ -13,7 +13,7 @@ import { HandgriffCard } from '@/components/erp/capture/handgriff-card';
  * Zuerst **die offenen Vorschläge** zu diesem Datensatz (aus Mails für jedes Personal, aus meinen
  * Gesprächen nur meine) – hier mit dem, was sich ändert (alt → neu), und «Übernehmen». Dann **das
  * Wissen, das jetzt zählt** – **nur auf Bedarf**: erst der Knopf «Anzeigen» fragt die KI (und nur,
- * wenn sich im Umfeld etwas geändert hat; sonst kommt der letzte Stand, `lib/assistant.usePinned`).
+ * wenn sich am Datensatz etwas geändert hat; sonst kommt der letzte Stand, `lib/assistant.usePinned`).
  * So kostet ein Datensatz, den nur jemand ansieht, keine Tokens.
  * Sprungziel von «zu tun» (Abschnitt `handgriffe`).
  */

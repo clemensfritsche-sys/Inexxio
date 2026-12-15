@@ -1,9 +1,11 @@
 """►►► **Die Website-Statistik** – was bringt Anfragen? Ohne Cookies, ohne IP, ohne Banner. ◄◄◄
 
 Die Website ist statisch (Firebase Hosting); der Dienst sieht sie nie. Darum meldet jede Seite
-sich selbst (``website/src/scripts/stats.ts`` → ``POST /api/v1/public/page``): Ansicht,
-Lesezeit, Klick auf Telefon/Mail/Route, die Schritte des Formulars, die Ladezeit. Anfrage und
-Newsletter-Anmeldung zählt der Dienst selbst, dort, wo sie entstehen (``convert``).
+sich selbst (``website/src/scripts/stats.ts`` → ``POST /api/v1/public/page``): die Ansicht (mit
+Herkunft und Kampagne) und ein Klick auf Telefon/Mail/Route – nur, was die Frage «Was bringt
+Anfragen?» braucht. Anfrage und Newsletter-Anmeldung zählt der Dienst selbst, dort, wo sie
+entstehen (``convert``). Ältere Zeilen anderer Art (Lesezeit, Ladezeit, Formular-Schritte bis
+15.12.2026) liest die Auswertung nicht.
 
 **Die Regeln** (so steht es in der Datenschutzerklärung):
 
@@ -43,15 +45,12 @@ from ..domain import site_sources as src
 from ..models import SiteHit, SiteSalt
 from . import geoip
 
-#: Was eine Seite melden darf (``value``: Sekunden · ms · Verschiebung × 1000).
-BEACON_KINDS = {"view", "leave", "call", "mail", "route", "form_view", "form_start", "form_step",
-                "lcp", "cls"}
+#: Was eine Seite melden darf.
+BEACON_KINDS = {"view", "call", "mail", "route"}
 #: Was der Dienst selbst zählt, wo es entsteht.
 SERVER_KINDS = {"inquiry", "newsletter"}
 #: Klicks und Abschlüsse tragen den Einstieg ihres Besuchs.
 CONVERSIONS = {"call", "mail", "route", "inquiry", "newsletter"}
-#: Obergrenzen der Werte – darüber ist es kein Messwert, sondern ein Fehler.
-VALUE_MAX = {"leave": 1800, "lcp": 60_000, "cls": 5_000}
 #: Sprachen der Website ausser Deutsch (Präfix der Adresse).
 LANGS = ("fr", "en", "it")
 #: So lange bleiben Aufrufe (gut zwei Jahre – der Vergleich mit dem Vorjahr).
@@ -160,11 +159,6 @@ def record(db: Session, w: Who, data: dict, country: Optional[str]) -> bool:
         if not ref or ref != own:
             hit.entry, hit.ref_host = True, ref or None
             hit.utm_source, hit.utm_campaign = _utm(data.get("q"))
-    elif kind in VALUE_MAX:
-        v = data.get("v")
-        if not isinstance(v, (int, float)) or not 0 <= v <= VALUE_MAX[kind]:
-            return False
-        hit.value = int(v)
     if kind in CONVERSIONS:
         _attach_entry(hit, _entry_of(db, day, visitor))
     db.add(hit)

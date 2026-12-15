@@ -19,7 +19,7 @@ import { NOTHING, dayShort, when, formatWhen } from '@/lib/when';
  *
  * Eine Ableitung vom Server (`GET /erp/site-stats`, `services/site_stats_view`): ohne Cookies,
  * ohne IP; ein **Besuch** ist ein Besucher an einem Tag. Zuerst, was zählt (Anfragen, Anrufe),
- * dann woher (Quellen, Karte), dann wo (Seiten, Formular), zuletzt die Technik (Ladezeit).
+ * dann woher (Quellen, Karte), dann wo (Seiten), Gerät und Sprache, zuletzt die Anfragen selbst.
  * Die Oberfläche rechnet nichts nach, sie stellt dar.
  */
 
@@ -78,11 +78,7 @@ function Body({ s }: { s: Stats }) {
       <Sources s={s} />
       <Countries s={s} />
       <Pages s={s} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
-        <Funnel s={s} />
-        <Devices s={s} />
-      </div>
-      <Speed s={s} />
+      <Devices s={s} />
       <Inquiries s={s} />
     </>
   );
@@ -263,23 +259,18 @@ function Countries({ s }: { s: Stats }) {
 
 // ─── Seiten ──────────────────────────────────────────────────────────────────
 
-function seconds(v: number): string {
-  if (!v) return NOTHING;
-  return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
-}
-
 const TH: React.CSSProperties = { textAlign: 'left', fontWeight: 500, color: 'var(--fg-3)', fontSize: 12, padding: '8px 6px', borderBottom: '1px solid var(--border-1)', whiteSpace: 'nowrap' };
 const TD: React.CSSProperties = { padding: '8px 6px', borderBottom: '1px solid var(--border-1)', ...NUM };
 const R: React.CSSProperties = { textAlign: 'right' };
 
 function Pages({ s }: { s: Stats }) {
   return (
-    <Card wide title="Seiten" info="Sortiert nach Anfragen. «Anfragen» zählt, auf welcher Seite der Besuch begann; «gesendet» steht im Hover. Lesezeit: sichtbar, im Schnitt je Aufruf.">
+    <Card wide title="Seiten" info="Sortiert nach Anfragen. «Anfragen» zählt, auf welcher Seite der Besuch begann; «gesendet» steht im Hover.">
       <div style={{ overflowX: 'auto', margin: '-8px -6px 0' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
           <thead><tr>
             <th style={TH}>Seite</th><th style={{ ...TH, ...R }}>Besuche</th><th style={{ ...TH, ...R }}>Einstiege</th>
-            <th style={{ ...TH, ...R }}>Lesezeit</th><th style={{ ...TH, ...R }}>Anrufe</th><th style={{ ...TH, ...R }}>Anfragen</th>
+            <th style={{ ...TH, ...R }}>Anrufe</th><th style={{ ...TH, ...R }}>Anfragen</th>
           </tr></thead>
           <tbody>
             {s.pages.map((p) => (
@@ -289,13 +280,12 @@ function Pages({ s }: { s: Stats }) {
                 </td>
                 <td style={{ ...TD, ...R }}>{n(p.visits)}</td>
                 <td style={{ ...TD, ...R }}>{n(p.entries)}</td>
-                <td style={{ ...TD, ...R }}>{seconds(p.read_seconds)}</td>
                 <td style={{ ...TD, ...R }}>{n(p.calls)}</td>
                 <td style={{ ...TD, ...R, fontWeight: p.inquiries ? 600 : 400, color: p.inquiries ? 'var(--inexxio-red)' : undefined }}
                   data-tip={`Begonnen: ${n(p.inquiries)} · hier gesendet: ${n(p.sent)}`}>{n(p.inquiries)}</td>
               </tr>
             ))}
-            {!s.pages.length && <tr><td colSpan={6} style={{ ...TD, color: 'var(--fg-3)' }}>Noch keine Seite.</td></tr>}
+            {!s.pages.length && <tr><td colSpan={5} style={{ ...TD, color: 'var(--fg-3)' }}>Noch keine Seite.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -303,28 +293,7 @@ function Pages({ s }: { s: Stats }) {
   );
 }
 
-// ─── Formular, Gerät, Sprache ────────────────────────────────────────────────
-
-function Funnel({ s }: { s: Stats }) {
-  const f = s.funnel;
-  const steps: [string, number][] = [['Formular gesehen', f.seen], ['Angefangen', f.started], ['Schritt 2', f.step2], ['Gesendet', f.sent]];
-  const top = Math.max(1, f.seen, f.sent);
-  return (
-    <Card wide title="Formular" info="Wo Leute abbrechen. Gezählt je Besuch; «Gesendet» sind die Anfragen.">
-      <div style={{ display: 'grid', gap: 8 }}>
-        {steps.map(([label, v]) => (
-          <div key={label} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0,1fr) 48px', alignItems: 'center', gap: 10, fontSize: 13 }}>
-            <span>{label}</span>
-            <div style={{ height: 20, borderRadius: 4, background: 'var(--bg-3)', overflow: 'hidden' }}>
-              <div style={{ width: `${(v / top) * 100}%`, height: '100%', background: 'var(--accent)' }} />
-            </div>
-            <span style={{ ...NUM, ...R }}>{n(v)}</span>
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
+// ─── Gerät und Sprache ───────────────────────────────────────────────────────
 
 const DEVICE: Record<string, string> = { mobile: 'Handy', desktop: 'Computer', tablet: 'Tablet' };
 const LANG: Record<string, string> = { de: 'Deutsch', fr: 'Französisch', it: 'Italienisch', en: 'Englisch' };
@@ -349,53 +318,6 @@ function Devices({ s }: { s: Stats }) {
     <Card wide title="Gerät und Sprache">
       <Split rows={s.devices} names={DEVICE} />
       <Split rows={s.languages} names={LANG} />
-    </Card>
-  );
-}
-
-// ─── Ladezeit ────────────────────────────────────────────────────────────────
-
-function rating(ms: number): [string, string] {
-  if (ms <= 2500) return ['gut', 'var(--success)'];
-  if (ms <= 4000) return ['verbesserungswürdig', 'var(--warning)'];
-  return ['langsam', 'var(--danger)'];
-}
-
-function Speed({ s }: { s: Stats }) {
-  const sp = s.speed;
-  const cls = sp.cls == null ? null : sp.cls / 1000;
-  return (
-    <Card wide title="Ladezeit" info="Wie Google sie misst (Core Web Vitals, 75 % der Aufrufe sind schneller): bis das grösste Bild oder der grösste Text steht (LCP) und wie viel verrutscht (CLS). Gut: LCP bis 2,5 s, CLS bis 0,1.">
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
-        {(['mobile', 'desktop'] as const).map((d) => {
-          const v = sp.by_device[d];
-          const [word, tone] = v ? rating(v.lcp) : ['noch nicht gemessen', 'var(--fg-3)'];
-          return (
-            <div key={d} style={{ display: 'grid', gap: 2 }}>
-              <span style={MUTED}>{DEVICE[d]}</span>
-              <b style={{ fontFamily: 'var(--font-display)', fontSize: 22, ...NUM }}>{v ? `${formatAmount(v.lcp / 1000, 1)} s` : NOTHING}</b>
-              <span style={{ fontSize: 12.5, color: tone }}>● {word}</span>
-            </div>
-          );
-        })}
-        <div style={{ display: 'grid', gap: 2 }}>
-          <span style={MUTED}>Verrutschen (CLS)</span>
-          <b style={{ fontFamily: 'var(--font-display)', fontSize: 22, ...NUM }}>{cls == null ? NOTHING : formatAmount(cls, 2)}</b>
-          {cls != null && <span style={{ fontSize: 12.5, color: cls <= 0.1 ? 'var(--success)' : cls <= 0.25 ? 'var(--warning)' : 'var(--danger)' }}>
-            ● {cls <= 0.1 ? 'gut' : cls <= 0.25 ? 'verbesserungswürdig' : 'schlecht'}</span>}
-        </div>
-      </div>
-      {sp.slowest.length > 0 && (
-        <div style={{ display: 'grid', gap: 6, fontSize: 13.5 }}>
-          <span style={MUTED}>Langsamste Seiten</span>
-          {sp.slowest.map((p) => (
-            <div key={p.path} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.path}</span>
-              <span style={{ ...NUM, color: rating(p.lcp)[1] }}>{formatAmount(p.lcp / 1000, 1)} s</span>
-            </div>
-          ))}
-        </div>
-      )}
     </Card>
   );
 }
@@ -427,7 +349,7 @@ function Inquiries({ s }: { s: Stats }) {
                 <td style={TD}>{r.country ? countryName(r.country) : NOTHING}</td>
               </tr>
             ))}
-            {!s.inquiries.length && <tr><td colSpan={6} style={{ ...TD, color: 'var(--fg-3)' }}>Keine Anfragen in diesem Zeitraum.</td></tr>}
+            {!s.inquiries.length && <tr><td colSpan={5} style={{ ...TD, color: 'var(--fg-3)' }}>Keine Anfragen in diesem Zeitraum.</td></tr>}
           </tbody>
         </table>
       </div>

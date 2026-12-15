@@ -3524,7 +3524,7 @@ export interface paths {
         };
         /**
          * Pinned
-         * @description **Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = im Umfeld
+         * @description **Das Angeheftete** – offene Handgriffe (zuerst), dann das Wissen; ``stale`` = am Datensatz
          *     hat sich seit der letzten Wahl etwas geändert.
          */
         get: operations["pinned_api_v1_erp_assistant_pins__object_id__get"];
@@ -3547,7 +3547,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh
-         * @description Das Wissen neu wählen – nur, wenn sich im Umfeld etwas geändert hat (sonst kein Aufruf).
+         * @description Das Wissen neu wählen – nur, wenn sich am Datensatz etwas geändert hat (sonst kein Aufruf).
          */
         post: operations["refresh_api_v1_erp_assistant_pins__object_id__refresh_post"];
         delete?: never;
@@ -3751,7 +3751,7 @@ export interface paths {
         put?: never;
         /**
          * Page Seen
-         * @description Eine Seite der Website meldet sich (Ansicht, Lesezeit, Klick, Formular, Ladezeit) – ohne Cookie, die IP wird nicht gespeichert.
+         * @description Eine Seite der Website meldet sich (Ansicht mit Herkunft, Klick auf Telefon, Mail oder Route) – ohne Cookie, die IP wird nicht gespeichert.
          */
         post: operations["page_seen_api_v1_public_page_post"];
         delete?: never;
@@ -3769,7 +3769,7 @@ export interface paths {
         };
         /**
          * Read Site Stats
-         * @description Die Statistik der Website für einen Zeitraum (7, 30, 90 oder 365 Tage bis heute): Besuche, Quellen, Seiten, Länder, Formular, Ladezeit, Anfragen.
+         * @description Die Statistik der Website für einen Zeitraum (7, 30, 90 oder 365 Tage bis heute): Besuche, Quellen, Seiten, Länder, Gerät, Sprache, Anfragen.
          */
         get: operations["read_site_stats_api_v1_erp_site_stats_get"];
         put?: never;
@@ -9332,17 +9332,6 @@ export interface components {
             /** Calls */
             calls: number;
         };
-        /** SiteFunnel */
-        SiteFunnel: {
-            /** Seen */
-            seen: number;
-            /** Started */
-            started: number;
-            /** Step2 */
-            step2: number;
-            /** Sent */
-            sent: number;
-        };
         /** SiteInquiry */
         SiteInquiry: {
             /** At */
@@ -9362,13 +9351,6 @@ export interface components {
             /** Country */
             country: string | null;
         };
-        /** SiteLcp */
-        SiteLcp: {
-            /** Lcp */
-            lcp: number;
-            /** Samples */
-            samples: number;
-        };
         /** SitePage */
         SitePage: {
             /** Path */
@@ -9377,23 +9359,12 @@ export interface components {
             visits: number;
             /** Entries */
             entries: number;
-            /** Read Seconds */
-            read_seconds: number;
             /** Calls */
             calls: number;
             /** Inquiries */
             inquiries: number;
             /** Sent */
             sent: number;
-        };
-        /** SiteSlowPage */
-        SiteSlowPage: {
-            /** Path */
-            path: string;
-            /** Lcp */
-            lcp: number;
-            /** Samples */
-            samples: number;
         };
         /** SiteSource */
         SiteSource: {
@@ -9409,17 +9380,6 @@ export interface components {
             inquiries: number;
             /** Calls */
             calls: number;
-        };
-        /** SiteSpeed */
-        SiteSpeed: {
-            /** By Device */
-            by_device: {
-                [key: string]: components["schemas"]["SiteLcp"];
-            };
-            /** Cls */
-            cls: number | null;
-            /** Slowest */
-            slowest: components["schemas"]["SiteSlowPage"][];
         };
         /** SiteSplit */
         SiteSplit: {
@@ -9454,8 +9414,6 @@ export interface components {
             devices: components["schemas"]["SiteSplit"][];
             /** Languages */
             languages: components["schemas"]["SiteSplit"][];
-            funnel: components["schemas"]["SiteFunnel"];
-            speed: components["schemas"]["SiteSpeed"];
             /** Inquiries */
             inquiries: components["schemas"]["SiteInquiry"][];
         };

@@ -595,11 +595,10 @@ def ingest(db: Session, mb: Mailbox, raw: dict[str, Any],
 def _bounced(db: Session, back: Bounce) -> bool:
     """►►► **Ein Rückläufer steht an der Mail, die nicht ankam** (``mail.bounced``). ◄◄◄
     Einmal je Mail; im Verlauf dazu eine interne Nachricht an den, der sie geschrieben hat
-    (sonst an den Inhaber des Postfachs) – wie beim Aufgeben des Versands. Eine Mail ohne
-    Nachricht im ERP (Anmeldelink, Newsletter-Bitte an eine blosse Adresse) bleibt still.
+    (sonst an den Inhaber des Postfachs) – wie beim Aufgeben des Versands (``_tell_writer``).
+    Eine Mail ohne Nachricht im ERP (Anmeldelink, Newsletter-Bitte an eine blosse Adresse) bleibt still.
     ``False`` = er gilt keiner Mail im ERP – dann ist er eine gewöhnliche Mail."""
     from ..models import Log
-    from .communication import write
     from . import log
     msg = db.query(Message).filter(Message.rfc_id.in_(back.ids),
                                    Message.inbound.is_(False)).first()
@@ -612,18 +611,9 @@ def _bounced(db: Session, back: Bounce) -> bool:
     log.event(db, "mail.bounced", msg.sender_object_id,
               {"recipients": back.recipients, "reason": back.reason},
               table="messages", row=msg.id)
-    mb = active(db, msg.channel)
-    writer = db.query(UserProfile.object_id).filter(
-        UserProfile.id == msg.created_by).scalar() if msg.created_by else None
-    to = writer or (mb.owner_object_id if mb is not None else msg.sender_object_id)
-    about = [p.object_id for p in db.query(MessageParty).filter(
-        MessageParty.message_id == msg.id, MessageParty.role.in_(("to", "cc", "bcc"))).all()]
     whom = f" an {back.recipients}" if back.recipients else ""
     why = f" Grund: {back.reason}" if back.reason else ""
-    note = Message(sender_object_id=to, channel="intern", subject=msg.subject,
-                   body=f"Diese Mail kam{whom} nicht an.{why} Bitte die Adresse prüfen.",
-                   at=clock.utcnow(), created_by=None)
-    write(db, note, {"to": [to], "cc": [], "bcc": [], "about": about})
+    _tell_writer(db, msg, f"Diese Mail kam{whom} nicht an.{why} Bitte die Adresse prüfen.")
     report.warn(f"MAILBOX bounced {msg.id}: {back.reason}")
     return True
 
@@ -763,24 +753,30 @@ def _failed(db: Session, msg: Message, reason: str) -> None:
 
 def _give_up(db: Session, msg: Message, reason: str) -> None:
     """**Nichts scheitert still**: die Mail wartet nicht mehr (``outgoing`` aus), und im
-    Verlauf steht unter ihrem Betreff eine interne Nachricht mit dem Grund – an den, der sie
-    geschrieben hat (sonst an den Inhaber des Postfachs), betreffend ihre Empfänger."""
-    from .communication import write
+    Verlauf steht unter ihrem Betreff eine interne Nachricht mit dem Grund (``_tell_writer``)."""
     from . import log
     msg.outgoing = False
     log.event(db, "mail.gave_up", msg.sender_object_id, {"reason": reason[:500]},
               table="messages", row=msg.id)
+    _tell_writer(db, msg, f"Diese Mail ging nach {MAX_ATTEMPTS} Versuchen nicht hinaus: {reason} "
+                          f"Bitte prüfen und neu senden.")
+    report.warn(f"MAILBOX gave up on {msg.id}: {reason}")
+
+
+def _tell_writer(db: Session, msg: Message, body: str) -> None:
+    """►►► **Eine Mail kam nicht an – das steht im Verlauf** (Rückläufer und Aufgeben, EINE
+    Stelle). ◄◄◄ Eine interne Nachricht unter ihrem Betreff an den, der sie geschrieben hat
+    (sonst an den Inhaber des Postfachs, sonst an ihre Absenderin), betreffend ihre Empfänger."""
+    from .communication import write
     mb = active(db, msg.channel)
     writer = db.query(UserProfile.object_id).filter(
         UserProfile.id == msg.created_by).scalar() if msg.created_by else None
     to = writer or (mb.owner_object_id if mb is not None else msg.sender_object_id)
     about = [p.object_id for p in db.query(MessageParty).filter(
         MessageParty.message_id == msg.id, MessageParty.role.in_(("to", "cc", "bcc"))).all()]
-    note = Message(sender_object_id=to, channel="intern", subject=msg.subject,
-                   body=(f"Diese Mail ging nach {MAX_ATTEMPTS} Versuchen nicht hinaus: {reason} "
-                         f"Bitte prüfen und neu senden."), at=clock.utcnow(), created_by=None)
+    note = Message(sender_object_id=to, channel="intern", subject=msg.subject, body=body,
+                   at=clock.utcnow(), created_by=None)
     write(db, note, {"to": [to], "cc": [], "bcc": [], "about": about})
-    report.warn(f"MAILBOX gave up on {msg.id}: {reason}")
 
 
 def send(db: Session, msg: Message,

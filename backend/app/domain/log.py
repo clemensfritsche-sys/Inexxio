@@ -167,8 +167,8 @@ EVENTS_HIDDEN = frozenset({
     "recording.start", "recording.stop", "recording.segment", "recording.segment_failed",
     "recording.done", "recording.failed", "recording.dismissed",
 })
-#: ►► **Was keine Änderung am Ding ist** – das Umfeld für «Auf einen Blick»
-#:    (``services/surroundings``) übergeht es: die Ereignisse des Assistenten, ein Aufruf der KI
+#: ►► **Was keine Änderung am Ding ist** – die Marke von «Auf einen Blick»
+#:    (``services/pins._mark``) übergeht es: die Ereignisse des Assistenten, ein Aufruf der KI
 #:    und das Lesen eines Dokuments. ◄◄
 EVENTS_QUIET = EVENTS_HIDDEN | {"ai.call", "document.read", "document.viewed"}
 

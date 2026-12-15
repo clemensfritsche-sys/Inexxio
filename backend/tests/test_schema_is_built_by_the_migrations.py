@@ -148,6 +148,8 @@ PENDING_DROP: set[str] = {
     # Vertrag nach Gesetz (Runde 15.12.2026): Fristen und Überstundenzuschlag ohne Abrede.
     "time_contracts.notice_months", "time_contracts.probation_notice_days",
     "time_contracts.no_overtime_surcharge",
+    # Website-Statistik nur noch «Was bringt Anfragen?» (15.12.2026): kein Messwert mehr.
+    "site_hits.value",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).
