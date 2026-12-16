@@ -4,12 +4,12 @@
  * ►►► **Zeiterfassung einer eigenen Gesellschaft – EINE kompakte Karte (Admin).** ◄◄◄
  *
  * Feiertage je Jahr (Vorschlag aus OpenHolidays für den Kanton, abwählen, übernehmen; ein
- * Ortsfeiertag von Hand), die Absenzarten mit ihrem Nachweis und die Regeln des Landes. Es
+ * Ortsfeiertag von Hand), die Absenzarten mit ihrem Nachweis (fest je Art) und die Regeln des Landes. Es
  * zählt nur, was übernommen ist. Fehlen die Feiertage, steht die Zahl am Symbol.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Select } from '@/components/form/field';
-import { Check, ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, Plus, Trash2 } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { StageAction } from '@/components/erp/module-ui';
@@ -150,48 +150,25 @@ function Holidays({ v, company, onView, onYear, todo }: {
   );
 }
 
-function Arts({ v, company, onView }: { v: CompanyTimeView; company: number; onView: (v: CompanyTimeView) => void }) {
-  const [edit, setEdit] = useState<{ key: string; val: string } | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const save = () => {
-    if (!edit) return;
-    const n = edit.val.trim() === '' ? null : Number(edit.val);
-    api.setTimeRules(company, { proof: { [edit.key]: n } }, v.year)
-      .then((x) => { onView(x); setEdit(null); setMsg(null); }).catch((e) => setMsg(err(e)));
-  };
+/** Die Absenzarten mit ihrem Nachweis – die Frist gilt fest je Art (`domain/timekeeping.ARTS`). */
+function Arts({ v }: { v: CompanyTimeView }) {
   return (
     <Sect title="Absenzarten" info={v.vocab.texts.proof}>
       <div style={{ ...GRID, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }}>
-        {v.vocab.arts.map((a) => {
+        {v.vocab.arts.filter((a) => a.selectable).map((a) => {
           const Icon = timeIcon(a.icon);
-          if (edit?.key === a.key) {
-            return (
-              <div key={a.key} style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
-                <TimeField id={`na-${a.key}`} name={`proof.${a.key}`} label={`${a.label}: Nachweis ab Tag`} value={edit.val}
-                  onChange={(val) => setEdit({ ...edit, val })} placeholder="leer = nie" onEnter={save} />
-                <IconButton icon={Check} label="Übernehmen" height={36} onClick={save} />
-              </div>
-            );
-          }
           const proof = a.proof ? (a.proof_from ? (a.proof_from > 1 ? `${a.proof} ab Tag ${a.proof_from}` : `${a.proof} immer`) : 'ohne Nachweis') : 'ohne Nachweis';
           return (
-            <div key={a.key} className="ix-row" style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            <div key={a.key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
               <Icon size={14} style={{ color: 'var(--fg-3)', marginTop: 2, flex: 'none' }} />
               <span style={{ minWidth: 0, flex: 1 }}>
                 <span style={{ display: 'block', font: '600 13px var(--font-body)', color: 'var(--fg-1)' }}>{a.label}</span>
                 <span style={{ display: 'block', fontSize: 12, color: 'var(--fg-3)' }}>{a.effect_label} · {proof}</span>
               </span>
-              {v.can_edit && a.proof && (
-                <span className="ix-rowactions ix-actions" style={{ flex: 'none' }}>
-                  <IconButton icon={Pencil} label="Nachweis ändern"
-                    onClick={() => setEdit({ key: a.key, val: a.proof_from ? String(a.proof_from) : '' })} />
-                </span>
-              )}
             </div>
           );
         })}
       </div>
-      {msg && <ErrorText msg={msg} />}
     </Sect>
   );
 }
@@ -216,7 +193,7 @@ export function CompanyTime({ company, todo }: { company: number; todo: TodoItem
         <>
           <Holidays v={v} company={company} onView={setV} onYear={setYear} todo={todo} />
           {HR}
-          <Arts v={v} company={company} onView={setV} />
+          <Arts v={v} />
           {HR}
           <Sect title="Regeln · Schweiz" info={v.vocab.texts.rules}>
             <div style={GRID}>

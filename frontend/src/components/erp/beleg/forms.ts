@@ -6,11 +6,11 @@ import { unsigned } from './shared';
  * ►►► **Was am Beleg erfasst wird – EINE Stelle für Felder, Prüfung und Befehl.** ◄◄◄
  *
  * Ein Formular steht im Abschnitt, zu dem es gehört (die Zahlung in «Rechnung», der Grund
- * des Ausbuchens in der Leiste), der Knopf, der es abschickt, steht in der Leiste. Beide
+ * beim Ausgleichen des Rests in der Leiste), der Knopf, der es abschickt, steht in der Leiste. Beide
  * lesen dieselben drei Funktionen: `formProblem` (warum noch nicht – der Satz im Hover des
  * gesperrten Knopfs), `formBody` (der Befehl an den Dienst) und `formWord` (das Wort).
  */
-type FormKind = 'pay' | 'refund' | 'bill' | 'export' | 'accept' | 'writeoff' | 'revoke';
+type FormKind = 'pay' | 'refund' | 'bill' | 'export' | 'settle' | 'revoke';
 
 export type Form = { kind: FormKind; f: Record<string, string> };
 
@@ -28,11 +28,11 @@ export function startForm(kind: FormKind, d: Filled, method?: string): Form {
     case 'refund':
       return { kind, f: { amount: unsigned(d.open ?? ''), method: method ?? TRANSFER, iban: '' } };
     case 'bill':
-      return { kind, f: { amount: d.amount ?? '', vat: d.vat_rate, reference: '',
+      return { kind, f: { amount: d.amount ?? '', vat: d.vat_rate, reference: '', note: '',
                           billed_on: '', party_uid: '', original: d.original ? String(d.original) : '' } };
     case 'export':
       return { kind, f: { reference: '', original: d.export_photo ? String(d.export_photo) : '' } };
-    case 'writeoff':
+    case 'settle':
       return { kind, f: { reason: '' } };
     default:
       return { kind, f: { note: '' } };
@@ -43,6 +43,19 @@ export function startForm(kind: FormKind, d: Filled, method?: string): Form {
 export function needsIban(form: Form, d: Filled): boolean {
   if (form.f.method !== TRANSFER) return false;
   return form.kind === 'refund' || (form.kind === 'pay' && d.minus);
+}
+
+/** Rundungstoleranz des Dienstes (`vo.SETTLED_TOLERANCE`) – darunter ist es keine Abweichung. */
+const TOLERANCE = 0.05;
+
+/**
+ * **Weicht die erfasste Lieferantenrechnung von der Zusage ab?** Dann verlangt der Dienst den
+ * Grund in derselben Anfrage (`note`); die Zusage kommt vom Server (`amount`).
+ */
+export function deviates(form: Form, d: Filled): boolean {
+  if (form.kind !== 'bill' || d.amount == null || (form.f.amount ?? '').trim() === '') return false;
+  const gap = Number(form.f.amount) - Number(d.amount);
+  return Number.isFinite(gap) && Math.abs(gap) > TOLERANCE;
 }
 
 /** Trägt der gewählte Satz Steuer? Dann braucht die Lieferantenrechnung die MWST-Nr. */
@@ -75,14 +88,15 @@ export function formProblem(form: Form, d: Filled): string | null {
         return 'Ohne die MWST-Nummer auf seiner Rechnung gibt es keinen Vorsteuerabzug (MWSTG Art. 28).';
       }
       if (blank('original')) return 'Ohne die Rechnung als Dokument geht es nicht – sie ist der Beleg.';
+      if (deviates(form, d) && blank('note')) {
+        return 'Die Rechnung weicht von der Zusage ab – angenommen wird sie nur mit Grund.';
+      }
       return null;
     case 'export':
       if (blank('reference')) return 'Erst die Nummer der Veranlagungsverfügung eintragen.';
       if (blank('original')) return 'Ohne die Veranlagungsverfügung als Dokument gilt der Nachweis nicht.';
       return null;
-    case 'accept':
-      return blank('note') ? 'Eine Abweichung nimmt man mit Grund an – er bleibt als Nachweis.' : null;
-    case 'writeoff':
+    case 'settle':
       return blank('reason') ? 'Erst den Grund wählen.' : null;
     default:
       return null;
@@ -102,13 +116,12 @@ export function formBody(form: Form, d: Filled): Action {
     case 'bill':
       return { action: 'bill', amount: trim('amount'), vat: f.vat, reference: trim('reference'),
                billed_on: parseDay(f.billed_on ?? ''), original: Number(f.original),
-               ...(trim('party_uid') ? { party_uid: trim('party_uid') } : {}) };
+               ...(trim('party_uid') ? { party_uid: trim('party_uid') } : {}),
+               ...(deviates(form, d) ? { note: trim('note') } : {}) };
     case 'export':
       return { action: 'export', reference: trim('reference'), original: Number(f.original) };
-    case 'accept':
-      return { action: 'accept', note: trim('note') };
-    case 'writeoff':
-      return { action: 'writeoff', reason: f.reason };
+    case 'settle':
+      return { action: 'settle', reason: f.reason };
     default:
       return { action: 'revoke', ...(trim('note') ? { note: trim('note') } : {}) };
   }
@@ -117,10 +130,8 @@ export function formBody(form: Form, d: Filled): Action {
 /** **Das Wort des Knopfs**, der das Formular abschickt. */
 export function formWord(form: Form, d: Filled): string {
   switch (form.kind) {
-    case 'writeoff':
-      return `${d.write_off_word} · ${unsigned(d.open ?? '')} ${d.currency}`;
-    case 'accept':
-      return 'So annehmen';
+    case 'settle':
+      return `${d.settle_word} · ${unsigned(d.open ?? '')} ${d.currency}`;
     case 'revoke':
       return d.undo ?? 'Stornieren';
     default:

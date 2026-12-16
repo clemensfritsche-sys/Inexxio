@@ -209,6 +209,27 @@ export type TimeEntryIn = components['schemas']['EntryIn'];
 export type EntryPreview = components['schemas']['EntryPreview'];
 export type TimeContractIn = components['schemas']['ContractIn'];
 export type CompanyTimeView = components['schemas']['CompanyTimeView'];
+// Lohn (Durchlauf 1): Personalangaben und Sätze der Gesellschaft.
+export type StaffFactsView = components['schemas']['StaffFactsView'];
+export type StaffFact = components['schemas']['StaffFactOut'];
+export type StaffFactIn = components['schemas']['StaffFactIn'];
+export type RatesView = components['schemas']['RatesView'];
+export type Rates = components['schemas']['Rates'];
+// Lohn (Durchlauf 2a): der Lohnlauf, die Abrechnungen einer Person, die Lohnzahlungen.
+export type PayRunView = components['schemas']['RunView'];
+export type PayRunQst = components['schemas']['RunQstOut'];
+export type PayRunAkonto = components['schemas']['RunAkontoOut'];
+export type PayRunFile = components['schemas']['RunFileOut'];
+export type PayRunPerson = components['schemas']['RunPersonOut'];
+export type PaySlip = components['schemas']['SlipOut'];
+export type PayLine = components['schemas']['PayLineOut'];
+export type PayLineIn = components['schemas']['PayLineIn'];
+export type PersonPayView = components['schemas']['PersonPayView'];
+// Lohn (Durchlauf 2b): eine Spesenquittung und ihre Bestätigung.
+export type PayExpense = components['schemas']['ExpenseOut'];
+export type PayExpenseIn = components['schemas']['ExpenseConfirmIn'];
+export type PayRegistration = components['schemas']['RegistrationOut'];
+export type PayPaymentsView = components['schemas']['PayPaymentsView'];
 export type HolidayOut = components['schemas']['HolidayOut'];
 export type NewsletterState = components['schemas']['NewsletterState'];
 export type Mailbox = components['schemas']['MailboxOut'];

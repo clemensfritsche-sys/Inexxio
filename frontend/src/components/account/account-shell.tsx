@@ -17,6 +17,7 @@ import { isStaff } from '@/lib/record-status';
 import { useProfileCompletion } from '@/lib/use-profile-completion';
 import { ProfileSection } from './sections/profile-section';
 import { SecuritySection } from './sections/security-section';
+import { PaySection, useFormerPay } from './sections/pay-section';
 import { Skeleton } from '@/components/erp/skeleton';
 import { useT, type T } from '@/lib/lang';
 
@@ -26,14 +27,15 @@ interface Props {
   onSave: (data: UserProfileUpdate) => Promise<void>;
 }
 
-const NAV = (t: T) => [
+const NAV = (t: T, staff: boolean) => [
   { id: 'person', label: t('Person') },
   { id: 'adressen', label: t('Adressen') },
   { id: 'firma', label: t('Firma') },
   { id: 'newsletter', label: t('Newsletter') },
+  ...(staff ? [{ id: 'lohn', label: t('Lohn') }] : []),
   { id: 'sicherheit', label: t('Sicherheit') },
 ];
-const SECTIONS = ['person', 'adressen', 'firma', 'newsletter', 'sicherheit'];
+const SECTIONS = ['person', 'adressen', 'firma', 'newsletter', 'lohn', 'sicherheit'];
 
 /** Die Wörter der Pflichtangaben (Schlüssel vom Server, `people.missing_fields`). */
 const FIELD_WORD = (t: T): Record<string, string> => ({
@@ -79,6 +81,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
   const completion = useProfileCompletion(profile);
   const active = useActiveSection(!!profile);
   const t = useT();
+  const former = useFormerPay(!!profile && !isStaff(profile.role));
 
   if (isLoading || !profile) {
     return (
@@ -118,7 +121,7 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
 
       <nav className="kt-nav" aria-label={t('Konto')}>
         <div>
-          {NAV(t).map((n) => (
+          {NAV(t, isStaff(profile.role) || former).map((n) => (
             <a key={n.id} href={`#${n.id}`} aria-current={active === n.id ? 'true' : undefined}>{n.label}</a>
           ))}
         </div>
@@ -128,6 +131,9 @@ export function AccountShell({ profile, isLoading, onSave }: Props) {
         {/* Personal (Admin wie Mitarbeiter) sieht seine Anstellung und ändert seine
             Gesellschaft nicht selbst – dieselbe Frage wie überall: `isStaff`. */}
         <ProfileSection profile={profile} onSave={onSave} isStaff={isStaff(profile.role)} />
+        {/* Lohn für Personal – die Personalangaben meldet die Person selbst; nach dem Austritt
+            bleiben die Papiere und das Lohnkonto (`former`). */}
+        {(isStaff(profile.role) || former) && <PaySection former={former} />}
         <SecuritySection profile={profile} />
       </div>
     </div>

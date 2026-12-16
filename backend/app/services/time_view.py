@@ -8,30 +8,46 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from ..domain import timekeeping as tk
-from ..models import CompanySettings, TimeEntry, UserProfile
+from ..models import TimeEntry, UserProfile
 from ..schemas.timekeeping import (
-    AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, HintOut, Mark, StampOut, TaskOut,
-    TimeVocab, TimeView,
+    AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, EmployerOut, HintOut, Mark, OvertimeOut,
+    StampOut,
+    TaskOut, TimeVocab, TimeView, VacationYearOut,
 )
 from . import timekeeping as t
 from ..domain import policy
 from ..core import clock
 
 
-def vocab(proof: Optional[dict] = None) -> TimeVocab:
-    """Die Wörter – die Nachweis-Regel der Gesellschaft eingesetzt."""
-    proof = proof or {}
+def vocab() -> TimeVocab:
+    """Die Wörter der Zeiterfassung."""
     return TimeVocab(
         arts=[ArtOut(key=a.key, label=a.label, icon=a.icon, effect=a.effect,
                      effect_label=tk.EFFECTS[a.effect][0], effect_tip=tk.EFFECTS[a.effect][1],
-                     proof=a.proof, proof_from=tk.proof_from(a, proof)) for a in tk.ARTS],
+                     proof=a.proof, proof_from=tk.proof_from(a), selectable=a.selectable)
+              for a in tk.ARTS],
         hints=[HintOut(key=k, label=v[0], tone=v[1], icon=v[2]) for k, v in tk.HINTS.items()],
-        texts=tk.TEXTS, correction_days=tk.CORRECTION_DAYS, week_max=tk.WEEK_MAX)
+        texts=tk.TEXTS, correction_days=tk.CORRECTION_DAYS, week_max=tk.WEEK_MAX,
+        booking_arts=dict(tk.BOOKING_ARTS))
+
+
+def overtime(book: t.Book, led: t.Ledger, today: date) -> list[OvertimeOut]:
+    """►► **Überzeit je Jahr** (ArG Art. 12 Abs. 2: höchstens 170 h) – seit 2027, nur mit
+    Lohnvertrag, für jede Person (über 45 h je Woche, ``payroll_time.overtime_weeks``). ◄◄"""
+    from ..domain import payroll as pr
+    from ..domain import payroll_time as pt
+    c = t.wage_contract(book, today)
+    if c is None:
+        return []
+    years = pt.overtime_weeks(t.week_ist(led, pr.TAKEOVER, today))
+    return [OvertimeOut(year=y, minutes=m, max_minutes=pt.OVERTIME_YEAR_MAX * 60)
+            for y, m in sorted(years.items())]
 
 
 def _when(book: t.Book, r: TimeEntry) -> tuple[str, str]:
@@ -75,7 +91,8 @@ def _absence(book: t.Book, actor: UserProfile, a: TimeEntry, d: date, today: dat
         note = (f"Bis zum {clock.day(earliest)} ist abgeschlossen – das Ende lässt sich frühestens "
                 f"auf diesen Tag setzen.")
     return AbsenceOut(
-        id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, minutes=a.minutes,
+        id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, event_day=a.event_day,
+        minutes=a.minutes,
         minutes_on_day=round(t.absence_minutes(book, a, d)), note=a.note,
         proof_url=t.proof_url(book, a), proof_needed=due is not None,
         proof_missing=due is not None and due <= today and not t.has_proof(book, a),
@@ -100,26 +117,63 @@ def _day(book: t.Book, actor: UserProfile, day: t.Day, today: date, now) -> DayO
 
 
 def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[ContractOut]:
-    ids = {c.company_object_id for c in book.contracts if c.company_object_id}
-    names = {c.object_id: c.company_name for c in
-             db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids)).all()} \
-        if ids else {}
     current = None
     for c in book.contracts:
         if c.valid_from <= today:
             current = c
+    from . import staff_facts
+    papers = staff_facts.contract_papers(db, book.person.object_id,
+                                         [c.id for c in book.contracts if t.has_wage(c)])
+    born = book.person.date_of_birth
     out = []
     for c in book.contracts:
-        state = "planned" if c.valid_from > today else ("current" if c is current else "replaced")
-        closing = led.closings.get(c.id) if c.weekly_minutes == 0 else None
+        paper = papers.get(c.id)
+        end = t.closes(book, c)
+        state = "planned" if c.valid_from > today else (
+            "ended" if end is not None and end < today and c is current else
+            "current" if c is current else "replaced")
+        closing = led.closings.get(end) if end is not None else None
         out.append(ContractOut(
             id=c.id, valid_from=c.valid_from, weekly_minutes=c.weekly_minutes,
             workdays=tk.days_of(c.workdays), vacation_weeks=c.vacation_weeks,
-            company_object_id=c.company_object_id, company_name=names.get(c.company_object_id),
             state=state,
-            closing_day=c.valid_from - timedelta(days=1) if c.weekly_minutes == 0 else None,
+            closing_day=end,
             closing_account=round(closing[0]) if closing else None,
-            closing_vacation=round(closing[1]) if closing else None))
+            closing_vacation=round(closing[1]) if closing else None,
+            contract_document=paper.document if paper else None,
+            contract_signed=paper.signed if paper else None,
+            vacation_legal=tk.legal_weeks_label(born, c.valid_from),
+            **_employment(db, book, c, today, papers)))
+    return out
+
+
+def _employment(db: Session, book: t.Book, c, today: date, papers: Optional[dict] = None) -> dict:
+    """Die Lohnseite eines Vertrags samt dem, was aus ihr folgt (Soll D1 §C.2) – die Probezeit, die
+    gilt (ohne unterschriebenen Vertrag 1 Monat, ``payroll.probation_in_force``), und die
+    Kündigungsfrist nach Gesetz im heutigen Dienstjahr."""
+    from ..domain import payroll as pr
+    out: dict = {f: getattr(c, f) for f in pr.CONTRACT_COLUMNS}
+    out["can_correct"] = t.correction_problem(c, today) is None
+    if not t.has_wage(c):
+        return out
+    n = t.normal_minutes(db, t.company_id(book.person), c.valid_from)
+    if n:
+        out.update(pensum=pr.pensum(c.weekly_minutes, n).quantize(Decimal("0.1")),
+                   wage_100=pr.wage_100(c.monthly_wage, c.weekly_minutes, n))
+    out["hourly_rate"] = pr.hourly_rate(c.monthly_wage, c.weekly_minutes, bool(c.thirteenth))
+    first = t.first_of(book, c)
+    warnings = t.contract_warnings(c, n)
+    if first is not None and first.service_from is not None:
+        paper = (papers or {}).get(first.id)
+        months, why = pr.probation_in_force(first.probation_months,
+                                            paper is not None and paper.signed is not None)
+        year = pr.service_year(first.service_from, max(today, c.valid_from))
+        out.update(service_start=first.service_from,
+                   probation_end=pr.probation_end(first.service_from, months),
+                   service_year=year, notice_months=pr.legal_notice_months(year))
+        if why is not None and c is first:
+            warnings.append(why)
+    out["warnings"] = warnings
     return out
 
 
@@ -127,8 +181,8 @@ def _day_soll(book: t.Book, today: date) -> float:
     """Ein «Tag» der Ferienanzeige: das Tagessoll des aktuellen (sonst letzten) Vertrags."""
     c = t.contract_on(book, today)
     if c is None:
-        past = [x for x in book.contracts if x.weekly_minutes > 0 and x.valid_from <= today]
-        c = past[-1] if past else next((x for x in book.contracts if x.weekly_minutes > 0), None)
+        past = [x for x in book.contracts if x.valid_from <= today]
+        c = past[-1] if past else (book.contracts[0] if book.contracts else None)
     return t.daily_soll(c) if c is not None else 0.0
 
 
@@ -172,16 +226,57 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
             t.contract_on(book, today) is not None and not full_today)),
         is_admin=policy.is_admin(actor),
         contracts=_contracts(db, book, led, today),
-        bookings=[BookingOut(id=r.id, day=r.day, note=r.note or "", minutes=r.minutes or 0,
+        bookings=[BookingOut(id=r.id, day=r.day, art=r.art, note=r.note or "",
+                             minutes=r.minutes or 0,
                              vacation_minutes=r.vacation_minutes or 0,
-                             by=book.names.get(r.created_by or 0))
+                             by=book.names.get(r.created_by or 0),
+                             voidable=t.voidable(book, actor, r, today))
                   for r in sorted((r for r in book.live if r.kind == "booking"),
                                   key=lambda r: (r.day, r.id))],
         month=f"{first:%Y-%m}", days=month_days,
         default_day=opened[-1] if opened else today,
         tasks=[TaskOut(kind=k, day=x, label=label, age=(today - x).days)
                for k, x, label in led.tasks],
-        vocab=vocab(t.proof_rules(book, today)))
+        vocab=vocab(), overtime=overtime(book, led, today),
+        vacation_year=_vacation_year(book, led, today),
+        vacation_legal=tk.legal_weeks_label(person.date_of_birth, today),
+        normal_minutes=t.normal_minutes(db, t.company_id(person), today),
+        employers=_employers(db, book),
+        ahv_waiver=_ahv_waiver(db, person, today))
+
+
+def _vacation_year(book: t.Book, led: t.Ledger, today: date) -> Optional[VacationYearOut]:
+    v = t.vacation_year(book, led, today)
+    if v is None:
+        return None
+    return VacationYearOut(year=v.year, carry=round(v.carry), entitled=round(v.entitled),
+                           booked=round(v.booked), used=round(v.used), planned=round(v.planned),
+                           free=round(v.free))
+
+
+def _employers(db: Session, book: t.Book) -> list[EmployerOut]:
+    """Die Firma der Person (mit Vertrag) und jede Gesellschaft ihrer Abrechnungen."""
+    from ..models import CompanySettings, WageSlip
+    ids = list(dict.fromkeys(
+        ([t.company_id(book.person)] if book.contracts and t.company_id(book.person) else [])
+        + sorted(c for (c,) in db.query(WageSlip.company_object_id).filter(
+            WageSlip.person_object_id == book.person.object_id).distinct().all())))
+    names = {c.object_id: c.company_name or "" for c in
+             db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids)).all()} if ids else {}
+    return [EmployerOut(object_id=i, name=names.get(i, "")) for i in ids]
+
+
+def _ahv_waiver(db: Session, person: UserProfile, today: date) -> bool:
+    """►► **Steht das Feld «Verzicht auf den AHV-Freibetrag» da?** – nur, wenn die Person das
+    Referenzalter bis Ende dieses Jahres erreicht oder erreicht hat (``payroll.ahv_waiver_matters``). ◄◄"""
+    from ..domain import payroll as pr
+    from . import staff_facts
+    if person.date_of_birth is None:
+        return False
+    sex = staff_facts.at(db, person.object_id, "sex", today)
+    return pr.ahv_waiver_matters(person.date_of_birth,
+                                 (sex.value or {}).get("sex") if sex is not None else None,
+                                 date(today.year, 12, 31))
 
 
 def _month(month: Optional[str], today: date) -> date:

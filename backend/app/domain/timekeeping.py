@@ -32,7 +32,7 @@ SOURCES = ("swipe", "manual")
 EFFECTS: dict[str, tuple[str, str]] = {
     "fulfilled": ("Erfüllt", "Zählt als Arbeitszeit."),
     "vacation": ("Ferien", "Zählt als Arbeitszeit, wird vom Ferienguthaben abgezogen."),
-    "unpaid": ("Entfällt", "Die Sollzeit fällt weg, in dieser Zeit wachsen keine Ferien an."),
+    "unpaid": ("Entfällt", "Die Sollzeit fällt weg, der Ferienanspruch sinkt anteilig."),
 }
 
 
@@ -47,8 +47,10 @@ class Art:
     #: Welcher Nachweis – ``None`` = keiner.
     proof: Optional[str] = None
     #: Ab dem wievielten Arbeitstag der Nachweis nötig ist (1 = immer). Das Gesetz kennt
-    #: keine feste Frist, der Betrieb legt sie fest (je Gesellschaft änderbar).
+    #: keine feste Frist; sie gilt fest je Art (Inhaber 15.12.2026).
     proof_from: Optional[int] = None
+    #: Neu wählbar – eine alte Art bleibt lesbar, wird aber nicht mehr erfasst (``eltern``).
+    selectable: bool = True
 
 
 #: ►►► **Die Absenzarten – nicht zusammengelegt.** ◄◄◄ Krankheit und Unfall zahlen
@@ -58,11 +60,28 @@ ARTS: tuple[Art, ...] = (
     Art("krank", "Krankheit", "thermometer", "fulfilled", "Arztzeugnis", 3),
     Art("unfall", "Unfall", "activity", "fulfilled", "Arztzeugnis", 3),
     Art("militaer", "Militär/Zivildienst", "shield", "fulfilled", "Dienstbescheinigung", 1),
-    Art("eltern", "Mutter-/Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    Art("mutter", "Mutterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    Art("vater", "Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1),
+    # Vor Lohn 2b ohne Unterscheidung erfasst (Soll d2b B8) – im Lohn ein Halt.
+    Art("eltern", "Mutter-/Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1, selectable=False),
     Art("bezahlt", "Bezahlte Absenz", "calendar-check", "fulfilled"),
     Art("unbezahlt", "Unbezahlter Urlaub", "calendar-x", "unpaid"),
 )
 ART_BY_KEY = {a.key: a for a in ARTS}
+
+#: ►► **Die Art einer Buchung** (Lohn 2b, Soll d2b B9, §1.5) – Pflicht bei jeder neuen Buchung.
+#: ``payout`` ist die Auszahlung von Stunden: sie kommt in den Lohn des Folgemonats. ◄◄
+BOOKING_ARTS: dict[str, str] = {
+    "transfer": "Übertrag bei Einführung",
+    "payout": "Auszahlung",
+    "correction": "Korrektur",
+    "vacation_cut": "Ferienkürzung OR 329b",
+}
+PAYOUT = "payout"
+#: Die Kürzung der Ferien (Lohn 3, Soll d3 B7): nur Ferien, nie mehr, 0 = «nicht gekürzt».
+VACATION_CUT = "vacation_cut"
+#: Die Absenz, die einen Unfalltag trägt (``time_entries.event_day``).
+ACCIDENT = "unfall"
 
 # ─── Regeln des Landes (Schweiz) ───────────────────────────────────────────────────
 
@@ -99,8 +118,6 @@ def closed(d: date, today: date) -> bool:
 def closed_sentence(d: date, what: str = "Tag") -> str:
     return (f"Der {clock.day(d)} ist abgeschlossen (älter als {CORRECTION_DAYS} Tage) – {what} lässt sich "
             f"nicht mehr ändern. Korrigiert wird mit einer Buchung.")
-#: Ein zweiter Wisch innerhalb dieser Sekunden gilt als derselbe.
-DOUBLE_SWIPE_S = 60
 #: Eine Aufgabe ist ab so vielen Tagen dringend (rot).
 URGENT_DAYS = 5
 #: Feiertage fürs nächste Jahr: ab diesem Monat fällig, ab jenem dringend.
@@ -109,7 +126,6 @@ HOLIDAYS_DUE_MONTH, HOLIDAYS_URGENT_MONTH = 10, 12
 #: Die Regeln als Sätze – die Karte «Regeln · Schweiz» an der Gesellschaft.
 RULE_FACTS: tuple[tuple[str, str], ...] = (
     ("Arbeitstage", "Mo–Fr (Vorschlag)"),
-    ("Wochenstunden", "42 h (Vorschlag)"),
     ("Höchstens", "45 h pro Woche"),
     ("Ruhezeit", "11 h · unter 18: 12 h"),
     ("Pausen", "15 · 30 · 60 min ab 5½ · 7 · 9 h"),
@@ -156,13 +172,15 @@ TEXTS: dict[str, str] = {
     "account": ("Stand gestern – heute zählt ab morgen. Mehr- und Minderzeit landen hier; "
                 "Ausgleich durch Freizeit, abgesprochen mit dem Team. Ein Tag mit fehlendem "
                 "«Gehen» zählt erst, wenn er vollständig ist."),
-    "vacation": ("Guthaben heute, in Stunden – die Bemessungsgrundlage; in Klammern in Tagen "
-                 "(Tagessoll des Vertrags). Die Ferien wachsen jeden Tag an. Anspruch gemäss "
-                 "Vertrag, mindestens 4 Wochen, bis zum 20. Geburtstag 5. Ins Minus gehen ist "
-                 "erlaubt (Ferien im Voraus). Eintragen: Tag wählen → «Erfassen»."),
+    "vacation": ("Am 1. Januar steht der ganze Anspruch des Jahres auf dem Konto – bei Ein- oder "
+                 "Austritt im Jahr anteilig. Frei = Übertrag aus dem Vorjahr + Anspruch − bezogen − "
+                 "geplant; in Tagen (Tagessoll des Vertrags), die Stunden dahinter. Anspruch gemäss "
+                 "Vertrag, mindestens 4 Wochen, bis zum 20. Geburtstag 5; unbezahlter Urlaub kürzt "
+                 "ihn anteilig. Was übrig bleibt, geht ins nächste Jahr. Eintragen: Tag wählen → "
+                 "«Erfassen»."),
     "contract": ("Soll pro Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage (z. B. 25 h an "
                  "Mo–Mi = 8:20 h); an Feiertagen 0. Eintritt = erster Vertrag, jede Änderung "
-                 "= neuer Vertrag ab Stichtag, Austritt = 0 h. Die Gesellschaft im Vertrag "
+                 "= neuer Vertrag ab Stichtag; die Anstellung endet am Austrittstag aus der Kündigung. Die Gesellschaft im Vertrag "
                  "bestimmt Feiertage und Gesetz. Die Verträge pflegt die Administration."),
     "calendar": ("Punkt orange: Hinweis oder es fehlt etwas. Punkt rot: gesetzliche Grenze. "
                  "Grau hinterlegt: ganztägige Absenz. Blass: abgeschlossen (älter als "
@@ -186,8 +204,8 @@ TEXTS: dict[str, str] = {
     "bookings": ("Wirken direkt auf Stundenkonto und Ferien: Übertrag bei Einführung, "
                  "ausbezahlte Stunden, Korrektur. Nie geändert, nie gelöscht – ein Fehler "
                  "wird mit einer Gegenbuchung behoben."),
-    "proof": ("Das Gesetz kennt keine feste Frist – der Arbeitgeber legt sie fest. Üblich ist "
-              "ab dem 3. Tag; 1 = immer, leer = nie."),
+    "proof": ("Das Gesetz kennt keine feste Frist – sie gilt fest je Art, z. B. ein Arztzeugnis "
+              "ab dem 3. Arbeitstag."),
     "holidays": ("Feiertage gelten für alle, deren Vertrag auf diese Gesellschaft lautet; an "
                  "einem Feiertag ist das Soll 0. Der Vorschlag kommt aus OpenHolidays "
                  "(openholidaysapi.org, CC BY 4.0) für den gewählten Kanton – es zählt nur, "
@@ -207,6 +225,14 @@ def age(born: date, on: date) -> int:
 def legal_weeks(born: date, on: date) -> int:
     """Gesetzliche Ferienwochen (OR 329a): bis zum vollendeten 20. Altersjahr 5, sonst 4."""
     return 5 if age(born, on) < 20 else 4
+
+
+def legal_weeks_label(born: Optional[date], on: date) -> str:
+    """►► **Die gesetzlichen Ferien als Wort** – «4 Wochen (Gesetz)» bzw. «5 Wochen (Gesetz, bis 20)»
+    (OR 329a, Alter am Tag ``on``; ohne Geburtsdatum das Minimum für Erwachsene). ◄◄"""
+    if born is not None and legal_weeks(born, on) == 5:
+        return "5 Wochen (Gesetz, bis 20)"
+    return "4 Wochen (Gesetz)"
 
 
 def needed_pause(work: float) -> int:
@@ -255,35 +281,6 @@ def clock_minute(raw: Optional[str]) -> Optional[int]:
     return hour * 60 + minute if hour < 24 and minute < 60 else None
 
 
-def proof_from(art: Art, overrides: dict) -> Optional[int]:
-    """Ab welchem Arbeitstag diese Art einen Nachweis braucht – die Gesellschaft kann es
-    festlegen (``company_settings.time_rules['proof']``), sonst gilt die Vorgabe."""
-    if art.proof is None:
-        return None
-    if art.key in overrides:
-        v = overrides[art.key]
-        return int(v) if v else None
-    return art.proof_from
-
-
-def append_only_sql() -> str:
-    """►►► **Ein Eintrag wird nie geändert und nie gelöscht – das steht in der Datenbank.** ◄◄◄
-
-    Dieselbe Bauart wie ``statuses.terminal_guard_sql``: der Schutz sitzt **unter** jeder
-    Anwendung (Reparaturskript, Migration, ein ``UPDATE`` von Hand). Eine Korrektur ist ein
-    neuer Eintrag, der den alten ersetzt; ein Vertrag ändert sich mit einem neuen Vertrag.
-    Idempotent: ``CREATE OR REPLACE`` plus ``DROP TRIGGER IF EXISTS``; ohne Tabelle nichts."""
-    parts = [
-        "CREATE OR REPLACE FUNCTION time_append_only() RETURNS trigger AS $fn$ "
-        "BEGIN RAISE EXCEPTION 'Zeiterfassung: «%» wird nie geändert oder gelöscht – "
-        "eine Korrektur ist ein neuer Eintrag.', TG_TABLE_NAME USING ERRCODE = 'check_violation'; "
-        "END; $fn$ LANGUAGE plpgsql;",
-    ]
-    for table in ("time_entries", "time_contracts"):
-        parts.append(
-            f"IF to_regclass('public.{table}') IS NOT NULL THEN "
-            f"DROP TRIGGER IF EXISTS trg_{table}_append_only ON {table}; "
-            f"CREATE TRIGGER trg_{table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-            f"FOR EACH ROW EXECUTE FUNCTION time_append_only(); END IF;")
-    return "DO $guard$ BEGIN EXECUTE $q$" + parts[0] + "$q$; " + " ".join(parts[1:]) + \
-        " END $guard$;"
+def proof_from(art: Art) -> Optional[int]:
+    """Ab welchem Arbeitstag diese Art einen Nachweis braucht – fest je Art (``ARTS``)."""
+    return art.proof_from if art.proof is not None else None

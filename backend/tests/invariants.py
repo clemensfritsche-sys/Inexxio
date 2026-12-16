@@ -365,6 +365,65 @@ def i15(db: Session) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
+# Lohn · das Jahr
+# ---------------------------------------------------------------------------
+
+#: Die Spalten der Jahreslisten, die je Person die Summe der Abrechnungen sind (d3 §4.4 Nr. 1).
+_YEAR_SQL = text("""
+    SELECT s.company_object_id, extract(year FROM s.month)::int AS y, s.person_object_id,
+           sum((s.slip->'sums'->>'ahv_due')::numeric)  AS ahv_due,
+           sum((s.slip->'sums'->>'allowance')::numeric) AS allowance,
+           sum((s.slip->'sums'->>'ahv_base')::numeric) AS ahv_base,
+           sum((s.slip->'sums'->>'alv_base')::numeric) AS alv_base,
+           sum((s.slip->'sums'->>'uvg_due')::numeric)  AS uvg_due,
+           sum((s.slip->'sums'->>'uvg_base')::numeric) AS uvg_base
+      FROM wage_slips s
+     WHERE NOT EXISTS (SELECT 1 FROM wage_slips n WHERE n.replaces_id = s.id)
+     GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+""")
+
+
+@_check("I16", "Jede Jahresliste ist die Summe der Abrechnungen, auf den Rappen",
+        "d3 §4.4 – je Gesellschaft, Jahr und Person: AHV-pflichtig, Freibetrag, AHV-, ALV-, "
+        "UVG-Lohn und BU-Lohn der AHV- und Suva-Liste = Σ der gültigen Abrechnungen (SQL).")
+def i16(db: Session) -> list[str]:
+    from decimal import Decimal
+
+    from app.services import payroll_year
+
+    out: list[str] = []
+    by: dict[tuple[int, int], dict[int, dict]] = {}
+    for r in db.execute(_YEAR_SQL).mappings():
+        by.setdefault((r["company_object_id"], r["y"]), {})[r["person_object_id"]] = dict(r)
+    for (company, year), people in by.items():
+        ahv = payroll_year.year_list(db, company, year, "ahv").data
+        suva = payroll_year.year_list(db, company, year, "suva").data
+        if ahv is None or suva is None:
+            out.append(f"Gesellschaft {company} {year}: keine Liste trotz Abrechnungen")
+            continue
+        listed = {r["number"]: r for r in ahv["rows"]}
+        insured = {r["number"]: r for r in suva["rows"]}
+        for person, want in people.items():
+            cols = [("ahv", listed.get(person), k, k) for k in
+                    ("ahv_due", "allowance", "ahv_base", "alv_base")]
+            cols += [("suva", insured.get(person), k, v) for k, v in
+                     (("uvg_due", "uvg_due"), ("bu", "uvg_base"))]
+            missing: set[str] = set()
+            for lst, row, col, src in cols:
+                if row is None:         # je Liste einmal melden, die andere Liste trotzdem prüfen
+                    if lst not in missing and (lst == "suva" or want["ahv_base"] or want["allowance"]):
+                        out.append(f"Gesellschaft {company} {year}: Person {person} fehlt in {lst}")
+                    missing.add(lst)
+                    continue
+                if Decimal(row[col]) != want[src]:
+                    out.append(f"Gesellschaft {company} {year} Person {person}: {lst}.{col} "
+                               f"{row[col]} ≠ Σ {want[src]}")
+        if len(out) > LIMIT:
+            break
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Aufruf
 # ---------------------------------------------------------------------------
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Send } from 'lucide-react';
 import { api } from '@/lib/api';
 import { errorText, useAction } from '@/lib/use-action';
-import { inputCls } from '@/components/erp/controls';
+import { Segmented, inputCls } from '@/components/erp/controls';
 
 /** Was eine Runde dem Entwurf übergibt: das Papier und was dazu gehört. */
 interface ComposedPaper {
@@ -20,7 +20,23 @@ type Paper = Parameters<typeof api.composeDocument>[1];
 /** Ein Vorschlag «Verfassen» (aus dem «+» oder aus Claude): das Gespräch bisher und/oder das
  *  fertige Papier, dazu wer unterschreibt (`signers` – sonst die Nummern im Papier). Der Entwurf
  *  setzt es gleich – ein fertiges Papier ohne KI. */
-export interface ComposeSeed { turns: Turn[]; current: Paper; signers?: number[] }
+export interface ComposeSeed {
+  turns: Turn[]; current: Paper; signers?: number[];
+  /** Ein Arbeitsvertrag: die Id der Anstellung – ihre Fakten und die Pflichtpunkte gehen in jede
+   *  Runde (nur der Admin, `composing.employment_facts`). */
+  contract?: number;
+  /** Ein Arbeitszeugnis: wessen und welche Sorte – die Sorte wählt man über dem Gespräch
+   *  (nur der Admin, `ComposeIn.reference`). */
+  reference?: Reference;
+}
+
+type Reference = NonNullable<Parameters<typeof api.composeDocument>[4]>;
+type Sort = Reference['sort'];
+const SORTS: { value: NonNullable<Sort>; label: string; tip: string }[] = [
+  { value: 'full', label: 'Vollzeugnis', tip: 'Art und Dauer, Leistung und Verhalten (OR 330a Abs. 1).' },
+  { value: 'interim', label: 'Zwischenzeugnis', tip: 'Während der Anstellung – auf Wunsch der Person.' },
+  { value: 'confirmation', label: 'Arbeitsbestätigung', tip: 'Nur Art und Dauer (OR 330a Abs. 2).' },
+];
 
 /**
  * ►►► **Verfassen im Gespräch** – der Mensch sagt, was er braucht, die KI schreibt das Papier
@@ -38,13 +54,15 @@ export function ComposeChat({ seed, signers, onPaper }: {
   const [text, setText] = useState('');
   const { busy, run } = useAction();
   const current = useRef<Paper>(seed?.current ?? null);
+  const [sort, setSort] = useState<NonNullable<Sort>>(seed?.reference?.sort ?? 'full');
+  const reference = seed?.reference ? { ...seed.reference, sort } : undefined;
   const key = signers.join(',');
   /** Welche Unterzeichner das Papier gerade trägt – nur eine Änderung im Feld setzt neu. */
   const shown = useRef(key);
 
   /** Eine Runde – ein Fehler ist eine Antwort im Gespräch, dort, wo die Antwort gestanden hätte. */
   const round = (next: Turn[], who: number[] | undefined = signers, talk = next.length > 0) => run(async () => {
-    const r = await api.composeDocument(next, current.current, who);
+    const r = await api.composeDocument(next, current.current, who, seed?.contract, reference);
     if (talk && (r.reply || next.length)) setTurns((t) => [...t, { who: 'ai', text: r.reply || '…' }]);
     if (r.paper && r.html) {
       current.current = r.paper as Paper;
@@ -69,6 +87,14 @@ export function ComposeChat({ seed, signers, onPaper }: {
     void round([]);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Eine andere Sorte des Zeugnisses: das Papier neu schreiben, sobald es eins gibt.
+  const sorted = useRef(sort);
+  useEffect(() => {
+    if (sorted.current === sort) return;
+    sorted.current = sort;
+    if (turns.length) void round(turns, signers, false);
+  }, [sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function say() {
     const said = text.trim();
     if (!said || busy) return;
@@ -80,6 +106,11 @@ export function ComposeChat({ seed, signers, onPaper }: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+      {seed?.reference && (
+        <Segmented value={sort} onChange={(v) => setSort(v as NonNullable<Sort>)}
+          tip={SORTS.find((x) => x.value === sort)?.tip}
+          options={SORTS.map(({ value, label }) => ({ value, label }))} />
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {turns.length === 0 && (
           <span style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }}>

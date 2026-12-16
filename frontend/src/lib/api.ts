@@ -556,8 +556,9 @@ class ApiClient {
   /** **Eine Runde Verfassen** – gespeichert wird nichts. */
   composeDocument(turns: In<'post', '/api/v1/erp/documents/compose'>['turns'],
                   current: In<'post', '/api/v1/erp/documents/compose'>['current'],
-                  signers?: number[]) {
-    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers } });
+                  signers?: number[], contract?: number,
+                  reference?: In<'post', '/api/v1/erp/documents/compose'>['reference']) {
+    return this.call('post', '/api/v1/erp/documents/compose', { body: { turns, current, signers, contract, reference } });
   }
 
   /** «Aus Vorlage»: AGB oder Datenschutz einer eigenen Gesellschaft (nur Admin). */
@@ -832,6 +833,153 @@ class ApiClient {
   timeContract(person: number, body: In<'post', '/api/v1/erp/time/{object_id}/contracts'>, month?: string) {
     return this.call('post', '/api/v1/erp/time/{object_id}/contracts',
       { path: { object_id: person }, query: { month: month || undefined }, body });
+  }
+
+  // ─── Lohn (Durchlauf 1) ────────────────────────────────────────────────────
+  // Jede Schreib-Route antwortet mit der neuen Ansicht.
+
+  /** Die Personalangaben einer Person – nur sie selbst und der Admin. */
+  staffFacts(person: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/staff-facts', { path: { object_id: person } }, req);
+  }
+
+  /** Eine Angabe melden (die Person) bzw. bestätigt eintragen (der Admin). */
+  writeStaffFact(person: number, body: In<'post', '/api/v1/erp/records/{object_id}/staff-facts'>) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/staff-facts', { path: { object_id: person }, body });
+  }
+
+  /** Eine gemeldete Angabe bestätigen, wie sie ist (nur Admin). */
+  confirmStaffFact(person: number, factId: number) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/staff-facts/{fact_id}/confirm',
+      { path: { object_id: person, fact_id: factId } });
+  }
+
+  /** Meine Personalangaben (Konto). */
+  myStaffFacts(req?: Req) {
+    return this.call('get', '/api/v1/auth/me/staff-facts', {}, req);
+  }
+
+  /** Eine meiner Angaben melden (Konto) – sie gilt mit der Bestätigung des Admins. */
+  reportStaffFact(body: In<'post', '/api/v1/auth/me/staff-facts'>) {
+    return this.call('post', '/api/v1/auth/me/staff-facts', { body });
+  }
+
+  /** Die Sätze einer eigenen Gesellschaft je Stichtag (nur Admin). */
+  payRates(company: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/rates', { path: { object_id: company } }, req);
+  }
+
+  /** Neue Sätze ab dem 1. eines Monats – der ganze Satz. */
+  addPayRates(company: number, body: In<'post', '/api/v1/erp/pay/companies/{object_id}/rates'>) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/rates', { path: { object_id: company }, body });
+  }
+
+  // ─── Lohn (Durchlauf 2a): der Lohnlauf ─────────────────────────────────────
+
+  /** Der Lohnlauf eines Monats (JJJJ-MM): je Person die Vorschau oder ihr Halt – speichert nichts. */
+  payRun(company: number, month: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/runs/{month}',
+      { path: { object_id: company, month } }, req);
+  }
+
+  /** Die gezeigten Abrechnungen freigeben – je Person die Prüfsumme der Vorschau (409, wenn geändert). */
+  releasePayRun(company: number, month: string, people: Record<number, string>) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/release',
+      { path: { object_id: company, month }, body: { people } });
+  }
+
+  /** Die Zahlungsdatei (pain.001) eines Monats – ein Dokument an der Gesellschaft. */
+  payFile(company: number, month: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/file',
+      { path: { object_id: company, month } });
+  }
+
+  /** Die jüngste Zahlungsdatei des Monats ist ausgeführt. */
+  payPaid(company: number, month: string, day: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/runs/{month}/paid',
+      { path: { object_id: company, month }, body: { day } });
+  }
+
+  /** Die Abrechnung der Quellensteuer eines Kantons für die Periode, in die `month` fällt. */
+  payQst(company: number, body: In<'post', '/api/v1/erp/pay/companies/{object_id}/qst'>) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/qst', { path: { object_id: company }, body });
+  }
+
+  /** Das AHV-Akonto einer Periode (JJJJ-MM oder JJJJ-Qn) ist bezahlt – mit dem Betrag der Akontorechnung. */
+  payAkonto(company: number, period: string, amount: string) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/akonto',
+      { path: { object_id: company }, body: { period, amount } });
+  }
+
+  /** Die Lohnzahlungen einer Gesellschaft je Monat. */
+  payPayments(company: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/payments', { path: { object_id: company } }, req);
+  }
+
+  /** Die Lohnabrechnungen und Zeilen von Hand einer Person – sie selbst und der Admin. */
+  personPay(person: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/pay', { path: { object_id: person } }, req);
+  }
+
+  /** Meine Lohnabrechnungen (Konto). */
+  myPay(req?: Req) {
+    return this.call('get', '/api/v1/auth/me/pay', {}, req);
+  }
+
+  /** Eine Zeile von Hand für Person und Monat (nur Admin). */
+  addPayLine(person: number, body: In<'post', '/api/v1/erp/records/{object_id}/pay/lines'>) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/lines', { path: { object_id: person }, body });
+  }
+
+  /** Eine Zeile von Hand zurücknehmen – eine Gegenzeile (nur Admin). */
+  voidPayLine(person: number, lineId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/lines/{line_id}/void',
+      { path: { object_id: person, line_id: lineId }, body: { reason } });
+  }
+
+  /** Eine Spesenquittung bestätigen – Betrag CHF, Art, Tag, Wort (nur Admin); kommt mit der nächsten
+   *  Abrechnung nach Netto. */
+  confirmExpense(person: number, document: number,
+    body: In<'post', '/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm'>) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/expenses/{document}/confirm',
+      { path: { object_id: person, document }, body });
+  }
+
+  // ─── Lohn (Durchlauf 3): Austritt und Jahresende ───────────────────────────
+
+  /** Eine Kündigung prüfen, ohne sie zu speichern: Austrittstag Schritt für Schritt (nur Admin). */
+  noticePreview(person: number, body: In<'post', '/api/v1/erp/records/{object_id}/staff-facts/notice/preview'>, req?: Req) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/staff-facts/notice/preview',
+      { path: { object_id: person }, body }, req);
+  }
+
+  /** Das Papier «Abredeversicherung» zum Austritt ablegen (nur Admin). */
+  payUvg(person: number) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/uvg', { path: { object_id: person } });
+  }
+
+  /** Der Lohnausweis eines Jahres, wie er jetzt wäre – speichert nichts (nur Admin). */
+  payCertificate(person: number, company: number, year: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}',
+      { path: { object_id: person, company, year } }, req);
+  }
+
+  /** Den Lohnausweis freigeben – mit der Prüfsumme der Vorschau (409 not_filed · correction · stale · released). */
+  releaseCertificate(person: number, company: number, year: string, checksum: string) {
+    return this.call('post', '/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}/release',
+      { path: { object_id: person, company, year }, body: { checksum } });
+  }
+
+  /** Eine Jahresliste (ahv · suva · pk), wie sie jetzt wäre – speichert nichts (nur Admin). */
+  payYearList(company: number, year: string, kind: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}',
+      { path: { object_id: company, year, kind } }, req);
+  }
+
+  /** Eine Jahresliste freigeben – bei der Suva auf Wunsch mit eigener erwarteter Lohnsumme. */
+  releaseYearList(company: number, year: string, kind: string, checksum: string, expected?: string | null) {
+    return this.call('post', '/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}/release',
+      { path: { object_id: company, year, kind }, body: { checksum, expected: expected ?? null } });
   }
 
   companyTime(company: number, year?: number, req: Req = {}) {

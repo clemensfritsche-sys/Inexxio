@@ -356,15 +356,40 @@ def embed_lines(db: Session, row: Voucher) -> list[dict[str, Any]]:
 # ►► DER BELEGKOPF — beide Parteien, wie das Gesetz sie nennt
 # ---------------------------------------------------------------------------
 
-def issuer_company(db: Session, row: Voucher):
-    """**Unsere Seite des Belegs** – die eingefrorene Gesellschaft.
+def issuer_company(db: Session, row: Voucher, party_id: Optional[int] = None):
+    """►►► **Unsere Seite des Belegs** – welche eigene Gesellschaft ihn stellt bzw. kauft. ◄◄◄
 
-    **Eine Lesestelle**, damit Belegkopf, Lückenprüfung und Einzahlungsschein nicht drei
-    Antworten geben. Der **Betreiber** bleibt der Rückfall: ein Beleg ohne Aussteller wäre
-    schlimmer als einer mit dem Betreiber.
+    **Gewählt** (Verb ``issuer``, bis zur Zusage) oder **eingefroren** mit der Zusage – beides
+    steht in ``issuer_company_id`` und gilt. Sonst die **Vorwahl** (``default_issuer``) – es
+    kommt also immer eine Gesellschaft heraus. **Eine Lesestelle**, damit Belegkopf,
+    Lückenprüfung und Einzahlungsschein nicht drei Antworten geben.
     """
-    return once(db, ("issuer", row.issuer_company_id), lambda: (
-        sites.by_object_id(db, row.issuer_company_id) or sites.find_operator(db)))
+    if row.issuer_company_id is not None:
+        return once(db, ("issuer", row.issuer_company_id), lambda: (
+            sites.by_object_id(db, row.issuer_company_id) or sites.find_operator(db)))
+    return default_issuer(db, row, party_id)
+
+
+def default_issuer(db: Session, row: Voucher, party_id: Optional[int] = None):
+    """►►► **Die Vorwahl, solange niemand wählt** (Inhaber 16.12.2026). ◄◄◄
+
+    * **Einnahme** – dieselbe Regel wie die Website (``sites.company_for_country``: Land ≻
+      Region ≻ Betreiber) aus dem Land der Rechnungsadresse der Partei (``party_id``, sonst die
+      gebundene bzw. angefragte); ohne Partei oder Land der Betreiber.
+    * **Ausgabe** – die Gesellschaft der Person, die den Auftrag anlegte
+      (``orders.creator`` → ``sites.company_of_person``: ihre Firma, wenn sie eine unserer ist, sonst der Betreiber).
+    """
+    if not vo.of(row.direction).collects:
+        from . import orders
+        return once(db, ("buyer-of", row.order_id), lambda: sites.company_of_person(
+            db, orders.creator(db, db.get(Order, row.order_id))))
+    number = party_id if party_id is not None else (party_of(db, row) or addressee_of(db, row))
+
+    def derive():
+        who = billing_of(db, row, number) if number is not None else {}
+        return sites.company_for_country(db, (who.get("address") or {}).get("country"))
+    return once(db, ("issuer-of", getattr(row, "id", None), number, row.bill_to_company,
+                     row.billing_address_id), derive)
 
 
 def account_for(u: UserProfile, row: Voucher) -> str:

@@ -32,10 +32,9 @@ def _totals(db: Session, s: date, e: date) -> dict[str, int]:
                count(*) FILTER (WHERE kind = 'view') AS views,
                count(*) FILTER (WHERE kind = 'inquiry') AS inquiries,
                count(*) FILTER (WHERE kind = 'call') AS calls,
-               count(*) FILTER (WHERE kind = 'mail') AS mails,
-               count(*) FILTER (WHERE kind = 'newsletter') AS newsletter
+               count(*) FILTER (WHERE kind = 'mail') AS mails
         FROM site_hits WHERE day BETWEEN :s AND :e""", s, e)[0]
-    return {k: int(getattr(r, k) or 0) for k in ("visits", "views", "inquiries", "calls", "mails", "newsletter")}
+    return {k: int(getattr(r, k) or 0) for k in ("visits", "views", "inquiries", "calls", "mails")}
 
 
 def _series(db: Session, s: date, e: date) -> list[dict]:
@@ -73,7 +72,7 @@ def _sources(db: Session, s: date, e: date) -> list[dict]:
 
 
 def _pages(db: Session, s: date, e: date) -> list[dict]:
-    """Je Seite: Besuche, Einstiege, Lesezeit, Anrufe – und Anfragen, deren Besuch hier begann."""
+    """Je Seite: Besuche, Einstiege, Anrufe – und Anfragen, deren Besuch hier begann."""
     led = {r.entry_path: int(r.n) for r in _rows(db, """
         SELECT entry_path, count(*) AS n FROM site_hits
         WHERE kind = 'inquiry' AND entry_path IS NOT NULL AND day BETWEEN :s AND :e GROUP BY 1""", s, e)}
@@ -81,13 +80,11 @@ def _pages(db: Session, s: date, e: date) -> list[dict]:
         SELECT path, count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'view') AS visits,
                count(*) FILTER (WHERE kind = 'view') AS views,
                count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'view' AND entry) AS entries,
-               coalesce(sum(value) FILTER (WHERE kind = 'leave'), 0) AS seconds,
                count(*) FILTER (WHERE kind = 'call') AS calls,
                count(*) FILTER (WHERE kind = 'inquiry') AS sent
-        FROM site_hits WHERE day BETWEEN :s AND :e AND kind IN ('view', 'leave', 'call', 'inquiry')
+        FROM site_hits WHERE day BETWEEN :s AND :e AND kind IN ('view', 'call', 'inquiry')
         GROUP BY path""", s, e)
     out = [{"path": r.path, "visits": int(r.visits), "entries": int(r.entries),
-            "read_seconds": round(int(r.seconds) / int(r.views)) if r.views else 0,
             "calls": int(r.calls), "inquiries": led.get(r.path, 0), "sent": int(r.sent)}
            for r in rows]
     out = [p for p in out if p["visits"] or p["inquiries"] or p["sent"]]
@@ -103,30 +100,6 @@ def _split(db: Session, column: str, s: date, e: date) -> list[dict]:
         GROUP BY 1""", s, e)
     return sorted(({"key": r.k or "", "visits": int(r.visits), "inquiries": int(r.inquiries)} for r in rows),
                   key=lambda x: (-x["visits"], -x["inquiries"], x["key"]))
-
-
-def _funnel(db: Session, s: date, e: date, inquiries: int) -> dict[str, int]:
-    r = _rows(db, f"""
-        SELECT count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'form_view') AS seen,
-               count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'form_start') AS started,
-               count(DISTINCT {_VISIT}) FILTER (WHERE kind = 'form_step') AS step2
-        FROM site_hits WHERE day BETWEEN :s AND :e
-          AND kind IN ('form_view', 'form_start', 'form_step')""", s, e)[0]
-    return {"seen": int(r.seen), "started": int(r.started), "step2": int(r.step2), "sent": inquiries}
-
-
-def _speed(db: Session, s: date, e: date) -> dict[str, Any]:
-    """Ladezeit wie Google sie misst: das 75. Perzentil (LCP in ms, CLS × 1000)."""
-    by_device = {r.device: {"lcp": round(r.p75), "samples": int(r.n)} for r in _rows(db, """
-        SELECT device, percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75, count(*) AS n
-        FROM site_hits WHERE kind = 'lcp' AND day BETWEEN :s AND :e GROUP BY device""", s, e)}
-    cls = _rows(db, """SELECT percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75 FROM site_hits
-                       WHERE kind = 'cls' AND day BETWEEN :s AND :e""", s, e)[0].p75
-    slow = [{"path": r.path, "lcp": round(r.p75), "samples": int(r.n)} for r in _rows(db, """
-        SELECT path, percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75, count(*) AS n
-        FROM site_hits WHERE kind = 'lcp' AND day BETWEEN :s AND :e
-        GROUP BY path HAVING count(*) >= 5 ORDER BY 2 DESC LIMIT 5""", s, e)]
-    return {"by_device": by_device, "cls": None if cls is None else round(cls), "slowest": slow}
 
 
 def _inquiries(db: Session, s: date, e: date) -> list[dict]:
@@ -166,7 +139,5 @@ def view(db: Session, days: int) -> dict[str, Any]:
         "countries": _split(db, "country", s, e),
         "devices": _split(db, "device", s, e),
         "languages": _split(db, "lang", s, e),
-        "funnel": _funnel(db, s, e, now["inquiries"]),
-        "speed": _speed(db, s, e),
         "inquiries": _inquiries(db, s, e),
     }

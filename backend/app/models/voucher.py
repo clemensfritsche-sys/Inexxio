@@ -80,10 +80,11 @@ class Voucher(Base, TimestampMixin):
     #: Ausstellers; eingefroren mit der Zusage.
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="CHF")
 
-    #: **WER stellt den Beleg** – die Objektnummer unserer Gesellschaft, gesetzt bei der
-    #: Anlage aus der Gesellschaft des Freigebenden. Bei jeder Anzeige neu gelesen änderte
-    #: ein Wechsel rückwirkend, wer einen alten Beleg gestellt hat. ``NULL`` ist regulär
-    #: und heisst «der Betreiber».
+    #: **WER stellt bzw. kauft** – die Objektnummer unserer Gesellschaft: **gewählt** (Verb
+    #: ``issuer``, bis zur Zusage) und **eingefroren mit der Zusage**. ``NULL`` vor der Zusage:
+    #: die Vorwahl (``voucher_head.default_issuer`` – Einnahme aus dem Land der Anschrift,
+    #: Ausgabe die Gesellschaft dessen, der den Auftrag anlegte). Danach neu gelesen änderte eine
+    #: neue Zuteilung rückwirkend, wer einen Beleg gestellt hat.
     issuer_company_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 
     #: Wann zugesagt wurde – der Anker, ab dem Zahlungsfrist und Lieferfrist laufen.
@@ -394,7 +395,7 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
 
 class VoucherEntry(Base, TimestampMixin):
     """**Eine Geld-Zeile am Beleg** – Zahlung (negativ = Erstattung), Ausbuchung oder
-    Trinkgeld (``kind``). Die Forderung ist keine davon: sie ist der Beleg selbst.
+    Überzahlung behalten (``kind``). Die Forderung ist keine davon: sie ist der Beleg selbst.
 
     **Gelöscht wird nichts** – eine Erstattung ist eine neue Zeile, «falsch erfasst» eine
     Gegenbuchung (``reverses_id``).
@@ -432,7 +433,8 @@ class VoucherEntry(Base, TimestampMixin):
 
     #: ►►► **Was diese Zeile ist** – ``payment`` · ``writeoff`` · ``tip``. ◄◄◄ Eine Zahlung
     #: (negativ = Erstattung), eine **Ausbuchung** (Entgeltsminderung ohne Geld, mit Grund)
-    #: oder ein **Trinkgeld** (zu viel bezahlt und behalten – Entgelt mit MWST).
+    #: oder **Überzahlung behalten** (``tip``: zu viel bezahlt und behalten – Entgelt mit MWST).
+    #: Die beiden letzten schreibt EIN Verb, «Rest ausgleichen» (``voucher_billing.settle``).
     kind: Mapped[str] = mapped_column(String(10), nullable=False, default="payment",
                                       server_default="payment")
     #: Der Grund einer Ausbuchung (``domain/voucher.WRITE_OFF_REASONS``).

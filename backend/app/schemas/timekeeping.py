@@ -6,6 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import payroll as _pr
 from ..domain import timekeeping as _tk
 
 
@@ -25,7 +26,9 @@ class EntryIn(BaseModel):
       die Korrektur eines Stempels.
     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
-    * ``booking`` – nur Admin: ``minutes`` (Stundenkonto ±), ``vacation_minutes``, ``note``.
+    * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
+      (Stundenkonto ±), ``vacation_minutes``, ``note``. Eine Auszahlung kommt in den Lohn des
+      Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.
     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
     """
     kind: Literal["in", "out", "absence", "booking", "void"] = Field(
@@ -33,19 +36,38 @@ class EntryIn(BaseModel):
     day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
     time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
-    art: Optional[str] = Field(None, description="Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS) + ".")
-    minutes: Optional[int] = Field(None, description="Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±).")
+    art: Optional[str] = Field(None, max_length=20, description=(
+        "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS if a.selectable)
+        + ". Buchung (Pflicht): " + ", ".join(f"'{k}' ({v})" for k, v in _tk.BOOKING_ARTS.items())
+        + " – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."))
+    event_day: Optional[date] = Field(None, description=(
+        "Absenz «Unfall» (Pflicht, nur dort): der Tag des Unfalls (JJJJ-MM-TT), nie nach day – "
+        "die Wartetage im Lohn zählen ab ihm, z. B. ein Unfall am Samstag, Absenz ab Montag."))
+    minutes: Optional[int] = Field(None, description="Absenz: Minuten je Tag (leer = ganzer Tag); Buchung: Minuten ins Stundenkonto (±), bei einer Auszahlung negativ (z. B. -600 = 10 h ausbezahlt).")
     vacation_minutes: Optional[int] = Field(None, description="Buchung: Minuten ins Ferienkonto (±).")
     note: Optional[str] = Field(None, max_length=500, description="Bemerkung (bei einer Buchung der Grund).")
     replaces_id: Optional[int] = Field(None, description="Id des Eintrags, den dieser ersetzt oder zurücknimmt.")
 
 
 class ContractIn(BaseModel):
+    """►► **Die Anstellung ab Stichtag** – Zeit und Lohn. ◄◄ Jeder Vertrag trägt den Lohn; die
+    Anstellung endet nur über die Kündigung (Personalangabe «Kündigung», am Austrittstag A von
+    selbst), ein Vertrag mit späterem Stichtag ist ein Wiedereintritt; Kündigungsfristen nach Gesetz (OR 335b/335c), Überstunden mit 125 %.
+    Mit ``replaces_id`` die Berichtigung eines Vertrags, solange sein Stichtag nicht abgeschlossen ist
+    (höchstens 7 Tage zurück; er gilt dann nie)."""
     valid_from: date = Field(description="Gilt ab diesem Tag (JJJJ-MM-TT), höchstens 7 Tage zurück.")
-    weekly_minutes: int = Field(ge=0, description="Sollzeit je Woche in Minuten (42 h = 2520); 0 = Austritt.")
+    weekly_minutes: int = Field(ge=1, description="Sollzeit je Woche in Minuten (mindestens 1), z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft). Ein Austritt ist kein Vertrag, sondern die Kündigung.")
     workdays: list[int] = Field([], description="Arbeitstage: 0 = Montag … 6 = Sonntag.")
-    vacation_weeks: Optional[Decimal] = Field(None, description="Ferienwochen je Jahr (z. B. 5).")
-    company_object_id: Optional[int] = Field(None, description="Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist.")
+    vacation_weeks: Optional[Decimal] = Field(None, description="Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5.")
+    monthly_wage: Optional[Decimal] = Field(None, max_digits=8, decimal_places=2, description="Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht, z. B. 5360.00.")
+    function: Optional[str] = Field(None, max_length=80, description="Funktion laut Vertrag (1–80 Zeichen), Pflicht mit Lohn, z. B. Fahrzeugschlosser.")
+    thirteenth: Optional[bool] = Field(None, description="Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja.")
+    flat_expenses: Optional[Decimal] = Field(None, max_digits=6, decimal_places=2, description="Pauschalspesen je Monat laut genehmigtem Spesenreglement (0.05–5'000.00, auf 5 Rappen), z. B. 150.00 – nur, wenn die Sätze der Gesellschaft ein genehmigtes Reglement nennen.")
+    flat_expenses_kind: Optional[Literal[_pr.FLAT_KINDS]] = Field(None, description="Art der Pauschale für den Lohnausweis, nur mit Betrag: small = Klein- und Repräsentationsspesen (Ziffer 13.2.1, nur für leitende Angestellte und Aussendienst, Wegleitung Rz 56), car = Auto (13.2.2, wer das Privatauto oft geschäftlich fährt, Rz 57), other = übrige (13.2.3, z. B. Homeoffice; eine Pauschale, die alle bekommen, Rz 58).")
+    probation_months: Optional[int] = Field(None, ge=0, le=_pr.PROBATION_MAX, description="Probezeit in Monaten (0–3), nur am ersten Vertrag des Arbeitsverhältnisses; leer = 3. Gilt nur mit unterschriebenem Arbeitsvertrag, sonst 1 Monat (OR 335b Abs. 2); Frist darin fest 7 Tage, z. B. 3.")
+    service_from: Optional[date] = Field(None, description="Dienstjahre zählen ab (≤ Stichtag) – Pflicht am ersten Vertrag mit Lohn; bei Übernahme der Eintritt bei Steiner, z. B. 2015-06-01.")
+    ahv_allowance_waived: Optional[bool] = Field(None, description="Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn) – zählt erst ab dem Referenzalter; leer = nein.")
+    replaces_id: Optional[int] = Field(None, description="Id des Vertrags, den dieser berichtigt – nur solange sein Stichtag nicht abgeschlossen ist (höchstens 7 Tage zurück); der berichtigte gilt dann nie.")
 
 
 class HolidayIn(BaseModel):
@@ -59,10 +81,9 @@ class HolidaysIn(BaseModel):
 
 
 class TimeRulesIn(BaseModel):
-    """Was die Gesellschaft festlegt: der Kanton und ab welchem Arbeitstag ein Nachweis
-    nötig ist (je Absenzart; ``None``/0 = nie)."""
+    """Was die Gesellschaft festlegt: der Kanton (für den Vorschlag der Feiertage). Die Frist des
+    Nachweises gilt fest je Absenzart."""
     canton: Optional[str] = Field(None, description="Kanton als Kürzel (z. B. ZH) – für den Vorschlag der Feiertage.")
-    proof: Optional[dict[str, Optional[int]]] = Field(None, description="Je Absenzart, ab welchem Arbeitstag ein Nachweis nötig ist (leer/0 = nie).")
 
 
 # ─── Ausgaben ───────────────────────────────────────────────────────────────────────
@@ -91,6 +112,8 @@ class AbsenceOut(BaseModel):
     art: str
     day: date
     until: date
+    #: Absenz «Unfall»: der Unfalltag.
+    event_day: Optional[date] = None
     minutes: Optional[int]
     #: Was sie an DIESEM Tag zählt.
     minutes_on_day: int
@@ -137,22 +160,64 @@ class ContractOut(BaseModel):
     weekly_minutes: int
     workdays: list[int]
     vacation_weeks: Decimal
-    company_object_id: Optional[int]
-    company_name: Optional[str]
-    state: Literal["current", "planned", "replaced"]
-    #: Austritt: Stundenkonto und Ferien am letzten Tag.
+    #: ``ended``: die Anstellung endete mit diesem Vertrag am Austrittstag (``closing_day``).
+    state: Literal["current", "planned", "replaced", "ended"]
+    #: Die Anstellung mit Lohn (leer = nur Zeit). Sichtbar wie die Zeiterfassung: selbst · Admin.
+    monthly_wage: Optional[Decimal] = None
+    function: Optional[str] = None
+    thirteenth: Optional[bool] = None
+    flat_expenses: Optional[Decimal] = None
+    flat_expenses_kind: Optional[str] = None
+    probation_months: Optional[int] = None
+    service_from: Optional[date] = None
+    ahv_allowance_waived: Optional[bool] = None
+    #: Abgeleitet (Soll §C.2; ``N`` aus den Sätzen der Gesellschaft am Stichtag, sonst leer).
+    pensum: Optional[Decimal] = None
+    wage_100: Optional[Decimal] = None
+    hourly_rate: Optional[Decimal] = None
+    #: Aus dem ersten Vertrag des Arbeitsverhältnisses.
+    service_start: Optional[date] = None
+    probation_end: Optional[date] = None
+    service_year: Optional[int] = None
+    #: Die Kündigungsfrist nach Gesetz im heutigen Dienstjahr (OR 335c: 1/2/3 Monate auf Monatsende).
+    notice_months: Optional[int] = None
+    #: Ferien laut Gesetz für diese Person am Stichtag (OR 329a) – «4 Wochen (Gesetz)».
+    vacation_legal: Optional[str] = None
+    #: Darf noch berichtigt werden – solange sein Stichtag nicht abgeschlossen ist
+    #: (``timekeeping.correction_problem``, dieselbe Regel wie beim Berichtigen).
+    can_correct: bool = False
+    #: Der Arbeitsvertrag (``staff_facts.contract_papers`` – dieselbe Regel wie die Aufgabe).
+    contract_document: Optional[int] = Field(None, description=(
+        "Objektnummer des Arbeitsvertrags im Feld staff.contract (das Papier, das verfasst oder "
+        "abgelegt wurde) – leer, solange es keinen gibt."))
+    contract_signed: Optional[int] = Field(None, description=(
+        "Objektnummer des unterschriebenen Scans, der den Arbeitsvertrag abgelöst hat – leer, "
+        "solange er nicht unterschrieben ist (die Unterschrift im ERP allein genügt nicht)."))
+    warnings: list[str] = []
+    #: Endet die Anstellung mit diesem Vertrag: der Austrittstag A (aus der Kündigung) und – sobald
+    #: A vorbei ist – Stundenkonto und Ferien am Ende von A.
     closing_day: Optional[date] = None
     closing_account: Optional[int] = None
     closing_vacation: Optional[int] = None
 
 
+class EmployerOut(BaseModel):
+    """Eine Gesellschaft, bei der die Person angestellt ist oder war."""
+    object_id: int
+    name: str
+
+
 class BookingOut(BaseModel):
     id: int
     day: date
+    #: Übertrag · Auszahlung · Korrektur (``BOOKING_ARTS``) – ältere Buchungen ohne.
+    art: Optional[str] = None
     note: str
     minutes: int
     vacation_minutes: int
     by: Optional[str]
+    #: Zurücknehmen geht (nur eine Auszahlung, 7-Tage-Regel, ihre Abrechnung in keiner Datei).
+    voidable: bool = False
 
 
 class TaskOut(BaseModel):
@@ -171,6 +236,27 @@ class ArtOut(BaseModel):
     effect_tip: str
     proof: Optional[str] = None
     proof_from: Optional[int] = None
+    #: Neu wählbar – eine alte Art (``eltern``) steht nur noch an alten Einträgen.
+    selectable: bool = True
+
+
+class VacationYearOut(BaseModel):
+    """Die Ferien eines Jahres in Minuten – frei = Übertrag + Anspruch ± Buchungen − bezogen − geplant."""
+    year: int
+    carry: int
+    entitled: int
+    booked: int
+    used: int
+    planned: int
+    free: int
+
+
+class OvertimeOut(BaseModel):
+    """Überzeit nach ArG je Kalenderjahr (Wochen über 45 h, die Woche im Jahr ihres Sonntags)."""
+    year: int
+    minutes: int
+    #: Höchstens im Jahr (ArG Art. 12 Abs. 2): 170 h.
+    max_minutes: int
 
 
 class HintOut(BaseModel):
@@ -187,6 +273,8 @@ class TimeVocab(BaseModel):
     texts: dict[str, str]
     correction_days: int
     week_max: int
+    #: Die Arten einer Buchung: Schlüssel → Wort.
+    booking_arts: dict[str, str] = {}
 
 
 class TimeView(BaseModel):
@@ -217,6 +305,21 @@ class TimeView(BaseModel):
     default_day: date
     tasks: list[TaskOut]
     vocab: TimeVocab
+    #: Überzeit je Jahr seit 2027 (nur mit Lohnvertrag, nicht für höhere leitende Tätigkeit).
+    overtime: list[OvertimeOut] = []
+    #: Die Ferien des laufenden Jahres – Anspruch, Übertrag, bezogen, geplant, frei.
+    vacation_year: Optional[VacationYearOut] = None
+    #: Ferien laut Gesetz heute (OR 329a) – der Platzhalter eines neuen Vertrags, «4 Wochen (Gesetz)».
+    vacation_legal: Optional[str] = None
+    #: Die Normalarbeitszeit bei 100 % (Minuten) aus den Sätzen der Gesellschaft heute – für «= 80 %
+    #: von 42.5 h» unter den Wochenstunden; leer ohne Sätze.
+    normal_minutes: Optional[int] = None
+    #: ►► **Bei wem** – die Firma der Person (``timekeeping.company_id``, mit Vertrag), dazu jede
+    #: Gesellschaft, bei der sie schon abgerechnet ist (für den Lohnausweis je Gesellschaft). ◄◄
+    employers: list[EmployerOut] = []
+    #: Zählt der Verzicht auf den AHV-Freibetrag? – die Person erreicht das Referenzalter bis Ende
+    #: dieses Jahres oder hat es erreicht (``payroll.ahv_waiver_matters``); sonst steht das Feld nicht da.
+    ahv_waiver: bool = False
 
 
 class EntryPreview(BaseModel):
@@ -251,7 +354,6 @@ class CompanyTimeView(BaseModel):
     cantons: list[tuple[str, str]]
     year: int
     holidays: list[HolidayOut]
-    proof: dict[str, Optional[int]]
     rules: list[tuple[str, str]]
     #: Fehlen die Feiertage eines Jahres? – die Aufgabe am Symbol.
     tasks: list[TaskOut]

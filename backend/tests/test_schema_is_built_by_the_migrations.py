@@ -144,7 +144,17 @@ _TABLES_WITHOUT_MODEL = {"alembic_version"}
 #:    für **einen** Deploy noch da – ihr Drop würde die noch laufende Vorgänger-Revision
 #:    treffen (Migration 090). Sie gehört dann **hierher** (``"tabelle.spalte"``) und in
 #:    ``docs/backlog.md``; der Eintrag geht mit ihrem Drop.
-PENDING_DROP: set[str] = set()
+PENDING_DROP: set[str] = {
+    # Vertrag nach Gesetz (Runde 15.12.2026): Fristen und Überstundenzuschlag ohne Abrede.
+    "time_contracts.notice_months", "time_contracts.probation_notice_days",
+    "time_contracts.no_overtime_surcharge",
+    # Website-Statistik nur noch «Was bringt Anfragen?» (15.12.2026): kein Messwert mehr.
+    "site_hits.value",
+    # Lohn einfach (Runde 15.12.2026): Austritt nur über die Kündigung, eine Lohnart für Überzeit.
+    "time_contracts.exit_kind", "time_contracts.exit_reason", "time_contracts.arg_group",
+    # Die Firma eine Quelle (16.12.2026): die Anstellung ist bei der Firma der Person.
+    "time_contracts.company_object_id",
+}
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).
 PENDING_DROP_TABLES: set[str] = {"document_links"}

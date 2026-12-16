@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Eraser, Check, Loader2, PenLine, ImageUp } from 'lucide-react';
+import { Eraser, Check, Loader2, PenLine } from 'lucide-react';
 import { api, attachmentUrl } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { tell } from '@/lib/notice';
 import { useT } from '@/lib/lang';
-import { drawPhoto, IMAGE_TYPES, paperSignature } from '@/lib/signature-ink';
+import { paperSignature } from '@/lib/signature-ink';
 import { ErrorText } from '@/components/erp/hints';
 
 /**
- * Digitale Unterschrift: auf die Fläche zeichnen (Maus/Finger) **oder ein Foto der Unterschrift
- * nehmen** (`lib/signature-ink`: Papier weg, zugeschnitten, auf die Fläche), «Übernehmen» lädt sie
- * als Bild-Attachment hoch und meldet die URL. Ist bereits eine Unterschrift gesetzt (``value``),
+ * Digitale Unterschrift: auf die Fläche zeichnen (Maus/Finger), «Übernehmen» lädt sie als
+ * Bild-Attachment hoch und meldet die URL (ein Foto der Unterschrift gibt es nicht mehr – das von
+ * Hand gezeichnete Papier wird gescannt und löst das Original ab). Ist bereits eine Unterschrift gesetzt (``value``),
  * wird sie nur noch angezeigt.
  *
  * **Die hinterlegte Unterschrift** (`offer`, Inhaber 07.12.2026): wer angemeldet ist und für sich
@@ -93,7 +93,6 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
 }) {
   const t = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const drawing = useRef(false);
   const dirty = useRef(false);
   const saved = useSaved(offer);
@@ -134,19 +133,6 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
     if (!c) return;
     prime(c.getContext('2d')!);
     dirty.current = false; setErr(null);
-  }
-
-  /** Ein Foto der Unterschrift auf die Fläche – was übrig bleibt, sieht man vor «Übernehmen». */
-  async function photo(file: File | undefined) {
-    const c = canvasRef.current;
-    if (!file || !c) return;
-    clear();
-    await run(async () => {
-      const result = await drawPhoto(c, file, ink());
-      if (result === 'drawn') dirty.current = true;
-      else if (result === 'no-ink') setErr(t('Auf diesem Bild ist keine Unterschrift zu erkennen.'));
-      else setErr(t('Dieses Bild lässt sich nicht öffnen. Bitte als JPG, PNG oder SVG wählen.'));
-    });
   }
 
   async function accept() {
@@ -211,15 +197,10 @@ export function SignaturePad({ value, onChange, disabled = false, signerHint, on
       <canvas ref={canvasRef} width={SIG_W} height={SIG_H}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
         style={{ ...AREA, border: '1px dashed var(--border-2)', touchAction: 'none', cursor: disabled ? 'not-allowed' : 'crosshair' }} />
-      <input ref={fileRef} type="file" accept={IMAGE_TYPES} hidden
-        onChange={(e) => { void photo(e.target.files?.[0]); e.target.value = ''; }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--fg-4)', flex: 1 }}>
           <PenLine size={13} /> {t('Hier unterschreiben')}
         </span>
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={disabled || busy} style={SMALL_BTN}>
-          <ImageUp size={13} /> {t('Foto oder Datei')}
-        </button>
         <button type="button" onClick={clear} disabled={disabled || busy} style={SMALL_BTN}>
           <Eraser size={13} /> {t('Löschen')}
         </button>

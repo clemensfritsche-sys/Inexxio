@@ -9,10 +9,10 @@
 * **Abmelden** (``unsubscribe_url``): ein Link ohne Ablauf, unerratbar (HMAC), in jedem
   Newsletter im Fuss und als ``List-Unsubscribe``-Kopf.
 
-**Die Links tragen ihre Aussage selbst** (Person oder Adresse, Zweck, Quelle, Ablauf),
-signiert an der einen Stelle ``core/signed`` – es gibt keine Tabelle offener Bitten. Eine
-Anmeldung von der Website legt keine Person an: die Adresse steht im Link, die Person
-entsteht mit dem Klick (``confirm``).
+**Die Links tragen ihre Aussage selbst** (Person, Zweck, Quelle, Ablauf), signiert an der einen
+Stelle ``core/signed`` – es gibt keine Tabelle offener Bitten. Jede Bitte geht an eine Person;
+die frühere Anmeldeseite der Website (eine Bitte an eine blosse Adresse) ist entfernt
+(16.12.2026, Bots – ``docs/attic.md``), ihre Links sagen nur noch «abgelaufen».
 
 Die Wörter kommen von der Website (``website/src/config/newsletter.mjs`` →
 ``assets/website_contact.json``), damit Häkchen, Mail und Nachweis denselben Satz tragen.
@@ -32,7 +32,7 @@ from ..domain import newsletter as dn
 from ..models import Message, NewsletterConsent
 from . import mail_layout
 from .inquiry import VOCAB as _SITE, hello, lang_of, words
-from .people import by_object_id, is_email, normalize_email
+from .people import by_object_id
 from ..domain.errors import Conflict, NotFound, Unavailable
 from ..core import clock
 
@@ -100,45 +100,40 @@ def set_state(db: Session, oid: int, on: bool, source: str,
 
 @dataclass
 class Link:
-    """Was ein Newsletter-Link sagt: die Person – oder, bei einer Anmeldung von der Website,
-    nur die Adresse (die Person entsteht erst mit dem Klick) – und die Quelle."""
-    person: Optional[int]
-    email: str
+    """Was ein Newsletter-Link sagt: die Person und die Quelle."""
+    person: int
     source: str
     #: Die Sprache, in der gefragt wurde – in ihr antworten Seite und Nachweis.
     lang: str = "de"
 
 
-def sign(purpose: str, *, person: Optional[int] = None, email: str = "", source: str = "",
-         days: Optional[int] = None, lang: str = "de") -> str:
-    payload: dict = {"p": person} if person else {"m": email}
-    payload["s"] = source
+def sign(purpose: str, *, person: int, source: str = "", days: Optional[int] = None,
+         lang: str = "de") -> str:
+    payload: dict = {"p": person, "s": source}
     if lang_of(lang) != "de":
         payload["l"] = lang_of(lang)
     return signed.sign(payload, purpose, days * 86400 if days else None)
 
 
 def read(token: str, purpose: str) -> Link:
-    """Was ein Link sagt – oder ``ValueError`` mit dem Satz für die Seite."""
+    """Was ein Link sagt – oder ``ValueError`` mit dem Satz für die Seite. Ein Link ohne Person
+    (eine Bitte der früheren Anmeldeseite an eine blosse Adresse) sagt nichts mehr."""
     try:
         data = signed.read(token, purpose)
         person = int(data["p"]) if data.get("p") else None
-        email = normalize_email(str(data.get("m") or ""))
     except (signed.BadLink, TypeError, ValueError):
         raise ValueError(WORDS["invalid"])
-    if person is None and not is_email(email):
+    if person is None:
         raise ValueError(WORDS["invalid"])
-    return Link(person=person, email=email, source=str(data.get("s") or ""),
-                lang=lang_of(data.get("l")))
+    return Link(person=person, source=str(data.get("s") or ""), lang=lang_of(data.get("l")))
 
 
 def _url(path: str, token: str) -> str:
     return f"{get_settings().frontend_base_url.rstrip('/')}{API}/{path}?t={quote(token)}"
 
 
-def confirm_url(source: str, *, person: Optional[int] = None, email: str = "",
-                lang: str = "de") -> str:
-    return _url("confirm", sign("confirm", person=person, email=email, source=source,
+def confirm_url(source: str, *, person: int, lang: str = "de") -> str:
+    return _url("confirm", sign("confirm", person=person, source=source,
                                 days=dn.CONFIRM_DAYS, lang=lang))
 
 
@@ -147,13 +142,11 @@ def unsubscribe_url(oid: int) -> str:
 
 
 def confirm(db: Session, link: Link) -> int:
-    """**Der Klick in der Bitte um Bestätigung** – angemeldet, mit Quelle und Wortlaut. Ohne
-    Person (Anmeldung von der Website) entsteht sie erst jetzt (``people.ensure``). Gibt die
+    """**Der Klick in der Bitte um Bestätigung** – angemeldet, mit Quelle und Wortlaut. Gibt die
     Objektnummer zurück; committet nicht."""
-    from . import people
-    oid = link.person or people.ensure(db, link.email, language=link.lang).object_id
-    set_state(db, oid, True, link.source if link.source in dn.SOURCES else "website", lang=link.lang)
-    return oid
+    set_state(db, link.person, True, link.source if link.source in dn.SOURCES else "invitation",
+              lang=link.lang)
+    return link.person
 
 
 def footer(oid: int) -> mail_layout.Unsubscribe:
@@ -181,8 +174,9 @@ def offer(db: Session, oid: int, asked: bool, lang: str = "de") -> Optional[mail
 
 
 def sending_channel(db: Session, country: Optional[str] = None) -> Optional[str]:
-    """Das Postfach, über das eine Bitte um Bestätigung hinausgeht – die Gesellschaft zum
-    Land (wie auf der Website), sonst der Betreiber. ``None`` = keines verbunden."""
+    """Das Postfach, über das eine Mail an einen Besucher hinausgeht (heute der Anmeldelink,
+    ``login_link``) bzw. eine Bitte aus dem ERP ohne eigenes – die Gesellschaft zum Land (wie
+    auf der Website), sonst der Betreiber. ``None`` = keines verbunden."""
     from . import mailbox, sites
     firm = sites.company_for_country(db, country)          # fällt selbst auf den Betreiber
     if firm is None or not firm.object_id:
@@ -191,16 +185,15 @@ def sending_channel(db: Session, country: Optional[str] = None) -> Optional[str]
     return key if mailbox.usable(db, key) is not None else None
 
 
-def _box(db: Session, channel: Optional[str]):
+def _box(db: Session):
     """Das Postfach, über das die Bitte hinausgeht – 503 ohne (eine Bitte, die nie
     hinausgeht, stünde als Lüge im Verlauf)."""
     from . import mailbox
-    channel = channel or sending_channel(db)
-    box = mailbox.usable(db, channel) if channel else None
-    if box is None:
+    channel = sending_channel(db)
+    if channel is None or mailbox.usable(db, channel) is None:
         raise Unavailable("Kein Postfach verbunden – die Bitte um Bestätigung "
-                                        "kann nicht hinausgehen.")
-    return channel, box
+                          "kann nicht hinausgehen.")
+    return channel
 
 
 def _lead(name: str, lang: str = "de") -> str:
@@ -214,38 +207,19 @@ def _ask(url: str, lang: str = "de") -> mail_layout.Extra:
         title="", text="", label=w["confirmButton"], url=url))
 
 
-def invite(db: Session, oid: int, source: str, channel: Optional[str] = None, *,
-           by_name: bool = True, lang: Optional[str] = None) -> Message:
+def invite(db: Session, oid: int, source: str) -> Message:
     """**Die Bitte um Bestätigung** – eine Mail an die Person, als Nachricht in ihrem
     Verlauf, unterschrieben vom Unternehmen. Committet und sendet. 409, wenn sie schon
-    angemeldet ist; 503 ohne verbundenes Postfach. Von der Website (``by_name=False``) ohne
-    Namen in der Anrede: der Name stammt womöglich aus einem öffentlichen Formular. Ohne
-    ``lang`` (aus dem ERP) in der Sprache der Person."""
+    angemeldet ist; 503 ohne verbundenes Postfach. In der Sprache der Person."""
     from . import outbox
     if oid in subscribed(db, [oid]):
         raise Conflict("Diese Person ist schon angemeldet.")
-    channel, _ = _box(db, channel)
+    channel = _box(db)
     person = by_object_id(db, oid)
     if person is None:
         raise NotFound(f"Person «{oid}» gibt es nicht.")
-    lang = lang or person.language or "de"      # aus dem ERP: in der Sprache der Person
+    lang = person.language or "de"
     w = said(lang)
     return outbox.deliver(db, channel=channel, to=[oid], subject=w["confirmSubject"],
-                          lead=_lead(person.display_name if by_name else "", lang),
+                          lead=_lead(person.display_name, lang),
                           extra=_ask(confirm_url(source, person=oid, lang=lang), lang), lang=lang)
-
-
-def invite_address(db: Session, email: str, source: str, channel: Optional[str] = None,
-                   lang: str = "de") -> None:
-    """**Die Bitte an eine Adresse, zu der es noch keine Person gibt** (Anmeldung von der
-    Website). Angelegt wird nichts: die Adresse steht im signierten Link, die Person entsteht
-    erst mit dem Klick (``confirm``). Ohne Person gibt es keinen Verlauf – die Mail geht
-    direkt hinaus; 503, wenn das nicht geht."""
-    from . import mailbox, outbox
-    channel, _ = _box(db, channel)
-    w = said(lang)
-    mail = mail_layout.compose(w["confirmSubject"], _lead("", lang), outbox.firm(db, channel),
-                               None, extra=_ask(confirm_url(source, email=email, lang=lang), lang),
-                               lang=lang)
-    if not mailbox.send_direct(db, channel, email, w["confirmSubject"], mail):
-        raise Unavailable("Die Bitte um Bestätigung ging nicht hinaus.")

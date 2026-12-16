@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..models import CompanySettings, UserProfile
 from . import lookup, sites
 from . import phone as tel
-from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
+from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
 from ..domain import policy
 
 #: Wer im Haus arbeitet – und damit für **eine** unserer Gesellschaften.
@@ -107,28 +107,58 @@ def name_by_id(db: Session, user_id: Optional[int]) -> Optional[str]:
     return name(db.query(UserProfile).filter(UserProfile.id == user_id).first())
 
 
-def assert_employment(db: Session, user: UserProfile, fields: dict[str, Any]) -> None:
-    """►►► **Personal gehört zu einer UNSERER Gesellschaften.** ◄◄◄
+def employment_problem(db: Session, user: UserProfile, role: str, company: Optional[int], *,
+                       contract: bool) -> Optional[Rejected]:
+    """►►► **Personal und wer einen Arbeitsvertrag hat, gehört zu einer UNSERER Gesellschaften.** ◄◄◄
 
     Die Zuordnung «Firma der Person» ist eine für alle (CRM Schritt 1): ein Kunde zeigt
-    auf seine Firma, ein Mitarbeiter auf unsere. Für Personal muss sie darum **eigen**
-    sein – auf einem Beleg steht, wer ihn stellt, und eine Kundenfirma stellt keine.
+    auf seine Firma, ein Mitarbeiter auf unsere. **Sie ist zugleich die Gesellschaft der
+    Anstellung** (``timekeeping.company_id``, Inhaber 16.12.2026 – der Vertrag trägt keine):
+    Feiertage, Lohn-Sätze und Lohnlauf lesen sie. Für Personal und für jede Person mit Vertrag
+    muss sie darum **eigen** sein – auf einem Beleg und einer Lohnabrechnung steht, wer sie
+    stellt, und eine Kundenfirma stellt keine. ``None`` = in Ordnung; sonst die Abweisung am
+    Feld, mit dem Namen der Person. Zweite Form: ``assert_employment``; der Vertrag fragt
+    dieselbe Regel (``timekeeping.contract_problem``)."""
+    staff = role in policy.STAFF_ROLES
+    if not staff and not contract:
+        return None
+    name = user.display_name
+    why = (f"um als {'Administrator' if role == policy.ADMIN_ROLE else 'Mitarbeiter'} zu "
+           f"arbeiten" if staff else "solange sie einen Arbeitsvertrag hat")
+    if company is None:
+        return Invalid(f"«{name}» braucht eine unserer Gesellschaften als Firma, {why} – auf "
+                       f"Beleg und Lohnabrechnung steht, wer sie stellt.",
+                       field="company_object_id")
+    own = sites.by_object_id(db, company)
+    if own is None or not own.is_own or not own.is_active:
+        return Invalid(f"«{company}» ist keine unserer Gesellschaften – «{name}» braucht eine, "
+                       f"{why}.", field="company_object_id")
+    return None
 
-    **Geprüft wird der ÜBERGANG, nicht der Bestand**: wer Personal *wird* oder als
-    Personal die Firma *wechselt*. Eine bestehende Zeile ohne Gesellschaft bleibt
-    bearbeitbar – ihre Lücke meldet der Beleg."""
+
+def has_contract(db: Session, user: UserProfile) -> bool:
+    """Hat die Person einen Arbeitsvertrag (``time_contracts``, auch einen beendeten)?"""
+    from ..models import TimeContract
+    return user.object_id is not None and db.query(TimeContract.id).filter(
+        TimeContract.person_object_id == user.object_id).first() is not None
+
+
+def assert_employment(db: Session, user: UserProfile, fields: dict[str, Any]) -> None:
+    """Die abweisende Form von ``employment_problem`` für die Stammdaten.
+
+    **Geprüft wird der ÜBERGANG, nicht der Bestand**: wer Personal *wird*, als Personal oder
+    mit Vertrag die Firma *wechselt*. Eine bestehende Zeile ohne Gesellschaft bleibt
+    bearbeitbar – ihre Lücke meldet der Beleg. Den Wechsel der Gesellschaft einer angestellten
+    Person verbietet nichts: von da an rechnet der Lohn mit der neuen, freigegebene
+    Abrechnungen bleiben, wie sie sind."""
     role = fields.get("role", user.role)
-    if role not in policy.STAFF_ROLES:
+    if role == user.role and "company_object_id" not in fields:
         return
     company = fields["company_object_id"] if "company_object_id" in fields \
         else user.company_object_id
-    if role == user.role and "company_object_id" not in fields:
-        return
-    who = "Administrator" if role == policy.ADMIN_ROLE else "Mitarbeiter"
-    if company is None:
-        raise Invalid(f"«{user.display_name}» braucht eine unserer Gesellschaften, um als "
-                         f"{who} zu arbeiten – auf einem Beleg steht, wer ihn stellt.")
-    sites.require_own(db, company, what=f" – «{user.display_name}» arbeitet als {who}")
+    problem = employment_problem(db, user, role, company, contract=has_contract(db, user))
+    if problem is not None:
+        raise problem
 
 
 def _company_fields(db: Session, fields: dict[str, Any], *, staff: bool) -> None:
@@ -229,10 +259,12 @@ def normalize_email(email: Optional[str]) -> str:
 
 
 def by_object_id(db: Session, object_id: Optional[int]) -> Optional[UserProfile]:
-    """Die Person zu einer Objektnummer – oder ``None``."""
+    """Die Person zu einer Objektnummer – oder ``None`` (im Lesedurchgang ``core/reading`` einmal)."""
     if object_id is None:
         return None
-    return db.query(UserProfile).filter(UserProfile.object_id == object_id).first()
+    from ..core import reading
+    return reading.cached(("person", object_id), lambda: db.query(UserProfile).filter(
+        UserProfile.object_id == object_id).first())
 
 
 def get(db: Session, object_id: int) -> UserProfile:

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Repeat, X } from 'lucide-react';
 import type { LoopView } from '@/types';
-import { DayInput, Input } from '@/components/form/field';
+import { DayInput } from '@/components/form/field';
 import { Segmented, inputClass } from '@/components/erp/controls';
 import { StatusDot } from '@/components/erp/fields';
 import { ActionButton } from '@/components/erp/module-ui';
@@ -31,22 +31,20 @@ const TAKES = (['same', 'fifo'] as const).map((value) => ({ value, label: LOOP_T
 const ENDS = [
   { value: 'never', label: 'unbefristet' },
   { value: 'until', label: 'bis Datum' },
-  { value: 'count', label: 'Anzahl' },
 ];
 
 /** Die Einstellung im Entwurf – lebt nur im Browser, wie der ganze Entwurf. */
 export interface LoopDraft {
   every: LoopEvery;
   first: string;
-  end: 'never' | 'until' | 'count';
+  end: 'never' | 'until';
   until: string;
-  count: string;
   /** Was die Wiederholung je Zeile nimmt, nach dem Schlüssel der Zeile; ohne Vorbelegung. */
   takes: Record<number, LoopTake>;
 }
 
 const NEW_LOOP: LoopDraft = {
-  every: 'month', first: '', end: 'never', until: '', count: '', takes: {},
+  every: 'month', first: '', end: 'never', until: '', takes: {},
 };
 
 /** **Die Nutzlast** (`LoopIn`): `takes` in der Reihenfolge der Zeilen, die freigegeben werden. */
@@ -56,7 +54,6 @@ export function loopPayload(loop: LoopDraft | null, lines: DefinitionLine[]) {
     every: loop.every,
     first: loop.first || null,
     until: loop.end === 'until' ? loop.until || null : null,
-    count: loop.end === 'count' && loop.count ? Number(loop.count) : null,
     takes: lines.filter((l) => l.articleObjectId !== null)
       .map((l) => (l.origin === LAGER ? loop.takes[l.key] ?? null : null)),
   };
@@ -115,15 +112,10 @@ export function LoopDraftCard({ loop, onChange, lines }: {
         <span style={KEY}>Bis</span>
         <Segmented value={loop.end} onChange={(v) => set({ end: v as LoopDraft['end'] })}
           options={ENDS} />
-        {loop.end !== 'never' && (
-          <div style={{ width: loop.end === 'until' ? 170 : 96 }}>
-            {loop.end === 'until' ? (
-              <DayInput name="loop.until" required aria-label="Bis Datum" className={inputClass('normal')}
-                value={loop.until} onChange={(until) => set({ until })} />
-            ) : (
-              <Input name="loop.count" required aria-label="Anzahl" className={inputClass('normal')}
-                decimals={false} value={loop.count} onChange={(count) => set({ count })} />
-            )}
+        {loop.end === 'until' && (
+          <div style={{ width: 170 }}>
+            <DayInput name="loop.until" required aria-label="Bis Datum" className={inputClass('normal')}
+              value={loop.until} onChange={(until) => set({ until })} />
           </div>
         )}
       </div>

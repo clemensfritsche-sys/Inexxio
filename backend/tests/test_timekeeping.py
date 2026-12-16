@@ -22,7 +22,7 @@ from app.core.clock import ZONE
 from app.domain import timekeeping as tk
 from app.models import Holiday, TimeEntry, UserProfile
 from app.schemas.timekeeping import ContractIn, EntryIn
-from app.services import people, tasks, time_view, timekeeping as t
+from app.services import people, staff_facts, tasks, time_view, timekeeping as t
 from tests.factories import new_firm, new_person
 
 NOW = datetime(2026, 10, 23, 12, 33, tzinfo=ZONE)
@@ -61,9 +61,23 @@ def _then(d: date):
 
 
 def _contract(db, admin, p, start, hours=42, days=(0, 1, 2, 3, 4), weeks=None):
+    """Ein Vertrag ab ``start`` – jeder trägt den Lohn (es gibt keinen «nur Zeit»). ``hours=0``
+    heisst: die Anstellung endet am Tag davor – eine Befristung als Kündigung (Personalangabe);
+    einen Austrittsvertrag gibt es nicht (Runde 15.12.2026). Nach einem Ende beginnt ein Vertrag neu."""
     with _then(start):
-        t.add_contract(db, admin, p, ContractIn(valid_from=start, weekly_minutes=hours * 60,
-                                                workdays=list(days), vacation_weeks=weeks))
+        if hours == 0:
+            last = start - timedelta(days=1)
+            agreed = t.load(db, p).contracts[0].valid_from           # befristet seit dem Eintritt
+            staff_facts.write(db, admin, p, kind="notice", valid_from=agreed,
+                              value={"by": "fixed_end", "requested_exit": last.isoformat()})
+            db.flush()
+            return
+        book = t.load(db, p)
+        prev = next((c for c in reversed(book.contracts) if c.valid_from < start), None)
+        t.add_contract(db, admin, p, ContractIn(
+            valid_from=start, weekly_minutes=hours * 60, workdays=list(days), vacation_weeks=weeks,
+            monthly_wage=Decimal("6000.00"), function="Schlosserin",
+            service_from=start if t.starts_anew(book, prev, start) else None))
 
 
 def _stamp(db, actor, p, d, hhmm, kind="in"):
@@ -169,13 +183,14 @@ def test_contract_change_in_the_middle_of_an_absence_counts_per_day(world):
 
 
 def test_exit_freezes_the_closing_balance(world):
-    """Austritt = 0 h: ab dann kein Soll, keine Ferien; Schlussstand am Vortag."""
+    """Die Anstellung endet am Austrittstag aus der Kündigung: danach kein Soll, keine Ferien; der
+    Vertrag nennt den Tag und den Schlussstand (es gibt keinen 0-h-Vertrag)."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     _contract(db, admin, lena, date(2026, 10, 20), hours=0, days=())
     v = _view(db, admin, lena)
-    exit_ = next(c for c in v.contracts if c.weekly_minutes == 0)
-    assert exit_.closing_day == date(2026, 10, 19)
+    [exit_] = v.contracts
+    assert exit_.closing_day == date(2026, 10, 19) and exit_.state == "ended"
     assert exit_.closing_account == -13 * 504         # 13 Arbeitstage ohne Stempel
     assert _days(v)[date(2026, 10, 21)].soll == 0
     with pytest.raises(Rejected) as e:
@@ -183,13 +198,38 @@ def test_exit_freezes_the_closing_balance(world):
     assert "kein Vertrag" in e.value.detail
 
 
-def test_vacation_accrues_daily_across_the_year_end(world, clock):
-    """Ferien wachsen jeden Kalendertag – kein Reset zum Jahreswechsel."""
+def test_the_whole_year_is_on_the_account_on_january_first(world, clock):
+    """Jahresanspruch statt täglichem Zuwachs (Runde 15.12.2026): am Eintritt steht der Rest des
+    Jahres anteilig da, am 1.1. der ganze Anspruch; was übrig ist, geht als Übertrag mit."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 12, 1), weeks=Decimal(5))
+    year = 5 * 42 * 60                                               # 5 Wochen × 42 h
+    clock["now"] = datetime(2026, 12, 2, 12, 0, tzinfo=ZONE)
+    led = t.ledger(t.load(db, lena), date(2026, 12, 2), uhr.utcnow())
+    assert round(led.vacation) == round(31 * year / 365)             # Dezember anteilig, ganz
     clock["now"] = datetime(2027, 1, 31, 12, 0, tzinfo=ZONE)
     led = t.ledger(t.load(db, lena), date(2027, 1, 31), uhr.utcnow())
-    assert round(led.vacation) == round(62 * 5 * 42 * 60 / 365)
+    assert led.entitled[2027] == pytest.approx(year)
+    assert led.carry[2027] == pytest.approx(31 * year / 365)
+    assert round(led.vacation) == round(year + 31 * year / 365)
+    v = t.vacation_year(t.load(db, lena), led, date(2027, 1, 31))
+    assert (round(v.entitled), round(v.free)) == (year, round(year + 31 * year / 365))
+
+
+def test_a_known_exit_makes_the_year_pro_rata_and_the_closing_counts_to_a(world, clock):
+    """Mit bekanntem Austritt (31.3.) steht am 1.1. nur der Anspruch bis dahin; der Schlussstand am
+    Austritt ist Übertrag + Anspruch bis A − bezogen (``vacation_until``)."""
+    from app.services import payroll_final
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    _contract(db, admin, lena, date(2027, 4, 1), hours=0, days=())
+    year = 4 * 42 * 60
+    clock["now"] = datetime(2027, 1, 5, 12, 0, tzinfo=ZONE)
+    book = t.load(db, lena)
+    led = t.ledger(book, date(2027, 1, 5), uhr.utcnow())
+    assert led.entitled[2027] == pytest.approx(90 * year / 365)      # 1.1.–31.3.
+    _, vac = payroll_final.closing(book, date(2027, 3, 31))
+    assert vac == round(92 * year / 365 + 90 * year / 365)           # Okt.–Dez. + Jan.–März
 
 
 def test_legal_minimum_applies_until_the_20th_birthday(world):
@@ -206,15 +246,14 @@ def test_legal_minimum_applies_until_the_20th_birthday(world):
 
 # ─── Stempel ────────────────────────────────────────────────────────────────────────
 
-def test_swipe_is_idempotent_and_ignores_a_double_swipe(world, clock):
+def test_swipe_is_idempotent_and_a_direction_that_holds_writes_nothing(world, clock):
+    """Derselbe Schlüssel ist derselbe Wisch; eine Richtung, die schon gilt, schreibt nichts. Eine
+    Sperre von 60 s gibt es nicht mehr (Runde 15.12.2026): wer gleich wieder geht, geht."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     t.swipe(db, lena, lena, "in", "key-0000001")
     t.swipe(db, lena, lena, "in", "key-0000001")            # dasselbe Netzpaket
-    clock["now"] = NOW + timedelta(seconds=20)
-    t.swipe(db, lena, lena, "out", "key-0000002")           # Doppelklick
-    stamps = [r for r in t.load(db, lena).live if r.kind in tk.STAMPS]
-    assert [s.kind for s in stamps] == ["in"]
+    assert [s.kind for s in t.load(db, lena).live if s.kind in tk.STAMPS] == ["in"]
     clock["now"] = NOW + timedelta(hours=4)
     t.swipe(db, lena, lena, "out", "key-0000003")
     t.swipe(db, lena, lena, "out", "key-0000004")           # zweites Gerät, schon weg
@@ -360,11 +399,11 @@ def test_seven_day_rule_locks_everyone_and_a_booking_corrects(world):
             t.record(db, who, lena, EntryIn(kind="in", day=old, time="07:00"))
         assert e.value.status == 409 and "abgeschlossen" in e.value.detail
     with pytest.raises(Rejected, match="abgeschlossen"):
-        t.record(db, admin, lena, EntryIn(kind="booking", day=old, minutes=60, note="x"))
+        t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=old, minutes=60, note="x"))
     with pytest.raises(Rejected, match="frühestens"):
         t.add_contract(db, admin, lena, ContractIn(valid_from=old, weekly_minutes=2400,
                                                    workdays=[0, 1, 2, 3, 4]))
-    t.record(db, admin, lena, EntryIn(kind="booking", day=TODAY, minutes=540, note="Nachtrag 15.10."))
+    t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=540, note="Nachtrag 15.10."))
     days = _days(_view(db, admin, lena))
     assert days[old].locked and not days[date(2026, 10, 16)].locked
 
@@ -491,8 +530,8 @@ def test_bookings_move_account_and_vacation_and_are_admin_only(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 23))
     with pytest.raises(Rejected):
-        t.record(db, lena, lena, EntryIn(kind="booking", day=TODAY, minutes=600, note="x"))
-    t.record(db, admin, lena, EntryIn(kind="booking", day=TODAY, minutes=240,
+        t.record(db, lena, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=600, note="x"))
+    t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=240,
                                       vacation_minutes=1512, note="Übertrag bei Einführung"))
     v = _view(db, lena, lena)
     assert v.account == 240 and v.vacation >= 1512 and v.bookings[0].by == admin.display_name
@@ -609,7 +648,8 @@ def test_a_proof_does_not_make_an_absence_newer(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     t.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
                                      until=date(2026, 10, 23)))
-    t.record(db, lena, lena, EntryIn(kind="absence", art="unfall", day=date(2026, 10, 21)))
+    t.record(db, lena, lena, EntryIn(kind="absence", art="unfall", day=date(2026, 10, 21),
+                                     event_day=date(2026, 10, 21)))
     sick = next(r for r in t.load(db, lena).live if r.art == "krank")
     _proof(db, lena, sick.id)
     assert t.absence_on(t.load(db, lena), date(2026, 10, 21)).art == "unfall"
@@ -619,10 +659,10 @@ def test_the_closing_balance_contains_earlier_bookings(world):
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     with _then(date(2026, 10, 1)):
-        t.record(db, admin, lena, EntryIn(kind="booking", day=date(2026, 10, 1), minutes=1200,
+        t.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=date(2026, 10, 1), minutes=1200,
                                           note="Übertrag"))
     _contract(db, admin, lena, date(2026, 10, 3), hours=0, days=())
-    exit_ = next(c for c in _view(db, admin, lena).contracts if c.weekly_minutes == 0)
+    [exit_] = _view(db, admin, lena).contracts
     assert exit_.closing_account == 1200 - 2 * 504          # +20:00 − zwei Tage Soll
 
 
@@ -699,13 +739,16 @@ def test_a_night_shift_can_end_on_a_full_absence_day(world, clock):
     assert not _view(db, lena, lena).can_stamp              # ganzer Ferientag: kein Knopf
 
 
-def test_unpaid_leave_does_not_lower_vacation_after(world):
+def test_unpaid_leave_lowers_the_entitlement_pro_rata(world):
+    """Unbezahlter Urlaub kürzt den Anspruch tageweise (Abrede im Arbeitsvertrag) – «Ferien danach»
+    ist frei am Ende des Jahres: 5 Arbeitstage weniger Anspruch (4 Wochen × 42 h ÷ 365 je Tag)."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    before = round(t.ledger(t.load(db, lena), TODAY, uhr.utcnow()).vacation)
+    book = t.load(db, lena)
+    before = t.vacation_until(book, t.ledger(book, TODAY, uhr.utcnow()), date(2026, 12, 31))
     p = t.preview(db, lena, lena, EntryIn(kind="absence", art="unbezahlt", day=date(2026, 10, 26),
                                           until=date(2026, 10, 30)))
-    assert p["vacation_after"] == before
+    assert p["vacation_after"] == round(before - 5 * 4 * 2520 / 365)
 
 
 def test_the_repeated_hour_and_the_missing_hour(world, clock):
@@ -728,7 +771,9 @@ def test_a_second_swipe_says_why_it_did_nothing(world, clock):
     _contract(db, admin, lena, date(2026, 10, 1))
     assert t.swipe(db, lena, lena, "in", "key-say-0001") is None
     assert "läuft" in t.swipe(db, lena, lena, "in", "key-say-0002")
-    assert "innert einer Minute" in t.swipe(db, lena, lena, "out", "key-say-0003")
+    clock["now"] = NOW + timedelta(minutes=1)
+    assert t.swipe(db, lena, lena, "out", "key-say-0003") is None     # keine 60-s-Sperre
+    assert "Schon gegangen" in t.swipe(db, lena, lena, "out", "key-say-0004")
 
 
 def test_contracts_only_for_staff(world):
@@ -879,8 +924,8 @@ def test_a_planned_exit_has_no_closing_balance_yet(world):
     _contract(db, admin, lena, date(2026, 10, 1))
     _contract(db, admin, lena, date(2026, 11, 2), hours=0, days=())
     # Der Monat des Austritts: das Konto wird bis zu seinem Ende gerechnet.
-    exit_ = next(c for c in _view(db, admin, lena, "2026-11").contracts if c.weekly_minutes == 0)
-    assert exit_.state == "planned"
+    [exit_] = _view(db, admin, lena, "2026-11").contracts
+    assert exit_.closing_day == date(2026, 11, 1) and exit_.state != "ended"
     assert exit_.closing_account is None and exit_.closing_vacation is None
 
 

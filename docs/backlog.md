@@ -8,7 +8,15 @@ steht nicht hier, sondern in `docs/history/` (zuletzt `2026-10-backlog-erledigt.
 
 ## Zwei-Deploy-Regel: vorgemerkte Drops
 
-Die Tabelle `document_links` (Mapping weg mit Migration 205: der Link gehört zur Mail, `mail_links`; ein Papier ist mit der Freigabe ausgestellt, die Partei steht in `facts.party` – fällt mit der nächsten Migration, **sobald Produktion 205 hat**). Zuletzt gefallen (Migration 206): `task_focus.handed_key`, `time_entries.proof_url`, `vouchers.stage`. Davor (Migration 199): `articles.cad_url` (die Verbindung zu Onshape steht im Log, T3 Befund 8), `articles.supplier_article_number` und `voucher_quotes.link`; davor `documents.replaced_by_id` (Migration 198); davor (Aufräumen A1, Migration 182): `captures.note`, `process_steps.source_article_id`, `webauthn_credentials.transports` · `device_type`, `attachments.width` · `height`; davor die Tabelle `voucher_documents` (Migration 178, die Papiere
+Die Spalten `time_contracts.notice_months`, `probation_notice_days` und `no_overtime_surcharge`
+(Mapping weg am 15.12.2026: Kündigungsfristen nach Gesetz, Überstunden immer mit 125 % –
+`docs/history/2026-12-15-vertrag-ferien-ueberstunden.md`) – fallen mit der nächsten Migration,
+**sobald Produktion diesen Stand hat**. Ebenso `site_hits.value` (Mapping weg am 15.12.2026:
+die Website-Statistik misst keine Lesezeit und Ladezeit mehr; mit dem Drop dürfen auch die alten
+Zeilen der Arten `leave` · `lcp` · `cls` · `form_view` · `form_start` · `form_step` gehen – die
+Auswertung liest sie nicht). Ebenso `time_contracts.exit_kind`, `exit_reason` und `arg_group` (Mapping weg am
+15.12.2026: kein Austrittsvertrag mehr, die Anstellung endet an A aus der Kündigung; eine Lohnart für
+Überstunden und Überzeit – `docs/history/2026-12-15-lohn-einfach.md`). Ebenso `time_contracts.company_object_id` (Mapping weg am 16.12.2026: die Anstellung ist bei der Firma der Person, `timekeeping.company_id` – `docs/history/2026-12-16-firma-eine-quelle.md`; die Spalte ist nullbar, ein neuer Vertrag schreibt sie nicht mehr). Die Tabelle `document_links` (Mapping weg mit Migration 205: der Link gehört zur Mail, `mail_links`; ein Papier ist mit der Freigabe ausgestellt, die Partei steht in `facts.party` – fällt mit der nächsten Migration, **sobald Produktion 205 hat**). Zuletzt gefallen (Migration 206): `task_focus.handed_key`, `time_entries.proof_url`, `vouchers.stage`. Davor (Migration 199): `articles.cad_url` (die Verbindung zu Onshape steht im Log, T3 Befund 8), `articles.supplier_article_number` und `voucher_quotes.link`; davor `documents.replaced_by_id` (Migration 198); davor (Aufräumen A1, Migration 182): `captures.note`, `process_steps.source_article_id`, `webauthn_credentials.transports` · `device_type`, `attachments.width` · `height`; davor die Tabelle `voucher_documents` (Migration 178, die Papiere
 sind gewöhnliche Dokumente mit `document_links`); davor (Aufräumen 1, Migration 176): `is_active` an 23 Tabellen, an
 denen nie gelöscht wird; `created_by` an `attachments`, `document_refs`, `document_links`,
 `holidays`; `captures.captured_by`; `articles.process_version`, `process_steps.source_version`;
@@ -102,7 +110,7 @@ mindestens eine Einzelinstanz. Fällt die Regel eines Tages, fällt sie für bei
 Umgesetzt am 21.11.2026: neue Fassungen von AGB, Datenschutz und Impressum (Vorlagen
 `backend/app/assets/legal/*/2026-11-21.md`; AGB und Datenschutz übernimmt der Admin an jeder eigenen
 Gesellschaft mit «Aus Vorlage übernehmen»), Schriften selbst ausgeliefert, Firebase erst bei
-Anmeldung, Garantie mit Bedingungen (AGB Ziff. 11, nicht für reine Teilelieferungen), Satz am
+Anmeldung (Datenschutz am 16.12.2026 neu gefasst, `2026-12-16.md`: die Statistik ohne Lesezeit, Ladezeit und Formular-Schritte), Garantie mit Bedingungen (AGB Ziff. 11, nicht für reine Teilelieferungen), Satz am
 Formular, keine Newsletter-Einladung ohne Häkchen, Knopf «Offerte zahlungspflichtig annehmen».
 Offen:
 - ~~Löschfrist Anfragen ohne Auftrag~~ und ~~EU-Vertreter (DSGVO Art. 27)~~: **entschieden
@@ -112,6 +120,14 @@ Offen:
   `/dokument` annehmen, ein Knopf «Vertrag widerrufen». Heute nur Widerruf per Brief oder E-Mail
   (AGB Ziff. 12 mit Muster-Formular).
 - **Rechtstexte in FR · EN · IT**: siehe «Website in weiteren Sprachen»; massgebend bleibt Deutsch.
+
+## Überzeit älter als 12 Monate (ArGV 1 Art. 25 Abs. 2)
+
+Der Arbeitsvertrag verlängert die Frist für den Ausgleich von Überzeit auf 12 Monate; was dann
+nicht ausgeglichen ist, wird mit 25 % ausbezahlt. Eine Aufgabe dafür gibt es nicht (Inhaber
+15.12.2026: vorerst ohne). Grund: das Stundenkonto weiss nicht, welche Freizeit welche
+Überzeit-Woche ausgleicht. Ein Bau beginnt mit dem Entscheid, wie zugeordnet wird (z. B. älteste
+Überzeit zuerst) – danach ist es eine Ableitung aus `overtime_due` und dem Stundenkonto.
 
 ## Website in weiteren Sprachen: was noch deutsch ist
 

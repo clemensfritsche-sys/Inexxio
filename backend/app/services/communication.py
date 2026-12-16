@@ -5,8 +5,6 @@
   der Cursor): einer Person, aller Personen einer Firma, oder die Nachrichten, die einen
   beliebigen Datensatz «betreffen» (``scope``). Nie alles auf einmal.
 * ``open_threads`` – die offenen Anliegen (Aufgaben, ``services/tasks``).
-* ``move_note`` – eine Notiz gehört woandershin: Vermerk am falschen, Inhalt am richtigen
-  Datensatz; gelöscht wird nichts.
 
 **Offen ist eine Ableitung**, keine Spalte: an uns gerichtet (``domain.to_us``),
 Zeitpunkt erreicht, und keine **spätere Nachricht von uns mit demselben Betreff**
@@ -811,45 +809,3 @@ def open_threads(db: Session) -> list[OpenThread]:
                 found[(place, topic, locked)] = OpenThread(place=place, topic=topic, at=at,
                                                            only=only, viewers=locked)
     return list(found.values())
-
-
-# ---------------------------------------------------------------------------
-# Korrektur statt Löschen
-# ---------------------------------------------------------------------------
-
-def move_note(db: Session, message_id: int, to_object_id: int, actor: UserProfile
-              ) -> tuple[Message, Message]:
-    """►►► **Eine Notiz gehört woandershin – korrigiert wird, nicht gelöscht.** ◄◄◄
-
-    **Eine Heimat**: gültig ist immer genau ein Datensatz. Am falschen steht danach ein
-    Vermerk «ungültig – gehört zu <Nummer Name>», der die Notiz nennt (Betreff und
-    Zeitpunkt); am richtigen ihr Inhalt mit dem Verweis «verschoben von …». Die Notiz selbst
-    bleibt, wie sie war – die Geschichte ändert sich nicht. Beide Einträge gehen durch
-    ``create`` (dieselben Regeln, derselbe Handelnde). Gibt (Vermerk, neue Notiz) zurück.
-
-    Angestossen wird das heute nur im Dienst (die KI schlägt es in Phase 3 vor)."""
-    from .objects import obj_nr
-    note = db.query(Message).filter(Message.id == message_id, Message.is_active.is_(True)).first()
-    if note is None or note.channel != dc.NOTE:
-        raise NotFound("Diese Notiz gibt es nicht.")
-    home = [oid for (oid,) in db.query(MessageParty.object_id).filter(
-        MessageParty.message_id == note.id, MessageParty.role == "about").all()]
-    if to_object_id in home:
-        raise Invalid(f"Die Notiz gehört schon zu «{obj_nr(to_object_id)}».")
-    _assert_records(db, {to_object_id})
-    names = {**_names(db, [to_object_id, *home]),
-             **{k: u.display_name for k, u in _people(db, [to_object_id, *home]).items()}}
-
-    def called(oid: int) -> str:
-        return f"{obj_nr(oid)} {names[oid]}" if names.get(oid) else obj_nr(oid)
-    subject = note.subject or "Notiz"
-    when = clock.stamp(_aware(note.at))
-    void = create(db, MessageIn(
-        channel=dc.NOTE, about=home, subject=subject,
-        body=f"Ungültig – gehört zu {called(to_object_id)}: die Notiz «{subject}» "
-             f"vom {when}."), actor)
-    origin = ", ".join(called(o) for o in home) or called(note.sender_object_id)
-    moved = create(db, MessageIn(
-        channel=dc.NOTE, about=[to_object_id], subject=subject,
-        body=f"{note.body}\n\nVerschoben von {origin} (Notiz vom {when})."), actor)
-    return void, moved

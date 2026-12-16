@@ -13,7 +13,7 @@
     "type-check": "tsc --noEmit",
     "pretest": "node scripts/site-shell.mjs",
     "test": "node --test scripts/*.test.mjs",
-    "generate:types": "openapi-typescript ../backend/openapi.json -o ./src/types/api.ts"
+    "generate:types": "openapi-typescript ../backend/openapi.json -o ./src/types/api.ts && node scripts/pay-schema.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.0.0",

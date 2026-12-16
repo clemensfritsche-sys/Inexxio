@@ -343,7 +343,7 @@ Projektakte `docs/konzept/wiederkehr.md`, Sätze `SYSTEM_LOGIC.md` §5.10, Code 
 Takt wiederholt — im **Prozess**, nicht am Preis.
 
 - **Eingeschaltet nur im Entwurf** eines regulären Auftrags (`OrderCreate.loop`), eingefroren als
-  `loop.set`: Takt (wöchentlich bis jährlich), Ab, Bis (unbefristet, Datum, Anzahl); je Lager-Zeile
+  `loop.set`: Takt (wöchentlich bis jährlich), Ab, Bis (unbefristet oder Datum); je Lager-Zeile
   **gleiche Einzelinstanzen** oder **FIFO** (Pflicht, ohne Vorbelegung).
 - **Höchstens ein Nachfolger je Auftrag**, eine 1:1-Kopie (`loop.next`, Index `ix_log_loop_next`),
   vom Takt am Termin angelegt über **denselben Weg wie «Freigeben»** (`orders.create_order`); nie
@@ -676,7 +676,8 @@ Menge, nie negativ getippt (`minus`, `inbound`).
 
 #### Geld, Zustand, Mahnung
 
-Geld-Zeilen (`voucher_entries`): Zahlung · Ausbuchung (mit Grund) · Trinkgeld; «falsch erfasst?»
+Geld-Zeilen (`voucher_entries`): Zahlung · Ausbuchung (mit Grund) · Überzahlung behalten – beide
+letzten aus einem Verb «Rest ausgleichen» (`settle`, das Vorzeichen des Rests entscheidet); «falsch erfasst?»
 bucht gegen; **eine Referenz gehört zu genau einer aktiven Zahlung**. Drei Wege (`_ways`): bar ·
 Überweisung (Swiss QR-Rechnung) · Karte (Stripe, gebucht **nur vom Webhook**). Der Zustand der
 Rechnung ist abgeleitet (`invoice_state`). Teilbetrag je Position. **Mahnung** drei Stufen à 10
@@ -686,8 +687,12 @@ Tage, von Hand (`remind`).
 
 Steuer je Position (MWSTG Art. 26; Ware nach Lieferadresse, Dienstleistung nach Sitz;
 `domain/voucher.VAT_RATES`), Fremdwährung (nur ins Ausland, eine je Vorgang), Zoll (nur Export) und
-der Ort der Lieferbedingung (Incoterms 2020). **Lieferantenrechnung** mit Dokument
-(`voucher.original`), Abweichung → «So annehmen» mit Grund; **Ausfuhrnachweis** mit Dokument
+der Ort der Lieferbedingung (Incoterms 2020). **Unsere Gesellschaft** ist bis zur Zusage wählbar
+(Verb `issuer`, nur eigene) und vorgewählt: bei einer Einnahme aus dem Land der Rechnungsadresse
+(`sites.company_for_country`, wie die Website), bei einer Ausgabe die Gesellschaft der Person, die den
+Auftrag anlegte (`sites.company_of_person`: ihre Firma, wenn eigen, sonst der Betreiber); eingefroren mit der
+Zusage. **Lieferantenrechnung**
+mit Dokument (`voucher.original`), eine Abweichung zur Zusage verlangt den Grund beim Erfassen; **Ausfuhrnachweis** mit Dokument
 (`voucher.export`).
 
 #### Die Papiere

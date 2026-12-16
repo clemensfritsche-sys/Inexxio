@@ -31,6 +31,7 @@ from typing import Any, Optional
 from sqlalchemy import text, tuple_
 from sqlalchemy.orm import Session
 
+from ..domain import policy
 from ..domain.log import EVENTS_HIDDEN, TABLE_WORDS
 from ..models import Document, DocumentRef, UserProfile
 from ..schemas.history import (ChangeBlock, DocumentEntry, FieldChange, HistoryEntry,
@@ -48,8 +49,13 @@ from ..domain.errors import Invalid, NotFound
 #: Ereignisse (``action = 'event'``) zeigt er – ausser denen der KI (``domain/log.EVENTS_HIDDEN``).
 HIDDEN = frozenset({"messages", "message_parties", "mail_links", "objects", "webauthn_challenges", "task_focus"})
 _EVENTS = sorted(EVENTS_HIDDEN)
-#: Die Zeiterfassung einer Person sieht nur sie selbst und der Admin.
-PRIVATE = frozenset({"time_entries", "time_contracts"})
+#: Zeiterfassung, Anstellung und Personalangaben einer Person sieht nur sie selbst und der Admin.
+PRIVATE = frozenset({"time_entries", "time_contracts", "staff_facts", "wage_slips", "pay_lines"})
+#: Die Sätze einer Gesellschaft (Lohn) und ihr AHV-Akonto (mit Betrag) sieht nur der Admin.
+ADMIN_ONLY = frozenset({"pay_rates", "pay_akontos"})
+#: Die Ereignisse des Lohns (``pay.*``: Freigabe, Datei, bezahlt, Akonto, Spesen …) ebenso – EINE
+#: Regel über das Präfix, kein Verzeichnis, das ein neues Ereignis vergessen könnte.
+ADMIN_EVENT_PREFIX = "pay."
 
 #: Die Art eines Eintrags und ihr Rang bei gleicher Zeit (höher = weiter unten, neuer).
 RANK = {"change": 0, "document": 1, "message": 2}
@@ -135,7 +141,7 @@ _SCAN = 200
 _BLOCKS = text("""
 SELECT request_id, max(at) AS at, max(id) AS id FROM (
   SELECT request_id, at, id FROM log
-   WHERE object_id = :o AND at <= :bat AND (CASE WHEN action = 'event' THEN event <> ALL(:hidden_events) ELSE table_name <> ALL(:hidden) END)
+   WHERE object_id = :o AND at <= :bat AND (CASE WHEN action = 'event' THEN event <> ALL(:hidden_events) AND NOT (event LIKE ANY(:hidden_like)) ELSE table_name <> ALL(:hidden) END)
    ORDER BY at DESC, id DESC LIMIT :scan) w
  GROUP BY request_id
 HAVING (max(at), max(id)) < (:bat, :bid)
@@ -143,26 +149,28 @@ HAVING (max(at), max(id)) < (:bat, :bid)
    -- jüngste Zeile steht – liegt die schon vor dem Cursor, war sie auf einer früheren Seite.
    AND NOT EXISTS (SELECT 1 FROM log l
                     WHERE l.request_id = w.request_id AND l.object_id = :o
-                      AND (CASE WHEN l.action = 'event' THEN l.event <> ALL(:hidden_events) ELSE l.table_name <> ALL(:hidden) END)
+                      AND (CASE WHEN l.action = 'event' THEN l.event <> ALL(:hidden_events) AND NOT (l.event LIKE ANY(:hidden_like)) ELSE l.table_name <> ALL(:hidden) END)
                       AND (l.at, l.id) >= (:bat, :bid))
  ORDER BY 2 DESC, 3 DESC LIMIT :n""")
 
 _ROWS = text("""
 SELECT request_id, actor_kind, actor_id, source, action, table_name, row_key, event,
        changes, payload FROM log
- WHERE object_id = :o AND request_id::text = ANY(:r) AND (CASE WHEN action = 'event' THEN event <> ALL(:hidden_events) ELSE table_name <> ALL(:hidden) END)
+ WHERE object_id = :o AND request_id::text = ANY(:r) AND (CASE WHEN action = 'event' THEN event <> ALL(:hidden_events) AND NOT (event LIKE ANY(:hidden_like)) ELSE table_name <> ALL(:hidden) END)
  ORDER BY id""")
 
 
-def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n: int
-             ) -> list[HistoryEntry]:
+def _changes(db: Session, oid: int, hidden: list[str], before: Optional[Key], n: int,
+             like: tuple[str, ...] = ()) -> list[HistoryEntry]:
     bound = _bound(before, "change") or (datetime(9999, 1, 1, tzinfo=timezone.utc), _BIG)
-    blocks = db.execute(_BLOCKS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS, "bat": bound[0],
+    blocks = db.execute(_BLOCKS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
+                                  "hidden_like": list(like), "bat": bound[0],
                                   "bid": bound[1], "n": n, "scan": n * _SCAN}).all()
     if not blocks:
         return []
     rows: dict[Any, list[Any]] = {}
     for r in db.execute(_ROWS, {"o": oid, "hidden": hidden, "hidden_events": _EVENTS,
+                                "hidden_like": list(like),
                                 "r": [str(b.request_id) for b in blocks]}):
         rows.setdefault(r.request_id, []).append(r)
     actors = _names(db, {r[0].actor_id for r in rows.values() if r[0].actor_id})
@@ -254,8 +262,12 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     hidden = set(HIDDEN)
     if person is not None and not may_see(viewer, person):
         hidden |= PRIVATE
+    like: tuple[str, ...] = ()
+    if not policy.is_admin(viewer):
+        hidden |= ADMIN_ONLY
+        like = (ADMIN_EVENT_PREFIX.replace("_", r"\_") + "%",)
     n = limit + 1
-    merged = ((_changes(db, oid, sorted(hidden), cursor, n) if changes else [])
+    merged = ((_changes(db, oid, sorted(hidden), cursor, n, like=like) if changes else [])
               + _documents(db, oid, viewer, cursor, n)
               + _messages(db, oid, viewer, cursor, n))
     merged.sort(key=lambda e: (e.at, RANK[e.kind], int(e.key.rsplit("~", 1)[1])), reverse=True)

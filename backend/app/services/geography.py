@@ -39,36 +39,9 @@ REGION_CODES: tuple[str, ...] = tuple(r["code"] for r in REGIONS)
 # Totalität bleibt gewahrt). Transkontinentale Länder sind kaufmännisch zugeordnet
 # (z. B. Türkei/Kaukasus → Naher Osten, Russland → Europa).
 
-_BY_REGION: dict[str, tuple[str, ...]] = {
-    "NAM": ("US", "CA"),
-    "LATAM": (
-        "MX", "GT", "BZ", "SV", "HN", "NI", "CR", "PA", "CO", "VE", "EC", "PE", "BO", "CL",
-        "AR", "UY", "PY", "BR", "GY", "SR", "GF", "CU", "DO", "HT", "JM", "TT", "BS", "BB",
-        "PR", "AG", "DM", "GD", "KN", "LC", "VC", "AI", "AW", "KY", "BM", "CW", "SX", "TC",
-        "VG", "VI", "GP", "MQ", "BQ",
-    ),
-    "EUR": (
-        "AL", "AD", "AT", "BA", "BE", "BG", "BY", "CH", "CY", "CZ", "DE", "DK", "EE", "ES",
-        "FI", "FO", "FR", "GB", "GI", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU",
-        "LV", "MC", "MD", "ME", "MK", "MT", "NL", "NO", "PL", "PT", "RO", "RS", "RU", "SE",
-        "SI", "SK", "SM", "UA", "VA", "XK", "GG", "JE", "IM", "AX",
-    ),
-    "MEA": ("AE", "BH", "IQ", "IR", "IL", "JO", "KW", "LB", "OM", "PS", "QA", "SA", "SY",
-            "TR", "YE", "AM", "AZ", "GE"),
-    "AFR": (
-        "DZ", "AO", "BJ", "BW", "BF", "BI", "CM", "CV", "CF", "TD", "KM", "CG", "CD", "CI",
-        "DJ", "EG", "GQ", "ER", "SZ", "ET", "GA", "GM", "GH", "GN", "GW", "KE", "LS", "LR",
-        "LY", "MG", "MW", "ML", "MR", "MU", "MA", "MZ", "NA", "NE", "NG", "RW", "ST", "SN",
-        "SC", "SL", "SO", "ZA", "SS", "SD", "TZ", "TG", "TN", "UG", "ZM", "ZW",
-    ),
-    "ASIA": (
-        "AF", "BD", "BT", "BN", "KH", "CN", "HK", "IN", "ID", "JP", "KZ", "KG", "LA", "MO",
-        "MY", "MV", "MN", "MM", "NP", "KP", "KR", "PK", "PH", "SG", "LK", "TW", "TJ", "TH",
-        "TM", "UZ", "VN",
-    ),
-    "OCE": ("AU", "NZ", "FJ", "PG", "SB", "VU", "WS", "TO", "KI", "FM", "MH", "NR", "PW",
-            "TV", "NC", "PF", "GU", "AS", "CK", "NU", "TK"),
-}
+#: Die Länder je Region stehen in der Fachschicht (``domain/countries.BY_REGION``) – auch die
+#: Personalangaben (Staatsangehörigkeit, Wohnland eines Kindes) prüfen gegen sie.
+from ..domain.countries import BY_REGION as _BY_REGION  # noqa: E402
 
 COUNTRY_REGION: dict[str, str] = {
     cc: region for region, countries in _BY_REGION.items() for cc in countries

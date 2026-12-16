@@ -87,11 +87,11 @@ def test_a_visit_is_counted_without_the_address(client, db):
                  h="inexxio.com", q="?utm_campaign=x").status_code == 204
     _send(client, k="view", p="/kontakt", r="https://inexxio.com/krantechnik/heukrananlagen", h="inexxio.com")
     _send(client, k="call", p="/kontakt")
-    _send(client, k="leave", p="/kontakt", v=42)
+    _send(client, k="leave", p="/kontakt", v=42)                         # gibt es nicht mehr
     _send(client, k="view", p="/kontakt", ua="Googlebot/2.1")            # Roboter
     _send(client, k="nonsense", p="/kontakt")                            # unbekannt
     hits = _hits(db)
-    assert [h.kind for h in hits] == ["view", "view", "call", "leave"]
+    assert [h.kind for h in hits] == ["view", "view", "call"]
     assert len({h.visitor for h in hits}) == 1                           # derselbe Besuch
     first, second, call = hits[0], hits[1], hits[2]
     assert first.entry and first.ref_host == "chatgpt.com" and first.utm_campaign == "x"

@@ -10,6 +10,8 @@ Regeln. Ein Wächter (``tests/test_policy.py``) verbietet Rollenvergleiche ausse
 * ``STAFF`` – jedes Personal (Admin, Mitarbeitende).
 * ``ADMIN`` – nur der Admin.
 * ``SELF`` – die Person selbst (``owner`` = ihre Objektnummer) und der Admin.
+* ``OWN`` – die Person selbst **in jeder Rolle** und der Admin: was ihr bleibt, wenn sie nicht mehr
+  Personal ist (Lohnpapiere und -angaben nach dem Austritt, OR 330a/OR 328b, d3_recht §9.4).
 
 Die Rolle ist der Zugang (``ROLES``); ins ERP darf ``STAFF_ROLES``. Wer handelt, ist eine Person
 (``role``, ``object_id``) – oder niemand (``None``: das System, z. B. der Takt). Das System ist
@@ -26,7 +28,7 @@ ROLES = (ADMIN_ROLE, EMPLOYEE_ROLE, USER_ROLE)
 #: Wer ins ERP darf – im Frontend gespiegelt (``lib/record-status.isStaff``).
 STAFF_ROLES = (ADMIN_ROLE, EMPLOYEE_ROLE)
 
-STAFF, ADMIN, SELF = "staff", "admin", "self"
+STAFF, ADMIN, SELF, OWN = "staff", "admin", "self", "own"
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,8 @@ RULES: dict[str, Rule] = {
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),
     "time.booking": Rule(ADMIN, "Buchungen macht nur der Admin."),
     "time.company": Rule(ADMIN, "Feiertage und Regeln der Gesellschaft pflegt nur der Admin."),
+    "pay.see": Rule(OWN, "Die Personalangaben sieht nur die Person selbst oder der Admin."),
+    "pay.admin": Rule(ADMIN, "Lohnangaben bestätigt und pflegt nur der Admin."),
     # Der Zugang einer Person: Passkeys, Verbindungen mit Claude (``routers/access``)
     "person.access": Rule(SELF, "Den Zugang einer Person sieht und ändert nur sie selbst oder der Admin."),
     # Privates: Gespräche, Aufnahmen, Handgriffe aus dem eigenen Claude, private Dokumentteile
@@ -70,6 +74,14 @@ class SelfOnly:
 
 _REC = "/api/v1/erp/records/{object_id}"
 
+#: ►►► **Eine private Route** – sie liest oder schreibt, was nur die Person und der Admin sehen
+#: (Personalangaben, Zeit und Anstellung, Lohn-Sätze). Die Route trägt die Marke
+#: (``openapi_extra=PRIVATE_ROUTE``); gelesen wird sie an EINER Stelle (``handgriff.Operation.private``):
+#: ein Vorschlag aus einer Mail (liest für jedes Personal) bereitet sie nie vor, und ein
+#: ausgeführter Handgriff auf sie wird nie Wissen (``memory``), das jedes Personal findet. ◄◄◄
+PRIVATE_ROUTE: dict[str, Any] = {"x-private": True}
+
+
 #: ►►► **ERP ist Master – was eine Person ausserhalb des ERP an sich selbst sieht oder tut.** ◄◄◄
 #: Jede Route der Selbstbedienung (``/api/v1/auth/…``, angemeldet) → ihr Gegenstück am
 #: ERP-Datensatz («METHODE /pfad»; mehrere als Tupel) – oder ``SelfOnly`` mit dem Grund. Der Wächter
@@ -84,6 +96,9 @@ SELF_SERVICE: dict[str, Any] = {
     "POST /api/v1/auth/me/addresses": f"POST {_REC}/addresses",
     "PATCH /api/v1/auth/me/addresses/{address_id}": f"PATCH {_REC}/addresses/{{address_id}}",
     "DELETE /api/v1/auth/me/addresses/{address_id}": f"DELETE {_REC}/addresses/{{address_id}}",
+    "GET /api/v1/auth/me/staff-facts": f"GET {_REC}/staff-facts",
+    "POST /api/v1/auth/me/staff-facts": f"POST {_REC}/staff-facts",
+    "GET /api/v1/auth/me/pay": f"GET {_REC}/pay",
     "GET /api/v1/auth/me/newsletter": "GET /api/v1/erp/newsletter/{object_id}",
     # Anmelden ist eine Einwilligung: das ERP bittet darum (invite) oder meldet ab.
     "PUT /api/v1/auth/me/newsletter": ("POST /api/v1/erp/newsletter/{object_id}/invite",
@@ -125,11 +140,14 @@ def inside(who: Any) -> bool:
 def may(who: Any, action: str, owner: Optional[int] = None) -> bool:
     """►► **Darf ``who`` das?** – die Auskunft. ``owner`` = wessen Sache (bei ``SELF``). ◄◄"""
     rule = RULES[action]
+    if rule.who == OWN and who is not None and owner is not None \
+            and getattr(who, "object_id", None) == owner:
+        return True                                  # auch nach dem Austritt (Rolle ``user``)
     if not is_staff(who):
         return False
     if rule.who == STAFF or is_admin(who):
         return True
-    if rule.who == SELF:
+    if rule.who in (SELF, OWN):
         return owner is not None and getattr(who, "object_id", None) == owner
     return False
 

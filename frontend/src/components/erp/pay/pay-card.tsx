@@ -1,0 +1,134 @@
+'use client';
+
+/**
+ * ►►► **Lohn – EIN Abschnitt im Personendatensatz** (Lohn-Bauplan §11, Durchlauf 1). ◄◄◄
+ *
+ * Oben die **Anstellung** – die Verträge der Zeiterfassung: ein Vertrag ist eine Anstellung, mit
+ * Lohn trägt er Funktion, Pensum, Monatslohn, Fristen (`time/time-contracts.Contracts`). Darunter
+ * die **Personalangaben** (`StaffFacts`) mit ihrem Stand. Sichtbar wie «Zeit»: nur im eigenen
+ * Datensatz und für den Admin (der Server prüft es, `staff_facts.may_see`).
+ *
+ * **Der Arbeitsvertrag** ist ein gewöhnliches Dokument: «Vertrag verfassen» öffnet den Entwurf
+ * (Verfassen, Art «Arbeitsvertrag», Pflichtfeld `staff.contract` am Teil `staff:<Id>`), die Fakten
+ * der Anstellung gehen in jede Runde (`compose.contract`). **Unterschrieben** ist er erst mit dem
+ * von Hand gezeichneten Scan – das sagt der Vertrag selbst (`contract_document` · `contract_signed`),
+ * nach derselben Regel wie die Aufgabe `pay-contract:<Id>` des Admins.
+ *
+ * Darunter die **Lohnabrechnungen** und die **Zeilen von Hand** (Durchlauf 2a, `pay-lines`), die
+ * **Spesenquittungen** und – für den Admin – die **Anmeldungen** EO und Suva (Durchlauf 2b, `pay-time`),
+ * der **Austritt** mit seinen Aufgaben, die **Ferienkürzung** (`pay-leaving`) und der **Lohnausweis**
+ * (Durchlauf 3, `pay-year`).
+ */
+
+import { useCallback, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Card, TodoChip } from '@/components/erp/detail-frame';
+import { DraftSheet } from '@/components/erp/document-draft';
+import { ErrorText } from '@/components/erp/hints';
+import { Skeleton } from '@/components/erp/skeleton';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { todoChanged } from '@/lib/todo';
+import type { StaffFactIn, StaffFactsView, TimeContract, TimeContractIn, TimeView, TodoItem } from '@/types';
+import { Contracts } from '../time/time-contracts';
+import { HR, Sect } from '../time/time-ui';
+import { PayCut, PayLeaving } from './pay-leaving';
+import { PayLines } from './pay-lines';
+import { PayRegistrations } from './pay-time';
+import { rejection } from './pay-ui';
+import { PayCertificate } from './pay-year';
+import { StaffFacts } from './staff-facts';
+
+/**
+ * **Nach dem Austritt** (Rolle `user`) bleibt «Lohn» für den Admin, solange die Person Lohnpapiere
+ * hat – gefragt wird nur, wenn sie kein Personal mehr ist (`ask`).
+ */
+export function useFormerPay(person: number | null | undefined, ask: boolean) {
+  const { data } = useQuery({
+    queryKey: qk.paySlips(person ?? 0),
+    queryFn: ({ signal }) => api.personPay(person ?? 0, { signal }),
+    enabled: ask && person != null,
+    meta: { what: 'Lohnabrechnungen' },
+  });
+  return !!data && data.slips.length > 0;
+}
+
+const INFO = 'Anstellung und Personalangaben für die Lohnabrechnung – sichtbar nur für die Person selbst und '
+  + 'die Administration. Was die Person meldet, gilt mit der Bestätigung der Administration.';
+
+export function PayCard({ person, me, todo }: {
+  person: number;
+  /** Wer gerade arbeitet – unterschreibt den Arbeitsvertrag für die Firma. */
+  me?: number | null;
+  todo?: TodoItem[];
+}) {
+  const qc = useQueryClient();
+  const time = useQuery({
+    queryKey: qk.time(person),
+    queryFn: ({ signal }) => api.timeView(person, undefined, { signal }),
+    meta: { what: 'Anstellung' },
+  });
+  const facts = useQuery({
+    queryKey: qk.pay(person),
+    queryFn: ({ signal }) => api.staffFacts(person, { signal }),
+    meta: { what: 'Personalangaben' },
+  });
+  const [compose, setCompose] = useState<TimeContract | null>(null);
+  const showTime = useCallback((v: TimeView) => qc.setQueryData(qk.time(person), v), [qc, person]);
+  const showFacts = useCallback((v: StaffFactsView) => qc.setQueryData(qk.pay(person), v), [qc, person]);
+  /** Eine Handlung – `null` = gespeichert, sonst die Abweisung, wie sie kam. */
+  const act = <V,>(fn: () => Promise<V>, show: (v: V) => void) => async (): Promise<unknown> => {
+    try {
+      show(await fn());
+      todoChanged();
+      return null;
+    } catch (e) {
+      return e;
+    }
+  };
+  const extra = todo?.length ? <TodoChip items={todo} /> : undefined;
+  const failed = time.error ?? facts.error;
+  return (
+    <Card title="Lohn" anchor="lohn" jump="Lohn" extra={extra} info={INFO}>
+      {!time.data || !facts.data ? (
+        failed
+          ? <ErrorText msg={rejection(failed, 'Keine Verbindung – nicht geladen.').msg ?? 'Nicht geladen.'} />
+          : <Skeleton block={120} lines={4} label="Lohn wird geladen" />
+      ) : (
+        <>
+          <Sect title="Anstellung" info={time.data.vocab.texts.contract}>
+            <Contracts view={time.data}
+              onContract={(c: TimeContractIn) => act(() => api.timeContract(person, c), showTime)()}
+              paper={facts.data.may_admin ? { onCompose: setCompose } : undefined} />
+          </Sect>
+          {HR}
+          <Sect title="Personalangaben">
+            <StaffFacts view={facts.data} docs={{ person }}
+              onWrite={(b: StaffFactIn) => act(() => api.writeStaffFact(person, b), showFacts)()}
+              onConfirm={(id: number) => act(() => api.confirmStaffFact(person, id), showFacts)()} />
+          </Sect>
+          {facts.data.may_admin && <>
+            <PayRegistrations person={person} todo={todo ?? []} />
+            <PayLeaving person={person} me={me} facts={facts.data} time={time.data} todo={todo ?? []} />
+            <PayCut person={person} todo={todo ?? []} onTime={showTime} />
+          </>}
+          {HR}
+          <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
+          {facts.data.may_admin && <>
+            {HR}
+            <PayCertificate person={person} companies={time.data.employers ?? []} todo={todo ?? []} />
+          </>}
+        </>
+      )}
+      {compose && (
+        <DraftSheet onCancel={() => setCompose(null)}
+          seed={{ source: 'compose', art: 'Arbeitsvertrag',
+                  target: { object_id: person, part: `staff:${compose.id}`, field: 'staff.contract', extra: {},
+                            label: 'Anstellung', lock: 'Arbeitsvertrag' },
+                  compose: { turns: [{ who: 'user', text: 'Arbeitsvertrag für diese Anstellung.' }], current: null,
+                             signers: [...(me != null && me !== person ? [me] : []), person], contract: compose.id } }}
+          onFiled={() => { setCompose(null); todoChanged(); }} />
+      )}
+    </Card>
+  );
+}

@@ -19,11 +19,10 @@ from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
 from .domain import statuses as st
-from .domain import timekeeping as timekeeping_domain
 from .routers import (
     access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    instances, mcp, newsletter, onshape, orders, passkey, payments, payments_list, places,
+    instances, mcp, newsletter, onshape, orders, passkey, pay, payments, payments_list, places,
     public_documents, recordings, site_stats, spam, tasks, timekeeping,
 )
 from .core import report
@@ -36,12 +35,14 @@ logging.basicConfig(level=logging.INFO, handlers=[report.Handler()], force=True)
 
 def _log_secrets() -> dict[str, list[str]]:
     """Jede Tabelle des Modells → die Spalten, die nie im Klartext ins Log gehen: Geheimes
-    (``domain/log.SECRET_COLUMNS``) und Binäres (Dateien, Schlüssel)."""
+    (``domain/log.SECRET_COLUMNS``, je Tabelle ``SECRET_BY_TABLE``) und Binäres (Dateien,
+    Schlüssel)."""
     from sqlalchemy import LargeBinary
 
     import app.models  # noqa: F401 – füllt die Metadaten
     return {name: sorted(c.name for c in table.columns
                          if c.name in log_domain.SECRET_COLUMNS
+                         or c.name in log_domain.SECRET_BY_TABLE.get(name, ())
                          or isinstance(c.type, LargeBinary))
             for name, table in Base.metadata.tables.items()}
 
@@ -49,13 +50,13 @@ def _log_secrets() -> dict[str, list[str]]:
 def _sync_database_rules(db) -> None:
     """**Endzustände sind terminal, Zeiteinträge append-only, und jede Änderung steht im Log
     – das steht in der Datenbank.** Die Trigger werden bei jedem Start aus der Fachschicht neu
-    geschrieben (``statuses.terminal_guard_sql`` · ``timekeeping.append_only_sql`` ·
+    geschrieben (``statuses.terminal_guard_sql`` · ``log.append_only_sql`` ·
     ``log.triggers_sql``): kommt ein zweiter Endzustand in den Katalog oder eine neue Tabelle
     ins Modell, gilt es ab dem nächsten Start auch unten, ohne dass jemand an eine Migration
     denken muss. Scheitert das (auch: eine Tabelle, von der das Log nicht weiss, an welchem
     Ding sie hängt), startet der Dienst nicht."""
     db.execute(text(st.terminal_guard_sql()))
-    db.execute(text(timekeeping_domain.append_only_sql()))
+    db.execute(text(log_domain.append_only_sql()))
     db.execute(text(log_domain.triggers_sql(_log_secrets())))
 
 
@@ -263,8 +264,16 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     # das Feld schreibt und die KI weiss, welchen Wert sie korrigieren muss.
     fields: dict[str, str] = {}
     for err in exc.errors():
-        key = next((str(x) for x in (err.get("loc") or ()) if x not in ("body", "query", "path")
-                    and not isinstance(x, int)), "")
+        # Das **genaue Feld**: der Pfad im Rumpf, Listen mit ihrem Index ab 0 – «rates.qst.0.
+        # debtor_number» –, dazu das Feld oben («rates»), wie es eine Maske ohne Unterfelder
+        # liest. Eine Liste allein am Anfang (Rumpf als Liste) und die Zweige einer Union
+        # («function-after[…]») nennen kein Feld.
+        steps = [str(x) for x in (err.get("loc") or ()) if x not in ("body", "query", "path")
+                 and not re.search(r"[^\w]", str(x))]
+        while steps and steps[0].isdigit():
+            steps.pop(0)
+        top = next((x for x in steps if not x.isdigit()), "")
+        key = ".".join(steps)
         where = _field_path(tuple(err.get("loc") or ()))
         # ``Value error, …`` ist Pydantic-Rahmen um eine **selbst geschriebene** Meldung
         # aus einem Feld-Validator. Die ist bereits Klartext – sie braucht die Übersetzung
@@ -278,8 +287,9 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             f"{where}: {what}" if where else what)
         if line not in seen:
             seen.append(line)
-        if key and key not in fields:
-            fields[key] = what
+        for name in dict.fromkeys((key, top)):
+            if name and name not in fields:
+                fields[name] = what
     shape = [(list(e.get("loc") or ()), e.get("type")) for e in exc.errors()]
     report.warn(f"422 on {request.method} {request.url.path} – {shape}")
     # **Ein Feld, das es nicht gibt, ist kein fehlender Wert** (``extra="forbid"``): eigener Code –
@@ -329,6 +339,9 @@ app.include_router(newsletter.router)
 app.include_router(newsletter.me_router)
 app.include_router(newsletter.erp_router)
 app.include_router(timekeeping.router)
+app.include_router(pay.router)
+app.include_router(pay.me_router)
+app.include_router(pay.me_pay_router)
 app.include_router(tasks.router)
 app.include_router(spam.router)
 app.include_router(assistant.router)

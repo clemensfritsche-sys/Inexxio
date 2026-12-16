@@ -113,11 +113,11 @@ class PinnedOut(BaseModel):
     zählt."""
     handgriffe: list[HandgriffOut]
     knowledge: list[KnowledgeOut]
-    #: Wann das Wissen gewählt wurde; ``stale`` = im Umfeld hat sich seither etwas geändert –
+    #: Wann das Wissen gewählt wurde; ``stale`` = am Datensatz hat sich seither etwas geändert –
     #: ``POST …/refresh`` wählt neu (die Oberfläche ruft es von selbst).
     chosen_at: Optional[datetime] = None
     stale: bool = False
-    #: Der Stand des Umfelds (die jüngste Änderung, eine Log-Id) – je Stand fragt die Oberfläche
+    #: Der Stand des Datensatzes (die jüngste Änderung an ihm, eine Log-Id) – je Stand fragt die Oberfläche
     #: höchstens einmal neu.
     mark: int = 0
     problem: Optional[str] = None

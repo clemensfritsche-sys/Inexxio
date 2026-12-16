@@ -1,7 +1,7 @@
 """►►► **Die Handlungen ab der Zusage: Rechnung, Geld, Papiere.** ◄◄◄
 
-Rechnen (``bill``), Lieferantenrechnung annehmen (``accept``), Korrektur
-(``correction_problem`` ↔ ``_assert_correction``), Geld-Zeilen (Zahlung, Ausbuchung, Trinkgeld,
+Rechnen (``bill``, bei einer Lieferantenrechnung mit Grund einer Abweichung), Korrektur
+(``correction_problem`` ↔ ``_assert_correction``), Geld-Zeilen (Zahlung, Rest ausgleichen,
 «falsch erfasst?» – ``reversible``), Mahnung, Ausfuhrnachweis, Papiere freigeben, Stornieren.
 Eingetragen in ``voucher_actions.VERBS``; ob ein Verb geht, entscheidet dort ``can``.
 """
@@ -25,8 +25,9 @@ from .voucher_money import (
     book, papers_due,
 )
 from ..domain.errors import Conflict, Invalid
+from ..domain import iban
 from .voucher_head import embed_lines, is_export, settle_lines, their_vat
-from .voucher_input import day_of, iban_of, int_of, our_number, text_of, amount_of
+from .voucher_input import day_of, int_of, our_number, text_of, amount_of
 
 
 def reversible(db: Session, row: Voucher) -> list[VoucherEntry]:
@@ -103,14 +104,17 @@ def bill(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     **Wo die Gegenpartei ihn nennt**, schreiben wir ihre Rechnung ab – so, wie sie auf
     dem Papier steht: Betrag, Satz, **Rechnungsnummer**, **Rechnungsdatum** und **ihre
     MWST-Nummer** (ohne sie kein Vorsteuerabzug, MWSTG Art. 28). Das **Foto** der Rechnung
-    ist Pflicht – es ist der Beleg. Weicht der Betrag von der Zusage ab, steht die
-    Differenz als Zeile, und bezahlt wird erst nach dem Entscheid (``accept``).
+    ist Pflicht – es ist der Beleg. **Weicht der Betrag von der Zusage ab, verlangt die
+    Erfassung den Grund in derselben Anfrage** (``note``, ``_deviation_note``) – er bleibt als
+    Nachweis am Beleg (``deviation_note``); einen Zwischenzustand gibt es nicht.
     """
     from . import voucher_docs
     flow = vo.of(row.direction)
     gross, split = _our_sum(db, row, flow) if flow.collects else _their_sum(db, row, data)
     if gross == 0 and not (flow.collects and not minus(row)):
         raise Invalid("Eine Rechnung über null ist keine.")
+    if not flow.collects:
+        row.deviation_note = _deviation_note(db, row, gross, data)
     if minus(row):
         # **Nie mehr gutschreiben, als die Rechnung trägt** – geprüft mit dem Betrag, der jetzt
         # feststeht (die Rechnung kann inzwischen storniert oder gemindert sein).
@@ -187,6 +191,32 @@ def _their_sum(db: Session, row: Voucher, data: dict[str, Any]) -> tuple[Decimal
     return gross, split
 
 
+def deviation_problem(agreed: Optional[Decimal], gross: Decimal, note: Optional[str],
+                      currency: str) -> Optional[str]:
+    """►►► **Fehlt der Grund einer Abweichung?** – der Satz, oder ``None``. ◄◄◄ Weicht die
+    Lieferantenrechnung um mehr als die Toleranz von der Zusage ab, nimmt man sie nur mit Grund
+    an – beim Erfassen, in derselben Anfrage. Zwei Formen einer Regel: ``_deviation_note`` ist
+    das Tor."""
+    if agreed is None or abs(gross - agreed) <= vo.SETTLED_TOLERANCE or note:
+        return None
+    side = "über" if gross > agreed else "unter"
+    return (f"Die Rechnung liegt {cur.money(abs(gross - agreed), currency)} {currency} {side} der "
+            f"Zusage – angenommen wird sie nur mit Grund, er bleibt als Nachweis stehen.")
+
+
+def _deviation_note(db: Session, row: Voucher, gross: Decimal,
+                    data: dict[str, Any]) -> Optional[str]:
+    """Das Tor zu ``deviation_problem`` – der Grund, wenn es eine Abweichung gibt, sonst
+    ``None`` (ein Grund ohne Abweichung wird nicht gespeichert)."""
+    agreed = agreed_amount(db, row)
+    note = text_of(data.get("note"), 200, field="note")
+    problem = deviation_problem(agreed, gross, note, row.currency)
+    if problem:
+        raise Invalid(problem, field="note")
+    deviates = agreed is not None and abs(gross - agreed) > vo.SETTLED_TOLERANCE
+    return note if deviates else None
+
+
 def _their_number(data: dict[str, Any], flow: vo.Direction) -> str:
     """**Seine Rechnungsnummer** – Pflicht, sie steht auf seinem Papier."""
     number = text_of(data.get("reference"), 120, field="reference")
@@ -210,17 +240,6 @@ def _record_original(db: Session, row: Voucher, data: dict[str, Any],
         raise Invalid("Ohne MWST-Nummer des Lieferanten gibt es keinen Vorsteuerabzug "
             "(MWSTG Art. 28) – sie steht auf seiner Rechnung.", field="party_uid")
     row.party_uid = uid
-
-
-def accept(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
-            data: dict[str, Any], actor: Optional[UserProfile]) -> None:
-    """**Die Lieferantenrechnung so annehmen, wie sie ist** – mit Grund. Die Differenz
-    bleibt als Zeile stehen; jetzt wird bezahlt."""
-    note = text_of(data.get("note"), 200, field="note")
-    if not note:
-        raise Invalid("Eine Abweichung nimmt man mit Grund an – er bleibt als Nachweis stehen.",
-                      field="note")
-    row.deviation_note = note
 
 
 def correction_problem(db: Session, row: Voucher, target: Optional[Voucher], *,
@@ -307,7 +326,7 @@ def _entry(db: Session, row: Voucher, *, amount: Decimal, kind: str = vo.PAYMENT
         booked_on=day_of(data.get("booked_on"), "booked_on") or clock.today(),
         reference=text_of(data.get("reference"), 120, field="reference"),
         note=text_of(data.get("note"), 200, field="note"), method=method, reason=reason,
-        reverses_id=reverses, iban=iban_of(data.get("iban")),
+        reverses_id=reverses, iban=iban.of(data.get("iban")),
     )
     book(db, row, entry)
     return entry
@@ -333,7 +352,7 @@ def pay(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     method = _method(row, data.get("method"))
     # **Eine Erstattung per Überweisung braucht das Konto, wohin** – es kommt über den
     # gewöhnlichen Verlauf und wird hier eingetragen (keine Anfrage, kein Formular).
-    if minus(row) and method == vo.TRANSFER and not iban_of(data.get("iban")):
+    if minus(row) and method == vo.TRANSFER and not iban.of(data.get("iban")):
         raise Invalid("Zuerst die IBAN eintragen – wohin die Erstattung geht.")
     _entry(db, row, amount=value, data=data, method=method)
 
@@ -348,29 +367,31 @@ def refund(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if value is None or value <= 0:
         raise Invalid("Hier ist nichts zu erstatten.")
     method = _method(row, data.get("method"))
-    if method == vo.TRANSFER and not iban_of(data.get("iban")):
+    if method == vo.TRANSFER and not iban.of(data.get("iban")):
         raise Invalid("Eine Überweisung braucht die IBAN – sie kommt über den gewöhnlichen Verlauf "
             "und wird hier eingetragen.")
     _entry(db, row, amount=-value, data=data, method=method)
 
 
-def writeoff(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
-              data: dict[str, Any], actor: Optional[UserProfile]) -> None:
-    """**Ausbuchen** – der Rest als eigene Zeile mit Grund; kein Geld fliesst. Rechtlich eine
-    Entgeltsminderung (MWSTG Art. 41) – ihre Steuer rechnet erst die Buchhaltung."""
-    try:
-        reason = vo.assert_reason(data.get("reason"))
-    except ValueError as e:
-        raise Invalid(str(e), field="reason")
-    _entry(db, row, amount=balance_of(db, row).open, kind=vo.WRITEOFF, data=data,
+def settle(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
+           data: dict[str, Any], actor: Optional[UserProfile]) -> None:
+    """►►► **Den Rest ausgleichen** – eine Zeile über den ganzen Rest; kein Geld fliesst. ◄◄◄
+    Das Vorzeichen entscheidet (``vo.settle_kind``): **zu wenig bezahlt** wird ausgebucht –
+    rechtlich eine Entgeltsminderung (MWSTG Art. 41), Grund aus der Liste Pflicht; **zu viel
+    bezahlt** bleibt bei uns – Entgelt (MWSTG Art. 24). Die Steuer rechnet erst die
+    Buchhaltung."""
+    rest = balance_of(db, row).open
+    kind = vo.settle_kind(rest)
+    if kind is None:
+        raise Conflict("Hier ist kein Rest auszugleichen.")
+    reason = None
+    if kind == vo.WRITEOFF:
+        try:
+            reason = vo.assert_reason(data.get("reason"))
+        except ValueError as e:
+            raise Invalid(str(e), field="reason")
+    _entry(db, row, amount=rest if kind == vo.WRITEOFF else -rest, kind=kind, data=data,
            reason=reason)
-
-
-def tip(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
-         data: dict[str, Any], actor: Optional[UserProfile]) -> None:
-    """**Als Trinkgeld behalten** – was zu viel kam, bleibt als eigene Zeile stehen. Es ist
-    Entgelt (MWSTG Art. 24) – seine Steuer rechnet erst die Buchhaltung."""
-    _entry(db, row, amount=-balance_of(db, row).open, kind=vo.TIP, data=data)
 
 
 def reverse(db: Session, *, order: Order, step: ProcessStep, row: Voucher,

@@ -60,7 +60,7 @@ export function Footer(p: FooterProps) {
   const date = state.date;
   const text = [state.text, date ? `${state.date_word ?? ''} ${day(date)}`.trim() : '']
     .filter(Boolean).join(' · ');
-  const inline = form && (form.kind === 'writeoff' || form.kind === 'revoke');
+  const inline = form && (form.kind === 'settle' || form.kind === 'revoke');
   return (
     <footer style={{
       display: 'flex', flexDirection: 'column', gap: 12, margin: '30px -18px -16px',
@@ -73,7 +73,7 @@ export function Footer(p: FooterProps) {
           <div style={{ minWidth: 0 }}>
             <div style={{ font: '600 14px var(--font-body)', color: 'var(--fg-1)' }}>{state.label}</div>
             <div style={{ fontSize: 12.5, color: 'var(--fg-3)', marginTop: 2 }}>
-              {inline && form.kind === 'writeoff' ? 'Grund wählen, dann ausbuchen' : text}
+              {inline && form.kind === 'settle' ? 'Grund wählen, dann den Rest ausgleichen' : text}
             </div>
           </div>
         </div>
@@ -165,7 +165,7 @@ function wayOf(p: FooterProps): Primary | null {
   if (!way) return null;
   if (way.action === 'pay') {
     return { label: way.verb ?? d.payment_word, icon: Wallet,
-             problem: may(d, 'pay') ? null : 'Bezahlt wird erst nach dem Entscheid oben.',
+             problem: may(d, 'pay') ? null : 'Hier ist nichts zu bezahlen.',
              run: () => p.setForm(startForm('pay', d, way.key)) };
   }
   if (way.action === 'pay_online') {
@@ -237,15 +237,15 @@ function MainButton({ label, icon: Icon, busy, problem, quiet, onClick }: {
 }
 
 /**
- * **Was in der Leiste selbst gefragt wird** – der Grund des Ausbuchens (eine Entgelts-
- * minderung, MWST anteilig korrigiert) und der Grund eines Stornos (intern, freiwillig).
+ * **Was in der Leiste selbst gefragt wird** – der Grund, wenn zu wenig bezahlt ausgeglichen
+ * wird (eine Entgeltsminderung, MWST anteilig korrigiert) und der Grund eines Stornos (intern, freiwillig).
  */
 function InlineForm(p: FooterProps & { form: Form }) {
   const { d, busy, form } = p;
   const set = (patch: Record<string, string>) => p.setForm({ ...form, f: { ...form.f, ...patch } });
   const problem = formProblem(form, d);
   let body: ReactNode;
-  if (form.kind === 'writeoff') {
+  if (form.kind === 'settle') {
     body = (
       <>
         <div>

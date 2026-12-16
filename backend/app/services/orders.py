@@ -8,11 +8,11 @@ Die Fachlogik steht in ``services/release.py``; hier stehen die Freigabebedingun
 **die eine Stelle**, die Router und Oberfläche gemeinsam lesen.
 """
 
-from typing import Any
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..models import Order
+from ..models import Log, Order
 from ..models.order_line import LAGER
 from .release import (
     _checked, assert_releasable, release, resolve_lines, steps_for, unpickable,
@@ -122,6 +122,20 @@ def set_date(db: Session, order: Order, raw: Any) -> None:
     except ValueError as e:
         raise Invalid(str(e), field="date")
     db.flush()
+
+
+def creator(db: Session, order: Order) -> Optional[int]:
+    """►►► **Wer hat den Auftrag angelegt?** – die Objektnummer der Person, sonst ``None``. ◄◄◄
+
+    **Eine Ableitung, keine Spalte**: die Datenbank schrieb es selbst ins Log, als die Zeile
+    entstand (``insert`` an ``orders``, ``actor_id``) – angemeldet die Person, aus Claude oder
+    dem «+» die Person, in deren Namen die KI handelt, beim Nachfolger einer Wiederholung die
+    Person, die die Kette begann (``loop._on_behalf``). Das System allein nennt niemanden."""
+    row = (db.query(Log.actor_id)
+           .filter(Log.object_id == order.object_id, Log.table_name == "orders",
+                   Log.action == "insert")
+           .order_by(Log.id).first())
+    return int(row[0]) if row is not None and row[0] is not None else None
 
 
 def get(db: Session, object_id: int) -> Order:

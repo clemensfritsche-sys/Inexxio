@@ -59,7 +59,8 @@ class Found:
 # Was eingebettet wird – je Art EINE Abfrage, die Text und Datum liefert
 # ---------------------------------------------------------------------------
 
-#: Handgriffe mit Entscheid, die jedes Personal sehen darf; der Entscheid ist Teil des Texts.
+#: Handgriffe mit Entscheid, die jedes Personal sehen darf; der Entscheid ist Teil des Texts. Eine
+#: private Handlung (``handgriff.private_patterns``: Personalangaben, Zeit, Lohn) nie.
 _HANDGRIFFE = """
 SELECT h.id AS ref_id, coalesce(d.at, x.at) AS at, h.object_id,
        concat('Quelle: ', CASE WHEN h.payload ->> 'mail' IS NOT NULL THEN 'Mail'
@@ -72,6 +73,7 @@ SELECT h.id AS ref_id, coalesce(d.at, x.at) AS at, h.object_id,
   LEFT JOIN log x ON x.event = 'handgriff.dropped' AND (x.payload ->> 'handgriff')::bigint = h.id
                  AND x.payload ->> 'by' = 'person'
  WHERE h.event = 'handgriff'
+   AND NOT (h.payload ->> 'path') ~ ANY(CAST(:private AS text[]))
    AND (d.id IS NOT NULL OR (x.id IS NOT NULL AND h.payload ->> 'mail' IS NOT NULL))"""
 
 #: Notizen (Wissen an einem Datensatz) – Betreff und Text, am Datensatz, an dem sie hängen.
@@ -103,7 +105,13 @@ def _missing(db: Session, kind: str, limit: int) -> list[Any]:
            f"     AND f.payload ->> 'item' = :what || s.ref_id) < :tries "
            f"ORDER BY s.at DESC LIMIT :n")
     return db.execute(text(sql), {"k": kind, "n": limit, "what": f"memory.{kind}:",
-                                  "tries": tick.TRIES}).all()
+                                  "tries": tick.TRIES, "private": _private()}).all()
+
+
+def _private() -> list[str]:
+    """Die Muster der privaten Handlungen – sie werden nie Wissen (auch keine alten Zahlen)."""
+    from . import handgriff
+    return handgriff.private_patterns() or ["^$"]
 
 
 def remember(db: Session, kind: str, ref_id: int, body: str, at: datetime, *,
@@ -166,8 +174,9 @@ def _where(db: Session, rows: list[Any]) -> dict[tuple[str, int], int]:
             out.setdefault(("note", mid), oid)
     cases = [r.ref_id for r in rows if r.kind == "handgriff"]
     if cases:
-        for hid, oid in db.execute(text("SELECT id, object_id FROM log WHERE id = ANY(:ids)"),
-                                   {"ids": cases}):
+        for hid, oid in db.execute(text("SELECT id, object_id FROM log WHERE id = ANY(:ids) "
+                                        "AND NOT (payload ->> 'path') ~ ANY(CAST(:private AS text[]))"),
+                                   {"ids": cases, "private": _private()}):
             out[("handgriff", hid)] = oid
     docs = [r.ref_id for r in rows if r.kind == "document"]
     if docs:

@@ -309,8 +309,14 @@ def compose(data: ComposeIn, db: Session = DB,
         paper = data.current
         composing.assert_title(paper, field="current.title")
     else:
+        if data.contract is not None and data.reference is not None:
+            raise Invalid("Entweder ein Arbeitsvertrag oder ein Arbeitszeugnis – nicht beides.",
+                          field="reference")
+        facts = (composing.employment_facts(db, user, data.contract) if data.contract is not None
+                 else composing.reference_facts(db, user, data.reference.person, data.reference.sort)
+                 if data.reference is not None else None)
         paper = composing.compose(db, actor=user, turns=[composing.Turn(**t.model_dump()) for t in data.turns],
-                                  current=data.current, chosen=chosen)
+                                  current=data.current, chosen=chosen, facts=facts)
     db.flush()
     if paper is None:
         return ComposeOut(ai=ai.available(db), reply=ai.problem() or (

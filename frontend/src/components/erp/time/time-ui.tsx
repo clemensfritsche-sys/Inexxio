@@ -126,17 +126,20 @@ export const ROW_FORM: CSSProperties = {
  * Zahlen tabellarisch. `bad`: der Wert stimmt nicht – leer «· fehlt», sonst «· ungültig».
  * Ein Tag ist `DayField` (`form/field`), kein `TimeField`.
  */
-export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock }: {
+export function TimeField({ id, name, label, value, onChange, info, bad, placeholder, width, onEnter, clock, error }: {
   /** API-Schlüssel des Feldes (`useField`). */
   name: string;
   id: string; label: string; value: string; onChange: (v: string) => void; info?: string;
   bad?: boolean; placeholder?: string; width?: number; onEnter?: () => void;
   /** Eine Uhrzeit: der Doppelpunkt kommt beim Tippen von selbst (`typeClock`). */
   clock?: boolean;
+  /** Die Abweisung des Servers an diesem Feld (`ApiError.fields`). */
+  error?: string | null;
 }) {
   return (
     <div style={{ width, maxWidth: '100%' }}>
-      <FieldFrame id={id} label={label} info={info} mark={bad && (value.trim() ? 'invalid' : 'missing')}>
+      <FieldFrame id={id} label={label} info={info} mark={bad && (value.trim() ? 'invalid' : 'missing')}
+        note={error ? { text: error, tone: 'danger' } : null}>
         {(fid) => (
           <Input id={fid} name={name} value={value} placeholder={placeholder} autoComplete="off"
             className="kt-input tabular-nums" aria-invalid={bad && !!value.trim() ? true : undefined}

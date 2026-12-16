@@ -17,7 +17,7 @@ from app.core.actor import act
 from app.core.database import ACTOR_KEY
 from app.domain import communication as dc
 from app.domain import log as dl
-from app.models import Message, MessageParty, UserProfile
+from app.models import Message, UserProfile
 from app.schemas.communication import MessageIn
 from app.services import communication as comm
 from app.services import documents as docs
@@ -230,38 +230,6 @@ def test_a_note_never_answers(world):
     assert ask.id in comm.answered(db, [ask.id])
 
 
-def test_moving_a_note_writes_both_entries_and_deletes_nothing(world):
-    """►►► **Korrektur statt Löschen.** ◄◄◄ Am falschen Datensatz ein Vermerk «ungültig –
-    gehört zu …», am richtigen der Inhalt mit «verschoben von …»; die Notiz selbst bleibt,
-    wie sie war. Bug-Form: die Notiz wird umgehängt oder gelöscht."""
-    db, staff = world
-    w = World(db)
-    wrong = w.produce(w.article(), 1)
-    right = w.article()
-    note = _note(db, staff, [wrong.object_id], subject="Lager", body="Palette fehlt")
-    before = db.query(Message).count()
-    void, moved = comm.move_note(db, note.id, right.object_id, staff)
-    assert db.query(Message).count() == before + 2
-    db.refresh(note)
-    assert note.is_active and note.body == "Palette fehlt"
-    assert [p.object_id for p in db.query(MessageParty).filter(
-        MessageParty.message_id == note.id)] == [wrong.object_id]
-    at_wrong = [e.message for e in history.page(db, wrong.object_id, staff).entries
-                if e.kind == "message"]
-    assert [m.id for m in at_wrong] == [void.id, note.id]       # die neuesten zuerst
-    assert "Ungültig – gehört zu" in void.body and f"{right.object_id:09d}" in void.body
-    at_right = [e.message for e in history.page(db, right.object_id, staff).entries
-                if e.kind == "message"]
-    assert [m.id for m in at_right] == [moved.id]
-    assert moved.body.startswith("Palette fehlt") and f"{wrong.object_id:09d}" in moved.body
-    with pytest.raises(Rejected):
-        comm.move_note(db, note.id, wrong.object_id, staff)      # gehört schon dorthin
-    mail = comm.create(db, MessageIn(channel="intern", to=[staff.object_id],
-                                     about=[wrong.object_id], subject="X", body="y"), staff)
-    with pytest.raises(Rejected):
-        comm.move_note(db, mail.id, right.object_id, staff)      # nur eine Notiz
-
-
 def test_mail_goes_only_to_persons(world):
     """An, Cc und Bcc sind Personen – nur «Betrifft» darf ein anderer Datensatz sein.
     Bug-Form: ein Auftrag im «An» bekäme eine Mail."""
@@ -368,8 +336,7 @@ def test_time_rows_follow_the_timekeeping_rule(world):
     db, staff = world
     lea = new_person(db, "employee")
     db.add(TimeContract(person_object_id=lea.object_id, valid_from=datetime.now().date(),
-                        weekly_minutes=2520, workdays=31, vacation_weeks=5,
-                        company_object_id=None))
+                        weekly_minutes=2520, workdays=31, vacation_weeks=5))
     db.flush()
 
     def tables(viewer):

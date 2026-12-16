@@ -26,6 +26,7 @@ SOURCES: dict[str, str] = {
     "form": "Kontaktformular",
     "capture": "Datenerfassung",
     "voucher": "Beleg",
+    "pay": "Lohn",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -40,14 +41,37 @@ FIELDS: dict[str, str] = {
     "step.document": "Unterlage eines Arbeitsschritts",
     "company.agb": "AGB der Gesellschaft",
     "company.privacy": "Datenschutzerklärung der Gesellschaft",
+    "staff.contract": "Arbeitsvertrag",
+    "staff.permit": "Ausländerausweis",
+    "staff.allowance": "Verfügung der Familienzulage",
+    "staff.registration": "Anmeldung EO bzw. Unfallmeldung",
+    "staff.notice": "Kündigung bzw. Aufhebungsvertrag",
+    "staff.uvg": "Abredeversicherung",
+    "staff.reference": "Arbeitszeugnis",
+    "pay.expense": "Spesenquittung",
+    "pay.slip": "Lohnabrechnung",
+    "pay.file": "Zahlungsdatei der Löhne",
+    "pay.qst": "Quellensteuer-Abrechnung",
+    "pay.certificate": "Lohnausweis",
+    "pay.year": "Jahresliste des Lohns",
+    "company.qst_tariff": "Quellensteuer-Tarifdatei",
 }
 
 #: Ein Teil ohne eigene Seite: ``step:<id>`` (Modul im Auftrag) · ``time:<id>`` (Absenz) ·
-#: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``).
-PART = re.compile(r"^(step|time|unit):[0-9A-Za-z\-]{1,48}$")
+#: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``) · ``staff:<…>`` (Anstellung und
+#: Personalangaben einer Person: ``staff:<Id des Vertrags>``, ``staff:permit``,
+#: ``staff:allowance-<Kind>``, die Anmeldung einer Absenz ``staff:eo-<Id>`` · ``staff:suva-<Id>``, beim
+#: Austritt ``staff:notice`` · ``staff:uvg`` · ``staff:reference`` · die Abmeldungen ``staff:pk-out`` ·
+#: ``staff:fak-out`` · ``staff:suva-<Id>-out``) ·
+#: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, der Lohnausweis ``pay:2027``, eine Spesenquittung
+#: ``pay:expense-<…>``, an der Gesellschaft die Zahlungsdatei ``pay:2027-01``, die Quellensteuer
+#: ``pay:qst-SG-2027-Q1`` und die Jahreslisten ``pay:2027-ahv`` · ``-suva`` · ``-pk``) ·
+#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).
+PART = re.compile(r"^(step|time|unit|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
 
-#: Teile, die nur die Person selbst und der Admin sehen (``services/access``).
-PRIVATE_PARTS = ("time",)
+#: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
+#: Gesellschaft heisst das: nur der Admin.
+PRIVATE_PARTS = ("time", "staff", "pay", "qst")
 
 ART_MAX, NAME_MAX, REASON_MAX = 80, 200, 300
 

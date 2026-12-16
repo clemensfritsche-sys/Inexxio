@@ -271,3 +271,48 @@ Datum, das rote Zeichen und `task_focus` (eine Person, eine Aufgabe) bleiben.
 **Die Entscheidung darin:** der Mensch wählt, das System ordnet – ein Zuteilen, das Anwesenheit
 aus Stempeln erraten muss, ist eine Regel mehr, als zehn Leute brauchen. Wer ein Zuteilen wieder
 will, beginnt bei der Frage, woraus «da» folgt, nicht bei der alten Schleife.
+
+## Kleine Entfernungen (Dezember 2026)
+
+**`communication.move_note`** – «eine Notiz gehört woandershin»: am falschen Datensatz ein Vermerk
+«ungültig – gehört zu …», am richtigen der Inhalt mit «verschoben von …»; die Notiz selbst blieb.
+Es gab weder Route noch Oberfläche noch Vorschlag der KI – nur einen Test. **Entscheidung
+(Inhaber 15.12.2026):** gebaut wird es, wenn die Handlung «Notiz gehört woandershin» kommt – dann
+als Route, damit Mensch und KI denselben Weg haben. Die Regel bleibt: korrigiert wird, nicht
+gelöscht. Letzte Fassung: Commit `4f3d9347`,
+`backend/app/services/communication.py` (mit Test in `tests/test_verlauf.py`).
+
+**Die Unterschrift als Foto** (`signature-pad` «Foto oder Datei», `lib/signature-ink.drawPhoto` mit
+Otsu-Schwelle) – der Browser nahm Papier und Schatten von einem Foto der Unterschrift weg.
+**Entscheidung (Inhaber 15.12.2026):** unterschrieben wird gezeichnet, mit der hinterlegten
+Unterschrift oder auf Papier, dessen Scan das Original ablöst – ein vierter Weg war einer zu viel. Letzte Fassung: Commit `4f3d9347`.
+
+**«Auf einen Blick» mit Umfeld** (`services/surroundings`: was in denselben Handlungen geschah und
+worauf die eigenen Zeilen zeigen, eine Stufe, höchstens 50, als Marke für «hat sich etwas
+geändert» und als Stoff für die KI). **Entscheidung (Inhaber 15.12.2026):** die Marke ist die
+jüngste Log-Id am Datensatz selbst; das Wissen kommt nur auf Knopfdruck, also genügt das.
+
+**Die Website-Statistik über Lesezeit, Ladezeit und Formular-Schritte** (`leave`, `lcp`, `cls`,
+die Schritte des Anfrage-Formulars; Auswertungen Geschwindigkeit, Trichter, Sekunden je Seite).
+**Entscheidung (Inhaber 15.12.2026):** die Statistik beantwortet eine Frage – «Was bringt
+Anfragen?»; Ansicht mit Herkunft, Klick auf Telefon/Mail/Route und Anfrage genügen (die
+Newsletter-Anmeldung zählte bis 16.12.2026 mit, siehe unten).
+
+**Die Wiederholung «nach Anzahl»** (`LoopIn.count`, 1–1000, im `loop.set` als `left`, beim
+Nachfolger eins weniger; die Wahl «Anzahl» in der Karte «Wiederholen»). **Entscheidung (Inhaber
+15.12.2026):** eine Wiederholung endet am Datum («Bis») oder von Hand («Beenden») – zwei Wege
+genügen. Ein `count` in neuer Eingabe wird abgewiesen (`unknown_field`), nie still verworfen; ein
+`loop.set` von früher mit `left` steht unveränderlich im Log und läuft gelesen weiter wie
+eingestellt (`domain/loop.go_on` · `follow` · `sentence`). Letzte Fassung: Commit `59be0ab9`.
+
+**Die Anmeldeseite des Newsletters** (`/newsletter` mit `/newsletter/danke` in jeder Sprache, Link im
+Fuss, `POST /api/v1/newsletter` → `newsletter.invite_address`: eine Bitte um Bestätigung an eine blosse
+Adresse, direkt über `mailbox.send_direct`; die Person entstand erst mit dem Klick; dazu die Kennzahl
+«Newsletter» der Website-Statistik). **Entscheidung (Inhaber 16.12.2026):** Bots trugen fremde und
+erfundene Adressen ein, Honigtopf und Begrenzung je Absender halfen nicht gegen wechselnde IPs; jede
+Eingabe schickte eine Mail hinaus, viele kamen als Rückläufer ins Postfach zurück. Angemeldet wird über
+das Häkchen im Anfrage-Formular (es geht durch die Spam-Prüfung), im Konto oder auf die Bitte aus dem
+ERP; Bestätigen und Abmelden bleiben. Ein Link der früheren Seite (nur die Adresse darin) sagt
+«abgelaufen», `/newsletter` leitet auf die Startseite. **Ein Wiederaufbau bräuchte mindestens:**
+Mindestzeit wie das Anfrage-Formular, die Spam-Prüfung der KI vor jeder Mail, höchstens eine Mail je
+Adresse in 30 Tagen und einen Tagesdeckel für alle Bitten zusammen. Letzte Fassung: Commit `70e0ce3f`.

@@ -113,7 +113,7 @@ function lineOf(raw: unknown, key: number, left: string[]): DefinitionLine {
 function loopOf(raw: unknown, lines: DefinitionLine[], left: string[]): LoopDraft | null {
   if (empty(raw)) return null;
   if (!isObj(raw)) { left.push(`Wiederholung: ${show(raw)}`); return null; }
-  left.push(...unknownKeys(raw, ['every', 'first', 'until', 'count', 'takes'], 'Wiederholung: '));
+  left.push(...unknownKeys(raw, ['every', 'first', 'until', 'takes'], 'Wiederholung: '));
   const takes: Record<number, LoopTake> = {};
   rows(raw.takes).forEach((t, i) => {
     if (t == null || !lines[i]) return;
@@ -124,13 +124,11 @@ function loopOf(raw: unknown, lines: DefinitionLine[], left: string[]): LoopDraf
   const every = everyOf(raw.every);
   if (raw.every != null && raw.every !== '' && !every) left.push(`Takt: ${show(raw.every)}`);
   const until = typeof raw.until === 'string' ? raw.until : '';
-  const count = asInt(raw.count);
   return {
     every: every ?? 'month',
     first: typeof raw.first === 'string' ? raw.first : '',
-    end: until ? 'until' : count !== null ? 'count' : 'never',
+    end: until ? 'until' : 'never',
     until,
-    count: count !== null ? String(count) : '',
     takes,
   };
 }

@@ -30,7 +30,7 @@ type FeedList = (typeof FEED_LISTS)[number];
 export const DETAILS = ['order', 'instance', 'article', 'articleProcess', 'stock', 'units',
   'unitOptions', 'document', 'documentsOf', 'payments', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held'] as const;
+  'held', 'pay'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -66,6 +66,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['=erp/documents/read', []],
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
+  // Eine Kündigung prüfen (Lohn 3) speichert nichts.
+  ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
   // Die Nummer nach Onshape: ein Ereignis am Artikel, eine Aufgabe weniger (oder mehr).
   ['erp/onshape/number', ['todo', 'article', ...LOGGED]],
@@ -79,12 +81,21 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/instances', ['instances', 'orders', 'instance', 'units', 'stock', 'unitOptions', ...LOGGED]],
   ['erp/places', ['instances', 'instance', 'units', ...LOGGED]],
   ['erp/articles', ['articles', 'article', 'stock', 'catalog', ...LOGGED]],
-  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
+  // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) ändert dessen Ansicht.
+  ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
   // Eine Person kann dabei eine Firma anlegen (`sites.resolve`); fehlende Angaben zählen.
   // Der Zugang einer Person (Passkeys zählen in der Liste der Personen).
   ['erp/records/*/passkeys', ['people', 'access', ...LOGGED]],
   ['erp/records/*/mcp', ['access', ...LOGGED]],
+  // Lohn: eine Personalangabe ändert, was fehlt (zu tun) und was der Arbeitsvertrag weiss;
+  // die Sätze rechnen das Pensum der Verträge neu.
+  ['erp/records/*/staff-facts', ['pay', 'todo', ...LOGGED]],
+  ['=auth/me/staff-facts', ['pay', 'todo', ...LOGGED]],
+  // Der Lohnlauf legt Papiere als Dokumente an (Lohnabrechnung, Zahlungsdatei, QST-Abrechnung);
+  // eine Zeile von Hand ändert die Vorschau des Laufs.
+  ['erp/pay', ['pay', 'time', 'todo', 'documents', 'document', 'documentsOf', ...LOGGED]],
+  ['erp/records/*/pay', ['pay', 'todo', ...LOGGED]],
   ['erp/records', ['people', 'companies', 'todo', ...LOGGED]],
   ['auth/me', ['people', 'companies', 'todo', ...LOGGED]],
   ['erp/newsletter', ['people', 'todo', 'newsletter', ...LOGGED]],
@@ -94,7 +105,7 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
   ['erp/messages', ['people', 'todo', ...LOGGED]],
-  ['erp/time', ['todo', 'time', ...LOGGED]],
+  ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
   ['erp/tasks', ['todo']],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt

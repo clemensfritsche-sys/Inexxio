@@ -13,6 +13,9 @@ import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
 import { CompanyTime } from '@/components/erp/time/company-time';
+import { PayRates } from '@/components/erp/pay/pay-rates';
+import { PayPayments, PayRun } from '@/components/erp/pay/pay-run';
+import { PayYearEnd } from '@/components/erp/pay/pay-year';
 import { sectionItems } from '@/lib/todo';
 import { organizationStatus } from '@/lib/record-status';
 import { organizationName } from '@/lib/record-name';
@@ -401,6 +404,14 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
         {own && isAdmin && record.object_id != null && (
           <CompanyTime company={record.object_id} todo={sectionItems(todo, 'feiertage')} />
         )}
+        {/* ►►► **Lohn** – Lohnlauf je Monat, Jahresende, Lohnzahlungen, Sätze je Stichtag; nur für eine eigene
+            und nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <>
+          <PayRun company={record.object_id} todo={sectionItems(todo, 'lohn').filter((i) => !i.key.startsWith('pay-year:'))} />
+          <PayYearEnd company={record.object_id} todo={sectionItems(todo, 'lohn').filter((i) => i.key.startsWith('pay-year:'))} />
+          <PayPayments company={record.object_id} />
+          <PayRates company={record.object_id} />
+        </>}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}

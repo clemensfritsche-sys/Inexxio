@@ -377,8 +377,8 @@ function checkTarget(p, href, kind) {
   }
 }
 
-/** Wohin ein Formular der Website schicken darf: die Anfrage und die Newsletter-Anmeldung. */
-const FORM_TARGETS = new Set(['/api/v1/contact', '/api/v1/newsletter']);
+/** Wohin ein Formular der Website schicken darf: die Anfrage (eine Newsletter-Anmeldung gibt es nicht mehr). */
+const FORM_TARGETS = new Set(['/api/v1/contact']);
 
 function checkLinks(p) {
   for (const m of p.html.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)) checkTarget(p, decode(m[1]), 'Link');

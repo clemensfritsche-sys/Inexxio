@@ -157,6 +157,27 @@ def require_own(db: Session, object_id: int | None, *, what: str = "") -> Compan
     return company
 
 
+def company_of_person(db: Session, person_object_id: int | None) -> CompanySettings | None:
+    """►►► **Die Gesellschaft einer Person** – für wen sie bei uns handelt. ◄◄◄
+
+    Ihre **Zuordnung** (``user_profiles.company_object_id`` – dieselbe Angabe ist die
+    Gesellschaft ihrer Anstellung, ``timekeeping.company_id``), wenn sie eine unserer offenen
+    Gesellschaften ist; sonst der **Betreiber** (``find_operator``, die Gesellschaft mit dem
+    Stern). Ohne Person der Betreiber. Rein lesend."""
+    from ..models import UserProfile
+    person = (db.query(UserProfile).filter(UserProfile.object_id == person_object_id).first()
+              if person_object_id is not None else None)
+    if person is not None:
+        assigned = by_object_id(db, person.company_object_id)
+        if _open_own(assigned):
+            return assigned
+    return find_operator(db)
+
+
+def _open_own(company: CompanySettings | None) -> bool:
+    return company is not None and bool(company.is_own) and bool(company.is_active)
+
+
 def is_operator(db: Session, company: CompanySettings) -> bool:
     """Ist diese Gesellschaft der Betreiber? Die **effektive** Rolle, wie ``find_operator``."""
     op = find_operator(db)
@@ -319,7 +340,10 @@ def _apply_entity_fields(company: CompanySettings, data: dict, db: Session) -> N
             from . import phone as tel
             value = tel.tidy(value, data.get("country") or company.country)
         if key == "iban":
-            company.iban = value
+            # Eine Stelle für jede IBAN (``domain/iban``): Form und Prüfziffer – eine QR-IBAN ist
+            # hier richtig (der Einzahlungsschein).
+            from ..domain import iban
+            company.iban = iban.of(value)
         elif key in ENTITY_FIELDS:
             if value is None and key in _KEEP_IF_NONE:
                 continue

@@ -197,8 +197,10 @@ function Contact({ side }: { side: VoucherSide | null }) {
 }
 
 /**
- * **Welche unserer Gesellschaften den Beleg stellt** – wählbar, solange `can` es sagt; die
- * Liste reist mit dem Vorgang und wird in ihr gesucht.
+ * **Welche unserer Gesellschaften den Beleg stellt bzw. kauft** – wählbar, solange `can` es
+ * sagt (bis zur Zusage); ohne Wahl steht die Vorwahl des Dienstes da (`d.issuer`: Einnahme aus
+ * dem Land der Anschrift, Ausgabe die Gesellschaft dessen, der den Auftrag anlegte). Die Liste
+ * reist mit dem Vorgang und wird in ihr gesucht; leer gewählt ist wieder die Vorwahl.
  */
 function Issuer({ d, side, onAction }: { d: Filled; side: VoucherSide; onAction: Send }) {
   const options = useMemo(() => (d.issuers ?? [])
@@ -208,8 +210,15 @@ function Issuer({ d, side, onAction }: { d: Filled; side: VoucherSide; onAction:
     || o.name.toLowerCase().includes(q.toLowerCase())
     || String(o.object_id).includes(q.trim())), [options]);
   const chosen = options.find((o) => o.object_id === d.issuer) ?? null;
+  if (!may(d, 'issuer')) {
+    return (
+      <span className="truncate" style={{ ...NAME_FACE, minWidth: 0 }} data-tip={d.issuer_label}>
+        {side.name || <Missing what="Firma" />}
+      </span>
+    );
+  }
   return (
-    <DocRef on={may(d, 'issuer')} text={side.name || <Missing what="Firma" />}
+    <DocRef on text={side.name || <Missing what="Firma" />}
       placeholder={d.issuer_label} tip={d.issuer_label} face={NAME_FACE}
       value={d.issuer ?? null} selected={chosen} find={find}
       onChange={(n) => void onAction({ action: 'issuer', issuer: n })} />

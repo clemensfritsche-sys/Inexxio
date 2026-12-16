@@ -169,8 +169,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   Rückführung.
 - **Die Wiederholung** (PROCESS_CORE §6.6, Projektakte `docs/konzept/wiederkehr.md`,
   `domain/loop.py` · `services/loop.py` · `components/erp/loop-card.tsx`): eingeschaltet nur im
-  Entwurf eines regulären Auftrags (Takt, Ab, Bis, je Lager-Zeile «gleiche Einzelinstanzen» oder
-  «FIFO»), eingefroren als Ereignis `loop.set`. **Jeder Auftrag hat höchstens einen Nachfolger**,
+  Entwurf eines regulären Auftrags (Takt, Ab, Bis – unbefristet oder ein Datum, «nach Anzahl» gibt
+  es nicht, `docs/attic.md` –, je Lager-Zeile «gleiche Einzelinstanzen» oder «FIFO»), eingefroren
+  als Ereignis `loop.set`. **Jeder Auftrag hat höchstens einen Nachfolger**,
   eine 1:1-Kopie über `orders.create_order` (`loop.next`, eindeutiger Index); der Takt legt ihn am
   Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
   «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die
@@ -310,15 +311,27 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   **Wort für den Storno** («Stornieren»), nach der Rechnung entsteht die Gutschrift über die
   ganze Rechnung von selbst; «Rechnung zurücknehmen» gibt es nicht. Passen die Stücke nicht
   mehr (`units_problem`), bleibt nur «Stornieren». Geld-Zeilen: Zahlung · Ausbuchung (mit
-  Grund) · Trinkgeld, «falsch erfasst?» bucht eine Zeile gegen, **eine Referenz gehört zu
+  Grund) · Überzahlung behalten – die beiden letzten aus **einem Verb «Rest ausgleichen»**
+  (`settle`): das Vorzeichen des Rests entscheidet (`vo.settle_kind`; zu wenig bezahlt →
+  Entgeltsminderung MWSTG Art. 41, Grund Pflicht; zu viel → Entgelt Art. 24, nur wo es uns
+  zufliesst); «falsch erfasst?» bucht eine Zeile gegen, **eine Referenz gehört zu
   genau einer Zahlung** (Unique-Index). Gültigkeit der Offerte in Tagen, **angenommen wird nur
   die aktuelle Fassung** (`offered_hash`). **Die Anschrift entscheidet** Steuersatz (Ware:
   Lieferadresse, Dienstleistung: Sitz; Ausland fest Export bzw. Reverse Charge), Fremdwährung,
-  Zoll und den Ort der Lieferbedingung; die eigene Gesellschaft ist nie Gegenpartei.
+  Zoll und den Ort der Lieferbedingung. **Unsere Gesellschaft** (die stellt bzw. kauft) ist am Beleg
+  **wählbar** (Verb `issuer`, nur eigene offene Gesellschaften, sonst abgewiesen am Feld; Inhaber
+  16.12.2026) und **vorgewählt** (`voucher_head.default_issuer`): bei einer **Einnahme** dieselbe Regel
+  wie die Website (`sites.company_for_country`: Land ≻ Region ≻ Betreiber, aus dem Land der
+  Rechnungsadresse), bei einer **Ausgabe** die Gesellschaft der Person, die den Auftrag anlegte
+  (`orders.creator` – der Handelnde der `insert`-Zeile im Log – → `sites.company_of_person`: ihre Firma,
+  wenn sie eine unserer ist – dieselbe Angabe ist die Gesellschaft ihrer Anstellung –, sonst der Betreiber). Eine Lesestelle `voucher_head.issuer_company`
+  (Wahl ≻ Vorwahl); die Wahl gilt bis zur Zusage, mit ihr eingefroren (`issuer_company_id`); die
+  eigene Gesellschaft ist nie Gegenpartei.
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
   `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
-  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); Abweichung → «So annehmen» mit
-  Grund; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
+  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); **weicht sie von der Zusage ab, verlangt
+  die Erfassung den Grund in derselben Anfrage** (`note`, `voucher_billing.deviation_problem`,
+  Abweisung am Feld), er bleibt als Nachweis (`deviation_note`) – kein Zwischenzustand; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
   Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
   **Abgeben ohne Preis** (Garantie, Ersatz, Muster; T3 Nr. 34): eine Einnahme über null ist eine
   Rechnung wie jede andere («Rechnung stellen», `voucher_billing.bill`), erledigt wie jede mit Saldo
@@ -420,10 +433,8 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   An/Cc/Bcc immer Personen, **«Betrifft» jeder Datensatz**. **Wo eine Nachricht hingehört, steht sichtbar in der Eingabe**: ist die Person, an der geschrieben wird, nicht selbst Empfänger, steht sie unter «Betrifft» (intern über einen Kunden, Mail an den Lieferanten wegen eines Kunden) – ✕ nimmt sie weg, sobald jemand anderes die Nachricht bekommt; nie still angehängt. Verlauf einer Firma = der ihrer
   Personen. Feed-Zeichen am Symbol (`detail-frame` → `RecordIcon`).
 - **Notiz** (Kanal `note`, `domain/communication.NOTE`): Wissen an einem Datensatz, keine Bitte –
-  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; gehört sie woandershin, wird
-  korrigiert, nicht gelöscht (`communication.move_note`: Vermerk «ungültig – gehört zu …» am
-  falschen, Inhalt mit «verschoben von …» am richtigen Datensatz; eine Oberfläche dafür gibt es
-  noch nicht).
+  nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; «Notiz gehört woandershin»
+  gibt es noch nicht (entfernt bis zur Handlung, `docs/attic.md`).
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
   `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Auftrag,
   Artikel, Instanz, Dokument –, gemischt nach Zeit und **in Seiten** (30, Cursor `before` =
@@ -531,16 +542,18 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 - **Newsletter «Post von INEXXIO»** (`domain/newsletter.py`, `services/newsletter.py`,
   `routers/newsletter.py`): **Einwilligung ist ein Nachweis** (`newsletter_consents`,
   append-only, Quelle + Wortlaut + Zeitpunkt); angemeldet = jüngste Zeile, **zwei
-  Zustände**. Double Opt-in über eine Mail mit einem Knopf (bei einer Person in ihrem
-  Verlauf; die Anmeldung von der Website legt **keine** Person an – die Adresse steht im
-  Link, die Person entsteht mit dem Klick); nur das Konto meldet direkt an (Adresse
-  bestätigt). **Das ERP meldet niemanden an** – es schickt die Bitte, oder es meldet ab.
+  Zustände**. Double Opt-in über eine Mail mit einem Knopf, immer an eine Person (in ihrem
+  Verlauf); nur das Konto meldet direkt an (Adresse bestätigt). **Das ERP meldet niemanden an** – es schickt die Bitte, oder es meldet ab.
   Links signiert an einer Stelle (`core/signed`, Schlüssel `LINK_SECRET`, der frühere aus
   `database_url` prüft mit); Bestätigungs- und Abmeldeseite mit Knopf (gegen Link-Scanner),
   One-Click nach RFC 8058. Anmeldestellen:
   Häkchen im Anfrage-Formular (nie vorausgewählt; nur dann bittet die Eingangsbestätigung um
-  den Klick – ohne Häkchen keine Einladung, Rechtsprüfung November 2026),
-  Seite `/newsletter` (Link im Fuss), Konto. Wörter: `website/src/config/newsletter.mjs`.
+  den Klick – ohne Häkchen keine Einladung, Rechtsprüfung November 2026; das Formular geht
+  durch die Spam-Prüfung), Konto, Bitte aus dem ERP. **Eine Anmeldeseite auf der Website gibt
+  es nicht** (16.12.2026: Bots trugen fremde Adressen ein, jede bekam eine Mail, `docs/attic.md`);
+  `/newsletter` leitet auf die Startseite, Links in Bitten an eine blosse Adresse sagen «abgelaufen».
+  Die Website trägt nur noch die Ziele der Links (`/newsletter/bestaetigt` · `/abgemeldet`).
+  Wörter: `website/src/config/newsletter.mjs`.
 - **Kontaktformular der Website** → offene Nachricht im ERP (`services/inquiry`), siehe
   «Website».
 
@@ -667,10 +680,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 - **Auf einen Blick** (`services/pins.py`, `components/erp/pinned.tsx`) unten im Verlauf: offene
   Vorschläge (aus Mails für jedes Personal, aus Gesprächen nur die eigenen), dann **das Wissen, das
   jetzt zählt** (höchstens drei Aussagen mit Datum und Quelle) – **nur auf Bedarf**: erst der Knopf
-  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich im Umfeld etwas geändert
-  hat (`services/surroundings`: was in denselben Handlungen geschah und worauf die eigenen Zeilen
-  zeigen, eine Stufe, höchstens 50; die Marke ist die jüngste Log-Id) – sonst kommt der letzte
-  Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
+  «Anzeigen» fragt die KI (`pins.refresh`), und auch dann nur, wenn sich am Datensatz etwas geändert
+  hat (die Marke ist die jüngste Log-Id an ihm, `pins._mark`; Ereignisse des Assistenten und das
+  Lesen zählen nicht) – sonst kommt der letzte Stand. Der Takt rechnet nichts vorab; Öffnen allein kostet nichts. Am Deckel bleibt der letzte Stand.
 - **Im Wissen suchen** (`services/memory.py`, Migration 174): Notizen, Dokumente und entschiedene
   Handgriffe (aus Gesprächen nur ausgeführte) bekommen Bedeutungs-Zahlen (Vertex AI, `ai_memory`,
   pgvector; der Takt holt nach). Werkzeug `wissen` der KI; gefunden wird nur, was jedes Personal
@@ -723,13 +735,18 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
   (`timekeeping.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
 - **Gespeichert wird nur Eingegebenes**: `time_contracts` (Vertrag ab Stichtag – Wochenstunden,
-  Arbeitstage, Ferienwochen, Gesellschaft; 0 h = Austritt), `time_entries` (Stempel, Absenz,
+  Arbeitstage, Ferienwochen, Lohn – **keine Gesellschaft**: angestellt ist die Person bei ihrer Firma,
+  `timekeeping.company_id`; das Ende ist der Austrittstag A aus der Kündigung,
+  `Book.ends`), `time_entries` (Stempel, Absenz,
   Buchung, Rücknahme – eine Änderung **ersetzt** per `replaces_id`), `holidays`,
   `company_settings.time_rules`. Verträge und Einträge sind **append-only per DB-Trigger**.
-  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`timekeeping.ledger`).
+  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`timekeeping.ledger`). **Ferien sind ein
+  Jahresanspruch**: am 1. Januar (bzw. Eintritt) steht der ganze Anspruch da, anteilig bei Ein- oder
+  Austritt im Jahr, je Vertragsabschnitt; frei = Übertrag aus dem Vorjahr (verfällt nicht) + Anspruch ±
+  Buchungen − bezogen − geplant (`timekeeping.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
 - **Eine Schreibstelle** `timekeeping.record` (Person gesperrt, `entry_problem` ↔
   `assert_entry`, ein neuer Eintrag); der Wisch `timekeeping.swipe` (Serverzeit,
-  Idempotenz-Schlüssel, 60-s-Sperre); die Vorschau `timekeeping.preview` prüft mit derselben
+  Idempotenz-Schlüssel; eine Richtung, die schon gilt, schreibt nichts und sagt es); die Vorschau `timekeeping.preview` prüft mit derselben
   Regel, ohne zu schreiben. Alles in Minuten, Tage in Europe/Zurich.
 - Sieben Absenzarten mit je EINER Wirkung (Erfüllt · Ferien · Entfällt), Regeln Schweiz und
   die Reglement-Sätze (ⓘ) in `domain/timekeeping`; geschickt mit der Ansicht (`vocab`).
@@ -750,6 +767,151 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - **Nachweis einer Absenz** ist nur ein Dokument (Feld `time.proof` an der Person, Teil
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
   Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
+
+## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
+
+- **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
+  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Die
+  Gesellschaft der Anstellung ist die Firma der Person** (`user_profiles.company_object_id`, gelesen an EINER
+  Stelle `timekeeping.company_id` – Feiertage, Lohn-Sätze, Lohnlauf, QST, Jahreslisten; Inhaber 16.12.2026);
+  wer einen Vertrag hat oder Personal ist, zeigt auf eine unserer Gesellschaften (`people.employment_problem`
+  ↔ `assert_employment`, am Feld `company_object_id`, auch für den Vertrag). Wechselt sie, rechnet der Lohn ab
+  da mit der neuen; freigegebene Abrechnungen behalten ihre (`wage_slips.company_object_id`). **Jeder
+  Vertrag trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur Wochenstunden (das Pensum ist
+  abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
+  `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
+  Anstellung endet an A aus der Kündigung von selbst (`leaving.ends` → `Book.ends`, `contract_on` danach
+  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`). Ein alter
+  Austrittsvertrag (0 h, vor dem 15.12.2026) ist kein Vertrag, sondern ein Ende am Tag davor – ausser eine
+  Kündigung beendet die Anstellung schon (`timekeeping._legacy_ends`). **Nach dem Gesetz, ohne Wahl**:
+  Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
+  (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
+  (`payroll.probation_in_force`, auch im Austrittstag); Überstunden und Überzeit ausbezahlt immer mit 125 % in
+  EINER Lohnart, ausgeglichen
+  1:1 in Freizeit (fester Satz im Arbeitsvertrag). Den AHV-Verzicht zeigt die Maske nur, wenn die Person im
+  Jahr das Referenzalter erreicht (`TimeView.ahv_waiver`).
+  Abgeleitet (`domain/payroll`): Lohn bei 100 %, Stundensatz, Dienstbeginn, Probezeitende, Dienstjahr.
+  **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist – EINE Regel
+  `timekeeping.correction_problem` für Knopf und Tor; nach jeder Änderung muss die ganze Folge gelten.
+- **Personalangaben** (`staff_facts`, append-only, Katalog `domain/staff_facts` – generiert nach
+  `lib/vocab.ts`): die Person meldet (Konto, `/auth/me/staff-facts`), der Admin bestätigt; erst
+  Bestätigtes zählt (`staff_facts.at`, EINE Lesefunktion). «Ändern ab» ↔ «Berichtigen» (`correction`:
+  die ersetzte Zeile gilt nie) ↔ «Beenden»/«Entfernen» (`value=null`). AHV-Nr. EAN-13, IBAN `domain/iban`
+  (EINE Prüfung, auch für Belege). Wohnkanton = `region` der privaten Anschrift (nur für QST).
+- **Sätze der Gesellschaft** (`pay_rates`, append-only, je Stichtag der ganze Satz, `domain/payroll.Rates`;
+  nur Admin) tragen nur, was die Gesellschaft wählt (Normalarbeitszeit, FAK, UVG/KTG, BVG, QST-Angaben …).
+  **Die Bundeswerte stehen im Code** (`domain/payroll_federal`, je Jahr eine Tabelle mit Quelle: AHV/IV/EO, ALV,
+  Plafonds, FAK-Mindestlohn, Freibetrag, geringer Lohn, BVG-Eintrittsschwelle; generiert als
+  `lib/vocab.FEDERAL_RATES`, nur angezeigt) – fehlt das Jahr, hält der Lauf an («Bundeswerte JJJJ fehlen im
+  Code», `payroll_federal.missing_problem`). Eine amtliche Schnittstelle dafür gibt es nicht.
+- **Schloss**: Lohn sehen nur die Person und der Admin (`policy` `pay.see` · `pay.admin`); Dokumente der
+  Anstellung (`staff.*`) tragen das Schloss der Person; private Routen tragen `policy.PRIVATE_ROUTE` –
+  nie aus einer Mail vorbereitet, nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
+  append-only aus EINER Liste `domain/log.APPEND_ONLY`. Die KI liest, was die Person sieht (`reader` nichts).
+- **Arbeitsvertrag**: verfasst im gewöhnlichen Dokument-Entwurf mit den Fakten der Anstellung
+  (`compose` `contract`, Regeln `assets/ai/arbeitsvertrag.md`); **unterschrieben erst, wenn das von
+  Hand gezeichnete Papier abgelegt ist** (Scan löst das Original ab; Schriftform OR 321c/335b/335c),
+  `staff_facts.contract_papers` – dieselbe Regel für Anzeige und Aufgabe.
+- **Der Lohnlauf** (Durchlauf 2a, Soll `backend/tests/payroll_cases/d2a_soll.md`): **keine Lauf-Tabelle,
+  kein Objekttyp**. Gerechnet wird rein in `domain/payroll.calc` (Lohnarten `WAGE_KINDS`, Teilmonat nach
+  Kalendertagen, 13. nur im Dezember, Plafonds kumuliert, QST über `domain/qst_tariff` – die ESTV-Tarifdatei
+  als Dokument im Pflichtfeld `company.qst_tariff`, Teil `qst:<Kanton>-<Jahr>`, Bezugsprovision aus der
+  Datei; QST nach Wohnkanton, heute nur SG; Kantonsangaben in `Rates.qst`). Die **Vorschau** ist ein GET
+  (`services/payroll.compute`, schreibt nichts; Halt = ein Satz je Person); **Freigeben** ab dem 8. unter
+  `locks.PAYROLL` mit der Prüfsumme der Vorschau (409 `stale` · `halt` · `filed`) schreibt `wage_slips`
+  (append-only, Neu-Freigeben ersetzt über `replaces_id` und `documents.replace`) und das Papier
+  «Lohnabrechnung» (`services/payroll_docs`, A4, Feld `pay.slip`, Schloss der Person, keine Beträge in den
+  Angaben), Ereignis `pay.released`. Zeilen von Hand `pay_lines` (append-only, Rücknahme = Gegenzeile).
+  **Zahlungsdatei** pain.001.001.09 (`domain/pain001`, Feld `pay.file` je Datei `pay:<Monat>-<n>`, je Datei
+  eine neue MsgId, EndToEndId je Person und Monat fest) → `pay.file`: **nur Abrechnungen, die noch in keiner
+  Datei stehen** (keine Doppelzahlung; eine verlorene Datei lädt man als Dokument neu), 409 `stale`, solange
+  eine freigegebene Abrechnung anders rechnet; **bezahlt** (die älteste offene Datei) → `pay.paid`.
+  Neu-Freigeben nach einem späteren Monat derselben Person: 409 `later`. Zeilen von Hand unter
+  `locks.PAYROLL`. **QST-Abrechnung** je Kanton und Periode (`services/payroll_qst.report`, Feld `pay.qst`,
+  Spalten 51.2.11, Gemeinde aus der Abrechnung, eingefroren bei der Freigabe; Provision unter CHF 10 = 0),
+  **erst nach dem Ende der Periode** (`report_problem` ↔ `assert_report`).
+  Zahlungsdatei und QST-Abrechnung tragen das Schloss (nur Admin, `payroll.admin_only`), auch abgelöst.
+  QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel der privaten Anschrift im
+  Monat hält an (`payroll.moved_in`). Familienzulage anteilig über die ganze Kette im Monat. **AHV-Akonto**
+  bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`);
+  **QST-Anmeldung** = ein Dokument im Feld `staff.registration`, Teil `staff:qst-in` (wie EO und Suva; offen:
+  `payroll_time.registrations_open`, EINE Lesart).
+  Aufgaben an der Gesellschaft (nur Admin, ohne Beträge, `payroll_qst.due`): Lauf · Datei · bezahlt ·
+  QST-Abrechnung · AHV-Akonto; die QST-Anmeldung (Beginn der Pflicht + 8 Tage) steht an der Person. Ansichten `services/payroll_view` (Lauf mit Zahlungsdateien, Tarifdatei und Abrechnung
+  je Kanton, AHV-Akonto der Periode, offene Anmeldungen; Person mit zurückgenommenen Zeilen samt Grund; Lohnzahlungen);
+  die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin (`history.ADMIN_EVENT_PREFIX`).
+- Oberfläche: Abschnitt «Lohnlauf» an der eigenen Gesellschaft (nur Admin), Lohnabrechnungen und Zeilen von
+  Hand an der Person und im Konto (`components/erp/pay/`). Die Wörter der Lohnarten sind generiert
+  (`lib/vocab.PAY_LINE_ARTS`).
+- **Zeit im Lohn** (Durchlauf 2b, Soll `backend/tests/payroll_cases/d2b_soll.md`, Oberfläche in `components/erp/pay/pay-time` und `time/`): die Zeit des
+  **Vormonats** (ab 2027) rechnet rein `domain/payroll_time` (`apply`, aus `calc`), zusammengetragen aus der
+  Zeiterfassung von `services/payroll_time.time_in` – keine zweite Erfassung. Krankheit nach der Zürcher Skala
+  (je Dienstjahr, Karenz 3 Monate, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
+  Migration 210, `timekeeping.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
+  Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
+  **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
+  und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
+  Auszahlung · Korrektur, Pflicht an jeder Buchung), EINE Lohnart «Überstunden und Überzeit» mit 125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
+  rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
+  Auszahlung nimmt man über die gewöhnliche Rücknahme zurück (7-Tage-Regel, ihre Abrechnung in keiner Datei,
+  `BookingOut.voidable`); Überzeit (über 45 h je Woche) je Jahr nur als Anzeige in `TimeView.overtime` (≤ 170 h). **Spesen**: Quittung im
+  Feld `pay.expense` (Teil `pay:expense-…`, Person oder Admin), «Bestätigen» (`payroll_time.confirm_expense`,
+  `POST …/pay/expenses/{nr}/confirm`, nur Admin, genau einmal – Index Migration 211) schreibt eine
+  `pay_lines`-Zeile (LA 13.1.1 · 13.1.2) in den frühesten Monat ab dem Vormonat mit Lohnvertrag und ohne
+  Zahlungsdatei (sonst den nächsten) und `pay.expense_ok` ohne Betrag; Pauschale voll oder anteilig, LA 13.2.x. **Familienzulage** endet nach Monat des
+  Beginns + 3 bei voller Verhinderung oder unbezahltem Urlaub (FamZV 10 Abs. 1 · 1bis, Warnung). **Der
+  Reihe nach freigeben**: Monat M erst nach M−1, wenn die Person in M−1 einen Lohnvertrag hatte (409 `order`,
+  `payroll.order_problem`). Die Ereignisse `pay.*` zeigt der Verlauf nur dem Admin – eine Regel über das Präfix
+  (`history.ADMIN_EVENT_PREFIX`). Halt mit mehreren Sätzen (`Halt.sentences`). Block
+  «Zeit (Vormonat)» in der Abrechnung (`slip.time`, ohne Beträge; auch an `SlipOut.time`). Aufgaben (Admin): EO anmelden,
+  Unfall melden, QST anmelden (Dokument im Feld `staff.registration`, Teil `staff:eo-<Id>` · `staff:suva-<Id>` ·
+  `staff:qst-in`; EINE Lesart
+  `payroll_time.registrations_open` für Aufgabe und Ansicht `PersonPayView.registrations` mit Art und Spanne), Quittung
+  bestätigen. **Eine Quittung wird in fester Form gelesen** (Hinweis `pay.expense:<Person>` → `requirements.expense`,
+  Gesamtbetrag und Datum in `facts`, `payroll_time.expense_read` → `ExpenseOut.read`), «Bestätigen» ist damit vorbelegt.
+- **Austritt** (Durchlauf 3 A, Soll `backend/tests/payroll_cases/d3_soll.md` · `d3_recht.md`): **die Kündigung ist
+  eine Personalangabe** `notice` (nur Admin: wer – auch Aufhebung und Tod –, fristlos, Termin, «Sperrgründe geprüft», Dokument
+  `staff.notice`, «Abzug bestätigt»), geprüft von `leaving.notice_problem` ↔ `assert_notice` (nichtig in einer
+  Sperrfrist → abgewiesen mit dem ersten Tag, an dem neu gekündigt werden kann); **Vorschau**
+  `POST …/staff-facts/notice/preview`. Der Austrittstag A rechnet rein `domain/leaving.compute` Schritt für Schritt
+  (Probezeit, Frist, Monatsende, Sperrfristen OR 336c – **jede Absenzkette eine eigene Verhinderung**, nie
+  überbrückt –, Vaterschaft, befristet, Aufhebung, Tod; Hinweise statt Halt: fehlt das Schreiben «Zugang der
+  Kündigung beweisen», Missbrauch, Freistellung). **A kommt nur aus der Kündigung** (`leaving.exit_day`): dort
+  endet die Anstellung, danach gibt es keinen Vertrag, keinen Stempel und keine Abrechnung mehr (ein Wiedereintritt
+  ausgenommen); arbeitet eine befristet Angestellte weiter, berichtigt der Admin die Befristung.
+  **Schlussabrechnung** (`services/payroll_final`, `wage_slips.kind = final`): Abschnitte bis A, Zeit M−1 und M bis
+  A, Ferien ± (Übertrag + Anspruch pro rata bis A − bezogen) und Stundenkonto ± am Ende von A (Überzeit
+  darin wie jede Auszahlung, 125 %) (`pr.final_lines`: Ferienentschädigung, Minusstunden `time_debit`),
+  13. anteilig; **ein Abzug nur, wenn die Person kündigt oder fristlos entlassen wird, und erst mit «Abzug
+  bestätigt»** (sonst ein Vorschlag in den Warnungen, `pr.PROPOSE`); freigegeben ab dem Zahltag A (409 `early`,
+  am Werktag davor), in **eigener Zahlungsdatei** am Tag der Datei; Halt, wenn der Monat schon in einer Datei
+  steht oder die Ferienkürzung offen ist. Lohn unter der Hälfte vor A → Warnung, N = Tag 31 danach
+  (`pr.nbu_until`). **Ferienkürzung** OR 329b als Aufgabe (Buchungsart `vacation_cut`, `payroll_final.cut`).
+  **Nachlauf offen** = eine abgelegte Schlussabrechnung rechnet heute anders (`payroll_final.correction_open`,
+  Aufgabe `pay-late`); die Differenz rechnet das ERP noch nicht. Aufgaben am Austritt (nur Admin,
+  `payroll_final.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
+  `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
+  Betrag) · Rückgabe (ein Stück liegt bei der Person) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
+  Lohnnachgenuss beim Tod (`leaving.death_due`, an `PersonPayView.death_pay`). **Arbeitszeugnis**: verfasst wie
+  der Vertrag (`compose` `reference`: Person + Sorte, Fakten `composing.reference_facts` ohne Lohn, Absenzen und
+  Grund, Regeln `assets/ai/arbeitszeugnis.md`), Feld `staff.reference`, unterschrieben = der Scan löst ab.
+  **Nach dem Austritt** sieht die Person ihre Papiere weiter (`pay.see` ist `policy.OWN`: sie selbst in jeder
+  Rolle; `SlipOut.url`) und meldet nur noch ihr Lohnkonto. Kassennamen optional in `Rates`.
+- **Das Jahresende** (Durchlauf 3 B, Soll `backend/tests/payroll_cases/d3_soll.md` §3–§5): **Lohnausweis**
+  (Formular 11, Wegleitung 2026) und **Jahreslisten** (AHV-Lohnbescheinigung mit FAK und Akonto-Abgleich,
+  Suva-Lohnsummen mit erwarteter Lohnsumme des Folgejahres als Vorschlag, PK-Lohnmeldung) sind Ableitungen aus
+  den gültigen Abrechnungen, gerechnet rein in `domain/payroll_year` (je Zeile entscheidet der LA-Schlüssel der
+  Lohnart; Unfalltaggeld Ziffer 7, `back_pay_prior` und `death_pay` «Lohnnachgenuss» Ziffer 4, EO-Tage als
+  Bemerkung; die Beiträge der Listen = Σ Abrechnungen, die Rechnung der Kasse nur als Hinweis). Vorschau (GET)
+  → Freigeben mit Prüfsumme (`services/payroll_year`), erst wenn jede Abrechnung des Jahres in einer
+  Zahlungsdatei steht (409 `not_filed` · `stale` · `released`); Papiere in den Feldern `pay.certificate` (an der
+  Person, Teil `pay:<JJJJ>`, ihr Schloss, ein neuer ersetzt den alten als Rektifikat) und `pay.year` (an der
+  Gesellschaft, `pay:<JJJJ>-ahv|suva|pk`, nur Admin); die Ereignisse `pay.certificate` · `pay.year` nennen nur
+  die Nummern der Abrechnungen. Das AHV-Akonto trägt seinen Betrag (`pay_akontos`, Migration 212, geheim im Log,
+  nicht im Ereignis). Aufgaben am Jahresende (Admin, ohne Beträge): Lohnausweis je Person (31.1.), AHV (30.1.),
+  Suva (31.1.), ab 1.12. PK, Sätze und Tarifdatei des neuen Jahres. Der Lohnausweis wartet, solange ein
+  Nachlauf offen ist (`payroll_final.correction_open`). Invariante I16: Liste = Σ Abrechnungen.
+- Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
@@ -803,11 +965,12 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 
 - **Was bringt Anfragen?** Eine eigene Statistik statt Google Analytics – ohne Cookies, ohne
   Speicher im Browser, **ohne IP**, ohne Banner. Die statische Website meldet sich selbst
-  (`website/src/scripts/stats.ts` → `POST /api/v1/public/page`, `sendBeacon`): Ansicht (mit
-  Herkunft und `utm_*`), sichtbare Lesezeit, Klick auf Telefon/Mail/Route, die Schritte des
-  Anfrage-Formulars, Ladezeit (LCP, CLS). **Anfrage und Newsletter-Anmeldung zählt der Dienst**,
-  wo sie entstehen (`site_stats.convert` in `routers/contact` · `routers/newsletter`, als Kür in
-  einem Savepoint – scheitert sie, gilt die Anfrage trotzdem).
+  (`website/src/scripts/stats.ts` → `POST /api/v1/public/page`, `sendBeacon`): nur, was die Frage
+  braucht – Ansicht (mit Herkunft und `utm_*`) und Klick auf Telefon/Mail/Route
+  (`site_stats.BEACON_KINDS`; Lesezeit, Ladezeit und Formular-Schritte gibt es nicht, `docs/attic.md`,
+  ältere Zeilen liest die Auswertung nicht). **Die Anfrage zählt der Dienst**, wo sie entsteht
+  (`site_stats.convert` in `routers/contact`, als Kür in einem Savepoint – scheitert sie, gilt die
+  Anfrage trotzdem).
 - **Ein Besuch = ein Besucher an einem Tag**: `visitor` ist eine Prüfsumme aus dem zufälligen
   Schlüssel des Tages (`site_salts`), IP und Browser; der Takt löscht den Schlüssel nach dem Tag
   (`site_stats.prune`). **Eine Anfrage trägt keine Kennung**, nur Einstieg und Quelle ihres
@@ -818,10 +981,10 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Suchmaschinen, KI-Assistenten, soziale Medien, Mail, Kampagne) – **was keine Regel kennt, heisst
   wie sein Rechnername** (Verweis); eine Anfrage ohne gezählten Besuch ist «Ohne gezählten Besuch».
 - **Gezeigt** im Abschnitt «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
-  `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote · Newsletter mit
+  `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote mit
   Vorzeitraum, Verlauf, Quellen, Weltkarte (`components/erp/geo-map.tsx`, dieselbe wie die
   Gebietskarte; Ausschnitt Welt · Europa),
-  Seiten nach Anfragen, Formular, Gerät und Sprache, Ladezeit, die Anfragen mit Quelle.
+  Seiten nach Anfragen, Gerät und Sprache, die Anfragen mit Quelle.
 - Offen: Suchbegriffe aus der Google Search Console (Etappe 3).
 
 ## Leitbild (VERBINDLICH)
@@ -859,7 +1022,8 @@ Eine Regel steht **am Feld** (Länge, Muster, Einheit, Bereich, Beispiel, worauf
 `Field(description=…)`, Beschreibungen aus der Fachschicht erzeugt, wo es Listen sind) und gelangt
 von dort ins JSON-Schema, das die KI über `handlung` liest; was sich nicht am Feld sagen lässt,
 lehrt die Route im Probelauf mit einem Satz. **Nie still korrigieren** (zu lang wird abgewiesen,
-nicht gekürzt), **jede Abweisung nennt ihr Feld** (422: `field` und `fields` = je Feld der Satz –
+nicht gekürzt), **jede Abweisung nennt ihr Feld** (422: `field` und `fields` = je Feld der Satz, das genaue
+Feld als Pfad – `rates.qst.0.debtor_number` – und dazu das Feld oben –
 die Oberfläche schreibt ihn ans Feld, statt die Regel nachzubauen). Wächter
 `tests/test_felder_erklaert.py`: jedes Feld einer Handlung beschrieben · kein Feld kürzt still ·
 Abweisung mit Feld · Partner ist eine Person. Der Auftrag der KI nennt keine Route (`test_auftrag_ohne_routen`): was sie
@@ -888,7 +1052,7 @@ Oberfläche und Dienst garantiert dasselbe.
   `lib/vocab.ts`: Instanz-Arten, Modulschlüssel und -farben, Erfassungstypen, `CapturePoint`,
   Aussondern-Modi, Geld-Richtungen, -Stufen und -Vorgaben, Incoterms, Versandarten, Kanal-Arten,
   Symbole der Zeiterfassung, Takte der Wiederholung, Länder mit Währung und Steuerkennungen
-  `domain/countries`, Anrede); was die Oberfläche selbst hält (Symbol,
+  `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel, Wörter jeder Auswahl); was die Oberfläche selbst hält (Symbol,
   Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<ModuleKey, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
   (`tests/test_api_routes.py`).
@@ -956,7 +1120,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
   `behind`), `revision` und `head` (503, wenn etwas nicht stimmt); nach jedem Deploy liest
   `scripts/check-schema.sh` das und macht den Lauf rot.
 - **Der Start schreibt nur, was aus dem Code folgt**: die Trigger aus der Fachschicht
-  (`statuses.terminal_guard_sql`, `timekeeping.append_only_sql`, `log.triggers_sql` – die
+  (`statuses.terminal_guard_sql`, `log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
   nicht kennt, hält den Start an), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
@@ -1222,6 +1386,10 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Papier als Dokument (A4-HTML, AGB als letzte Seiten), vorher als Vorschau, per Mail mit Link
   auf die eine Dokumentseite `/dokument` (annehmen, ablehnen, bezahlen); Zahlungen-Liste an Person und
   Gesellschaft.
+- **Lohn** im Personendatensatz, im Konto und an der Gesellschaft (siehe «Lohn»): Anstellung,
+  Personalangaben, Lohn-Sätze, Arbeitsvertrag; Lohnlauf mit Zahlungsdatei und Quellensteuer; Zeit im
+  Lohn; Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende
+  (Lohnausweis, Jahreslisten).
 - **Zeiterfassung** im Personendatensatz: Wischknopf, Stundenkonto und Ferien in Stunden,
   Monat und Tag mit «Erfassen», Verträge und Buchungen (Admin), Feiertage mit Vorschlag
   (OpenHolidays) an der Gesellschaft, «zu tun» am Symbol.
@@ -1235,7 +1403,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
   Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
   und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
-  wird erst beim Senden; gezeichnet, als Foto oder mit der **hinterlegten Unterschrift** der
+  wird erst beim Senden; gezeichnet oder mit der **hinterlegten Unterschrift** der
   angemeldeten Person – sie gehört ihr wie der Passkey, im Konto unter «Sicherheit»).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
   ersten Bytes): der Betrachter (`components/erp/model-view`) zeichnet den Körper im Browser
@@ -1267,7 +1435,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
 - **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
-  was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, Formular, Ladezeit.
+  was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, die Anfragen.
 - **Speichern an einer Stelle**: jede Anfrage speichert einmal, am Ende (`core/database.get_db`,
   ganz oder gar nicht); was nach aussen geht (Mails, Dateien, Zahlung, KI), geschieht erst danach
   bzw. nie in einem Probelauf (`core/outside`).
@@ -1286,7 +1454,7 @@ Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buc
 - Dokumente: automatische Freigabe einzelner Papiere (nicht gebaut – heute gibt jedes ein Mensch frei); Zugriff von
   aussen auf Dokumente (heute nur über einen Link).
 - Der Assistent: Lektionen (ab ~100 Fällen) · «Notiz gehört woandershin» als Handlung
-  (`communication.move_note` steht bereit) · Massenänderungen
+  (`docs/attic.md`) · Massenänderungen
   (eine eigene Handlung im ERP, dann kann die KI sie) · Schwärzen der Bedeutungs-Zahlen.
 - Bewusst offen: Werkzeug-/Prüfmittel-Nachweis (`SYSTEM_LOGIC.md` §5.9), Shop
   (`docs/backlog.md`), offene-Posten-Liste je Partner, TOTP-MFA.

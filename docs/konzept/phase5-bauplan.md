@@ -335,6 +335,10 @@ Alte Ereignisse bleiben im Log (es ist unveränderlich). Sie werden nirgends meh
 
 ### 8.1 Das Umfeld (`services/surroundings.py`)
 
+> **Entfernt 15.12.2026** (Inhaber, `docs/attic.md`): «Auf einen Blick» kommt nur auf Knopfdruck;
+> die Marke ist die jüngste Log-Id am Datensatz selbst (`pins._mark`). Der Abschnitt bleibt als
+> Entscheidungsprotokoll.
+
 - Das Umfeld ist **eine Stufe** entlang der Verbindungen in den Daten, in beide Richtungen,
   abgeleitet aus den Fremdschlüsseln der Modelle (`Base.metadata`), ohne Liste.
 - Reine Verbindungstabellen (zum Beispiel `order_units`, `document_refs`, `message_parties`)

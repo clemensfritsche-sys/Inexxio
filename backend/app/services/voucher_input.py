@@ -1,7 +1,7 @@
 """►►► **Was eine Handlung am Beleg hereinbekommt – gelesen an EINER Stelle.** ◄◄◄
 
 Zahl (``int_of``), Betrag (``amount_of``), Frist (``days_of``), Tag (``day_of``), Text
-(``text_of``), Gewicht (``weight_of``), IBAN (``iban_of``), die gemeinte Angebotszeile
+(``text_of``), Gewicht (``weight_of``), die gemeinte Angebotszeile
 (``target_quote``) und die Gegenpartei (``checked_party``); dazu die Regel der Konditionen in
 ihren zwei Formen (``terms_problem`` ↔ ``assert_terms``) und die eigene Rechnungsnummer
 (``our_number``). Öffentlich, weil die Verben in ``voucher_offer`` und ``voucher_billing`` sie
@@ -38,16 +38,6 @@ def weight_of(value: Any, *, field: str) -> Optional[Decimal]:
     if found < 0 or found > Decimal("999999"):
         raise Invalid(f"«{value}» ist kein Gewicht.", field=field)
     return found.quantize(Decimal("0.001"))
-
-
-def iban_of(value: Any, *, field: str = "iban") -> Optional[str]:
-    """Eine IBAN in Normalform (ohne Leerzeichen, gross) – oder ``None``."""
-    text = "".join(str(value or "").split()).upper()
-    if not text:
-        return None
-    if not (15 <= len(text) <= 34 and text[:2].isalpha() and text[2:4].isdigit()):
-        raise Invalid(f"«{value}» ist keine IBAN.", field=field)
-    return text
 
 
 def target_quote(db: Session, row: Voucher, data: dict[str, Any],

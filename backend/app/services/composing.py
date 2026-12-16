@@ -14,6 +14,8 @@ ohne Gespräch) setzt sich auch ohne sie.
 
 from __future__ import annotations
 
+from datetime import timedelta
+from pathlib import Path
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -110,7 +112,8 @@ SYSTEM = (
 
 
 def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
-            current: Optional[Paper], chosen: list[UserProfile]) -> Optional[Paper]:
+            current: Optional[Paper], chosen: list[UserProfile],
+            facts: Optional[str] = None) -> Optional[Paper]:
     """Eine Runde: Verlauf + letzter Stand rein, das neue Papier raus – oder ``None`` (keine
     KI, Deckel, Ausfall). ``chosen`` = wer im Feld «Unterschreiben» steht – die KI weiss es und
     nimmt niemanden dazu."""
@@ -126,8 +129,152 @@ def compose(db: Session, *, actor: UserProfile, turns: list[Turn],
         + "; ".join(_person_line(db, u) for u in chosen)) if chosen else (
         "Im Feld «Unterschreiben» steht niemand – signers bleibt leer. Soll jemand unterschreiben, "
         "sag dem Menschen, er trage die Person dort ein.")})
-    return ai.ask(db, task="compose", actor=actor, system=SYSTEM.format(firma=firm),
-                  content=content, schema=Paper)
+    system = SYSTEM.format(firma=firm)
+    if facts is not None:     # Arbeitsvertrag oder -zeugnis: die Vorgabe und die Fakten der Anstellung
+        system += "\n\n" + (REFERENCE if facts.startswith(REFERENCE_HEAD) else CONTRACT)
+        content.insert(0, {"type": "text", "text": facts})
+    return ai.ask(db, task="compose", actor=actor, system=system, content=content, schema=Paper)
+
+
+#: ►► **Die Vorgabe für einen Arbeitsvertrag** (Tor 1, ``tests/payroll_cases/d1_vertrag.md``) – die
+#: Pflichtpunkte mit Mustersatz und was die KI nie darf. Kein fester Vorlagenweg: das gewöhnliche
+#: Verfassen mit diesen Regeln und den Fakten der Anstellung. ◄◄
+CONTRACT = (Path(__file__).resolve().parents[1] / "assets" / "ai" / "arbeitsvertrag.md").read_text("utf-8")
+
+#: ►► **Die Vorgabe für ein Arbeitszeugnis** (OR 330a, ``tests/payroll_cases/d3_recht.md`` §7) – Aufbau
+#: und Regeln (wahr, wohlwollend, keine Codes, nie Krankheit, Lohn oder Grund). ◄◄
+REFERENCE = (Path(__file__).resolve().parents[1] / "assets" / "ai" / "arbeitszeugnis.md").read_text("utf-8")
+REFERENCE_HEAD = "Die Fakten des Arbeitszeugnisses"
+#: Die drei Sorten (OR 330a Abs. 1 und 2).
+REFERENCE_SORTS = {"full": "Vollzeugnis", "interim": "Zwischenzeugnis", "confirmation": "Arbeitsbestätigung"}
+
+_WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+_FLAT = {"small": "Klein- und Repräsentationsspesen", "car": "Auto", "other": "übrige"}
+
+
+def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
+    """►► **Die Fakten einer Anstellung für den Arbeitsvertrag** – Vertrag, Personalangaben
+    (nur bestätigte), Gesellschaft und Sätze; was fehlt, heisst «fehlt». ◄◄ Nur der Admin.
+    IBAN, AHV-Nummer, Beitragssätze und Tarife stehen nie darin (Regel 10 der Vorgabe)."""
+    from ..domain import payroll as pr
+    from ..domain import policy
+    from ..domain import timekeeping as tk
+    from ..domain.errors import NotFound
+    from ..models import TimeContract
+    from . import pay_rates, staff_facts, timekeeping
+    policy.require(actor, "pay.admin")
+    c = db.get(TimeContract, contract_id)
+    person = people.by_object_id(db, c.person_object_id) if c is not None else None
+    if person is None or not timekeeping.has_wage(c):
+        raise NotFound(f"Eine Anstellung mit Lohn «{contract_id}» gibt es nicht.")
+    book = timekeeping.load(db, person)
+    first = timekeeping.first_of(book, c) or c
+    company = timekeeping.company_id(person)
+    firm = sites.by_object_id(db, company)
+    rates = pay_rates.at(db, company, c.valid_from)
+    n = rates.normal_weekly_minutes if rates else None
+    rows = staff_facts.rows_of(db, person.object_id)
+    today = clock.today()
+    sex = staff_facts.at(db, person.object_id, "sex", today, rows=rows)
+    seat = legal.values_of(firm)
+    home = staff_facts.residence(db, person)
+    addr = _home_line(db, person)
+    miss = "fehlt"
+    lines = [
+        "Die Fakten der Anstellung (nur diese Werte gelten):",
+        f"- Gesellschaft: {seat.get('firma') or miss}, {seat.get('strasse') or miss}, "
+        f"{seat.get('plz', '')} {seat.get('ort') or miss}, UID {seat.get('uid') or miss}",
+        f"- Person: {person.display_name}, geboren am "
+        f"{clock.day(person.date_of_birth) if person.date_of_birth else miss}, wohnhaft {addr or miss}"
+        f" (Kanton {home[0] or miss})",
+        f"- Geschlecht: {(sex.value or {}).get('sex') if sex else 'keine Angabe'}",
+        f"- Beginn des Vertrags: {clock.day(c.valid_from)}; Beginn des Arbeitsverhältnisses: "
+        f"{clock.day(first.valid_from)}",
+        f"- Dienstjahre ab: {clock.day(first.service_from) if first.service_from else miss}"
+        + (" (Übernahme nach Art. 333 OR von HS Steiner)" if first.service_from
+           and first.service_from < first.valid_from else ""),
+        f"- Funktion: {c.function}",
+        f"- Wochenstunden: {c.weekly_minutes / 60:g}; Pensum: "
+        + (f"{pr.pensum(c.weekly_minutes, n):.1f} % (100 % = {n / 60:g} Stunden)" if n else miss),
+        f"- Arbeitstage: {', '.join(_WEEKDAYS[d] for d in tk.days_of(c.workdays))}",
+        f"- Monatslohn brutto: CHF {c.monthly_wage:,.2f}".replace(",", "'")
+        + (f" (bei 100 %: CHF {pr.wage_100(c.monthly_wage, c.weekly_minutes, n):,.2f})".replace(",", "'")
+           if n else ""),
+        f"- 13. Monatslohn: {'ja' if c.thirteenth else 'nein'}",
+        "- Überstunden und Überzeit: Ausgleich durch Freizeit gleicher Dauer nach Rücksprache, "
+        "Überzeit innert 12 Monaten; sonst ausbezahlt mit 25 % Zuschlag (fest, Ziffer 13)",
+        f"- Ferienwochen: {c.vacation_weeks or tk.legal_weeks_label(person.date_of_birth, c.valid_from)}"
+        "; unbezahlter Urlaub kürzt den Anspruch anteilig",
+        f"- Probezeit: {first.probation_months} Monat(e); Frist in der Probezeit: "
+        f"{pr.PROBATION_NOTICE_DAYS} Tage (Gesetz)",
+        "- Kündigungsfrist: Gesetz – auf das Ende eines Monats, im 1. Dienstjahr 1 Monat, im 2. bis "
+        "9. Dienstjahr 2 Monate, danach 3 Monate; schriftlich",
+        "- Pauschalspesen: " + (f"CHF {c.flat_expenses} je Monat ({_FLAT[c.flat_expenses_kind]}),"
+                                 f" Spesenreglement genehmigt am "
+                                 f"{clock.day(rates.expense_rules_approved_on)}"
+                                 if c.flat_expenses and rates else "keine"),
+        f"- Pensionskasse: {rates.pk_name if rates and rates.pk_name else 'keine Angabe'}",
+        f"- Kinder gemeldet: {'ja' if any(r.kind == 'child' and r.confirmed_by for r in rows) else 'nein'}",
+        f"- Quellensteuer: {'ja' if staff_facts.qst_liable(rows, today) else 'nein'}",
+    ]
+    return "\n".join(lines)
+
+
+def reference_facts(db: Session, actor: UserProfile, person_id: int, sort: str) -> str:
+    """►► **Die Fakten eines Arbeitszeugnisses** – Person, Gesellschaft, Dienstbeginn, Austritt und je
+    Vertrag Funktion und Pensum mit Zeitraum. ◄◄ Nur der Admin. **Nie** darin: Lohn, Absenzen,
+    Krankheit, Unfall, Grund des Austritts, wer kündigte, Personalangaben (d3_recht §7.2)."""
+    from ..domain import payroll as pr
+    from ..domain import policy
+    from ..domain.errors import NotFound
+    from . import leaving, pay_rates, staff_facts, timekeeping
+    policy.require(actor, "pay.admin")
+    person = people.by_object_id(db, person_id)
+    book = timekeeping.load(db, person) if person is not None else None
+    wages = [c for c in book.contracts if timekeeping.has_wage(c)] if book else []
+    if not wages:
+        raise NotFound(f"Eine Anstellung mit Lohn für «{person_id}» gibt es nicht.")
+    first = timekeeping.first_of(book, wages[-1]) or wages[0]
+    a = leaving.exit_day(db, person, book)
+    final = sort != "interim" and a is not None
+    sex = staff_facts.at(db, person.object_id, "sex", clock.today())
+    word = {"female": "Frau", "male": "Herr"}.get((sex.value or {}).get("sex") if sex else None, "keine")
+    company = timekeeping.company_id(person)
+    firm = legal.values_of(sites.by_object_id(db, company))
+    miss = "fehlt"
+    lines = [
+        f"{REFERENCE_HEAD} (nur diese Werte gelten):",
+        f"- Sorte: {REFERENCE_SORTS[sort]}",
+        f"- Person: {person.display_name}, geboren am "
+        f"{clock.day(person.date_of_birth) if person.date_of_birth else miss}; Anrede: {word}",
+        f"- Gesellschaft: {firm.get('firma') or miss}, {firm.get('ort') or miss}",
+        f"- Eintritt: {clock.day(first.valid_from)}"
+        + (f"; Dienstjahre ab {clock.day(first.service_from)} (bei HS Steiner, Übernahme nach Art. 333 OR "
+           f"auf den {clock.day(first.valid_from)})"
+           if first.service_from and first.service_from < first.valid_from else ""),
+        f"- Austritt: {clock.day(a)}" if final else "- Austritt: keiner (angestellt)",
+        f"- Datum des Zeugnisses: {clock.day(a) if final else clock.day(clock.today())}",
+    ]
+    for c in [w for w in wages if w.valid_from >= first.valid_from]:
+        later = [w for w in wages if w.valid_from > c.valid_from]
+        until = later[0].valid_from - timedelta(days=1) if later else (a if final else None)
+        rates = pay_rates.at(db, company, c.valid_from)
+        n = rates.normal_weekly_minutes if rates else None
+        lines.append(f"- Vom {clock.day(c.valid_from)} bis {clock.day(until) if until else 'heute'}: "
+                     f"{c.function or miss}, Pensum "
+                     + (f"{pr.pensum(c.weekly_minutes, n):.1f}".removesuffix(".0") + " %" if n else miss))
+    return "\n".join(lines)
+
+
+def _home_line(db: Session, person: UserProfile) -> Optional[str]:
+    """Die private Standardanschrift als eine Zeile."""
+    from . import address_book
+    a = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
+    if a is None:
+        return None
+    return ", ".join(x for x in (getattr(a, "street1", None),
+                                 " ".join(y for y in (getattr(a, "zip", None),
+                                                      getattr(a, "city", None)) if y)) if x)
 
 
 def _person_line(db: Session, u: UserProfile) -> str:

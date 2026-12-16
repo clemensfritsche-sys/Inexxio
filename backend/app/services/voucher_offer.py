@@ -1,6 +1,6 @@
 """►►► **Die Handlungen bis zur Zusage: Kopf, Positionen, Anfrage, Angebot, Zusage.** ◄◄◄
 
-Währung, Aussteller, Lieferbedingung, Konditionen, Partei und Anschrift, Eigentum, Preis,
+Währung, unsere Gesellschaft, Lieferbedingung, Konditionen, Partei und Anschrift, Eigentum, Preis,
 Anfragen, Angebot, Ablehnen, Zusagen, Zurückziehen. Eingetragen in ``voucher_actions.VERBS``;
 ob ein Verb geht, entscheidet dort ``can``.
 """
@@ -24,6 +24,7 @@ from .voucher import (
 )
 from .voucher_head import (
     account_for, business_possible, destination, fit_currency, freeze, incoterm_place_of,
+    issuer_company,
     line_input, preset_prices, recipient_business, services_of, settle_lines,
 )
 from ..domain.errors import Conflict, Invalid
@@ -60,11 +61,18 @@ def currency(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
 
 
 def issuer(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
-            data: dict[str, Any], actor: Optional[UserProfile]) -> None:
-    """**Wer stellt diesen Beleg?** – nur eine unserer Gesellschaften."""
+           data: dict[str, Any], actor: Optional[UserProfile]) -> None:
+    """►►► **Welche unserer Gesellschaften stellt bzw. kauft?** – die Wahl von Hand. ◄◄◄
+
+    Nur eine unserer offenen Gesellschaften (``sites.require_own``, sonst abgewiesen am Feld
+    ``issuer``); leer heisst «die Vorwahl» (``voucher_head.default_issuer``). Bis zur Zusage
+    änderbar, mit ihr eingefroren (``agree``)."""
     value = int_of(data.get("issuer"))
     if value is not None:
-        sites.require_own(db, value)
+        try:
+            sites.require_own(db, value)
+        except Invalid as e:
+            raise Invalid(e.detail, field="issuer")
     row.issuer_company_id = value
 
 
@@ -348,7 +356,9 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
         if other.id != line.id and other.state == vo.CHOSEN:
             other.state = vo.QUOTED
     # **Der Kopf friert ein – VOR dem Stufenwechsel gelesen**, damit ``billing_of`` noch
-    # ableitet statt eine leere Kopie zurückzugeben.
+    # ableitet statt eine leere Kopie zurückzugeben. Mit ihm unsere Gesellschaft – die gewählte,
+    # sonst die Vorwahl (bei einer Einnahme aus dem Land der Anschrift dieser Partei).
+    row.issuer_company_id = getattr(issuer_company(db, row, number), "object_id", None)
     row.head = freeze(db, row, number)
     line.state = vo.CHOSEN
     row.incoterm_place = incoterm_place_of(db, row)

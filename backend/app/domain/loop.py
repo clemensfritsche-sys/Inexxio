@@ -8,7 +8,7 @@ Die Regeln in einem Satz je (SYSTEM_LOGIC §5.10):
 * jeder Auftrag hat **höchstens einen Nachfolger**, eine **1:1-Kopie** mit derselben Schlaufe;
 * ein Termin ist ein **Kalendertag** in Europe/Zurich; die erste Ausführung legt den Tag im
   Monat fest, ein kürzerer Monat nimmt seinen letzten Tag (wie ein Dauerauftrag);
-* das Ende ist «unbefristet», ein Datum oder eine Anzahl Wiederholungen;
+* das Ende ist «unbefristet» oder ein Datum – sonst endet die Kette nur von Hand («Beenden»);
 * je Lager-Zeile sagt der Mensch ausdrücklich, was die Wiederholung nimmt: **gleiche
   Einzelinstanzen** oder **FIFO** (ableiten lässt es sich nicht); eine Zeile «Neu» erzeugt jedes
   Mal neu.
@@ -53,10 +53,6 @@ STATES: dict[str, tuple[str, str]] = {
     "continued": ("weiter im Nachfolger", "done"),
 }
 
-#: Mehr Wiederholungen nach Anzahl sind kein Dauerauftrag mehr, sondern ein Tippfehler.
-MAX_COUNT = 1000
-
-
 def label(every: Optional[str]) -> str:
     return EVERY.get(every or "", ("", 0))[0]
 
@@ -82,7 +78,7 @@ def sentence(loop: dict[str, Any]) -> str:
     parts = [f"{label(loop.get('every'))}, nächste am {_day(loop.get('next'))}"]
     if loop.get("until"):
         parts.append(f"bis {_day(loop['until'])}")
-    elif loop.get("left") is not None:
+    elif loop.get("left") is not None:  # nur eine alte Schlaufe «nach Anzahl» (``go_on``)
         n = int(loop["left"])
         parts.append(f"noch {n} {'Mal' if n == 1 else 'Male'}")
     else:
@@ -96,8 +92,12 @@ def _day(value: Any) -> str:
 
 
 def go_on(loop: dict[str, Any]) -> bool:
-    """**Gibt es noch einen Nachfolger?** Nein, wenn die Anzahl erreicht oder das Enddatum
-    vorbei ist – dann endet die Kette von selbst."""
+    """**Gibt es noch einen Nachfolger?** Nein, wenn das Enddatum vorbei ist – dann endet die
+    Kette von selbst.
+
+    ``left`` trägt nur eine Schlaufe, die vor Dezember 2026 «nach Anzahl» eingestellt wurde: ihr
+    ``loop.set`` steht unveränderlich im Log, sie läuft gelesen weiter wie eingestellt
+    (eingestellt wird «nach Anzahl» nicht mehr, ``docs/attic.md``)."""
     if loop.get("left") is not None and int(loop["left"]) <= 0:
         return False
     if loop.get("until") and date.fromisoformat(str(loop["next"])) > \
@@ -107,8 +107,8 @@ def go_on(loop: dict[str, Any]) -> bool:
 
 
 def follow(loop: dict[str, Any]) -> dict[str, Any]:
-    """►► **Die Schlaufe des Nachfolgers**: dieselbe Einstellung, der nächste Termin, bei «nach
-    Anzahl» eins weniger. ◄◄"""
+    """►► **Die Schlaufe des Nachfolgers**: dieselbe Einstellung, der nächste Termin (eine alte
+    Schlaufe «nach Anzahl» eins weniger, ``go_on``). ◄◄"""
     nxt = date.fromisoformat(str(loop["next"]))
     out = dict(loop)
     out["next"] = after(nxt, loop["every"], int(loop["anchor"])).isoformat()
@@ -142,16 +142,6 @@ def problems(raw: Any, origins: list[str], today: date) -> list[str]:
         out.append(str(e))
     if until is not None and first is not None and until < first:
         out.append("Das Ende liegt vor der ersten Wiederholung.")
-    count = raw.get("count")
-    if count not in (None, ""):
-        try:
-            n = int(count)
-        except (TypeError, ValueError):
-            n = 0
-        if not 1 <= n <= MAX_COUNT:
-            out.append(f"Die Anzahl Wiederholungen liegt zwischen 1 und {MAX_COUNT}.")
-    if until is not None and count not in (None, ""):
-        out.append("Das Ende ist ein Datum oder eine Anzahl, nicht beides.")
     takes = raw.get("takes") or []
     for i, origin in enumerate(origins):
         if origin != "lager":
@@ -186,12 +176,10 @@ def clean(raw: Any, lines: list[dict[str, Any]], today: date) -> Optional[dict[s
                          "units": [str(u.get("number")) for u in ln.get("units") or []]})
         else:
             rows.append({"take": FIFO})
-    count = raw.get("count")
     return {
         "every": raw["every"],
         "next": first.isoformat(),
         "anchor": first.day,
         "until": number.date_of(raw["until"]).isoformat() if raw.get("until") else None,
-        "left": int(count) if count not in (None, "") else None,
         "lines": rows,
     }

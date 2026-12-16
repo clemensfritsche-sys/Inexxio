@@ -51,6 +51,17 @@ export function useT(): T {
   return useCallback<T>((de, values) => fill((lang !== 'de' && DICTS[lang][de]) || de, values), [lang]);
 }
 
+/**
+ * **Ein Wort, das generiert kommt** (`lib/vocab`: `STAFF_FACT_WORDS` – Arten, Titel, Auswahl der
+ * Personalangaben): übersetzt wie `t`, aber mit einem Wert statt einer festen Zeichenkette. Dass
+ * jede Sprache jedes dieser Wörter kennt, prüft der Wächter über die generierte Liste
+ * (`scripts/i18n.test.mjs`); was nicht darin steht (nur für die Administration), bleibt deutsch.
+ */
+export function useWords(): (de: string) => string {
+  const translate = useT();
+  return useCallback((de: string) => translate(de), [translate]);
+}
+
 /** Ein Link innerhalb von Konto und Anmeldung, der die Sprache behält. */
 export function withLang(href: string): string {
   const l = currentLang();

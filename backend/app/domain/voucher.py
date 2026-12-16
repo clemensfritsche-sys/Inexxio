@@ -57,7 +57,7 @@ ASKED, QUOTED, DECLINED, CHOSEN = "angefragt", "offeriert", "abgelehnt", "gewaeh
 # ---------------------------------------------------------------------------
 #
 # Die Forderung ist der Beleg selbst (eine Rechnung je Modul). Geld-Zeilen: Zahlung (negativ =
-# Erstattung), Ausbuchung, Trinkgeld (``ENTRY_KINDS``); «falsch erfasst» ist ihre Gegenbuchung
+# Erstattung), Ausbuchung, Überzahlung behalten (``ENTRY_KINDS``); «falsch erfasst» ist ihre Gegenbuchung
 # (``reverses_id``), eine Minderung der Forderung ein eigener Beleg (``corrects_id``).
 
 # ---------------------------------------------------------------------------
@@ -93,8 +93,10 @@ BILLING_LABEL = "Rechnung"
 SHIPPING_LABEL = "Lieferung"
 SHIPPING_FROM_LABEL = "Versand"
 
-#: Welche unserer Gesellschaften den Beleg stellt – vorgewählt, hier steht die Korrektur.
-ISSUER_LABEL = "Unsere Gesellschaft"
+#: Welche unserer Gesellschaften den Beleg stellt bzw. kauft – wählbar bis zur Zusage; ohne
+#: Wahl die Vorwahl (``voucher_head.default_issuer``).
+ISSUER_LABEL = ("Unsere Gesellschaft – vorgewählt: bei einer Einnahme aus dem Land der "
+                "Anschrift, bei einer Ausgabe die Gesellschaft dessen, der den Auftrag anlegte")
 
 #: **Ein Wort für den Storno – in jeder Stufe.** Vor der Zusage zieht er das Angebot zurück,
 #: danach den Auftrag, nach der Rechnung entsteht die Gutschrift von selbst.
@@ -281,8 +283,10 @@ CORRECTS_HINT = ("Welche Rechnung dieser Beleg mindert – sie darf in einem and
                  "Auftrag stehen: die Gutschrift gehört dorthin, wo die Ware zurückkommt.")
 
 #: ►►► **Die Arten einer Geld-Zeile.** ◄◄◄ **Zahlung** (negativ = Erstattung),
-#: **Ausbuchung** (Entgeltsminderung mit Grund, MWSTG Art. 41), **Trinkgeld** (zu viel
-#: bezahlt und behalten, MWSTG Art. 24). Gelöscht wird keine (``reverses_id``).
+#: **Ausbuchung** (zu wenig bezahlt: Entgeltsminderung mit Grund, MWSTG Art. 41),
+#: **Behalten** (zu viel bezahlt und behalten: Entgelt, MWSTG Art. 24; der Schlüssel heisst aus
+#: alter Zeit ``tip``). Beide entstehen aus EINEM Verb, «Rest ausgleichen» – das Vorzeichen des
+#: Rests entscheidet die Art (``settle_kind``). Gelöscht wird keine (``reverses_id``).
 PAYMENT = "payment"
 WRITEOFF = "writeoff"
 TIP = "tip"
@@ -297,12 +301,26 @@ WRITE_OFF_REASONS: tuple[tuple[str, str], ...] = (
     ("goodwill", "Kulanz"),
     ("loss", "Uneinbringlich"),
 )
-WRITE_OFF_WORD = "Ausbuchen"
+#: **Ein Wort für beide Richtungen** – zu wenig bezahlt wird ausgebucht, zu viel behalten.
+SETTLE_WORD = "Rest ausgleichen"
 REFUND_WORD = "Erstatten"
-TIP_WORD = "Als Trinkgeld behalten"
+#: Wie die beiden Zeilen heissen (Karte, Papier, Verlauf).
+WRITEOFF_NAME = "Ausgebucht"
+KEPT_NAME = "Überzahlung behalten"
 REVERSE_WORD = "falsch erfasst?"
 #: Nur das Wort an der Leiste hängt daran («Zu wenig bezahlt»); ausbuchen darf man jeden Rest.
 SMALL_REST = Decimal("1.00")
+
+
+def settle_kind(open_amount: Decimal) -> Optional[str]:
+    """►►► **Welche Zeile «Rest ausgleichen» schreibt** – aus dem Vorzeichen des Rests. ◄◄◄
+    Offen (zu wenig bezahlt) → Ausbuchung (Art. 41, Grund Pflicht); negativ (zu viel) →
+    behalten (Art. 24); innerhalb der Toleranz nichts."""
+    if open_amount > SETTLED_TOLERANCE:
+        return WRITEOFF
+    if open_amount < -SETTLED_TOLERANCE:
+        return TIP
+    return None
 
 
 def reason_label(key: Optional[str]) -> Optional[str]:
@@ -314,7 +332,7 @@ def assert_reason(value: Any) -> str:
     """Ein Grund aus der Liste – sonst ein Fehler mit der Liste."""
     if value in dict(WRITE_OFF_REASONS):
         return str(value)
-    raise ValueError("Ausbuchen braucht einen Grund: "
+    raise ValueError("Zu wenig bezahlt ausgleichen braucht einen Grund: "
                      + ", ".join(label for _, label in WRITE_OFF_REASONS) + ".")
 
 
@@ -918,7 +936,7 @@ def totals(rows: list[dict[str, str]], code: str) -> dict[str, str]:
 class Balance:
     """**Die Rechnung dieses Belegs — lauter Ableitungen, null Spalten.**
 
-    ``open = berechnet − gutgeschrieben + Trinkgeld − bezahlt − ausgebucht``; negativ heisst
+    ``open = berechnet − gutgeschrieben + behalten − bezahlt − ausgebucht``; negativ heisst
     zu viel bekommen bzw. gezahlt.
     """
 

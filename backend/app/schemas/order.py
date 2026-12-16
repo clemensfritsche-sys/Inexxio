@@ -71,16 +71,20 @@ class LoopIn(BaseModel):
     """►► **Die Schlaufe im Entwurf** – eingestellt wie ein Dauerauftrag (``domain/loop``). ◄◄
 
     Geprüft wird sie im Dienst (``loop.draft_problems``), nicht hier: so nennt die Prüfung des
-    Entwurfs jeden fehlenden Teil als Satz, statt mit 422 abzubrechen."""
+    Entwurfs jeden fehlenden Teil als Satz, statt mit 422 abzubrechen. **Ein Feld, das es nicht
+    gibt, wird abgewiesen** (``unknown_field``), nie still verworfen: ein früheres ``count``
+    («nach Anzahl», entfernt Dezember 2026) machte sonst aus einer endlichen Wiederholung eine
+    unbefristete."""
+
+    model_config = ConfigDict(extra="forbid")
 
     #: Der Takt (``domain/loop.EVERY``) – im Schema als ``enum``, geprüft im Dienst.
     every: Optional[str] = Field(None, json_schema_extra={"enum": [*loop_rules.EVERY, None]},
                                  description="Takt: " + ", ".join(f"'{k}' ({w})" for k, (w, _m) in loop_rules.EVERY.items()) + ".")
     #: Die erste Wiederholung (Kalendertag, heute oder später).
     first: Optional[str] = Field(None, description="Tag der ersten Wiederholung, JJJJ-MM-TT, heute oder später.")
-    #: Ende: ein Datum **oder** eine Anzahl Wiederholungen – beides leer heisst unbefristet.
-    until: Optional[str] = Field(None, description="Letzter Tag (JJJJ-MM-TT) – oder count, nie beides; beides leer = unbefristet.")
-    count: Optional[int] = Field(None, description=f"Anzahl Wiederholungen (1–{loop_rules.MAX_COUNT}) – oder until, nie beides.")
+    #: Ende: ein Datum – leer heisst unbefristet (beendet wird dann von Hand).
+    until: Optional[str] = Field(None, description="Letzter Tag (JJJJ-MM-TT); leer = unbefristet, bis jemand die Wiederholung beendet.")
     #: Je Zeile des Entwurfs (gleiche Reihenfolge): ``same`` (gleiche Einzelinstanzen) oder
     #: ``fifo``; bei einer Zeile «Neu» bedeutungslos. **Ohne Vorbelegung**.
     takes: list[Optional[str]] = Field(
@@ -524,8 +528,6 @@ class LoopView(BaseModel):
     #: Der Termin des Nachfolgers (Kalendertag, ISO).
     next: str
     until: Optional[str] = None
-    #: Wie viele Wiederholungen noch (bei «nach Anzahl»), sonst ``None``.
-    left: Optional[int] = None
     #: Die Schlaufe in einem Satz – derselbe wie auf dem Papier.
     sentence: str = ""
     lines: list[LoopLineView] = Field(default_factory=list)

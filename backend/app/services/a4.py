@@ -65,7 +65,7 @@ white-space:nowrap;padding-bottom:4px}
 .head{margin-top:12mm;display:grid;grid-template-columns:98mm 1fr}
 .to{padding-right:8mm;font-size:13.5px;line-height:1.55}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-content:start;align-items:baseline}
-.lbl{font:600 10px var(--body);text-transform:uppercase;letter-spacing:.1em;color:var(--fg-4)}
+.lbl{font-size:10.5px;color:var(--fg-3)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .fact{font-size:12.5px}
 table.pos{width:100%;border-collapse:collapse;margin-top:14mm}
@@ -176,6 +176,9 @@ class Doc:
     terms_of: Optional[legal.Text] = None
     #: Statt der Positionen nur ein Text (Mahnung, Stornierung ohne Rechnung).
     letter: str = ""
+    #: Die Nummer ist die des Dokuments – erst nach dem Ablegen bekannt, eingesetzt beim Zeigen
+    #: (``NR_MARK``, ``signing.signed_html``): die Lohnabrechnung.
+    numbered: bool = False
 
 
 def render(doc: Doc) -> str:
@@ -316,7 +319,8 @@ def _first_page(doc: Doc, pages: int) -> str:
                  f'1fr)">{cells}</div>')
     agbline = (f'<p class="agbline">Es gelten unsere Allgemeinen Geschäftsbedingungen vom '
                f'{doc.terms_of.day}.</p>' if doc.terms_of is not None else "")
-    return (f'<section class="sheet">{_head(doc.word, _nr_day(doc.number, doc.day))}'
+    meta = f"{NR_MARK}{escape(doc.day)}" if doc.numbered else _nr_day(doc.number, doc.day)
+    return (f'<section class="sheet">{_head(doc.word, meta)}'
             f'<div class="head"><div class="to">{to}</div><div class="facts">{facts}</div>'
             f'</div>{body}{terms}{agbline}{doc.after}{_foot(doc.sender, 1, pages)}'
             f'{_slip(doc.payslip) if doc.payslip else ""}</section>')

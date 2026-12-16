@@ -96,3 +96,40 @@ TAX_IDS_DEFAULT = TaxIds(TaxId("Steuernummer", ""), TaxId("USt-Nummer (optional)
 # Schweiz (Steuersatz, Währung, Gebiet). Die Wahl IST die Quelle, nie eine zweite Liste.
 ALIASES.update({c.name.lower(): c.iso2 for c in COMPANY_COUNTRIES})
 ALIASES.update({c.iso2.lower(): c.iso2 for c in COMPANY_COUNTRIES})
+
+
+#: ►► **Die Länder (ISO-2) je Region** – umfassend über die realistisch relevanten Länder; die
+#:    Weltkarte (``services/geography``) und die Personalangaben lesen hier. ◄◄
+BY_REGION: dict[str, tuple[str, ...]] = {
+    "NAM": ("US", "CA"),
+    "LATAM": (
+        "MX", "GT", "BZ", "SV", "HN", "NI", "CR", "PA", "CO", "VE", "EC", "PE", "BO", "CL",
+        "AR", "UY", "PY", "BR", "GY", "SR", "GF", "CU", "DO", "HT", "JM", "TT", "BS", "BB",
+        "PR", "AG", "DM", "GD", "KN", "LC", "VC", "AI", "AW", "KY", "BM", "CW", "SX", "TC",
+        "VG", "VI", "GP", "MQ", "BQ",
+    ),
+    "EUR": (
+        "AL", "AD", "AT", "BA", "BE", "BG", "BY", "CH", "CY", "CZ", "DE", "DK", "EE", "ES",
+        "FI", "FO", "FR", "GB", "GI", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU",
+        "LV", "MC", "MD", "ME", "MK", "MT", "NL", "NO", "PL", "PT", "RO", "RS", "RU", "SE",
+        "SI", "SK", "SM", "UA", "VA", "XK", "GG", "JE", "IM", "AX",
+    ),
+    "MEA": ("AE", "BH", "IQ", "IR", "IL", "JO", "KW", "LB", "OM", "PS", "QA", "SA", "SY",
+            "TR", "YE", "AM", "AZ", "GE"),
+    "AFR": (
+        "DZ", "AO", "BJ", "BW", "BF", "BI", "CM", "CV", "CF", "TD", "KM", "CG", "CD", "CI",
+        "DJ", "EG", "GQ", "ER", "SZ", "ET", "GA", "GM", "GH", "GN", "GW", "KE", "LS", "LR",
+        "LY", "MG", "MW", "ML", "MR", "MU", "MA", "MZ", "NA", "NE", "NG", "RW", "ST", "SN",
+        "SC", "SL", "SO", "ZA", "SS", "SD", "TZ", "TG", "TN", "UG", "ZM", "ZW",
+    ),
+    "ASIA": (
+        "AF", "BD", "BT", "BN", "KH", "CN", "HK", "IN", "ID", "JP", "KZ", "KG", "LA", "MO",
+        "MY", "MV", "MN", "MM", "NP", "KP", "KR", "PK", "PH", "SG", "LK", "TW", "TJ", "TH",
+        "TM", "UZ", "VN",
+    ),
+    "OCE": ("AU", "NZ", "FJ", "PG", "SB", "VU", "WS", "TO", "KI", "FM", "MH", "NR", "PW",
+            "TV", "NC", "PF", "GU", "AS", "CK", "NU", "TK"),
+}
+
+#: Jedes Land, das das ERP kennt.
+ISO2: frozenset[str] = frozenset(cc for ccs in BY_REGION.values() for cc in ccs)

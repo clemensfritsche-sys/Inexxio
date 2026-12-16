@@ -12,20 +12,19 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Clock, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { parseDay } from '@/lib/when';
 import { todoChanged } from '@/lib/todo';
-import type { TimeAbsence, TimeContractIn, TimeEntryIn, TimeView, TodoItem } from '@/types';
+import type { TimeAbsence, TimeEntryIn, TimeView, TodoItem } from '@/types';
 import { DraftSheet } from '@/components/erp/document-draft';
 import { TimeCalendar } from './time-calendar';
-import { TimeContracts } from './time-contracts';
+import { Bookings } from './time-contracts';
 import { type Capture, TimeDayDetail, usePreview } from './time-day';
 import { TimeSwipe } from './time-swipe';
-import { daysLabel, hours, sgn, vacationText } from './time-ui';
+import { daysLabel, hm, hours, sgn, vacationText } from './time-ui';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
 import { Skeleton } from '../skeleton';
@@ -55,6 +54,59 @@ function Figure({ label, info, children, color }: {
       <div className="tabular-nums" style={{ font: '600 18px var(--font-display)', color: color ?? 'var(--fg-1)',
         marginTop: 6, lineHeight: 1.3 }}>{children}</div>
     </div>
+  );
+}
+
+/** «12» oder «2.5» – Tage aus Minuten (Tagessoll des Vertrags). */
+function daysOf(min: number, daySoll: number): string {
+  const d = Math.round((min / daySoll) * 10) / 10;
+  return `${d < 0 ? '−' : ''}${Math.abs(d).toFixed(1).replace(/\.0$/, '')}`;
+}
+
+/** **Die Ferien des Jahres** – «12 Tage frei», darunter Anspruch · bezogen · geplant und der Übertrag
+ *  aus dem Vorjahr; in Tagen (Tagessoll), die Stunden im Hover. Gerechnet am Server
+ *  (`TimeView.vacation_year`): am 1. Januar steht der ganze Anspruch da, bei Ein- oder Austritt anteilig. */
+function VacationFigure({ view }: { view: TimeView }) {
+  const y = view.vacation_year;
+  const soll = view.day_soll;
+  if (!y || !soll) {
+    const vac = vacationText(view.vacation, soll);
+    return (
+      <Figure label="Ferien" info={view.vocab.texts.vacation} color={view.vacation < 0 ? 'var(--danger)' : undefined}>
+        {vac.h} <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>{vac.d}</span></Figure>
+    );
+  }
+  const parts = [`${daysOf(y.entitled, soll)} Tage Anspruch`, `${daysOf(y.used, soll)} bezogen`,
+    y.planned ? `${daysOf(y.planned, soll)} geplant` : '', y.booked ? `${y.booked > 0 ? '+' : ''}${daysOf(y.booked, soll)} gebucht` : '']
+    .filter(Boolean);
+  const tip = `${hm(y.free)} h frei · Anspruch ${hm(y.entitled)} h · bezogen ${hm(y.used)} h · geplant ${hm(y.planned)} h`
+    + `${y.carry ? ` · Übertrag ${sgn(y.carry)} h` : ''}. Bei Ein- oder Austritt im Jahr anteilig.`;
+  return (
+    <Figure label={`Ferien ${y.year}`} info={view.vocab.texts.vacation} color={y.free < 0 ? 'var(--danger)' : undefined}>
+      <span data-tip={tip}>{daysOf(y.free, soll)} Tage frei</span>
+      <span style={{ display: 'block', color: 'var(--fg-3)', fontWeight: 500, fontSize: 12.5, fontFamily: 'var(--font-body)' }}>
+        {parts.join(' · ')}{y.carry ? ` (inkl. ${daysOf(y.carry, soll)} Tage Übertrag aus ${y.year - 1})` : ''}</span>
+    </Figure>
+  );
+}
+
+/** **Überzeit im Jahr** (ArG Art. 12) – geleistete Arbeit über 45 h je Woche, höchstens 170 h im
+ *  Jahr; gerechnet am Server wie im Lohn. Frühere Jahre im Hover. */
+function Overtime({ view }: { view: TimeView }) {
+  const years = view.overtime ?? [];
+  const now = years[years.length - 1];
+  if (!now) return null;
+  const over = now.minutes > now.max_minutes;
+  const tip = [
+    'Stunden über 45 h je Woche (gestempelt, ohne Absenzen), die Woche im Jahr ihres Sonntags – '
+      + 'im Lohn mit 25 % Zuschlag, wenn ausbezahlt.',
+    ...years.slice(0, -1).map((y) => `${y.year}: ${hours(y.minutes)} h`),
+  ].join(' · ');
+  return (
+    <Figure label={`Überzeit ${now.year}`} info={tip} color={over ? 'var(--danger)' : undefined}>
+      {hours(now.minutes)} h <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>
+        von höchstens {hours(now.max_minutes)} h</span>
+    </Figure>
   );
 }
 
@@ -116,20 +168,20 @@ export function TimeCard({ person, todo }: {
       return message(e, OFFLINE);
     }
   };
+  /** Eine Buchung – `null` = gebucht, sonst die Abweisung, wie sie kam (sie steht am Feld). */
+  const book = async (data: TimeEntryIn): Promise<unknown> => {
+    try {
+      show(await api.timeEntry(person, data, view?.month));
+      todoChanged();
+      return null;
+    } catch (e) {
+      return e;
+    }
+  };
   // ►►► **Der Nachweis ist ein Dokument** – derselbe Entwurf wie überall, das Feld der Absenz
   // als Referenz mit Schloss; die Freigabe trägt ihn ein (`services/fields`). ◄◄◄
   const [proofFor, setProofFor] = useState<TimeAbsence | null>(null);
   const proofArt = proofFor ? view?.vocab.arts.find((a) => a.key === proofFor.art)?.proof ?? 'Nachweis' : '';
-  const contract = async (c: TimeContractIn): Promise<string | null> => {
-    try {
-      show(await api.timeContract(person, c, view?.month));
-      todoChanged();
-      return null;
-    } catch (e) {
-      return message(e, OFFLINE);
-    }
-  };
-
   const title = 'Zeit';
   const extra = todo ? <TodoChip items={todo} /> : undefined;
   if (!view) {
@@ -140,21 +192,20 @@ export function TimeCard({ person, todo }: {
     );
   }
   const current = view.contracts.find((c) => c.state === 'current');
-  const vac = vacationText(view.vacation, view.day_soll);
   const selDay = view.days.find((d) => d.day === sel) ?? null;
   const isAbsence = !!cap?.what && cap.what !== 'in' && cap.what !== 'out';
-  const until = cap && isAbsence ? parseDay(cap.until) : null;
+  const until = cap && isAbsence ? cap.until || null : null;
   const pick = (d: string) => {
     // Im Werkzeug für eine Absenz setzt ein späterer Tag das «Bis».
     if (cap && isAbsence && d > cap.day) {
-      setCap({ ...cap, until: d.split('-').reverse().join('.') });
+      setCap({ ...cap, until: d });
       return;
     }
     setSel(d);
     setCap(null);
   };
-  // ►►► **Ohne Vertrag gibt es nichts zu zählen** – ein Satz statt Nullen; der Admin legt den
-  // ersten Vertrag gleich hier an. ◄◄◄
+  // ►►► **Ohne Vertrag gibt es nichts zu zählen** – ein Satz statt Nullen. Der Vertrag ist die
+  // Anstellung und steht EINMAL im Abschnitt «Lohn» (`pay/pay-card`). ◄◄◄
   if (!view.contracts.length) {
     return (
       <Card title={title} anchor="zeiterfassung" jump="Zeit" extra={extra} info={view.vocab.texts.card}>
@@ -163,13 +214,9 @@ export function TimeCard({ person, todo }: {
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="kt-card-tag">Zeiterfassung</span>
             <div className="kt-card-text">Kein Vertrag
-              <small>Stempeln, Stundenkonto und Ferien beginnen mit dem ersten Vertrag.</small></div>
+              <small>Stempeln, Stundenkonto und Ferien beginnen mit dem ersten Vertrag – er steht unter «Lohn» · Anstellung.</small></div>
           </div>
         </div>
-        {view.is_admin && (open
-          ? <TimeContracts view={view} onContract={contract} onEntry={entry} startNew onCancel={() => setOpen(false)} />
-          : <button type="button" className="kt-add" onClick={() => setOpen(true)}>
-              <Plus size={16} aria-hidden />Vertrag anlegen</button>)}
       </Card>
     );
   }
@@ -188,9 +235,7 @@ export function TimeCard({ person, todo }: {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '20px 24px' }}>
         <Figure label="Stundenkonto" info={view.vocab.texts.account}
           color={view.account < 0 ? 'var(--danger)' : undefined}>{sgn(view.account)} h</Figure>
-        <Figure label="Ferien" info={view.vocab.texts.vacation}
-          color={view.vacation < 0 ? 'var(--danger)' : undefined}>
-          {vac.h} <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>{vac.d}</span></Figure>
+        <VacationFigure view={view} />
         <Figure label="Vertrag" info={view.vocab.texts.contract}>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
             style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: 'var(--accent-ink)',
@@ -199,8 +244,14 @@ export function TimeCard({ person, todo }: {
             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         </Figure>
+        <Overtime view={view} />
       </div>
-      {open && <TimeContracts view={view} onContract={contract} onEntry={entry} />}
+      {open && (
+        <div style={{ display: 'grid', gap: 12 }}>
+          <Quiet>Der Vertrag ist die Anstellung – er steht unter «Lohn» · Anstellung.</Quiet>
+          <Bookings view={view} onBook={book} />
+        </div>
+      )}
       {view.has_contract && (
         <>
           <div style={{ height: 1, background: 'var(--border-1)' }} />

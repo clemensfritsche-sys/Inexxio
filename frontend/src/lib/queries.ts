@@ -56,6 +56,16 @@ export const qk = {
   /** Die Zeiterfassung einer Person (ein Monat) und einer Gesellschaft (Feiertage, Regeln). */
   time: (person: number, month?: string) => key('time', person, month ?? null),
   companyTime: (company: number, year: number) => key('time', 'company', company, year),
+  /** Lohn: die Personalangaben einer Person (`me` = die eigenen im Konto), die Sätze einer Gesellschaft. */
+  pay: (person: number | 'me') => key('pay', person),
+  payRates: (company: number) => key('pay', 'rates', company),
+  /** Lohnlauf eines Monats, Lohnzahlungen einer Gesellschaft, Abrechnungen einer Person (`me` im Konto). */
+  payRun: (company: number, month: string) => key('pay', 'run', company, month),
+  payPayments: (company: number) => key('pay', 'payments', company),
+  paySlips: (person: number | 'me') => key('pay', 'slips', person),
+  /** Das Jahresende: Lohnausweis einer Person, Jahresliste (`ahv` · `suva` · `pk`) einer Gesellschaft. */
+  payCertificate: (person: number, company: string, year: string) => key('pay', 'certificate', person, company, year),
+  payYear: (company: number, year: string, kind: string) => key('pay', 'year', company, year, kind),
   /** Die Website-Statistik eines Zeitraums (Tage) – Reiter «Website» am Betreiber. */
   siteStats: (days: number) => key('siteStats', days),
   /** Die aussortierten Anfragen einer Gesellschaft (Spam der Website, `services/spam`). */

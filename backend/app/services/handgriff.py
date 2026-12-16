@@ -59,6 +59,10 @@ class Operation:
     #: nichts) – geprobt wird sie, «Übernehmen» gibt es nicht, nur «Entwurf öffnen».
     draft: bool = False
 
+    #: Privat (``policy.PRIVATE_ROUTE`` an der Route): nur die Person und der Admin – nie aus
+    #: einer Mail vorbereitet, nie Wissen (``private_patterns``).
+    private: bool = False
+
     @property
     def key(self) -> str:
         return f"{self.method} {self.path}"
@@ -150,7 +154,7 @@ def _routes(reading: bool) -> tuple[Operation, ...]:
             summary=_first_sentence(route.endpoint.__doc__ or op.get("summary") or ""),
             admin=require_admin in calls and require_employee not in calls,
             hand=bool(content) and "application/json" not in content,
-            schema=schema, draft=bool(op.get("x-draft"))))
+            schema=schema, draft=bool(op.get("x-draft")), private=bool(op.get("x-private"))))
     return tuple(found)
 
 
@@ -199,10 +203,20 @@ def operation_for(method: str, path: str, among: Optional[tuple[Operation, ...]]
     if _UNSAFE.search(path):
         return None
     for o in among if among is not None else operations():
-        pattern = "^" + re.sub(r"\{[^}]+\}", "[^/]+", o.path) + "$"
-        if o.method == method.upper() and re.match(pattern, path):
+        if o.method == method.upper() and re.match(_pattern(o), path):
             return o
     return None
+
+
+def _pattern(o: Operation) -> str:
+    """Der Pfad einer Handlung als Muster – ein Platzhalter steht für einen Teil (auch in SQL)."""
+    return "^" + re.sub(r"\{[^}]+\}", "[^/]+", o.path) + "$"
+
+
+def private_patterns() -> list[str]:
+    """►► **Die Pfade der privaten Handlungen** als Muster (``policy.PRIVATE_ROUTE``) – EINE
+    Liste für ``prepare`` (nicht aus einer Mail) und ``memory`` (nie Wissen). ◄◄"""
+    return [_pattern(o) for o in operations() if o.private]
 
 
 def find(words: str, limit: int = 12) -> list[Operation]:
@@ -588,6 +602,11 @@ def prepare(db: Session, person: UserProfile, *, method: str, path: str, body: A
     op = operation_for(method, route_of(path))
     if op is None:
         return None, Outcome(400, detail=f"«{method} {path}» ist keine Handlung des ERP.")
+    # Ein Vorschlag aus einer Mail steht für jedes Personal – eine private Handlung (Personal-
+    # angaben, Zeit, Anstellung, Lohn) bereitet er nie vor, auch wenn das Postfach dem Admin gehört.
+    if mail is not None and op.private:
+        return None, Outcome(403, detail=(f"«{op.summary}» ist privat (nur die Person und der "
+                                          "Admin) – aus einer Mail wird das kein Vorschlag."))
     # Worauf er wartet, muss die Person sehen dürfen – sonst gäbe es keine Kette, nur ein Leck.
     mine = [d for d in load(db, [int(x) for x in depends or []]) if may(d, person)]
     deps = [d.id for d in mine]
