@@ -146,7 +146,11 @@ class DayOut(BaseModel):
     workday: bool
     holiday: Optional[str] = None
     soll: int
+    #: Gestempelte Arbeit nach dem Pausenabzug.
     ist: int
+    #: Die nicht gestempelte Mindestpause, die von ``ist`` abgezogen wurde (ArG Art. 15,
+    #: ``timekeeping.pause_deduction``) – «Pause abgezogen» im Tag.
+    pause_deducted: int = 0
     credit: int
     today: bool = False
     future: bool = False

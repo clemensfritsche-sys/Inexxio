@@ -5164,6 +5164,11 @@ export interface components {
             soll: number;
             /** Ist */
             ist: number;
+            /**
+             * Pause Deducted
+             * @default 0
+             */
+            pause_deducted: number;
             /** Credit */
             credit: number;
             /**

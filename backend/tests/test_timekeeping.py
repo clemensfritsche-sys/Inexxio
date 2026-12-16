@@ -292,7 +292,7 @@ def test_a_forgotten_out_leaves_the_day_open_and_the_next_swipe_is_in(world, clo
     assert _days(v)[date(2026, 10, 22)].open
     # Nachtragen schliesst ihn
     _stamp(db, lena, lena, date(2026, 10, 22), "16:30", "out")
-    assert _kinds(time_book.load(db, lena)) == ["pause"]      # «Gehen» da – 8:45 h ohne Pause bleibt
+    assert _kinds(time_book.load(db, lena)) == []      # «Gehen» da – die fehlende Pause wird abgezogen
 
 
 def test_a_workday_without_any_entry_is_a_task_until_it_closes(world):
@@ -312,18 +312,32 @@ def test_a_workday_without_any_entry_is_a_task_until_it_closes(world):
     assert empty() == [date(2026, 10, 16)]
 
 
-def test_a_missing_pause_is_a_task_and_the_inserted_pause_ends_it(world):
-    """Soll: 9 h am Stück ohne Pause → Aufgabe «Pause fehlt»; mit der nachgetragenen Stunde
-    Pause ist sie weg. Ruhezeit und Co. bleiben Hinweise, nie Aufgaben."""
+def test_a_missing_pause_is_deducted_never_a_task(world):
+    """►► **Die Mindestpause wird abgezogen** (ArG Art. 15, Inhaber 16.12.2026: Pausen sind nicht
+    bezahlt). ◄◄ Soll: 7:00–16:00 am Stück (9 h) → 30 min abgezogen, Ist 8:30, keine Aufgabe und
+    kein Hinweis; mit 15 min gestempelt nur noch 15 abgezogen; mit der Stunde Mittag nichts.
+    Bug-Form: die volle Präsenz zählt als Arbeit, oder «Pause fehlt» bleibt eine Aufgabe."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    _day(db, lena, lena, date(2026, 10, 22), [("07:00", "16:00")])
-    assert _kinds(time_book.load(db, lena)) == ["pause"]
-    b = time_book.load(db, lena)
-    out = next(r for r in b.live if r.kind == "out")
-    time_entries.record(db, lena, lena, EntryIn(kind="out", replaces_id=out.id, time="1200"))
-    _day(db, lena, lena, date(2026, 10, 22), [("13:00", "16:00")])
+    d = date(2026, 10, 22)
+    _day(db, lena, lena, d, [("07:00", "16:00")])
+    day = lambda: time_ledger.ledger(time_book.load(db, lena), TODAY, uhr.utcnow()).days[d]
     assert _kinds(time_book.load(db, lena)) == []
+    assert (day().ist, day().pause_deducted, day().hints) == (510, 30, [])
+    assert _days(_view(db, lena, lena))[d].pause_deducted == 30
+    time_entries.record(db, lena, lena, EntryIn(kind="pause", day=d, time="0900", until_time="0915"))
+    assert (day().ist, day().pause_deducted) == (510, 15)
+    time_entries.record(db, lena, lena, EntryIn(kind="pause", day=d, time="12", until_time="13"))
+    assert (day().ist, day().pause_deducted) == (465, 0)
+
+
+def test_the_deduction_never_pushes_work_below_its_threshold():
+    """Soll (``tk.pause_deduction``): abgezogen wird nur, was die verbleibende Arbeit verlangt –
+    5:40 ohne Pause → 5:30 (nicht 5:25: darunter braucht es keine Pause), 7:10 → 6:55, 9:05 mit
+    30 gestempelt → 9:00, 5:30 und weniger nichts. Bug-Form: immer die volle Mindestpause der
+    gestempelten Präsenz (5:40 → 5:25)."""
+    f = tk.pause_deduction
+    assert [f(340, 0), f(430, 0), f(545, 30), f(330, 0), f(480, 30), f(600, 0)] == [10, 15, 5, 0, 0, 60]
 
 
 def test_a_pause_is_one_action_in_a_closed_day(world):
@@ -433,13 +447,13 @@ def test_out_after_midnight_belongs_to_the_day_of_in(world):
 
 
 def test_dst_change_counts_the_real_hours(world, clock):
-    """Zeitumstellung 25.10.2026: 00:00–06:00 sind 7 echte Stunden."""
+    """Zeitumstellung 25.10.2026: 00:00–06:00 sind 7 echte Stunden (davon 15 min Mindestpause)."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1), days=range(7))
     clock["now"] = datetime(2026, 10, 25, 12, 0, tzinfo=ZONE)
     _day(db, lena, lena, date(2026, 10, 25), [("00:00", "06:00")])
     d = time_ledger.ledger(time_book.load(db, lena), date(2026, 10, 31), uhr.utcnow()).days[date(2026, 10, 25)]
-    assert d.ist == 7 * 60
+    assert (d.ist + d.pause_deducted, d.pause_deducted) == (7 * 60, 15)
 
 
 def test_sequence_future_and_full_day_absence_are_refused(world):
@@ -629,15 +643,15 @@ def test_a_weekend_inside_unpaid_leave_builds_no_vacation(world):
     assert days[date(2026, 10, 10)].accrual > 0                  # ein gewöhnliches Wochenende
 
 
-def test_hints_pause_rest_week_u18_sunday(world):
+def test_hints_rest_week_u18_sunday(world):
     db, co, admin, _ = world
     jonas = _person(db, co, born=date(2009, 3, 14))
     _contract(db, admin, jonas, date(2026, 10, 1), days=(0, 1, 2, 3, 4))
-    _day(db, admin, jonas, date(2026, 10, 12), [("07:00", "17:00")])     # ohne Pause, > 9 h
+    _day(db, admin, jonas, date(2026, 10, 12), [("07:00", "17:30")])     # ohne Pause: 9:30 nach Abzug
     _day(db, admin, jonas, date(2026, 10, 13), [("04:30", "12:00")])     # Ruhe 12 h fehlt, Nacht
     _day(db, admin, jonas, date(2026, 10, 18), [("09:00", "11:00")])     # Sonntag
     led = time_ledger.ledger(time_book.load(db, jonas), TODAY, uhr.utcnow())
-    assert {"pause", "u18"} <= set(led.days[date(2026, 10, 12)].hints)
+    assert "u18" in led.days[date(2026, 10, 12)].hints and led.days[date(2026, 10, 12)].pause_deducted == 60
     assert {"rest", "night"} <= set(led.days[date(2026, 10, 13)].hints)
     assert "sunday" in led.days[date(2026, 10, 18)].hints
 
@@ -762,7 +776,8 @@ def test_editing_a_running_in_back_never_allows_a_second_in(world, clock):
         _stamp(db, lena, lena, date(2026, 10, 23), "21:00")
     assert "fehlt «Gehen»" in e.value.detail
     time_entries.swipe(db, lena, lena, "out", "key-bug-0003")
-    assert _days(_view(db, lena, lena))[date(2026, 10, 23)].ist == 15 * 60 + 50
+    day = _days(_view(db, lena, lena))[date(2026, 10, 23)]
+    assert day.ist + day.pause_deducted == 15 * 60 + 50
 
 
 def test_an_old_broken_day_does_not_block_new_stamps(world):

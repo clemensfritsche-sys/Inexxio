@@ -110,7 +110,7 @@ def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: 
     absences_locked = hired and time_entries.absence_closed(book, d)
     return DayOut(
         day=d, workday=time_book.is_workday(book, d), holiday=time_book.holiday(book, d),
-        soll=day.soll, ist=day.ist, credit=day.credit,
+        soll=day.soll, ist=day.ist, pause_deducted=day.pause_deducted, credit=day.credit,
         today=d == today, future=d > today,
         locked=stamps_locked and absences_locked, stamps_locked=stamps_locked,
         absences_locked=absences_locked,

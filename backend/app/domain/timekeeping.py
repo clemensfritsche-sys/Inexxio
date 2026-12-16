@@ -93,7 +93,8 @@ REST = 11 * 60                # ArG Art. 15a: tägliche Ruhezeit
 REST_U18 = 12 * 60            # ArGV 5 Art. 16
 DAY_MAX_U18 = 9 * 60          # ArG Art. 31
 NIGHT_FROM, NIGHT_TO = 23 * 60, 6 * 60   # ArG Art. 10/16: Nacht 23–06 Uhr
-#: Mindestpausen (ArG Art. 15): ab so viel Arbeit → so viel Pause.
+#: Mindestpausen (ArG Art. 15): über so viel Arbeit → so viel Pause. Was davon nicht gestempelt
+#: ist, wird abgezogen (``pause_deduction``) – Pausen sind nicht bezahlt.
 PAUSES: tuple[tuple[int, int], ...] = ((9 * 60, 60), (7 * 60, 30), (330, 15))
 #: Ein «Kommen» läuft am selben Tag, bis «Gehen» kommt; über Mitternacht höchstens so lange
 #: (ArG Art. 10 Abs. 3: die Tagesarbeit liegt in 14 Stunden – Nachtschicht). Danach fehlt
@@ -162,7 +163,7 @@ RULE_FACTS: tuple[tuple[str, str], ...] = (
     ("Arbeitstage", "Mo–Fr (Vorschlag)"),
     ("Höchstens", "45 h pro Woche"),
     ("Ruhezeit", "11 h · unter 18: 12 h"),
-    ("Pausen", "15 · 30 · 60 min ab 5½ · 7 · 9 h"),
+    ("Pausen", "15 · 30 · 60 min ab 5½ · 7 · 9 h – fehlende abgezogen"),
     ("Nacht", "23–06 Uhr, gesperrt"),
     ("Sonntag", "gesperrt"),
     ("Mindestferien", "4 Wochen · bis 20: 5"),
@@ -183,10 +184,9 @@ CANTON_CODES = tuple(c for c, _ in CANTONS)
 
 # ─── Hinweise: Schlüssel → (Wort, Ton, Symbol) ─────────────────────────────────────
 
-#: Die Ampel warnt nur – es gibt nie einen automatischen Abzug. ``danger`` = eine
-#: gesetzliche Grenze, ``warning`` = ein Hinweis oder etwas fehlt.
+#: Die Ampel warnt nur. ``danger`` = eine gesetzliche Grenze, ``warning`` = ein Hinweis oder etwas
+#: fehlt. Eine zu kurze Pause ist kein Hinweis: die Mindestpause wird abgezogen (``pause_deduction``).
 HINTS: dict[str, tuple[str, str, str]] = {
-    "pause": ("Pause fehlt", "warning", "alert-triangle"),
     "night": ("Nachtarbeit", "danger", "octagon-alert"),
     "u18": ("Unter 18: über 9 h", "danger", "octagon-alert"),
     "rest": ("Ruhezeit zu kurz", "danger", "octagon-alert"),
@@ -200,8 +200,9 @@ HINTS: dict[str, tuple[str, str, str]] = {
 
 TEXTS: dict[str, str] = {
     "card": ("Kleinen Knopf wischen: «Kommen» nach rechts, «Gehen» nach links – im Betrieb, "
-             "beim Kunden, unterwegs und zu Hause. Mittagspause: «Gehen», danach «Kommen»; "
-             "Pausen unter 30 Minuten nicht stempeln. Sie sehen nur Ihre eigenen Daten, die "
+             "beim Kunden, unterwegs und zu Hause. Mittagspause stempeln: «Gehen», danach «Kommen» – "
+             "oder nachträglich «Erfassen» → «Pause». Kürzere Pausen müssen nicht gestempelt werden – "
+             "die gesetzliche Mindestpause wird abgezogen. Sie sehen nur Ihre eigenen Daten, die "
              "Administration alle. Gelöscht wird nichts – jede Änderung bleibt sichtbar."),
     "account": ("Stand gestern – heute zählt ab morgen. Mehr- und Minderzeit landen hier; "
                 "Ausgleich durch Freizeit, abgesprochen mit dem Team. Ein Tag mit fehlendem "
@@ -228,7 +229,9 @@ TEXTS: dict[str, str] = {
                "Abrechnung ändert, gibt die Administration neu frei. Danach ist der Tag abgeschlossen, "
                "für alle; korrigiert wird mit einer Buchung. Einen Nachweis kann man jederzeit "
                "nachreichen."),
-    "pause": "Mindestpausen: ab 5½ h Arbeit 15 Minuten, ab 7 h 30 Minuten, ab 9 h 1 Stunde.",
+    "pause": ("Mindestpausen (ArG Art. 15): über 5½ h Arbeit 15 Minuten, über 7 h 30 Minuten, über 9 h "
+              "1 Stunde. Ist weniger Pause gestempelt, wird die Differenz von der Arbeitszeit abgezogen "
+              "– nie mehr, als die verbleibende Arbeit verlangt. Pausen sind nicht bezahlt."),
     "limits": ("Höchstens 45 h pro Woche, mindestens 11 h Ruhe zwischen zwei Arbeitstagen "
                "(unter 18: 12 h), keine Arbeit am Sonntag und zwischen 23 und 6 Uhr, unter 18 "
                "höchstens 9 h pro Tag. Das System warnt nur."),
@@ -279,6 +282,24 @@ def needed_pause(work: float) -> int:
         if work > threshold:
             return pause
     return 0
+
+
+def pause_deduction(work: int, taken: int) -> int:
+    """►►► **Der Pausenabzug** (Minuten) – ist weniger Pause gestempelt (``taken``) als die
+    Mindestpause verlangt, wird die Differenz von der gestempelten Arbeit (``work``) abgezogen. ◄◄◄
+
+    Massgebend ist die Arbeit **nach** dem Abzug: abgezogen wird nur so viel, dass die verbleibende
+    Arbeit N zusammen mit der Pause (gestempelt + abgezogen) ihre eigene Mindestpause erfüllt – das
+    grösste N mit ``N + max(0, needed_pause(N) − taken) ≤ work``. So drückt der Abzug die Arbeit
+    nie unter die Schwelle, die ihn verlangt (5:40 ohne Pause → 5:30, nicht 5:25; 7:10 → 6:55)."""
+    best = 0
+    lows = [0] + sorted(t for t, _ in PAUSES)
+    for i, low in enumerate(lows):
+        high = lows[i + 1] if i + 1 < len(lows) else work
+        n = min(high, work - max(0, needed_pause(low + 1) - taken))
+        if n > low or low == 0:
+            best = max(best, n)
+    return work - best
 
 
 def days_of(mask: int) -> list[int]:

@@ -300,8 +300,7 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
 }) {
   const hints = d.hints.filter((h) => h !== 'open' && h !== 'proof')
     .map((h) => view.vocab.hints.find((x) => x.key === h)).filter((h) => !!h);
-  const hintInfo = hints.some((h) => h?.key === 'pause') ? view.vocab.texts.pause
-    : hints.length ? view.vocab.texts.limits : null;
+  const hintInfo = hints.length ? view.vocab.texts.limits : null;
   // Stempel schliesst die 7-Tage-Regel, Absenzen der Lohn (`stamps_locked` · `absences_locked`).
   const editable = !d.stamps_locked && !d.future;
   const canCapture = editable || (!d.absences_locked && d.workday);
@@ -340,6 +339,11 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
               )}
             </div>
           ))}
+          {d.pause_deducted > 0 && (
+            <LedgerRow ident={<span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
+              Pause abgezogen<InfoHint text={view.vocab.texts.pause} /></span>}
+              amount={`−${hm(d.pause_deducted)} h`} />
+          )}
           {d.absence && <AbsenceRow a={d.absence} view={view}
             onVoid={() => act({ kind: 'void', replaces_id: d.absence!.id })}
             onEnd={(until) => onEntry({ kind: 'absence', replaces_id: d.absence!.id, until })}

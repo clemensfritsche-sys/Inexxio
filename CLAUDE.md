@@ -753,6 +753,13 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Idempotenz-Schlüssel; eine Richtung, die schon gilt, schreibt nichts und sagt es); die Vorschau `time_entries.preview` prüft mit derselben
   Regel, ohne zu schreiben. Alles in **ganzen Minuten**, je Tag gerundet (`tk.whole`: Soll, Arbeit,
   Gutschrift; der Ferienanspruch erst in der Summe des Jahres), Tage in Europe/Zurich.
+- **«Pause eintragen» ist EINE Handlung** (`kind = pause`, `time` – `until_time`, `time_entries._pause`): von–bis
+  wird «Gehen» @ von und «Kommen» @ bis, zusammen geprüft (`stamp_problem` mit `also`), ganz oder gar nicht,
+  in einer Anfrage; sie liegt in einem Block «Kommen»–«Gehen», sonst ein Satz am Feld. Eine Pause ist keine
+  Eintragsart (`tk.PAUSE`). **Die Mindestpause wird abgezogen** (ArG Art. 15, Pausen sind nicht bezahlt):
+  ist an einem vollständigen Tag weniger gestempelt, zieht `tk.pause_deduction` die Differenz von der Arbeit
+  ab – nie unter die Schwelle, die sie verlangt (5:40 → 5:30); abgeleitet im Konto (`Day.pause_deducted`,
+  am Tag «Pause abgezogen»), nie gespeichert; eine fehlende Pause ist weder Hinweis noch Aufgabe.
 - Sieben Absenzarten mit je EINER Wirkung (Erfüllt · Ferien · Entfällt), Regeln Schweiz und
   die Reglement-Sätze (ⓘ) in `domain/timekeeping`; geschickt mit der Ansicht (`vocab`).
 - **Abgeschlossen – für alle, auch den Admin**: **Stempel und Buchungen** nach 7 Tagen
@@ -769,7 +776,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Feiertag im abgeschlossenen Zeitraum wird abgewiesen, nie still übergangen.
 - Was eine Person zu tun hat (Zeiterfassung, eigene Pflichtangaben), ist eine Aufgabe nur für sie
   – siehe «Aufgaben». **Aufgabe ist, was sie noch richtigstellen kann** (`time_ledger.tasks`): ein
-  Tag der letzten 7 Tage mit fehlendem «Gehen», fehlender Pause oder ganz ohne Eintrag (Arbeitstag
+  Tag der letzten 7 Tage mit fehlendem «Gehen» oder ganz ohne Eintrag (Arbeitstag
   ohne Stempel und Absenz), dazu ein fälliger Nachweis; ab dem 5. Tag sieht ihn auch der Admin
   (`tk.ESCALATE_DAYS`), danach ist der Tag abgeschlossen. Gesetzliche Grenzen bleiben Hinweise.
   Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`); beim Tippen kommt er

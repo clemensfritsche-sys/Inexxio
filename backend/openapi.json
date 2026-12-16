@@ -13074,6 +13074,11 @@
             "type": "integer",
             "title": "Ist"
           },
+          "pause_deducted": {
+            "type": "integer",
+            "title": "Pause Deducted",
+            "default": 0
+          },
           "credit": {
             "type": "integer",
             "title": "Credit"

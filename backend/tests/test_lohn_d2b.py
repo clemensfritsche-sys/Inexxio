@@ -234,8 +234,10 @@ def test_overtime_by_law_is_paid_like_any_overtime(db, office, clock):  # noqa: 
             day = date(2027, 1, d)
             # ein gestempelter Tag zählt statt der Absenz: zuerst die Absenz auf Stunden ersetzen
             _entry(db, admin, anna, kind="absence", art="bezahlt", day=day, minutes=1)
+            # 9:48 Arbeit mit gestempeltem Mittag – sonst zöge die Mindestpause (60 min) ab
             _entry(db, admin, anna, kind="in", day=day, time="0600")
-            _entry(db, admin, anna, kind="out", day=day, time="1548")
+            _entry(db, admin, anna, kind="out", day=day, time="1648")
+            _entry(db, admin, anna, kind="pause", day=day, time="1200", until_time="1300")
     clock["t"] = at(2027, 1, 29, 16)
     _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-20 * 60,
            note="Auszahlung")
