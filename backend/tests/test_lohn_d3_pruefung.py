@@ -82,7 +82,7 @@ def test_w2_after_a_reentry_there_is_no_exit_anywhere(db, office, clock):  # noq
     clock["t"] = at(2027, 4, 1)
     t.add_contract(db, admin, anna, ContractIn(
         valid_from=date(2027, 4, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        monthly_wage=D("6700.00"), function="Schlosser",
         service_from=date(2027, 4, 1)))
     db.flush()
     clock["t"] = at(2027, 4, 20)
@@ -198,7 +198,7 @@ def test_the_run_skips_a_final_slip_before_its_payday(db, leaving_h1, clock):  #
     _home(db, bob)
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        monthly_wage=D("6700.00"), function="Schlosser",
         service_from=MARCH))
     db.flush()
     shown = _shown(db, admin, company, MARCH)
@@ -222,7 +222,7 @@ def test_a_stale_regular_slip_does_not_hold_the_file_of_the_final_slip(db, leavi
     _home(db, bob)
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        monthly_wage=D("6700.00"), function="Schlosser",
         service_from=MARCH))
     db.flush()
     clock["t"] = at(2027, 3, 10)

@@ -165,7 +165,7 @@ export function PayLeaving({ person, me, facts, time, todo }: {
 }) {
   const qc = useQueryClient();
   const tasks = todo.filter((i) => LEAVING_TASKS.includes(artOf(i)));
-  const company = time.contracts.find((c) => c.company_object_id != null)?.company_object_id ?? null;
+  const company = time.employers?.[0]?.object_id ?? null;   // die Firma der Person
   const rates = useQuery({
     queryKey: qk.payRates(company ?? 0),
     queryFn: ({ signal }) => api.payRates(company ?? 0, { signal }),

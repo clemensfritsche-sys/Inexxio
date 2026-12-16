@@ -48,13 +48,17 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 | `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze); **0 = Austritt** |
 | `workdays` | Arbeitstage (Mo–So, Bitmaske), mindestens einer |
 | `vacation_weeks` | mindestens gesetzlich (Alter am Stichtag: bis 20 → 5, sonst 4); leer = gesetzlich – die Maske zeigt den Wert der Person («4 Wochen (Gesetz)», `vacation_legal`) |
-| `company_object_id` | eine **eigene** Gesellschaft (vorbelegt mit der Firma der Person) – bestimmt die Feiertage |
 
 - Gültig ist am Tag D der Vertrag mit dem neuesten Stichtag ≤ D. Eintritt = erster Vertrag,
   jede Änderung = neuer Vertrag (auch in der Zukunft: «Geplant»). **Einen Austrittsvertrag gibt es
   nicht**: die Anstellung endet am Austrittstag A aus der Kündigung (`leaving.ends` → `Book.ends`),
   danach gilt kein Vertrag; ein Vertrag nach A ist ein Wiedereintritt (mit «Dienstjahre ab»).
   Die Wochenstunden sind mit der Normalarbeitszeit der Gesellschaft vorbelegt (`TimeView.normal_minutes`).
+- **Der Vertrag trägt keine Gesellschaft** (Inhaber 16.12.2026): angestellt ist die Person bei
+  **ihrer Firma** (`user_profiles.company_object_id`, `timekeeping.company_id`) – sie bestimmt
+  Feiertage, Lohn-Sätze und Lohnlauf. Wer einen Vertrag hat oder Personal ist, zeigt auf eine
+  unserer Gesellschaften (`people.employment_problem` ↔ `assert_employment`, am Feld
+  `company_object_id`); die Spalte `time_contracts.company_object_id` wartet auf ihren Drop.
 - **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage** (25 h an Mo–Mi = 8:20 h);
   an einem Feiertag 0.
 - Verlangt das Geburtsdatum der Person (Jugendschutz, gesetzliche Ferien).
@@ -264,7 +268,7 @@ Hover listet je Abschnitt, Klick im Kopf springt hin; dieselbe kleine Zahl steht
 für die Person selbst und den Admin, die Feiertage nur für den Admin.
 
 **Feiertage fällig**: laufendes Jahr ohne Feiertag → sofort rot; nächstes Jahr ab 1. Oktober
-orange, ab 1. Dezember rot – nur für eine Gesellschaft, auf die ein Vertrag lautet.
+orange, ab 1. Dezember rot – nur für eine Gesellschaft, bei der eine Person mit Vertrag angestellt ist (ihre Firma).
 
 **Pflichtangaben** stehen **im Backend** (`people.required_fields` / `missing_fields`):
 Vorname, Nachname, Telefon, eine Adresse, für Personal das Geburtsdatum. Das Konto zeigt

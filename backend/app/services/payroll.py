@@ -67,11 +67,13 @@ def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Secti
     zusammenhängenden Tage; nach dem Austrittstag A gilt kein Vertrag (``timekeeping.contract_on``
     liest das Ende aus der Kündigung), nach A gibt es also keine Abrechnung. ◄◄"""
     out: list[pr.Section] = []
+    if timekeeping.company_id(book.person) != company:
+        return out                          # angestellt bei der Firma der Person
     current, start, day = None, None, month
     end = pr.month_end(month)
     while day <= end + timedelta(days=1):
         c = timekeeping.contract_on(book, day) if day <= end else None
-        if c is not None and not (timekeeping.has_wage(c) and c.company_object_id == company):
+        if c is not None and not timekeeping.has_wage(c):
             c = None
         if c is not current:
             if current is not None:
@@ -86,9 +88,11 @@ def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Secti
 
 
 def employees(db: Session, company: int, month: date) -> list[UserProfile]:
-    """Die Personen mit einem Lohnvertrag bei der Gesellschaft, der den Monat berührt."""
-    oids = {o for (o,) in db.query(TimeContract.person_object_id).filter(
-        TimeContract.company_object_id == company, TimeContract.monthly_wage.isnot(None),
+    """Die Personen mit einem Lohnvertrag, der den Monat berührt, deren Firma die Gesellschaft
+    ist (``timekeeping.company_id``)."""
+    oids = {o for (o,) in db.query(TimeContract.person_object_id).join(
+        UserProfile, UserProfile.object_id == TimeContract.person_object_id).filter(
+        UserProfile.company_object_id == company, TimeContract.monthly_wage.isnot(None),
         TimeContract.valid_from <= pr.month_end(month)).distinct().all()}
     found = []
     for oid in sorted(oids):
@@ -708,10 +712,13 @@ def add_line(db: Session, actor: UserProfile, person: UserProfile, month: date, 
 
 
 def _lock_person(db: Session, person: UserProfile) -> None:
-    """Eine Zeile von Hand ändert die Rechnung – sie läuft unter ``locks.PAYROLL`` jeder
-    Gesellschaft, mit der die Person einen Vertrag hat (wie Freigeben und Zahlungsdatei)."""
-    firms = {c for (c,) in db.query(TimeContract.company_object_id).filter(
-        TimeContract.person_object_id == person.object_id).distinct().all() if c is not None}
+    """Eine Zeile von Hand ändert die Rechnung – sie läuft unter ``locks.PAYROLL`` der
+    Gesellschaft der Person und jeder, bei der sie schon abgerechnet ist (wie Freigeben und
+    Zahlungsdatei)."""
+    firms = {c for (c,) in db.query(WageSlip.company_object_id).filter(
+        WageSlip.person_object_id == person.object_id).distinct().all()}
+    if timekeeping.company_id(person) is not None:
+        firms.add(timekeeping.company_id(person))
     for c in sorted(firms):
         locks.xact(db, locks.PAYROLL, c)
     # Auch ohne Vertrag läuft eine Person nach der anderen (Spesen einer Person ohne Lohn).
@@ -880,9 +887,10 @@ def qst_start(db: Session, person: UserProfile, company: int, today: date) -> Op
     """►► **Der erste Tag der Quellensteuer-Pflicht bei der Gesellschaft** – ``None``: bis heute
     keiner. ◄◄ Der Eintritt (erster Lohnvertrag) oder der Tag, ab dem eine Angabe die Person
     pflichtig macht (Bewilligung, Zivilstand …), was später kommt."""
+    if timekeeping.company_id(person) != company:
+        return None
     book = timekeeping.load(db, person)
-    begins = [c.valid_from for c in book.contracts
-              if c.company_object_id == company and c.monthly_wage is not None]
+    begins = [c.valid_from for c in book.contracts if c.monthly_wage is not None]
     if not begins:
         return None
     entry = max(min(begins), pr.TAKEOVER)

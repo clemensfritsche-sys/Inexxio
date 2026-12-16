@@ -20,14 +20,6 @@
  * (Durchlauf 3, `pay-year`).
  */
 
-/** Die Gesellschaften der Verträge einer Person – für den Lohnausweis je Gesellschaft. */
-function companiesOf(view: TimeView) {
-  const seen = new Map<number, string>();
-  for (const c of view.contracts) {
-    if (c.company_object_id != null && !seen.has(c.company_object_id)) seen.set(c.company_object_id, c.company_name ?? '');
-  }
-  return [...seen].map(([object_id, name]) => ({ object_id, name }));
-}
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
@@ -124,7 +116,7 @@ export function PayCard({ person, me, todo }: {
           <PayLines person={person} admin={facts.data.may_admin} todo={todo} />
           {facts.data.may_admin && <>
             {HR}
-            <PayCertificate person={person} companies={companiesOf(time.data)} todo={todo ?? []} />
+            <PayCertificate person={person} companies={time.data.employers ?? []} todo={todo ?? []} />
           </>}
         </>
       )}

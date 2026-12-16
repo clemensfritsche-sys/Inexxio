@@ -351,7 +351,7 @@ def office(db, clock):
 
 def _wage(company, **kw):
     base = dict(valid_from=TODAY, weekly_minutes=2040, workdays=[0, 1, 2, 3, 4],
-                company_object_id=company.object_id, monthly_wage=Decimal("5360.00"),
+                monthly_wage=Decimal("5360.00"),
                 function="Fahrzeugschlosser", service_from=TODAY)
     return ContractIn(**{**base, **kw})
 

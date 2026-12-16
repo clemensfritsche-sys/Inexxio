@@ -28,7 +28,7 @@ from ..core.clock import ZONE
 from ..domain import payroll as pr
 from ..domain import timekeeping as tk
 from ..models import CompanySettings, Holiday, TimeContract, TimeEntry, UserProfile
-from . import sites
+from . import people, sites
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
 from ..domain import policy
 
@@ -107,10 +107,11 @@ def _load(db: Session, person: UserProfile) -> Book:
     gone = {r.replaces_id for r in rows if r.replaces_id}
     live = [r for r in rows if r.id not in gone and r.kind != "void"]
     replaced = {r.id: by_id[r.replaces_id] for r in rows if r.replaces_id in by_id}
-    companies = {c.company_object_id for c in contracts if c.company_object_id}
+    # Die Feiertage der Gesellschaft der Person (``company_id`` – die Firma der Person).
+    company = company_id(person)
     holidays = {}
-    if companies:
-        for h in db.query(Holiday).filter(Holiday.company_object_id.in_(companies),
+    if contracts and company is not None:
+        for h in db.query(Holiday).filter(Holiday.company_object_id == company,
                                           Holiday.is_active.is_(True)).all():
             holidays[(h.company_object_id, h.day)] = h.name
     actors = {r.created_by for r in rows if r.created_by}
@@ -212,8 +213,9 @@ def daily_soll(c: TimeContract) -> float:
 
 
 def holiday(book: Book, d: date) -> Optional[str]:
-    c = contract_on(book, d)
-    return book.holidays.get((c.company_object_id, d)) if c and c.company_object_id else None
+    if contract_on(book, d) is None:
+        return None
+    return book.holidays.get((company_id(book.person), d))
 
 
 def in_pattern(book: Book, d: date) -> bool:
@@ -1203,11 +1205,25 @@ def starts_anew(book: Book, prev: Optional[TimeContract], d: date) -> bool:
     return end is not None and end < d
 
 
+def company_id(person: Optional[UserProfile]) -> Optional[int]:
+    """►►► **Bei welcher Gesellschaft ist die Person angestellt?** – ihre Firma
+    (``user_profiles.company_object_id``), EINE Quelle für jede Person (Inhaber 16.12.2026). ◄◄◄
+    Der Vertrag trägt keine Gesellschaft: Feiertage, Lohn-Sätze, Lohnlauf, Quellensteuer und
+    Jahreslisten lesen die Gesellschaft hier. Wer einen Vertrag hat, zeigt auf eine unserer
+    Gesellschaften (``people.employment_problem``). Eine freigegebene Abrechnung hält ihre
+    Gesellschaft fest (``wage_slips.company_object_id``); gerechnet wird mit der heutigen."""
+    return person.company_object_id if person is not None else None
+
+
+def wage_at(book: Book, c: Optional[TimeContract], company: Optional[int]) -> bool:
+    """Ist ``c`` ein Vertrag mit Lohn bei dieser Gesellschaft? – Lohn am Vertrag, die Gesellschaft
+    aus ``company_id``."""
+    return has_wage(c) and company is not None and company_id(book.person) == company
+
+
 def employer(db: Session, book: Book) -> Optional[CompanySettings]:
-    """Die Gesellschaft, bei der die Person heute angestellt ist (sonst die des jüngsten
-    Vertrags) – ``None`` ohne Vertrag."""
-    c = contract_on(book, _clock.today()) or (book.contracts[-1] if book.contracts else None)
-    return sites.by_object_id(db, c.company_object_id) if c is not None else None
+    """Die Gesellschaft der Anstellung (``company_id``) – ``None`` ohne Vertrag."""
+    return sites.by_object_id(db, company_id(book.person)) if book.contracts else None
 
 
 def normal_minutes(db: Session, company: Optional[int], d: date) -> Optional[int]:
@@ -1333,18 +1349,6 @@ def _time_problem(book: Book, data, weekly: int) -> Optional[Rejected]:
     return None
 
 
-def _company(db: Session, book: Book, data) -> tuple[Optional[int], Optional[Rejected]]:
-    company = data.company_object_id or book.person.company_object_id
-    if company is None:
-        return None, Invalid(f"«{book.person.display_name}» braucht eine unserer Gesellschaften.",
-                             field="company_object_id")
-    own = sites.by_object_id(db, company)
-    if own is None or not own.is_own:
-        return None, Invalid(f"«{company}» ist keine unserer Gesellschaften.",
-                             field="company_object_id")
-    return company, None
-
-
 def contract_problem(db: Session, actor: UserProfile, book: Book, data
                      ) -> tuple[Optional[TimeContract], Optional[Rejected]]:
     """►► **Darf dieser Vertrag angelegt werden?** ◄◄ Zurück der Vertrag, wie er gespeichert
@@ -1355,14 +1359,16 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
         _day_problem(book, data, today)
     if problem is not None:
         return None, problem
-    company, problem = _company(db, book, data)
+    problem = people.employment_problem(db, book.person, book.person.role,
+                                        company_id(book.person), contract=True)
     if problem is not None:
         return None, problem
+    company = company_id(book.person)
     weekly = data.weekly_minutes
     problem = _time_problem(book, data, weekly) or _wage_problem(db, book, data, company)
     if problem is not None:
         return None, problem
-    c = _built(book, data, weekly, company)
+    c = _built(book, data, weekly)
     problem = _sequence_problem(book, c)
     return (None, problem) if problem is not None else (c, None)
 
@@ -1392,10 +1398,9 @@ def _sequence_problem(book: Book, new: TimeContract) -> Optional[Rejected]:
     return None
 
 
-def _built(book: Book, data, weekly: int, company: int) -> TimeContract:
+def _built(book: Book, data, weekly: int) -> TimeContract:
     c = TimeContract(person_object_id=book.person.object_id, valid_from=data.valid_from,
-                     weekly_minutes=weekly, company_object_id=company,
-                     replaces_id=data.replaces_id)
+                     weekly_minutes=weekly, replaces_id=data.replaces_id)
     c.workdays = tk.mask_of(data.workdays)
     # Leer = **gesetzlich**, gespeichert als 0: das Gesetz folgt dem Alter Tag für Tag
     # (bis zum 20. Geburtstag 5, danach 4 Wochen) – ein eingefrorener Wert täte es nicht.

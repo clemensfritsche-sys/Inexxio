@@ -259,12 +259,6 @@ export const CONTRACT_FIELDS = [
     "description": "Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5."
   },
   {
-    "key": "company_object_id",
-    "type": "integer",
-    "required": false,
-    "description": "Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist."
-  },
-  {
     "key": "monthly_wage",
     "type": "number",
     "required": false,

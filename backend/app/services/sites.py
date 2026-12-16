@@ -160,22 +160,17 @@ def require_own(db: Session, object_id: int | None, *, what: str = "") -> Compan
 def company_of_person(db: Session, person_object_id: int | None) -> CompanySettings | None:
     """►►► **Die Gesellschaft einer Person** – für wen sie bei uns handelt. ◄◄◄
 
-    Die Reihe: ihre **Zuordnung** (``user_profiles.company_object_id``), wenn sie eine unserer
-    offenen Gesellschaften ist; sonst die Gesellschaft ihrer **Anstellung**
-    (``timekeeping.employer``: der Vertrag heute, sonst der jüngste), wenn sie offen ist; sonst
-    der **Betreiber** (``find_operator``, die Gesellschaft mit dem Stern). Ohne Person der
-    Betreiber. Rein lesend."""
+    Ihre **Zuordnung** (``user_profiles.company_object_id`` – dieselbe Angabe ist die
+    Gesellschaft ihrer Anstellung, ``timekeeping.company_id``), wenn sie eine unserer offenen
+    Gesellschaften ist; sonst der **Betreiber** (``find_operator``, die Gesellschaft mit dem
+    Stern). Ohne Person der Betreiber. Rein lesend."""
     from ..models import UserProfile
-    from . import timekeeping
     person = (db.query(UserProfile).filter(UserProfile.object_id == person_object_id).first()
               if person_object_id is not None else None)
     if person is not None:
         assigned = by_object_id(db, person.company_object_id)
         if _open_own(assigned):
             return assigned
-        employer = timekeeping.employer(db, timekeeping.load(db, person))
-        if _open_own(employer):
-            return employer
     return find_operator(db)
 
 

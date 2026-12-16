@@ -169,8 +169,9 @@ def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
         raise NotFound(f"Eine Anstellung mit Lohn «{contract_id}» gibt es nicht.")
     book = timekeeping.load(db, person)
     first = timekeeping.first_of(book, c) or c
-    firm = sites.by_object_id(db, c.company_object_id)
-    rates = pay_rates.at(db, c.company_object_id, c.valid_from)
+    company = timekeeping.company_id(person)
+    firm = sites.by_object_id(db, company)
+    rates = pay_rates.at(db, company, c.valid_from)
     n = rates.normal_weekly_minutes if rates else None
     rows = staff_facts.rows_of(db, person.object_id)
     today = clock.today()
@@ -238,7 +239,8 @@ def reference_facts(db: Session, actor: UserProfile, person_id: int, sort: str) 
     final = sort != "interim" and a is not None
     sex = staff_facts.at(db, person.object_id, "sex", clock.today())
     word = {"female": "Frau", "male": "Herr"}.get((sex.value or {}).get("sex") if sex else None, "keine")
-    firm = legal.values_of(sites.by_object_id(db, wages[-1].company_object_id))
+    company = timekeeping.company_id(person)
+    firm = legal.values_of(sites.by_object_id(db, company))
     miss = "fehlt"
     lines = [
         f"{REFERENCE_HEAD} (nur diese Werte gelten):",
@@ -256,7 +258,7 @@ def reference_facts(db: Session, actor: UserProfile, person_id: int, sort: str) 
     for c in [w for w in wages if w.valid_from >= first.valid_from]:
         later = [w for w in wages if w.valid_from > c.valid_from]
         until = later[0].valid_from - timedelta(days=1) if later else (a if final else None)
-        rates = pay_rates.at(db, c.company_object_id, c.valid_from)
+        rates = pay_rates.at(db, company, c.valid_from)
         n = rates.normal_weekly_minutes if rates else None
         lines.append(f"- Vom {clock.day(c.valid_from)} bis {clock.day(until) if until else 'heute'}: "
                      f"{c.function or miss}, Pensum "

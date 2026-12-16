@@ -14,9 +14,10 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..domain import timekeeping as tk
-from ..models import CompanySettings, TimeEntry, UserProfile
+from ..models import TimeEntry, UserProfile
 from ..schemas.timekeeping import (
-    AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, HintOut, Mark, OvertimeOut, StampOut,
+    AbsenceOut, ArtOut, BookingOut, ContractOut, DayOut, EmployerOut, HintOut, Mark, OvertimeOut,
+    StampOut,
     TaskOut, TimeVocab, TimeView, VacationYearOut,
 )
 from . import timekeeping as t
@@ -116,10 +117,6 @@ def _day(book: t.Book, actor: UserProfile, day: t.Day, today: date, now) -> DayO
 
 
 def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[ContractOut]:
-    ids = {c.company_object_id for c in book.contracts if c.company_object_id}
-    names = {c.object_id: c.company_name for c in
-             db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids)).all()} \
-        if ids else {}
     current = None
     for c in book.contracts:
         if c.valid_from <= today:
@@ -139,7 +136,6 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
         out.append(ContractOut(
             id=c.id, valid_from=c.valid_from, weekly_minutes=c.weekly_minutes,
             workdays=tk.days_of(c.workdays), vacation_weeks=c.vacation_weeks,
-            company_object_id=c.company_object_id, company_name=names.get(c.company_object_id),
             state=state,
             closing_day=end,
             closing_account=round(closing[0]) if closing else None,
@@ -160,7 +156,7 @@ def _employment(db: Session, book: t.Book, c, today: date, papers: Optional[dict
     out["can_correct"] = t.correction_problem(c, today) is None
     if not t.has_wage(c):
         return out
-    n = t.normal_minutes(db, c.company_object_id, c.valid_from)
+    n = t.normal_minutes(db, t.company_id(book.person), c.valid_from)
     if n:
         out.update(pensum=pr.pensum(c.weekly_minutes, n).quantize(Decimal("0.1")),
                    wage_100=pr.wage_100(c.monthly_wage, c.weekly_minutes, n))
@@ -244,7 +240,8 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         vocab=vocab(), overtime=overtime(book, led, today),
         vacation_year=_vacation_year(book, led, today),
         vacation_legal=tk.legal_weeks_label(person.date_of_birth, today),
-        normal_minutes=t.normal_minutes(db, _company_of(book, person, today), today),
+        normal_minutes=t.normal_minutes(db, t.company_id(person), today),
+        employers=_employers(db, book),
         ahv_waiver=_ahv_waiver(db, person, today))
 
 
@@ -257,10 +254,16 @@ def _vacation_year(book: t.Book, led: t.Ledger, today: date) -> Optional[Vacatio
                            free=round(v.free))
 
 
-def _company_of(book: t.Book, person: UserProfile, today: date) -> Optional[int]:
-    """Die Gesellschaft des Vertrags heute (sonst des jüngsten, sonst die der Person)."""
-    c = t.contract_on(book, today) or (book.contracts[-1] if book.contracts else None)
-    return (c.company_object_id if c is not None else None) or person.company_object_id
+def _employers(db: Session, book: t.Book) -> list[EmployerOut]:
+    """Die Firma der Person (mit Vertrag) und jede Gesellschaft ihrer Abrechnungen."""
+    from ..models import CompanySettings, WageSlip
+    ids = list(dict.fromkeys(
+        ([t.company_id(book.person)] if book.contracts and t.company_id(book.person) else [])
+        + sorted(c for (c,) in db.query(WageSlip.company_object_id).filter(
+            WageSlip.person_object_id == book.person.object_id).distinct().all())))
+    names = {c.object_id: c.company_name or "" for c in
+             db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids)).all()} if ids else {}
+    return [EmployerOut(object_id=i, name=names.get(i, "")) for i in ids]
 
 
 def _ahv_waiver(db: Session, person: UserProfile, today: date) -> bool:

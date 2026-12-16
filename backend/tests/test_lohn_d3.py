@@ -111,7 +111,7 @@ def test_h12c_the_run_goes_on_without_the_final_slip(db, leaving_h1, clock):  # 
     _home(db, bob)
     t.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        monthly_wage=D("6700.00"), function="Schlosser",
         service_from=MARCH))
     db.flush()
     shown = _shown(db, admin, company, MARCH)
@@ -192,7 +192,7 @@ def test_an_old_exit_contract_still_ends_the_employment(db, office, clock):  # n
     with pytest.raises(Invalid) as e:                                  # danach ein Wiedereintritt
         t.add_contract(db, admin, anna, ContractIn(
             valid_from=date(2027, 6, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-            company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser"))
+            monthly_wage=D("6700.00"), function="Schlosser"))
     assert e.value.field == "service_from"
 
 
@@ -236,7 +236,7 @@ def _five_weeks(db, admin, company):
     p = new_person(db, "employee", company=company.object_id, date_of_birth=date(1985, 1, 1))
     t.add_contract(db, admin, p, ContractIn(
         valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], vacation_weeks=D("5"),
-        company_object_id=company.object_id, monthly_wage=D("6700.00"), function="Schlosser",
+        monthly_wage=D("6700.00"), function="Schlosser",
         service_from=JAN))
     db.flush()
     return p

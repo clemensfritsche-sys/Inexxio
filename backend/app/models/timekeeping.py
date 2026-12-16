@@ -49,8 +49,8 @@ class TimeContract(Base, TimestampMixin):
     #: Arbeitstage als Bitmaske (Bit 0 = Mo … Bit 6 = So).
     workdays: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     vacation_weeks: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False)
-    #: Die Gesellschaft (Objektnummer) – sie bestimmt Feiertage und Nachweis-Regeln.
-    company_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # Keine Gesellschaft: die Anstellung ist bei der Firma der Person (``timekeeping.company_id``,
+    # 16.12.2026). Die Spalte ``company_object_id`` geht im Folge-Deploy (``PENDING_DROP``).
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     # ── Lohn (Soll D1 §C) ──
     #: Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13.

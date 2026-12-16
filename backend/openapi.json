@@ -12640,18 +12640,6 @@
             "title": "Vacation Weeks",
             "description": "Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5."
           },
-          "company_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Company Object Id",
-            "description": "Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist."
-          },
           "monthly_wage": {
             "anyOf": [
               {
@@ -12809,28 +12797,6 @@
           "vacation_weeks": {
             "type": "string",
             "title": "Vacation Weeks"
-          },
-          "company_object_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Company Object Id"
-          },
-          "company_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Company Name"
           },
           "state": {
             "type": "string",
@@ -13100,8 +13066,6 @@
           "weekly_minutes",
           "workdays",
           "vacation_weeks",
-          "company_object_id",
-          "company_name",
           "state"
         ],
         "title": "ContractOut"
@@ -13962,6 +13926,25 @@
         ],
         "title": "EmailCheck",
         "description": "Die neue Anmelde-E-Mail – gefragt, bevor der Bestätigungslink hinausgeht."
+      },
+      "EmployerOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "name"
+        ],
+        "title": "EmployerOut",
+        "description": "Eine Gesellschaft, bei der die Person angestellt ist oder war."
       },
       "EntryIn": {
         "properties": {
@@ -24116,6 +24099,14 @@
               }
             ],
             "title": "Normal Minutes"
+          },
+          "employers": {
+            "items": {
+              "$ref": "#/components/schemas/EmployerOut"
+            },
+            "type": "array",
+            "title": "Employers",
+            "default": []
           },
           "ahv_waiver": {
             "type": "boolean",

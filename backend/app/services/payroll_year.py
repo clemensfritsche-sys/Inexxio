@@ -190,8 +190,7 @@ def eo_days(db: Session, person: UserProfile, company: int, year: int) -> int:
         d, last = max(a.day, date(year, 1, 1)), min(a.until or a.day, date(year, 12, 31))
         while d <= last:
             c = timekeeping.contract_on(book, d)
-            if timekeeping.covering(book, d) is a and timekeeping.has_wage(c) and \
-                    c.company_object_id == company:
+            if timekeeping.covering(book, d) is a and timekeeping.wage_at(book, c, company):
                 days.add(d)
             d = date.fromordinal(d.toordinal() + 1)
     return len(days)
@@ -224,7 +223,7 @@ def _pk(db: Session, out: py.PersonYear, person: UserProfile, company: int, year
     book = timekeeping.load(db, person)
     nxt = date(year + 1, 1, 1)
     c = timekeeping.contract_on(book, nxt)
-    if timekeeping.has_wage(c) and c.company_object_id == company:
+    if timekeeping.wage_at(book, c, company):
         rates = pay_rates.at(db, company, nxt) or pay_rates.at(db, company, date(year, 12, 1))
         out.pensum = pr.pensum(c.weekly_minutes, rates.normal_weekly_minutes) if rates else None
         out.yearly = Decimal(c.monthly_wage) * (13 if c.thirteenth else 12)
@@ -523,8 +522,8 @@ def _list_due(db: Session, c: int, year: int, kind: str, day: date) -> list:
 
 def _employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
     return [p for p in staff_of(db, c, day.year - 1)
-            if (lambda k: timekeeping.has_wage(k) and k.company_object_id == c)(
-                timekeeping.contract_on(timekeeping.load(db, p), day))]
+            if (lambda b: timekeeping.wage_at(b, timekeeping.contract_on(b, day), c))(
+                timekeeping.load(db, p))]
 
 
 def _new_year_due(db: Session, c: int, year: int) -> list:

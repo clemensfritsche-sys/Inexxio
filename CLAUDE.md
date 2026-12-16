@@ -323,8 +323,8 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   16.12.2026) und **vorgewählt** (`voucher_head.default_issuer`): bei einer **Einnahme** dieselbe Regel
   wie die Website (`sites.company_for_country`: Land ≻ Region ≻ Betreiber, aus dem Land der
   Rechnungsadresse), bei einer **Ausgabe** die Gesellschaft der Person, die den Auftrag anlegte
-  (`orders.creator` – der Handelnde der `insert`-Zeile im Log – → `sites.company_of_person`: Zuordnung,
-  wenn eigen ≻ Gesellschaft der Anstellung ≻ Betreiber). Eine Lesestelle `voucher_head.issuer_company`
+  (`orders.creator` – der Handelnde der `insert`-Zeile im Log – → `sites.company_of_person`: ihre Firma,
+  wenn sie eine unserer ist – dieselbe Angabe ist die Gesellschaft ihrer Anstellung –, sonst der Betreiber). Eine Lesestelle `voucher_head.issuer_company`
   (Wahl ≻ Vorwahl); die Wahl gilt bis zur Zusage, mit ihr eingefroren (`issuer_company_id`); die
   eigene Gesellschaft ist nie Gegenpartei.
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
@@ -733,7 +733,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
   (`timekeeping.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
 - **Gespeichert wird nur Eingegebenes**: `time_contracts` (Vertrag ab Stichtag – Wochenstunden,
-  Arbeitstage, Ferienwochen, Gesellschaft, Lohn; das Ende ist der Austrittstag A aus der Kündigung,
+  Arbeitstage, Ferienwochen, Lohn – **keine Gesellschaft**: angestellt ist die Person bei ihrer Firma,
+  `timekeeping.company_id`; das Ende ist der Austrittstag A aus der Kündigung,
   `Book.ends`), `time_entries` (Stempel, Absenz,
   Buchung, Rücknahme – eine Änderung **ersetzt** per `replaces_id`), `holidays`,
   `company_settings.time_rules`. Verträge und Einträge sind **append-only per DB-Trigger**.
@@ -768,7 +769,12 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 ## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
 
 - **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
-  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Jeder
+  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Die
+  Gesellschaft der Anstellung ist die Firma der Person** (`user_profiles.company_object_id`, gelesen an EINER
+  Stelle `timekeeping.company_id` – Feiertage, Lohn-Sätze, Lohnlauf, QST, Jahreslisten; Inhaber 16.12.2026);
+  wer einen Vertrag hat oder Personal ist, zeigt auf eine unserer Gesellschaften (`people.employment_problem`
+  ↔ `assert_employment`, am Feld `company_object_id`, auch für den Vertrag). Wechselt sie, rechnet der Lohn ab
+  da mit der neuen; freigegebene Abrechnungen behalten ihre (`wage_slips.company_object_id`). **Jeder
   Vertrag trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur Wochenstunden (das Pensum ist
   abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
   `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die

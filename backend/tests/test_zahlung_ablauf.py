@@ -362,12 +362,11 @@ def _embed(db, order, step):
 
 def test_a_purchase_is_made_by_the_company_of_whoever_created_the_order(db):
     """Ausgabe: die Vorwahl ist die Gesellschaft der Person, die den Auftrag anlegte –
-    ihre Zuordnung, wenn sie eine eigene ist; sonst die ihres Vertrags; sonst der Betreiber.
+    ihre Firma, wenn sie eine unserer ist (dieselbe Angabe ist die Gesellschaft ihrer
+    Anstellung – der Vertrag trägt keine); sonst der Betreiber.
 
     Bug-Formen: (a) die Ausgabe folgt dem Land des Lieferanten; (b) die Zuordnung einer
-    fremden Firma zählt; (c) ohne Zuordnung fehlt der Vertrag; (d) ohne beides keine
-    Gesellschaft."""
-    from app.models import TimeContract
+    fremden Firma zählt; (d) ohne eigene Firma keine Gesellschaft."""
     from app.services import sites, voucher_head
     from tests.factories import new_firm
     op = sites.find_operator(db)
@@ -382,12 +381,9 @@ def test_a_purchase_is_made_by_the_company_of_whoever_created_the_order(db):
 
     clerk = _staff(db)
     clerk.company_object_id = new_firm(db, "Fremd", "AG").object_id
-    db.add(TimeContract(person_object_id=clerk.object_id, valid_from=clock.today(),
-                        weekly_minutes=2520, workdays=31, vacation_weeks=5,
-                        company_object_id=at.object_id))
     db.flush()
     _, _, row2, _ = _scene(db, direction="out", party=_person(db), first=True, creator=clerk)
-    assert voucher_head.issuer_company(db, row2).id == at.id, "(b)(c) die Anstellung"
+    assert voucher_head.issuer_company(db, row2).id == op.id, "(b) eine fremde Firma zählt nicht"
 
     nobody = _staff(db)
     _, _, row3, _ = _scene(db, direction="out", party=_person(db), first=True, creator=nobody)

@@ -377,7 +377,7 @@ def default_issuer(db: Session, row: Voucher, party_id: Optional[int] = None):
       Region ≻ Betreiber) aus dem Land der Rechnungsadresse der Partei (``party_id``, sonst die
       gebundene bzw. angefragte); ohne Partei oder Land der Betreiber.
     * **Ausgabe** – die Gesellschaft der Person, die den Auftrag anlegte
-      (``orders.creator`` → ``sites.company_of_person``: Zuordnung ≻ Anstellung ≻ Betreiber).
+      (``orders.creator`` → ``sites.company_of_person``: ihre Firma, wenn sie eine unserer ist, sonst der Betreiber).
     """
     if not vo.of(row.direction).collects:
         from . import orders

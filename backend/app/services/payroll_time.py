@@ -36,7 +36,7 @@ BRIDGE_DAYS, CHAIN_DAYS = 14, 3 * 366
 
 def _wage(book: timekeeping.Book, company: int, d: date) -> Optional[TimeContract]:
     c = timekeeping.contract_on(book, d)
-    return c if c is not None and timekeeping.has_wage(c) and c.company_object_id == company else None
+    return c if timekeeping.wage_at(book, c, company) else None
 
 
 def grade(c: TimeContract, a: TimeEntry) -> Decimal:
@@ -408,8 +408,10 @@ def _qst_start(db: Session, person: UserProfile, book: timekeeping.Book) -> Opti
     """Der erste Tag der Quellensteuer-Pflicht bei einer Gesellschaft der Person, ab der Übernahme."""
     from .payroll import qst_start
     today = clock.today()
-    firms = dict.fromkeys(c.company_object_id for c in book.contracts if timekeeping.has_wage(c))
-    starts = [d for d in (qst_start(db, person, f, today) for f in firms if f) if d is not None]
+    firm = timekeeping.company_id(person)
+    if firm is None or not any(timekeeping.has_wage(c) for c in book.contracts):
+        return None
+    starts = [d for d in (qst_start(db, person, firm, today),) if d is not None]
     return min(starts) if starts else None
 
 

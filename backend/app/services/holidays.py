@@ -39,9 +39,12 @@ def _admin(actor: UserProfile) -> None:
 def holiday_tasks(db: Session, c: CompanySettings, today: date) -> list[TaskOut]:
     """►►► **Fehlen die Feiertage?** ◄◄◄ Das laufende Jahr ohne Feiertag ist sofort dringend;
     das nächste ist ab 1. Oktober fällig und ab 1. Dezember dringend. Nur für eine
-    Gesellschaft, auf die ein Vertrag lautet – eine ohne Personal braucht keine."""
-    if db.query(TimeContract.id).filter(TimeContract.company_object_id == c.object_id,
-                                        TimeContract.weekly_minutes > 0).first() is None:
+    Gesellschaft, bei der jemand mit Vertrag angestellt ist (die Firma der Person,
+    ``timekeeping.company_id``) – eine ohne Personal braucht keine."""
+    if db.query(TimeContract.id).join(
+            UserProfile, UserProfile.object_id == TimeContract.person_object_id).filter(
+            UserProfile.company_object_id == c.object_id,
+            TimeContract.weekly_minutes > 0).first() is None:
         return []
     years = {d.year for (d,) in db.query(Holiday.day).filter(
         Holiday.company_object_id == c.object_id, Holiday.is_active.is_(True)).all()}

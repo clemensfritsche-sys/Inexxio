@@ -59,7 +59,6 @@ class ContractIn(BaseModel):
     weekly_minutes: int = Field(ge=1, description="Sollzeit je Woche in Minuten (mindestens 1), z. B. 2040 (= 34 h; das Pensum folgt aus der Normalarbeitszeit der Gesellschaft). Ein Austritt ist kein Vertrag, sondern die Kündigung.")
     workdays: list[int] = Field([], description="Arbeitstage: 0 = Montag … 6 = Sonntag.")
     vacation_weeks: Optional[Decimal] = Field(None, description="Ferienwochen je Jahr, mindestens gesetzlich (OR 329a: 4, bis zum 20. Geburtstag 5); leer = Gesetz, z. B. 5.")
-    company_object_id: Optional[int] = Field(None, description="Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist.")
     monthly_wage: Optional[Decimal] = Field(None, max_digits=8, decimal_places=2, description="Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht, z. B. 5360.00.")
     function: Optional[str] = Field(None, max_length=80, description="Funktion laut Vertrag (1–80 Zeichen), Pflicht mit Lohn, z. B. Fahrzeugschlosser.")
     thirteenth: Optional[bool] = Field(None, description="Vertraglicher 13. Monatslohn (im Dezember, anteilig bei Ein- und Austritt); leer = ja.")
@@ -161,8 +160,6 @@ class ContractOut(BaseModel):
     weekly_minutes: int
     workdays: list[int]
     vacation_weeks: Decimal
-    company_object_id: Optional[int]
-    company_name: Optional[str]
     #: ``ended``: die Anstellung endete mit diesem Vertrag am Austrittstag (``closing_day``).
     state: Literal["current", "planned", "replaced", "ended"]
     #: Die Anstellung mit Lohn (leer = nur Zeit). Sichtbar wie die Zeiterfassung: selbst · Admin.
@@ -202,6 +199,12 @@ class ContractOut(BaseModel):
     closing_day: Optional[date] = None
     closing_account: Optional[int] = None
     closing_vacation: Optional[int] = None
+
+
+class EmployerOut(BaseModel):
+    """Eine Gesellschaft, bei der die Person angestellt ist oder war."""
+    object_id: int
+    name: str
 
 
 class BookingOut(BaseModel):
@@ -311,6 +314,9 @@ class TimeView(BaseModel):
     #: Die Normalarbeitszeit bei 100 % (Minuten) aus den Sätzen der Gesellschaft heute – für «= 80 %
     #: von 42.5 h» unter den Wochenstunden; leer ohne Sätze.
     normal_minutes: Optional[int] = None
+    #: ►► **Bei wem** – die Firma der Person (``timekeeping.company_id``, mit Vertrag), dazu jede
+    #: Gesellschaft, bei der sie schon abgerechnet ist (für den Lohnausweis je Gesellschaft). ◄◄
+    employers: list[EmployerOut] = []
     #: Zählt der Verzicht auf den AHV-Freibetrag? – die Person erreicht das Referenzalter bis Ende
     #: dieses Jahres oder hat es erreicht (``payroll.ahv_waiver_matters``); sonst steht das Feld nicht da.
     ahv_waiver: bool = False

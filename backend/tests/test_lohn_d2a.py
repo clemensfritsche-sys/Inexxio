@@ -65,7 +65,7 @@ def _home(db, person, region="SG"):
 def _contract(db, admin, person, company, wage="6700.00"):
     t.add_contract(db, admin, person, ContractIn(
         valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-        company_object_id=company.object_id, monthly_wage=Decimal(wage),
+        monthly_wage=Decimal(wage),
         function="Fahrzeugschlosser", service_from=JAN))
 
 
@@ -627,7 +627,7 @@ def test_the_withholding_registration_is_due_eight_days_after_the_start(db, offi
     clock["t"] = datetime(2027, 3, 16, 9, 0, tzinfo=ZONE)
     t.add_contract(db, admin, ivo, ContractIn(
         valid_from=date(2027, 3, 15), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-        company_object_id=company.object_id, monthly_wage=Decimal("7050.00"),
+        monthly_wage=Decimal("7050.00"),
         function="Schlosser", service_from=date(2027, 3, 15)))
     db.flush()
     key = f"pay-qst:{ivo.object_id}"

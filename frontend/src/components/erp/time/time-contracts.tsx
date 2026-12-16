@@ -20,7 +20,6 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
 import { LedgerRow } from '@/components/erp/module-ui';
-import { useErpNav } from '@/components/erp/obj-id';
 import { DocLink } from '@/components/erp/document-field';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
@@ -107,13 +106,7 @@ function ContractRow({ c, daySoll, admin, paper, onCorrect }: {
   c: TimeContract; daySoll: number; admin: boolean;
   paper?: ContractPaper; onCorrect: () => void;
 }) {
-  const nav = useErpNav();
   const wage = c.monthly_wage != null;
-  const company = c.company_object_id != null && (
-    <button type="button" className="erp-objid" style={{ font: 'inherit', color: 'var(--accent-ink)' }}
-      data-tip="Gesellschaft öffnen – Feiertage, Regeln und Lohn-Sätze"
-      onClick={() => nav?.(c.company_object_id as number)}>{c.company_name ?? c.company_object_id}</button>
-  );
   const s = STATE[c.state];
   const scope = wage && c.pensum != null
     ? `${formatAmount(c.pensum, Number(c.pensum) % 1 ? 1 : 0)} % · ${hours(c.weekly_minutes)} h`
@@ -123,7 +116,7 @@ function ContractRow({ c, daySoll, admin, paper, onCorrect }: {
       <FactLine title={`${c.service_from ? 'Eintritt' : 'ab'} ${dayText(c.valid_from)}`}
         state={<Pill tone={s.tone} label={s.label} />}
         value={<>{`${wage && c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : `Ferien ${c.vacation_legal ?? 'gesetzlich'}`}`}
-          {wage && ` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}{' · '}{company}</>} />
+          {wage && ` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}</>} />
       {wage && <WageLines c={c} />}
       {c.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {c.closing_day && (

@@ -53,7 +53,7 @@ def leave_in(db: Session, person: UserProfile, book: timekeeping.Book, rows, com
     if n is None:
         return None
     c = timekeeping.contract_on(book, n.day)
-    if not timekeeping.has_wage(c) or c.company_object_id != company:
+    if not timekeeping.wage_at(book, c, company):
         return None
     return Leave(n.day, n.notice.by, n.notice.immediate, bool(n.value.get("deduct_ok")))
 
@@ -312,7 +312,7 @@ def _exit_due(db: Session, person: UserProfile, book, rows, a: date, today: date
     from ..domain import policy
     oid = person.object_id
     c = timekeeping.contract_on(book, a)
-    company = c.company_object_id if c is not None else None
+    company = timekeeping.company_id(person) if c is not None else None
     out: list[Due] = []
     month = a.replace(day=1)
     if company is not None:
@@ -356,7 +356,7 @@ def uvg_until(db: Session, person: UserProfile, book: timekeeping.Book, a: date)
     from . import payroll
     c = timekeeping.contract_on(book, a)
     if c is not None:
-        pm = payroll.compute(db, person, c.company_object_id, a.replace(day=1))
+        pm = payroll.compute(db, person, timekeeping.company_id(person), a.replace(day=1))
         n = ((pm.slip or {}).get("sums") or {}).get("nbu_until")
         if n:
             return date.fromisoformat(n)
@@ -380,7 +380,7 @@ def uvg_paper(db: Session, actor: UserProfile, person: UserProfile):
     if c is None or c.weekly_minutes < NBU_MINUTES:
         raise Invalid(f"«{person.display_name}» arbeitet am Austritt unter 8 Stunden je Woche – ohne "
                       f"Nichtberufsunfall-Versicherung gibt es keine Abredeversicherung.", field="object_id")
-    firm = sites.by_object_id(db, c.company_object_id)
+    firm = sites.by_object_id(db, timekeeping.company_id(person))
     owner = sites.legal_name(firm)
     home = address_book.default(db, person.id, "delivery", address_book.PRIVATE)
     lines = [person.display_name] + ([home.street1, f"{home.zip} {home.city}".strip()] if home else [])

@@ -5029,11 +5029,6 @@ export interface components {
              */
             vacation_weeks?: number | string | null;
             /**
-             * Company Object Id
-             * @description Objektnummer der eigenen Gesellschaft, bei der die Person angestellt ist.
-             */
-            company_object_id?: number | null;
-            /**
              * Monthly Wage
              * @description Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13., auf 5 Rappen, höchstens 100'000.00 – Pflicht, z. B. 5360.00.
              */
@@ -5094,10 +5089,6 @@ export interface components {
             workdays: number[];
             /** Vacation Weeks */
             vacation_weeks: string;
-            /** Company Object Id */
-            company_object_id: number | null;
-            /** Company Name */
-            company_name: string | null;
             /**
              * State
              * @enum {string}
@@ -5543,6 +5534,16 @@ export interface components {
         EmailCheck: {
             /** Email */
             email: string;
+        };
+        /**
+         * EmployerOut
+         * @description Eine Gesellschaft, bei der die Person angestellt ist oder war.
+         */
+        EmployerOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name: string;
         };
         /**
          * EntryIn
@@ -10062,6 +10063,11 @@ export interface components {
             vacation_legal?: string | null;
             /** Normal Minutes */
             normal_minutes?: number | null;
+            /**
+             * Employers
+             * @default []
+             */
+            employers: components["schemas"]["EmployerOut"][];
             /**
              * Ahv Waiver
              * @default false
