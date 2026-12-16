@@ -410,7 +410,7 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           <PayRun company={record.object_id} todo={sectionItems(todo, 'lohn').filter((i) => !i.key.startsWith('pay-year:'))} />
           <PayYearEnd company={record.object_id} todo={sectionItems(todo, 'lohn').filter((i) => i.key.startsWith('pay-year:'))} />
           <PayPayments company={record.object_id} />
-          <PayRates company={record.object_id} />
+          <PayRates company={record.object_id} todo={sectionItems(todo, 'lohn-saetze')} />
         </>}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,

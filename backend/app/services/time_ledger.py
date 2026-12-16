@@ -30,7 +30,10 @@ class Day:
     #: Alles in ganzen Minuten, je Tag gerundet (``tk.whole``) – ausser ``accrual``, der Anteil am
     #: Jahresanspruch (gerundet erst in der Summe, ``entitlement`` · ``vacation_until``).
     soll: int = 0               # nach «Entfällt»
-    ist: int = 0
+    ist: int = 0                # gestempelte Arbeit nach dem Pausenabzug
+    #: Die Mindestpause, die nicht gestempelt ist und darum von ``ist`` abgezogen wurde
+    #: (``timekeeping.pause_deduction``) – nur an einem vollständigen Tag.
+    pause_deducted: int = 0
     credit: int = 0
     vacation_used: int = 0
     accrual: float = 0.0
@@ -92,7 +95,10 @@ def _day(book: Book, d: date, blocks: list[Block], now: datetime) -> Day:
                 day.running = True
             else:
                 day.open = True
-    day.ist = tk.whole(ist)
+    gross = tk.whole(ist)
+    if not day.open and not day.running:
+        day.pause_deducted = tk.pause_deduction(gross, pause_taken(blocks))
+    day.ist = gross - day.pause_deducted
     day.accrual = accrual(book, d)
     return day
 
@@ -179,9 +185,7 @@ def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: int) -> Non
         if sm < tk.NIGHT_TO or em > tk.NIGHT_FROM or e.date() > s.date():
             day.hints.append("night")
             break
-    work = sum(minutes(b.start.at, b.end.at) for b in closed)
-    if pause_missing(closed):
-        day.hints.append("pause")
+    work = day.ist
     if _u18(book, day.d) and work > tk.DAY_MAX_U18:
         day.hints.append("u18")
     if week <= tk.WEEK_MAX < week + work:
@@ -190,11 +194,12 @@ def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: int) -> Non
         day.hints.append("sunday")
 
 
-def pause_missing(closed: list[Block]) -> bool:
-    """Ist die Pause zwischen den abgeschlossenen Blöcken eines Tages kürzer als verlangt?"""
-    work = sum(minutes(b.start.at, b.end.at) for b in closed)
-    pause = sum(minutes(closed[i - 1].end.at, closed[i].start.at) for i in range(1, len(closed)))
-    return bool(closed) and pause < tk.needed_pause(work)
+def pause_taken(blocks: list[Block]) -> int:
+    """Die gestempelte Pause eines Tages (Minuten): die Lücken zwischen seinen abgeschlossenen
+    Blöcken."""
+    closed = [b for b in blocks if b.end is not None]
+    return tk.whole(sum(minutes(closed[i - 1].end.at, closed[i].start.at)
+                        for i in range(1, len(closed))))
 
 
 def _u18(book: Book, d: date) -> bool:
@@ -276,9 +281,9 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
 def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, str]]:
     """►►► **Was die Person selbst noch richtigstellen kann** – EINE Regel. ◄◄◄
 
-    Ein Tag der letzten 7 Tage (bis gestern), an dem etwas fehlt: «Gehen» fehlt (``open``), ein
-    Arbeitstag ganz ohne Eintrag (``empty``: kein Stempel, keine Absenz) oder die Pause fehlt
-    (``pause`` – sie lässt sich nachtragen). Dazu ein fälliger Nachweis (jederzeit). Ist der Tag
+    Ein Tag der letzten 7 Tage (bis gestern), an dem etwas fehlt: «Gehen» fehlt (``open``) oder
+    ein Arbeitstag ganz ohne Eintrag (``empty``: kein Stempel, keine Absenz). Eine zu kurze Pause
+    fehlt nicht – die Mindestpause wird abgezogen (``_day``). Dazu ein fälliger Nachweis (jederzeit). Ist der Tag
     abgeschlossen, ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Kalender zeigt
     ihn weiter orange). Gesetzliche Grenzen (Ruhezeit, Nacht, 45 h, Sonntag) sind Tatsachen,
     keine vergessenen Einträge: nur Hinweise. Gerechnet ohne das ganze Konto."""
@@ -295,8 +300,6 @@ def tasks(book: Book, now: Optional[datetime] = None) -> list[tuple[str, date, s
             out.append(("open", d, f"«Gehen» fehlt am {_clock.day(d)}"))
         elif not blocks and soll(book, d) > 0 and absence_on(book, d) is None:
             out.append(("empty", d, f"Zeit fehlt am {_clock.day(d)}"))
-        elif pause_missing([b for b in blocks if b.end is not None]):
-            out.append(("pause", d, f"Pause fehlt am {_clock.day(d)}"))
     for a in absences(book):
         due = proof_due(book, a)
         if due is not None and due <= today and not has_proof(book, a):

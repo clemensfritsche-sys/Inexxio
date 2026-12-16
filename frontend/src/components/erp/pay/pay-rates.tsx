@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, X } from 'lucide-react';
-import { Card } from '@/components/erp/detail-frame';
+import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { Row } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { LedgerRow } from '@/components/erp/module-ui';
@@ -25,7 +25,7 @@ import { qk } from '@/lib/queries';
 import { formatAmount } from '@/lib/utils';
 import { NOTHING, day as dayText, nextMonthFirst, today } from '@/lib/when';
 import { CANTONS, FEDERAL_RATES } from '@/lib/vocab';
-import type { Rates, RatesView } from '@/types';
+import type { Rates, RatesView, TodoItem } from '@/types';
 import { HR, IconButton, Pill, QuietButton, Sect, hours, parseHm } from '../time/time-ui';
 import { NO_ERROR, type Rejection, YesNo, rejection } from './pay-ui';
 
@@ -247,14 +247,20 @@ function Current({ rates }: { rates: Record<string, unknown> }) {
   );
 }
 
-/** **Die Werte des Bundes** – fest im Code je Jahr (`domain/payroll_federal`), nur gelesen. */
-function Federal() {
+/** **Die Werte des Bundes** – fest im Code je Jahr (`domain/payroll_federal`), nur gelesen. Fehlt ein
+ *  Jahr, ist es eine Aufgabe (`pay-federal:<Gesellschaft>:<Jahr>`, wie die Feiertage). */
+function Federal({ todo }: { todo: TodoItem[] }) {
   const years = Object.keys(FEDERAL_RATES).sort();
+  const missing = todo.filter((i) => i.key.startsWith('pay-federal:')).map((i) => i.key.split(':')[2]);
   const pct = (k: string) => k.endsWith('_pct');
   return (
     <Sect title="Werte des Bundes" info={'AHV/IV/EO, ALV, Höchstlöhne, Mindestlohn der Familienzulagen, Freibetrag, '
       + 'geringfügiger Lohn und BVG-Schwelle stehen je Jahr fest im ERP (Merkblätter AHV/IV, BSV, UVV, BVV 2). '
-      + 'Fehlt ein Jahr, hält der Lohnlauf an.'}>
+      + 'Fehlt ein Jahr, hält der Lohnlauf an – eine Schnittstelle des Bundes dafür gibt es nicht.'}>
+      {missing.map((y) => (
+        <Quiet key={y}>Bundeswerte {y} fehlen – AHV/IV/EO, ALV, BVG und FAK stehen im Code (domain/payroll_federal)
+          und müssen eingetragen werden, bevor der Lohnlauf sie braucht.</Quiet>
+      ))}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px 32px' }}>
         {years.map((y) => (
           <div key={y} style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
@@ -268,7 +274,7 @@ function Federal() {
   );
 }
 
-export function PayRates({ company }: { company: number }) {
+export function PayRates({ company, todo = [] }: { company: number; todo?: TodoItem[] }) {
   const qc = useQueryClient();
   const { data, error } = useQuery({
     queryKey: qk.payRates(company),
@@ -299,11 +305,12 @@ export function PayRates({ company }: { company: number }) {
   const now = today();
   const newest = data.rows[0]?.rates as Record<string, unknown> | undefined;
   return (
-    <Card title="Lohn-Sätze" anchor="lohn-saetze" jump="Lohn-Sätze" info={info} wide>
+    <Card title="Lohn-Sätze" anchor="lohn-saetze" jump="Lohn-Sätze" info={info} wide
+      extra={todo.length ? <TodoChip items={todo} /> : undefined}>
       {data.current ? <Current rates={data.current} />
         : <Quiet>Noch keine Sätze – ohne sie rechnet kein Lohnlauf.</Quiet>}
       {HR}
-      <Federal />
+      <Federal todo={todo} />
       {data.rows.length > 0 && (
         <>
           {HR}

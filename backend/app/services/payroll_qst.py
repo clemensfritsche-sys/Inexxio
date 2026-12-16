@@ -292,8 +292,19 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
                 continue
             out += _run_due(db, c, m, today)
         out += _qst_due(db, c, today) + _akonto_due(db, c, today)
-        out += payroll_year.due(db, c, today)
+        out += payroll_year.due(db, c, today) + _federal_due(db, c, today)
     return out
+
+
+def _federal_due(db: Session, c: int, today: date) -> list[Due]:
+    """►► **Bundeswerte eintragen** (``payroll_federal.due``) – an jeder zahlenden Gesellschaft, bei
+    den Lohn-Sätzen, wo die Werte stehen; das nächste Jahr nur, wenn am 1.1. jemand mit Lohn angestellt
+    ist (wie die Sätze des neuen Jahres). Eine Schnittstelle des Bundes gibt es nicht. ◄◄"""
+    from ..domain import payroll_federal
+    from .payroll_year import employed_on
+    return [Due(f"pay-federal:{c}:{year}", c, day, part=payroll.RATES_SECTION)
+            for year, day in payroll_federal.due(today)
+            if year == today.year or employed_on(db, c, date(year, 1, 1))]
 
 
 def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:

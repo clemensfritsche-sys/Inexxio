@@ -121,7 +121,7 @@ Arztzeugnis gibt es nicht – der Betrieb legt sie fest (üblich: ab Tag 3).
 ### 3.6 Regeln Schweiz (im Code, `domain/timekeeping`)
 
 Arbeitstage Mo–Fr (Vorschlag) · 42 h (Vorschlag) · höchstens 45 h/Woche · Ruhezeit 11 h
-(unter 18: 12 h) · Pausen 15/30/60 min ab 5½/7/9 h · Nacht 23–06 · Sonntag gesperrt ·
+(unter 18: 12 h) · Pausen 15/30/60 min über 5½/7/9 h (fehlende abgezogen, §4) · Nacht 23–06 · Sonntag gesperrt ·
 Mindestferien 4 Wochen, bis 20: 5 · Korrektur durch Mitarbeitende 7 Tage. Keine Obergrenze
 fürs Stundenkonto, keine Schwelle fürs Ferienguthaben.
 
@@ -136,7 +136,13 @@ Zeitumstellung).
   Mitternacht). Ein Kommen ohne Gehen **läuft höchstens 14 h** (ArG Art. 10: Tagesarbeit in
   14 h); danach ist der Tag **offen** («Gehen» fehlt), und der nächste Wisch ist wieder
   «Kommen».
-- **Ist(D)** = Summe der Blöcke; heute inklusive des laufenden.
+- **Ist(D)** = Summe der Blöcke − **Pausenabzug**; heute inklusive des laufenden.
+- **Pausenabzug** (`tk.pause_deduction`, Inhaber 16.12.2026: Pausen – auch das Znüni – sind nicht
+  bezahlt): an einem vollständigen Tag (kein offener, kein laufender Block) wird die Mindestpause nach
+  ArG Art. 15 (über 5½ h 15 min, über 7 h 30, über 9 h 60), soweit sie nicht gestempelt ist (Lücken
+  zwischen den Blöcken), von der Arbeit abgezogen – nur so viel, dass die verbleibende Arbeit mit der
+  Pause ihre eigene Mindestpause erfüllt (5:40 ohne Pause → 5:30, 7:10 → 6:55). Abgeleitet, nie
+  gespeichert; am Tag als Zeile «Pause abgezogen» (`DayOut.pause_deducted`).
 - **Absenz am Tag**: an einem Arbeitstag gilt die **jüngste** Absenz, die ihn deckt – eine neue
   ersetzt an ihren Tagen eine ältere (krank in den Ferien: die Ferien kommen zurück).
   Minuten = Tagessoll (ganzer Tag) bzw. min(Minuten, Tagessoll). An Nicht-Arbeitstagen wirkt
@@ -188,8 +194,12 @@ Zeitumstellung).
   abgeschlossenen Tag setzen; eine blosse Rücknahme weist der Server mit diesem Satz ab.
 - Eine Änderung steht **an der Zeile**: «geändert» (Hover: «Vorher 07:55 · geändert von …,
   Datum Zeit»), «nachgetragen», «durch Anna Roth». Unverändert übernommen = keine Änderung.
-- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen
+- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen/Pause
   (nicht in der Zukunft) und die sieben Absenzarten (nur an Arbeitstagen). Stempel: Uhrzeit.
+  **Pause: von–bis, EINE Handlung** (`kind = pause`, `time` – `until_time`, `time_entries._pause`):
+  geschrieben als «Gehen» @ von und «Kommen» @ bis in derselben Anfrage, zusammen geprüft (die Folge
+  mit beiden, dieselben Regeln wie jeder Stempel), ganz oder gar nicht; sie liegt in einem Block
+  «Kommen»–«Gehen» (auch einem laufenden), sonst ein Satz am Feld. Eine Pause ist keine Eintragsart.
   Absenz: Umfang «Ganzer Tag | Stunden», Dauer pro Tag, Bis (oder einen späteren Tag im
   Kalender antippen). **Vorschau vom Server** (`/entries/preview`, dieselbe Regel wie beim
   Speichern): Ersetzt · Wirkung · Arbeitstage · Stunden · Ferien danach · Nachweis – oder der
@@ -237,7 +247,6 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 
 | Hinweis | Bedingung | Ton |
 |---|---|---|
-| Pause fehlt | Mindestpause nicht erreicht | orange (Aufgabe) |
 | Nachtarbeit | Block in 23–06 | rot |
 | Unter 18: über 9 h | Alter < 18, Tag > 9 h | rot |
 | Ruhezeit zu kurz | < 11 h (unter 18: 12 h), am späteren Tag | rot |
@@ -247,11 +256,12 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 | Nachweis fehlt | Nachweis fällig, nicht hochgeladen | orange (Aufgabe) |
 | Zeit fehlt | Arbeitstag ohne jeden Eintrag (kein Stempel, keine Absenz, kein Feiertag) | Aufgabe |
 
-Im Kalender ein Punkt oben rechts (rot gewinnt), am Tag als Pille. Nie ein automatischer Abzug.
+Im Kalender ein Punkt oben rechts (rot gewinnt), am Tag als Pille. Eine zu kurze Pause ist kein
+Hinweis – sie wird abgezogen (§4).
 
 **Was eine Aufgabe ist – EINE Regel** (`time_ledger.tasks`, 29.11.2026): was die Person **noch
-richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt, die Pause
-fehlt oder gar nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
+richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt oder gar
+nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
 ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Punkt im Kalender bleibt). Damit
 dabei nichts still verloren geht, sieht **ab dem 5. Tag auch der Admin** den Tag als Aufgabe
 (`tk.ESCALATE_DAYS`) – er kann ihn bis zum Abschluss selbst richtigstellen. Gesetzliche Grenzen

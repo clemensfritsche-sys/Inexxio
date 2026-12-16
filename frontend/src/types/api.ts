@@ -5164,6 +5164,11 @@ export interface components {
             soll: number;
             /** Ist */
             ist: number;
+            /**
+             * Pause Deducted
+             * @default 0
+             */
+            pause_deducted: number;
             /** Credit */
             credit: number;
             /**
@@ -5521,6 +5526,9 @@ export interface components {
          *
          *     * ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``
          *       die Korrektur eines Stempels.
+         *     * ``pause`` – eine Pause am ``day`` von ``time`` bis ``until_time``, in EINEM Aufruf: wird das
+         *       Paar «Gehen» @ von und «Kommen» @ bis, ganz oder gar nicht. Sie liegt zwischen einem «Kommen»
+         *       und seinem «Gehen» (z. B. Mittag 12:00–12:45 in einem Tag 7:30–17:00).
          *     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
          *       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
          *     * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
@@ -5531,10 +5539,10 @@ export interface components {
         EntryIn: {
             /**
              * Kind
-             * @description 'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).
+             * @description 'in'/'out' = Stempel Kommen/Gehen, 'pause' = Pause von time bis until_time in einen Arbeitsblock einfügen (schreibt «Gehen» und «Kommen» zusammen), 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).
              * @enum {string}
              */
-            kind: "in" | "out" | "absence" | "booking" | "void";
+            kind: "in" | "out" | "pause" | "absence" | "booking" | "void";
             /**
              * Day
              * @description Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.
@@ -5542,9 +5550,14 @@ export interface components {
             day?: string | null;
             /**
              * Time
-             * @description Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).
+             * @description Uhrzeit eines Stempels, bei einer Pause ihr Beginn: «13:40», «13.40», «1340» oder «13» (= 13:00).
              */
             time?: string | null;
+            /**
+             * Until Time
+             * @description Nur Pause (Pflicht): ihr Ende am selben Tag, nach time und vor dem «Gehen» des Blocks, z. B. «12:45» – Pausen unter der Mindestpause muss niemand stempeln, die fehlende wird abgezogen.
+             */
+            until_time?: string | null;
             /**
              * Until
              * @description Absenz: letzter Tag (leer = nur day).

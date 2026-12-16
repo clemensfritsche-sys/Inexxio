@@ -156,7 +156,7 @@ export const CHANNEL_KINDS = ["phone", "internal", "note", "email"] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
 
 /** Lucide-Namen der Zeiterfassung (`timekeeping.ARTS`, `HINTS`). */
-export const TIME_ICON_NAMES = ["sun", "thermometer", "activity", "shield", "baby", "calendar-check", "calendar-x", "alert-triangle", "octagon-alert", "file-warning"] as const;
+export const TIME_ICON_NAMES = ["sun", "thermometer", "activity", "shield", "baby", "calendar-check", "calendar-x", "octagon-alert", "alert-triangle", "file-warning"] as const;
 export type TimeIconName = (typeof TIME_ICON_NAMES)[number];
 
 /** Takte der Wiederholung (`loop.EVERY`). */
