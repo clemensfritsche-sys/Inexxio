@@ -749,7 +749,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Austritt im Jahr, je Vertragsabschnitt; frei = Übertrag aus dem Vorjahr (verfällt nicht) + Anspruch ±
   Buchungen − bezogen − geplant (`time_ledger.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
 - **Eine Schreibstelle** `time_entries.record` (Person gesperrt mit `core/locks.person` – dieselbe Sperre für Personalangaben und Zeilen von Hand, `entry_problem` ↔
-  `assert_entry`, ein neuer Eintrag); der Wisch `time_entries.swipe` (Serverzeit,
+  `assert_entry`, ein neuer Eintrag – eine Pause zwei); der Wisch `time_entries.swipe` (Serverzeit,
   Idempotenz-Schlüssel; eine Richtung, die schon gilt, schreibt nichts und sagt es); die Vorschau `time_entries.preview` prüft mit derselben
   Regel, ohne zu schreiben. Alles in **ganzen Minuten**, je Tag gerundet (`tk.whole`: Soll, Arbeit,
   Gutschrift; der Ferienanspruch erst in der Summe des Jahres), Tage in Europe/Zurich.

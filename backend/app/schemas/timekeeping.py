@@ -24,6 +24,9 @@ class EntryIn(BaseModel):
 
     * ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``
       die Korrektur eines Stempels.
+    * ``pause`` – eine Pause am ``day`` von ``time`` bis ``until_time``, in EINEM Aufruf: wird das
+      Paar «Gehen» @ von und «Kommen» @ bis, ganz oder gar nicht. Sie liegt zwischen einem «Kommen»
+      und seinem «Gehen» (z. B. Mittag 12:00–12:45 in einem Tag 7:30–17:00).
     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
     * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
@@ -31,10 +34,11 @@ class EntryIn(BaseModel):
       Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.
     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
     """
-    kind: Literal["in", "out", "absence", "booking", "void"] = Field(
-        description="'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).")
+    kind: Literal["in", "out", "pause", "absence", "booking", "void"] = Field(
+        description="'in'/'out' = Stempel Kommen/Gehen, 'pause' = Pause von time bis until_time in einen Arbeitsblock einfügen (schreibt «Gehen» und «Kommen» zusammen), 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).")
     day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
-    time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
+    time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels, bei einer Pause ihr Beginn: «13:40», «13.40», «1340» oder «13» (= 13:00).")
+    until_time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Nur Pause (Pflicht): ihr Ende am selben Tag, nach time und vor dem «Gehen» des Blocks, z. B. «12:45» – Pausen unter der Mindestpause muss niemand stempeln, die fehlende wird abgezogen.")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
     art: Optional[str] = Field(None, max_length=20, description=(
         "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS)

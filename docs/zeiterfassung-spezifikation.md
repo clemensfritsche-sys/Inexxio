@@ -188,8 +188,12 @@ Zeitumstellung).
   abgeschlossenen Tag setzen; eine blosse Rücknahme weist der Server mit diesem Satz ab.
 - Eine Änderung steht **an der Zeile**: «geändert» (Hover: «Vorher 07:55 · geändert von …,
   Datum Zeit»), «nachgetragen», «durch Anna Roth». Unverändert übernommen = keine Änderung.
-- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen
+- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen/Pause
   (nicht in der Zukunft) und die sieben Absenzarten (nur an Arbeitstagen). Stempel: Uhrzeit.
+  **Pause: von–bis, EINE Handlung** (`kind = pause`, `time` – `until_time`, `time_entries._pause`):
+  geschrieben als «Gehen» @ von und «Kommen» @ bis in derselben Anfrage, zusammen geprüft (die Folge
+  mit beiden, dieselben Regeln wie jeder Stempel), ganz oder gar nicht; sie liegt in einem Block
+  «Kommen»–«Gehen» (auch einem laufenden), sonst ein Satz am Feld. Eine Pause ist keine Eintragsart.
   Absenz: Umfang «Ganzer Tag | Stunden», Dauer pro Tag, Bis (oder einen späteren Tag im
   Kalender antippen). **Vorschau vom Server** (`/entries/preview`, dieselbe Regel wie beim
   Speichern): Ersetzt · Wirkung · Arbeitstage · Stunden · Ferien danach · Nachweis – oder der

@@ -326,6 +326,72 @@ def test_a_missing_pause_is_a_task_and_the_inserted_pause_ends_it(world):
     assert _kinds(time_book.load(db, lena)) == []
 
 
+def test_a_pause_is_one_action_in_a_closed_day(world):
+    """►►► **«Pause eintragen» ist EINE Handlung** (Inhaber 16.12.2026). ◄◄◄ Soll: in einen
+    geschlossenen Tag 7:30–17:00 geht die Pause 12:00–12:45 mit einem Aufruf – zwei Stempel derselben
+    Anfrage, die Blöcke 7:30–12:00 und 12:45–17:00. Bug-Form: «Gehen» 12:00 allein wird abgewiesen
+    (Gehen ohne Kommen) – so brauchte es drei Schritte in fester Folge."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    d = date(2026, 10, 21)
+    _day(db, lena, lena, d, [("07:30", "17:00")])
+    with pytest.raises(Rejected):
+        time_entries.record(db, lena, lena, EntryIn(kind="out", day=d, time="12:00"))
+    written = time_entries.record(db, lena, lena, EntryIn(kind="pause", day=d, time="12:00",
+                                                          until_time="12:45"))
+    assert [(e.kind, time_book.clock(e.at)) for e in written] == [("out", "12:00"), ("in", "12:45")]
+    blocks = [(time_book.clock(b.start.at), time_book.clock(b.end.at))
+              for b in time_book.pair([r for r in time_book.load(db, lena).live if r.kind in tk.STAMPS])
+              if b.day == d]
+    assert blocks == [("07:30", "12:00"), ("12:45", "17:00")]
+    assert time_entries.preview(db, lena, lena, EntryIn(kind="pause", day=d, time="15", until_time="1530"))["problem"] is None
+
+
+@pytest.mark.parametrize("start,end,field,words", [
+    ("06:00", "07:00", "time", "keiner Arbeitszeit"),          # vor dem Kommen
+    ("16:30", "17:30", "time", "keiner Arbeitszeit"),          # über das Gehen hinaus
+    ("12:00", "12:00", "until_time", "nicht nach ihrem Beginn"),
+    ("12:00", None, "until_time", "Ende der Pause"),           # Ende fehlt
+    ("13:00", "13:30", "time", "keiner Arbeitszeit"),          # in der Lücke 12:00–13:30
+])
+def test_a_pause_outside_a_block_is_rejected_at_its_field_and_writes_nothing(world, start, end, field, words):
+    """Soll: eine Pause ausserhalb eines Blocks «Kommen»–«Gehen» wird mit Feld abgewiesen und
+    schreibt nichts – keine halbe Pause (nur «Gehen» ohne «Kommen»). Bug-Form: das erste Stück
+    wird geschrieben, das zweite scheitert."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    d = date(2026, 10, 21)
+    _day(db, lena, lena, d, [("07:30", "12:00"), ("13:30", "17:00")])
+    before = db.query(TimeEntry).count()
+    with pytest.raises(Rejected) as err:
+        time_entries.record(db, lena, lena, EntryIn(kind="pause", day=d, time=start, until_time=end))
+    assert err.value.field == field and words in err.value.detail
+    assert db.query(TimeEntry).count() == before
+    problem = time_entries.preview(db, lena, lena, EntryIn(kind="pause", day=d, time=start, until_time=end))
+    assert problem["problem"] == err.value.detail
+
+
+def test_a_pause_follows_the_rules_of_a_stamp(world, clock):
+    """Soll: dieselben Regeln wie jeder Stempel – nicht in der Zukunft (Feld ``until_time``), nicht
+    in einem abgeschlossenen Tag; in einen laufenden Block geht sie, solange sie vorbei ist.
+    ``until_time`` gibt es nur an einer Pause (nie still übergangen)."""
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 10, 1))
+    _stamp(db, lena, lena, TODAY, "07:00")                                  # läuft (jetzt 12:33)
+    with pytest.raises(Rejected) as err:
+        time_entries.record(db, lena, lena, EntryIn(kind="pause", day=TODAY, time="12", until_time="13"))
+    assert err.value.field == "until_time"
+    time_entries.record(db, lena, lena, EntryIn(kind="pause", day=TODAY, time="0900", until_time="0915"))
+    assert time_book.running(time_book.load(db, lena), uhr.utcnow()) is not None
+    old = date(2026, 10, 12)
+    _day(db, lena, lena, old, [("07:00", "17:00")])
+    with pytest.raises(Rejected, match="abgeschlossen"):
+        time_entries.record(db, lena, lena, EntryIn(kind="pause", day=old, time="12", until_time="13"))
+    with pytest.raises(Rejected) as err:
+        time_entries.record(db, lena, lena, EntryIn(kind="in", day=TODAY, time="11", until_time="12"))
+    assert err.value.field == "until_time"
+
+
 def test_a_closed_day_is_no_task_and_the_admin_sees_it_before(world):
     """Soll: ein offener Tag älter als 7 Tage ist keine Aufgabe mehr (keiner kann ihn ändern).
     Ab dem 5. Tag sieht ihn auch der Admin – er kann ihn bis zum Abschluss richtigstellen.
@@ -511,8 +577,8 @@ def test_the_proof_stays_when_the_end_changes(world):
                                      until=date(2026, 10, 21)))
     first = next(r for r in time_book.load(db, lena).live if r.kind == "absence")
     _proof(db, lena, first.id)
-    longer = time_entries.record(db, lena, lena, EntryIn(kind="absence", replaces_id=first.id,
-                                              until=date(2026, 10, 22)))
+    [longer] = time_entries.record(db, lena, lena, EntryIn(kind="absence", replaces_id=first.id,
+                                                until=date(2026, 10, 22)))
     book = time_book.load(db, lena)
     assert longer.id != first.id and time_book.has_proof(book, longer)
     assert _kinds(book) == []
@@ -654,8 +720,8 @@ def test_preview_never_touches_the_shared_book(world, monkeypatch):
     from app.core import reading
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
-    first = time_entries.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
-                                                       until=date(2026, 10, 21)))
+    [first] = time_entries.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 19),
+                                                         until=date(2026, 10, 21)))
     real = time_entries.ledger
     with reading.once():
         shared = time_book.load(db, lena)
@@ -915,7 +981,8 @@ def _vacation(db, actor, p, start, end):
 
 
 def _end(db, actor, p, absence_id, until):
-    return time_entries.record(db, actor, p, EntryIn(kind="absence", replaces_id=absence_id, until=until))
+    written = time_entries.record(db, actor, p, EntryIn(kind="absence", replaces_id=absence_id, until=until))
+    return written[0] if written else None
 
 
 def _paid_september(db, co, admin, lena):

@@ -25,6 +25,10 @@ from ..core import clock
 #: ``replaces_id`` – er ersetzt den alten.
 KINDS = ("in", "out", "absence", "booking", "void")
 STAMPS = ("in", "out")
+#: ►► **Eine Pause ist keine Eintragsart** – sie ist die Lücke zwischen «Gehen» und «Kommen». ◄◄
+#: Als Eingabe (``EntryIn.kind``) nimmt die Schreibstelle sie trotzdem als EINE Handlung: von–bis
+#: wird das Paar ``out`` @ von, ``in`` @ bis (``time_entries._pause``), ganz oder gar nicht.
+PAUSE = "pause"
 
 #: Woher ein Stempel kommt: gewischt (Serverzeit) oder von Hand nachgetragen.
 SOURCES = ("swipe", "manual")

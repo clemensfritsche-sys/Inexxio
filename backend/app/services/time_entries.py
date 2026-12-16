@@ -2,7 +2,8 @@
 
 Jeder Stempel, jede Absenz, jede Buchung und jede Rücknahme geht hier durch: die Person wird gesperrt
 (``locks.person``), die Regel geprüft (``entry_problem`` ↔ ``assert_entry``), dann **ein** neuer
-Eintrag geschrieben. Geändert oder gelöscht wird nie – das verbietet zusätzlich ein Trigger in der
+Eintrag geschrieben – nur eine Pause schreibt zwei («Gehen» und «Kommen», ``_pause``), zusammen
+geprüft und zusammen geschrieben. Geändert oder gelöscht wird nie – das verbietet zusätzlich ein Trigger in der
 Datenbank (``domain/log.append_only_sql``). Die Vorschau (``preview``) prüft mit derselben Regel und
 rechnet die Wirkung, ohne zu schreiben und ohne das geteilte Buch zu verändern.
 """
@@ -23,7 +24,7 @@ from ..domain import timekeeping as tk
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound, Rejected
 from ..models import TimeEntry, UserProfile
 from .time_book import (Book, absence_minutes, absence_on, absences, around, clock, contract_on,
-                        exists, instant, is_workday, load, may_see, proof_due, running,
+                        exists, instant, is_workday, load, may_see, pair, proof_due, reaches, running,
                         sequence_problem, soll, trial, wage_contract, workdays_in)
 from .time_ledger import ledger, vacation_until
 
@@ -52,8 +53,10 @@ def _live_row(book: Book, rid: Optional[int], kinds: tuple[str, ...]) -> Optiona
 
 
 def stamp_problem(book: Book, kind: str, at: datetime, now: datetime,
-                  old: Optional[TimeEntry] = None) -> Optional[Rejected]:
-    """Darf dieser Stempel so stehen? Gemeinsam für Wisch, Nachtrag und Korrektur."""
+                  old: Optional[TimeEntry] = None, also: tuple[TimeEntry, ...] = ()
+                  ) -> Optional[Rejected]:
+    """Darf dieser Stempel so stehen? Gemeinsam für Wisch, Nachtrag, Korrektur und Pause –
+    ``also``: was in derselben Handlung mit ihm geschrieben wird (die andere Hälfte der Pause)."""
     d, today = _clock.local_day(at), _clock.local_day(now)
     if tk.closed(d, today) or (old is not None and tk.closed(old.day, today)):
         return _locked(old.day if old is not None and old.day < d else d)
@@ -66,7 +69,7 @@ def stamp_problem(book: Book, kind: str, at: datetime, now: datetime,
     full = _full_day(book, d) if kind == "in" else None
     if full is not None:
         return full
-    stamps = [r for r in book.live if r.kind in tk.STAMPS and r is not old]
+    stamps = [r for r in book.live if r.kind in tk.STAMPS and r is not old] + list(also)
     candidate = TimeEntry(kind=kind, at=at, day=d, id=None)
     for day in sorted({d} | ({old.day} if old is not None else set())):
         seq = sequence_problem(around(stamps + [candidate], day))
@@ -111,6 +114,49 @@ def _stamp(book: Book, data, now: datetime
                              replaces_id=old.id if old is not None else None), None
         first = first or problem
     return None, first
+
+
+def _inside(book: Book, start: datetime, end: datetime) -> bool:
+    """Liegt die Spanne ganz in einem Block «Kommen»–«Gehen» (auch einem, der noch läuft)?"""
+    for b in pair([r for r in book.live if r.kind in tk.STAMPS]):
+        if b.start.at < start and (end < b.end.at if b.end is not None else reaches(b.start, end)):
+            return True
+    return False
+
+
+def _pause(book: Book, data, now: datetime) -> tuple[list[TimeEntry], Optional[Rejected]]:
+    """►►► **Eine Pause eintragen – EINE Handlung.** ◄◄◄ Von–bis am Tag wird das Paar «Gehen» @ von,
+    «Kommen» @ bis, geprüft als Folge mit dem anderen (``stamp_problem`` mit ``also``): dieselben
+    Regeln wie für jeden Stempel (7 Tage, Zukunft, Vertrag), ganz oder gar nicht. Eine Pause ist
+    keine Eintragsart – sie ist die Lücke zwischen den beiden (``timekeeping.PAUSE``)."""
+    if data.replaces_id is not None:
+        return [], Invalid("Eine Pause ersetzt nichts – einen Stempel korrigiert man an seiner Zeile.",
+                           field="replaces_id")
+    d = data.day
+    if d is None:
+        return [], Invalid("Für eine Pause fehlt der Tag.", field="day")
+    span: list[int] = []
+    for name, raw, what in (("time", data.time, "Beginn"), ("until_time", data.until_time, "Ende")):
+        minute = tk.clock_minute(raw)
+        if minute is None:
+            return [], Invalid(f"{what} der Pause angeben, z. B. 12:00 oder 1200.", field=name)
+        if not exists(d, minute):
+            return [], Invalid(f"{raw} gibt es am {_clock.day(d)} nicht (Zeitumstellung).", field=name)
+        span.append(minute)
+    if span[1] <= span[0]:
+        return [], Invalid("Das Ende der Pause liegt nicht nach ihrem Beginn.", field="until_time")
+    out = TimeEntry(kind="out", day=d, at=instant(d, span[0]), source="manual")
+    back = TimeEntry(kind="in", day=d, at=instant(d, span[1]), source="manual")
+    if not _inside(book, out.at, back.at):
+        return [], Invalid(f"Die Pause {clock(out.at)}–{clock(back.at)} am {_clock.day(d)} liegt in "
+                           f"keiner Arbeitszeit – sie gehört zwischen ein «Kommen» und sein «Gehen».",
+                           field="time")
+    for entry, other, name in ((out, back, "time"), (back, out, "until_time")):
+        problem = stamp_problem(book, entry.kind, entry.at, now, also=(other,))
+        if problem is not None:
+            problem.field = problem.field or name
+            return [], problem
+    return [out, back], None
 
 
 def event_problem(art: Optional[str], day: Optional[date], event_day: Optional[date]
@@ -356,26 +402,31 @@ def payout_problem(book: Book, day: date, minutes_: int, vacation: int, now: dat
 
 
 def entry_problem(book: Book, actor: UserProfile, data, now: datetime
-                  ) -> tuple[Optional[TimeEntry], Optional[Rejected]]:
-    """►►► **Darf dieser Eintrag geschrieben werden?** ◄◄◄ Gibt den neuen Eintrag zurück
-    oder den Grund (eine Abweisung aus ``domain/errors``, nicht geworfen). ``(None, None)`` = nichts zu tun (unverändert). Die
-    zweite Form derselben Regel ist ``assert_entry``."""
+                  ) -> tuple[list[TimeEntry], Optional[Rejected]]:
+    """►►► **Darf dieser Eintrag geschrieben werden?** ◄◄◄ Gibt die neuen Einträge zurück (einen,
+    bei einer Pause zwei) oder den Grund (eine Abweisung aus ``domain/errors``, nicht geworfen).
+    ``([], None)`` = nichts zu tun (unverändert). Die zweite Form derselben Regel ist
+    ``assert_entry``."""
     if not may_see(actor, book.person):
-        return None, Forbidden(policy.RULES["time.see"].why)
+        return [], Forbidden(policy.RULES["time.see"].why)
+    if data.kind == tk.PAUSE:
+        return _pause(book, data, now)
+    if getattr(data, "until_time", None) is not None:
+        return [], Invalid("Ein Ende mit Uhrzeit gibt es nur bei einer Pause.", field="until_time")
     if data.kind in tk.STAMPS:
-        return _stamp(book, data, now)
-    if data.kind == "absence":
-        if data.replaces_id is not None:
-            return _end(book, data, now)
-        return _absence(book, data, now)
-    return _other(book, actor, data, now)
+        entry, problem = _stamp(book, data, now)
+    elif data.kind == "absence":
+        entry, problem = (_end if data.replaces_id is not None else _absence)(book, data, now)
+    else:
+        entry, problem = _other(book, actor, data, now)
+    return ([entry] if entry is not None else []), problem
 
 
-def assert_entry(book: Book, actor: UserProfile, data, now: datetime) -> Optional[TimeEntry]:
-    entry, problem = entry_problem(book, actor, data, now)
+def assert_entry(book: Book, actor: UserProfile, data, now: datetime) -> list[TimeEntry]:
+    entries, problem = entry_problem(book, actor, data, now)
     if problem is not None:
         raise problem
-    return entry
+    return entries
 
 
 def _write(db: Session, actor: UserProfile, person: UserProfile, entry: TimeEntry) -> TimeEntry:
@@ -386,13 +437,12 @@ def _write(db: Session, actor: UserProfile, person: UserProfile, entry: TimeEntr
     return entry
 
 
-def record(db: Session, actor: UserProfile, person: UserProfile, data) -> Optional[TimeEntry]:
+def record(db: Session, actor: UserProfile, person: UserProfile, data) -> list[TimeEntry]:
     """►►► **Die EINE Schreibstelle der Zeiterfassung.** ◄◄◄ Sperren, prüfen, schreiben –
-    committet nicht (der Router schliesst ab)."""
+    committet nicht (der Router schliesst ab). Eine Pause sind zwei Einträge derselben Anfrage."""
     locks.person(db, person.id)
     book = load(db, person)
-    entry = assert_entry(book, actor, data, _clock.utcnow())
-    return _write(db, actor, person, entry) if entry is not None else None
+    return [_write(db, actor, person, e) for e in assert_entry(book, actor, data, _clock.utcnow())]
 
 
 def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
@@ -401,8 +451,9 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
     (frei am Ende ihres Jahres: Übertrag + Anspruch − bezogen und geplant, mit dieser Absenz)."""
     now = _clock.utcnow()
     book = load(db, person)
-    entry, problem = entry_problem(book, actor, data, now)
+    entries, problem = entry_problem(book, actor, data, now)
     out: dict = {"problem": problem.detail if problem else None}
+    entry = entries[0] if len(entries) == 1 else None
     if entry is None or entry.kind != "absence":
         return out
     until = entry.until or entry.day
