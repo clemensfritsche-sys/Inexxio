@@ -46,11 +46,15 @@ def scale_weeks(service_year: int) -> int:
     return 3 if service_year <= 1 else service_year + 6
 
 
-def karenz_end(service_from: date) -> date:
-    """Der erste Tag mit Anspruch: ``service_from`` + 3 Monate (Tag gleicher Zahl; gibt es ihn
-    nicht, der 1. des Folgemonats) – dieselbe Regel wie der Jahrestag."""
+def karenz_end(service_from: date, fixed_end: Optional[date] = None) -> date:
+    """►► **Der erste Tag mit Anspruch** (OR 324a Abs. 1): ``service_from`` + 3 Monate (Tag gleicher
+    Zahl; gibt es ihn nicht, der 1. des Folgemonats) – dieselbe Regel wie der Jahrestag. ◄◄ Ist die
+    Anstellung **für mehr als drei Monate eingegangen** (befristet, ``fixed_end`` – der letzte Tag – ab
+    diesem Tag), gibt es keine Karenz: der Anspruch besteht ab dem ersten Tag (A5). Eine Befristung bis
+    drei Monate hat die Karenz wie eine unbefristete Anstellung."""
     d, exact = pr._shift(service_from, months=KARENZ_MONTHS)
-    return d if exact else d + timedelta(days=1)
+    first = d if exact else d + timedelta(days=1)
+    return service_from if fixed_end is not None and fixed_end >= first else first
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,8 @@ class SickIn:
     Dienstjahr aus den gültigen Abrechnungen davor (Beginn des Dienstjahrs → Tage)."""
     service_from: date
     used: dict[date, Decimal] = field(default_factory=dict)
+    #: Befristet: der vereinbarte letzte Tag (Kündigung ``fixed_end``) – sonst ``None`` (A5).
+    fixed_end: Optional[date] = None
 
 
 @dataclass(frozen=True)
@@ -227,7 +233,7 @@ def _sick(t: TimeIn, absences: list[AbsenceIn], out: _Out) -> dict[int, list]:
         return off
     used = dict(s.used)
     days = sorted(((d, a) for a in absences for d in a.days), key=lambda x: x[0].day)
-    first = karenz_end(s.service_from)
+    first = karenz_end(s.service_from, s.fixed_end)
     now: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for d, a in days:
         if d.day < first:
@@ -471,7 +477,7 @@ def _block(t: TimeIn, out: _Out) -> dict:
         sy = service_year_of(s.service_from, last)
         used = s.used.get(sy.start, ZERO) + Decimal(out.sums.get("sick", {}).get(
             sy.start.isoformat(), "0"))
-        first = karenz_end(s.service_from)
+        first = karenz_end(s.service_from, s.fixed_end)
         sick = {"year": sy.n, "budget": _days(sy.budget), "left": _days(max(ZERO, sy.budget - used)),
                 "until": sy.end.isoformat(),
                 "karenz_until": (first - timedelta(days=1)).isoformat() if last < first else None}

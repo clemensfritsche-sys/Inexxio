@@ -592,3 +592,19 @@ def test_a_receipt_keeps_what_was_read_in_a_fixed_form(db, office, monkeypatch):
     assert requirements.expense(db, other, f"pay.expense:{anna.object_id}") is None
     assert payroll_time.expense_read(None) == {"amount": None, "day": None}
     assert payroll_time.expense_read({"Datum": "kein Tag"}) == {"amount": None, "day": None}
+
+
+@pytest.mark.parametrize("end, karenz", [("2027-12-31", False), ("2027-04-30", True)])
+def test_a5_a_fixed_term_over_three_months_has_no_karenz(db, office, clock, end, karenz):  # noqa: F811
+    """OR 324a Abs. 1: «für mehr als drei Monate eingegangen» – die Befristung (Kündigung
+    ``fixed_end``) reicht bis in die Skala; bis drei Monate bleibt die Karenz."""
+    company, admin, _ = office
+    clock["t"] = at(2027, 2, 1)
+    bob = _bob(db, admin, company, FEB)
+    staff_facts.write(db, admin, bob, kind="notice", value={"by": "fixed_end", "requested_exit": end},
+                      valid_from=FEB)
+    db.flush()
+    sick = payroll_time._sick(time_book.load(db, bob), [], FEB)
+    assert sick.fixed_end == date.fromisoformat(end)
+    from app.domain import payroll_time as pt
+    assert pt.karenz_end(sick.service_from, sick.fixed_end) == (date(2027, 5, 1) if karenz else FEB)

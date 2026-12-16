@@ -59,6 +59,24 @@ def test_scale_and_karenz():
     assert pt.karenz_end(date(2027, 11, 30)) == date(2028, 3, 1)   # 30.2. gibt es nicht
 
 
+def test_a5_karenz_end_with_a_fixed_term():
+    """Bug-Form: die Karenz galt immer. OR 324a Abs. 1 – «für mehr als drei Monate eingegangen»:
+    der vereinbarte letzte Tag liegt am oder nach dem ersten Tag nach drei Monaten."""
+    start = date(2027, 3, 1)
+    assert pt.karenz_end(start, date(2027, 5, 31)) == date(2027, 6, 1)        # genau 3 Monate
+    assert pt.karenz_end(start, date(2027, 6, 1)) == start                    # mehr als 3 Monate
+    assert pt.karenz_end(start, None) == date(2027, 6, 1)                     # unbefristet
+
+
+def test_a5_sick_in_the_first_months_of_a_long_fixed_term_is_paid():
+    """Wie G1, aber befristet bis 31.12.2027: die sechs Tage im Mai sind bezahlt, Budget 1. DJ."""
+    sick = pt.SickIn(date(2027, 3, 1), fixed_end=date(2027, 12, 31))
+    t = time_in(date(2027, 5, 1), absence("krank", date(2027, 5, 26), date(2027, 5, 31)), sick=sick)
+    s = slip(date(2027, 6, 1), t)
+    assert "no_pay" not in earned(s)
+    assert s["sums"]["sick"] == {"2027-03-01": "6"} and s["time"]["sick"]["karenz_until"] is None
+
+
 def test_g1_sick_in_the_karenz():
     sick = pt.SickIn(date(2027, 3, 1))
     t = time_in(date(2027, 5, 1), absence("krank", date(2027, 5, 26), date(2027, 5, 31)), sick=sick)

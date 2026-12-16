@@ -855,7 +855,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - **Zeit im Lohn** (Durchlauf 2b, Soll `backend/tests/payroll_cases/d2b_soll.md`, Oberfläche in `components/erp/pay/pay-time` und `time/`): die Zeit des
   **Vormonats** (ab 2027) rechnet rein `domain/payroll_time` (`apply`, aus `calc`), zusammengetragen aus der
   Zeiterfassung von `services/payroll_time.time_in` – keine zweite Erfassung. Krankheit nach der Zürcher Skala
-  (je Dienstjahr, Karenz 3 Monate, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
+  (je Dienstjahr, Karenz 3 Monate – keine bei einer Befristung über drei Monate, `payroll_time.karenz_end` –, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
   Migration 210, `time_entries.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
   **Mutterschaft** ein Halt (die alte Art `eltern` entfernte Migration 215); unbezahlter Urlaub mindert Lohn

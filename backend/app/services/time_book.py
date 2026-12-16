@@ -75,6 +75,9 @@ class Book:
     #: ``notice``, ``ends`` unten), aufsteigend. Nach A gilt kein Vertrag mehr (``contract_on``);
     #: ein Vertrag mit späterem Stichtag ist ein Wiedereintritt. ◄◄
     ends: tuple[date, ...] = ()
+    #: Die Enden aus ``ends``, die eine **Befristung** setzt (Kündigung ``fixed_end``) – für die
+    #: Karenz (OR 324a Abs. 1: «für mehr als drei Monate eingegangen»).
+    fixed: tuple[date, ...] = ()
 
     def root(self, r: TimeEntry) -> int:
         """►► **Welche Sache ist dieser Eintrag?** – die Id der ersten Zeile seiner
@@ -136,7 +139,9 @@ def _load(db: Session, person: UserProfile) -> Book:
         book.filed = pay_slips.filed_months(db, oid)
         done = pay_slips.settled(db, person=oid)
         book.paid, book.wage_paid = tk.paid_until(done), tk.paid_until(done, wage=True)
-        book.ends = tuple(a.day for a in ends(db, book))
+        announced = ends(db, book)
+        book.ends = tuple(a.day for a in announced)
+        book.fixed = tuple(a.day for a in announced if a.notice.by == "fixed_end")
     return book
 
 
@@ -190,6 +195,12 @@ def employment_end(book: Book, c: TimeContract) -> Optional[date]:
     (``Book.ends``), ``None``: sie läuft. EINE Stelle für Soll, Ferien anteilig, Schlussstand,
     Lohnabschnitte, Schlussabrechnung und die Aufgaben der Zeit – sie alle fragen ``contract_on``. ◄◄◄"""
     return next((e for e in book.ends if e >= c.valid_from), None)
+
+
+def fixed_end(book: Book, c: TimeContract) -> Optional[date]:
+    """Das vereinbarte Ende, wenn die Anstellung von ``c`` befristet ist (``Book.fixed``), sonst ``None``."""
+    end = employment_end(book, c)
+    return end if end is not None and end in book.fixed else None
 
 
 def closes(book: Book, c: TimeContract) -> Optional[date]:

@@ -31,7 +31,10 @@
 - **B2 · Karenz 3 Monate (OR 324a Abs. 1).** Bei unbefristeter Anstellung entsteht der Anspruch auf
   Lohnfortzahlung nach herrschender Praxis erst nach 3 Monaten – bei einer Übernahme nach OR 333
   ab dem Eintritt bei Steiner gerechnet (`service_from`). Der Vertrag darf hier nichts anderes sagen
-  als der Rechenkern (§7.3.3).
+  als der Rechenkern (§7.3.3). Befristet für mehr als drei Monate besteht der Anspruch ab dem ersten Tag
+  (OR 324a Abs. 1, «für mehr als drei Monate eingegangen»; Rechenkern `payroll_time.karenz_end`, A5). Die
+  Vorlage schliesst nur unbefristet ab (Ziffer 2) – Ziffer 17 nennt darum nur die Karenz; eine Befristung
+  steht als Kündigung `fixed_end`, nicht im Vertrag.
 - **B3 · Militär (Entscheid 19).** «Lohn läuft zu 100 % weiter» ist grosszügiger als das Gesetz und
   zulässig. Offen ist, ob Diensttage das Budget der Zürcher Skala verbrauchen (Gesetz: ja, OR 324a
   Abs. 1 nennt Militärdienst mit). Der Mustersatz unten legt fest: **ohne Anrechnung an die Skala**

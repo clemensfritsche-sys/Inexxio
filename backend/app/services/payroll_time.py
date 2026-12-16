@@ -171,7 +171,7 @@ def _sick(book: time_book.Book, before: list, prev: date) -> Optional[pt.SickIn]
     for s in before:
         for k, v in (s.slip["sums"].get("sick") or {}).items():
             used[date.fromisoformat(k)] = used.get(date.fromisoformat(k), ZERO) + Decimal(v)
-    return pt.SickIn(first.service_from or first.valid_from, used)
+    return pt.SickIn(first.service_from or first.valid_from, used, time_book.fixed_end(book, first))
 
 
 def payouts(book: time_book.Book, company: int, prev: date) -> list[pt.PayoutIn]:
