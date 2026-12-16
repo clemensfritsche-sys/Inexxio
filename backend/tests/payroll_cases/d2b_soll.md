@@ -111,9 +111,15 @@
 
 ### 1.3 Unbezahlter Urlaub
 
-Absenz `unbezahlt` (Wirkung «Entfällt») → `no_pay` je Kalendertag × Grad wie 1.1 [E] – ohne Rechnung würde
-die Firma den Urlaub bezahlen. Über 31 Tage: NBU-Hinweis wie 1.1 [G] UVG Art. 3 Abs. 2. Abrechnung: «Lohn
-entfällt – unbezahlter Urlaub 12.–18.4.2027 · 7.00 Tage × 6'700.00 ÷ 30».
+Absenz `unbezahlt` (Wirkung «Entfällt») → `no_pay` = **was an Arbeit ausfällt**: die Sollminuten der Absenz je
+Tag (Zeiterfassung: an freien Tagen und Feiertagen 0, eine Teilabsenz mit ihren Minuten) × Stundensatz
+`payroll.hourly(Lohn, Wochenstunden, ohne 13.)`, ungerundet, einmal `round5` [A4] [E] – ohne Rechnung würde die
+Firma den Urlaub bezahlen. **× 12, nicht × 13**: «Lohn entfällt» trägt den 13. (Katalog), der 13. sinkt also von
+selbst um seinen Anteil; mit × 13 fiele er doppelt weg. **Ein ganzer Kalendermonat** ganz unbezahlt = genau der
+Monatslohn (wie 1.0.2), und **nie mehr als der Monatslohn** (ein Monat mit 23 Arbeitstagen hätte sonst 7'112.30).
+Wirkung auf 13. und Ferien wie bisher (die Tage ohne Lohn zählen je Kalendertag, §1.0.3). Über 31 Tage:
+NBU-Hinweis wie 1.1 [G] UVG Art. 3 Abs. 2. Abrechnung: «Lohn entfällt – unbezahlter Urlaub 12.04.–18.04.2027 ·
+42:30 h × 36.3801».
 
 ### 1.4 Militär, Zivildienst, Zivilschutz (Entscheid 19)
 
@@ -585,25 +591,26 @@ am 3.3.2027 bestätigt. Abrechnung März 2027: Grundabrechnung, Nettolohn 5'875.
 13.1.1 (ohne Reglement: Betrag oder Kreuz nach Rz 52).
 
 ### G16 · Unbezahlter Urlaub
-Grundperson. Absenz `unbezahlt` **Mo 12.4.–So 18.4.2027** (7 Kalendertage, ganz). `7 × 6'700 ÷ 30 = 1'563.3333` →
-**1'563.35**.
+Grundperson. Absenz `unbezahlt` **Mo 12.4.–So 18.4.2027** (7 Kalendertage, ganz; 5 Arbeitstage à 8:30 h =
+**42:30 h** Soll). Stundensatz ohne 13. `6'700 × 12 ÷ (42.5 × 52) = 36.380090…`; `42.5 × 36.380090 = 1'546.1538` →
+**1'546.15** [A4]. (Früher nach Kalendertagen: `7 × 6'700 ÷ 30 = 1'563.35` – das Wochenende kostete mit.)
 
 **Abrechnung Mai 2027**
 
 | Zeile | Basis | Satz | Betrag |
 |---|---|---|---|
 | Monatslohn | | | 6'700.00 |
-| Lohn entfällt – unbezahlter Urlaub 12.–18.4.2027 | 7.00 Tage × 6'700.00 ÷ 30 | | −1'563.35 |
-| **Bruttolohn** | | | **5'136.65** |
-| AHV/IV/EO | 5'136.65 | 5.30 % | −272.25 (272.2425) |
-| ALV | 5'136.65 | 1.10 % | −56.50 (56.5032) |
-| NBU | 5'136.65 | 1.25 % | −64.20 (64.2081) |
+| Lohn entfällt – unbezahlter Urlaub 12.04.–18.04.2027 | 42:30 h × 36.3801 | | −1'546.15 |
+| **Bruttolohn** | | | **5'153.85** |
+| AHV/IV/EO | 5'153.85 | 5.30 % | −273.15 (273.1541) |
+| ALV | 5'153.85 | 1.10 % | −56.70 (56.6924) |
+| NBU | 5'153.85 | 1.25 % | −64.40 (64.4231) |
 | BVG | | | −312.40 |
-| **Abzüge** | | | **−705.35** |
-| **Auszahlung** | | | **4'431.30** |
+| **Abzüge** | | | **−706.65** |
+| **Auszahlung** | | | **4'447.20** |
 
-Firma: AHV 272.25 · VK (544.50 × 1.8 % = 9.801) 9.80 · ALV 56.50 · FAK (82.1864) 82.20 · BU (46.2299) 46.25 ·
-BVG 368.15 = **835.15**.
+Firma: AHV 273.15 · VK (546.30 × 1.8 % = 9.8334) 9.85 · ALV 56.70 · FAK (82.4616) 82.45 · BU (46.3847) 46.40 ·
+BVG 368.15 = **836.70**.
 
 ### G17 · Ohne Rappen – was geprüft wird
 | # | Lage | Soll |

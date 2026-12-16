@@ -93,8 +93,9 @@ def absence_days(book: time_book.Book, company: int, prev: date) -> list[pt.Abse
         if a is None:
             continue
         rows[a.id] = a
-        by.setdefault(a.id, []).append(pt.AbsenceDay(d, grade(c, a), Decimal(c.monthly_wage),
-                                                     bool(c.thirteenth)))
+        by.setdefault(a.id, []).append(pt.AbsenceDay(
+            d, grade(c, a), Decimal(c.monthly_wage), bool(c.thirteenth),
+            time_book.absence_minutes(book, a, d), c.weekly_minutes))
     return [pt.AbsenceIn(id=book.root(rows[i]), art=rows[i].art or "", start=rows[i].day,
                          end=rows[i].until or rows[i].day, days=tuple(days))
             for i, days in by.items()]

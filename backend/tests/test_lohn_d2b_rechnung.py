@@ -19,9 +19,14 @@ BVG = (D("312.40"), D("368.15"))
 WAGE = D("6700.00")
 
 
+WEEKLY = 2550                                                    # 42.5 h, Mo–Fr je 8:30 h
+
+
 def days(a: date, b: date, grade="1", wage=WAGE, thirteenth=True):
     n = (b - a).days + 1
-    return tuple(pt.AbsenceDay(a + timedelta(days=i), D(grade), wage, thirteenth) for i in range(n))
+    return tuple(pt.AbsenceDay(d, D(grade), wage, thirteenth,
+                               int(WEEKLY // 5 * D(grade)) if d.weekday() < 5 else 0, WEEKLY)
+                 for d in (a + timedelta(days=i) for i in range(n)))
 
 
 def absence(art, a, b, grade="1", id=1, **kw):
@@ -178,9 +183,34 @@ def test_accident_waiting_days_are_80_percent_even_in_the_karenz():
 def test_g16_unpaid_leave():
     s = slip(date(2027, 5, 1), time_in(date(2027, 4, 1),
                                        absence("unbezahlt", date(2027, 4, 12), date(2027, 4, 18))))
-    assert earned(s)["no_pay"] == D("-1563.35")
-    assert amounts(s)["ded_ahv"] == D("272.25")
-    check(s, "5136.65", "705.35", "4431.30", "835.15")
+    assert earned(s)["no_pay"] == D("-1546.15")                    # 42:30 h × 6700 × 12 ÷ 2210
+    assert amounts(s)["ded_ahv"] == D("273.15")
+    check(s, "5153.85", "706.65", "4447.20", "836.70")
+    line = next(x for x in s["earnings"] if x["kind"] == "no_pay")
+    assert line["note"] == "unbezahlter Urlaub 12.04.–18.04.2027 · 42:30 h × 36.3801"
+
+
+def _no_pay(a: date, b: date):
+    out = pt.apply(month(date(2027, 4, 1)), time_in(date(a.year, a.month, 1), absence("unbezahlt", a, b)))
+    return sum((x.amount for x in out.earn if x.kind == "no_pay"), D(0))
+
+
+def test_a4_unpaid_leave_deducts_the_missing_work_not_calendar_days():
+    """Bug-Form: ein Freitag kostete 1/31 Monatslohn (216.15, Kalendertag), ein Wochenende ebenso
+    viel wie ein Arbeitstag. Richtig: Sollminuten × Stundensatz ohne 13. – ein Wochenende kostet nichts."""
+    assert _no_pay(date(2027, 3, 26), date(2027, 3, 26)) == D("-309.25")       # 8:30 h × 36.3801
+    assert _no_pay(date(2027, 3, 27), date(2027, 3, 28)) == 0                   # Sa, So
+
+
+def test_a4_a_whole_month_unpaid_is_exactly_the_monthly_wage_never_more():
+    """März 2027 hat 23 Arbeitstage = 195:30 h × 36.3801 = 7112.30 – mehr als der Monatslohn.
+    Ein ganzer Monat ist der Monatslohn; ein fast ganzer Monat nie mehr als er."""
+    full = time_in(date(2027, 3, 1), absence("unbezahlt", date(2027, 3, 1), date(2027, 3, 31)))
+    with pytest.raises(pr.Halt):                                   # nichts mehr auszuzahlen (§2)
+        slip(date(2027, 4, 1), full)
+    assert _no_pay(date(2027, 3, 1), date(2027, 3, 31)) == -WAGE
+    assert _no_pay(date(2027, 3, 1), date(2027, 3, 30)) == -WAGE                # 22 Tage > Monatslohn
+    assert _no_pay(date(2027, 3, 2), date(2027, 3, 31)) == -WAGE
 
 
 @pytest.mark.parametrize("art", ["militaer", "vater"])
