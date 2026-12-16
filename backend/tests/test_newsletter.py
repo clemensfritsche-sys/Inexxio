@@ -78,7 +78,7 @@ def test_two_states_and_every_change_is_a_row(world):
 
 def test_a_link_cannot_be_forged_reused_for_another_purpose_or_kept_forever(monkeypatch):
     t = nl.sign("confirm", person=123, source="website", days=1)
-    assert nl.read(t, "confirm") == nl.Link(person=123, email="", source="website")
+    assert nl.read(t, "confirm") == nl.Link(person=123, source="website")
     with pytest.raises(ValueError):
         nl.read(t, "unsubscribe")                       # ein Zweck je Link
     raw, _, sig = t.partition(".")
@@ -227,69 +227,50 @@ def test_the_inquiry_confirmation_asks_only_with_the_tick(world):
     assert inquiry.Inquiry(name="", email="", message="").newsletter is False
 
 
-# ------------------------------------------------------------------ Anmeldung ohne Person
+# ------------------------------------------------------------------ keine Anmeldeseite
 
-def test_a_signup_from_the_website_creates_nobody_until_the_click(world, monkeypatch):
-    """►►► **Die öffentliche Anmeldung legt keine Person an.** ◄◄◄ Die Adresse steht im
-    signierten Link; die Person entsteht erst, wenn jemand auf den Knopf drückt. Bug-Form:
-    jede eingetippte Adresse wurde sofort ein Datensatz (ein Formular als Kontakt-Generator)."""
-    db = world.db
-    email = f"neu{random.randint(1, 10**9)}@leser.ch"
+def test_the_website_takes_no_signup_and_sends_nothing(world, monkeypatch):
+    """►►► **Eine Anmeldung von der Website gibt es nicht** (16.12.2026). ◄◄◄ Bots trugen fremde
+    Adressen ein, jede bekam eine Bitte um Bestätigung, viele kamen als Rückläufer zurück.
+    Bug-Form: eine öffentliche Tür, die auf eine blosse Adresse hin eine Mail hinausschickt."""
     out: list = []
-    monkeypatch.setattr(mb, "send_direct", lambda _db, ch, to, subj, mail: out.append(
-        (to, mail)) or True)
+    monkeypatch.setattr(mb, "send_direct", lambda *a: out.append(a) or True)
+    monkeypatch.setattr(mb, "send", lambda *a: out.append(a) or True)
+    email = f"bot{random.randint(1, 10**9)}@fremd.ch"
     res = world.client.post("/api/v1/newsletter", data={"email": email},
                             headers={"Accept": "application/json"})
-    assert res.status_code == 200 and res.json()["ok"]
-    assert db.query(UserProfile).filter(UserProfile.email == email).count() == 0
-    (to, mail), = out
-    assert to == email and nl.WORDS["confirmButton"] in mail.body
-    assert "Guten Tag\n" in mail.body, "die Anrede trägt keinen Namen"
-    token = mail.body.split("confirm?t=")[1].split()[0]
-    world.client.get(f"/api/v1/newsletter/confirm?t={token}")
-    assert db.query(UserProfile).filter(UserProfile.email == email).count() == 0
-    res = world.client.post(f"/api/v1/newsletter/confirm?t={token}", follow_redirects=False)
-    assert res.status_code == 303
-    person = db.query(UserProfile).filter(UserProfile.email == email).one()
-    assert person.firebase_uid == f"mail:{email}" and person.role == "user"
-    (row,) = nl.history(db, person.object_id)
-    assert row.subscribed and row.source == "website"
+    assert res.status_code in (404, 405)
+    after_save(world.db)
+    assert out == [] and world.db.query(UserProfile).filter(UserProfile.email == email).count() == 0
 
 
-def test_a_signup_for_a_known_person_asks_without_her_name(world, monkeypatch):
-    """Gibt es die Person schon, steht die Bitte in ihrem Verlauf – ohne ihren Namen in der
-    Anrede (er kann aus einem öffentlichen Formular stammen)."""
-    db, p = world.db, _person(world.db)
-    sent: list[Message] = []
-    monkeypatch.setattr(mb, "send", lambda _db, m, *_: sent.append(m) or True)
-    res = world.client.post("/api/v1/newsletter", data={"email": p.email},
-                            headers={"Accept": "application/json"})
-    assert res.status_code == 200
-    after_save(db)
-    (m,) = sent
-    assert p.last_name not in m.body and nl.subscribed(db, [p.object_id]) == set()
+def test_an_old_link_to_a_bare_address_answers_cleanly_and_creates_nobody(world):
+    """Die Bitten der früheren Anmeldeseite trugen nur die Adresse im Link. Wer jetzt klickt,
+    bekommt den Satz «abgelaufen» – kein Fehler, keine Person, keine Anmeldung."""
+    from app.core import signed
+    email = f"alt{random.randint(1, 10**9)}@leser.ch"
+    token = signed.sign({"m": email, "s": "website"}, "confirm", 86400)
+    for res in (world.client.get(f"/api/v1/newsletter/confirm?t={token}"),
+                world.client.post(f"/api/v1/newsletter/confirm?t={token}", follow_redirects=False)):
+        assert res.status_code == 400 and 'method="post"' not in res.text
+    assert world.db.query(UserProfile).filter(UserProfile.email == email).count() == 0
 
 
-def test_a_french_signup_is_asked_and_proven_in_french(world, monkeypatch):
+def test_a_french_request_is_asked_and_proven_in_french(world):
     """►►► **Der Nachweis trägt den Satz, der gezeigt wurde.** ◄◄◄ Wer auf der französischen Seite
-    zustimmt, bekommt die Bitte auf Französisch, landet auf der französischen Seite, und im Nachweis
-    steht der französische Wortlaut. Bug-Form: gespeichert war immer der deutsche Satz."""
-    db = world.db
+    das Häkchen setzt, bekommt den Knopf auf Französisch, landet auf der französischen Seite, und im
+    Nachweis steht der französische Wortlaut. Bug-Form: gespeichert war immer der deutsche Satz."""
+    db, p = world.db, _person(world.db)
     fr = nl.said("fr")
     assert fr["consent"] != nl.WORDING, "ohne Übersetzung prüft dieser Test nichts"
-    email = f"lecteur{random.randint(1, 10**9)}@exemple.ch"
-    out: list = []
-    monkeypatch.setattr(mb, "send_direct", lambda _db, ch, to, subj, mail: out.append(
-        (subj, mail)) or True)
-    res = world.client.post("/api/v1/newsletter?lang=fr", data={"email": email}, follow_redirects=False)
-    assert res.status_code == 303 and res.headers["location"].startswith("/fr/")
-    (subj, mail), = out
-    assert subj == fr["confirmSubject"] and fr["confirmButton"] in mail.body and "Guten Tag" not in mail.body
-    token = mail.body.split("confirm?t=")[1].split()[0]
+    asked = nl.offer(db, p.object_id, True, "fr")
+    assert asked is not None and asked.label == fr["confirmButton"]
+    token = asked.url.split("confirm?t=")[1]
     from html import unescape
+    from urllib.parse import unquote
+    token = unquote(token)
     assert fr["confirmButton"] in unescape(world.client.get(f"/api/v1/newsletter/confirm?t={token}").text)
     res = world.client.post(f"/api/v1/newsletter/confirm?t={token}", follow_redirects=False)
-    assert res.headers["location"].startswith("/fr/")
-    person = db.query(UserProfile).filter(UserProfile.email == email).one()
-    (row,) = nl.history(db, person.object_id)
-    assert row.subscribed and row.wording == fr["consent"]
+    assert res.status_code == 303 and res.headers["location"].startswith("/fr/")
+    (row,) = nl.history(db, p.object_id)
+    assert row.subscribed and row.source == "inquiry" and row.wording == fr["consent"]

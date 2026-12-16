@@ -3,9 +3,9 @@
 Die Website ist statisch (Firebase Hosting); der Dienst sieht sie nie. Darum meldet jede Seite
 sich selbst (``website/src/scripts/stats.ts`` → ``POST /api/v1/public/page``): die Ansicht (mit
 Herkunft und Kampagne) und ein Klick auf Telefon/Mail/Route – nur, was die Frage «Was bringt
-Anfragen?» braucht. Anfrage und Newsletter-Anmeldung zählt der Dienst selbst, dort, wo sie
-entstehen (``convert``). Ältere Zeilen anderer Art (Lesezeit, Ladezeit, Formular-Schritte bis
-15.12.2026) liest die Auswertung nicht.
+Anfragen?» braucht. Die Anfrage zählt der Dienst selbst, dort, wo sie entsteht (``convert``).
+Ältere Zeilen anderer Art (Lesezeit, Ladezeit, Formular-Schritte bis 15.12.2026, Newsletter-
+Anmeldungen bis 16.12.2026) liest die Auswertung nicht.
 
 **Die Regeln** (so steht es in der Datenschutzerklärung):
 
@@ -48,9 +48,9 @@ from . import geoip
 #: Was eine Seite melden darf.
 BEACON_KINDS = {"view", "call", "mail", "route"}
 #: Was der Dienst selbst zählt, wo es entsteht.
-SERVER_KINDS = {"inquiry", "newsletter"}
+SERVER_KINDS = {"inquiry"}
 #: Klicks und Abschlüsse tragen den Einstieg ihres Besuchs.
-CONVERSIONS = {"call", "mail", "route", "inquiry", "newsletter"}
+CONVERSIONS = {"call", "mail", "route", "inquiry"}
 #: Sprachen der Website ausser Deutsch (Präfix der Adresse).
 LANGS = ("fr", "en", "it")
 #: So lange bleiben Aufrufe (gut zwei Jahre – der Vergleich mit dem Vorjahr).
@@ -167,8 +167,9 @@ def record(db: Session, w: Who, data: dict, country: Optional[str]) -> bool:
 
 def convert(db: Session, w: Who, kind: str, page: Optional[str], country: Optional[str],
             message_id: Optional[int] = None) -> None:
-    """►► Eine Anfrage oder Newsletter-Anmeldung – mit Einstieg und Quelle ihres Besuchs, aber
-    ohne dessen Kennung."""
+    """►► Eine Anfrage – mit Einstieg und Quelle ihres Besuchs, aber ohne dessen Kennung. (Die
+    Newsletter-Anmeldung der Website zählte hier bis 16.12.2026; die Seite ist entfernt, ältere
+    Zeilen liest die Auswertung nicht.)"""
     assert kind in SERVER_KINDS
     path = clean_path(page) or "/"
     day = clock.today()

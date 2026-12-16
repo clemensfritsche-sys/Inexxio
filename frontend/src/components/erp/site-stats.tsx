@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Inbox, Phone, Users, Percent, Mail } from 'lucide-react';
+import { Inbox, Phone, Users, Percent } from 'lucide-react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { SiteStats as Stats } from '@/types';
@@ -120,8 +120,6 @@ function Kpis({ s }: { s: Stats }) {
       <Kpi icon={Percent} label="Anfrage-Quote" value={pct(t.inquiries, t.visits)}
         delta={<span style={MUTED}>vorher {pct(p.inquiries, p.visits)}</span>}
         tip="Anfragen je Besuch." />
-      <Kpi icon={Mail} label="Newsletter" value={n(t.newsletter)} delta={<Delta now={t.newsletter} before={p.newsletter} />}
-        tip="Anmeldungen auf der Website (die Bestätigung per Mail folgt)." />
     </div>
   );
 }

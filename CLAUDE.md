@@ -542,16 +542,18 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 - **Newsletter «Post von INEXXIO»** (`domain/newsletter.py`, `services/newsletter.py`,
   `routers/newsletter.py`): **Einwilligung ist ein Nachweis** (`newsletter_consents`,
   append-only, Quelle + Wortlaut + Zeitpunkt); angemeldet = jüngste Zeile, **zwei
-  Zustände**. Double Opt-in über eine Mail mit einem Knopf (bei einer Person in ihrem
-  Verlauf; die Anmeldung von der Website legt **keine** Person an – die Adresse steht im
-  Link, die Person entsteht mit dem Klick); nur das Konto meldet direkt an (Adresse
-  bestätigt). **Das ERP meldet niemanden an** – es schickt die Bitte, oder es meldet ab.
+  Zustände**. Double Opt-in über eine Mail mit einem Knopf, immer an eine Person (in ihrem
+  Verlauf); nur das Konto meldet direkt an (Adresse bestätigt). **Das ERP meldet niemanden an** – es schickt die Bitte, oder es meldet ab.
   Links signiert an einer Stelle (`core/signed`, Schlüssel `LINK_SECRET`, der frühere aus
   `database_url` prüft mit); Bestätigungs- und Abmeldeseite mit Knopf (gegen Link-Scanner),
   One-Click nach RFC 8058. Anmeldestellen:
   Häkchen im Anfrage-Formular (nie vorausgewählt; nur dann bittet die Eingangsbestätigung um
-  den Klick – ohne Häkchen keine Einladung, Rechtsprüfung November 2026),
-  Seite `/newsletter` (Link im Fuss), Konto. Wörter: `website/src/config/newsletter.mjs`.
+  den Klick – ohne Häkchen keine Einladung, Rechtsprüfung November 2026; das Formular geht
+  durch die Spam-Prüfung), Konto, Bitte aus dem ERP. **Eine Anmeldeseite auf der Website gibt
+  es nicht** (16.12.2026: Bots trugen fremde Adressen ein, jede bekam eine Mail, `docs/attic.md`);
+  `/newsletter` leitet auf die Startseite, Links in Bitten an eine blosse Adresse sagen «abgelaufen».
+  Die Website trägt nur noch die Ziele der Links (`/newsletter/bestaetigt` · `/abgemeldet`).
+  Wörter: `website/src/config/newsletter.mjs`.
 - **Kontaktformular der Website** → offene Nachricht im ERP (`services/inquiry`), siehe
   «Website».
 
@@ -960,9 +962,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (`website/src/scripts/stats.ts` → `POST /api/v1/public/page`, `sendBeacon`): nur, was die Frage
   braucht – Ansicht (mit Herkunft und `utm_*`) und Klick auf Telefon/Mail/Route
   (`site_stats.BEACON_KINDS`; Lesezeit, Ladezeit und Formular-Schritte gibt es nicht, `docs/attic.md`,
-  ältere Zeilen liest die Auswertung nicht). **Anfrage und Newsletter-Anmeldung zählt der Dienst**,
-  wo sie entstehen (`site_stats.convert` in `routers/contact` · `routers/newsletter`, als Kür in
-  einem Savepoint – scheitert sie, gilt die Anfrage trotzdem).
+  ältere Zeilen liest die Auswertung nicht). **Die Anfrage zählt der Dienst**, wo sie entsteht
+  (`site_stats.convert` in `routers/contact`, als Kür in einem Savepoint – scheitert sie, gilt die
+  Anfrage trotzdem).
 - **Ein Besuch = ein Besucher an einem Tag**: `visitor` ist eine Prüfsumme aus dem zufälligen
   Schlüssel des Tages (`site_salts`), IP und Browser; der Takt löscht den Schlüssel nach dem Tag
   (`site_stats.prune`). **Eine Anfrage trägt keine Kennung**, nur Einstieg und Quelle ihres
@@ -973,7 +975,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Suchmaschinen, KI-Assistenten, soziale Medien, Mail, Kampagne) – **was keine Regel kennt, heisst
   wie sein Rechnername** (Verweis); eine Anfrage ohne gezählten Besuch ist «Ohne gezählten Besuch».
 - **Gezeigt** im Abschnitt «Website» am Betreiber (`components/erp/site-stats.tsx`, jedes Personal,
-  `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote · Newsletter mit
+  `GET /erp/site-stats?days=7|30|90|365`): Anfragen · Anrufe · Besuche · Quote mit
   Vorzeitraum, Verlauf, Quellen, Weltkarte (`components/erp/geo-map.tsx`, dieselbe wie die
   Gebietskarte; Ausschnitt Welt · Europa),
   Seiten nach Anfragen, Gerät und Sprache, die Anfragen mit Quelle.
