@@ -157,6 +157,32 @@ def require_own(db: Session, object_id: int | None, *, what: str = "") -> Compan
     return company
 
 
+def company_of_person(db: Session, person_object_id: int | None) -> CompanySettings | None:
+    """►►► **Die Gesellschaft einer Person** – für wen sie bei uns handelt. ◄◄◄
+
+    Die Reihe: ihre **Zuordnung** (``user_profiles.company_object_id``), wenn sie eine unserer
+    offenen Gesellschaften ist; sonst die Gesellschaft ihrer **Anstellung**
+    (``timekeeping.employer``: der Vertrag heute, sonst der jüngste), wenn sie offen ist; sonst
+    der **Betreiber** (``find_operator``, die Gesellschaft mit dem Stern). Ohne Person der
+    Betreiber. Rein lesend."""
+    from ..models import UserProfile
+    from . import timekeeping
+    person = (db.query(UserProfile).filter(UserProfile.object_id == person_object_id).first()
+              if person_object_id is not None else None)
+    if person is not None:
+        assigned = by_object_id(db, person.company_object_id)
+        if _open_own(assigned):
+            return assigned
+        employer = timekeeping.employer(db, timekeeping.load(db, person))
+        if _open_own(employer):
+            return employer
+    return find_operator(db)
+
+
+def _open_own(company: CompanySettings | None) -> bool:
+    return company is not None and bool(company.is_own) and bool(company.is_active)
+
+
 def is_operator(db: Session, company: CompanySettings) -> bool:
     """Ist diese Gesellschaft der Betreiber? Die **effektive** Rolle, wie ``find_operator``."""
     op = find_operator(db)

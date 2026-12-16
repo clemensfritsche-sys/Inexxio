@@ -318,10 +318,15 @@ Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51
   genau einer Zahlung** (Unique-Index). Gültigkeit der Offerte in Tagen, **angenommen wird nur
   die aktuelle Fassung** (`offered_hash`). **Die Anschrift entscheidet** Steuersatz (Ware:
   Lieferadresse, Dienstleistung: Sitz; Ausland fest Export bzw. Reverse Charge), Fremdwährung,
-  Zoll, den Ort der Lieferbedingung **und die stellende Gesellschaft** – dieselbe Regel wie die
-  Website (`sites.company_for_country`: Land ≻ Region ≻ Betreiber, aus dem Land der Rechnungsadresse,
-  `voucher_head.issuer_company`), gewählt wird sie nicht; eingefroren mit der Zusage
-  (`issuer_company_id`); die eigene Gesellschaft ist nie Gegenpartei.
+  Zoll und den Ort der Lieferbedingung. **Unsere Gesellschaft** (die stellt bzw. kauft) ist am Beleg
+  **wählbar** (Verb `issuer`, nur eigene offene Gesellschaften, sonst abgewiesen am Feld; Inhaber
+  16.12.2026) und **vorgewählt** (`voucher_head.default_issuer`): bei einer **Einnahme** dieselbe Regel
+  wie die Website (`sites.company_for_country`: Land ≻ Region ≻ Betreiber, aus dem Land der
+  Rechnungsadresse), bei einer **Ausgabe** die Gesellschaft der Person, die den Auftrag anlegte
+  (`orders.creator` – der Handelnde der `insert`-Zeile im Log – → `sites.company_of_person`: Zuordnung,
+  wenn eigen ≻ Gesellschaft der Anstellung ≻ Betreiber). Eine Lesestelle `voucher_head.issuer_company`
+  (Wahl ≻ Vorwahl); die Wahl gilt bis zur Zusage, mit ihr eingefroren (`issuer_company_id`); die
+  eigene Gesellschaft ist nie Gegenpartei.
   Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
   `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
   Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); **weicht sie von der Zusage ab, verlangt

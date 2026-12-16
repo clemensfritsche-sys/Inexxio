@@ -1,6 +1,6 @@
 """►►► **Die Handlungen bis zur Zusage: Kopf, Positionen, Anfrage, Angebot, Zusage.** ◄◄◄
 
-Währung, Lieferbedingung, Konditionen, Partei und Anschrift, Eigentum, Preis,
+Währung, unsere Gesellschaft, Lieferbedingung, Konditionen, Partei und Anschrift, Eigentum, Preis,
 Anfragen, Angebot, Ablehnen, Zusagen, Zurückziehen. Eingetragen in ``voucher_actions.VERBS``;
 ob ein Verb geht, entscheidet dort ``can``.
 """
@@ -17,7 +17,7 @@ from ..models import (
     Order, OrderUnit, ProcessStep,
     UserProfile, Voucher, VoucherQuote,
 )
-from . import address_book, people
+from . import address_book, people, sites
 from .voucher import (
     addressee_of, fingerprint, lines_of, parties_on,
     priced_dicts, quotes_of,
@@ -58,6 +58,22 @@ def currency(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
     if code != row.currency and preset_prices(db, row, step):
         raise Invalid(f"Die Preise sind im Modul in {row.currency} vorgegeben – die Währung bleibt.")
     row.currency = code
+
+
+def issuer(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
+           data: dict[str, Any], actor: Optional[UserProfile]) -> None:
+    """►►► **Welche unserer Gesellschaften stellt bzw. kauft?** – die Wahl von Hand. ◄◄◄
+
+    Nur eine unserer offenen Gesellschaften (``sites.require_own``, sonst abgewiesen am Feld
+    ``issuer``); leer heisst «die Vorwahl» (``voucher_head.default_issuer``). Bis zur Zusage
+    änderbar, mit ihr eingefroren (``agree``)."""
+    value = int_of(data.get("issuer"))
+    if value is not None:
+        try:
+            sites.require_own(db, value)
+        except Invalid as e:
+            raise Invalid(e.detail, field="issuer")
+    row.issuer_company_id = value
 
 
 def incoterm(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
@@ -340,8 +356,8 @@ def agree(db: Session, *, order: Order, step: ProcessStep, row: Voucher,
         if other.id != line.id and other.state == vo.CHOSEN:
             other.state = vo.QUOTED
     # **Der Kopf friert ein – VOR dem Stufenwechsel gelesen**, damit ``billing_of`` noch
-    # ableitet statt eine leere Kopie zurückzugeben. Mit ihm die stellende Gesellschaft – aus
-    # dem Land der Anschrift dieser Partei (``issuer_company``).
+    # ableitet statt eine leere Kopie zurückzugeben. Mit ihm unsere Gesellschaft – die gewählte,
+    # sonst die Vorwahl (bei einer Einnahme aus dem Land der Anschrift dieser Partei).
     row.issuer_company_id = getattr(issuer_company(db, row, number), "object_id", None)
     row.head = freeze(db, row, number)
     line.state = vo.CHOSEN

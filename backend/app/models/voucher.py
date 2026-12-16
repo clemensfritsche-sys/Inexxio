@@ -80,10 +80,11 @@ class Voucher(Base, TimestampMixin):
     #: Ausstellers; eingefroren mit der Zusage.
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="CHF")
 
-    #: **WER stellt den Beleg** – die Objektnummer unserer Gesellschaft, **eingefroren mit der
-    #: Zusage**. Bis dahin ``NULL``: dann folgt sie aus dem Land der Anschrift
-    #: (``voucher_head.issuer_company`` → ``sites.company_for_country``, sonst der Betreiber).
-    #: Danach neu gelesen änderte eine neue Zuteilung rückwirkend, wer einen Beleg gestellt hat.
+    #: **WER stellt bzw. kauft** – die Objektnummer unserer Gesellschaft: **gewählt** (Verb
+    #: ``issuer``, bis zur Zusage) und **eingefroren mit der Zusage**. ``NULL`` vor der Zusage:
+    #: die Vorwahl (``voucher_head.default_issuer`` – Einnahme aus dem Land der Anschrift,
+    #: Ausgabe die Gesellschaft dessen, der den Auftrag anlegte). Danach neu gelesen änderte eine
+    #: neue Zuteilung rückwirkend, wer einen Beleg gestellt hat.
     issuer_company_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 
     #: Wann zugesagt wurde – der Anker, ab dem Zahlungsfrist und Lieferfrist laufen.

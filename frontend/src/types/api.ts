@@ -6448,6 +6448,19 @@ export interface components {
             created_at: string;
         };
         /**
+         * IssuerOut
+         * @description Eine unserer Gesellschaften, die den Beleg stellen bzw. kaufen kann.
+         */
+        IssuerOut: {
+            /** Object Id */
+            object_id?: number | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /**
          * JourneyNeighbour
          * @description Ein Nachbar-Auftrag in der Journey – **gruppiert**, nicht je Stück.
          *
@@ -10746,6 +10759,8 @@ export interface components {
             currencies?: components["schemas"]["CurrencyOut"][];
             /** Issuer */
             issuer?: number | null;
+            /** Issuers */
+            issuers?: components["schemas"]["IssuerOut"][];
             /**
              * Issuer Label
              * @default
@@ -11386,10 +11401,10 @@ export interface components {
         VoucherUpdate: {
             /**
              * Action
-             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine; weicht sie von der Zusage ab, mit Grund (note) (billed_on, amount, vat, reference, original, party_uid, note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · settle: den Rest ausgleichen – zu wenig bezahlt wird ausgebucht (Grund Pflicht), zu viel bezahlt behalten (booked_on, reference, note, reason) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
+             * @description Die Handlung am Beleg – currency: die Währung setzen – eine je Vorgang (currency) · issuer: unsere Gesellschaft wählen, die den Beleg stellt bzw. kauft – leer = die Vorwahl; mit der Zusage eingefroren (issuer) · incoterm: die Lieferbedingung (Incoterms 2020) setzen (incoterm) · terms: Liefer- und Zahlungsfrist, Gültigkeit der Offerte (lead_days, payment_days, valid_days) · price: die Positionen bepreisen – gespeichert, nicht abgeschickt (lines) · party: die Gegenpartei wählen, wo das Modul niemanden nennt (nicht dasselbe wie ask) (party) · address: Rechnung an die Firma, Rechnungs- und Lieferadresse wählen (bill_to_company, billing_address, delivery_address) · ownership: wem die Stücke danach gehören (ownership) · correct: sagen, welchen Beleg dieser mindert (corrects) · ask: anfragen bzw. anbieten – leer heisst: alle zugelassenen (parties) · unask: eine Anfrage zurückziehen (party) · quote: einen Preis an EINER Angebotszeile erfassen – auch von der Gegenpartei (party, amount, lead_days, payment_days, reference) · decline: eine Angebotszeile absagen – auch von der Gegenpartei (party) · agree: den Zuschlag geben (party, amount, lead_days, payment_days) · revoke: stornieren – nach der Rechnung entsteht die Gutschrift von selbst (note) · bill: die Rechnung stellen bzw. die Lieferantenrechnung erfassen – es gibt genau eine; weicht sie von der Zusage ab, mit Grund (note) (billed_on, amount, vat, reference, original, party_uid, note) · pay: eine Zahlung erfassen (booked_on, reference, note, method, amount, iban) · refund: erstatten, was zu viel kam (booked_on, reference, note, method, amount, iban) · settle: den Rest ausgleichen – zu wenig bezahlt wird ausgebucht (Grund Pflicht), zu viel bezahlt behalten (booked_on, reference, note, reason) · reverse: eine falsch erfasste Geld-Zeile gegenbuchen (entry) · remind: mahnen – die nächste Stufe · export: den Ausfuhrnachweis erfassen (Nummer der Veranlagungsverfügung, Dokument) (reference, original) · release: ein anstehendes Papier freigeben (Auftragsbestätigung, Quittung) (kind) · pay_online: mit Karte bezahlen – eigene Route, nicht über diese · refund_online: auf die Karte erstatten – eigene Route, nicht über diese. Was gerade geht, sagt «can» des Belegs.
              * @enum {string}
              */
-            action: "currency" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "pay" | "refund" | "settle" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
+            action: "currency" | "issuer" | "incoterm" | "terms" | "price" | "party" | "address" | "ownership" | "correct" | "ask" | "unask" | "quote" | "decline" | "agree" | "revoke" | "bill" | "pay" | "refund" | "settle" | "reverse" | "remind" | "export" | "release" | "pay_online" | "refund_online";
             /**
              * Kind
              * @description release: welches Papier – 'confirmation' (AB) oder 'receipt' (Quittung).
@@ -11470,6 +11485,11 @@ export interface components {
              * @description pay: Weg des Geldes – 'cash' (Bar), 'transfer' (Überweisung); eine Karte bucht nur der Zahlungsdienst.
              */
             method?: string | null;
+            /**
+             * Issuer
+             * @description issuer: Objektnummer unserer Gesellschaft, die den Beleg stellt (Einnahme) bzw. kauft (Ausgabe) – nur eine eigene, offene Gesellschaft; leer = die Vorwahl (Einnahme: aus dem Land der Rechnungsadresse, Ausgabe: die Gesellschaft der Person, die den Auftrag anlegte). Bis zur Zusage änderbar.
+             */
+            issuer?: number | null;
             /**
              * Incoterm
              * @description incoterm: Klausel der Incoterms 2020 (z. B. EXW, DAP) – der Ort folgt aus den Anschriften.

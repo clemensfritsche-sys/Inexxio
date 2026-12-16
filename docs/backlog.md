@@ -129,13 +129,6 @@ nicht ausgeglichen ist, wird mit 25 % ausbezahlt. Eine Aufgabe dafür gibt es ni
 Überzeit-Woche ausgleicht. Ein Bau beginnt mit dem Entscheid, wie zugeordnet wird (z. B. älteste
 Überzeit zuerst) – danach ist es eine Ableitung aus `overtime_due` und dem Stundenkonto.
 
-## Ausgabe: welche eigene Gesellschaft kauft?
-
-Bei einer Ausgabe nimmt `voucher_head.issuer_company` dieselbe Regel wie bei einer Einnahme: das Land
-der Rechnungsadresse der Partei (hier des Lieferanten). Mit einer Gesellschaft (heute nur INEXXIO GmbH)
-kommt immer sie heraus. Prüfen, sobald es eine zweite eigene Gesellschaft gibt: kauft dann die, deren
-Gebiet das Land des Lieferanten ist, oder die, für die die Ware ist?
-
 ## Website in weiteren Sprachen: was noch deutsch ist
 
 Die Website baut jede Sprache vollständig, und der Server antwortet in der Sprache der Seite

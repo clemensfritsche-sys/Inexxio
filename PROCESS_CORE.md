@@ -687,8 +687,11 @@ Tage, von Hand (`remind`).
 
 Steuer je Position (MWSTG Art. 26; Ware nach Lieferadresse, Dienstleistung nach Sitz;
 `domain/voucher.VAT_RATES`), Fremdwährung (nur ins Ausland, eine je Vorgang), Zoll (nur Export) und
-der Ort der Lieferbedingung (Incoterms 2020) und die stellende Gesellschaft
-(`sites.company_for_country`, wie die Website; eingefroren mit der Zusage). **Lieferantenrechnung**
+der Ort der Lieferbedingung (Incoterms 2020). **Unsere Gesellschaft** ist bis zur Zusage wählbar
+(Verb `issuer`, nur eigene) und vorgewählt: bei einer Einnahme aus dem Land der Rechnungsadresse
+(`sites.company_for_country`, wie die Website), bei einer Ausgabe die Gesellschaft der Person, die den
+Auftrag anlegte (`sites.company_of_person`: Zuordnung ≻ Anstellung ≻ Betreiber); eingefroren mit der
+Zusage. **Lieferantenrechnung**
 mit Dokument (`voucher.original`), eine Abweichung zur Zusage verlangt den Grund beim Erfassen; **Ausfuhrnachweis** mit Dokument
 (`voucher.export`).
 

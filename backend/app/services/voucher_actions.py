@@ -306,6 +306,9 @@ VERBS: dict[str, Verb] = {
     # den Preis nennt.
     "currency": Verb(stages=(vo.OFFER,), run=offer.currency, party=IF_THEY_PRICE,
                      does="die Währung setzen – eine je Vorgang", fields=("currency",)),
+    "issuer": Verb(stages=(vo.OFFER,), run=offer.issuer,
+                   does="unsere Gesellschaft wählen, die den Beleg stellt bzw. kauft – leer = die "
+                        "Vorwahl; mit der Zusage eingefroren", fields=("issuer",)),
     "incoterm": Verb(stages=(vo.OFFER,), run=offer.incoterm,
                      does="die Lieferbedingung (Incoterms 2020) setzen", fields=("incoterm",)),
     "terms": Verb(stages=(vo.OFFER,), run=offer.terms,

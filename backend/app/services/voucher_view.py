@@ -22,7 +22,7 @@ from ..models import (
 )
 from ..models.process_event import KIND_STEP
 # Wer ohnehin alles sieht – Personal hat keine verengte Sicht (die eine Stelle).
-from . import mail_link
+from . import mail_link, sites
 from .voucher import (
     all_declined, amount_text, balance_of, changed_since_offer, chosen_quote, corrects,
     credited, delivery_date, deviation, documents_of, due_days_of, entries_of, expired,
@@ -447,6 +447,8 @@ def _embed_goods(v: _View) -> dict[str, Any]:
         "currency_label": cur.label(row.currency),
         "currency_decimals": cur.minor_units(row.currency),
         "issuer": getattr(issuer_company(db, row), "object_id", None),
+        "issuers": ([{"object_id": c.object_id, "name": sites.legal_name(c)}
+                     for c in sites.selectable_companies(db)] if v.internal else []),
     }
 
 

@@ -93,9 +93,10 @@ BILLING_LABEL = "Rechnung"
 SHIPPING_LABEL = "Lieferung"
 SHIPPING_FROM_LABEL = "Versand"
 
-#: Welche unserer Gesellschaften den Beleg stellt – sie folgt aus dem Land der Anschrift
-#: (``voucher_head.issuer_company``), gewählt wird sie nicht.
-ISSUER_LABEL = "Unsere Gesellschaft – folgt aus dem Land der Anschrift"
+#: Welche unserer Gesellschaften den Beleg stellt bzw. kauft – wählbar bis zur Zusage; ohne
+#: Wahl die Vorwahl (``voucher_head.default_issuer``).
+ISSUER_LABEL = ("Unsere Gesellschaft – vorgewählt: bei einer Einnahme aus dem Land der "
+                "Anschrift, bei einer Ausgabe die Gesellschaft dessen, der den Auftrag anlegte")
 
 #: **Ein Wort für den Storno – in jeder Stufe.** Vor der Zusage zieht er das Angebot zurück,
 #: danach den Auftrag, nach der Rechnung entsteht die Gutschrift von selbst.

@@ -359,8 +359,9 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 Rechtsidentität und fremde (nur `EXTERNAL_FIELDS`: Name, Rechtsform, UID). Genau eine eigene
 ist **Betreiber** (`is_operator`, partieller Unique-Index; ohne Markierung tolerant die
 älteste). Die EINE Auflösung: `find_operator()` (rein lesend), `by_object_id()`,
-`require_own()`, `company_for_country()` (aus `owners()`: **Land ≻ Region ≻ Betreiber** als EINE
-Regel, einmal geladen – auch die stellende Gesellschaft eines Belegs (`voucher_head.issuer_company`, bis zur Zusage), Weltkarte `territory_map`/`country_map` und die Aufräum-Regel in
+`require_own()`, `company_of_person()` (die Gesellschaft einer Person: Zuordnung, wenn eigen ≻
+Anstellung ≻ Betreiber – Vorwahl einer Ausgabe), `company_for_country()` (aus `owners()`: **Land ≻ Region ≻ Betreiber** als EINE
+Regel, einmal geladen – auch die Vorwahl der stellenden Gesellschaft einer Einnahme (`voucher_head.default_issuer`), Weltkarte `territory_map`/`country_map` und die Aufräum-Regel in
 `set_territory` fragen sie; Lesepfade nehmen `find_operator`, `operator()` legt an und gehört dem Start), `resolve()` (erkennen über `uid_key`/`name_key`
 oder anlegen; die Identität – Name, Rechtsform, UID, fremd nur `EXTERNAL_FIELDS` – prüft für Anlegen,
 Ändern und Nennen EINE Regel: `identity_problem` ↔ `assert_identity`), `legal_name()` (Name + Rechtsform, ohne «AG AG»). **Nie**

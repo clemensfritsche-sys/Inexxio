@@ -53,8 +53,10 @@ def _article(db, **kw):
 
 
 def _scene(db, *, direction="in", party=None, quantity=3, service=False, config=None,
-           first=False, after=False):
-    """Ein Auftrag mit einem Zahlungsmodul nach einer Datenerfassung (oder am Anfang)."""
+           first=False, after=False, creator=None):
+    """Ein Auftrag mit einem Zahlungsmodul nach einer Datenerfassung (oder am Anfang);
+    ``creator``: die Person, die den Auftrag anlegt (sonst das System)."""
+    from app.core.actor import act
     from app.models import ProcessStep
     from app.services import voucher as svc
     who = party if party is not None else _person(db)
@@ -68,10 +70,13 @@ def _scene(db, *, direction="in", party=None, quantity=3, service=False, config=
     tail = [{"module_type": "datenerfassung",
              "config": {"points": [{"label": "OK", "type": "bool"}]}}] if after else []
     art = _article(db, service=service, steps=[beleg, *tail], capture=not first)
+    if creator is not None:
+        act(db, "person", creator.object_id, "test")
     order = release_svc.release(db, lines=[{"article_object_id": art.object_id,
                                      "quantity": quantity, "origin": "neu", "units": []}],
                          steps=[], actor_id=None)
     db.flush()
+    act(db, "system", None, "test")
     steps = (db.query(ProcessStep).filter(ProcessStep.order_id == order.id)
              .order_by(ProcessStep.position).all())
     step = next(s for s in steps if s.module_type == "beleg")
@@ -313,27 +318,34 @@ def test_overpaid_refund_or_keep(db):
 
 
 
-def test_the_issuing_company_follows_the_country_of_the_address(db):
-    """Die stellende Gesellschaft ist dieselbe Regel wie die Website
-    (``sites.company_for_country``): das Land der Anschrift entscheidet, sonst der Betreiber;
-    mit der Zusage eingefroren – eine spätere Zuteilung ändert sie nicht mehr.
-
-    Bug-Formen: (a) der Beleg nimmt den Betreiber bzw. die Gesellschaft des Freigebenden statt
-    der des Landes; (b) eine Wahl von Hand gibt es wieder; (c) nach der Zusage folgt sie einer
-    neuen Zuteilung."""
-    from app.services import sites, voucher_actions, voucher_head
+def _own(db, name, country="DE"):
     from tests.factories import new_firm
+    firm = new_firm(db, name, "GmbH", own=True, street="Hauptstrasse", street_nr="1",
+                    zip_code="80331", city="München", country=country,
+                    vat_number="DE123456789", email=f"{country.lower()}@inexxio.test",
+                    iban="DE89370400440532013000")
+    scene.legal_documents(db, firm)
+    return firm
+
+
+def test_the_issuing_company_follows_the_country_of_the_address(db):
+    """Einnahme: die Vorwahl ist dieselbe Regel wie die Website (``sites.company_for_country``):
+    das Land der Anschrift entscheidet, sonst der Betreiber; mit der Zusage eingefroren – eine
+    spätere Zuteilung ändert sie nicht mehr.
+
+    Bug-Formen: (a) der Beleg nimmt den Betreiber bzw. die Gesellschaft des Anlegenden statt
+    der des Landes; (c) nach der Zusage folgt sie einer neuen Zuteilung."""
+    from app.services import sites, voucher_head
     op = sites.find_operator(db)
-    de = new_firm(db, "Inexxio Deutschland", "GmbH", own=True, street="Hauptstrasse",
-                  street_nr="1", zip_code="80331", city="München", country="DE",
-                  vat_number="DE123456789", email="de@inexxio.test", iban="DE89370400440532013000")
-    scene.legal_documents(db, de)
-    order, step, row, who = _scene(db, party=_person(db, country="DE"), first=True)
+    de = _own(db, "Inexxio Deutschland")
+    staff = _staff(db)
+    staff.company_object_id = op.object_id
+    order, step, row, who = _scene(db, party=_person(db, country="DE"), first=True, creator=staff)
     assert voucher_head.issuer_company(db, row).id == op.id, "Ohne Gebiet: der Betreiber."
     sites.set_territory(db, "DE", de.object_id)
     db.flush()
     assert voucher_head.issuer_company(db, row).id == de.id, "(a) das Land entscheidet"
-    assert "issuer" not in voucher_actions.VERBS, "(b)"
+    assert _embed(db, order, step)["issuer"] == de.object_id, "Die Vorwahl steht als gewählt da."
     _ready(db, order, step, row)
     _do(db, order, step, "ask")
     _do(db, order, step, "agree", party=who.object_id)
@@ -341,6 +353,82 @@ def test_the_issuing_company_follows_the_country_of_the_address(db):
     sites.set_territory(db, "DE", op.object_id)
     db.flush()
     assert voucher_head.issuer_company(db, row).id == de.id, "(c)"
+
+
+def _embed(db, order, step):
+    from app.services import voucher_view
+    return voucher_view.embed_data(db, order=order, step=step, viewer=_staff(db))
+
+
+def test_a_purchase_is_made_by_the_company_of_whoever_created_the_order(db):
+    """Ausgabe: die Vorwahl ist die Gesellschaft der Person, die den Auftrag anlegte –
+    ihre Zuordnung, wenn sie eine eigene ist; sonst die ihres Vertrags; sonst der Betreiber.
+
+    Bug-Formen: (a) die Ausgabe folgt dem Land des Lieferanten; (b) die Zuordnung einer
+    fremden Firma zählt; (c) ohne Zuordnung fehlt der Vertrag; (d) ohne beides keine
+    Gesellschaft."""
+    from app.models import TimeContract
+    from app.services import sites, voucher_head
+    from tests.factories import new_firm
+    op = sites.find_operator(db)
+    de, at = _own(db, "Inexxio Deutschland"), _own(db, "Inexxio Österreich", "AT")
+    sites.set_territory(db, "DE", at.object_id)          # das Land des Lieferanten zählt nicht
+    db.flush()
+    buyer = _staff(db)
+    buyer.company_object_id = de.object_id
+    supplier = _person(db, country="DE")
+    _, _, row, _ = _scene(db, direction="out", party=supplier, first=True, creator=buyer)
+    assert voucher_head.issuer_company(db, row).id == de.id, "(a) die Zuordnung der Person"
+
+    clerk = _staff(db)
+    clerk.company_object_id = new_firm(db, "Fremd", "AG").object_id
+    db.add(TimeContract(person_object_id=clerk.object_id, valid_from=clock.today(),
+                        weekly_minutes=2520, workdays=31, vacation_weeks=5,
+                        company_object_id=at.object_id))
+    db.flush()
+    _, _, row2, _ = _scene(db, direction="out", party=_person(db), first=True, creator=clerk)
+    assert voucher_head.issuer_company(db, row2).id == at.id, "(b)(c) die Anstellung"
+
+    nobody = _staff(db)
+    _, _, row3, _ = _scene(db, direction="out", party=_person(db), first=True, creator=nobody)
+    assert voucher_head.issuer_company(db, row3).id == op.id, "(d) der Betreiber"
+    _, _, row4, _ = _scene(db, direction="out", party=_person(db), first=True)
+    assert voucher_head.issuer_company(db, row4).id == op.id, "Das System allein: der Betreiber"
+
+
+def test_a_choice_wins_until_the_agreement_and_only_own_companies(db):
+    """Die Wahl von Hand (Verb ``issuer``) schlägt die Vorwahl, in beiden Richtungen; leer ist
+    wieder die Vorwahl; nur eine eigene, offene Gesellschaft (abgewiesen am Feld); mit der
+    Zusage eingefroren, danach gibt es das Verb nicht mehr.
+
+    Bug-Formen: (a) die Wahl gilt nicht; (b) eine fremde Firma wird angenommen oder still
+    übergangen; (c) nach der Zusage lässt sie sich noch ändern."""
+    from app.domain.errors import Invalid, Rejected
+    from app.services import sites, voucher_actions, voucher_head
+    from tests.factories import new_firm
+    op = sites.find_operator(db)
+    de = _own(db, "Inexxio Deutschland")
+    for direction in ("out", "in"):
+        order, step, row, who = _scene(db, direction=direction, first=True)
+        assert "issuer" in voucher_actions.can(db, row, None)
+        assert voucher_head.issuer_company(db, row).id == op.id
+        _do(db, order, step, "issuer", issuer=de.object_id)
+        assert voucher_head.issuer_company(db, row).id == de.id, "(a)"
+        assert {"object_id": de.object_id, "name": sites.legal_name(de)} in [
+            dict(i) for i in _embed(db, order, step)["issuers"]]
+        _do(db, order, step, "issuer", issuer=None)
+        assert voucher_head.issuer_company(db, row).id == op.id, "Leer ist die Vorwahl."
+        with pytest.raises(Invalid) as e:
+            _do(db, order, step, "issuer", issuer=new_firm(db, "Fremd", "AG").object_id)
+        assert e.value.field == "issuer", "(b)"
+        _do(db, order, step, "issuer", issuer=de.object_id)
+    _ready(db, order, step, row)
+    _do(db, order, step, "ask")
+    _do(db, order, step, "agree", party=who.object_id)
+    assert row.issuer_company_id == de.object_id, "Die Wahl ist eingefroren."
+    assert "issuer" not in voucher_actions.can(db, row, None), "(c)"
+    with pytest.raises(Rejected):
+        _do(db, order, step, "issuer", issuer=op.object_id)
 
 
 def test_the_same_reference_is_booked_only_once(db):

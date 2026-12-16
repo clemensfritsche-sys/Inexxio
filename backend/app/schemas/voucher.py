@@ -100,6 +100,13 @@ class IncotermOut(BaseModel):
     hint: str = ""
 
 
+class IssuerOut(BaseModel):
+    """Eine unserer Gesellschaften, die den Beleg stellen bzw. kaufen kann."""
+
+    object_id: Optional[int] = None
+    name: str = ""
+
+
 class CurrencyOut(BaseModel):
     """Eine wählbare Währung – Code und Name."""
 
@@ -474,7 +481,10 @@ class VoucherEmbed(BaseModel):
     currency_label: str = "CHF"
     currency_decimals: int = 2
     currencies: list[CurrencyOut] = Field(default_factory=list)
+    #: Unsere Gesellschaft – gewählt, eingefroren oder die Vorwahl (``voucher_head.issuer_company``).
     issuer: Optional[int] = None
+    #: Zur Wahl: unsere offenen Gesellschaften (nur intern, leer für die Gegenpartei).
+    issuers: list[IssuerOut] = Field(default_factory=list)
     issuer_label: str = ""
     # ─── Wörter der Handlungen ──────────────────────────────────────────────────
     charge_word: str = ""
@@ -629,6 +639,7 @@ class VoucherUpdate(BaseModel):
     currency: Optional[str] = Field(None, description="currency: Währung als ISO-Code (z. B. CHF, EUR) – eine je Vorgang, nur vor der Zusage.")
     method: Optional[str] = Field(None, description="pay: Weg des Geldes – " + ", ".join(f"'{k}' ({w})" for k, w in _vo.METHODS if k in _vo.MANUAL_METHODS) + "; eine Karte bucht nur der Zahlungsdienst.")
     #: Die Klausel der Lieferbedingung – der Ort folgt aus ihr und den Anschriften.
+    issuer: Optional[int] = Field(None, description="issuer: Objektnummer unserer Gesellschaft, die den Beleg stellt (Einnahme) bzw. kauft (Ausgabe) – nur eine eigene, offene Gesellschaft; leer = die Vorwahl (Einnahme: aus dem Land der Rechnungsadresse, Ausgabe: die Gesellschaft der Person, die den Auftrag anlegte). Bis zur Zusage änderbar.")
     incoterm: Optional[str] = Field(None, description="incoterm: Klausel der Incoterms 2020 (z. B. EXW, DAP) – der Ort folgt aus den Anschriften.")
     #: **An wen und wohin** (``address``) – nur Gesendetes wirkt; ``null`` heisst «der
     #: Standard» bzw. «die Vorgabe».

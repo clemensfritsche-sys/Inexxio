@@ -90,8 +90,8 @@ def of_person(db: Session, object_id: int) -> list[dict[str, Any]]:
 
 def of_company(db: Session, object_id: int) -> list[dict[str, Any]]:
     """Alle Zahlungen, die im Namen dieser eigenen Gesellschaft laufen – mit der Partei je
-    Zeile. Ohne eingefrorene Gesellschaft (vor der Zusage) stellt ihn, wem das Land der
-    Anschrift gehört (``voucher_head.issuer_company``, dieselbe Regel wie die Website)."""
+    Zeile. Ohne gewählte oder eingefrorene Gesellschaft (vor der Zusage) gilt die Vorwahl
+    (``voucher_head.issuer_company`` → ``default_issuer``)."""
     from .voucher_head import issuer_company
     q = db.query(Voucher).filter((Voucher.issuer_company_id == object_id)
                                  | Voucher.issuer_company_id.is_(None))
