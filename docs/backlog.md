@@ -52,10 +52,17 @@ Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursa
    `docs/history/2026-11-11-erp-master-pruefung.md`, Vorschlag 1): heute nur die Person im Konto
    (`policy.SELF_SERVICE`, `SelfOnly`). Vorschlag: Admin-Handlung – ohne je eine Anmeldung direkt
    über das Firebase Admin SDK, sonst der Bestätigungslink an die neue Adresse.
+6. **Website-Anfragen liest die KI nie** (Expertenrunde Sortiment, 16.12.2026): `follow._CANDIDATES`
+   verlangt `m.gmail_id IS NOT NULL` (`services/follow.py:72`), die Formular-Anfrage hat keine
+   (`services/inquiry.py`). Der Docstring von `follow` sagt anderes.
+7. **Eine Zahlung ohne Beleg bleibt still**: der Stripe-Webhook gibt `unknown` zurück, ohne Meldung über
+   `core/report` (`services/stripe_pay.py:340`); `charge.dispute.created` (Rückbuchung) kennt er nicht.
 
 ## Shop
 
-> **In Arbeit als Projekt «Sortiment»:** `docs/konzept/sortiment.md` (Konzept, nichts entschieden).
+> **In Arbeit als Projekt «Sortiment»:** `docs/konzept/sortiment.md` (Fassung 2 nach der Expertenrunde
+> vom 16.12.2026, nichts entschieden). Sie ersetzt die Vorschläge unten: Preis als eigene Zeile je Artikel,
+> keine Herkunft am Auftrag in Stufe 1.
 
 **Offen.** Das Zahlungsmodul trägt einen Shop (ein Aufruf legt den Auftrag samt Beleg an,
 `can` ist Auskunft und Tor auch für einen Shop-Server, Karte und QR-Rechnung sind da). Was
