@@ -761,3 +761,28 @@ def test_a_voided_line_stays_visible_to_the_person_with_its_reason(db, office):
     assert shown["voided_reason"] == "Doppelt erfasst" and shown["voided_at"] is not None
     assert pay_slips.hand_lines(db, anna.object_id, JAN) == []
     assert payroll_view.run(db, admin, company.object_id, JAN)["people"][0]["lines"] == []
+
+
+def test_missing_federal_values_are_a_task_like_the_holidays(db, office, monkeypatch):
+    """►► **«Bundeswerte JJJJ eintragen»** (Inhaber 16.12.2026: eine Schnittstelle des Bundes gibt es
+    nicht). ◄◄ Soll – dieselben Fristen wie die Feiertage: fehlt das laufende Jahr, sofort (1.1.); das
+    nächste ab 1. Oktober, datiert auf den 1. Dezember, nur wenn am 1.1. jemand mit Lohn angestellt ist;
+    an den Lohn-Sätzen der zahlenden Gesellschaft, nur für den Admin. Bug-Form: keine Aufgabe, bis der
+    Lohnlauf im Januar anhält."""
+    from app.domain import payroll_federal
+    company, admin, anna = office
+    c = company.object_id
+    known = dict(payroll_federal.YEARS)
+    monkeypatch.setattr(payroll_federal, "YEARS", {y: v for y, v in known.items() if y <= 2027})
+    federal = lambda today: [(d.key, d.day, d.part) for d in payroll_qst.due(db, today)
+                             if d.key.startswith("pay-federal:") and d.company == c]
+    assert federal(date(2027, 9, 30)) == []
+    assert federal(date(2027, 10, 1)) == [(f"pay-federal:{c}:2028", date(2027, 12, 1), "lohn-saetze")]
+    monkeypatch.setattr(payroll_federal, "YEARS", {y: v for y, v in known.items() if y < 2027})
+    assert federal(date(2027, 3, 5)) == [(f"pay-federal:{c}:2027", date(2027, 1, 1), "lohn-saetze")]
+    monkeypatch.setattr(payroll_federal, "YEARS", {**known, 2028: known[2027]})
+    assert federal(date(2027, 12, 20)) == []
+    monkeypatch.setattr(payroll_federal, "YEARS", {y: v for y, v in known.items() if y < 2027})
+    found = [(t.key, t.object_id, t.part, t.rule) for t in tasks.collect(db)
+             if t.key.startswith("pay-federal:") and t.object_id == c]
+    assert found == [(f"pay-federal:{c}:2027", c, "lohn-saetze", "pay.admin")]

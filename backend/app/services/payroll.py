@@ -38,6 +38,8 @@ from . import (pay_rates, pay_slips, payroll_final, payroll_time, people, sites,
 
 #: Wo am Personendatensatz und an der Gesellschaft (``data-todo``).
 SECTION = "lohn"
+#: Die Stelle der Lohn-Sätze an der Gesellschaft (``data-todo``) – dort stehen auch die Werte des Bundes.
+RATES_SECTION = "lohn-saetze"
 #: Gebaut ist die Quellensteuer nur für diese Kantone (Soll §5.2).
 QST_CANTONS = ("SG",)
 #: Freigebbar ab diesem Tag des Monats (Plan §8.2, 7-Tage-Regel).

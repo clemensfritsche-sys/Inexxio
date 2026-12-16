@@ -519,7 +519,7 @@ def _list_due(db: Session, c: int, year: int, kind: str, day: date) -> list:
     return [Due(f"pay-year:{c}:{year}-{kind}", c, day)]
 
 
-def _employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
+def employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
     return [p for p in staff_of(db, c, day.year - 1)
             if (lambda b: time_book.wage_at(b, time_book.contract_on(b, day), c))(
                 time_book.load(db, p))]
@@ -534,7 +534,7 @@ def _new_year_due(db: Session, c: int, year: int) -> list:
     from . import documents
     from .payroll_qst import Due
     jan, eve = date(year, 1, 1), date(year - 1, 12, 31)
-    staff = _employed_on(db, c, jan)
+    staff = employed_on(db, c, jan)
     if not staff:
         return []
     out = []

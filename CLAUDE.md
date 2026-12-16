@@ -819,7 +819,11 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **Die Bundeswerte stehen im Code** (`domain/payroll_federal`, je Jahr eine Tabelle mit Quelle: AHV/IV/EO, ALV,
   Plafonds, FAK-Mindestlohn, Freibetrag, geringer Lohn, BVG-Eintrittsschwelle; generiert als
   `lib/vocab.FEDERAL_RATES`, nur angezeigt) – fehlt das Jahr, hält der Lauf an («Bundeswerte JJJJ fehlen im
-  Code», `payroll_federal.missing_problem`). Eine amtliche Schnittstelle dafür gibt es nicht.
+  Code», `payroll_federal.missing_problem`). Eine amtliche Schnittstelle dafür gibt es nicht – darum eine
+  **Aufgabe «Bundeswerte JJJJ»** (`payroll_federal.due` → `payroll_qst._federal_due`, Schlüssel
+  `pay-federal:<Gesellschaft>:<Jahr>`, an den Lohn-Sätzen jeder zahlenden Gesellschaft, nur Admin): wie die
+  Feiertage – das laufende Jahr sofort, das nächste ab 1. Oktober (datiert 1. Dezember), wenn am 1.1. jemand
+  mit Lohn angestellt ist.
 - **Schloss**: Lohn sehen nur die Person und der Admin (`policy` `pay.see` · `pay.admin`); Dokumente der
   Anstellung (`staff.*`) tragen das Schloss der Person; private Routen tragen `policy.PRIVATE_ROUTE` –
   nie aus einer Mail vorbereitet, nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
