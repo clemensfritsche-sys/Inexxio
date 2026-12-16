@@ -16,6 +16,7 @@ from app.domain.errors import Conflict, Invalid
 from app.core import clock as uhr
 from app.core.clock import ZONE
 from app.models import Attachment, Log
+from app.services import pay_slips
 from app.services import access, ai_tools, attachments, documents, payroll, payroll_qst, payroll_year, tasks
 from tests.factories import new_person
 from tests.test_lohn_d2a import as_who, clock, office  # noqa: F401 – die Fixtures
@@ -84,7 +85,7 @@ def test_release_files_a_locked_paper_without_amounts_and_an_event_without_amoun
     assert access.may(anna, refs, viewers=doc.viewers) and access.may(admin, refs, viewers=doc.viewers)
     assert not access.may(new_person(db, "employee"), refs, viewers=doc.viewers)
     assert not access.may(ai_tools.reader(), refs, viewers=doc.viewers)
-    [event] = payroll.events(db, anna.object_id, "pay.certificate")
+    [event] = pay_slips.events(db, anna.object_id, "pay.certificate")
     assert set(event.payload) == {"year", "company", "document", "slips", "head"}
     assert "6700" not in str(event.payload) and "87100" not in str(event.payload)
     assert _cert(db, anna, company).current and _keys(db, company, "pay-cert") == []
@@ -106,7 +107,7 @@ def test_a_changed_master_record_makes_a_rectification_that_replaces_the_old(db,
     view = _cert(db, anna, company)
     assert not view.current
     assert _keys(db, company, "pay-cert") != []                      # wieder offen
-    [done] = payroll.events(db, anna.object_id, "pay.certificate")
+    [done] = pay_slips.events(db, anna.object_id, "pay.certificate")
     d = uhr.local_day(done.at)
     assert view.data["remarks"][0] == f"Dieser Lohnausweis ersetzt den Lohnausweis vom {d.day}.{d.month}.{d.year}."
     clock["t"] = datetime(YEAR + 1, 1, 9, 9, 0, tzinfo=ZONE)
@@ -144,7 +145,7 @@ def test_the_ahv_list_reconciles_the_akonto_amounts_and_files_a_paper_for_the_ad
     assert access.may(admin, refs, viewers=doc.viewers)
     assert not access.may(anna, refs, viewers=doc.viewers)
     assert documents.field_document(db, company.object_id, "pay.year", f"pay:{YEAR}-ahv").id == doc.id
-    [event] = payroll.events(db, company.object_id, "pay.year")
+    [event] = pay_slips.events(db, company.object_id, "pay.year")
     assert "800" not in str(event.payload) and "9600" not in str(event.payload)
     assert f"pay-year:{company.object_id}:{YEAR}-ahv" not in _keys(db, company, "pay-year")
 
@@ -156,7 +157,7 @@ def test_the_akonto_amount_is_secret_in_the_log_and_not_in_the_event(db, office,
     db.flush()
     entry = db.query(Log).filter(Log.table_name == "pay_akontos").one()
     assert entry.changes["amount"] == "[geheim]"
-    [event] = payroll.events(db, company.object_id, "pay.akonto")
+    [event] = pay_slips.events(db, company.object_id, "pay.akonto")
     assert "1234.55" not in str(event.payload) and "1234.55" not in str(entry.changes)
     assert payroll_qst.akonto_amounts(db, company.object_id, YEAR) == {f"{YEAR}-01": Decimal("1234.55")}
 
@@ -179,7 +180,7 @@ def test_the_suva_list_takes_the_admins_expected_sum_on_the_paper_not_in_the_eve
     db.flush()
     raw = attachments.bytes_of(db.get(Attachment, doc.file_id)).decode()
     assert "91&#x27;234.00" in raw and "eingetragen vom Arbeitgeber" in raw
-    [event] = payroll.events(db, company.object_id, "pay.year")
+    [event] = pay_slips.events(db, company.object_id, "pay.year")
     assert "91234" not in str(event.payload)
     with pytest.raises(Invalid):
         payroll_year.release_list(db, admin, company.object_id, YEAR, "ahv",

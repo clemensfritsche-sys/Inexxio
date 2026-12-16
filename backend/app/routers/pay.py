@@ -16,7 +16,7 @@ from ..models import UserProfile
 from ..schemas.payroll import (AkontoIn, DocumentOut, ExpenseConfirmIn, NoticeIn, NoticePreviewOut, PaidIn, PayLineIn, PayPaymentsView, PersonPayView, QstReportIn, RatesIn, RatesView, ReleaseIn, RunView,
                                CertificateIn, YearListIn, YearPaperOut,
                                StaffFactIn, StaffFactsView, VoidIn)
-from ..services import (leaving, pay_rates, payroll, payroll_final, payroll_qst, payroll_time, payroll_view,
+from ..services import (leaving, pay_rates, payroll, payroll_exit, payroll_qst, payroll_time, payroll_view,
                         payroll_year, people, sites, staff_facts)
 
 router = APIRouter(prefix="/api/v1/erp", tags=["pay"])
@@ -268,7 +268,7 @@ def confirm_expense(object_id: int, document: int, data: ExpenseConfirmIn, db: S
 @router.post("/records/{object_id}/pay/uvg", response_model=DocumentOut, openapi_extra=_PRIVATE)
 def uvg_paper(object_id: int, db: Session = DB, actor: UserProfile = Depends(require_admin)):
     """Das Papier «Abredeversicherung» zum Austritt ablegen – fester Text, ohne Betrag, mit dem Schloss der Person (nur Admin)."""
-    doc = payroll_final.uvg_paper(db, actor, _person(db, actor, object_id))
+    doc = payroll_exit.uvg_paper(db, actor, _person(db, actor, object_id))
     db.flush()
     return {"object_id": doc.object_id, "name": doc.name or ""}
 

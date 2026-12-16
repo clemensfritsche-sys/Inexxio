@@ -328,11 +328,6 @@ def overtime_weeks(weeks: dict[date, int]) -> dict[int, int]:
     return dict(out)
 
 
-def hourly(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
-    """Der Stundensatz ungerundet (§1.5) – ``payroll.hourly_rate`` zeigt ihn auf 4 Stellen."""
-    return Decimal(wage) * (13 if thirteenth else 12) / (Decimal(weekly_minutes) / 60 * 52)
-
-
 def payout_lines(p: PayoutIn, label: Optional[str] = None) -> list:
     """►► **Eine Auszahlung von Stunden** (§1.5) – **immer mit 125 %** (OR 321c Abs. 3, ArG 13; ein
     Ausschluss wird nie vereinbart, Inhaber 15.12.2026), EINE Lohnart «Überstunden und Überzeit»:
@@ -341,7 +336,7 @@ def payout_lines(p: PayoutIn, label: Optional[str] = None) -> list:
     (Lohn 3 §1.4) – ausgeglichen wird sonst 1:1 in Freizeit."""
     if p.hours <= 0:
         return []
-    rate = hourly(p.wage, p.weekly_minutes, p.thirteenth)
+    rate = pr.hourly(p.wage, p.weekly_minutes, p.thirteenth)
     shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
     head = label or f"{p.day:%d.%m.%Y}"
     return [pr.Line("overtime", pr.round5(p.hours * rate * SURCHARGE),

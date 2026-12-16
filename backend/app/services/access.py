@@ -6,7 +6,7 @@ erlaubt ist, ist verboten.
 
 **Regel 9: Wer die Referenz sehen darf, sieht das Dokument** – und, trägt es ein **Schloss**
 (``services/viewers``), nur wer darin steht (und der Admin). Ein Arztzeugnis hängt am Nachweis einer Absenz (``time:<id>``); die
-Zeiterfassung sehen nur die Person selbst und der Admin (``timekeeping.may_see``) – also
+Zeiterfassung sehen nur die Person selbst und der Admin (``time_book.may_see``) – also
 auch das Zeugnis. Hat ein Dokument mehrere Referenzen, muss man alle sehen dürfen. Ohne
 Referenz sieht es das ganze Personal.
 

@@ -22,7 +22,7 @@ from typing import Any, Optional
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, locks
 from ..domain import payroll as pr
 from ..domain import policy
 from ..domain import staff_facts as sf
@@ -51,6 +51,12 @@ def at(db: Session, person_object_id: int, kind: str, day: date, key: str = "", 
     ``rows``: schon geladen (spart die Abfrage); ``confirmed=False``: auch Gemeldetes."""
     rows = rows_of(db, person_object_id) if rows is None else rows
     return sf.pick(_chain(rows, kind, key), day, confirmed=confirmed)
+
+
+def value_at(rows: list[StaffFact], kind: str, day: date, key: str = "") -> Optional[dict]:
+    """Der Wert der bestätigten Angabe am Tag ``day`` aus schon geladenen Zeilen – ``None`` ohne."""
+    found = at(None, 0, kind, day, key, rows=rows)
+    return found.value if found is not None else None
 
 
 def _keys(rows: list[StaffFact], kind: str, day: date, confirmed: bool) -> dict[str, dict]:
@@ -89,8 +95,8 @@ def report_problem(db: Session, person: UserProfile, kind: str) -> Optional[str]
     """►► **Darf die Person diese Angabe selbst melden?** ◄◄ Nur wer bei uns angestellt ist oder war
     (Personal, oder ein Vertrag der Zeiterfassung) – ein Kunde meldet nichts; nach dem Austritt nur
     noch das Lohnkonto. ``None`` = ja; zweite Form: ``write`` weist damit ab (403)."""
-    from . import leaving, timekeeping
-    if not policy.is_staff(person) and not timekeeping.load(db, person).contracts:
+    from . import leaving, time_book
+    if not policy.is_staff(person) and not time_book.load(db, person).contracts:
         return "Personalangaben meldet nur, wer bei uns angestellt ist oder war."
     if kind != "iban" and leaving.has_left(db, person):
         return ("Nach dem Austritt meldet die Person nur noch ihr Lohnkonto – alles andere trägt der "
@@ -121,7 +127,7 @@ def write(db: Session, actor: UserProfile, person: UserProfile, *, kind: str, va
     k = sf.CATALOG.get(kind)
     if k is not None and k.by == sf.ADMIN:
         policy.require(actor, "pay.admin")
-    db.query(UserProfile.id).filter(UserProfile.id == person.id).with_for_update().one()
+    locks.person(db, person.id)
     rows = rows_of(db, person.object_id)
     if k is not None and k.keyed and not key and kind == "child":
         key = _next_key(rows, kind)
@@ -252,9 +258,9 @@ def missing(db: Session, person: UserProfile, rows: Optional[list[StaffFact]] = 
     """►► **Welche Pflichtangaben fehlen** (Soll §0.1) – nur bei einer Anstellung mit Lohn. ◄◄
     Gemeldetes fehlt nicht mehr (es wartet auf die Bestätigung, eine Aufgabe des Admins). Je
     Eintrag ``key`` («staff.<Art>»), ``label``, ``section``, ``by`` (wer es einträgt)."""
-    from . import timekeeping
+    from . import time_book
     day = day or clock.today()
-    if timekeeping.wage_contract(timekeeping.load(db, person), day) is None:
+    if time_book.wage_contract(time_book.load(db, person), day) is None:
         return []
     rows = rows_of(db, person.object_id) if rows is None else rows
     wanted = list(sf.REQUIRED)

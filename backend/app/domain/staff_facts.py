@@ -649,7 +649,7 @@ def pick(rows: list[Any], day: date, *, confirmed: bool = True) -> Optional[Any]
 def alive(rows: list[Any], *, confirmed: bool = True) -> list[Any]:
     """►► **Die Zeilen einer Kette, die je gelten** – nach Stichtag, die erste ab ihrem Stichtag bis
     zur nächsten (``pick`` liest daraus den Tag; die Kündigung liest daraus jedes Arbeitsverhältnis,
-    ``services/leaving.ends``). ◄◄ Berichtigt ist gestrichen, eine jüngere Zeile mit gleichem oder
+    ``services/time_book.ends``). ◄◄ Berichtigt ist gestrichen, eine jüngere Zeile mit gleichem oder
     früherem Stichtag verdrängt eine ältere ganz."""
     counts = (lambda r: r.confirmed_by is not None or not confirmed)
     by_id = {r.id: r for r in rows}

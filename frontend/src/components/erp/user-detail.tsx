@@ -331,7 +331,7 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
             </Card>
           )}
           {/* ►►► **Zeit** – eigener Datensatz oder Admin, und nur für Personal. Der Server prüft es
-              noch einmal (`timekeeping.may_see`). */}
+              noch einmal (`time_book.may_see`). */}
           {id != null && isStaff(record.role) && (isAdmin || me?.object_id === id) && (
             <TimeCard person={id} todo={sectionItems(todo, 'zeiterfassung')} />
           )}

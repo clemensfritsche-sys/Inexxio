@@ -130,7 +130,7 @@ class AbsenceOut(BaseModel):
     can_void: bool = False
     #: «Ende ändern»: das früheste neue Ende (davor ist abgeschlossen); ``None`` = die Absenz
     #: ist ganz abgeschlossen. Begann sie vor den 7 Tagen, ist «den offenen Teil
-    #: zurücknehmen» = das Ende auf diesen Tag (``timekeeping.end_from``).
+    #: zurücknehmen» = das Ende auf diesen Tag (``time_entries.end_from``).
     end_from: Optional[date] = None
     #: Der Satz dazu für den Hover – warum das Ende nicht früher sein kann.
     end_note: Optional[str] = None
@@ -184,7 +184,7 @@ class ContractOut(BaseModel):
     #: Ferien laut Gesetz für diese Person am Stichtag (OR 329a) – «4 Wochen (Gesetz)».
     vacation_legal: Optional[str] = None
     #: Darf noch berichtigt werden – solange sein Stichtag nicht abgeschlossen ist
-    #: (``timekeeping.correction_problem``, dieselbe Regel wie beim Berichtigen).
+    #: (``employment.correction_problem``, dieselbe Regel wie beim Berichtigen).
     can_correct: bool = False
     #: Der Arbeitsvertrag (``staff_facts.contract_papers`` – dieselbe Regel wie die Aufgabe).
     contract_document: Optional[int] = Field(None, description=(
@@ -312,7 +312,7 @@ class TimeView(BaseModel):
     #: Die Normalarbeitszeit bei 100 % (Minuten) aus den Sätzen der Gesellschaft heute – für «= 80 %
     #: von 42.5 h» unter den Wochenstunden; leer ohne Sätze.
     normal_minutes: Optional[int] = None
-    #: ►► **Bei wem** – die Firma der Person (``timekeeping.company_id``, mit Vertrag), dazu jede
+    #: ►► **Bei wem** – die Firma der Person (``time_book.company_id``, mit Vertrag), dazu jede
     #: Gesellschaft, bei der sie schon abgerechnet ist (für den Lohnausweis je Gesellschaft). ◄◄
     employers: list[EmployerOut] = []
     #: Zählt der Verzicht auf den AHV-Freibetrag? – die Person erreicht das Referenzalter bis Ende

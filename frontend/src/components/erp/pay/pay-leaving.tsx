@@ -5,9 +5,9 @@
  *
  * Erfasst wird die Kündigung als Personalangabe (`staff-facts`, mit Vorschau `pay-notice`). Hier
  * steht, was daraus folgt: der **Austrittstag** aus der Kündigung (die Vorschau des Servers, nie
- * hier gerechnet) – an ihm **endet die Anstellung von selbst** (`timekeeping.employment_end`, kein
+ * hier gerechnet) – an ihm **endet die Anstellung von selbst** (`time_book.employment_end`, kein
  * Austrittsvertrag; Tod und Aufhebung sind Arten der Kündigung) – und **jede Aufgabe
- * des Austritts** (`payroll_final.due`, Schlüssel `pay-…`): Schlussabrechnung, Nachlauf,
+ * des Austritts** (`payroll_exit.due`, Schlüssel `pay-…`): Schlussabrechnung, Nachlauf,
  * Abmeldungen PK · FAK · Suva (ein Dokument im Feld `staff.registration`), Abredeversicherung
  * (`…/pay/uvg`), Rückgabe, Zugang, Zeugnis (Verfassen mit `reference`), Lohnnachgenuss und die
  * Ferienkürzung (eine Buchung `vacation_cut`, auch 0 = «nicht gekürzt»). Eine Aufgabe ist eine
@@ -77,7 +77,7 @@ const OUT: Record<string, { title: string; art: string; tip: string; fund?: 'pk_
     tip: 'Der Unfall läuft über den Austritt – der Suva melden, dass der Lohn endet.' },
 };
 
-/** Der Teil des Dokuments einer Abmeldung – wie der Server ihn erwartet (`payroll_final.due`). */
+/** Der Teil des Dokuments einer Abmeldung – wie der Server ihn erwartet (`payroll_exit.due`). */
 function outPart(i: TodoItem): string {
   const [art, , root] = i.key.split(':');
   return art === 'pay-suva-out' ? `staff:suva-${root}-out` : `staff:${art.slice(4)}`;

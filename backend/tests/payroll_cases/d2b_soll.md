@@ -3,7 +3,7 @@
 > Fachexperte Lohn, 15.12.2026. Grundlage: `docs/konzept/lohn-bauplan.md` (freigegeben) §2 (Entscheide 5–7,
 > 9–11, 19), §6.1, §7.3–7.6, §8.4–8.8, §10, §14; das Muster und die Sätze aus `d2a_soll.md`; die
 > Vertragsvorlage `d1_vertrag.md` (Ziffern 17–19, 22–23); die Zeiterfassung (`docs/zeiterfassung-spezifikation.md`,
-> `domain/timekeeping.py`, `services/timekeeping.ledger`); gebaut ist 2a (`domain/payroll.calc`,
+> `domain/timekeeping.py`, `services/time_ledger.ledger`); gebaut ist 2a (`domain/payroll.calc`,
 > `services/payroll`). **Dieses Soll gilt vor dem Code**: widerspricht der Bau einem Satz hier, ist das ein
 > Befund, keine Doku-Korrektur.
 >
@@ -197,7 +197,7 @@ kann nichts verlieren.
 > ab Antritt des Urlaubs – wie gebaut. Abs. 1 (Verhinderung) und 1bis (Urlaub) haben dieselbe Frist; eine
 > Kette aus beiden zählt ab ihrem ersten Tag [E].
 
-### 1.8 Die Eingaben, die `gather` für 2b zusätzlich liefert (EINE Stelle, aus `services/timekeeping`)
+### 1.8 Die Eingaben, die `gather` für 2b zusätzlich liefert (EINE Stelle, aus `services/time_book` · `time_ledger`)
 
 | Eingabe | Quelle | Für |
 |---|---|---|

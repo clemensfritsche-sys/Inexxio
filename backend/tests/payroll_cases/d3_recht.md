@@ -21,7 +21,7 @@
 
 | Was | Soll | Wo |
 |---|---|---|
-| **Austrittstag A** | = letzter Tag des Arbeitsverhältnisses, berechnet nach §1–§3 (Kündigung, Probezeit, Frist, Sperrfristen, Endtermin, Sonderfälle). Der Austrittsvertrag (0 h) gilt **ab A + 1** (so hält die Zeiterfassung den Schlussstand am Vortag fest, `timekeeping.ledger`). | §1.4, §2.5 |
+| **Austrittstag A** | = letzter Tag des Arbeitsverhältnisses, berechnet nach §1–§3 (Kündigung, Probezeit, Frist, Sperrfristen, Endtermin, Sonderfälle). Der Austrittsvertrag (0 h) gilt **ab A + 1** (so hält die Zeiterfassung den Schlussstand am Vortag fest, `time_ledger.ledger`). | §1.4, §2.5 |
 | **Lohn bis** | immer bis und mit A – auch bei Krankheit über A hinaus (die Lohnfortzahlung OR 324a endet mit dem Arbeitsverhältnis) [G]. Einzige Leistung nach A: der Lohnnachgenuss beim Tod (§3.4). | §3 |
 | **Wann A fest ist** | erst **nach** A: bis dahin kann eine Sperrfrist ihn noch verschieben (§2.4). Der Austrittsvertrag wird darum am Tag nach A oder später erfasst (7-Tage-Regel) [E]. Bis dahin ist A eine Ableitung aus der Kündigung (`staff_facts` `notice`, §1.2) und heisst «angekündigt». | §1.4 |
 | **Negative Saldi** | Abzug nur, wenn die Person kündigt oder gerechtfertigt fristlos entlassen wurde, und erst mit der Bestätigung des Admins je Schlussabrechnung (Klausel im Vertrag, Existenzminimum) – sonst nur ein Vorschlag *(Gegenrechnung 15.12.2026)*. | §5.3 |

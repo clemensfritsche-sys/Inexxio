@@ -19,7 +19,7 @@ from app.models import Log, PayLine
 from app.schemas.timekeeping import ContractIn, EntryIn
 from app.services import (documents, fields, history, leaving, payroll, payroll_time, payroll_view,
                           staff_facts, tasks, time_view)
-from app.services import timekeeping as t
+from app.services import employment, pay_slips, time_book, time_entries
 from tests.test_lohn_d2a import JAN, _release, clock, office  # noqa: F401 – die Fixtures
 
 D = Decimal
@@ -31,7 +31,7 @@ def at(y, m, d, h=9):
 
 
 def _entry(db, actor, person, **kw):
-    t.record(db, actor, person, EntryIn(**kw))
+    time_entries.record(db, actor, person, EntryIn(**kw))
     db.flush()
 
 
@@ -90,7 +90,7 @@ def test_the_accident_task_is_done_with_the_registration(db, office, clock):  # 
     company, admin, anna = office
     _entry(db, anna, anna, kind="absence", art="unfall", day=date(2027, 1, 18),
            event_day=date(2027, 1, 16))
-    root = t.load(db, anna).live[-1].id
+    root = time_book.load(db, anna).live[-1].id
     key = f"pay-suva:{anna.object_id}:{root}"
     found = {x.key: x for x in tasks.collect(db)}
     assert key in found and found[key].rule == "pay.admin" and found[key].part == "lohn"
@@ -111,7 +111,7 @@ def test_paternity_asks_for_the_eo_registration(db, office, clock):  # noqa: F81
     company, admin, anna = office
     _entry(db, anna, anna, kind="absence", art="vater", day=date(2027, 1, 18),
            until=date(2027, 1, 29))
-    root = t.load(db, anna).live[-1].id
+    root = time_book.load(db, anna).live[-1].id
     assert f"pay-eo:{anna.object_id}:{root}" in {x.key for x in tasks.collect(db)}
     clock["t"] = at(2027, 2, 9)
     pm = _one(db, admin, company, FEB)
@@ -144,9 +144,9 @@ def test_end_change_keeps_the_accident_day(db, office):  # noqa: F811
     company, admin, anna = office
     _entry(db, anna, anna, kind="absence", art="unfall", day=date(2027, 1, 18),
            event_day=date(2027, 1, 16))
-    old = t.load(db, anna).live[-1]
+    old = time_book.load(db, anna).live[-1]
     _entry(db, anna, anna, kind="absence", replaces_id=old.id, until=date(2027, 1, 22))
-    assert t.load(db, anna).live[-1].event_day == date(2027, 1, 16)
+    assert time_book.load(db, anna).live[-1].event_day == date(2027, 1, 16)
 
 
 def test_a_booking_needs_its_art(db, office):  # noqa: F811
@@ -269,7 +269,7 @@ def test_a_receipt_after_the_release_goes_into_the_re_release_not_the_next_month
 def test_flat_expenses_without_rules_are_rejected_at_the_contract(db, office, clock):  # noqa: F811
     company, admin, anna = office
     with pytest.raises(Invalid, match="Spesenreglement"):
-        t.add_contract(db, admin, anna, ContractIn(
+        employment.add_contract(db, admin, anna, ContractIn(
             valid_from=date(2027, 1, 18), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
             monthly_wage=D("6700.00"), function="Schlosser",
             flat_expenses=D("200.00"), flat_expenses_kind="small"))
@@ -286,7 +286,7 @@ def _bob(db, admin, company, start):
     bob = new_person(db, "employee", company=company.object_id, date_of_birth=date(1990, 1, 1))
     _facts(db, admin, bob)
     _home(db, bob)
-    t.add_contract(db, admin, bob, ContractIn(
+    employment.add_contract(db, admin, bob, ContractIn(
         valid_from=start, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=start,
         monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
@@ -312,7 +312,7 @@ def test_k1_an_expense_never_lands_in_a_filed_month(db, office, clock):  # noqa:
     clock["t"] = at(2027, 3, 28)
     assert _confirm(db, admin, anna, date(2027, 3, 20)).month == APRIL
     with pytest.raises(Conflict):                                   # das Tor: _not_filed
-        payroll._not_filed(db, anna, MARCH)
+        pay_slips.not_filed(db, anna, MARCH)
 
 
 def test_k1_a_new_hire_gets_the_expense_in_the_month_with_a_contract(db, office, clock):  # noqa: F811
@@ -424,12 +424,12 @@ def test_w3_a_payout_in_a_filed_slip_is_not_voided(db, office, clock):  # noqa: 
     clock["t"] = at(2027, 1, 29, 16)
     _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-10 * 60,
            note="Auszahlung")
-    book = t.load(db, anna)
+    book = time_book.load(db, anna)
     row = next(r for r in book.live if r.art == "payout")
-    assert t._payout_void_problem(book, admin, row) is None
+    assert time_entries._payout_void_problem(book, admin, row) is None
     book.filed = {FEB}                    # (die 7-Tage-Regel schliesst den Tag sonst vorher)
-    assert t._payout_void_problem(book, admin, row).code == "filed"
-    assert not t.voidable(book, admin, row, date(2027, 1, 29))
+    assert time_entries._payout_void_problem(book, admin, row).code == "filed"
+    assert not time_entries.voidable(book, admin, row, date(2027, 1, 29))
 
 
 def test_months_are_released_in_order(db, office, clock):  # noqa: F811
@@ -463,17 +463,17 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
                       valid_from=date(2027, 2, 15))
     db.flush()
     assert leaving.exit_day(db, anna) == date(2027, 2, 21)
-    t.add_contract(db, admin, anna, ContractIn(
+    employment.add_contract(db, admin, anna, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=MARCH,
         monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
-    book = t.load(db, anna)
+    book = time_book.load(db, anna)
     sick = payroll_time._sick(book, [], FEB)
     assert sick is not None and sick.service_from == JAN
 
 
 def test_one_reading_of_the_allowance_claim():
-    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll.claim_on``)."""
+    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll_time.claim_on``)."""
     from tests.test_lohn_d2a_rechnung import _fact_row
 
     class R:
@@ -500,7 +500,7 @@ def test_the_pay_view_names_each_open_registration_for_the_admin_only(db, office
     clock["t"] = at(2027, 1, 12)
     _entry(db, anna, anna, kind="absence", art="militaer", day=date(2027, 1, 11),
            until=date(2027, 1, 15))
-    root = t.load(db, anna).live[-1].id
+    root = time_book.load(db, anna).live[-1].id
     [reg] = payroll_view.person(db, admin, anna)["registrations"]
     assert (reg["kind"], reg["part"], reg["task"]) == ("eo", f"staff:eo-{root}",
                                                        f"pay-eo:{anna.object_id}:{root}")

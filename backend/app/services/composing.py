@@ -161,15 +161,15 @@ def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
     from ..domain import timekeeping as tk
     from ..domain.errors import NotFound
     from ..models import TimeContract
-    from . import pay_rates, staff_facts, timekeeping
+    from . import pay_rates, staff_facts, time_book
     policy.require(actor, "pay.admin")
     c = db.get(TimeContract, contract_id)
     person = people.by_object_id(db, c.person_object_id) if c is not None else None
     if person is None or c is None:
         raise NotFound(f"Eine Anstellung mit Lohn «{contract_id}» gibt es nicht.")
-    book = timekeeping.load(db, person)
-    first = timekeeping.first_of(book, c) or c
-    company = timekeeping.company_id(person)
+    book = time_book.load(db, person)
+    first = time_book.first_of(book, c) or c
+    company = time_book.company_id(person)
     firm = sites.by_object_id(db, company)
     rates = pay_rates.at(db, company, c.valid_from)
     n = rates.normal_weekly_minutes if rates else None
@@ -227,19 +227,19 @@ def reference_facts(db: Session, actor: UserProfile, person_id: int, sort: str) 
     from ..domain import payroll as pr
     from ..domain import policy
     from ..domain.errors import NotFound
-    from . import leaving, pay_rates, staff_facts, timekeeping
+    from . import leaving, pay_rates, staff_facts, time_book
     policy.require(actor, "pay.admin")
     person = people.by_object_id(db, person_id)
-    book = timekeeping.load(db, person) if person is not None else None
+    book = time_book.load(db, person) if person is not None else None
     wages = list(book.contracts) if book else []
     if not wages:
         raise NotFound(f"Eine Anstellung mit Lohn für «{person_id}» gibt es nicht.")
-    first = timekeeping.first_of(book, wages[-1]) or wages[0]
+    first = time_book.first_of(book, wages[-1]) or wages[0]
     a = leaving.exit_day(db, person, book)
     final = sort != "interim" and a is not None
     sex = staff_facts.at(db, person.object_id, "sex", clock.today())
     word = {"female": "Frau", "male": "Herr"}.get((sex.value or {}).get("sex") if sex else None, "keine")
-    company = timekeeping.company_id(person)
+    company = time_book.company_id(person)
     firm = legal.values_of(sites.by_object_id(db, company))
     miss = "fehlt"
     lines = [

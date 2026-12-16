@@ -158,5 +158,5 @@ def test_the_exit_pays_the_account_with_125_percent():
     ausbezahlt wird immer mit 125 % (OR 321c Abs. 3), Überzeit nach ArG darin, EINE Lohnart."""
     s = schluss(date(2027, 4, 30), "company", account=8 * 60)
     line = next(ln for ln in s["earnings"] if ln["kind"] == "overtime")
-    assert D(line["amount"]) == pr.round5(8 * pt.hourly(WAGE, 2550, True) * D("1.25"))
+    assert D(line["amount"]) == pr.round5(8 * pr.hourly(WAGE, 2550, True) * D("1.25"))
     assert "125 %" in line["note"]

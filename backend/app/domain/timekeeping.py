@@ -3,7 +3,7 @@
 Hier steht, was die Zeiterfassung **weiss**: die Absenzarten mit ihrer einen Wirkung, die
 Regeln des Landes (ArG, ArGV 1, OR), die Hinweise mit Ton und Wort und die Sätze des
 Reglements, die die Oberfläche als ⓘ an der Stelle zeigt, an der sie gelten. Gerechnet wird
-in ``services/timekeeping``; gespeichert wird dort nur, was ein Mensch eingibt.
+in ``services/time_ledger`` · ``time_entries``; gespeichert wird dort nur, was ein Mensch eingibt.
 
 ►►► **Alles in Minuten.** ◄◄◄ Ein Stundenkonto, ein Ferienguthaben, ein Tagessoll – jede
 Zahl ist eine Menge Minuten. Ein «Tag» ist nur eine Anzeige: das Tagessoll aus dem Vertrag.
@@ -90,7 +90,7 @@ NIGHT_FROM, NIGHT_TO = 23 * 60, 6 * 60   # ArG Art. 10/16: Nacht 23–06 Uhr
 PAUSES: tuple[tuple[int, int], ...] = ((9 * 60, 60), (7 * 60, 30), (330, 15))
 #: Ein «Kommen» läuft am selben Tag, bis «Gehen» kommt; über Mitternacht höchstens so lange
 #: (ArG Art. 10 Abs. 3: die Tagesarbeit liegt in 14 Stunden – Nachtschicht). Danach fehlt
-#: «Gehen», und der nächste Wisch ist wieder «Kommen» (``services/timekeeping.reaches``).
+#: «Gehen», und der nächste Wisch ist wieder «Kommen» (``services/time_book.reaches``).
 RUNNING_MAX = 14 * 60
 #: …und nur ein **spätes** Kommen läuft über Mitternacht (Abendarbeit ab 20 Uhr, ArG Art. 10):
 #: wer um 18 Uhr kommt und das Gehen vergisst, hat am Morgen einen offenen Tag – keine

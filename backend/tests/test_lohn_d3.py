@@ -20,7 +20,7 @@ from app.domain.errors import Conflict, Forbidden, Invalid
 from app.models import Document
 from app.schemas.timekeeping import ContractIn, EntryIn
 from app.services import documents, fields, leaving, payroll, payroll_final, staff_facts, tasks
-from app.services import timekeeping as t
+from app.services import employment, payroll_exit, time_book, time_entries
 from tests.test_lohn_d2a import JAN, _facts, _home, _release, _shown, clock, office  # noqa: F401  # noqa: F811
 from tests.factories import new_person
 
@@ -34,7 +34,7 @@ def at(y, m, d, h=9):
 
 
 def _entry(db, actor, person, **kw):
-    t.record(db, actor, person, EntryIn(**kw))
+    time_entries.record(db, actor, person, EntryIn(**kw))
     db.flush()
 
 
@@ -49,7 +49,7 @@ def _notice(db, admin, person, day, **value):
 
 def _zero_vacation(db, admin, anna):
     """Den Feriensaldo am Ende von A auf 0 bringen (die Fälle rechnen mit 0)."""
-    _, vac = payroll_final.closing(t.load(db, anna), A)
+    _, vac = payroll_final.closing(time_book.load(db, anna), A)
     _entry(db, admin, anna, kind="booking", art="correction", day=A, minutes=0,
            vacation_minutes=-vac, note="Ferien bezogen (Test)")
 
@@ -109,7 +109,7 @@ def test_h12c_the_run_goes_on_without_the_final_slip(db, leaving_h1, clock):  # 
     clock["t"] = at(2027, 3, 8)
     _facts(db, admin, bob)
     _home(db, bob)
-    t.add_contract(db, admin, bob, ContractIn(
+    employment.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         monthly_wage=D("6700.00"), function="Schlosser",
         service_from=MARCH))
@@ -124,7 +124,7 @@ def test_h12c_the_run_goes_on_without_the_final_slip(db, leaving_h1, clock):  # 
 def test_a_void_notice_is_rejected_with_the_first_allowed_day(db, office, clock):  # noqa: F811
     """Krank 1.–5.3. im 1. Dienstjahr, Kündigung der Firma am 3.3. (nach der Probezeit) → nichtig."""
     company, admin, anna = office
-    c = t.load(db, anna).contracts[0]
+    c = time_book.load(db, anna).contracts[0]
     assert c.probation_months in (None, 0) or True
     clock["t"] = at(2027, 3, 3)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 3, 1), until=date(2027, 3, 5))
@@ -159,10 +159,10 @@ def test_the_employment_ends_at_a_by_itself(db, office, clock):  # noqa: F811
     company, admin, anna = office
     clock["t"] = at(2027, 6, 1)
     _notice(db, admin, anna, date(2027, 6, 1), by="employee")
-    book = t.load(db, anna)
+    book = time_book.load(db, anna)
     assert leaving.exit_day(db, anna, book) == date(2027, 7, 31)
-    assert t.contract_on(book, date(2027, 7, 31)) is not None
-    assert t.contract_on(book, date(2027, 8, 1)) is None
+    assert time_book.contract_on(book, date(2027, 7, 31)) is not None
+    assert time_book.contract_on(book, date(2027, 8, 1)) is None
 
 
 def test_after_the_exit_the_person_only_reports_her_account(db, office, clock):  # noqa: F811
@@ -182,7 +182,7 @@ def test_after_the_exit_the_person_only_reports_her_account(db, office, clock): 
 def _five_weeks(db, admin, company):
     """Die Grundperson des Solls: 6'700, 42.5 h, 5 Ferienwochen (Jahresanspruch 12'750 Min.)."""
     p = new_person(db, "employee", company=company.object_id, date_of_birth=date(1985, 1, 1))
-    t.add_contract(db, admin, p, ContractIn(
+    employment.add_contract(db, admin, p, ContractIn(
         valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], vacation_weeks=D("5"),
         monthly_wage=D("6700.00"), function="Schlosser",
         service_from=JAN))
@@ -200,13 +200,13 @@ def test_h10_vacation_cut_steps_and_rest(db, office, clock):  # noqa: F811
     clock["t"] = at(2027, 9, 28)
     _entry(db, admin, anna, kind="absence", art="unfall", day=date(2027, 10, 1),
            until=date(2027, 11, 14), event_day=date(2027, 10, 1))
-    book = t.load(db, anna)
+    book = time_book.load(db, anna)
     oct_ = payroll_final.cut(book, 2027, date(2027, 10, 31))
     assert (oct_.months, oct_.minutes, oct_.since) == (2, 1062, date(2027, 10, 14))
     clock["t"] = at(2027, 10, 20)
     _entry(db, admin, anna, kind="booking", art="vacation_cut", day=date(2027, 10, 20), minutes=0,
            vacation_minutes=-1062, note="Ferienkürzung")
-    book = t.load(db, anna)
+    book = time_book.load(db, anna)
     assert not payroll_final.cut(book, 2027, date(2027, 10, 31)).open
     nov = payroll_final.cut(book, 2027, date(2027, 12, 31))
     assert (nov.days, nov.months, nov.minutes, nov.rest, nov.since) == (
@@ -218,7 +218,7 @@ def test_h12h_twenty_sick_days_no_cut(db, office, clock):  # noqa: F811
     company, admin, anna = office
     clock["t"] = at(2027, 2, 25)
     _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 3, 1), until=date(2027, 3, 20))
-    c = payroll_final.cut(t.load(db, anna), 2027, date(2027, 12, 31))
+    c = payroll_final.cut(time_book.load(db, anna), 2027, date(2027, 12, 31))
     assert c.minutes == 0 and not c.open
 
 
@@ -328,13 +328,13 @@ def test_a_correction_is_open_when_the_filed_final_slip_reckons_differently(db, 
     company, admin, anna = leaving_h1
     _h1_filed(db, admin, company, anna, clock)
     key = f"pay-late:{anna.object_id}:2027-03"
-    assert not payroll_final.correction_open(db, anna, 2027)           # Gegenprobe: nichts kam danach
+    assert not payroll_exit.correction_open(db, anna, 2027)           # Gegenprobe: nichts kam danach
     assert key not in _keys(db)
     clock["t"] = at(2027, 3, 12)
     _entry(db, admin, anna, kind="booking", art="correction", day=A, minutes=0,
            vacation_minutes=480, note="ein Ferientag zu viel abgezogen")
-    assert payroll_final.correction_open(db, anna, 2027)
-    assert key in _keys(db) and not payroll_final.correction_open(db, anna, 2026)
+    assert payroll_exit.correction_open(db, anna, 2027)
+    assert key in _keys(db) and not payroll_exit.correction_open(db, anna, 2026)
 
 
 def test_after_the_exit_the_person_still_sees_her_papers(db, leaving_h1, clock):  # noqa: F811
@@ -375,7 +375,7 @@ def test_the_uvg_paper_names_n_without_an_amount_and_closes_its_task(db, leaving
     company, admin, anna = leaving_h1
     clock["t"] = at(2027, 3, 8)
     assert f"pay-uvg:{anna.object_id}" in _keys(db)
-    doc = payroll_final.uvg_paper(db, admin, anna)
+    doc = payroll_exit.uvg_paper(db, admin, anna)
     db.flush()
     html = documents.raw_of(db, doc).decode("utf-8")
     html = html.replace("\xa0", " ")                                  # a4 bindet Tag und Monat
@@ -383,9 +383,9 @@ def test_the_uvg_paper_names_n_without_an_amount_and_closes_its_task(db, leaving
     assert "CHF" not in html and anna.object_id in doc.viewers
     assert f"pay-uvg:{anna.object_id}" not in _keys(db)
     with pytest.raises(Forbidden):
-        payroll_final.uvg_paper(db, anna, anna)
+        payroll_exit.uvg_paper(db, anna, anna)
     with pytest.raises(Invalid):                       # Gegenprobe: ohne Austritt kein Papier
-        payroll_final.uvg_paper(db, admin, new_person(db, role="employee"))
+        payroll_exit.uvg_paper(db, admin, new_person(db, role="employee"))
 
 
 def test_after_a_death_the_admin_sees_the_lohnnachgenuss(db, office, clock):  # noqa: F811

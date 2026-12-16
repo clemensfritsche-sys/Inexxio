@@ -185,11 +185,16 @@ def wage_100(wage: Decimal, weekly_minutes: int, normal: int) -> Decimal:
     return round5(Decimal(wage) * normal / Decimal(weekly_minutes))
 
 
+def hourly(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
+    """►► **Der Stundensatz** = Monatslohn × (13 oder 12) ÷ (Wochenstunden × 52), ungerundet – damit
+    wird gerechnet (Auszahlung, Ferienentschädigung, Stundenkonto am Austritt). ◄◄ Gezeigt wird er
+    mit ``hourly_rate``."""
+    return Decimal(wage) * (13 if thirteenth else 12) / (Decimal(weekly_minutes) / 60 * 52)
+
+
 def hourly_rate(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
-    """Stundensatz = Monatslohn × (13 oder 12) ÷ (Wochenstunden × 52) – auf 4 Stellen gezeigt."""
-    hours = Decimal(weekly_minutes) / 60 * 52
-    return (Decimal(wage) * (13 if thirteenth else 12) / hours).quantize(Decimal("0.0001"),
-                                                                        rounding=ROUND_HALF_UP)
+    """Der Stundensatz (``hourly``) auf 4 Stellen – nur zum Zeigen (Vertrag, Zeile der Abrechnung)."""
+    return hourly(wage, weekly_minutes, thirteenth).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
 
 def _shift(d: date, years: int = 0, months: int = 0) -> tuple[date, bool]:
@@ -678,9 +683,9 @@ def final_lines(m: "MonthIn", warnings: list[str]) -> list:
     Positiv: Ferienentschädigung bzw. Auszahlung wie 2b (125 %). Negativ: darf abgezogen werden
     (``may_deduct``), wird es erst mit der Bestätigung des Admins (``deduct``) – sonst ein Vorschlag
     und kein Abzug; sonst ein Satz."""
-    from . import payroll_time as pt
+    from . import payroll_time as pt          # die Auszahlung: payroll_time liest diese Schicht
     f = m.final
-    rate = pt.hourly(f.wage, f.weekly_minutes, f.thirteenth)
+    rate = hourly(f.wage, f.weekly_minutes, f.thirteenth)
     shown = hourly_rate(f.wage, f.weekly_minutes, f.thirteenth)
     out: list[Line] = []
     if f.vacation > 0:

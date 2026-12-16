@@ -19,7 +19,7 @@ wenn mehrere Einträge dieselbe Zeit tragen.
 
 **Sichtbarkeit:** wer einen Datensatz öffnen darf, sieht seinen ganzen Verlauf – mit den
 Regeln, die schon gelten: Dokumente nach ``access`` (auch das Dokument selbst), die
-Zeiterfassung einer Person nur sie selbst und der Admin (``timekeeping.may_see``).
+Zeiterfassung einer Person nur sie selbst und der Admin (``time_book.may_see``).
 """
 
 from __future__ import annotations
@@ -256,7 +256,7 @@ def page(db: Session, oid: int, viewer: UserProfile, *, before: Optional[str] = 
     bestünde eine Seite an einer Gesellschaft (das Postfach schreibt bei jedem Abgleich) aus
     lauter verborgenen Änderungen, und die Oberfläche lüde Seite um Seite nach, ohne dass etwas
     erscheint – «Lädt …» zuckte."""
-    from .timekeeping import may_see
+    from .time_book import may_see
     person = assert_visible(db, oid, viewer)
     cursor = parse(before)
     hidden = set(HIDDEN)

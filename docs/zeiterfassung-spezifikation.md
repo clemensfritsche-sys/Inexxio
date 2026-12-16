@@ -27,7 +27,7 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
   Team-Seite): zwischen Kommunikation und Stammdaten, eine Trennlinie mit dem Wort, darunter
   **eine Karte**.
 - Sichtbar **nur im eigenen Datensatz** (Personal) und **für den Admin** (bei jeder Person mit
-  Personal-Rolle). Geprüft vom Server (`timekeeping.may_see`).
+  Personal-Rolle). Geprüft vom Server (`time_book.may_see`).
 - Der Admin kann im Datensatz einer anderen Person **dasselbe** wie sie (stempeln, erfassen,
   korrigieren – vermerkt «durch Anna Roth»), dazu: Verträge und Buchungen. Die 7-Tage-Regel
   (§5.3) gilt auch für ihn.
@@ -55,7 +55,7 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
   danach gilt kein Vertrag; ein Vertrag nach A ist ein Wiedereintritt (mit «Dienstjahre ab»).
   Die Wochenstunden sind mit der Normalarbeitszeit der Gesellschaft vorbelegt (`TimeView.normal_minutes`).
 - **Der Vertrag trägt keine Gesellschaft** (Inhaber 16.12.2026): angestellt ist die Person bei
-  **ihrer Firma** (`user_profiles.company_object_id`, `timekeeping.company_id`) – sie bestimmt
+  **ihrer Firma** (`user_profiles.company_object_id`, `time_book.company_id`) – sie bestimmt
   Feiertage, Lohn-Sätze und Lohnlauf. Wer einen Vertrag hat oder Personal ist, zeigt auf eine
   unserer Gesellschaften (`people.employment_problem` ↔ `assert_employment`, am Feld
   `company_object_id`); die Spalte `time_contracts.company_object_id` wartet auf ihren Drop.
@@ -86,7 +86,7 @@ EINE Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
 - **Der Nachweis einer Absenz ist kein Eintrag**, sondern ein Dokument im Pflichtfeld
   `time.proof` an der Person, Teil `time:<Id der Wurzel>` – der ersten Zeile der Ersatzkette
   (`Book.root`): «Ende ändern» schreibt die Absenz neu, der Nachweis bleibt. «Nachweis da» ist
-  abgeleitet (`timekeeping.has_proof`); gesetzt wird er über `fields._proof`. Die Spalte
+  abgeleitet (`time_book.has_proof`); gesetzt wird er über `fields._proof`. Die Spalte
   `proof_url` ist ohne Mapping (fällt nach der Zwei-Deploy-Regel, `docs/backlog.md`).
 - **DB-Trigger** `trg_time_entries_append_only` / `trg_time_contracts_append_only`: kein
   UPDATE, kein DELETE – auch nicht von Hand.
@@ -144,17 +144,17 @@ Zeitumstellung).
 - **Saldo(D)** = Ist + Gutschrift − Soll (bei «Entfällt» sinkt das Soll).
 - **Stundenkonto** = Summe der Saldi bis **gestern** (ein offener Tag zählt erst, wenn er
   vollständig ist) + Buchungen.
-- **Ferien = Jahresanspruch** (`timekeeping.entitlement`, OR 329a): am 1. Januar bzw. am Eintritt
+- **Ferien = Jahresanspruch** (`time_ledger.entitlement`, OR 329a): am 1. Januar bzw. am Eintritt
   steht der **ganze Anspruch des Jahres** auf dem Konto – anteilig bis 31.12. bzw. bis zu einem
   bekannten Austritt, je Vertragsabschnitt mit seinen Ferienwochen und Wochenstunden (Kalendertage,
   nicht bei «Entfällt»: unbezahlter Urlaub mindert ihn anteilig). Ein neuer Vertrag rechnet den Rest
   des Jahres neu. **Frei = Übertrag aus dem Vorjahr + Anspruch ± Buchungen − bezogen − geplant**
-  (`timekeeping.vacation_year`, an `TimeView.vacation_year`); der Übertrag steht von selbst da und
+  (`time_ledger.vacation_year`, an `TimeView.vacation_year`); der Übertrag steht von selbst da und
   verfällt nicht. Intern in Minuten; **Anzeige in Tagen** (÷ Tagessoll des aktuellen Vertrags), die
   Stunden im Hover: «Ferien 2027 · 12 Tage frei · 25 Tage Anspruch · 8 bezogen · 5 geplant (inkl. 2
   Tage Übertrag aus 2026)». **Negativ erlaubt** (Ferien im Voraus), dann rot.
 - **Austritt**: Schlussstand (Konto, Ferien) am Vortag – der Wert für die Lohnabrechnung; die Ferien
-  sind dort Übertrag + Anspruch pro rata bis zum Austritt − bezogen (`timekeeping.vacation_until`). Er
+  sind dort Übertrag + Anspruch pro rata bis zum Austritt − bezogen (`time_ledger.vacation_until`). Er
   steht erst da, wenn der Austrittstag erreicht ist; ein geplanter Austritt hat noch keinen.
 - **Ferien danach** (Vorschau): frei am Ende des Jahres der Absenz, mit dieser Absenz.
 
@@ -181,7 +181,7 @@ Zeitumstellung).
   gleicher Beginn, neues Ende) über dieselbe Schreibstelle und dieselbe Vorschau. Die 7-Tage-Regel
   prüft **nur die Tage, die sich ändern** (die wegfallen oder dazukommen) – der vergangene Teil
   bleibt, wie er ist. Das früheste neue Ende ist der letzte abgeschlossene Tag
-  (`timekeeping.end_from`, an der Absenz als `end_from`). Liegt schon das Ende vor den 7 Tagen,
+  (`time_entries.end_from`, an der Absenz als `end_from`). Liegt schon das Ende vor den 7 Tagen,
   bleibt die Absenz ganz, wie sie ist (kein «Ende ändern»).
 - **Zurücknehmen** einer Absenz geht nur, solange ihr Beginn offen ist. Begann sie vorher und
   endet offen, heisst Zurücknehmen «den offenen Teil zurücknehmen» = das Ende auf den letzten
@@ -243,7 +243,7 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 
 Im Kalender ein Punkt oben rechts (rot gewinnt), am Tag als Pille. Nie ein automatischer Abzug.
 
-**Was eine Aufgabe ist – EINE Regel** (`timekeeping.tasks`, 29.11.2026): was die Person **noch
+**Was eine Aufgabe ist – EINE Regel** (`time_ledger.tasks`, 29.11.2026): was die Person **noch
 richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt, die Pause
 fehlt oder gar nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
 ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Punkt im Kalender bleibt). Damit

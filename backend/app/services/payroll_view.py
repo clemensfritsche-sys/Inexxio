@@ -19,7 +19,7 @@ from ..domain import payroll as pr
 from ..domain import policy
 from ..domain import timekeeping as tk
 from ..models import Document, UserProfile, WageSlip
-from . import documents, leaving, payroll, payroll_year, staff_facts, timekeeping
+from . import documents, leaving, pay_slips, payroll, payroll_year, staff_facts, time_book
 
 RELEASED, FILED, PAID = "released", "filed", "paid"
 STATE_WORDS = {RELEASED: "freigegeben", FILED: "in Datei", PAID: "bezahlt"}
@@ -38,9 +38,9 @@ def _file(db: Session, document_id: Optional[int]) -> Optional[str]:
 
 def state_of(db: Session, slip: WageSlip) -> str:
     c, m = slip.company_object_id, slip.month
-    if slip.id in payroll.paid_slips(db, c, m):
+    if slip.id in pay_slips.paid_slips(db, c, m):
         return PAID
-    if slip.id in payroll.filed_slips(db, c, m):
+    if slip.id in pay_slips.filed_slips(db, c, m):
         return FILED
     return RELEASED
 
@@ -105,10 +105,10 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
     rows = payroll.preview(db, actor, company, month)
     today = clock.today()
     rates = pay_rates.at(db, company, month)
-    pay = pr.payday(month, payroll.holidays_of(db, company, month.year))
-    files = payroll.events(db, company, "pay.file", month)
+    pay = pr.payday(month, pay_slips.holidays_of(db, company, month.year))
+    files = pay_slips.events(db, company, "pay.file", month)
     paid = {e.payload["msg_id"]: e.payload["day"]
-            for e in payroll.events(db, company, "pay.paid", month)}
+            for e in pay_slips.events(db, company, "pay.paid", month)}
     finals = {s.id for s in db.query(WageSlip).filter(WageSlip.company_object_id == company,
                                                        WageSlip.month == month,
                                                        WageSlip.kind == "final")}
@@ -126,7 +126,7 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
             "released": _slip_out(db, pm.released) if pm.released is not None else None,
             "changed": pm.released is not None and pm.checksum is not None
                        and pm.released.checksum != pm.checksum,
-            "lines": [_line_out(x) for x in payroll.hand_lines(db, pm.person.object_id, month)],
+            "lines": [_line_out(x) for x in pay_slips.hand_lines(db, pm.person.object_id, month)],
             "early": pm.release_problem(today) if pm.leave is not None else None,
         } for pm in rows],
         "file": current,
@@ -139,8 +139,8 @@ def run(db: Session, actor: UserProfile, company: int, month: date) -> dict:
 def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
     """►► **Die Abrechnungen einer Person** – sie selbst und der Admin (``pay.see``). ◄◄"""
     staff_facts.require_see(actor, who)
-    slips = payroll.slips(db, person=who.object_id)
-    lines = payroll.lines_with_voids(db, who.object_id)
+    slips = pay_slips.slips(db, person=who.object_id)
+    lines = pay_slips.lines_with_voids(db, who.object_id)
     from . import payroll_time
     done = payroll_time.confirmed(db, who.object_id)
     admin = policy.may(actor, "pay.admin")
@@ -163,7 +163,7 @@ def person(db: Session, actor: UserProfile, who: UserProfile) -> dict:
 def _cuts(db: Session, who: UserProfile) -> list[dict]:
     """Die offenen Ferienkürzungen mit Vorschlag – dieselbe Lesart wie die Aufgabe ``pay-cut``."""
     from . import payroll_final
-    book = timekeeping.load(db, who)
+    book = time_book.load(db, who)
     a = leaving.exit_day(db, who, book)
     return [{"year": c.year, "months": c.months, "minutes": c.rest, "day": end}
             for c, end in payroll_final.open_cuts(book, a, clock.today())]
@@ -174,7 +174,7 @@ def payments(db: Session, actor: UserProfile, company: int) -> dict:
     Zustand (Admin). Die Zahlungen-Liste der Belege bleibt, wie sie ist. ◄◄"""
     payroll.require_company(db, actor, company)
     by_month: dict[date, list[WageSlip]] = {}
-    for s in payroll.slips(db, company=company):
+    for s in pay_slips.slips(db, company=company):
         by_month.setdefault(s.month, []).append(s)
     out = []
     for month in sorted(by_month, reverse=True):
@@ -185,5 +185,5 @@ def payments(db: Session, actor: UserProfile, company: int) -> dict:
         out.append({"month": f"{month:%Y-%m}", "count": len(slips),
                     "payout": str(sum((Decimal(s.slip["payout"]) for s in slips), Decimal("0.00"))),
                     "state": state,
-                    "payday": pr.payday(month, payroll.holidays_of(db, company, month.year))})
+                    "payday": pr.payday(month, pay_slips.holidays_of(db, company, month.year))})
     return {"company_object_id": company, "months": out}

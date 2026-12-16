@@ -28,7 +28,7 @@ from app.main import app
 from app.models import Document, Log, WageSlip
 from app.services import (access, address_book, ai_tools, documents, fields, history, pay_rates,
                           payroll, payroll_qst, payroll_time, payroll_view, staff_facts, tasks)
-from app.services import timekeeping as t
+from app.services import employment, pay_slips
 from app.schemas.timekeeping import ContractIn
 from tests.factories import new_firm, new_person
 from tests.test_lohn_d1 import RATES
@@ -63,7 +63,7 @@ def _home(db, person, region="SG"):
 
 
 def _contract(db, admin, person, company, wage="6700.00"):
-    t.add_contract(db, admin, person, ContractIn(
+    employment.add_contract(db, admin, person, ContractIn(
         valid_from=JAN, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         monthly_wage=Decimal(wage),
         function="Fahrzeugschlosser", service_from=JAN))
@@ -120,7 +120,7 @@ def test_release_writes_a_slip_a_locked_paper_and_an_event(db, office):
     assert access.may(anna, refs, viewers=doc.viewers) and access.may(admin, refs, viewers=doc.viewers)
     assert not access.may(new_person(db, "employee"), refs, viewers=doc.viewers)
     assert not access.may(ai_tools.reader(), refs, viewers=doc.viewers)
-    [event] = payroll.events(db, company.object_id, "pay.released", JAN)
+    [event] = pay_slips.events(db, company.object_id, "pay.released", JAN)
     assert event.payload == {"month": "2027-01", "slips": [row.id]}
 
 
@@ -153,7 +153,7 @@ def test_a_hand_line_changes_the_slip_and_releasing_again_replaces_the_paper(db,
     [second] = _release(db, admin, company)
     assert second.replaces_id == first.id
     assert Decimal(second.slip["gross"]) == Decimal(first.slip["gross"]) + 500
-    assert [s.id for s in payroll.slips(db, person=anna.object_id)] == [second.id]
+    assert [s.id for s in pay_slips.slips(db, person=anna.object_id)] == [second.id]
     old = db.get(Document, first.document_id)
     assert documents.field_document(db, anna.object_id, "pay.slip", "pay:2027-01").id == second.document_id
     assert old.id != second.document_id
@@ -171,7 +171,7 @@ def test_hand_lines_need_a_reason_a_kind_and_a_sign(db, office):
         payroll.add_line(db, anna, anna, JAN, "bonus", Decimal("1"), "x")
     line = payroll.add_line(db, admin, anna, JAN, "correction", Decimal("-20.00"), "Doppelt")
     payroll.void_line(db, admin, anna, line.id, "Doch richtig")
-    assert payroll.hand_lines(db, anna.object_id, JAN) == []
+    assert pay_slips.hand_lines(db, anna.object_id, JAN) == []
     with pytest.raises(Conflict):
         payroll.void_line(db, admin, anna, line.id, "noch einmal")
 
@@ -625,7 +625,7 @@ def test_the_withholding_registration_is_due_eight_days_after_the_start(db, offi
     company, admin, anna = office
     ivo = _foreign(db, admin, company)
     clock["t"] = datetime(2027, 3, 16, 9, 0, tzinfo=ZONE)
-    t.add_contract(db, admin, ivo, ContractIn(
+    employment.add_contract(db, admin, ivo, ContractIn(
         valid_from=date(2027, 3, 15), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         monthly_wage=Decimal("7050.00"),
         function="Schlosser", service_from=date(2027, 3, 15)))
@@ -725,7 +725,7 @@ def test_the_ahv_akonto_is_reported_once_and_the_run_shows_it(db, office, clock,
     assert again.json()["field"] == "period"
     ak = payroll_view.run(db, admin, company.object_id, JAN)["akonto"]
     assert ak["reported_at"] is not None and "schon als bezahlt gemeldet" in ak["problem"]
-    assert len(payroll.events(db, company.object_id, "pay.akonto")) == 1
+    assert len(pay_slips.events(db, company.object_id, "pay.akonto")) == 1
     assert as_who(admin).post(url, json={"period": "2027-02", "amount": "1500.00"}).status_code == 204
 
 
@@ -759,5 +759,5 @@ def test_a_voided_line_stays_visible_to_the_person_with_its_reason(db, office):
     [shown] = payroll_view.person(db, anna, anna)["lines"]
     assert shown["id"] == line.id and shown["reason"] == "Projekt Kran"
     assert shown["voided_reason"] == "Doppelt erfasst" and shown["voided_at"] is not None
-    assert payroll.hand_lines(db, anna.object_id, JAN) == []
+    assert pay_slips.hand_lines(db, anna.object_id, JAN) == []
     assert payroll_view.run(db, admin, company.object_id, JAN)["people"][0]["lines"] == []
