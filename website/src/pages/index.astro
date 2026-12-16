@@ -7,7 +7,7 @@
  * Texte: src/content/start.ts, Bereiche aus src/config/site.mjs.
  */
 import Base from '../layouts/Base.astro';
-import SeasonNotice from '../components/SeasonNotice.astro';
+import HsNote from '../components/home/HsNote.astro';
 import Stage from '../components/Stage.astro';
 import AreaTrio from '../components/home/AreaTrio.astro';
 import SpecialStage from '../components/home/SpecialStage.astro';
@@ -26,7 +26,7 @@ const faq = start.faq.map((f, i) => ({ ...f, visual: visuals[i] }));
 ---
 <Base title="" titleFull={start.title} description={start.description} jsonLd={[faqPage(start.faq)]} stage>
   <Stage photo={start.hero.photo} eyebrow={start.hero.eyebrow} title={start.hero.h1} sub={start.hero.sub} />
-  <div class="wrap home-note"><SeasonNotice page="/" note={start.hsNote} seasons={false} /></div>
+  <div class="wrap home-note"><HsNote /></div>
   <!-- Reihenfolge (Rückmeldung 21.11.2026): was wir tun → wer wir sind (die Übergabe) → Belege in
        Zahlen → das Risiko tragen wir (Garantien) → was wir sonst noch können → Wissen → Fragen → Anfrage. -->
   <AreaTrio />
