@@ -146,7 +146,17 @@ def test_the_ahv_list_reconciles_the_akonto_amounts_and_files_a_paper_for_the_ad
     assert not access.may(anna, refs, viewers=doc.viewers)
     assert documents.field_document(db, company.object_id, "pay.year", f"pay:{YEAR}-ahv").id == doc.id
     [event] = pay_slips.events(db, company.object_id, "pay.year")
-    assert "800" not in str(event.payload) and "9600" not in str(event.payload)
+    # Keine Beträge im Ereignis – je Wert geprüft, nicht als Textstück (eine Objektnummer wie
+    # 100001800 enthielte «800»).
+    def leaves(v):
+        if isinstance(v, dict):
+            return [x for w in v.values() for x in leaves(w)]
+        if isinstance(v, list):
+            return [x for w in v for x in leaves(w)]
+        return [v]
+    amounts = {"800", "800.00", "9600", "9600.00", 800, 9600}
+    assert not amounts & set(map(lambda x: x if isinstance(x, (int, str)) else str(x),
+                                 leaves(event.payload)))
     assert f"pay-year:{company.object_id}:{YEAR}-ahv" not in _keys(db, company, "pay-year")
 
 
