@@ -78,6 +78,26 @@
         "regex": "(?i)^/unsere-einsatzorte(?:/.*)?$",
         "destination": "/ueber-uns",
         "type": 301
+      },
+      {
+        "regex": "(?i)^/newsletter(?:/danke)?/?$",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "regex": "(?i)^/fr/newsletter(?:/merci)?/?$",
+        "destination": "/fr",
+        "type": 301
+      },
+      {
+        "regex": "(?i)^/en/newsletter(?:/thank-you)?/?$",
+        "destination": "/en",
+        "type": 301
+      },
+      {
+        "regex": "(?i)^/it/newsletter(?:/grazie)?/?$",
+        "destination": "/it",
+        "type": 301
       }
     ],
     "headers": [

@@ -11,7 +11,6 @@ class SiteTotals(BaseModel):
     inquiries: int
     calls: int
     mails: int
-    newsletter: int
 
 
 class SiteDay(BaseModel):

@@ -4,7 +4,7 @@
  * - Ohne Cookie und ohne Speicher im Browser: jede Meldung ist ein kurzer `sendBeacon` an
  *   `/api/v1/public/page`; den Besuch erkennt der Server für einen Tag, ohne die IP zu speichern.
  * - Gemeldet wird nur, was die Frage «Was bringt Anfragen?» braucht: die Ansicht (mit Herkunft und
- *   Kampagne der Adresse) und ein Klick auf Telefon, Mail oder Route. Anfrage und Newsletter zählt
+ *   Kampagne der Adresse) und ein Klick auf Telefon, Mail oder Route. Die Anfrage zählt
  *   der Server.
  * - Nur auf der Website (`html[data-site]`) – Kopf und Fuss reisen mit ins ERP, die Statistik nicht.
  *   Wer als Personal angemeldet ist (`html[data-account="staff"]`), zählt nicht.

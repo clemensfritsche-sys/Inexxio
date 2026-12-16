@@ -4,7 +4,7 @@ Wer sich mit seiner E-Mail anmeldet, bekommt einen Link. Firebase könnte ihn se
 von einer fremden Adresse, im Kleid von Google. Hier schickt ihn **das Haus**: derselbe Link
 (Firebase erzeugt ihn, ``generate_sign_in_with_email_link``), aber in der einen Mail-Vorlage
 (``mail_layout.compose``), aus dem Postfach der Gesellschaft zum Land des Besuchers
-(``newsletter.sending_channel``) – wie die Bitte um Bestätigung des Newsletters.
+(``newsletter.sending_channel``).
 
 **Nichts scheitert still, nichts hängt daran**: ist kein Postfach verbunden oder geht die Mail
 nicht hinaus, sagt ``send`` ``False`` – dann schickt die Oberfläche den Link wie bisher über

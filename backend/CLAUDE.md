@@ -153,7 +153,7 @@ scripts/
 | Sprache (Phase 4, `docs/konzept/phase4-bauplan.md`) | `recordings.py` (EINE Stelle: `start`, `add_chunk`, `stop`, `advance` – Abschnitte der Reihe nach über `ai.transcribe` → `recording.segment`, dann der ganze Text → `recording.done` (er geht in die Eingabe, die Person schickt ihn), Stücke weg; `due`/`sweep` für den Takt, `dismiss` verwirft eine gescheiterte oder abgeschriebene; `context` = die Stecknadel), `ai.py` (`transcribe`, Gemini über `_vertex` – dieselbe Stelle wie `embed`), Stücke in `recording_chunks` (nicht im Log), Bytes über `attachments.put_object` (eigener Bucket `RECORDINGS_BUCKET`, sonst die Zeile) |
 | Claude über MCP | `mcp.py` (Metadaten, Client/Code/Zugang signiert, `token`, `bearer`, `grants`/`revoke` (offen = `_OPEN`: nicht getrennt, zuletzt benutzt ≤ `REFRESH_TTL`), JSON-RPC `handle` mit den Werkzeugen des «+» als die Person), Route `routers/mcp.py` (am Datensatz: `routers/access.py`), Projektakte `docs/konzept/mcp.md` |
 | Aufgaben | `tasks.py` (EINE Stelle: `collect` – Quellen, Kompetenz folgt dem Ort –, `may`, `view` – jede Aufgabe, die ich darf und kann, früheste zuerst –, `take` – wer nimmt, hat sie, `task_focus` –, `set_competences`), Kompetenzen in `domain/competences.py`, Projektakte `docs/konzept/aufgaben.md` |
-| Website-Statistik | `site_stats.py` (Meldung der Seite `record`, Anfrage/Newsletter `convert`, Tagesschlüssel, `prune` im Takt) · `site_stats_view.py` (die Auswertung, `view`) · `domain/site_sources.py` (woher: die eine Regel, beim Lesen) · Tabellen `site_hits` · `site_salts` (nicht im Log) |
+| Website-Statistik | `site_stats.py` (Meldung der Seite `record`, Anfrage `convert`, Tagesschlüssel, `prune` im Takt) · `site_stats_view.py` (die Auswertung, `view`) · `domain/site_sources.py` (woher: die eine Regel, beim Lesen) · Tabellen `site_hits` · `site_salts` (nicht im Log) |
 | Querschnitt | `objects.py` (Nummernkreis), `lookup.py` (Nummer ODER Name), `visitor.py` (öffentliche Türen: Absender, Begrenzung, Land), `attachments.py` (der Korb: Cloud Storage, sonst DB), `passkey.py`, `log.py` (das eine Log: Ereignisse, Prozess, Siegel, Schwärzen) |
 
 ## OpenAPI → Frontend-Typen (Single Source of Truth)
@@ -179,7 +179,7 @@ die App nicht.
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **180 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **206 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -274,8 +274,7 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | GET | `/api/v1/mail/callback` | – (signierter `state`) | Rückkehr von Google → `/erp?mail=…` |
 | POST | `/api/v1/public/page` | – | **Eine Seite der Website meldet sich** (Ansicht mit Herkunft, Klick auf Telefon/Mail/Route; Text-JSON ≤ 2 KB, `services/site_stats`) – ohne Cookie, die IP wird nicht gespeichert; immer 204 |
 | GET | `/api/v1/erp/site-stats?days=` | staff | **Website-Statistik** (7 · 30 · 90 · 365 Tage): Kennzahlen mit Vorzeitraum, Verlauf, Quellen, Seiten, Länder, Gerät, Sprache, Anfragen (`site_stats_view.view`) |
-| POST | `/api/v1/newsletter` | – | Anmeldung von der Website (E-Mail → Bitte um Bestätigung, legt keine Person an); Honigtopf, 5/h je IP |
-| GET · POST | `/api/v1/newsletter/confirm?t=` | – (signierter Link) | GET zeigt einen Knopf, POST bestätigt → angemeldet (Quelle aus dem Link; ohne Person entsteht sie jetzt) → `/newsletter/bestaetigt` |
+| GET · POST | `/api/v1/newsletter/confirm?t=` | – (signierter Link) | GET zeigt einen Knopf, POST bestätigt → angemeldet (Quelle aus dem Link) → `/newsletter/bestaetigt`; ein Link ohne Person (frühere Anmeldeseite) → 400 «abgelaufen». Eine Anmeldung von der Website gibt es nicht (16.12.2026, `docs/attic.md`) |
 | GET · POST | `/api/v1/newsletter/unsubscribe?t=` | – (signierter Link) | GET zeigt einen Knopf, POST meldet ab; One-Click (RFC 8058) direkt |
 | GET · PUT | `/api/v1/auth/me/newsletter` | user | Mein Newsletter (Konto) – direkt an/ab, die Adresse ist bestätigt |
 | GET | `/api/v1/erp/newsletter/{object_id}` | staff | Zustand und Nachweis einer Person |

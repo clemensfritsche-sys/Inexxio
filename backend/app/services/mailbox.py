@@ -839,9 +839,9 @@ def _post(token: str, body: dict[str, Any], what: str
 
 
 def send_direct(db: Session, channel: str, to: str, subject: str, mail: Any) -> bool:
-    """Eine fertige Mail (``mail_layout.Mail``) an eine **Adresse ohne Person** – nur für die
-    Bitte um Bestätigung einer Newsletter-Anmeldung (``newsletter.invite_address``). Ohne
-    Person gibt es keinen Verlauf; ``False`` = nicht hinausgegangen."""
+    """Eine fertige Mail (``mail_layout.Mail``) an eine **Adresse ohne Person** – nur für den
+    Anmeldelink (``login_link``). Ohne Person gibt es keinen Verlauf; ``False`` = nicht
+    hinausgegangen."""
     mb = usable(db, channel)
     token = _access(mb) if mb is not None else None
     if not token:

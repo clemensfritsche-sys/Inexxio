@@ -6376,57 +6376,6 @@
         }
       }
     },
-    "/api/v1/newsletter": {
-      "post": {
-        "tags": [
-          "newsletter"
-        ],
-        "summary": "Anmeldung von der Website (E-Mail → Bitte um Bestätigung)",
-        "description": "Wie das Anfrage-Formular: Honigtopf und Begrenzung je Absender vor der Datenbank. Dann\ndie Bitte um Bestätigung – **angelegt wird nichts**: gibt es zur Adresse keine Person,\nsteht die Adresse im signierten Link, und die Person entsteht erst mit dem Klick.",
-        "operationId": "subscribe_api_v1_newsletter_post",
-        "parameters": [
-          {
-            "name": "lang",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "Lang"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_subscribe_api_v1_newsletter_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/auth/me/newsletter": {
       "get": {
         "tags": [
@@ -11559,22 +11508,6 @@
           "files"
         ],
         "title": "Body_read_draft_api_v1_erp_documents_read_post"
-      },
-      "Body_subscribe_api_v1_newsletter_post": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "title": "Email",
-            "default": ""
-          },
-          "hp": {
-            "type": "string",
-            "title": "Hp",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "title": "Body_subscribe_api_v1_newsletter_post"
       },
       "Body_upload_attachment_api_v1_erp_attachments_post": {
         "properties": {
@@ -22012,10 +21945,6 @@
           "mails": {
             "type": "integer",
             "title": "Mails"
-          },
-          "newsletter": {
-            "type": "integer",
-            "title": "Newsletter"
           }
         },
         "type": "object",
@@ -22024,8 +21953,7 @@
           "views",
           "inquiries",
           "calls",
-          "mails",
-          "newsletter"
+          "mails"
         ],
         "title": "SiteTotals"
       },

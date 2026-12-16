@@ -32,10 +32,9 @@ def _totals(db: Session, s: date, e: date) -> dict[str, int]:
                count(*) FILTER (WHERE kind = 'view') AS views,
                count(*) FILTER (WHERE kind = 'inquiry') AS inquiries,
                count(*) FILTER (WHERE kind = 'call') AS calls,
-               count(*) FILTER (WHERE kind = 'mail') AS mails,
-               count(*) FILTER (WHERE kind = 'newsletter') AS newsletter
+               count(*) FILTER (WHERE kind = 'mail') AS mails
         FROM site_hits WHERE day BETWEEN :s AND :e""", s, e)[0]
-    return {k: int(getattr(r, k) or 0) for k in ("visits", "views", "inquiries", "calls", "mails", "newsletter")}
+    return {k: int(getattr(r, k) or 0) for k in ("visits", "views", "inquiries", "calls", "mails")}
 
 
 def _series(db: Session, s: date, e: date) -> list[dict]:

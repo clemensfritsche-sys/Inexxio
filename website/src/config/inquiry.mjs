@@ -72,7 +72,7 @@ export const inquiry = t('inquiry', {
   },
   /**
    * Was der Server selbst sagt – die Antwort ohne JavaScript und die Meldungen, bevor das Formular
-   * gelesen ist (`backend/app/routers/contact.py`, `routers/newsletter.py`). In der Sprache der Seite:
+   * gelesen ist (`backend/app/routers/contact.py`, `routers/newsletter.py` – Bestätigung und Abmeldung). In der Sprache der Seite:
    * das Formular schickt sie mit (`?lang=`).
    */
   server: {
@@ -90,10 +90,6 @@ export const inquiry = t('inquiry', {
     unreadable: 'Die Anfrage konnte nicht gelesen werden.',
     tooMany: 'Zu viele Anfragen in kurzer Zeit. Bitte rufen Sie uns an: {phone}.',
     unavailable: 'Das Senden ist gerade nicht möglich.',
-    newsletterTooMany: 'Zu viele Anmeldungen in kurzer Zeit – bitte später noch einmal.',
-    newsletterUnavailable: 'Die Anmeldung ist gerade nicht möglich – bitte später noch einmal.',
-    newsletterBack: 'Mit der Zurück-Taste kommen Sie zum Formular.',
-    newsletterAgain: 'Neu anmelden',
     /** Die Anrede der Mails (auf Deutsch steht sie im ERP: `domain/communication.greeting`). */
     hello: 'Guten Tag',
   },

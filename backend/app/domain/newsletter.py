@@ -11,7 +11,7 @@ Nachweis, den das Gesetz verlangt, und die Geschichte dazu.
 
 #: Woher eine Zeile kommt – Anmeldung wie Abmeldung.
 SOURCES: dict[str, str] = {
-    "website": "Website",            # Anmeldeseite /newsletter, bestätigt per Mail
+    "website": "Website",            # frühere Anmeldeseite /newsletter (entfernt 16.12.2026) – nur noch gelesen
     "inquiry": "Kontaktformular",    # Häkchen oder Einladung in der Eingangsbestätigung
     "account": "Konto",              # die Person selbst, angemeldet
     "invitation": "Einladung",       # aus dem ERP verschickt, bestätigt per Mail

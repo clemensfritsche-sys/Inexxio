@@ -18,7 +18,7 @@ import { currentLang } from '../config/languages.mjs';
 import wordmark from '../assets/brand/schriftzug-fuss.svg?url';
 
 const year = new Date().getFullYear();
-const T = t('ui', { contact: 'Kontakt', imprint: 'Impressum', privacy: 'Datenschutz', terms: 'AGB', newsletter: 'Newsletter', home: 'zur Startseite' });
+const T = t('ui', { contact: 'Kontakt', imprint: 'Impressum', privacy: 'Datenschutz', terms: 'AGB', home: 'zur Startseite' });
 const here = currentLang();
 const a = site.address;
 /** Solange Beispielbilder stehen, führt der Fuss zu ihrem Nachweis (CC BY/BY-SA). */
@@ -69,7 +69,6 @@ const a = site.address;
         <li><a href="/impressum">{T.imprint}</a></li>
         <li><a href="/datenschutz">{T.privacy}</a></li>
         <li><a href="/agb">{T.terms}</a></li>
-        <li><a href="/newsletter">{T.newsletter}</a></li>
       </ul>
     </div>
     <div class="site-footer__mark" aria-hidden="true"><img src={wordmark} alt="" width="624" height="167" loading="lazy" decoding="async" /></div>

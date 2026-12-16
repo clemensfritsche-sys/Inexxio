@@ -170,8 +170,8 @@ ist getestet (`scripts/account.test.mjs`). Wer den Cache fälscht, sieht einen M
   Status je Sprache (`src/config/languages.mjs`): `live` · `preview` (gebaut, noindex, bis eine
   Fachperson gegengelesen hat) · `planned` («bald» in der Sprachwahl). Französisch, Englisch und
   Italienisch sind `live` (gegengelesen und freigegeben November 2026).
-  Regeln und Glossar: `src/i18n/README.md`. **Auch der Server spricht die Sprache der Seite**: Formular
-  und Newsletter schicken sie mit (`?lang=`), `scripts/export-erp.mjs` gibt ihm die Wörter je Sprache
+  Regeln und Glossar: `src/i18n/README.md`. **Auch der Server spricht die Sprache der Seite**: das Formular
+  schickt sie mit (`?lang=`), ein Newsletter-Link trägt sie in sich, `scripts/export-erp.mjs` gibt ihm die Wörter je Sprache
   (`languages` in `website_contact.json`) – Meldungen, Antwortseiten, Eingangsbestätigung, Bitte um
   Bestätigung, Danke-Seiten und **der Wortlaut der Einwilligung, gespeichert in der Sprache, in der
   zugestimmt wurde**. Die eine 404-Seite wechselt unter `/<sprache>/…` in diese Sprache. Noch deutsch:

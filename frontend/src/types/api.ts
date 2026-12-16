@@ -2428,28 +2428,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/newsletter": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Anmeldung von der Website (E-Mail → Bitte um Bestätigung)
-         * @description Wie das Anfrage-Formular: Honigtopf und Begrenzung je Absender vor der Datenbank. Dann
-         *     die Bitte um Bestätigung – **angelegt wird nichts**: gibt es zur Adresse keine Person,
-         *     steht die Adresse im signierten Link, und die Person entsteht erst mit dem Klick.
-         */
-        post: operations["subscribe_api_v1_newsletter_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/me/newsletter": {
         parameters: {
             query?: never;
@@ -4508,19 +4486,6 @@ export interface components {
              * @default
              */
             hint: string;
-        };
-        /** Body_subscribe_api_v1_newsletter_post */
-        Body_subscribe_api_v1_newsletter_post: {
-            /**
-             * Email
-             * @default
-             */
-            email: string;
-            /**
-             * Hp
-             * @default
-             */
-            hp: string;
         };
         /** Body_upload_attachment_api_v1_erp_attachments_post */
         Body_upload_attachment_api_v1_erp_attachments_post: {
@@ -9287,8 +9252,6 @@ export interface components {
             calls: number;
             /** Mails */
             mails: number;
-            /** Newsletter */
-            newsletter: number;
         };
         /** SlipOut */
         SlipOut: {
@@ -15399,41 +15362,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryPage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subscribe_api_v1_newsletter_post: {
-        parameters: {
-            query?: {
-                lang?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/x-www-form-urlencoded": components["schemas"]["Body_subscribe_api_v1_newsletter_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
