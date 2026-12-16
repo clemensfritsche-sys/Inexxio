@@ -1069,7 +1069,7 @@ sobald er entsteht. *(Zu prüfen in Runde 3: ob der Kunde schon vorher eine Numm
 
 ### F31 neu – Doppelklick und Netzabbruch: nie zwei Bestellungen
 
-Gebaut wie der Wisch der Zeiterfassung (`timekeeping.swipe`: Idempotenz-Schlüssel) und die Mails
+Gebaut wie der Wisch der Zeiterfassung (`time_entries.swipe`: Idempotenz-Schlüssel) und die Mails
 (`Message-ID` vor dem Senden):
 1. Öffnet der Kunde «Bestellen», erzeugt der **Browser einen Schlüssel** für genau diesen Versuch.
 2. Der Server legt den Auftrag **mit diesem Schlüssel** an – ein **eindeutiger Index** in der Datenbank.

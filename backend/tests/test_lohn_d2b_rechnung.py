@@ -19,9 +19,14 @@ BVG = (D("312.40"), D("368.15"))
 WAGE = D("6700.00")
 
 
+WEEKLY = 2550                                                    # 42.5 h, Mo–Fr je 8:30 h
+
+
 def days(a: date, b: date, grade="1", wage=WAGE, thirteenth=True):
     n = (b - a).days + 1
-    return tuple(pt.AbsenceDay(a + timedelta(days=i), D(grade), wage, thirteenth) for i in range(n))
+    return tuple(pt.AbsenceDay(d, D(grade), wage, thirteenth,
+                               int(WEEKLY // 5 * D(grade)) if d.weekday() < 5 else 0, WEEKLY)
+                 for d in (a + timedelta(days=i) for i in range(n)))
 
 
 def absence(art, a, b, grade="1", id=1, **kw):
@@ -54,6 +59,24 @@ def test_scale_and_karenz():
     assert pt.karenz_end(date(2027, 11, 30)) == date(2028, 3, 1)   # 30.2. gibt es nicht
 
 
+def test_a5_karenz_end_with_a_fixed_term():
+    """Bug-Form: die Karenz galt immer. OR 324a Abs. 1 – «für mehr als drei Monate eingegangen»:
+    der vereinbarte letzte Tag liegt am oder nach dem ersten Tag nach drei Monaten."""
+    start = date(2027, 3, 1)
+    assert pt.karenz_end(start, date(2027, 5, 31)) == date(2027, 6, 1)        # genau 3 Monate
+    assert pt.karenz_end(start, date(2027, 6, 1)) == start                    # mehr als 3 Monate
+    assert pt.karenz_end(start, None) == date(2027, 6, 1)                     # unbefristet
+
+
+def test_a5_sick_in_the_first_months_of_a_long_fixed_term_is_paid():
+    """Wie G1, aber befristet bis 31.12.2027: die sechs Tage im Mai sind bezahlt, Budget 1. DJ."""
+    sick = pt.SickIn(date(2027, 3, 1), fixed_end=date(2027, 12, 31))
+    t = time_in(date(2027, 5, 1), absence("krank", date(2027, 5, 26), date(2027, 5, 31)), sick=sick)
+    s = slip(date(2027, 6, 1), t)
+    assert "no_pay" not in earned(s)
+    assert s["sums"]["sick"] == {"2027-03-01": "6"} and s["time"]["sick"]["karenz_until"] is None
+
+
 def test_g1_sick_in_the_karenz():
     sick = pt.SickIn(date(2027, 3, 1))
     t = time_in(date(2027, 5, 1), absence("krank", date(2027, 5, 26), date(2027, 5, 31)), sick=sick)
@@ -84,15 +107,15 @@ def test_g2_over_the_budget_in_the_first_service_year():
     assert s["time"]["sick"]["left"] == "0.00" and s["time"]["sick"]["until"] == "2028-02-29"
 
 
-def test_g3_takeover_with_sick_days_taken():
+def test_g3_sick_days_used_before_count_against_the_budget():
     feb = time_in(date(2027, 2, 1), absence("krank", date(2027, 2, 1), date(2027, 2, 28)),
-                  sick=pt.SickIn(date(2023, 6, 1), taken=D(20)))
+                  sick=pt.SickIn(date(2023, 6, 1), used={date(2026, 6, 1): D(20)}))
     march = slip(date(2027, 3, 1), feb)
     check(march, "6700.00", "824.95", "5875.05", "977.25")
     assert march["sums"]["sick"] == {"2026-06-01": "28"}
     assert march["time"]["sick"]["left"] == "22.00" and march["time"]["sick"]["year"] == 4
     t = time_in(date(2027, 3, 1), absence("krank", date(2027, 3, 1), date(2027, 3, 31)),
-                sick=pt.SickIn(date(2023, 6, 1), used={date(2026, 6, 1): D(28)}, taken=D(20)))
+                sick=pt.SickIn(date(2023, 6, 1), used={date(2026, 6, 1): D(48)}))
     s = slip(date(2027, 4, 1), t)
     assert earned(s)["no_pay"] == D("-1945.15")
     assert "Lohnfortzahlung 4. DJ erschöpft" in s["earnings"][1]["note"]
@@ -102,7 +125,7 @@ def test_g3_takeover_with_sick_days_taken():
 
 def test_g4_a_new_service_year_brings_a_full_budget():
     t = time_in(date(2027, 4, 1), absence("krank", date(2027, 4, 5), date(2027, 4, 25)),
-                sick=pt.SickIn(date(2020, 4, 20), taken=D(85)))
+                sick=pt.SickIn(date(2020, 4, 20), used={date(2026, 4, 20): D(85)}))
     s = slip(date(2027, 5, 1), t)
     assert earned(s)["no_pay"] == D("-2010.00")
     check(s, "4690.00", "671.20", "4018.80", "794.50")
@@ -134,7 +157,7 @@ def _g6(m, prev):
     part = pt.AbsenceIn(a.id, a.art, a.start, a.end,
                         tuple(d for d in a.days if d.day.month == prev.month), a.event_day,
                         a.weekly_minutes, a.event_wage, a.event_thirteenth, a.event_allowances)
-    return slip(m, time_in(prev, part, sick=pt.SickIn(date(2020, 1, 1), taken=D(0))),
+    return slip(m, time_in(prev, part, sick=pt.SickIn(date(2020, 1, 1))),
                 allowances=[pr.AllowanceIn("child", "Lea", m, pr.month_end(m))])
 
 
@@ -178,14 +201,39 @@ def test_accident_waiting_days_are_80_percent_even_in_the_karenz():
 def test_g16_unpaid_leave():
     s = slip(date(2027, 5, 1), time_in(date(2027, 4, 1),
                                        absence("unbezahlt", date(2027, 4, 12), date(2027, 4, 18))))
-    assert earned(s)["no_pay"] == D("-1563.35")
-    assert amounts(s)["ded_ahv"] == D("272.25")
-    check(s, "5136.65", "705.35", "4431.30", "835.15")
+    assert earned(s)["no_pay"] == D("-1546.15")                    # 42:30 h × 6700 × 12 ÷ 2210
+    assert amounts(s)["ded_ahv"] == D("273.15")
+    check(s, "5153.85", "706.65", "4447.20", "836.70")
+    line = next(x for x in s["earnings"] if x["kind"] == "no_pay")
+    assert line["note"] == "unbezahlter Urlaub 12.04.–18.04.2027 · 42:30 h × 36.3801"
+
+
+def _no_pay(a: date, b: date):
+    out = pt.apply(month(date(2027, 4, 1)), time_in(date(a.year, a.month, 1), absence("unbezahlt", a, b)))
+    return sum((x.amount for x in out.earn if x.kind == "no_pay"), D(0))
+
+
+def test_a4_unpaid_leave_deducts_the_missing_work_not_calendar_days():
+    """Bug-Form: ein Freitag kostete 1/31 Monatslohn (216.15, Kalendertag), ein Wochenende ebenso
+    viel wie ein Arbeitstag. Richtig: Sollminuten × Stundensatz ohne 13. – ein Wochenende kostet nichts."""
+    assert _no_pay(date(2027, 3, 26), date(2027, 3, 26)) == D("-309.25")       # 8:30 h × 36.3801
+    assert _no_pay(date(2027, 3, 27), date(2027, 3, 28)) == 0                   # Sa, So
+
+
+def test_a4_a_whole_month_unpaid_is_exactly_the_monthly_wage_never_more():
+    """März 2027 hat 23 Arbeitstage = 195:30 h × 36.3801 = 7112.30 – mehr als der Monatslohn.
+    Ein ganzer Monat ist der Monatslohn; ein fast ganzer Monat nie mehr als er."""
+    full = time_in(date(2027, 3, 1), absence("unbezahlt", date(2027, 3, 1), date(2027, 3, 31)))
+    with pytest.raises(pr.Halt):                                   # nichts mehr auszuzahlen (§2)
+        slip(date(2027, 4, 1), full)
+    assert _no_pay(date(2027, 3, 1), date(2027, 3, 31)) == -WAGE
+    assert _no_pay(date(2027, 3, 1), date(2027, 3, 30)) == -WAGE                # 22 Tage > Monatslohn
+    assert _no_pay(date(2027, 3, 2), date(2027, 3, 31)) == -WAGE
 
 
 @pytest.mark.parametrize("art", ["militaer", "vater"])
 def test_g7_military_and_paternity_pay_full(art):
-    sick = pt.SickIn(date(2020, 1, 1), taken=D(0))
+    sick = pt.SickIn(date(2020, 1, 1))
     s = slip(date(2027, 3, 1), time_in(date(2027, 2, 1),
                                        absence(art, date(2027, 2, 1), date(2027, 2, 19)), sick=sick))
     check(s, "6700.00", "824.95", "5875.05", "977.25")
@@ -259,7 +307,7 @@ def test_g13_flat_expenses_without_rules_halt():
 
 def test_g14_flat_expenses_in_a_month_without_work():
     t = time_in(date(2027, 2, 1), absence("krank", date(2027, 2, 1), date(2027, 2, 28)),
-                sick=pt.SickIn(date(2023, 6, 1), taken=D(0)), prev_flat=D(200), prev_no_work=True)
+                sick=pt.SickIn(date(2023, 6, 1)), prev_flat=D(200), prev_no_work=True)
     s = flat_month(date(2027, 3, 1), time=t)
     assert [(ln["amount"], ln["note"]) for ln in s["after_net"]] == [
         ("200.00", ""), ("-200.00", "Februar 2027 ohne Arbeit")]
@@ -314,7 +362,6 @@ def test_family_allowance_runs_when_the_last_day_is_paid():
 # ═══ Halt-Fälle (§2) mit Gegenprobe ════════════════════════════════════════════════════════
 
 @pytest.mark.parametrize("art, sentence", [
-    ("eltern", "Mutter- bzw. Vaterschaft im Februar 2027 ist im Lohn nicht gebaut."),
     ("mutter", "Mutterschaft im Februar 2027 ist im Lohn nicht gebaut.")])
 def test_maternity_halts(art, sentence):
     with pytest.raises(pr.Halt) as e:
@@ -339,19 +386,6 @@ def test_accident_below_8_hours_halts():
         slip(date(2027, 2, 1), time_in(date(2027, 1, 1), _accident(
             date(2027, 1, 20), date(2027, 1, 25), date(2027, 1, 20), minutes=420)), minutes=420)
     assert e.value.sentence.startswith("Unfall bei weniger als 8 h je Woche")
-
-
-def test_missing_sick_days_taken_halts_only_in_the_takeover_year():
-    t = time_in(date(2027, 2, 1), absence("krank", date(2027, 2, 1), date(2027, 2, 3)),
-                sick=pt.SickIn(date(2023, 6, 1)))
-    with pytest.raises(pr.Halt) as e:
-        slip(date(2027, 3, 1), t)
-    assert e.value.sentence == "Krankheitstage bei Steiner im laufenden Dienstjahr fehlen – 0 eintragen, wenn keine."
-    t.sick = pt.SickIn(date(2023, 6, 1), taken=D(0))
-    slip(date(2027, 3, 1), t)
-    t = time_in(date(2027, 7, 1), absence("krank", date(2027, 7, 1), date(2027, 7, 3)),
-                sick=pt.SickIn(date(2023, 6, 1)))                # 5. DJ ab 1.6.2027: kein Halt
-    slip(date(2027, 8, 1), t)
 
 
 def test_negative_payout_still_halts():

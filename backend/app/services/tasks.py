@@ -64,8 +64,8 @@ class Task:
 
 def _at(d: date) -> datetime:
     """Ein Tag als Zeitpunkt (Beginn, Europe/Zurich) – für das Datum einer Aufgabe."""
-    from . import timekeeping
-    return timekeeping.instant(d, 0)
+    from . import time_book
+    return time_book.instant(d, 0)
 
 
 def _dated(order: Order, since: datetime) -> Optional[datetime]:
@@ -256,7 +256,7 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     """Was nur die Person selbst kann: ihre Zeiterfassung («Gehen» fehlt, Nachweis) und ihre
     Pflichtangaben. Angaben eines Kunden sind keine Aufgabe – sie fehlen erst dort, wo etwas sie
     braucht (die Zahlung sagt es)."""
-    from . import people, timekeeping
+    from . import people, time_book, time_ledger
     from ..domain import timekeeping as tk
     out: list[Task] = []
     today = clock.local_day(now)
@@ -264,7 +264,7 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
     for person in staff:
         oid = person.object_id
         if oid in with_contract:
-            for kind, day, _label in timekeeping.tasks(timekeeping.load(db, person), now):
+            for kind, day, _label in time_ledger.tasks(time_book.load(db, person), now):
                 out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
                                 part="zeiterfassung", since=_at(day), competence=None, only=oid))
                 # Kurz bevor der Tag abschliesst, sieht ihn auch der Admin – er kann ihn bis
@@ -286,15 +286,15 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
     er), gemeldete Angaben bestätigen (Admin) und der Arbeitsvertrag: erledigt erst, wenn der
     unterschriebene Scan das Papier im Feld ``staff.contract`` abgelöst hat (``documents.replace``)
     – die Unterschrift im ERP allein genügt nicht."""
-    from . import staff_facts, timekeeping
+    from . import staff_facts, time_book
     from ..domain import staff_facts as sf
     from ..domain import timekeeping as tk
     out: list[Task] = []
     today = clock.local_day(now)
     for person in staff:
         oid = person.object_id
-        book = timekeeping.load(db, person)
-        contract = timekeeping.wage_contract(book, today)
+        book = time_book.load(db, person)
+        contract = time_book.wage_contract(book, today)
         if contract is None:
             continue
         since = contract.created_at
@@ -325,10 +325,9 @@ def _pay(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
 def _unsigned(db: Session, book, today: date) -> list:
     """Die Verträge mit Lohn (heute und geplant), deren unterschriebenes Papier noch fehlt –
     dieselbe Regel wie die Anstellung (``staff_facts.contract_papers``)."""
-    from . import staff_facts, timekeeping
-    now = timekeeping.contract_on(book, today)
-    wanted = [c for c in book.contracts if timekeeping.has_wage(c)
-              and (c is now or c.valid_from > today)]
+    from . import staff_facts, time_book
+    now = time_book.contract_on(book, today)
+    wanted = [c for c in book.contracts if c is now or c.valid_from > today]
     papers = staff_facts.contract_papers(db, book.person.object_id, [c.id for c in wanted])
     return [c for c in wanted if c.id not in papers or papers[c.id].signed is None]
 
@@ -390,10 +389,10 @@ def _pay_time(db: Session, staff: list[UserProfile]) -> list[Task]:
 def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
     """Der Austritt (Lohn 3) an der Person, Abschnitt «lohn» – nur der Admin, ohne Beträge:
     Schlussabrechnung, Abmeldungen, Abredeversicherung, Rückgabe, Zugang, Zeugnis, Lohnnachgenuss,
-    Ferienkürzung (``payroll_final.due``)."""
-    from . import payroll_final, staff_facts
+    Ferienkürzung (``payroll_exit.due``)."""
+    from . import payroll_exit, staff_facts
     return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=_at(d.day),
-                 competence=None, rule="pay.admin") for d in payroll_final.due(db, staff)]
+                 competence=None, rule="pay.admin") for d in payroll_exit.due(db, staff)]
 
 
 def _staff(db: Session) -> list[UserProfile]:

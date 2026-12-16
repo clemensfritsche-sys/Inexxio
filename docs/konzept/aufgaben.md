@@ -96,7 +96,7 @@ Alle Quellen gibt es heute schon; zwei kommen dazu.
 | Prozessschritt | gehaltene Stücke klären (an der Datenerfassung) | `held_units` |
 | Prozessschritt | Wiederholung klären (am ersten Schritt) | `loop.todo_items` |
 | fremde Person | Nachricht beantworten (auch Anruf, Erinnerung, Kontaktformular) · Mail neu senden · Vorschlag aus Mail prüfen · Angaben ergänzen | `communication`, `handgriff.open_where`, `people.missing_fields` |
-| ich | eigene Angaben · «Gehen» nachtragen · Nachweis nachreichen · Dokument unterschreiben | `people.missing_fields`, `timekeeping.tasks`, Dokumente |
+| ich | eigene Angaben · «Gehen» nachtragen · Nachweis nachreichen · Dokument unterschreiben | `people.missing_fields`, `time_ledger.tasks`, Dokumente |
 | eigene Gesellschaft | Feiertage · Rechtstexte | `holidays`, `legal` |
 
 **Keine Aufgaben:** Hinweise ohne Handlung – der KI-Deckel meldet sich künftig über `core/report`
@@ -308,4 +308,4 @@ Feed-Zeile** – alles andere nutzt, was da ist.
 Bild: https://claude.ai/artifact/4CpZXNTBtdTzuArnDSHY4r · Code heute: `services/todo.py`, `lib/todo.ts`,
 `components/erp/feed-panel.tsx`, `detail-frame.tsx` (`RecordIcon`, `TodoChip`), `domain/policy.py`,
 `domain/modules.py`, `services/process.py`, `services/order_view.py`, `services/voucher_view.py`,
-`services/timekeeping.py`, `services/tick.py`.
+`services/time_book.py` · `time_ledger.py` · `time_entries.py`, `services/tick.py`.

@@ -3,6 +3,8 @@
 * **bis zum Ende der Transaktion** (``xact``): Start, ein Handgriff, ein Gespräch.
 * **über Commits hinweg** (``hold`` · ``let_go``): eine Aufgabe des Takts, eine Aufnahme –
   siehe unten.
+* **eine Zeile** (``person``): eine Person zur Zeit – Zeiterfassung, Verträge, Personalangaben und
+  Zeilen von Hand derselben Person laufen nacheinander, nie gegeneinander.
 
 Die Zahlen der Räume bleiben, wie sie sind: während eines Deploys laufen alte und neue Fassung
 nebeneinander, eine neue Zahl hiesse zwei Sperren für dieselbe Sache.
@@ -46,6 +48,15 @@ def xact(db: Any, space: int, number: Optional[int] = None, wait: bool = True) -
     else:
         got = db.execute(text(f"SELECT {fn}(:s, :k)"), {"s": space, "k": key(number)}).scalar()
     return True if wait else bool(got)
+
+
+def person(db: Any, person_id: int) -> None:
+    """►► **Eine Person zur Zeit** – ihre Zeile in ``user_profiles`` (``FOR UPDATE``) bis zum Ende der
+    Transaktion. EINE Sperre für Zeiterfassung (``time_entries.record`` · ``swipe``), Verträge
+    (``employment.add_contract``), Personalangaben (``staff_facts.write``) und Zeilen von Hand
+    (``pay_slips.lock_lines``). ◄◄"""
+    db.execute(text("SELECT id FROM user_profiles WHERE id = :i FOR UPDATE"),
+               {"i": person_id}).scalar_one()
 
 
 def hold(space: int, key: int) -> Optional[Any]:

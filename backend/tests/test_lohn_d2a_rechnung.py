@@ -222,6 +222,30 @@ def test_f10_withholding_tax_entry_on_the_15th():
     assert D(s["payout"]) == D("2253.40") and employer(s)["total"] == D("397.92")
 
 
+def test_a2_back_pay_and_correction_carry_the_thirteenth_prior_year_and_bonus_do_not():
+    """A2 (Soll d2a §1.1 [A2]): eine Nachzahlung im laufenden Jahr (+600) und eine Korrektur (−120)
+    ändern die bezahlten Monatslöhne und damit den 13.; eine Nachzahlung Vorjahr (+900) und ein Bonus
+    (+1000) nicht – EINE Quelle, das Merkmal der Lohnart. Bug-Form (gegengeprüft): der 13. las nur
+    Grundlöhne, die Nachzahlung fehlte (6'700.00 statt 6'740.00)."""
+    slips = []
+    hand = {3: [pr.HandIn("back_pay", D("600.00"), "Lohnerhöhung rückwirkend Jan–Feb"),
+                pr.HandIn("back_pay_prior", D("900.00"), "Nachzahlung 2026"),
+                pr.HandIn("bonus", D("1000.00"), "Gratifikation")],
+            7: [pr.HandIn("correction", D("-120.00"), "Juni zu viel")]}
+    for mo in range(1, 13):
+        slips.append(pr.calc(month(date(2027, mo, 1), hand=hand.get(mo, []), year=_year(slips))))
+    assert D(slips[2]["sums"]["base_13"]) == D("7300.00")
+    # (12 × 6'700 + 600 − 120) ÷ 12 = 6'740.00
+    assert amounts(slips[-1], "earnings")["thirteenth"] == D("6740.00")
+
+
+def test_a2_without_a_thirteenth_no_line_counts():
+    """Ohne 13. im Vertrag trägt auch die Nachzahlung keinen."""
+    m = pr.calc(month(date(2027, 12, 1), thirteenth=False,
+                      hand=[pr.HandIn("back_pay", D("600.00"), "x")]))
+    assert D(m["sums"]["base_13"]) == 0 and "thirteenth" not in amounts(m, "earnings")
+
+
 def test_f11_withholding_tax_with_the_thirteenth():
     slips = []
     for mo in range(1, 13):
@@ -372,19 +396,47 @@ def _fact_row(i, kind, key, valid_from, value, replaces=None):
                            confirmed_by=1, replaces_id=replaces, correction=False)
 
 
-@pytest.mark.parametrize("change, end", [
-    ({"kind": "child", "document_id": 5}, date(2027, 3, 31)),    # Ändern ab 15.3.: durchgehend
-    ({}, date(2027, 3, 14)),                                     # Beenden ab 15.3.
-])
-def test_the_family_allowance_follows_the_whole_chain_in_the_month(change, end):
-    """Befund Review W1 – Bug-Form: die Angabe am Monatsende allein (Beenden ab 15.3. → keine
-    Zulage für März, Ändern ab 15.3. → Zulage erst ab 15.3.)."""
+@pytest.mark.parametrize("change", [{"kind": "child", "document_id": 5}, {}])
+def test_the_family_allowance_follows_the_whole_chain_in_the_month(change):
+    """Befund Review W1 – Ändern ab 15.3. und Beenden ab 15.3.: der März hat die ganze Zulage (A3:
+    der Anspruch endet mit dem Monat, in dem er erlischt). Bug-Form: die Angabe am Monatsende allein
+    (Beenden ab 15.3. → keine Zulage für März)."""
     from app.services import payroll as svc
     rows = [_fact_row(1, "child", "k1", date(2015, 5, 4), {"first_name": "Lea", "born": "2015-05-04"}),
             _fact_row(2, "allowance", "k1", date(2027, 1, 1), {"kind": "child"}),
             _fact_row(3, "allowance", "k1", date(2027, 3, 15), change, replaces=2)]
     [a] = svc._allowances(rows, date(2027, 3, 1))
-    assert (a.kind, a.name, a.start, a.end) == ("child", "Lea", date(2027, 3, 1), end)
+    assert (a.kind, a.name, a.start, a.end) == ("child", "Lea", date(2027, 3, 1), date(2027, 3, 31))
+    assert len(svc._allowances(rows, date(2027, 4, 1))) == (1 if change else 0)
+
+
+def test_a3_the_family_allowance_is_a_whole_month_with_its_end_from_the_birth_date():
+    """A3 (FamZG Art. 3, FamZV Art. 1): Kinderzulage ab dem Geburtsmonat ganz, bis Ende des Monats des
+    16. Geburtstags – ohne «Bis» von Hand; die Ausbildungszulage nur, wenn sie gemeldet ist. Bug-Form
+    (gegengeprüft): Geburt am 20.3. gab 12/30 der Zulage, und ohne «Bis» lief sie über den 16. hinaus."""
+    from app.services import payroll as svc
+    rows = [_fact_row(1, "child", "k1", date(2027, 3, 20), {"first_name": "Mia", "born": "2027-03-20"}),
+            _fact_row(2, "allowance", "k1", date(2027, 3, 20), {"kind": "child"}),
+            _fact_row(3, "child", "k2", date(2011, 6, 10), {"first_name": "Tim", "born": "2011-06-10"}),
+            _fact_row(4, "allowance", "k2", date(2027, 1, 1), {"kind": "child"})]
+    march = svc._allowances(rows, date(2027, 3, 1))
+    assert [(a.name, a.start, a.end) for a in march] == [("Mia", date(2027, 3, 1), date(2027, 3, 31)),
+                                                          ("Tim", date(2027, 3, 1), date(2027, 3, 31))]
+    slip = pr.calc(month(date(2027, 3, 1), allowances=march))
+    assert [D(ln["amount"]) for ln in slip["earnings"] if ln["kind"] == "allowance_child"] == [
+        D("215.00"), D("215.00")]                                             # nicht 12/30
+    assert [a.name for a in svc._allowances(rows, date(2027, 6, 1))] == ["Mia", "Tim"]  # Monat des 16.
+    assert [a.name for a in svc._allowances(rows, date(2027, 7, 1))] == ["Mia"]          # danach nichts
+    rows.append(_fact_row(5, "allowance", "k2", date(2027, 7, 1), {"kind": "education"}, replaces=4))
+    assert [(a.name, a.kind) for a in svc._allowances(rows, date(2027, 7, 1))] == [
+        ("Mia", "child"), ("Tim", "education")]
+
+
+def test_a3_a_partial_month_only_at_entry():
+    """Anteilig nur, wenn die Anstellung den Monat nicht deckt (Eintritt 16.3.)."""
+    a = pr.AllowanceIn("child", "Lea", date(2027, 3, 1), date(2027, 3, 31))
+    slip = pr.calc(month(date(2027, 3, 1), start=date(2027, 3, 16), allowances=[a]))
+    assert amounts(slip, "earnings")["allowance_child"] == D("107.50")       # 215 × 15/30
 
 
 def test_withholding_liability_is_any_day_of_the_month():

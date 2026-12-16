@@ -161,7 +161,7 @@ def company_of_person(db: Session, person_object_id: int | None) -> CompanySetti
     """►►► **Die Gesellschaft einer Person** – für wen sie bei uns handelt. ◄◄◄
 
     Ihre **Zuordnung** (``user_profiles.company_object_id`` – dieselbe Angabe ist die
-    Gesellschaft ihrer Anstellung, ``timekeeping.company_id``), wenn sie eine unserer offenen
+    Gesellschaft ihrer Anstellung, ``time_book.company_id``), wenn sie eine unserer offenen
     Gesellschaften ist; sonst der **Betreiber** (``find_operator``, die Gesellschaft mit dem
     Stern). Ohne Person der Betreiber. Rein lesend."""
     from ..models import UserProfile

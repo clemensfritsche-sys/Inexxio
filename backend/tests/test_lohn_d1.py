@@ -28,7 +28,7 @@ from app.main import app
 from app.models import Log, StaffFact
 from app.schemas.timekeeping import ContractIn
 from app.services import ai_tools, documents, fields, history, leaving, pay_rates, staff_facts, tasks
-from app.services import timekeeping as t
+from app.services import employment, time_book
 from tests.factories import new_firm, new_person
 
 NOW = datetime(2026, 12, 14, 10, 7, tzinfo=ZONE)
@@ -51,12 +51,12 @@ RATES = dict(
 
 # ═══ A · Der Katalog – ohne Datenbank ════════════════════════════════════════════════
 
-def _ctx(known=None, children=None, canton="TG", service_from=None):
+def _ctx(known=None, children=None, canton="TG"):
     known = known or {}
     return sf.Context(today=TODAY, born=BORN,
                       known=lambda kind, key, day: known.get((kind, key)),
                       keys=lambda kind: (children or {}) if kind == "child" else {},
-                      residence_canton=canton, service_from=service_from)
+                      residence_canton=canton)
 
 
 MARRIED = {("civil_status", ""): {"status": "married"}}
@@ -150,16 +150,12 @@ CASES = [
     ("qst_tariff", {"code": "A10N", "canton": "TG"}, None, "", {}, "value.code"),
     ("qst_tariff", {"code": "A0N", "canton": "ZH"}, None, "", {}, OK),
     # A.14 Krankheitstage bei Steiner
-    ("sick_days_taken", {"days": "12.5"}, date(2027, 1, 1), "", {}, OK),
-    ("sick_days_taken", {"days": "0"}, date(2027, 1, 1), "", {}, OK),
-    ("sick_days_taken", {"days": "5"}, date(2027, 2, 1), "", {}, "valid_from"),
-    ("sick_days_taken", {"days": "3.333"}, date(2027, 1, 1), "", {}, "value.days"),
 ]
 
 
 @pytest.mark.parametrize("kind,value,day,key,known,wrong", CASES)
 def test_every_case_of_the_catalog(kind, value, day, key, known, wrong):
-    ctx = _ctx(known, children=LEA, service_from=date(2015, 6, 1))
+    ctx = _ctx(known, children=LEA)
     if wrong is None:
         sf.clean(kind, value, valid_from=day, key=key, ctx=ctx)
         return
@@ -475,7 +471,7 @@ def test_append_only_for_every_table_of_the_list(db, office, table):
     from app.domain import log as log_domain
     company, admin, anna = office
     staff_facts.write(db, admin, anna, kind="sex", value={"sex": "female"})
-    t.add_contract(db, admin, anna, _wage(company))
+    employment.add_contract(db, admin, anna, _wage(company))
     db.flush()
     assert table in log_domain.APPEND_ONLY
     for sql in (f"UPDATE {table} SET created_at = now()", f"DELETE FROM {table}"):
@@ -493,7 +489,7 @@ def test_wage_values_never_stand_in_the_log(db, office):
     company, admin, anna = office
     row = staff_facts.write(db, admin, anna, kind="iban",
                             value={"iban": "CH93 0076 2011 6238 5295 7"}).row
-    contract = t.add_contract(db, admin, anna, _wage(company))
+    contract = employment.add_contract(db, admin, anna, _wage(company))
     db.flush()
     for table, key, field in (("staff_facts", row.id, "value"),
                               ("time_contracts", contract.id, "monthly_wage"),
@@ -549,9 +545,9 @@ def test_a_document_at_a_staff_part_is_private(db, office):
 def test_a_contract_with_wage_from_weekly_hours(db, office):
     """Wochenstunden sind die Eingabe; die Probezeit ist vorbelegt mit 3 Monaten (Runde 15.12.2026)."""
     company, admin, anna = office
-    c = t.add_contract(db, admin, anna, _wage(company))
+    c = employment.add_contract(db, admin, anna, _wage(company))
     assert (c.weekly_minutes, c.thirteenth, c.probation_months) == (2040, True, 3)
-    assert t.wage_contract(t.load(db, anna), TODAY) is c
+    assert time_book.wage_contract(time_book.load(db, anna), TODAY) is c
 
 
 @pytest.mark.parametrize("change,field", [
@@ -566,7 +562,7 @@ def test_a_contract_with_wage_from_weekly_hours(db, office):
 def test_a_contract_with_wage_says_what_is_wrong(db, office, change, field):
     company, admin, anna = office
     with pytest.raises(Invalid) as e:
-        t.add_contract(db, admin, anna, _wage(company, **change))
+        employment.add_contract(db, admin, anna, _wage(company, **change))
     assert e.value.field == field, e.value.detail
 
 
@@ -575,34 +571,34 @@ def test_only_the_first_contract_carries_probation_and_service_and_the_end_is_th
     aus der Kündigung von selbst; ein Vertrag nach A ist ein Wiedereintritt und beginnt neu
     (mit «Dienstjahre ab»). Bug-Form: der Vertrag gilt über A hinaus weiter."""
     company, admin, anna = office
-    t.add_contract(db, admin, anna, _wage(company, valid_from=TODAY))
+    employment.add_contract(db, admin, anna, _wage(company, valid_from=TODAY))
     later = date(2027, 3, 1)
     with pytest.raises(Invalid) as e:
-        t.add_contract(db, admin, anna, _wage(company, valid_from=later))
+        employment.add_contract(db, admin, anna, _wage(company, valid_from=later))
     assert e.value.field == "service_from"
-    raise_ = t.add_contract(db, admin, anna, _wage(company, valid_from=later, service_from=None,
+    raise_ = employment.add_contract(db, admin, anna, _wage(company, valid_from=later, service_from=None,
                                                     monthly_wage=Decimal("5600.00")))
     assert raise_.service_from is None
-    assert t.first_of(t.load(db, anna), raise_).service_from == TODAY
+    assert time_book.first_of(time_book.load(db, anna), raise_).service_from == TODAY
     with pytest.raises(Invalid) as e:      # nach einem Lohn trägt auch der nächste einen
-        t.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 4, 1), weekly_minutes=2040,
+        employment.add_contract(db, admin, anna, ContractIn(valid_from=date(2027, 4, 1), weekly_minutes=2040,
                                                    workdays=[0, 1, 2, 3, 4]))
     assert e.value.field == "monthly_wage"
     bob = new_person(db, "employee", company=company.object_id, date_of_birth=BORN)
-    t.add_contract(db, admin, bob, _wage(company, valid_from=TODAY))
+    employment.add_contract(db, admin, bob, _wage(company, valid_from=TODAY))
     staff_facts.write(db, admin, bob, kind="notice", value={"by": "employee"}, valid_from=TODAY)
     db.flush()
     a = leaving.exit_day(db, bob)
     assert a is not None
-    book = t.load(db, bob)
-    assert t.contract_on(book, a) is not None and t.contract_on(book, a + timedelta(days=1)) is None
+    book = time_book.load(db, bob)
+    assert time_book.contract_on(book, a) is not None and time_book.contract_on(book, a + timedelta(days=1)) is None
     back = a + timedelta(days=30)
     with pytest.raises(Invalid) as e:      # ein Wiedereintritt beginnt neu
-        t.add_contract(db, admin, bob, _wage(company, valid_from=back, service_from=None))
+        employment.add_contract(db, admin, bob, _wage(company, valid_from=back, service_from=None))
     assert e.value.field == "service_from"
-    t.add_contract(db, admin, bob, _wage(company, valid_from=back, service_from=back))
+    employment.add_contract(db, admin, bob, _wage(company, valid_from=back, service_from=back))
     db.flush()
-    assert leaving.exit_day(db, bob) is None and t.contract_on(t.load(db, bob), back) is not None
+    assert leaving.exit_day(db, bob) is None and time_book.contract_on(time_book.load(db, bob), back) is not None
 
 
 def test_flat_expenses_only_with_an_approved_rule(db, office):
@@ -612,68 +608,72 @@ def test_flat_expenses_only_with_an_approved_rule(db, office):
                              source="file", refs=[], actor=admin)
     pay_rates.add(db, admin, company.object_id, date(2026, 12, 1), pr.Rates.model_validate(
         {**RATES, "expense_rules_approved_on": "2026-11-20", "expense_rules_document_id": rule.object_id}))
-    c = t.add_contract(db, admin, anna, _wage(company, flat_expenses=Decimal("150.00"),
+    c = employment.add_contract(db, admin, anna, _wage(company, flat_expenses=Decimal("150.00"),
                                                flat_expenses_kind="small"))
     assert c.flat_expenses == Decimal("150.00")
 
 
 def test_a_correction_takes_the_place_of_the_contract_once(db, office):
     company, admin, anna = office
-    c = t.add_contract(db, admin, anna, _wage(company))
-    fixed = t.add_contract(db, admin, anna, _wage(company, monthly_wage=Decimal("5400.00"),
+    c = employment.add_contract(db, admin, anna, _wage(company))
+    fixed = employment.add_contract(db, admin, anna, _wage(company, monthly_wage=Decimal("5400.00"),
                                                    replaces_id=c.id))
-    assert [x.id for x in t.load(db, anna).contracts] == [fixed.id]
+    assert [x.id for x in time_book.load(db, anna).contracts] == [fixed.id]
     with pytest.raises(Conflict) as e:
-        t.add_contract(db, admin, anna, _wage(company, replaces_id=c.id))
+        employment.add_contract(db, admin, anna, _wage(company, replaces_id=c.id))
     assert e.value.code == "stale"
 
 
-def test_a_contract_is_correctable_until_its_first_day_is_closed(db, office, monkeypatch):
-    """Die 7-Tage-Regel gilt für die Tage, die sich ändern: ein Vertrag ab 1.1.2027, erfasst am
-    14.12., ist am 5.1. noch zu berichtigen, am 20.1. nicht mehr. Bug-Form: gezählt ab Erfassung."""
+def test_a_contract_is_correctable_until_its_month_is_paid(db, office, monkeypatch):
+    """A1: ein Vertrag ab 1.1.2027 ist zu berichtigen, bis die Abrechnung Januar (sie rechnet den
+    Lohn aus ihm) in einer Zahlungsdatei steht – auch am 20.1., nicht nur 7 Tage. Bug-Form
+    (gegengeprüft): nach 7 Tagen hiess es «durch einen neuen Vertrag»."""
+    from tests.factories import paid_slip
     company, admin, anna = office
     start = date(2027, 1, 1)
-    first = t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
+    first = employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
     db.flush()
-    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 5, 9, 0, tzinfo=ZONE))
-    fixed = t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
+    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 20, 9, 0, tzinfo=ZONE))
+    fixed = employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
                                                    monthly_wage=Decimal("5400.00"),
                                                    replaces_id=first.id))
     db.flush()
-    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 20, 9, 0, tzinfo=ZONE))
-    with pytest.raises(Conflict):
-        t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
+    paid_slip(db, anna.object_id, company.object_id, start)
+    with pytest.raises(Conflict, match="Zahlungsdatei"):
+        employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
                                               replaces_id=fixed.id))
 
 
 def test_the_view_says_correctable_exactly_when_the_server_corrects(db, office, monkeypatch):
     """Zwei Formen EINER Regel: ``can_correct`` der Ansicht ↔ das Tor der Berichtigung. Bug-Form
-    (gegengeprüft): die Ansicht zählt ab der Erfassung – am 5.1. sagte sie «nein», der Dienst «ja»."""
+    (gegengeprüft): die Ansicht rechnete anders als das Tor."""
     from app.services import time_view
+    from tests.factories import paid_slip
     company, admin, anna = office
     start = date(2027, 1, 1)
-    first = t.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
+    first = employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
     db.flush()
-    for day, ok in ((datetime(2027, 1, 5, 9, 0, tzinfo=ZONE), True),
-                    (datetime(2027, 1, 20, 9, 0, tzinfo=ZONE), False)):
-        monkeypatch.setattr(uhr, "utcnow", lambda day=day: day)
-        shown = time_view._employment(db, t.load(db, anna), first, day.date())["can_correct"]
-        assert shown is ok
-        assert (t.correction_problem(first, day.date()) is None) is ok
+    day = date(2027, 1, 20)
+    for paid in (False, True):
+        if paid:
+            paid_slip(db, anna.object_id, company.object_id, start)
+        book = time_book.load(db, anna)
+        assert time_view._employment(db, book, first, day)["can_correct"] is not paid
+        assert (employment.correction_problem(book, first) is None) is not paid
 
 
 def test_a_correction_keeps_the_whole_sequence_valid(db, office):
     """Einen Vertrag «ohne Lohn» gibt es nicht mehr: auch die Berichtigung trägt den Lohn
     (Runde 15.12.2026)."""
     company, admin, anna = office
-    first = t.add_contract(db, admin, anna, _wage(company))
+    first = employment.add_contract(db, admin, anna, _wage(company))
     later = date(2027, 2, 1)
-    t.add_contract(db, admin, anna, _wage(company, valid_from=later, service_from=None,
+    employment.add_contract(db, admin, anna, _wage(company, valid_from=later, service_from=None,
                                           monthly_wage=Decimal("5500.00")))
     db.flush()
     plain = dict(monthly_wage=None, function=None, service_from=None)
     with pytest.raises(Invalid) as e:
-        t.add_contract(db, admin, anna, _wage(company, replaces_id=first.id, **plain))
+        employment.add_contract(db, admin, anna, _wage(company, replaces_id=first.id, **plain))
     assert e.value.field == "monthly_wage"
 
 
@@ -700,7 +700,7 @@ def test_tasks_of_an_employment(db, office):
     Vertrag erst erledigt, wenn der unterschriebene Scan ihn ablöst."""
     company, admin, anna = office
     assert not any(k.startswith(("pay-", "field:")) and "staff." in k for k in _keys(db, anna.object_id))
-    c = t.add_contract(db, admin, anna, _wage(company))
+    c = employment.add_contract(db, admin, anna, _wage(company))
     db.flush()
     keys = _keys(db, anna.object_id)
     for kind in sf.REQUIRED:
@@ -738,7 +738,7 @@ def test_the_contract_says_its_paper_exactly_when_the_task_does(db, office):
     ``staff_facts.contract_papers``)."""
     from app.services import time_view
     company, admin, anna = office
-    c = t.add_contract(db, admin, anna, _wage(company))
+    c = employment.add_contract(db, admin, anna, _wage(company))
     db.flush()
 
     def shown(who):
@@ -765,7 +765,7 @@ def test_the_contract_says_its_paper_exactly_when_the_task_does(db, office):
 def test_the_rule_of_the_contract_paper_is_the_one_of_the_task(db, office, monkeypatch):
     """Gegenprobe: liest die Aufgabe eine andere Regel, fällt es auf – sie fragt dieselbe Stelle."""
     company, admin, anna = office
-    c = t.add_contract(db, admin, anna, _wage(company))
+    c = employment.add_contract(db, admin, anna, _wage(company))
     db.flush()
     monkeypatch.setattr(staff_facts, "contract_papers",
                         lambda db, oid, ids: {i: staff_facts.Paper(document=1, signed=2) for i in ids})
@@ -826,7 +826,7 @@ def _paper(db, admin, name):
 def test_the_signed_scan_of_a_contract_stays_private(db, office):
     """Befund 1: der Scan erbt das Pflichtfeld nicht – er erbt das Schloss der Person."""
     company, admin, anna = office
-    c = t.add_contract(db, admin, anna, _wage(company))
+    c = employment.add_contract(db, admin, anna, _wage(company))
     paper = _paper(db, admin, "Annas Vertrag")
     fields.apply(db, actor=admin, doc=paper, object_id=anna.object_id, part=f"staff:{c.id}",
                  field="staff.contract")

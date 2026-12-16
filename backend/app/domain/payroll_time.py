@@ -46,11 +46,15 @@ def scale_weeks(service_year: int) -> int:
     return 3 if service_year <= 1 else service_year + 6
 
 
-def karenz_end(service_from: date) -> date:
-    """Der erste Tag mit Anspruch: ``service_from`` + 3 Monate (Tag gleicher Zahl; gibt es ihn
-    nicht, der 1. des Folgemonats) – dieselbe Regel wie der Jahrestag."""
+def karenz_end(service_from: date, fixed_end: Optional[date] = None) -> date:
+    """►► **Der erste Tag mit Anspruch** (OR 324a Abs. 1): ``service_from`` + 3 Monate (Tag gleicher
+    Zahl; gibt es ihn nicht, der 1. des Folgemonats) – dieselbe Regel wie der Jahrestag. ◄◄ Ist die
+    Anstellung **für mehr als drei Monate eingegangen** (befristet, ``fixed_end`` – der letzte Tag – ab
+    diesem Tag), gibt es keine Karenz: der Anspruch besteht ab dem ersten Tag (A5). Eine Befristung bis
+    drei Monate hat die Karenz wie eine unbefristete Anstellung."""
     d, exact = pr._shift(service_from, months=KARENZ_MONTHS)
-    return d if exact else d + timedelta(days=1)
+    first = d if exact else d + timedelta(days=1)
+    return service_from if fixed_end is not None and fixed_end >= first else first
 
 
 @dataclass(frozen=True)
@@ -81,6 +85,10 @@ class AbsenceDay:
     grade: Decimal
     wage: Decimal
     thirteenth: bool
+    #: Die Sollminuten der Absenz an diesem Tag (Zeiterfassung: an freien Tagen und Feiertagen 0)
+    #: und die Wochenstunden des Vertrags – für den unbezahlten Urlaub (A4).
+    minutes: int = 0
+    weekly_minutes: int = 0
 
 
 @dataclass(frozen=True)
@@ -104,12 +112,12 @@ class AbsenceIn:
 
 @dataclass(frozen=True)
 class SickIn:
-    """Die Skala einer Person: ``service_from`` des Arbeitsverhältnisses, der Verbrauch je
-    Dienstjahr aus den gültigen Abrechnungen davor (Beginn des Dienstjahrs → Tage) und
-    ``sick_days_taken`` (``None`` = nicht eingetragen)."""
+    """Die Skala einer Person: ``service_from`` des Arbeitsverhältnisses und der Verbrauch je
+    Dienstjahr aus den gültigen Abrechnungen davor (Beginn des Dienstjahrs → Tage)."""
     service_from: date
     used: dict[date, Decimal] = field(default_factory=dict)
-    taken: Optional[Decimal] = None
+    #: Befristet: der vereinbarte letzte Tag (Kündigung ``fixed_end``) – sonst ``None`` (A5).
+    fixed_end: Optional[date] = None
 
 
 @dataclass(frozen=True)
@@ -155,8 +163,8 @@ class TimeIn:
 SICK, ACCIDENT, UNPAID = "krank", "unfall", "unbezahlt"
 #: Die EO-Fälle: Lohn 100 %, die EO an die Firma (Entscheid 19, Inhaber 15.12.2026 Frage 1).
 EO_ARTS = ("militaer", "vater")
-#: Nicht gebaut – die Person hält an (§2): Mutterschaft und die alte Art ohne Unterscheidung.
-HALT_ARTS = {"mutter": "Mutterschaft", "eltern": "Mutter- bzw. Vaterschaft"}
+#: Nicht gebaut – die Person hält an (§2): Mutterschaft.
+HALT_ARTS = {"mutter": "Mutterschaft"}
 #: Was eine Verhinderung ist (§1.7) – die Kette dieser Arten.
 CHAIN_ARTS = (SICK, ACCIDENT, UNPAID) + EO_ARTS
 #: Ein Unfall mit dem Unfalltag so lange vor der Absenz ist ein Rückfall (§2).
@@ -196,7 +204,6 @@ class _Day:
 @dataclass
 class _Out:
     earn: list = field(default_factory=list)
-    base13: Decimal = ZERO
     warnings: list[str] = field(default_factory=list)
     halts: list[str] = field(default_factory=list)
     sums: dict = field(default_factory=dict)
@@ -225,15 +232,8 @@ def _sick(t: TimeIn, absences: list[AbsenceIn], out: _Out) -> dict[int, list]:
     if s is None or not absences:
         return off
     used = dict(s.used)
-    takeover = service_year_of(s.service_from, pr.TAKEOVER) if s.service_from < pr.TAKEOVER else None
-    if takeover is not None:
-        used[takeover.start] = used.get(takeover.start, ZERO) + (s.taken or ZERO)
     days = sorted(((d, a) for a in absences for d in a.days), key=lambda x: x[0].day)
-    if takeover is not None and s.taken is None and any(
-            takeover.start <= d.day <= takeover.end for d, _ in days):
-        out.halts.append("Krankheitstage bei Steiner im laufenden Dienstjahr fehlen – 0 eintragen, "
-                         "wenn keine.")
-    first = karenz_end(s.service_from)
+    first = karenz_end(s.service_from, s.fixed_end)
     now: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for d, a in days:
         if d.day < first:
@@ -280,20 +280,48 @@ def _no_pay_line(off: list, cause: str, out: _Out) -> None:
         return
     raw = sum((share * d.wage / calendar.monthrange(d.day.year, d.day.month)[1]
                for d, share, _ in off), ZERO)
-    amount = -pr.round5(raw)
-    if amount == 0:
-        return
     with13 = sum((share * d.wage / calendar.monthrange(d.day.year, d.day.month)[1]
                   for d, share, _ in off if d.thirteenth), ZERO)
-    out.base13 += amount if with13 == raw else -pr.round5(with13)
     first, last = off[0][0].day, off[-1][0].day
     shares = sum((share for _, share, _ in off), ZERO)
     mdays = calendar.monthrange(first.year, first.month)[1]
-    wage = off[-1][0].wage
-    out.earn.append(pr.Line("no_pay", amount, f"{cause} {pr._span(first, last)} · "
-                            f"{_days(shares)} Tage × {_chf(wage)} ÷ {mdays}"))
+    _append_no_pay(raw, with13, f"{cause} {pr._span(first, last)} · {_days(shares)} Tage × "
+                   f"{_chf(off[-1][0].wage)} ÷ {mdays}", off, out)
+
+
+def _append_no_pay(raw: Decimal, with13: Decimal, note: str, off: list, out: _Out) -> None:
+    """Die Zeile «Lohn entfällt» (``round5`` einmal) mit ihrem Teil am 13. und den Tagen ohne Lohn."""
+    amount = -pr.round5(raw)
+    if amount == 0:
+        return
+    out.earn.append(pr.Line("no_pay", amount, note,
+                            base13=amount if with13 == raw else -pr.round5(with13)))
     for d, share, _ in off:
         out.days.setdefault(d.day, _Day()).off += share
+
+
+def _unpaid_line(a: AbsenceIn, out: _Out) -> None:
+    """►►► **Unbezahlter Urlaub nach Sollminuten** (A4, Inhaber 16.12.2026). ◄◄◄ Abgezogen wird, was
+    an Arbeit ausfällt: die Sollminuten der Absenz je Tag (aus der Zeiterfassung, an Feiertagen und
+    freien Tagen 0) × Stundensatz **ohne 13.** (Monatslohn × 12 ÷ (Wochenstunden × 52), ungerundet) –
+    der 13. sinkt von selbst, weil «Lohn entfällt» ihn trägt; mit × 13 fiele sein Anteil doppelt weg.
+    Ein ganzer Monat ohne Lohn ist genau der Monatslohn (Kalendertage, §1.0.2), nie mehr."""
+    days = list(a.days)
+    if not days:
+        return
+    first = days[0].day
+    off = [(d, d.grade, "") for d in days]
+    if len(days) == calendar.monthrange(first.year, first.month)[1] and all(d.grade == 1 for d in days):
+        _no_pay_line(off, "unbezahlter Urlaub", out)
+        return
+    per = [Decimal(d.minutes) / 60 * pr.hourly(d.wage, d.weekly_minutes, False) for d in days]
+    full = sum(per, ZERO)
+    raw = min(full, max(d.wage for d in days))
+    with13 = sum((p for p, d in zip(per, days) if d.thirteenth), ZERO) * (raw / full if full else 0)
+    last = days[-1]
+    note = (f"unbezahlter Urlaub {pr._span(first, last.day)} · {_hm(sum(d.minutes for d in days)).lstrip('+')} h × "
+            f"{pr.hourly_rate(last.wage, last.weekly_minutes, False)}")
+    _append_no_pay(raw, with13, note, off, out)
 
 
 def _absences(t: TimeIn, out: _Out, fed) -> None:
@@ -308,7 +336,7 @@ def _absences(t: TimeIn, out: _Out, fed) -> None:
             cause = next(iter(causes)) if len(causes) == 1 else "Karenz und Skala"
             _no_pay_line(off, f"Krankheit ({cause})", out)
         elif a.art == UNPAID:
-            _no_pay_line([(d, d.grade, "") for d in a.days], "unbezahlter Urlaub", out)
+            _unpaid_line(a, out)
         elif a.art == ACCIDENT and a.days:
             off, grades = _accident(a, out)
             ev = a.event_day or a.start
@@ -337,11 +365,6 @@ def overtime_weeks(weeks: dict[date, int]) -> dict[int, int]:
     return dict(out)
 
 
-def hourly(wage: Decimal, weekly_minutes: int, thirteenth: bool) -> Decimal:
-    """Der Stundensatz ungerundet (§1.5) – ``payroll.hourly_rate`` zeigt ihn auf 4 Stellen."""
-    return Decimal(wage) * (13 if thirteenth else 12) / (Decimal(weekly_minutes) / 60 * 52)
-
-
 def payout_lines(p: PayoutIn, label: Optional[str] = None) -> list:
     """►► **Eine Auszahlung von Stunden** (§1.5) – **immer mit 125 %** (OR 321c Abs. 3, ArG 13; ein
     Ausschluss wird nie vereinbart, Inhaber 15.12.2026), EINE Lohnart «Überstunden und Überzeit»:
@@ -350,7 +373,7 @@ def payout_lines(p: PayoutIn, label: Optional[str] = None) -> list:
     (Lohn 3 §1.4) – ausgeglichen wird sonst 1:1 in Freizeit."""
     if p.hours <= 0:
         return []
-    rate = hourly(p.wage, p.weekly_minutes, p.thirteenth)
+    rate = pr.hourly(p.wage, p.weekly_minutes, p.thirteenth)
     shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
     head = label or f"{p.day:%d.%m.%Y}"
     return [pr.Line("overtime", pr.round5(p.hours * rate * SURCHARGE),
@@ -454,9 +477,7 @@ def _block(t: TimeIn, out: _Out) -> dict:
         sy = service_year_of(s.service_from, last)
         used = s.used.get(sy.start, ZERO) + Decimal(out.sums.get("sick", {}).get(
             sy.start.isoformat(), "0"))
-        if s.service_from < pr.TAKEOVER and sy.start <= pr.TAKEOVER <= sy.end:
-            used += s.taken or ZERO
-        first = karenz_end(s.service_from)
+        first = karenz_end(s.service_from, s.fixed_end)
         sick = {"year": sy.n, "budget": _days(sy.budget), "left": _days(max(ZERO, sy.budget - used)),
                 "until": sy.end.isoformat(),
                 "karenz_until": (first - timedelta(days=1)).isoformat() if last < first else None}

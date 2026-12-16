@@ -336,7 +336,8 @@ def test_time_rows_follow_the_timekeeping_rule(world):
     db, staff = world
     lea = new_person(db, "employee")
     db.add(TimeContract(person_object_id=lea.object_id, valid_from=datetime.now().date(),
-                        weekly_minutes=2520, workdays=31, vacation_weeks=5))
+                        weekly_minutes=2520, workdays=31, vacation_weeks=5,
+                        monthly_wage=5000, function="Monteur"))
     db.flush()
 
     def tables(viewer):

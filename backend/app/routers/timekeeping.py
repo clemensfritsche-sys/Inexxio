@@ -14,7 +14,7 @@ from ..schemas.timekeeping import (
     CompanyTimeView, ContractIn, EntryIn, EntryPreview, HolidayOut, HolidaysIn, SwipeIn, TimeRulesIn,
     TimeView,
 )
-from ..services import holidays, people, time_view, timekeeping
+from ..services import employment, holidays, people, time_book, time_entries, time_view
 from ..domain.errors import Forbidden, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["timekeeping"])
@@ -26,7 +26,7 @@ def _person(db: Session, actor: UserProfile, object_id: int) -> UserProfile:
     person = people.by_object_id(db, object_id)
     if person is None:
         raise NotFound(f"«{object_id}» ist keine Person.")
-    if not timekeeping.may_see(actor, person):
+    if not time_book.may_see(actor, person):
         raise Forbidden(f"Die Zeiterfassung von «{person.display_name}» sieht "
                                         f"nur sie selbst und die Administration.")
     return person
@@ -49,7 +49,7 @@ def swipe(object_id: int, data: SwipeIn, month: Optional[str] = MONTH,
           db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Kommen ↔ Gehen – Serverzeit, ein Schlüssel je Wisch."""
     person = _person(db, actor, object_id)
-    notice = timekeeping.swipe(db, actor, person, data.direction, data.key)
+    notice = time_entries.swipe(db, actor, person, data.direction, data.key)
     view = _done(db, actor, person, month)
     view.notice = notice
     return view
@@ -61,7 +61,7 @@ def add_entry(object_id: int, data: EntryIn, month: Optional[str] = MONTH,
     """Stempel nachtragen oder korrigieren, Absenz, Buchung, Rücknahme – EIN Weg (der
     Nachweis ist ein Dokument im Feld time.proof, «Nachreichen»)."""
     person = _person(db, actor, object_id)
-    timekeeping.record(db, actor, person, data)
+    time_entries.record(db, actor, person, data)
     return _done(db, actor, person, month)
 
 
@@ -71,7 +71,7 @@ def preview_entry(object_id: int, data: EntryIn, db: Session = DB,
     """Was dieser Eintrag bewirken würde – dieselbe Regel wie beim Speichern, ohne zu
     schreiben (Arbeitstage, Stunden, Ersetzt, Ferien danach, Nachweis, Grund)."""
     person = _person(db, actor, object_id)
-    return EntryPreview(**timekeeping.preview(db, actor, person, data))
+    return EntryPreview(**time_entries.preview(db, actor, person, data))
 
 
 @router.post("/time/{object_id}/contracts", response_model=TimeView, openapi_extra=policy.PRIVATE_ROUTE)
@@ -79,7 +79,7 @@ def add_contract(object_id: int, data: ContractIn, month: Optional[str] = MONTH,
                  db: Session = DB, actor: UserProfile = Depends(require_employee)):
     """Neuer Vertrag ab Stichtag (nur Admin), immer mit Lohn – der Austritt ist die Kündigung."""
     person = _person(db, actor, object_id)
-    timekeeping.add_contract(db, actor, person, data)
+    employment.add_contract(db, actor, person, data)
     return _done(db, actor, person, month)
 
 

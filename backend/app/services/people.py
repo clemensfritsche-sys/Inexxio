@@ -113,12 +113,12 @@ def employment_problem(db: Session, user: UserProfile, role: str, company: Optio
 
     Die Zuordnung «Firma der Person» ist eine für alle (CRM Schritt 1): ein Kunde zeigt
     auf seine Firma, ein Mitarbeiter auf unsere. **Sie ist zugleich die Gesellschaft der
-    Anstellung** (``timekeeping.company_id``, Inhaber 16.12.2026 – der Vertrag trägt keine):
+    Anstellung** (``time_book.company_id``, Inhaber 16.12.2026 – der Vertrag trägt keine):
     Feiertage, Lohn-Sätze und Lohnlauf lesen sie. Für Personal und für jede Person mit Vertrag
     muss sie darum **eigen** sein – auf einem Beleg und einer Lohnabrechnung steht, wer sie
     stellt, und eine Kundenfirma stellt keine. ``None`` = in Ordnung; sonst die Abweisung am
     Feld, mit dem Namen der Person. Zweite Form: ``assert_employment``; der Vertrag fragt
-    dieselbe Regel (``timekeeping.contract_problem``)."""
+    dieselbe Regel (``employment.contract_problem``)."""
     staff = role in policy.STAFF_ROLES
     if not staff and not contract:
         return None

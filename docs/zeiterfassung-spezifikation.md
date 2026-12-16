@@ -27,9 +27,9 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
   Team-Seite): zwischen Kommunikation und Stammdaten, eine Trennlinie mit dem Wort, darunter
   **eine Karte**.
 - Sichtbar **nur im eigenen Datensatz** (Personal) und **für den Admin** (bei jeder Person mit
-  Personal-Rolle). Geprüft vom Server (`timekeeping.may_see`).
+  Personal-Rolle). Geprüft vom Server (`time_book.may_see`).
 - Der Admin kann im Datensatz einer anderen Person **dasselbe** wie sie (stempeln, erfassen,
-  korrigieren – vermerkt «durch Anna Roth»), dazu: Verträge und Buchungen. Die 7-Tage-Regel
+  korrigieren – vermerkt «durch Anna Roth»), dazu: Verträge und Buchungen. Der Abschluss
   (§5.3) gilt auch für ihn.
 - An der **eigenen Gesellschaft** (Stammdaten, ganz unten, nur Admin): eine Karte
   «Zeiterfassung» mit Feiertagen, Absenzarten und Regeln.
@@ -45,7 +45,7 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 |---|---|
 | `person_object_id` | Pflicht |
 | `valid_from` | Stichtag, eindeutig je Person |
-| `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze); **0 = Austritt** |
+| `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze) |
 | `workdays` | Arbeitstage (Mo–So, Bitmaske), mindestens einer |
 | `vacation_weeks` | mindestens gesetzlich (Alter am Stichtag: bis 20 → 5, sonst 4); leer = gesetzlich – die Maske zeigt den Wert der Person («4 Wochen (Gesetz)», `vacation_legal`) |
 
@@ -55,11 +55,11 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
   danach gilt kein Vertrag; ein Vertrag nach A ist ein Wiedereintritt (mit «Dienstjahre ab»).
   Die Wochenstunden sind mit der Normalarbeitszeit der Gesellschaft vorbelegt (`TimeView.normal_minutes`).
 - **Der Vertrag trägt keine Gesellschaft** (Inhaber 16.12.2026): angestellt ist die Person bei
-  **ihrer Firma** (`user_profiles.company_object_id`, `timekeeping.company_id`) – sie bestimmt
+  **ihrer Firma** (`user_profiles.company_object_id`, `time_book.company_id`) – sie bestimmt
   Feiertage, Lohn-Sätze und Lohnlauf. Wer einen Vertrag hat oder Personal ist, zeigt auf eine
   unserer Gesellschaften (`people.employment_problem` ↔ `assert_employment`, am Feld
   `company_object_id`); die Spalte `time_contracts.company_object_id` wartet auf ihren Drop.
-- **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage** (25 h an Mo–Mi = 8:20 h);
+- **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage**, auf ganze Minuten gerundet (25 h an Mo–Mi = 8:20 h; das Konto rechnet nur ganze Minuten, je Tag gerundet – `tk.whole`);
   an einem Feiertag 0.
 - Verlangt das Geburtsdatum der Person (Jugendschutz, gesetzliche Ferien).
 - **Jeder Vertrag ausser dem Austritt trägt den Lohn** (die Lohnfelder, `docs/konzept/lohn-bauplan.md`) –
@@ -86,7 +86,7 @@ EINE Tabelle für alles, was einen Tag füllt oder ein Konto bewegt:
 - **Der Nachweis einer Absenz ist kein Eintrag**, sondern ein Dokument im Pflichtfeld
   `time.proof` an der Person, Teil `time:<Id der Wurzel>` – der ersten Zeile der Ersatzkette
   (`Book.root`): «Ende ändern» schreibt die Absenz neu, der Nachweis bleibt. «Nachweis da» ist
-  abgeleitet (`timekeeping.has_proof`); gesetzt wird er über `fields._proof`. Die Spalte
+  abgeleitet (`time_book.has_proof`); gesetzt wird er über `fields._proof`. Die Spalte
   `proof_url` ist ohne Mapping (fällt nach der Zwei-Deploy-Regel, `docs/backlog.md`).
 - **DB-Trigger** `trg_time_entries_append_only` / `trg_time_contracts_append_only`: kein
   UPDATE, kein DELETE – auch nicht von Hand.
@@ -121,7 +121,7 @@ Arztzeugnis gibt es nicht – der Betrieb legt sie fest (üblich: ab Tag 3).
 ### 3.6 Regeln Schweiz (im Code, `domain/timekeeping`)
 
 Arbeitstage Mo–Fr (Vorschlag) · 42 h (Vorschlag) · höchstens 45 h/Woche · Ruhezeit 11 h
-(unter 18: 12 h) · Pausen 15/30/60 min ab 5½/7/9 h · Nacht 23–06 · Sonntag gesperrt ·
+(unter 18: 12 h) · Pausen 15/30/60 min über 5½/7/9 h (fehlende abgezogen, §4) · Nacht 23–06 · Sonntag gesperrt ·
 Mindestferien 4 Wochen, bis 20: 5 · Korrektur durch Mitarbeitende 7 Tage. Keine Obergrenze
 fürs Stundenkonto, keine Schwelle fürs Ferienguthaben.
 
@@ -136,7 +136,13 @@ Zeitumstellung).
   Mitternacht). Ein Kommen ohne Gehen **läuft höchstens 14 h** (ArG Art. 10: Tagesarbeit in
   14 h); danach ist der Tag **offen** («Gehen» fehlt), und der nächste Wisch ist wieder
   «Kommen».
-- **Ist(D)** = Summe der Blöcke; heute inklusive des laufenden.
+- **Ist(D)** = Summe der Blöcke − **Pausenabzug**; heute inklusive des laufenden.
+- **Pausenabzug** (`tk.pause_deduction`, Inhaber 16.12.2026: Pausen – auch das Znüni – sind nicht
+  bezahlt): an einem vollständigen Tag (kein offener, kein laufender Block) wird die Mindestpause nach
+  ArG Art. 15 (über 5½ h 15 min, über 7 h 30, über 9 h 60), soweit sie nicht gestempelt ist (Lücken
+  zwischen den Blöcken), von der Arbeit abgezogen – nur so viel, dass die verbleibende Arbeit mit der
+  Pause ihre eigene Mindestpause erfüllt (5:40 ohne Pause → 5:30, 7:10 → 6:55). Abgeleitet, nie
+  gespeichert; am Tag als Zeile «Pause abgezogen» (`DayOut.pause_deducted`).
 - **Absenz am Tag**: an einem Arbeitstag gilt die **jüngste** Absenz, die ihn deckt – eine neue
   ersetzt an ihren Tagen eine ältere (krank in den Ferien: die Ferien kommen zurück).
   Minuten = Tagessoll (ganzer Tag) bzw. min(Minuten, Tagessoll). An Nicht-Arbeitstagen wirkt
@@ -144,17 +150,17 @@ Zeitumstellung).
 - **Saldo(D)** = Ist + Gutschrift − Soll (bei «Entfällt» sinkt das Soll).
 - **Stundenkonto** = Summe der Saldi bis **gestern** (ein offener Tag zählt erst, wenn er
   vollständig ist) + Buchungen.
-- **Ferien = Jahresanspruch** (`timekeeping.entitlement`, OR 329a): am 1. Januar bzw. am Eintritt
+- **Ferien = Jahresanspruch** (`time_ledger.entitlement`, OR 329a): am 1. Januar bzw. am Eintritt
   steht der **ganze Anspruch des Jahres** auf dem Konto – anteilig bis 31.12. bzw. bis zu einem
   bekannten Austritt, je Vertragsabschnitt mit seinen Ferienwochen und Wochenstunden (Kalendertage,
   nicht bei «Entfällt»: unbezahlter Urlaub mindert ihn anteilig). Ein neuer Vertrag rechnet den Rest
   des Jahres neu. **Frei = Übertrag aus dem Vorjahr + Anspruch ± Buchungen − bezogen − geplant**
-  (`timekeeping.vacation_year`, an `TimeView.vacation_year`); der Übertrag steht von selbst da und
+  (`time_ledger.vacation_year`, an `TimeView.vacation_year`); der Übertrag steht von selbst da und
   verfällt nicht. Intern in Minuten; **Anzeige in Tagen** (÷ Tagessoll des aktuellen Vertrags), die
   Stunden im Hover: «Ferien 2027 · 12 Tage frei · 25 Tage Anspruch · 8 bezogen · 5 geplant (inkl. 2
   Tage Übertrag aus 2026)». **Negativ erlaubt** (Ferien im Voraus), dann rot.
 - **Austritt**: Schlussstand (Konto, Ferien) am Vortag – der Wert für die Lohnabrechnung; die Ferien
-  sind dort Übertrag + Anspruch pro rata bis zum Austritt − bezogen (`timekeeping.vacation_until`). Er
+  sind dort Übertrag + Anspruch pro rata bis zum Austritt − bezogen (`time_ledger.vacation_until`). Er
   steht erst da, wenn der Austrittstag erreicht ist; ein geplanter Austritt hat noch keinen.
 - **Ferien danach** (Vorschau): frei am Ende des Jahres der Absenz, mit dieser Absenz.
 
@@ -178,18 +184,22 @@ Zeitumstellung).
   mit «+».
 - **«Ende ändern»** an einer Absenz: ein neues Ende, kürzer oder länger; der Beginn, die Art und
   die Dauer bleiben. Gespeichert als gewöhnlicher Ersatz-Eintrag (`absence` mit `replaces_id`,
-  gleicher Beginn, neues Ende) über dieselbe Schreibstelle und dieselbe Vorschau. Die 7-Tage-Regel
-  prüft **nur die Tage, die sich ändern** (die wegfallen oder dazukommen) – der vergangene Teil
-  bleibt, wie er ist. Das früheste neue Ende ist der letzte abgeschlossene Tag
-  (`timekeeping.end_from`, an der Absenz als `end_from`). Liegt schon das Ende vor den 7 Tagen,
+  gleicher Beginn, neues Ende) über dieselbe Schreibstelle und dieselbe Vorschau. Der Abschluss
+  (§5.3) prüft **nur die Tage, die sich ändern** (die wegfallen oder dazukommen) – der abgerechnete
+  Teil bleibt, wie er ist. Das früheste neue Ende ist der letzte abgeschlossene Tag
+  (`time_entries.end_from`, an der Absenz als `end_from`). Ist schon das Ende abgeschlossen,
   bleibt die Absenz ganz, wie sie ist (kein «Ende ändern»).
 - **Zurücknehmen** einer Absenz geht nur, solange ihr Beginn offen ist. Begann sie vorher und
   endet offen, heisst Zurücknehmen «den offenen Teil zurücknehmen» = das Ende auf den letzten
   abgeschlossenen Tag setzen; eine blosse Rücknahme weist der Server mit diesem Satz ab.
 - Eine Änderung steht **an der Zeile**: «geändert» (Hover: «Vorher 07:55 · geändert von …,
   Datum Zeit»), «nachgetragen», «durch Anna Roth». Unverändert übernommen = keine Änderung.
-- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen
+- **Ein Knopf «Erfassen»**: die Art als Symbole (Name im Hover und im Titel): Kommen/Gehen/Pause
   (nicht in der Zukunft) und die sieben Absenzarten (nur an Arbeitstagen). Stempel: Uhrzeit.
+  **Pause: von–bis, EINE Handlung** (`kind = pause`, `time` – `until_time`, `time_entries._pause`):
+  geschrieben als «Gehen» @ von und «Kommen» @ bis in derselben Anfrage, zusammen geprüft (die Folge
+  mit beiden, dieselben Regeln wie jeder Stempel), ganz oder gar nicht; sie liegt in einem Block
+  «Kommen»–«Gehen» (auch einem laufenden), sonst ein Satz am Feld. Eine Pause ist keine Eintragsart.
   Absenz: Umfang «Ganzer Tag | Stunden», Dauer pro Tag, Bis (oder einen späteren Tag im
   Kalender antippen). **Vorschau vom Server** (`/entries/preview`, dieselbe Regel wie beim
   Speichern): Ersetzt · Wirkung · Arbeitstage · Stunden · Ferien danach · Nachweis – oder der
@@ -200,14 +210,20 @@ Zeitumstellung).
   mit Stempeln, Bis ≥ Tag, höchstens ein Jahr.
 - «Gehen» nach Mitternacht (02:00 nach Kommen 22:00) wird als Folgetag erkannt.
 
-### 5.3 Die 7-Tage-Regel – für alles und alle
-Einträge lassen sich 7 Tage zurück ändern; ältere Tage sind **abgeschlossen** – im Kalender
-**blass** (antippen geht, der Tag sagt «Abgeschlossen – korrigiert wird mit einer Buchung» ⓘ).
-Geprüft wird an den Tagen, die eine Änderung berührt: eine Absenz über die Grenze lässt sich am
-offenen Ende ändern (§5.2, «Ende ändern»), ihr abgeschlossener Teil nicht.
-**Das gilt auch für den Admin und für Stammdaten**: keine Buchung, kein Vertrag (Stichtag) und
-kein Feiertag älter als 7 Tage; ein Vertrag ändert sich nur durch einen neuen Vertrag. So
-ändert sich ein schon abgerechneter Monat nie mehr still. Die Vergangenheit korrigiert eine
+### 5.3 Abgeschlossen – Stempel nach 7 Tagen, alles andere mit dem Lohn
+**Stempel und Buchungen** lassen sich 7 Tage zurück ändern (`timekeeping.closed`).
+**Absenzen, Verträge und Feiertage** bleiben offen, bis die Lohnabrechnung, die den Tag rechnet, sich
+nicht mehr ändert – sie steht in einer Zahlungsdatei oder ein späterer Monat ist freigegeben
+(`pay_slips.settled` → `timekeeping.paid_until`; die Zeit eines Monats rechnet der Lohn des
+Folgemonats, den Lohn aus dem Vertrag der Monat selbst; Feiertage: irgendeine Abrechnung der
+Gesellschaft; Inhaber 16.12.2026). So zählt ein spätes Arztzeugnis noch in Skala, Unfalltaggeld,
+Familienzulage und Sperrfrist; eine freigegebene, nicht bezahlte Abrechnung wird dadurch «veraltet»
+und neu freigegeben. Ist beides zu, ist der Tag **abgeschlossen** – im Kalender **blass** (antippen
+geht, der Tag sagt «Abgeschlossen – korrigiert wird mit einer Buchung» ⓘ); sind nur die Stempel zu,
+sagt er es. Geprüft wird an den Tagen, die eine Änderung berührt: eine Absenz über die Grenze lässt
+sich am offenen Ende ändern (§5.2, «Ende ändern»), ihr abgeschlossener Teil nicht.
+**Das gilt auch für den Admin und für Stammdaten**; ein Vertrag ändert sich danach nur durch einen
+neuen Vertrag. So ändert sich ein schon abgerechneter Monat nie mehr still. Die Vergangenheit korrigiert eine
 **Buchung** im offenen Zeitraum. Ein **Nachweis** lässt sich jederzeit nachreichen (er ändert
 keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungsakte U17)
 
@@ -231,7 +247,6 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 
 | Hinweis | Bedingung | Ton |
 |---|---|---|
-| Pause fehlt | Mindestpause nicht erreicht | orange (Aufgabe) |
 | Nachtarbeit | Block in 23–06 | rot |
 | Unter 18: über 9 h | Alter < 18, Tag > 9 h | rot |
 | Ruhezeit zu kurz | < 11 h (unter 18: 12 h), am späteren Tag | rot |
@@ -241,11 +256,12 @@ weist einen solchen Tag ab (409), statt ihn still zu übergehen.
 | Nachweis fehlt | Nachweis fällig, nicht hochgeladen | orange (Aufgabe) |
 | Zeit fehlt | Arbeitstag ohne jeden Eintrag (kein Stempel, keine Absenz, kein Feiertag) | Aufgabe |
 
-Im Kalender ein Punkt oben rechts (rot gewinnt), am Tag als Pille. Nie ein automatischer Abzug.
+Im Kalender ein Punkt oben rechts (rot gewinnt), am Tag als Pille. Eine zu kurze Pause ist kein
+Hinweis – sie wird abgezogen (§4).
 
-**Was eine Aufgabe ist – EINE Regel** (`timekeeping.tasks`, 29.11.2026): was die Person **noch
-richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt, die Pause
-fehlt oder gar nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
+**Was eine Aufgabe ist – EINE Regel** (`time_ledger.tasks`, 29.11.2026): was die Person **noch
+richtigstellen kann**. Ein Tag der letzten 7 Tage (bis gestern), an dem «Gehen» fehlt oder gar
+nichts steht; dazu ein fälliger Nachweis (jederzeit). Ist der Tag abgeschlossen,
 ist es keine Aufgabe mehr – niemand könnte sie erledigen (der Punkt im Kalender bleibt). Damit
 dabei nichts still verloren geht, sieht **ab dem 5. Tag auch der Admin** den Tag als Aufgabe
 (`tk.ESCALATE_DAYS`) – er kann ihn bis zum Abschluss selbst richtigstellen. Gesetzliche Grenzen
@@ -280,10 +296,11 @@ daraus den Fortschritt («Profil zu 80 % vollständig»), das ERP die Zahl – E
 
 | Aktion | Mitarbeitende (eigener Datensatz) | Admin (jeder Personal-Datensatz) |
 |---|---|---|
-| Stempeln, erfassen, korrigieren | ✓, 7 Tage zurück | ✓, 7 Tage zurück (vermerkt «durch …») |
+| Stempeln, korrigieren | ✓, 7 Tage zurück | ✓, 7 Tage zurück (vermerkt «durch …») |
+| Absenz erfassen | ✓, bis der Lohn des Tages abgerechnet ist | ✓, ebenso |
 | Nachweis nachreichen | ✓ jederzeit | ✓ |
 | Vertrag, Buchungen sehen | ✓ | ✓ |
-| Vertrag anlegen, buchen | – | ✓, Stichtag/Datum höchstens 7 Tage zurück |
+| Vertrag anlegen, buchen | – | ✓, Vertrag bis der Lohn seines Monats abgerechnet ist, Buchung 7 Tage zurück |
 | Feiertage, Kanton | – | ✓ |
 
 ---

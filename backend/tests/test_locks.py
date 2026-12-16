@@ -30,3 +30,25 @@ def test_every_space_is_its_own():
     singles = [locks.STARTUP, locks.SEAL, locks.TASKS]
     assert len(set(spaces)) == len(spaces) and len(set(singles)) == len(singles)
     assert all(0 < s < 2**31 for s in spaces) and locks.key(2**40 + 7) == 7
+
+
+#: Die Sperre einer Person (``locks.person``) – eine Zeile in ``user_profiles`` FOR UPDATE.
+_PERSON = re.compile(r"query\(UserProfile[^)]*\).*with_for_update|user_profiles\b.*FOR UPDATE")
+
+
+def _person_hits(text: str) -> list[int]:
+    return [n for n, line in enumerate(text.splitlines(), 1) if _PERSON.search(line)]
+
+
+def test_a_person_is_locked_in_one_place():
+    """Zeiterfassung, Personalangaben und Lohn sperren eine Person über ``locks.person`` – nie
+    eine eigene Sperre daneben (sonst warten zwei Wege nicht aufeinander)."""
+    found = [f"{p.relative_to(APP)}:{n}" for p in APP.rglob("*.py")
+             if p.relative_to(APP).as_posix() != "core/locks.py" for n in _person_hits(p.read_text())]
+    assert not found, f"Sperre einer Person ausserhalb von core/locks: {found}"
+
+
+def test_the_person_guard_sees_the_bug_form():
+    assert _person_hits("db.query(UserProfile.id).filter(UserProfile.id == p.id).with_for_update().one()") == [1]
+    assert _person_hits('text("SELECT id FROM user_profiles WHERE id = :i FOR UPDATE")') == [1]
+    assert _person_hits("db.query(Voucher).filter(Voucher.id == v).with_for_update().one()") == []

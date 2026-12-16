@@ -22,7 +22,7 @@ from ..core import clock, locks
 from ..domain import payroll as pr
 from ..domain.errors import Conflict, Invalid
 from ..models import CompanySettings, PayRate, UserProfile
-from . import pay_rates, payroll, people, sites, timekeeping
+from . import pay_rates, pay_slips, payroll, people, sites, time_book
 
 
 @dataclass(frozen=True)
@@ -71,7 +71,7 @@ def _rows(db: Session, company: int, canton: str, period: Period,
     geladen (eine Abfrage für alle Perioden)."""
     from . import payroll_docs
     if year is None:
-        year = payroll.slips(db, company=company, year=period.start.year)
+        year = pay_slips.slips(db, company=company, year=period.start.year)
     months = set(period.months())
     by_person: dict[int, list] = {}
     for s in year:
@@ -182,7 +182,7 @@ def akonto_due(period: Period) -> date:
 
 def akonto_reported(db: Session, company: int, label: str) -> Optional[datetime]:
     """Wann das AHV-Akonto der Periode ``label`` als bezahlt gemeldet wurde – ``None``: nie."""
-    hit = next((e for e in payroll.events(db, company, "pay.akonto")
+    hit = next((e for e in pay_slips.events(db, company, "pay.akonto")
                 if e.payload.get("period") == label), None)
     return hit.at if hit is not None else None
 
@@ -248,7 +248,7 @@ def akonto_amounts(db: Session, company: int, year: int) -> dict[str, Optional[D
     rows = {r.period: Decimal(r.amount) for r in db.query(PayAkonto).filter(
         PayAkonto.company_object_id == company, PayAkonto.period.like(f"{year}-%")).all()}
     out: dict[str, Optional[Decimal]] = {}
-    for e in payroll.events(db, company, "pay.akonto"):
+    for e in pay_slips.events(db, company, "pay.akonto"):
         label = e.payload.get("period") or ""
         if label.startswith(f"{year}-"):
             out[label] = rows.get(label)
@@ -292,21 +292,32 @@ def due(db: Session, today: Optional[date] = None) -> list[Due]:
                 continue
             out += _run_due(db, c, m, today)
         out += _qst_due(db, c, today) + _akonto_due(db, c, today)
-        out += payroll_year.due(db, c, today)
+        out += payroll_year.due(db, c, today) + _federal_due(db, c, today)
     return out
+
+
+def _federal_due(db: Session, c: int, today: date) -> list[Due]:
+    """►► **Bundeswerte eintragen** (``payroll_federal.due``) – an jeder zahlenden Gesellschaft, bei
+    den Lohn-Sätzen, wo die Werte stehen; das nächste Jahr nur, wenn am 1.1. jemand mit Lohn angestellt
+    ist (wie die Sätze des neuen Jahres). Eine Schnittstelle des Bundes gibt es nicht. ◄◄"""
+    from ..domain import payroll_federal
+    from .payroll_year import employed_on
+    return [Due(f"pay-federal:{c}:{year}", c, day, part=payroll.RATES_SECTION)
+            for year, day in payroll_federal.due(today)
+            if year == today.year or employed_on(db, c, date(year, 1, 1))]
 
 
 def _run_due(db: Session, c: int, m: date, today: date) -> list[Due]:
     out: list[Due] = []
-    # Eine Schlussabrechnung hat ihre eigene Aufgabe (``payroll_final.due``) – nicht im Lauf.
+    # Eine Schlussabrechnung hat ihre eigene Aufgabe (``payroll_exit.due``) – nicht im Lauf.
     staff = [p for p in payroll.employees(db, c, m)
-             if not any(a.replace(day=1) == m for a in timekeeping.load(db, p).ends)]
-    released = {s.person_object_id: s for s in payroll.slips(db, company=c, month=m)}
+             if not any(a.replace(day=1) == m for a in time_book.load(db, p).ends)]
+    released = {s.person_object_id: s for s in pay_slips.slips(db, company=c, month=m)}
     if today >= m.replace(day=payroll.RELEASE_FROM_DAY) and any(
             p.object_id not in released for p in staff):
         out.append(Due(f"pay-run:{c}:{m:%Y-%m}", c, m.replace(day=payroll.RELEASE_FROM_DAY)))
-    pay = pr.payday(m, payroll.holidays_of(db, c, m.year))
-    filed = payroll.filed_slips(db, c, m)
+    pay = pr.payday(m, pay_slips.holidays_of(db, c, m.year))
+    filed = pay_slips.filed_slips(db, c, m)
     if any(s.id not in filed and Decimal(s.slip["payout"]) > 0 for s in released.values()):
         out.append(Due(f"pay-file:{c}:{m:%Y-%m}", c, pr.execution_day(pay)))
     if payroll.unpaid_files(db, c, m) and today > pay:
@@ -333,7 +344,7 @@ def _qst_due(db: Session, c: int, today: date) -> list[Due]:
                 continue
             seen.add(part)
             if period.start.year not in years:
-                years[period.start.year] = payroll.slips(db, company=c, year=period.start.year)
+                years[period.start.year] = pay_slips.slips(db, company=c, year=period.start.year)
             if not any((s.slip.get("qst") or {}).get("canton") == setting.canton
                        and period.start <= s.month <= period.end for s in years[period.start.year]):
                 continue
@@ -353,7 +364,7 @@ def _akonto_due(db: Session, c: int, today: date) -> list[Due]:
         return []
     if not any(payroll.employees(db, c, m) for m in period.months()):
         return []
-    if any(e.payload.get("period") == period.label for e in payroll.events(db, c, "pay.akonto")):
+    if any(e.payload.get("period") == period.label for e in pay_slips.events(db, c, "pay.akonto")):
         return []
     return [Due(f"pay-akonto:{c}:{period.label}", c, akonto_due(period))]
 

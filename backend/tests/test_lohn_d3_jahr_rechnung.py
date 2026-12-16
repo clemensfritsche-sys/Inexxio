@@ -133,7 +133,7 @@ def _h8(m):
         part = pt.AbsenceIn(a.id, a.art, a.start, a.end,
                             tuple(d for d in a.days if d.day.month == prev.month), a.event_day,
                             a.weekly_minutes, a.event_wage, a.event_thirteenth, a.event_allowances)
-        kw["time"] = time_in(prev, part, sick=pt.SickIn(date(2020, 1, 1), taken=D(0)))
+        kw["time"] = time_in(prev, part, sick=pt.SickIn(date(2020, 1, 1)))
     return kw
 
 

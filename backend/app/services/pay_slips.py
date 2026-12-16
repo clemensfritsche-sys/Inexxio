@@ -1,0 +1,148 @@
+"""►►► **Die Abrechnungen lesen** – welche gelten, welche in einer Zahlungsdatei stehen, die Zeilen von
+Hand. ◄◄◄
+
+Die untere Schicht des Lohns: nur Lesen und die eine Frage «steht der Monat schon in einer Datei?»
+(``filed_months`` · ``not_filed``; was sich nicht mehr ändert: ``settled``). Die Zeiterfassung liest sie (eine Auszahlung, deren Monat
+bezahlt ist, nimmt man nicht mehr zurück, ``time_book.Book.filed``; Absenzen, Verträge und Feiertage
+schliesst der bezahlte Lohn, ``Book.paid``), ohne den Lohnlauf zu importieren.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import clock, locks, reading
+from ..domain.errors import Conflict
+from ..models import Holiday, Log, PayLine, UserProfile, WageSlip
+
+
+def slips(db: Session, *, company: Optional[int] = None, person: Optional[int] = None,
+          month: Optional[date] = None, year: Optional[int] = None) -> list[WageSlip]:
+    """►► **Die gültigen Abrechnungen** – keine ersetzte (``replaces_id``). ◄◄ Im Lesedurchgang
+    (``core/reading``) je Frage einmal."""
+    return reading.cached(("slips", company, person, month, year),
+                          lambda: _slips(db, company, person, month, year))
+
+
+def _slips(db: Session, company: Optional[int], person: Optional[int], month: Optional[date],
+           year: Optional[int]) -> list[WageSlip]:
+    q = db.query(WageSlip)
+    if company is not None:
+        q = q.filter(WageSlip.company_object_id == company)
+    if person is not None:
+        q = q.filter(WageSlip.person_object_id == person)
+    if month is not None:
+        q = q.filter(WageSlip.month == month)
+    if year is not None:
+        q = q.filter(WageSlip.month >= date(year, 1, 1), WageSlip.month <= date(year, 12, 1))
+    rows = q.order_by(WageSlip.month, WageSlip.id).all()
+    gone = {r.replaces_id for r in db.query(WageSlip.replaces_id).filter(
+        WageSlip.replaces_id.in_([r.id for r in rows])).all()} if rows else set()
+    return [r for r in rows if r.id not in gone]
+
+
+def hand_lines(db: Session, person: int, month: date) -> list[PayLine]:
+    """Die Zeilen von Hand des Monats, die gelten (nicht zurückgenommen, keine Rücknahme)."""
+    rows = (db.query(PayLine).filter(PayLine.person_object_id == person, PayLine.month == month)
+            .order_by(PayLine.id).all())
+    voided = {r.voids_id for r in rows if r.voids_id}
+    return [r for r in rows if r.voids_id is None and r.id not in voided]
+
+
+def lines_with_voids(db: Session, person: int) -> list[tuple[PayLine, Optional[PayLine]]]:
+    """►► **Jede Zeile von Hand einer Person mit ihrer Rücknahme** – (Zeile, Gegenzeile oder
+    ``None``). ◄◄ Was gilt, sagt ``hand_lines``; hier bleibt eine zurückgenommene Zeile sichtbar,
+    mit dem Grund der Rücknahme (append-only: nichts verschwindet)."""
+    rows = (db.query(PayLine).filter(PayLine.person_object_id == person)
+            .order_by(PayLine.month, PayLine.id).all())
+    voids = {r.voids_id: r for r in rows if r.voids_id}
+    return [(r, voids.get(r.id)) for r in rows if r.voids_id is None]
+
+
+def events(db: Session, company: int, name: str, month: Optional[date] = None) -> list[Log]:
+    """Die Ereignisse ``pay.*`` einer Gesellschaft (je Monat) – im Lesedurchgang einmal."""
+    return reading.cached(("events", company, name, month),
+                          lambda: _events(db, company, name, month))
+
+
+def _events(db: Session, company: int, name: str, month: Optional[date]) -> list[Log]:
+    q = db.query(Log).filter(Log.event == name, Log.object_id == company)
+    if month is not None:
+        q = q.filter(Log.payload["month"].astext == f"{month:%Y-%m}")
+    return q.order_by(Log.id).all()
+
+
+def filed_slips(db: Session, company: int, month: date) -> set[int]:
+    """Die Abrechnungen, die in einer Zahlungsdatei stehen – sie gibt man nicht neu frei."""
+    return {int(i) for e in events(db, company, "pay.file", month) for i in e.payload["slips"]}
+
+
+def _filed_ids(db: Session, valid: list[WageSlip]) -> set[int]:
+    return {int(i) for e in db.query(Log).filter(
+        Log.event == "pay.file", Log.object_id.in_({s.company_object_id for s in valid}))
+        for i in e.payload["slips"]}                   # EINE Abfrage, nicht je Monat
+
+
+def settled(db: Session, *, person: Optional[int] = None, company: Optional[int] = None
+            ) -> list[tuple[date, str]]:
+    """►►► **Die Abrechnungen, die sich nicht mehr ändern** – (Monat, Art) einer Person oder einer
+    Gesellschaft. ◄◄◄ Eine Abrechnung ändert sich nicht mehr, sobald sie in einer Zahlungsdatei steht
+    oder die Person für einen späteren Monat schon freigegeben ist (Neu-Freigeben wiese dann ab, 409
+    ``later`` – sie bliebe sonst «veraltet» und keine Datei ginge mehr). Daraus schliesst die
+    Zeiterfassung Absenzen, Verträge und Feiertage (``timekeeping.paid_until``)."""
+    valid = slips(db, person=person, company=company)
+    if not valid:
+        return []
+    filed = _filed_ids(db, valid)
+    last: dict[int, date] = {}
+    for s in valid:
+        last[s.person_object_id] = max(last.get(s.person_object_id, s.month), s.month)
+    return [(s.month, s.kind) for s in valid
+            if s.id in filed or s.month < last[s.person_object_id]]
+
+
+def filed_months(db: Session, person: int) -> set[date]:
+    """►► **Die Monate einer Person, deren Abrechnung in einer Zahlungsdatei steht.** ◄◄"""
+    valid = slips(db, person=person)
+    filed = _filed_ids(db, valid) if valid else set()
+    return {s.month for s in valid if s.id in filed}
+
+
+def paid_slips(db: Session, company: int, month: date) -> set[int]:
+    """Die Abrechnungen einer Datei, die als bezahlt gemeldet ist."""
+    files = {e.payload["msg_id"]: e.payload["slips"] for e in events(db, company, "pay.file", month)}
+    return {int(i) for e in events(db, company, "pay.paid", month)
+            for i in files.get(e.payload["msg_id"], [])}
+
+
+def holidays_of(db: Session, company: int, year: int) -> set[date]:
+    return {h.day for h in db.query(Holiday).filter(
+        Holiday.company_object_id == company, Holiday.is_active.is_(True),
+        Holiday.day >= date(year, 1, 1), Holiday.day <= date(year, 12, 31)).all()}
+
+
+def lock_lines(db: Session, person: UserProfile, company: Optional[int]) -> None:
+    """►► **Eine Zeile von Hand ändert die Rechnung** – sie läuft unter ``locks.PAYROLL`` der
+    Gesellschaft der Person (``company``) und jeder, bei der sie schon abgerechnet ist (wie Freigeben
+    und Zahlungsdatei), und unter der Sperre der Person (``locks.person``, auch ohne Vertrag:
+    Spesen einer Person ohne Lohn). ◄◄"""
+    firms = {c for (c,) in db.query(WageSlip.company_object_id).filter(
+        WageSlip.person_object_id == person.object_id).distinct().all()}
+    if company is not None:
+        firms.add(company)
+    for c in sorted(firms):
+        locks.xact(db, locks.PAYROLL, c)
+    locks.person(db, person.id)
+
+
+def not_filed(db: Session, person: UserProfile, month: date) -> None:
+    """Weist ab, wenn eine Abrechnung des Monats der Person schon in einer Zahlungsdatei steht – eine
+    Zeile von Hand gehört dann in einen späteren Monat."""
+    for s in slips(db, person=person.object_id, month=month):
+        if s.id in filed_slips(db, s.company_object_id, month):
+            raise Conflict(f"{clock.MONTHS[month.month - 1]} {month.year} steht schon in einer "
+                           f"Zahlungsdatei – die Zeile gehört in einen späteren Monat.",
+                           code="filed", field="month")

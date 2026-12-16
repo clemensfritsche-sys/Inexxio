@@ -399,7 +399,9 @@ def call(person_id: int, steps: list[Step], *, probe: bool, results: Optional[di
                 path, body = fill(st.path, known), fill(st.body, known)
             except Waiting as w:
                 db.rollback()
-                return Outcome(409, detail=f"Wartet auf Handgriff {w.args[0]}.")
+                return Outcome(409, detail=(f"Vorschlag {w.args[0]} legt keine Nummer an – ein "
+                                              f"Platzhalter kann nicht auf ihn zeigen; er wartet nur "
+                                              f"auf ihn (`wartet_auf`)."))
             if probe:
                 with outside.probe():
                     res = _request(st.method, path, body)
@@ -665,15 +667,17 @@ def incomplete(out: Outcome) -> bool:
 
 
 def _results(db: Session, deps: list[int]) -> tuple[dict[int, int], list[int]]:
-    """Die Nummern der Handgriffe, auf die einer wartet – und auf welche er noch wartet: offene
-    **und** solche, die ohne Nummer zu Ende gingen (weggelegt). Ein Platzhalter bleibt nie still
-    leer – sonst entstünde die Person ohne ihre Firma."""
+    """Die Nummern der Handgriffe, auf die einer wartet – und auf welche er noch wartet: jeden,
+    der **nicht übernommen** ist (offen oder weggelegt). Übernommen ist übernommen, auch ohne
+    Nummer: eine Handlung, die nichts anlegt (ein Stempel, eine Änderung), gibt keine – wer nach
+    ihr kommt, wartete sonst für immer (Befund 16.12.2026: Pause als Kette von Stempeln). Ein
+    Platzhalter auf einen Vorschlag ohne Nummer bleibt nie still leer: ``fill`` weist ab."""
     known, waiting = {}, []
     for d in load(db, deps):
-        if d.done and d.done.get("result"):
-            known[d.id] = int(d.done["result"])
-        else:
+        if d.done is None:
             waiting.append(d.id)
+        elif d.done.get("result"):
+            known[d.id] = int(d.done["result"])
     return known, waiting
 
 
@@ -800,11 +804,12 @@ def view(db: Session, found: list[Handgriff]) -> list[Any]:
     # **Was schon angelegt ist, steht im Wertesatz** – der Entwurf eines wartenden Vorschlags
     # (Person nach ihrer Firma) bekommt die Nummer, sobald der Vorschlag davor übernommen ist.
     known = {d.id: int(d.done["result"]) for d in deps if d.done and d.done.get("result")}
+    done = {d.id for d in deps if d.done is not None}
     mails = _mail_sources(db, [int(h.payload["mail"]) for h in found if h.payload.get("mail")])
     out = []
     for h in found:
         op = operation_for(h.payload.get("method") or "", route_of(h.payload.get("path") or ""))
-        waits = [d for d in h.depends if d not in known]
+        waits = [d for d in h.depends if d not in done]
         rec = names.get(h.object_id)
         out.append(HandgriffOut(
             id=h.id, at=h.at, object_id=h.object_id, label=rec.name if rec else "",

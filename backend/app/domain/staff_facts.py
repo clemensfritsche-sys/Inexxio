@@ -24,7 +24,7 @@ from . import iban as iban_rule
 from .countries import ISO2
 from .errors import Invalid
 from . import leaving as _leaving
-from .payroll import MARRIED, TAKEOVER, is_multiple_of_5
+from .payroll import MARRIED, is_multiple_of_5
 from .timekeeping import CANTON_CODES
 
 PERSON, ADMIN = "person", "admin"
@@ -226,7 +226,10 @@ class Allowance(_Value):
     amount: Optional[Decimal] = Field(None, title="Differenzbetrag je Monat", ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
                                       description="Differenzbetrag je Monat laut Verfügung (nur bei "
                                                   "difference), z. B. 15.00.")
-    until: Optional[date] = Field(None, title="Bis", description="Letzter Tag laut Verfügung, z. B. 2031-05-31.")
+    until: Optional[date] = Field(None, title="Bis", description=(
+        "Letzter Tag laut Verfügung, nur wenn sie früher endet als das Gesetz – leer: die Kinderzulage "
+        "endet von selbst im Monat des 16. Geburtstags (erwerbsunfähig des 20.), die Ausbildungszulage "
+        "spätestens im Monat des 25.; z. B. 2031-05-31."))
     disabled: bool = Field(False, title="Erwerbsunfähig", description="Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.")
     document_id: Optional[int] = Field(None, title="Verfügung (Dokument)", json_schema_extra=_doc("staff.allowance"), description=(
         "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance)."))
@@ -283,12 +286,6 @@ class QstTariff(_Value):
         if v.upper() not in CANTON_CODES:
             raise ValueError(f"«{v}» ist kein Kanton (z. B. TG).")
         return v.upper()
-
-
-class SickDaysTaken(_Value):
-    days: Decimal = Field(title="Tage", ge=0, le=730, decimal_places=2, description=(
-        "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in "
-        "Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5."))
 
 
 #: ►► **Wie das Arbeitsverhältnis endet** – jede Art endet über diese Angabe (auch Aufhebung,
@@ -365,7 +362,6 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
          words={"kind": ALLOWANCES}),
     Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
-    Kind("sick_days_taken", "Krankheitstage bei Steiner", SickDaysTaken, ADMIN),
     Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY}),
 )}
 KINDS = tuple(CATALOG)
@@ -422,10 +418,8 @@ class Context:
     known: Callable[[str, str, date], Optional[dict]] = lambda kind, key, day: None
     #: Alle Werte einer Art (je Schlüssel der jüngste).
     keys: Callable[[str], dict[str, dict]] = lambda kind: {}
-    #: Wohnkanton (für den Tarif, Befund B2 – abgerechnet wird mit ihm) und «Dienstjahre ab»
-    #: (für die Übernahme).
+    #: Wohnkanton (für den Tarif, Befund B2 – abgerechnet wird mit ihm).
     residence_canton: Optional[str] = None
-    service_from: Optional[date] = None
     warnings: list[str] = field(default_factory=list)
 
 
@@ -483,11 +477,9 @@ def _birthday(born: date, years: int) -> date:
 
 
 def default_from(kind: str, value: dict, today: date) -> date:
-    """Ohne Stichtag: das eigene Kind gilt ab der Geburt, die Übernahme ab 1.1.2027, sonst heute."""
+    """Ohne Stichtag: das eigene Kind gilt ab der Geburt, sonst heute."""
     if kind == "child" and value.get("relation") == "own" and value.get("born"):
         return date.fromisoformat(str(value["born"]))
-    if kind == "sick_days_taken":
-        return TAKEOVER
     return today
 
 
@@ -516,11 +508,6 @@ def _context_problem(kind: str, v: dict, valid_from: date, key: str, ctx: Contex
     if kind == "notice" and valid_from > ctx.today:
         return "valid_from", (f"Der Zugang {valid_from:%d.%m.%Y} liegt in der Zukunft – erfasst wird "
                               f"eine Kündigung, die zugegangen ist.")
-    if kind == "sick_days_taken":
-        if valid_from != TAKEOVER:
-            return "valid_from", f"Krankheitstage bei Steiner gelten ab dem {TAKEOVER:%d.%m.%Y} – nicht ab einem anderen Tag."
-        if ctx.service_from is None or ctx.service_from >= TAKEOVER:
-            return "value.days", "Krankheitstage bei Steiner gibt es nur bei einer Übernahme (Dienstjahre vor 2027)."
     return None
 
 
@@ -535,6 +522,19 @@ def _child_problem(v: dict, valid_from: date, ctx: Context) -> Optional[tuple[st
     return None
 
 
+def allowance_end(kind: str, born: date, disabled: bool = False) -> Optional[date]:
+    """►►► **Das gesetzliche Ende einer Familienzulage** (FamZG Art. 3 Abs. 1, FamZV Art. 1) – aus dem
+    Geburtsdatum des Kindes, nie von Hand: die Kinderzulage bis Ende des Monats des 16. Geburtstags
+    (erwerbsunfähig: des 20.), die Ausbildungszulage längstens bis Ende des Monats des 25. ◄◄◄
+    ``None``: kein Ende aus dem Alter (Differenzzahlung – sie endet mit der Verfügung). EINE Regel für
+    die Prüfung der Angabe und den Anspruch im Lohn (``payroll_time.claim_on``)."""
+    if kind == "child":
+        return _end_of_month(_birthday(born, 20 if disabled else 16))
+    if kind == "education":
+        return _end_of_month(_birthday(born, 25))
+    return None
+
+
 def _allowance_problem(v: dict, valid_from: date, key: str, ctx: Context) -> Optional[tuple[str, str]]:
     child = ctx.keys("child").get(key)
     if child is None:
@@ -543,15 +543,13 @@ def _allowance_problem(v: dict, valid_from: date, key: str, ctx: Context) -> Opt
     until = date.fromisoformat(v["until"]) if v.get("until") else None
     if until is not None and until < valid_from:
         return "value.until", "«Bis» liegt vor «gilt ab»."
-    if v["kind"] == "child" and until is not None:
-        limit = _end_of_month(_birthday(born, 20 if v.get("disabled") else 16))
-        if until > limit:
-            return "value.until", (f"Die Kinderzulage endet spätestens am {limit:%d.%m.%Y} (Ende des "
-                                   f"Monats des {'20.' if v.get('disabled') else '16.'} Geburtstags).")
+    limit = allowance_end(v["kind"], born, bool(v.get("disabled")))
+    if v["kind"] == "child" and until is not None and until > limit:
+        return "value.until", (f"Die Kinderzulage endet spätestens am {limit:%d.%m.%Y} (Ende des "
+                               f"Monats des {'20.' if v.get('disabled') else '16.'} Geburtstags).")
     if v["kind"] == "education":
         if _birthday(born, 15) > valid_from:
             return "valid_from", "Die Ausbildungszulage gibt es ab 15 Jahren – das Kind ist jünger."
-        limit = _end_of_month(_birthday(born, 25))
         if until is not None and until > limit:
             return "value.until", f"Die Ausbildungszulage endet spätestens am {limit:%d.%m.%Y}."
     return None
@@ -665,7 +663,7 @@ def pick(rows: list[Any], day: date, *, confirmed: bool = True) -> Optional[Any]
 def alive(rows: list[Any], *, confirmed: bool = True) -> list[Any]:
     """►► **Die Zeilen einer Kette, die je gelten** – nach Stichtag, die erste ab ihrem Stichtag bis
     zur nächsten (``pick`` liest daraus den Tag; die Kündigung liest daraus jedes Arbeitsverhältnis,
-    ``services/leaving.ends``). ◄◄ Berichtigt ist gestrichen, eine jüngere Zeile mit gleichem oder
+    ``services/time_book.ends``). ◄◄ Berichtigt ist gestrichen, eine jüngere Zeile mit gleichem oder
     früherem Stichtag verdrängt eine ältere ganz."""
     counts = (lambda r: r.confirmed_by is not None or not confirmed)
     by_id = {r.id: r for r in rows}

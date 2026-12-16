@@ -5,14 +5,15 @@
  *
  * Ein Tag besteht aus Einträgen: Stempel (Kommen grün, Gehen rot) und höchstens eine
  * Absenz. Eine Änderung steht an ihrer Zeile («geändert», «nachgetragen», «durch …»,
- * Einzelheiten im Hover). «Erfassen» füllt den Tag: Kommen/Gehen mit Uhrzeit oder eine
- * Absenzart – ganzer Tag oder Stunden. **Ob es geht und was es bewirkt, sagt der Server**
+ * Einzelheiten im Hover). «Erfassen» füllt den Tag: Kommen/Gehen mit Uhrzeit, eine Pause von–bis
+ * (EIN Aufruf, der Server schreibt «Gehen» und «Kommen» zusammen) oder eine Absenzart – ganzer Tag
+ * oder Stunden. Eine nicht gestempelte Mindestpause steht als «Pause abgezogen» im Tag. **Ob es geht und was es bewirkt, sagt der Server**
  * (`/entries/preview`, dieselbe Regel wie beim Speichern) – die Oberfläche rechnet nichts nach.
  */
 import { parseClock } from '@/lib/clock';
 import { useState } from 'react';
 import {
-  Calendar, CalendarRange, Check, ChevronDown, Clock, FileCheck, LogIn, LogOut, Pencil, Plus, Undo2,
+  Calendar, CalendarRange, Check, ChevronDown, Clock, Coffee, FileCheck, LogIn, LogOut, Pencil, Plus, Undo2,
   Upload, X,
 } from 'lucide-react';
 import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
@@ -37,6 +38,8 @@ export interface Capture {
   what: string | null;
   scope: 'full' | 'hours';
   time: string;
+  /** Pause: ihr Ende (Beginn = `time`). */
+  to: string;
   dur: string;
   until: string;
   /** Unfall: der Unfalltag («JJJJ-MM-TT»), vorbelegt mit dem Beginn. */
@@ -57,13 +60,14 @@ const UNTIL_HINT: Record<string, string> = {
 type Preview = EntryPreview;
 
 function captureFor(day: string, what: string | null = null): Capture {
-  return { day, what, scope: 'full', time: '', dur: '', until: day, event: day };
+  return { day, what, scope: 'full', time: '', to: '', dur: '', until: day, event: day };
 }
 
 /** Werkzeug → Eingang des Servers. */
 function captureEntry(c: Capture): TimeEntryIn | null {
   if (!c.what) return null;
   if (c.what === 'in' || c.what === 'out') return { kind: c.what, day: c.day, time: c.time.trim() };
+  if (c.what === 'pause') return { kind: 'pause', day: c.day, time: c.time.trim(), until_time: c.to.trim() };
   const until = c.until || null;
   const minutes = c.scope === 'hours' ? parseHm(c.dur) : null;
   if (!until || (c.scope === 'hours' && minutes == null)) return null;
@@ -109,7 +113,7 @@ function StampRow({ s, editable, onSave, onVoid }: {
 /**
  * **«Ende ändern»** – eine Absenz bekommt ein neues Ende (kürzer oder länger). Ob es geht und
  * was es bewirkt, sagt der Server mit derselben Regel (`/entries/preview`); geprüft wird die
- * 7-Tage-Regel nur an den Tagen, die sich ändern. Steht nur da, wenn der Server `end_from` gibt.
+ * Abschluss nur an den Tagen, die sich ändern. Steht nur da, wenn der Server `end_from` gibt.
  */
 function EndEdit({ a, person, onSave, onClose }: {
   a: TimeAbsence; person: number;
@@ -164,7 +168,7 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
           </button>
         </span>)
     : null;
-  // Begann sie vor den 7 Tagen, ist «Zurücknehmen» der offene Teil: das Ende auf `end_from`.
+  // Begann sie im abgeschlossenen Teil, ist «Zurücknehmen» der offene Teil: das Ende auf `end_from`.
   const cut = !a.can_void && a.end_from != null && a.end_from < a.until ? a.end_from : null;
   if (editEnd) return <EndEdit a={a} person={view.person_object_id} onSave={onEnd} onClose={() => setEditEnd(false)} />;
   const actions = (a.can_void || cut || a.end_from) ? <>
@@ -191,13 +195,16 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
   onSubmit: (entry: TimeEntryIn) => Promise<string | null>; preview: Preview | null;
 }) {
   const [err, setErr] = useState<string | null>(null);
-  const stamps = !d.future ? [
+  const stamps = !d.future && !d.stamps_locked ? [
     { value: 'in', label: 'Kommen', icon: LogIn }, { value: 'out', label: 'Gehen', icon: LogOut },
+    { value: 'pause', label: 'Pause', icon: Coffee },
   ] : [];
-  const arts = d.workday ? view.vocab.arts.filter((a) => a.selectable).map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
+  const arts = d.workday && !d.absences_locked ? view.vocab.arts.map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
   const options = [...stamps, ...arts];
   const sel = options.find((o) => o.value === cap.what);
   const isStamp = cap.what === 'in' || cap.what === 'out';
+  const isPause = cap.what === 'pause';
+  const pauseReady = parseClock(cap.time) != null && parseClock(cap.to) != null;
   const entry = captureEntry(cap);
   const problem = err ?? preview?.problem ?? null;
   const set = (patch: Partial<Capture>) => { setErr(null); setCap({ ...cap, ...patch }); };
@@ -221,6 +228,17 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
             onEnter={!problem && parseClock(cap.time) != null ? submit : undefined} />
           <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={submit}
             disabled={parseClock(cap.time) == null || !!problem}><Plus size={15} />Erfassen</button>
+        </div>
+      )}
+      {isPause && (
+        <div style={ROW_FORM}>
+          <TimeField id="cap-from" name="time" label="Von" value={cap.time} onChange={(v) => set({ time: v })}
+            bad={parseClock(cap.time) == null} clock placeholder="z. B. 12:00" width={110} />
+          <TimeField id="cap-to" name="until_time" label="Bis" value={cap.to} onChange={(v) => set({ to: v })}
+            bad={parseClock(cap.to) == null} clock placeholder="z. B. 12:45" width={110} info={view.vocab.texts.pause}
+            onEnter={!problem && pauseReady ? submit : undefined} />
+          <button type="button" className="erp-actbtn erp-actbtn-primary" onClick={submit}
+            disabled={!pauseReady || !!problem}><Plus size={15} />Erfassen</button>
         </div>
       )}
       {art && (
@@ -269,7 +287,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
             onClick={submit} />
         </>
       )}
-      {isStamp && problem && <ErrorText msg={problem} />}
+      {(isStamp || isPause) && problem && <ErrorText msg={problem} />}
     </div>
   );
 }
@@ -282,10 +300,10 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
 }) {
   const hints = d.hints.filter((h) => h !== 'open' && h !== 'proof')
     .map((h) => view.vocab.hints.find((x) => x.key === h)).filter((h) => !!h);
-  const hintInfo = hints.some((h) => h?.key === 'pause') ? view.vocab.texts.pause
-    : hints.length ? view.vocab.texts.limits : null;
-  const editable = !d.locked && !d.future;
-  const canCapture = !d.locked && (d.workday || !d.future);
+  const hintInfo = hints.length ? view.vocab.texts.limits : null;
+  // Stempel schliesst die 7-Tage-Regel, Absenzen der Lohn (`stamps_locked` · `absences_locked`).
+  const editable = !d.stamps_locked && !d.future;
+  const canCapture = editable || (!d.absences_locked && d.workday);
   // Was ohne eigenes Formular geschieht (Zurücknehmen), meldet sich hier – nie still.
   const [err, setErr] = useState<string | null>(null);
   const act = (e: TimeEntryIn) => { setErr(null); onEntry(e).then(setErr); };
@@ -297,9 +315,11 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
           label={h.label} icon={timeIcon(h.icon)} />)}
         {hintInfo && <InfoHint text={hintInfo} />}
       </div>
-      {d.locked && (
+      {(d.locked || d.stamps_locked) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fg-3)' }}>
-          Abgeschlossen – korrigiert wird mit einer Buchung<InfoHint text={view.vocab.texts.locked} />
+          {d.locked ? 'Abgeschlossen – korrigiert wird mit einer Buchung'
+            : 'Stempel abgeschlossen – eine Absenz geht bis zur Lohnzahlung'}
+          <InfoHint text={view.vocab.texts.locked} />
         </div>
       )}
       {!d.workday && !d.stamps.length && <Quiet>{d.holiday ? `${d.holiday} – Feiertag am Standort.` : 'Kein Arbeitstag.'}</Quiet>}
@@ -319,6 +339,11 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
               )}
             </div>
           ))}
+          {d.pause_deducted > 0 && (
+            <LedgerRow ident={<span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
+              Pause abgezogen<InfoHint text={view.vocab.texts.pause} /></span>}
+              amount={`−${hm(d.pause_deducted)} h`} />
+          )}
           {d.absence && <AbsenceRow a={d.absence} view={view}
             onVoid={() => act({ kind: 'void', replaces_id: d.absence!.id })}
             onEnd={(until) => onEntry({ kind: 'absence', replaces_id: d.absence!.id, until })}
@@ -338,8 +363,9 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
 /** Die Vorschau zum Werkzeug – nachgeladen, sobald eine Eingabe ruht (`useDebouncedQuery`). */
 export function usePreview(person: number, cap: Capture | null): Preview | null {
   const entry = cap ? captureEntry(cap) : null;
-  const unclocked = !!entry && (entry.kind === 'in' || entry.kind === 'out')
-    && parseClock(entry.time ?? '') == null;
+  const unclocked = !!entry && (entry.kind === 'in' || entry.kind === 'out' || entry.kind === 'pause')
+    && (parseClock(entry.time ?? '') == null
+      || (entry.kind === 'pause' && parseClock(entry.until_time ?? '') == null));
   const input = entry && !unclocked ? { person, entry } : null;
   const preview = useDebouncedQuery({
     name: 'time', input, what: 'Vorschau der Zeiterfassung',

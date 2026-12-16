@@ -3965,11 +3965,6 @@ export interface components {
             proof?: string | null;
             /** Proof From */
             proof_from?: number | null;
-            /**
-             * Selectable
-             * @default true
-             */
-            selectable: boolean;
         };
         /**
          * ArticleBom
@@ -5060,7 +5055,7 @@ export interface components {
              */
             state: "current" | "planned" | "replaced" | "ended";
             /** Monthly Wage */
-            monthly_wage?: string | null;
+            monthly_wage: string;
             /** Function */
             function?: string | null;
             /** Thirteenth */
@@ -5169,6 +5164,11 @@ export interface components {
             soll: number;
             /** Ist */
             ist: number;
+            /**
+             * Pause Deducted
+             * @default 0
+             */
+            pause_deducted: number;
             /** Credit */
             credit: number;
             /**
@@ -5186,6 +5186,16 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /**
+             * Stamps Locked
+             * @default false
+             */
+            stamps_locked: boolean;
+            /**
+             * Absences Locked
+             * @default false
+             */
+            absences_locked: boolean;
             /**
              * Open
              * @default false
@@ -5516,6 +5526,9 @@ export interface components {
          *
          *     * ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``
          *       die Korrektur eines Stempels.
+         *     * ``pause`` – eine Pause am ``day`` von ``time`` bis ``until_time``, in EINEM Aufruf: wird das
+         *       Paar «Gehen» @ von und «Kommen» @ bis, ganz oder gar nicht. Sie liegt zwischen einem «Kommen»
+         *       und seinem «Gehen» (z. B. Mittag 12:00–12:45 in einem Tag 7:30–17:00).
          *     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
          *       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
          *     * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
@@ -5526,10 +5539,10 @@ export interface components {
         EntryIn: {
             /**
              * Kind
-             * @description 'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).
+             * @description 'in'/'out' = Stempel Kommen/Gehen, 'pause' = Pause von time bis until_time in einen Arbeitsblock einfügen (schreibt «Gehen» und «Kommen» zusammen), 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).
              * @enum {string}
              */
-            kind: "in" | "out" | "absence" | "booking" | "void";
+            kind: "in" | "out" | "pause" | "absence" | "booking" | "void";
             /**
              * Day
              * @description Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.
@@ -5537,9 +5550,14 @@ export interface components {
             day?: string | null;
             /**
              * Time
-             * @description Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).
+             * @description Uhrzeit eines Stempels, bei einer Pause ihr Beginn: «13:40», «13.40», «1340» oder «13» (= 13:00).
              */
             time?: string | null;
+            /**
+             * Until Time
+             * @description Nur Pause (Pflicht): ihr Ende am selben Tag, nach time und vor dem «Gehen» des Blocks, z. B. «12:45» – Pausen unter der Mindestpause muss niemand stempeln, die fehlende wird abgezogen.
+             */
+            until_time?: string | null;
             /**
              * Until
              * @description Absenz: letzter Tag (leer = nur day).
@@ -9296,10 +9314,10 @@ export interface components {
         StaffFactIn: {
             /**
              * Kind
-             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin); 'notice' = Kündigung (nur Admin).
+             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin).
              * @enum {string}
              */
-            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "sick_days_taken" | "notice";
+            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "notice";
             /**
              * Value
              * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.

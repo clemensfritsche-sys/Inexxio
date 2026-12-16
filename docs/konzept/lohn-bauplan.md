@@ -148,7 +148,7 @@ UPDATE; Lohn gibt es erst ab dem ersten Vertrag mit `monthly_wage`). **Jeder neu
   `probation_notice_days`, `no_overtime_surcharge` warten auf ihren Drop (`docs/backlog.md`).
 - Der AHV-Freibetrag-Verzicht steht nur in der Maske, wenn die Person im Jahr das Referenzalter
   erreicht oder erreicht hat (`TimeView.ahv_waiver`).
-- **Arbeitgeber** = die Firma der Person (`user_profiles.company_object_id`, `timekeeping.company_id`;
+- **Arbeitgeber** = die Firma der Person (`user_profiles.company_object_id`, `time_book.company_id`;
   Inhaber 16.12.2026) – der Vertrag trägt keine Gesellschaft mehr; wer einen Vertrag hat, zeigt auf eine
   unserer (`people.employment_problem`). Wechselt sie, rechnet der Lohn ab da mit der neuen; freigegebene
   Abrechnungen behalten ihre (`wage_slips.company_object_id`).

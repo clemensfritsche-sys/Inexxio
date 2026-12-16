@@ -731,59 +731,75 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
 ## Zeiterfassung
 
 Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
+- **Vier Dienste, eine Richtung**: `time_book` (das Buch einer Person, Vertrag am Tag, Absenzen, das Ende
+  der Anstellung) → `time_ledger` (das Konto) → `time_entries` (die Schreibstelle) · `employment` (Verträge).
+  Die Zeit liest vom Lohn nur `pay_slips` (welche Monate in einer Zahlungsdatei stehen); eine Vorschau
+  rechnet auf einer Kopie des Buchs (`time_book.trial`), nie auf dem geteilten.
 - **Ein Abschnitt im Personendatensatz** («Zeit», zwischen Verlauf und den Stammdaten, EIN Abschnitt,
   `components/erp/time/`), sichtbar nur im eigenen Datensatz und für den Admin
-  (`timekeeping.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
+  (`time_book.may_see`). Der Admin kann dasselbe wie die Person, dazu Verträge und Buchungen.
 - **Gespeichert wird nur Eingegebenes**: `time_contracts` (Vertrag ab Stichtag – Wochenstunden,
   Arbeitstage, Ferienwochen, Lohn – **keine Gesellschaft**: angestellt ist die Person bei ihrer Firma,
-  `timekeeping.company_id`; das Ende ist der Austrittstag A aus der Kündigung,
+  `time_book.company_id`; das Ende ist der Austrittstag A aus der Kündigung,
   `Book.ends`), `time_entries` (Stempel, Absenz,
   Buchung, Rücknahme – eine Änderung **ersetzt** per `replaces_id`), `holidays`,
   `company_settings.time_rules`. Verträge und Einträge sind **append-only per DB-Trigger**.
-  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`timekeeping.ledger`). **Ferien sind ein
+  Stundenkonto, Ferien, Hinweise und Aufgaben sind Ableitungen (`time_ledger.ledger`). **Ferien sind ein
   Jahresanspruch**: am 1. Januar (bzw. Eintritt) steht der ganze Anspruch da, anteilig bei Ein- oder
   Austritt im Jahr, je Vertragsabschnitt; frei = Übertrag aus dem Vorjahr (verfällt nicht) + Anspruch ±
-  Buchungen − bezogen − geplant (`timekeeping.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
-- **Eine Schreibstelle** `timekeeping.record` (Person gesperrt, `entry_problem` ↔
-  `assert_entry`, ein neuer Eintrag); der Wisch `timekeeping.swipe` (Serverzeit,
-  Idempotenz-Schlüssel; eine Richtung, die schon gilt, schreibt nichts und sagt es); die Vorschau `timekeeping.preview` prüft mit derselben
-  Regel, ohne zu schreiben. Alles in Minuten, Tage in Europe/Zurich.
+  Buchungen − bezogen − geplant (`time_ledger.vacation_year`), gezeigt in Tagen, die Stunden im Hover.
+- **Eine Schreibstelle** `time_entries.record` (Person gesperrt mit `core/locks.person` – dieselbe Sperre für Personalangaben und Zeilen von Hand, `entry_problem` ↔
+  `assert_entry`, ein neuer Eintrag – eine Pause zwei); der Wisch `time_entries.swipe` (Serverzeit,
+  Idempotenz-Schlüssel; eine Richtung, die schon gilt, schreibt nichts und sagt es); die Vorschau `time_entries.preview` prüft mit derselben
+  Regel, ohne zu schreiben. Alles in **ganzen Minuten**, je Tag gerundet (`tk.whole`: Soll, Arbeit,
+  Gutschrift; der Ferienanspruch erst in der Summe des Jahres), Tage in Europe/Zurich.
+- **«Pause eintragen» ist EINE Handlung** (`kind = pause`, `time` – `until_time`, `time_entries._pause`): von–bis
+  wird «Gehen» @ von und «Kommen» @ bis, zusammen geprüft (`stamp_problem` mit `also`), ganz oder gar nicht,
+  in einer Anfrage; sie liegt in einem Block «Kommen»–«Gehen», sonst ein Satz am Feld. Eine Pause ist keine
+  Eintragsart (`tk.PAUSE`). **Die Mindestpause wird abgezogen** (ArG Art. 15, Pausen sind nicht bezahlt):
+  ist an einem vollständigen Tag weniger gestempelt, zieht `tk.pause_deduction` die Differenz von der Arbeit
+  ab – nie unter die Schwelle, die sie verlangt (5:40 → 5:30); abgeleitet im Konto (`Day.pause_deducted`,
+  am Tag «Pause abgezogen»), nie gespeichert; eine fehlende Pause ist weder Hinweis noch Aufgabe.
 - Sieben Absenzarten mit je EINER Wirkung (Erfüllt · Ferien · Entfällt), Regeln Schweiz und
   die Reglement-Sätze (ⓘ) in `domain/timekeeping`; geschickt mit der Ansicht (`vocab`).
-- **7-Tage-Regel – für alles und alle** (`domain/timekeeping.closed`): kein Stempel, keine Absenz,
-  keine Buchung, kein Vertrag, kein Feiertag älter als 7 Tage, auch nicht durch den Admin; ein
-  Vertrag ändert sich nur durch einen neuen; die Vergangenheit korrigiert eine Buchung. Im
-  Kalender **blass**. Ein Nachweis lässt sich jederzeit nachreichen. Nur online. Geprüft werden
-  die Tage, die sich ändern: eine Absenz über die Grenze bekommt **«Ende ändern»** (Ersatz-Eintrag
-  mit gleichem Beginn, `timekeeping.end_from`), ihr abgeschlossener Teil bleibt; ein Feiertag im
-  abgeschlossenen Zeitraum wird abgewiesen, nie still übergangen.
+- **Abgeschlossen – für alle, auch den Admin**: **Stempel und Buchungen** nach 7 Tagen
+  (`domain/timekeeping.closed`); **Absenzen, Verträge und Feiertage** erst, wenn die Abrechnung, die
+  den Tag rechnet, sich nicht mehr ändert – in einer Zahlungsdatei oder ein späterer Monat
+  freigegeben (`pay_slips.settled` → `timekeeping.paid_until`; Zeit von M rechnet M+1, den Lohn aus
+  dem Vertrag M; Feiertage: irgendeine Abrechnung der Gesellschaft; `time_entries.absence_closed`,
+  `employment.closed`). Ein Nachtrag macht eine freigegebene Abrechnung «veraltet» (Datei 409
+  `stale`, neu freigeben). Ein Vertrag ändert sich danach nur durch einen neuen; die Vergangenheit
+  korrigiert eine Buchung. Im Kalender **blass**, wenn beides zu ist (`DayOut.locked` ·
+  `stamps_locked` · `absences_locked`). Ein Nachweis lässt sich jederzeit nachreichen. Nur online.
+  Geprüft werden die Tage, die sich ändern: eine Absenz über die Grenze bekommt **«Ende ändern»**
+  (Ersatz-Eintrag mit gleichem Beginn, `time_entries.end_from`), ihr abgeschlossener Teil bleibt; ein
+  Feiertag im abgeschlossenen Zeitraum wird abgewiesen, nie still übergangen.
 - Was eine Person zu tun hat (Zeiterfassung, eigene Pflichtangaben), ist eine Aufgabe nur für sie
-  – siehe «Aufgaben». **Aufgabe ist, was sie noch richtigstellen kann** (`timekeeping.tasks`): ein
-  Tag der letzten 7 Tage mit fehlendem «Gehen», fehlender Pause oder ganz ohne Eintrag (Arbeitstag
+  – siehe «Aufgaben». **Aufgabe ist, was sie noch richtigstellen kann** (`time_ledger.tasks`): ein
+  Tag der letzten 7 Tage mit fehlendem «Gehen» oder ganz ohne Eintrag (Arbeitstag
   ohne Stempel und Absenz), dazu ein fälliger Nachweis; ab dem 5. Tag sieht ihn auch der Admin
   (`tk.ESCALATE_DAYS`), danach ist der Tag abgeschlossen. Gesetzliche Grenzen bleiben Hinweise.
   Eine Uhrzeit geht mit oder ohne Doppelpunkt («1340», `tk.clock_minute`); beim Tippen kommt er
   von selbst (`lib/clock.typeClock`).
 - **Nachweis einer Absenz** ist nur ein Dokument (Feld `time.proof` an der Person, Teil
   `time:<Wurzel der Ersatzkette>`, `fields._proof`; «Nachreichen» öffnet den Entwurf) – kein
-  Eintrag daneben; «Nachweis da» ist abgeleitet (`timekeeping.has_proof`), «Ende ändern» behält ihn.
+  Eintrag daneben; «Nachweis da» ist abgeleitet (`time_book.has_proof`), «Ende ändern» behält ihn.
 
 ## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
 
-- **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
-  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Die
+- **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207, `replaces_id`;
+  `monthly_wage` Pflicht seit Migration 215): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Die
   Gesellschaft der Anstellung ist die Firma der Person** (`user_profiles.company_object_id`, gelesen an EINER
-  Stelle `timekeeping.company_id` – Feiertage, Lohn-Sätze, Lohnlauf, QST, Jahreslisten; Inhaber 16.12.2026);
+  Stelle `time_book.company_id` – Feiertage, Lohn-Sätze, Lohnlauf, QST, Jahreslisten; Inhaber 16.12.2026);
   wer einen Vertrag hat oder Personal ist, zeigt auf eine unserer Gesellschaften (`people.employment_problem`
   ↔ `assert_employment`, am Feld `company_object_id`, auch für den Vertrag). Wechselt sie, rechnet der Lohn ab
   da mit der neuen; freigegebene Abrechnungen behalten ihre (`wage_slips.company_object_id`). **Jeder
   Vertrag trägt den Lohn** («nur Zeit» gibt es nicht); eingegeben werden nur Wochenstunden (das Pensum ist
   abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
   `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
-  Anstellung endet an A aus der Kündigung von selbst (`leaving.ends` → `Book.ends`, `contract_on` danach
-  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`). Ein alter
-  Austrittsvertrag (0 h, vor dem 15.12.2026) ist kein Vertrag, sondern ein Ende am Tag davor – ausser eine
-  Kündigung beendet die Anstellung schon (`timekeeping._legacy_ends`). **Nach dem Gesetz, ohne Wahl**:
+  Anstellung endet an A aus der Kündigung von selbst (`time_book.ends` → `Book.ends`, `contract_on` danach
+  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`time_book.starts_anew`); alte
+  Austrittsverträge (0 h) und Verträge ohne Lohn entfernte Migration 215. **Nach dem Gesetz, ohne Wahl**:
   Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
   (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
   (`payroll.probation_in_force`, auch im Austrittstag); Überstunden und Überzeit ausbezahlt immer mit 125 % in
@@ -791,8 +807,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   1:1 in Freizeit (fester Satz im Arbeitsvertrag). Den AHV-Verzicht zeigt die Maske nur, wenn die Person im
   Jahr das Referenzalter erreicht (`TimeView.ahv_waiver`).
   Abgeleitet (`domain/payroll`): Lohn bei 100 %, Stundensatz, Dienstbeginn, Probezeitende, Dienstjahr.
-  **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist – EINE Regel
-  `timekeeping.correction_problem` für Knopf und Tor; nach jeder Änderung muss die ganze Folge gelten.
+  **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist (der Lohn seines Monats) – EINE Regel
+  `employment.correction_problem` für Knopf und Tor; nach jeder Änderung muss die ganze Folge gelten.
 - **Personalangaben** (`staff_facts`, append-only, Katalog `domain/staff_facts` – generiert nach
   `lib/vocab.ts`): die Person meldet (Konto, `/auth/me/staff-facts`), der Admin bestätigt; erst
   Bestätigtes zählt (`staff_facts.at`, EINE Lesefunktion). «Ändern ab» ↔ «Berichtigen» (`correction`:
@@ -803,7 +819,11 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **Die Bundeswerte stehen im Code** (`domain/payroll_federal`, je Jahr eine Tabelle mit Quelle: AHV/IV/EO, ALV,
   Plafonds, FAK-Mindestlohn, Freibetrag, geringer Lohn, BVG-Eintrittsschwelle; generiert als
   `lib/vocab.FEDERAL_RATES`, nur angezeigt) – fehlt das Jahr, hält der Lauf an («Bundeswerte JJJJ fehlen im
-  Code», `payroll_federal.missing_problem`). Eine amtliche Schnittstelle dafür gibt es nicht.
+  Code», `payroll_federal.missing_problem`). Eine amtliche Schnittstelle dafür gibt es nicht – darum eine
+  **Aufgabe «Bundeswerte JJJJ»** (`payroll_federal.due` → `payroll_qst._federal_due`, Schlüssel
+  `pay-federal:<Gesellschaft>:<Jahr>`, an den Lohn-Sätzen jeder zahlenden Gesellschaft, nur Admin): wie die
+  Feiertage – das laufende Jahr sofort, das nächste ab 1. Oktober (datiert 1. Dezember), wenn am 1.1. jemand
+  mit Lohn angestellt ist.
 - **Schloss**: Lohn sehen nur die Person und der Admin (`policy` `pay.see` · `pay.admin`); Dokumente der
   Anstellung (`staff.*`) tragen das Schloss der Person; private Routen tragen `policy.PRIVATE_ROUTE` –
   nie aus einer Mail vorbereitet, nie im Wissen; geheime Spalten im Log `domain/log.SECRET_BY_TABLE`,
@@ -814,7 +834,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `staff_facts.contract_papers` – dieselbe Regel für Anzeige und Aufgabe.
 - **Der Lohnlauf** (Durchlauf 2a, Soll `backend/tests/payroll_cases/d2a_soll.md`): **keine Lauf-Tabelle,
   kein Objekttyp**. Gerechnet wird rein in `domain/payroll.calc` (Lohnarten `WAGE_KINDS`, Teilmonat nach
-  Kalendertagen, 13. nur im Dezember, Plafonds kumuliert, QST über `domain/qst_tariff` – die ESTV-Tarifdatei
+  Kalendertagen, 13. nur im Dezember – seine Basis jede Zeile, deren Lohnart ihn trägt (`_base_13`: Grundlohn, Lohn entfällt, Nachzahlung laufendes Jahr, Korrektur; nicht Vorjahr, Bonus, Ferienentschädigung) –, Plafonds kumuliert, QST über `domain/qst_tariff` – die ESTV-Tarifdatei
   als Dokument im Pflichtfeld `company.qst_tariff`, Teil `qst:<Kanton>-<Jahr>`, Bezugsprovision aus der
   Datei; QST nach Wohnkanton, heute nur SG; Kantonsangaben in `Rates.qst`). Die **Vorschau** ist ein GET
   (`services/payroll.compute`, schreibt nichts; Halt = ein Satz je Person); **Freigeben** ab dem 8. unter
@@ -832,7 +852,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **erst nach dem Ende der Periode** (`report_problem` ↔ `assert_report`).
   Zahlungsdatei und QST-Abrechnung tragen das Schloss (nur Admin, `payroll.admin_only`), auch abgelöst.
   QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel der privaten Anschrift im
-  Monat hält an (`payroll.moved_in`). Familienzulage anteilig über die ganze Kette im Monat. **AHV-Akonto**
+  Monat hält an (`payroll.moved_in`). **Familienzulage je ganzer Monat** (`payroll_time.month_claim`, über die ganze Kette; Ende aus dem Geburtsdatum `staff_facts.allowance_end`; anteilig nur bei Ein- oder Austritt). **AHV-Akonto**
   bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`);
   **QST-Anmeldung** = ein Dokument im Feld `staff.registration`, Teil `staff:qst-in` (wie EO und Suva; offen:
   `payroll_time.registrations_open`, EINE Lesart).
@@ -846,11 +866,12 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 - **Zeit im Lohn** (Durchlauf 2b, Soll `backend/tests/payroll_cases/d2b_soll.md`, Oberfläche in `components/erp/pay/pay-time` und `time/`): die Zeit des
   **Vormonats** (ab 2027) rechnet rein `domain/payroll_time` (`apply`, aus `calc`), zusammengetragen aus der
   Zeiterfassung von `services/payroll_time.time_in` – keine zweite Erfassung. Krankheit nach der Zürcher Skala
-  (je Dienstjahr, Karenz 3 Monate, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
-  Migration 210, `timekeeping.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
+  (je Dienstjahr, Karenz 3 Monate – keine bei einer Befristung über drei Monate, `payroll_time.karenz_end` –, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
+  Migration 210, `time_entries.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
-  **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
-  und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
+  **Mutterschaft** ein Halt (die alte Art `eltern` entfernte Migration 215); unbezahlter Urlaub mindert Lohn
+  und 13. – um die Sollminuten × Stundensatz ohne 13. (`payroll_time._unpaid_line`), ein ganzer Monat um den
+  Monatslohn, nie mehr; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
   Auszahlung · Korrektur, Pflicht an jeder Buchung), EINE Lohnart «Überstunden und Überzeit» mit 125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
   rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine
   Auszahlung nimmt man über die gewöhnliche Rücknahme zurück (7-Tage-Regel, ihre Abrechnung in keiner Datei,
@@ -887,9 +908,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   am Werktag davor), in **eigener Zahlungsdatei** am Tag der Datei; Halt, wenn der Monat schon in einer Datei
   steht oder die Ferienkürzung offen ist. Lohn unter der Hälfte vor A → Warnung, N = Tag 31 danach
   (`pr.nbu_until`). **Ferienkürzung** OR 329b als Aufgabe (Buchungsart `vacation_cut`, `payroll_final.cut`).
-  **Nachlauf offen** = eine abgelegte Schlussabrechnung rechnet heute anders (`payroll_final.correction_open`,
+  **Nachlauf offen** = eine abgelegte Schlussabrechnung rechnet heute anders (`payroll_exit.correction_open`,
   Aufgabe `pay-late`); die Differenz rechnet das ERP noch nicht. Aufgaben am Austritt (nur Admin,
-  `payroll_final.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
+  `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
   Betrag) · Rückgabe (ein Stück liegt bei der Person) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
   Lohnnachgenuss beim Tod (`leaving.death_due`, an `PersonPayView.death_pay`). **Arbeitszeugnis**: verfasst wie
@@ -910,7 +931,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   die Nummern der Abrechnungen. Das AHV-Akonto trägt seinen Betrag (`pay_akontos`, Migration 212, geheim im Log,
   nicht im Ereignis). Aufgaben am Jahresende (Admin, ohne Beträge): Lohnausweis je Person (31.1.), AHV (30.1.),
   Suva (31.1.), ab 1.12. PK, Sätze und Tarifdatei des neuen Jahres. Der Lohnausweis wartet, solange ein
-  Nachlauf offen ist (`payroll_final.correction_open`). Invariante I16: Liste = Σ Abrechnungen.
+  Nachlauf offen ist (`payroll_exit.correction_open`). Invariante I16: Liste = Σ Abrechnungen.
 - Noch nicht gebaut: Mutterschaft, der Nachlauf als Differenz, QST anderer Kantone, ELM, Rentenbescheinigung «Besoldungsnachgenuss».
 
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
@@ -1005,7 +1026,7 @@ Gleiche Bedeutung → gleicher Name, gleiche Datenform, **eine** Implementierung
 `services/address.py` (Adressen) · `services/people.py` (Personennamen, Personensuche
 `people.search` hinter `GET /erp/people`) · `services/address_book.py` · `services/places.py`
 (Orte, Halter) · `services/lookup.py` («welchen Datensatz meinst du», Nummer ODER Name) ·
-`services/sites.py` (Gesellschaften) · `objects.obj_nr` (Objektnummer) · `objects.TYPES` (**welche Typen eine Nummer tragen** – Tabelle und Wort; Namen über die Registry, `record_labels`) · `core/clock` (**jetzt, Tag, Zeitstempel** – `utcnow` · `day` · `stamp`; Wächter `test_clock`) · `core/locks` (**jede Sperre** – Räume und Schlüssel, `xact` · `hold`; Wächter `test_locks`) · `domain/policy.py` (**wer
+`services/sites.py` (Gesellschaften) · `objects.obj_nr` (Objektnummer) · `objects.TYPES` (**welche Typen eine Nummer tragen** – Tabelle und Wort; Namen über die Registry, `record_labels`) · `core/clock` (**jetzt, Tag, Zeitstempel** – `utcnow` · `day` · `stamp`; Wächter `test_clock`) · `core/locks` (**jede Sperre** – Räume und Schlüssel, `xact` · `hold`, eine Person `person`; Wächter `test_locks`) · `domain/policy.py` (**wer
 darf was** – eine Regeltabelle `RULES`, `may` ↔ `require`; Rollen nur dort) · `domain/errors.py`
 (**jede Abweisung**: `Invalid` · `Forbidden` · `NotFound` · `Conflict` …, EINE Antwortform
 `{detail, code, field?}`) · `domain/number.py` (jede Zahl aus einer Eingabe) ·

@@ -199,3 +199,26 @@ def test_the_voucher_is_a_handlung():
     paths = {(o.method, o.path) for o in handgriff.operations()}
     assert ("POST", "/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher") in paths
     assert not any(p.startswith("/api/v1/public/") for _m, p in paths)
+
+
+def test_a_handlung_without_a_number_does_not_keep_the_next_one_waiting(people):
+    """Befund 16.12.2026 (Pause als Kette von Stempeln): wer auf einen Vorschlag wartet, der
+    nichts anlegt (Stempel, Notiz – keine Nummer), ist frei, sobald jener übernommen ist.
+    Bug-Form: «Wartet auf Vorschlag …» für immer, weil nur eine Nummer als «übernommen» galt."""
+    db, staff, _boss = people
+    first, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
+                                   body=_note(staff.object_id, "Erst das"), line="Erst das",
+                                   home=staff.object_id)
+    assert first, out.detail
+    second, out = handgriff.prepare(db, staff, method="POST", path="/api/v1/erp/messages",
+                                    body=_note(staff.object_id, "Dann das"), line="Dann das",
+                                    home=staff.object_id, depends=[first])
+    assert second, out.detail
+    db.commit()
+    assert handgriff.view(db, [handgriff.get(db, second)])[0].state == "waiting"
+    _h, out = handgriff.run(db, staff, first)
+    assert out.ok, out.detail
+    db.expire_all()
+    assert handgriff.view(db, [handgriff.get(db, second)])[0].state == "open"
+    _h, out = handgriff.run(db, staff, second)
+    assert out.ok, out.detail

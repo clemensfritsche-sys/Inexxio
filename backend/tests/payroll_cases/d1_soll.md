@@ -42,7 +42,7 @@
 | `qst_tariff` (Admin) | – | **Pflicht** | |
 | `bvg` (Admin) | Warnung, wenn AHV-Jahreslohn ≥ Eintrittsschwelle und kein Betrag (§6.3) | – | kein Anhalten, nur Aufgabe |
 | `allowance` (Admin) | – | – | nur, wo die FAK verfügt hat |
-| `sick_days_taken` (Admin) | – | – | nur Übernahme, Standard 0 |
+| ~~`sick_days_taken` (Admin)~~ | – | – | entfällt (16.12.2026) |
 
 **QST-Pflicht (abgeleitet, `qst.liable` am Tag X)** [G] Art. 83 DBG, [Q] StP 122 TG:
 keine Staatsangehörigkeit CH **und** keine Bewilligung C **und nicht** (verheiratet/eingetragen **mit**
@@ -294,7 +294,7 @@ gilt für alle zusammen, bitte prüfen») [G].
 | 5 | – | `A10N` | 422 (Muster) |
 | 6 | – | `A0N`, ZH (Gesellschaft TG) | gültig gespeichert; Lauf hält an (§5.2) |
 
-### A.14 `sick_days_taken` – Krankheitstage bei Steiner (nur Admin, Übernahme)
+### A.14 `sick_days_taken` – Krankheitstage bei Steiner (nur Admin, Übernahme) – **entfällt** (Inhaber 16.12.2026, Migration 215)
 
 | Feld | Typ | Pflicht | Prüfregel | Beschreibung |
 |---|---|---|---|---|
@@ -365,7 +365,7 @@ gültiger Satz → Person hält an. `ahv_employee_pct + ahv_employer_pct` ≠ 10
 | `probation_months` | 0–3 (Ganzzahl); Standard **3** (`PROBATION_DEFAULT`) | nur am **ersten** Vertrag eines Arbeitsverhältnisses (der mit `service_from`), an späteren leer; Übernahme **0**; ohne abgelegten unterschriebenen Vertrag gilt 1 Monat (OR 335b Abs. 2, `payroll.probation_in_force`, Hinweis) | «Probezeit in Monaten, leer = 3; über 1 Monat nur mit unterschriebenem Vertrag, die Frist in ihr ist fest 7 Tage.» |
 | `service_from` | Datum ≤ `valid_from` | nur am ersten Vertrag; dort Pflicht; bei Übernahme = Eintritt bei Steiner | «Dienstjahre zählen ab – bei Übernahme der Eintritt bei Steiner, z. B. 1.6.2015.» |
 | `ahv_allowance_waived` | Bool, Standard false | wirkt ab dem 1.1. des Jahres von `valid_from` bzw. ab dem Monat nach dem Referenzalter; gilt fort, bis ein Vertrag es ändert | «Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn), z. B. false.» |
-| `replaces_id` | FK, eindeutig | nur innert 7 Tagen nach `created_at` und solange kein Monat mit dem Vertrag freigegeben ist | – |
+| `replaces_id` | FK, eindeutig | solange die Abrechnung des Monats seines Stichtags sich nicht mehr ändert – in keiner Zahlungsdatei, kein späterer Monat freigegeben (A1, `employment.closed`); ein neuer Stichtag ebenso | – |
 
 ### C.2 Abgeleitete Werte (Formeln, `N` = `normal_weekly_minutes` der Sätze am Stichtag)
 

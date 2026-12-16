@@ -5,7 +5,7 @@
  *
  * Wischknopf (Kommen ↔ Gehen, mit dem Tag als Fortschritt), drei Kennzahlen (Stundenkonto ·
  * Ferien · Vertrag, aufklappbar), darunter Monat und Tag. Sichtbar nur im eigenen
- * Datensatz und für den Admin (der Server prüft es, `timekeeping.may_see`). Jede Handlung
+ * Datensatz und für den Admin (der Server prüft es, `time_book.may_see`). Jede Handlung
  * antwortet mit der neuen Ansicht – es gibt keinen zweiten Zustand im Browser.
  *
  * **Nur online**: ohne Netz wird nichts gespeichert, ein Satz sagt es.

@@ -76,16 +76,16 @@ def _proof(db: Session, actor: UserProfile, doc: Document, object_id: int,
     """Der Nachweis einer Absenz: nur das Dokument, keine zweite Ablage. Die Referenz zeigt auf
     die **Wurzel der Ersatzkette** (``time:<Id>``) – «Ende ändern» schreibt die Absenz neu,
     der Nachweis bleibt. Ein Nachweis lässt sich jederzeit nachreichen (auch abgeschlossen)."""
-    from . import timekeeping
+    from . import time_book
     absence = _id_of(part, "time")
     person = people.by_object_id(db, object_id)
-    if person is None or not timekeeping.may_see(actor, person):
+    if person is None or not time_book.may_see(actor, person):
         raise NotFound("Diese Zeiterfassung gibt es nicht.")
-    book = timekeeping.load(db, person)
-    row = next((a for a in timekeeping.absences(book) if a.id == absence), None)
+    book = time_book.load(db, person)
+    row = next((a for a in time_book.absences(book) if a.id == absence), None)
     if row is None:
         raise NotFound(f"Die Absenz «{absence}» gibt es nicht (mehr).")
-    return f"{timekeeping.PROOF_PART}{book.root(row)}"
+    return f"{time_book.PROOF_PART}{book.root(row)}"
 
 
 def _photo(db: Session, actor: UserProfile, doc: Document, object_id: int,
@@ -115,7 +115,7 @@ def _staff(want: str) -> "Handler":
     anderem hängt (``staff_facts.document_problem``)."""
     def handler(db: Session, actor: UserProfile, doc: Document, object_id: int,
                 part: Optional[str], extra: dict[str, Any]) -> None:
-        from . import staff_facts, timekeeping
+        from . import staff_facts, time_book
         person = people.by_object_id(db, object_id)
         if person is None or not staff_facts.may_see(actor, person):
             raise NotFound("Diese Personalangaben gibt es nicht.")
@@ -128,7 +128,7 @@ def _staff(want: str) -> "Handler":
         if want != "permit":
             policy.require(actor, "pay.admin")
         if want == "contract" and not any(c.id == int(what) for c in
-                                          timekeeping.load(db, person).contracts):
+                                          time_book.load(db, person).contracts):
             raise NotFound(f"Den Vertrag «{what}» gibt es bei «{person.display_name}» nicht.")
         why = staff_facts.document_problem(db, doc, person)
         if why is not None:

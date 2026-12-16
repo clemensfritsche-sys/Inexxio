@@ -3,7 +3,7 @@
 > Fachexperte Lohn, 15.12.2026. Grundlage: `docs/konzept/lohn-bauplan.md` (freigegeben) §2 (Entscheide 5–7,
 > 9–11, 19), §6.1, §7.3–7.6, §8.4–8.8, §10, §14; das Muster und die Sätze aus `d2a_soll.md`; die
 > Vertragsvorlage `d1_vertrag.md` (Ziffern 17–19, 22–23); die Zeiterfassung (`docs/zeiterfassung-spezifikation.md`,
-> `domain/timekeeping.py`, `services/timekeeping.ledger`); gebaut ist 2a (`domain/payroll.calc`,
+> `domain/timekeeping.py`, `services/time_ledger.ledger`); gebaut ist 2a (`domain/payroll.calc`,
 > `services/payroll`). **Dieses Soll gilt vor dem Code**: widerspricht der Bau einem Satz hier, ist das ein
 > Befund, keine Doku-Korrektur.
 >
@@ -42,8 +42,14 @@
 ### 1.0 Was für alle Themen gilt
 
 1. **Zeit aus dem Vormonat** [P §7.6]: die Abrechnung des Monats M liest die Zeit von **M−1** – Absenzen,
-   Auszahlungs-Buchungen, Stempel. Freigegeben wird M ab dem 8.; dann ist M−1 nach der 7-Tage-Regel zu.
-   **Jeder Kalendertag wird genau einmal abgerechnet**, in der Abrechnung des Folgemonats – das schliesst
+   Auszahlungs-Buchungen, Stempel. Freigegeben wird M ab dem 8.; Stempel und Buchungen von M−1 sind dann
+   nach der 7-Tage-Regel zu. **Absenzen, Verträge und Feiertage schliesst der Lohn** (Inhaber 16.12.2026,
+   A1): offen, bis die Abrechnung, die den Tag rechnet, sich nicht mehr ändert – sie steht in einer
+   Zahlungsdatei oder ein späterer Monat ist freigegeben (`pay_slips.settled` → `timekeeping.paid_until`;
+   die Zeit von M−1 rechnet M, den Lohn aus dem Vertrag M selbst, die Schlussabrechnung ihren Monat bis
+   A). Ein Nachtrag macht eine freigegebene, nicht bezahlte Abrechnung «veraltet»: die Datei weist ab
+   (409 `stale`), Neu-Freigeben nimmt ihn mit. So zählt ein spätes Arztzeugnis in Skala, Unfalltaggeld,
+   Familienzulage und Sperrfrist. **Jeder Kalendertag wird genau einmal abgerechnet**, in der Abrechnung des Folgemonats – das schliesst
    eine Doppelzahlung über den Monatswechsel aus. Zeit vor dem 1.1.2027 zählt nie (Entscheid 11); der
    Januar 2027 liest also nichts (2a, F16).
 2. **Kalendertage, nicht Arbeitstage** [P §7.3, §7.4 `calendar_month`]: was entfällt, entfällt je
@@ -71,13 +77,13 @@
 
 | Schritt | Regel | Herkunft |
 |---|---|---|
-| Eingabe | Absenz `krank` (Zeiterfassung) mit Spanne und Grad; dazu einmal `sick_days_taken` (Übernahme). | [P] |
+| Eingabe | Absenz `krank` (Zeiterfassung) mit Spanne und Grad; (`sick_days_taken` entfällt, 16.12.2026). | [P] |
 | Dienstjahr | `service_year` ab `service_from` (gebaut, `payroll.service_year`); das Dienstjahr eines Tages bestimmt sein Budget. | [P] |
-| Karenz | Anspruch erst, wenn das Arbeitsverhältnis **mehr als drei Monate gedauert hat**: ab `service_from` + 3 Monate (Tag gleicher Zahl; gibt es ihn nicht, der 1. des Folgemonats). Krankheitstage davor: **Lohn entfällt**, sie verbrauchen kein Budget. Eine Krankheit, die in der Karenz beginnt, ist ab dem ersten Tag nach der Karenz bezahlt. Übernahme: `service_from` = Eintritt bei Steiner (OR 333) – keine Karenz. | [G] OR 324a Abs. 1; [Q] gerichte-zh.ch; [E] befristete Verträge > 3 Monate gibt es heute nicht |
+| Karenz | Anspruch erst, wenn das Arbeitsverhältnis **mehr als drei Monate gedauert hat**: ab `service_from` + 3 Monate (Tag gleicher Zahl; gibt es ihn nicht, der 1. des Folgemonats). Krankheitstage davor: **Lohn entfällt**, sie verbrauchen kein Budget. Eine Krankheit, die in der Karenz beginnt, ist ab dem ersten Tag nach der Karenz bezahlt. Übernahme: `service_from` = Eintritt bei Steiner (OR 333) – keine Karenz. **Befristet für mehr als drei Monate** (Kündigung `fixed_end`, vereinbarter letzter Tag ≥ `service_from` + 3 Monate): **keine Karenz**, Anspruch ab dem ersten Tag [A5]; befristet bis drei Monate: Karenz wie unbefristet. | [G] OR 324a Abs. 1 («gedauert hat oder für mehr als drei Monate eingegangen ist»); [Q] gerichte-zh.ch |
 | Budget | Zürcher Skala in **Wochen × 7 Kalendertagen** je Dienstjahr: 1. DJ 3 Wochen, 2. DJ 8, ab dem 2. DJ **n + 6 Wochen** (3. DJ 9, 4. DJ 10, 10. DJ 16, 20. DJ 26). | [Q] Zürcher Skala; [P] Vertrag Ziffer 17 |
 | Neues Dienstjahr | Mit dem Jahrestag beginnt ein **neues, volles** Budget – auch mitten in einer Krankheit. | [Q] herrschende Praxis ZH; [E] |
 | Verbrauch | Tag für Tag in der Reihenfolge: `verbraucht += min(Grad, Rest)`; was nicht gedeckt ist (`Grad − gedeckt`), entfällt. 50 % krank = halber Tag Verbrauch, die Skala reicht doppelt so lang. | [P §7.3.3] |
-| Bisheriger Verbrauch | aus den gültigen Abrechnungen (`slip.sums.sick` = {Beginn des Dienstjahrs: verbrauchte Tage}) – **keine zweite Quelle**; im Dienstjahr, das den 1.1.2027 enthält, dazu `sick_days_taken`. | [P §6.5] |
+| Bisheriger Verbrauch | aus den gültigen Abrechnungen (`slip.sums.sick` = {Beginn des Dienstjahrs: verbrauchte Tage}) – **keine zweite Quelle** (`sick_days_taken` entfällt, 16.12.2026). | [P §6.5] |
 | Lohnart | innerhalb des Budgets: **keine Zeile** (Monatslohn läuft). Karenz und über dem Budget: `no_pay` = `round5(Σ Tage × Grad × Monatslohn ÷ Kalendertage)` je Absenz. | [E] B2 |
 | Militär | verbraucht **kein** Budget (Vertrag Ziffer 19); Unfall ebenfalls nicht (Suva). | [P] |
 | Basen | `no_pay`: AHV, ALV, UVG, QST P, 13. (mindert) | [P] |
@@ -105,9 +111,15 @@
 
 ### 1.3 Unbezahlter Urlaub
 
-Absenz `unbezahlt` (Wirkung «Entfällt») → `no_pay` je Kalendertag × Grad wie 1.1 [E] – ohne Rechnung würde
-die Firma den Urlaub bezahlen. Über 31 Tage: NBU-Hinweis wie 1.1 [G] UVG Art. 3 Abs. 2. Abrechnung: «Lohn
-entfällt – unbezahlter Urlaub 12.–18.4.2027 · 7.00 Tage × 6'700.00 ÷ 30».
+Absenz `unbezahlt` (Wirkung «Entfällt») → `no_pay` = **was an Arbeit ausfällt**: die Sollminuten der Absenz je
+Tag (Zeiterfassung: an freien Tagen und Feiertagen 0, eine Teilabsenz mit ihren Minuten) × Stundensatz
+`payroll.hourly(Lohn, Wochenstunden, ohne 13.)`, ungerundet, einmal `round5` [A4] [E] – ohne Rechnung würde die
+Firma den Urlaub bezahlen. **× 12, nicht × 13**: «Lohn entfällt» trägt den 13. (Katalog), der 13. sinkt also von
+selbst um seinen Anteil; mit × 13 fiele er doppelt weg. **Ein ganzer Kalendermonat** ganz unbezahlt = genau der
+Monatslohn (wie 1.0.2), und **nie mehr als der Monatslohn** (ein Monat mit 23 Arbeitstagen hätte sonst 7'112.30).
+Wirkung auf 13. und Ferien wie bisher (die Tage ohne Lohn zählen je Kalendertag, §1.0.3). Über 31 Tage:
+NBU-Hinweis wie 1.1 [G] UVG Art. 3 Abs. 2. Abrechnung: «Lohn entfällt – unbezahlter Urlaub 12.04.–18.04.2027 ·
+42:30 h × 36.3801».
 
 ### 1.4 Militär, Zivildienst, Zivilschutz (Entscheid 19)
 
@@ -197,12 +209,12 @@ kann nichts verlieren.
 > ab Antritt des Urlaubs – wie gebaut. Abs. 1 (Verhinderung) und 1bis (Urlaub) haben dieselbe Frist; eine
 > Kette aus beiden zählt ab ihrem ersten Tag [E].
 
-### 1.8 Die Eingaben, die `gather` für 2b zusätzlich liefert (EINE Stelle, aus `services/timekeeping`)
+### 1.8 Die Eingaben, die `gather` für 2b zusätzlich liefert (EINE Stelle, aus `services/time_book` · `time_ledger`)
 
 | Eingabe | Quelle | Für |
 |---|---|---|
 | Absenz-Tage von M−1 je Absenz: Art, Kalendertage mit Grad, `event_day` | `Book` (lebende Absenzen, jüngste je Tag, §1.0.3–4) | 1.1–1.4 |
-| Verbrauch der Skala je Dienstjahr | gültige `wage_slips` (`sums.sick`) + `sick_days_taken` | 1.1 |
+| Verbrauch der Skala je Dienstjahr | gültige `wage_slips` (`sums.sick`) | 1.1 |
 | Auszahlungs-Buchungen mit `day` in M−1 | `Book` (`booking`, `art = payout`) | 1.5 |
 | `Ist_w` je Woche seit 1.1.2027 und Stundenkonto am Vortag jeder Auszahlung | `ledger` | 1.5 |
 | bisher ausbezahlte Überzeit-Stunden | gültige `wage_slips` (`sums.overtime_arg_hours`) | 1.5 |
@@ -240,11 +252,11 @@ bezahlt/entfällt). Keine Beträge darin, die nicht oben als Zeile stehen.
 
 | Lage | Satz |
 |---|---|
-| Absenz `eltern` im Vormonat (bis [Frage 1]) | «Mutter- bzw. Vaterschaft im Februar 2027 ist im Lohn nicht gebaut.» |
+| ~~Absenz `eltern` im Vormonat~~ | entfällt – die Art gibt es nicht mehr (Migration 215) |
 | Pauschale am Vertrag, die Sätze des Monats ohne genehmigtes Spesenreglement | «Pauschalspesen ohne genehmigtes Spesenreglement im März 2027 – Genehmigung an den Sätzen eintragen oder einen Vertrag ohne Pauschale erfassen.» |
 | Unfalltag mehr als 7 Tage vor Beginn der Absenz | «Unfall vom 2.1.2027, Absenz ab 20.1.2027: Rückfall oder Spätfolge – im Lohn nicht gebaut.» |
 | Absenz `unfall` bei weniger als 8 h je Woche | «Unfall bei weniger als 8 h je Woche: nur ein Berufsunfall ist versichert – im Lohn nicht gebaut.» |
-| Krankheit im Dienstjahr, das den 1.1.2027 enthält, Übernahme ohne `sick_days_taken` | «Krankheitstage bei Steiner im laufenden Dienstjahr fehlen – 0 eintragen, wenn keine.» |
+| ~~Krankheit im Dienstjahr, das den 1.1.2027 enthält, Übernahme ohne `sick_days_taken`~~ | entfällt (16.12.2026, Migration 215) |
 | Auszahlung negativ (z. B. ganzer Monat ohne Lohn, BVG-Abzug läuft) | «Die Auszahlung wäre negativ.» (2a) |
 
 **Abweisungen beim Eingeben** (kein Halt, 422 mit Feld): Auszahlung über dem Stundenkonto · Auszahlung
@@ -320,7 +332,10 @@ Warnung: «Nichtberufsunfall-Deckung endet am **21.8.2027**, wenn die Arbeitsunf
 Abredeversicherung anbieten.» (letzter Tag mit Lohn 21.7. + 31 Tage). Block «Zeit»: «noch 0 von 21 Tagen
 (bis 29.2.2028)».
 
-### G3 · Übernahme mit `sick_days_taken`, über das Budget im 4. Dienstjahr
+### G3 · Verbrauch aus früheren Abrechnungen, über das Budget im 4. Dienstjahr
+
+> 16.12.2026: `sick_days_taken` entfällt (Migration 215) – der Verbrauch davor kommt allein aus den
+> gültigen Abrechnungen (`used`); die Zahlen unten gelten mit `used` statt `sick_days_taken`.
 Übernahme, `service_from` **1.6.2023** → 4. DJ = 1.6.2026–31.5.2027, Budget 10 Wochen = **70 Tage**.
 `sick_days_taken` = **20** (bei Steiner, Juni–Dezember 2026) → Rest am 1.1.2027 **50**.
 Krank (100 %) **Mo 1.2.–Mi 31.3.2027**.
@@ -576,25 +591,26 @@ am 3.3.2027 bestätigt. Abrechnung März 2027: Grundabrechnung, Nettolohn 5'875.
 13.1.1 (ohne Reglement: Betrag oder Kreuz nach Rz 52).
 
 ### G16 · Unbezahlter Urlaub
-Grundperson. Absenz `unbezahlt` **Mo 12.4.–So 18.4.2027** (7 Kalendertage, ganz). `7 × 6'700 ÷ 30 = 1'563.3333` →
-**1'563.35**.
+Grundperson. Absenz `unbezahlt` **Mo 12.4.–So 18.4.2027** (7 Kalendertage, ganz; 5 Arbeitstage à 8:30 h =
+**42:30 h** Soll). Stundensatz ohne 13. `6'700 × 12 ÷ (42.5 × 52) = 36.380090…`; `42.5 × 36.380090 = 1'546.1538` →
+**1'546.15** [A4]. (Früher nach Kalendertagen: `7 × 6'700 ÷ 30 = 1'563.35` – das Wochenende kostete mit.)
 
 **Abrechnung Mai 2027**
 
 | Zeile | Basis | Satz | Betrag |
 |---|---|---|---|
 | Monatslohn | | | 6'700.00 |
-| Lohn entfällt – unbezahlter Urlaub 12.–18.4.2027 | 7.00 Tage × 6'700.00 ÷ 30 | | −1'563.35 |
-| **Bruttolohn** | | | **5'136.65** |
-| AHV/IV/EO | 5'136.65 | 5.30 % | −272.25 (272.2425) |
-| ALV | 5'136.65 | 1.10 % | −56.50 (56.5032) |
-| NBU | 5'136.65 | 1.25 % | −64.20 (64.2081) |
+| Lohn entfällt – unbezahlter Urlaub 12.04.–18.04.2027 | 42:30 h × 36.3801 | | −1'546.15 |
+| **Bruttolohn** | | | **5'153.85** |
+| AHV/IV/EO | 5'153.85 | 5.30 % | −273.15 (273.1541) |
+| ALV | 5'153.85 | 1.10 % | −56.70 (56.6924) |
+| NBU | 5'153.85 | 1.25 % | −64.40 (64.4231) |
 | BVG | | | −312.40 |
-| **Abzüge** | | | **−705.35** |
-| **Auszahlung** | | | **4'431.30** |
+| **Abzüge** | | | **−706.65** |
+| **Auszahlung** | | | **4'447.20** |
 
-Firma: AHV 272.25 · VK (544.50 × 1.8 % = 9.801) 9.80 · ALV 56.50 · FAK (82.1864) 82.20 · BU (46.2299) 46.25 ·
-BVG 368.15 = **835.15**.
+Firma: AHV 273.15 · VK (546.30 × 1.8 % = 9.8334) 9.85 · ALV 56.70 · FAK (82.4616) 82.45 · BU (46.3847) 46.40 ·
+BVG 368.15 = **836.70**.
 
 ### G17 · Ohne Rappen – was geprüft wird
 | # | Lage | Soll |

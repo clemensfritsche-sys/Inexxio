@@ -14,8 +14,11 @@ Mitteilungen; je Wert die Quelle als Kommentar. **Fehlt ein Jahr, rechnet nichts
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+from datetime import date
 from decimal import Decimal
 from typing import Optional
+
+from . import timekeeping as tk
 
 D = Decimal
 
@@ -103,6 +106,16 @@ def missing_problem(year: int) -> Optional[str]:
     """►► **Fehlen die Werte des Bundes für dieses Jahr?** – der Satz, sonst ``None``. ◄◄ Zweite
     Form: ``of`` hält an."""
     return None if year in YEARS else f"Bundeswerte {year} fehlen im Code (domain/payroll_federal)."
+
+
+def due(today: date) -> list[tuple[int, date]]:
+    """►►► **Welche Bundeswerte sind einzutragen?** ◄◄◄ (Jahr, Datum der Aufgabe) – wie die Feiertage
+    (``holidays.holiday_tasks``): fehlt das laufende Jahr, sofort (Datum 1.1., dringend); das nächste ab
+    1. Oktober, datiert auf den 1. Dezember (ab dann dringend). Gleiche Regel wie ``missing_problem``."""
+    out = [(today.year, date(today.year, 1, 1))] if missing_problem(today.year) else []
+    if today.month >= tk.HOLIDAYS_DUE_MONTH and missing_problem(today.year + 1):
+        out.append((today.year + 1, date(today.year, tk.HOLIDAYS_URGENT_MONTH, 1)))
+    return out
 
 
 def of(year: int) -> Federal:

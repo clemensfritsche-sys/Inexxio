@@ -19,7 +19,7 @@ from app.models import Log, PayLine
 from app.schemas.timekeeping import ContractIn, EntryIn
 from app.services import (documents, fields, history, leaving, payroll, payroll_time, payroll_view,
                           staff_facts, tasks, time_view)
-from app.services import timekeeping as t
+from app.services import employment, pay_slips, time_book, time_entries
 from tests.test_lohn_d2a import JAN, _release, clock, office  # noqa: F401 – die Fixtures
 
 D = Decimal
@@ -31,7 +31,7 @@ def at(y, m, d, h=9):
 
 
 def _entry(db, actor, person, **kw):
-    t.record(db, actor, person, EntryIn(**kw))
+    time_entries.record(db, actor, person, EntryIn(**kw))
     db.flush()
 
 
@@ -90,7 +90,7 @@ def test_the_accident_task_is_done_with_the_registration(db, office, clock):  # 
     company, admin, anna = office
     _entry(db, anna, anna, kind="absence", art="unfall", day=date(2027, 1, 18),
            event_day=date(2027, 1, 16))
-    root = t.load(db, anna).live[-1].id
+    root = time_book.load(db, anna).live[-1].id
     key = f"pay-suva:{anna.object_id}:{root}"
     found = {x.key: x for x in tasks.collect(db)}
     assert key in found and found[key].rule == "pay.admin" and found[key].part == "lohn"
@@ -111,7 +111,7 @@ def test_paternity_asks_for_the_eo_registration(db, office, clock):  # noqa: F81
     company, admin, anna = office
     _entry(db, anna, anna, kind="absence", art="vater", day=date(2027, 1, 18),
            until=date(2027, 1, 29))
-    root = t.load(db, anna).live[-1].id
+    root = time_book.load(db, anna).live[-1].id
     assert f"pay-eo:{anna.object_id}:{root}" in {x.key for x in tasks.collect(db)}
     clock["t"] = at(2027, 2, 9)
     pm = _one(db, admin, company, FEB)
@@ -124,6 +124,44 @@ def test_maternity_halts_the_person(db, office, clock):  # noqa: F811
     clock["t"] = at(2027, 2, 9)
     assert _one(db, admin, company, FEB).halts == [
         "Mutterschaft im Januar 2027 ist im Lohn nicht gebaut."]
+
+
+# ── A1: Absenzen schliesst der Lohn, nicht der Kalender ──────────────────────────────
+
+def test_a1_a_late_absence_makes_the_released_month_stale_until_released_again(db, office, clock):  # noqa: F811
+    """Soll d2b §1.0.1 (A1): Januar bezahlt, Februar freigegeben (nicht bezahlt). Am 20.2. kommt ein
+    unbezahlter Urlaub vom 18.1. – er gehört in den Lohn Februar (Zeit des Januars): die Abrechnung
+    ist «veraltet», die Datei weist ab (409 ``stale``), Neu-Freigeben nimmt ihn mit; danach ist der
+    Januar abgeschlossen. Bug-Form (gegengeprüft): nach 7 Tagen wies die Zeiterfassung ab."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
+    payroll.make_file(db, admin, company.object_id, JAN)
+    _release(db, admin, company, FEB)
+    clock["t"] = at(2027, 2, 20)
+    _entry(db, admin, anna, kind="absence", art="unbezahlt", day=date(2027, 1, 18))
+    with pytest.raises(Conflict) as e:
+        payroll.make_file(db, admin, company.object_id, FEB)
+    assert e.value.code == "stale"
+    _release(db, admin, company, FEB)
+    assert earned(_one(db, admin, company, FEB))["no_pay"] < 0
+    payroll.make_file(db, admin, company.object_id, FEB)
+    with pytest.raises(Conflict, match="abgerechnet"):
+        _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 1, 19))
+    _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 2, 1))   # Zeit Februar: offen
+
+
+def test_a1_a_later_release_closes_the_month_before(db, office, clock):  # noqa: F811
+    """Ist März schon freigegeben, gibt man Februar nicht mehr neu frei (409 ``later``) – also ist
+    die Zeit des Januars abgeschlossen, auch ohne Zahlungsdatei; die des Februars (Lohn März) nicht.
+    Bug-Form: der Nachtrag machte Februar «veraltet» – keine Datei ging mehr."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 3, 9)
+    for month in (JAN, FEB, MARCH):
+        _release(db, admin, company, month)
+    with pytest.raises(Conflict, match="späterer Monat"):
+        _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 1, 18))
+    _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 2, 15))
 
 
 # ── Die neuen Felder der Zeiterfassung ────────────────────────────────────────────────
@@ -144,9 +182,9 @@ def test_end_change_keeps_the_accident_day(db, office):  # noqa: F811
     company, admin, anna = office
     _entry(db, anna, anna, kind="absence", art="unfall", day=date(2027, 1, 18),
            event_day=date(2027, 1, 16))
-    old = t.load(db, anna).live[-1]
+    old = time_book.load(db, anna).live[-1]
     _entry(db, anna, anna, kind="absence", replaces_id=old.id, until=date(2027, 1, 22))
-    assert t.load(db, anna).live[-1].event_day == date(2027, 1, 16)
+    assert time_book.load(db, anna).live[-1].event_day == date(2027, 1, 16)
 
 
 def test_a_booking_needs_its_art(db, office):  # noqa: F811
@@ -196,8 +234,10 @@ def test_overtime_by_law_is_paid_like_any_overtime(db, office, clock):  # noqa: 
             day = date(2027, 1, d)
             # ein gestempelter Tag zählt statt der Absenz: zuerst die Absenz auf Stunden ersetzen
             _entry(db, admin, anna, kind="absence", art="bezahlt", day=day, minutes=1)
+            # 9:48 Arbeit mit gestempeltem Mittag – sonst zöge die Mindestpause (60 min) ab
             _entry(db, admin, anna, kind="in", day=day, time="0600")
-            _entry(db, admin, anna, kind="out", day=day, time="1548")
+            _entry(db, admin, anna, kind="out", day=day, time="1648")
+            _entry(db, admin, anna, kind="pause", day=day, time="1200", until_time="1300")
     clock["t"] = at(2027, 1, 29, 16)
     _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-20 * 60,
            note="Auszahlung")
@@ -269,7 +309,7 @@ def test_a_receipt_after_the_release_goes_into_the_re_release_not_the_next_month
 def test_flat_expenses_without_rules_are_rejected_at_the_contract(db, office, clock):  # noqa: F811
     company, admin, anna = office
     with pytest.raises(Invalid, match="Spesenreglement"):
-        t.add_contract(db, admin, anna, ContractIn(
+        employment.add_contract(db, admin, anna, ContractIn(
             valid_from=date(2027, 1, 18), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
             monthly_wage=D("6700.00"), function="Schlosser",
             flat_expenses=D("200.00"), flat_expenses_kind="small"))
@@ -286,7 +326,7 @@ def _bob(db, admin, company, start):
     bob = new_person(db, "employee", company=company.object_id, date_of_birth=date(1990, 1, 1))
     _facts(db, admin, bob)
     _home(db, bob)
-    t.add_contract(db, admin, bob, ContractIn(
+    employment.add_contract(db, admin, bob, ContractIn(
         valid_from=start, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=start,
         monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
@@ -312,7 +352,7 @@ def test_k1_an_expense_never_lands_in_a_filed_month(db, office, clock):  # noqa:
     clock["t"] = at(2027, 3, 28)
     assert _confirm(db, admin, anna, date(2027, 3, 20)).month == APRIL
     with pytest.raises(Conflict):                                   # das Tor: _not_filed
-        payroll._not_filed(db, anna, MARCH)
+        pay_slips.not_filed(db, anna, MARCH)
 
 
 def test_k1_a_new_hire_gets_the_expense_in_the_month_with_a_contract(db, office, clock):  # noqa: F811
@@ -424,12 +464,12 @@ def test_w3_a_payout_in_a_filed_slip_is_not_voided(db, office, clock):  # noqa: 
     clock["t"] = at(2027, 1, 29, 16)
     _entry(db, admin, anna, kind="booking", art="payout", day=date(2027, 1, 29), minutes=-10 * 60,
            note="Auszahlung")
-    book = t.load(db, anna)
+    book = time_book.load(db, anna)
     row = next(r for r in book.live if r.art == "payout")
-    assert t._payout_void_problem(book, admin, row) is None
+    assert time_entries._payout_void_problem(book, admin, row) is None
     book.filed = {FEB}                    # (die 7-Tage-Regel schliesst den Tag sonst vorher)
-    assert t._payout_void_problem(book, admin, row).code == "filed"
-    assert not t.voidable(book, admin, row, date(2027, 1, 29))
+    assert time_entries._payout_void_problem(book, admin, row).code == "filed"
+    assert not time_entries.voidable(book, admin, row, date(2027, 1, 29))
 
 
 def test_months_are_released_in_order(db, office, clock):  # noqa: F811
@@ -463,17 +503,17 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
                       valid_from=date(2027, 2, 15))
     db.flush()
     assert leaving.exit_day(db, anna) == date(2027, 2, 21)
-    t.add_contract(db, admin, anna, ContractIn(
+    employment.add_contract(db, admin, anna, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4], service_from=MARCH,
         monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
-    book = t.load(db, anna)
-    sick = payroll_time._sick(book, [], [], FEB)
+    book = time_book.load(db, anna)
+    sick = payroll_time._sick(book, [], FEB)
     assert sick is not None and sick.service_from == JAN
 
 
 def test_one_reading_of_the_allowance_claim():
-    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll.claim_on``)."""
+    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll_time.month_claim``)."""
     from tests.test_lohn_d2a_rechnung import _fact_row
 
     class R:
@@ -481,8 +521,9 @@ def test_one_reading_of_the_allowance_claim():
     rows = [_fact_row(1, "child", "k1", date(2015, 5, 4), {"first_name": "Lea", "born": "2015-05-04"}),
             _fact_row(2, "allowance", "k1", JAN, {"kind": "child", "until": "2027-02-15"})]
     assert payroll_time.allowances_on(rows, R, date(2027, 1, 28)) == D(215)
-    assert payroll_time.allowances_on(rows, R, date(2027, 2, 16)) == D(0)
-    assert [a.end for a in payroll._allowances(rows, FEB)] == [date(2027, 2, 15)]
+    assert payroll_time.allowances_on(rows, R, date(2027, 2, 16)) == D(215)   # der ganze Februar
+    assert payroll_time.allowances_on(rows, R, date(2027, 3, 1)) == D(0)
+    assert [a.end for a in payroll._allowances(rows, FEB)] == [date(2027, 2, 28)]
 
 
 def test_the_grade_of_a_day_is_minutes_over_the_daily_soll():
@@ -500,7 +541,7 @@ def test_the_pay_view_names_each_open_registration_for_the_admin_only(db, office
     clock["t"] = at(2027, 1, 12)
     _entry(db, anna, anna, kind="absence", art="militaer", day=date(2027, 1, 11),
            until=date(2027, 1, 15))
-    root = t.load(db, anna).live[-1].id
+    root = time_book.load(db, anna).live[-1].id
     [reg] = payroll_view.person(db, admin, anna)["registrations"]
     assert (reg["kind"], reg["part"], reg["task"]) == ("eo", f"staff:eo-{root}",
                                                        f"pay-eo:{anna.object_id}:{root}")
@@ -553,3 +594,19 @@ def test_a_receipt_keeps_what_was_read_in_a_fixed_form(db, office, monkeypatch):
     assert requirements.expense(db, other, f"pay.expense:{anna.object_id}") is None
     assert payroll_time.expense_read(None) == {"amount": None, "day": None}
     assert payroll_time.expense_read({"Datum": "kein Tag"}) == {"amount": None, "day": None}
+
+
+@pytest.mark.parametrize("end, karenz", [("2027-12-31", False), ("2027-04-30", True)])
+def test_a5_a_fixed_term_over_three_months_has_no_karenz(db, office, clock, end, karenz):  # noqa: F811
+    """OR 324a Abs. 1: «für mehr als drei Monate eingegangen» – die Befristung (Kündigung
+    ``fixed_end``) reicht bis in die Skala; bis drei Monate bleibt die Karenz."""
+    company, admin, _ = office
+    clock["t"] = at(2027, 2, 1)
+    bob = _bob(db, admin, company, FEB)
+    staff_facts.write(db, admin, bob, kind="notice", value={"by": "fixed_end", "requested_exit": end},
+                      valid_from=FEB)
+    db.flush()
+    sick = payroll_time._sick(time_book.load(db, bob), [], FEB)
+    assert sick.fixed_end == date.fromisoformat(end)
+    from app.domain import payroll_time as pt
+    assert pt.karenz_end(sick.service_from, sick.fixed_end) == (date(2027, 5, 1) if karenz else FEB)

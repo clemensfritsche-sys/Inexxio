@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..domain import currency as cur
 from ..domain import voucher as vo
 from ..models import Order, UserProfile, Voucher
-from . import documents, record_labels, timekeeping
+from . import documents, record_labels, time_book
 from ..core import clock
 from ..domain import policy
 
@@ -124,12 +124,12 @@ def _proofs(db: Session, viewer: UserProfile) -> list[Requirement]:
     persons = db.query(UserProfile).filter(UserProfile.role.in_(policy.STAFF_ROLES)).all()
     today = clock.today()
     for person in persons:
-        if not timekeeping.may_see(viewer, person):
+        if not time_book.may_see(viewer, person):
             continue
-        book = timekeeping.load(db, person)
-        for a in timekeeping.absences(book):
-            due = timekeeping.proof_due(book, a)
-            if due is None or timekeeping.has_proof(book, a) or due > today:
+        book = time_book.load(db, person)
+        for a in time_book.absences(book):
+            due = time_book.proof_due(book, a)
+            if due is None or time_book.has_proof(book, a) or due > today:
                 continue
             kind = tk.ART_BY_KEY[a.art]
             art, text, fields = SENTENCES["time.proof"]
@@ -154,7 +154,7 @@ def expense(db: Session, viewer: UserProfile, hint: Optional[str]) -> Optional[R
     if not (hint or "").startswith(EXPENSE_HINT) or not rest.isdigit():
         return None
     person = db.query(UserProfile).filter(UserProfile.object_id == int(rest)).first()
-    if person is None or not timekeeping.may_see(viewer, person):
+    if person is None or not time_book.may_see(viewer, person):
         return None
     art, text, fields = SENTENCES["pay.expense"]
     return Requirement(key=hint or "", label=art, sentence=text.format(party=person.display_name or ""),

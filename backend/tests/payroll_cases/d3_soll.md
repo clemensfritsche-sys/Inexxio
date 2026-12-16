@@ -3,7 +3,7 @@
 > Fachexperte Lohn, 15.12.2026. Grundlage: `docs/konzept/lohn-bauplan.md` (freigegeben) §5.2, §6.7, §8.12,
 > §8.13, §9.2, §10, §14; die Sätze, das Muster und die Fälle aus `d2a_soll.md` und `d2b_soll.md`; die
 > Vertragsvorlage `d1_vertrag.md` (Ziffern 9, 15, 17–19); die Zeiterfassung (`docs/zeiterfassung-spezifikation.md`
-> §4, `services/timekeeping.ledger`); gebaut sind 1, 2a und 2b (`domain/payroll.calc`, `domain/payroll_time`).
+> §4, `services/time_ledger.ledger`); gebaut sind 1, 2a und 2b (`domain/payroll.calc`, `domain/payroll_time`).
 > **Dieses Soll gilt vor dem Code**: widerspricht der Bau einem Satz hier, ist das ein Befund, keine Doku-Korrektur.
 >
 > **Nicht hier**, sondern im Soll des Rechtsprüfers **`d3_recht.md`**: Kündigung und Fristen, der Austrittstag
@@ -51,7 +51,7 @@
 | Art der Beendigung | `exit_kind`: `employee` (Person kündigt) · `company` · `mutual` · `fixed_end` · `death`. Sie entscheidet **nur** über den Abzug zu viel bezogener Ferien und Minusstunden (§1.3, §1.4) (nur `employee`, oder fristlos durch die Firma, und erst mit Bestätigung des Admins) *(Gegenrechnung 15.12.2026)*. | [P][E] |
 | Welche Abrechnung | Die Abrechnung des **Monats von A** ist die Schlussabrechnung (`kind = final`); es gibt keine zweite Abrechnung dieses Monats daneben. Danach gibt es für die Person nur noch Nachläufe (§1.10). | [P §8.12] |
 | Welche Zeit | Wie jede Abrechnung die Zeit von **M−1** (2b §1.0.1) **und dazu die Zeit von M bis und mit A**. So wird jeder Kalendertag genau einmal abgerechnet – der letzte Monat gleich mit. | [P §7.6][E] |
-| Schlussstand | Stundenkonto **am Ende von A** (alle Buchungen bis A eingeschlossen). Ferien = **Übertrag aus dem Vorjahr + Anspruch pro rata bis A − bezogen bis A** ± Buchungen des Jahres bis A (`timekeeping.vacation_until`, aus `payroll_final.closing`) – der Anspruch des Jahres steht am 1.1. ganz auf dem Konto, am Austritt zählt nur der Teil bis A. | [G] OR 329a Abs. 3; [P] Zeiterfassung §4 |
+| Schlussstand | Stundenkonto **am Ende von A** (alle Buchungen bis A eingeschlossen). Ferien = **Übertrag aus dem Vorjahr + Anspruch pro rata bis A − bezogen bis A** ± Buchungen des Jahres bis A (`time_ledger.vacation_until`, aus `payroll_final.closing`) – der Anspruch des Jahres steht am 1.1. ganz auf dem Konto, am Austritt zählt nur der Teil bis A. | [G] OR 329a Abs. 3; [P] Zeiterfassung §4 |
 
 ### 1.2 Die Rechnung (Reihenfolge wie `calc`, nur die neuen Schritte)
 

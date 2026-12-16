@@ -1,7 +1,7 @@
 """►►► **Das Jahresende im Lohn** – Lohnausweis und Jahreslisten (Soll
 ``tests/payroll_cases/d3_soll.md`` §3–§5). ◄◄◄
 
-Beides ist **eine Ableitung aus den gültigen Abrechnungen des Jahres** (``payroll.slips``, auch
+Beides ist **eine Ableitung aus den gültigen Abrechnungen des Jahres** (``pay_slips.slips``, auch
 Schlussabrechnungen und Nachläufe); gerechnet wird allein in ``domain/payroll_year``. Hier wird nur
 zusammengetragen, was die Rechnung braucht, und das Papier abgelegt:
 
@@ -35,7 +35,7 @@ from ..domain import payroll_federal
 from ..domain import payroll_year as py
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import CompanySettings, Log, UserProfile, WageSlip
-from . import pay_rates, payroll, people, sites, staff_facts, timekeeping
+from . import pay_rates, pay_slips, payroll, payroll_exit, people, sites, staff_facts, time_book
 
 CERT_FIELD = "pay.certificate"
 YEAR_FIELD = "pay.year"
@@ -81,11 +81,11 @@ def open_month(db: Session, person: UserProfile, company: int, year: int) -> Opt
     """►► **Der erste Monat des Jahres, dessen Abrechnung noch in keiner Zahlungsdatei steht** –
     ein Monat mit Lohnvertrag ohne gültige Abrechnung, oder eine Abrechnung mit Auszahlung ohne
     Datei. ◄◄ Eine Abrechnung ohne Auszahlung braucht keine Datei. ``None``: alles bezahlt."""
-    book = timekeeping.load(db, person)
-    valid = payroll.slips(db, company=company, person=person.object_id, year=year)
+    book = time_book.load(db, person)
+    valid = pay_slips.slips(db, company=company, person=person.object_id, year=year)
     have = {s.month for s in valid}
     gaps = [m for m in _months(year) if payroll.sections(book, company, m) and m not in have]
-    filed = {s.id for m in have for s in valid if s.id in payroll.filed_slips(db, company, m)}
+    filed = {s.id for m in have for s in valid if s.id in pay_slips.filed_slips(db, company, m)}
     gaps += [s.month for s in valid if Decimal(s.slip["payout"]) > 0 and s.id not in filed]
     return min(gaps) if gaps else None
 
@@ -101,13 +101,12 @@ CORRECTION = ("Die Schlussabrechnung {year} von «{name}» rechnet heute anders 
 
 def _certificate_why(db: Session, person: UserProfile, company: int, year: int
                      ) -> Optional[tuple[str, str]]:
-    from . import payroll_final
-    if not payroll.slips(db, company=company, person=person.object_id, year=year):
+    if not pay_slips.slips(db, company=company, person=person.object_id, year=year):
         return f"«{person.display_name}» hat {year} keine Lohnabrechnung.", "not_filed"
     m = open_month(db, person, company, year)
     if m is not None:
         return _not_filed(m), "not_filed"
-    if payroll_final.correction_open(db, person, year):
+    if payroll_exit.correction_open(db, person, year):
         return CORRECTION.format(year=year, name=person.display_name), "correction"
     return None
 
@@ -115,7 +114,7 @@ def _certificate_why(db: Session, person: UserProfile, company: int, year: int
 def certificate_problem(db: Session, person: UserProfile, company: int, year: int) -> Optional[str]:
     """►► **Ob sich der Lohnausweis freigeben lässt** – jede Abrechnung der Person mit Zahltag im
     Jahr steht in einer Zahlungsdatei (Soll §3.6), es gibt eine, und kein Nachlauf ist offen
-    (``payroll_final.correction_open``). ◄◄ Zweite Form: ``assert_certificate`` (409 ``not_filed`` ·
+    (``payroll_exit.correction_open``). ◄◄ Zweite Form: ``assert_certificate`` (409 ``not_filed`` ·
     ``correction``)."""
     why = _certificate_why(db, person, company, year)
     return why[0] if why else None
@@ -135,7 +134,7 @@ def staff_of(db: Session, company: int, year: int) -> list[UserProfile]:
 
 
 def _staff_of(db: Session, company: int, year: int) -> list[UserProfile]:
-    oids = {s.person_object_id for s in payroll.slips(db, company=company, year=year)}
+    oids = {s.person_object_id for s in pay_slips.slips(db, company=company, year=year)}
     for m in _months(year):
         oids |= {p.object_id for p in payroll.employees(db, company, m)}
     return [p for p in (people.by_object_id(db, o) for o in sorted(oids)) if p is not None]
@@ -145,7 +144,7 @@ def year_problem(db: Session, company: int, year: int) -> Optional[str]:
     """►► **Ob sich die Jahreslisten freigeben lassen** – jede Abrechnung des Jahres aller Personen
     steht in einer Zahlungsdatei (Soll §4). ◄◄ Zweite Form: ``assert_year``."""
     staff = staff_of(db, company, year)
-    if not payroll.slips(db, company=company, year=year):
+    if not pay_slips.slips(db, company=company, year=year):
         return f"{year} gibt es keine Lohnabrechnung."
     gaps = [m for m in (open_month(db, p, company, year) for p in staff) if m is not None]
     return _not_filed(min(gaps)) if gaps else None
@@ -172,7 +171,7 @@ def _rules(db: Session, company: CompanySettings, year: int) -> Optional[py.Rule
 
 
 def _part_time(db: Session, person: UserProfile, company: int, year: int, normal: int) -> bool:
-    book = timekeeping.load(db, person)
+    book = time_book.load(db, person)
     return any(s.minutes < normal for m in _months(year)
                for s in payroll.sections(book, company, m))
 
@@ -182,15 +181,15 @@ def eo_days(db: Session, person: UserProfile, company: int, year: int) -> int:
     der EO (Militär, Vaterschaft) mit Lohnvertrag bei der Gesellschaft. ◄◄ Die EO ging an die Firma,
     der Lohn lief weiter: ihr Betrag ist im Lohn nicht bekannt, die Tage stehen in Ziffer 15."""
     from ..domain import payroll_time as pt
-    book = timekeeping.load(db, person)
+    book = time_book.load(db, person)
     days = set()
-    for a in timekeeping.absences(book):
+    for a in time_book.absences(book):
         if a.art not in pt.EO_ARTS:
             continue
         d, last = max(a.day, date(year, 1, 1)), min(a.until or a.day, date(year, 12, 31))
         while d <= last:
-            c = timekeeping.contract_on(book, d)
-            if timekeeping.covering(book, d) is a and timekeeping.wage_at(book, c, company):
+            c = time_book.contract_on(book, d)
+            if time_book.covering(book, d) is a and time_book.wage_at(book, c, company):
                 days.add(d)
             d = date.fromordinal(d.toordinal() + 1)
     return len(days)
@@ -211,7 +210,7 @@ def person_year(db: Session, person: UserProfile, company: int, year: int,
                         (fact.value or {}).get("number", "") if fact else "", canton or "", data,
                         sex=(sex.value or {}).get("sex") if sex else None,
                         waived=any(s.waived for m in _months(year) for s in payroll.sections(
-                            timekeeping.load(db, person), company, m)),
+                            time_book.load(db, person), company, m)),
                         bvg=bvg is not None and Decimal((bvg.value or {}).get("employee", 0)) > 0)
     _pk(db, out, person, company, year)
     return out
@@ -220,10 +219,10 @@ def person_year(db: Session, person: UserProfile, company: int, year: int,
 def _pk(db: Session, out: py.PersonYear, person: UserProfile, company: int, year: int) -> None:
     """Der massgebende Jahreslohn am 1.1. ``year + 1`` (Monatslohn × 13 bzw. × 12) – oder der
     Austritt (letzter Tag mit Lohnvertrag im Jahr)."""
-    book = timekeeping.load(db, person)
+    book = time_book.load(db, person)
     nxt = date(year + 1, 1, 1)
-    c = timekeeping.contract_on(book, nxt)
-    if timekeeping.wage_at(book, c, company):
+    c = time_book.contract_on(book, nxt)
+    if time_book.wage_at(book, c, company):
         rates = pay_rates.at(db, company, nxt) or pay_rates.at(db, company, date(year, 12, 1))
         out.pensum = pr.pensum(c.weekly_minutes, rates.normal_weekly_minutes) if rates else None
         out.yearly = Decimal(c.monthly_wage) * (13 if c.thirteenth else 12)
@@ -232,7 +231,7 @@ def _pk(db: Session, out: py.PersonYear, person: UserProfile, company: int, year
 
 
 def _by_person(db: Session, company: int, year: int) -> list[tuple[UserProfile, list[WageSlip]]]:
-    valid = payroll.slips(db, company=company, year=year)
+    valid = pay_slips.slips(db, company=company, year=year)
     out: dict[int, list[WageSlip]] = {}
     for s in valid:
         out.setdefault(s.person_object_id, []).append(s)
@@ -248,7 +247,7 @@ def _stamp(slips: list[WageSlip], head: dict) -> dict:
 
 def _all_released(db: Session, event: str, object_id: int, **match) -> list[Log]:
     """Die Freigaben (Ereignisse) dieses Papiers, älteste zuerst."""
-    return [e for e in payroll.events(db, object_id, event)
+    return [e for e in pay_slips.events(db, object_id, event)
             if all(str(e.payload.get(k)) == str(v) for k, v in match.items())]
 
 
@@ -301,7 +300,7 @@ def certificate(db: Session, person: UserProfile, company: int, year: int) -> Ce
     """►►► **Der Lohnausweis, wie er jetzt wäre** – mit Prüfsumme und dem Grund, warum er (noch)
     nicht geht. Schreibt nichts. ◄◄◄"""
     firm = sites.require_own(db, company)
-    slips = payroll.slips(db, company=company, person=person.object_id, year=year)
+    slips = pay_slips.slips(db, company=company, person=person.object_id, year=year)
     done = _all_released(db, "pay.certificate", person.object_id, year=year, company=company)
     released = done[-1] if done else None
     if not slips:
@@ -500,7 +499,7 @@ def _cert_due(db: Session, c: int, year: int) -> list:
     for person in staff_of(db, c, year):
         if certificate_problem(db, person, c, year) is not None:
             continue
-        slips = payroll.slips(db, company=c, person=person.object_id, year=year)
+        slips = pay_slips.slips(db, company=c, person=person.object_id, year=year)
         end = max(date.fromisoformat(s.slip["to"]) for s in slips)
         last = _released(db, "pay.certificate", person.object_id, year=year, company=c)
         if last is not None and _same(last, _stamp(slips, _cert_head(db, person, end))):
@@ -520,10 +519,10 @@ def _list_due(db: Session, c: int, year: int, kind: str, day: date) -> list:
     return [Due(f"pay-year:{c}:{year}-{kind}", c, day)]
 
 
-def _employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
+def employed_on(db: Session, c: int, day: date) -> list[UserProfile]:
     return [p for p in staff_of(db, c, day.year - 1)
-            if (lambda b: timekeeping.wage_at(b, timekeeping.contract_on(b, day), c))(
-                timekeeping.load(db, p))]
+            if (lambda b: time_book.wage_at(b, time_book.contract_on(b, day), c))(
+                time_book.load(db, p))]
 
 
 def _new_year_due(db: Session, c: int, year: int) -> list:
@@ -535,7 +534,7 @@ def _new_year_due(db: Session, c: int, year: int) -> list:
     from . import documents
     from .payroll_qst import Due
     jan, eve = date(year, 1, 1), date(year - 1, 12, 31)
-    staff = _employed_on(db, c, jan)
+    staff = employed_on(db, c, jan)
     if not staff:
         return []
     out = []

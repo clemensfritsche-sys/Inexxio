@@ -356,7 +356,7 @@ export const STAFF_FACT_FIELDS = {
       "key": "until",
       "type": "date",
       "required": false,
-      "description": "Letzter Tag laut Verfügung, z. B. 2031-05-31."
+      "description": "Letzter Tag laut Verfügung, nur wenn sie früher endet als das Gesetz – leer: die Kinderzulage endet von selbst im Monat des 16. Geburtstags (erwerbsunfähig des 20.), die Ausbildungszulage spätestens im Monat des 25.; z. B. 2031-05-31."
     },
     {
       "key": "disabled",
@@ -615,16 +615,6 @@ export const STAFF_FACT_FIELDS = {
         "female",
         "male"
       ]
-    }
-  ],
-  "sick_days_taken": [
-    {
-      "key": "days",
-      "type": "number",
-      "required": true,
-      "description": "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5.",
-      "min": 0,
-      "max": 730
     }
   ],
   "spouse": [

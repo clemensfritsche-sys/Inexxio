@@ -17,7 +17,7 @@ from ..core import clock
 from ..domain import timekeeping as tk
 from ..models import CompanySettings, Holiday, TimeContract, UserProfile
 from ..schemas.timekeeping import CompanyTimeView, HolidayOut, TaskOut
-from . import sites
+from . import pay_slips, sites
 from .time_view import vocab
 from ..domain.errors import Conflict, Invalid, NotFound, Upstream
 from ..domain import policy
@@ -40,7 +40,7 @@ def holiday_tasks(db: Session, c: CompanySettings, today: date) -> list[TaskOut]
     """►►► **Fehlen die Feiertage?** ◄◄◄ Das laufende Jahr ohne Feiertag ist sofort dringend;
     das nächste ist ab 1. Oktober fällig und ab 1. Dezember dringend. Nur für eine
     Gesellschaft, bei der jemand mit Vertrag angestellt ist (die Firma der Person,
-    ``timekeeping.company_id``) – eine ohne Personal braucht keine."""
+    ``time_book.company_id``) – eine ohne Personal braucht keine."""
     if db.query(TimeContract.id).join(
             UserProfile, UserProfile.object_id == TimeContract.person_object_id).filter(
             UserProfile.company_object_id == c.object_id,
@@ -78,10 +78,18 @@ def view(db: Session, actor: UserProfile, object_id: int, year: Optional[int]) -
         can_edit=policy.may(actor, "time.company"), vocab=vocab())
 
 
+def paid_until(db: Session, c: CompanySettings) -> Optional[date]:
+    """►► **Bis wann ist der Lohn der Gesellschaft bezahlt?** ◄◄ Ein Feiertag ändert das Soll jeder
+    Person der Gesellschaft – abgeschlossen ist er, sobald irgendeine Abrechnung, die seinen Tag
+    rechnet, sich nicht mehr ändert (``pay_slips.settled``) (``timekeeping.paid_until``). EINE Lesart für ``add``,
+    ``remove`` und den Vorschlag."""
+    return tk.paid_until(pay_slips.settled(db, company=c.object_id))
+
+
 def _closed_note(d: date) -> str:
     """Der eine Satz für einen Feiertag in einem abgeschlossenen Tag – im Vorschlag (Hover) und
     in der Abweisung von ``add``."""
-    return tk.closed_sentence(d, "ein Feiertag an diesem Tag")
+    return tk.paid_sentence(d, "ein Feiertag an diesem Tag")
 
 
 def add(db: Session, actor: UserProfile, object_id: int, items) -> None:
@@ -90,11 +98,11 @@ def add(db: Session, actor: UserProfile, object_id: int, items) -> None:
     c = company(db, object_id)
     taken = {h.day for h in db.query(Holiday).filter(
         Holiday.company_object_id == c.object_id, Holiday.is_active.is_(True)).all()}
-    today = clock.today()
+    paid = paid_until(db, c)
     for it in items:
-        # Was zurückliegt, bleibt, wie es war (7-Tage-Regel): ein Feiertag davor änderte
-        # schon abgerechnete Tage. Abgewiesen mit dem Satz – nie still übergangen.
-        if tk.closed(it.day, today):
+        # Was abgerechnet ist, bleibt, wie es war: ein Feiertag davor änderte bezahlte Tage.
+        # Abgewiesen mit dem Satz – nie still übergangen.
+        if tk.paid(it.day, paid):
             raise Conflict(_closed_note(it.day))
         if it.day in taken:
             continue
@@ -112,8 +120,8 @@ def remove(db: Session, actor: UserProfile, object_id: int, holiday_id: int) -> 
                                  Holiday.is_active.is_(True)).first()
     if h is None:
         raise NotFound(f"Den Feiertag «{holiday_id}» gibt es nicht (mehr).")
-    if tk.closed(h.day, clock.today()):
-        raise Conflict(tk.closed_sentence(h.day, "der Feiertag"))
+    if tk.paid(h.day, paid_until(db, c)):
+        raise Conflict(tk.paid_sentence(h.day, "der Feiertag"))
     h.is_active = False
 
 
@@ -156,7 +164,7 @@ def proposal(db: Session, actor: UserProfile, object_id: int, year: int) -> list
                                          "Feiertage lassen sich von Hand eintragen.")
     taken = {h.day for h in db.query(Holiday).filter(
         Holiday.company_object_id == c.object_id, Holiday.is_active.is_(True)).all()}
-    today = clock.today()
+    paid = paid_until(db, c)
     out: dict[date, HolidayOut] = {}
     for it in items if isinstance(items, list) else []:
         try:
@@ -166,7 +174,7 @@ def proposal(db: Session, actor: UserProfile, object_id: int, year: int) -> list
             continue
         d = start
         while d <= end and d.year == year:
-            closed = tk.closed(d, today)
+            closed = tk.paid(d, paid)
             out.setdefault(d, HolidayOut(day=d, name=_text(it.get("name") or [])[:120],
                                          taken=d in taken, closed=closed,
                                          closed_note=_closed_note(d) if closed else None))

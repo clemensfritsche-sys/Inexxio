@@ -24,6 +24,9 @@ class EntryIn(BaseModel):
 
     * ``in``/``out`` – ein Stempel am ``day`` um ``time`` (nachgetragen); mit ``replaces_id``
       die Korrektur eines Stempels.
+    * ``pause`` – eine Pause am ``day`` von ``time`` bis ``until_time``, in EINEM Aufruf: wird das
+      Paar «Gehen» @ von und «Kommen» @ bis, ganz oder gar nicht. Sie liegt zwischen einem «Kommen»
+      und seinem «Gehen» (z. B. Mittag 12:00–12:45 in einem Tag 7:30–17:00).
     * ``absence`` – ``art`` von ``day`` bis ``until``; ``minutes`` je Tag, leer = ganzer Tag.
       Mit ``replaces_id`` (und nur ``until``): **«Ende ändern»** – dieselbe Absenz mit neuem Ende.
     * ``booking`` – nur Admin: ``art`` (Übertrag · Auszahlung · Korrektur), ``minutes``
@@ -31,13 +34,14 @@ class EntryIn(BaseModel):
       Folgemonats: ``minutes`` negativ, keine Ferien, höchstens das Stundenkonto am Vortag.
     * ``void`` – nimmt den Eintrag ``replaces_id`` zurück (festgehalten, nicht gelöscht).
     """
-    kind: Literal["in", "out", "absence", "booking", "void"] = Field(
-        description="'in'/'out' = Stempel Kommen/Gehen, 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).")
+    kind: Literal["in", "out", "pause", "absence", "booking", "void"] = Field(
+        description="'in'/'out' = Stempel Kommen/Gehen, 'pause' = Pause von time bis until_time in einen Arbeitsblock einfügen (schreibt «Gehen» und «Kommen» zusammen), 'absence' = Absenz, 'booking' = Buchung (nur Admin), 'void' = Eintrag zurücknehmen. Der Nachweis einer Absenz ist ein Dokument im Pflichtfeld time.proof (POST …/documents/{nummer}/field, Teil time:<Id der Absenz>).")
     day: Optional[date] = Field(None, description="Der Tag (JJJJ-MM-TT), höchstens 7 Tage zurück; bei einer Absenz der erste Tag.")
-    time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
+    time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels, bei einer Pause ihr Beginn: «13:40», «13.40», «1340» oder «13» (= 13:00).")
+    until_time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Nur Pause (Pflicht): ihr Ende am selben Tag, nach time und vor dem «Gehen» des Blocks, z. B. «12:45» – Pausen unter der Mindestpause muss niemand stempeln, die fehlende wird abgezogen.")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
     art: Optional[str] = Field(None, max_length=20, description=(
-        "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS if a.selectable)
+        "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS)
         + ". Buchung (Pflicht): " + ", ".join(f"'{k}' ({v})" for k, v in _tk.BOOKING_ARTS.items())
         + " – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."))
     event_day: Optional[date] = Field(None, description=(
@@ -126,11 +130,12 @@ class AbsenceOut(BaseModel):
     proof_missing: bool = False
     #: Welche ältere Absenz sie an diesem Tag ersetzt – Satz für den Hover.
     replaces: Optional[str] = None
-    #: Ganz zurücknehmen – nur, solange schon ihr Beginn offen ist (7-Tage-Regel).
+    #: Ganz zurücknehmen – nur, solange schon ihr Beginn offen ist (``time_entries.absence_closed``:
+    #: offen, bis der Lohn, der ihn rechnet, bezahlt ist).
     can_void: bool = False
     #: «Ende ändern»: das früheste neue Ende (davor ist abgeschlossen); ``None`` = die Absenz
-    #: ist ganz abgeschlossen. Begann sie vor den 7 Tagen, ist «den offenen Teil
-    #: zurücknehmen» = das Ende auf diesen Tag (``timekeeping.end_from``).
+    #: ist ganz abgeschlossen. Begann sie im abgeschlossenen Teil, ist «den offenen Teil
+    #: zurücknehmen» = das Ende auf diesen Tag (``time_entries.end_from``).
     end_from: Optional[date] = None
     #: Der Satz dazu für den Hover – warum das Ende nicht früher sein kann.
     end_note: Optional[str] = None
@@ -141,13 +146,22 @@ class DayOut(BaseModel):
     workday: bool
     holiday: Optional[str] = None
     soll: int
+    #: Gestempelte Arbeit nach dem Pausenabzug.
     ist: int
+    #: Die nicht gestempelte Mindestpause, die von ``ist`` abgezogen wurde (ArG Art. 15,
+    #: ``timekeeping.pause_deduction``) – «Pause abgezogen» im Tag.
+    pause_deducted: int = 0
     credit: int
     today: bool = False
     future: bool = False
-    #: Abgeschlossen (älter als 7 Tage) – niemand ändert ihn mehr, auch nicht der Admin;
-    #: korrigiert wird mit einer Buchung (blass im Kalender, ``timekeeping.closed``).
+    #: Abgeschlossen – weder Stempel noch Absenz, niemand ändert ihn mehr, auch nicht der Admin;
+    #: korrigiert wird mit einer Buchung (blass im Kalender). = ``stamps_locked`` und ``absences_locked``.
     locked: bool = False
+    #: Stempel abgeschlossen: älter als 7 Tage (``timekeeping.closed``).
+    stamps_locked: bool = False
+    #: Absenzen abgeschlossen: der Lohn, der den Tag rechnet, ist bezahlt
+    #: (``time_entries.absence_closed``).
+    absences_locked: bool = False
     open: bool = False
     hints: list[str] = []
     stamps: list[StampOut] = []
@@ -162,8 +176,8 @@ class ContractOut(BaseModel):
     vacation_weeks: Decimal
     #: ``ended``: die Anstellung endete mit diesem Vertrag am Austrittstag (``closing_day``).
     state: Literal["current", "planned", "replaced", "ended"]
-    #: Die Anstellung mit Lohn (leer = nur Zeit). Sichtbar wie die Zeiterfassung: selbst · Admin.
-    monthly_wage: Optional[Decimal] = None
+    #: Der Lohn – jeder Vertrag trägt ihn. Sichtbar wie die Zeiterfassung: selbst · Admin.
+    monthly_wage: Decimal
     function: Optional[str] = None
     thirteenth: Optional[bool] = None
     flat_expenses: Optional[Decimal] = None
@@ -184,7 +198,7 @@ class ContractOut(BaseModel):
     #: Ferien laut Gesetz für diese Person am Stichtag (OR 329a) – «4 Wochen (Gesetz)».
     vacation_legal: Optional[str] = None
     #: Darf noch berichtigt werden – solange sein Stichtag nicht abgeschlossen ist
-    #: (``timekeeping.correction_problem``, dieselbe Regel wie beim Berichtigen).
+    #: (``employment.correction_problem``, dieselbe Regel wie beim Berichtigen).
     can_correct: bool = False
     #: Der Arbeitsvertrag (``staff_facts.contract_papers`` – dieselbe Regel wie die Aufgabe).
     contract_document: Optional[int] = Field(None, description=(
@@ -236,8 +250,6 @@ class ArtOut(BaseModel):
     effect_tip: str
     proof: Optional[str] = None
     proof_from: Optional[int] = None
-    #: Neu wählbar – eine alte Art (``eltern``) steht nur noch an alten Einträgen.
-    selectable: bool = True
 
 
 class VacationYearOut(BaseModel):
@@ -314,7 +326,7 @@ class TimeView(BaseModel):
     #: Die Normalarbeitszeit bei 100 % (Minuten) aus den Sätzen der Gesellschaft heute – für «= 80 %
     #: von 42.5 h» unter den Wochenstunden; leer ohne Sätze.
     normal_minutes: Optional[int] = None
-    #: ►► **Bei wem** – die Firma der Person (``timekeeping.company_id``, mit Vertrag), dazu jede
+    #: ►► **Bei wem** – die Firma der Person (``time_book.company_id``, mit Vertrag), dazu jede
     #: Gesellschaft, bei der sie schon abgerechnet ist (für den Lohnausweis je Gesellschaft). ◄◄
     employers: list[EmployerOut] = []
     #: Zählt der Verzicht auf den AHV-Freibetrag? – die Person erreicht das Referenzalter bis Ende
@@ -342,7 +354,8 @@ class HolidayOut(BaseModel):
     name: str
     #: Vorschlag: steht schon in der Liste.
     taken: bool = False
-    #: Vorschlag: der Tag ist abgeschlossen (7-Tage-Regel) – nicht wählbar, ``closed_note`` sagt
+    #: Vorschlag: der Tag ist abgeschlossen (der Lohn, der ihn rechnet, ist bezahlt) – nicht
+    #: wählbar, ``closed_note`` sagt
     #: warum.
     closed: bool = False
     closed_note: Optional[str] = None

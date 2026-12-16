@@ -106,18 +106,17 @@ function ContractRow({ c, daySoll, admin, paper, onCorrect }: {
   c: TimeContract; daySoll: number; admin: boolean;
   paper?: ContractPaper; onCorrect: () => void;
 }) {
-  const wage = c.monthly_wage != null;
   const s = STATE[c.state];
-  const scope = wage && c.pensum != null
+  const scope = c.pensum != null
     ? `${formatAmount(c.pensum, Number(c.pensum) % 1 ? 1 : 0)} % · ${hours(c.weekly_minutes)} h`
     : `${hours(c.weekly_minutes)} h/Woche`;
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <FactLine title={`${c.service_from ? 'Eintritt' : 'ab'} ${dayText(c.valid_from)}`}
         state={<Pill tone={s.tone} label={s.label} />}
-        value={<>{`${wage && c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : `Ferien ${c.vacation_legal ?? 'gesetzlich'}`}`}
-          {wage && ` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}</>} />
-      {wage && <WageLines c={c} />}
+        value={<>{`${c.function ? `${c.function} · ` : ''}${scope} · ${daysLabel(c.workdays)} · ${Number(c.vacation_weeks) ? `${Number(c.vacation_weeks)} Wochen Ferien` : `Ferien ${c.vacation_legal ?? 'gesetzlich'}`}`}
+          {` · ${chf(c.monthly_wage)} × ${c.thirteenth ? 13 : 12}`}</>} />
+      <WageLines c={c} />
       {c.warnings.map((w) => <Quiet key={w}><span style={{ color: 'var(--warning)' }}>{w}</span></Quiet>)}
       {c.closing_day && (
         <Row k={`Austritt am ${dayText(c.closing_day)}`}
@@ -126,9 +125,9 @@ function ContractRow({ c, daySoll, admin, paper, onCorrect }: {
             : 'aus der Kündigung'}
           hint="Die Anstellung endet am Austrittstag aus der Kündigung. Danach Stundenkonto und Ferienguthaben am Ende dieses Tages – der Wert für die Schlussabrechnung." />
       )}
-      {((admin && c.can_correct) || (wage && c.state !== 'replaced')) && (
+      {((admin && c.can_correct) || c.state !== 'replaced') && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          {wage && c.state !== 'replaced' && <ContractPaperState c={c} paper={admin ? paper : undefined} />}
+          {c.state !== 'replaced' && <ContractPaperState c={c} paper={admin ? paper : undefined} />}
           {admin && c.can_correct && (
             <button type="button" className="kt-add" onClick={onCorrect}
               data-tip="Falsch erfasst? Ein berichtigter Vertrag ersetzt diesen – er gilt dann nie. Nur kurz nach der Erfassung.">
@@ -155,7 +154,7 @@ function draftOf(base: TimeContract | null, keepDay: boolean, normal: number | n
     amount: base ? hours(base.weekly_minutes) : normal ? hours(normal) : '',
     days: base?.workdays.length ? [...base.workdays] : [0, 1, 2, 3, 4],
     weeks: base && Number(base.vacation_weeks) ? String(Number(base.vacation_weeks)) : '',
-    monthly: base?.monthly_wage != null ? Number(base.monthly_wage).toFixed(2) : '',
+    monthly: base ? Number(base.monthly_wage).toFixed(2) : '',
     fn: base?.function ?? '',
     thirteenth: base?.thirteenth !== false,
     flat: base?.flat_expenses != null ? Number(base.flat_expenses).toFixed(2) : '',

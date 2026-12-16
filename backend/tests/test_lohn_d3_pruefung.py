@@ -12,7 +12,7 @@ from app.domain import leaving as lv
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.schemas.timekeeping import ContractIn
 from app.services import history, leaving, payroll, payroll_final, payroll_qst, staff_facts, tasks
-from app.services import timekeeping as t
+from app.services import employment, payroll_exit, time_book
 from tests.factories import new_person
 from tests.test_lohn_d2a import JAN, _facts, _home, _shown, as_who, clock, office  # noqa: F401
 from tests.test_lohn_d3 import MARCH, _entry, _five_weeks, _notice, _zero_vacation, at, leaving_h1  # noqa: F401
@@ -49,7 +49,7 @@ def test_k2_a_comes_from_the_notice_and_moves_with_it(db, office, clock):  # noq
     clock["t"] = at(2027, 7, 5)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 7, 1), until=date(2027, 7, 5))
     assert leaving.exit_day(db, anna) == date(2027, 8, 31)
-    assert t.contract_on(t.load(db, anna), date(2027, 8, 31)) is not None
+    assert time_book.contract_on(time_book.load(db, anna), date(2027, 8, 31)) is not None
     assert payroll.compute(db, anna, company.object_id, date(2027, 8, 1)).leave.day == date(2027, 8, 31)
 
 
@@ -64,7 +64,7 @@ def test_w1_a_notice_that_became_void_is_a_task_with_the_first_day(db, office, c
     clock["t"] = at(2027, 6, 3)
     _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 5, 31), until=date(2027, 6, 3))
     assert leaving.exit_day(db, anna) is None
-    [due] = [d for d in payroll_final.due(db, [anna]) if d.key == f"pay-void:{oid}"]
+    [due] = [d for d in payroll_exit.due(db, [anna]) if d.key == f"pay-void:{oid}"]
     assert due.day == date(2027, 6, 4)
     assert f"pay-void:{oid}" in _keys(db)
 
@@ -80,7 +80,7 @@ def test_w2_after_a_reentry_there_is_no_exit_anywhere(db, office, clock):  # noq
     assert leaving.exit_day(db, anna) == date(2027, 1, 31) and leaving.has_left(db, anna)
     assert f"pay-access:{oid}" in _keys(db)               # Gegenprobe: ausgetreten
     clock["t"] = at(2027, 4, 1)
-    t.add_contract(db, admin, anna, ContractIn(
+    employment.add_contract(db, admin, anna, ContractIn(
         valid_from=date(2027, 4, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         monthly_wage=D("6700.00"), function="Schlosser",
         service_from=date(2027, 4, 1)))
@@ -94,7 +94,7 @@ def test_w2_after_a_reentry_there_is_no_exit_anywhere(db, office, clock):  # noq
     staff_facts.write(db, anna, anna, kind="civil_status", value={"status": "married"},
                       valid_from=date(2027, 4, 20))
     with pytest.raises(Invalid):                          # Zeugnis: kein Austritt
-        payroll_final.uvg_paper(db, admin, anna)
+        payroll_exit.uvg_paper(db, admin, anna)
 
 
 # ── W3: wer meldet ─────────────────────────────────────────────────────────────────────────
@@ -196,7 +196,7 @@ def test_the_run_skips_a_final_slip_before_its_payday(db, leaving_h1, clock):  #
     clock["t"] = at(2027, 3, 8)
     _facts(db, admin, bob)
     _home(db, bob)
-    t.add_contract(db, admin, bob, ContractIn(
+    employment.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         monthly_wage=D("6700.00"), function="Schlosser",
         service_from=MARCH))
@@ -220,7 +220,7 @@ def test_a_stale_regular_slip_does_not_hold_the_file_of_the_final_slip(db, leavi
     clock["t"] = at(2027, 3, 8)
     _facts(db, admin, bob)
     _home(db, bob)
-    t.add_contract(db, admin, bob, ContractIn(
+    employment.add_contract(db, admin, bob, ContractIn(
         valid_from=MARCH, weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
         monthly_wage=D("6700.00"), function="Schlosser",
         service_from=MARCH))
@@ -272,7 +272,7 @@ def test_the_person_view_carries_the_open_vacation_cut_for_the_admin(db, office,
     _entry(db, admin, p, kind="absence", art="krank", day=date(2027, 1, 4), until=date(2027, 3, 10))
     clock["t"] = at(2027, 3, 8)
     [cut] = payroll_view.person(db, admin, p)["vacation_cut"]
-    c = payroll_final.cut(t.load(db, p), 2027, date(2027, 3, 8))
+    c = payroll_final.cut(time_book.load(db, p), 2027, date(2027, 3, 8))
     assert (cut["year"], cut["months"], cut["minutes"]) == (2027, c.months, c.rest) and c.rest > 0
     assert payroll_view.person(db, p, p)["vacation_cut"] == []           # nur der Admin
 

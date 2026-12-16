@@ -2,7 +2,7 @@
 
 /**
  * Zeiterfassung – kleine Bausteine und Formate. Jede Zahl kommt in **Minuten** vom Server
- * (`services/timekeeping`); hier wird sie nur gezeigt.
+ * (`services/time_book` · `time_ledger`); hier wird sie nur gezeigt.
  *
  * Die **Symbole** der Absenzarten und Hinweise sind getippt gegen `TimeIconName` (generiert aus
  * `domain/timekeeping`, `Art.icon` und `HINTS`): ein Name ohne Symbol baut nicht. Ein
