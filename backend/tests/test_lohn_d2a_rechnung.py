@@ -222,6 +222,30 @@ def test_f10_withholding_tax_entry_on_the_15th():
     assert D(s["payout"]) == D("2253.40") and employer(s)["total"] == D("397.92")
 
 
+def test_a2_back_pay_and_correction_carry_the_thirteenth_prior_year_and_bonus_do_not():
+    """A2 (Soll d2a §1.1 [A2]): eine Nachzahlung im laufenden Jahr (+600) und eine Korrektur (−120)
+    ändern die bezahlten Monatslöhne und damit den 13.; eine Nachzahlung Vorjahr (+900) und ein Bonus
+    (+1000) nicht – EINE Quelle, das Merkmal der Lohnart. Bug-Form (gegengeprüft): der 13. las nur
+    Grundlöhne, die Nachzahlung fehlte (6'700.00 statt 6'740.00)."""
+    slips = []
+    hand = {3: [pr.HandIn("back_pay", D("600.00"), "Lohnerhöhung rückwirkend Jan–Feb"),
+                pr.HandIn("back_pay_prior", D("900.00"), "Nachzahlung 2026"),
+                pr.HandIn("bonus", D("1000.00"), "Gratifikation")],
+            7: [pr.HandIn("correction", D("-120.00"), "Juni zu viel")]}
+    for mo in range(1, 13):
+        slips.append(pr.calc(month(date(2027, mo, 1), hand=hand.get(mo, []), year=_year(slips))))
+    assert D(slips[2]["sums"]["base_13"]) == D("7300.00")
+    # (12 × 6'700 + 600 − 120) ÷ 12 = 6'740.00
+    assert amounts(slips[-1], "earnings")["thirteenth"] == D("6740.00")
+
+
+def test_a2_without_a_thirteenth_no_line_counts():
+    """Ohne 13. im Vertrag trägt auch die Nachzahlung keinen."""
+    m = pr.calc(month(date(2027, 12, 1), thirteenth=False,
+                      hand=[pr.HandIn("back_pay", D("600.00"), "x")]))
+    assert D(m["sums"]["base_13"]) == 0 and "thirteenth" not in amounts(m, "earnings")
+
+
 def test_f11_withholding_tax_with_the_thirteenth():
     slips = []
     for mo in range(1, 13):

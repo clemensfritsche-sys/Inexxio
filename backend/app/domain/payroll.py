@@ -339,12 +339,15 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
     _k("wage", "Monatslohn", "+", True, True, True, "P", True, "1", True, "2a"),
     _k("thirteenth", "13. Monatslohn", "+", True, True, True, "A", False, "1", True, "2a"),
     _k("bonus", "Bonus / Gratifikation", "+", True, True, True, "A", False, "3", False, "2a", by_hand=True),
-    _k("back_pay", "Nachzahlung laufendes Jahr", "+", True, True, True, "A", False, "1", False, "2a",
+    # Der 13. (Spalte ``th``) ist ein Zwölftel der im Jahr bezahlten Monatslöhne (OR 322d, Vertrag
+    # Ziffer 9): eine Nachzahlung im laufenden Jahr und eine Korrektur des Lohns ändern diese Löhne –
+    # sie tragen ihn (A2, Inhaber 16.12.2026); ein Vorjahr nicht (dessen 13. ist abgerechnet).
+    _k("back_pay", "Nachzahlung laufendes Jahr", "+", True, True, True, "A", True, "1", False, "2a",
        by_hand=True),
     # Ziffer 4 Kapitalleistungen – eine Lohnnachzahlung für ein Vorjahr (Wegleitung Rz 28, d3 B3).
     _k("back_pay_prior", "Nachzahlung Vorjahr", "+", True, True, True, "A", False, "4", False, "2a",
        by_hand=True),
-    _k("correction", "Korrektur (Lohn)", "±", True, True, True, "P", False, "1", False, "2a", by_hand=True),
+    _k("correction", "Korrektur (Lohn)", "±", True, True, True, "P", True, "1", False, "2a", by_hand=True),
     _k("allowance_child", "Kinderzulage", "+", False, False, False, "P", False, "1", True, "2a"),
     _k("allowance_education", "Ausbildungszulage", "+", False, False, False, "P", False, "1", True, "2a"),
     _k("allowance_difference", "Differenzzahlung Familienzulage", "+", False, False, False, "P", False,
@@ -361,6 +364,8 @@ WAGE_KINDS: dict[str, WageKind] = {k.key: k for k in (
     # (Rz 28 «inkl. Lohnnachgenuss»), keine Lohnbeiträge (lohnähnliche Leistung, d3 §3).
     _k("death_pay", "Lohnnachgenuss (OR 338)", "+", False, False, False, "A", False, "4", False, "3",
        by_hand=True),
+    # Ferienentschädigung und Minusstunden tragen den 13. nicht: ihr Stundensatz enthält ihn schon
+    # (``hourly`` × 13 ÷ 12) – er zählte sonst doppelt. Ebenso die Überstunden (``payout_lines``).
     _k("holiday_pay", "Ferienentschädigung", "±", True, True, True, "P", False, "1", True, "3"),
     _k("time_debit", "Minusstunden", "-", True, True, True, "P", False, "1", True, "3"),
     _k("benefit_car", "Privatanteil Geschäftsauto", "+", True, True, True, "P", False, "2.2", True, "2b"),
@@ -744,6 +749,9 @@ class Line:
     la: Optional[str] = None
     #: Ein eigenes Wort, wo die Lohnart zwei Gesichter hat («Ferien zu viel bezogen», Lohn 3 B1).
     word: Optional[str] = None
+    #: Der Teil, der den 13. trägt, wo er vom Vertrag abhängt (Grundlohn eines Abschnitts ohne 13.,
+    #: «Lohn entfällt» an Tagen ohne 13.) – ``None``: die Lohnart sagt es (``_base_13``). Nicht im JSON.
+    base13: Optional[Decimal] = None
 
     def json(self) -> dict:
         out = {"kind": self.kind, "word": self.word or WAGE_KINDS[self.kind].word, "note": self.note,
@@ -760,21 +768,30 @@ def _full(m: MonthIn) -> bool:
     return len(s) == 1 and s[0].start == m.month and s[0].end == month_end(m.month)
 
 
-def _wages(m: MonthIn) -> tuple[list[Line], Decimal]:
+def _wages(m: MonthIn) -> list[Line]:
     """►► **Grundlohn je Abschnitt** nach Kalendertagen (Soll §1.2 Schritt 2); ganzer Monat ohne
-    Wechsel genau der Monatslohn. Dazu die Summe für den 13. (nur Abschnitte mit 13.). ◄◄"""
+    Wechsel genau der Monatslohn. Ein Abschnitt ohne 13. trägt ihn nicht (``Line.base13``). ◄◄"""
     days = calendar.monthrange(m.month.year, m.month.month)[1]
-    out, base13 = [], Decimal(0)
+    out = []
     for s in m.sections:
         if _full(m):
             amount, note = Decimal(s.wage), ""
         else:
             amount = round5(Decimal(s.wage) * ((s.end - s.start).days + 1) / days)
             note = _span(s.start, s.end)
-        out.append(Line("wage", _cents(amount), note))
-        if s.thirteenth:
-            base13 += _cents(amount)
-    return out, base13
+        out.append(Line("wage", _cents(amount), note,
+                        base13=_cents(amount) if s.thirteenth else Decimal(0)))
+    return out
+
+
+def _base_13(m: MonthIn, lines: list[Line]) -> Decimal:
+    """►►► **Die Basis des 13. im Monat – EINE Quelle**: jede Zeile, deren Lohnart ihn trägt
+    (``WageKind.thirteenth``: Grundlohn, Lohn entfällt, Nachzahlung im laufenden Jahr, Korrektur). ◄◄◄
+    Wo der Vertrag entscheidet, sagt die Zeile ihren Teil (``Line.base13``); sonst zählt sie, wenn
+    der Monat einen Abschnitt mit 13. hat."""
+    with13 = any(s.thirteenth for s in m.sections)
+    return sum((ln.base13 if ln.base13 is not None else ln.amount if with13 else Decimal(0)
+                for ln in lines if WAGE_KINDS[ln.kind].thirteenth), Decimal(0))
 
 
 def allowance_amount(rates: Rates, kind: str, amount=None) -> Decimal:
@@ -817,8 +834,8 @@ def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> 
 
 def _thirteenth(m: MonthIn, base13: Decimal) -> list[Line]:
     """►► **Der 13.** – im Dezember und in der Schlussabrechnung (anteilig, Vertrag Ziffer 9), nur
-    mit ``thirteenth``: Summe der Grundlöhne des Jahres (Abschnitte mit 13.) ÷ 12 (Soll 2a §1.2
-    Schritt 5, B5; Lohn 3 §1.2 Schritt 5). ◄◄"""
+    mit ``thirteenth``: Basis des Jahres (``_base_13`` je Monat) ÷ 12 (Soll 2a §1.2 Schritt 5, B5;
+    Lohn 3 §1.2 Schritt 5). ◄◄"""
     if (m.month.month != 12 and m.final is None) or not any(s.thirteenth for s in m.sections):
         return []
     total = m.year.base_13 + base13
@@ -968,8 +985,7 @@ def calc(m: MonthIn) -> dict:
         raise Halt(*t.halts)
     warnings: list[str] = []
     days = _employed_days(m)
-    earn, base13 = _wages(m)
-    base13 += t.base13
+    earn = _wages(m)
     earn += _allowances(m, warnings, t.stop_allowances)
     earn += t.earn
     if m.final is not None:
@@ -981,6 +997,7 @@ def calc(m: MonthIn) -> dict:
                                              until=f"{nbu_until(m.final.exit_day, lost):%d.%m.%Y}"))
     hand = [Line(h.art, _cents(h.amount), h.reason, la=h.la) for h in m.hand]
     earn += [ln for ln in hand if not WAGE_KINDS[ln.kind].after_net]
+    base13 = _base_13(m, earn)
     earn += _thirteenth(m, base13)
     after = [ln for ln in hand if WAGE_KINDS[ln.kind].after_net] + t.after
     warnings += t.warnings

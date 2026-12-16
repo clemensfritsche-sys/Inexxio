@@ -194,7 +194,6 @@ class _Day:
 @dataclass
 class _Out:
     earn: list = field(default_factory=list)
-    base13: Decimal = ZERO
     warnings: list[str] = field(default_factory=list)
     halts: list[str] = field(default_factory=list)
     sums: dict = field(default_factory=dict)
@@ -276,13 +275,13 @@ def _no_pay_line(off: list, cause: str, out: _Out) -> None:
         return
     with13 = sum((share * d.wage / calendar.monthrange(d.day.year, d.day.month)[1]
                   for d, share, _ in off if d.thirteenth), ZERO)
-    out.base13 += amount if with13 == raw else -pr.round5(with13)
     first, last = off[0][0].day, off[-1][0].day
     shares = sum((share for _, share, _ in off), ZERO)
     mdays = calendar.monthrange(first.year, first.month)[1]
     wage = off[-1][0].wage
     out.earn.append(pr.Line("no_pay", amount, f"{cause} {pr._span(first, last)} · "
-                            f"{_days(shares)} Tage × {_chf(wage)} ÷ {mdays}"))
+                            f"{_days(shares)} Tage × {_chf(wage)} ÷ {mdays}",
+                            base13=amount if with13 == raw else -pr.round5(with13)))
     for d, share, _ in off:
         out.days.setdefault(d.day, _Day()).off += share
 

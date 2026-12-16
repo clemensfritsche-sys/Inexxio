@@ -40,14 +40,21 @@ Spalten: **Vz** Vorzeichen · **AHV/ALV/UVG** zählt zur Basis · **QST** P = pe
 gerundet. **2a** = in diesem Durchlauf gerechnet; sonst nur im Katalog (der Wächter «keine Lohnart ohne
 alle Basen» gilt für alle Zeilen).
 
+**[A2]** (Inhaber 16.12.2026): die Basis des 13. ist **EINE Quelle** – jede Zeile, deren Lohnart «13.» trägt
+(`domain/payroll._base_13`). Der 13. ist ein Zwölftel der im Jahr bezahlten Monatslöhne (OR 322d, Vertrag
+Ziffer 9): eine Nachzahlung im laufenden Jahr und eine Korrektur des Lohns ändern diese Löhne, also den 13.;
+eine Nachzahlung für ein Vorjahr nicht (dessen 13. ist abgerechnet). Ferienentschädigung, Minusstunden und
+Überstunden tragen ihn nicht – ihr Stundensatz enthält ihn schon (× 13 ÷ 12). Bonus, Zulagen, Taggeld und
+Naturallohn sind keine Monatslöhne.
+
 | Schlüssel | Wort auf dem Papier | Vz | AHV | ALV | UVG | QST | 13. | LA | R | 2a |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `wage` | Monatslohn | + | ja | ja | ja | P | ja | 1 | ja | **ja** |
 | `thirteenth` | 13. Monatslohn | + | ja | ja | ja | A | – | 1 | ja | **ja** |
 | `bonus` | Bonus / Gratifikation | + | ja | ja | ja | A | nein | 3 [A] | nein (von Hand) | **ja** (Zeile von Hand) |
-| `back_pay` | Nachzahlung laufendes Jahr | + | ja | ja | ja | A | nein [A] | 1 | nein | **ja** |
+| `back_pay` | Nachzahlung laufendes Jahr | + | ja | ja | ja | A | **ja** [A2] | 1 | nein | **ja** |
 | `back_pay_prior` | Nachzahlung Vorjahr | + | ja | ja | ja | A | nein | 3 [A] | nein | **ja** |
-| `correction` | Korrektur (Lohn) | ± | ja | ja | ja | P | nein | 1 | nein | **ja** |
+| `correction` | Korrektur (Lohn) | ± | ja | ja | ja | P | **ja** [A2] | 1 | nein | **ja** |
 | `allowance_child` | Kinderzulage | + | nein | nein | nein | P | nein | 1 [A] | ja | **ja** |
 | `allowance_education` | Ausbildungszulage | + | nein | nein | nein | P | nein | 1 [A] | ja | **ja** |
 | `allowance_difference` | Differenzzahlung Familienzulage | + | nein | nein | nein | P | nein | 1 [A] | nein (Verfügung) | **ja** |

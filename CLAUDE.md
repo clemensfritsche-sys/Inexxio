@@ -823,7 +823,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   `staff_facts.contract_papers` – dieselbe Regel für Anzeige und Aufgabe.
 - **Der Lohnlauf** (Durchlauf 2a, Soll `backend/tests/payroll_cases/d2a_soll.md`): **keine Lauf-Tabelle,
   kein Objekttyp**. Gerechnet wird rein in `domain/payroll.calc` (Lohnarten `WAGE_KINDS`, Teilmonat nach
-  Kalendertagen, 13. nur im Dezember, Plafonds kumuliert, QST über `domain/qst_tariff` – die ESTV-Tarifdatei
+  Kalendertagen, 13. nur im Dezember – seine Basis jede Zeile, deren Lohnart ihn trägt (`_base_13`: Grundlohn, Lohn entfällt, Nachzahlung laufendes Jahr, Korrektur; nicht Vorjahr, Bonus, Ferienentschädigung) –, Plafonds kumuliert, QST über `domain/qst_tariff` – die ESTV-Tarifdatei
   als Dokument im Pflichtfeld `company.qst_tariff`, Teil `qst:<Kanton>-<Jahr>`, Bezugsprovision aus der
   Datei; QST nach Wohnkanton, heute nur SG; Kantonsangaben in `Rates.qst`). Die **Vorschau** ist ein GET
   (`services/payroll.compute`, schreibt nichts; Halt = ein Satz je Person); **Freigeben** ab dem 8. unter
