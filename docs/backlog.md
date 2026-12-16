@@ -110,7 +110,7 @@ mindestens eine Einzelinstanz. Fällt die Regel eines Tages, fällt sie für bei
 Umgesetzt am 21.11.2026: neue Fassungen von AGB, Datenschutz und Impressum (Vorlagen
 `backend/app/assets/legal/*/2026-11-21.md`; AGB und Datenschutz übernimmt der Admin an jeder eigenen
 Gesellschaft mit «Aus Vorlage übernehmen»), Schriften selbst ausgeliefert, Firebase erst bei
-Anmeldung, Garantie mit Bedingungen (AGB Ziff. 11, nicht für reine Teilelieferungen), Satz am
+Anmeldung (Datenschutz am 16.12.2026 neu gefasst, `2026-12-16.md`: die Statistik ohne Lesezeit, Ladezeit und Formular-Schritte), Garantie mit Bedingungen (AGB Ziff. 11, nicht für reine Teilelieferungen), Satz am
 Formular, keine Newsletter-Einladung ohne Häkchen, Knopf «Offerte zahlungspflichtig annehmen».
 Offen:
 - ~~Löschfrist Anfragen ohne Auftrag~~ und ~~EU-Vertreter (DSGVO Art. 27)~~: **entschieden
@@ -128,6 +128,13 @@ nicht ausgeglichen ist, wird mit 25 % ausbezahlt. Eine Aufgabe dafür gibt es ni
 15.12.2026: vorerst ohne). Grund: das Stundenkonto weiss nicht, welche Freizeit welche
 Überzeit-Woche ausgleicht. Ein Bau beginnt mit dem Entscheid, wie zugeordnet wird (z. B. älteste
 Überzeit zuerst) – danach ist es eine Ableitung aus `overtime_due` und dem Stundenkonto.
+
+## Ausgabe: welche eigene Gesellschaft kauft?
+
+Bei einer Ausgabe nimmt `voucher_head.issuer_company` dieselbe Regel wie bei einer Einnahme: das Land
+der Rechnungsadresse der Partei (hier des Lieferanten). Mit einer Gesellschaft (heute nur INEXXIO GmbH)
+kommt immer sie heraus. Prüfen, sobald es eine zweite eigene Gesellschaft gibt: kauft dann die, deren
+Gebiet das Land des Lieferanten ist, oder die, für die die Ware ist?
 
 ## Website in weiteren Sprachen: was noch deutsch ist
 
