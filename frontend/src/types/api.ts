@@ -3965,11 +3965,6 @@ export interface components {
             proof?: string | null;
             /** Proof From */
             proof_from?: number | null;
-            /**
-             * Selectable
-             * @default true
-             */
-            selectable: boolean;
         };
         /**
          * ArticleBom
@@ -5060,7 +5055,7 @@ export interface components {
              */
             state: "current" | "planned" | "replaced" | "ended";
             /** Monthly Wage */
-            monthly_wage?: string | null;
+            monthly_wage: string;
             /** Function */
             function?: string | null;
             /** Thirteenth */
@@ -9296,10 +9291,10 @@ export interface components {
         StaffFactIn: {
             /**
              * Kind
-             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin); 'notice' = Kündigung (nur Admin).
+             * @description Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin).
              * @enum {string}
              */
-            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "sick_days_taken" | "notice";
+            kind: "ahv_nr" | "sex" | "civil_status" | "nationality" | "permit" | "church" | "iban" | "child" | "spouse" | "other_employment" | "allowance" | "bvg" | "qst_tariff" | "notice";
             /**
              * Value
              * @description Der Wert als Objekt – die Felder je Art stehen in x-value-by-kind (z. B. ahv_nr: {"number": "756.1234.5678.97"}). null = gibt es nicht: ab valid_from nicht mehr (Scheidung des Ehegatten …), mit correction=true gar nie (ein irrtümlich erfasstes Kind) – nur, wenn es die Angabe schon gibt.

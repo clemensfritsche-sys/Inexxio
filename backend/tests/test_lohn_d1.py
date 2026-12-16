@@ -51,12 +51,12 @@ RATES = dict(
 
 # ═══ A · Der Katalog – ohne Datenbank ════════════════════════════════════════════════
 
-def _ctx(known=None, children=None, canton="TG", service_from=None):
+def _ctx(known=None, children=None, canton="TG"):
     known = known or {}
     return sf.Context(today=TODAY, born=BORN,
                       known=lambda kind, key, day: known.get((kind, key)),
                       keys=lambda kind: (children or {}) if kind == "child" else {},
-                      residence_canton=canton, service_from=service_from)
+                      residence_canton=canton)
 
 
 MARRIED = {("civil_status", ""): {"status": "married"}}
@@ -150,16 +150,12 @@ CASES = [
     ("qst_tariff", {"code": "A10N", "canton": "TG"}, None, "", {}, "value.code"),
     ("qst_tariff", {"code": "A0N", "canton": "ZH"}, None, "", {}, OK),
     # A.14 Krankheitstage bei Steiner
-    ("sick_days_taken", {"days": "12.5"}, date(2027, 1, 1), "", {}, OK),
-    ("sick_days_taken", {"days": "0"}, date(2027, 1, 1), "", {}, OK),
-    ("sick_days_taken", {"days": "5"}, date(2027, 2, 1), "", {}, "valid_from"),
-    ("sick_days_taken", {"days": "3.333"}, date(2027, 1, 1), "", {}, "value.days"),
 ]
 
 
 @pytest.mark.parametrize("kind,value,day,key,known,wrong", CASES)
 def test_every_case_of_the_catalog(kind, value, day, key, known, wrong):
-    ctx = _ctx(known, children=LEA, service_from=date(2015, 6, 1))
+    ctx = _ctx(known, children=LEA)
     if wrong is None:
         sf.clean(kind, value, valid_from=day, key=key, ctx=ctx)
         return

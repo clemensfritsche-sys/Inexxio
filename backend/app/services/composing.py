@@ -165,7 +165,7 @@ def employment_facts(db: Session, actor: UserProfile, contract_id: int) -> str:
     policy.require(actor, "pay.admin")
     c = db.get(TimeContract, contract_id)
     person = people.by_object_id(db, c.person_object_id) if c is not None else None
-    if person is None or not timekeeping.has_wage(c):
+    if person is None or c is None:
         raise NotFound(f"Eine Anstellung mit Lohn «{contract_id}» gibt es nicht.")
     book = timekeeping.load(db, person)
     first = timekeeping.first_of(book, c) or c
@@ -231,7 +231,7 @@ def reference_facts(db: Session, actor: UserProfile, person_id: int, sort: str) 
     policy.require(actor, "pay.admin")
     person = people.by_object_id(db, person_id)
     book = timekeeping.load(db, person) if person is not None else None
-    wages = [c for c in book.contracts if timekeeping.has_wage(c)] if book else []
+    wages = list(book.contracts) if book else []
     if not wages:
         raise NotFound(f"Eine Anstellung mit Lohn für «{person_id}» gibt es nicht.")
     first = timekeeping.first_of(book, wages[-1]) or wages[0]

@@ -65,16 +65,12 @@ def _keys(rows: list[StaffFact], kind: str, day: date, confirmed: bool) -> dict[
 def context(db: Session, person: UserProfile, rows: list[StaffFact]) -> sf.Context:
     """Was eine neue Angabe von der Person wissen muss – **Gemeldetes zählt mit** (eine Person, die
     ihre Ehe meldet, kann gleich den Ehegatten melden)."""
-    from . import timekeeping
-    book = timekeeping.load(db, person)
-    first = next((c for c in book.contracts if c.service_from is not None), None)
     return sf.Context(
         today=clock.today(), born=person.date_of_birth,
         known=lambda kind, key, day: (lambda r: r.value if r is not None else None)(
             sf.pick(_chain(rows, kind, key), day, confirmed=False)),
         keys=lambda kind: _keys(rows, kind, clock.today(), False),
-        residence_canton=residence(db, person)[0],
-        service_from=first.service_from if first else None)
+        residence_canton=residence(db, person)[0])
 
 
 # ─── Wer darf ────────────────────────────────────────────────────────────────────────

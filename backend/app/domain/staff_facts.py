@@ -24,7 +24,7 @@ from . import iban as iban_rule
 from .countries import ISO2
 from .errors import Invalid
 from . import leaving as _leaving
-from .payroll import MARRIED, TAKEOVER, is_multiple_of_5
+from .payroll import MARRIED, is_multiple_of_5
 from .timekeeping import CANTON_CODES
 
 PERSON, ADMIN = "person", "admin"
@@ -285,12 +285,6 @@ class QstTariff(_Value):
         return v.upper()
 
 
-class SickDaysTaken(_Value):
-    days: Decimal = Field(title="Tage", ge=0, le=730, decimal_places=2, description=(
-        "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in "
-        "Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5."))
-
-
 #: ►► **Wie das Arbeitsverhältnis endet** – jede Art endet über diese Angabe (auch Aufhebung,
 #:    Befristung und Tod), es gibt keinen Austrittsvertrag daneben; Soll ``d3_recht.md`` §1.2. ◄◄
 NOTICE_BY = {"employee": "Kündigung durch die Person", "company": "Kündigung durch die Firma",
@@ -365,7 +359,6 @@ CATALOG: dict[str, Kind] = {k.key: k for k in (
          words={"kind": ALLOWANCES}),
     Kind("bvg", "Beitrag Pensionskasse", Bvg, ADMIN),
     Kind("qst_tariff", "Quellensteuer-Tarif", QstTariff, ADMIN),
-    Kind("sick_days_taken", "Krankheitstage bei Steiner", SickDaysTaken, ADMIN),
     Kind("notice", "Kündigung", Notice, ADMIN, words={"by": NOTICE_BY}),
 )}
 KINDS = tuple(CATALOG)
@@ -422,10 +415,8 @@ class Context:
     known: Callable[[str, str, date], Optional[dict]] = lambda kind, key, day: None
     #: Alle Werte einer Art (je Schlüssel der jüngste).
     keys: Callable[[str], dict[str, dict]] = lambda kind: {}
-    #: Wohnkanton (für den Tarif, Befund B2 – abgerechnet wird mit ihm) und «Dienstjahre ab»
-    #: (für die Übernahme).
+    #: Wohnkanton (für den Tarif, Befund B2 – abgerechnet wird mit ihm).
     residence_canton: Optional[str] = None
-    service_from: Optional[date] = None
     warnings: list[str] = field(default_factory=list)
 
 
@@ -483,11 +474,9 @@ def _birthday(born: date, years: int) -> date:
 
 
 def default_from(kind: str, value: dict, today: date) -> date:
-    """Ohne Stichtag: das eigene Kind gilt ab der Geburt, die Übernahme ab 1.1.2027, sonst heute."""
+    """Ohne Stichtag: das eigene Kind gilt ab der Geburt, sonst heute."""
     if kind == "child" and value.get("relation") == "own" and value.get("born"):
         return date.fromisoformat(str(value["born"]))
-    if kind == "sick_days_taken":
-        return TAKEOVER
     return today
 
 
@@ -516,11 +505,6 @@ def _context_problem(kind: str, v: dict, valid_from: date, key: str, ctx: Contex
     if kind == "notice" and valid_from > ctx.today:
         return "valid_from", (f"Der Zugang {valid_from:%d.%m.%Y} liegt in der Zukunft – erfasst wird "
                               f"eine Kündigung, die zugegangen ist.")
-    if kind == "sick_days_taken":
-        if valid_from != TAKEOVER:
-            return "valid_from", f"Krankheitstage bei Steiner gelten ab dem {TAKEOVER:%d.%m.%Y} – nicht ab einem anderen Tag."
-        if ctx.service_from is None or ctx.service_from >= TAKEOVER:
-            return "value.days", "Krankheitstage bei Steiner gibt es nur bei einer Übernahme (Dienstjahre vor 2027)."
     return None
 
 

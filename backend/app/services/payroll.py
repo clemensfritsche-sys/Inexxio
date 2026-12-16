@@ -73,8 +73,6 @@ def sections(book: timekeeping.Book, company: int, month: date) -> list[pr.Secti
     end = pr.month_end(month)
     while day <= end + timedelta(days=1):
         c = timekeeping.contract_on(book, day) if day <= end else None
-        if c is not None and not timekeeping.has_wage(c):
-            c = None
         if c is not current:
             if current is not None:
                 out.append(pr.Section(start, day - timedelta(days=1), Decimal(current.monthly_wage),
@@ -92,7 +90,7 @@ def employees(db: Session, company: int, month: date) -> list[UserProfile]:
     ist (``timekeeping.company_id``)."""
     oids = {o for (o,) in db.query(TimeContract.person_object_id).join(
         UserProfile, UserProfile.object_id == TimeContract.person_object_id).filter(
-        UserProfile.company_object_id == company, TimeContract.monthly_wage.isnot(None),
+        UserProfile.company_object_id == company,
         TimeContract.valid_from <= pr.month_end(month)).distinct().all()}
     found = []
     for oid in sorted(oids):
@@ -890,7 +888,7 @@ def qst_start(db: Session, person: UserProfile, company: int, today: date) -> Op
     if timekeeping.company_id(person) != company:
         return None
     book = timekeeping.load(db, person)
-    begins = [c.valid_from for c in book.contracts if c.monthly_wage is not None]
+    begins = [c.valid_from for c in book.contracts]
     if not begins:
         return None
     entry = max(min(begins), pr.TAKEOVER)

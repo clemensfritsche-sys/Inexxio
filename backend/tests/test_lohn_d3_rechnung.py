@@ -113,7 +113,7 @@ def test_h3b_h12g_no_deduction_otherwise(by, word):
 
 def test_h4_exit_while_sick_with_the_cut_booked():
     start = date(2026, 1, 1)
-    sick = pt.SickIn(start, taken=D(0))
+    sick = pt.SickIn(start)
     # Die Zeit von M−1 und von M bis A – eine Absenz über beide Monate (der Dienst fügt sie zusammen).
     t = time_in(date(2027, 5, 1), absence("krank", date(2027, 5, 1), date(2027, 6, 30)), sick=sick)
     # Januar–Mai Grundabrechnung (Mai liest April: nichts).

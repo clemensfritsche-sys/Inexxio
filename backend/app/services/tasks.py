@@ -327,8 +327,7 @@ def _unsigned(db: Session, book, today: date) -> list:
     dieselbe Regel wie die Anstellung (``staff_facts.contract_papers``)."""
     from . import staff_facts, timekeeping
     now = timekeeping.contract_on(book, today)
-    wanted = [c for c in book.contracts if timekeeping.has_wage(c)
-              and (c is now or c.valid_from > today)]
+    wanted = [c for c in book.contracts if c is now or c.valid_from > today]
     papers = staff_facts.contract_papers(db, book.person.object_id, [c.id for c in wanted])
     return [c for c in wanted if c.id not in papers or papers[c.id].signed is None]
 

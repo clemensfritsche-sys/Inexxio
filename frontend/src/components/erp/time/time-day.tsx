@@ -194,7 +194,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
   const stamps = !d.future ? [
     { value: 'in', label: 'Kommen', icon: LogIn }, { value: 'out', label: 'Gehen', icon: LogOut },
   ] : [];
-  const arts = d.workday ? view.vocab.arts.filter((a) => a.selectable).map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
+  const arts = d.workday ? view.vocab.arts.map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
   const options = [...stamps, ...arts];
   const sel = options.find((o) => o.value === cap.what);
   const isStamp = cap.what === 'in' || cap.what === 'out';

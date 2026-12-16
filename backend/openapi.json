@@ -10462,11 +10462,6 @@
               }
             ],
             "title": "Proof From"
-          },
-          "selectable": {
-            "type": "boolean",
-            "title": "Selectable",
-            "default": true
           }
         },
         "type": "object",
@@ -12742,14 +12737,7 @@
             "title": "State"
           },
           "monthly_wage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Monthly Wage"
           },
           "function": {
@@ -12999,7 +12987,8 @@
           "weekly_minutes",
           "workdays",
           "vacation_weeks",
-          "state"
+          "state",
+          "monthly_wage"
         ],
         "title": "ContractOut"
       },
@@ -22068,11 +22057,10 @@
               "allowance",
               "bvg",
               "qst_tariff",
-              "sick_days_taken",
               "notice"
             ],
             "title": "Kind",
-            "description": "Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'sick_days_taken' = Krankheitstage bei Steiner (nur Admin); 'notice' = Kündigung (nur Admin)."
+            "description": "Welche Angabe: 'ahv_nr' = AHV-Nummer; 'sex' = Geschlecht; 'civil_status' = Zivilstand; 'nationality' = Staatsangehörigkeit; 'permit' = Ausländerausweis; 'church' = Kirchensteuer; 'iban' = Lohnkonto; 'child' = Kind – mit key; 'spouse' = Ehegatte; 'other_employment' = Weitere Erwerbstätigkeit; 'allowance' = Familienzulage (nur Admin) – mit key; 'bvg' = Beitrag Pensionskasse (nur Admin); 'qst_tariff' = Quellensteuer-Tarif (nur Admin); 'notice' = Kündigung (nur Admin)."
           },
           "value": {
             "anyOf": [
@@ -22551,30 +22539,6 @@
                   "sex"
                 ],
                 "title": "Sex",
-                "type": "object"
-              },
-              "sick_days_taken": {
-                "additionalProperties": false,
-                "properties": {
-                  "days": {
-                    "anyOf": [
-                      {
-                        "maximum": 730.0,
-                        "minimum": 0.0,
-                        "type": "number"
-                      },
-                      {
-                        "type": "string"
-                      }
-                    ],
-                    "description": "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5.",
-                    "title": "Tage"
-                  }
-                },
-                "required": [
-                  "days"
-                ],
-                "title": "SickDaysTaken",
                 "type": "object"
               },
               "spouse": {

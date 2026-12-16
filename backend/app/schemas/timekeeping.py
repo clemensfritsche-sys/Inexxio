@@ -37,7 +37,7 @@ class EntryIn(BaseModel):
     time: Optional[str] = Field(None, pattern=_tk.CLOCK_PATTERN, description="Uhrzeit eines Stempels: «13:40», «13.40», «1340» oder «13» (= 13:00).")
     until: Optional[date] = Field(None, description="Absenz: letzter Tag (leer = nur day).")
     art: Optional[str] = Field(None, max_length=20, description=(
-        "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS if a.selectable)
+        "Absenz: " + ", ".join(f"'{a.key}' ({a.label})" for a in _tk.ARTS)
         + ". Buchung (Pflicht): " + ", ".join(f"'{k}' ({v})" for k, v in _tk.BOOKING_ARTS.items())
         + " – eine Auszahlung (payout) ist das Stundenkonto in Geld, im Lohn des Folgemonats."))
     event_day: Optional[date] = Field(None, description=(
@@ -162,8 +162,8 @@ class ContractOut(BaseModel):
     vacation_weeks: Decimal
     #: ``ended``: die Anstellung endete mit diesem Vertrag am Austrittstag (``closing_day``).
     state: Literal["current", "planned", "replaced", "ended"]
-    #: Die Anstellung mit Lohn (leer = nur Zeit). Sichtbar wie die Zeiterfassung: selbst · Admin.
-    monthly_wage: Optional[Decimal] = None
+    #: Der Lohn – jeder Vertrag trägt ihn. Sichtbar wie die Zeiterfassung: selbst · Admin.
+    monthly_wage: Decimal
     function: Optional[str] = None
     thirteenth: Optional[bool] = None
     flat_expenses: Optional[Decimal] = None
@@ -236,8 +236,6 @@ class ArtOut(BaseModel):
     effect_tip: str
     proof: Optional[str] = None
     proof_from: Optional[int] = None
-    #: Neu wählbar – eine alte Art (``eltern``) steht nur noch an alten Einträgen.
-    selectable: bool = True
 
 
 class VacationYearOut(BaseModel):

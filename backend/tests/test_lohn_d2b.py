@@ -468,7 +468,7 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
         monthly_wage=D("6700.00"), function="Schlosser"))
     db.flush()
     book = t.load(db, anna)
-    sick = payroll_time._sick(book, [], [], FEB)
+    sick = payroll_time._sick(book, [], FEB)
     assert sick is not None and sick.service_from == JAN
 
 

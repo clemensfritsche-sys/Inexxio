@@ -165,58 +165,6 @@ def test_the_employment_ends_at_a_by_itself(db, office, clock):  # noqa: F811
     assert t.contract_on(book, date(2027, 8, 1)) is None
 
 
-def _old_exit_contract(db, person, day):
-    """Ein Austrittsvertrag, wie er vor dem 15.12.2026 erfasst wurde (0 h, append-only) – direkt
-    eingefügt, denn anlegen lässt er sich nicht mehr."""
-    from app.models import TimeContract
-    db.add(TimeContract(person_object_id=person.object_id, valid_from=day, weekly_minutes=0,
-                        workdays=0, vacation_weeks=0, created_by=1))
-    db.flush()
-
-
-def test_an_old_exit_contract_still_ends_the_employment(db, office, clock):  # noqa: F811
-    """Alte 0-h-Zeilen liegen in Staging und Produktion. Bug-Form: die Zeile galt als neue, laufende
-    Anstellung mit 0 h – kein Austritt, keine Schlussabrechnung, Stempeln nach A ging."""
-    company, admin, anna = office
-    clock["t"] = at(2027, 3, 1)
-    _notice(db, admin, anna, date(2027, 3, 1), by="employee")       # A = 30.4.
-    _old_exit_contract(db, anna, date(2027, 5, 1))
-    clock["t"] = at(2027, 5, 3)
-    book = t.load(db, anna)
-    assert [c.weekly_minutes for c in book.contracts] == [2550]       # kein Vertrag mit 0 h
-    assert leaving.exit_day(db, anna) == date(2027, 4, 30) and leaving.has_left(db, anna)
-    assert t.contract_on(book, date(2027, 5, 1)) is None
-    assert f"pay-reference:{anna.object_id}" in {x.key for x in tasks.collect(db)}
-    with pytest.raises(Invalid, match="kein Vertrag"):
-        _entry(db, anna, anna, kind="in", day=date(2027, 5, 3), time="0700")
-    with pytest.raises(Invalid) as e:                                  # danach ein Wiedereintritt
-        t.add_contract(db, admin, anna, ContractIn(
-            valid_from=date(2027, 6, 1), weekly_minutes=2550, workdays=[0, 1, 2, 3, 4],
-            monthly_wage=D("6700.00"), function="Schlosser"))
-    assert e.value.field == "service_from"
-
-
-def test_an_old_exit_contract_without_notice_ends_the_day_before(db, office, clock):  # noqa: F811
-    """Vor der Kündigung als Personalangabe: die 0-h-Zeile allein sagt A = Tag vor ihrem Stichtag."""
-    company, admin, anna = office
-    clock["t"] = at(2027, 4, 1)
-    _old_exit_contract(db, anna, date(2027, 4, 1))
-    assert leaving.exit_day(db, anna) == date(2027, 3, 31)
-    assert anna not in payroll.employees(db, company.object_id, date(2027, 4, 1))
-
-
-def test_the_notice_wins_over_an_old_exit_contract(db, office, clock):  # noqa: F811
-    """Verschob eine Sperrfrist A über die alte 0-h-Zeile hinaus, gilt die Kündigung (wie bisher)."""
-    company, admin, anna = office
-    clock["t"] = at(2027, 6, 1)
-    _notice(db, admin, anna, date(2027, 6, 1), by="company", bans_checked=True)   # A = 31.7.
-    _old_exit_contract(db, anna, date(2027, 8, 1))
-    clock["t"] = at(2027, 7, 5)
-    _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 7, 1), until=date(2027, 7, 5))
-    assert leaving.exit_day(db, anna) == date(2027, 8, 31)
-    assert t.contract_on(t.load(db, anna), date(2027, 8, 15)).weekly_minutes == 2550
-
-
 def test_after_the_exit_the_person_only_reports_her_account(db, office, clock):  # noqa: F811
     company, admin, anna = office
     clock["t"] = at(2027, 1, 20)

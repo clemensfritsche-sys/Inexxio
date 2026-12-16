@@ -22,7 +22,7 @@ from ..domain import leaving as lv
 from ..domain import payroll as pr
 from ..domain import staff_facts as sf
 from ..domain.errors import Invalid
-from ..models import TimeContract, UserProfile
+from ..models import UserProfile
 from . import staff_facts, timekeeping
 
 #: Absenzarten, die den Austrittstag berühren (Probezeit, Sperrfristen, Vaterschaft).
@@ -32,17 +32,13 @@ FREE = ("Freistellung: Ferien gelten nur als bezogen, soweit es zumutbar ist –
         "Einverständnis der Person (OR 321c Abs. 2, BGE 123 III 84).")
 
 
-def _wages(book: timekeeping.Book) -> list[TimeContract]:
-    return [c for c in book.contracts if timekeeping.has_wage(c)]
-
-
 def inputs(db: Session, book: timekeeping.Book, rows, day: date) -> Optional[lv.Inputs]:
     """►► **Was der Austrittstag braucht** – Anstellung (am Tag ``day`` bzw. die letzte mit Lohn
     davor) samt der Frage, ob ihr Arbeitsvertrag unterschrieben ist (``staff_facts.contract_papers``
     – sonst gilt 1 Monat Probezeit), die Absenz-Tage je Wurzel, Arbeitstage, Kinder, Geschlecht.
     ``None``: keine Anstellung mit Lohn. Die Arbeitstage liest A ohne das Ende, das sie erst
     rechnet (``ends``). ◄◄"""
-    wages = [c for c in _wages(book) if c.valid_from <= day]
+    wages = [c for c in book.contracts if c.valid_from <= day]
     if not wages:
         return None
     c = wages[-1]
@@ -144,7 +140,7 @@ def notice_problem(db: Session, person: UserProfile, value: dict, received: date
     rows = staff_facts.rows_of(db, person.object_id) if rows is None else rows
     n = notice_of(value, received)
     on = min(received, n.requested) if n.by == "death" and n.requested else received
-    if not timekeeping.has_wage(timekeeping.contract_on(book, on)):
+    if timekeeping.contract_on(book, on) is None:
         return (f"Am {lv.short(on)} hat «{person.display_name}» keine Anstellung mit Lohn.",
                 "valid_from")
     e = lv.compute(inputs(db, book, rows, received), n)
@@ -225,7 +221,7 @@ def death_due(db: Session, person: UserProfile) -> Optional[dict]:
     if a is None or a.notice.by != "death" or a.day is None:
         return None
     c = timekeeping.contract_on(book, a.day)
-    if not timekeeping.has_wage(c):
+    if c is None:
         return None
     first = timekeeping.first_of(book, c) or c
     months, amount = death_pay(first.service_from or first.valid_from, a.day, c.monthly_wage)

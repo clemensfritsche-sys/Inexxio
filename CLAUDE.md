@@ -770,8 +770,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 
 ## Lohn (im Bau – Bauplan `docs/konzept/lohn-bauplan.md`; gebaut sind Durchlauf 1 «Anstellung und Angaben», 2a «Lohnlauf Kern», 2b «Zeit im Lohn», 3 A «Austritt» und 3 B «Jahresende», je mit Oberfläche)
 
-- **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207: Lohnfelder nullbar,
-  `replaces_id`): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Die
+- **Anstellung = der Vertrag der Zeiterfassung** (`time_contracts`, Migration 207, `replaces_id`;
+  `monthly_wage` Pflicht seit Migration 215): Wochenstunden, Monatslohn × 12/13, Funktion, Probezeit, Pauschalspesen. **Die
   Gesellschaft der Anstellung ist die Firma der Person** (`user_profiles.company_object_id`, gelesen an EINER
   Stelle `timekeeping.company_id` – Feiertage, Lohn-Sätze, Lohnlauf, QST, Jahreslisten; Inhaber 16.12.2026);
   wer einen Vertrag hat oder Personal ist, zeigt auf eine unserer Gesellschaften (`people.employment_problem`
@@ -781,9 +781,8 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   abgeleitet, «= 80 % von 42.5 h»; vorbelegt mit der Normalarbeitszeit der Gesellschaft,
   `Rates.normal_weekly_minutes` → `TimeView.normal_minutes`). **Einen Austrittsvertrag gibt es nicht**: die
   Anstellung endet an A aus der Kündigung von selbst (`leaving.ends` → `Book.ends`, `contract_on` danach
-  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`). Ein alter
-  Austrittsvertrag (0 h, vor dem 15.12.2026) ist kein Vertrag, sondern ein Ende am Tag davor – ausser eine
-  Kündigung beendet die Anstellung schon (`timekeeping._legacy_ends`). **Nach dem Gesetz, ohne Wahl**:
+  leer); ein Vertrag nach A ist ein **Wiedereintritt** mit «Dienstjahre ab» (`timekeeping.starts_anew`); alte
+  Austrittsverträge (0 h) und Verträge ohne Lohn entfernte Migration 215. **Nach dem Gesetz, ohne Wahl**:
   Kündigungsfrist (OR 335c), Frist in der Probezeit 7 Tage (OR 335b), Probezeit leer = 3 Monate
   (`PROBATION_DEFAULT`) – ohne abgelegten unterschriebenen Vertrag gilt 1 Monat mit Hinweis
   (`payroll.probation_in_force`, auch im Austrittstag); Überstunden und Überzeit ausbezahlt immer mit 125 % in
@@ -849,7 +848,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   (je Dienstjahr, Karenz 3 Monate, Rückfall < 7 Tage gleiche Kette), Unfall mit **Unfalltag** (`time_entries.event_day`,
   Migration 210, `timekeeping.event_problem`): 2 Wartetage zu 80 %, dann Taggeld 80 % (VV ÷ 365) als
   Lohnart «Unfalltaggeld» – nie doppelt über den Monatswechsel; Militär und **Vaterschaft** (EO) bezahlt,
-  **Mutterschaft** ein Halt (`eltern` ist nur noch lesbar, `Art.selectable`); unbezahlter Urlaub mindert Lohn
+  **Mutterschaft** ein Halt (die alte Art `eltern` entfernte Migration 215); unbezahlter Urlaub mindert Lohn
   und 13.; **Auszahlung von Stunden** = Buchung der Art `payout` (Arten `timekeeping.BOOKING_ARTS`: Übertrag ·
   Auszahlung · Korrektur, Pflicht an jeder Buchung), EINE Lohnart «Überstunden und Überzeit» mit 125 %, Ferien nie (OR 329d, `payout_problem`: die ganze Folge – Buchungen desselben Tages mit, eine
   rückdatierte bringt keine spätere ins Minus; das Konto je Tag aus `ledger.opening` · `booked`); eine

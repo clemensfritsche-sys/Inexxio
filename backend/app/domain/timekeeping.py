@@ -49,8 +49,6 @@ class Art:
     #: Ab dem wievielten Arbeitstag der Nachweis nötig ist (1 = immer). Das Gesetz kennt
     #: keine feste Frist; sie gilt fest je Art (Inhaber 15.12.2026).
     proof_from: Optional[int] = None
-    #: Neu wählbar – eine alte Art bleibt lesbar, wird aber nicht mehr erfasst (``eltern``).
-    selectable: bool = True
 
 
 #: ►►► **Die Absenzarten – nicht zusammengelegt.** ◄◄◄ Krankheit und Unfall zahlen
@@ -62,8 +60,6 @@ ARTS: tuple[Art, ...] = (
     Art("militaer", "Militär/Zivildienst", "shield", "fulfilled", "Dienstbescheinigung", 1),
     Art("mutter", "Mutterschaft", "baby", "fulfilled", "Bescheinigung", 1),
     Art("vater", "Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1),
-    # Vor Lohn 2b ohne Unterscheidung erfasst (Soll d2b B8) – im Lohn ein Halt.
-    Art("eltern", "Mutter-/Vaterschaft", "baby", "fulfilled", "Bescheinigung", 1, selectable=False),
     Art("bezahlt", "Bezahlte Absenz", "calendar-check", "fulfilled"),
     Art("unbezahlt", "Unbezahlter Urlaub", "calendar-x", "unpaid"),
 )

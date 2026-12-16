@@ -30,7 +30,7 @@ def vocab() -> TimeVocab:
     return TimeVocab(
         arts=[ArtOut(key=a.key, label=a.label, icon=a.icon, effect=a.effect,
                      effect_label=tk.EFFECTS[a.effect][0], effect_tip=tk.EFFECTS[a.effect][1],
-                     proof=a.proof, proof_from=tk.proof_from(a), selectable=a.selectable)
+                     proof=a.proof, proof_from=tk.proof_from(a))
               for a in tk.ARTS],
         hints=[HintOut(key=k, label=v[0], tone=v[1], icon=v[2]) for k, v in tk.HINTS.items()],
         texts=tk.TEXTS, correction_days=tk.CORRECTION_DAYS, week_max=tk.WEEK_MAX,
@@ -123,7 +123,7 @@ def _contracts(db: Session, book: t.Book, led: t.Ledger, today: date) -> list[Co
             current = c
     from . import staff_facts
     papers = staff_facts.contract_papers(db, book.person.object_id,
-                                         [c.id for c in book.contracts if t.has_wage(c)])
+                                         [c.id for c in book.contracts])
     born = book.person.date_of_birth
     out = []
     for c in book.contracts:
@@ -154,8 +154,6 @@ def _employment(db: Session, book: t.Book, c, today: date, papers: Optional[dict
     from ..domain import payroll as pr
     out: dict = {f: getattr(c, f) for f in pr.CONTRACT_COLUMNS}
     out["can_correct"] = t.correction_problem(c, today) is None
-    if not t.has_wage(c):
-        return out
     n = t.normal_minutes(db, t.company_id(book.person), c.valid_from)
     if n:
         out.update(pensum=pr.pensum(c.weekly_minutes, n).quantize(Decimal("0.1")),

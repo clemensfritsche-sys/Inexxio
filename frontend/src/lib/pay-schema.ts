@@ -617,16 +617,6 @@ export const STAFF_FACT_FIELDS = {
       ]
     }
   ],
-  "sick_days_taken": [
-    {
-      "key": "days",
-      "type": "number",
-      "required": true,
-      "description": "Krankheitstage mit Lohnfortzahlung im laufenden Dienstjahr bei Steiner bis 31.12.2026, in Kalendertagen, halbe Arbeitsunfähigkeit zählt halb, z. B. 12.5.",
-      "min": 0,
-      "max": 730
-    }
-  ],
   "spouse": [
     {
       "key": "swiss_or_c",

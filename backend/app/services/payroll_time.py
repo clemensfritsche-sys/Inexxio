@@ -3,7 +3,7 @@
 EINE Stelle liest, was ``domain/payroll_time`` aus der Zeit braucht: die Absenz-Tage von M−1 (aus dem
 ``Book`` der Zeiterfassung – die jüngste Absenz je Kalendertag, freie Tage zwischen zwei Absenzen
 derselben Art mit), die Auszahlungs-Buchungen mit Überzeit und Stundenkonto am Vortag (``ledger``),
-was die gültigen Abrechnungen davor schon verbraucht haben (``sums.sick`` · ``flat`` · ``paid_until``) und ``sick_days_taken``. Keine zweite Erfassung: jede Zeit kommt aus der
+was die gültigen Abrechnungen davor schon verbraucht haben (``sums.sick`` · ``flat`` · ``paid_until``). Keine zweite Erfassung: jede Zeit kommt aus der
 Zeiterfassung, jeder Franken aus ``pay_lines``.
 
 Dazu die zwei Handlungen, die 2b braucht: **Spesen bestätigen** (``confirm_expense`` – eine Zeile
@@ -120,12 +120,11 @@ def allowances_on(rows, rates: pr.Rates, d: date) -> Decimal:
     return total
 
 
-def _sick(book: timekeeping.Book, rows, before: list, prev: date) -> Optional[pt.SickIn]:
-    from .payroll import _fact
+def _sick(book: timekeeping.Book, before: list, prev: date) -> Optional[pt.SickIn]:
     end = pr.month_end(prev)
-    # Der Lohnvertrag am letzten Tag mit Lohn in M−1 – sonst (Eintritt in M) der nächste.
+    # Der Vertrag am letzten Tag mit Vertrag in M−1 – sonst (Eintritt in M) der nächste.
     c = next((x for x in (timekeeping.contract_on(book, end - timedelta(days=i))
-                          for i in range(end.day)) if timekeeping.has_wage(x)), None) \
+                          for i in range(end.day)) if x is not None), None) \
         or timekeeping.wage_contract(book, end)
     first = timekeeping.first_of(book, c) if c is not None else None
     if first is None:
@@ -134,9 +133,7 @@ def _sick(book: timekeeping.Book, rows, before: list, prev: date) -> Optional[pt
     for s in before:
         for k, v in (s.slip["sums"].get("sick") or {}).items():
             used[date.fromisoformat(k)] = used.get(date.fromisoformat(k), ZERO) + Decimal(v)
-    taken = _fact(rows, "sick_days_taken", pr.TAKEOVER)
-    return pt.SickIn(first.service_from or first.valid_from, used,
-                     Decimal(taken["days"]) if taken else None)
+    return pt.SickIn(first.service_from or first.valid_from, used)
 
 
 def payouts(book: timekeeping.Book, company: int, prev: date) -> list[pt.PayoutIn]:
@@ -199,7 +196,7 @@ def time_in(db: Session, book: timekeeping.Book, rows, company: int, month: date
     paid = next((s.slip["sums"].get("paid_until") for s in reversed(before)
                  if s.slip["sums"].get("paid_until")), None)
     return pt.TimeIn(
-        month=prev, absences=absences, sick=_sick(book, rows, before, prev),
+        month=prev, absences=absences, sick=_sick(book, before, prev),
         payouts=payouts(book, company, prev),
         prev_flat=Decimal(last.slip["sums"].get("flat") or 0) if last else ZERO,
         prev_no_work=_no_work(book, led, company, prev),
@@ -274,7 +271,7 @@ def _expense_month(db: Session, person: UserProfile, today: date) -> date:
 
 def _paid_in(book: timekeeping.Book, month: date) -> bool:
     """Hat die Person in diesem Monat an irgendeinem Tag einen Lohnvertrag?"""
-    return any(timekeeping.has_wage(timekeeping.contract_on(book, month + timedelta(days=i)))
+    return any(timekeeping.contract_on(book, month + timedelta(days=i)) is not None
                for i in range(pr.month_end(month).day))
 
 
@@ -384,7 +381,7 @@ def registrations_open(db: Session, person: UserProfile) -> list[Registration]:
     Quellensteuer anmelden» (fällig nach 8 Tagen), bis ein Dokument im Feld ``staff.registration``
     mit ihrem Teil liegt. EINE Lesart für die Aufgabe und die Ansicht des Lohns. ◄◄"""
     book = timekeeping.load(db, person)
-    if not any(timekeeping.has_wage(c) for c in book.contracts):
+    if not book.contracts:
         return []
     done = _registered(db, person.object_id)
     out: list[Registration] = []
@@ -409,7 +406,7 @@ def _qst_start(db: Session, person: UserProfile, book: timekeeping.Book) -> Opti
     from .payroll import qst_start
     today = clock.today()
     firm = timekeeping.company_id(person)
-    if firm is None or not any(timekeeping.has_wage(c) for c in book.contracts):
+    if firm is None or not book.contracts:
         return None
     starts = [d for d in (qst_start(db, person, firm, today),) if d is not None]
     return min(starts) if starts else None
@@ -428,7 +425,7 @@ def due(db: Session, staff: list[UserProfile]) -> list[Due]:
     out: list[Due] = []
     for person in staff:
         oid = person.object_id
-        if not any(timekeeping.has_wage(c) for c in timekeeping.load(db, person).contracts):
+        if not timekeeping.load(db, person).contracts:
             continue
         out += [Due(r.key(oid), oid, r.since) for r in registrations_open(db, person)]
         ok = confirmed(db, oid)

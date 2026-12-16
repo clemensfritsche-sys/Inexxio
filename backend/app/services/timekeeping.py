@@ -97,10 +97,7 @@ def _load(db: Session, person: UserProfile) -> Book:
              .order_by(TimeContract.valid_from, TimeContract.id).all())
     # Eine **Berichtigung** tritt an die Stelle des berichtigten Vertrags – er gilt nie mehr.
     corrected = {c.replaces_id for c in every if c.replaces_id}
-    valid = [c for c in every if c.id not in corrected]
-    # Ein **alter Austrittsvertrag** (0 h, vor dem 15.12.2026 erfasst, append-only) gilt nicht als
-    # Vertrag: er sagt nur, dass die Anstellung am Tag davor endete (``_legacy_ends``).
-    contracts = [c for c in valid if c.weekly_minutes > 0]
+    contracts = [c for c in every if c.id not in corrected]
     rows = (db.query(TimeEntry).filter(TimeEntry.person_object_id == oid)
             .order_by(TimeEntry.id).all())
     by_id = {r.id: r for r in rows}
@@ -118,33 +115,14 @@ def _load(db: Session, person: UserProfile) -> Book:
     names = {u.id: u.display_name for u in
              db.query(UserProfile).filter(UserProfile.id.in_(actors)).all()} if actors else {}
     filed: set[date] = set()
-    if any(has_wage(c) for c in contracts):
+    if contracts:
         from .payroll import filed_months
         filed = filed_months(db, oid)
     book = Book(person, contracts, rows, live, replaced, holidays, names, _proofs(db, oid), filed)
     if filed or contracts:
         from . import leaving
         book.ends = tuple(a.day for a in leaving.ends(db, book))
-    book.ends = _legacy_ends(contracts, [c.valid_from for c in valid if c.weekly_minutes == 0],
-                             book.ends)
     return book
-
-
-def _legacy_ends(contracts: list[TimeContract], zeros: list[date],
-                 ends: tuple[date, ...]) -> tuple[date, ...]:
-    """►► **Alte Austrittsverträge (0 h) als Ende** – der Tag vor ihrem Stichtag ist A der Anstellung
-    davor, ausser eine Kündigung beendet sie schon (die Kündigung geht vor, wie vor dem 15.12.2026).
-    ◄◄ Ohne Vertrag davor sagt die Zeile nichts."""
-    out = set(ends)
-    for zero in zeros:
-        before = [c.valid_from for c in contracts if c.valid_from < zero]
-        if not before:
-            continue
-        after = [c.valid_from for c in contracts if c.valid_from >= zero]
-        until = min(after) if after else date.max
-        if not any(before[-1] <= e < until for e in ends):
-            out.add(zero - timedelta(days=1))
-    return tuple(sorted(out))
 
 
 PROOF_PART = "time:"
@@ -773,11 +751,6 @@ def _absence(book: Book, data, now: datetime
     art = tk.ART_BY_KEY.get(data.art or "")
     if art is None:
         return None, Invalid(f"«{data.art}» ist keine Absenzart.", field="art")
-    if not art.selectable:
-        return None, Invalid(f"«{art.label}» wird nicht mehr erfasst – "
-                             + " oder ".join(f"«{a.label}»" for a in tk.ARTS
-                                            if a.icon == art.icon and a.selectable)
-                             + " wählen.", field="art")
     event = event_problem(art.key, data.day, data.event_day)
     if event is not None:
         return None, event
@@ -1166,40 +1139,29 @@ def swipe(db: Session, actor: UserProfile, person: UserProfile, direction: str,
 FIRST_FIELDS = ("service_from", "probation_months")
 
 
-def has_wage(c: Optional[TimeContract]) -> bool:
-    """Eine Anstellung – jeder Vertrag trägt den Lohn."""
-    return c is not None and c.monthly_wage is not None
-
-
 def wage_contract(book: Book, d: date) -> Optional[TimeContract]:
-    """►► **Die Anstellung mit Lohn** am Tag ``d`` – sonst die nächste, die beginnt. ◄◄
-    ``None``: die Person ist (noch) nicht im Lohn."""
-    now = contract_on(book, d)
-    if has_wage(now):
-        return now
-    later = next((c for c in book.contracts if c.valid_from > d), None)
-    return later if has_wage(later) else None
+    """►► **Die Anstellung** am Tag ``d`` – sonst die nächste, die beginnt (jeder Vertrag trägt den
+    Lohn). ◄◄ ``None``: die Person ist (noch) nicht im Lohn."""
+    return contract_on(book, d) or next((c for c in book.contracts if c.valid_from > d), None)
 
 
 def first_of(book: Book, c: TimeContract) -> Optional[TimeContract]:
-    """Der erste Vertrag mit Lohn des Arbeitsverhältnisses, zu dem ``c`` gehört (er trägt
-    ``service_from`` und die Probezeit) – nach einem Ende (``employment_end``) beginnt ein neues."""
+    """Der erste Vertrag des Arbeitsverhältnisses, zu dem ``c`` gehört (er trägt ``service_from``
+    und die Probezeit) – nach einem Ende (``employment_end``) beginnt ein neues."""
     start, prev = None, None
     for x in book.contracts:
         if x.valid_from > c.valid_from:
             break
-        if not has_wage(x):
-            start = None
-        elif start is None or starts_anew(book, prev, x.valid_from):
+        if start is None or starts_anew(book, prev, x.valid_from):
             start = x
         prev = x
     return start
 
 
 def starts_anew(book: Book, prev: Optional[TimeContract], d: date) -> bool:
-    """Beginnt am Tag ``d`` ein neues Arbeitsverhältnis? – kein Vertrag mit Lohn davor, oder seine
+    """Beginnt am Tag ``d`` ein neues Arbeitsverhältnis? – kein Vertrag davor, oder seine
     Anstellung endete vorher (ein Wiedereintritt)."""
-    if not has_wage(prev):
+    if prev is None:
         return True
     end = employment_end(book, prev)
     return end is not None and end < d
@@ -1216,9 +1178,8 @@ def company_id(person: Optional[UserProfile]) -> Optional[int]:
 
 
 def wage_at(book: Book, c: Optional[TimeContract], company: Optional[int]) -> bool:
-    """Ist ``c`` ein Vertrag mit Lohn bei dieser Gesellschaft? – Lohn am Vertrag, die Gesellschaft
-    aus ``company_id``."""
-    return has_wage(c) and company is not None and company_id(book.person) == company
+    """Gilt ``c`` bei dieser Gesellschaft? – die Gesellschaft aus ``company_id``."""
+    return c is not None and company is not None and company_id(book.person) == company
 
 
 def employer(db: Session, book: Book) -> Optional[CompanySettings]:
@@ -1438,7 +1399,7 @@ def add_contract(db: Session, actor: UserProfile, person: UserProfile, data) -> 
 
 def contract_warnings(c: TimeContract, normal: Optional[int]) -> list[str]:
     """Was auffällt, aber gilt: ein Lohn bei 100 % ausserhalb des Üblichen."""
-    if not has_wage(c) or not normal:
+    if not normal:
         return []
     full = pr.wage_100(c.monthly_wage, c.weekly_minutes, normal)
     if pr.WAGE_100_LOW <= full <= pr.WAGE_100_HIGH:

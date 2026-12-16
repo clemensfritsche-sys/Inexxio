@@ -298,7 +298,6 @@ export const STAFF_FACT_KINDS = {
   "allowance": {"label": "Familienzulage", "by": "admin", "keyed": true},
   "bvg": {"label": "Beitrag Pensionskasse", "by": "admin", "keyed": false},
   "qst_tariff": {"label": "Quellensteuer-Tarif", "by": "admin", "keyed": false},
-  "sick_days_taken": {"label": "Krankheitstage bei Steiner", "by": "admin", "keyed": false},
   "notice": {"label": "Kündigung", "by": "admin", "keyed": false},
 } as const;
 export type StaffFactKind = keyof typeof STAFF_FACT_KINDS;
@@ -318,7 +317,6 @@ export const STAFF_FACT_TITLES = {
   "allowance": {"kind": "Art", "amount": "Differenzbetrag je Monat", "until": "Bis", "disabled": "Erwerbsunfähig", "document_id": "Verfügung (Dokument)"},
   "bvg": {"employee": "Anteil Person je Monat", "employer": "Anteil Firma je Monat", "provisional": "Vorläufig"},
   "qst_tariff": {"code": "Tarifcode", "canton": "Kanton"},
-  "sick_days_taken": {"days": "Tage"},
   "notice": {"by": "Wie es endet", "immediate": "Fristlos", "requested_exit": "Genannter Termin", "bans_checked": "Übrige Sperrgründe geprüft", "document_id": "Schreiben (Dokument)", "deduct_ok": "Abzug bestätigt"},
 } as const;
 

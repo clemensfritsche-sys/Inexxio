@@ -42,7 +42,7 @@
 | `qst_tariff` (Admin) | – | **Pflicht** | |
 | `bvg` (Admin) | Warnung, wenn AHV-Jahreslohn ≥ Eintrittsschwelle und kein Betrag (§6.3) | – | kein Anhalten, nur Aufgabe |
 | `allowance` (Admin) | – | – | nur, wo die FAK verfügt hat |
-| `sick_days_taken` (Admin) | – | – | nur Übernahme, Standard 0 |
+| ~~`sick_days_taken` (Admin)~~ | – | – | entfällt (16.12.2026) |
 
 **QST-Pflicht (abgeleitet, `qst.liable` am Tag X)** [G] Art. 83 DBG, [Q] StP 122 TG:
 keine Staatsangehörigkeit CH **und** keine Bewilligung C **und nicht** (verheiratet/eingetragen **mit**
@@ -294,7 +294,7 @@ gilt für alle zusammen, bitte prüfen») [G].
 | 5 | – | `A10N` | 422 (Muster) |
 | 6 | – | `A0N`, ZH (Gesellschaft TG) | gültig gespeichert; Lauf hält an (§5.2) |
 
-### A.14 `sick_days_taken` – Krankheitstage bei Steiner (nur Admin, Übernahme)
+### A.14 `sick_days_taken` – Krankheitstage bei Steiner (nur Admin, Übernahme) – **entfällt** (Inhaber 16.12.2026, Migration 215)
 
 | Feld | Typ | Pflicht | Prüfregel | Beschreibung |
 |---|---|---|---|---|

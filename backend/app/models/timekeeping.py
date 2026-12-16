@@ -54,7 +54,7 @@ class TimeContract(Base, TimestampMixin):
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     # ── Lohn (Soll D1 §C) ──
     #: Effektiver Monatslohn brutto beim vereinbarten Pensum, ohne 13.
-    monthly_wage: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    monthly_wage: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     function: Mapped[Optional[str]] = mapped_column(String(80))
     thirteenth: Mapped[Optional[bool]] = mapped_column(Boolean)
     flat_expenses: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))

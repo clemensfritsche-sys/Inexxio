@@ -228,7 +228,7 @@ def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> 
         if person is None:
             continue
         book = timekeeping.load(db, person)
-        if not any(timekeeping.has_wage(c) for c in book.contracts):
+        if not book.contracts:
             continue
         rows = staff_facts.rows_of(db, oid)
         a = leaving.exit_day(db, person, book)

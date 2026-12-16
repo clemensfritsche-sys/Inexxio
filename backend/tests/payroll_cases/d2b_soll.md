@@ -71,13 +71,13 @@
 
 | Schritt | Regel | Herkunft |
 |---|---|---|
-| Eingabe | Absenz `krank` (Zeiterfassung) mit Spanne und Grad; dazu einmal `sick_days_taken` (Übernahme). | [P] |
+| Eingabe | Absenz `krank` (Zeiterfassung) mit Spanne und Grad; (`sick_days_taken` entfällt, 16.12.2026). | [P] |
 | Dienstjahr | `service_year` ab `service_from` (gebaut, `payroll.service_year`); das Dienstjahr eines Tages bestimmt sein Budget. | [P] |
 | Karenz | Anspruch erst, wenn das Arbeitsverhältnis **mehr als drei Monate gedauert hat**: ab `service_from` + 3 Monate (Tag gleicher Zahl; gibt es ihn nicht, der 1. des Folgemonats). Krankheitstage davor: **Lohn entfällt**, sie verbrauchen kein Budget. Eine Krankheit, die in der Karenz beginnt, ist ab dem ersten Tag nach der Karenz bezahlt. Übernahme: `service_from` = Eintritt bei Steiner (OR 333) – keine Karenz. | [G] OR 324a Abs. 1; [Q] gerichte-zh.ch; [E] befristete Verträge > 3 Monate gibt es heute nicht |
 | Budget | Zürcher Skala in **Wochen × 7 Kalendertagen** je Dienstjahr: 1. DJ 3 Wochen, 2. DJ 8, ab dem 2. DJ **n + 6 Wochen** (3. DJ 9, 4. DJ 10, 10. DJ 16, 20. DJ 26). | [Q] Zürcher Skala; [P] Vertrag Ziffer 17 |
 | Neues Dienstjahr | Mit dem Jahrestag beginnt ein **neues, volles** Budget – auch mitten in einer Krankheit. | [Q] herrschende Praxis ZH; [E] |
 | Verbrauch | Tag für Tag in der Reihenfolge: `verbraucht += min(Grad, Rest)`; was nicht gedeckt ist (`Grad − gedeckt`), entfällt. 50 % krank = halber Tag Verbrauch, die Skala reicht doppelt so lang. | [P §7.3.3] |
-| Bisheriger Verbrauch | aus den gültigen Abrechnungen (`slip.sums.sick` = {Beginn des Dienstjahrs: verbrauchte Tage}) – **keine zweite Quelle**; im Dienstjahr, das den 1.1.2027 enthält, dazu `sick_days_taken`. | [P §6.5] |
+| Bisheriger Verbrauch | aus den gültigen Abrechnungen (`slip.sums.sick` = {Beginn des Dienstjahrs: verbrauchte Tage}) – **keine zweite Quelle** (`sick_days_taken` entfällt, 16.12.2026). | [P §6.5] |
 | Lohnart | innerhalb des Budgets: **keine Zeile** (Monatslohn läuft). Karenz und über dem Budget: `no_pay` = `round5(Σ Tage × Grad × Monatslohn ÷ Kalendertage)` je Absenz. | [E] B2 |
 | Militär | verbraucht **kein** Budget (Vertrag Ziffer 19); Unfall ebenfalls nicht (Suva). | [P] |
 | Basen | `no_pay`: AHV, ALV, UVG, QST P, 13. (mindert) | [P] |
@@ -202,7 +202,7 @@ kann nichts verlieren.
 | Eingabe | Quelle | Für |
 |---|---|---|
 | Absenz-Tage von M−1 je Absenz: Art, Kalendertage mit Grad, `event_day` | `Book` (lebende Absenzen, jüngste je Tag, §1.0.3–4) | 1.1–1.4 |
-| Verbrauch der Skala je Dienstjahr | gültige `wage_slips` (`sums.sick`) + `sick_days_taken` | 1.1 |
+| Verbrauch der Skala je Dienstjahr | gültige `wage_slips` (`sums.sick`) | 1.1 |
 | Auszahlungs-Buchungen mit `day` in M−1 | `Book` (`booking`, `art = payout`) | 1.5 |
 | `Ist_w` je Woche seit 1.1.2027 und Stundenkonto am Vortag jeder Auszahlung | `ledger` | 1.5 |
 | bisher ausbezahlte Überzeit-Stunden | gültige `wage_slips` (`sums.overtime_arg_hours`) | 1.5 |
@@ -240,11 +240,11 @@ bezahlt/entfällt). Keine Beträge darin, die nicht oben als Zeile stehen.
 
 | Lage | Satz |
 |---|---|
-| Absenz `eltern` im Vormonat (bis [Frage 1]) | «Mutter- bzw. Vaterschaft im Februar 2027 ist im Lohn nicht gebaut.» |
+| ~~Absenz `eltern` im Vormonat~~ | entfällt – die Art gibt es nicht mehr (Migration 215) |
 | Pauschale am Vertrag, die Sätze des Monats ohne genehmigtes Spesenreglement | «Pauschalspesen ohne genehmigtes Spesenreglement im März 2027 – Genehmigung an den Sätzen eintragen oder einen Vertrag ohne Pauschale erfassen.» |
 | Unfalltag mehr als 7 Tage vor Beginn der Absenz | «Unfall vom 2.1.2027, Absenz ab 20.1.2027: Rückfall oder Spätfolge – im Lohn nicht gebaut.» |
 | Absenz `unfall` bei weniger als 8 h je Woche | «Unfall bei weniger als 8 h je Woche: nur ein Berufsunfall ist versichert – im Lohn nicht gebaut.» |
-| Krankheit im Dienstjahr, das den 1.1.2027 enthält, Übernahme ohne `sick_days_taken` | «Krankheitstage bei Steiner im laufenden Dienstjahr fehlen – 0 eintragen, wenn keine.» |
+| ~~Krankheit im Dienstjahr, das den 1.1.2027 enthält, Übernahme ohne `sick_days_taken`~~ | entfällt (16.12.2026, Migration 215) |
 | Auszahlung negativ (z. B. ganzer Monat ohne Lohn, BVG-Abzug läuft) | «Die Auszahlung wäre negativ.» (2a) |
 
 **Abweisungen beim Eingeben** (kein Halt, 422 mit Feld): Auszahlung über dem Stundenkonto · Auszahlung
@@ -320,7 +320,10 @@ Warnung: «Nichtberufsunfall-Deckung endet am **21.8.2027**, wenn die Arbeitsunf
 Abredeversicherung anbieten.» (letzter Tag mit Lohn 21.7. + 31 Tage). Block «Zeit»: «noch 0 von 21 Tagen
 (bis 29.2.2028)».
 
-### G3 · Übernahme mit `sick_days_taken`, über das Budget im 4. Dienstjahr
+### G3 · Verbrauch aus früheren Abrechnungen, über das Budget im 4. Dienstjahr
+
+> 16.12.2026: `sick_days_taken` entfällt (Migration 215) – der Verbrauch davor kommt allein aus den
+> gültigen Abrechnungen (`used`); die Zahlen unten gelten mit `used` statt `sick_days_taken`.
 Übernahme, `service_from` **1.6.2023** → 4. DJ = 1.6.2026–31.5.2027, Budget 10 Wochen = **70 Tage**.
 `sick_days_taken` = **20** (bei Steiner, Juni–Dezember 2026) → Rest am 1.1.2027 **50**.
 Krank (100 %) **Mo 1.2.–Mi 31.3.2027**.

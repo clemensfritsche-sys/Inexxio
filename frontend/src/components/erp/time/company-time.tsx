@@ -155,7 +155,7 @@ function Arts({ v }: { v: CompanyTimeView }) {
   return (
     <Sect title="Absenzarten" info={v.vocab.texts.proof}>
       <div style={{ ...GRID, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }}>
-        {v.vocab.arts.filter((a) => a.selectable).map((a) => {
+        {v.vocab.arts.map((a) => {
           const Icon = timeIcon(a.icon);
           const proof = a.proof ? (a.proof_from ? (a.proof_from > 1 ? `${a.proof} ab Tag ${a.proof_from}` : `${a.proof} immer`) : 'ohne Nachweis') : 'ohne Nachweis';
           return (

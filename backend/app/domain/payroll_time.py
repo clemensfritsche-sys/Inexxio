@@ -104,12 +104,10 @@ class AbsenceIn:
 
 @dataclass(frozen=True)
 class SickIn:
-    """Die Skala einer Person: ``service_from`` des Arbeitsverhältnisses, der Verbrauch je
-    Dienstjahr aus den gültigen Abrechnungen davor (Beginn des Dienstjahrs → Tage) und
-    ``sick_days_taken`` (``None`` = nicht eingetragen)."""
+    """Die Skala einer Person: ``service_from`` des Arbeitsverhältnisses und der Verbrauch je
+    Dienstjahr aus den gültigen Abrechnungen davor (Beginn des Dienstjahrs → Tage)."""
     service_from: date
     used: dict[date, Decimal] = field(default_factory=dict)
-    taken: Optional[Decimal] = None
 
 
 @dataclass(frozen=True)
@@ -155,8 +153,8 @@ class TimeIn:
 SICK, ACCIDENT, UNPAID = "krank", "unfall", "unbezahlt"
 #: Die EO-Fälle: Lohn 100 %, die EO an die Firma (Entscheid 19, Inhaber 15.12.2026 Frage 1).
 EO_ARTS = ("militaer", "vater")
-#: Nicht gebaut – die Person hält an (§2): Mutterschaft und die alte Art ohne Unterscheidung.
-HALT_ARTS = {"mutter": "Mutterschaft", "eltern": "Mutter- bzw. Vaterschaft"}
+#: Nicht gebaut – die Person hält an (§2): Mutterschaft.
+HALT_ARTS = {"mutter": "Mutterschaft"}
 #: Was eine Verhinderung ist (§1.7) – die Kette dieser Arten.
 CHAIN_ARTS = (SICK, ACCIDENT, UNPAID) + EO_ARTS
 #: Ein Unfall mit dem Unfalltag so lange vor der Absenz ist ein Rückfall (§2).
@@ -225,14 +223,7 @@ def _sick(t: TimeIn, absences: list[AbsenceIn], out: _Out) -> dict[int, list]:
     if s is None or not absences:
         return off
     used = dict(s.used)
-    takeover = service_year_of(s.service_from, pr.TAKEOVER) if s.service_from < pr.TAKEOVER else None
-    if takeover is not None:
-        used[takeover.start] = used.get(takeover.start, ZERO) + (s.taken or ZERO)
     days = sorted(((d, a) for a in absences for d in a.days), key=lambda x: x[0].day)
-    if takeover is not None and s.taken is None and any(
-            takeover.start <= d.day <= takeover.end for d, _ in days):
-        out.halts.append("Krankheitstage bei Steiner im laufenden Dienstjahr fehlen – 0 eintragen, "
-                         "wenn keine.")
     first = karenz_end(s.service_from)
     now: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for d, a in days:
@@ -454,8 +445,6 @@ def _block(t: TimeIn, out: _Out) -> dict:
         sy = service_year_of(s.service_from, last)
         used = s.used.get(sy.start, ZERO) + Decimal(out.sums.get("sick", {}).get(
             sy.start.isoformat(), "0"))
-        if s.service_from < pr.TAKEOVER and sy.start <= pr.TAKEOVER <= sy.end:
-            used += s.taken or ZERO
         first = karenz_end(s.service_from)
         sick = {"year": sy.n, "budget": _days(sy.budget), "left": _days(max(ZERO, sy.budget - used)),
                 "until": sy.end.isoformat(),
