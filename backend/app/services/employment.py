@@ -50,24 +50,33 @@ def _before(book: Book, data) -> Optional[TimeContract]:
     return prior[-1] if prior else None
 
 
-def correction_problem(c: TimeContract, today: date) -> Optional[str]:
+def closed(book: Book, d: date) -> bool:
+    """►►► **Ist ein Vertrag ab diesem Tag abgeschlossen?** ◄◄◄ Nicht nach 7 Tagen, sondern wenn die
+    Abrechnung des Monats (sie rechnet den Lohn aus dem Vertrag) sich nicht mehr ändert – in einer
+    Zahlungsdatei oder ein späterer Monat freigegeben (``timekeeping.paid_until`` mit ``wage``). EINE Regel für Berichtigen (``correction_problem``) und
+    einen neuen Stichtag (``_day_problem``)."""
+    return tk.paid(d, book.wage_paid)
+
+
+def correction_problem(book: Book, c: TimeContract) -> Optional[str]:
     """►► **Lässt sich dieser Vertrag noch berichtigen?** – solange sein Stichtag nicht
-    abgeschlossen ist (die 7-Tage-Regel gilt für die Tage, die sich ändern). ◄◄ ``None`` = ja; sonst
-    der Satz. Zweite Form: ``_correction_problem`` weist ab, ``time_view`` zeigt ``can_correct``."""
-    if tk.closed(c.valid_from, today):
-        return (f"Der Vertrag ab {_clock.day(c.valid_from)} gilt seit mehr als "
-                f"{tk.CORRECTION_DAYS} Tagen – geändert wird er durch einen neuen Vertrag.")
+    abgeschlossen ist (``closed``). ◄◄ ``None`` = ja; sonst der Satz. Zweite Form:
+    ``_correction_problem`` weist ab, ``time_view`` zeigt ``can_correct``."""
+    if closed(book, c.valid_from):
+        return (f"Der Vertrag ab {_clock.day(c.valid_from)} ist abgerechnet – die Lohnabrechnung "
+                f"steht in einer Zahlungsdatei oder ein späterer Monat ist freigegeben; geändert wird "
+                f"er durch einen neuen Vertrag.")
     return None
 
 
-def _correction_problem(book: Book, data, today: date) -> Optional[Rejected]:
+def _correction_problem(book: Book, data) -> Optional[Rejected]:
     """Eine Berichtigung: nur der geltende Vertrag, solange ``correction_problem`` es erlaubt."""
     old = next((c for c in book.contracts if c.id == data.replaces_id), None)
     if old is None:
         return Conflict(f"Vertrag «{data.replaces_id}» gibt es nicht (mehr) – er ist schon "
                         f"berichtigt oder gehört einer anderen Person.", code="stale",
                         field="replaces_id")
-    why = correction_problem(old, today)
+    why = correction_problem(book, old)
     return Conflict(why, field="replaces_id") if why else None
 
 
@@ -83,13 +92,11 @@ def _person_problem(actor: UserProfile, book: Book) -> Optional[Rejected]:
     return None
 
 
-def _day_problem(book: Book, data, today: date) -> Optional[Rejected]:
-    old = next((c for c in book.contracts if c.id == data.replaces_id), None)
-    same = old is not None and old.valid_from == data.valid_from
-    if tk.closed(data.valid_from, today) and not same:
-        return Conflict(tk.closed_sentence(data.valid_from, "ein Vertrag ab diesem Tag") + (
+def _day_problem(book: Book, data) -> Optional[Rejected]:
+    if closed(book, data.valid_from):
+        return Conflict(tk.paid_sentence(data.valid_from, "ein Vertrag ab diesem Tag") + (
             " Ein neuer Vertrag gilt frühestens ab "
-            f"{_clock.day(today - timedelta(days=tk.CORRECTION_DAYS))}."), field="valid_from")
+            f"{_clock.day(book.wage_paid + timedelta(days=1))}."), field="valid_from")
     if any(c.valid_from == data.valid_from and c.id != data.replaces_id for c in book.contracts):
         return Conflict(f"Für den {_clock.day(data.valid_from)} gibt es schon einen Vertrag.",
                         field="valid_from")
@@ -162,10 +169,9 @@ def contract_problem(db: Session, actor: UserProfile, book: Book, data
                      ) -> tuple[Optional[TimeContract], Optional[Rejected]]:
     """►► **Darf dieser Vertrag angelegt werden?** ◄◄ Zurück der Vertrag, wie er gespeichert
     würde, oder der Grund (zweite Form: ``add_contract`` weist ab)."""
-    today = _clock.today()
     problem = _person_problem(actor, book) or (
-        _correction_problem(book, data, today) if data.replaces_id else None) or \
-        _day_problem(book, data, today)
+        _correction_problem(book, data) if data.replaces_id else None) or \
+        _day_problem(book, data)
     if problem is not None:
         return None, problem
     problem = people.employment_problem(db, book.person, book.person.role,

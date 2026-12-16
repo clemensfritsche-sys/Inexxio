@@ -42,8 +42,14 @@
 ### 1.0 Was für alle Themen gilt
 
 1. **Zeit aus dem Vormonat** [P §7.6]: die Abrechnung des Monats M liest die Zeit von **M−1** – Absenzen,
-   Auszahlungs-Buchungen, Stempel. Freigegeben wird M ab dem 8.; dann ist M−1 nach der 7-Tage-Regel zu.
-   **Jeder Kalendertag wird genau einmal abgerechnet**, in der Abrechnung des Folgemonats – das schliesst
+   Auszahlungs-Buchungen, Stempel. Freigegeben wird M ab dem 8.; Stempel und Buchungen von M−1 sind dann
+   nach der 7-Tage-Regel zu. **Absenzen, Verträge und Feiertage schliesst der Lohn** (Inhaber 16.12.2026,
+   A1): offen, bis die Abrechnung, die den Tag rechnet, sich nicht mehr ändert – sie steht in einer
+   Zahlungsdatei oder ein späterer Monat ist freigegeben (`pay_slips.settled` → `timekeeping.paid_until`;
+   die Zeit von M−1 rechnet M, den Lohn aus dem Vertrag M selbst, die Schlussabrechnung ihren Monat bis
+   A). Ein Nachtrag macht eine freigegebene, nicht bezahlte Abrechnung «veraltet»: die Datei weist ab
+   (409 `stale`), Neu-Freigeben nimmt ihn mit. So zählt ein spätes Arztzeugnis in Skala, Unfalltaggeld,
+   Familienzulage und Sperrfrist. **Jeder Kalendertag wird genau einmal abgerechnet**, in der Abrechnung des Folgemonats – das schliesst
    eine Doppelzahlung über den Monatswechsel aus. Zeit vor dem 1.1.2027 zählt nie (Entscheid 11); der
    Januar 2027 liest also nichts (2a, F16).
 2. **Kalendertage, nicht Arbeitstage** [P §7.3, §7.4 `calendar_month`]: was entfällt, entfällt je

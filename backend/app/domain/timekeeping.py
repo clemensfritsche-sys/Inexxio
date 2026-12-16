@@ -9,7 +9,9 @@ in ``services/time_ledger`` · ``time_entries``; gespeichert wird dort nur, was 
 Zahl ist eine Menge Minuten. Ein «Tag» ist nur eine Anzeige: das Tagessoll aus dem Vertrag.
 """
 
+import calendar
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from datetime import date, timedelta
@@ -97,9 +99,11 @@ RUNNING_MAX = 14 * 60
 #: wer um 18 Uhr kommt und das Gehen vergisst, hat am Morgen einen offenen Tag – keine
 #: 13-Stunden-Nachtschicht.
 SHIFT_FROM = 20 * 60
-#: ►►► **Die 7-Tage-Regel – für alles und für alle** (Änderungsakte U17). ◄◄◄ Was länger zurückliegt,
-#: ist abgeschlossen: kein Stempel, keine Absenz, keine Buchung, kein Vertrag, kein Feiertag davor –
-#: auch nicht durch den Admin. Die Vergangenheit korrigiert eine Buchung im offenen Zeitraum.
+#: ►►► **Die 7-Tage-Regel – für Stempel und Buchungen, für alle** (Änderungsakte U17). ◄◄◄ Was länger
+#: zurückliegt, ist abgeschlossen: kein Stempel, keine Buchung davor – auch nicht durch den Admin. Die
+#: Vergangenheit korrigiert eine Buchung im offenen Zeitraum. **Absenzen, Verträge und Feiertage**
+#: schliesst nicht der Kalender, sondern der Lohn (``paid_until``): ein spätes Arztzeugnis zählt noch
+#: in Skala, Unfalltaggeld und Sperrfrist, solange die Abrechnung, die den Tag rechnet, sich ändern kann.
 CORRECTION_DAYS = 7
 
 #: Bleibt ein unvollständiger Tag so lange liegen, sieht ihn auch der Admin als Aufgabe – er kann
@@ -115,6 +119,35 @@ def closed(d: date, today: date) -> bool:
 def closed_sentence(d: date, what: str = "Tag") -> str:
     return (f"Der {clock.day(d)} ist abgeschlossen (älter als {CORRECTION_DAYS} Tage) – {what} lässt sich "
             f"nicht mehr ändern. Korrigiert wird mit einer Buchung.")
+
+
+# ─── Abgeschlossen mit dem Lohn: Absenzen, Verträge, Feiertage ─────────────────────
+
+def _month_end(month: date) -> date:
+    return month.replace(day=calendar.monthrange(month.year, month.month)[1])
+
+
+def paid_until(filed: Iterable[tuple[date, str]], *, wage: bool = False) -> Optional[date]:
+    """►►► **Bis zu welchem Tag ist abgerechnet?** ◄◄◄ ``filed`` = (Monat, Art) jeder Abrechnung, die
+    sich nicht mehr ändert: sie steht in einer Zahlungsdatei, oder ein späterer Monat ist freigegeben
+    (``pay_slips.settled`` – Neu-Freigeben ginge nicht mehr). Die Abrechnung des Monats M rechnet **die Zeit von
+    M−1** (Lohn 2b: Absenzen, Soll, Feiertage), die Schlussabrechnung dazu ihren eigenen Monat bis A;
+    den **Lohn** (``wage=True``: der Vertrag) rechnet sie für M selbst. Zurück der letzte Tag, den eine
+    solche Abrechnung rechnet – ``None``, solange es keine gibt (dann ist alles offen). Die
+    Abrechnungen gehen der Reihe nach (``payroll.order_problem``): was davor liegt, ist es auch."""
+    ends = [_month_end(m) if wage or kind == "final" else m - timedelta(days=1) for m, kind in filed]
+    return max(ends) if ends else None
+
+
+def paid(d: date, until: Optional[date]) -> bool:
+    """Rechnet eine abgeschlossene Abrechnung diesen Tag? Dann ändert ihn niemand mehr (``paid_until``)."""
+    return until is not None and d <= until
+
+
+def paid_sentence(d: date, what: str = "der Tag") -> str:
+    return (f"Der {clock.day(d)} ist abgerechnet – die Lohnabrechnung, die ihn rechnet, steht in einer "
+            f"Zahlungsdatei oder ein späterer Monat ist freigegeben; {what} lässt sich nicht mehr ändern. Korrigiert wird mit einer Buchung oder "
+            f"einer Zeile von Hand in einem späteren Lohn.")
 #: Eine Aufgabe ist ab so vielen Tagen dringend (rot).
 URGENT_DAYS = 5
 #: Feiertage fürs nächste Jahr: ab diesem Monat fällig, ab jenem dringend.
@@ -129,7 +162,7 @@ RULE_FACTS: tuple[tuple[str, str], ...] = (
     ("Nacht", "23–06 Uhr, gesperrt"),
     ("Sonntag", "gesperrt"),
     ("Mindestferien", "4 Wochen · bis 20: 5"),
-    ("Korrektur", f"{CORRECTION_DAYS} Tage selbst"),
+    ("Korrektur", f"Stempel {CORRECTION_DAYS} Tage · Absenzen bis zur Lohnzahlung"),
 )
 
 #: Die Kantone – der Kanton einer Gesellschaft bestimmt den Vorschlag der Feiertage.
@@ -180,13 +213,17 @@ TEXTS: dict[str, str] = {
                  "= neuer Vertrag ab Stichtag; die Anstellung endet am Austrittstag aus der Kündigung. Die Gesellschaft im Vertrag "
                  "bestimmt Feiertage und Gesetz. Die Verträge pflegt die Administration."),
     "calendar": ("Punkt orange: Hinweis oder es fehlt etwas. Punkt rot: gesetzliche Grenze. "
-                 "Grau hinterlegt: ganztägige Absenz. Blass: abgeschlossen (älter als "
-                 f"{CORRECTION_DAYS} Tage) – korrigiert wird mit einer Buchung. Tag "
+                 "Grau hinterlegt: ganztägige Absenz. Blass: abgeschlossen – Stempel älter als "
+                 f"{CORRECTION_DAYS} Tage und der Lohn, der den Tag rechnet, bezahlt. Tag "
                  "antippen: Stempel, Nachtrag, Absenz."),
-    "locked": (f"Einträge lassen sich {CORRECTION_DAYS} Tage lang ändern – auch Verträge und "
-               "Feiertage wirken nie weiter zurück. Danach ist der Tag abgeschlossen, für alle; "
-               "korrigiert wird mit einer Buchung der Administration. Einen Nachweis kann man "
-               "jederzeit nachreichen."),
+    "locked": (f"Stempel und Buchungen lassen sich {CORRECTION_DAYS} Tage lang ändern. Absenzen, "
+               "Verträge und Feiertage bleiben offen, bis die Lohnabrechnung, die den Tag rechnet, "
+               "in einer Zahlungsdatei steht oder ein späterer Monat freigegeben ist (die Zeit eines Monats "
+               "rechnet der Lohn des Folgemonats) – "
+               "so zählt ein spätes Arztzeugnis noch. Was eine freigegebene, noch nicht bezahlte "
+               "Abrechnung ändert, gibt die Administration neu frei. Danach ist der Tag abgeschlossen, "
+               "für alle; korrigiert wird mit einer Buchung. Einen Nachweis kann man jederzeit "
+               "nachreichen."),
     "pause": "Mindestpausen: ab 5½ h Arbeit 15 Minuten, ab 7 h 30 Minuten, ab 9 h 1 Stunde.",
     "limits": ("Höchstens 45 h pro Woche, mindestens 11 h Ruhe zwischen zwei Arbeitstagen "
                "(unter 18: 12 h), keine Arbeit am Sonntag und zwischen 23 und 6 Uhr, unter 18 "

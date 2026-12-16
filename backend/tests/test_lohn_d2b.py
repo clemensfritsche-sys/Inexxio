@@ -126,6 +126,44 @@ def test_maternity_halts_the_person(db, office, clock):  # noqa: F811
         "Mutterschaft im Januar 2027 ist im Lohn nicht gebaut."]
 
 
+# ── A1: Absenzen schliesst der Lohn, nicht der Kalender ──────────────────────────────
+
+def test_a1_a_late_absence_makes_the_released_month_stale_until_released_again(db, office, clock):  # noqa: F811
+    """Soll d2b §1.0.1 (A1): Januar bezahlt, Februar freigegeben (nicht bezahlt). Am 20.2. kommt ein
+    unbezahlter Urlaub vom 18.1. – er gehört in den Lohn Februar (Zeit des Januars): die Abrechnung
+    ist «veraltet», die Datei weist ab (409 ``stale``), Neu-Freigeben nimmt ihn mit; danach ist der
+    Januar abgeschlossen. Bug-Form (gegengeprüft): nach 7 Tagen wies die Zeiterfassung ab."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 2, 9)
+    _release(db, admin, company, JAN)
+    payroll.make_file(db, admin, company.object_id, JAN)
+    _release(db, admin, company, FEB)
+    clock["t"] = at(2027, 2, 20)
+    _entry(db, admin, anna, kind="absence", art="unbezahlt", day=date(2027, 1, 18))
+    with pytest.raises(Conflict) as e:
+        payroll.make_file(db, admin, company.object_id, FEB)
+    assert e.value.code == "stale"
+    _release(db, admin, company, FEB)
+    assert earned(_one(db, admin, company, FEB))["no_pay"] < 0
+    payroll.make_file(db, admin, company.object_id, FEB)
+    with pytest.raises(Conflict, match="abgerechnet"):
+        _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 1, 19))
+    _entry(db, anna, anna, kind="absence", art="krank", day=date(2027, 2, 1))   # Zeit Februar: offen
+
+
+def test_a1_a_later_release_closes_the_month_before(db, office, clock):  # noqa: F811
+    """Ist März schon freigegeben, gibt man Februar nicht mehr neu frei (409 ``later``) – also ist
+    die Zeit des Januars abgeschlossen, auch ohne Zahlungsdatei; die des Februars (Lohn März) nicht.
+    Bug-Form: der Nachtrag machte Februar «veraltet» – keine Datei ging mehr."""
+    company, admin, anna = office
+    clock["t"] = at(2027, 3, 9)
+    for month in (JAN, FEB, MARCH):
+        _release(db, admin, company, month)
+    with pytest.raises(Conflict, match="späterer Monat"):
+        _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 1, 18))
+    _entry(db, admin, anna, kind="absence", art="krank", day=date(2027, 2, 15))
+
+
 # ── Die neuen Felder der Zeiterfassung ────────────────────────────────────────────────
 
 @pytest.mark.parametrize("kw, field", [

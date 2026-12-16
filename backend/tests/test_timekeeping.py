@@ -405,10 +405,10 @@ def test_an_unchanged_edit_records_nothing_and_a_change_is_marked(world):
     assert stamp.mark.tip.startswith("Vorher 07:55")
 
 
-def test_seven_day_rule_locks_everyone_and_a_booking_corrects(world):
-    """Änderungsakte U17 – die 7-Tage-Regel gilt für alles und für alle, auch den Admin: kein
-    Stempel, keine Buchung, kein Vertrag, kein Feiertag davor. Korrigiert wird mit einer Buchung
-    im offenen Zeitraum. Bug-Form: der Admin änderte still schon bezahlte Monate."""
+def test_seven_day_rule_locks_stamps_and_bookings_for_everyone(world):
+    """Änderungsakte U17 – die 7-Tage-Regel gilt für Stempel und Buchungen, für alle, auch den
+    Admin. Korrigiert wird mit einer Buchung im offenen Zeitraum. Bug-Form: der Admin änderte still
+    schon bezahlte Monate."""
     db, co, admin, lena = world
     _contract(db, admin, lena, date(2026, 10, 1))
     old = date(2026, 10, 15)
@@ -418,12 +418,44 @@ def test_seven_day_rule_locks_everyone_and_a_booking_corrects(world):
         assert e.value.status == 409 and "abgeschlossen" in e.value.detail
     with pytest.raises(Rejected, match="abgeschlossen"):
         time_entries.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=old, minutes=60, note="x"))
-    with pytest.raises(Rejected, match="frühestens"):
-        employment.add_contract(db, admin, lena, ContractIn(valid_from=old, weekly_minutes=2400,
-                                                   workdays=[0, 1, 2, 3, 4]))
     time_entries.record(db, admin, lena, EntryIn(kind="booking", art="correction", day=TODAY, minutes=540, note="Nachtrag 15.10."))
     days = _days(_view(db, admin, lena))
-    assert days[old].locked and not days[date(2026, 10, 16)].locked
+    assert days[old].stamps_locked and not days[date(2026, 10, 16)].stamps_locked
+    # Die Absenz am selben Tag ist offen: der Lohn, der ihn rechnet, ist nicht bezahlt.
+    assert not days[old].absences_locked and not days[old].locked
+
+
+def test_absences_contracts_and_holidays_close_with_the_pay_not_the_calendar(world):
+    """►► A1 – ein Arztzeugnis, das nach 7 Tagen kommt, gehört noch in den Lohn (Skala, Taggeld,
+    Sperrfrist). Absenzen, Verträge und Feiertage sind offen, bis die Abrechnung, die den Tag
+    rechnet, in einer Zahlungsdatei steht: die Zeit des Oktobers rechnet der Lohn November, den Lohn
+    aus dem Vertrag der Lohn Oktober. ◄◄ Bug-Form (gegengeprüft): nach 7 Tagen wies alles ab."""
+    from app.schemas.timekeeping import HolidayIn
+    from app.services import holidays
+    from tests.factories import paid_slip
+    db, co, admin, lena = world
+    _contract(db, admin, lena, date(2026, 9, 1))
+    late = date(2026, 10, 5)                                        # 18 Tage her
+    time_entries.record(db, lena, lena, EntryIn(kind="absence", art="krank", day=late))
+    paid_slip(db, lena.object_id, co, date(2026, 10, 1))             # Lohn Oktober bezahlt
+    # Die Zeit des Oktobers ist noch offen, der Vertrag (Lohn Oktober) nicht mehr.
+    time_entries.record(db, admin, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 6)))
+    with pytest.raises(Rejected) as e:
+        employment.add_contract(db, admin, lena, ContractIn(
+            valid_from=date(2026, 10, 12), weekly_minutes=2400, workdays=[0, 1, 2, 3, 4],
+            monthly_wage=Decimal("6000.00"), function="Schlosserin"))
+    assert e.value.status == 409 and "01.11.2026" in e.value.detail
+    with pytest.raises(Rejected, match="abgerechnet"):               # die Zeit des Septembers
+        time_entries.record(db, admin, lena, EntryIn(kind="absence", art="krank", day=date(2026, 9, 30)))
+    paid_slip(db, lena.object_id, co, date(2026, 11, 1))             # Lohn November: Zeit Oktober
+    for who in (lena, admin):
+        with pytest.raises(Rejected) as e:
+            time_entries.record(db, who, lena, EntryIn(kind="absence", art="krank", day=date(2026, 10, 7)))
+        assert e.value.status == 409 and "abgerechnet" in e.value.detail
+    with pytest.raises(Rejected, match="abgerechnet"):
+        holidays.add(db, admin, co, [HolidayIn(day=date(2026, 10, 9), name="zu spät")])
+    days = _days(_view(db, admin, lena))
+    assert days[late].locked and days[late].absences_locked and not days[late].absence.can_void
 
 
 def test_only_self_and_admin_see_the_time(world):
@@ -842,7 +874,7 @@ def test_a_proof_has_one_way_only():
 
 
 def test_a_holiday_in_a_closed_day_is_refused_not_skipped(world, monkeypatch):
-    """Ein Feiertag davor käme in schon abgerechnete Tage. Der Vorschlag nennt je Tag, ob er
+    """Ein Feiertag davor käme in schon bezahlte Tage. Der Vorschlag nennt je Tag, ob er
     abgeschlossen ist (mit Satz); «Übernehmen» weist einen solchen Tag ab und schreibt nichts.
     Bug-Form: er wurde still übergangen, die Oberfläche zählte ihn in «Übernehmen (n)»."""
     from app.schemas.timekeeping import HolidayIn, TimeRulesIn
@@ -858,9 +890,12 @@ def test_a_holiday_in_a_closed_day_is_refused_not_skipped(world, monkeypatch):
             return [{"startDate": "2026-10-02", "name": [{"language": "DE", "text": "zu spät"}]},
                     {"startDate": "2026-12-25", "name": [{"language": "DE", "text": "Weihnachten"}]}]
 
+    from tests.factories import paid_slip
     monkeypatch.setattr(holidays.httpx, "get", lambda *a, **k: Answer())
+    _contract(db, admin, lena, date(2026, 10, 1))
+    paid_slip(db, lena.object_id, co, date(2026, 11, 1))             # die Zeit des Oktobers bezahlt
     prop = {h.day: h for h in holidays.proposal(db, admin, co, 2026)}
-    assert prop[date(2026, 10, 2)].closed and "abgeschlossen" in prop[date(2026, 10, 2)].closed_note
+    assert prop[date(2026, 10, 2)].closed and "abgerechnet" in prop[date(2026, 10, 2)].closed_note
     assert not prop[date(2026, 12, 25)].closed and prop[date(2026, 12, 25)].closed_note is None
     with pytest.raises(Rejected) as e:
         holidays.add(db, admin, co, [HolidayIn(day=date(2026, 10, 2), name="zu spät"),
@@ -883,54 +918,64 @@ def _end(db, actor, p, absence_id, until):
     return time_entries.record(db, actor, p, EntryIn(kind="absence", replaces_id=absence_id, until=until))
 
 
+def _paid_september(db, co, admin, lena):
+    """Vertrag ab 1.9., Ferien 21.9.–9.10.; der Lohn Oktober (er rechnet die Zeit des Septembers)
+    steht in einer Zahlungsdatei: bis 30.9. ist abgeschlossen, danach offen."""
+    from tests.factories import paid_slip
+    _contract(db, admin, lena, date(2026, 9, 1))
+    a = _vacation(db, lena, lena, date(2026, 9, 21), date(2026, 10, 9))
+    paid_slip(db, lena.object_id, co, date(2026, 10, 1))
+    return a
+
+
 def test_the_end_of_an_absence_changes_where_it_is_open(world):
-    """Ferien 12.–30.10., heute 23.10.: der Beginn ist abgeschlossen, das Ende nicht. «Ende
-    ändern» prüft die 7-Tage-Regel nur an den Tagen, die sich ändern – der vergangene Teil
-    bleibt. Bug-Form: die ganze Absenz war gesperrt, auch für den Admin, und «Kommen» an einem
-    Tag darin sagte «ganzer Tag erfasst»."""
+    """Ferien 21.9.–9.10., abgerechnet bis 30.9.: der Beginn ist abgeschlossen, das Ende nicht.
+    «Ende ändern» prüft nur die Tage, die sich ändern – der abgerechnete Teil bleibt. Bug-Form: die
+    ganze Absenz war gesperrt, auch für den Admin, und «Kommen» an einem Tag darin sagte «ganzer Tag
+    erfasst»."""
     db, co, admin, lena = world
-    _contract(db, admin, lena, date(2026, 10, 1))
-    a = _vacation(db, lena, lena, date(2026, 10, 12), date(2026, 10, 30))
+    a = _paid_september(db, co, admin, lena)
     with pytest.raises(Rejected) as e:
-        _end(db, admin, lena, a.id, date(2026, 10, 14))            # 15.10. ist abgeschlossen
-    assert e.value.status == 409 and "15.10.2026" in e.value.detail
-    new = _end(db, lena, lena, a.id, date(2026, 10, 21))
-    assert (new.day, new.until, new.replaces_id, new.art) == (a.day, date(2026, 10, 21), a.id, "ferien")
+        _end(db, admin, lena, a.id, date(2026, 9, 28))              # 29.9. ist abgerechnet
+    assert e.value.status == 409 and "29.09.2026" in e.value.detail
+    new = _end(db, lena, lena, a.id, date(2026, 10, 2))
+    assert (new.day, new.until, new.replaces_id, new.art) == (a.day, date(2026, 10, 2), a.id, "ferien")
     book = time_book.load(db, lena)
-    assert time_book.absence_on(book, date(2026, 10, 20)) is not None
-    assert time_book.absence_on(book, date(2026, 10, 22)) is None
-    _stamp(db, lena, lena, date(2026, 10, 22), "08:00")              # der Tag ist wieder frei
-    with pytest.raises(Rejected, match="Stempel"):                    # wieder darüber: nein
-        _end(db, admin, lena, new.id, date(2026, 11, 6))
-    absence = _days(_view(db, lena, lena))[date(2026, 10, 20)].absence
+    assert time_book.absence_on(book, date(2026, 10, 1)) is not None
+    assert time_book.absence_on(book, date(2026, 10, 5)) is None
+    _stamp(db, lena, lena, date(2026, 10, 19), "08:00")
+    with pytest.raises(Rejected, match="Stempel"):                    # über einen Stempel: nein
+        _end(db, admin, lena, new.id, date(2026, 10, 23))
+    absence = _days(_view(db, lena, lena))[date(2026, 10, 1)].absence
     assert absence.id == new.id and not absence.can_void
-    assert absence.end_from == date(2026, 10, 15) and "15.10.2026" in absence.end_note
+    assert absence.end_from == date(2026, 9, 30) and "30.09.2026" in absence.end_note
 
 
 def test_a_closed_start_is_not_voided_but_cut_to_the_open_part(world):
     """Rücknahme einer Absenz, deren Beginn abgeschlossen ist: der Satz bietet «Ende ändern» auf
     den letzten abgeschlossenen Tag an – das ist die Rücknahme des offenen Teils."""
     db, co, admin, lena = world
-    _contract(db, admin, lena, date(2026, 10, 1))
-    a = _vacation(db, lena, lena, date(2026, 10, 12), date(2026, 10, 30))
+    a = _paid_september(db, co, admin, lena)
     with pytest.raises(Rejected) as e:
         time_entries.record(db, admin, lena, EntryIn(kind="void", replaces_id=a.id))
     assert e.value.status == 409 and "Ende ändern" in e.value.detail
-    assert "15.10.2026" in e.value.detail
-    cut = _end(db, admin, lena, a.id, date(2026, 10, 15))
-    assert cut.until == date(2026, 10, 15)
-    assert time_book.absence_on(time_book.load(db, lena), date(2026, 10, 16)) is None
+    assert "30.09.2026" in e.value.detail
+    cut = _end(db, admin, lena, a.id, date(2026, 9, 30))
+    assert cut.until == date(2026, 9, 30)
+    assert time_book.absence_on(time_book.load(db, lena), date(2026, 10, 1)) is None
 
 
 def test_a_fully_closed_absence_stays_locked(world):
-    """Liegt auch das Ende vor den 7 Tagen, bleibt die Absenz, wie sie ist – kürzer wie länger."""
+    """Ist auch das Ende abgerechnet, bleibt die Absenz, wie sie ist – kürzer wie länger."""
+    from tests.factories import paid_slip
     db, co, admin, lena = world
-    _contract(db, admin, lena, date(2026, 10, 1))
-    a = _vacation(db, lena, lena, date(2026, 10, 5), date(2026, 10, 9))
-    for until in (date(2026, 10, 7), date(2026, 10, 20)):
-        with pytest.raises(Rejected, match="abgeschlossen"):
+    _contract(db, admin, lena, date(2026, 9, 1))
+    a = _vacation(db, lena, lena, date(2026, 9, 14), date(2026, 9, 18))
+    paid_slip(db, lena.object_id, co, date(2026, 10, 1))
+    for until in (date(2026, 9, 16), date(2026, 10, 20)):
+        with pytest.raises(Rejected, match="abgerechnet"):
             _end(db, admin, lena, a.id, until)
-    assert _days(_view(db, admin, lena))[date(2026, 10, 7)].absence.end_from is None
+    assert _days(_view(db, admin, lena, "2026-09"))[date(2026, 9, 16)].absence.end_from is None
 
 
 def test_only_the_end_of_an_absence_can_change(world):
@@ -952,14 +997,13 @@ def test_the_preview_of_a_new_end_counts_the_absence_as_it_will_be(world):
     """Die Vorschau prüft «Ende ändern» mit derselben Regel und rechnet die neue Fassung an
     Stelle der alten (sie ersetzt nicht sich selbst)."""
     db, co, admin, lena = world
-    _contract(db, admin, lena, date(2026, 10, 1))
-    a = _vacation(db, lena, lena, date(2026, 10, 12), date(2026, 10, 30))
+    a = _paid_september(db, co, admin, lena)
     p = time_entries.preview(db, lena, lena, EntryIn(kind="absence", replaces_id=a.id,
-                                          until=date(2026, 10, 21)))
-    assert p["problem"] is None and p["workdays"] == 8 and p["replaces"] is None
+                                          until=date(2026, 10, 2)))
+    assert p["problem"] is None and p["workdays"] == 10 and p["replaces"] is None
     p = time_entries.preview(db, lena, lena, EntryIn(kind="absence", replaces_id=a.id,
-                                          until=date(2026, 10, 13)))
-    assert "abgeschlossen" in p["problem"]
+                                          until=date(2026, 9, 25)))
+    assert "abgerechnet" in p["problem"]
 
 
 # ─── Austritt, Wisch ────────────────────────────────────────────────────────────────

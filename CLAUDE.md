@@ -755,13 +755,18 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Gutschrift; der Ferienanspruch erst in der Summe des Jahres), Tage in Europe/Zurich.
 - Sieben Absenzarten mit je EINER Wirkung (Erfüllt · Ferien · Entfällt), Regeln Schweiz und
   die Reglement-Sätze (ⓘ) in `domain/timekeeping`; geschickt mit der Ansicht (`vocab`).
-- **7-Tage-Regel – für alles und alle** (`domain/timekeeping.closed`): kein Stempel, keine Absenz,
-  keine Buchung, kein Vertrag, kein Feiertag älter als 7 Tage, auch nicht durch den Admin; ein
-  Vertrag ändert sich nur durch einen neuen; die Vergangenheit korrigiert eine Buchung. Im
-  Kalender **blass**. Ein Nachweis lässt sich jederzeit nachreichen. Nur online. Geprüft werden
-  die Tage, die sich ändern: eine Absenz über die Grenze bekommt **«Ende ändern»** (Ersatz-Eintrag
-  mit gleichem Beginn, `time_entries.end_from`), ihr abgeschlossener Teil bleibt; ein Feiertag im
-  abgeschlossenen Zeitraum wird abgewiesen, nie still übergangen.
+- **Abgeschlossen – für alle, auch den Admin**: **Stempel und Buchungen** nach 7 Tagen
+  (`domain/timekeeping.closed`); **Absenzen, Verträge und Feiertage** erst, wenn die Abrechnung, die
+  den Tag rechnet, sich nicht mehr ändert – in einer Zahlungsdatei oder ein späterer Monat
+  freigegeben (`pay_slips.settled` → `timekeeping.paid_until`; Zeit von M rechnet M+1, den Lohn aus
+  dem Vertrag M; Feiertage: irgendeine Abrechnung der Gesellschaft; `time_entries.absence_closed`,
+  `employment.closed`). Ein Nachtrag macht eine freigegebene Abrechnung «veraltet» (Datei 409
+  `stale`, neu freigeben). Ein Vertrag ändert sich danach nur durch einen neuen; die Vergangenheit
+  korrigiert eine Buchung. Im Kalender **blass**, wenn beides zu ist (`DayOut.locked` ·
+  `stamps_locked` · `absences_locked`). Ein Nachweis lässt sich jederzeit nachreichen. Nur online.
+  Geprüft werden die Tage, die sich ändern: eine Absenz über die Grenze bekommt **«Ende ändern»**
+  (Ersatz-Eintrag mit gleichem Beginn, `time_entries.end_from`), ihr abgeschlossener Teil bleibt; ein
+  Feiertag im abgeschlossenen Zeitraum wird abgewiesen, nie still übergangen.
 - Was eine Person zu tun hat (Zeiterfassung, eigene Pflichtangaben), ist eine Aufgabe nur für sie
   – siehe «Aufgaben». **Aufgabe ist, was sie noch richtigstellen kann** (`time_ledger.tasks`): ein
   Tag der letzten 7 Tage mit fehlendem «Gehen», fehlender Pause oder ganz ohne Eintrag (Arbeitstag
@@ -795,7 +800,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   1:1 in Freizeit (fester Satz im Arbeitsvertrag). Den AHV-Verzicht zeigt die Maske nur, wenn die Person im
   Jahr das Referenzalter erreicht (`TimeView.ahv_waiver`).
   Abgeleitet (`domain/payroll`): Lohn bei 100 %, Stundensatz, Dienstbeginn, Probezeitende, Dienstjahr.
-  **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist – EINE Regel
+  **Berichtigen** (`replaces_id`), solange sein Stichtag nicht abgeschlossen ist (der Lohn seines Monats) – EINE Regel
   `employment.correction_problem` für Knopf und Tor; nach jeder Änderung muss die ganze Folge gelten.
 - **Personalangaben** (`staff_facts`, append-only, Katalog `domain/staff_facts` – generiert nach
   `lib/vocab.ts`): die Person meldet (Konto, `/auth/me/staff-facts`), der Admin bestätigt; erst

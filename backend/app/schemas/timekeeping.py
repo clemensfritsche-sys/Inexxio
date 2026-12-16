@@ -126,10 +126,11 @@ class AbsenceOut(BaseModel):
     proof_missing: bool = False
     #: Welche ältere Absenz sie an diesem Tag ersetzt – Satz für den Hover.
     replaces: Optional[str] = None
-    #: Ganz zurücknehmen – nur, solange schon ihr Beginn offen ist (7-Tage-Regel).
+    #: Ganz zurücknehmen – nur, solange schon ihr Beginn offen ist (``time_entries.absence_closed``:
+    #: offen, bis der Lohn, der ihn rechnet, bezahlt ist).
     can_void: bool = False
     #: «Ende ändern»: das früheste neue Ende (davor ist abgeschlossen); ``None`` = die Absenz
-    #: ist ganz abgeschlossen. Begann sie vor den 7 Tagen, ist «den offenen Teil
+    #: ist ganz abgeschlossen. Begann sie im abgeschlossenen Teil, ist «den offenen Teil
     #: zurücknehmen» = das Ende auf diesen Tag (``time_entries.end_from``).
     end_from: Optional[date] = None
     #: Der Satz dazu für den Hover – warum das Ende nicht früher sein kann.
@@ -145,9 +146,14 @@ class DayOut(BaseModel):
     credit: int
     today: bool = False
     future: bool = False
-    #: Abgeschlossen (älter als 7 Tage) – niemand ändert ihn mehr, auch nicht der Admin;
-    #: korrigiert wird mit einer Buchung (blass im Kalender, ``timekeeping.closed``).
+    #: Abgeschlossen – weder Stempel noch Absenz, niemand ändert ihn mehr, auch nicht der Admin;
+    #: korrigiert wird mit einer Buchung (blass im Kalender). = ``stamps_locked`` und ``absences_locked``.
     locked: bool = False
+    #: Stempel abgeschlossen: älter als 7 Tage (``timekeeping.closed``).
+    stamps_locked: bool = False
+    #: Absenzen abgeschlossen: der Lohn, der den Tag rechnet, ist bezahlt
+    #: (``time_entries.absence_closed``).
+    absences_locked: bool = False
     open: bool = False
     hints: list[str] = []
     stamps: list[StampOut] = []
@@ -340,7 +346,8 @@ class HolidayOut(BaseModel):
     name: str
     #: Vorschlag: steht schon in der Liste.
     taken: bool = False
-    #: Vorschlag: der Tag ist abgeschlossen (7-Tage-Regel) – nicht wählbar, ``closed_note`` sagt
+    #: Vorschlag: der Tag ist abgeschlossen (der Lohn, der ihn rechnet, ist bezahlt) – nicht
+    #: wählbar, ``closed_note`` sagt
     #: warum.
     closed: bool = False
     closed_note: Optional[str] = None

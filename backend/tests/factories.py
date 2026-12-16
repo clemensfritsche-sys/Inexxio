@@ -42,6 +42,22 @@ def new_firm(db, name: Optional[str] = None, form: str = "AG", *, own: bool = Fa
     return firm
 
 
+def paid_slip(db, person: int, company: int, month, kind: str = "regular"):
+    """►► **Eine Abrechnung, die in einer Zahlungsdatei steht** – ohne Lohnlauf, nur was die
+    Zeiterfassung liest (``pay_slips.filed``): die Zeile ``wage_slips`` und das Ereignis
+    ``pay.file``. Für Tests der Regel «abgeschlossen mit dem Lohn» (``timekeeping.paid_until``). ◄◄"""
+    from app.models import WageSlip
+    from app.services import log
+
+    slip = WageSlip(person_object_id=person, company_object_id=company, month=month, kind=kind,
+                    slip={}, checksum="test")
+    db.add(slip)
+    db.flush()
+    log.event(db, "pay.file", company, {"month": f"{month:%Y-%m}", "n": 1,
+                                        "msg_id": f"test-{slip.id}", "slips": [slip.id]})
+    return slip
+
+
 def messages_of(db, object_id: int) -> list:
     """Der Verlauf eines Datensatzes als Nachrichten, älteste zuerst (``communication.page``)."""
     from app.services import communication as comm

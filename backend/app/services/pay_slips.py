@@ -2,8 +2,9 @@
 Hand. ◄◄◄
 
 Die untere Schicht des Lohns: nur Lesen und die eine Frage «steht der Monat schon in einer Datei?»
-(``filed_months`` · ``not_filed``). Die Zeiterfassung liest sie (eine Auszahlung, deren Monat bezahlt
-ist, nimmt man nicht mehr zurück, ``time_book.Book.filed``), ohne den Lohnlauf zu importieren.
+(``filed_months`` · ``not_filed``; was sich nicht mehr ändert: ``settled``). Die Zeiterfassung liest sie (eine Auszahlung, deren Monat
+bezahlt ist, nimmt man nicht mehr zurück, ``time_book.Book.filed``; Absenzen, Verträge und Feiertage
+schliesst der bezahlte Lohn, ``Book.paid``), ohne den Lohnlauf zu importieren.
 """
 
 from __future__ import annotations
@@ -79,14 +80,34 @@ def filed_slips(db: Session, company: int, month: date) -> set[int]:
     return {int(i) for e in events(db, company, "pay.file", month) for i in e.payload["slips"]}
 
 
+def _filed_ids(db: Session, valid: list[WageSlip]) -> set[int]:
+    return {int(i) for e in db.query(Log).filter(
+        Log.event == "pay.file", Log.object_id.in_({s.company_object_id for s in valid}))
+        for i in e.payload["slips"]}                   # EINE Abfrage, nicht je Monat
+
+
+def settled(db: Session, *, person: Optional[int] = None, company: Optional[int] = None
+            ) -> list[tuple[date, str]]:
+    """►►► **Die Abrechnungen, die sich nicht mehr ändern** – (Monat, Art) einer Person oder einer
+    Gesellschaft. ◄◄◄ Eine Abrechnung ändert sich nicht mehr, sobald sie in einer Zahlungsdatei steht
+    oder die Person für einen späteren Monat schon freigegeben ist (Neu-Freigeben wiese dann ab, 409
+    ``later`` – sie bliebe sonst «veraltet» und keine Datei ginge mehr). Daraus schliesst die
+    Zeiterfassung Absenzen, Verträge und Feiertage (``timekeeping.paid_until``)."""
+    valid = slips(db, person=person, company=company)
+    if not valid:
+        return []
+    filed = _filed_ids(db, valid)
+    last: dict[int, date] = {}
+    for s in valid:
+        last[s.person_object_id] = max(last.get(s.person_object_id, s.month), s.month)
+    return [(s.month, s.kind) for s in valid
+            if s.id in filed or s.month < last[s.person_object_id]]
+
+
 def filed_months(db: Session, person: int) -> set[date]:
     """►► **Die Monate einer Person, deren Abrechnung in einer Zahlungsdatei steht.** ◄◄"""
     valid = slips(db, person=person)
-    if not valid:
-        return set()
-    filed = {int(i) for e in db.query(Log).filter(
-        Log.event == "pay.file", Log.object_id.in_({s.company_object_id for s in valid}))
-        for i in e.payload["slips"]}                   # EINE Abfrage, nicht je Monat
+    filed = _filed_ids(db, valid) if valid else set()
     return {s.month for s in valid if s.id in filed}
 
 

@@ -365,7 +365,7 @@ gültiger Satz → Person hält an. `ahv_employee_pct + ahv_employer_pct` ≠ 10
 | `probation_months` | 0–3 (Ganzzahl); Standard **3** (`PROBATION_DEFAULT`) | nur am **ersten** Vertrag eines Arbeitsverhältnisses (der mit `service_from`), an späteren leer; Übernahme **0**; ohne abgelegten unterschriebenen Vertrag gilt 1 Monat (OR 335b Abs. 2, `payroll.probation_in_force`, Hinweis) | «Probezeit in Monaten, leer = 3; über 1 Monat nur mit unterschriebenem Vertrag, die Frist in ihr ist fest 7 Tage.» |
 | `service_from` | Datum ≤ `valid_from` | nur am ersten Vertrag; dort Pflicht; bei Übernahme = Eintritt bei Steiner | «Dienstjahre zählen ab – bei Übernahme der Eintritt bei Steiner, z. B. 1.6.2015.» |
 | `ahv_allowance_waived` | Bool, Standard false | wirkt ab dem 1.1. des Jahres von `valid_from` bzw. ab dem Monat nach dem Referenzalter; gilt fort, bis ein Vertrag es ändert | «Verzicht auf den AHV-Freibetrag nach dem Referenzalter (Beiträge auf dem ganzen Lohn), z. B. false.» |
-| `replaces_id` | FK, eindeutig | nur innert 7 Tagen nach `created_at` und solange kein Monat mit dem Vertrag freigegeben ist | – |
+| `replaces_id` | FK, eindeutig | solange die Abrechnung des Monats seines Stichtags sich nicht mehr ändert – in keiner Zahlungsdatei, kein späterer Monat freigegeben (A1, `employment.closed`); ein neuer Stichtag ebenso | – |
 
 ### C.2 Abgeleitete Werte (Formeln, `N` = `normal_weekly_minutes` der Sätze am Stichtag)
 

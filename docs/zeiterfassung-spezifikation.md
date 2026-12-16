@@ -29,7 +29,7 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 - Sichtbar **nur im eigenen Datensatz** (Personal) und **für den Admin** (bei jeder Person mit
   Personal-Rolle). Geprüft vom Server (`time_book.may_see`).
 - Der Admin kann im Datensatz einer anderen Person **dasselbe** wie sie (stempeln, erfassen,
-  korrigieren – vermerkt «durch Anna Roth»), dazu: Verträge und Buchungen. Die 7-Tage-Regel
+  korrigieren – vermerkt «durch Anna Roth»), dazu: Verträge und Buchungen. Der Abschluss
   (§5.3) gilt auch für ihn.
 - An der **eigenen Gesellschaft** (Stammdaten, ganz unten, nur Admin): eine Karte
   «Zeiterfassung» mit Feiertagen, Absenzarten und Regeln.
@@ -178,10 +178,10 @@ Zeitumstellung).
   mit «+».
 - **«Ende ändern»** an einer Absenz: ein neues Ende, kürzer oder länger; der Beginn, die Art und
   die Dauer bleiben. Gespeichert als gewöhnlicher Ersatz-Eintrag (`absence` mit `replaces_id`,
-  gleicher Beginn, neues Ende) über dieselbe Schreibstelle und dieselbe Vorschau. Die 7-Tage-Regel
-  prüft **nur die Tage, die sich ändern** (die wegfallen oder dazukommen) – der vergangene Teil
-  bleibt, wie er ist. Das früheste neue Ende ist der letzte abgeschlossene Tag
-  (`time_entries.end_from`, an der Absenz als `end_from`). Liegt schon das Ende vor den 7 Tagen,
+  gleicher Beginn, neues Ende) über dieselbe Schreibstelle und dieselbe Vorschau. Der Abschluss
+  (§5.3) prüft **nur die Tage, die sich ändern** (die wegfallen oder dazukommen) – der abgerechnete
+  Teil bleibt, wie er ist. Das früheste neue Ende ist der letzte abgeschlossene Tag
+  (`time_entries.end_from`, an der Absenz als `end_from`). Ist schon das Ende abgeschlossen,
   bleibt die Absenz ganz, wie sie ist (kein «Ende ändern»).
 - **Zurücknehmen** einer Absenz geht nur, solange ihr Beginn offen ist. Begann sie vorher und
   endet offen, heisst Zurücknehmen «den offenen Teil zurücknehmen» = das Ende auf den letzten
@@ -200,14 +200,20 @@ Zeitumstellung).
   mit Stempeln, Bis ≥ Tag, höchstens ein Jahr.
 - «Gehen» nach Mitternacht (02:00 nach Kommen 22:00) wird als Folgetag erkannt.
 
-### 5.3 Die 7-Tage-Regel – für alles und alle
-Einträge lassen sich 7 Tage zurück ändern; ältere Tage sind **abgeschlossen** – im Kalender
-**blass** (antippen geht, der Tag sagt «Abgeschlossen – korrigiert wird mit einer Buchung» ⓘ).
-Geprüft wird an den Tagen, die eine Änderung berührt: eine Absenz über die Grenze lässt sich am
-offenen Ende ändern (§5.2, «Ende ändern»), ihr abgeschlossener Teil nicht.
-**Das gilt auch für den Admin und für Stammdaten**: keine Buchung, kein Vertrag (Stichtag) und
-kein Feiertag älter als 7 Tage; ein Vertrag ändert sich nur durch einen neuen Vertrag. So
-ändert sich ein schon abgerechneter Monat nie mehr still. Die Vergangenheit korrigiert eine
+### 5.3 Abgeschlossen – Stempel nach 7 Tagen, alles andere mit dem Lohn
+**Stempel und Buchungen** lassen sich 7 Tage zurück ändern (`timekeeping.closed`).
+**Absenzen, Verträge und Feiertage** bleiben offen, bis die Lohnabrechnung, die den Tag rechnet, sich
+nicht mehr ändert – sie steht in einer Zahlungsdatei oder ein späterer Monat ist freigegeben
+(`pay_slips.settled` → `timekeeping.paid_until`; die Zeit eines Monats rechnet der Lohn des
+Folgemonats, den Lohn aus dem Vertrag der Monat selbst; Feiertage: irgendeine Abrechnung der
+Gesellschaft; Inhaber 16.12.2026). So zählt ein spätes Arztzeugnis noch in Skala, Unfalltaggeld,
+Familienzulage und Sperrfrist; eine freigegebene, nicht bezahlte Abrechnung wird dadurch «veraltet»
+und neu freigegeben. Ist beides zu, ist der Tag **abgeschlossen** – im Kalender **blass** (antippen
+geht, der Tag sagt «Abgeschlossen – korrigiert wird mit einer Buchung» ⓘ); sind nur die Stempel zu,
+sagt er es. Geprüft wird an den Tagen, die eine Änderung berührt: eine Absenz über die Grenze lässt
+sich am offenen Ende ändern (§5.2, «Ende ändern»), ihr abgeschlossener Teil nicht.
+**Das gilt auch für den Admin und für Stammdaten**; ein Vertrag ändert sich danach nur durch einen
+neuen Vertrag. So ändert sich ein schon abgerechneter Monat nie mehr still. Die Vergangenheit korrigiert eine
 **Buchung** im offenen Zeitraum. Ein **Nachweis** lässt sich jederzeit nachreichen (er ändert
 keine Zahl und keinen Eintrag – er ist ein Dokument mit Referenz). (Änderungsakte U17)
 
@@ -280,10 +286,11 @@ daraus den Fortschritt («Profil zu 80 % vollständig»), das ERP die Zahl – E
 
 | Aktion | Mitarbeitende (eigener Datensatz) | Admin (jeder Personal-Datensatz) |
 |---|---|---|
-| Stempeln, erfassen, korrigieren | ✓, 7 Tage zurück | ✓, 7 Tage zurück (vermerkt «durch …») |
+| Stempeln, korrigieren | ✓, 7 Tage zurück | ✓, 7 Tage zurück (vermerkt «durch …») |
+| Absenz erfassen | ✓, bis der Lohn des Tages abgerechnet ist | ✓, ebenso |
 | Nachweis nachreichen | ✓ jederzeit | ✓ |
 | Vertrag, Buchungen sehen | ✓ | ✓ |
-| Vertrag anlegen, buchen | – | ✓, Stichtag/Datum höchstens 7 Tage zurück |
+| Vertrag anlegen, buchen | – | ✓, Vertrag bis der Lohn seines Monats abgerechnet ist, Buchung 7 Tage zurück |
 | Feiertage, Kanton | – | ✓ |
 
 ---

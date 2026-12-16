@@ -85,9 +85,9 @@ def _absence(book: time_book.Book, actor: UserProfile, a: TimeEntry, d: date, to
         replaces = (f"Ersetzt «{label} {under.day:%d.%m.}–{(under.until or under.day):%d.%m.%Y}» "
                     f"an diesem Tag")
     due = time_book.proof_due(book, a)
-    earliest = time_entries.end_from(a, today)
+    earliest = time_entries.end_from(book, a)
     note = None
-    if earliest is not None and tk.closed(a.day, today):
+    if earliest is not None and time_entries.absence_closed(book, a.day):
         note = (f"Bis zum {clock.day(earliest)} ist abgeschlossen – das Ende lässt sich frühestens "
                 f"auf diesen Tag setzen.")
     return AbsenceOut(
@@ -96,7 +96,7 @@ def _absence(book: time_book.Book, actor: UserProfile, a: TimeEntry, d: date, to
         minutes_on_day=time_book.absence_minutes(book, a, d), note=a.note,
         proof_url=time_book.proof_url(book, a), proof_needed=due is not None,
         proof_missing=due is not None and due <= today and not time_book.has_proof(book, a),
-        replaces=replaces, can_void=not tk.closed(a.day, today),
+        replaces=replaces, can_void=not time_entries.absence_closed(book, a.day),
         end_from=earliest, end_note=note)
 
 
@@ -105,11 +105,15 @@ def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: 
     missing = {b.start.id for b in day.blocks if b.end is None and not time_book.is_running(b, now)}
     stamps = sorted((s for b in day.blocks for s in (b.start, b.end) if s is not None),
                     key=lambda s: s.at)
+    hired = time_book.contract_on(book, d) is not None
+    stamps_locked = hired and tk.closed(d, today)
+    absences_locked = hired and time_entries.absence_closed(book, d)
     return DayOut(
         day=d, workday=time_book.is_workday(book, d), holiday=time_book.holiday(book, d),
         soll=day.soll, ist=day.ist, credit=day.credit,
         today=d == today, future=d > today,
-        locked=tk.closed(d, today) and time_book.contract_on(book, d) is not None,
+        locked=stamps_locked and absences_locked, stamps_locked=stamps_locked,
+        absences_locked=absences_locked,
         open=day.open, hints=day.hints,
         stamps=[StampOut(id=s.id, kind=s.kind, at=s.at, time=time_book.clock(s.at), mark=_mark(book, s),
                          missing_out=s.id in missing) for s in stamps],
@@ -153,7 +157,7 @@ def _employment(db: Session, book: time_book.Book, c, today: date, papers: Optio
     Kündigungsfrist nach Gesetz im heutigen Dienstjahr."""
     from ..domain import payroll as pr
     out: dict = {f: getattr(c, f) for f in pr.CONTRACT_COLUMNS}
-    out["can_correct"] = employment.correction_problem(c, today) is None
+    out["can_correct"] = employment.correction_problem(book, c) is None
     n = employment.normal_minutes(db, time_book.company_id(book.person), c.valid_from)
     if n:
         out.update(pensum=pr.pensum(c.weekly_minutes, n).quantize(Decimal("0.1")),

@@ -140,13 +140,13 @@ def _absence(book: Book, data, now: datetime
         return None, event
     if data.day is None:
         return None, Invalid("Für eine Absenz fehlt der Tag.")
-    d, until, today = data.day, data.until or data.day, _clock.local_day(now)
+    d, until = data.day, data.until or data.day
     if until < d:
         return None, Invalid(f"«Bis» liegt vor dem {_clock.day(d)}.")
     if (until - d).days > 366:
         return None, Invalid("Eine Absenz dauert höchstens ein Jahr – bitte aufteilen.")
-    if tk.closed(d, today):
-        return None, _locked(d)
+    if tk.paid(d, book.paid):
+        return None, Conflict(tk.paid_sentence(d, "eine Absenz an diesem Tag"))
     if not is_workday(book, d):
         return None, Invalid(f"Der {_clock.day(d)} ist kein Arbeitstag.")
     if data.minutes is not None and data.minutes <= 0:
@@ -176,15 +176,23 @@ def _span_problem(book: Book, per_day: Optional[int], a: date, b: date) -> Optio
     return None
 
 
-def end_from(a: TimeEntry, today: date) -> Optional[date]:
-    """►►► **Bis wann frühestens lässt sich das Ende einer Absenz ändern?** ◄◄◄ Geprüft wird die
-    7-Tage-Regel nur an den Tagen, die sich ändern: das neue Ende darf frühestens der letzte
-    abgeschlossene Tag sein (die Tage danach fallen weg), nie vor dem Beginn. ``None`` = die
-    Absenz ist ganz abgeschlossen (ihr Ende liegt schon davor) – dann bleibt sie, wie sie ist.
-    Gelesen von ``_end`` (Tor) und der Ansicht (``AbsenceOut.end_from``)."""
-    if tk.closed(a.until or a.day, today):
+def absence_closed(book: Book, d: date) -> bool:
+    """►►► **Ist eine Absenz an diesem Tag abgeschlossen?** ◄◄◄ Nicht nach 7 Tagen, sondern wenn die
+    Abrechnung, die den Tag rechnet, sich nicht mehr ändert (``pay_slips.settled`` →
+    ``timekeeping.paid_until``) – EINE
+    Regel für Tor (``_absence`` · ``_end`` · ``_void_problem``) und Ansicht (``time_view``)."""
+    return tk.paid(d, book.paid)
+
+
+def end_from(book: Book, a: TimeEntry) -> Optional[date]:
+    """►►► **Bis wann frühestens lässt sich das Ende einer Absenz ändern?** ◄◄◄ Geprüft wird nur an
+    den Tagen, die sich ändern: das neue Ende darf frühestens der letzte abgeschlossene Tag sein (die
+    Tage danach fallen weg), nie vor dem Beginn. ``None`` = die Absenz ist ganz abgeschlossen (ihr Ende
+    ist abgerechnet) – dann bleibt sie, wie sie ist. Gelesen von ``_end`` (Tor) und der Ansicht
+    (``AbsenceOut.end_from``)."""
+    if absence_closed(book, a.until or a.day):
         return None
-    return max(a.day, today - timedelta(days=tk.CORRECTION_DAYS + 1))
+    return a.day if book.paid is None else max(a.day, book.paid)
 
 
 def _label(a: TimeEntry) -> str:
@@ -195,7 +203,7 @@ def _label(a: TimeEntry) -> str:
 def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional[Rejected]]:
     """►►► **«Ende ändern»** – eine Absenz bekommt ein neues Ende (kürzer oder länger). ◄◄◄ Ein
     gewöhnlicher Ersatz-Eintrag mit demselben Beginn (``replaces_id``); der unveränderte Teil
-    bleibt, die 7-Tage-Regel gilt nur für die Tage, die wegfallen oder dazukommen."""
+    bleibt, abgeschlossen (``absence_closed``) sind nur die Tage, die wegfallen oder dazukommen."""
     old = _live_row(book, data.replaces_id, ("absence",))
     if old is None:
         return None, NotFound(f"Die Absenz «{data.replaces_id}» gibt es nicht (mehr).")
@@ -206,18 +214,18 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
                                      "und neu erfassen.")
     if data.until is None:
         return None, Invalid("Das neue Ende fehlt.")
-    today, until, was = _clock.local_day(now), data.until, old.until or old.day
+    until, was = data.until, old.until or old.day
     if until == was:
         return None, None                       # unverändert = keine Änderung
     if until < old.day:
         return None, Invalid(f"Das Ende liegt vor dem Beginn ({_clock.day(old.day)}).")
     if (until - old.day).days > 366:
         return None, Invalid("Eine Absenz dauert höchstens ein Jahr – bitte aufteilen.")
-    earliest = end_from(old, today)
+    earliest = end_from(book, old)
     if earliest is None:
-        return None, Conflict(tk.closed_sentence(was, f"«{_label(old)}» bis {_clock.day(was)}"))
+        return None, Conflict(tk.paid_sentence(was, f"«{_label(old)}» bis {_clock.day(was)}"))
     if until < earliest:
-        return None, Conflict(tk.closed_sentence(until + timedelta(days=1), "die Absenz an diesem Tag")
+        return None, Conflict(tk.paid_sentence(until + timedelta(days=1), "die Absenz an diesem Tag")
                               + f" Frühestes Ende: {_clock.day(earliest)}.")
     if until > was:
         span = _span_problem(book, old.minutes, was + timedelta(days=1), until)
@@ -228,15 +236,18 @@ def _end(book: Book, data, now: datetime) -> tuple[Optional[TimeEntry], Optional
                      replaces_id=old.id), None
 
 
-def _void_problem(old: TimeEntry, today: date) -> Optional[Rejected]:
-    """Eine Rücknahme ändert jeden Tag des Eintrags – also muss jeder offen sein. Eine Absenz,
-    die vor den 7 Tagen begann, aber noch offen endet, wird nicht zurückgenommen, sondern
-    gekürzt: «Ende ändern» auf den letzten abgeschlossenen Tag."""
-    if not tk.closed(old.day, today):
+def _void_problem(book: Book, old: TimeEntry, today: date) -> Optional[Rejected]:
+    """Eine Rücknahme ändert jeden Tag des Eintrags – also muss jeder offen sein (Stempel und
+    Buchung: 7 Tage; Absenz: ``absence_closed``). Eine Absenz, die abgeschlossen begann, aber offen
+    endet, wird nicht zurückgenommen, sondern gekürzt: «Ende ändern» auf den letzten abgeschlossenen
+    Tag."""
+    if old.kind != "absence":
+        return _locked(old.day) if tk.closed(old.day, today) else None
+    if not absence_closed(book, old.day):
         return None
-    earliest = end_from(old, today) if old.kind == "absence" else None
+    earliest = end_from(book, old)
     if earliest is None:
-        return _locked(old.day)
+        return Conflict(tk.paid_sentence(old.day, f"«{_label(old)}»"))
     return Conflict(f"«{_label(old)}» begann am {_clock.day(old.day)} – das ist abgeschlossen. "
                     f"Zurückgenommen wird nur der offene Teil: «Ende ändern» auf den "
                     f"{_clock.day(earliest)}.")
@@ -264,7 +275,7 @@ def _payout_void_problem(book: Book, actor: UserProfile, old: TimeEntry) -> Opti
 def voidable(book: Book, actor: UserProfile, r: TimeEntry, today: date) -> bool:
     """►► **Lässt sich diese Buchung zurücknehmen?** – Auskunft für den Knopf, dieselbe Regel wie
     das Tor der Rücknahme (``_void_problem`` · ``_payout_void_problem``). ◄◄"""
-    return r.kind == "booking" and r.art == tk.PAYOUT and _void_problem(r, today) is None \
+    return r.kind == "booking" and r.art == tk.PAYOUT and _void_problem(book, r, today) is None \
         and _payout_void_problem(book, actor, r) is None
 
 
@@ -276,7 +287,7 @@ def _other(book: Book, actor: UserProfile, data, now: datetime
         old = _live_row(book, data.replaces_id, tk.STAMPS + ("absence", "booking"))
         if old is None:
             return None, (404, f"Den Eintrag «{data.replaces_id}» gibt es nicht (mehr).")
-        void = _payout_void_problem(book, actor, old) or _void_problem(old, today)
+        void = _payout_void_problem(book, actor, old) or _void_problem(book, old, today)
         if void is not None:
             return None, void
         if old.kind in tk.STAMPS:

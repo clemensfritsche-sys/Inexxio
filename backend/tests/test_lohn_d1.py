@@ -624,38 +624,42 @@ def test_a_correction_takes_the_place_of_the_contract_once(db, office):
     assert e.value.code == "stale"
 
 
-def test_a_contract_is_correctable_until_its_first_day_is_closed(db, office, monkeypatch):
-    """Die 7-Tage-Regel gilt für die Tage, die sich ändern: ein Vertrag ab 1.1.2027, erfasst am
-    14.12., ist am 5.1. noch zu berichtigen, am 20.1. nicht mehr. Bug-Form: gezählt ab Erfassung."""
+def test_a_contract_is_correctable_until_its_month_is_paid(db, office, monkeypatch):
+    """A1: ein Vertrag ab 1.1.2027 ist zu berichtigen, bis die Abrechnung Januar (sie rechnet den
+    Lohn aus ihm) in einer Zahlungsdatei steht – auch am 20.1., nicht nur 7 Tage. Bug-Form
+    (gegengeprüft): nach 7 Tagen hiess es «durch einen neuen Vertrag»."""
+    from tests.factories import paid_slip
     company, admin, anna = office
     start = date(2027, 1, 1)
     first = employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
     db.flush()
-    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 5, 9, 0, tzinfo=ZONE))
+    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 20, 9, 0, tzinfo=ZONE))
     fixed = employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
                                                    monthly_wage=Decimal("5400.00"),
                                                    replaces_id=first.id))
     db.flush()
-    monkeypatch.setattr(uhr, "utcnow", lambda: datetime(2027, 1, 20, 9, 0, tzinfo=ZONE))
-    with pytest.raises(Conflict):
+    paid_slip(db, anna.object_id, company.object_id, start)
+    with pytest.raises(Conflict, match="Zahlungsdatei"):
         employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start,
                                               replaces_id=fixed.id))
 
 
 def test_the_view_says_correctable_exactly_when_the_server_corrects(db, office, monkeypatch):
     """Zwei Formen EINER Regel: ``can_correct`` der Ansicht ↔ das Tor der Berichtigung. Bug-Form
-    (gegengeprüft): die Ansicht zählt ab der Erfassung – am 5.1. sagte sie «nein», der Dienst «ja»."""
+    (gegengeprüft): die Ansicht rechnete anders als das Tor."""
     from app.services import time_view
+    from tests.factories import paid_slip
     company, admin, anna = office
     start = date(2027, 1, 1)
     first = employment.add_contract(db, admin, anna, _wage(company, valid_from=start, service_from=start))
     db.flush()
-    for day, ok in ((datetime(2027, 1, 5, 9, 0, tzinfo=ZONE), True),
-                    (datetime(2027, 1, 20, 9, 0, tzinfo=ZONE), False)):
-        monkeypatch.setattr(uhr, "utcnow", lambda day=day: day)
-        shown = time_view._employment(db, time_book.load(db, anna), first, day.date())["can_correct"]
-        assert shown is ok
-        assert (employment.correction_problem(first, day.date()) is None) is ok
+    day = date(2027, 1, 20)
+    for paid in (False, True):
+        if paid:
+            paid_slip(db, anna.object_id, company.object_id, start)
+        book = time_book.load(db, anna)
+        assert time_view._employment(db, book, first, day)["can_correct"] is not paid
+        assert (employment.correction_problem(book, first) is None) is not paid
 
 
 def test_a_correction_keeps_the_whole_sequence_valid(db, office):

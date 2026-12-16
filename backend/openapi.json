@@ -13093,6 +13093,16 @@
             "title": "Locked",
             "default": false
           },
+          "stamps_locked": {
+            "type": "boolean",
+            "title": "Stamps Locked",
+            "default": false
+          },
+          "absences_locked": {
+            "type": "boolean",
+            "title": "Absences Locked",
+            "default": false
+          },
           "open": {
             "type": "boolean",
             "title": "Open",

@@ -5182,6 +5182,16 @@ export interface components {
              */
             locked: boolean;
             /**
+             * Stamps Locked
+             * @default false
+             */
+            stamps_locked: boolean;
+            /**
+             * Absences Locked
+             * @default false
+             */
+            absences_locked: boolean;
+            /**
              * Open
              * @default false
              */

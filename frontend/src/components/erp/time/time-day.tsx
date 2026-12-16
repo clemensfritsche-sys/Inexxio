@@ -109,7 +109,7 @@ function StampRow({ s, editable, onSave, onVoid }: {
 /**
  * **«Ende ändern»** – eine Absenz bekommt ein neues Ende (kürzer oder länger). Ob es geht und
  * was es bewirkt, sagt der Server mit derselben Regel (`/entries/preview`); geprüft wird die
- * 7-Tage-Regel nur an den Tagen, die sich ändern. Steht nur da, wenn der Server `end_from` gibt.
+ * Abschluss nur an den Tagen, die sich ändern. Steht nur da, wenn der Server `end_from` gibt.
  */
 function EndEdit({ a, person, onSave, onClose }: {
   a: TimeAbsence; person: number;
@@ -164,7 +164,7 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
           </button>
         </span>)
     : null;
-  // Begann sie vor den 7 Tagen, ist «Zurücknehmen» der offene Teil: das Ende auf `end_from`.
+  // Begann sie im abgeschlossenen Teil, ist «Zurücknehmen» der offene Teil: das Ende auf `end_from`.
   const cut = !a.can_void && a.end_from != null && a.end_from < a.until ? a.end_from : null;
   if (editEnd) return <EndEdit a={a} person={view.person_object_id} onSave={onEnd} onClose={() => setEditEnd(false)} />;
   const actions = (a.can_void || cut || a.end_from) ? <>
@@ -191,10 +191,10 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
   onSubmit: (entry: TimeEntryIn) => Promise<string | null>; preview: Preview | null;
 }) {
   const [err, setErr] = useState<string | null>(null);
-  const stamps = !d.future ? [
+  const stamps = !d.future && !d.stamps_locked ? [
     { value: 'in', label: 'Kommen', icon: LogIn }, { value: 'out', label: 'Gehen', icon: LogOut },
   ] : [];
-  const arts = d.workday ? view.vocab.arts.map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
+  const arts = d.workday && !d.absences_locked ? view.vocab.arts.map((a) => ({ value: a.key, label: a.label, icon: timeIcon(a.icon) })) : [];
   const options = [...stamps, ...arts];
   const sel = options.find((o) => o.value === cap.what);
   const isStamp = cap.what === 'in' || cap.what === 'out';
@@ -284,8 +284,9 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
     .map((h) => view.vocab.hints.find((x) => x.key === h)).filter((h) => !!h);
   const hintInfo = hints.some((h) => h?.key === 'pause') ? view.vocab.texts.pause
     : hints.length ? view.vocab.texts.limits : null;
-  const editable = !d.locked && !d.future;
-  const canCapture = !d.locked && (d.workday || !d.future);
+  // Stempel schliesst die 7-Tage-Regel, Absenzen der Lohn (`stamps_locked` · `absences_locked`).
+  const editable = !d.stamps_locked && !d.future;
+  const canCapture = editable || (!d.absences_locked && d.workday);
   // Was ohne eigenes Formular geschieht (Zurücknehmen), meldet sich hier – nie still.
   const [err, setErr] = useState<string | null>(null);
   const act = (e: TimeEntryIn) => { setErr(null); onEntry(e).then(setErr); };
@@ -297,9 +298,11 @@ export function TimeDayDetail({ view, d, cap, setCap, preview, onEntry, onProof 
           label={h.label} icon={timeIcon(h.icon)} />)}
         {hintInfo && <InfoHint text={hintInfo} />}
       </div>
-      {d.locked && (
+      {(d.locked || d.stamps_locked) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fg-3)' }}>
-          Abgeschlossen – korrigiert wird mit einer Buchung<InfoHint text={view.vocab.texts.locked} />
+          {d.locked ? 'Abgeschlossen – korrigiert wird mit einer Buchung'
+            : 'Stempel abgeschlossen – eine Absenz geht bis zur Lohnzahlung'}
+          <InfoHint text={view.vocab.texts.locked} />
         </div>
       )}
       {!d.workday && !d.stamps.length && <Quiet>{d.holiday ? `${d.holiday} – Feiertag am Standort.` : 'Kein Arbeitstag.'}</Quiet>}

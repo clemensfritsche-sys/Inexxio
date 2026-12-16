@@ -4,7 +4,7 @@ Die untere Schicht von Zeit und Lohn: was zu einer Person gespeichert ist (Vertr
 Feiertage, Nachweise) wird EINMAL je Lesedurchgang geladen (``load`` → ``Book``), dazu die zwei
 Fragen, die jede Rechnung braucht: **Wo endet die Anstellung?** (``ends`` – der Austrittstag A aus der
 Kündigung, ``domain/leaving.compute``) und **Welche Monate stehen schon in einer Zahlungsdatei?**
-(``pay_slips.filed_months``). Darauf die Leser: Vertrag am Tag (``contract_on``), Soll, Stempel →
+(``pay_slips.settled`` – bis dahin sind Absenzen und Verträge offen, ``Book.paid``). Darauf die Leser: Vertrag am Tag (``contract_on``), Soll, Stempel →
 Blöcke, Absenzen, Nachweise. Das Konto rechnet ``time_ledger``, geschrieben wird in
 ``time_entries`` (Einträge) und ``employment`` (Verträge).
 
@@ -67,6 +67,10 @@ class Book:
     #: Monate, deren Abrechnung der Person in einer Zahlungsdatei steht (Lohn 2b) – eine
     #: Auszahlung, die dort bezahlt wird, nimmt man nicht mehr zurück.
     filed: set[date] = field(default_factory=set)
+    #: ►► **Bis wann der Lohn bezahlt ist** (``timekeeping.paid_until``) – die Zeit (Absenzen) und
+    #: der Lohn (Verträge). Davor ändert niemand mehr eine Absenz bzw. einen Vertrag. ◄◄
+    paid: Optional[date] = None
+    wage_paid: Optional[date] = None
     #: ►► **Das Ende jeder Anstellung** – der Austrittstag A aus der Kündigung (Personalangabe
     #: ``notice``, ``ends`` unten), aufsteigend. Nach A gilt kein Vertrag mehr (``contract_on``);
     #: ein Vertrag mit späterem Stichtag ist ein Wiedereintritt. ◄◄
@@ -130,6 +134,8 @@ def _load(db: Session, person: UserProfile) -> Book:
     book = Book(person, contracts, rows, live, replaced, holidays, names, _proofs(db, oid))
     if contracts:
         book.filed = pay_slips.filed_months(db, oid)
+        done = pay_slips.settled(db, person=oid)
+        book.paid, book.wage_paid = tk.paid_until(done), tk.paid_until(done, wage=True)
         book.ends = tuple(a.day for a in ends(db, book))
     return book
 
