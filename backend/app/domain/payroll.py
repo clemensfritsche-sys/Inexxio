@@ -803,8 +803,9 @@ def allowance_amount(rates: Rates, kind: str, amount=None) -> Decimal:
 
 
 def _allowances(m: MonthIn, warnings: list[str], stop: Optional[str] = None) -> list[Line]:
-    """►► **Familienzulagen** (Soll §1.2 Schritt 3): voll, wenn Anspruch und Anstellung den Monat
-    decken, sonst ``× days_360 ÷ 30``; nur mit Monatslohn ≥ Mindestlohn. Die Sätze sind die der
+    """►► **Familienzulagen** (Soll §1.2 Schritt 3): der Anspruch gilt je ganzer Monat
+    (``payroll_time.month_claim``, A3); voll, wenn die Anstellung den Monat deckt, sonst bei Ein- oder
+    Austritt ``× days_360 ÷ 30``; nur mit Monatslohn ≥ Mindestlohn. Die Sätze sind die der
     Gesellschaft (Arbeitgeberkanton, FamZG Art. 12). ◄◄"""
     if not m.allowances:
         return []

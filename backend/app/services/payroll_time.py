@@ -24,6 +24,7 @@ from ..core import clock
 from ..domain import payroll as pr
 from ..domain import payroll_time as pt
 from ..domain import policy
+from ..domain import staff_facts as sf
 from ..domain import timekeeping as tk
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Document, DocumentRef, Log, PayLine, TimeContract, TimeEntry, UserProfile
@@ -111,14 +112,33 @@ def _event(book: time_book.Book, company: int, rows, rates: pr.Rates, a: pt.Abse
 
 def claim_on(rows, key: str, day: date) -> Optional[tuple[str, Optional[str]]]:
     """►► **Der Anspruch auf eine Familienzulage an einem Tag** – (Art, Betrag) aus der bestätigten
-    Angabe ``allowance`` des Kindes ``key``; ``None`` ohne Anspruch («keine», beendet, abgelaufen).
-    EINE Lesart für den Monat (``_allowances``) und für den Unfalltag (hier). ◄◄"""
+    Angabe ``allowance`` des Kindes ``key``; ``None`` ohne Anspruch («keine», beendet, abgelaufen
+    laut Verfügung oder **nach dem gesetzlichen Ende aus dem Geburtsdatum**, ``sf.allowance_end``).
+    Gelesen wird er je Monat (``month_claim``). ◄◄"""
     v = staff_facts.value_at(rows, "allowance", day, key)
     if v is None or v.get("kind") in (None, "none"):
         return None
     if v.get("until") and date.fromisoformat(v["until"]) < day:
         return None
+    child = staff_facts.value_at(rows, "child", day, key) or {}
+    if child.get("born"):
+        end = sf.allowance_end(v["kind"], date.fromisoformat(str(child["born"])), bool(v.get("disabled")))
+        if end is not None and day > end:
+            return None
     return v["kind"], v.get("amount")
+
+
+def month_claim(rows, key: str, month: date) -> Optional[tuple[str, Optional[str]]]:
+    """►►► **Der Anspruch je ganzer Monat** (FamZG Art. 3, FamZV Art. 1 – A3, Inhaber 16.12.2026). ◄◄◄
+    Die Zulage beginnt mit dem Monat, in dem der Anspruch entsteht (Geburtsmonat), und endet mit dem
+    Monat, in dem er erlischt – je Monat der jüngste Anspruch an irgendeinem seiner Tage (die
+    Ausbildungszulage löst die Kinderzulage im Monat ab, in dem sie gemeldet beginnt). Anteilig nur
+    bei Ein- oder Austritt bzw. ohne Lohn (``payroll._allowances``). EINE Lesart für den Monat
+    (``payroll._allowances``) und den Unfalltag (``allowances_on``)."""
+    claim = None
+    for i in range(pr.month_end(month).day):
+        claim = claim_on(rows, key, month + timedelta(days=i)) or claim
+    return claim
 
 
 def allowance_keys(rows) -> list[str]:
@@ -127,11 +147,11 @@ def allowance_keys(rows) -> list[str]:
 
 def allowances_on(rows, rates: pr.Rates, d: date) -> Decimal:
     """Die bestätigten Familienzulagen je Monat am Tag ``d`` (versicherter Verdienst, UVV 22) –
-    derselbe Anspruch (``claim_on``) und derselbe Betrag (``pr.allowance_amount``) wie im
-    Monat."""
+    derselbe Anspruch (``month_claim`` des Monats von ``d``) und derselbe Betrag
+    (``pr.allowance_amount``) wie im Monat."""
     total = ZERO
     for key in allowance_keys(rows):
-        claim = claim_on(rows, key, d)
+        claim = month_claim(rows, key, d.replace(day=1))
         if claim is not None:
             total += pr.allowance_amount(rates, *claim)
     return total

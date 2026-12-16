@@ -511,7 +511,7 @@ def test_sickness_after_an_exit_reads_the_contract_of_the_sick_days(db, office, 
 
 
 def test_one_reading_of_the_allowance_claim():
-    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll_time.claim_on``)."""
+    """``allowances_on`` liest denselben Anspruch wie der Monat (``payroll_time.month_claim``)."""
     from tests.test_lohn_d2a_rechnung import _fact_row
 
     class R:
@@ -519,8 +519,9 @@ def test_one_reading_of_the_allowance_claim():
     rows = [_fact_row(1, "child", "k1", date(2015, 5, 4), {"first_name": "Lea", "born": "2015-05-04"}),
             _fact_row(2, "allowance", "k1", JAN, {"kind": "child", "until": "2027-02-15"})]
     assert payroll_time.allowances_on(rows, R, date(2027, 1, 28)) == D(215)
-    assert payroll_time.allowances_on(rows, R, date(2027, 2, 16)) == D(0)
-    assert [a.end for a in payroll._allowances(rows, FEB)] == [date(2027, 2, 15)]
+    assert payroll_time.allowances_on(rows, R, date(2027, 2, 16)) == D(215)   # der ganze Februar
+    assert payroll_time.allowances_on(rows, R, date(2027, 3, 1)) == D(0)
+    assert [a.end for a in payroll._allowances(rows, FEB)] == [date(2027, 2, 28)]
 
 
 def test_the_grade_of_a_day_is_minutes_over_the_daily_soll():

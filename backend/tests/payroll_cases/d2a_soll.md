@@ -86,7 +86,12 @@ Lohnart alle Basen hat. Familienzulagen sind AHV-, ALV- und UVG-frei, aber **que
 2. **Grundlohn** je Abschnitt: `round5(monthly_wage × Kalendertage des Abschnitts ÷ Kalendertage von M)`
    (`calendar_month`) [P]. Ganzer Monat ohne Wechsel: genau `monthly_wage`, ohne Division.
 3. **Familienzulagen** je bestätigter `allowance` (Kind/Ausbildung aus den Sätzen, Differenz aus der
-   Angabe): voller Monatsbetrag, wenn Anstellung und Anspruch den ganzen Monat decken; sonst anteilig
+   Angabe): **der Anspruch gilt je ganzer Monat** (A3, Inhaber 16.12.2026, FamZG Art. 3, FamZV Art. 1) –
+   ab dem Monat, in dem er entsteht (Geburtsmonat), bis Ende des Monats, in dem er erlischt; die
+   Kinderzulage endet von selbst im Monat des 16. Geburtstags (erwerbsunfähig: 20.), die
+   Ausbildungszulage spätestens im Monat des 25. (`staff_facts.allowance_end`, aus dem Geburtsdatum);
+   danach Ausbildungszulage nur, wenn sie gemeldet ist (`payroll_time.month_claim`). Voller
+   Monatsbetrag, wenn die Anstellung den ganzen Monat deckt; nur bei Ein- oder Austritt anteilig
    `round5(Betrag × days_360 ÷ 30)` [A – Frage an die FAK TG]. Voraussetzung: Monatslohn bei Vertrag
    ≥ `allowance_min_wage_month` (640) [Q]. Massgebend sind die Sätze des **Arbeitgeberkantons TG**, auch
    für eine Person mit Wohnsitz SG [G] FamZG Art. 12 Abs. 2.

@@ -248,21 +248,18 @@ def moved_in(db: Session, person: UserProfile, month: date) -> Optional[str]:
 
 
 def _allowances(rows, month: date) -> list[pr.AllowanceIn]:
-    """►► **Die bestätigten Familienzulagen im Monat** – je Kind der Anspruch Tag für Tag über die
-    ganze Kette (Ändern ab, Beenden, «keine» ab Mitte Monat): je gleicher Art und gleichem Betrag
-    ein Abschnitt, mit dem Vornamen des Kindes. ◄◄"""
+    """►► **Die bestätigten Familienzulagen im Monat** – je Kind der Anspruch für den ganzen Monat
+    (``payroll_time.month_claim``: über die ganze Kette – Ändern ab, Beenden, «keine» –, Ende aus dem
+    Geburtsdatum), mit dem Vornamen des Kindes. Anteilig rechnet ``pr._allowances`` nur bei Ein- oder
+    Austritt. ◄◄"""
     out = []
     for key in payroll_time.allowance_keys(rows):
+        claim = payroll_time.month_claim(rows, key, month)
+        if claim is None:
+            continue
         child = staff_facts.value_at(rows, "child", pr.month_end(month), key) or {}
-        current, start, prev = None, None, None
-        for day in days_of(month) + [None]:
-            claim = payroll_time.claim_on(rows, key, day) if day is not None else None
-            if claim != current:
-                if current is not None:
-                    out.append(pr.AllowanceIn(current[0], child.get("first_name", ""), start, prev,
-                                              Decimal(current[1]) if current[1] else None))
-                current, start = claim, day
-            prev = day
+        out.append(pr.AllowanceIn(claim[0], child.get("first_name", ""), month, pr.month_end(month),
+                                  Decimal(claim[1]) if claim[1] else None))
     return out
 
 

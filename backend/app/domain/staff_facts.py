@@ -226,7 +226,10 @@ class Allowance(_Value):
     amount: Optional[Decimal] = Field(None, title="Differenzbetrag je Monat", ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
                                       description="Differenzbetrag je Monat laut Verfügung (nur bei "
                                                   "difference), z. B. 15.00.")
-    until: Optional[date] = Field(None, title="Bis", description="Letzter Tag laut Verfügung, z. B. 2031-05-31.")
+    until: Optional[date] = Field(None, title="Bis", description=(
+        "Letzter Tag laut Verfügung, nur wenn sie früher endet als das Gesetz – leer: die Kinderzulage "
+        "endet von selbst im Monat des 16. Geburtstags (erwerbsunfähig des 20.), die Ausbildungszulage "
+        "spätestens im Monat des 25.; z. B. 2031-05-31."))
     disabled: bool = Field(False, title="Erwerbsunfähig", description="Kind ist erwerbsunfähig (Kinderzulage bis 20), z. B. false.")
     document_id: Optional[int] = Field(None, title="Verfügung (Dokument)", json_schema_extra=_doc("staff.allowance"), description=(
         "Objektnummer des Dokuments mit der Verfügung der FAK (Feld staff.allowance)."))
@@ -519,6 +522,19 @@ def _child_problem(v: dict, valid_from: date, ctx: Context) -> Optional[tuple[st
     return None
 
 
+def allowance_end(kind: str, born: date, disabled: bool = False) -> Optional[date]:
+    """►►► **Das gesetzliche Ende einer Familienzulage** (FamZG Art. 3 Abs. 1, FamZV Art. 1) – aus dem
+    Geburtsdatum des Kindes, nie von Hand: die Kinderzulage bis Ende des Monats des 16. Geburtstags
+    (erwerbsunfähig: des 20.), die Ausbildungszulage längstens bis Ende des Monats des 25. ◄◄◄
+    ``None``: kein Ende aus dem Alter (Differenzzahlung – sie endet mit der Verfügung). EINE Regel für
+    die Prüfung der Angabe und den Anspruch im Lohn (``payroll_time.claim_on``)."""
+    if kind == "child":
+        return _end_of_month(_birthday(born, 20 if disabled else 16))
+    if kind == "education":
+        return _end_of_month(_birthday(born, 25))
+    return None
+
+
 def _allowance_problem(v: dict, valid_from: date, key: str, ctx: Context) -> Optional[tuple[str, str]]:
     child = ctx.keys("child").get(key)
     if child is None:
@@ -527,15 +543,13 @@ def _allowance_problem(v: dict, valid_from: date, key: str, ctx: Context) -> Opt
     until = date.fromisoformat(v["until"]) if v.get("until") else None
     if until is not None and until < valid_from:
         return "value.until", "«Bis» liegt vor «gilt ab»."
-    if v["kind"] == "child" and until is not None:
-        limit = _end_of_month(_birthday(born, 20 if v.get("disabled") else 16))
-        if until > limit:
-            return "value.until", (f"Die Kinderzulage endet spätestens am {limit:%d.%m.%Y} (Ende des "
-                                   f"Monats des {'20.' if v.get('disabled') else '16.'} Geburtstags).")
+    limit = allowance_end(v["kind"], born, bool(v.get("disabled")))
+    if v["kind"] == "child" and until is not None and until > limit:
+        return "value.until", (f"Die Kinderzulage endet spätestens am {limit:%d.%m.%Y} (Ende des "
+                               f"Monats des {'20.' if v.get('disabled') else '16.'} Geburtstags).")
     if v["kind"] == "education":
         if _birthday(born, 15) > valid_from:
             return "valid_from", "Die Ausbildungszulage gibt es ab 15 Jahren – das Kind ist jünger."
-        limit = _end_of_month(_birthday(born, 25))
         if until is not None and until > limit:
             return "value.until", f"Die Ausbildungszulage endet spätestens am {limit:%d.%m.%Y}."
     return None

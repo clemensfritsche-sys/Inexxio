@@ -841,7 +841,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   **erst nach dem Ende der Periode** (`report_problem` ↔ `assert_report`).
   Zahlungsdatei und QST-Abrechnung tragen das Schloss (nur Admin, `payroll.admin_only`), auch abgelöst.
   QST-pflichtig im Monat = an irgendeinem Tag (`payroll.liable_days`); ein Wechsel der privaten Anschrift im
-  Monat hält an (`payroll.moved_in`). Familienzulage anteilig über die ganze Kette im Monat. **AHV-Akonto**
+  Monat hält an (`payroll.moved_in`). **Familienzulage je ganzer Monat** (`payroll_time.month_claim`, über die ganze Kette; Ende aus dem Geburtsdatum `staff_facts.allowance_end`; anteilig nur bei Ein- oder Austritt). **AHV-Akonto**
   bezahlt → `pay.akonto`, **je Periode einmal** (`akonto_problem` ↔ `assert_akonto`, sonst 409 `reported`);
   **QST-Anmeldung** = ein Dokument im Feld `staff.registration`, Teil `staff:qst-in` (wie EO und Suva; offen:
   `payroll_time.registrations_open`, EINE Lesart).
