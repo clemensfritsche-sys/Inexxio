@@ -45,7 +45,7 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
 |---|---|
 | `person_object_id` | Pflicht |
 | `valid_from` | Stichtag, eindeutig je Person |
-| `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze); **0 = Austritt** |
+| `weekly_minutes` | Wochenstunden (die einzige Eingabe des Umfangs; das Pensum ist abgeleitet, Wochenstunden ÷ Normalarbeitszeit der Lohn-Sätze) |
 | `workdays` | Arbeitstage (Mo–So, Bitmaske), mindestens einer |
 | `vacation_weeks` | mindestens gesetzlich (Alter am Stichtag: bis 20 → 5, sonst 4); leer = gesetzlich – die Maske zeigt den Wert der Person («4 Wochen (Gesetz)», `vacation_legal`) |
 
@@ -59,7 +59,7 @@ Rundenbericht: `docs/history/2026-10-24-zeiterfassung.md`.
   Feiertage, Lohn-Sätze und Lohnlauf. Wer einen Vertrag hat oder Personal ist, zeigt auf eine
   unserer Gesellschaften (`people.employment_problem` ↔ `assert_employment`, am Feld
   `company_object_id`); die Spalte `time_contracts.company_object_id` wartet auf ihren Drop.
-- **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage** (25 h an Mo–Mi = 8:20 h);
+- **Soll je Arbeitstag = Wochenstunden ÷ Anzahl Arbeitstage**, auf ganze Minuten gerundet (25 h an Mo–Mi = 8:20 h; das Konto rechnet nur ganze Minuten, je Tag gerundet – `tk.whole`);
   an einem Feiertag 0.
 - Verlangt das Geburtsdatum der Person (Jugendschutz, gesetzliche Ferien).
 - **Jeder Vertrag ausser dem Austritt trägt den Lohn** (die Lohnfelder, `docs/konzept/lohn-bauplan.md`) –

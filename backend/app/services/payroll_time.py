@@ -47,7 +47,7 @@ def grade(c: TimeContract, a: TimeEntry) -> Decimal:
     soll = time_book.daily_soll(c)
     if a.minutes is None or not soll:
         return Decimal(1)
-    return min(Decimal(1), Decimal(a.minutes) / Decimal(str(soll)))
+    return min(Decimal(1), Decimal(a.minutes) / Decimal(soll))
 
 
 def _free(book: time_book.Book, d: date) -> bool:
@@ -194,8 +194,7 @@ def _balance(book: time_book.Book, led: time_ledger.Ledger, prev: date) -> pt.Ba
     end = pr.month_end(prev)
     account, vacation = time_ledger.balance_before(led, end + timedelta(days=1))
     c = time_book.contract_on(book, end)
-    return pt.Balance(end, round(account), round(vacation),
-                      round(time_book.daily_soll(c)) if c is not None else 0)
+    return pt.Balance(end, account, vacation, time_book.daily_soll(c) if c is not None else 0)
 
 
 def time_in(db: Session, book: time_book.Book, rows, company: int, month: date,

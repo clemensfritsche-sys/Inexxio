@@ -11,6 +11,7 @@ Zahl ist eine Menge Minuten. Ein «Tag» ist nur eine Anzeige: das Tagessoll aus
 
 import re
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from datetime import date, timedelta
 from typing import Optional
 
@@ -246,6 +247,14 @@ def days_of(mask: int) -> list[int]:
 
 def mask_of(days: list[int]) -> int:
     return sum(1 << d for d in set(days) if 0 <= d <= 6)
+
+
+def whole(minutes: float) -> int:
+    """►► **Ganze Minuten** – das Stundenkonto rechnet nur damit: je Tag gerundet (Soll, Arbeit,
+    Gutschrift), ein halbe Minute vom Nullpunkt weg. ◄◄ Was sich über ein Jahr verteilt (der
+    Ferienanspruch, ``time_ledger.accrual``), wird erst in der Summe gerundet – sonst wüchse der
+    Rundungsfehler mit jedem Tag."""
+    return int(Decimal(str(minutes)).to_integral_value(rounding=ROUND_HALF_UP))
 
 
 def hm(minutes: float) -> str:

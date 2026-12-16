@@ -93,7 +93,7 @@ def _absence(book: time_book.Book, actor: UserProfile, a: TimeEntry, d: date, to
     return AbsenceOut(
         id=a.id, art=a.art or "", day=a.day, until=a.until or a.day, event_day=a.event_day,
         minutes=a.minutes,
-        minutes_on_day=round(time_book.absence_minutes(book, a, d)), note=a.note,
+        minutes_on_day=time_book.absence_minutes(book, a, d), note=a.note,
         proof_url=time_book.proof_url(book, a), proof_needed=due is not None,
         proof_missing=due is not None and due <= today and not time_book.has_proof(book, a),
         replaces=replaces, can_void=not tk.closed(a.day, today),
@@ -107,7 +107,7 @@ def _day(book: time_book.Book, actor: UserProfile, day: time_ledger.Day, today: 
                     key=lambda s: s.at)
     return DayOut(
         day=d, workday=time_book.is_workday(book, d), holiday=time_book.holiday(book, d),
-        soll=round(day.soll), ist=round(day.ist), credit=round(day.credit),
+        soll=day.soll, ist=day.ist, credit=day.credit,
         today=d == today, future=d > today,
         locked=tk.closed(d, today) and time_book.contract_on(book, d) is not None,
         open=day.open, hints=day.hints,
@@ -138,8 +138,8 @@ def _contracts(db: Session, book: time_book.Book, led: time_ledger.Ledger, today
             workdays=tk.days_of(c.workdays), vacation_weeks=c.vacation_weeks,
             state=state,
             closing_day=end,
-            closing_account=round(closing[0]) if closing else None,
-            closing_vacation=round(closing[1]) if closing else None,
+            closing_account=closing[0] if closing else None,
+            closing_vacation=closing[1] if closing else None,
             contract_document=paper.document if paper else None,
             contract_signed=paper.signed if paper else None,
             vacation_legal=tk.legal_weeks_label(born, c.valid_from),
@@ -175,13 +175,13 @@ def _employment(db: Session, book: time_book.Book, c, today: date, papers: Optio
     return out
 
 
-def _day_soll(book: time_book.Book, today: date) -> float:
+def _day_soll(book: time_book.Book, today: date) -> int:
     """Ein «Tag» der Ferienanzeige: das Tagessoll des aktuellen (sonst letzten) Vertrags."""
     c = time_book.contract_on(book, today)
     if c is None:
         past = [x for x in book.contracts if x.valid_from <= today]
         c = past[-1] if past else (book.contracts[0] if book.contracts else None)
-    return time_book.daily_soll(c) if c is not None else 0.0
+    return time_book.daily_soll(c) if c is not None else 0
 
 
 def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[str]) -> TimeView:
@@ -213,10 +213,10 @@ def view(db: Session, actor: UserProfile, person: UserProfile, month: Optional[s
         today=today, present_since=since,
         last_out=time_book.clock(max(r.at for r in outs)) if outs else None,
         # Der Balken: gearbeitet plus Absenz (ein Ferientag ist erfüllt) gegen das Soll.
-        today_ist=round(tday.ist + tday.credit) if tday else 0,
-        today_soll=round(tday.soll) if tday else 0,
-        account=round(led.account), vacation=round(led.vacation),
-        vacation_days=round(led.vacation / ds, 1) if ds else None, day_soll=round(ds),
+        today_ist=tday.ist + tday.credit if tday else 0,
+        today_soll=tday.soll if tday else 0,
+        account=led.account, vacation=led.vacation,
+        vacation_days=round(led.vacation / ds, 1) if ds else None, day_soll=ds,
         born=person.date_of_birth is not None,
         # Stempeln geht, wo es einen Vertrag gibt – an einem ganztägigen Absenztag nur noch
         # das «Gehen» einer laufenden Schicht.
@@ -247,9 +247,8 @@ def _vacation_year(book: time_book.Book, led: time_ledger.Ledger, today: date) -
     v = time_ledger.vacation_year(book, led, today)
     if v is None:
         return None
-    return VacationYearOut(year=v.year, carry=round(v.carry), entitled=round(v.entitled),
-                           booked=round(v.booked), used=round(v.used), planned=round(v.planned),
-                           free=round(v.free))
+    return VacationYearOut(year=v.year, carry=v.carry, entitled=v.entitled, booked=v.booked,
+                           used=v.used, planned=v.planned, free=v.free)
 
 
 def _employers(db: Session, book: time_book.Book) -> list[EmployerOut]:

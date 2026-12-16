@@ -124,6 +124,23 @@ def test_soll_is_weekly_hours_divided_by_workdays(world):
     assert days[date(2026, 10, 22)].soll == 0 and not days[date(2026, 10, 22)].workday
 
 
+def test_the_account_counts_whole_minutes_rounded_per_day(world, clock):
+    """►► **Das Stundenkonto rechnet in ganzen Minuten, je Tag gerundet** (``tk.whole``). ◄◄ Ein
+    Tagessoll, das nicht aufgeht (2501 Minuten an drei Tagen = 833.67), zählt 834; ein laufender
+    Block mit Sekunden zählt ganze Minuten. Bug-Form: Konto und Tag tragen Bruchteile."""
+    from app.models import TimeContract
+    db, co, admin, lena = world
+    odd = TimeContract(weekly_minutes=2501, workdays=0b0000111)          # Mo–Mi
+    assert time_book.daily_soll(odd) == 834 and tk.whole(833.5) == 834 and tk.whole(-833.5) == -834
+    _contract(db, admin, lena, date(2026, 10, 1))
+    _stamp(db, lena, lena, TODAY, "07:00")
+    clock["now"] = NOW + timedelta(seconds=40)                  # 5:33:40 h gearbeitet
+    led = time_ledger.ledger(time_book.load(db, lena), TODAY, uhr.utcnow())
+    assert led.days[TODAY].ist == 5 * 60 + 34
+    assert all(isinstance(x, int) for x in (led.account, led.vacation, *led.entitled.values()))
+    assert all(isinstance(d.saldo, int) and isinstance(d.ist, int) for d in led.days.values())
+
+
 def test_account_is_until_yesterday_and_today_runs(world):
     """Stundenkonto = Saldo bis gestern; heute zählt erst ab morgen."""
     db, co, admin, lena = world
@@ -209,8 +226,9 @@ def test_the_whole_year_is_on_the_account_on_january_first(world, clock):
     assert round(led.vacation) == round(31 * year / 365)             # Dezember anteilig, ganz
     clock["now"] = datetime(2027, 1, 31, 12, 0, tzinfo=ZONE)
     led = time_ledger.ledger(time_book.load(db, lena), date(2027, 1, 31), uhr.utcnow())
-    assert led.entitled[2027] == pytest.approx(year)
-    assert led.carry[2027] == pytest.approx(31 * year / 365)
+    # Ganze Minuten: der Anspruch eines Jahres wird in der Summe gerundet, nicht je Tag.
+    assert led.entitled[2027] == year
+    assert led.carry[2027] == round(31 * year / 365)
     assert round(led.vacation) == round(year + 31 * year / 365)
     v = time_ledger.vacation_year(time_book.load(db, lena), led, date(2027, 1, 31))
     assert (round(v.entitled), round(v.free)) == (year, round(year + 31 * year / 365))
@@ -227,7 +245,7 @@ def test_a_known_exit_makes_the_year_pro_rata_and_the_closing_counts_to_a(world,
     clock["now"] = datetime(2027, 1, 5, 12, 0, tzinfo=ZONE)
     book = time_book.load(db, lena)
     led = time_ledger.ledger(book, date(2027, 1, 5), uhr.utcnow())
-    assert led.entitled[2027] == pytest.approx(90 * year / 365)      # 1.1.–31.3.
+    assert led.entitled[2027] == round(90 * year / 365)              # 1.1.–31.3., ganze Minuten
     _, vac = payroll_final.closing(book, date(2027, 3, 31))
     assert vac == round(92 * year / 365 + 90 * year / 365)           # Okt.–Dez. + Jan.–März
 

@@ -75,10 +75,10 @@ def closing(book: time_book.Book, day: date, now: Optional[datetime] = None) -> 
     led = time_ledger.ledger(book, after, now)
     vac = time_ledger.vacation_until(book, led, day)
     if after <= today:
-        return round(led.opening[after][0]), round(vac)
+        return led.opening[after][0], vac
     acc = led.opening[today][0] + sum(r.minutes or 0 for r in book.live
                                       if r.kind == "booking" and today <= r.day <= day)
-    return round(acc), round(vac)
+    return acc, vac
 
 
 def final_in(book: time_book.Book, leave: Leave) -> pr.FinalIn:

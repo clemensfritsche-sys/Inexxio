@@ -27,10 +27,12 @@ from .time_book import (Block, Book, absence_minutes, absence_on, absences, cont
 @dataclass
 class Day:
     d: date
-    soll: float = 0.0           # nach «Entfällt»
-    ist: float = 0.0
-    credit: float = 0.0
-    vacation_used: float = 0.0
+    #: Alles in ganzen Minuten, je Tag gerundet (``tk.whole``) – ausser ``accrual``, der Anteil am
+    #: Jahresanspruch (gerundet erst in der Summe, ``entitlement`` · ``vacation_until``).
+    soll: int = 0               # nach «Entfällt»
+    ist: int = 0
+    credit: int = 0
+    vacation_used: int = 0
     accrual: float = 0.0
     absence: Optional[TimeEntry] = None
     blocks: list[Block] = field(default_factory=list)
@@ -40,25 +42,25 @@ class Day:
     hints: list[str] = field(default_factory=list)
 
     @property
-    def saldo(self) -> float:
+    def saldo(self) -> int:
         return self.ist + self.credit - self.soll
 
 
 @dataclass
 class Ledger:
     days: dict[date, Day]
-    account: float              # Stundenkonto, Stand gestern (+ Buchungen)
-    vacation: float             # Ferienguthaben heute (Minuten)
-    closings: dict[date, tuple[float, float]]  # Austrittstag A → (Konto, Ferien) am Ende von A
+    account: int                # Stundenkonto, Stand gestern (+ Buchungen), ganze Minuten
+    vacation: int               # Ferienguthaben heute (Minuten)
+    closings: dict[date, tuple[int, int]]  # Austrittstag A → (Konto, Ferien) am Ende von A
     tasks: list[tuple[str, date, str]]         # (Art, Tag, Satz)
     #: Je Tag (Konto, Ferien) am Ende des Vortags – vor den Buchungen dieses Tages.
-    opening: dict[date, tuple[float, float]] = field(default_factory=dict)
+    opening: dict[date, tuple[int, int]] = field(default_factory=dict)
     #: Je Tag das Konto gleich nach seinen Buchungen (vor dem Saldo des Tages).
-    booked: dict[date, float] = field(default_factory=dict)
+    booked: dict[date, int] = field(default_factory=dict)
     #: Je Jahr der Übertrag (Ferien am Ende des Vorjahrs) und der Anspruch des Jahres (Minuten) –
     #: nur für Jahre, deren 1.1. (bzw. Eintritt) erreicht ist.
-    carry: dict[int, float] = field(default_factory=dict)
-    entitled: dict[int, float] = field(default_factory=dict)
+    carry: dict[int, int] = field(default_factory=dict)
+    entitled: dict[int, int] = field(default_factory=dict)
 
 
 def _born(book: Book) -> Optional[date]:
@@ -80,15 +82,17 @@ def _day(book: Book, d: date, blocks: list[Block], now: datetime) -> Day:
             day.credit = m
             if effect == "vacation":
                 day.vacation_used = m
+    ist = 0.0
     for b in blocks:
         end = b.end.at if b.end else (now if b is blocks[-1] and is_running(b, now) else None)
         if end is not None:
-            day.ist += minutes(b.start.at, end)
+            ist += minutes(b.start.at, end)
         if b.end is None:
             if is_running(b, now):
                 day.running = True
             else:
                 day.open = True
+    day.ist = tk.whole(ist)
     day.accrual = accrual(book, d)
     return day
 
@@ -105,15 +109,15 @@ def accrual(book: Book, d: date) -> float:
     return vacation_weeks(book, c, d) * c.weekly_minutes / days * _accrues(book, d, soll(book, d))
 
 
-def vacation_used(book: Book, d: date) -> float:
+def vacation_used(book: Book, d: date) -> int:
     """Die Ferien, die am Tag ``d`` bezogen werden (Minuten) – auch geplant."""
     a = absence_on(book, d)
     if a is None or tk.ART_BY_KEY.get(a.art or "") is None or tk.ART_BY_KEY[a.art].effect != "vacation":
-        return 0.0
+        return 0
     return absence_minutes(book, a, d)
 
 
-def entitlement(book: Book, year: int) -> float:
+def entitlement(book: Book, year: int) -> int:
     """►► **Der Ferienanspruch eines Jahres** (Minuten) – am 1.1. bzw. am Eintritt ganz auf dem
     Konto: anteilig bis 31.12. bzw. bis zum Austrittstag A (``employment_end``), je Vertragsabschnitt mit
     seinem Pensum; ein neuer Vertrag rechnet den Rest des Jahres neu. ◄◄"""
@@ -121,10 +125,10 @@ def entitlement(book: Book, year: int) -> float:
     while d.year == year:
         total += accrual(book, d)
         d += timedelta(days=1)
-    return total
+    return tk.whole(total)
 
 
-def vacation_until(book: Book, led: "Ledger", day: date) -> float:
+def vacation_until(book: Book, led: "Ledger", day: date) -> int:
     """►► **Ferien am Ende des Tages ``day``, anteilig gerechnet** (Minuten) = Übertrag ins Jahr +
     Anspruch bis ``day`` − bezogen (auch geplant) ± Buchungen bis ``day``. ◄◄ EINE Regel für den
     Schlussstand am Austritt (``payroll_final.closing``) und «Ferien danach» der Vorschau."""
@@ -132,12 +136,13 @@ def vacation_until(book: Book, led: "Ledger", day: date) -> float:
     carry = led.carry.get(y)
     if carry is None:
         first = min((c.valid_from.year for c in book.contracts), default=y)
-        carry = 0.0 if y <= first else vacation_until(book, led, date(y - 1, 12, 31))
-    total, d = carry, date(y, 1, 1)
+        carry = 0 if y <= first else vacation_until(book, led, date(y - 1, 12, 31))
+    accrued, used, d = 0.0, 0, date(y, 1, 1)
     while d <= day:
-        total += accrual(book, d) - vacation_used(book, d)
+        accrued += accrual(book, d)
+        used += vacation_used(book, d)
         d += timedelta(days=1)
-    return total + sum(r.vacation_minutes or 0 for r in book.live
+    return carry + tk.whole(accrued) - used + sum(r.vacation_minutes or 0 for r in book.live
                        if r.kind == "booking" and date(y, 1, 1) <= r.day <= day)
 
 
@@ -161,7 +166,7 @@ def _accrues(book: Book, d: date, base: float) -> float:
     return max(0.0, 1 - absence_minutes(book, a, d) / base)
 
 
-def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: float) -> None:
+def _hints(book: Book, day: Day, prev_end: Optional[datetime], week: int) -> None:
     """Die Ampel eines Tages – sie warnt nur."""
     closed = [b for b in day.blocks if b.end is not None]
     if closed and prev_end is not None:
@@ -217,15 +222,15 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
         [a.day for a in absences(book)] + list(bookings)
     first = min(starts) if starts else today
     days: dict[date, Day] = {}
-    account = vacation = 0.0
-    closings: dict[date, tuple[float, float]] = {}
-    opening: dict[date, tuple[float, float]] = {}
-    booked: dict[date, float] = {}
-    carry: dict[int, float] = {}
-    entitled: dict[int, float] = {}
+    account = vacation = 0
+    closings: dict[date, tuple[int, int]] = {}
+    opening: dict[date, tuple[int, int]] = {}
+    booked: dict[date, int] = {}
+    carry: dict[int, int] = {}
+    entitled: dict[int, int] = {}
     exits = {e + timedelta(days=1): e for e in book.ends}
     prev_end: Optional[datetime] = None
-    week = 0.0
+    week = 0
     d = first
     while d <= max(until, today):
         if d in exits and d <= today:
@@ -245,7 +250,7 @@ def ledger(book: Book, until: date, now: Optional[datetime] = None) -> Ledger:
                 vacation += r.vacation_minutes or 0
         booked[d] = account
         if d.weekday() == 0:
-            week = 0.0
+            week = 0
         day = _day(book, d, blocks_by_day.get(d, []), now)
         if d < today:
             _hints(book, day, prev_end, week)
@@ -305,14 +310,14 @@ class VacationYear:
     """►► **Die Ferien eines Jahres** (Minuten) – frei = Übertrag + Anspruch ± Buchungen − bezogen
     − geplant. ◄◄"""
     year: int
-    carry: float
-    entitled: float
-    booked: float
-    used: float
-    planned: float
+    carry: int
+    entitled: int
+    booked: int
+    used: int
+    planned: int
 
     @property
-    def free(self) -> float:
+    def free(self) -> int:
         return self.carry + self.entitled + self.booked - self.used - self.planned
 
 
@@ -321,7 +326,7 @@ def vacation_year(book: Book, led: Ledger, today: date) -> Optional[VacationYear
     y = today.year
     if y not in led.entitled:
         return None
-    used = planned = 0.0
+    used = planned = 0
     d = date(y, 1, 1)
     while d.year == y:
         if d <= today:
@@ -331,13 +336,13 @@ def vacation_year(book: Book, led: Ledger, today: date) -> Optional[VacationYear
         d += timedelta(days=1)
     booked = sum(r.vacation_minutes or 0 for r in book.live
                  if r.kind == "booking" and date(y, 1, 1) <= r.day <= today)
-    return VacationYear(y, led.carry.get(y, 0.0), led.entitled[y], booked, used, planned)
+    return VacationYear(y, led.carry.get(y, 0), led.entitled[y], booked, used, planned)
 
 
-def balance_before(led: Ledger, day: date) -> tuple[float, float]:
+def balance_before(led: Ledger, day: date) -> tuple[int, int]:
     """►► **Stundenkonto und Ferien am Ende des Vortags** von ``day`` (Minuten) – aus dem
     gerechneten Konto (``ledger``, ``opening``); vor dem ersten Tag null. ◄◄"""
-    return led.opening.get(day, (0.0, 0.0))
+    return led.opening.get(day, (0, 0))
 
 
 def week_ist(led: Ledger, since: date, before: date) -> dict[date, int]:
@@ -346,5 +351,5 @@ def week_ist(led: Ledger, since: date, before: date) -> dict[date, int]:
     out: dict[date, int] = defaultdict(int)
     for d, x in led.days.items():
         if since <= d < before:
-            out[d + timedelta(days=6 - d.weekday())] += round(x.ist)
+            out[d + timedelta(days=6 - d.weekday())] += x.ist
     return dict(out)

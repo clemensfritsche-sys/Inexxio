@@ -333,9 +333,9 @@ def payout_problem(book: Book, day: date, minutes_: int, vacation: int, now: dat
     days = sorted({r.day for r in after.live if r.kind == "booking" and r.art == tk.PAYOUT
                    and r.day >= day})
     led = ledger(after, days[-1], now)
-    worst = min(days, key=lambda d: led.booked.get(d, 0.0))
-    if led.booked.get(worst, 0.0) < 0:
-        most = tk.hm(max(0, round(led.booked[worst] - minutes_)))
+    worst = min(days, key=lambda d: led.booked.get(d, 0))
+    if led.booked.get(worst, 0) < 0:
+        most = tk.hm(max(0, led.booked[worst] - minutes_))
         if worst == day:
             return Invalid(f"Das Stundenkonto am {_clock.day(day - timedelta(days=1))} beträgt nur "
                            f"{most} h.", field="minutes")
@@ -414,10 +414,10 @@ def preview(db: Session, actor: UserProfile, person: UserProfile, data) -> dict:
             labels[tk.ART_BY_KEY[was.art].label] += 1
     art = tk.ART_BY_KEY[entry.art]
     out.update(
-        workdays=len(days), minutes=round(sum(absence_minutes(book, entry, d) for d in days)),
+        workdays=len(days), minutes=sum(absence_minutes(book, entry, d) for d in days),
         replaces=", ".join(f"{k} an {n} Tag{'en' if n > 1 else ''}" for k, n in labels.items())
         or None,
-        vacation_after=round(after),
+        vacation_after=after,
         proof=art.proof if due is not None else None,
         proof_from=tk.proof_from(art) if due is not None else None)
     return out

@@ -192,9 +192,10 @@ def closes(book: Book, c: TimeContract) -> Optional[date]:
     return end if end is not None and contract_on(book, end) is c else None
 
 
-def daily_soll(c: TimeContract) -> float:
+def daily_soll(c: TimeContract) -> int:
+    """Das Soll eines Arbeitstags (ganze Minuten) = Wochenminuten ÷ Arbeitstage, je Tag gerundet."""
     n = len(tk.days_of(c.workdays))
-    return c.weekly_minutes / n if n else 0.0
+    return tk.whole(c.weekly_minutes / n) if n else 0
 
 
 def holiday(book: Book, d: date) -> Optional[str]:
@@ -212,8 +213,8 @@ def is_workday(book: Book, d: date) -> bool:
     return in_pattern(book, d) and holiday(book, d) is None
 
 
-def soll(book: Book, d: date) -> float:
-    return daily_soll(contract_on(book, d)) if is_workday(book, d) else 0.0
+def soll(book: Book, d: date) -> int:
+    return daily_soll(contract_on(book, d)) if is_workday(book, d) else 0
 
 
 # ─── Stempel → Blöcke ───────────────────────────────────────────────────────────────
@@ -334,7 +335,7 @@ def covering(book: Book, d: date) -> Optional[TimeEntry]:
     return best
 
 
-def absence_minutes(book: Book, a: TimeEntry, d: date) -> float:
+def absence_minutes(book: Book, a: TimeEntry, d: date) -> int:
     s = soll(book, d)
     return s if a.minutes is None else min(a.minutes, s)
 
