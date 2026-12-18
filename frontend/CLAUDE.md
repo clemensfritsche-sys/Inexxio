@@ -10,8 +10,7 @@ App Router, ESLint 9 (Flat Config `eslint.config.mjs`), Node 22. Dazu: React Que
 (`@tanstack/react-query`) für **alles, was das ERP vom Server liest** – die Listen des Feeds
 und die Detailansichten (siehe «Datenfluss») – und im Konto (`konto/page.tsx`,
 `profile-section.tsx`, eigener Client); Firebase 12 (Auth); SimpleWebAuthn 14 (Passkeys,
-`lib/passkey.ts`); ZXing (nur als dynamisch geladener Rückfall des Scanners);
-`@stripe/stripe-js` 10 (dynamisch, erst auf Klick in der Bezahlkarte); `clsx` (`lib/utils.cn`,
+`lib/passkey.ts`); ZXing (nur als dynamisch geladener Rückfall des Scanners); `clsx` (`lib/utils.cn`,
 setzt Klassen zusammen, mischt keine).
 - **Firebase bleibt auf 12**: 13 verlangt Node ≥ 24.12, die Workflows bauen mit Node 22.
 - **`@grpc/grpc-js` ist per `overrides` gehoben** (kommt nur über Firestore für Node herein,
@@ -70,25 +69,22 @@ src/components/
 ├── erp/       ← alle ERP-Bauteile (siehe unten)
 ├── account/   ← account-shell (Kopf mit dem Namen als grossem Wort, Sprungleiste), sections/ (profile, security – Passkeys und Claude kommen aus `erp/person-access`)
 ├── auth/      ← login-dialog, passkey-nudge, auth-gate (Schutz von /erp und /konto, `staffOnly`)
-├── scan/      ← scan-provider (useScan), scan-dialog, use-camera, use-barcode-scanner, object-label,
+├── scan/      ← scan-provider (useScan), scan-dialog, use-camera, use-barcode-scanner,
 │                doc-scanner (Dokumentscanner: Blatt finden, Ecken, Seiten – `lib/doc-scan.ts`)
 ├── form/      ← field + use-field (**der Feld-Baustein**, siehe unten), save-status, kt-section (Konto: Abschnitt, Feld, Datum «TT.MM.JJJJ»; Stile `.kt-*` – Adressbuch und Firmenfeld tragen sie über `cards`/`look`)
 └── layout/    ← site-shell, account-sync
-src/lib/       ← api.ts · modules.ts · scan.ts · when.ts (auch `NOTHING`) · status-catalog.ts · vocab.ts (beide generiert) ·
-                 process-status.ts · status-tone.ts · record-status.ts (isStaff) · account-cache.ts ·
+src/lib/       ← api.ts · scan.ts · when.ts (auch `NOTHING`) · status-catalog.ts · vocab.ts (beide generiert) ·
+                 status-tone.ts · record-status.ts (isStaff) · account-cache.ts ·
                  login-target.ts · legal-forms.ts · feed.ts (was ein Pfad ändert, `TOUCHES`) ·
                  queries.ts (Schlüssel der Detailansichten, `useDebouncedQuery`) ·
-                 saver.ts (Kern des Auto-Saves) · process-graph.ts (Prozessbild, reine
-                 Funktionen) · web-link.ts · notice.ts · draft.ts (der Entwurf im «+», nur im Browser) · recorder.ts (Aufnehmen ohne
+                 saver.ts (Kern des Auto-Saves) · web-link.ts · notice.ts · draft.ts (der Entwurf im «+», nur im Browser) · recorder.ts (Aufnehmen ohne
                  Browser: Abschnitte, Stücke, Warteschlange – Wächter `scripts/recorder.test.mjs`,
                  der Anschluss `scripts/use-recorder.test.mjs`) · transcribe.ts (eine Aufnahme
                  zu Ende abschreiben lassen, auch wenn das «+» zu ist) · assistant.ts (Gespräche,
                  Aufnahmen, «Auf einen Blick» – die Queries des Assistenten) · pin-point.ts (die
                  Stecknadel: auf eine Stelle zeigen, «Stelle: ERP · …» bzw. «Website · …»; Heimat ist der Betreiber) ·
                  note-draft.ts (eine Notiz aus einem Vorschlag bis in die Eingabe ihres Datensatzes) ·
-                 mail-draft.ts (eine Mail mit Dokumenten bzw. einem Papier des Belegs bis in die Eingabe der Person) ·
-                 proposal-draft.ts (ein Vorschlag ganz als Entwurf: Auftrag und Artikel mit allen
-                 Zeilen, Schritten, Wiederholung; Rest in `left` – `scripts/proposal-draft.test.mjs`)
+                 mail-draft.ts (eine Mail mit Dokumenten bis in die Eingabe der Person)
                  … und **alle Hooks** als `use-*.ts`
                  (use-action, use-dialog, use-outside, use-autosave, use-search, use-profile-completion, use-google-maps,
                  use-maps-key, use-feed, use-feed-lists, use-mail-sync, use-url-params,
@@ -107,34 +103,23 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `Tooltip`, `InfoHint`, `ErrorText` |
 | `feed-panel.tsx`, `detail-pane.tsx` | Die zwei Hälften der Feed-Seite: Liste (Suche, Typ-Filter, Zeilen, «+») · Detail (was angelegt wird oder ausgewählt ist, im `ErrorBoundary`; **jede Ansicht und das «+» laden erst beim Öffnen**, `next/dynamic` mit `DetailSkeleton`) |
 | `haltung.tsx` | **Unsere Haltung** – «Qualität in allem, was wir tun.» mit Funktioniert · Einfach · Günstig, Bilder freigestellt `public/brand/haltung-<art>-<prüfsumme>.webp` (neue Fassung = neuer Name, sonst zeigt der Browser bis zu 8 Tage die alte): im leeren Detailbereich eine **Bühne** (links Satz und Grundsätze, rechts EIN Bild, alle 6 s der nächste, Klick wählt); am Handy oben in der Liste alles auf einmal (`compact`: drei Zeilen, Bild links, derselbe Takt hebt eine nach der anderen hervor; nur ohne Suche und Filter) |
-| `ui/` | **Allgemeine Bauteile** (Tabelle unten): `action.tsx` (`ACT_H`, `ActionButton`, `Steady`, `RowActions`, `StageAction`) · `ledger.tsx` (`LedgerRow`, `Amount`) – Lohn, Zeit, Zahlungen, Feed und Beleg lesen sie von hier |
-| `module-ui.tsx` | Was nur der Prozess braucht: `MODULE_CARD` · `MODULE_TITLE` · `FIELD_GAP` · `ValueBar` |
+| `ui/` | **Allgemeine Bauteile** (Tabelle unten): `action.tsx` (`ACT_H`, `ActionButton`, `Steady`, `RowActions`, `StageAction`) · `ledger.tsx` (`LedgerRow`, `Amount`) – Lohn, Zeit und Feed lesen sie von hier |
 | `object-select.tsx` | **Jedes Referenzfeld** («welchen Datensatz meinst du?»), Kamera im Feld |
 | `address-field.tsx`, `address-book.tsx` | Jede Adress-Eingabe (Google Places) · das Adressbuch einer Person (zwei Konten) |
 | `company-field.tsx` | Firmenzuordnung einer Person (Konto und ERP) |
 | `person-access.tsx` | **Der Zugang einer Person** (Konto «Sicherheit» und ERP-Abschnitt «Sicherheit», `owner` und `cards` wie `AddressBook`): `PasskeyList` (entfernen; einrichten nur im Konto) · `ClaudeList` (erlaubt, zuletzt benutzt, trennen); Schlüssel `qk.access` |
-| `history.tsx` | **Der Verlauf** – EINE Komponente an jeder Detailansicht (Person, Firma, Auftrag, Artikel, Instanz, Dokument): `useHistory` (`useInfiniteQuery`, Seiten vom Server, «ältere laden» beim Rollen), Nachrichten als Blasen, Dokumente als Zeile, Änderungen je Handlung technisch (`feld: alt → neu`, Festbreite) – **nur mit «Änderungen zeigen»** (`ChangesSwitch`, standardmässig aus; ohne ihn fragt `useHistory` den Server ohne Änderungen, `qk.history(nr, changes)` – sonst blätterte der Beobachter durch Seiten voller Verborgenem); der Abschnitt «Verlauf» mit Schalter für jeden Datensatz ohne Eingabe: `HistoryCard` |
-| `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die Blase einer Nachricht, Tagestrenner, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt eine Notiz aus einem Vorschlag – «aus Vorschlag – mit «Speichern» erledigt» – und eine Mail mit Dokumenten, `lib/mail-draft`) · `attached` (die Zeilen «Betrifft» – `Concerns`, auch die Person des Datensatzes, wenn sie nicht Empfänger ist, mit ✕ – und «Dokumente» einer Mail; das Papier eines Belegs entsteht mit «Freigeben und senden») · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
-| `user-detail.tsx`, `organization-detail.tsx`, `article-detail.tsx`, `instance-detail.tsx`, `order-detail.tsx` | Die Detail-Ansichten der fünf Datensatztypen |
+| `history.tsx` | **Der Verlauf** – EINE Komponente an jeder Detailansicht (Person, Firma, Dokument): `useHistory` (`useInfiniteQuery`, Seiten vom Server, «ältere laden» beim Rollen), Nachrichten als Blasen, Dokumente als Zeile, Änderungen je Handlung technisch (`feld: alt → neu`, Festbreite) – **nur mit «Änderungen zeigen»** (`ChangesSwitch`, standardmässig aus; ohne ihn fragt `useHistory` den Server ohne Änderungen, `qk.history(nr, changes)` – sonst blätterte der Beobachter durch Seiten voller Verborgenem); der Abschnitt «Verlauf» mit Schalter für jeden Datensatz ohne Eingabe: `HistoryCard` |
+| `communication.tsx` + `communication/` | Kommunikation an Person (oben auf der einen Seite, kein Reiter) und Firma (Abschnitt «Verlauf»): die Ansicht (`communication.tsx`: Postfach, `History`, Eingabe) · `timeline` (die Blase einer Nachricht, Tagestrenner, die wartende Mail) · `composer` (einzeilige Eingabe, **ein** Zustand `Draft`, «Rückgängig»; nimmt eine Notiz aus einem Vorschlag – «aus Vorschlag – mit «Speichern» erledigt» – und eine Mail mit Dokumenten, `lib/mail-draft`) · `attached` (die Zeilen «Betrifft» – `Concerns`, auch die Person des Datensatzes, wenn sie nicht Empfänger ist, mit ✕ – und «Dokumente» einer Mail) · `people` (Personen als Chips: «An», «Cc», «Bcc», das Schloss) · `mailboxes` (Postfach) · `shared` (Person, Arten, Versand Mail · Rundschreiben · Newsletter – `DELIVERIES` aus `lib/vocab`) |
+| `user-detail.tsx`, `organization-detail.tsx` | Die Detail-Ansichten von Person und Firma (das Dokument: `document-detail.tsx`) |
 | `new-record.tsx` | Person und Firma anlegen (Entwurf; `initial` = vorausgefüllt aus einem Handgriff). Die Person mit **denselben Abschnitten wie ihr Datensatz** (Person · Adressen · Firma · Rolle); das Adressbuch läuft im Entwurf (`AddressBook.draft`: dieselbe Maske, die Anschriften bleiben im Browser bis «Anlegen») |
 | `capture/` | **«+» = der Assistent – EIN Gespräch wie bei Claude** (Phase 5): `capture-sheet` (die Eingabe: **das Feld bleibt immer stehen**, Enter = senden; 📷 = der Dokumentscanner (`DocScanner`; mehrere Seiten → EIN PDF am Server), 📄 eine Datei – beide hängen sie an die Nachricht (Korb), auch mit Ctrl+V oder hineinziehen; 📌 Stecknadel als Chip «📍 …» (`lib/pin-point`); 🎤 Aufnahme dezent in der Leiste (`RecordingBar`), der abgeschriebene Text kommt ans Ende des Feldes (`useDictation`, «schreibt ab …» im Feld), gesendet von der Person (`api.say({recordings})`); was im Feld steht, ist der Entwurf `lib/draft` (nur im Browser, bleibt beim Schliessen) – **vor dem Senden entsteht nichts**; darüber das Gespräch – Blasen (die KI als Markdown, `markdown.tsx`) und Vorschlag-Karten; während die KI antwortet, live jeder ihrer Schritte, dann ihr Text Wort für Wort, und ➤ wird zum Stopp (`api.stopTalk`); «←» zurück zur Übersicht: «Offene Gespräche» (Aufnahmen nur, wenn sie nicht abgeschrieben werden konnten) und «Neu anlegen»; während einer Aufnahme nicht schliessbar; `host` = wo die Stecknadel zeigt) · `handgriff-card` (**ein Vorschlag** – Zeile, Datensatz, Quelle; im Gespräch nur **Öffnen** (Entwurf über `DRAFTS` – ein Dokument mit Datei, Art, Name und Referenzen; eine Notiz in die Eingabe ihres Datensatzes, `lib/note-draft`; sonst der Datensatz über `useErpNav` – die Karte dort scrollt ins Bild und leuchtet, `want` ↔ `useWanted`; wartet er auf einen anderen Vorschlag, ist Öffnen gesperrt) und ✕; am Datensatz (`at="record"`) was sich ändert, alt → neu, und **Übernehmen** bzw. «Entwurf öffnen») · `recorder` (`RecordingBar`: Punkt, Zeit, Pegel, ■; `recordingWord`) · `markdown` (Markdown als React-Elemente, nie HTML; Wächter `scripts/markdown.test.mjs`) · `capture-context` (`openDraft` – der Entwurf, gehalten von der Feed-Seite bzw. `/erp/erfassen`) · `proposal-left` (was aus einem Vorschlag nicht in den Entwurf passte, oben im Entwurf) |
 | `pinned.tsx` | **Auf einen Blick** unten im Verlauf (`History`): offene Vorschläge (dieselbe Karte, hier mit alt → neu und «Übernehmen»), dann das Wissen, das jetzt zählt (Datum, Quelle) – nur auf Bedarf: der Knopf «Anzeigen» fragt die KI (`usePinned.ask`), nur bei Änderung am Datensatz, sonst der letzte Stand; Sprungziel `data-todo="handgriffe"` |
-| `process-designer.tsx`, `definition-lines.tsx` | Prozess-Editor (Artikel-Vorlage, Auftragsentwurf) · Bedarf/Stückliste |
-| `order-date.tsx` | **Das eine Datum** neben Start («ab») und Ende («bis») des Prozessbilds (`FlowColumn.dates`): im Entwurf ein Wert, am laufenden Auftrag `api.setOrderDate`; nach dem Prozess nur gelesen |
-| `loop-card.tsx` | **Die Wiederholung** unter dem Ende: im Entwurf einschalten und einstellen (`LoopDraftCard`, Nutzlast `loopPayload`), am laufenden Auftrag Zustand + Satz + «Beenden» (`LoopRunCard`, `api.endLoop`); die Linie links zurück zum Start ist `process-columns.LoopLine` (Zeile `loop` in `columnRows`) |
-| `flow-column.tsx`, `module-card.tsx`, `process-columns.tsx`, `process-flow.tsx` | Prozessbild: die Spalte (`FlowColumn`, Achse, Zustände, Herkunft) · die Modul-Karte (`ModuleShell`, `StepCard`, `ModuleMark`) · drei Spuren · **ein** Liniengenerator (`polyPath`); die reinen Funktionen in `lib/process-graph.ts` (Wächter `scripts/process-graph.test.mjs`) |
-| `step-frame.tsx` | **Der Arbeitsschritt**: `StepFrameFields` (im Editor Anleitung, Unterlagen, Hilfsmittel – wo `MODULE_GUIDES` · `MODULE_EQUIPS` es sagen) · `StepFrame` (am Schritt: nummerierte Anleitung, Unterlagen und Hilfsmittel mit Nummer, beim Hilfsmittel der Ort seiner Instanzen) |
-| `capture-work.tsx`, `capture-form.tsx`, `photo-capture.tsx`, `signature-pad.tsx` | Ausführung von Datenerfassung, Aussondern, Verbrauch, Bewegen |
-| `beleg-work.tsx`, `beleg/`, `pay-online.tsx` | Modul «Zahlung»: der Einstieg (gemeinsamer Zustand, Vorschau → Freigeben) · die Abschnitte (`stages`, `parties`, `goods`, `terms`, `quotes`, `invoice`, `documents`, `footer`, `shared`, `forms`, `paper-sheet`) · die eigene Bezahlkarte |
-| `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (Unterschriften: je Block «Anfragen» · «Unterschreiben» · «Unterschriebenes Papier ablegen», Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen, auch als `DraftSheet` über einem Modul) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
-| `model-view.tsx`, `lib/model.ts`, `lib/model-scene.ts`, `lib/model-controls.ts` | **3D-Betrachter** (STEP; Szene ohne React, wiederverwendbar), Navigation wie im CAD (drehen um den angefassten Punkt, schieben mit rechter Taste/Shift/zwei Fingern, zoomen zum Zeiger, «Einpassen» und Doppelklick), Höhe folgt der Breite: Körper aus OpenCascade (`/vendor/occt-import-js-<Version>/`, `scripts/vendor-occt.mjs`, geladen beim ersten Modell), Masse vom Server (`documentModel` · `modelOfDraft`, nie im Browser gelesen), anklickbar im Modell und in der Liste (`picked`, `glow`, `onPick`), Hüllmass; in `DocumentPaper` für jedes 3D-Modell; `model-points.tsx`: Masse anklicken → Soll-Ist-Punkte (Editor der Datenerfassung), beim Erfassen leuchtet das Mass (`capture-form`) |
-| `onshape-field.tsx` | **Onshape** – ein Feld der Spezifikation im Artikel-Entwurf («+ Feld hinzufügen»): Link → Version, Teil → «Übernehmen»: Name, Abmessungen (aufsteigend), Material, Gewicht nur angekreuzt; das 3D-Modell wird gleich ein Dokument ohne Referenz (Unterlage im Entwurf); nach der Anlage hängt `article-detail.afterOnshape` es an den Artikel und schreibt die Artikelnummer nach Onshape (`api.onshapeLook` · `onshapeStep` · `onshapeNumber`); am Artikel «In Onshape öffnen» (die Version) und, solange die Nummer fehlt, «Nochmal» als Aufgabe (`OnshapeNumber`) |
+| `signature-pad.tsx` | Die Fläche zum Unterschreiben (Dokumentseite, Dokument im ERP, hinterlegte Unterschrift im Konto) |
+| `documents.tsx`, `document-detail.tsx`, `document-draft.tsx`, `document-field.tsx`, `compose-chat.tsx`, `legal-texts.tsx` | **Dokumente** (`docs/dokumente.md`): Kacheln unten an jedem Datensatz · die Seite eines Dokuments (Unterschriften: je Block «Anfragen» · «Unterschreiben» · «Unterschriebenes Papier ablegen», Löschen) · **der eine Entwurf** (Scannen · Datei · Verfassen) · ein Pflichtfeld mit Dokument · Verfassen im Chat · AGB/Datenschutz der Gesellschaft |
+| `model-view.tsx`, `lib/model.ts`, `lib/model-scene.ts`, `lib/model-controls.ts` | **3D-Betrachter** (STEP; Szene ohne React, wiederverwendbar), Navigation wie im CAD (drehen um den angefassten Punkt, schieben mit rechter Taste/Shift/zwei Fingern, zoomen zum Zeiger, «Einpassen» und Doppelklick), Höhe folgt der Breite: Körper aus OpenCascade (`/vendor/occt-import-js-<Version>/`, `scripts/vendor-occt.mjs`, geladen beim ersten Modell), Masse vom Server (`documentModel` · `modelOfDraft`, nie im Browser gelesen), anklickbar im Modell und in der Liste (`picked`, `glow`, `onPick`), Hüllmass; in `DocumentPaper` für jedes 3D-Modell |
 | `lock.tsx` | **Das Schloss** (`services/viewers`): `LockButton` (abschliessen – zuerst nur ich – ↔ öffnen), `LockPeople` (wer es sieht – jede Person, auch von aussen; über `communication/people.People`), `LockMark` (das Zeichen, im Hover wer) – in Dokument-Entwurf, Eingabe einer Nachricht, Dokumentseite, Kachel und Blase |
 | `held-inquiries.tsx` | **Aussortiert** – Spam aus dem Formular der Website über dem Verlauf einer eigenen Gesellschaft, mit «Kein Spam» · «Spam» (`qk.held`, Sprungziel `data-todo="aussortiert"`) |
-| `payment-list.tsx` | **Zahlungen** einer Person (Abschnitt) oder eigenen Gesellschaft (je ein Abschnitt) – eine Liste, Zeile öffnet den Auftrag |
-| `step-record.tsx` | Modul-Protokoll (eine Komponente für alle Modultypen) |
-| `stock-view.tsx`, `stock-bar.tsx`, `unit-number(s).tsx` | Bestand (Artikel- und Instanz-Umfang) · Leiste · Stücknummern |
-| `place-trail.tsx`, `obj-id.tsx` | Ortskette eines Stücks · Objektnummer als Kennung (`.erp-objid`) |
+| `obj-id.tsx` | Objektnummer als Kennung (`.erp-objid`) |
 | `pay/` | **Lohn** (Durchläufe 1–3): `pay-card` (Abschnitt «Lohn» im Personendatensatz – Anstellung = die Verträge aus `time/time-contracts`, der Stand des Arbeitsvertrags steht am Vertrag (`contract_document` · `contract_signed`, auch für die Person), «Vertrag verfassen» öffnet den Entwurf mit Art «Arbeitsvertrag»; Personalangaben), `staff-facts` (je Art eine Zeile mit Stand gemeldet · bestätigt, «Ändern ab …» · «Berichtigen» · «Beenden ab …» (Ausweis, Ehegatte, weitere Stelle) · «Entfernen»; Länder und Kantone als Auswahl, Ausweis und Verfügung als `DocumentField` (nur im ERP); dieselbe im Konto; Arten, Titel und Wörter generiert aus `lib/vocab` (`STAFF_FACT_*`), übersetzt über `lib/lang.useWords`), `pay-rates` (Lohn-Sätze je Stichtag an der eigenen Gesellschaft, nur Admin; Quellensteuer als Liste je Kanton, die Abweisung am genauen Feld `rates.qst.<i>.<feld>`), **Lohnlauf 2a**: `pay-run` (Abschnitt «Lohnlauf» an der eigenen Gesellschaft, nur Admin: Monat → Vorschau je Person, «Freigeben» mit Prüfsummen – 409 `stale`/`halt`/`filed`/`later` steht am Knopf und lädt die Vorschau neu –, jede Zahlungsdatei des Monats (409 `stale` am Knopf), «Als bezahlt markieren» für die älteste offene; dazu `PayPayments` «Lohnzahlungen»), `pay-qst` (alles aus der Ansicht des Laufs: je Kanton die Tarifdatei als `DocumentField` `company.qst_tariff`, QST-Abrechnung je Periode mit dem Grund vom Server, offene QST-Anmeldungen mit «Angemeldet» an ihrer `TodoAt`-Stelle `lohn:qst-reg:<Nr>`, AHV-Akonto – gemeldet steht als Etikett), `pay-slips` (die eigenen Lohnabrechnungen und Zeilen von Hand – ERP und Konto; zurückgenommene durchgestrichen mit Grund), `pay-lines` (Zeilen von Hand im Personendatensatz, Admin: erfassen, zurücknehmen = Gegenzeile; Lohnarten aus `lib/vocab.PAY_LINE_ARTS`), **Zeit im Lohn 2b**: `pay-time` (`TimeBlock` = Block «Zeit (Vormonat)» aus `slip.time` in der Vorschau des Laufs; `PayExpenses` – Spesen: «Quittung ablegen» öffnet den Entwurf im Feld `pay.expense` (Teil `pay:expense-<frei>`), ERP und Konto, «Bestätigen» mit Betrag, Art, Tag, Wort nur Admin; `PayRegistrations` – EO-Anmeldung und Unfallmeldung aus `PersonPayView.registrations` (Art, Spanne, Teil; das Zeichen ist die Aufgabe), abgelegt im Feld `staff.registration`; die Quittung liest mit Hinweis `pay.expense:<Person>`, «Bestätigen» belegt mit `read` vor; `pay-slips` klappt je Abrechnung den Block «Zeit» auf), **Austritt und Jahresende 3**: `pay-notice` (Kündigung als Personalangabe `notice` in `staff-facts`: nur die Felder, die zur Art gehören – `noticeShows` –, Vorschau des Servers `api.noticePreview` mit Austrittstag, Schritten, Hinweisen, «nichtig – frühestens ab …», `too_early` als Satz; die Abweisung am Feld), `pay-leaving` (Abschnitt «Austritt»: Austrittstag aus der Vorschau, Austrittsvertrag 0 h mit Grund, wenn der Tag abweicht; je Aufgabe des Austritts eine Zeile – Abmeldungen im Feld `staff.registration`, Abredeversicherung `api.payUvg`, Zeugnis verfassen mit `reference` (Sorte im Verfassen, `compose-chat`), Lohnnachgenuss; «Ferienkürzung» als Buchung `vacation_cut`, «Nicht kürzen» = 0), `pay-year` (`PayCertificate` an der Person, `PayYearEnd` an der Gesellschaft – AHV · Suva mit `expected` · PK = Jahr + 1; Vorschau → «Prüfen und freigeben» mit Prüfsumme, die Abweisung am Knopf; ein Jahr, das der Server nicht rechnet, ist ein Satz), im Lauf die Schlussabrechnung (vor ihrem Zahltag der Satz `RunPersonOut.early`, übersprungen, der übrige Lauf geht durch; ihre Datei trägt `RunFileOut.final`; «Nachlauf offen»); «Ferienkürzung» belegt Stunden und Tag aus `PersonPayView.vacation_cut` vor; die Aufgaben `pay-void` · `pay-exit-contract` · `pay-fixed-over` je eine Zeile in `pay-leaving`; die Lohnausweise (`PersonPayView.certificates`) stehen in `pay-slips` unter «Lohnausweise», ERP und Konto; nach dem Austritt sieht der Admin «Lohn» weiter (`pay-card.useFormerPay`), das Konto zeigt die Papiere über `SlipOut.url` und lässt nur das Lohnkonto melden (`StaffFacts only`), `pay-ui` (`YesNo`, `FactLine`, `rejection`, `DocLink` mit `url`); Felder und Beschreibungen aus `lib/pay-schema.ts` (generiert von `scripts/pay-schema.mjs` aus `openapi.json`) |
 | `time/` | **Zeiterfassung**: `time-card` (die Karte im Personendatensatz), `time-swipe` (Kommen ↔ Gehen), `time-calendar` (Monat, abgeschlossene Tage blass), `time-day` (Tag + «Erfassen», Vorschau vom Server), `time-contracts` (Anstellung = Verträge, gezeigt unter «Lohn»; Buchungen mit Art aus `vocab.booking_arts` – Auszahlung negativ, ohne Ferien –, die Abweisung am Feld; «Zurücknehmen» an einer Buchung mit `voidable`, die Abweisung an ihr), Überzeit je Jahr in `time-card`, Absenzarten nur `selectable` (alte bleiben lesbar), Unfall mit «Unfalltag» (`event_day`), `company-time` (Feiertage, Absenzarten, Regeln an der Gesellschaft), `time-ui` (Formate in Minuten, Symbole – getippt gegen `TimeIconName`) |
 | `geo-map.tsx`, `territory-map.tsx` | **Die eine Weltkarte** (`lib/world-map.ts`, erzeugt von `scripts/world-map.py` aus Natural Earth 1:50m, Equal Earth; Ausschnitt Welt · Europa): Länder als Umrisse, Farbe/Hover/Klick je Land vom Aufrufer · die Gebietskarte darauf (jedes Land in der Farbe der Gesellschaft, die es fakturiert; Klick wählt seine Region) |
@@ -181,43 +166,37 @@ Skill `inexxio-design-system`.
   Breakpoint) – Wächter `scripts/narrow.test.mjs`, in TSX und CSS. Ein Raster ohne Vorlage hat eine
   `auto`-Spur, die ebenso mit dem Inhalt wächst – `.kt-body` trägt darum `minmax(0, 1fr)`. Was schmal
   anders steht, entscheidet eine Container-Abfrage in `globals.css` (`.erp-head-*` Kopf eines
-  Datensatzes, `.erp-parties` Parteien des Belegs, `.erp-order-date` Datum am Prozessbild), keine
-  Weiche im Bauteil.
+  Datensatzes), keine Weiche im Bauteil.
 
 ## Typen und generierte Quellen
 - `src/types/api.ts` – aus `backend/openapi.json` (`npm run generate:types`). Gelesen wird er
   über die Aliase in `src/types/index.ts` (z. B. `CompanySettings` =
-  `CompanySettingsResponse`, `CompanySettingsUpdate`, `PublicDocument`, `Deal`) – kein
+  `CompanySettingsResponse`, `CompanySettingsUpdate`, `PublicDocument`) – kein
   `components['schemas'][…]` an der Aufrufstelle, kein handgeschriebener Typ oder Mapper
   daneben: das Frontend spricht die Feldnamen des Backends (`street_nr`, `zip_code`,
   `uid_number`). `lib/api.ts` liest `paths` direkt (siehe «API-Client»); ein Alias, den niemand
   mehr liest, fällt weg.
-- `src/lib/status-catalog.ts` – aus `backend/app/domain/statuses.py`
-  (`python -m scripts.dump_statuses`). Eine **Quelle, kein Spiegel**: Beschriftung,
-  Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort; jeder Wert auch als Typ
-  `Status`. `lib/process-status.ts` trägt nur das **Symbol** (`Record<Status, …>`) und `isPickable`.
-  Die Zustände eines Dokuments sind ein eigener Katalog (`DOCUMENT_STATE_CATALOG`, Typ
-  `DocumentState`, aus `domain/document_states.py`), gelesen über `record-status.documentStatus`.
+- `src/lib/status-catalog.ts` – aus `backend/app/domain/document_states.py`
+  (`python -m scripts.dump_statuses`). Eine **Quelle, kein Spiegel**: die Zustände eines Dokuments
+  (`DOCUMENT_STATE_CATALOG`, Typ `DocumentState`) mit Beschriftung und Ampelton, gelesen über
+  `record-status.documentStatus`. Die Zustände der Stücke und Aufträge sind mit dem alten Kern
+  gegangen (E1).
 - `src/lib/words.ts` – die Kernwörter aus `backend/app/domain/words.py`
   (`python -m scripts.dump_words`); Wächter R83 `scripts/words.test.mjs`: kein altes Wort
-  (`NEVER_WORDS`) in einer festen Zeichenkette ausserhalb der Ausnahmeliste (alter Kern bis E1).
+  (`NEVER_WORDS`) in einer festen Zeichenkette; die Ausnahmeliste ist seit E1 leer.
 - `src/lib/vocab.ts` – Schlüssel und Wörter aus `backend/app/domain/…`
-  (`python -m scripts.dump_vocab`): Instanz-Arten, Modulschlüssel und Farbfamilien,
-  Erfassungstypen, `CapturePoint`, Aussondern-Modi, Geld-Richtungen/-Stufen/-Vorgaben,
-  Eigentum, Incoterms, Angebotszustände, Versandarten, Kanal-Arten, Symbole der Zeiterfassung,
-  Takte der Wiederholung, `DRAFT_OBJECT_ID`, Rollen (`ROLES`, `STAFF_ROLES` – gelesen von `isStaff`),
+  (`python -m scripts.dump_vocab`): Kompetenzen (`COMPETENCES`), Versandarten, Kanal-Arten,
+  Symbole der Zeiterfassung, Bundeswerte des Lohns (`FEDERAL_RATES`), Rollen (`ROLES`, `STAFF_ROLES` – gelesen von `isStaff`),
   **Länder** (`domain/countries`: `COMPANY_COUNTRIES` – Klarname der Firma –, `ADDRESS_COUNTRIES`,
   `COUNTRY_ALIASES` → `address-field.toIso2`, `COUNTRY_CURRENCY`, `TAX_IDS`), Anrede `GREETING`, **Personalangaben** (`STAFF_FACT_KINDS` · `_TITLES` · `_CHOICES`, `STAFF_FACT_WORDS` = was das Konto übersetzt), Lohnarten von Hand `PAY_LINE_ARTS`, `COUNTRIES` (ISO-2, Namen aus `Intl.DisplayNames`), `CANTONS` und
   `REPLY_PREFIX` («Re:» …, `composer.bare`). **Keine Spiegel von Hand**: was die Oberfläche
   selbst hält (Symbol, Farbwert, Hover-Satz), ist gegen die Schlüssel getippt
-  (`MODULE_ICON: Record<ModuleKey, LucideIcon>`, `MODULE_FORM`, `MODULE_FIELDS`,
-  `MODULE_TONE`, `CAPTURE_ICON`, `KIND_LABEL`, `TIME_ICONS`, …) – ein neuer oder entfernter
+  (`TIME_ICONS: Record<TimeIconName, …>`, …) – ein neuer oder entfernter
   Schlüssel ist ein Typfehler. Gelesen wird mit einem Schlüssel von aussen über
   `vocab.lookup(table, key)` (unbekannt → `undefined`, nie ein Prototyp-Eintrag).
 - **Quelltext-Wächter** in Node lesen den Syntaxbaum über `scripts/lib/source.mjs` (`files`,
   `parse`, `walk`/`find`, `calls`, `jsx`, `imports`, `exports`, `strings`, `stripComments`);
-  was kein Typ prüfen kann, steht so (`scripts/vocab-use.test.mjs`: Modulfarben nur in
-  `lib/modules`, Beleg-Stufen nur über `VOUCHER_STAGE`). **Kein Backend-Test liest den Quelltext
+  was kein Typ prüfen kann, steht so. **Kein Backend-Test liest den Quelltext
   der Oberfläche** (Wächter `backend/tests/test_tests_read_behaviour.py`; Urteile je alter Test:
   `docs/history/2026-11-09-tests-neu.md`); jeder Aufruf in `lib/api.ts` muss eine Backend-Route
   treffen (Compiler über `paths`, dazu `test_api_routes.py`).
@@ -233,16 +212,15 @@ Skill `inexxio-design-system`.
   die Aufgaben `todo`. Firmen, Dokumente und Aufgaben (`GET /erp/tasks`, Schlüssel `todo`; `mine` = meine Aufgabe, `offered` = die ich nehmen kann – zuoberst im Feed EINE davon – meine, sonst die früheste –, als die eigene Zeile ihres Datensatzes, nicht als Kopie) fragen erst, wenn die Rolle feststeht. Die Suche ist
   entprellt (300 ms) und Teil des Schlüssels.
 - **Detailansichten**: Schlüssel aus `lib/queries.qk` (`[<Bereich>, …]`, Bereiche in
-  `feed.DETAILS`): Auftrag, Instanz, Dokument, Artikel (Umfeld), Erzeugungsprozess, Bestand
-  und Nummern (`useInfiniteQuery`), Dokumente an einem Datensatz (`useDocumentsOf`),
-  Zahlungen, Verlauf (`qk.history`, `useInfiniteQuery` – jeder Schreibvorgang lädt ihn nach), Absender, Postfach, Newsletter, Gesellschaft,
-  Zeiterfassung (`qk.time` · `qk.companyTime`), Protokoll · Überweisung · korrigierbare Rechnungen
-  (unter dem Auftrag: `qk.stepRecord` · `transfer` · `correctable`), Seltenes (`qk.catalog`: Modul-Katalog, Ort, Artikel);
+  `feed.DETAILS`): Dokument (mit 3D-Modell `qk.model`), Dokumente an einem Datensatz
+  (`useDocumentsOf`), Verlauf (`qk.history`, `useInfiniteQuery` – jeder Schreibvorgang lädt ihn nach), Absender, Postfach, Newsletter, Gesellschaft,
+  Zeiterfassung (`qk.time` · `qk.companyTime`), Lohn (`qk.pay*`), Aussortiert (`qk.held`), Website-Statistik
+  (`qk.siteStats`), Zugang (`qk.access`), Seltenes (`qk.catalog`);
   **Phase 4/5** `qk.openRecordings` · `qk.openTalks` · `qk.talk` · `qk.pins` (`lib/assistant.ts`; `feed.LOGGED` =
   Verlauf + «Auf einen Blick» lädt jede Änderung am Datensatz nach – offen ist abgeleitet; ein
   übernommener Vorschlag lädt **alles** nach, er kann alles, was das ERP kann). Die Antwort einer Handlung
-  geht per `setQueryData` in den Cache. **Prüfen und Vorschau** (Auftrag, Artikel,
-  Zeiterfassung) über `useDebouncedQuery`: Eingabe 250 ms entprellt und Teil des Schlüssels,
+  geht per `setQueryData` in den Cache. **Prüfen und Vorschau** (Zeiterfassung,
+  Kündigung) über `useDebouncedQuery`: Eingabe 250 ms entprellt und Teil des Schlüssels,
   `keepPreviousData`, überholte Anfragen brechen ab (die Methoden von `api` nehmen `{ signal }`).
 - **Invalidiert wird an EINER Stelle**: `lib/api.ts` meldet jede erfolgreiche Anfrage, die
   kein GET ist, mit ihrem Pfad (`DATA_CHANGED`); `useFeedClient` invalidiert die Bereiche aus
@@ -252,18 +230,18 @@ Skill `inexxio-design-system`.
   `TODO_CHANGED` «zu tun». Wächter: `scripts/feed.test.mjs`.
   **Kein Patchen von Hand daneben**: nach einer Anlage ruft das Bauteil nur `onCreated(type, id)`
   (`detail-pane.DetailHandlers`: Handgriff erledigt, Datensatz gewählt); bis die Liste die Zeile
-  bringt, steht die graue Form, ein Artikel oder Auftrag ausserhalb der Liste (andere Suche) wird
+  bringt, steht die graue Form, ein Datensatz ausserhalb der Liste (andere Suche) wird
   über seinen Detail-Schlüssel geholt. Ein Schreibpfad, der eine Liste nicht auffrischt, wird in
   `TOUCHES` ergänzt, nie an der Aufrufstelle.
 - **Query-Daten treiben nie ein Formular**: ein Formular mit Auto-Save (Person,
   Gesellschaft, Konto) wird einmal befüllt; ein anderer Datensatz ist ein neues Bauteil
   (`key`). Was am Server gleich bleibt, behält seine Identität (`structuralSharing`) – darum
-  setzt ein Nachladen keinen Entwurf zurück (Beleg: Positionen, Angebote).
+  setzt ein Nachladen keinen Entwurf zurück.
 - **Veraltet nach 60 s**: kehrt man nach einer Pause zurück, lädt eine Query einmal nach –
   kein Polling. Kein eigener Wiederholungsweg (`retry: false`, `lib/api.ts` wiederholt
   selbst; ein Abbruch wird nicht wiederholt).
 - **Nichts scheitert still**: jede Query trägt `meta.what`, der `QueryCache` meldet ihren
-  Fehler über `tell()` («Nicht geladen: Aufträge – …»); der alte Stand bleibt stehen.
+  Fehler über `tell()` («Nicht geladen: Dokumente – …»); der alte Stand bleibt stehen.
 
 ## API-Client (`lib/api.ts`)
 **Getippt aus dem Backend**: jede Methode (`api.getCompany(id)`) ist eine Zeile über **eine**
@@ -273,8 +251,8 @@ aus `paths` in `src/types/api.ts` – ein Pfad oder eine Methode, die es nicht g
 Feld im Rumpf, ein fehlender Pflicht-Parameter ist ein **Typfehler**. Rückgabetypen werden nicht
 von Hand geschrieben; Parameter, die den Rumpf durchreichen, heissen `In<'post', '<pfad>'>`.
 `fill` setzt die Parameter ein (kodiert) und baut die Query (leere Werte fallen weg, eine Liste
-wiederholt den Schlüssel). Verengt wird an EINER Stelle (`Narrowed`): Rolle der Person, Status/
-Einheit/Serialisierung des Artikels (`UserProfile`, `Article` aus `types/index.ts`). **Von Hand**
+wiederholt den Schlüssel). Verengt wird an EINER Stelle (`Narrowed`): die Rolle der Person (`UserProfile` aus
+`types/index.ts`). **Von Hand**
 bleibt nur, was kein JSON ist, je mit Pfad als `Route<…>` und Antwort als `Res<…>`: Dateien
 (`upload` – multipart; `uploadAttachment` einmal versucht, ohne Wiederholung), Blobs
 (`messageAttachment`, `attachmentBlob`), der NDJSON-Stream `say` (Rumpf getippt), die Optionen der
@@ -295,9 +273,9 @@ prüfen die Anmeldung in ihren Layouts über **ein** Bauteil, `components/auth/a
 Backend prüft jede Anfrage. Personal ist **nur** `isStaff(role)`, Admin nur `isAdmin(role)`
 (`lib/record-status.ts`, liest `STAFF_ROLES` aus `lib/vocab`, generiert aus `domain/policy`; ESLint verbietet Rollenvergleiche daneben) –
 ob man etwas **darf**, sagt der Server (`can`, `may_edit`). Ein Fehler ist ein `ApiError`
-(`message` = Satz des Servers, `code` = Art oder eigener Code wie `pick_stale`, `field`, bei 422
-`fields` = je Feld der Satz). **Feldregeln baut die Oberfläche nicht nach**: der Artikel-Entwurf
-zeigt am Feld, was `…/validate` je Feld abweist; eine abgewiesene Prüfung (`['check', …]`, 422) ist
+(`message` = Satz des Servers, `code` = Art oder eigener Code wie `stale`, `field`, bei 422
+`fields` = je Feld der Satz). **Feldregeln baut die Oberfläche nicht nach**: eine Abweisung steht
+an ihrem Feld (`field` · `fields`); eine abgewiesene Prüfung (`['check', …]`, 422) ist
 eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 
 ## Regeln, die jede Oberfläche erbt
@@ -335,8 +313,8 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   steht EINMAL in `useField` (Wert, Pflicht, weiche Format-Prüfung, Meldung, Enter = fertig;
   was die KI an einem Feld ändern will, ist ein Vorschlag «Auf einen Blick» – das Feld trägt kein
   Zeichen); `Field` · `SelectField`
-  sind die Standardform, `Input` · `Select` · `TextArea` dieselbe Logik in freiem Aussehen (Beleg,
-  Konto, Prozess-Editor). Ein loses `<input>`/`<select>`/`<textarea>` unter
+  sind die Standardform, `Input` · `Select` · `TextArea` dieselbe Logik in freiem Aussehen (Konto,
+  Zeit, Lohn). Ein loses `<input>`/`<select>`/`<textarea>` unter
   `components/{erp,account,beleg}` weist ESLint ab (`RAW_FIELD`); die Ausnahmen (Suchfelder,
   Nachrichten-Eingabe, Kästchen, Dateiwahl) stehen dort mit Grund.
 - **Eine Handlung am Server = `useAction`** (`lib/use-action.ts`): `useAction(fallback?)`,
@@ -348,8 +326,8 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 - **Kein Netz ist eine eigene Art Fehler**: `lib/api.ts` wirft dann `ApiError` mit `code:
   'offline'` (Status 0) – gefragt wird `e.code === 'offline'`, nie der Wortlaut.
 - **Ein gescheiterter Abruf ist nie stumm** (`lib/notice.ts`): wer bei einem Fehler nichts
-  anderes zu tun hat, schreibt `.catch(tell('Aufträge'))` – unten rechts steht dann «Nicht
-  geladen: Aufträge – <Grund>» (`components/layout/notice-host.tsx`, im Wurzel-Layout),
+  anderes zu tun hat, schreibt `.catch(tell('Dokumente'))` – unten rechts steht dann «Nicht
+  geladen: Dokumente – <Grund>» (`components/layout/notice-host.tsx`, im Wurzel-Layout),
   dieselbe Meldung einmal je fünf Minuten; was stehen bleiben muss, trägt `sticky` (eine
   Nachricht, die nicht gespeichert wurde), eine Auskunft `tone: 'info'` – es gibt EINE
   Meldezeile. Verboten sind alle Formen des Schweigens (`.catch(() => {} | [] | null |
@@ -357,7 +335,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   mit einer Liste begründeter Ausnahmen. Eine Frage nach einer Nummer trennt 404 vom Ausfall
   (`api.absentOn404`).
 - **Datum nur über `lib/when.ts`**: `when()` = Auskunft («vor 3 Tagen», «gerade eben»),
-  `day()` = Tag auf dem Papier (Beleg), `formatWhen()` gibt beides (Hover), `happened()`
+  `day()` = Tag auf dem Papier, `formatWhen()` gibt beides (Hover), `happened()`
   setzt Zeit + Zustandswort. Die Wörter stehen im Modul, nicht im ICU. Wächter:
   `scripts/when.test.mjs`.
 - **Ein Stichtag = «Gilt ab heute · ändern»** (`components/form/valid-from.tsx`, `ValidFrom`): der
@@ -375,88 +353,36 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 - **Ein Symbol-Knopf besitzt seine Form in der Klasse** (`.erp-actbtn` / `.erp-actbtn-icon`,
   `.ix-tuck`), keine Inline-Breiten.
 
-## Die allgemeinen Bauteile (`components/erp/ui/`) und die des Prozesses (`module-ui.tsx`)
+## Die allgemeinen Bauteile (`components/erp/ui/`)
 | Bauteil | Was es ist |
 |---|---|
-| `MODULE_CARD` · `MODULE_TITLE` | Fläche und Name der Modul-Karte (weiss wie jeder Datensatz; die Modulfarbe sitzt in der Marke und im Rahmen, wenn das Modul dran ist). Gesetzt in `ModuleShell`. |
 | `ActionButton` | Ein Knopf ist ein Symbol, beim Zeigen klappt der Name daneben auf (`.ix-tuck`) – in einer eigenen, nicht umbrechenden Zeile (`.ix-actions`). |
-| `StageAction` | Die Handlung, die eine Sache weiterbringt (volle Breite, 42 px) – Beleg und Zeiterfassung. |
+| `StageAction` | Die Handlung, die eine Sache weiterbringt (volle Breite, 42 px) – Zeiterfassung. |
 | `LedgerRow` · `RowActions` | Zeilen-Grammatik `[Identifikator] [Meta] … [Aktion] [Datum] [Betrag]`, strikt einreihig; Zeilenaktionen am Ende, im Ruhezustand unsichtbar, auf Touch dauerhaft – und **in einer Zeile klappt kein Name aus** (Blase statt `.ix-tuck`). |
 | `Amount` | EIN Betrag – Zahl, Vorzeichen, Währung, Zustandsfarbe; leer `NOTHING`. |
-| `ValueBar` | Ein Anteil an einem Ganzen (Leiste + Punkt + Wort + Zahl); die Beschriftung ist das Bedienelement. `StockBar` ist ihre Ausprägung für den Bestand. |
-| `ACT_H` · `FIELD_GAP` | Knopfhöhen und Feldabstand an einer Stelle. |
+| `ACT_H` | Knopfhöhen an einer Stelle. |
 
-## Prozessschrittmodule (`lib/modules.ts`, `process-designer.tsx`)
-- Was ein Modultyp im Editor mitbringt, steht als **Zuordnung**, nicht als `if`:
-  `MODULE_FORM` (Nutzlast **und** Umkehrform `draft`) und `MODULE_FIELDS` (Feldsatz).
-  Ein Modul-Entwurf entsteht an einer Stelle (`blankModule`).
-- **Farbe und Symbol** haben je eine Auflösung (`moduleTone`, `moduleIcon`) und fallen auf
-  **sichtbar unbekannt** zurück, nie auf ein anderes Modul. Sie reisen mit dem Schritt
-  (`ModuleFacts`) – den Modul-Katalog lädt nur der Editor.
-- **Ein Modul zeigt seine Sache in jedem Zustand**; eingefroren ist es derselbe Feldsatz,
-  gesperrt über `fieldset[disabled]`. Hinter einem terminalen Modul bietet der Editor nichts
-  an. Das **Verb** auf dem Knopf kommt vom Server.
-- **Datenerfassung** (`capture-work.tsx`): Zeile je Instanz; ohne Scan-Bestätigung kein
-  Formular (die Tastatur ist die Alternative **im** Scan-Dialog, `onComplete(ids, via)`);
-  je gezogener Einzelinstanz ein Wertesatz (Nummern erst auf Klick, `api.stepHold`); der
-  **Halt steht NEBEN dem Weg nach vorn** (`{work.held && …}`), nie an seiner Stelle; die
-  Vorschau (was, an wie vielen) steht vor dem Scan.
-- **Bewegen** fragt eine Eigenschaft (`step.moves`), nie den Modultyp; «Beim Ausführen
-  definieren» ist `scan.RUNTIME_CHOICE`.
-
-## Zahlung (`components/erp/beleg-work.tsx` + `components/erp/beleg/`)
-Die Karte ist von der ersten Zeile an ein **Beleg**: oben die vier **Stationen** (`stages`),
-dann ruhige Abschnitte mit Titeln vom Server – **Parteien** (Von · An, je Rechnung und
-Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelten unsere AGB vom
-…») → **Angebote** → **Rechnung** (Geld-Zeilen, Saldo mit den Entscheiden) → **Dokumente**
-(eingefroren, Link auf `/dokument?t=…`) – und unten **eine graue Leiste** (`footer.tsx`).
-- **Kein `if` auf die Richtung**: Wörter, Verben und Titel reisen fertig mit; die Karte kennt
-  weder «Kunde» noch «Lieferant». Wer handeln darf, sagt `can`.
-- **Die Leiste ist `state`** (`voucher.situation`): Punkt + Wort, Satz und Datum
-  (`date_word` + `lib/when.day`), rechts die Wege zum Geld (`Segmented`), die **eine**
-  Handlung `state.primary` und das Storno-Symbol, wenn `can` `revoke` enthält. Ist ein
-  Formular offen, ist die Hauptschaltfläche sein Absenden; ihr Hover nennt den Grund, aus dem
-  der Dienst abweisen würde.
-- **Stornieren ist ein Wort** (`undo`), in jeder Stufe; «Rechnung zurücknehmen» gibt es
-  nicht, eine Geld-Zeile korrigiert «falsch erfasst?» (`reverse`, nur wo `reversible`).
-- **`locked`**: die Abschnitte werden grau, nur «Stornieren» geht.
-- **Ein änderbarer Wert hat EINE Form** (`Editable`, `DocPick`, `DocRef`, `.ix-editable`);
-  jeder wird sofort geschrieben (eigenes Verb). Feste Vorgaben des Moduls (`fixed`) sind
-  punktiert unterstrichen, `fixed_hint` im Hover. Der Steuersatz bietet nur `vat_choices`.
-- **Was man bearbeitet, bleibt stehen**: jede Handlung am Beleg hält den zuletzt bearbeiteten
-  Abschnitt an seiner Stelle (`lib/hold-place.ts`). **Lieferantenrechnung und Ausfuhrnachweis
-  sind Dokumente** (`document-field.tsx`, mit `field` als beschriftetes Feld: vorhandenes wählen oder «Neu» über den Entwurf – **als Blatt im Detailfenster**, `document-draft.Sheet` → `DETAIL_HOST`, nie Vollbild; die
-  abgelesenen Werte füllen die leeren Felder vor). **Ein Papier geht aus der Eingabe an der Person
-  hinaus** (Senden U20): ein Papier-Verb (`paper_verbs` vom Server) fragt die Vorschau (Papier + Mail),
-  legt den Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort «Freigeben und senden»,
-  daneben «Nur ablegen» und «Vorschau» – die Mail selbst vom Server, das Papier darunter
-  (`communication/preview.tsx`). Gruss (änderbar) und Unterschrift stehen unter dem Text
+## Dokumentseite, Mail mit Papier, Scanner
+- **Eine Mail aus der Eingabe** (Senden U20): «Vorschau» zeigt die Mail selbst vom Server, ein Papier
+  darunter (`communication/preview.tsx`); Gruss (änderbar) und Unterschrift stehen unter dem Text
   (`composer.Closing`); die Zeile «Dokumente» bietet Vertrauliches nur an, wenn alle Empfänger im
-  Schloss stehen, und hat «Neues ablegen» (`communication/attached.tsx`). Geht keine Mail (kein
-  Postfach), legt das Blatt es nur ab. AB und Quittung stehen an (`paper_due`) und gehen mit «Prüfen
-  und freigeben» (Verb `release`).
-- **Bezahlen** (`pay-online.tsx`): unsere Karte, vom Dienst nur die Eingabefelder; die Karte
-  sagt «ausgeführt», gebucht wird vom Webhook.
+  Schloss stehen, und hat «Neues ablegen» (`communication/attached.tsx`). Ein Dokument im Feld
+  (`document-field.tsx`): vorhandenes wählen oder «Neu» über den Entwurf – **als Blatt im
+  Detailfenster** (`document-draft.Sheet` → `DETAIL_HOST`), nie Vollbild.
 - `/agb` zeigt das A4-Dokument vom Server (`api.publicLegal('agb')`; ebenso `/datenschutz`, `/impressum`).
-- API: `updateVoucher` · `previewVoucher` · `prepareVoucherPayment` · `voucherTransfer` ·
-  `refundVoucherPayment` · `paymentsOf`. Vorgaben des Moduls im Editor:
-  `MONEY_FORM` in `lib/modules.ts` (Schlüssel und Wörter aus `lib/vocab`).
 - **Die eine Seite nach aussen** (`app/(public)/dokument`, `components/beleg/document-page.tsx`):
   ein Link gehört zu einer Mail und zeigt ihre Dokumente – eins oder mehrere (dann mit Sprungleiste
   `kt-nav`, je Dokument ein Block; gehandelt wird je Dokument, `api.signDocument(token, nr, …)`) – das Papier (A4-HTML im **einen Betrachter**
   `components/beleg/paper.Paper`: Rahmen so hoch wie der Inhalt, alle Seiten untereinander, «Als
   PDF speichern» = Druck des Browsers über diesen Rahmen, `lib/print-paper.printFrame`; derselbe im
-  ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau eines Belegs, speichern nur
+  ERP über `document-detail.DocumentPaper` – Datensatz, Entwurf, Vorschau, speichern nur
   mit Nummer –, PDF, Bild),
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; nur zeichnen – ein Foto der
   Unterschrift gibt es nicht –, fürs Papier nur die Tinte `lib/signature-ink.paperSignature`, Wächter
   `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)
-  oder Ablehnen; ist es ein
-  Papier eines Belegs (`view.deal`), darüber die Stationen und die Handlungen der Partei
-  (`components/beleg/deal.tsx`; `api.agreeDocument` · `rejectDocument` ·
-  `prepareDocumentPayment`); gelöscht → ein Satz (410). **Zustimmen ist EINE Knopfreihe**
-  (`beleg/deal.Consent`, Senden U20): grün «Als <Name> zahlungspflichtig annehmen» bzw. «…
-  unterschreiben» (dann die Fläche), rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit
+  oder Ablehnen; gelöscht → ein Satz (410). **Zustimmen ist EINE Knopfreihe**
+  (`beleg/consent.Consent`, Senden U20): grün «Als <Name> … unterschreiben» (dann die Fläche),
+  rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit
   Grund); der Name kommt vom Server (`person_name`). **Vertraulich** (`view.login`): ohne Anmeldung
   fehlt das Dokument, die Seite bittet um die Anmeldung (`/login?from=/dokument?t=…`); angemeldet
   geht das Token mit jeder Anfrage mit.
@@ -478,8 +404,7 @@ Versand/Lieferung) → **Positionen** mit Summe → **Konditionen** (+ «Es gelt
   strikt getrennt. Aufruf über `useScan()` (Provider im Wurzel-Layout). Ein Vorgang ist eine
   Sequenz von Schritten (`expected` = Verifikation · `restrict`+`candidates` · sonst freier
   Lookup mit `exists`/`suggest`). Der Scanner bietet an, was er annimmt (`offersFor`);
-  `label` ist die **Sorte**, nie eine Nummer. Gescannt wird die Instanz, nie das Stück.
-- Etikett drucken: `<LabelButton>` im `DetailHeader` (Artikel · Instanz · Auftrag).
+  `label` ist die **Sorte**, nie eine Nummer.
 
 ## Anmelden (`components/auth/login-dialog.tsx`, `lib/login-target.ts`)
 EIN Bauteil: als Pop-up über der Seite oder als Route `/login?from=…`. Danach **nie auf «/»**

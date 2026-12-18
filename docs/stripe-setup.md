@@ -1,5 +1,11 @@
 # Zahlungsdienst (Stripe) — Setup
 
+> **Stand E1 (Dezember 2026): die Bezahlkarte ruht bis zum Neubau des Belegs** (Bauplan E3,
+> `docs/konzept/neubau/bauplan.md`). Der alte Beleg ist entfernt; `services/stripe_pay` bleibt als
+> Bibliothek, und der Webhook (`POST /api/v1/payments/webhook`) prüft nur noch die Signatur, **bucht
+> nichts** und meldet das (`core/report`). Was unten über Beleg, Bezahlkarte und gebuchte Geld-Zeilen
+> steht, beschreibt den alten Stand; die Einrichtung der Schlüssel gilt weiter.
+
 Der Zahlungsdienst ist **optional**. Ohne Schlüssel läuft alles unverändert: bezahlt wird
 per **Überweisung**, und die trägt ein Mensch ein. Das ist kein Fallback, sondern der
 B2B-Normalfall — der Knopf «Jetzt bezahlen» erscheint dann gar nicht erst.

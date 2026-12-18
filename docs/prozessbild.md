@@ -1,5 +1,9 @@
 # Das Prozessbild – Zeichenregeln
 
+> **Historisch: beschreibt den alten Kern, entfernt in Etappe E1** (Dezember 2026) – `services/flow.py`,
+> `process-flow.tsx` und `process-columns.tsx` gibt es nicht mehr. Das Neue steht im Zielbild
+> `docs/konzept/neubau/` (Zielbild Fassung 9, Bauplan).
+
 > **Verbindlich** für `services/flow.py` (der Graph) und `components/erp/process-flow.tsx`
 > · `process-columns.tsx` (Layout und Linien). Ausgelagert aus `PROCESS_CORE.md` §8; die
 > Abschnittsnummern (§8.1a′ … §8.1c, §10.2) sind geblieben, damit Verweise im Code

@@ -41,7 +41,8 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
 Zahlung:   Stripe – Kern von services/stripe_pay bleibt als Bibliothek; die Bezahlkarte hing
-           am alten Beleg und kommt mit E3 (docs/stripe-setup.md)
+           am alten Beleg und kommt mit E3. Der Webhook prüft nur die Signatur und bucht nichts
+           (meldet es, core/report; docs/stripe-setup.md)
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
@@ -56,8 +57,9 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
-           Manager). Das Feld «Onshape» hing am Artikel-Entwurf und ist mit ihm entfernt;
-           es kommt mit E8 (Artikel mit Fassung) wieder
+           Manager). services/onshape liest ein Teil und holt seine STEP-Datei
+           (GET /erp/onshape · POST /erp/onshape/step); keine Artikelbindung, write_number
+           ruft niemand. Das Feld «Onshape» im Artikel-Entwurf kommt mit E8 (Artikel mit Fassung)
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -257,11 +259,11 @@ Dokument ab (Bauplan §2). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage),
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
   (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
-  · **ein Knopf** («Offerte ansehen», «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
-  (Inhaber 10.12.2026): was zählt, steht im Satz – Gültigkeit der Offerte, Termin der AB, Betrag und
-  Fälligkeit der Rechnung, Betrag von Quittung und Gutschrift, bei der Mahnung der offene Betrag –,
-  Daten ausgeschrieben («9. Januar 2027», `core/clock.written`), der Rest auf dem Papier hinter dem Knopf;
-  Sätze nahbar, wie man schreibt (`domain/voucher.PAPERS` · `REMINDER_LEADS`, Schlusssatz `vo.UNCLEAR`)
+  · **ein Knopf** («… ansehen» aus `mail_link.button`, «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
+  (Inhaber 10.12.2026): was zählt, steht im Satz, Daten ausgeschrieben («9. Januar 2027»,
+  `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
+  (die Sätze der alten Belegmails liegen nur noch als Bibliothek in `domain/voucher.PAPERS` ·
+  `REMINDER_LEADS` · `UNCLEAR`; keine Mail liest sie heute)
   · unten **ein Bild randlos** (150 px) als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
   **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
   Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
@@ -357,7 +359,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
   (`handgriff.operations`: schreibt, verlangt Personal – auch eine ERP-Route, die jede angemeldete
-  Person nimmt, wie die Zahlung –, nimmt JSON; mit Datei → nur von Hand; nichts aus
+  Person nimmt –, nimmt JSON; mit Datei → nur von Hand; nichts aus
   `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor;
   was die KI weiss und ein Feld hat, gehört gleich hinein, mit Quelle in der Zeile – so sagt es
   «vorbereiten» selbst, für «+», Mails und Claude) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
@@ -682,7 +684,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Aufgabe `pay-late`); die Differenz rechnet das ERP noch nicht. Aufgaben am Austritt (nur Admin,
   `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
-  Betrag) · Rückgabe (ein Stück liegt bei der Person) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
+  Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E1 meldet sich dort niemand an) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
   Lohnnachgenuss beim Tod (`leaving.death_due`, an `PersonPayView.death_pay`). **Arbeitszeugnis**: verfasst wie
   der Vertrag (`compose` `reference`: Person + Sorte, Fakten `composing.reference_facts` ohne Lohn, Absenzen und
   Grund, Regeln `assets/ai/arbeitszeugnis.md`), Feld `staff.reference`, unterschrieben = der Scan löst ab.
@@ -719,7 +721,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Fähigkeiten `SKILLS`, die alten Schlüssel gelten weiter, `LEGACY`). **Sie folgt dem Ort**: an
   einer fremden Person Kommunizieren, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
-  «Kompetenzen» der Stammdaten (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
+  «Fähigkeiten» der Stammdaten (`components/erp/competences.tsx`; im Code heissen sie Kompetenzen) (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
 - **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
   Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
@@ -783,8 +785,7 @@ ihre eigenen Daten, und zwar über **denselben Pfad** (`people.apply_profile_upd
 ### Eine Sache, eine Stelle
 Gleiche Bedeutung → gleicher Name, gleiche Datenform, **eine** Implementierung:
 `services/address.py` (Adressen) · `services/people.py` (Personennamen, Personensuche
-`people.search` hinter `GET /erp/people`) · `services/address_book.py` · `services/places.py`
-(Orte, Halter) · `services/lookup.py` («welchen Datensatz meinst du», Nummer ODER Name) ·
+`people.search` hinter `GET /erp/people`) · `services/address_book.py` · `services/lookup.py` («welchen Datensatz meinst du», Nummer ODER Name) ·
 `services/sites.py` (Gesellschaften) · `objects.obj_nr` (Objektnummer) · `objects.TYPES` (**welche Typen eine Nummer tragen** – Tabelle und Wort; Namen über die Registry, `record_labels`) · `core/clock` (**jetzt, Tag, Zeitstempel** – `utcnow` · `day` · `stamp`; Wächter `test_clock`) · `core/locks` (**jede Sperre** – Räume und Schlüssel, `xact` · `hold`, eine Person `person`; Wächter `test_locks`) · `domain/policy.py` (**wer
 darf was** – eine Regeltabelle `RULES`, `may` ↔ `require`; Rollen nur dort) · `domain/errors.py`
 (**jede Abweisung**: `Invalid` · `Forbidden` · `NotFound` · `Conflict` …, EINE Antwortform
@@ -829,8 +830,9 @@ Oberfläche und Dienst garantiert dasselbe.
   Ausfall der KI nennt seinen Grund (`ai.problem`).
 - **Über die API-Grenze wird generiert, nicht gespiegelt**: Status-Katalog
   (`scripts/dump_statuses` → `lib/status-catalog.ts`) und Vokabular (`scripts/dump_vocab` →
-  `lib/vocab.ts`: Incoterms, Kanal-Arten, Symbole der Zeiterfassung, Länder mit Währung und Steuerkennungen
-  `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel, Wörter jeder Auswahl); was die Oberfläche selbst hält (Symbol,
+  `lib/vocab.ts`: Kompetenzen, Versandarten, Kanal-Arten, Symbole der Zeiterfassung, Länder mit Währung und
+  Steuerkennungen `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel,
+  Wörter jeder Auswahl; Lohnarten, Bundeswerte, Rollen); was die Oberfläche selbst hält (Symbol,
   Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<…Key, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
   (`tests/test_api_routes.py`). **Die Kernwörter** stehen EINMAL in `domain/words.py`
@@ -898,7 +900,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
   `behind`), `revision` und `head` (503, wenn etwas nicht stimmt); nach jedem Deploy liest
   `scripts/check-schema.sh` das und macht den Lauf rot.
 - **Der Start schreibt nur, was aus dem Code folgt**: die Trigger aus der Fachschicht
-  (`statuses.terminal_guard_sql`, `log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
+  (`log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
   nicht kennt, hält den Start an), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
@@ -928,8 +930,8 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 - **Lokal testen wie die CI**: gegen ein Schema, das nur aus den Migrationen kommt
   (`tests/test_schema_is_built_by_the_migrations.py` baut es selbst).
 - Das Soll steht vor dem Test: `SYSTEM_LOGIC.md` (R1–R84, T1–T13) und das MWST-Soll
-  (`backend/tests/money_cases/mwst_soll.md` + `.json`); die Invarianten des Neubaus entstehen je
-  Etappe (Bauplan §8, D3).
+  (`backend/tests/money_cases/mwst_soll.md` + `.json`). `tests/invariants.py` prüft heute nur I16
+  (Lohn); die Invarianten des Neubaus entstehen je Etappe (Bauplan §8, D3).
 - **Jeder neue Wächter wird gegen seine Bug-Form gegengeprüft** – ein Wächter, der nie
   anschlägt, ist von einem kaputten nicht zu unterscheiden. Wächter prüfen die **Regel**,
   nicht die Form der heutigen Lösung.
@@ -1147,7 +1149,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   (Website, Mails, Papiere, ERP); bestehende Nummern zog Migration 190 nach.
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
-- **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. **Jeder
+- **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer und Kamera-Scan an jedem Datensatz. **Jeder
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein Sprung
   bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
