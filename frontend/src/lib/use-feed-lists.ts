@@ -5,8 +5,7 @@ import { api } from '@/lib/api';
 import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
 import { articleName, orderName, organizationName, userName } from '@/lib/record-name';
-import { articleStatus, isAdmin, isStaff, orderStatus, organizationStatus, userStatus } from '@/lib/record-status';
-import { statusCfg } from '@/lib/process-status';
+import { articleStatus, documentStatus, isAdmin, isStaff, orderStatus, organizationStatus, userStatus } from '@/lib/record-status';
 import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
@@ -95,7 +94,7 @@ export function rowStatus(row: Row): StatusCfg | null {
   // Charge mit gemischten Stücken eine Behauptung.
   if (row.type === 'instance') return null;
   if (row.type === 'organization') return organizationStatus(row.data);
-  if (row.type === 'document') return statusCfg(row.data.status);
+  if (row.type === 'document') return documentStatus(row.data);
   return articleStatus(row.data);
 }
 

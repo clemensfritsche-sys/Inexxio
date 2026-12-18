@@ -20,12 +20,12 @@ Unterschriftsblock auf dem Papier hat und die Mail bekommt (``signing.ask``).
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
 from ..domain.errors import Invalid, NotFound
-from ..models import Document, Message, ProcessStep, UserProfile
+from ..models import Document, Message, UserProfile
 from . import mail_layout as layout
 
 #: Wie viele Dokumente eine Mail höchstens trägt.
@@ -77,41 +77,18 @@ def documents_of(db: Session, ids: list[int], actor: UserProfile) -> list[Docume
     return out
 
 
+#: Die Handlung am Beleg und ihre Papiere (``MessageIn.voucher``) – angemeldet vom Beleg
+#: (``services/kern``); ohne Anmeldung gibt es keine.
+PAPERS: list[Callable[[Session, Any, UserProfile, dict[str, list[int]]], list[Document]]] = []
+
+
 def voucher_papers(db: Session, act: Any, actor: UserProfile,
                    roles: dict[str, list[int]]) -> list[Document]:
-    """►► **Die Handlung am Beleg – und ihre Papiere für diese Mail.** ◄◄ Läuft mit
-    «nur ablegen»; was an eine Partei geht, die die Mail nicht bekommt, bekommt seine eigene."""
-    from . import log, orders, voucher as vs, voucher_actions as va, voucher_docs
-    action = act.update.action
-    if action not in va.PAPER_VERBS:
-        raise Invalid(f"«{action}» gibt kein Papier aus.", field="voucher.update.action")
-    order = orders.get(db, act.order)
-    step = (db.query(ProcessStep)
-            .filter(ProcessStep.order_id == order.id, ProcessStep.id == act.step).first())
-    row = vs.of_step(db, step.id) if step is not None else None
-    if row is None:
-        raise Invalid("Dieses Modul hat keinen Beleg.", field="voucher.step")
-    before = {p.id for p in vs.documents_of(db, row)}
-    row = va.apply(db, order=order, step=step, action=action,
-                   payload=act.update.changes(), actor=actor)
-    log.event(db, "voucher.action", order.object_id,
-              {"action": action, "step": step.id, "stage": row.stage},
-              table="vouchers", row=row.id)
-    db.flush()
-    fresh = [p for p in vs.documents_of(db, vs.of_step(db, step.id)) if p.id not in before]
-    # **Eine Partei – alles in diese Mail**, auch wenn sie nicht im «An» steht (die Buchhaltung
-    # bekommt die Rechnung; zustimmen kann dann niemand direkt, bezahlen jeder). Mehrere Parteien
-    # (eine Offerte an zwei Kunden): hier, was einem Empfänger gehört, sonst seine eigene Mail.
-    who = set(_recipients(roles))
-    single = len({p.party_id for p in fresh}) <= 1
-    mine: list[Document] = []
-    for p in fresh:
-        doc = db.get(Document, p.document_id)
-        if single or p.party_id in who:
-            mine.append(doc)
-        else:
-            voucher_docs.mail_paper(db, row=row, paper=doc, actor=actor)
-    return mine
+    """►► **Die Handlung am Beleg – und ihre Papiere für diese Mail** (angemeldet in
+    ``PAPERS``). ◄◄"""
+    if not PAPERS:
+        raise Invalid("Papiere eines Belegs gehen hier nicht hinaus.", field="voucher")
+    return [d for fn in PAPERS for d in fn(db, act, actor, roles)]
 
 
 def lock_of(docs: list[Document]) -> Optional[list[int]]:

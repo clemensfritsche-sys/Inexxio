@@ -20,7 +20,7 @@ export { ts };
 export const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../../src');
 
 /** Generiert, nicht von Hand geschrieben – kein Wächter liest sie. */
-const GENERATED = new Set(['types/api.ts', 'lib/status-catalog.ts', 'lib/vocab.ts']);
+const GENERATED = new Set(['types/api.ts', 'lib/status-catalog.ts', 'lib/vocab.ts', 'lib/words.ts']);
 
 /** Alle `.ts`/`.tsx` unter `dir` (relativ zu `src`), ohne generierte Dateien – als Pfade relativ zu `src`. */
 export function files(dir = '.') {

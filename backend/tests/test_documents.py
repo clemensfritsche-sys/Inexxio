@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from app.core.auth import require_employee
 from app.core.database import get_db
 from app.domain import documents as dd
-from app.domain import statuses as st
+from app.domain import document_states as st
 from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router

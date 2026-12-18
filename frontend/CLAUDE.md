@@ -195,6 +195,11 @@ Skill `inexxio-design-system`.
   (`python -m scripts.dump_statuses`). Eine **Quelle, kein Spiegel**: Beschriftung,
   Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort; jeder Wert auch als Typ
   `Status`. `lib/process-status.ts` trägt nur das **Symbol** (`Record<Status, …>`) und `isPickable`.
+  Die Zustände eines Dokuments sind ein eigener Katalog (`DOCUMENT_STATE_CATALOG`, Typ
+  `DocumentState`, aus `domain/document_states.py`), gelesen über `record-status.documentStatus`.
+- `src/lib/words.ts` – die Kernwörter aus `backend/app/domain/words.py`
+  (`python -m scripts.dump_words`); Wächter R83 `scripts/words.test.mjs`: kein altes Wort
+  (`NEVER_WORDS`) in einer festen Zeichenkette ausserhalb der Ausnahmeliste (alter Kern bis E1).
 - `src/lib/vocab.ts` – Schlüssel und Wörter aus `backend/app/domain/…`
   (`python -m scripts.dump_vocab`): Instanz-Arten, Modulschlüssel und Farbfamilien,
   Erfassungstypen, `CapturePoint`, Aussondern-Modi, Geld-Richtungen/-Stufen/-Vorgaben,

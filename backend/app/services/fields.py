@@ -15,13 +15,14 @@ from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
-from ..models import Document, Instance, Order, ProcessStep, UserProfile
-from . import documents, objects, people
-from ..domain.errors import Conflict, Invalid, NotFound
+from ..models import Document, UserProfile
+from . import documents, people
+from ..domain.errors import Invalid, NotFound
 from ..domain import policy
 
 
-def _id_of(part: Optional[str], kind: str) -> int:
+def id_of(part: Optional[str], kind: str) -> int:
+    """Die Zahl hinter ``<kind>:`` eines Teils – sonst eine Abweisung."""
     try:
         head, value = (part or "").split(":", 1)
         if head != kind:
@@ -31,53 +32,13 @@ def _id_of(part: Optional[str], kind: str) -> int:
         raise Invalid(f"«{part}» ist kein Teil der Art «{kind}».")
 
 
-def _voucher(db: Session, object_id: int, part: Optional[str]):
-    from . import voucher as vs
-    step_id = _id_of(part, "step")
-    order = db.query(Order).filter(Order.object_id == object_id).first()
-    step = db.query(ProcessStep).filter(ProcessStep.id == step_id).first()
-    row = vs.of_step(db, step_id) if step is not None else None
-    if order is None or step is None or step.order_id != order.id or row is None:
-        raise NotFound("Dieses Zahlungsmodul gibt es nicht.")
-    return order, step, row
-
-
-def _original(db: Session, actor: UserProfile, doc: Document, object_id: int,
-              part: Optional[str], extra: dict[str, Any]) -> None:
-    """Die Lieferantenrechnung im Zahlungsmodul (Ausgabe). Vor dem Buchen steht sie nur im
-    Feld (das Modul füllt seine Felder daraus vor); nach dem Buchen ist es ein Ändern – weicht
-    der Betrag ab, wird es mit Grund angenommen, gebucht wird nie neu von selbst."""
-    from ..domain import voucher as vo
-    from . import voucher_input as va
-    _order, _step, row = _voucher(db, object_id, part)
-    if vo.of(row.direction).collects:
-        raise Conflict("Eine Lieferantenrechnung gibt es nur bei einer Ausgabe.")
-    if row.stage not in (vo.AGREED, vo.BILLED):
-        raise Conflict("Die Rechnung kommt erst nach der Zusage.")
-    if row.stage == vo.BILLED:
-        note = " ".join(str(extra.get("note") or "").split())[:200]
-        amount = extra.get("amount")
-        if amount is not None and row.amount is not None and va.amount_of(amount, row.currency, field="amount") != row.amount:
-            if not note:
-                raise Invalid("Der Betrag weicht vom gebuchten ab – so annehmen geht nur mit Grund.")
-            row.deviation_note = note
-
-
-def _export(db: Session, actor: UserProfile, doc: Document, object_id: int,
-            part: Optional[str], extra: dict[str, Any]) -> None:
-    from ..domain import voucher as vo
-    _order, _step, row = _voucher(db, object_id, part)
-    if row.stage != vo.BILLED:
-        raise Conflict("Der Ausfuhrnachweis kommt nach der Rechnung.")
-
-
 def _proof(db: Session, actor: UserProfile, doc: Document, object_id: int,
            part: Optional[str], extra: dict[str, Any]) -> str:
     """Der Nachweis einer Absenz: nur das Dokument, keine zweite Ablage. Die Referenz zeigt auf
     die **Wurzel der Ersatzkette** (``time:<Id>``) – «Ende ändern» schreibt die Absenz neu,
     der Nachweis bleibt. Ein Nachweis lässt sich jederzeit nachreichen (auch abgeschlossen)."""
     from . import time_book
-    absence = _id_of(part, "time")
+    absence = id_of(part, "time")
     person = people.by_object_id(db, object_id)
     if person is None or not time_book.may_see(actor, person):
         raise NotFound("Diese Zeiterfassung gibt es nicht.")
@@ -86,16 +47,6 @@ def _proof(db: Session, actor: UserProfile, doc: Document, object_id: int,
     if row is None:
         raise NotFound(f"Die Absenz «{absence}» gibt es nicht (mehr).")
     return f"{time_book.PROOF_PART}{book.root(row)}"
-
-
-def _photo(db: Session, actor: UserProfile, doc: Document, object_id: int,
-           part: Optional[str], extra: dict[str, Any]) -> None:
-    """Ein Bild der Datenerfassung – es hängt am Stück und erscheint bei seiner Instanz."""
-    if db.query(Instance.id).filter(Instance.object_id == object_id).first() is None:
-        raise NotFound("Diese Instanz gibt es nicht.")
-    number = (part or "").split(":", 1)[-1]
-    if not (part or "").startswith("unit:") or not number.startswith(objects.obj_nr(object_id)):
-        raise Invalid(f"«{part}» ist kein Stück dieser Instanz.")
 
 
 def _company(db: Session, actor: UserProfile, doc: Document, object_id: int,
@@ -197,25 +148,34 @@ def _tariff(db: Session, actor: UserProfile, doc: Document, object_id: int,
 Handler = Callable[[Session, UserProfile, Document, int, Optional[str], dict[str, Any]],
                    Optional[str]]
 
-#: ►►► **Was ein Pflichtfeld am Datensatz auslöst.** ◄◄◄ ``voucher.doc`` setzt nur das
-#: Zahlungsmodul selbst (``voucher_docs``) – von aussen gibt es dafür keinen Weg.
-HANDLERS: dict[str, Handler] = {
-    "voucher.original": _original,
-    "voucher.export": _export,
-    "time.proof": _proof,
-    "capture.photo": _photo,
-    "company.agb": _company,
-    "company.privacy": _company,
-    "staff.contract": _staff("contract"),
-    "staff.permit": _staff("permit"),
-    "staff.allowance": _staff("allowance"),
-    "staff.registration": _registration,
-    "staff.notice": _staff("notice"),
-    "staff.uvg": _staff("uvg"),
-    "staff.reference": _staff("reference"),
-    "pay.expense": _expense,
-    "company.qst_tariff": _tariff,
-}
+#: ►►► **Was ein Pflichtfeld am Datensatz auslöst** – jedes Feld meldet sich an (``handler``). ◄◄◄
+#: Hier stehen die Felder der bleibenden Teile; die des Kerns (``voucher.original``,
+#: ``voucher.export``, ``capture.photo``) meldet ``services/kern`` an. ``voucher.doc`` setzt nur
+#: das Zahlungsmodul selbst (``voucher_docs``) – von aussen gibt es dafür keinen Weg.
+HANDLERS: dict[str, Handler] = {}
+
+
+def handler(field: str, fn: Handler) -> None:
+    """Ein Pflichtfeld anmelden – zweimal dasselbe Feld ist ein Fehler beim Start."""
+    if field in HANDLERS:
+        raise RuntimeError(f"Das Pflichtfeld «{field}» ist schon angemeldet.")
+    HANDLERS[field] = fn
+
+
+for _field, _fn in (
+        ("time.proof", _proof),
+        ("company.agb", _company),
+        ("company.privacy", _company),
+        ("staff.contract", _staff("contract")),
+        ("staff.permit", _staff("permit")),
+        ("staff.allowance", _staff("allowance")),
+        ("staff.registration", _registration),
+        ("staff.notice", _staff("notice")),
+        ("staff.uvg", _staff("uvg")),
+        ("staff.reference", _staff("reference")),
+        ("pay.expense", _expense),
+        ("company.qst_tariff", _tariff)):
+    handler(_field, _fn)
 
 
 def apply(db: Session, *, actor: UserProfile, doc: Document, object_id: int,

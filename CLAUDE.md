@@ -157,7 +157,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
 - **Status** (`domain/statuses.py`, `CATALOG`): ein Eintrag trägt Beschriftung, Ampelton,
   Achsen, Bestand ↔ Historie (`stock`) und Endgültigkeit (`terminal`); ein Stück-Status ohne
   `stock` lässt die App nicht starten. Das Frontend **bekommt** den Katalog generiert
-  (`scripts/dump_statuses.py` → `frontend/src/lib/status-catalog.ts`). Stücke: Freigegeben ·
+  (`scripts/dump_statuses.py` → `frontend/src/lib/status-catalog.ts`); die Zustände eines
+  Dokuments sind ein eigener Katalog (`domain/document_states`, im selben Generat
+  `DOCUMENT_STATE_CATALOG`). Stücke: Freigegeben ·
   Im Prozess · Gesperrt · Verbaut · Verkauft · Verschrottet. **Verschrottet ist endgültig**,
   durchgesetzt in `_pass` **und** per DB-Trigger `trg_instance_units_terminal` – ohne
   Umgehung. **`Verkauft`** schreibt das Ziel des Auftrags: was einer anderen Partei gehört,
@@ -937,7 +939,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie
-  angelegt, nie abgehakt (`services/tasks.collect`): Stücke warten an einem Schritt (nicht an der
+  angelegt, nie abgehakt (`services/tasks.collect` über die Quellen in `tasks.SOURCES` – jeder Bereich
+  meldet sich an, der Prozess-Kern in `services/kern.py`; ebenso `fields.HANDLERS` und
+  `requirements.SOURCES`): Stücke warten an einem Schritt (nicht an der
   Zahlung, nicht bei offener Rückführung, am Verbrauch nur mit Material am Ort) · die Zahlung sagt
   «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
   Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
@@ -946,8 +950,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
-- **Kompetenz** (`domain/competences`, acht: Kommunizieren · Verrechnen · Bewegen · Bauen ·
-  Prüfen · Schweissen · Elektrik · Kranprüfung). **Sie folgt dem Ort**: am Schritt die des Schritts
+- **Kompetenz** (`domain/competences`, elf: Kommunizieren · Verrechnen · Bewegen · Bauen ·
+  Prüfen · Schweissen · Elektrik · Kranprüfung · Büro · Lager · Konstruieren; der Wortschatz der
+  Fähigkeiten `SKILLS`, die alten Schlüssel gelten weiter, `LEGACY`). **Sie folgt dem Ort**: am Schritt die des Schritts
   (`Module.competence`; im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?» – nur
   wo der Inhalt sagt, wer es kann: Datenerfassung und Verbrauch, `Module.choosable`; bei Zahlung,
   Bewegen und Aussondern steht sie fest), an
@@ -1076,7 +1081,10 @@ Oberfläche und Dienst garantiert dasselbe.
   `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel, Wörter jeder Auswahl); was die Oberfläche selbst hält (Symbol,
   Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<ModuleKey, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
-  (`tests/test_api_routes.py`).
+  (`tests/test_api_routes.py`). **Die Kernwörter** stehen EINMAL in `domain/words.py`
+  (`scripts/dump_words` → `lib/words.ts`); ein altes Wort in einer festen Zeichenkette macht den
+  Wächter R83 rot (`tests/test_woerterbuch.py`, `frontend/scripts/words.test.mjs`, je mit
+  Ausnahmeliste für den alten Kern).
 
 ## Konventionen
 - DB-Felder snake_case, Englisch · API `/api/v1/{resource}` · Timestamps UTC in der DB.

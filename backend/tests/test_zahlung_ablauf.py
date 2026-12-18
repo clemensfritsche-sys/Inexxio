@@ -544,7 +544,7 @@ def test_the_export_proof_is_number_and_document(db):
 
     Bug-Form: eine Nummer ohne Dokument gilt als Nachweis (erledigt, kein «export» mehr,
     keine Anforderung)."""
-    from app.services import requirements, voucher_actions, voucher_head, voucher_view
+    from app.services import kern, voucher_actions, voucher_head, voucher_view
     order, step, row, who = _scene(db, first=True, party=_person(db, country="DE"))
     _ready(db, order, step, row, incoterm="DAP")
     _do(db, order, step, "ask")
@@ -557,11 +557,11 @@ def test_the_export_proof_is_number_and_document(db):
     assert not voucher_head.is_done(db, row)
     assert "export" in voucher_actions.can(db, row, None)
     assert voucher_view.situation(db, row, order=order, step=step)["primary"] == "export"
-    keys = {r.key for r in requirements.of_vouchers(db)}
+    keys = {r.key for r in kern.of_vouchers(db)}
     assert f"voucher.export:{step.id}" in keys
     _do(db, order, step, "export", reference="26CH12345", original=_file(db).object_id)
     assert not voucher_head.proof_missing(db, row) and voucher_head.is_done(db, row)
-    assert f"voucher.export:{step.id}" not in {r.key for r in requirements.of_vouchers(db)}
+    assert f"voucher.export:{step.id}" not in {r.key for r in kern.of_vouchers(db)}
 
 
 def test_domestic_has_no_customs_and_no_foreign_currency(db):

@@ -26,6 +26,7 @@ from . import geography
 from .objects import next_object_id
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
 from ..domain import countries
+from ..domain import uid as uid_fmt
 
 # Was JEDE Gesellschaft selbst trägt (eine juristische Einheit, auch EIN/Steuer/Bank der
 # US-Gesellschaft). Feldnamen = DB-Spalten. Nur, was ein Beleg, das Impressum oder eine
@@ -74,6 +75,22 @@ def legal_name(company: Any) -> str:
     if not form or form.casefold() in [w.casefold() for w in name.split()]:
         return name
     return f"{name} {form}".strip()
+
+
+def uid_of(company: Any) -> str | None:
+    """►►► **Die Nummer einer Firma, wie sie auf dem Beleg steht** – auf BEIDEN Seiten. ◄◄◄
+
+    Eine Angabe der Gesellschaft bzw. Firma, darum hier und nicht im Beleg-Kopf (Befund 7).
+    Die MWST-Nummer zuerst (eine Schweizer heisst «CHE-123.456.789 MWST»), sonst die UID;
+    gegliedert über ``domain/uid.display``. Vorher stand unsere Seite roh, die des
+    Partners gegliedert und ohne Zusatz – dieselbe Angabe zweimal anders auf einem Papier.
+    """
+    if company is None:
+        return None
+    vat = uid_fmt.display(company.vat_number)
+    if vat:
+        return f"{vat} MWST" if vat.startswith("CHE-") else vat
+    return uid_fmt.display(company.uid_number) or None
 
 
 def find_operator(db: Session) -> CompanySettings | None:
@@ -329,12 +346,11 @@ _KEEP_IF_NONE = ("currency",)
 def _apply_entity_fields(company: CompanySettings, data: dict, db: Session) -> None:
     """Entitäts-Felder (inkl. IBAN) auf die Gesellschaft schreiben + auditieren; was nicht in
     ``ENTITY_FIELDS`` steht, schreibt diese Stelle nicht."""
-    from ..domain import uid
     for key, value in data.items():
         if key == "uid_number":
             # Gespeichert wird die Schreibweise des Belegs (``CHE-123.456.789``); verglichen
             # wird über den Schlüssel.
-            value = uid.display(value) or None
+            value = uid_fmt.display(value) or None
         if key == "phone":
             # International, wie überall (``services/phone.tidy``) – mit dem Land der Gesellschaft.
             from . import phone as tel

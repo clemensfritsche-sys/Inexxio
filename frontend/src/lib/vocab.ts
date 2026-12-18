@@ -25,7 +25,7 @@ export const MODULE_TONES = {
 export type ModuleTone = (typeof MODULE_TONES)[ModuleKey];
 
 /** Die Kompetenzen – eine Liste (`domain/competences`). */
-export const COMPETENCES = ["Kommunizieren", "Verrechnen", "Bewegen", "Bauen", "Prüfen", "Schweissen", "Elektrik", "Kranprüfung"] as const;
+export const COMPETENCES = ["Kommunizieren", "Verrechnen", "Bewegen", "Bauen", "Prüfen", "Schweissen", "Elektrik", "Kranprüfung", "Büro", "Lager", "Konstruieren"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
 /** Die Vorgabe je Modul (`Module.competence`), am Schritt tauschbar, wo `MODULE_COMPETENCE_CHOOSABLE` es sagt. */
