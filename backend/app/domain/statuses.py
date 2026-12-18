@@ -297,7 +297,8 @@ def terminal_guard_sql(statuses: tuple[str, ...] = TERMINAL_UNIT_STATUSES) -> st
     **Keine Ausnahme**: was man verlassen können muss, ist nicht terminal.
 
     Die Liste ist ein Parameter (Test gegen die Fehlerform); im Betrieb kommt sie aus dem
-    Katalog, der Start (`main._sync_database_rules`) zieht sie nach. Idempotent.
+    Katalog, der Start (`main._sync_database_rules`) zieht sie nach.
+    Idempotent; ohne Tabelle nichts.
 
     Ein ``%`` ist ein plpgsql-Platzhalter – nicht verdoppeln (es kommen keine
     Treiber-Parameter mit).
@@ -320,10 +321,13 @@ BEGIN
   END;
   $fn$ LANGUAGE plpgsql;
 
-  DROP TRIGGER IF EXISTS {TERMINAL_GUARD_TRIGGER} ON instance_units;
-  CREATE TRIGGER {TERMINAL_GUARD_TRIGGER}
-    BEFORE UPDATE ON instance_units
-    FOR EACH ROW EXECUTE FUNCTION {TERMINAL_GUARD_FN}();
+  -- Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor.
+  IF to_regclass('public.instance_units') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS {TERMINAL_GUARD_TRIGGER} ON instance_units;
+    CREATE TRIGGER {TERMINAL_GUARD_TRIGGER}
+      BEFORE UPDATE ON instance_units
+      FOR EACH ROW EXECUTE FUNCTION {TERMINAL_GUARD_FN}();
+  END IF;
 END
 $guard$;
 """

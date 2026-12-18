@@ -488,13 +488,20 @@ def triggers_sql(secrets: dict[str, list[str]]) -> str:
         raise RuntimeError(f"Log: an welchem Ding hängen {', '.join(gap)}? "
                            f"(domain/log.OBJECT)")
     parts = [FUNCTIONS_SQL, _immutable_sql("log"), _immutable_sql("log_seal")]
+    rows = []
     for table in sorted(secrets):
         if table in EXEMPT:
             continue
         query = OBJECT[table] or ""
         hidden = "{" + ",".join(sorted(secrets[table])) + "}"
-        parts.append(
-            f"DROP TRIGGER IF EXISTS {ROW_TRIGGER} ON {table};\n"
-            f"CREATE TRIGGER {ROW_TRIGGER} AFTER INSERT OR UPDATE OR DELETE ON {table}\n"
-            f"  FOR EACH ROW EXECUTE FUNCTION log_row({_literal(query)}, {_literal(hidden)});")
+        # Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor
+        # trotzdem – der Rückfallweg bleibt offen. Dieselbe Bauart wie ``append_only_sql``.
+        rows.append(
+            f"IF to_regclass('public.{table}') IS NOT NULL THEN\n"
+            f"  DROP TRIGGER IF EXISTS {ROW_TRIGGER} ON {table};\n"
+            f"  CREATE TRIGGER {ROW_TRIGGER} AFTER INSERT OR UPDATE OR DELETE ON {table}\n"
+            f"    FOR EACH ROW EXECUTE FUNCTION log_row({_literal(query)}, {_literal(hidden)});\n"
+            f"END IF;")
+    if rows:
+        parts.append("DO $rows$ BEGIN\n" + "\n".join(rows) + "\nEND $rows$;")
     return "\n".join(parts)
