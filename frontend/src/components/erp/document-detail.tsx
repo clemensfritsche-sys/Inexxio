@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Clock, Download, PenLine, ScanLine, Send, Trash2, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { statusCfg } from '@/lib/process-status';
+import { documentStatus } from '@/lib/record-status';
 import { when } from '@/lib/when';
 import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
@@ -146,7 +146,7 @@ export function DocumentDetail({ objectId, onBack }: { objectId: number; onBack:
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <DetailHeader type="document" title={`${doc.art} · ${doc.name}`} objectId={doc.object_id}
-        status={statusCfg(doc.status)} onBack={onBack}
+        status={documentStatus(doc)} onBack={onBack}
         actions={!deleted && (
           <>
             {/* Ein Papier aus der Vorlage speichert man am Papier selbst («Als PDF speichern»). */}

@@ -1,6 +1,6 @@
 """**Die geschlossene Statusliste — die eine Stelle, für alles.**
 
-Ein Status (Einzelinstanz, Auftrag, Artikel, Dokument) steht hier **genau einmal**, mit
+Ein Status (Einzelinstanz, Auftrag, Artikel) steht hier **genau einmal**, mit
 Beschriftung, Ampelton, Achsen und (für Stücke) **Bestand** oder **Historie**. So wenige
 Status wie möglich, so viele gemeinsame wie möglich.
 
@@ -9,7 +9,8 @@ Ein neuer Status ist **eine Zeile in** ``CATALOG``. Die Bestands-Zugehörigkeit 
 **Eigenschaft des Status**; fehlt sie, startet die App nicht.
 
 **Geschlossen** (PROCESS_CORE.md §5.1), damit Farbe und Bestand systemweit ableitbar sind.
-Es gibt genau einen Endzustand (§4.2).
+Es gibt genau einen Endzustand (§4.2). Die Zustände eines **Dokuments** stehen in einem
+eigenen Katalog (``domain/document_states``, Befund 8) – die Dokumente bleiben, der Kern nicht.
 """
 
 from dataclasses import dataclass
@@ -36,17 +37,6 @@ ABGEBROCHEN = "abgebrochen"
 
 #: Ausser Betrieb (**Artikel**): von einem Nachfolger abgelöst (``Article.status``).
 INAKTIV = "inaktiv"
-
-#: **Dokument**: freigegeben, aber es fehlt noch mindestens eine verlangte Unterschrift.
-#: Erst mit der letzten Unterschrift ist es «Freigegeben» (``services/documents.status_of``).
-UNTERSCHRIFT_ANGEFRAGT = "unterschrift_angefragt"
-
-#: **Dokument**: eine verlangte Unterschrift wurde abgelehnt – endgültig.
-ABGELEHNT = "abgelehnt"
-
-#: **Dokument**: gelöscht. Der Datensatz bleibt (Art, Name, wer, wann, Grund), die Datei
-#: ist weg. Gelöscht wird nur, was nirgends hängt.
-GELOESCHT = "geloescht"
 
 #: Aus dem Verkehr gezogen und **physisch weg** (**Einzelinstanz**). Endgültig.
 VERSCHROTTET = "verschrottet"
@@ -80,7 +70,7 @@ VERBAUT = "verbaut"
 # ---------------------------------------------------------------------------
 
 #: Achsen. Wer kann diesen Status tragen?
-UNIT, ORDER, ARTICLE, DOCUMENT = "unit", "order", "article", "document"
+UNIT, ORDER, ARTICLE = "unit", "order", "article"
 
 #: Bestands-Zugehörigkeit eines **Stück**-Zustands. Nur diese beiden Werte gibt es:
 #: ``live`` = zählt zum aktuellen Bestand · ``history`` = existiert noch als Datensatz,
@@ -109,7 +99,7 @@ class Status:
 
 #: **Die eine Liste.** Reihenfolge = Anzeige-Reihenfolge (Leiste, Legende, Filter).
 CATALOG: tuple[Status, ...] = (
-    Status(FREIGEGEBEN, "Freigegeben", "done", (UNIT, ARTICLE, DOCUMENT), stock=LIVE),
+    Status(FREIGEGEBEN, "Freigegeben", "done", (UNIT, ARTICLE), stock=LIVE),
     Status(IM_PROZESS, "Im Prozess", "pending", (UNIT, ORDER), stock=LIVE),
     # **Gesperrt zählt zum Bestand**: es liegt im Regal, nur nicht verwendbar.
     Status(GESPERRT, "Gesperrt", "pending", (UNIT,), stock=LIVE),
@@ -121,9 +111,6 @@ CATALOG: tuple[Status, ...] = (
     Status(ABGESCHLOSSEN, "Abgeschlossen", "done", (ORDER,)),
     Status(ABGEBROCHEN, "Abgebrochen", "danger", (ORDER,)),
     Status(INAKTIV, "Inaktiv", "danger", (ARTICLE,)),
-    Status(UNTERSCHRIFT_ANGEFRAGT, "Unterschrift angefragt", "pending", (DOCUMENT,)),
-    Status(ABGELEHNT, "Abgelehnt", "danger", (DOCUMENT,)),
-    Status(GELOESCHT, "Gelöscht", "danger", (DOCUMENT,)),
 )
 
 _TONES = ("done", "pending", "danger")
@@ -143,7 +130,7 @@ def _check(catalog: tuple[Status, ...] = CATALOG) -> None:
             raise ValueError(
                 f"Status «{s.value}» hat den Ton «{s.tone}» – erlaubt: {', '.join(_TONES)}."
             )
-        if not s.axes or any(a not in (UNIT, ORDER, ARTICLE, DOCUMENT) for a in s.axes):
+        if not s.axes or any(a not in (UNIT, ORDER, ARTICLE) for a in s.axes):
             raise ValueError(f"Status «{s.value}» nennt keine gültige Achse ({s.axes}).")
         if UNIT in s.axes and s.stock not in (LIVE, HISTORY):
             raise ValueError(

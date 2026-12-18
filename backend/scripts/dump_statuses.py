@@ -19,11 +19,12 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+from app.domain import document_states as ds  # noqa: E402
 from app.domain import statuses as st  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "status-catalog.ts"
 
-HEAD = '''// ⚠ GENERIERT aus backend/app/domain/statuses.py – NICHT EDITIEREN.
+HEAD = '''// ⚠ GENERIERT aus backend/app/domain/statuses.py und document_states.py – NICHT EDITIEREN.
 //   Neu erzeugen: cd backend && python -m scripts.dump_statuses
 //
 // **Die Statusliste ist eine Quelle, kein Spiegel.** Was hier steht, steht dort – ein
@@ -42,7 +43,7 @@ export interface StatusEntry {
   value: string;
   label: string;
   tone: StatusTone;
-  /** Welche Achsen ihn tragen können: unit | order | article | document. */
+  /** Welche Achsen ihn tragen können: unit | order | article. */
   axes: readonly string[];
   /** Nur für Zustände, die ein Stück tragen kann – sonst `null`. */
   stock: StockKind | null;
@@ -102,12 +103,36 @@ def build() -> str:
                         ("END_BEFORE", st.END_BEFORE)):
         lines.append(f"export const {name} = {value.upper()};")
     lines.append("")
+    lines.extend(_documents())
     return "\n".join(lines)
+
+
+def _documents() -> list[str]:
+    """Die Zustände eines Dokuments – ein eigener Katalog (``domain/document_states``), ohne
+    Achsen und Bestand: die Dokumente bleiben, wenn der Kern neu gebaut wird (Befund 8)."""
+    lines = ["// ── Dokument ─────────────────────────────────────────────────────────────",
+             "",
+             "/** Ein Zustand eines Dokuments (abgeleitet, nie gespeichert). */",
+             "export interface DocumentStateEntry {",
+             "  value: string;",
+             "  label: string;",
+             "  tone: StatusTone;",
+             "}",
+             "",
+             "/** Jeder Zustand eines Dokuments als Typ – die Oberfläche tippt ihre Symbole dagegen. */",
+             "export type DocumentState = " + " | ".join(_ts(s.value) for s in ds.CATALOG) + ";",
+             "",
+             "/** Der Katalog der Dokumente. Reihenfolge = Anzeige-Reihenfolge. */",
+             "export const DOCUMENT_STATE_CATALOG: readonly DocumentStateEntry[] = ["]
+    for s in ds.CATALOG:
+        lines.append(f"  {{ value: {_ts(s.value)}, label: {_ts(s.label)}, tone: {_ts(s.tone)} }},")
+    lines += ["];", ""]
+    return lines
 
 
 def main() -> None:
     OUT.write_text(build(), encoding="utf-8")
-    print(f"Status-Katalog → {OUT}  ({len(st.CATALOG)} Zustände)")
+    print(f"Status-Katalog → {OUT}  ({len(st.CATALOG)} Zustände, {len(ds.CATALOG)} je Dokument)")
 
 
 if __name__ == "__main__":

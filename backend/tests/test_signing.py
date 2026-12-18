@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from app.domain.errors import Rejected
 
-from app.domain import statuses as st
+from app.domain import document_states as st
 from app.models import Document, MailLink, Message
 from app.services import ai, composing, documents, signing
 from tests.runner import session
