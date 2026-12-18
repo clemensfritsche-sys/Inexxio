@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prozess neu – Start · Schritte · Schluss</title>
+<style>
+:root{--g50:#F5F6F7;--g100:#EEEFF1;--g200:#E3E4E7;--g300:#D0D2D6;--g400:#A3A5AA;--g500:#7A7C80;--g600:#5E6064;--g700:#44464A;--g900:#191A1C;--ink:#0A0A0B;--red:#E51A14;--redh:#C8140F;--slate:#2C6E8F;--slate50:#EEF4F7;--green:#1E7F46;--green50:#E9F5EE;--amber:#D98A16;--amber50:#FDF3E2;--amber7:#94570A}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--g50);color:var(--ink);font:14px/1.45 Inter,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--g200);display:flex;align-items:center;gap:12px;padding:10px 16px}
+.logo{font-weight:800;letter-spacing:.06em;font-size:13px;display:flex;align-items:center;gap:6px}
+.logo i{display:inline-block;width:5px;height:14px;background:var(--red);transform:skewX(-18deg)}
+.crumb{color:var(--g600);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 120px}
+h1{font-size:24px;line-height:1.2;margin:0 0 4px;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--g600);font-size:13px;margin-bottom:16px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 18px}
+.trio div{background:#fff;border:1px solid var(--g200);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--g600)}
+.trio b{display:block;color:var(--ink);font-size:13px}
+.card{background:#fff;border:1px solid var(--g200);border-radius:8px;padding:14px;margin:0 0 10px}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ch .t{font-weight:650;font-size:15px}
+.ch .k{margin-left:auto;color:var(--g500);font-size:12px}
+.ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico.s{width:15px;height:15px}
+.badge{width:30px;height:30px;border-radius:8px;background:var(--g100);display:grid;place-items:center;flex:none;color:var(--g700)}
+.row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--g100)}
+.row:first-of-type{border-top:0}
+.row>span{color:var(--g600);font-size:13px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{border:1px solid var(--g200);background:#fff;border-radius:6px;padding:6px 10px;font-size:13px;min-height:34px}
+.seg button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.step{background:#fff;border:1px solid var(--g200);border-radius:8px;margin:0 0 8px;overflow:hidden}
+.step.open{border-color:var(--g400)}
+.sh{display:flex;align-items:center;gap:10px;padding:12px 14px;width:100%;background:none;border:0;text-align:left}
+.num{width:26px;height:26px;border-radius:50%;background:var(--g900);color:#fff;font-size:12px;font-weight:650;display:grid;place-items:center;flex:none}
+.step.maybe .num{background:#fff;color:var(--g700);border:1.5px dashed var(--g500)}
+.sx{min-width:0;flex:1}
+.sx b{display:block;font-weight:600;overflow-wrap:anywhere}
+.sx small{color:var(--g600);font-size:12.5px;display:block}
+.chk{display:inline-flex;align-items:center;gap:4px;color:var(--slate)}
+.gapdot{width:8px;height:8px;border-radius:50%;background:var(--amber);flex:none}
+.sb{padding:4px 14px 14px;border-top:1px solid var(--g100)}
+.lbl{font-size:12px;color:var(--g600);margin:12px 0 5px;font-weight:500}
+.in{width:100%;border:0;background:var(--g100);border-radius:6px;padding:8px 10px;min-height:36px;outline:none}
+.in:focus{box-shadow:0 0 0 2px var(--g900) inset}
+.in.sm{width:72px}
+.pp{background:var(--g50);border-radius:8px;padding:10px;margin:0 0 6px}
+.pp .l1{display:flex;gap:6px;align-items:center}
+.pp .l1 .in{flex:1;min-width:0;background:#fff}
+.pp .l2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--g600)}
+.pp .l2 .in{background:#fff}
+.x{border:0;background:none;color:var(--g500);width:34px;height:34px;border-radius:6px;display:grid;place-items:center;flex:none}
+.x:hover{background:var(--g100)}
+.lnk{border:0;background:none;color:var(--slate);padding:6px 0;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.add{width:100%;border:1.5px dashed var(--g300);background:transparent;border-radius:8px;padding:12px;color:var(--g700);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:500}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.sugg button{border:1px solid var(--g200);background:#fff;border-radius:6px;padding:6px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--g200);border-radius:6px;overflow:hidden}
+.stepper button{border:0;background:#fff;width:34px;height:34px}
+.stepper span{min-width:34px;text-align:center;font-weight:600}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.main{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--g200);padding:12px 16px;display:flex;justify-content:center;z-index:5}
+.main .in2{width:100%;max-width:760px;display:flex;align-items:center;gap:12px}
+.main .why{flex:1;min-width:0;color:var(--g600);font-size:13px}
+.btn{border:0;border-radius:6px;padding:0 18px;min-height:44px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.p{background:var(--red);color:#fff}
+.btn.p:hover{background:var(--redh)}
+.btn.p:disabled{background:var(--g300);color:#fff;cursor:not-allowed}
+.btn.n{background:var(--g100)}
+.btn.big{min-height:56px;width:100%;font-size:16px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;border-radius:6px;padding:2px 7px;background:var(--g100);color:var(--g700)}
+.tag.ok{background:var(--green50);color:var(--green)}
+.tag.bad{background:#FEF2F1;color:var(--red)}
+.tag.warn{background:var(--amber50);color:var(--amber7)}
+/* Durchlauf */
+.rail{background:#fff;border:1px solid var(--g200);border-radius:8px;padding:6px 14px;margin-bottom:12px}
+.rl{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--g100)}
+.rl:first-child{border-top:0}
+.rl .n2{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--g300);font-size:11px;display:grid;place-items:center;flex:none;color:var(--g600)}
+.rl.now .n2{border-color:var(--ink);color:var(--ink);font-weight:700}
+.rl.skip{opacity:.45;text-decoration:line-through}
+.rl .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.dots{display:flex;gap:4px;flex:none}
+.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--g400);display:grid;place-items:center}
+.dot.done{background:var(--ink);border-color:var(--ink)}
+.dot.here{border:3px solid var(--ink)}
+.dot.out{border-color:var(--red);background:#fff;position:relative}
+.dot.out::after{content:"";position:absolute;width:12px;height:1.5px;background:var(--red);transform:rotate(45deg)}
+.work{background:#fff;border:1px solid var(--g300);border-radius:8px;padding:16px;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.av{width:36px;height:36px;border-radius:50%;background:var(--slate);color:#fff;display:grid;place-items:center;font-weight:650;font-size:13px;flex:none}
+.who b{display:block;font-size:15px}
+.who small{color:var(--g600)}
+.wt{font-size:20px;font-weight:650;margin:4px 0}
+.meta{color:var(--g600);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:12px}
+.q{border-top:1px solid var(--g100);padding:12px 0}
+.q .qq{font-weight:600;margin-bottom:8px}
+.yn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.yn button{min-height:56px;border-radius:8px;border:1px solid var(--g300);background:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+.yn button.on.g{background:var(--green50);border-color:var(--green);color:var(--green)}
+.yn button.on.b{background:#FEF2F1;border-color:var(--red);color:var(--red)}
+.mw{display:flex;gap:8px;align-items:center}
+.mw .in{font-size:20px;font-weight:600;max-width:140px}
+.befund{background:var(--amber50);color:var(--amber7);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.log{background:#fff;border:1px solid var(--g200);border-radius:8px;padding:6px 14px}
+.lg{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--g100);font-size:13px}
+.lg:first-child{border-top:0}
+.lg .tm{color:var(--g500);flex:none;width:54px}
+.lg .tx{min-width:0;overflow-wrap:anywhere}
+.end{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:8px 0}
+.end div{background:var(--g50);border-radius:8px;padding:12px}
+.end b{font-size:22px;display:block}
+.hint{color:var(--g600);font-size:12.5px}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr)}.row>span{padding-top:2px}h1{font-size:21px}.trio div{padding:7px 8px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* ---------- Symbole (Lucide-artig) ---------- */
+const P = {
+  play:'<path d="M6 4l14 8-14 8z"/>', plus:'<path d="M12 5v14M5 12h14"/>', x:'<path d="M18 6L6 18M6 6l12 12"/>',
+  check:'<path d="M20 6L9 17l-5-5"/>', chev:'<path d="M9 18l6-6-6-6"/>', down:'<path d="M6 9l6 6 6-6"/>',
+  box:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  flag:'<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>', list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  gauge:'<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>', cam:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  pin:'<path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>'
+};
+const ic = (k, s) => `<svg class="ico${s ? ' s' : ''}" viewBox="0 0 24 24">${P[k]}</svg>`;
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Wörter: 7 Fähigkeiten, 4 Prüfarten ---------- */
+const WER = ['Werkstatt','Schweisser','Monteur','Elektriker','Prüfer','Lager','Büro'];
+const PEOPLE = {Werkstatt:'Ruedi Kunz', Schweisser:'Ruedi Kunz', Monteur:'Ruedi Kunz', Elektriker:'Beat Graf', Prüfer:'Martin Brunner', Lager:'Toni Frei', Büro:'Sandra Keller'};
+const ART = {jn:'Ja / Nein', mw:'Messwert', foto:'Foto', sign:'Unterschrift'};
+const ORT = {uns:'bei uns', kunde:'beim Kunden', aus:'auswärts'};
+let uid = 1;
+const blank = () => ({id:uid++, name:'', wer:'', pp:[], prueft:'zweite', ng:'nach', max:2, mat:'', ort:'uns', manch:false, open:true, more:false});
+const PRESET = {
+  Zuschneiden: {wer:'Werkstatt', mat:'0.6 m Rundrohr 60×4 · 1 × Platte 10 mm'},
+  Schweissen: {wer:'Schweisser', pp:[{frage:'Naht ohne sichtbare Fehler?', art:'jn'}, {frage:'Kehlnaht a-Mass', art:'mw', soll:'4', tol:'0.5', einh:'mm'}], prueft:'zweite', ng:'nach', max:2},
+  Verzinken: {wer:'Lager', ort:'aus', manch:true},
+  Kennzeichnen: {wer:'Werkstatt', pp:[{frage:'Typenschild angebracht', art:'foto'}], prueft:'selbst'}
+};
+
+/* ---------- Zustand ---------- */
+const S = {
+  view:'bauen', released:false,
+  start:{stuecke:'neu', artikel:'K-200 Konsole', geld:'nein'},
+  steps:[],
+  schluss:{gut:'lager', aus:'gesperrt', pap:{lieferschein:false, protokoll:true, ce:true}, rechnung:false},
+  run:null
+};
+
+/* ---------- Lücken (die einzige Prüfung) ---------- */
+function gaps(s){
+  const g = [];
+  if (!s.name.trim()) g.push('Name fehlt');
+  if (!s.wer) g.push('Wer fehlt');
+  s.pp.forEach(p => { if (!p.frage.trim()) g.push('Prüfpunkt ohne Frage');
+    if (p.art === 'mw' && (!isNum(p.soll) || !isNum(p.tol))) g.push(`«${p.frage || 'Messwert'}»: Soll fehlt`); });
+  return g;
+}
+const isNum = v => v !== '' && v !== undefined && !isNaN(Number(String(v).replace(',', '.')));
+const num = v => Number(String(v).replace(',', '.'));
+function allGaps(){ const g = S.steps.flatMap(s => gaps(s).map(t => `Schritt ${S.steps.indexOf(s) + 1}: ${t}`)); if (!S.steps.length) g.unshift('Noch kein Schritt'); return g; }
+
+/* ---------- Bauen ---------- */
+const seg = (act, arg, opts, cur) => `<div class="seg">${Object.entries(opts).map(([k, w]) => `<button class="${k === cur ? 'on' : ''}" data-a="${act}" data-x="${arg}|${k}" data-t="${act}-${arg}-${k}">${esc(w)}</button>`).join('')}</div>`;
+function summary(s){
+  const bits = [];
+  bits.push(s.wer || '<span style="color:var(--amber7)">wer?</span>');
+  if (s.pp.length) bits.push(`<span class="chk">${ic('check', 1)}${s.pp.length} Prüfpunkt${s.pp.length > 1 ? 'e' : ''}</span>`);
+  if (s.pp.length) bits.push(s.prueft === 'zweite' ? 'zweite Person prüft' : 'prüft selbst');
+  if (s.pp.length) bits.push(s.ng === 'nach' ? `nicht gut: ${s.max}× nacharbeiten` : 'nicht gut: aussortieren');
+  if (s.ort !== 'uns') bits.push(ORT[s.ort]);
+  if (s.manch) bits.push('manchmal');
+  return bits.join(' · ');
+}
+function stepHTML(s, i){
+  const g = gaps(s);
+  let h = `<div class="step ${s.open ? 'open' : ''} ${s.manch ? 'maybe' : ''}" data-t="step-${i}">
+    <button class="sh" data-a="toggle" data-x="${s.id}"><span class="num">${i + 1}</span><span class="sx"><b>${esc(s.name) || '<span style="color:var(--g500)">Neuer Schritt</span>'}</b><small>${summary(s)}</small></span>${g.length ? '<span class="gapdot"></span>' : ''}${ic(s.open ? 'down' : 'chev', 1)}</button>`;
+  if (!s.open) return h + '</div>';
+  h += `<div class="sb">
+    <div class="lbl">Was wird gemacht?</div><input class="in" data-b="name" data-id="${s.id}" value="${esc(s.name)}" placeholder="z. B. Schweissen" data-t="name-${i}">
+    <div class="lbl">Wer macht es?</div>${seg('wer', s.id, Object.fromEntries(WER.map(w => [w, w])), s.wer)}
+    <div class="lbl">Was wird geprüft?</div>`;
+  s.pp.forEach((p, j) => {
+    h += `<div class="pp"><div class="l1"><input class="in" data-b="frage" data-id="${s.id}" data-j="${j}" value="${esc(p.frage)}" placeholder="Frage, z. B. Naht dicht?"><button class="x" data-a="rmPP" data-x="${s.id}|${j}" aria-label="Prüfpunkt entfernen">${ic('x', 1)}</button></div>
+      <div class="l2">${seg('art', s.id + ':' + j, ART, p.art)}</div>
+      ${p.art === 'mw' ? `<div class="l2">Soll <input class="in sm" data-b="soll" data-id="${s.id}" data-j="${j}" value="${esc(p.soll ?? '')}" inputmode="decimal" placeholder="4"> ± <input class="in sm" data-b="tol" data-id="${s.id}" data-j="${j}" value="${esc(p.tol ?? '')}" inputmode="decimal" placeholder="0.5"> <input class="in sm" data-b="einh" data-id="${s.id}" data-j="${j}" value="${esc(p.einh ?? '')}" placeholder="mm"></div>` : ''}</div>`;
+  });
+  h += `<button class="lnk" data-a="addPP" data-x="${s.id}" data-t="addpp-${i}">${ic('plus', 1)}Prüfpunkt</button>`;
+  if (s.pp.length) h += `<div class="lbl">Wer prüft?</div>${seg('prueft', s.id, {selbst:'wer es macht', zweite:'eine zweite Person'}, s.prueft)}
+    <div class="lbl">Wenn nicht gut?</div><div class="inline">${seg('ng', s.id, {nach:'nacharbeiten', aus:'aussortieren'}, s.ng)}${s.ng === 'nach' ? `<span class="hint">höchstens</span><span class="stepper"><button data-a="max" data-x="${s.id}|-1" aria-label="weniger">−</button><span>${s.max}×</span><button data-a="max" data-x="${s.id}|1" aria-label="mehr">+</button></span><span class="hint">dann aussortieren</span>` : ''}</div>`;
+  h += `<div><button class="lnk" data-a="more" data-x="${s.id}" data-t="more-${i}">${ic(s.more ? 'down' : 'chev', 1)}Material, Ort, manchmal</button></div>`;
+  if (s.more) h += `<div class="lbl">Material (je Stück)</div><input class="in" data-b="mat" data-id="${s.id}" value="${esc(s.mat)}" placeholder="z. B. 4 × Schraube M12">
+    <div class="lbl">Wo?</div>${seg('ort', s.id, ORT, s.ort)}
+    <div class="lbl">Immer dabei?</div>${seg('manch', s.id, {nein:'immer', ja:'manchmal – am Auftrag entschieden'}, s.manch ? 'ja' : 'nein')}
+    ${s.manch && s.pp.length ? '<div class="hint" style="color:var(--amber7);margin-top:6px">Ein Schritt mit Prüfpunkt ist immer dabei.</div>' : ''}`;
+  h += `<div style="margin-top:10px"><button class="lnk" style="color:var(--g600)" data-a="rmStep" data-x="${s.id}">${ic('x', 1)}Schritt entfernen</button></div></div></div>`;
+  return h;
+}
+function vBauen(){
+  const st = S.start, sc = S.schluss;
+  let h = `<h1>Konsole K-200 schweissen</h1><div class="sub">Vorlage · ${S.released ? '<span class="tag ok">gilt</span>' : 'Entwurf'}</div>
+  <div class="trio"><div><b>Start</b>was kommt herein</div><div><b>Schritte</b>was · wer · prüfen</div><div><b>Schluss</b>wohin am Ende</div></div>
+  <div class="card" data-t="start"><div class="ch"><span class="badge">${ic('play', 1)}</span><span class="t">Start</span></div>
+    <div class="row"><span>Stücke</span>${seg('start', 'stuecke', {neu:'entstehen neu', kunde:'kommen vom Kunden', lieferant:'kommen vom Lieferanten', lager:'aus dem Lager'}, st.stuecke)}</div>
+    ${st.stuecke === 'neu' ? `<div class="row"><span>Artikel</span><div><span class="tag">${ic('box', 1)}${esc(st.artikel)}</span> <span class="hint">Anzahl beim Auftrag</span></div></div>` : ''}
+    <div class="row"><span>Geld vorher</span>${seg('start', 'geld', {nein:'nichts', offerte:'Offerte, Zusage abwarten', anzahlung:'+ Anzahlung abwarten'}, st.geld)}</div>
+  </div>
+  <div class="ch" style="margin:18px 0 8px"><span class="badge">${ic('list', 1)}</span><span class="t">Schritte</span><span class="k">der Reihe nach</span></div>`;
+  h += S.steps.map(stepHTML).join('');
+  h += `<button class="add" data-a="addStep" data-t="add-step">${ic('plus', 1)}Schritt</button>
+    <div class="sugg">${Object.keys(PRESET).map(k => `<button data-a="preset" data-x="${k}" data-t="preset-${k}">${ic('plus', 1)}${k}</button>`).join('')}</div>
+  <div class="card" data-t="schluss"><div class="ch"><span class="badge">${ic('flag', 1)}</span><span class="t">Schluss</span><span class="k">für jedes Stück</span></div>
+    <div class="row"><span>Gute Stücke</span>${seg('schluss', 'gut', {lager:'ins Lager', kunde:'zum Kunden'}, sc.gut)}</div>
+    <div class="row"><span>Aussortierte</span>${seg('schluss', 'aus', {gesperrt:'bleiben gesperrt bei uns', kunde:'zurück zum Kunden'}, sc.aus)}</div>
+    <div class="row"><span>Papiere</span><div class="seg">${[['lieferschein', 'Lieferschein'], ['protokoll', 'Prüfprotokoll'], ['ce', 'Konformitätserklärung']].map(([k, w]) => `<button class="${sc.pap[k] ? 'on' : ''}" data-a="pap" data-x="${k}" data-t="pap-${k}">${sc.pap[k] ? ic('check', 1) : ''}${w}</button>`).join('')}</div></div>
+    <div class="row"><span>Rechnung</span>${seg('schluss', 'rechnung', {nein:'keine', ja:'am Schluss'}, sc.rechnung ? 'ja' : 'nein')}</div>
+  </div>`;
+  const g = allGaps();
+  h += `<div class="main"><div class="in2"><span class="why" data-t="why">${g.length ? `${g.length} offen: ${esc(g[0])}` : 'Keine Lücken. Prüfpunkte gelten bei jedem Stück.'}</span><button class="btn p" data-a="release" data-t="release" ${g.length ? 'disabled' : ''}>Freigeben</button></div></div>`;
+  return h;
+}
+
+/* ---------- Durchlauf ---------- */
+function newRun(){ return {si:0, pi:0, phase:'machen', pieces:[1, 2, 3].map(n => ({nr:`K-200 · ${n}`, out:false})), rounds:{}, passed:{}, need:{}, ans:{}, befund:'', log:[], clock:7 * 60 + 12}; }
+function stamp(R){ R.clock += 9; const h = Math.floor(R.clock / 60), m = R.clock % 60; return `${h}:${String(m).padStart(2, '0')}`; }
+function addLog(R, t){ R.log.unshift({tm:stamp(R), t}); }
+function settle(R){
+  for (;;){
+    if (R.si >= S.steps.length){ R.phase = 'done'; return; }
+    const s = S.steps[R.si];
+    if (s.manch && !s.pp.length && R.need[R.si] === undefined){ R.phase = 'ask'; return; }
+    if (s.manch && !s.pp.length && R.need[R.si] === false){ R.si++; R.pi = 0; continue; }
+    while (R.pi < R.pieces.length && R.pieces[R.pi].out) R.pi++;
+    if (R.pi >= R.pieces.length){ R.si++; R.pi = 0; continue; }
+    return;
+  }
+}
+const key = R => R.si + ':' + R.pi;
+function checker(s){ const maker = PEOPLE[s.wer]; if (s.prueft === 'selbst') return maker; return maker === 'Martin Brunner' ? 'Daniel Huber' : 'Martin Brunner'; }
+function judge(p, a){ if (a === undefined) return undefined; if (p.art === 'jn') return a === 'ja'; if (p.art === 'mw') return Math.abs(num(a) - num(p.soll)) <= num(p.tol); return true; }
+function evalChecks(){
+  const R = S.run, s = S.steps[R.si], pc = R.pieces[R.pi];
+  const res = s.pp.map((p, j) => judge(p, R.ans[j]));
+  if (res.some(r => r === undefined)) return;
+  const bad = s.pp.filter((p, j) => !res[j]);
+  const who = checker(s);
+  if (!bad.length){ addLog(R, `${s.name} · ${pc.nr}: gut – geprüft von ${who}${s.prueft === 'selbst' ? ' (selbst)' : ''}`); (R.passed[R.si] ??= {})[R.pi] = true; R.pi++; R.phase = 'machen'; R.ans = {}; R.befund = ''; settle(R); return; }
+  const what = bad.map((p) => p.art === 'mw' ? `${p.frage} ${R.ans[s.pp.indexOf(p)]} ${p.einh || ''} (Soll ${p.soll} ± ${p.tol})` : `${p.frage.replace(/\?$/, "")}: nein`).join(', ');
+  const r = (R.rounds[key(R)] || 0) + 1;
+  if (s.ng === 'nach' && r <= s.max){
+    R.rounds[key(R)] = r; R.befund = what;
+    addLog(R, `${s.name} · ${pc.nr}: nicht gut – ${what} · Nacharbeit ${r} von ${s.max} an ${PEOPLE[s.wer]}`);
+    R.phase = 'machen'; R.ans = {}; return;
+  }
+  pc.out = true; pc.why = `${s.name}: ${what}`;
+  addLog(R, `${s.name} · ${pc.nr}: nicht gut – aussortiert${s.ng === 'nach' ? ` nach ${s.max} Nacharbeiten` : ''}`);
+  R.pi++; R.phase = 'machen'; R.ans = {}; R.befund = ''; settle(R);
+}
+function dotsOf(si){
+  const R = S.run;
+  return `<span class="dots">${R.pieces.map((pc, pi) => { const done = R.passed[si] && R.passed[si][pi]; const here = R.phase !== 'done' && R.si === si && R.pi === pi;
+    const cls = done ? 'done' : pc.out && !done ? 'out' : here ? 'here' : ''; return `<span class="dot ${cls}" title="${esc(pc.nr)}"></span>`; }).join('')}</span>`;
+}
+function workHTML(){
+  const R = S.run;
+  if (R.phase === 'done') return doneHTML();
+  const s = S.steps[R.si];
+  if (R.phase === 'ask') return `<div class="work" data-t="work"><div class="wt">${esc(s.name)}?</div><div class="meta">Manchmal-Schritt · gilt für diesen Auftrag</div>
+    <div class="yn"><button data-a="need" data-x="1" data-t="need-yes">${ic('check', 1)}Machen</button><button data-a="need" data-x="0" data-t="need-no">Nicht nötig</button></div></div>`;
+  const pc = R.pieces[R.pi], r = R.rounds[key(R)] || 0;
+  const meta = `<div class="meta"><span>${esc(pc.nr)}</span><span>Schritt ${R.si + 1} von ${S.steps.length}</span>${s.ort !== 'uns' ? `<span>${ic('pin', 1)} ${ORT[s.ort]}</span>` : ''}${s.mat ? `<span>${ic('box', 1)} ${esc(s.mat)}</span>` : ''}</div>`;
+  if (R.phase === 'machen'){
+    const who = PEOPLE[s.wer];
+    return `<div class="work" data-t="work"><div class="who"><span class="av">${who.split(' ').map(w => w[0]).join('')}</span><span><b>${who}</b><small>${esc(s.wer)}</small></span></div>
+      <div class="wt">${esc(s.name)}${r ? ` <span class="tag warn">Nacharbeit ${r} von ${s.max}</span>` : ''}</div>${meta}
+      ${R.befund ? `<div class="befund">Befund: ${esc(R.befund)}</div>` : ''}
+      <button class="btn p big" data-a="done" data-t="done">${ic('check', 1)}Erledigt</button></div>`;
+  }
+  const who = checker(s);
+  let h = `<div class="work" data-t="work"><div class="who"><span class="av" style="background:var(--g700)">${who.split(' ').map(w => w[0]).join('')}</span><span><b>${who}</b><small>prüft${s.prueft === 'selbst' ? ' selbst' : ' – zweite Person'}</small></span></div>
+    <div class="wt">${esc(s.name)} prüfen${r ? ` <span class="tag warn">${r + 1}. Mal</span>` : ''}</div>${meta}`;
+  s.pp.forEach((p, j) => {
+    const a = R.ans[j];
+    h += `<div class="q"><div class="qq">${esc(p.frage)}${p.art === 'mw' ? ` <span class="hint">Soll ${esc(p.soll)} ± ${esc(p.tol)} ${esc(p.einh || '')}</span>` : ''}</div>`;
+    if (p.art === 'jn') h += `<div class="yn"><button class="g ${a === 'ja' ? 'on' : ''}" data-a="ans" data-x="${j}|ja" data-t="ans-${j}-ja">${ic('check', 1)}Ja</button><button class="b ${a === 'nein' ? 'on' : ''}" data-a="ans" data-x="${j}|nein" data-t="ans-${j}-nein">${ic('x', 1)}Nein</button></div>`;
+    else if (p.art === 'mw') h += `<div class="mw"><input class="in" id="mw-${j}" inputmode="decimal" value="${esc(a ?? '')}" placeholder="${esc(p.soll)}" data-t="mw-${j}"><span>${esc(p.einh || '')}</span><button class="btn n" data-a="mw" data-x="${j}" data-t="mwok-${j}">OK</button>${a !== undefined ? (judge(p, a) ? '<span class="tag ok">gut</span>' : '<span class="tag bad">nicht gut</span>') : ''}</div>`;
+    else h += `<button class="btn n" data-a="ans" data-x="${j}|ok" data-t="ans-${j}-ok">${ic(p.art === 'foto' ? 'cam' : 'pen', 1)}${a ? 'Aufgenommen ✓' : p.art === 'foto' ? 'Foto aufnehmen' : 'Unterschreiben'}</button>`;
+    h += '</div>';
+  });
+  return h + '</div>';
+}
+function doneHTML(){
+  const R = S.run, sc = S.schluss;
+  const good = R.pieces.filter(p => !p.out), out = R.pieces.filter(p => p.out);
+  const pap = [sc.pap.lieferschein && 'Lieferschein', sc.pap.protokoll && 'Prüfprotokoll', sc.pap.ce && good.length && `Konformitätserklärung (${good.length} Stück)`, sc.rechnung && 'Rechnung'].filter(Boolean);
+  return `<div class="work" data-t="work"><div class="wt">${ic('flag')} Schluss</div>
+    <div class="end"><div><b>${good.length}</b>${sc.gut === 'lager' ? 'ins Lager' : 'zum Kunden'}</div><div><b>${out.length}</b>${sc.aus === 'gesperrt' ? 'gesperrt bei uns' : 'zurück zum Kunden'}</div></div>
+    ${out.map(p => `<div class="hint">${esc(p.nr)} · ${esc(p.why)}</div>`).join('')}
+    <div class="meta" style="margin-top:10px">${pap.map(p => `<span class="tag">${ic('file', 1)}${esc(p)}</span>`).join('') || 'Keine Papiere'}</div>
+    <div class="inline"><button class="btn n" data-a="again" data-t="again">${ic('undo', 1)}Nochmal laufen lassen</button><button class="btn n" data-a="back">Zur Vorlage</button></div></div>`;
+}
+function vLauf(){
+  const R = S.run;
+  let h = `<h1>Auftrag · 3 × K-200</h1><div class="sub">nach Vorlage «Konsole K-200 schweissen»</div>`;
+  h += workHTML();
+  h += `<div class="rail" data-t="rail"><div class="rl"><span class="n2">${ic('play', 1)}</span><span class="nm">Start · 3 Stücke entstehen</span>${''}</div>`;
+  S.steps.forEach((s, i) => { const skip = R.need[i] === false; h += `<div class="rl ${R.phase !== 'done' && R.si === i ? 'now' : ''} ${skip ? 'skip' : ''}"><span class="n2">${i + 1}</span><span class="nm">${esc(s.name)}</span>${skip ? '' : dotsOf(i)}</div>`; });
+  h += `<div class="rl ${R.phase === 'done' ? 'now' : ''}"><span class="n2">${ic('flag', 1)}</span><span class="nm">Schluss</span></div></div>`;
+  if (R.log.length) h += `<div class="lbl">Protokoll</div><div class="log" data-t="log">${R.log.map(l => `<div class="lg"><span class="tm">${l.tm}</span><span class="tx">${esc(l.t)}</span></div>`).join('')}</div>`;
+  return h;
+}
+
+/* ---------- Rendern und Handlungen ---------- */
+function render(){
+  const app = document.getElementById('app');
+  app.innerHTML = `<div class="top"><span class="logo"><i></i>INEXXIO</span><span class="crumb">${S.view === 'bauen' ? 'Vorlagen › K-200' : '<button class="lnk" data-a="back" style="padding:0">‹ Vorlage</button> · Durchlauf'}</span></div><div class="wrap">${S.view === 'bauen' ? vBauen() : vLauf()}</div>`;
+}
+const stepBy = id => S.steps.find(s => s.id === Number(id));
+const A = {
+  toggle:id => { const s = stepBy(id); s.open = !s.open; },
+  wer:x => { const [id, w] = x.split('|'); stepBy(id).wer = w; },
+  art:x => { const [k, a] = x.split('|'); const [id, j] = k.split(':'); stepBy(id).pp[j].art = a; },
+  prueft:x => { const [id, v] = x.split('|'); stepBy(id).prueft = v; },
+  ng:x => { const [id, v] = x.split('|'); stepBy(id).ng = v; },
+  max:x => { const [id, d] = x.split('|'); const s = stepBy(id); s.max = Math.max(1, Math.min(5, s.max + Number(d))); },
+  ort:x => { const [id, v] = x.split('|'); stepBy(id).ort = v; },
+  manch:x => { const [id, v] = x.split('|'); stepBy(id).manch = v === 'ja'; },
+  more:id => { const s = stepBy(id); s.more = !s.more; },
+  addPP:id => stepBy(id).pp.push({frage:'', art:'jn'}),
+  rmPP:x => { const [id, j] = x.split('|'); stepBy(id).pp.splice(Number(j), 1); },
+  rmStep:id => { S.steps = S.steps.filter(s => s.id !== Number(id)); },
+  addStep:() => { S.steps.forEach(s => s.open = false); S.steps.push(blank()); },
+  preset:k => { S.steps.forEach(s => s.open = false); const s = Object.assign(blank(), JSON.parse(JSON.stringify(PRESET[k])), {name:k}); s.open = false; S.steps.push(s); },
+  start:x => { const [k, v] = x.split('|'); S.start[k] = v; },
+  schluss:x => { const [k, v] = x.split('|'); S.schluss[k] = k === 'rechnung' ? v === 'ja' : v; },
+  pap:k => { S.schluss.pap[k] = !S.schluss.pap[k]; },
+  release:() => { if (allGaps().length) return; S.released = true; S.steps.forEach(s => s.open = false); S.run = newRun(); settle(S.run); S.view = 'lauf'; window.scrollTo(0, 0); },
+  back:() => { S.view = 'bauen'; },
+  again:() => { S.run = newRun(); settle(S.run); window.scrollTo(0, 0); },
+  need:v => { const R = S.run; R.need[R.si] = v === '1'; addLog(R, `${S.steps[R.si].name}: ${v === '1' ? 'wird gemacht' : 'nicht nötig'} – Sandra Keller`); if (v !== '1'){ R.si++; R.pi = 0; } R.phase = 'machen'; settle(R); },
+  done:() => { const R = S.run, s = S.steps[R.si], pc = R.pieces[R.pi]; addLog(R, `${s.name} · ${pc.nr}: erledigt – ${PEOPLE[s.wer]}${s.mat ? ` · ${s.mat}` : ''}`);
+    if (s.pp.length){ R.phase = 'pruefen'; R.ans = {}; } else { (R.passed[R.si] ??= {})[R.pi] = true; R.pi++; settle(R); } },
+  ans:x => { const [j, v] = x.split('|'); S.run.ans[j] = v; evalChecks(); },
+  mw:j => { const el = document.getElementById('mw-' + j); if (!el || !isNum(el.value)) return; S.run.ans[j] = el.value; evalChecks(); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const f = A[b.dataset.a]; if (!f) return; f(b.dataset.x ?? ''); render();
+});
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset.b) return; const s = stepBy(el.dataset.id); if (!s) return;
+  if (el.dataset.j !== undefined) s.pp[Number(el.dataset.j)][el.dataset.b] = el.value; else s[el.dataset.b] = el.value;
+  const g = allGaps(); const why = document.querySelector('[data-t="why"]'); const rel = document.querySelector('[data-t="release"]');
+  if (why) why.textContent = g.length ? `${g.length} offen: ${g[0]}` : 'Keine Lücken. Prüfpunkte gelten bei jedem Stück.';
+  if (rel) rel.disabled = !!g.length;
+  if (el.dataset.b === 'name'){ const t = el.closest('.step').querySelector('.sx b'); if (t) t.textContent = el.value || 'Neuer Schritt'; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id && e.target.id.startsWith('mw-')){ A.mw(e.target.id.slice(3)); render(); } });
+render();
+</script>
+</body>
+</html>
