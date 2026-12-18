@@ -308,7 +308,7 @@ BEGIN
   END;
   $fn$ LANGUAGE plpgsql;
 
-  -- Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet die Revision davor.
+  -- Nur, wo die Tabelle steht (Befund 6): nach einem Drop startet der Stand davor.
   IF to_regclass('public.instance_units') IS NOT NULL THEN
     DROP TRIGGER IF EXISTS {TERMINAL_GUARD_TRIGGER} ON instance_units;
     CREATE TRIGGER {TERMINAL_GUARD_TRIGGER}
