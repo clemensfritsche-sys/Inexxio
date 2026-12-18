@@ -1,17 +1,10 @@
-"""Die Fälle fahren – **eine** Stelle, zwei Leser (Wächter und Bericht).
-
-Jeder Fall bekommt eine eigene Sitzung und wird danach zurückgerollt. Das ist keine
-Bequemlichkeit: Fälle, die aufeinander aufbauen, verdecken genau die Fehler, die zwischen
-den Schritten entstehen – und ein fehlgeschlagener Fall dürfte die folgenden nicht
-verfärben.
-"""
+"""Die Sitzung der Tests – **eine** Stelle: das Schema aus den Migrationen, die Trigger wie beim
+Start, ein Handelnder. Ohne Datenbank entscheidet ``no_database`` (CI: Fehler, lokal: Skip)."""
 
 import os
 import pathlib
 from typing import Optional
 
-from tests.matrix import CASES
-from tests.scenarios import Case, Result, World
 
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
 
@@ -87,44 +80,3 @@ def acting(db):
     from app.core.actor import act
     act(db, "system", None, "test")
     return db
-
-
-def run_case(case: Case, *, keep: bool = False) -> Result:
-    """Einen Fall fahren.
-
-    ``keep`` **committet** einen erfolgreich gelaufenen Fall, statt ihn zurückzurollen.
-    Das ist der Weg, aus der Matrix einen echten Datenbestand zu machen, über den die
-    Invarianten laufen können – ein Fall, der scheiterte, bleibt trotzdem draussen: sein
-    Halbzustand wäre ein erfundener Befund.
-    """
-    if case.impossible:
-        return Result(case=case, verdict="unmöglich")
-    db = session()
-    result = Result(case=case)
-    try:
-        result.ist = case.run(World(db)) or {}
-        if case.open_finding:
-            # Ein bekannter Befund: die Abweichung ist erwartet – ihr **Ausbleiben**
-            # nicht. Wer ihn behebt, entfernt die Markierung; bis dahin ist der Fall
-            # sichtbar offen und die CI trotzdem grün.
-            result.verdict = "offen" if result.diffs else "behoben"
-        else:
-            result.verdict = "abweichung" if result.diffs else "ok"
-    except Exception as exc:                                   # noqa: BLE001
-        result.verdict = "fehler"
-        result.error = f"{type(exc).__name__}: {exc}"
-    finally:
-        try:
-            if keep and result.verdict == "ok":
-                db.commit()
-            else:
-                db.rollback()
-        except Exception:                                      # noqa: BLE001
-            db.rollback()
-        finally:
-            db.close()
-    return result
-
-
-def run_all(only: Optional[set[str]] = None, *, keep: bool = False) -> list[Result]:
-    return [run_case(c, keep=keep) for c in CASES if not only or c.id in only]

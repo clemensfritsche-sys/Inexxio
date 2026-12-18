@@ -6,11 +6,6 @@ sagt sie selbst:
 
 * ``documents`` – Dokumente, die schon da sind. Sie stehen als «Betrifft» an der Mail, die Mail
   bekommt ihren Link und den einen Knopf («… ansehen», ``mail_link``).
-* ``voucher`` – eine Handlung am Beleg, die ein Papier ausgibt (Offerte, Rechnung, Mahnung …).
-  Sie läuft in derselben Anfrage (das Papier liegt ab); die neuen Papiere gehen in
-  diese Mail. Gibt sie Papiere an mehrere Parteien aus (eine Offerte an zwei Kunden), trägt diese
-  Mail die ihrer Empfänger, jedes andere bekommt seine gewöhnliche Mail
-  (``voucher_docs.mail_paper``) – nie geht eins still verloren.
 
 **Vertraulich** geht nur, wenn alle Empfänger im Schloss stehen (``send_problem`` ↔
 ``assert_send``); die Mail erbt das Schloss. **Um eine Unterschrift gebeten** wird, wer einen
@@ -20,7 +15,7 @@ Unterschriftsblock auf dem Papier hat und die Mail bekommt (``signing.ask``).
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Callable, Optional
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -75,20 +70,6 @@ def documents_of(db: Session, ids: list[int], actor: UserProfile) -> list[Docume
         except NotFound:
             raise Invalid(f"Dokument «{oid}» gibt es nicht.", field="documents") from None
     return out
-
-
-#: Die Handlung am Beleg und ihre Papiere (``MessageIn.voucher``) – angemeldet vom Beleg
-#: (``services/kern``); ohne Anmeldung gibt es keine.
-PAPERS: list[Callable[[Session, Any, UserProfile, dict[str, list[int]]], list[Document]]] = []
-
-
-def voucher_papers(db: Session, act: Any, actor: UserProfile,
-                   roles: dict[str, list[int]]) -> list[Document]:
-    """►► **Die Handlung am Beleg – und ihre Papiere für diese Mail** (angemeldet in
-    ``PAPERS``). ◄◄"""
-    if not PAPERS:
-        raise Invalid("Papiere eines Belegs gehen hier nicht hinaus.", field="voucher")
-    return [d for fn in PAPERS for d in fn(db, act, actor, roles)]
 
 
 def lock_of(docs: list[Document]) -> Optional[list[int]]:

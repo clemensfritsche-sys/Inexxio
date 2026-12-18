@@ -10,8 +10,7 @@ Zwei Vereinfachungen am Benutzer-Datensatz, und beide nehmen etwas **weg**:
 
 Dazu die Adressen: **zwei, nicht drei**, und die Rechnungsadresse ist **freiwillig**.
 
-Geprüft wird über die **echten** Dienstpfade (``people.apply_profile_update``,
-``voucher.billing_of``) und gegen echtes PostgreSQL – die interessanten Fehler liegen
+Geprüft wird über die **echten** Dienstpfade (``people.apply_profile_update``) und gegen echtes PostgreSQL – die interessanten Fehler liegen
 zwischen den Schritten.
 """
 
@@ -25,7 +24,7 @@ from sqlalchemy import text
 from app.models import CompanySettings, UserProfile
 from app.schemas.admin import ErpAdminUpdate, UserProfileResponse, UserProfileUpdate
 from app.domain import policy
-from app.services import people, voucher
+from app.services import people
 from tests.runner import BACKEND, session
 from tests.factories import new_firm, new_person
 
@@ -64,13 +63,9 @@ def test_the_role_is_the_access_and_nothing_else():
     assert door and sorted(re.findall(r'"(\w+)"', door.group(1))) == sorted(policy.ROLES), (
         "Die Tür kennt andere Rollen als der Dienst (a/b)."
     )
-    # (c) – als **Rolle** gibt es die beiden Wörter nicht mehr. ``voucher`` kennt sie als
-    # die MWSTG-Rollen des Papiers (Leistungserbringer ↔ -empfänger); gemeint ist hier
-    # die Rolle des *Benutzers*, und die wird gegen eine Zeichenkette verglichen.
-    for name in ("services/people.py", "services/voucher.py", "services/voucher_head.py",
-                 "services/voucher_actions.py", "services/voucher_offer.py",
-                 "services/voucher_billing.py", "services/voucher_view.py", "core/auth.py",
-                 "routers/erp.py", "routers/auth.py"):
+    # (c) – als **Rolle** gibt es die beiden Wörter nicht mehr; gemeint ist hier die Rolle
+    # des *Benutzers*, und die wird gegen eine Zeichenkette verglichen.
+    for name in ("services/people.py", "core/auth.py", "routers/erp.py", "routers/auth.py"):
         src = (BACKEND / "app" / name).read_text("utf-8")
         for bad in ("'supplier'", '"supplier"', "'customer'", '"customer"'):
             assert f"role == {bad}" not in src and f"role in ({bad}" not in src, (
@@ -499,30 +494,24 @@ def test_there_is_one_person_search_and_it_knows_the_firm():
     """►►► **EINE Personensuche** (B-41/B-48): ``people.search`` – Nummer, Firma, Name,
     E-Mail –, und jedes Personenfeld liest sie. ◄◄◄
 
-    Vorher zweimal: ``voucher.search_parties`` fand die Personen der Muster AG über den
-    Firmennamen, ``places.search`` (das Halter-Feld) nicht – dasselbe Wort, zwei Antworten.
-    Der Endpunkt heisst ``GET /erp/people``; der Alias ``/erp/orders/voucher-parties`` stand
-    einen Deploy lang daneben und ist mit Cleanup Paket F/G entfernt.
+    Vorher zweimal: eine Suche fand die Personen der Muster AG über den Firmennamen, die
+    andere nicht – dasselbe Wort, zwei Antworten. Der Endpunkt heisst ``GET /erp/people``.
 
-    Bug-Formen: (a) ``places`` sucht wieder selbst (ohne Firma); (b) ``voucher`` hat
-    wieder eine eigene Suche; (c) der neue Pfad fehlt; (d) der Alias ist wieder da – das
-    Frontend ruft nur Pfade, die es gibt (``lib/api.ts`` ist gegen die Routen getippt).
+    Bug-Formen: (a) die Suche findet die Person nicht über ihre Firma; (c) der Pfad fehlt;
+    (d) der alte Alias ist wieder da – das Frontend ruft nur Pfade, die es gibt
+    (``lib/api.ts`` ist gegen die Routen getippt).
     """
     from app.main import app
-    from app.services import places
     db = session()
     try:
         firm = _firm(db, name=f"Kranbau{_uid()[-3:]}Zeta")
         u = _user(db, uid="uid-search", email="lea@zeta.test", first_name="Lea",
                   last_name="Muster", company_object_id=firm.object_id)
-        found = {s.object_id for s in places.search(db, firm.company_name)}
-        assert u.object_id in found, (
-            "Das Halter-Feld findet die Person nicht über ihre Firma (a).")
-        assert u.object_id in {p.object_id for p in people.search(db, firm.company_name)}
+        assert u.object_id in {p.object_id for p in people.search(db, firm.company_name)}, (
+            "Die Suche findet die Person nicht über ihre Firma (a).")
     finally:
         db.rollback()
         db.close()
-    assert not hasattr(voucher, "search_parties"), "Der Beleg sucht wieder selbst (b)."
     from tests._routes import api_routes
     paths = {path for path, _ in api_routes(app)}
     assert "/api/v1/erp/people" in paths, "Der Pfad der Personensuche fehlt (c)."

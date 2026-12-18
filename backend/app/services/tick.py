@@ -15,7 +15,7 @@ Was er tut, steht **an dieser einen Stelle**: ``TASKS``, eine Liste von Aufgaben
 * **ein Fehlschlag hält die übrigen nicht auf** – er wird gemeldet (Antwort und Cloud
   Logging), die nächste Aufgabe läuft;
 * **ein kaputter Eintrag auch nicht** – jede Schleife über Einträge (Mails, Gespräche, Seiten,
-  Bedeutungs-Zahlen, Aufnahmen, Wiederholungen) läuft durch ``each``: je Eintrag gespeichert,
+  Bedeutungs-Zahlen, Aufnahmen) läuft durch ``each``: je Eintrag gespeichert,
   eine Ausnahme kostet nur diesen Eintrag und wird gezählt – nach ein paar Versuchen gibt er auf,
   statt jeden Lauf wieder vorne zu stehen.
 
@@ -227,17 +227,6 @@ def _voice(db, deadline: float) -> dict[str, int]:
     return done
 
 
-def _loop(db, deadline: float) -> dict[str, int]:
-    """**Wiederkehrende Aufträge** (``services/loop``): je fälligem Auftrag ohne Nachfolger den
-    Nachfolger anlegen – wenn nichts fehlt; sonst wartet er (der Grund steht in «zu tun»).
-    Jeder für sich (``each``): eine Kette, die scheitert, hält die anderen nicht auf. Fehlt
-    die Zeit, nimmt der nächste Lauf den Rest – keine Periode geht verloren."""
-    from . import loop
-    ran = each(db, loop.due(db), lambda db, order: loop.create_next(db, order) is not None,
-               deadline, what="loop")
-    return {"created": sum(ran.done), "failed": ran.failed}
-
-
 def _site(db, deadline: float) -> dict[str, int]:
     """**Website-Statistik aufräumen** (``site_stats.prune``): der Schlüssel vergangener Tage
     geht weg – damit lässt sich keine Kennung mehr einer Adresse zuordnen –, alte Aufrufe auch."""
@@ -247,9 +236,7 @@ def _site(db, deadline: float) -> dict[str, int]:
 
 #: ►► **Die Aufgaben des Takts, in dieser Reihenfolge.** Das Siegel zuerst: es dauert
 #:    Millisekunden und darf nie hinter einem langsamen Postfach warten; ebenso das Aufräumen der
-#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die
-#:    Wiederholungen (``loop``): reine Datenbank-Arbeit, ein Nachfolger ist fällig ab
-#:    Tagesbeginn und soll nicht hinter Gmail oder der KI warten. Dann die Aufnahmen
+#:    Website-Statistik (``site``: der Schlüssel des Vortags muss weg). Dann die Aufnahmen
 #:    (``voice``): eine eigene Aufgabe mit eigener Sperre – das Aufräumen läuft auch, wenn die KI
 #:    scheitert, und ein Mensch wartet auf seinen Text; vor der KI, weil ein langes Ablegen oder
 #:    Folgen sonst jeden Lauf die Zeit nähme. Die KI zuletzt: sie braucht am längsten, wartet auf
@@ -257,7 +244,6 @@ def _site(db, deadline: float) -> dict[str, int]:
 TASKS: tuple[Task, ...] = (
     Task("seal", _seal),
     Task("site", _site),
-    Task("loop", _loop),
     Task("mail", _mail),
     Task("voice", _voice),
     Task("ai", _ai),

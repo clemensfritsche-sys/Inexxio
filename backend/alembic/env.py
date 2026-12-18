@@ -18,15 +18,7 @@ config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%"
 
 # Import all models so Alembic can detect them for autogenerate
 from app.core.database import Base  # noqa: E402 — must come after path setup
-from app.models import (  # noqa: F401
-    Article,
-    Capture,
-    CompanySettings,
-    Instance,
-    InstanceUnit,
-    TimestampMixin,
-    UserProfile,
-)
+import app.models  # noqa: F401,E402 – füllt die Metadaten
 
 target_metadata = Base.metadata
 

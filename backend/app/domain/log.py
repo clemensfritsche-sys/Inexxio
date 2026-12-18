@@ -2,7 +2,7 @@
 
 Fachschicht ohne Datenbank-Zugriff: hier stehen die Regeln, aus denen der Start
 (``main._sync_database_rules``) die Funktionen und Trigger **bei jedem Lauf** neu schreibt –
-dieselbe Bauart wie ``statuses.terminal_guard_sql`` und ``append_only_sql`` (unten).
+dieselbe Bauart wie ``append_only_sql`` (unten).
 
 * ``log_actor()`` – **wer handelt**, aus der Transaktion (``SET LOCAL inexxio.actor``, gesetzt
   an EINER Stelle: ``services/log.act``). Fehlt er, scheitert das Schreiben – lieber laut als
@@ -14,9 +14,8 @@ dieselbe Bauart wie ``statuses.terminal_guard_sql`` und ``append_only_sql`` (unt
   Transaktion.
 * ``log_immutable()`` – ``UPDATE``, ``DELETE`` und ``TRUNCATE`` auf ``log`` und ``log_seal``
   werden abgewiesen; einzige Ausnahme ist ``log_redact`` (Datenschutz), die sich selbst
-  einträgt und die betroffenen Tage nennt. Sie schwärzt nie Prozess-Ereignisse (``process.*``
-  tragen keine Personendaten, nur Nummern und Zustände – Bild, Protokoll und Journey lesen
-  daraus). Die Sperre ist eine Regel gegen Versehen, keine gegen jemanden mit Zugang zur
+  einträgt und die betroffenen Tage nennt. Sie schwärzt nie Prozess-Ereignisse (``process.*`` des
+  früheren Kerns tragen keine Personendaten, nur Nummern und Zustände). Die Sperre ist eine Regel gegen Versehen, keine gegen jemanden mit Zugang zur
   Datenbank (derselbe Benutzer): dagegen steht das Siegel.
 * ``log_seal_due()`` / ``log_verify()`` – je abgeschlossenem Tag eine Prüfsumme, verkettet
   mit der des Vortags.
@@ -58,7 +57,7 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
 def append_only_sql() -> str:
     """►►► **Eine Zeile wird nie geändert und nie gelöscht – das steht in der Datenbank.** ◄◄◄
 
-    Dieselbe Bauart wie ``statuses.terminal_guard_sql``: der Schutz sitzt **unter** jeder
+    Der Schutz sitzt **unter** jeder
     Anwendung (Reparaturskript, Migration, ein ``UPDATE`` von Hand). Eine Korrektur ist eine
     neue Zeile, die die alte ersetzt. Idempotent: ``CREATE OR REPLACE`` plus
     ``DROP TRIGGER IF EXISTS``; ohne Tabelle nichts."""
@@ -83,7 +82,6 @@ def append_only_sql() -> str:
 EXEMPT = {
     "log": "das Log selbst (unveränderlich, eigener Trigger)",
     "log_seal": "die Siegel des Logs (unveränderlich, eigener Trigger)",
-    "process_log": "eine Sicht auf das Log, keine Tabelle",
     "ai_memory": "Bedeutungs-Zahlen (Fälle, Notizen, Dokumente) – eine Ableitung (``memory``)",
     "recording_chunks": ("technische Stücke einer Aufnahme, gelöscht nach der Abschrift "
                          "(spätestens nach einem Tag); was geschah, steht als ``recording.*`` "
@@ -104,28 +102,19 @@ def _via(fk: str, table: str, key: str = "id", number: str = "object_id") -> str
     return f"SELECT {number} FROM {table} WHERE {key} = ($1->>'{fk}')::bigint"
 
 
-#: Die Order-Nummer eines Belegs – für alle Zeilen, die an einem Beleg hängen.
-_VOUCHER = ("SELECT o.object_id FROM vouchers v JOIN orders o ON o.id = v.order_id "
-            "WHERE v.id = ($1->>'voucher_id')::bigint")
-
 #: ►► **An welchem Ding hängt eine Zeile** – eine Abfrage je Tabelle, ``$1`` ist die Zeile
 #:    als ``jsonb``. ``None``: die Zeile hängt an keinem Ding (der Datei-Korb).
 #:    Jede Tabelle steht hier oder in ``EXEMPT`` – sonst startet der Dienst nicht
 #:    (``triggers_sql``), und ein Wächter sagt es vorher (``tests/test_log.py``).
 OBJECT: dict[str, str | None] = {
     "addresses": _via("owner_id", "user_profiles"),
-    "article_process_steps": _via("article_id", "articles"),
-    "articles": _own("object_id"),
     "attachments": None,
-    "captures": _via("order_id", "orders"),
     "company_settings": _own("object_id"),
     "company_territories": _via("company_id", "company_settings"),
     "document_refs": _via("document_id", "documents"),
     "document_signatures": _via("document_id", "documents"),
     "documents": _own("object_id"),
     "holidays": _own("company_object_id"),
-    "instance_units": _via("instance_id", "instances"),
-    "instances": _own("object_id"),
     # Das Postfach gehört der Gesellschaft (Kanal ``c<Objektnummer>``), nicht der Person,
     # die es verbunden hat – sonst stünde jeder Abgleich im Verlauf dieser Person.
     "mailboxes": ("SELECT CASE WHEN $1->>'channel' ~ '^c[0-9]+$' "
@@ -135,10 +124,6 @@ OBJECT: dict[str, str | None] = {
     "messages": _own("sender_object_id"),
     "newsletter_consents": _own("person_object_id"),
     "objects": _own("object_id"),
-    "order_lines": _via("order_id", "orders"),
-    "order_units": _via("order_id", "orders"),
-    "orders": _own("object_id"),
-    "process_steps": _via("order_id", "orders"),
     "pay_rates": _own("company_object_id"),
     "staff_facts": _own("person_object_id"),
     "wage_slips": _own("person_object_id"),
@@ -148,10 +133,6 @@ OBJECT: dict[str, str | None] = {
     "time_entries": _own("person_object_id"),
     "task_focus": _own("person_object_id"),
     "user_profiles": _own("object_id"),
-    "voucher_entries": _VOUCHER,
-    "voucher_lines": _VOUCHER,
-    "voucher_quotes": _VOUCHER,
-    "vouchers": _via("order_id", "orders"),
     "webauthn_challenges": _via("user_id", "user_profiles"),
     "webauthn_credentials": _via("user_id", "user_profiles"),
 }
@@ -178,10 +159,7 @@ EVENTS_QUIET = EVENTS_HIDDEN | {"ai.call", "document.read", "document.viewed"}
 #:    (``tests/test_verlauf.py``).
 TABLE_WORDS: dict[str, str] = {
     "addresses": "Adresse",
-    "article_process_steps": "Prozessschritt",
-    "articles": "Artikel",
     "attachments": "Datei",
-    "captures": "Erfassung",
     "company_settings": "Unternehmen",
     "company_territories": "Gebiet",
     "mail_links": "Link",
@@ -189,17 +167,11 @@ TABLE_WORDS: dict[str, str] = {
     "document_signatures": "Unterschrift",
     "documents": "Dokument",
     "holidays": "Feiertag",
-    "instance_units": "Stück",
-    "instances": "Instanz",
     "mailboxes": "Postfach",
     "message_parties": "Beteiligte",
     "messages": "Nachricht",
     "newsletter_consents": "Einwilligung",
     "objects": "Nummer",
-    "order_lines": "Position",
-    "order_units": "Zugehörigkeit",
-    "orders": "Auftrag",
-    "process_steps": "Modul",
     "pay_rates": "Sätze",
     "staff_facts": "Personalangabe",
     "wage_slips": "Lohnabrechnung",
@@ -209,10 +181,6 @@ TABLE_WORDS: dict[str, str] = {
     "time_entries": "Zeiteintrag",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",
-    "voucher_entries": "Geld-Zeile",
-    "voucher_lines": "Beleg-Position",
-    "voucher_quotes": "Angebot",
-    "vouchers": "Beleg",
     "webauthn_challenges": "Passkey-Anfrage",
     "webauthn_credentials": "Passkey",
 }
@@ -330,39 +298,6 @@ BEGIN
           p_payload)
   RETURNING id INTO new_id;
   RETURN new_id;
-END;
-$fn$;
-
-CREATE OR REPLACE FUNCTION log_process(p_rows jsonb) RETURNS void
-LANGUAGE plpgsql AS $fn$
-DECLARE
-  r record;
-  body jsonb;
-BEGIN
-  FOR r IN SELECT e.v, o.object_id AS order_no, u.object_id AS actor_no
-             FROM jsonb_array_elements(p_rows) WITH ORDINALITY AS e(v, n)
-             LEFT JOIN orders o ON o.id = (e.v ->> 'order_id')::bigint
-             LEFT JOIN user_profiles u ON u.id = (e.v ->> 'actor_id')::bigint
-            ORDER BY e.n LOOP
-    IF r.order_no IS NULL THEN
-      RAISE EXCEPTION 'Log: Prozess-Ereignis ohne Auftrag (%) – es gäbe keine Spur.',
-        r.v ->> 'order_id' USING ERRCODE = 'foreign_key_violation';
-    END IF;
-    body := jsonb_build_object('order', (r.v ->> 'order_id')::bigint,
-                               'unit', (r.v ->> 'instance_unit_id')::bigint,
-                               'before', r.v ->> 'status_before',
-                               'after', r.v ->> 'status_after');
-    IF (r.v ->> 'step_id') IS NOT NULL THEN
-      body := body || jsonb_build_object('step', (r.v ->> 'step_id')::bigint);
-    END IF;
-    IF jsonb_typeof(r.v -> 'payload') = 'object' THEN
-      body := body || jsonb_build_object('data', r.v -> 'payload');
-    END IF;
-    PERFORM log_event('process.' || (r.v ->> 'kind'), r.order_no, body, 'instance_units',
-                      r.v ->> 'instance_unit_id',
-                      CASE WHEN r.actor_no IS NULL THEN 'system' ELSE 'person' END,
-                      r.actor_no);
-  END LOOP;
 END;
 $fn$;
 

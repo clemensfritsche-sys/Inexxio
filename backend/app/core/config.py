@@ -172,11 +172,9 @@ def get_settings() -> Settings:
 def payment_service_ready() -> bool:
     """►►► **Ist ein Zahlungsdienst eingerichtet?** – die EINE Antwort. ◄◄◄
 
-    Sie steht hier und nicht im Adapter, weil **zwei** Stellen sie brauchen und keine von
-    beiden den Anbieter kennen soll: der Geldvorgang fragt sie, um den Bezahlen-Knopf
-    anzubieten (``services/voucher.can`` – und dieselbe Liste ist das Tor), und der Adapter
-    fragt sie, bevor er das SDK anfasst. Stünde sie im Adapter, müsste der Geldvorgang ihn
-    importieren – und damit wüsste er, dass es Stripe ist.
+    Sie steht hier und nicht im Adapter, weil ein künftiger Geldvorgang sie fragen soll, ohne
+    den Anbieter zu kennen (um einen Bezahlen-Knopf anzubieten), und der Adapter sie fragt,
+    bevor er das SDK anfasst.
 
     **Beide Schlüssel**: der geheime erzeugt die Zahlungsabsicht, der öffentliche rendert
     das Formular. Mit nur einem erschiene ein Knopf, der garantiert in einem leeren Dialog

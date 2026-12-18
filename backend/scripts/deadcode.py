@@ -15,9 +15,9 @@ Vier Fragen, zwei Seiten::
 
 **Backend · erreichbar ab ``app.main``.** Der Importgraph, aber mit den zwei Feinheiten,
 an denen eine naive Messung falsch liegt: ein Modul zu importieren führt **jedes**
-``__init__.py`` seiner Pakete aus (``app.domain.modules`` zieht ``app/domain/__init__.py``
+``__init__.py`` seiner Pakete aus (``app.domain.voucher`` zieht ``app/domain/__init__.py``
 mit), und ein Paket, dessen ``__init__`` seine Geschwister über ``pkgutil.iter_modules``
-selbst einsammelt (``domain/capture_types``), hat gar keine geschriebenen Importe – seine
+selbst einsammelt, hat gar keine geschriebenen Importe – seine
 Dateien sind trotzdem alle erreichbar. Ohne beides meldet das Werkzeug Lebendes als tot,
 und das ist der teurere Fehler.
 

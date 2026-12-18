@@ -46,7 +46,7 @@ COMPETENCES: tuple[str, ...] = (
     *(s for s in SKILLS if s not in (BAUEN, SCHWEISSEN, ELEKTRIK, KRANPRUEFUNG)),
 )
 if set(COMPETENCES) != set(SKILLS) | set(LEGACY):
-    raise RuntimeError("Kompetenzen: die Liste ist genau die Fähigkeiten und die alten Wörter.")
+    raise RuntimeError("Fähigkeiten: die Liste ist genau die Fähigkeiten und die alten Wörter.")
 
 
 def clean(raw: object) -> Optional[str]:
@@ -54,7 +54,7 @@ def clean(raw: object) -> Optional[str]:
     if raw is None or raw == "":
         return None
     if raw not in COMPETENCES:
-        raise Invalid(f"«{raw}» ist keine Kompetenz. Möglich: {', '.join(COMPETENCES)}.",
+        raise Invalid(f"«{raw}» ist keine Fähigkeit. Möglich: {', '.join(COMPETENCES)}.",
                       field="competence")
     return str(raw)
 
@@ -71,7 +71,7 @@ def drop_problem(competence: str, holders_after: int) -> Optional[str]:
     ``holders_after``: wie viele Personen sie danach noch hätten."""
     if holders_after < 1:
         return (f"«{competence}» hat sonst niemand. Zuerst einer anderen Person geben – "
-                f"eine Kompetenz ohne Person gibt es nicht.")
+                f"eine Fähigkeit ohne Person gibt es nicht.")
     return None
 
 

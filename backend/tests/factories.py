@@ -3,9 +3,11 @@
 Die Nummer kommt immer aus ``objects.next_object_id`` (Sequence + Registry), nie aus
 ``random``: eine erfundene Nummer steht in keiner Registry, und zwei Läufe können sie
 doppelt ziehen. Als Fixture gebunden: ``make_person``, ``make_firm``, ``own_company``
-(``tests/conftest.py``). Artikel und Aufträge baut ``tests.scenarios.World``.
+(``tests/conftest.py``). Dazu das Haus (der Betreiber mit Anschrift, MWST-Nummer und
+Rechtstexten) und ein freigegebenes Dokument.
 """
 
+import uuid
 from typing import Any, Optional
 
 
@@ -101,3 +103,91 @@ def quiet_outbox(db) -> None:
     db.query(Message).filter(Message.outgoing.is_(True)).update(
         {Message.outgoing: False}, synchronize_session=False)
     db.flush()
+
+
+def house(db):
+    """**Das Haus** – der Betreiber mit Anschrift, Rechtsform, Kontaktweg, MWST-Nummer, IBAN
+    und Rechtstexten (wie nach dem Start)."""
+    from app.models import CompanySettings
+    from app.services import objects as obj, sites
+    home = sites.find_operator(db)
+    if home is None:
+        home = CompanySettings(is_operator=True, is_own=True,
+                               object_id=obj.next_object_id(db, "organization"))
+        db.add(home)
+    for field, value in (("company_name", "Inexxio"), ("legal_form", "AG"),
+                         ("street", "Industriestrasse"), ("street_nr", "12"),
+                         ("zip_code", "9430"), ("city", "St. Margrethen"), ("country", "CH"),
+                         ("vat_number", "CHE-100.200.300 MWST"),
+                         ("email", "rechnung@inexxio.test"), ("phone", "+41 71 744 00 00"),
+                         ("iban", "CH9300762011623852957")):
+        if not getattr(home, field):
+            setattr(home, field, value)
+    db.flush()
+    legal_documents(db, home)
+    return home
+
+
+def legal_documents(db, company):
+    """AGB und Datenschutz als Dokumente der Gesellschaft – aus der Vorlage, wie die
+    Übernahme beim Start sie anlegt (``services/legal``)."""
+    from app.services import documents, legal
+    for kind, field in legal.FIELD_OF.items():
+        if legal.document_of(db, company, kind) is None:
+            found = legal.template(kind)
+            doc = legal._file_template(db, company, kind, found, found[0], None)
+            documents.set_field(db, document_object_id=doc.object_id,
+                                object_id=company.object_id, part=None, field=field)
+
+
+def document(db, raw=b"x", mime="image/webp", filename="r.webp", name="Test"):
+    """Ein freigegebenes Dokument ohne Referenz."""
+    from app.services import documents
+    doc, _ = documents.file(db, raw=raw + uuid.uuid4().hex.encode(), filename=filename,
+                            mime=mime, art="Rechnung", name=name, source="file", refs=[],
+                            actor=None)
+    return doc
+
+
+def party(db, name: str = "Muster AG", *, form: str = "AG", role: str = "user",
+          country: str = "CH", firm: bool = True, own: bool = False, unique: bool = True,
+          first_name: Optional[str] = "Anna", last_name: Optional[str] = "Keller",
+          street: str = "Feldstrasse 8", zip_code: str = "9450", city: Optional[str] = None):
+    """Eine Person von aussen (mit fremder Firma, ohne oder als Teil des Hauses) und ihre
+    Anschrift im Adressbuch. ``unique`` hängt dem Firmennamen ein Kürzel an (der Schlüssel aus
+    Name + Rechtsform ist eindeutig)."""
+    from app.services import address_book, sites
+    company = None
+    if own:
+        company = sites.find_operator(db)
+    elif firm:
+        company = new_firm(db, f"{name} {uuid.uuid4().hex[:4]}" if unique else name, form,
+                           country=country)
+    user = new_person(db, role, first_name=first_name, last_name=last_name,
+                      email=f"{uuid.uuid4().hex[:8]}@example.test",
+                      company=company.object_id if company else None)
+    user.last_name = last_name
+    account = "business" if (company is not None and not own) else "private"
+    city = city or ("Altstätten" if country == "CH" else "München")
+    address_book.add(db, user, {"account": account, "street1": street, "zip": zip_code,
+                                "city": city, "country": country})
+    db.flush()
+    return user
+
+
+def send(db, doc, people, staff):
+    """**Senden, wie die Eingabe an der Person** – je Empfänger eine Mail mit dem Dokument
+    (``communication.create`` mit ``documents``, ``services/sending``)."""
+    from app.domain import communication as dc
+    from app.models import Mailbox
+    from app.schemas.communication import MessageIn
+    from app.services import communication, mailbox, sites
+    channel = dc.company(sites.find_operator(db).object_id)
+    if mailbox.usable(db, channel) is None:     # die Eingabe sendet nur über ein verbundenes Postfach
+        db.add(Mailbox(channel=channel, address=f"info+{channel}@example.ch",
+                       owner_object_id=staff.object_id, token="x"))
+        db.flush()
+    return [communication.create(db, MessageIn(channel=channel, to=[p.object_id],
+                                               subject=doc.name or doc.art, body="Gerne.",
+                                               documents=[doc.object_id]), staff)
+            for p in people]

@@ -13,7 +13,7 @@ from app.domain import document_states as st
 from app.models import Document, MailLink, Message
 from app.services import ai, composing, documents, signing
 from tests.runner import session
-from tests.test_zahlung_ablauf import _house, _send
+from tests.factories import house as _house, send as _send
 from tests.factories import new_person
 
 

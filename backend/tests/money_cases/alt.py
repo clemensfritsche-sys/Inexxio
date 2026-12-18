@@ -1,4 +1,5 @@
-"""**Die Anbindung des MWST-Soll an den ALTEN Beleg-Kern** (``domain/voucher``, ``services/voucher``).
+"""**Die Anbindung des MWST-Soll an die Regeln des alten Belegs** (``domain/voucher``, seit E1 eine
+Bibliothek – die Dienste des alten Belegs sind entfernt).
 
 EINE Funktion ``rechne(fall) -> dict`` – sie bekommt einen Fall aus ``mwst_soll.json`` und gibt
 genau die Schlüssel seines ``soll`` zurück. Ab E2 ersetzt eine gleichnamige Funktion gegen den
@@ -10,17 +11,15 @@ Fehler, bis der neue Kern ihn rechnet).
 Bewusst schlank: nur reine Funktionen, keine Datenbank. Wo der alte Kern eine Regel im Dienst
 trägt, steht sie hier mit Verweis (``voucher_billing._our_sum``: Positionen über null;
 ``voucher_billing.settle``: Vorzeichen der Ausgleichszeile; ``voucher.storno_split``/
-``credited``: Gutschrift = Rechnung minus schon Gemindertes je Satz); die Mahnung fährt die
-echte ``voucher.next_reminder`` mit einem Beleg ohne Datenbank.
+``credited``: Gutschrift = Rechnung minus schon Gemindertes je Satz); die Mahnung fährt
+``voucher.next_reminder`` · ``is_overdue`` (rein, aus dem früheren Dienst herausgezogen).
 """
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import timedelta
 from decimal import Decimal
-from types import SimpleNamespace
 from typing import Any
-from unittest import mock
 
 from app.core import clock
 from app.domain import currency as cur
@@ -141,20 +140,16 @@ def _gutschrift(e: dict) -> dict:
 
 
 def _mahnung(e: dict) -> dict:
-    from app.services import voucher as vs
     code = e["waehrung"]
     gross = _gross(e["positionen"], code)
     money = vo.balance(gross, gross, _entries(e["geld"]))
     today = clock.today()
-    row = SimpleNamespace(direction=e["richtung"], corrects_id=None, stage=vo.BILLED,
-                          due_on=today - timedelta(days=e["faellig_vor_tagen"]))
-    sent = [SimpleNamespace(created_at=datetime.combine(today - timedelta(days=n), time(12),
-                                                        tzinfo=timezone.utc))
-            for n in sorted(e["gemahnt_vor_tagen"], reverse=True)]
-    with mock.patch.object(vs, "balance_of", lambda db, r: money), \
-         mock.patch.object(vs, "reminders", lambda db, r: sent):
-        overdue = vs.overdue(None, row)
-        found = vs.next_reminder(None, row)
+    due = today - timedelta(days=e["faellig_vor_tagen"])
+    # Gemahnt wird nur, was wir stellen (eine Einnahme, keine Gutschrift).
+    overdue = vo.is_overdue(billed=True, due_on=due, today=today, owed=money.owed)
+    found = vo.next_reminder(
+        overdue=overdue and vo.of(e["richtung"]).collects, due_on=due, today=today,
+        sent=[today - timedelta(days=n) for n in sorted(e["gemahnt_vor_tagen"], reverse=True)])
     nxt = None
     if found is not None:
         level, day = found

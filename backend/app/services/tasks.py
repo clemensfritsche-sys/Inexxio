@@ -71,9 +71,8 @@ def _hash(value: str) -> str:
 Source = Callable[[Session, list[UserProfile], datetime], list[Task]]
 
 #: ►►► **Jede Quelle meldet sich an** (``source``) – der Kern hier kennt keine. ◄◄◄ Die Quellen
-#: der bleibenden Teile stehen unten in dieser Datei; der Kern (Schritte, Zahlung, Wiederholung,
-#: Onshape) meldet seine in ``services/kern`` an. So geht ein Teil, ohne dass diese Datei es merkt
-#: (Bauplan E0/E1). Reihenfolge = Anmeldung; ein Schlüssel zählt einmal (der erste).
+#: der bleibenden Teile stehen unten in dieser Datei; der Neubau meldet seine ebenso an. So kommt
+#: und geht ein Teil, ohne dass diese Datei es merkt (Bauplan E0/E1). Reihenfolge = Anmeldung; ein Schlüssel zählt einmal (der erste).
 SOURCES: list[Source] = []
 
 
@@ -370,7 +369,7 @@ def take(db: Session, actor: UserProfile, key: str) -> None:
         raise NotFound("Diese Aufgabe gibt es nicht mehr – sie ist erledigt.")
     if not may(actor, task):
         raise Forbidden("Diese Aufgabe können Sie nicht nehmen – es fehlt das Recht oder die "
-                        "Kompetenz.")
+                        "Fähigkeit.")
     holder = holders.get(key)
     taken = Conflict("Diese Aufgabe hat schon jemand anderes genommen.", code="task_taken")
     if holder is not None and holder != actor.object_id:
@@ -430,7 +429,7 @@ def set_competences(db: Session, person: UserProfile, raw: Optional[list[str]]) 
     die letzte Person einer Kompetenz kann sie nicht verlieren (``competences.assert_drop``)."""
     wanted = comp.clean_list(raw)
     if wanted and not policy.is_staff(person):
-        raise Invalid("Kompetenzen hat nur, wer im ERP arbeitet.", field="competences")
+        raise Invalid("Fähigkeiten hat nur, wer im ERP arbeitet.", field="competences")
     db.flush()
     for lost in set(person.competences or []) - set(wanted):
         others = (db.query(func.count(UserProfile.id))

@@ -190,14 +190,14 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     if not dc.channel(data.channel).outside:
         _assert_internal(db, roles)
     if data.delivery != "mail":
-        if data.documents or data.voucher:
+        if data.documents:
             raise Invalid("Dokumente gehen in einer gewöhnlichen Mail hinaus – nicht in einem "
                           f"{dc.DELIVERIES[data.delivery]}.", field="documents")
         return _create_group(db, data, actor, subject, body)
     sender = actor.object_id
     if data.incoming:
         sender, roles = _incoming_call(data, roles, actor)
-    elif (body or data.documents or data.voucher) and dc.is_mail(data.channel) and policy.is_staff(actor):
+    elif (body or data.documents) and dc.is_mail(data.channel) and policy.is_staff(actor):
         _assert_mail(data, roles)
     docs = _documents(db, data, actor, roles)
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
@@ -240,17 +240,14 @@ def _closed(extra: Any, data: MessageIn) -> Any:
 
 def _documents(db: Session, data: MessageIn, actor: UserProfile,
                roles: dict[str, list[int]]) -> list[Document]:
-    """►► **Was die Mail hinausträgt** (``services/sending``): die gewählten Dokumente und die
-    Papiere einer Handlung am Beleg. Nur eine E-Mail von uns mit Empfänger trägt Dokumente. ◄◄"""
-    if not (data.documents or data.voucher):
+    """►► **Was die Mail hinausträgt** (``services/sending``): die gewählten Dokumente. Nur eine
+    E-Mail von uns mit Empfänger trägt Dokumente. ◄◄"""
+    if not data.documents:
         return []
     if not dc.is_mail(data.channel) or data.incoming or not policy.is_staff(actor):
         raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.", field="documents")
     docs = sending.documents_of(db, data.documents, actor)
     sending.assert_send(db, actor, docs, roles)
-    if data.voucher is not None:
-        papers = sending.voucher_papers(db, data.voucher, actor, roles)
-        docs += [p for p in papers if p.id not in {d.id for d in docs}]
     return docs
 
 

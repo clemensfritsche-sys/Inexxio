@@ -5,13 +5,11 @@ Tabelle). Hier stehen nur die Dinge, die keine Zeile ändern:
 
 * ``event`` – ein fachliches Ereignis (Mail gesendet, Datei gelesen, KI aufgerufen …),
 * ``tries`` – wie oft ein Ereignis zu einer Sache schon geschah (Fehlversuche zählen),
-* ``process_events`` – die Ereignisse des Prozesses (``process.<art>``; gelesen über die
-  Sicht ``process_log`` / ``models.ProcessEvent``),
 * ``seal_due`` / ``verify`` – die Versiegelung je Tag,
 * ``redact`` – die einzige erlaubte Änderung (Datenschutz), selbst protokolliert.
 
 Wer handelt, sagt ``core/actor.act`` – nie ein Parameter hier, ausser bei Ereignissen, die
-ausdrücklich jemand anderes trägt (die KI im Namen einer Person, das System im Prozess).
+ausdrücklich jemand anderes trägt (die KI im Namen einer Person).
 """
 
 from typing import Any, Optional
@@ -25,11 +23,6 @@ from ..core.database import json_safe
 _EVENT = text(
     "SELECT log_event(:name, :object_id, :payload, :tbl, :row_key, :kind, :actor)"
 ).bindparams(bindparam("payload", type_=JSONB))
-
-_PROCESS = text(
-    "SELECT log_process(:rows)"
-).bindparams(bindparam("rows", type_=JSONB))
-
 
 def event(db: Session, name: str, object_id: Optional[int] = None,
           payload: Optional[dict[str, Any]] = None, *, table: Optional[str] = None,
@@ -52,14 +45,6 @@ def tries(db: Session, name: str, key: str, value: Any) -> int:
     return int(db.execute(text(
         "SELECT count(*) FROM log WHERE event = :name AND payload ->> :key = :value"),
         {"name": name, "key": key, "value": str(value)}).scalar() or 0)
-
-
-def process_events(db: Session, rows: list[dict[str, Any]]) -> None:
-    """Die Ereignisse des Prozesses, in dieser Reihenfolge. Je Zeile: ``order_id``,
-    ``step_id``, ``instance_unit_id``, ``kind``, ``status_before``, ``status_after``,
-    ``payload``, ``actor_id`` (``user_profiles.id``; ``None`` = das System)."""
-    if rows:
-        db.execute(_PROCESS, {"rows": json_safe(rows)})
 
 
 def seal_due(db: Session) -> int:
