@@ -219,10 +219,10 @@ Vorschläge für den Neubau.
 | R63 | Steuer je Position, Steuercode mit Gültigkeit nach Leistungsdatum bzw. -zeitraum, gerundet je Satz auf der Summe. | Dienst; Tabelle je Jahr (wie `payroll_federal`) |
 | R64 | Jedes Geldereignis trägt Gesellschaft, Gegenpartei, Belegdatum, Steuerpunkt, Buchungsperiode, Beträge je Steuercode, Währung, bei Fremdwährung Kurs + Quelle + Stichtag, Dokument und Bezug. | DB: NOT NULL/Check |
 | R65 | Eine Zahlung vor jeder Rechnung erzeugt den Steuerpunkt an ihrem Datum (Quittung). | Dienst |
-| R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes behält sein Belegdatum und bekommt die nächste offene Buchungsperiode. | Tor T14 |
+| R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes behält sein Belegdatum und bekommt die nächste offene Buchungsperiode. | Tor T13 |
 | R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger (Versicherung); Empfänger bleibt der Leistungsempfänger. | Datenform |
 | R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | Tor T7 |
-| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn ein Wert ab CHF 500 verloren geht. | Tore T9, T12, T13 |
+| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn ein Wert ab CHF 500 verloren geht. | Tore T9, T11, T12 |
 | R70 | Ein Papier geht nur durch einen Menschen hinaus (Vorschau → Freigeben); die KI bereitet vor und zählt nie als Person. | Dienst; `handgriff` |
 | R71 | Ein Buchungsbeleg ist nie löschbar; der Datei-Bucket hält ≥ 11 Jahre. | Dienst `documents`; Infra |
 | R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile (inkl. Bezugskosten); fehlt er, heisst es «ohne Preis», nie 0. | Ableitung |
