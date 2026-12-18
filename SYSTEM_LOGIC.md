@@ -1,0 +1,119 @@
+# SYSTEM_LOGIC — die Regeln, wie sie sein sollen
+
+> **Das vorher notierte Soll der Tests.** Jede Zeile ist ein prüfbarer Satz aus dem Zielbild
+> `docs/konzept/neubau/zielbild-fassung-9.md` (Teil 4 Regeln, Teil 5.3 Tore) – dort steht der volle
+> Wortlaut mit der Durchsetzung; hier steht er gekürzt, mit Etappe (`docs/konzept/neubau/bauplan.md` §6)
+> und Stand. Bei Widerspruch gilt das Zielbild.
+>
+> Widerspricht der Code einem Satz, ist das ein **Befund** (`docs/backlog.md`), keine Korrektur
+> dieser Datei. Nach jeder Etappe wird die Spalte «Stand» nachgezogen (Bauplan §8, D6):
+> **offen** · **Gerüst Ex** · **gebaut in Ex**.
+>
+> Die Regeln des alten Kerns (vor E1) stehen in `docs/history/2026-12-neubau-e1-system-logic.md`.
+
+## Regeln R1–R84
+
+| Nr | Regel (gekürzt) | Etappe | Stand |
+|---|---|---|---|
+| R1 | Jedes Ding hat genau eine 9-stellige Objektnummer ohne Buchstaben; die Rechnungsnummer ist die Objektnummer des Rechnungspapiers, vergeben mit «Freigeben». | E2 | offen |
+| R2 | Jedes Stück, auch eines mit Inhalt, ist ein Ding mit eigener Nummer; keine Gruppe über Stücken, kein Suffix. | E9 | offen |
+| R3 | Eine Fassung heisst `<Nummer>-<n>`, n ab 1, lückenlos je Artikel bzw. Vorlage. | E2 | offen |
+| R4 | Ein Strich nach einer Objektnummer bedeutet überall Fassung, sonst nichts. | E2 | offen |
+| R5 | Jedes Geldereignis trägt eine lückenlose Journalnummer je eigener Gesellschaft; Rechnung bzw. Gutschrift und Geldereignis stehen 1:1. | E2 | offen |
+| R6 | Am Stück gespeichert sind nur Tatsachen; als Zustand nur «gesperrt» (mit Grund) und «verschrottet». | E9 | offen |
+| R7 | Verschrottet ist endgültig. | E9 | offen |
+| R8 | Ein Stück ist in höchstens einem laufenden Auftrag. | E9 | offen |
+| R9 | Rückverfolgung (einzeln · Los · ohne) und «sicherheitsrelevant» sind am Artikel Pflichtwahl ohne Vorbelegung. | E8 | offen |
+| R10 | «einzeln» wird ganz gescannt, «Los» als Stück plus Menge, «ohne» braucht keinen Scan. | E10 | offen |
+| R11 | Eine Menge kleiner als der Inhalt lässt den Rest im Stück; ein gescanntes Stück entsteht nie neu. | E12 | offen |
+| R12 | Der Eingang verlangt Los und Zeugnis nach Rückverfolgung und hält den Einstand fest; ohne Zeugnis nichts in ein sicherheitsrelevantes Produkt. | E9 | offen |
+| R13 | Ort ist ein Zeiger auf genau einen Halter (Stück, Person, Firma), ohne Zyklen; jedes Stück ausser verschrottetem hat einen Ort. | E9 | offen |
+| R14 | «Frei bei uns» = unser Eigentum, Halter-Kette bei uns, nicht gesperrt, in keinem laufenden Auftrag. | E9 | offen |
+| R15 | Eigentum folgt dem jüngsten nicht stornierten Beleg mit dem Stück, sonst der Herkunft; der Schluss setzt nie Eigentum. | E4 · E9 | offen |
+| R16 | Verbautes gehört dem Eigentümer des Trägers; ändert sich dadurch Eigentum, entsteht «Verrechnen». | E12 | offen |
+| R17 | Eine Sperre endet, wenn ein Auftrag das Stück greift; wer Gesperrtes, Verbautes oder Verkauftes greift, nennt einen Grund. | E9 | offen |
+| R18 | Ein Betriebsmittel zählt nie als Lager und wird belegt, nie verbraucht. | E9 | offen |
+| R19 | Artikel und Vorlage ändern sich nur durch eine neue Fassung; eine freigegebene Fassung ändert sich nie. | E2 · E8 | offen |
+| R20 | Bei einer neuen Artikel-Fassung ist «austauschbar?» Pflichtwahl; «Nein»/«unsicher» gibt eine neue Nummer, «Ja» die nächste Fassung. | E8 | offen |
+| R21 | Eine Freigabe braucht einen Grund und keine Lücke. | E2 · E8 | offen |
+| R22 | Ändert eine Fassung eine Prüfung (oder ist ein sicherheitsrelevanter Artikel «austauschbar: Ja»), gilt sie erst nach einer zweiten Person. | E8 · E11 | offen |
+| R23 | Freigeben darf, wer die Fähigkeit dafür hat; die zweite Person ist eine andere, auch extern per Link. | E2 · E8 | offen |
+| R24 | Ein Auftrag läuft nach der Fassung beim Anlegen; eine neue erreicht ihn nur als vorgeschlagene Abweichung. | E2 · E11 | offen |
+| R25 | Jedes Stück trägt die Artikel- und Vorlage-Fassung, nach der es entstand; nur «auf -n bringen» ändert sie. | E9 | offen |
+| R26 | Der Scan weist ein Stück einer gesperrten oder noch nicht gültigen Fassung beim Verbauen und Hinausgeben ab. | E13 | offen |
+| R27 | «Entstehen neu» braucht eine freigegebene Artikel-Fassung; ein Muster wird nie verkauft. | E9 · E13 | offen |
+| R28 | Eine Vorlage ist Start · Schritte · Schluss; die Schritte laufen der Reihe nach, je Stück. | E2 | offen |
+| R29 | Ein Schritt ist erledigt, wenn alle Prüfpunkte beantwortet sind; ein Verb «‹Schritt› erledigen», ein Endpunkt. | E10 | offen |
+| R30 | Je Auftrag, Schritt, Stück, Prüfpunkt und Durchlauf gilt genau eine Antwort; Berichtigen mit Grund. | E11 | offen |
+| R31 | Jeder Prüfpunkt ist Pflicht für jedes Stück; ohne Soll kann er nie «nicht gut» sein. | E11 | offen |
+| R32 | Nicht gut ist ein Befund: nacharbeiten höchstens n-mal, danach gesperrt; «sperren» sperrt sofort. | E11 | offen |
+| R33 | Prüft «jemand anderes», bestätigt eine Person, die den Schritt am Stück nicht erledigt hat; bis dahin wartet das Stück. | E11 | offen |
+| R34 | Wer einen wartenden Schritt trotzdem erledigt, wird nicht abgewiesen: Abweichung mit Namen, der Schluss hält das Stück. | E11 | offen |
+| R35 | Prüfen am Foto ist erlaubt, ausser bei sicherheitsrelevanten Artikeln und «nur vor Ort»; vermerkt. | E11 | offen |
+| R36 | «Nicht nötig» an einem «manchmal»-Schritt mit Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E10 · E11 | offen |
+| R37 | Ein Prüfpunkt fällt nur als Abweichung mit Grund und zweiter Person weg. | E11 | offen |
+| R38 | Jede Abweichung hat Grund und Namen; berührt sie Geld, fragt das System «verrechnen?». | E11 | offen |
+| R39 | Ein Schritt wartet auf sein Material ohne Zustand; fehlendes Material ist eine Zeile. | E12 | offen |
+| R40 | Material liegt dort, wo das Stück liegt; aus welchen Stücken genommen wird, sagt der Server (älteste zuerst). | E12 | offen |
+| R41 | Der Schluss gilt für jedes Stück: gute → Lager oder Kunde, gesperrte → bleiben oder zurück. | E13 | offen |
+| R42 | Hinaus und Papiere nur für Stücke mit allen Prüfpunkten gut, ohne offene Prüfung oder Befund, mit gültiger Fähigkeit. | E13 | offen |
+| R43 | Die Konformitätserklärung nur für gute Stücke, unterschrieben von einer bevollmächtigten Person, nie von der KI. | E13 | offen |
+| R44 | Der Ausgang ist abgeleitet; ein Auftrag ohne Stück ist erfüllt, wenn jeder Schritt erledigt oder «nicht nötig» ist. | E2 | offen |
+| R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. bezahlter Anzahlung. | E4 | offen |
+| R46 | «Gehört zu» zeigt auf höchstens einen Auftrag, ohne Zyklus; Stunden, Kosten, Fortschritt rechnen hoch. | E14 | offen |
+| R47 | Eine Fähigkeit «mit Nachweis» gilt nur an Tagen mit gültigem Nachweis-Dokument. | E13 | offen |
+| R48 | Ein Prüfpunkt kann ein Papier im Schluss verlangen; welche, steht in der Vorlage des Betriebs. | E13 | offen |
+| R49 | Aufgaben sind abgeleitet; eine Person, eine genommene Aufgabe; genommen am Datensatz. | E10 | offen |
+| R50 | Gestempelte Zeit gehört der genommenen Aufgabe; Zuordnen ändert nie die Arbeitszeit. | E10 | offen |
+| R51 | Stunden je Person und Auftrag sind auswertbar – für die Person und den Admin. | E10 | offen |
+| R52 | Ein Termin liegt am Start, an einem Schritt oder am Schluss und gehört dem Auftrag, nie der Vorlage. | E2 · E14 | offen |
+| R53 | Ein Schritt mit Termin belegt Personen und Betriebsmittel; Konflikte warnen, sperren nie. | E14 | offen |
+| R54 | Eine Frist ist «gültig bis» an einem Dokument; fällig wird eine Aufgabe «Starten», nie still ein Auftrag. | E14 | offen |
+| R55 | Ein Prüfintervall am Artikel füllt «gültig bis» nur vor (Datum oder Betriebsstunden, das frühere). | E14 | offen |
+| R56 | «Nicht mehr erinnern» an einer Frist ist eine Tatsache mit Grund. | E14 | offen |
+| R57 | Kein Offline-Arbeiten; Nachgetragenes trägt Grund und «ohne Scan». | E10 | offen |
+| R58 | Ein Beleg hat genau eine Partei und Richtung und hängt an einem Auftrag oder einer eigenen Gesellschaft (mit Kostenart). | E2 · E6 | offen |
+| R59 | Geld ändert nur der Beleg. | E2 | offen |
+| R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Storno bzw. Gutschrift mit Nummer und Datum des Originals. | E2 · E5 | offen |
+| R61 | Die Schlussrechnung zieht Anzahlungs- und Teilrechnungen je Satz ab; Σ Steuer = Steuer der Gesamtleistung. | E4 | offen |
+| R62 | Als Lieferung verrechnet wird nur ein gutes Stück, ein gesperrtes nie (die Arbeit ist eine Leistungszeile). | E13 | offen |
+| R63 | Steuer je Position, Steuercode mit Gültigkeit nach Leistungsdatum, gerundet je Satz auf der Summe. | E2 | offen |
+| R64 | Jedes Geldereignis trägt Gesellschaft, Gegenpartei, Daten, Periode, Beträge je Steuercode, Währung (mit Kurs), Dokument, Bezug. | E2 · E5 | offen |
+| R65 | Eine Zahlung vor jeder Rechnung erzeugt den Steuerpunkt an ihrem Datum (Quittung). | E3 | offen |
+| R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes bekommt die nächste offene Periode. | E2 | offen |
+| R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger. | E3 | offen |
+| R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | E2 | offen |
+| R69 | Zu zweit, wenn Geld hinausgeht, eine Prüfung wegfällt oder sich ändert, oder ab CHF 500 Wert verloren geht. | E7 · E9 | offen |
+| R70 | Ein Papier geht nur durch einen Menschen hinaus; die KI bereitet vor und zählt nie als Person. | E2 | offen |
+| R71 | Ein Buchungsbeleg ist nie löschbar; der Datei-Bucket hält ≥ 11 Jahre. | E0 · E2 | Gerüst E0 |
+| R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile; fehlt er, heisst es «ohne Preis», nie 0. | E6 · E12 | offen |
+| R73 | Miete hat den Steuercode «Vermietung», nur Inland, Zahlungsfrist > 0. | E15 | offen |
+| R74 | Ein Auftrag hat höchstens einen Nachfolger; nach einem Halt nur die älteste verpasste Lieferung plus Aufgabe; Miete holt nach. | E15 | offen |
+| R75 | Ein Lieferstopp ist eine Aufgabe ab der 2. Mahnung, nie selbsttätig; Miete ab der 3. «Gerät zurückholen?». | E15 | offen |
+| R76 | «Kündigen zum <Datum>» lässt die Kette bis dahin laufen; «sofort» = heute. | E15 | offen |
+| R77 | Der Kern kennt keine Kontonummer; Buchungen entstehen später aus Geldereignissen. | E2 | offen |
+| R78 | Eine Handlung steht nur an ihrem Datensatz; Liste, Feed und «Jetzt» haben keinen Knopf. | E2 | offen |
+| R79 | Ein Datensatz hat höchstens einen roten Hauptknopf; fehlt er, sagt eine Zeile, wer dran ist. | E2 | offen |
+| R80 | Ein Etikett zeigt einen Zustand und handelt nie. | E2 | offen |
+| R81 | Die Suche findet und öffnet; das «+» legt an und spricht. | E2 | offen |
+| R82 | Kein `<select>`: ≤ 3 Werte Segment, ≤ 7 Etiketten-Reihe, mehr Suchblatt. | E2 | offen |
+| R83 | Jedes Wort der Oberfläche kommt aus dem Wörterbuch; verbotene Wörter kommen nie vor. | E0 · E2 | Gerüst E0 |
+| R84 | Jedes Tor zeigt sich am Datensatz als Schloss mit einem Satz und dem, der es löst. | E2 | offen |
+
+## Tore T1–T13
+
+| Nr | Tor (`TORE`) | Satz | Etappe | Stand |
+|---|---|---|---|---|
+| T1 | `freigabe` | Eine Fassung mit Lücken oder ohne Grund lässt sich nicht freigeben. | E2 · E8 | offen |
+| T2 | `geld` | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. Anzahlung. | E4 | offen |
+| T3 | `zweite` | Prüft eine zweite Person, wartet das Stück – nie prüft, wer es gemacht hat. | E11 | offen |
+| T4 | `nacharbeit` | Nicht gut → nacharbeiten; nach dem letzten erlaubten Mal ist das Stück gesperrt. | E11 | offen |
+| T5 | `gesperrt` | Ein gesperrtes Stück geht nicht als geliefert hinaus und wird nicht als Lieferung verrechnet. | E13 | offen |
+| T6 | `hinaus` | Hinaus und Papiere nur, wenn alles gut, geprüft, ohne Befund und mit gültigem Nachweis. | E13 | offen |
+| T7 | `rechnung` | Rechnung am Schluss nur über gute Stücke; Preis 0 nur mit Grund; Miete nur Inland, Frist > 0. | E2 · E13 · E15 | offen |
+| T8 | `manchmal` | «Nicht nötig» braucht Namen und Grund; fallen Prüfpunkte weg, bestätigt eine zweite Person. | E11 | offen |
+| T9 | `fassung2` | Wer eine Prüfung ändert, braucht eine zweite Person – bis dahin gilt die alte Fassung. | E8 · E11 | offen |
+| T10 | `fassung_scan` | Ein Stück einer gesperrten oder noch nicht gültigen Fassung wird beim Scan abgewiesen. | E13 | offen |
+| T11 | `zahlungsdatei` | Eine Zahlungsdatei geht erst hinaus, wenn eine zweite Person sie freigibt. | E7 | offen |
+| T12 | `verlust` | Ein Verlust ab CHF 500 bestätigt eine zweite Person. | E9 | offen |
+| T13 | `periode` | In einer abgeschlossenen Periode entsteht nichts mehr. | E2 | offen |

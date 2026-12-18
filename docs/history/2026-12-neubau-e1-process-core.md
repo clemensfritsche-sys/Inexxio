@@ -1,3 +1,5 @@
+> **Stand vor E1 (18.12.2026), ersetzt durch das Zielbild `docs/konzept/neubau/zielbild-fassung-9.md` und die neue `PROCESS_CORE.md`.** Wörtlich aufbewahrt; beschreibt den alten Kern, der mit Etappe E1 entfernt wurde.
+
 # PROCESS_CORE — die Grundlogik des Prozesses
 
 > **Verbindlich und systemweit.** Wer ein Prozessschrittmodul baut, hält sich hieran. Was hier

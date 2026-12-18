@@ -1,3 +1,5 @@
+> **Stand vor E1 (18.12.2026), ersetzt durch das Zielbild `docs/konzept/neubau/zielbild-fassung-9.md` und die neue `SYSTEM_LOGIC.md`.** Wörtlich aufbewahrt; beschreibt den alten Kern, der mit Etappe E1 entfernt wurde.
+
 # SYSTEM_LOGIC — die Regeln, wie sie sein sollen
 
 > **Was dieses Dokument ist.** Die Prozesslogik als **Sollzustand**, in prüfbaren Sätzen.
