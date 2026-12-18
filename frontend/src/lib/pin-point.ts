@@ -3,9 +3,10 @@
  *
  * Eine Rückmeldung zur Software ist eine gewöhnliche Erfassung (`docs/konzept/lernende-firma.md`):
  * die Stecknadel im «+» lässt auf ein Element zeigen; daraus wird **eine Zeile Text** («Stelle:
- * …») vor dem, was man schreibt oder sagt, und der Hinweis ist der Artikel, der die Software ist
- * – «ERP» auf `/erp`, sonst «Website» (`PIN_HOMES`). Die KI legt ab wie jede Erfassung: eine
- * Notiz an diesem Artikel, Teil der lernenden Firma. Es gibt keine eigene Tabelle dafür.
+ * ERP · …» bzw. «Stelle: Website · …», `PIN_AREAS`) vor dem, was man schreibt oder sagt, und der
+ * Hinweis ist die **Betreiber-Gesellschaft** (`capture-sheet.operatorHome`). Die KI legt ab wie
+ * jede Erfassung: eine Notiz am Betreiber, Teil der lernenden Firma. Es gibt keine eigene Tabelle
+ * dafür; was früher an den Artikeln «ERP» und «Website» hing, bleibt dort.
  *
  * Die Oberfläche benennt ihre Orte selbst: Abschnitte, Reiter und Modul-Karten tragen
  * `data-where-*` (`detail-frame`, `detail-tabs`, `module-card`, `beleg/shared`). Daraus wird
@@ -15,8 +16,8 @@
 /** Unsere eigene Oberfläche (das «+», seine Knöpfe) ist nie das Ziel der Stecknadel. */
 export const PIN_UI = 'data-pin-ui';
 
-/** Die Artikel, an denen Rückmeldungen zur Software hängen – je nach Seite. */
-const PIN_HOMES = { erp: 'ERP', website: 'Website' } as const;
+/** Welche Software gemeint ist – das erste Wort der Zeile «Stelle: …», je nach Seite. */
+const PIN_AREAS = { erp: 'ERP', website: 'Website' } as const;
 
 /**
  * Die Farben der Stecknadel als Werte, nicht als Tokens: sie zeichnet auch im Dokument der
@@ -98,18 +99,18 @@ function kindOf(el: Element): string {
 }
 
 /** Gehört diese Seite zum ERP? Sonst ist es die Website (auch Konto, Anmelden, Beleg). */
-export function pinHome(path = typeof window === 'undefined' ? '' : window.location.pathname): string {
-  return path === '/erp' || path.startsWith('/erp/') ? PIN_HOMES.erp : PIN_HOMES.website;
+function pinArea(path: string): string {
+  return path === '/erp' || path.startsWith('/erp/') ? PIN_AREAS.erp : PIN_AREAS.website;
 }
 
 /**
- * ►►► **Die Stelle in einer Zeile** – Seite, offener Datensatz, Herkunft, Element. ◄◄◄
- * «Stelle: /erp · Datensatz 100000005 · Zahlung › Positionen · Knopf «Prüfen und freigeben»».
+ * ►►► **Die Stelle in einer Zeile** – Software, Seite, offener Datensatz, Herkunft, Element. ◄◄◄
+ * «Stelle: ERP · /erp · Datensatz 100000005 · Zahlung › Positionen · Knopf «Prüfen und freigeben»».
  * `cut` ist die eine Kapp-Funktion – jede Angabe läuft durch sie (und damit durch `clean`).
  * `win` ist das Fenster, in dem gezeigt wurde (die Website hinter dem eingebetteten «+»).
  */
 export function describePlace(el: Element, openRecord?: number | null, win: Window = window): string {
-  const parts = [cut(win.location.pathname + win.location.search, MAX.path)];
+  const parts = [pinArea(win.location.pathname), cut(win.location.pathname + win.location.search, MAX.path)];
   if (openRecord) parts.push(`Datensatz ${openRecord}`);
   const origin = cut(originOf(el), MAX.origin);
   if (origin) parts.push(origin);

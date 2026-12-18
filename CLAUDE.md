@@ -645,8 +645,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
-  «Stelle: Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text; der Hinweis ist
-  der Artikel **«ERP»** (auf `/erp`) bzw. **«Website»**.
+  «Stelle: ERP · Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text («ERP» auf
+  `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
+  hängt die Rückmeldung als Notiz. Was früher an den Artikeln «ERP» und «Website» hing, bleibt dort.
 - **Das «+» auf der Website** (`website/src/scripts/capture.ts`): nur für angemeldetes Personal;
   öffnet `/erp/erfassen` (dasselbe «+») in einem Rahmen – das Gespräch läuft dort, die Stecknadel
   zeigt auf die Website, «Neu anlegen» und «Öffnen» springen ins ERP (`?neu=…&handgriff=…`, `?open=…`).
@@ -1461,7 +1462,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; Vorschläge aus Mails am
   Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
-  als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
+  als Notiz an der Betreiber-Gesellschaft («ERP» bzw. «Website» in der Zeile «Stelle»); **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
 - **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
   was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, die Anfragen.

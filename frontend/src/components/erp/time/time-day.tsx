@@ -22,7 +22,8 @@ import { Row, StatusDot } from '@/components/erp/fields';
 
 /** Der Punkt des Stempels (grün Kommen, rot Gehen) steht vor dem Wort. */
 const STAMP_DOT = { marginRight: 8, verticalAlign: 1 };
-import { LedgerRow, StageAction } from '@/components/erp/module-ui';
+import { StageAction } from '@/components/erp/ui/action';
+import { LedgerRow } from '@/components/erp/ui/ledger';
 import { api, assetUrl } from '@/lib/api';
 import { useDebouncedQuery } from '@/lib/queries';
 import { NOTHING, day as dayText, dayShort, dayTitle } from '@/lib/when';

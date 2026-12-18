@@ -10,7 +10,7 @@ import { VOUCHER_STAGE } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
 import { Field } from '@/components/form/field';
 import { StatusDot } from '@/components/erp/fields';
-import { ACT_H, ActionButton, Steady } from '@/components/erp/module-ui';
+import { ACT_H, ActionButton, Steady } from '@/components/erp/ui/action';
 import { formBody, formProblem, formWord, startForm } from './forms';
 import type { Form } from './forms';
 import { gapsWord, may, paperIcon, unsigned } from './shared';

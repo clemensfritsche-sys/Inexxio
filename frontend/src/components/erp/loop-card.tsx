@@ -6,7 +6,7 @@ import type { LoopView } from '@/types';
 import { DayInput } from '@/components/form/field';
 import { Segmented, inputClass } from '@/components/erp/controls';
 import { StatusDot } from '@/components/erp/fields';
-import { ActionButton } from '@/components/erp/module-ui';
+import { ActionButton } from '@/components/erp/ui/action';
 import { ObjId } from '@/components/erp/obj-id';
 import { TONE } from '@/lib/status-tone';
 import { day } from '@/lib/when';

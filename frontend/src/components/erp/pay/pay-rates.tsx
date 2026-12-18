@@ -15,7 +15,7 @@ import { Check, Plus, X } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { Row } from '@/components/erp/fields';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { LedgerRow } from '@/components/erp/module-ui';
+import { LedgerRow } from '@/components/erp/ui/ledger';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
