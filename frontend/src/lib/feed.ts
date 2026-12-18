@@ -1,8 +1,8 @@
 /**
  * ►►► **Was das ERP von React Query hält – und was ein Schreibvorgang daran ändert.** ◄◄◄
  *
- * Der Feed (`app/(erp)/erp/page.tsx`) hält jede Liste unter `['feed', <Liste>]` (Artikel,
- * Aufträge, Instanzen und Dokumente dazu mit der Suche, seitenweise), die Detailansichten ihre Daten unter `[<Bereich>, …]`
+ * Der Feed (`app/(erp)/erp/page.tsx`) hält jede Liste unter `['feed', <Liste>]` (Dokumente
+ * dazu mit der Suche, seitenweise), die Detailansichten ihre Daten unter `[<Bereich>, …]`
  * (`lib/queries.ts` baut die Schlüssel). `lib/api.ts` meldet jede erfolgreiche Anfrage, die
  * kein GET ist, mit ihrem Pfad (`DATA_CHANGED`); `lib/use-feed.ts` invalidiert dann genau
  * die Bereiche, die `touchedBy` nennt – die EINE Stelle der Invalidierung.
@@ -23,12 +23,11 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'articles', 'orders', 'instances', 'documents', 'todo'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
-export const DETAILS = ['order', 'instance', 'article', 'articleProcess', 'stock', 'units',
-  'unitOptions', 'document', 'documentsOf', 'payments', 'history', 'senders', 'mailboxes',
+export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
   'held', 'pay'] as const;
 export type Detail = (typeof DETAILS)[number];
@@ -50,7 +49,7 @@ const API = '/api/v1';
  * Pfad (hinter `API`) → betroffene Bereiche; **der erste passende Eintrag gilt**, also das
  * Genauere zuerst. **Jede Änderung steht im Log** – darum lädt jeder Schreibvorgang auch
  * den Verlauf (`history`) nach. `=` am Anfang heisst «genau dieser Pfad», sonst ist es ein Präfix ganzer
- * Pfadteile (`erp/orders` trifft `erp/orders/…`, nicht `erp/ordersx`). `*` steht für genau einen
+ * Pfadteile (`erp/records` trifft `erp/records/…`, nicht `erp/recordsx`). `*` steht für genau einen
  * Pfadteil (eine Nummer).
  */
 /**
@@ -61,26 +60,15 @@ const LOGGED: readonly Area[] = ['history', 'pins'];
 
 const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Prüfen, Vorschau, Lesen und Verfassen der KI legen nichts an.
-  ['=erp/articles/validate', []],
-  ['=erp/orders/validate', []],
   ['=erp/documents/read', []],
   ['=erp/documents/compose', []],
   ['=erp/documents/model', []],
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
-  // Die Nummer nach Onshape: ein Ereignis am Artikel, eine Aufgabe weniger (oder mehr).
-  ['erp/onshape/number', ['todo', 'article', ...LOGGED]],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
-  // Ein Auftrag bewegt Stücke, meldet die Stückliste am Artikel, legt Papiere als
-  // Dokumente an und macht Papiere fällig.
-  ['erp/orders', ['orders', 'instances', 'articles', 'documents', 'todo', 'order', 'instance',
-    'article', 'stock', 'units', 'unitOptions', 'document', 'documentsOf', 'payments', ...LOGGED]],
-  ['erp/instances', ['instances', 'orders', 'instance', 'units', 'stock', 'unitOptions', ...LOGGED]],
-  ['erp/places', ['instances', 'instance', 'units', ...LOGGED]],
-  ['erp/articles', ['articles', 'article', 'stock', 'catalog', ...LOGGED]],
   // Ein Dokument im Feld des Lohns (Spesenquittung, Anmeldung EO/Suva) ändert dessen Ansicht.
   ['erp/documents', ['documents', 'todo', 'document', 'documentsOf', 'pay', ...LOGGED]],
   ['erp/attachments', ['documents', 'todo', 'document', 'documentsOf', ...LOGGED]],
@@ -143,8 +131,8 @@ export function touchedBy(path: string): readonly Area[] {
   return AREAS;
 }
 
-/** Seitengrösse jeder Liste, die der Server blättert und durchsucht (Artikel, Aufträge,
- *  Instanzen, Dokumente – `search`, `limit`, `offset`). */
+/** Seitengrösse jeder Liste, die der Server blättert und durchsucht (Dokumente – `search`,
+ *  `limit`, `offset`). */
 export const FEED_PAGE = 100;
 
 /**

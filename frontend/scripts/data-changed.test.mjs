@@ -31,7 +31,7 @@ function answer(status, body = {}) {
 test('eine erfolgreiche schreibende Anfrage meldet ihren Pfad – ein GET nie', async () => {
   heard.length = 0;
   answer(200, { object_id: 1 });
-  await api.getOrder(100000123);
+  await api.getDocument(100000123);
   assert.deepEqual(heard, [], 'ein Lesen meldet eine Änderung');
   const talk = 7;
   await api.stopTalk(talk);

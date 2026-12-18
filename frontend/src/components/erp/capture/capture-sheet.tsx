@@ -36,8 +36,6 @@ export interface PinHost { doc: Document; win: Window; hide: () => void; show: (
 const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
   { type: 'person', record: 'user', label: 'Person' },
   { type: 'company', record: 'organization', label: 'Firma' },
-  { type: 'article', record: 'article', label: 'Artikel' },
-  { type: 'order', record: 'order', label: 'Auftrag' },
   { type: 'document', record: 'document', label: 'Dokument' },
 ];
 

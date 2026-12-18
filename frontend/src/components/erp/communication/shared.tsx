@@ -1,7 +1,6 @@
 'use client';
 
 import { Lock, Mail, Megaphone, Newspaper, Phone, StickyNote, type LucideIcon } from 'lucide-react';
-import { MODULE_TONE } from '@/lib/modules';
 import { DELIVERY_LABELS, lookup, type ChannelKind, type DeliveryKey } from '@/lib/vocab';
 
 // ►►► **Was Verlauf und Eingabe teilen** – wer (`Person`), welche Art (`Mode`, `KINDS`), welcher
@@ -45,9 +44,9 @@ export const KINDS: Kind[] = [
 
 /** ►►► **Gleicher Betreff, gleiche Farbe.** ◄◄◄ Fest aus dem Anliegen abgeleitet – nicht
  *  zufällig: dieselbe Farbe nach dem Neuladen und bei jedem Kollegen. Die Farben sind die
- *  gedämpften des Hauses (`MODULE_TONE`), bewusst ohne Rot und Orange: die gehören dem
- *  Zustand (offen · überfällig), und ein Betreff darf nicht wie einer aussehen. */
-const TOPIC_TONES = (['slate', 'plum', 'moss', 'teal', 'clay', 'sand'] as const).map((k) => MODULE_TONE[k].fg);
+ *  gedämpften des Hauses, bewusst ohne Rot und Orange: die gehören dem Zustand (offen ·
+ *  überfällig), und ein Betreff darf nicht wie einer aussehen. */
+const TOPIC_TONES = ['var(--accent-ink)', '#6B5A78', '#5A7048', '#4A6E70', '#8C5A50', '#9A7238'] as const;
 export function topicColor(topic: string): string {
   let h = 0;
   for (const ch of topic.toLocaleLowerCase('de-CH')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

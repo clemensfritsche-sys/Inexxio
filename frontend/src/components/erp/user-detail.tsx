@@ -14,7 +14,6 @@ import { Card, RecordPane, DetailBody, DetailHeader, ReadField, TodoAt, TodoChip
 import { DocumentTiles } from '@/components/erp/documents';
 import { TimeCard } from '@/components/erp/time/time-card';
 import { PayCard, useFormerPay } from '@/components/erp/pay/pay-card';
-import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
 import { sectionItems, todoChanged } from '@/lib/todo';
 // **ERP ist Master, das Profil ist der Spiegel** – der Profil-Teil nutzt dieselben Bausteine
 // wie das Konto (ein Formular, ein Auto-Save, Google-Adress-Suche); dazu nur die ERP-Extras
@@ -302,7 +301,6 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
   const name     = userDisplayName(record);
   const hasName  = !!name && name !== record.email;
   const initials = userInitials(name, record.email);
-  const payments = usePayments(record.object_id != null ? { person: record.object_id } : null);
   // «Änderungen zeigen» im Verlauf – standardmässig aus.
   const [changes, setChanges] = useState(false);
   const id = record.object_id;
@@ -339,14 +337,6 @@ export function UserDetail({ record, isAdmin, onBack, me, todo }: {
               Austritt für den Admin weiter, solange Lohnpapiere da sind. */}
           {id != null && ((isStaff(record.role) && (isAdmin || me?.object_id === id)) || formerPay) && (
             <PayCard person={id} me={me?.object_id} todo={sectionItems(todo, 'lohn')} />
-          )}
-          {/* ►►► **Zahlungen** – jede Zahlung, in der diese Person Partei ist; eine Ableitung, keine
-              Kopie. Ohne Zahlung kein Abschnitt. */}
-          {payments != null && payments.length > 0 && (
-            <Card title="Zahlungen" anchor="zahlungen" info={PAYMENTS_TIP} wide jump
-              extra={<TodoChip items={sectionItems(todo, 'zahlungen')} />}>
-              <PaymentList rows={payments} />
-            </Card>
           )}
           <ProfileForm key={id} record={record} isAdmin={isAdmin} todo={todo} />
           <DocumentTiles objectId={id} />

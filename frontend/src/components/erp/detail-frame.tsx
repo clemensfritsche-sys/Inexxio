@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, GitBranch, Home, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Home, ExternalLink } from 'lucide-react';
 import type { StatusTone, StatusCfg } from '@/lib/status-tone';
 import { TYPE_META } from '@/lib/erp-record';
 import type { ErpRecordType, Todo, TodoItem } from '@/types';
@@ -14,7 +14,7 @@ import { StatusBadge } from '@/components/erp/fields';
 
 // ►►► **Die Anatomie eines Datensatz-Fensters** – Kopf (`DetailHeader`, `RecordIcon`), Breite
 // (`DetailBody`), Seite (`RecordPane` mit Sprungleiste), Abschnitte (`Card`, `SectionSep`),
-// Werte (`SPEC`, `SpecSection`, `ReadField`) und Aufgaben (`TodoChip`). ◄◄◄
+// Werte (`ReadField`) und Aufgaben (`TodoChip`). ◄◄◄
 
 // ─── Abschnitt: die Einheit einer Datensatz-Seite ─────────────────────────────
 
@@ -204,36 +204,6 @@ function useJumpMarks(pane: React.RefObject<HTMLDivElement | null>) {
   return { marks, active };
 }
 
-export const SPEC = {
-  /** auto-fit-Werteraster; `min(100%, …)` kollabiert auf Mobile sauber. */
-  grid: {
-    display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
-    gap: '22px clamp(18px, 4vw, 40px)',
-  } as React.CSSProperties,
-};
-
-/**
- * Unterabschnitt einer Spezifikations-Karte: 32-px-Symbol + Titel über einer Haarlinie,
- * darunter das Werte-Raster. Gliedert eine Karte, ohne eine zweite Karte zu öffnen.
- */
-export function SpecSection({ icon: Icon, title, children }: {
-  icon: ElementType; title: string; children: ReactNode;
-}) {
-  return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 11, paddingBottom: 14, margin: '18px 0 20px', borderBottom: '1px solid var(--border-1)' }}>
-        <span style={{ ...SPEC_ICO, width: 32, height: 32 }}><Icon size={16} /></span>
-        <h3 style={{ font: '600 16px var(--font-display)', letterSpacing: '-.01em', margin: 0, flex: 1, color: 'var(--fg-1)' }}>{title}</h3>
-      </div>
-      <div style={SPEC.grid}>{children}</div>
-    </div>
-  );
-}
-
-const SPEC_ICO: React.CSSProperties = {
-  width: 34, height: 34, borderRadius: 'var(--r-sm)', background: 'var(--accent-soft)', color: 'var(--accent)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
-};
 
 function linkHost(href: string): string {
   try { return new URL(href).hostname.replace(/^www\./, ''); } catch { return href; }
@@ -355,17 +325,15 @@ export function SectionSep({ label, todo, anchor, tip, jump }: {
 
 /**
  * **Das Symbol eines Datensatzes — EINE Komponente für Feed und Detail-Kopf.** Alles aus
- * `TYPE_META`, nur die Grösse variiert; ein Benutzer ist rund. Die Abweichung ist ein
+ * `TYPE_META`, nur die Grösse variiert; ein Benutzer ist rund. Eine eigene Gesellschaft ist ein
  * Zeichen am Symbol, kein Textlabel.
  */
-export function RecordIcon({ type, size, photoUrl, initials, deviation, own, todo, onTodo }: {
+export function RecordIcon({ type, size, photoUrl, initials, own, todo, onTodo }: {
   type: ErpRecordType;
   size: number;
   photoUrl?: string | null;
   initials?: string;
-  deviation?: boolean;
-  /** Eine **unserer** Gesellschaften – dieselbe Form wie die Abweichung: ein Zeichen
-   *  am Symbol, kein Text daneben. */
+  /** Eine **unserer** Gesellschaften – ein Zeichen am Symbol, kein Text daneben. */
   own?: boolean;
   /** **Was zu tun ist** (`lib/todo`) – Zahl oben rechts, rot wenn dringend, Hover je Abschnitt. */
   todo?: Todo | null;
@@ -397,12 +365,6 @@ export function RecordIcon({ type, size, photoUrl, initials, deviation, own, tod
           <Home size={Math.round(mark * 0.62)} />
         </IconMark>
       )}
-      {deviation && (
-        <IconMark corner="bottom" size={mark} bg="var(--warning)"
-          tip="Abweichung – dieser Auftrag hat Einzelinstanzen aus einem laufenden Auftrag übernommen">
-          <GitBranch size={Math.round(mark * 0.62)} />
-        </IconMark>
-      )}
       {!!todo?.count && (
         <IconMark corner="top" size={mark} onClick={onTodo}
           bg="var(--inexxio-red)" tip={todoTip(todo.items)}>
@@ -421,7 +383,7 @@ export function RecordIcon({ type, size, photoUrl, initials, deviation, own, tod
  *               Objektnummer · Symbol-Aktionen · Status-Aktionen        [Status rechts]
  */
 export function DetailHeader({
-  type, photoUrl, initials, deviation, own, todo, title, placeholder = 'Ohne Bezeichnung',
+  type, photoUrl, initials, own, todo, title, placeholder = 'Ohne Bezeichnung',
   objectId, objectIdText, objectIdHint, actions, status, right, onBack, children,
 }: {
   /** **Der Datensatztyp — und sonst nichts**: Symbol, Farbe und Eyebrow aus `TYPE_META`. */
@@ -430,9 +392,7 @@ export function DetailHeader({
   photoUrl?: string | null;
   /** Fällt das Foto weg: Initialen im selben runden Kasten. */
   initials?: string;
-  /** **Abweichung** – ein Zeichen am Symbol, siehe `RecordIcon`. */
-  deviation?: boolean;
-  /** **Eigenes Unternehmen** – ein Zeichen am Symbol wie die Abweichung. */
+  /** **Eigenes Unternehmen** – ein Zeichen am Symbol, siehe `RecordIcon`. */
   own?: boolean;
   /** **Was zu tun ist** – die Zahl am Symbol, siehe `RecordIcon`; ein Klick springt hin. */
   todo?: Todo | null;
@@ -469,7 +429,7 @@ export function DetailHeader({
       <div className="erp-head-top">
         <div className="erp-head-icon">
           <RecordIcon type={type} size={56} photoUrl={photoUrl} initials={initials}
-            deviation={deviation} own={own} todo={todo}
+            own={own} todo={todo}
             onTodo={todo ? () => jumpToTodo(todo.items) : undefined} />
         </div>
         <div className="erp-head-text">
@@ -514,11 +474,6 @@ export function HeaderAction({ label, tone = 'primary', hint, disabled, onClick 
   );
 }
 
-/** Trennstrich zwischen Aktionsgruppen im Kopf (Objektnummer | Symbole | Status-Aktion). */
-export function HeaderSep() {
-  return <span style={DH.idsep} />;
-}
-
 const DH: Record<string, React.CSSProperties> = {
   head: {
     // Weiss mit Haarlinie; der unterstrichene Eintrag der Sprungleiste liegt auf dieser Linie.
@@ -545,5 +500,4 @@ const DH: Record<string, React.CSSProperties> = {
   titleEmpty: { color: 'var(--fg-4)', fontStyle: 'italic', fontWeight: 700 },
   sub: { display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap', minWidth: 0 },
   subN: { fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--fg-3)', fontSize: 13 },
-  idsep: { width: 1, height: 16, background: 'var(--border-2)', margin: '0 2px' },
 };

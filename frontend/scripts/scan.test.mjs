@@ -1,13 +1,11 @@
 /**
- * ►►► **Was der Scanner annimmt, anbietet und wohin er ablegt** (`src/lib/scan.ts`). ◄◄◄
+ * ►►► **Was der Scanner annimmt und anbietet** (`src/lib/scan.ts`). ◄◄◄
  *
  * Gefahren gegen die echte Quelle (transpiliert, `lib/source.load`). Die Regeln:
  * - **«Erkannt» heisst «gibt es»** – ein freier Lookup fragt nach; eine fremde, formal
  *   gültige Nummer kommt nicht still durch, und ein Ausfall der Frage ist nicht «nicht im ERP».
  * - **Die Vorschlagsquelle macht nichts gültig** – was ein Schritt annimmt, sagt allein
  *   seine Prüfung (`objectCodes.check`); `suggest` wird dort nicht gelesen.
- * - **Ware zuerst, Ziel zuletzt** – der Ziel-Scan ist die Quittung der Ablage, und das Ziel wird
- *   dort gelesen, wo die Sequenz es hinstellt (auch im Sammel-Scan: EIN Ziel am Ende).
  *
  *     node --test scripts/scan.test.mjs
  */
@@ -37,17 +35,9 @@ test('eine Verifikation nimmt nur ihr Ziel – Vorschläge ändern daran nichts'
 });
 
 test('ein Schritt bietet an, was er annimmt – ohne dass der Aufrufer eine Liste mitgibt', () => {
-  assert.deepEqual(scan.offersFor({ expected: N, label: 'Instanz' }), [{ objectId: N, label: 'Instanz' }]);
+  assert.deepEqual(scan.offersFor({ expected: N, label: 'Firma' }), [{ objectId: N, label: 'Firma' }]);
   assert.deepEqual(scan.offersFor({}), []);
   const given = [{ objectId: 1, label: 'gewählt' }];
   assert.equal(scan.offersFor({ expected: N, candidates: given }), given);
 });
 
-test('Ware zuerst, Ziel zuletzt – und das Ziel ist die letzte Nummer', () => {
-  const goods = [{ expected: 1 }, { expected: 2 }];
-  const target = { label: 'Zielort' };
-  assert.deepEqual(scan.deliverySteps(goods, target), [...goods, target]);
-  assert.deepEqual(scan.deliverySteps(goods, null), goods);
-  assert.equal(scan.deliveredTo([1, 2, 100000900], true), 100000900);
-  assert.equal(scan.deliveredTo([1, 2], false), null, 'ohne Ziel gibt es keinen Ort');
-});

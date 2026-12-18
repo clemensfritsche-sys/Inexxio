@@ -116,15 +116,6 @@ export function DocumentField({ value, label, field, required = !!field, target,
   return field && chosen ? <FieldFrame label={field}>{() => body}</FieldFrame> : body;
 }
 
-/**
- * **Was die KI abgelesen hat, als Wert eines Formularfelds** – der Server bringt jeden Wert schon
- * in die Form des Feldes (Datum TT.MM.JJJJ, Betrag 1234.50, MWST-Nr., `reading.clean`). Leer
- * bleibt leer: vorbelegt wird nur, was da ist.
- */
-export function readValue(read: Read | null, key: string): string {
-  return String((read?.values as Record<string, unknown> | undefined)?.[key] ?? '').trim();
-}
-
 /** Was die KI für ein Feld ablas – aus dem Entwurf (`DocumentProposal`) oder beim Wählen. */
 type Read = Pick<DocumentProposal, 'values'>;
 

@@ -4,9 +4,9 @@
  * Der ERP-Feed lud nach JEDER schreibenden Anfrage alle Listen neu (auch nach einer Prüfung
  * oder dem Abgleich der Postfächer, jede Minute). Jetzt invalidiert `lib/use-feed.ts` nur die
  * Listen, die `touchedBy(path)` aus `src/lib/feed.ts` nennt. Geprüft gegen die echte
- * Quelle (transpiliert): die Bug-Formen «zu wenig» (ein Auftrag lädt die Stücke nicht nach),
+ * Quelle (transpiliert): die Bug-Formen «zu wenig» (ein Dokument lädt «zu tun» nicht nach),
  * «unbekannt = nichts» (ein neuer Endpunkt liesse den Feed stehen) und «Präfix trifft
- * Fremdes» (`/orders` trifft `/ordersX`).
+ * Fremdes» (`/records` trifft `/recordsX`).
  *
  *     node --test scripts/feed.test.mjs
  */
@@ -28,22 +28,21 @@ const { touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffse
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
 const touched = (p) => touchedBy(p).filter((a) => areaKey(a)[0] === 'feed').sort();
 /** Die Listen des Feeds – vorher notiert. */
-const FEED_LISTS = ['articles', 'companies', 'documents', 'instances', 'orders', 'people', 'todo'];
+const FEED_LISTS = ['companies', 'documents', 'people', 'todo'];
 // Beispielwerte für die Pfad-Teile – die Pfade selbst sind echte Routen (test_api_routes).
-const oid = 100000123, step = 4, token = 'abc';
+const oid = 100000123, step = 4, token = 'abc', month = '2027-01';
 const API = '/api/v1';
 
-test('ein Auftrag lädt Aufträge, Stücke, Artikel, Dokumente und «zu tun» nach', () => {
-  for (const p of ['/api/v1/erp/orders', `/api/v1/erp/orders/${oid}/steps/${step}/confirm`,
-    `/api/v1/erp/orders/${oid}/steps/${step}/voucher`]) {
-    assert.deepEqual(touched(p), ['articles', 'documents', 'instances', 'orders', 'todo'], p);
+test('ein Lohnlauf lädt Dokumente und «zu tun» nach', () => {
+  for (const p of [`/api/v1/erp/pay/companies/${oid}/runs/${month}/release`, `/api/v1/erp/records/${oid}/pay/uvg`]) {
+    assert.ok(touched(p).includes('todo'), p);
   }
+  assert.deepEqual(touched(`/api/v1/erp/pay/companies/${oid}/runs/${month}/release`), ['documents', 'todo']);
 });
 
 test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/erp/records/${oid}`), ['companies', 'people', 'todo']);
   assert.deepEqual(touched(`/api/v1/auth/me/addresses/${step}`), ['companies', 'people', 'todo']);
-  assert.deepEqual(touched('/api/v1/erp/articles'), ['articles']);
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/refs`), ['documents', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/time/${oid}/swipe`), ['todo']);
   assert.deepEqual(touched(`/api/v1/admin/companies/${oid}`), ['companies', 'todo']);
@@ -51,9 +50,9 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
 });
 
 test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
-  for (const p of ['/api/v1/erp/orders/validate', '/api/v1/erp/articles/validate',
+  for (const p of [`/api/v1/erp/records/${oid}/staff-facts/notice/preview`, '/api/v1/erp/documents/model',
     '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose',
-    '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/agree`]) {
+    '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }
   // Genau DIESER Pfad – ein Dokument neu lesen lassen ist eine Änderung am Dokument.
@@ -63,37 +62,37 @@ test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
 test('unbekannt heisst alle Listen – und ein Präfix trifft nur ganze Pfadteile', () => {
   assert.deepEqual(touched(`${API}/erp/neu`), FEED_LISTS);
   assert.deepEqual(touched(''), FEED_LISTS);
-  assert.deepEqual(touched(`${API}/erp/ordersx`), FEED_LISTS);
+  assert.deepEqual(touched(`${API}/erp/recordsx`), FEED_LISTS);
   assert.deepEqual(touched('/api/v1/erp/records?x=1'), ['companies', 'people', 'todo']);
 });
 
 test('der Schlüssel einer Liste ist das Präfix, über das sie invalidiert wird', () => {
-  assert.deepEqual([...feedKey('instances')], ['feed', 'instances']);
+  assert.deepEqual([...feedKey('documents')], ['feed', 'documents']);
   assert.equal(DATA_CHANGED, 'inexxio:data-changed');
 });
 
 test('die Detailansichten hängen an derselben Tabelle', () => {
   const areas = (p) => new Set(touchedBy(p));
-  const order = areas(`${API}/erp/orders/${oid}/steps/${step}/voucher`);
-  for (const d of ['order', 'instance', 'article', 'stock', 'units', 'documentsOf', 'payments']) {
-    assert.ok(order.has(d), `Handlung am Auftrag lädt «${d}» nicht nach`);
+  const pay = areas(`${API}/erp/pay/companies/${oid}/runs/${month}/release`);
+  for (const d of ['pay', 'time', 'document', 'documentsOf']) {
+    assert.ok(pay.has(d), `Lohnlauf lädt «${d}» nicht nach`);
   }
   assert.ok(areas(`${API}/erp/documents/${oid}/refs`).has('documentsOf'), 'Kacheln am Datensatz');
   assert.ok(areas(`${API}/erp/documents`).has('document'));
   assert.ok(areas(`${API}/erp/messages`).has('history'));
   // Jede Änderung steht im Log – jeder Schreibvorgang lädt den Verlauf nach.
-  for (const p of [`${API}/erp/orders/${oid}/steps/${step}/confirm`, `${API}/erp/records/${oid}`,
+  for (const p of [`${API}/erp/pay/companies/${oid}/runs/${month}/release`, `${API}/erp/records/${oid}`,
     `${API}/erp/documents/${oid}/refs`, `${API}/erp/time/${oid}/swipe`, `${API}/admin/companies/${oid}`]) {
     assert.ok(areas(p).has('history'), p);
   }
   assert.ok(areas(`${API}/erp/newsletter/${oid}/invite`).has('newsletter'));
   assert.ok(areas(`${API}/erp/messages/mailboxes/c${oid}/connect`).has('mailboxes'));
-  assert.deepEqual([...areas(`${API}/erp/orders/validate`)], []);
+  assert.deepEqual([...areas(`${API}/erp/documents/compose`)], []);
   // Unbekannt heisst alles – auch jede Detailansicht.
   const all = areas(`${API}/erp/neu`);
   for (const d of DETAILS) assert.ok(all.has(d), d);
-  assert.deepEqual([...areaKey('order')], ['order']);
-  assert.deepEqual([...areaKey('orders')], ['feed', 'orders']);
+  assert.deepEqual([...areaKey('document')], ['document']);
+  assert.deepEqual([...areaKey('documents')], ['feed', 'documents']);
 });
 
 test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, Sagen nur das Gespräch', () => {
@@ -101,22 +100,22 @@ test('Phase 5: jede Änderung lädt das Angeheftete; ein Handgriff lädt alles, 
   // Ob sich im Umfeld etwas änderte, leitet der Server aus dem Log ab – jede Änderung am
   // Datensatz lädt das Angeheftete nach.
   for (const p of [`${API}/erp/records/${oid}`, `${API}/admin/companies/${oid}`,
-    `${API}/erp/orders/${oid}/steps/${step}/voucher`]) {
+    `${API}/erp/documents/${oid}/refs`]) {
     assert.ok(areas(p).has('pins') && areas(p).has('history'), p);
   }
   // Ein Handgriff kann alles, was das ERP kann – er lädt alles nach (Bug-Form: eine Notiz,
-  // eine Firma, ein Auftrag aus einem Handgriff stünde nicht im Feed).
+  // eine Firma, ein Dokument aus einem Handgriff stünde nicht im Feed).
   for (const p of [`${API}/erp/assistant/handgriffe/${oid}/run`, `${API}/erp/assistant/handgriffe/${oid}/done`]) {
     for (const d of DETAILS) assert.ok(areas(p).has(d), `${p} → ${d}`);
   }
   for (const p of [`${API}/erp/assistant/talks`, `${API}/erp/assistant/handgriffe/${oid}/drop`]) {
     for (const d of ['talks', 'todo', 'pins', 'recordings']) assert.ok(areas(p).has(d), `${p} → ${d}`);
-    assert.ok(!areas(p).has('orders'), p);
+    assert.ok(!areas(p).has('documents'), p);
   }
   // Eine Datei ändert nichts; das Wissen neu wählen nur «Auf einen Blick».
   assert.deepEqual(touched(`${API}/erp/assistant/files`), []);
   assert.deepEqual([...areas(`${API}/erp/assistant/pins/${oid}/refresh`)], ['pins']);
-  assert.deepEqual([...areas(`${API}/erp/orders/validate`)], []);
+  assert.deepEqual([...areas(`${API}/erp/documents/compose`)], []);
 });
 
 test('Phase 4: ein Stück der Aufnahme lädt nichts nach, «weiter abschreiben» bringt den Text', () => {
@@ -143,7 +142,7 @@ test('jede Liste des Feeds blättert, bis eine Seite nicht voll ist', () => {
   assert.equal(nextOffset(full, [full, full]), 2 * FEED_PAGE);
   assert.equal(nextOffset([1, 2], [full, [1, 2]]), undefined, 'eine halbe Seite ist die letzte');
   assert.equal(nextOffset([], [[]]), undefined);
-  // Bug-Form: 1'000 Artikel, gefragt einmal – erreicht wird jede Zeile nur, wenn weiter gefragt wird.
+  // Bug-Form: 1'000 Dokumente, gefragt einmal – erreicht wird jede Zeile nur, wenn weiter gefragt wird.
   const rows = Array.from({ length: 1000 }, (_, i) => i);
   const pages = [];
   for (let at = 0; at !== undefined;) {

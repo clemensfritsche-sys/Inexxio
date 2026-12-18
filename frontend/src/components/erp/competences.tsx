@@ -23,12 +23,12 @@ export function Competences({ record }: { record: UserProfile }) {
   const toggle = async (c: string) => {
     const next = COMPETENCES.filter((x) => (x === c ? !has.has(x) : has.has(x)));
     const saved = await run(() => api.updateErpRecord(record.object_id!, { competences: next }),
-      tell('Kompetenzen', 'Nicht gespeichert'));
+      tell('Fähigkeiten', 'Nicht gespeichert'));
     if (saved) todoChanged();
   };
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      <Label>Kompetenzen</Label>
+      <Label>Fähigkeiten</Label>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {COMPETENCES.filter((c) => edit || has.has(c)).map((c) => {
           const on = has.has(c);
