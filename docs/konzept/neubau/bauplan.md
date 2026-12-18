@@ -1,9 +1,11 @@
 # Bauplan – Neubau des Kerns (Prozess, Artikel, Stück, Auftrag, Geld)
 
-> **Status: Vorschlag vom 18.12.2026. Er gilt erst, wenn der Inhaber die Entscheide in §10 getroffen hat.**
+> **Status: Vorschlag vom 18.12.2026; die fünf Entscheide in §10.1 hat der Inhaber am 18.12.2026 getroffen** (Nr. 1 und 3
+> anders als empfohlen, Nr. 5 offener; Zielbild nachgezogen als E-1 bis E-4, hier E-5 und E-6). Offen bleibt §10.2.
 > Grundlage sind das Zielbild `zielbild-fassung-9.md` (eingefroren und verbindlich; Regeln R1–R84, Tore T1–T13) und
 > `bestandsaufnahme-code.md` (Code heute, Weg der Datenbank, Befunde 1–12). Dazu `prod-bestand.md`,
-> `runden/r12-entscheide.md`, `runden/r12-treuhand.md` und `runden/r13-abo.md`.
+> `runden/r12-entscheide.md` (13–15), `runden/r12-treuhand.md`, `runden/r13-abo.md`, `runden/r14-nummer-w19.md` und
+> `runden/r14-objektnummer.md`.
 > Am Tisch sassen: Lead-Entwickler (**LE**), Release- und Betriebsverantwortlicher (**RB**), Werkstattmeister (**WM**),
 > Treuhänder (**TH**), Produkt-Designer (**PD**) und Red Team (**RT**).
 > **AT** = Arbeitstag (Lead mit Claude), inklusive Tests, Wächter, Doku und Einarbeitung der Stecknadel-Rückmeldungen.
@@ -14,12 +16,14 @@
 
 1. **Zuerst kommen die Vorarbeiten (E0) und das Entfernen des alten Kerns (E1).** Danach folgt als erste Scheibe für
    Januar **«Rechnung stellen» (E2)**: Vorlage, dünner Auftrag ohne Stück und Beleg. Dazu gehören schon die
-   endgültige Form der Geldereignisse, die Journalnummer und die Steuercodes.
-2. **Der alte Beleg wird auf Prod nie für eine echte Rechnung benutzt.** Das Journal beginnt mit E2 auf Prod (siehe §2).
+   endgültige Form der Geldereignisse, die Journalnummer (im Hintergrund), die Rechnungsnummer als Objektnummer des
+   Papiers und die Steuercodes.
+2. **Der alte Beleg wird auf Prod nie für eine echte Rechnung benutzt** (Entscheid des Inhabers). Das Journal beginnt
+   mit E2 auf Prod (siehe §2).
 3. **Ab E2 laufen zwei Spuren nebeneinander:** die Geld-Spur (E3–E7) und die Werkstatt-Spur (E8–E13). Danach folgen
    Planung und Wiederholung (E14–E15) und am Ende die Buchhaltung (B1–B6).
-4. **`develop` ist nach jeder Etappe releasefähig.** Releases mit Migration gehen nur vom 6. bis zum 19. eines Monats
-   nach Prod. In der Lohnzeit (20. bis 5.) gehen nur Lohn-Korrekturen und Änderungen ohne Migration hinaus (§7).
+4. **`develop` ist nach jeder Etappe releasefähig.** Es gibt kein festes Release-Fenster und keinen festen Rhythmus
+   (Entscheid des Inhabers); einzige Regel: **rund um einen Lohnlauf kein grosser Umbau auf Prod** (§7).
 5. **Aufwand des Kerns:** rund **100–145 AT**, mit zwei Spuren **etwa 6–7 Monate** Kalenderzeit. Dazu kommt die
    Buchhaltung mit **50–80 AT**. Der kritische Pfad läuft durch die Werkstatt-Spur.
 
@@ -39,25 +43,25 @@
 
 ---
 
-## 2 · Entscheid: Rechnungen, bis der neue Kern steht
+## 2 · Entscheid: Rechnungen, bis der neue Kern steht (entschieden 18.12.2026)
 
 **Frage:** Bleibt der alte Beleg bis zu seinem Ersatz nutzbar, oder ist die erste Scheibe die Rechnung?
 
-**Entscheid des Tischs: Die erste Scheibe nach den Vorarbeiten ist die Rechnung (E2). Der alte Beleg wird auf Prod
-nicht für echte Rechnungen benutzt.** Was vor E2 auf Prod hinaus muss, schreibt der Treuhänder ausserhalb, mit
+**Entscheid des Inhabers (18.12.2026, auf Empfehlung des Tischs): Die erste Scheibe nach den Vorarbeiten ist die
+Rechnung (E2). Das alte System wird auf Prod nicht für Rechnungen benutzt, bis der Neubau steht.** Was vor E2 auf Prod hinaus muss, schreibt der Treuhänder ausserhalb, mit
 klarem Stichtag. Das Journal des ERP beginnt mit der ersten Rechnung aus E2.
 
 | Grund | Wer |
 |---|---|
 | Eine echte Rechnung im alten Beleg ist ein **Buchungsbeleg** (R71, GeBüV 10 Jahre). Ihre Zeilen in `vouchers` dürften nie mehr gelöscht werden. Damit wäre der Drop in E2 blockiert, oder es bräuchte eine Übernahme alter Belege. Beides kostet mehr als E2. | TH, RB |
-| Es gäbe zwei Nummernreihen in einem Geschäftsjahr: `<Auftrag>-n` (mit Strich, im Widerspruch zu R4/W3) und die Journalnummer. Das Journal wäre für Januar nicht vollständig (R5). | TH |
+| Es gäbe zwei Nummernreihen in einem Geschäftsjahr: `<Auftrag>-n` (mit Strich, im Widerspruch zu R4/W3) und die Objektnummer des Papiers (E-1). Das Journal wäre für Januar nicht vollständig (R5). | TH |
 | Für eine Rechnung braucht der alte Beleg einen Artikel, einen Auftrag und einen Prozess mit dem Modul «Zahlung». Genau dieses Planen nennt der Inhaber «chaotisch und wirr» (r12-entscheide 7a). | PD, WM |
 | Die Werkstatt kann einige Wochen auf Papier laufen (Zielbild R57: Papier, Nachtrag mit Grund). Geld kann das nicht: Liquidität, MWST-Quartal und der Parallelbetrieb mit dem Treuhänder brauchen ab der ersten Rechnung ein sauberes Journal. | LE, TH |
 | E2 legt die Form der Geldereignisse fest. Jede spätere Etappe füllt sie nur noch (bestandsaufnahme §6.2). E2 baut ausserdem das ganze Gerüst einmal durch, also Vorlage-Fassung → Auftrag → Beleg → Papier → Mail → `/dokument`. So formt sich die Oberfläche früh an einem echten Datensatz. | LE, PD |
 
 **Gegenstimme RT:** «E2 ist mit 10–13 AT keine dünne Scheibe.» Die Antwort darauf: Der reine Fachteil
 (Steuercodes, Rundung, Journal, Rechnungsarten) hat keine Datenbank und keine Oberfläche. Er wird ab KW 52 neben E0
-gebaut (§9). Die sichtbare Scheibe kommt damit rechtzeitig vor der Lohnzeit im Januar.
+gebaut (§9). Die sichtbare Scheibe kommt damit rechtzeitig vor dem Lohnlauf im Januar.
 
 **Notweg**, falls eine Rechnung vor E2 auf Prod hinaus muss: Der Treuhänder schreibt sie in seiner Software. Das
 ERP legt sie nur als Dokument an der Person ab (Art «Rechnung (extern)»), ohne Geldereignis. Der Stichtag wird in
@@ -71,17 +75,17 @@ ERP legt sie nur als Dokument an der Person ab (Art «Rechnung (extern)»), ohne
 |---|---|---|---|---|---|---|
 | E0 | Vorarbeiten | Prod sichern, Start robust machen, bleibende Teile vom Kern lösen und MWST-Soll festhalten – ohne fachliche Änderung. | Fundament | 5–7 | – | KW 1 |
 | E1 | Alter Kern weg (D1) | Code, Oberfläche und Tests des alten Kerns entfernen; die Tabellen bleiben. | Fundament | 2–3 | E0 | KW 2 |
-| E2 | **Rechnung stellen** (D2) | Drop der alten Tabellen; Vorlage mit Fassung, dünner Auftrag ohne Stück, Beleg mit Geldereignis, Journalnummer und Steuercodes; Rechnung per Mail mit QR. | Fundament | 10–13 | E1 | **18.–19.1.2027** |
+| E2 | **Rechnung stellen** (D2) | Drop der alten Tabellen; Vorlage mit Fassung, dünner Auftrag ohne Stück, Beleg mit Geldereignis, Journalnummer und Steuercodes; Rechnungsnummer = Objektnummer des Papiers; Rechnung per Mail mit QR. | Fundament | 10–13 | E1 | **18.–19.1.2027** |
 | E3 | Geld kommt herein | Zahlungen (bar, Überweisung, Karte), Saldo, Rest ausgleichen, Zahler ≠ Partei, Quittung. | Geld | 5–7 | E2 | Feb. |
 | E4 | Offerte, Anzahlung, Schluss | Offerte → Zusage per Link, «Geld vorher», Anzahlung, Teil- und Schlussrechnung mit Abzug je Satz. | Geld | 7–10 | E3 | März |
 | E5 | Korrigieren, mahnen, Ausland | Gutschrift ganz und teilweise, Storno nach Anzahlung, Mahnung, Export und Proforma, Fremdwährung mit Kurs. | Geld | 5–8 | E3 | März/April |
 | E6 | Ausgaben | Lieferantenrechnung am Auftrag und an der Gesellschaft (Kostenart), Einfuhr, Bezugsteuer, Einstand. | Geld | 5–7 | E2 | April |
-| E7 | Lohn als Geldereignis | Lohnlauf, Zahlungsdatei und Spesen schreiben ins Journal; Zahlungsdatei zu zweit. | Geld | 4–6 | E2, nach 5.2. | März (6.–19.) |
+| E7 | Lohn als Geldereignis | Lohnlauf, Zahlungsdatei und Spesen schreiben ins Journal; Zahlungsdatei zu zweit. | Geld | 4–6 | E2, nach dem Lohnlauf Januar | März (nicht um den Lohnlauf) |
 | E8 | Artikel mit Fassung | Artikel, Fassung «-n», Freigabe mit Grund, «austauschbar?», Onshape-Abzug je Fassung, Etikett. | Werkstatt | 6–9 | E2 | Feb. |
 | E9 | Stück, Ort, Lager | Jedes Stück ein Ding; Eingang mit Los und Zeugnis, Bewegen, Bestand «frei bei uns», sperren und verschrotten. | Werkstatt | 8–12 | E8 | März |
 | E10 | Schritte, Aufgaben, Zeit | Schritt erledigen je Stück, Aufgaben am Datensatz nehmen, Stempel auf der Aufgabe, «Jetzt». | Werkstatt | 8–11 | E9 | April |
 | E11 | Prüfen | Prüfpunkte in fünf Formen, Befund, Nacharbeit, zweite Person, «manchmal», Abweichung. | Werkstatt | 9–13 | E10 | Mai |
-| E12 | Womit | Material mit Inhalt und Rest, Los, Plan «älteste zuerst, am Ort», Anlagegut belegen, «steckt in». | Werkstatt | 7–10 | E10 | Mai |
+| E12 | Womit | Material mit Inhalt und Rest, Los, Plan «älteste zuerst, am Ort», Betriebsmittel belegen, «steckt in». | Werkstatt | 7–10 | E10 | Mai |
 | E13 | Schluss als Tor | Hinaus nur Gutes; Lieferschein, Prüfprotokoll, Konformitätserklärung; Rechnung über gute Stücke; Fassung beim Scan. | Werkstatt | 7–10 | E11, E12, E4 | Juni |
 | E14 | Termine, Fristen, Kosten | Termin an Start, Schritt und Schluss, Woche, «gültig bis» → «Starten», «gehört zu», Kosten und Marge. | Planung | 7–10 | E10 (E13 für Fristen am Stück) | Juni/Juli |
 | E15 | Wiederholung | Lieferabo und Miete mit Mietvertrag als Halter. | Planung | 7–10 | E13, E14 | Juli/Aug. |
@@ -108,7 +112,7 @@ mehr am Kern. Das MWST-Wissen der alten Tests liegt als Tabelle vor.
 | Teil | Inhalt |
 |---|---|
 | Betrieb (RB, Inhaber mit Prod-Rechten) | `scripts/dump-db.sh` mit `PROJECT` als Parameter (Befund 10). On-demand-Backup und `pg_dump` von Prod. PITR auf Prod prüfen und einschalten. Retention des Bucket `inexxio-prod-files` gegen R71 (≥ 11 Jahre) prüfen. Prüfabfrage V0 (bestandsaufnahme §3.2) und Zählstand nach `docs/history/`. |
-| Backend | `to_regclass`-Schutz in `statuses.terminal_guard_sql` und `log.triggers_sql` (Befund 6). `uid_of` → `services/sites` (Befund 7). Status-Katalog teilen, die Dokument-Achse in einen eigenen Katalog (Befund 8). `tasks`, `fields` und `requirements` als Registry: jede Quelle meldet sich an. Wortschatz der Fähigkeiten **erweitern**: Die 7 neuen Schlüssel werden gelesen, die 8 alten gelten weiter (Expand für E2). `domain/words` als Wörterbuch mit Generator. |
+| Backend | `to_regclass`-Schutz in `statuses.terminal_guard_sql` und `log.triggers_sql` (Befund 6). `uid_of` → `services/sites` (Befund 7). Status-Katalog teilen, die Dokument-Achse in einen eigenen Katalog (Befund 8). `tasks`, `fields` und `requirements` als Registry: jede Quelle meldet sich an. Fähigkeiten werden **Daten des Betriebs** (E-4): die 7 Startdaten werden angelegt und gelesen, die 8 alten Kompetenzen gelten weiter (Expand für E2). `domain/words` als Wörterbuch mit Generator. |
 | Frontend | `module-ui.tsx` → neutraler Ort `components/erp/ui/` (Befund 9; Lohn, Zeit, Zahlungen, Feed). **Neue Heimat der Stecknadel:** Heute landet sie als Notiz an den Artikeln «ERP» und «Website» (`lib/pin-point.PIN_HOMES`). Diese Artikel fallen in E1/E2 weg. Neu ist die Notiz an der Betreiber-Gesellschaft, mit «ERP» bzw. «Website» in der Stelle-Zeile. Ohne das gehen ab E1 alle Rückmeldungen ins Leere. |
 | Tests | **MWST-Soll herausschreiben:** `backend/tests/money_cases/mwst_soll.md` und dieselben Fälle maschinenlesbar (Eingabe → Netto, Steuer je Satz, Rundung), aus `test_voucher_module` und `test_zahlung_ablauf`. Fälle: Inland gemischt, Export, Reverse Charge, nicht steuerbar, Proforma, Ausbuchung, Überzahlung, Gutschrift, Mahnung, Skonto je Satz (M14). Die Tabelle wird **heute gegen den alten Code gefahren**. Damit ist bewiesen, dass sie stimmt. Ab E2 läuft sie gegen den neuen Code. Befund 3 (Aufgabe Ausfuhrnachweis verschwindet) wird als Testfall festgehalten. |
 | Migration | keine |
@@ -159,7 +163,8 @@ die Testaufträge verloren; das ist bewusst so.
 
 ### E2 · Rechnung stellen (D2 – Drop und erste neue Tabellen) – **die Januar-Scheibe**
 
-**Ziel:** Der Inhaber stellt eine echte Rechnung aus einem Auftrag: lückenlos nummeriert, mit Steuercode, als Papier
+**Ziel:** Der Inhaber stellt eine echte Rechnung aus einem Auftrag: mit eigener Nummer (Objektnummer des Papiers),
+lückenlos im Journal, mit Steuercode, als Papier
 per Mail mit QR-Rechnung.
 
 **Abnahme auf Dev (mit echten Fällen):**
@@ -170,7 +175,11 @@ per Mail mit QR-Rechnung.
 3. Positionen eintragen (Leistung und Ware, Inland 8.1 % und 2.6 %), dazu eine Position zu Preis 0 mit Grund
    «Kulanz». Vorschau → «Freigeben und senden» aus der Eingabe. Die Mail kommt an, `/dokument` zeigt das Papier, der
    QR-Schein ist lesbar.
-4. Die Rechnungsnummer ist die Journalnummer, ohne Strich. Eine zweite Rechnung trägt die nächste Nummer.
+4. Die Rechnungsnummer ist die 9-stellige Objektnummer des Rechnungspapiers, ohne Strich, vergeben erst bei
+   «Freigeben» (die Vorschau sagt «wird bei der Freigabe vergeben»). Darunter steht «Auftrag <Nr>»; die QR-Referenz
+   enthält die Rechnungsnummer. Das Geldereignis dazu trägt die nächste Journalnummer der Gesellschaft (1:1); eine
+   zweite Rechnung bekommt ihre eigene Objektnummer und die nächste Journalnummer. Das Rechnungspapier lässt sich nicht
+   ablösen. Eine Rechnung über 0 im Inland (Grund «Kulanz») bekommt ebenfalls ein Papier mit Nummer.
 5. Periode bis 31.12.2026 sperren. Eine Rechnung mit Belegdatum Dezember bekommt die Buchungsperiode Januar (T13).
 
 **Umfang:**
@@ -178,8 +187,8 @@ per Mail mit QR-Rechnung.
 | Teil | Inhalt |
 |---|---|
 | Migration 216 | **Prüfung zuerst:** Hat eine Kern-Tabelle auf Prod Zeilen, bricht die Migration ab. Der Dienst startet dann nicht, die alte Revision bleibt. Danach `DROP VIEW process_log` und `DROP TABLE` der 13 Kern-Tabellen (Reihenfolge nach bestandsaufnahme §3.2), `DROP FUNCTION instance_units_terminal_guard` und die `task_focus`-Zeilen des Kerns. In `objects` werden die alten Typen umbenannt (`*_alt`). `user_profiles.competences` wird auf die 7 Fähigkeiten abgebildet (Konstruieren beim Admin). |
-| Migration 217 | `templates`, `versions` (eine Tabelle Fassung für Vorlage **und** später Artikel; unique (Ding, n); append-only nach der Freigabe), `orders` (Fassung, Partei, Termin, «gehört zu», Sparte), `vouchers`, `voucher_lines`, `money_events` mit Zeilen je Steuercode (append-only), Zähler je Gesellschaft für die Journalnummer, `periods` («abgeschlossen bis» je Gesellschaft). Volle Spaltensätze; `OBJECT`, `TABLE_WORDS` und `APPEND_ONLY` im selben Deploy. |
-| Backend | `domain/money`: Steuercodes mit `gilt ab` (Tabelle je Jahr wie `payroll_federal`, R63), Rechnungsart (in E2 «Einzel»), Rundung je Satz auf der Summe (aus `domain/voucher` übernommen), Preis-0-Gründe (R68). `services/journal`: Nummer unter Sperre, Periode (R5, R66). `services/versions.release` (R21, R23), `orders.create` (Anlegen = Freigeben, R24). Beleg: Gesellschaft wählen/vorwählen und Anschrift einfrieren (aus `voucher_head`), Papier aus `a4`, Vorschau → Freigeben, Mail aus der Eingabe (`sending`, `mail_draft`), Link `/dokument`, QR. Leistungsdatum **oder Zeitraum** (L4). In E2: Hauswährung CHF, Inland und Dienstleistung ins Ausland. Ware ins Ausland und Fremdwährung sind gesperrt mit Satz «kommt mit E5». `TORE`-Gerüst mit T1, T7 (Preis 0) und T13. |
+| Migration 217 | `templates`, `versions` (eine Tabelle Fassung für Vorlage **und** später Artikel; unique (Ding, n); append-only nach der Freigabe), `orders` (Fassung, Partei, Termin, «gehört zu», Sparte), `vouchers`, `voucher_lines`, `money_events` mit Zeilen je Steuercode (append-only), Zähler je Gesellschaft für die Journalnummer (unter Sperre, keine Postgres-Sequenz), Unique beidseitig Rechnungs-/Gutschriftspapier ↔ Geldereignis, `periods` («abgeschlossen bis» je Gesellschaft). Volle Spaltensätze; `OBJECT`, `TABLE_WORDS` und `APPEND_ONLY` im selben Deploy. |
+| Backend | `domain/money`: Steuercodes mit `gilt ab` (Tabelle je Jahr wie `payroll_federal`, R63), Rechnungsart (in E2 «Einzel»), Rundung je Satz auf der Summe (aus `domain/voucher` übernommen), Preis-0-Gründe (R68). `services/journal`: Nummer unter Sperre, Periode (R5, R66). «Freigeben» in einer Transaktion: Objektnummer ziehen → Papier mit dieser Nummer rendern → Dokument (Art «Rechnung») anlegen → Geldereignis mit Journalnummer schreiben (R1, R5); `documents.replace` gesperrt für Rechnung und Gutschrift (R60); QR-Referenz aus der Rechnungsnummer. `services/versions.release` (R21, R23), `orders.create` (Anlegen = Freigeben, R24). Beleg: Gesellschaft wählen/vorwählen und Anschrift einfrieren (aus `voucher_head`), Papier aus `a4`, Vorschau → Freigeben, Mail aus der Eingabe (`sending`, `mail_draft`), Link `/dokument`, QR. Leistungsdatum **oder Zeitraum** (L4). In E2: Hauswährung CHF, Inland und Dienstleistung ins Ausland. Ware ins Ausland und Fremdwährung sind gesperrt mit Satz «kommt mit E5». `TORE`-Gerüst mit T1, T7 (Preis 0) und T13. |
 | Frontend | Datensatz-Aufbau nach Zielbild 7.3 (Kopf, ≤ 4 Zahlen, ein Hauptknopf, Schloss mit Satz, Abschnitte), Vorlage mit Start und Schluss (Schritte noch nicht), Auftrag, Abschnitt «Geld», «+» → Auftrag und Vorlage. Feed: Aufträge und Vorlagen. `R82`: kein `<select>` (ESLint, zunächst für die neuen Verzeichnisse). |
 
 **Regeln/Tore:** R1, R3, R4, R5, R19 (Vorlage), R21, R23, R24, R28 (Start/Schluss), R44 (ohne Stück), R52 (Schluss),
@@ -191,6 +200,8 @@ R58 (am Auftrag), R59, R60, R63, R64, R66, R68, R70, R71, R77, R78–R84 (Wächt
   Nebenläufigkeitstest rot.
 - R4: Eine Formatierfunktion für «Nr-n» und ein Test über alle Papiere. Gegenprobe: ein Strich in der
   Rechnungsnummer → rot.
+- E-1: 1:1 Rechnung ↔ Geldereignis (Invariante «Registry = Journal»). Gegenprobe: Rechnungspapier ohne Geldereignis
+  bzw. Geldereignis «Rechnung» ohne Papier → rot; Ablösen eines Rechnungspapiers → abgewiesen.
 - R59/R77: Es gibt keine Schreibstelle für Beträge ausser dem Beleg und kein Kontofeld im Kern.
 - L5: Ein `process.*`-Ereignis im Log ändert kein neues Bild.
 - R84: Für jedes gebaute Tor ein sichtbarer Satz. Je Tor die Gegenprobe (Tor aus → rot).
@@ -201,10 +212,12 @@ R58 (am Auftrag), R59, R60, R63, R64, R66, R68, R70, R71, R77, R78–R84 (Wächt
   Rückfallrevision, die Prüfung in 216 und das Backup am Tag des Release (§7.3).
 - Die Form der Geldereignisse muss beim ersten Mal stimmen (L7). Darum liest der Treuhänder das Feldschema vor dem
   Merge gegen.
-- Termin 19.1. verpasst → nächstes Fenster 6.2. (Notweg §2).
+- Der Treuhänder bestätigt den Prüfweg der Nummern (Journal ↔ Registry, Sprünge) in der Verfahrensdokumentation vor
+  dem Prod-Release (§10.2).
+- Termin 19.1. verpasst → nach dem Lohnlauf Januar (Notweg §2).
 
 **Schätzung:** 10–13 AT, davon 3–4 AT Fachteil ohne Datenbank, parallel ab KW 52. **Abhängigkeiten:** E1; Entscheide
-1, 4 und 5 aus §10.
+1, 4 und 5 aus §10 (getroffen 18.12.2026).
 
 ### E3 · Geld kommt herein
 
@@ -253,9 +266,10 @@ fällig). **Schätzung:** 7–10 AT. **Abhängigkeiten:** E3.
 Ausland.
 
 **Abnahme auf Dev:**
-1. Teilgutschrift über eine Position mit Grund. Das Papier nennt die Original-Journalnummer und das Datum.
+1. Teilgutschrift über eine Position mit Grund. Das Papier hat seine eigene Objektnummer und nennt die
+   Rechnungsnummer und das Datum der Originalrechnung.
 2. Storno nach bezahlter Anzahlung: Gutschrift der Anzahlung plus Rechnung über die Stornogebühr.
-3. Mahnung Stufe 1–3 von Hand. Der Satz steht in der Mail.
+3. Mahnung Stufe 1–3 von Hand. Das Papier nennt gross die Rechnungsnummer. Der Satz steht in der Mail.
 4. Lieferung nach DE in EUR: Kurs mit Quelle und Stichtag, Zollwert, Proforma bei 0. Ohne Ausfuhrnachweis bleibt die
    Aufgabe stehen (Befund 3 behoben).
 5. Incoterm DDP und «Montage im Ausland» sind nur mit Bestätigung möglich, dazu die Aufgabe «Auslands-MWST prüfen».
@@ -298,7 +312,7 @@ Link ist erlaubt. (4) Bestätigte Spesen erscheinen im Journal.
 **Umfang:** Lohn → `money_events` (Arten Lohnlauf, Zahlungsdatei, Spesen), T11.
 **Regeln/Tore:** R69, T11.
 **Wächter:** Alle Lohn-Tests unverändert grün. Gegenprobe T11 aus → rot.
-**Risiken:** Berührt den Lohn. Darum nur im Fenster 6.–19.3., **nie** zwischen dem 20. und dem 5. Mit einem Admin
+**Risiken:** Berührt den Lohn. Darum **nie** rund um einen Lohnlauf nach Prod (§7). Mit einem Admin
 und einer Mitarbeiterin ist die zweite Person knapp; der Weg «extern per Link» muss stehen.
 **Schätzung:** 4–6 AT. **Abhängigkeiten:** E2, nach dem Januar-Abschluss.
 
@@ -307,15 +321,16 @@ und einer Mitarbeiterin ist die zweite Person knapp; der Weg «extern per Link»
 **Ziel:** Ein Artikel entsteht und ändert sich nur über freigegebene Fassungen «100000245-n».
 
 **Abnahme auf Dev:**
-1. Einen echten Artikel aus Onshape anlegen (z. B. Konsole). Nachweisstufe und «tragend» sind Pflicht ohne
-   Vorbelegung. Fassung «-1» freigeben; der STEP-Abzug liegt als Dokument bei.
+1. Einen echten Artikel aus Onshape anlegen (z. B. Konsole). Rückverfolgung und «sicherheitsrelevant» sind Pflicht
+   ohne Vorbelegung. Fassung «-1» freigeben; der STEP-Abzug liegt als Dokument bei.
 2. Zeichnung ändern → Entwurf «-2», Vergleich zur Vorfassung, «austauschbar: Ja», Vorfassung «aufbrauchen bis …».
-3. Ist der Artikel tragend und «austauschbar: Ja», gilt die Fassung erst nach Bestätigung durch die zweite Person
+3. Ist der Artikel sicherheitsrelevant und «austauschbar: Ja», gilt die Fassung erst nach Bestätigung durch die zweite Person
    (T9).
 4. «austauschbar: Nein» → neue Nummer, die alte zeigt «ersetzt durch».
 5. Etikett drucken: QR, gross «100000245-2» und Name.
 
-**Umfang:** `articles` (Einheit, Nachweisstufe, tragend, Anlagegut mit Anschaffungswert/-datum/Beleg, Prüfintervall,
+**Umfang:** `articles` (Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel; «aktiviert» der Buchhaltung mit
+Anschaffungswert/-datum/Beleg, Prüfintervall,
 Garantie, Mindestbestand), Fassung über dieselbe `versions`-Tabelle, Reifegrad Muster/Serie, `missing_for_release`
 und HS übernommen, Onshape je Fassung. Frontend: Artikel-Datensatz, Entwurf, Vergleich, Etikett.
 **Regeln/Tore:** R9, R19–R23, T1, T9 (Artikel-Teil).
@@ -329,7 +344,7 @@ E11 nach. **Schätzung:** 6–9 AT. **Abhängigkeiten:** E2.
 **Ziel:** Jedes Stück hat eine eigene Nummer, einen Ort und einen Lebenslauf. Bestand heisst «frei bei uns».
 
 **Abnahme auf Dev:**
-1. Eine echte Lieferung eingehen lassen (Start «vom Lieferanten»): Los und Zeugnis nach Nachweisstufe, Einstand aus
+1. Eine echte Lieferung eingehen lassen (Start «vom Lieferanten»): Los und Zeugnis nach Rückverfolgung, Einstand aus
    der Belegzeile (fehlt sie: «ohne Preis»).
 2. Etikett kleben und scannen. Die Suche öffnet das Stück bzw. seinen laufenden Auftrag. Umlagern mit Ziel-Scan.
 3. Am Artikel ist der Bestand «frei bei uns». Ein Gerät, das zum Kunden bewegt wird, zählt nicht mehr (Befunde 1/2
@@ -372,7 +387,7 @@ Prozessbild als gerade Linie, Hallen-Bedienung (7.4).
 **Wächter:** Σ zugeordnet ≤ gestempelt (Invariante). R78: kein Knopf in Liste, Feed oder «Jetzt». Gegenprobe:
 «Nehmen» in der Feed-Zeile → rot. Kopf auf 390 × 844 ohne Scrollen.
 **Risiken:** Berührt `time_entries` (append-only, Lohn liest sie). Darum ist die Spalte additiv, die Lohn-Prüfsummen
-bleiben gleich, und kein Release im Lohnfenster. **Schätzung:** 8–11 AT. **Abhängigkeiten:** E9.
+bleiben gleich, und kein Release rund um einen Lohnlauf. **Schätzung:** 8–11 AT. **Abhängigkeiten:** E9.
 
 ### E11 · Prüfen
 
@@ -388,7 +403,7 @@ bleiben gleich, und kein Release im Lohnfenster. **Schätzung:** 8–11 AT. **Ab
 
 **Umfang:** Prüfpunkte in fünf Formen (aus `capture_types`, `measure`, Foto, Unterschrift; 3D-Masse aus
 `model-points`), Antwort unique je (Auftrag, Schritt, Stück, Prüfpunkt, Durchlauf), Berichtigen mit Grund, Befund,
-Nacharbeit n×, zweite Person (am Foto nur, wenn nicht tragend und nicht Kran), «manchmal» mit Prüfpunkten zu zweit,
+Nacharbeit n×, zweite Person (am Foto nur, wenn nicht sicherheitsrelevant und nicht «nur vor Ort»), «manchmal» mit Prüfpunkten zu zweit,
 Abweichung mit «verrechnen?» → Beleg (E4).
 **Regeln/Tore:** R22 (Prüfung), R24 (Vorschlag), R30–R38, T3, T4, T8, T9.
 **Wächter:** je Tor die Gegenprobe. «Nie prüft, wer es gemacht hat». Gegenprobe: dieselbe Person → rot.
@@ -396,15 +411,15 @@ Abweichung mit «verrechnen?» → Beleg (E4).
 Person ist bei der kleinen Belegschaft oft der Inhaber selbst, ein Engpass im Betrieb. **Schätzung:** 9–13 AT.
 **Abhängigkeiten:** E10 (E4 für «verrechnen?»).
 
-### E12 · Womit (Material und Anlagegut)
+### E12 · Womit (Material und Betriebsmittel)
 
-**Ziel:** Material wird aus dem richtigen Stück am richtigen Ort genommen. Ein Anlagegut wird belegt, nie verbraucht.
+**Ziel:** Material wird aus dem richtigen Stück am richtigen Ort genommen. Ein Betriebsmittel wird belegt, nie verbraucht.
 
 **Abnahme auf Dev:**
 1. Konsole aus einer 6-m-Stange: 0.6 m je Stück. Die Stange zeigt den Rest.
 2. Schrauben aus der Schachtel. Der Server sagt, aus welcher (älteste zuerst, am Ort).
 3. Fehlt Material am Ort, erscheint eine Zeile «gebraucht · frei · am Ort» statt eines Zustands.
-4. Die Abkantpresse (Anlagegut) wird am Schritt belegt und taucht nie im Bestand auf.
+4. Die Abkantpresse (Betriebsmittel) wird am Schritt belegt und taucht nie im Bestand auf.
 5. «Wo steckt Los X?» → Liste der Produkte. Kundenmaterial verbaut → Aufgabe «Verrechnen».
 
 **Umfang:** «Womit» am Schritt, `need`/`plan` (aus `consumption`, korrigiert), Inhalt und Rest, Verbaut/«steckt in»
@@ -422,15 +437,18 @@ geht über die guten Stücke.
 **Abnahme auf Dev:**
 1. Ein vereinfachter Heukran-Auftrag bis zum Schluss. Eine Konformitätserklärung entsteht nur, wenn alles gut ist,
    und wird von einer bevollmächtigten Person unterschrieben.
-2. Ein gesperrtes Stück bleibt (oder geht zurück zum Kunden) und steht nicht als Lieferung auf der Rechnung.
+2. Ein gesperrtes Stück bleibt (oder geht zurück zum Kunden) und steht nicht als Lieferung auf der Rechnung; die
+   Arbeit daran steht als gewöhnliche Leistungszeile (Pauschale aus der Vorlage des Betriebs) – E-2.
 3. Ein Stück einer gesperrten Fassung scannen → Schloss mit Satz «… nimm -3 aus Fach A4».
-4. Ein Schweisser mit abgelaufenem Zeugnis bekommt die Aufgabe nicht angeboten. Antwortet er trotzdem, entsteht ein
+4. Eine Person ohne gültiges Nachweis-Dokument (Beispiel: Schweisser mit abgelaufenem Zeugnis) bekommt die Aufgabe
+   nicht angeboten. Antwortet er trotzdem, entsteht ein
    Befund und der Schluss hält.
 5. «Verkauf ab Lager» im «+» in einem Zug (Schrauben am Schalter).
 
 **Umfang:** `finish` je Stück, Eigentum aus dem Beleg (R15 vollständig), Lieferpositionen aus Stücken, Papiere
 Lieferschein, Prüfprotokoll und Konformitätserklärung (A4, Dokument), «gültig bis» als Angabe eines Dokuments
-(Fähigkeit mit Nachweis), Fassungsprüfung beim Scan, «wesentliche Veränderung?», feste Vorlage «Verkauf ab Lager».
+(Fähigkeit mit Nachweis), Fassungsprüfung beim Scan, Prüfpunkt verlangt Papier im Schluss (R48; «wesentliche Veränderung?» nur als Prüfpunkt in
+der Vorlage des Betriebs), feste Vorlage «Verkauf ab Lager».
 **Regeln/Tore:** R26, R27, R41–R43, R47, R48, R62, T5, T6, T7, T10.
 **Wächter:** «Nichts geht hinaus, ohne dass jeder Prüfpunkt gut ist» (Invariante). Gegenprobe T6 aus → rot. «Schluss
 zum Kunden ohne Beleg bleibt unser».
@@ -528,11 +546,11 @@ Jede Regel und jedes Tor ist genau einer Etappe als «gebaut» zugeordnet (bei g
 | # | Regel |
 |---|---|
 | RP1 | Nach Prod nur über den Release-PR `develop` → `main`, gemergt mit Freigabe des Inhabers, dann Freigabe im Environment `production` (CLAUDE.md Regel 7). |
-| RP2 | **Releases mit Migration gehen nur vom 6. bis zum 19. eines Monats** nach Prod. In der **Lohnzeit (20. bis 5.)** gehen nur Lohn-Korrekturen und Änderungen ohne Migration hinaus. Im Januar 2027 gilt die Lohnzeit vom **20.1. bis zum 5.2.** (Lohnlauf, Zahlungsdatei, Lohnausweis 31.1., AHV 30.1., Suva 31.1.). |
-| RP3 | **Eine Etappe mit Migration kommt erst nach `develop`, wenn sie fertig gebaut ist und vor dem 19. abgenommen werden kann.** Bis dahin lebt sie auf ihrem Feature-Branch; das Gate läuft dort bei jedem Push. |
-| RP4 | **Rückzug auf Dev ist billig:** Wird eine Etappe bis zum 19. nicht abgenommen und braucht der Lohn ein Release, wird ihr Merge auf `develop` zurückgenommen (`git revert -m 1`). Dev-Daten dürfen verloren gehen (`scripts/reset-dev-db.sql`), die neuere DB startet mit Warnung. |
-| RP5 | Abgenommene Etappen gehen **gebündelt etwa alle zwei Wochen** nach Prod, jedes Mal mit dem Commit-Hash als Rollback-Punkt im Rundenbericht. |
-| RP6 | Lohn-Etappen des Neubaus (E7, die Spalte in E10) nie in der Lohnzeit. |
+| RP2 | **Kein festes Release-Fenster, kein fester Rhythmus** (Entscheid des Inhabers 18.12.2026). Einzige Regel: **rund um einen Lohnlauf kein grosser Umbau auf Prod** – von der Vorschau bis Freigabe und Zahlungsdatei gehen nur Lohn-Korrekturen und kleine Änderungen hinaus. Im Januar 2027 gehören Lohnausweis (31.1.), AHV (30.1.) und Suva (31.1.) dazu. |
+| RP3 | **Eine Etappe mit Migration kommt erst nach `develop`, wenn sie fertig gebaut ist und abgenommen werden kann.** Bis dahin lebt sie auf ihrem Feature-Branch; das Gate läuft dort bei jedem Push. |
+| RP4 | **Rückzug auf Dev ist billig:** Wird eine Etappe vor einem Lohnlauf nicht abgenommen und braucht der Lohn ein Release, wird ihr Merge auf `develop` zurückgenommen (`git revert -m 1`). Dev-Daten dürfen verloren gehen (`scripts/reset-dev-db.sql`), die neuere DB startet mit Warnung. |
+| RP5 | Abgenommene Etappen gehen nach Prod, **wann der Inhaber es will** (einzeln oder gebündelt), jedes Mal mit dem Commit-Hash als Rollback-Punkt im Rundenbericht. |
+| RP6 | Lohn-Etappen des Neubaus (E7, die Spalte in E10) nie rund um einen Lohnlauf. |
 
 ### 7.2 Kalender (Ziel, nicht Zusage)
 
@@ -541,10 +559,10 @@ Jede Regel und jedes Tor ist genau einer Etappe als «gebaut» zugeordnet (bei g
 | KW 52 (21.–23.12.) | E0 Betrieb und Entkoppeln; parallel Fachteil `domain/money` für E2 | – |
 | KW 1 (4.–8.1.) | E0 abnehmen; E1 bauen | R1 = E0 (Do 7.1.) |
 | KW 2 (11.–15.1.) | E1 abnehmen; E2 fertig bauen | R2 = E1 (Di 12.1.) |
-| KW 3 (18.–19.1.) | E2 abnehmen (Mo 18.1.) | **R3 = E2 (bis Di 19.1.)**; sonst nächstes Fenster 8.2. |
-| 20.1.–5.2. | Lohnzeit: Kern-Arbeit nur auf Feature-Branches (E3, E8) | nur Lohn |
-| Feb. (6.–19.) | E3, E8 | R4 = E3 + E8 |
-| März (6.–19.) | E4, E9, E7 | R5 = E4 + E9 + E7 |
+| KW 3 (18.–19.1.) | E2 abnehmen (Mo 18.1.) | **R3 = E2 (bis Di 19.1.)**; sonst nach dem Lohnlauf Januar |
+| um den Lohnlauf Januar (ca. 20.1.–5.2.) | Kern-Arbeit nur auf Feature-Branches (E3, E8) | nur Lohn |
+| Feb. | E3, E8 | R4 = E3 + E8 |
+| März | E4, E9, E7 | R5 = E4 + E9 + E7 |
 | April | E5, E6, E10 | R6, R7 |
 | Mai | E11, E12 | R8 |
 | Juni | E13, E14 | R9 |
@@ -602,34 +620,35 @@ Woche):
 | E14 ∥ E11–E13 (Termine, Woche) | Fristen am Prüfprotokoll erst nach E13 |
 | B1 ∥ Werkstatt-Spur | liest nur Geldereignisse |
 
-**Nicht parallel:** E1 und E2 (Rückfallweg), alles mit Lohn-Berührung in der Lohnzeit, zwei Etappen mit Migration im
-selben Fenster ohne gemeinsame Abnahme.
+**Nicht parallel:** E1 und E2 (Rückfallweg), alles mit Lohn-Berührung rund um einen Lohnlauf, zwei Etappen mit
+Migration im selben Release ohne gemeinsame Abnahme.
 
 ---
 
 ## 10 · Entscheide
 
-### 10.1 Vor E1 zu treffen (fünf)
+### 10.1 Vor E1 – entschieden vom Inhaber am 18.12.2026
 
-| # | Frage | Empfehlung |
+| # | Frage | Entscheid des Inhabers (18.12.2026) |
 |---|---|---|
-| 1 | **W3 – Auflösung CA:** Die Rechnung trägt als Nummer ihre Journalnummer. Gilt das? Und in welcher Form? | **Ja.** Es gibt eine Zählung je Gesellschaft über alle Geldereignisse, als Zahl ohne Strich und ohne Jahr, Startwert **1001**. Kunden sehen Sprünge zwischen zwei Rechnungen (dazwischen liegen Zahlungen). Das ist zulässig: lückenlos muss das Journal sein, nicht die Folge der Rechnungen. Eine zweite Zählung nur für Rechnungen wäre eine zweite Wahrheit. |
-| 2 | **W19 – Auflösung CA:** Ein gesperrtes Stück wird nie als Lieferung verrechnet. Die Arbeit daran geht als Leistungszeile (Befundpauschale). | **Bestätigen.** Das ist MWST-sauber (keine Lieferung ohne gutes Stück, T5/T7), und die Werkstatt kann trotzdem den Aufwand verrechnen. Gebraucht in E13. |
-| 3 | **W34 – Auflösung CA:** Ein Merkmal am Artikel heisst **«Anlagegut»** (statt «Betriebsmittel» oder «Anlage», das mit «Heukrananlage» kollidiert). | **Bestätigen.** Das Wort steht nur im Wörterbuch; eine spätere Änderung ist eine Zeile. Gebraucht ab E8. |
-| 4 | **Übergang der Rechnungen:** Das Journal beginnt mit E2 auf Prod (Ziel 19.1.). Der alte Beleg wird auf Prod nie für echte Rechnungen benutzt. Was vorher hinaus muss, schreibt der Treuhänder mit festem Stichtag. | **Ja** (Begründung §2). Dazu den Treuhänder jetzt über den Stichtag informieren. |
-| 5 | **Release-Rhythmus und Lohnzeit:** Migrationen nur vom 6. bis zum 19. nach Prod, im Januar Schutz vom 20.1. bis zum 5.2., gebündelt etwa alle zwei Wochen, die Abnahme durch den Inhaber jeweils innert 1–2 Arbeitstagen. | **Ja.** Ohne zügige Abnahme verschiebt sich jedes Fenster um einen Monat. Das ist der grösste Zeithebel des Plans. |
+| 1 | **W3 – Auflösung CA:** Die Rechnung trägt als Nummer ihre Journalnummer. Gilt das? Und in welcher Form? | **Entschieden – anders als empfohlen (E-1):** Die **Rechnungsnummer ist die 9-stellige Objektnummer des ausgestellten Rechnungspapiers** (Dokument Art «Rechnung»), vergeben bei «Freigeben» in derselben Transaktion wie die Journalnummer. Kein zweiter Nummernkreis auf Papieren; jedes Papier (Anzahlung, Teil, Schluss, Gutschrift, Mahnung, Offerte, AB) hat seine eigene Objektnummer und nennt «Auftrag <Nr>»; die Mahnung nennt gross die Rechnungsnummer, die Gutschrift die Originalrechnung mit Datum. Die Journalnummer bleibt lückenlos je Gesellschaft im Hintergrund, 1:1 Rechnung ↔ Geldereignis – auch eine Rechnung über 0 im Inland bekommt ein Papier mit Nummer. Ein Rechnungspapier wird nie abgelöst. QR-Referenz aus der Rechnungsnummer; die Nummer einer Lieferantenrechnung bleibt Feld am Geldereignis. Der Startwert der Empfehlung entfällt. Offen: der Treuhänder bestätigt den Prüfweg (§10.2). *(Empfehlung war: Journalnummer als Rechnungsnummer.)* Gebraucht in E2, E5. |
+| 2 | **W19 – Auflösung CA:** Ein gesperrtes Stück wird nie als Lieferung verrechnet. Die Arbeit daran geht als Leistungszeile. | **Bestätigt (E-2).** Die Arbeit ist eine gewöhnliche Leistungszeile; eine Pauschale dafür legt der Betrieb in seiner Vorlage an (kein Kernwort). «Wie besehen» verkaufen nur nach Aufheben der Sperre mit Grund. Gebraucht in E13. |
+| 3 | **W34 – Wort für das Merkmal am Artikel** (Dinge, die wir selbst nutzen oder vermieten). | **Entschieden – anders als empfohlen (E-3):** Das Merkmal heisst **«Betriebsmittel»** («wir nutzen oder vermieten es selbst – nie verkauft, nie verbraucht»); ob es aktiviert ist (Anlagevermögen), ist ein eigenes Merkmal der Buchhaltung. Zusammen mit E-4: Kernwörter allgemein (Rückverfolgung, sicherheitsrelevant), Fähigkeiten und Pauschalen sind Daten des Betriebs. Gebraucht ab E8. |
+| 4 | **Übergang der Rechnungen:** Das Journal beginnt mit E2 auf Prod (Ziel 19.1.). Der alte Beleg wird auf Prod nie für echte Rechnungen benutzt. Was vorher hinaus muss, schreibt der Treuhänder mit festem Stichtag. | **Entschieden: Ja (E-5).** Das alte System wird auf Prod nicht für Rechnungen genutzt, bis der Neubau steht (Begründung §2). Dazu den Treuhänder jetzt über den Stichtag informieren. |
+| 5 | **Release-Rhythmus und Lohnzeit:** Migrationen nur vom 6. bis zum 19. nach Prod, im Januar Schutz vom 20.1. bis zum 5.2., gebündelt etwa alle zwei Wochen, die Abnahme durch den Inhaber jeweils innert 1–2 Arbeitstagen. | **Entschieden – offener als empfohlen (E-6):** Release-Fenster offen, kein fester Rhythmus. Einzige Regel: rund um einen Lohnlauf kein grosser Umbau auf Prod (§7, RP2). Eine zügige Abnahme bleibt der grösste Zeithebel. |
 
 ### 10.2 Später fällig (mit Termin, nicht vor E1)
 
 | Frage | spätestens vor |
 |---|---|
+| Treuhänder bestätigt den Prüfweg der Nummern (E-1): Vollständigkeit über Journal ↔ Registry, Sprünge in der Rechnungsnummer, Journalnummer klein auf dem Papier?, festgehalten in der Verfahrensdokumentation (Zielbild Teil 10 Nr. 6) | Prod-Release E2 |
 | Treuhänder wählen; Form der Schlussrechnung (U7), Kostenarten, Steuercodes abnehmen | Prod-Release E4 bzw. E6 |
 | Offener Punkt 1: Messen an einem Stück mit Inhalt (200 Laschen) | Bau von E11 |
 | Offener Punkt 2: Fachstelle EN 1090 / MaschVO / Kranprüfung | Prod-Release E13 |
 | Offener Punkt 4: Laufkundschaft über eine Sammelperson | Bau von E13 («Verkauf ab Lager») |
 | B1 (Journal-Export) vor die MWST-Abrechnung Q1 (31.5.2027) ziehen | April 2027 |
 
-### 10.3 Lesart, ohne Entscheid (das Zielbild ist eingefroren und bleibt unverändert)
+### 10.3 Lesart, ohne Entscheid (das Zielbild ändert sich nur über einen Entscheid des Inhabers)
 
 - **R66** nennt «Tor T14». Gemeint ist **T13 `periode`** (die Tabelle 5.3 hat 13 Tore).
 - **R69** nennt «Tore T9, T12, T13». Gemeint sind **T9** (Prüfung ändert sich), **T11** (Zahlungsdatei) und **T12**
