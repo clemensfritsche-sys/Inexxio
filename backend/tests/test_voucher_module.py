@@ -3173,15 +3173,15 @@ def test_a_firm_number_and_the_creditor_address_have_one_form(db):
     selbst; (c) ``_creditor`` liest die Anschrift wieder Feld für Feld.
     """
     import inspect
-    from app.services import voucher_head
+    from app.services import sites, voucher_head
     house = _house(db)
     house.vat_number = "che100200300 mwst"          # so getippt
     db.flush()
     row = SimpleNamespace(issuer_company_id=house.object_id, direction="in", head=None)
     assert voucher_head._ours(db, row)["uid"] == "CHE-100.200.300 MWST", "(a)"
-    assert voucher_head.uid_of(SimpleNamespace(vat_number=None, uid_number="CHE123456788")) == (
+    assert sites.uid_of(SimpleNamespace(vat_number=None, uid_number="CHE123456788")) == (
         "CHE-123.456.788")
-    assert voucher_head.uid_of(None) is None
+    assert sites.uid_of(None) is None
     assert "uid_of(firm)" in inspect.getsource(voucher_head.billing_of), "(b)"
     cred = voucher_head.creditor_of(db, row)
     assert cred["street"] == f"{house.street} {house.street_nr}".strip()
