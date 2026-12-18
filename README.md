@@ -65,8 +65,8 @@ cd backend  && python -m scripts.deadcode   # findet, was niemand mehr liest   (
 | Datei | Inhalt |
 |---|---|
 | `CLAUDE.md` | Kontext, was heute steht, verbindliche Regeln |
-| `PROCESS_CORE.md` | Die Prozesslogik (vor Arbeit am Prozess lesen) |
-| `SYSTEM_LOGIC.md` | Die Regeln als prüfbare Sätze (Massstab der Tests) |
+| `PROCESS_CORE.md` | Der Kern im Neubau: Verweis auf das Zielbild und was davon gebaut ist |
+| `SYSTEM_LOGIC.md` | Regeln R1–R84 und Tore T1–T13 mit Stand (Massstab der Tests) |
 | `docs/prozessbild.md` | Wie das Prozessbild gezeichnet wird |
 | `docs/backlog.md` | Was offen ist (benannt, nicht gebaut) |
 | `website/WEBSITE_PLAN.md` | Die geltenden Entscheide der Website |

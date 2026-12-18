@@ -316,3 +316,66 @@ ERP; Bestätigen und Abmelden bleiben. Ein Link der früheren Seite (nur die Adr
 «abgelaufen», `/newsletter` leitet auf die Startseite. **Ein Wiederaufbau bräuchte mindestens:**
 Mindestzeit wie das Anfrage-Formular, die Spam-Prüfung der KI vor jeder Mail, höchstens eine Mail je
 Adresse in 30 Tagen und einen Tagesdeckel für alle Bitten zusammen. Letzte Fassung: Commit `70e0ce3f`.
+
+## Der alte Kern (Dezember 2026, Etappe E1)
+
+`domain/{modules,chain,sampling,loop,voucher*,statuses (Stück-Achse)}` · `services/{process,orders,articles,
+release,places,consumption,genealogy,flow,record,loop,voucher*,payment_list,workstep}` · die Datensätze Artikel,
+Auftrag und Instanz im Feed · Prozess-Editor, Prozessbild, Beleg-Karte.
+
+**Der Stand:** Commit `de156375` (E0, letzter Stand mit dem alten Kern). Die Logik steht wörtlich in
+`docs/history/2026-12-neubau-e1-process-core.md` und `…-system-logic.md`. Die Tabellen stehen noch
+(`PENDING_DROP_TABLES`), der Drop kommt in E2. Prod hatte 0 Artikel, 0 Aufträge, 0 Instanzen.
+
+**Warum weg – für alle Einträge unten:** Neubau nach dem **Zielbild Fassung 9**
+(`docs/konzept/neubau/zielbild-fassung-9.md`, eingefroren 18.12.2026), ohne Rückwärtskompatibilität für den Kern
+(Zielbild 1, Grundsatz 7). Geplant war das Planen über Module «chaotisch und wirr» (Inhaber, r12-entscheide 7a).
+Das Neue entsteht in Etappen (`docs/konzept/neubau/bauplan.md`); was gegenüber dem Alten entfällt, steht in
+Zielbild Teil 8.
+
+**Die fünf Modultypen** (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung; `MODULES`, `module_type`,
+eingefrorene Modul-Kopie je Auftrag). *Entscheidung darin:* jede Wirkung hat einen Ort, ausgeführt über EINEN
+Endpunkt. *Neu:* ein Grundelement, der **Schritt**, dazu Start und Schluss; die Wirkung folgt aus seinen Einträgen
+(Prüfpunkte, «Womit»), nie aus einem Typ. Der Auftrag verweist auf eine unveränderliche Fassung (Zielbild 5.1,
+R28–R29; E2, E10).
+
+**Die Stichprobe** (`domain/sampling`, ein Anteil je Modul, gezogen beim Erreichen). *Entscheidung darin:* geprüft
+wird, was gezogen ist; der Rest läuft erst nach bestandener Stichprobe. *Neu:* jeder Prüfpunkt gilt für jedes Stück
+(R31); «manchmal» ist ein Schritt mit «nicht nötig» und Grund (R36, T8). Messen an einem Stück mit Inhalt ist
+offen (Zielbild 10, Punkt 1; E11).
+
+**Die Kette** (`domain/chain`: welches Modul auf welches folgen darf, Ausgang = `terminal`). *Entscheidung darin:*
+ein Ausgang beendet den Weg, dahinter bietet der Editor nichts an. *Neu:* die Reihenfolge ist Start · Schritte ·
+Schluss; der Schluss entscheidet je Stück, wohin es geht (R28, R41; E2, E13).
+
+**Der alte Beleg – «eine Rechnung je Modul»** (Modul «Zahlung», Stufen Offerte → Zusage → Rechnung, Belegnummer
+`<Auftrag>-<n>`, «Rechnung zurücknehmen» gibt es nicht, Gutschrift nur über die ganze Rechnung, MWST-Sätze als
+Konstanten). *Entscheidung darin:* der Beleg IST die Rechnung; korrigiert wird durch Gegenbuchung, nie durch
+Ändern; Steuer je Position, gerundet je Satz. *Neu:* mehrere Rechnungen je Beleg mit Art (Anzahlung, Teil,
+Schluss), Teilgutschrift, Rechnungsnummer = Objektnummer des Papiers, Journalnummer je Gesellschaft, Steuercodes
+mit Gültigkeit (Zielbild 6, R5, R60–R64; E2–E5). Auf Prod wurde der alte Beleg nie für eine echte Rechnung
+benutzt (Bauplan §2). Das MWST-Wissen der alten Tests liegt als Soll in `backend/tests/money_cases/`. Als
+Bibliothek bleiben `currency`, `incoterms`, `qrbill`, `a4`, der Kern von `stripe_pay`.
+
+**Die Zahlungen-Liste** (`services/payment_list`, an Person und Gesellschaft) – eine Ableitung aus dem alten Beleg;
+fällt mit ihm. *Neu:* aus den Geldereignissen (E3).
+
+**Die Wiederholung, alt** (`domain/loop`, `services/loop`, Karte «Wiederholen», `loop.agreed` als stille Zusage je
+Periode, alle verpassten Perioden nachgeholt). *Entscheidung darin:* jeder Auftrag hat höchstens einen Nachfolger;
+fehlt etwas, wartet er. *Neu:* Lieferabo und Miete; die Zusage des ersten Auftrags trägt, nach einem Halt nur die
+älteste verpasste Lieferung plus Aufgabe, Miete holt immer nach (Zielbild 6.5/6.6, R74–R76; E15). `tick.loop` ist aus.
+
+**Das Einzelinstanz-Modell** (Instanz als Gruppe mit `kind = einzeln | batch`, Einzelinstanz mit Suffix-Nummer
+ohne Objektnummer, gespeicherte Stück-Status Freigegeben · Im Prozess · Verbaut · Verkauft). *Entscheidung darin:*
+gearbeitet wird nur am einzelnen Stück, jede höhere Ansicht ist eine Summe. *Neu:* jedes Stück ist ein Ding mit
+eigener Nummer, Inhalt und Los am Stück; gespeichert sind nur «gesperrt» und «verschrottet» (R2, R6, R7; E9).
+
+**Die Abweichung als Auftrag** (wer Gesperrtes, Verbautes oder Verkauftes greift, ist ein Abweichungsauftrag;
+Rückführung an der Verbindung `order_units.return_to_order_id`; Auftragsstatus «Abgebrochen»). *Entscheidung
+darin:* was geschah, wird festgehalten, nicht verboten; das Greifen IST das Aufheben. *Neu:* die Abweichung steht
+im Auftrag selbst, mit Grund und Namen (R17, R34, R38); der Ausgang ist abgeleitet (R44; E9, E11).
+
+**Der Ort als Zeiger** (`instance_units.place_object_id` ↔ `place_unit_id`, `services/places`). *Entscheidung
+darin:* ein Halter, keine Zyklen, der Ort ändert nie Status oder Zugehörigkeit. Diese Entscheidung bleibt – nur die
+Schreibstelle fällt mit dem Einzelinstanz-Modell. *Neu:* Ort am Stück, Halter Stück · Person · Firma; «frei bei
+uns» aus Eigentum und Halter-Kette statt aus einem Status (R13, R14; E9).
