@@ -20,26 +20,19 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
-from typing import Iterable, Optional
+from datetime import date, datetime
+from typing import Callable, Iterable, Optional
 
-from sqlalchemy import any_, func, text
+from sqlalchemy import any_, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..domain import competences as comp
-from ..domain import modules, order_date, policy
-from ..domain import voucher as vo
+from ..domain import policy
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
-from ..models import (CompanySettings, ObjectRef, Order, OrderUnit, ProcessStep, TaskFocus,
-                      TimeContract, UserProfile, Voucher)
+from ..models import CompanySettings, ObjectRef, TaskFocus, TimeContract, UserProfile
 from ..schemas.tasks import TaskMark, TasksOut
-
-#: Seit wann eine Zahlung im Blick bleibt, deren Geld ausgeglichen scheint (Papiere,
-#: Ausfuhrnachweis, Erstattung nach einer späten Zahlung) – ein Vorfilter, die Regel ist
-#: ``voucher_view.lage``.
-_RECENT = timedelta(days=120)
 
 
 @dataclass(frozen=True)
@@ -62,20 +55,10 @@ class Task:
     viewers: Optional[tuple[int, ...]] = None
 
 
-def _at(d: date) -> datetime:
+def start_of(d: date) -> datetime:
     """Ein Tag als Zeitpunkt (Beginn, Europe/Zurich) – für das Datum einer Aufgabe."""
     from . import time_book
     return time_book.instant(d, 0)
-
-
-def _dated(order: Order, since: datetime) -> Optional[datetime]:
-    """►► **Das Datum einer Aufgabe am Auftrag** (§5, Arztpraxis-Modell): ohne Datum seit wann
-    es zu tun ist; «bis» X → X; «ab» X → X, und vorher gibt es sie nicht (``None``). ◄◄"""
-    if order.date_on is None:
-        return since
-    if order.date_kind == order_date.FROM and order.date_on > clock.today():
-        return None
-    return _at(order.date_on)
 
 
 def _hash(value: str) -> str:
@@ -83,6 +66,22 @@ def _hash(value: str) -> str:
 
 
 # ─── Die Quellen ──────────────────────────────────────────────────────────────────────
+
+#: Eine Quelle: ``(db, staff, now)`` → ihre Aufgaben.
+Source = Callable[[Session, list[UserProfile], datetime], list[Task]]
+
+#: ►►► **Jede Quelle meldet sich an** (``source``) – der Kern hier kennt keine. ◄◄◄ Die Quellen
+#: der bleibenden Teile stehen unten in dieser Datei; der Kern (Schritte, Zahlung, Wiederholung,
+#: Onshape) meldet seine in ``services/kern`` an. So geht ein Teil, ohne dass diese Datei es merkt
+#: (Bauplan E0/E1). Reihenfolge = Anmeldung; ein Schlüssel zählt einmal (der erste).
+SOURCES: list[Source] = []
+
+
+def source(fn: Source) -> Source:
+    """Eine Quelle anmelden."""
+    SOURCES.append(fn)
+    return fn
+
 
 def _messages(db: Session) -> list[Task]:
     """Offene Nachrichten (``communication.open_threads``): von aussen → an der fremden Person,
@@ -107,111 +106,6 @@ def _held(db: Session) -> list[Task]:
     return [Task(key=f"held:{g[-1].id}", object_id=g[0].company, part="aussortiert",
                  since=g[-1].at, competence=comp.KOMMUNIZIEREN)
             for g in spam.by_sender(spam.open_held(db))]
-
-
-def _steps(db: Session) -> list[Task]:
-    """**Stücke warten an einem Schritt**, den ein Mensch ausführt – einer je (Auftrag, Schritt).
-
-    Nicht, wenn das Modul von selbst durchlässt (die Zahlung kommt aus ``_payments``), wenn es
-    auf eine Rückführung wartet, oder wenn am Verbrauch das Material nicht am Ort liegt
-    (Nichtverfügbarkeit ist kein Zustand – es gibt dann keine Aufgabe)."""
-    from . import consumption, order_state
-    rows = (db.query(OrderUnit.order_id, OrderUnit.current_step_id,
-                     func.min(OrderUnit.updated_at))
-            .filter(OrderUnit.released_at.is_(None), OrderUnit.current_step_id.isnot(None))
-            .group_by(OrderUnit.order_id, OrderUnit.current_step_id).all())
-    if not rows:
-        return []
-    steps = {s.id: s for s in db.query(ProcessStep).filter(
-        ProcessStep.id.in_({sid for _, sid, _ in rows})).all()}
-    orders = {o.id: o for o in db.query(Order).filter(
-        Order.id.in_({oid for oid, _, _ in rows})).all()}
-    out: list[Task] = []
-    for order_id, step_id, since in rows:
-        step, order = steps.get(step_id), orders.get(order_id)
-        if step is None or order is None:
-            continue
-        module = modules.get(step.module_type)
-        if module.passes_itself:
-            continue
-        when = _dated(order, since)
-        if when is None or order_state.pending_returns(db, order).get(step.id):
-            continue
-        if modules.lines_of(step.config):
-            products = order_state.units_before(db, order, step)
-            if any(n.here < n.required for n in consumption.needs(db, step, products=products)):
-                continue
-        out.append(Task(key=f"step:{order.object_id}:{step.id}", object_id=order.object_id,
-                        part=f"step:{step.id}", since=when,
-                        competence=module.competence_of(step.config)))
-    return out
-
-
-_PAYMENT_CANDIDATES = text("""
-SELECT v.id FROM vouchers v
-  LEFT JOIN (SELECT voucher_id,
-                    sum(CASE WHEN kind = 'tip' THEN -amount ELSE amount END) AS paid,
-                    max(created_at) AS last
-               FROM voucher_entries GROUP BY voucher_id) e ON e.voucher_id = v.id
- WHERE (v.cancelled_on IS NULL AND v.billed_on IS NULL)
-    OR (v.cancelled_on IS NULL AND (abs(coalesce(v.amount, 0) - coalesce(e.paid, 0)) > :tol
-                                    OR v.updated_at > :recent OR e.last > :recent))
-    OR (v.cancelled_on IS NOT NULL AND e.voucher_id IS NOT NULL)""")
-
-
-def _payments(db: Session) -> list[Task]:
-    """**Die Zahlung sagt «wir sind dran»** (``voucher_view.lage`` → ``ours``) – Offerte,
-    Rechnung, Papier, Ausfuhrnachweis, Mahnen, Bezahlen, Erstatten: eine Quelle. In SQL
-    vorgefiltert auf, was offen sein kann; entschieden hat ``lage``."""
-    from . import voucher as vs
-    from .voucher_view import lage
-    ids = [r for (r,) in db.execute(_PAYMENT_CANDIDATES,
-                                    {"recent": clock.utcnow() - _RECENT,
-                                     "tol": vo.SETTLED_TOLERANCE}).all()]
-    if not ids:
-        return []
-    rows = db.query(Voucher).filter(Voucher.id.in_(ids)).all()
-    orders = {o.id: o for o in db.query(Order).filter(
-        Order.id.in_({r.order_id for r in rows})).all()}
-    steps = {s.id: s for s in db.query(ProcessStep).filter(
-        ProcessStep.id.in_({r.step_id for r in rows})).all()}
-    out: list[Task] = []
-    with vs.reading(db):
-        for row in rows:
-            order, step = orders.get(row.order_id), steps.get(row.step_id)
-            if order is None or step is None:
-                continue
-            if not lage(db, row, order=order, step=step).get("ours"):
-                continue
-            since = _dated(order, _at(row.due_on) if row.stage == "billed" and row.due_on
-                           else row.updated_at)
-            if since is None:
-                continue
-            out.append(Task(key=f"pay:{row.id}", object_id=order.object_id,
-                            part=f"step:{step.id}", since=since,
-                            competence=modules.get(step.module_type).competence_of(step.config)))
-    return out
-
-
-def _loops(db: Session) -> list[Task]:
-    """Eine Wiederholung wartet oder geht nicht mehr – am neuesten Auftrag, mit der Kompetenz
-    seines ersten Schritts (dort würde der Nachfolger beginnen)."""
-    from . import loop, order_state
-    out: list[Task] = []
-    found = loop.todo_items(db)
-    if not found:
-        return out
-    orders = {o.object_id: o for o in db.query(Order).filter(
-        Order.object_id.in_({oid for oid, _, _ in found})).all()}
-    for oid, _label, _final in found:
-        order = orders.get(oid)
-        if order is None:
-            continue
-        first = next(iter(order_state.steps_of(db, order)), None)
-        need = modules.get(first.module_type).competence_of(first.config) if first else None
-        out.append(Task(key=f"loop:{oid}", object_id=oid, part="wiederholung",
-                        since=order.created_at, competence=need))
-    return out
 
 
 def _proposals(db: Session) -> list[Task]:
@@ -244,14 +138,6 @@ def _unfiled(db: Session) -> list[Task]:
             for oid, by, at, v in rows]
 
 
-def _onshape(db: Session) -> list[Task]:
-    """Die Artikelnummer steht noch nicht am Teil in Onshape (Onshape nahm sie nicht) – Aufgabe
-    nur für die Person, die das Teil übernahm, am Artikel («Nochmal»)."""
-    from . import onshape
-    return [Task(key=f"onshape:{oid}", object_id=oid, part="onshape", since=at, competence=None,
-                 only=by) for oid, by, at in onshape.pending(db)]
-
-
 def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Task]:
     """Was nur die Person selbst kann: ihre Zeiterfassung («Gehen» fehlt, Nachweis) und ihre
     Pflichtangaben. Angaben eines Kunden sind keine Aufgabe – sie fehlen erst dort, wo etwas sie
@@ -266,13 +152,13 @@ def _own_people(db: Session, staff: list[UserProfile], now: datetime) -> list[Ta
         if oid in with_contract:
             for kind, day, _label in time_ledger.tasks(time_book.load(db, person), now):
                 out.append(Task(key=f"time:{oid}:{kind}:{day.isoformat()}", object_id=oid,
-                                part="zeiterfassung", since=_at(day), competence=None, only=oid))
+                                part="zeiterfassung", since=start_of(day), competence=None, only=oid))
                 # Kurz bevor der Tag abschliesst, sieht ihn auch der Admin – er kann ihn bis
                 # dahin noch selbst richtigstellen; danach ginge er still verloren.
                 if (kind != "proof" and (today - day).days >= tk.ESCALATE_DAYS
                         and not policy.is_admin(person)):
                     out.append(Task(key=f"time-admin:{oid}:{kind}:{day.isoformat()}",
-                                    object_id=oid, part="zeiterfassung", since=_at(day),
+                                    object_id=oid, part="zeiterfassung", since=start_of(day),
                                     competence=None, rule="admin"))
         for m in people.missing_fields(person):
             out.append(Task(key=f"field:{oid}:{m['key']}", object_id=oid, part=m["section"],
@@ -351,7 +237,7 @@ def _companies(db: Session) -> list[Task]:
         for found in holidays.holiday_tasks(db, c, today):
             out.append(Task(key=f"holidays:{c.object_id}:{_hash(found.label)}",
                             object_id=c.object_id, part="feiertage",
-                            since=_at(found.day), competence=None,
+                            since=start_of(found.day), competence=None,
                             rule="admin"))
     return out
 
@@ -366,14 +252,14 @@ def _ai_cap(db: Session) -> list[Task]:
     if op is None or not op.object_id:
         return []
     return [Task(key=f"ai-cap:{op.object_id}", object_id=op.object_id, part="ki",
-                 since=_at(clock.today()), competence=None, rule="admin")]
+                 since=start_of(clock.today()), competence=None, rule="admin")]
 
 
 def _payroll(db: Session) -> list[Task]:
     """Der Lohnlauf an der Gesellschaft (Plan §10): Lauf, Datei, bezahlt, Quellensteuer,
     AHV-Akonto, Jahresende – nur der Admin, **ohne Beträge** (``payroll_qst.due``)."""
     from . import payroll_qst
-    return [Task(key=d.key, object_id=d.company, part=d.part, since=_at(d.day),
+    return [Task(key=d.key, object_id=d.company, part=d.part, since=start_of(d.day),
                  competence=None, rule="pay.admin") for d in payroll_qst.due(db)]
 
 
@@ -391,7 +277,7 @@ def _leaving(db: Session, staff: list[UserProfile]) -> list[Task]:
     Schlussabrechnung, Abmeldungen, Abredeversicherung, Rückgabe, Zugang, Zeugnis, Lohnnachgenuss,
     Ferienkürzung (``payroll_exit.due``)."""
     from . import payroll_exit, staff_facts
-    return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=_at(d.day),
+    return [Task(key=d.key, object_id=d.person, part=staff_facts.SECTION, since=start_of(d.day),
                  competence=None, rule="pay.admin") for d in payroll_exit.due(db, staff)]
 
 
@@ -402,21 +288,32 @@ def _staff(db: Session) -> list[UserProfile]:
 
 
 def collect(db: Session, staff: Optional[list[UserProfile]] = None) -> list[Task]:
-    """►► **Alles, was zu tun ist** – jede Quelle einmal gefragt, nichts gespeichert; als EIN
-    Lesedurchgang (``core/reading``: Zeiterfassung, Personalangaben, Abrechnungen je Person einmal).
-    ◄◄"""
+    """►► **Alles, was zu tun ist** – jede angemeldete Quelle einmal gefragt (``SOURCES``), nichts
+    gespeichert; als EIN Lesedurchgang (``core/reading``: Zeiterfassung, Personalangaben,
+    Abrechnungen je Person einmal). ◄◄"""
     from ..core import reading
     staff = _staff(db) if staff is None else staff
     now = clock.utcnow()
     with reading.once():
-        found = (_messages(db) + _held(db) + _steps(db) + _payments(db) + _loops(db)
-                 + _proposals(db) + _unfiled(db) + _onshape(db)
-                 + _own_people(db, staff, now) + _pay(db, staff, now) + _companies(db)
-                 + _ai_cap(db) + _payroll(db) + _pay_time(db, staff) + _leaving(db, staff))
+        found = [t for fn in SOURCES for t in fn(db, staff, now)]
     unique: dict[str, Task] = {}
     for t in found:
         unique.setdefault(t.key, t)
     return list(unique.values())
+
+
+# Die Quellen der bleibenden Teile – je mit ihrer eigenen Form, hier auf ``Source`` gebracht.
+source(lambda db, staff, now: _messages(db))
+source(lambda db, staff, now: _held(db))
+source(lambda db, staff, now: _proposals(db))
+source(lambda db, staff, now: _unfiled(db))
+source(_own_people)
+source(_pay)
+source(lambda db, staff, now: _companies(db))
+source(lambda db, staff, now: _ai_cap(db))
+source(lambda db, staff, now: _payroll(db))
+source(lambda db, staff, now: _pay_time(db, staff))
+source(lambda db, staff, now: _leaving(db, staff))
 
 
 # ─── Wer darf und kann ─────────────────────────────────────────────────────────────────

@@ -96,10 +96,10 @@ def test_from_hides_the_task_until_the_day_and_until_lines_it_up_at_the_day(db):
     orders.set_date(db, order, {"kind": "from", "on": _day(3)})
     assert _step_task(db, order) is None, "«ab» in drei Tagen: vorher keine Aufgabe."
     orders.set_date(db, order, {"kind": "from", "on": _day(0)})
-    assert _step_task(db, order).since == tasks._at(TODAY)
+    assert _step_task(db, order).since == tasks.start_of(TODAY)
     orders.set_date(db, order, {"kind": "until", "on": _day(9)})
     task = _step_task(db, order)
-    assert task is not None and task.since == tasks._at(TODAY + timedelta(days=9)), (
+    assert task is not None and task.since == tasks.start_of(TODAY + timedelta(days=9)), (
         "«bis» X: die Aufgabe gibt es, ihr Datum ist X.")
 
 

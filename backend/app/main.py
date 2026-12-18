@@ -26,6 +26,9 @@ from .routers import (
     public_documents, recordings, site_stats, spam, tasks, timekeeping,
 )
 from .core import report
+# Der alte Kern meldet seine Quellen an (Aufgaben, Pflichtfelder, Anforderungen …) – EINE Zeile,
+# die mit ihm geht (``services/kern``, Bauplan E1).
+from .services import kern  # noqa: F401
 
 settings = get_settings()
 
