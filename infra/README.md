@@ -275,7 +275,7 @@ alten Schlüssel löschen (`gcloud iam service-accounts keys list --iam-account 
 - `infra/setup-takt.sh` – der Takt, einmal je Projekt (oben, «Der Takt»).
 - `infra/setup-gmail-push.sh` – Gmail meldet neue Mails selbst, einmal je Projekt nach dem Takt (oben, «Gmail meldet …»).
 - `docker-compose.yml` – nur die lokale Datenbank (PostgreSQL 16).
-- `scripts/dump-db.sh` – vollständige Sicherung der dev-Datenbank (Cloud Shell).
+- `scripts/dump-db.sh` – vollständige Sicherung einer Datenbank (Cloud Shell); Vorgabe dev, Produktion nur mit `PROJECT=inexxio-prod` (Instanz und Datenbank folgen aus dem Projekt).
 - `scripts/reset-dev-db.sql` – dev leeren, damit sie neu aus den Migrationen entsteht
   (`backend/CLAUDE.md`). Bricht auf jeder anderen Datenbank ab.
 
