@@ -1,0 +1,93 @@
+# MWST-Soll – das Geld-Wissen der alten Beleg-Tests
+
+Etappe E0 (`docs/konzept/neubau/bauplan.md`, Zeile «Tests: MWST-Soll herausschreiben»). Herausgezogen
+aus `test_voucher_module`, `test_zahlung_ablauf` und `domain/voucher`, bevor der alte Kern fällt.
+
+- **Maschinenlesbar:** `mwst_soll.json` (dieselben Fälle, dieselben Zahlen).
+- **Gefahren von:** `test_mwst_soll.py` über EINE Funktion `rechne(fall)`. Heute `alt.py` (alter Kern,
+  reine Funktionen, keine Datenbank); ab E2 wird nur diese Anbindung gegen `domain/money` getauscht.
+- **Befund 3:** `test_befund3_ausfuhrnachweis.py` (mit Datenbank), erwarteter Fehler bis E5.
+
+Regeln, die für jeden Fall gelten: Positionspreis **netto**, jeder andere Betrag **brutto**. Steuer
+**je Satz auf der Summe** gerundet, **kaufmännisch** (halber Rappen auf), auf die kleinste Einheit der
+Währung. Eine Währung je Vorgang. Toleranz 0.05 – darunter gilt eine Forderung als beglichen.
+
+## Rechnungen (Einnahme)
+
+| Fall | Eingabe | Netto je Satz | Steuer je Satz | Summe (netto / Steuer / brutto) | Recht |
+|---|---|---|---|---|---|
+| `inland_gemischt` | 3 × 320.00 (8.1) · 2 × 45.50 (2.6) · 1 × 180.00 (3.8) · 2 × 500.00 (8.1), Teilbetrag 250.00 | 8.1: 1210.00 · 3.8: 180.00 · 2.6: 91.00 | 98.01 · 6.84 · 2.37 | 1481.00 / 107.22 / 1588.22 | MWSTG 25, 26 Abs. 2 f |
+| `rundung_je_satz_auf_der_summe` | 10 × 0.15 (8.1) als einzelne Positionen | 1.50 | 0.12 (je Zeile wären es 0.10) | 1.50 / 0.12 / 1.62 | Rundung je Satz auf der Summe |
+| `rundung_kaufmaennisch` | 1 × 12.50 (2.6) | 12.50 | 0.325 → **0.33** | 12.50 / 0.33 / 12.83 | kaufmännisch, nicht Banker's |
+| `export` | Ware, Lieferadresse DE, 3 × 320.00 | Export 0 %: 960.00 | 0.00, Pflichtsatz «Steuerfreie Ausfuhrlieferung» | 960.00 / 0.00 / 960.00 | MWSTG 23 Abs. 2 Ziff. 1; Satz fest, wählbar nur `export`; erledigt erst mit Ausfuhrnachweis |
+| `reverse_charge` | Dienstleistung, Firma mit Sitz DE, 4 × 150.00 | Reverse Charge 0 %: 600.00 | 0.00, «Steuerschuldnerschaft des Leistungsempfängers» | 600.00 / 0.00 / 600.00 | MWSTG 8 Abs. 1 |
+| `nicht_im_inland_steuerbar` | Dienstleistung, Privatperson DE, 2 × 200.00 | 0 %: 400.00 | 0.00, «Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar» | 400.00 / 0.00 / 400.00 | MWSTG 8 Abs. 1, keine MWST-Nr. nötig (V1) |
+| `dienstleistung_sitz_im_inland` | Dienstleistung, Lieferadresse DE, Sitz CH, 1 × 1000.00 (8.1) | 1000.00 | 81.00; wählbar normal · reduziert · Beherbergung | 1000.00 / 81.00 / 1081.00 | Dienstleistung folgt dem Sitz |
+| `proforma` | Ware DE, 2 × 0.00 | – (Positionen über null zählen) | – | 0.00 / 0.00 / 0.00, Papier **«Proforma-Rechnung»** | T3 Nr. 34; Wert für den Zoll steht auf dem Papier (nicht in dieser Tabelle) |
+| `fremdwaehrung_eur` | Ware DE, EUR, 3 × 299.95 | Export: 899.85 EUR | 0.00 | 899.85 / 0.00 / 899.85 | eine Währung je Vorgang; **kein Kurs** im alten Kern (Befund 5, M18) |
+| `fremdwaehrung_ohne_nachkommastellen` | Dienstleistung, Firma JP, JPY, 2 × 15000 | Reverse Charge: 30000 | 0 | 30000 / 0 / 30000 (ohne «.00») | ISO 4217 |
+
+## Lieferantenrechnung (Ausgabe) – brutto rückwärts
+
+`netto = brutto / (1 + Satz)`, gerundet; `Steuer = brutto − netto`. Der Satz folgt dem Sitz des Lieferanten.
+
+| Fall | Eingabe | Wählbar | Netto | Steuer |
+|---|---|---|---|---|
+| `lieferantenrechnung_inland` | CH, 427.00 brutto, 8.1 | normal · reduziert · Beherbergung · ohne MWST | 395.00 | 32.00 |
+| `lieferantenrechnung_glatt` | CH, 1081.00 brutto, 8.1 | dito | 1000.00 | 81.00 |
+| `lieferantenrechnung_ausland` | DE, 250.00 EUR, ohne MWST | nur «Ohne MWST» (Einfuhr-/Bezugsteuer separat) | 250.00 | 0.00 |
+
+## Saldo, Ausgleich, Skonto
+
+`offen = Rechnung − gutgeschrieben + behalten − bezahlt − ausgebucht`.
+
+| Fall | Rechnung | Geld | Offen / Zustand | «Rest ausgleichen» | Danach | Recht |
+|---|---|---|---|---|---|---|
+| `ausbuchung` | 1037.76 (3 × 320.00 zu 8.1) | 1037.34 bezahlt | 0.42 / teilweise | Ausbuchung, **Grund Pflicht** | 0.00 / beglichen | Entgeltsminderung MWSTG 41 |
+| `ueberzahlung` | 1037.76 | 1091.84 bezahlt | −54.08 / überzahlt | Überzahlung behalten (+54.08), kein Grund | 0.00 / beglichen | Entgelt MWSTG 24 |
+| `innerhalb_toleranz` | 1037.76 | 1037.72 bezahlt | 0.04 / beglichen | nichts | – | Toleranz 0.05 |
+| `skonto_saldo` | 1594.00 (1000.00 zu 8.1 + 500.00 zu 2.6) | 1562.12 bezahlt (−2 %) | 31.88 / teilweise | Ausbuchung, Grund «Skonto» | 0.00 / beglichen | MWSTG 41 |
+| `skonto_je_satz` (**nur Soll**, M14) | wie oben, Skonto 2 % | – | – | Minderung je Satz: 8.1: 20.00 netto / 1.62 Steuer · 2.6: 10.00 / 0.26 → 31.88 | – | MWSTG 41: die Minderung mindert die Steuer ihres Satzes. **Der alte Kern rechnet das nicht** (eine Ausbuchung ist ein Betrag, «die Steuer rechnet die Buchhaltung») → erwarteter Fehler bis E2 |
+
+## Gutschrift (Storno nach der Rechnung)
+
+Die Gutschrift umfasst die ganze Rechnung abzüglich der Gutschriften, die sie schon minderten – **je Satz,
+nie unter null**. Was bezahlt ist, geht zurück.
+
+| Fall | Rechnung | Frühere Gutschrift | Gutschrift je Satz | gutgeschrieben | Offen / Zustand | Nach Erstatten |
+|---|---|---|---|---|---|---|
+| `gutschrift_ganze_rechnung` | 1037.76 (960.00 zu 8.1), 500.00 bezahlt | – | 8.1: 960.00 / 77.76 | 1037.76 | −500.00 / überzahlt | 0.00 / storniert |
+| `gutschrift_rest_je_satz` | 318.80 (200.00 zu 8.1 + 100.00 zu 2.6) | 50.00 zu 8.1 (54.05) | 8.1: 150.00 / 12.15 · 2.6: 100.00 / 2.60 | 264.75 | 54.05 / teilweise* | – |
+| `gutschrift_nie_unter_null` | 102.60 (100.00 zu 2.6) | 150.00 zu 2.6 | 2.6: 0.00 / 0.00 | 0.00 | 102.60 / offen* | – |
+
+\* So rechnet der alte Kern: der Saldo der stornierten Rechnung zählt nur ihre eigene Storno-Gutschrift;
+die frühere Teilgutschrift ist ein eigener Beleg. Im Neubau (Journal) gehört das zusammen – dort neu
+entscheiden, nicht blind übernehmen. Der dritte Fall kommt im Betrieb nicht vor (das Tor lässt keine
+Gutschrift über die Rechnung zu); er hält nur «nie unter null» je Satz fest.
+
+## Mahnung
+
+Drei Stufen (Zahlungserinnerung · 2. Mahnung · Letzte Mahnung), je 10 Tage Abstand, von Hand, **keine
+Gebühr, kein Verzugszins**; der Satz nennt den offenen Betrag. Gemahnt wird nur, was wir stellen.
+
+| Fall | Fällig | Gemahnt | Offen | Nächste Stufe |
+|---|---|---|---|---|
+| `mahnung_erste_stufe` | vor 15 Tagen | – | 1000.00 (37.76 bezahlt) | 1 «Zahlungserinnerung», ab Tag nach Fälligkeit (vor 14 Tagen) |
+| `mahnung_zweite_stufe` | vor 20 Tagen | vor 3 Tagen | 1037.76 | 2 «2. Mahnung», in 7 Tagen |
+| `mahnung_nach_der_letzten` | vor 40 Tagen | vor 35, 25, 5 Tagen | 1037.76 | keine |
+| `mahnung_nicht_faellig` | in 5 Tagen | – | 1037.76 (offen) | keine |
+| `mahnung_lieferantenrechnung` | vor 40 Tagen, Ausgabe | – | 1037.76 (überfällig) | keine – dort zahlen wir |
+
+## Befund 3 – Aufgabe «Ausfuhrnachweis» verschwindet
+
+Export gestellt und bezahlt, Nachweis fehlt → Leiste «proof», `ours`, Aufgabe `pay:<Beleg>`. Nach 121
+Tagen ohne Änderung und ohne Geld-Zeile lässt der Vorfilter `tasks._PAYMENT_CANDIDATES` den Beleg weg:
+**die Aufgabe ist fort, der Nachweis fehlt weiter. Bestätigt** (Vorbedingung grün, bei 119 Tagen steht
+sie noch da). Soll: eine Aufgabe verschwindet nie still. `xfail(strict)` «Befund 3, behebt E5».
+
+## Nicht in der Tabelle (heute nicht als Zahl prüfbar ohne Datenbank)
+
+Wert für den Zoll je Stück (Pflicht nur für eine Warenzeile über null ins Ausland), Zahlungsart Karte
+(gebucht nur vom Webhook, zurück nur, was geschuldet ist), Swiss QR-Rechnung, die Nummern
+(`<Auftrag>-n`, Gutschrift aus derselben Zählung). Sie stehen in den alten Tests und in CLAUDE.md
+(«Zahlung»).
