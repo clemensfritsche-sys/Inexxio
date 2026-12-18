@@ -2,7 +2,9 @@
 
 Was eine Person kann, damit ihr eine Aufgabe zugeteilt wird. Fünf sind die Tätigkeiten, die das
 ERP tun lässt (je Modul eine Vorgabe, ``Module.competence``, dazu Kommunizieren für alles an einer
-fremden Person); drei sind besonders und werden nur am Prozessschritt gewählt.
+fremden Person); drei sind besonders und werden nur am Prozessschritt gewählt. **Erweitert
+(Bauplan E0):** die sieben Fähigkeiten des Neubaus (``SKILLS``) sind schon gültige Schlüssel; die
+alten (``LEGACY``) gelten weiter, bis E2 sie abbildet.
 
 Welche Kompetenz eine Aufgabe braucht, steht hier **nicht** je Art: sie folgt dem Ort, an dem die
 Aufgabe steht (``services/tasks.competence_of``). Gespeichert wird nur, wer welche hat
@@ -21,12 +23,30 @@ VERRECHNEN = "Verrechnen"
 BEWEGEN = "Bewegen"
 BAUEN = "Bauen"
 PRUEFEN = "Prüfen"
+SCHWEISSEN = "Schweissen"
+ELEKTRIK = "Elektrik"
+KRANPRUEFUNG = "Kranprüfung"
+BUERO = "Büro"
+LAGER = "Lager"
+KONSTRUIEREN = "Konstruieren"
 
-#: Die Liste – in der Reihenfolge, in der die Oberfläche sie zeigt.
+#: ►► **Die Fähigkeiten des Neubaus** (Zielbild Fassung 9, Glossar 18: «Wer kann das?») – die
+#: Startdaten des Betriebs: allgemeingültig, für jede Gesellschaft dieselben sieben, später als
+#: Liste änderbar. Recht ≠ Fähigkeit (V15): «Verrechnen» ist ein Recht, keine Fähigkeit. ◄◄
+SKILLS: tuple[str, ...] = (BUERO, LAGER, BAUEN, SCHWEISSEN, ELEKTRIK, KONSTRUIEREN, KRANPRUEFUNG)
+
+#: Die Wörter von heute, die der Neubau nicht mehr kennt – sie **gelten weiter**, bis die Migration
+#: von E2 sie auf ``SKILLS`` abbildet (Expand/Contract, Bauplan E0).
+LEGACY: tuple[str, ...] = (KOMMUNIZIEREN, VERRECHNEN, BEWEGEN, PRUEFEN)
+
+#: Die Liste – in der Reihenfolge, in der die Oberfläche sie zeigt: die acht von heute, dann die
+#: neuen Schlüssel der Fähigkeiten (gelesen und gespeichert wie jede andere).
 COMPETENCES: tuple[str, ...] = (
-    KOMMUNIZIEREN, VERRECHNEN, BEWEGEN, BAUEN, PRUEFEN,
-    "Schweissen", "Elektrik", "Kranprüfung",
+    KOMMUNIZIEREN, VERRECHNEN, BEWEGEN, BAUEN, PRUEFEN, SCHWEISSEN, ELEKTRIK, KRANPRUEFUNG,
+    *(s for s in SKILLS if s not in (BAUEN, SCHWEISSEN, ELEKTRIK, KRANPRUEFUNG)),
 )
+if set(COMPETENCES) != set(SKILLS) | set(LEGACY):
+    raise RuntimeError("Kompetenzen: die Liste ist genau die Fähigkeiten und die alten Wörter.")
 
 
 def clean(raw: object) -> Optional[str]:
