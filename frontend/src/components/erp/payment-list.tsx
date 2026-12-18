@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import type { PaymentRow } from '@/types';
-import { Amount } from '@/components/erp/module-ui';
+import { Amount } from '@/components/erp/ui/ledger';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { NOTHING } from '@/lib/when';
 import type { VoucherStateKey } from '@/lib/vocab';

@@ -8,7 +8,7 @@ import { type Row, rowStatus, rowTitle } from '@/lib/use-feed-lists';
 import { useUnfinished } from '@/lib/assistant';
 import { ERP_HEAD_H, RecordIcon } from '@/components/erp/detail-frame';
 import { StatusBadge } from '@/components/erp/fields';
-import { ActionButton } from '@/components/erp/module-ui';
+import { ActionButton } from '@/components/erp/ui/action';
 import { userInitials } from '@/components/erp/user-detail';
 import { api } from '@/lib/api';
 import { tell } from '@/lib/notice';

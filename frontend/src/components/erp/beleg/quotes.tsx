@@ -7,7 +7,8 @@ import { NOTHING, happened } from '@/lib/when';
 import { QUOTE_STATE, VOUCHER_STAGE } from '@/lib/vocab';
 import { ObjId } from '@/components/erp/obj-id';
 import { Input } from '@/components/form/field';
-import { ACT_H, ActionButton, Amount, Steady } from '@/components/erp/module-ui';
+import { ACT_H, ActionButton, Steady } from '@/components/erp/ui/action';
+import { Amount } from '@/components/erp/ui/ledger';
 import type { VoucherParty, VoucherQuoteOut, VoucherSide } from '@/types';
 import { Term } from './terms';
 import {

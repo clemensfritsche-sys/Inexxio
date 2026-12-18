@@ -19,7 +19,7 @@ description: >-
    Die Website liest dieselben Werte unter eigenen Namen (`--ink`, `--line`, `--red`, generiert von
    `website/scripts/tokens.mjs`).
 3. **Erst die Bausteine, dann Eigenbau**: Website `website/src/components/` (Liste README §6), ERP
-   `detail-frame` · `controls` · `fields` · `hints` · `module-ui` · `object-select` · `form/field`.
+   `detail-frame` · `controls` · `fields` · `hints` · `ui/` · `module-ui` · `object-select` · `form/field`.
 
 ## Das Wichtigste in Kürze
 - **Farbe = Bedeutung.** Kühles Grau trägt die Fläche. **Rot** ist der eine laute Akzent – auf der

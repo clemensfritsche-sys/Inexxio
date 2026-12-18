@@ -19,7 +19,7 @@ import { useMemo, useState } from 'react';
 import { Check, CircleSlash, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { DocumentField } from '@/components/erp/document-field';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { ACT_H, ActionButton, RowActions } from '@/components/erp/module-ui';
+import { ACT_H, ActionButton, RowActions } from '@/components/erp/ui/action';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';
 import { currentLang, useT, useWords } from '@/lib/lang';

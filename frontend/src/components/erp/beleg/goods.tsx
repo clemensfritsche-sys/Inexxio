@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { hashKey } from '@tanstack/react-query';
 import { ObjId } from '@/components/erp/obj-id';
 import { Input } from '@/components/form/field';
-import { Amount } from '@/components/erp/module-ui';
+import { Amount } from '@/components/erp/ui/ledger';
 import { useAutosaveSignature } from '@/lib/use-autosave';
 import {
   DOC_FIELD, DocPick, Editable, FixedValue, Section, may,
