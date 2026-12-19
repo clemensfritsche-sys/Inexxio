@@ -53,7 +53,9 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
 APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wage_slips",
                "pay_lines", "pay_akontos",
                # Neubau E2: Fassung (R19), Geldereignis (R60, L7), Periode (R66)
-               "versions", "money_events", "money_lines", "periods")
+               "versions", "money_events", "money_lines", "periods",
+               # Neubau E4: Offerte und Zusage (eine Zusage wird nicht zurückgenommen – Storno E5)
+               "offers", "acceptances")
 
 
 def append_only_sql() -> str:
@@ -154,6 +156,11 @@ OBJECT: dict[str, str | None] = {
                     "LEFT JOIN orders o ON o.id = v.order_id "
                     "WHERE e.id = ($1->>'money_event_id')::bigint"),
     "periods": _own("company_object_id"),
+    # Neubau E4 (Migration 219): Offerte und Zusage stehen am Ort ihres Belegs (dem Auftrag).
+    "offers": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+               "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "acceptances": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                    "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
 }
 
 #: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
@@ -206,6 +213,8 @@ TABLE_WORDS: dict[str, str] = {
     "money_events": "Geldereignis",
     "money_lines": "Betrag je Steuercode",
     "periods": "Periode",
+    "offers": "Offerte",
+    "acceptances": "Zusage",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",
     "webauthn_challenges": "Passkey-Anfrage",

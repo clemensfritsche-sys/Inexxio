@@ -3,12 +3,13 @@
 * ``voucher_of`` – der Beleg eines Auftrags: eine Partei (die Person des Auftrags), eine Richtung
   (Einnahme), ein Ort (der Auftrag, R58). Er entsteht mit der ersten Position, nie vorher; ein
   Beleg je Auftrag und Partei (``uq_vouchers_order_party``).
-* ``add_line`` · ``change_line`` · ``drop_line`` – die Positionen (Soft-Delete), **solange nichts
-  gestellt ist**: eine gestellte Rechnung ändert sich nie (R60) – ihre Zahlen stehen eingefroren
+* ``add_line`` · ``change_line`` · ``drop_line`` – die Positionen (Soft-Delete), **solange es keine
+  Zusage und keine Rechnung gibt** (``edit_problem``, E4): eine gestellte Rechnung ändert sich nie (R60) – ihre Zahlen stehen eingefroren
   im Geldereignis und im Papier.
 * ``billing`` – an wen die Rechnung geht: die Person, mit Firma «z. H.»; die Anschrift aus dem
   Adressbuch (Geschäftskonto, wenn sie einer Firma zugeordnet ist). Daraus folgen die wählbaren
   Steuercodes (``money.choices``) – eingefroren erst im Papier.
+* ``set_ownership`` – die Eigentumswahl (R15, E4), bis zur Zusage.
 * ``view`` – was der Abschnitt zeigt: Positionen, Summen je Satz, gestellte Rechnungen, und ob
   «Rechnung stellen» geht – sonst der Satz, warum (R84).
 
@@ -80,11 +81,17 @@ def lines_of(db: Session, voucher: Optional[Voucher]) -> list[VoucherLine]:
 
 
 def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
-    """Die gestellten Rechnungen eines Belegs (Geldereignisse mit Papier), älteste zuerst."""
+    """Die Rechnung am Schluss eines Belegs (Rechnung bzw. Schlussrechnung) – höchstens eine."""
+    return [e for e in billed(db, voucher) if e.kind == money.INVOICE]
+
+
+def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
+    """►► **Jede gestellte Rechnung eines Belegs** – Anzahlungs-, Teil- und Schlussrechnung
+    (``money.INVOICE_KINDS``), älteste zuerst. ◄◄"""
     if voucher is None:
         return []
     return (db.query(MoneyEvent).filter(MoneyEvent.voucher_id == voucher.id,
-                                        MoneyEvent.kind == money.INVOICE)
+                                        MoneyEvent.kind.in_(list(money.INVOICE_KINDS)))
             .order_by(MoneyEvent.id).all())
 
 
@@ -141,12 +148,27 @@ def _amount(value: Any, field: str, *, places: int) -> Decimal:
     return found
 
 
-def _editable(db: Session, order: Order, voucher: Optional[Voucher]) -> None:
-    done = issued(db, voucher)
+def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Warum sich Positionen und Eigentumswahl nicht mehr ändern** – oder ``None``: es gibt eine
+    Zusage oder eine Rechnung (auch eine Anzahlung, E4); Nachträge kommen mit E10. ◄◄"""
+    from . import offers
+    nr = objects.obj_nr(order.object_id)
+    done = billed(db, voucher)
     if done:
-        raise Conflict(f"Der Auftrag {objects.obj_nr(order.object_id)} ist verrechnet (Rechnung "
-                       f"{objects.obj_nr(_paper_nr(db, done[0]))}) – Positionen ändern sich nicht "
-                       f"mehr; korrigiert wird mit einer Gutschrift (E5).", code="issued")
+        word = money.EVENT_WORDS.get(done[0].kind, "Rechnung")
+        return (f"Der Auftrag {nr} ist verrechnet ({word} {objects.obj_nr(_paper_nr(db, done[0]))}) – "
+                f"Positionen ändern sich nicht mehr; korrigiert wird mit einer Gutschrift (E5).")
+    yes = offers.acceptance_of(db, voucher)
+    if yes is not None:
+        return (f"Der Auftrag {nr} ist zugesagt (von {yes.name} am {clock.day(yes.at)}) – Positionen "
+                f"und Eigentum ändern sich nicht mehr; Nachträge kommen mit E10.")
+    return None
+
+
+def _editable(db: Session, order: Order, voucher: Optional[Voucher]) -> None:
+    why = edit_problem(db, order, voucher)
+    if why:
+        raise Conflict(why, code="issued")
 
 
 def _paper_nr(db: Session, event: MoneyEvent) -> Optional[int]:
@@ -239,6 +261,20 @@ def set_terms(db: Session, order_nr: int, due_days: int) -> Voucher:
     return voucher
 
 
+def set_ownership(db: Session, order_nr: int, ownership: str) -> Voucher:
+    """►► **Die Eigentumswahl** (R15) – ``party`` · ``us``; änderbar bis zur Zusage bzw. Rechnung. ◄◄"""
+    order = order_of(db, order_nr)
+    voucher = voucher_of(db, order, create=True)
+    assert voucher is not None
+    _editable(db, order, voucher)
+    problem = money.ownership_problem([], ownership)
+    if problem:
+        raise Invalid(problem, field="ownership")
+    voucher.ownership = ownership
+    db.flush()
+    return voucher
+
+
 # ---------------------------------------------------------------------------
 # Was der Abschnitt zeigt
 # ---------------------------------------------------------------------------
@@ -279,11 +315,12 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                     for c in allowed(bill, kind) if not money.CODES[c].closed]
              for kind in money.LINE_KINDS}
     why = invoices.issue_problem(db, order, voucher, today)
-    done = issued(db, voucher)
+    from . import offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency,
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
-            "invoices": [invoices.issued_out(db, e) for e in done],
-            "may_edit": not done, "may_issue": why is None, "why": why,
-            **payments.view(db, voucher, viewer)}
+            "invoices": [invoices.issued_out(db, e) for e in billed(db, voucher)],
+            "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
+            "why": why, **payments.view(db, voucher, viewer),
+            **offers.view(db, order, voucher, viewer, may_issue=why is None)}

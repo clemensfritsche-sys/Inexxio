@@ -87,7 +87,7 @@ def _entries(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> lis
             for e in events]
 
 
-def _positions(db: Session, voucher: Voucher, day: date) -> list[dict[str, str]]:
+def positions(db: Session, voucher: Voucher, day: date) -> list[dict[str, str]]:
     """Die Aufteilung der Positionen je Steuercode am Tag ``day`` (vor jeder Rechnung)."""
     return money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency))
                         for ln in beleg.lines_of(db, voucher) if ln.tax_code in money.CODES],
@@ -100,22 +100,24 @@ def balance_of(db: Session, voucher: Optional[Voucher]) -> money.Balance:
     «beglichen»); danach zählen nur die gestellten Rechnungen. ◄◄◄"""
     events = events_of(db, voucher)
     entries = _entries(events, _lines_by_event(db, events))
-    if voucher is not None and not any(e.kind == money.INVOICE for e in events):
-        gross = Decimal(money.totals(_positions(db, voucher, clock.today()), voucher.currency)["gross"])
+    if voucher is not None and not _invoiced(events):
+        gross = Decimal(money.totals(positions(db, voucher, clock.today()), voucher.currency)["gross"])
         entries.insert(0, money.Entry(money.INVOICE, gross))
     return money.balance(entries)
 
 
 def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
-    """«Zahlbar bis» – das Datum der ersten Rechnung plus die Frist des Belegs; ohne Rechnung keins."""
-    first = next((e for e in events_of(db, voucher) if e.kind == money.INVOICE), None)
-    if first is None or voucher is None:
+    """«Zahlbar bis» – das Datum der jüngsten Rechnung (Anzahlung, Teil, Schluss) plus die Frist des
+    Belegs; ohne Rechnung keins."""
+    last = next((e for e in reversed(events_of(db, voucher)) if e.kind in money.INVOICE_KINDS), None)
+    if last is None or voucher is None:
         return None
-    return first.doc_date + timedelta(days=voucher.due_days)
+    return last.doc_date + timedelta(days=voucher.due_days)
 
 
 def _invoiced(events: list[MoneyEvent]) -> bool:
-    return any(e.kind == money.INVOICE for e in events)
+    """Ist schon eine Rechnung gestellt – irgendeine Art (E4: auch Anzahlung und Teil)?"""
+    return any(e.kind in money.INVOICE_KINDS for e in events)
 
 
 # ---------------------------------------------------------------------------
@@ -236,11 +238,11 @@ def _voucher_ok(voucher: Voucher) -> None:
 
 def _invoice_weights(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]
                      ) -> tuple[dict[str, Decimal], dict[str, Decimal]]:
-    """Brutto je Code aus den gestellten Rechnungen – mit ihrem eingefrorenen Satz."""
+    """Brutto je Code aus den gestellten Rechnungen (jede Art) – mit ihrem eingefrorenen Satz."""
     weights: dict[str, Decimal] = {}
     rates: dict[str, Decimal] = {}
     for e in events:
-        if e.kind != money.INVOICE:
+        if e.kind not in money.INVOICE_KINDS:
             continue
         for ln in lines[e.id]:
             weights[ln.tax_code] = weights.get(ln.tax_code, Decimal(0)) + ln.net + ln.tax
@@ -347,7 +349,7 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     if _invoiced(events):
         weights, rates = _invoice_weights(events, _lines_by_event(db, events))
     else:
-        split = _positions(db, voucher, day)
+        split = positions(db, voucher, day)
         if not split:
             raise Invalid(NO_LINES, field="amount")
         weights = {r["code"]: Decimal(r["net"]) + Decimal(r["tax"]) for r in split}
@@ -551,7 +553,7 @@ def voucher_by_invoice_number(db: Session, number: str) -> Optional[Voucher]:
         return None
     return (db.query(Voucher).join(MoneyEvent, MoneyEvent.voucher_id == Voucher.id)
             .join(Document, Document.id == MoneyEvent.document_id)
-            .filter(Document.object_id == nr, MoneyEvent.kind == money.INVOICE).first())
+            .filter(Document.object_id == nr, MoneyEvent.kind.in_(list(money.INVOICE_KINDS))).first())
 
 
 # ---------------------------------------------------------------------------
@@ -562,6 +564,8 @@ def voucher_by_invoice_number(db: Session, number: str) -> Optional[Voucher]:
 _SIGN_SQL = "CASE coalesce(o.kind, e.kind) " + " ".join(
     f"WHEN '{k}' THEN {s}" for k, s in money.SIGN.items()) + " ELSE 0 END"
 
+_KINDS_SQL = ", ".join(f"'{k}'" for k in money.INVOICE_KINDS)
+
 _OPEN_SQL = f"""
 SELECT * FROM (
   SELECT v.id AS voucher, v.company_object_id AS company, v.party_object_id AS party,
@@ -570,8 +574,8 @@ SELECT * FROM (
          sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open
     FROM vouchers v
     JOIN LATERAL (SELECT i.document_id, i.doc_date FROM money_events i
-                   WHERE i.voucher_id = v.id AND i.kind = '{money.INVOICE}'
-                   ORDER BY i.id LIMIT 1) inv ON true
+                   WHERE i.voucher_id = v.id AND i.kind IN ({_KINDS_SQL})
+                   ORDER BY i.id DESC LIMIT 1) inv ON true
     JOIN documents d ON d.id = inv.document_id
     JOIN money_events e ON e.voucher_id = v.id
     LEFT JOIN money_events o ON o.id = e.reverses_id
@@ -683,7 +687,7 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
     due = due_of(db, voucher)
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     invoiced = _invoiced(events)
-    pay_ok = allowed and (invoiced or bool(_positions(db, voucher, clock.today())))
+    pay_ok = allowed and (invoiced or bool(positions(db, voucher, clock.today())))
     return {"open": cur.money(b.open, voucher.currency), "state": b.state,
             "paid": cur.money(b.paid, voucher.currency), "due": due,
             "overdue": money.overdue(b, due, clock.today()),

@@ -33,9 +33,9 @@ MATCHED, KNOWN, UNMATCHED = "matched", "known", "unmatched"
 
 
 def _invoice_of(db: Session, voucher: Voucher) -> Optional[int]:
-    """Die Nummer der (ersten) Rechnung eines Belegs."""
+    """Die Nummer der (ersten) Rechnung eines Belegs – jede Art (E4)."""
     row = (db.query(Document.object_id).join(MoneyEvent, MoneyEvent.document_id == Document.id)
-           .filter(MoneyEvent.voucher_id == voucher.id, MoneyEvent.kind == money.INVOICE)
+           .filter(MoneyEvent.voucher_id == voucher.id, MoneyEvent.kind.in_(list(money.INVOICE_KINDS)))
            .order_by(MoneyEvent.id).first())
     return row[0] if row else None
 

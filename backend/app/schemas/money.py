@@ -1,7 +1,7 @@
 """Geld am Auftrag (Neubau E2): Positionen des Belegs, Vorschau und Freigabe der Rechnung,
 Perioden der Gesellschaft (``services/money`` · ``invoices`` · ``periods``)."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -69,10 +69,68 @@ class ServiceIn(BaseModel):
                                        "`service_from`); leer = ein Leistungsdatum.")
 
 
-class InvoiceIn(ServiceIn):
-    """**Eine Rechnung in einer Mail** – freigegeben mit der Mail, ihr Papier hängt daran."""
+_OWN = ", ".join(f"'{k}' ({w})" for k, w in _m.OWNERSHIP.items())
+_WAYS = ", ".join(f"'{k}' ({w})" for k, w in _m.ACCEPT_WAYS.items() if k != _m.LINK)
+_STAGES = ", ".join(f"'{k}' ({w})" for k, w in _m.STAGES.items())
+_OFFER_STATES = ", ".join(f"'{k}'" for k in _m.OFFER_STATES)
 
-    order: int = Field(description="Die Objektnummer des Auftrags, der die Rechnung stellt.")
+
+class OfferIn(BaseModel):
+    """**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt."""
+
+    valid_until: Optional[date] = Field(None, description=(
+        f"Gültig bis (nicht vor heute); leer = heute + {_m.OFFER_DAYS} Tage. Danach lässt sie sich nicht "
+        "mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen»."))
+
+
+class PartIn(ServiceIn):
+    """**Eine Anzahlungs- oder Teilrechnung** – ein Anteil des Totals, brutto, verteilt nach den Sätzen."""
+
+    percent: Optional[int] = Field(None, ge=1, le=100, description=(
+        "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; "
+        "bei einer Anzahlung ist der Anteil der Fassung vorbelegt."))
+    amount: Optional[str] = Field(None, max_length=20, description=(
+        "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. "
+        "Anzahlung und Teilrechnungen zusammen höchstens das Total."))
+
+
+class InvoiceIn(PartIn):
+    """**Ein Papier aus dem Geld in einer Mail** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung wird
+    mit der Mail freigegeben, ihr Papier hängt daran."""
+
+    order: int = Field(description="Die Objektnummer des Auftrags, der das Papier stellt.")
+    paper: Literal["invoice", "offer", "deposit", "partial"] = Field("invoice", description=(
+        "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit "
+        "`valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden "
+        "letzten mit `percent` oder `amount`."))
+    valid_until: Optional[date] = Field(None, description="Nur bei 'offer': gültig bis; leer = heute + "
+                                        f"{_m.OFFER_DAYS} Tage.")
+
+
+class OwnershipIn(BaseModel):
+    """**Die Eigentumswahl am Beleg** (R15) – Pflicht, sobald eine Position Ware ist."""
+
+    ownership: Literal["party", "us"] = Field(description=(
+        f"Wohin das Eigentum an der Ware geht: {_OWN}. Änderbar bis zur Zusage; steht nicht auf dem Papier."))
+
+
+class AcceptIn(BaseModel):
+    """**Eine Zusage von Hand erfassen** – die Partei hat die aktuelle Offerte angenommen."""
+
+    name: str = Field(min_length=1, max_length=200, description="Wer zugesagt hat – der Name, wie er "
+                      "gesagt oder geschrieben hat (1–200 Zeichen).")
+    person: Optional[int] = Field(None, description="Die Objektnummer der Person, die zugesagt hat; "
+                                  "leer = die Partei des Auftrags.")
+    via: Literal["mail", "phone", "letter", "site"] = Field(description=f"Wie: {_WAYS}.")
+    document: Optional[int] = Field(None, description="Die Objektnummer eines Dokuments, das die Zusage "
+                                    "belegt (die unterschriebene Bestellung); leer = keins.")
+
+
+class AcceptLinkIn(BaseModel):
+    """**Eine Offerte über ihren Link annehmen.**"""
+
+    name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen) – "
+                      "mit ihm nehmen Sie die Offerte an.")
 
 
 class PeriodIn(BaseModel):
@@ -203,12 +261,37 @@ class SplitOut(BaseModel):
 
 class IssuedOut(BaseModel):
     """Eine gestellte Rechnung – ihr Papier und ihr Geldereignis."""
+    kind: str = Field("invoice", description="Die Art: 'invoice' (Rechnung bzw. Schlussrechnung), "
+                      "'deposit' (Anzahlungsrechnung), 'partial' (Teilrechnung).")
+    word: str = Field("Rechnung", description="Wie das Papier heisst.")
     number: str
     document_object_id: int
     journal_no: int
     doc_date: date
     period: date
     gross: str
+
+
+class OfferOut(BaseModel):
+    """Eine Offerte des Belegs."""
+    number: str = Field(description="Die Offertnummer (Objektnummer des Papiers).")
+    document_object_id: int
+    valid_until: date
+    gross: str = Field(description="Das Total brutto (Dezimalzahl, Punkt).")
+    state: str = Field(description=f"Ob sie sich annehmen lässt: {_OFFER_STATES} – 'open' = ja.")
+    why: Optional[str] = Field(None, description="Der Satz zum Zustand (leer bei 'open').")
+    current: bool = Field(description="Die jüngste Offerte des Belegs (nur sie gilt).")
+
+
+class AcceptanceOut(BaseModel):
+    """Die Zusage – genau eine je Beleg."""
+    offer: str = Field(description="Die Nummer der angenommenen Offerte.")
+    name: str
+    person: Optional[PartyOut] = None
+    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via_word: str
+    at: datetime
+    document_object_id: Optional[int] = None
 
 
 class MoneyOut(BaseModel):
@@ -243,6 +326,30 @@ class MoneyOut(BaseModel):
     may_pay: bool = False
     may_write_off: bool = False
     may_keep: bool = False
+    #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.
+    stage: str = Field("draft", description=f"Die Stufe des Belegs (abgeleitet): {_STAGES}.")
+    ownership: Optional[str] = Field(None, description=f"Die Eigentumswahl: {_OWN}; leer = nicht gewählt.")
+    needs_ownership: bool = Field(False, description="Eine Position ist Ware – die Wahl ist Pflicht.")
+    may_own: bool = Field(False, description="Die Eigentumswahl lässt sich (noch) ändern.")
+    offers: list[OfferOut] = Field(default_factory=list, description="Die Offerten, jüngste zuerst.")
+    acceptance: Optional[AcceptanceOut] = None
+    work: Optional[str] = Field(None, description="Tor T2: das Schloss mit dem Satz (Wartet auf die "
+                                "Zusage · auf die Anzahlung …); leer = die Arbeit kann beginnen.")
+    money_before: str = Field("nothing", description="Geld vor der Arbeit aus der Fassung.")
+    may_offer: bool = False
+    why_offer: Optional[str] = None
+    may_accept: bool = False
+    why_accept: Optional[str] = None
+    may_deposit: bool = False
+    why_deposit: Optional[str] = None
+    deposit_percent: Optional[int] = Field(None, description="Der Anteil der Anzahlung aus der Fassung "
+                                           "(Vorbelegung).")
+    may_partial: bool = False
+    why_partial: Optional[str] = None
+    billable: str = Field("0.00", description="Was Anzahlung und Teilrechnungen noch stellen dürfen: "
+                          "Total − frühere (brutto).")
+    next: Optional[str] = Field(None, description="Der Hauptknopf: 'offer' · 'accept' · 'deposit' · "
+                                "'invoice'; leer = keiner.")
 
 
 class PaperOut(BaseModel):

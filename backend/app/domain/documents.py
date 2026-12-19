@@ -28,6 +28,7 @@ SOURCES: dict[str, str] = {
     "invoice": "Rechnung",
     "payment": "Zahlung",
     "bank": "Bankdatei",
+    "offer": "Offerte",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -55,6 +56,8 @@ FIELDS: dict[str, str] = {
     "money.invoice": "Rechnung",
     # Neubau E3: die Quittung einer Vorauszahlung (R65) – eingefroren wie die Rechnung
     "money.receipt": "Quittung",
+    # Neubau E4: die Offerte am Auftrag – eine neue löst die alte ab, eine angenommene ist eingefroren
+    "money.offer": "Offerte",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und

@@ -1,0 +1,546 @@
+"""►►► **Offerte und Zusage** (Neubau E4; Soll ``docs/konzept/neubau/e4-offerte-schluss.md``; R15, R45,
+Tor T2). ◄◄◄
+
+* ``offer_problem`` · ``preview`` · ``release`` – **«Offerte stellen»** wie die Rechnung: das Papier
+  «Offerte» als Dokument (Offertnummer = Objektnummer) im Feld ``money.offer`` am Auftrag, Positionen,
+  Total je Satz, «gültig bis», Zahlungsbedingung, bei ``deposit`` der Satz zur Anzahlung. Keine Buchung,
+  keine Journalnummer. Die Offerte trägt den **Fingerabdruck** der Positionen und der Eigentumswahl
+  (``money.fingerprint``); **eine neue löst die alte ab** (``documents.replace``).
+* ``state_of`` – ob sich eine Offerte annehmen lässt (``money.offer_state``: angenommen · ersetzt ·
+  verändert · abgelaufen · offen) – EINE Regel für Link, Hand, Seite und Abschnitt
+  (``accept_problem`` ↔ ``assert_accept``).
+* ``accept_by_link`` · ``accept_by_hand`` – **die Zusage, genau einmal je Beleg** (eindeutiger Index,
+  append-only): Ereignis ``money.accepted``, eine Notiz an der Partei. Danach sind Positionen und
+  Eigentumswahl eingefroren (``services/money.edit_problem``).
+* ``public`` – was ``/dokument`` zu einer Offerte zeigt (annehmbar oder warum nicht, mit Telefon).
+* ``view`` – der Teil «Offerte, Zusage, Anzahlung, Stufe, T2» im Abschnitt «Geld».
+* Aufgabe ``offer-due:<Beleg>`` – «Offerte nachfassen»: gültig bis vorbei, keine Zusage.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any, Optional
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from ..core import clock, locks
+from ..domain import competences as comp
+from ..domain import currency as cur
+from ..domain import money, policy
+from ..domain import template as tpl
+from ..domain.errors import Conflict, Invalid
+from ..models import Acceptance, Document, Message, Offer, Order, UserProfile, Voucher
+from . import a4, documents, legal, log, objects, people, record_labels, sites, tasks
+from . import money as beleg
+
+#: Die Art des Dokuments und das Pflichtfeld am Auftrag.
+ART = "Offerte"
+FIELD = "money.offer"
+#: Die Stelle am Auftrag (``data-todo``) – der Abschnitt «Geld».
+PART = "geld"
+
+
+# ---------------------------------------------------------------------------
+# Lesen
+# ---------------------------------------------------------------------------
+
+def offers_of(db: Session, voucher: Optional[Voucher]) -> list[Offer]:
+    """Die Offerten eines Belegs, jüngste zuerst – die erste gilt."""
+    if voucher is None:
+        return []
+    return db.query(Offer).filter(Offer.voucher_id == voucher.id).order_by(Offer.id.desc()).all()
+
+
+def current(db: Session, voucher: Optional[Voucher]) -> Optional[Offer]:
+    """Die jüngste Offerte eines Belegs – nur sie lässt sich annehmen."""
+    found = offers_of(db, voucher)
+    return found[0] if found else None
+
+
+def acceptance_of(db: Session, voucher: Optional[Voucher]) -> Optional[Acceptance]:
+    """Die Zusage eines Belegs – höchstens eine."""
+    if voucher is None:
+        return None
+    return db.query(Acceptance).filter(Acceptance.voucher_id == voucher.id).first()
+
+
+def number_of(db: Session, offer_id: int) -> Optional[str]:
+    """Die Offertnummer – die Objektnummer ihres Papiers."""
+    row = (db.query(Document.object_id).join(Offer, Offer.document_id == Document.id)
+           .filter(Offer.id == offer_id).first())
+    return objects.obj_nr(row[0]) if row else None
+
+
+def fingerprint_of(db: Session, voucher: Voucher) -> str:
+    """Der Fingerabdruck des Belegs, wie er jetzt ist (Positionen, Eigentumswahl)."""
+    return money.fingerprint(
+        ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
+          "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason}
+         for ln in beleg.lines_of(db, voucher)), voucher.ownership, voucher.currency)
+
+
+def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> str:
+    """►► **Die Lage einer Offerte** (``money.offer_state``) – angenommen, ersetzt, verändert,
+    abgelaufen oder ``open``. ◄◄"""
+    voucher = voucher or db.get(Voucher, offer.voucher_id)
+    yes = acceptance_of(db, voucher)
+    latest = current(db, voucher)
+    return money.offer_state(accepted=yes is not None and yes.offer_id == offer.id,
+                             current=latest is not None and latest.id == offer.id and yes is None,
+                             same=offer.fingerprint == fingerprint_of(db, voucher),
+                             valid_until=offer.valid_until, today=clock.today())
+
+
+def offer_valid(db: Session, voucher: Optional[Voucher]) -> bool:
+    """Gibt es eine gültige Offerte ohne Zusage (die Stufe «offeriert»)?"""
+    found = current(db, voucher)
+    return found is not None and state_of(db, found, voucher) == "open"
+
+
+# ---------------------------------------------------------------------------
+# Offerte stellen
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Draft:
+    """Was eine Offerte braucht – zusammengetragen, noch ohne Nummer."""
+
+    order: Order
+    voucher: Voucher
+    bill: dict[str, Any]
+    lines: list[Any]
+    split: list[dict[str, str]]
+    sums: dict[str, str]
+    doc_date: date
+    valid_until: date
+    deposit_percent: Optional[int]
+
+    @property
+    def gross(self) -> Decimal:
+        return Decimal(self.sums["gross"])
+
+
+def offer_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Warum «Offerte stellen» nicht geht** – oder ``None``: keine Zusage und keine Rechnung,
+    Positionen, Preis 0 nur mit Grund, Eigentumswahl bei Ware, was jede Rechnung braucht (Hauswährung,
+    Codes nach Anschrift, kein Minus). ◄◄"""
+    from . import invoices
+    nr = objects.obj_nr(order.object_id)
+    if acceptance_of(db, voucher) is not None:
+        return f"Der Auftrag {nr} ist zugesagt – eine neue Offerte gibt es nicht; Nachträge kommen mit E10."
+    if beleg.billed(db, voucher):
+        return f"Am Auftrag {nr} ist schon eine Rechnung gestellt – eine Offerte gibt es nicht mehr."
+    rows = beleg.lines_of(db, voucher)
+    if voucher is None or not rows:
+        return f"Der Auftrag {nr} hat keine Position – eine Offerte braucht mindestens eine."
+    zero = next((why for ln in rows if (why := money.zero_problem(beleg.line_dict(ln)))), None)
+    return zero or invoices._common_problem(db, order, voucher, rows, clock.today(), None)
+
+
+def _valid_until(value: Optional[date], day: date) -> date:
+    if value is None:
+        return day + timedelta(days=money.OFFER_DAYS)
+    if value < day:
+        raise Invalid(f"«Gültig bis» liegt in der Vergangenheit ({clock.day(value)}).",
+                      field="valid_until")
+    return value
+
+
+def _draft(db: Session, order_nr: int, valid_until: Optional[date]) -> Draft:
+    """Alles, was die Offerte braucht – oder die Abweisung mit dem Satz von ``offer_problem``."""
+    order = beleg.order_of(db, order_nr)
+    voucher = beleg.voucher_of(db, order)
+    why = offer_problem(db, order, voucher)
+    if why:
+        if beleg.edit_problem(db, order, voucher):
+            raise Conflict(why, code="issued")
+        field = "ownership" if voucher is not None and money.ownership_problem(
+            (ln.kind for ln in beleg.lines_of(db, voucher)), voucher.ownership) == why else None
+        raise Invalid(why, field=field)
+    assert voucher is not None
+    day = clock.today()
+    rows = beleg.lines_of(db, voucher)
+    split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency))
+                         for ln in rows], voucher.currency, day)
+    return Draft(order=order, voucher=voucher, bill=beleg.billing(db, order.party_object_id),
+                 lines=rows, split=split, sums=money.totals(split, voucher.currency), doc_date=day,
+                 valid_until=_valid_until(valid_until, day),
+                 deposit_percent=tpl.deposit_percent(beleg.content_of(db, order)))
+
+
+def _terms(d: Draft) -> str:
+    days = d.voucher.due_days
+    return "sofort nach Rechnung" if days == 0 else f"{days} Tage nach Rechnung"
+
+
+def _after(d: Draft) -> str:
+    """Was unter dem Total steht: die Anzahlung (bei ``deposit``) und wie man annimmt."""
+    code = d.voucher.currency
+    out = ""
+    if d.deposit_percent:
+        amount = cur.round_to(d.gross * Decimal(d.deposit_percent) / Decimal(100), code)
+        out += (f"<p>Anzahlung {d.deposit_percent} % nach Zusage ({code} "
+                f"{cur.shown(amount, code)}), der Rest mit der Schlussrechnung.</p>")
+    out += (f"<p>Diese Offerte gilt bis {clock.written(d.valid_until)}. Annehmen können Sie sie über "
+            f"den Link in unserer Mail oder schriftlich.</p>")
+    return out
+
+
+def paper(db: Session, d: Draft, number: Optional[str]) -> str:
+    """►►► **Das Papier der Offerte** – ``number`` ``None`` = Vorschau; dieselbe Funktion für Vorschau
+    und Freigabe. Die Eigentumswahl steht nicht darauf (R15). ◄◄◄"""
+    from . import invoices
+    company = sites.require_own(db, d.order.company_object_id)
+    code = d.voucher.currency
+    facts = [("Auftrag", objects.obj_nr(d.order.object_id)), ("Gültig bis", clock.day(d.valid_until)),
+             ("Zahlungsbedingung", _terms(d))]
+    if d.bill.get("uid"):
+        facts.append(("Ihre UID", d.bill["uid"]))
+    sums, notes = invoices._sums(d)  # type: ignore[arg-type] – dieselben Summen wie die Rechnung
+    lines = [a4.Line(qty=f"{ln.quantity.normalize():f}" + (f" {ln.unit}" if ln.unit else ""),
+                     name=ln.text, sub=money.ZERO_REASONS.get(ln.zero_reason or "", ""),
+                     price=cur.shown(ln.price, code),
+                     amount=cur.shown(money.line_net(ln.quantity, ln.price, code), code))
+             for ln in d.lines]
+    doc = a4.Doc(word=ART, number=number or invoices.NO_NUMBER,
+                 to=[x for x in (*d.bill.get("lines", []), *(d.bill.get("address") or [])[1:])
+                     if x and x not in invoices.HOME_LINES],
+                 day=clock.day(d.doc_date), facts=facts, lines=lines, currency=code, sums=sums,
+                 notes=notes, total=cur.shown(d.gross, code), after=_after(d),
+                 sender=invoices.sender_of(company), terms_of=legal.text_of(db, company, legal.AGB))
+    return a4.render(doc)
+
+
+def preview(db: Session, order_nr: int, valid_until: Optional[date]) -> dict[str, Any]:
+    """►► **Die Offerte, wie sie freigegeben würde** – ohne Nummer; nichts gespeichert. ◄◄"""
+    d = _draft(db, order_nr, valid_until)
+    return {"word": ART, "number": None, "html": paper(db, d, None),
+            "gross": cur.money(d.gross, d.voucher.currency), "period": d.doc_date.replace(day=1),
+            "document_object_id": None, "journal_no": None}
+
+
+def release(db: Session, actor: UserProfile, order_nr: int,
+            valid_until: Optional[date]) -> tuple[Offer, Document]:
+    """►►► **Offerte stellen** – Nummer, Papier, Dokument im Feld ``money.offer`` am Auftrag (und an der
+    Partei), die Zeile ``offers`` mit Fingerabdruck; eine frühere Offerte wird abgelöst
+    (``documents.replace``: sie hängt an der neuen). Keine Buchung. ◄◄◄"""
+    d = _draft(db, order_nr, valid_until)
+    locks.xact(db, locks.JOURNAL, d.voucher.company_object_id)   # eine Offerte nach der anderen
+    before = current(db, d.voucher)
+    nr = objects.next_object_id(db, "document")
+    number = objects.obj_nr(nr)
+    party = d.order.party_object_id
+    doc, _ = documents.file(
+        db, raw=paper(db, d, number).encode("utf-8"), filename=f"Offerte-{number}.html",
+        mime="text/html", art=ART, name=f"{number} · {d.bill.get('name') or objects.obj_nr(party)}",
+        source="offer", actor=actor, object_id=nr, refs=[documents.RefIn(object_id=party)],
+        facts={"Offerte": number, "Auftrag": objects.obj_nr(d.order.object_id),
+               "Gültig bis": clock.day(d.valid_until),
+               "Total": f"{d.voucher.currency} {cur.shown(d.gross, d.voucher.currency)}"})
+    documents.set_field(db, document_object_id=nr, object_id=d.order.object_id, part=None, field=FIELD)
+    if before is not None:
+        old = db.get(Document, before.document_id)
+        documents.replace(db, doc, old.object_id, actor)
+    row = Offer(voucher_id=d.voucher.id, document_id=doc.id, fingerprint=fingerprint_of(db, d.voucher),
+                valid_until=d.valid_until, gross=d.gross, created_by=actor.id)
+    db.add(row)
+    db.flush()
+    log.event(db, "money.offer", d.order.object_id,
+              {"document": nr, "valid_until": d.valid_until.isoformat(),
+               "replaces": objects.obj_nr(db.get(Document, before.document_id).object_id)
+               if before is not None else None})
+    return row, doc
+
+
+def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, data: Any,
+                   preview_only: bool) -> Document:
+    """«Freigeben und senden» der Offerte – in der Vorschau der Mail nur ein Papier ohne Nummer."""
+    from . import invoices
+    if not preview_only:
+        return release(db, actor, order_nr, getattr(data, "valid_until", None))[1]
+    _draft(db, order_nr, getattr(data, "valid_until", None))
+    return Document(object_id=None, art=ART, name=invoices.NO_NUMBER, mime="text/html",
+                    source="offer", viewers=None)
+
+
+# ---------------------------------------------------------------------------
+# Die Zusage
+# ---------------------------------------------------------------------------
+
+def offer_of_document(db: Session, doc: Document) -> Optional[Offer]:
+    """Die Offerte zu ihrem Papier – ``None``, wenn das Dokument keine ist."""
+    if doc.id is None:
+        return None
+    return db.query(Offer).filter(Offer.document_id == doc.id).first()
+
+
+def accept_problem(db: Session, offer: Offer) -> Optional[tuple[str, str]]:
+    """►► **Warum sich diese Offerte nicht annehmen lässt** – (Code, Satz) oder ``None``. Nur die
+    jüngste, unveränderte, nicht abgelaufene Offerte ohne Zusage; der Satz nennt den Grund, die
+    Nachfolgerin und das Telefon. ◄◄"""
+    voucher = db.get(Voucher, offer.voucher_id)
+    state = state_of(db, offer, voucher)
+    if state == "open":
+        return None
+    nr = number_of(db, offer.id)
+    company = sites.by_object_id(db, voucher.company_object_id)
+    phone = getattr(company, "phone", None)
+    call = f" Bitte rufen Sie uns an: {phone}." if phone else ""
+    if state == "accepted":
+        yes = acceptance_of(db, voucher)
+        return state, f"Die Offerte {nr} ist schon angenommen (von {yes.name} am {clock.day(yes.at)})."
+    if state == "superseded":
+        latest = current(db, voucher)
+        yes = acceptance_of(db, voucher)
+        newer = number_of(db, latest.id) if latest is not None and latest.id != offer.id else None
+        if newer is None and yes is not None:
+            newer = number_of(db, yes.offer_id)
+        return state, f"Die Offerte {nr} ist ersetzt durch {newer or 'eine neuere'}.{call}"
+    if state == "changed":
+        return state, f"Die Offerte {nr} gilt nicht mehr – sie wird neu gestellt.{call}"
+    return state, f"Die Offerte {nr} ist am {clock.day(offer.valid_until)} abgelaufen.{call}"
+
+
+def assert_accept(db: Session, offer: Offer) -> None:
+    """Dieselbe Regel als Tor – 409 mit Code (``accepted`` · ``superseded`` · ``changed`` ·
+    ``expired``) und Satz."""
+    why = accept_problem(db, offer)
+    if why:
+        raise Conflict(why[1], code=why[0])
+
+
+def _name(value: Any) -> str:
+    name = " ".join(str(value or "").split())
+    if not name:
+        raise Invalid("Ihr Name fehlt – mit ihm nehmen Sie die Offerte an.", field="name")
+    if len(name) > 200:
+        raise Invalid(f"Der Name ist zu lang ({len(name)} Zeichen, höchstens 200).", field="name")
+    return name
+
+
+def _accept(db: Session, actor: Optional[UserProfile], offer: Offer, *, name: str,
+            person: Optional[int], via: str, document: Optional[Document]) -> Acceptance:
+    """►►► **Die Zusage – die EINE Stelle**: unter der Sperre des Belegs geprüft (``assert_accept``),
+    genau eine je Beleg (eindeutiger Index), Ereignis ``money.accepted``, eine Notiz an der Partei. ◄◄◄"""
+    voucher = db.get(Voucher, offer.voucher_id)
+    locks.xact(db, locks.JOURNAL, voucher.company_object_id)
+    assert_accept(db, offer)
+    nr = number_of(db, offer.id)
+    row = Acceptance(voucher_id=voucher.id, offer_id=offer.id, name=name, person_object_id=person,
+                     via=via, document_id=document.id if document is not None else None,
+                     at=clock.utcnow(), created_by=actor.id if actor is not None else None)
+    db.add(row)
+    db.flush()
+    place = beleg_place(db, voucher)
+    log.event(db, "money.accepted", place, {"offer": nr, "via": via, "name": name})
+    from .communication import write
+    sender = actor.object_id if actor is not None else voucher.company_object_id
+    note = Message(sender_object_id=sender, channel="intern", subject=f"Offerte {nr}",
+                   body=f"Offerte {nr} angenommen von {name} ({money.ACCEPT_WAYS[via]}).",
+                   at=clock.utcnow(), created_by=actor.id if actor is not None else None)
+    write(db, note, {"to": [], "cc": [], "bcc": [], "about": [voucher.party_object_id, place]})
+    return row
+
+
+def beleg_place(db: Session, voucher: Voucher) -> int:
+    """Wo der Beleg steht – der Auftrag (sonst die Gesellschaft)."""
+    order = db.get(Order, voucher.order_id) if voucher.order_id else None
+    return order.object_id if order is not None else voucher.company_object_id
+
+
+def accept_by_link(db: Session, doc: Document, *, name: Any, person: Optional[int]) -> Acceptance:
+    """►► **«Offerte annehmen»** auf ``/dokument`` – wer den Link hat, mit seinem Namen (Pflicht). ◄◄"""
+    offer = offer_of_document(db, doc)
+    if offer is None:
+        raise Conflict(f"Das Dokument {objects.obj_nr(doc.object_id)} ist keine Offerte.",
+                       code="not_offer")
+    return _accept(db, None, offer, name=_name(name), person=person, via=money.LINK, document=None)
+
+
+def accept_by_hand(db: Session, actor: UserProfile, order_nr: int, data: Any) -> Acceptance:
+    """►► **«Zusage erfassen»** im ERP – wer (vorbelegt die Partei), wie (Mail · Telefon · Brief · vor
+    Ort), optional ein Dokument; nur «Büro» oder der Admin (``money.payment``). ◄◄"""
+    policy.require(actor, "money.payment")
+    order = beleg.order_of(db, order_nr)
+    voucher = beleg.voucher_of(db, order)
+    offer = current(db, voucher)
+    if offer is None:
+        raise Conflict(f"Am Auftrag {objects.obj_nr(order_nr)} gibt es keine Offerte – zuerst eine "
+                       f"stellen.", code="no_offer")
+    if data.via not in money.ACCEPT_WAYS or data.via == money.LINK:
+        raise Invalid(f"«{data.via}» ist kein Weg einer Zusage von Hand.", field="via")
+    person = data.person if data.person is not None else order.party_object_id
+    if people.by_object_id(db, person) is None:
+        raise Invalid(f"{objects.obj_nr(person)} ist keine Person.", field="person")
+    doc = None
+    if data.document is not None:
+        doc = documents.readable(db, data.document, actor)
+        documents.add_refs(db, doc, [documents.RefIn(object_id=order.object_id)])
+    return _accept(db, actor, offer, name=_name(data.name), person=person, via=data.via, document=doc)
+
+
+def _frozen(db: Session, doc: Document) -> Optional[str]:
+    """Eine angenommene Offerte wird nie abgelöst und nie gelöscht – sie ist die Grundlage der Zusage."""
+    if doc.id is None:
+        return None
+    offer = offer_of_document(db, doc)
+    if offer is None or db.query(Acceptance.id).filter(Acceptance.offer_id == offer.id).first() is None:
+        return None
+    return (f"Die Offerte {objects.obj_nr(doc.object_id)} ist angenommen – ihr Papier wird nie "
+            f"abgelöst und nie gelöscht; Nachträge kommen mit E10.")
+
+
+documents.FROZEN.append(_frozen)
+
+
+# ---------------------------------------------------------------------------
+# Was die Seite /dokument zeigt
+# ---------------------------------------------------------------------------
+
+def public(db: Session, doc: Document) -> Optional[dict[str, Any]]:
+    """►► **Was ``/dokument`` zu einer Offerte zeigt** – ``None``, wenn das Dokument keine ist: Zustand
+    (``open`` = «Offerte annehmen»), Nummer, Total, gültig bis, wer und wann angenommen, die
+    Nachfolgerin, das Telefon der Gesellschaft – die Wörter sagt die Seite in ihrer Sprache. ◄◄"""
+    offer = offer_of_document(db, doc)
+    if offer is None:
+        return None
+    voucher = db.get(Voucher, offer.voucher_id)
+    state = state_of(db, offer, voucher)
+    yes = acceptance_of(db, voucher)
+    mine = yes is not None and yes.offer_id == offer.id
+    latest = current(db, voucher)
+    newer = number_of(db, latest.id) if state == "superseded" and latest and latest.id != offer.id \
+        else None
+    company = sites.by_object_id(db, voucher.company_object_id)
+    why = accept_problem(db, offer)
+    return {"state": state, "number": objects.obj_nr(doc.object_id),
+            "gross": cur.money(offer.gross, voucher.currency), "currency": voucher.currency,
+            "valid_until": offer.valid_until, "accepted_by": yes.name if mine else None,
+            "accepted_at": yes.at if mine else None, "replaced_by": newer,
+            "phone": getattr(company, "phone", None), "why": why[1] if why else None}
+
+
+# ---------------------------------------------------------------------------
+# Die Aufgabe «Offerte nachfassen» – EINE Abfrage über alle Belege
+# ---------------------------------------------------------------------------
+
+_DUE_SQL = text("""
+SELECT o.voucher_id, o.valid_until, ord.object_id AS order_nr
+  FROM offers o
+  JOIN vouchers v ON v.id = o.voucher_id
+  JOIN orders ord ON ord.id = v.order_id
+ WHERE o.id = (SELECT max(id) FROM offers x WHERE x.voucher_id = o.voucher_id)
+   AND o.valid_until < :today
+   AND NOT EXISTS (SELECT 1 FROM acceptances a WHERE a.voucher_id = o.voucher_id)
+   AND NOT EXISTS (SELECT 1 FROM money_events e WHERE e.voucher_id = o.voucher_id
+                    AND e.kind IN ('invoice', 'deposit', 'partial'))
+""")
+
+
+def _due_tasks(db: Session) -> list[tasks.Task]:
+    """Aufgabe: die jüngste Offerte ist abgelaufen, ohne Zusage und ohne Rechnung – am Auftrag,
+    Abschnitt «Geld», «Büro», Datum = gültig bis."""
+    return [tasks.Task(key=f"offer-due:{r['voucher_id']}", object_id=r["order_nr"], part=PART,
+                       competence=comp.BUERO, since=tasks.start_of(r["valid_until"]))
+            for r in db.execute(_DUE_SQL, {"today": clock.today()}).mappings()]
+
+
+tasks.source(lambda db, staff, now: _due_tasks(db))
+
+
+# ---------------------------------------------------------------------------
+# Was der Abschnitt «Geld» zeigt (E4)
+# ---------------------------------------------------------------------------
+
+def _offers_out(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
+    found = offers_of(db, voucher)
+    papers = {d.id: d.object_id for d in db.query(Document).filter(
+        Document.id.in_([o.document_id for o in found]))} if found else {}
+    out = []
+    for i, o in enumerate(found):
+        state = state_of(db, o, voucher)
+        out.append({"number": objects.obj_nr(papers[o.document_id]),
+                    "document_object_id": papers[o.document_id], "valid_until": o.valid_until,
+                    "gross": cur.money(o.gross, voucher.currency), "state": state,
+                    "why": None if state == "open" else money.OFFER_STATES[state],
+                    "current": i == 0})
+    return out
+
+
+def _acceptance_out(db: Session, voucher: Optional[Voucher]) -> Optional[dict[str, Any]]:
+    yes = acceptance_of(db, voucher)
+    if yes is None:
+        return None
+    who = yes.person_object_id
+    named = record_labels.labels(db, [who]).get(who) if who else None
+    doc = db.get(Document, yes.document_id) if yes.document_id else None
+    return {"offer": number_of(db, yes.offer_id), "name": yes.name,
+            "person": {"object_id": who, "name": named.name if named else None} if who else None,
+            "via": yes.via, "via_word": money.ACCEPT_WAYS.get(yes.via, yes.via), "at": yes.at,
+            "document_object_id": doc.object_id if doc is not None else None}
+
+
+def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional[UserProfile],
+         *, may_issue: bool) -> dict[str, Any]:
+    """►► **Offerte, Zusage, Anzahlung, Stufe, Eigentum und T2** – für den Abschnitt «Geld». ◄◄"""
+    from . import invoices
+    today = clock.today()
+    content = beleg.content_of(db, order)
+    yes = acceptance_of(db, voucher)
+    final = bool(beleg.issued(db, voucher))
+    work = invoices.work_state(db, voucher)
+    gate = money.work_problem(content, **work)
+    why_offer = offer_problem(db, order, voucher)
+    latest = current(db, voucher)
+    hand = viewer is not None and policy.may(viewer, "money.payment")
+    why_accept = (None if latest is not None and accept_problem(db, latest) is None
+                  else (accept_problem(db, latest)[1] if latest is not None else "Es gibt keine Offerte."))
+    why_dep = invoices.part_problem(db, order, voucher, money.DEPOSIT, today)
+    why_part = invoices.part_problem(db, order, voucher, money.PARTIAL, today)
+    has_deposit = any(e.kind == money.DEPOSIT for e in beleg.billed(db, voucher))
+    rows = beleg.lines_of(db, voucher)
+    before = tpl.money_before(content)
+    nxt = _next(before=before, accepted=yes is not None, has_deposit=has_deposit, final=final,
+                may_offer=why_offer is None, offer_open=why_accept is None)
+    return {"stage": money.stage(final=final, accepted=yes is not None,
+                                 offer_valid=offer_valid(db, voucher)),
+            "ownership": voucher.ownership if voucher is not None else None,
+            "needs_ownership": any(ln.kind == money.GOODS for ln in rows),
+            "may_own": voucher is None or beleg.edit_problem(db, order, voucher) is None,
+            "offers": _offers_out(db, voucher), "acceptance": _acceptance_out(db, voucher),
+            "work": gate, "money_before": before,
+            "may_offer": why_offer is None, "why_offer": why_offer,
+            "may_accept": hand and why_accept is None, "why_accept": why_accept,
+            "may_deposit": why_dep is None, "why_deposit": why_dep,
+            "deposit_percent": tpl.deposit_percent(content),
+            "may_partial": why_part is None, "why_partial": why_part,
+            "billable": cur.money(max(invoices.billable(db, voucher), Decimal(0)),
+                                  voucher.currency if voucher is not None else money.HOME_CURRENCY),
+            "next": nxt}
+
+
+def _next(*, before: str, accepted: bool, has_deposit: bool, final: bool, may_offer: bool,
+          offer_open: bool) -> Optional[str]:
+    """Der eine Hauptknopf je Stufe: Offerte stellen → (wartet auf die Zusage: Zusage erfassen) →
+    Anzahlungsrechnung (bei ``deposit``) → Rechnung stellen."""
+    if final:
+        return None
+    if before != "nothing" and not accepted:
+        if offer_open:
+            return "accept"
+        return "offer" if may_offer else None
+    if before == tpl.DEPOSIT and not has_deposit:
+        return "deposit"
+    return "invoice"
+
+
+def order_lock(db: Session, order: Order) -> Optional[str]:
+    """Das Schloss oben am Auftrag – der Satz von T2, solange er gilt (``None``: offen)."""
+    from . import invoices
+    voucher = beleg.voucher_of(db, order)
+    return money.work_problem(beleg.content_of(db, order), **invoices.work_state(db, voucher))
+
