@@ -51,7 +51,9 @@ SECRET_BY_TABLE: dict[str, tuple[str, ...]] = {
 #:    Eine Korrektur ist eine neue Zeile (``replaces_id``); je Tabelle ein Trigger
 #:    (``append_only_sql``), geschrieben bei jedem Start.
 APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wage_slips",
-               "pay_lines", "pay_akontos")
+               "pay_lines", "pay_akontos",
+               # Neubau E2: Fassung (R19), Geldereignis (R60, L7), Periode (R66)
+               "versions", "money_events", "money_lines", "periods")
 
 
 def append_only_sql() -> str:
@@ -135,6 +137,23 @@ OBJECT: dict[str, str | None] = {
     "user_profiles": _own("object_id"),
     "webauthn_challenges": _via("user_id", "user_profiles"),
     "webauthn_credentials": _via("user_id", "user_profiles"),
+    # Neubau E2 (Migration 217): Vorlage, Fassung, Auftrag, Beleg, Geldereignis, Periode.
+    "templates": _own("object_id"),
+    "versions": _own("thing_object_id"),
+    "orders": _own("object_id"),
+    # Der Beleg hängt an seinem Ort: am Auftrag, sonst an der Gesellschaft (R58).
+    "vouchers": ("SELECT COALESCE((SELECT object_id FROM orders WHERE id = ($1->>'order_id')::bigint), "
+                 "($1->>'company_object_id')::bigint)"),
+    "voucher_lines": ("SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                      "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint"),
+    "money_events": ("SELECT COALESCE((SELECT COALESCE(o.object_id, v.company_object_id) FROM vouchers v "
+                     "LEFT JOIN orders o ON o.id = v.order_id WHERE v.id = ($1->>'voucher_id')::bigint), "
+                     "($1->>'company_object_id')::bigint)"),
+    "money_lines": ("SELECT COALESCE(o.object_id, v.company_object_id, e.company_object_id) "
+                    "FROM money_events e LEFT JOIN vouchers v ON v.id = e.voucher_id "
+                    "LEFT JOIN orders o ON o.id = v.order_id "
+                    "WHERE e.id = ($1->>'money_event_id')::bigint"),
+    "periods": _own("company_object_id"),
 }
 
 #: ►►► **Die Ereignisse des Assistenten** – die eine Liste. ◄◄◄ Sie stehen nicht im Verlauf
@@ -179,6 +198,14 @@ TABLE_WORDS: dict[str, str] = {
     "pay_akontos": "AHV-Akonto",
     "time_contracts": "Vertrag",
     "time_entries": "Zeiteintrag",
+    "templates": "Vorlage",
+    "versions": "Fassung",
+    "orders": "Auftrag",
+    "vouchers": "Beleg",
+    "voucher_lines": "Position",
+    "money_events": "Geldereignis",
+    "money_lines": "Betrag je Steuercode",
+    "periods": "Periode",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",
     "webauthn_challenges": "Passkey-Anfrage",

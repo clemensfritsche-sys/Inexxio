@@ -24,7 +24,7 @@ from app.schemas.communication import MessageIn
 from app.services import communication, people, tasks
 from tests.factories import new_person, post_office
 
-TALK = comp.KOMMUNIZIEREN
+TALK = comp.COMMUNICATION
 
 
 def _staff(db, *competences: str, role: str = "employee") -> UserProfile:

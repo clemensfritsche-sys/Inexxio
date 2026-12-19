@@ -159,11 +159,6 @@ PENDING_DROP: set[str] = {
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).
 PENDING_DROP_TABLES: set[str] = {
     "document_links",
-    # Der alte Kern (Bauplan E1: Code weg, Tabellen bleiben – der Drop kommt mit E2, damit der
-    # Rückfall auf die Revision davor ohne Wiederherstellung der Datenbank geht; §7.3).
-    "article_process_steps", "articles", "captures", "instance_units", "instances", "order_lines",
-    "order_units", "orders", "process_steps", "voucher_entries", "voucher_lines",
-    "voucher_quotes", "vouchers",
 }
 
 

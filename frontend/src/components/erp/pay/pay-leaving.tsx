@@ -139,7 +139,7 @@ function LeavingTask({ item, person, funds, death, onFile, onCompose }: {
       text="Das Merkblatt zur Verlängerung der Nichtberufsunfall-Versicherung ablegen – mit dem Schloss der Person."
       action={<UvgAction person={person} />} />;
     case 'pay-return': return <TaskRow item={item} title="Rückgabe"
-      text="Bei der Person liegt noch etwas (Werkzeug, Schlüssel …) – mit «Bewegen» zurücknehmen." />;
+      text="Bei der Person liegt noch etwas (Werkzeug, Schlüssel …) – zurücknehmen." />;
     case 'pay-access': return <TaskRow item={item} title="Zugang beenden"
       text="In den Stammdaten die Rolle auf «Benutzer» setzen – das Konto bleibt, der Lohn auch." />;
     case 'pay-reference': return <TaskRow item={item} title="Arbeitszeugnis"

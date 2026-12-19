@@ -1,11 +1,11 @@
-"""►►► **Der alte Kern ist weg** (Bauplan E1: Code weg, Tabellen bleiben bis E2). ◄◄◄
+"""►►► **Der alte Kern ist weg** (Bauplan E1: Code weg; E2: Tabellen weg, Migration 216). ◄◄◄
 
 Bis E0 hielt ``test_kern_grenze`` die bleibenden Teile vom Kern fern (der Kern meldete sich über
 ``services/kern`` an). Mit E1 ist der Kern entfernt – dieser Wächter hält fest, dass er nicht
 still zurückkommt: keine Datei des alten Kerns, kein Modell auf seine Tabellen, keine Anmeldung
 in den Registries (Aufgaben, Pflichtfelder, Anforderungen, Referenzen, Ort). Der Neubau trägt
-neue Namen bzw. meldet sich neu an; was er wieder unter einem alten Namen baut (``articles``,
-``orders`` in E2), nimmt er hier heraus.
+neue Namen bzw. meldet sich neu an; was er wieder unter einem alten Namen baut (E2: ``orders``,
+``vouchers``, ``voucher_lines`` – neue Tabellen aus Migration 217), nimmt er hier heraus.
 
 Gegenprobe (von Hand, Dezember 2026): ``services/kern.py`` mit einer Aufgabenquelle wieder
 angelegt und importiert → rot.
@@ -27,16 +27,16 @@ GONE_FILES = [f"services/{n}.py" for n in """
     articles instances orders places payments_list
 """.split()] + [f"schemas/{n}.py" for n in "article instance order place process voucher".split()]
 
-#: Die Modelle des Kerns – ihre Tabellen stehen bis E2 in ``PENDING_DROP_TABLES``.
+#: Die Modelle des alten Kerns, die der Neubau nicht unter demselben Namen wieder baut.
 GONE_MODELS = """
-    Article ArticleProcessStep Order OrderLine OrderUnit ProcessStep ProcessEvent Instance
-    InstanceUnit Capture Voucher VoucherLine VoucherQuote VoucherEntry
+    Article ArticleProcessStep OrderLine OrderUnit ProcessStep ProcessEvent Instance
+    InstanceUnit Capture VoucherQuote VoucherEntry
 """.split()
 
-#: Die Tabellen des Kerns – kein Modell mappt sie, das Log kennt sie nicht mehr.
+#: Die Tabellen des alten Kerns, die Migration 216 entfernte und kein Neubau wieder anlegt.
 GONE_TABLES = """
     article_process_steps articles captures instance_units instances order_lines order_units
-    orders process_steps voucher_entries voucher_lines voucher_quotes vouchers
+    process_steps voucher_entries voucher_quotes
 """.split()
 
 
@@ -57,12 +57,15 @@ def test_no_model_maps_an_old_table():
     assert not set(GONE_TABLES) & set(Base.metadata.tables)
 
 
-def test_the_log_and_the_schema_guard_know_the_old_tables_only_as_pending_drop():
+def test_the_old_tables_are_gone(db):
+    """Migration 216 hat die Tabellen entfernt – das Log und der Schema-Wächter kennen sie nicht."""
+    from sqlalchemy import inspect
+
     from app.domain import log
     from tests.test_schema_is_built_by_the_migrations import PENDING_DROP_TABLES
 
-    assert not set(GONE_TABLES) & (set(log.OBJECT) | set(log.TABLE_WORDS))
-    assert set(GONE_TABLES) <= PENDING_DROP_TABLES, "bis E2: Tabellen stehen, kein Modell"
+    assert not set(GONE_TABLES) & (set(log.OBJECT) | set(log.TABLE_WORDS) | PENDING_DROP_TABLES)
+    assert not set(GONE_TABLES) & set(inspect(db.connection()).get_table_names())
 
 
 def test_nothing_of_the_old_core_is_registered():
@@ -96,7 +99,7 @@ def test_an_old_number_does_not_open_but_says_what_it_was(db):
     from app.routers.erp import resolve_object
 
     nr = db.execute(text("SELECT nextval('object_id_seq')")).scalar()
-    db.add(ObjectRef(object_id=nr, object_type="article"))
+    db.add(ObjectRef(object_id=nr, object_type="article_alt"))
     db.flush()
     with pytest.raises(Gone, match="Artikel"):
         resolve_object(nr, db=db, _=None)

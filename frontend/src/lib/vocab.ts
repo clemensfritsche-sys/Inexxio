@@ -6,7 +6,7 @@
 // sie gegen die Typen hier (`Record<ChannelKind, …>`) – fehlt ein Eintrag, baut sie nicht.
 
 /** Die Fähigkeiten – eine Liste (`domain/competences`). */
-export const COMPETENCES = ["Kommunizieren", "Verrechnen", "Bewegen", "Bauen", "Prüfen", "Schweissen", "Elektrik", "Kranprüfung", "Büro", "Lager", "Konstruieren"] as const;
+export const COMPETENCES = ["Büro", "Lager", "Bauen", "Schweissen", "Elektrik", "Konstruieren", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
