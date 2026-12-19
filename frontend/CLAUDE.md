@@ -388,7 +388,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; nur zeichnen – ein Foto der
   Unterschrift gibt es nicht –, fürs Papier nur die Tinte `lib/signature-ink.paperSignature`, Wächter
   `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)
-  oder Ablehnen; gelöscht → ein Satz (410). **Mit Karte bezahlen** (E3): trägt ein Dokument `pay` (offen, Währung), steht «Mit Karte bezahlen · CHF …» → `api.payDocument` → zur Kasse des Zahlungsdienstes; zurück mit `?paid=1` steht «Danke – die Zahlung wird verbucht.» (gebucht wird nur über dessen Meldung; übersetzt über `useT`). **Zustimmen ist EINE Knopfreihe**
+  oder Ablehnen; gelöscht → ein Satz (410). **Mit Karte bezahlen** (E3): trägt ein Dokument `pay` (offen, Währung), steht «Mit Karte bezahlen · CHF …» → `api.payDocument` → zur Kasse des Zahlungsdienstes; zurück mit `?bezahlt=<Rechnung>` steht «Danke – die Zahlung wird verbucht.» (gebucht wird nur über dessen Meldung; übersetzt über `useT`). **Zustimmen ist EINE Knopfreihe**
   (`beleg/consent.Consent`, Senden U20): grün «Als <Name> … unterschreiben» (dann die Fläche),
   rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit
   Grund); der Name kommt vom Server (`person_name`). **Vertraulich** (`view.login`): ohne Anmeldung

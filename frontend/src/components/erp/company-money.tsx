@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { api, type BankFileOut, type BankRow } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day } from '@/lib/when';
@@ -12,7 +12,7 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
-import type { OpenItem } from '@/types';
+import type { BankFileOut, BankRow, OpenItem } from '@/types';
 
 /** Ein kleiner Titel innerhalb des Abschnitts «Geld» – kein Untertitel, nur das Wort. */
 function Part({ children }: { children: React.ReactNode }) {
@@ -93,7 +93,7 @@ export function BankFile({ company }: { company: number }) {
     const res = await run(() => api.bankFileBook(company, file));
     if (res) { setBooked(res); setView(null); setFile(null); }
   };
-  const matched = view?.rows.filter((r) => r.state === 'matched').length ?? 0;
+  const matched = (view?.rows ?? []).filter((r) => r.state === 'matched').length ?? 0;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -114,9 +114,9 @@ export function BankFile({ company }: { company: number }) {
       )}
       {view && (
         <>
-          {!view.rows.length && <Quiet>Die Datei enthält keine Gutschrift.</Quiet>}
+          {!view.rows?.length && <Quiet>Die Datei enthält keine Gutschrift.</Quiet>}
           {GROUPS.map((g) => {
-            const rows = view.rows.filter((r) => r.state === g.state);
+            const rows = (view.rows ?? []).filter((r) => r.state === g.state);
             if (!rows.length) return null;
             return (
               <div key={g.state} style={{ display: 'flex', flexDirection: 'column' }}>

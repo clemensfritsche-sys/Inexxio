@@ -50,6 +50,8 @@ export type MoneyLine = components['schemas']['LineOut'];
 export type MoneyEvent = components['schemas']['EventOut'];
 /** Ein offener Posten einer eigenen Gesellschaft (E3). */
 export type OpenItem = components['schemas']['OpenItemOut'];
+export type BankFileOut = components['schemas']['BankFileOut'];
+export type BankRow = components['schemas']['BankRow'];
 
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];

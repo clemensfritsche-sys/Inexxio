@@ -50,16 +50,6 @@ export function assetUrl(path: string): string {
 /** Das Signal, mit dem React Query eine überholte Anfrage abbricht. */
 export interface Req { signal?: AbortSignal }
 
-// bis zum generierten Typ – die Antwort der Bankdatei (E3), parallel im Backend gebaut; mit
-// `openapi.json` kommen `BankFileOut` und `BankRow` aus `types/api.ts` (Alias in `types/index.ts`).
-export interface BankRow {
-  key: string; day: string; amount: string; currency: string;
-  reference: string | null; debtor: string | null;
-  state: 'matched' | 'known' | 'unmatched'; reason: string | null;
-  invoice: { number: string; order_object_id: number; party: { object_id: number; name: string }; open: string } | null;
-}
-export interface BankFileOut { rows: BankRow[]; booked: number; document_object_id: number | null }
-
 function aborted(options: RequestInit): boolean {
   return !!options.signal?.aborted;
 }
@@ -1128,26 +1118,23 @@ class ApiClient {
       { path: { object_id: objectId }, query: { after: after || undefined } }, req);
   }
 
-  // Bankdatei und Karte (E3, parallel im Backend gebaut): bis die Routen in `types/api.ts` stehen,
-  // trägt der Aufruf `as never` und die Antwort ihren Typ von Hand (`BankFileOut`) – danach fallen
-  // beide weg (bis zum generierten Typ).
   /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
-  bankFilePreview(objectId: number, file: File): Promise<BankFileOut> {
+  bankFilePreview(objectId: number, file: File) {
     const form = new FormData();
     form.append('file', file);
-    return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview' as never, form, { object_id: objectId });
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
   }
 
   /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
-  bankFileBook(objectId: number, file: File): Promise<BankFileOut> {
+  bankFileBook(objectId: number, file: File) {
     const form = new FormData();
     form.append('file', file);
-    return this.upload('/api/v1/erp/companies/{object_id}/bank-file' as never, form, { object_id: objectId });
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
   }
 
   /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – die Adresse der Kasse des Zahlungsdienstes. */
-  payDocument(token: string, nr: number): Promise<{ url: string }> {
-    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay' as never, { path: { token, nr } } as never);
+  payDocument(token: string, nr: number) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr } });
   }
 
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */

@@ -42,7 +42,7 @@ export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
   const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
-  // Zurück von der Kasse des Zahlungsdienstes (`?paid=1`): gebucht wird erst über seine Meldung.
+  // Zurück von der Kasse des Zahlungsdienstes (`?bezahlt=<Rechnung>`): gebucht wird erst über seine Meldung.
   const [paid, setPaid] = useState(false);
   const t = useT();
 
@@ -61,7 +61,7 @@ export function DocumentPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const t = params.get('t');
-    setPaid(params.get('paid') === '1');
+    setPaid(params.has('bezahlt'));
     if (!t) { setFailed(NO_LINK); return; }
     setToken(t);
     void load(t);
@@ -164,16 +164,12 @@ function Signing({ token, view, person, name, onMail }: {
   );
 }
 
-// bis zum generierten Typ: `PublicDocument.pay` (E3, parallel im Backend gebaut) – offen und Währung,
-// nur wenn die Rechnung offen ist und der Zahlungsdienst bereitsteht.
-type Payable = View & { pay?: { open: string; currency: string } | null };
-
 /** ►► **Mit Karte bezahlen** (E3) – die Kasse des Zahlungsdienstes über den offenen Betrag; gebucht
  *  wird erst, wenn er die Zahlung meldet. Ohne `pay` (beglichen, kein Zahlungsdienst) kein Knopf. ◄◄ */
 function PayByCard({ token, view }: { token: string; view: View }) {
   const t = useT();
   const { busy, error, run } = useAction();
-  const pay = (view as Payable).pay;
+  const pay = view.pay;
   if (!pay) return null;
   const go = () => run(async () => {
     const { url } = await api.payDocument(token, view.object_id);
