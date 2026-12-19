@@ -14,13 +14,13 @@ import type { ErpRecordType } from '@/types';
  *   seinen Chip. Unbekannte Werte bleiben ohne Wirkung.
  * - `?open=<Objektnummer>` (Etikett, tiefer Link): öffnet den Datensatz; der Typ wird auf
  *   dem Server aufgelöst (geht auch, bevor der Feed geladen ist).
- * - `?neu=<person|company|article|order|document>` (das «+» auf der Website: «Neu anlegen»,
+ * - `?neu=<person|company|document>` (das «+» auf der Website: «Neu anlegen»,
  *   📷 und 📄): öffnet denselben Entwurf wie das «+» im ERP; `&quelle=kamera` beginnt ihn mit
  *   der Kamera, `&handgriff=<Nr>` nennt den Vorschlag, aus dem er vorausgefüllt wird und der mit
  *   der Freigabe erledigt ist («Entwurf öffnen»). Danach steht er nicht mehr in der Adresse – ein
  *   Neuladen legt nichts zweimal an.
  */
-const CREATABLE: readonly Creatable[] = ['person', 'company', 'article', 'order', 'document'];
+const CREATABLE: readonly Creatable[] = ['person', 'company', 'document'];
 
 export function useUrlParams({ onType, onOpen, onCreate }: {
   onType: (type: ErpRecordType) => void;

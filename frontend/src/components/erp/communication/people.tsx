@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ArrowDownUp, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSearch } from '@/lib/use-search';
-import type { VoucherParty } from '@/types';
+import type { PersonRef } from '@/types';
 import type { Person } from '@/components/erp/communication/shared';
 
 // ►►► **Personen als Chips wählen** – «An», «Cc», «Bcc» der Eingabe und das Schloss
@@ -63,8 +63,8 @@ export function People({ value, onChange, placeholder, locked, onMove, moveTip, 
 }) {
   const [q, setQ] = useState('');
   const find = useCallback((text: string) => api.searchPeople(text, 8, staff), [staff]);
-  const { hits } = useSearch<VoucherParty>(q, find, { delay: 200, minLength: 2 });
-  const add = (p: VoucherParty) => {
+  const { hits } = useSearch<PersonRef>(q, find, { delay: 200, minLength: 2 });
+  const add = (p: PersonRef) => {
     onChange([...value.filter((v) => v.object_id !== p.object_id), { object_id: p.object_id, name: p.name }]);
     setQ('');
   };

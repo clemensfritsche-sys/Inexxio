@@ -136,7 +136,7 @@ class TargetIn(BaseModel):
     """Ein Pflichtfeld, das die Freigabe gleich mitsetzt (``services/fields``)."""
     object_id: int = Field(description="Objektnummer des Datensatzes mit dem Pflichtfeld.")
     part: Optional[str] = Field(None, description="Teil des Datensatzes, z. B. der Schritt (step:<id>) – wo das Feld sitzt.")
-    field: str = Field(description="Schlüssel des Pflichtfelds (z. B. voucher.original, time.proof) – welche es gibt, nennt GET /erp/documents/of/{nummer}.")
+    field: str = Field(description="Schlüssel des Pflichtfelds (z. B. time.proof, staff.notice) – welche es gibt, nennt GET /erp/documents/of/{nummer}.")
     #: Was das Feld zusätzlich braucht (z. B. ``note`` beim Annehmen einer Abweichung).
     extra: dict = Field({}, description="Was das Feld zusätzlich braucht, z. B. {\"note\": …} beim Annehmen einer Abweichung.")
 
@@ -247,39 +247,8 @@ class PublicSigner(BaseModel):
     declined_at: Optional[datetime] = None
 
 
-class StationOut(BaseModel):
-    who: str
-    title: str
-    text: str
-    #: ``done`` · ``active`` · ``ahead``
-    state: str
-
-
-class NoteOut(BaseModel):
-    """Ein Satz statt einer Handlung – abgelaufen, überholt, storniert."""
-    kind: str
-    title: str
-    text: str
-    link: Optional[str] = None
-
-
-class DealOut(BaseModel):
-    """**Ist das Dokument ein Papier eines Belegs** (Offerte, Rechnung …), steht hier der
-    Vorgang: der Weg, was die Partei jetzt tun kann, was offen ist."""
-    kind: str
-    word: str
-    number: Optional[str] = None
-    note: Optional[NoteOut] = None
-    #: ``agree`` · ``reject`` · ``pay_online`` – was die Partei jetzt tun kann.
-    actions: list[str] = Field(default_factory=list)
-    stations: list[StationOut] = Field(default_factory=list)
-    open: Optional[str] = None
-    currency: str = "CHF"
-    agb: Optional[str] = None
-
-
 class PublicDocument(BaseModel):
-    """Ein Dokument auf der Seite einer Mail – jedes Dokument, ein Papier eines Belegs ebenso."""
+    """Ein Dokument auf der Seite einer Mail."""
     #: Die Nummer des Dokuments – an ihr handelt man (``…/{token}/{nr}/sign``).
     object_id: int
     art: str
@@ -295,7 +264,6 @@ class PublicDocument(BaseModel):
     #: Abgelöst: das Dokument, an dem es hängt – hier unterschreibt niemand mehr.
     hangs_at: Optional[int] = None
     #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
-    deal: Optional[DealOut] = None
 
 
 class PublicMail(BaseModel):

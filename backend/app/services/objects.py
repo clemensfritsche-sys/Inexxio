@@ -1,6 +1,6 @@
 """Vergabe der universellen 9-stelligen Objektnummern (100'000'001–999'999'999).
 
-Der Nummernkreis gilt objekttyp-übergreifend: UserProfile, Article und künftige
+Der Nummernkreis gilt objekttyp-übergreifend: UserProfile, Document und künftige
 Entitäten teilen sich denselben Bereich. Die Vergabe läuft über eine **Postgres-
 Sequence** (``object_id_seq``) – atomar und race-sicher, auch unter Last und ohne
 Tabellen-Scan. Jede vergebene Nummer steht mit ihrem Typ in der Registry ``objects``.
@@ -12,7 +12,7 @@ from typing import Any, Iterable
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..models import Article, CompanySettings, Document, Instance, ObjectRef, Order, UserProfile
+from ..models import CompanySettings, Document, ObjectRef, UserProfile
 
 def obj_nr(object_id: int | None) -> str:
     """9-stellige Objektnummer als Text – die EINE Formatierung (Spiegel des Frontend
@@ -31,11 +31,17 @@ class Kind:
 #: (Schritte hängen am Artikel/Auftrag, ohne Nummer).
 TYPES: dict[str, Kind] = {
     "user": Kind(UserProfile, "Benutzer"),
-    "article": Kind(Article, "Artikel"),
-    "order": Kind(Order, "Auftrag"),
-    "instance": Kind(Instance, "Instanz"),
     "organization": Kind(CompanySettings, "Unternehmen"),
     "document": Kind(Document, "Dokument"),
+}
+
+#: ►► **Typen, die es nicht mehr gibt** – ihre Nummern stehen weiter in der Registry, im Log und
+#: in Referenzen (Bauplan E1: der alte Kern ist weg, seine Tabellen stehen bis E2). Gelesen werden
+#: sie nur mit ihrem Wort (``record_labels``), geöffnet nie. ◄◄
+GONE: dict[str, str] = {
+    "article": "Artikel (früher)",
+    "order": "Auftrag (früher)",
+    "instance": "Stücke (früher)",
 }
 
 # **Der Nummernraum ist eine andere Aussage als der Typ.** Ein Typ kann verschwinden,
@@ -65,7 +71,7 @@ def next_object_ids(db: Session, count: int, object_type: str) -> list[int]:
     """Block aufeinanderfolgender Objektnummern – ein Roundtrip, atomar. Mit
     ``object_type`` werden alle Nummern in der Objekt-Registry eingetragen.
 
-    Für Massenanlagen wie die Instanz-Erzeugung bei der Auftragsfreigabe."""
+    Für Massenanlagen (viele Nummern in einer Anfrage)."""
     if count <= 0:
         return []
     rows = db.execute(
@@ -84,10 +90,11 @@ def resolve_object_type(db: Session, object_id: int) -> str | None:
     return ref[0] if ref else None
 
 
-def types_of(db: Session, object_ids: Iterable[int]) -> dict[int, str]:
-    """Der Typ jeder Nummer aus der Registry – eine Abfrage für alle."""
+def types_of(db: Session, object_ids: Iterable[int], *, gone: bool = False) -> dict[int, str]:
+    """Der Typ jeder Nummer aus der Registry – eine Abfrage für alle; mit ``gone`` auch die
+    Typen, die es nicht mehr gibt (``GONE``, nur zum Benennen)."""
     ids = {int(i) for i in object_ids if i}
     if not ids:
         return {}
     rows = db.query(ObjectRef.object_id, ObjectRef.object_type).filter(ObjectRef.object_id.in_(ids))
-    return {oid: t for oid, t in rows if t in TYPES}
+    return {oid: t for oid, t in rows if t in TYPES or (gone and t in GONE)}

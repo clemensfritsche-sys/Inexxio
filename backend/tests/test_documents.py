@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from app.core.auth import require_employee
 from app.core.database import get_db
 from app.domain import documents as dd
-from app.domain import statuses as st
+from app.domain import document_states as st
 from app.models import Attachment, Document, Log
 from app.routers import attachments as att_router
 from app.routers import documents as router
@@ -257,8 +257,10 @@ def test_uploaded_html_is_never_served_with_scripts(world):
 
 
 def test_part_and_field_vocabulary_is_closed():
-    assert dd.PART.match("time:12") and dd.PART.match("unit:100000027-3")
+    assert dd.PART.match("time:12") and dd.PART.match("staff:qst-in")
     assert not dd.PART.match("foo:1") and not dd.PART.match("time:")
+    assert not dd.PART.match("unit:100000027-3") and not dd.PART.match("step:1"), (
+        "Teile des alten Kerns (seit E1 weg)")
     assert all("." in k for k in dd.FIELDS)
 
 

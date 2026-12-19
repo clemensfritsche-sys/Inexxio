@@ -2,42 +2,30 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Clock, LogIn, X } from 'lucide-react';
-import type { Deal, PublicDocument as View, PublicMail as Mail } from '@/types';
+import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
 import meta from '@/lib/site-meta.json';
 import { SignaturePad, pngDataUrl } from '@/components/erp/signature-pad';
 import { onAuthChange } from '@/lib/firebase';
 import { tell } from '@/lib/notice';
-import { PayOnline } from '@/components/erp/pay-online';
 import { Paper, StageWord } from './paper';
-import { Stations } from './stations';
-import { Consent, NoteBlock, PayButton } from './deal';
+import { Consent, NoteBlock } from './consent';
 import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
 
-/** Nach einer Kartenzahlung: so oft und so lange fragen wir nach, ob sie gebucht ist. */
-const POLL_TRIES = 6;
-const POLL_MS = 3000;
-
 const NO_LINK = { title: 'Diesen Link gibt es nicht.', text: 'Bitte prüfen Sie den Link in unserer Mail.' };
 
-/** Der Link der Seite in der Adresszeile – `?t=` ist alles, was sie braucht. */
-function setUrlToken(token: string) {
-  window.history.replaceState(null, '', `${window.location.pathname}?t=${encodeURIComponent(token)}`);
-}
-
-/** Was ein Papier heisst: bei einem Beleg Wort und Nummer, sonst Art und Name. */
+/** Was ein Papier heisst: Art und Name. */
 function titleOf(view: View): string {
-  const d = view.deal;
-  return d ? `${d.word}${d.number ? ` ${d.number}` : ''}` : `${view.art} ${view.name}`;
+  return `${view.art} ${view.name}`;
 }
 
 /** Was eine Seite heisst: ihr eines Dokument, sonst «Dokumente». */
 function wordOf(mail: Mail): string {
   const [one, ...more] = mail.documents ?? [];
   if (!one) return 'Dokument';
-  return more.length ? 'Dokumente' : (one.deal?.word ?? one.art);
+  return more.length ? 'Dokumente' : one.art;
 }
 
 /**
@@ -45,16 +33,13 @@ function wordOf(mail: Mail): string {
  *
  * Ein Link gehört zu einer Mail; die Seite zeigt ihre Dokumente – eins oder mehrere (dann mit
  * der Sprungleiste wie im Konto). Je Dokument, was der Server erlaubt: unterschreiben oder
- * ablehnen, wer als Unterzeichner verlangt ist; ist es ein **Papier eines Belegs** (`deal`), der
- * Weg in Stationen und die Handlungen (annehmen, ablehnen nur die Partei; bezahlen jeder) oder
- * statt ihrer ein Satz. Darunter das Papier. Die Seite entscheidet nichts selbst: nach jeder
+ * ablehnen, wer als Unterzeichner verlangt ist. Darunter das Papier. Die Seite entscheidet nichts selbst: nach jeder
  * Handlung zeigt sie die Antwort des Servers.
  */
 export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
   const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
-  const [paid, setPaid] = useState(false);
 
   const load = useCallback(async (t: string) => {
     try {
@@ -68,32 +53,12 @@ export function DocumentPage() {
     }
   }, []);
 
-  // Kehrt eine Zahlung vom Dienst zurück (TWINT u. a.), steht dessen Antwort dabei.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const t = q.get('t');
+    const t = new URLSearchParams(window.location.search).get('t');
     if (!t) { setFailed(NO_LINK); return; }
     setToken(t);
-    if (q.get('redirect_status') === 'succeeded') setPaid(true);
-    if (q.has('redirect_status') || q.has('payment_intent')) setUrlToken(t);
     void load(t);
   }, [load]);
-
-  // Gebucht wird vom Webhook, nicht von diesem Browser – also ein paar Mal nachfragen.
-  useEffect(() => {
-    if (!paid || !token) return;
-    let tries = 0;
-    const id = window.setInterval(async () => {
-      tries += 1;
-      try {
-        const m = await api.publicDocument(token);
-        setMail(m);
-        if (!(m.documents ?? []).some((d) => (d.deal?.actions ?? []).includes('pay_online'))) window.clearInterval(id);
-      } catch { /* der nächste Versuch */ }
-      if (tries >= POLL_TRIES) window.clearInterval(id);
-    }, POLL_MS);
-    return () => window.clearInterval(id);
-  }, [paid, token]);
 
   useEffect(() => {
     if (!mail) return;
@@ -105,7 +70,7 @@ export function DocumentPage() {
     return (
       <div className={css.page}>
         <StageWord word="Dokument" />
-        <div className={css.wrap}><NoteBlock note={{ kind: 'error', ...failed }} /></div>
+        <div className={css.wrap}><NoteBlock {...failed} /></div>
       </div>
     );
   }
@@ -125,65 +90,12 @@ export function DocumentPage() {
         <article key={d.object_id} id={`d${d.object_id}`} style={many ? { scrollMarginTop: 140 } : undefined}>
           <section className={css.wrap}>
             {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
-            {d.deal && (
-              <DealSection token={token} nr={d.object_id} deal={d.deal} paid={paid} onPaid={() => setPaid(true)}
-                name={mail.person_name} onMail={setMail} reload={() => load(token)} />
-            )}
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
           </section>
           <Body view={d} />
         </article>
       ))}
     </div>
-  );
-}
-
-/** ►► **Der Vorgang eines Belegs** – Stationen, die eine Knopfreihe der Partei oder ein Satz, Bezahlen. ◄◄ */
-function DealSection({ token, nr, deal, paid, name, onPaid, onMail, reload }: {
-  token: string;
-  nr: number;
-  deal: Deal;
-  paid: boolean;
-  name: string | null | undefined;
-  onPaid: () => void;
-  onMail: (m: Mail) => void;
-  reload: () => void;
-}) {
-  const { busy, error, run } = useAction();
-  const [paying, setPaying] = useState(false);
-
-  const act = (call: () => Promise<Mail>) => run(async () => onMail(await call()), () => reload());
-  // Stabil je Link und Dokument – `PayOnline` bereitet bei jeder neuen Funktion neu vor.
-  const prepare = useCallback(() => api.prepareDocumentPayment(token, nr), [token, nr]);
-  const done = useCallback(() => { setPaying(false); onPaid(); }, [onPaid]);
-  const close = useCallback(() => setPaying(false), []);
-
-  const actions = deal.actions ?? [];
-  const stations = deal.note?.kind === 'cancelled' ? [] : (deal.stations ?? []);
-  const canPay = actions.includes('pay_online') && !paid;
-  return (
-    <>
-      {stations.length > 0 && <Stations stations={stations} />}
-      {deal.note ? <NoteBlock note={deal.note} /> : actions.includes('agree') && (
-        <Consent verb="zahlungspflichtig annehmen" name={name} busy={busy}
-          onAgree={() => act(() => api.agreeDocument(token, nr))}
-          onReject={() => act(() => api.rejectDocument(token, nr))} />
-      )}
-      {!deal.note && canPay && !paying && <PayButton onPay={() => setPaying(true)} />}
-      {error && <p className={css.err} role="alert">{error}</p>}
-      {paying && canPay && (
-        <div className={css.pay}>
-          <PayOnline orderObjectId={0} stepId={0} prepare={prepare} label="Mit Karte bezahlen"
-            onDone={done} onClose={close} />
-        </div>
-      )}
-      {paid && actions.includes('pay_online') && (
-        <p className={css.paid} role="status">
-          <Check size={18} strokeWidth={2.25} />
-          Zahlung ausgeführt – gebucht wird, sobald sie bestätigt ist.
-        </p>
-      )}
-    </>
   );
 }
 

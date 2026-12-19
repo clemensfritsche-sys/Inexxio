@@ -25,7 +25,6 @@ from app.services.documents import RefIn
 from app.services import history
 from tests.factories import new_firm, new_person, post_office
 from tests.runner import BACKEND
-from tests.scenarios import World
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
 
@@ -100,7 +99,7 @@ def test_pages_are_stable_with_equal_timestamps(world):
 
     Bug-Form: ein Cursor nur über die Zeit (Gleichstand fällt durch oder wiederholt sich)."""
     db, staff = world
-    order = World(db).produce(World(db).article(), 1)
+    order = new_firm(db, "Gleichzeit")
     same = db.execute(text("SELECT now()")).scalar()      # die Zeit des Logs dieser Handlung
     for i in range(7):
         _note(db, staff, [order.object_id], subject=f"N{i}", at=same)
@@ -179,16 +178,13 @@ def test_a_circular_stays_one_entry_across_pages(world):
 # ─── 2.4 Die Notiz ────────────────────────────────────────────────────────────────────
 
 def test_a_note_on_any_record_shows_in_its_history(world):
-    """**Notiz an Auftrag, Artikel, Instanz, Dokument erscheint in deren Verlauf** – und nur
-    dort (eine Heimat). Bug-Form: «Betrifft» nimmt nur Personen."""
+    """**Notiz an Person, Firma, Dokument erscheint in deren Verlauf** – und nur dort (eine
+    Heimat). Bug-Form: «Betrifft» nimmt nur Personen."""
     db, staff = world
-    w = World(db)
-    article = w.article()
-    order = w.produce(article, 1)
-    instance = w.instances(order)[0]
+    firm, lea = new_firm(db, "Notizhaus"), new_person(db)
     doc, _ = docs.file(db, raw=PDF + b"n", filename="n.pdf", mime="application/pdf",
                        art="Plan", name="B", source="file", refs=[], actor=staff)
-    targets = [order.object_id, article.object_id, instance, doc.object_id]
+    targets = [lea.object_id, firm.object_id, doc.object_id]
     for t in targets:
         _note(db, staff, [t], subject=f"Zu {t}", body=f"Notiz an {t}")
     for t in targets:
@@ -232,9 +228,9 @@ def test_a_note_never_answers(world):
 
 def test_mail_goes_only_to_persons(world):
     """An, Cc und Bcc sind Personen – nur «Betrifft» darf ein anderer Datensatz sein.
-    Bug-Form: ein Auftrag im «An» bekäme eine Mail."""
+    Bug-Form: eine Firma im «An» bekäme eine Mail."""
     db, staff = world
-    order = World(db).produce(World(db).article(), 1)
+    order = new_firm(db, "Keine Person")
     with pytest.raises(Rejected):
         comm.create(db, MessageIn(channel="intern", to=[order.object_id], subject="x", body="y"),
                     staff)
@@ -287,7 +283,7 @@ def test_events_show_technically(world):
     """Ein Ereignis steht mit seinem Namen und seinen einfachen Angaben da – kein Satz."""
     from app.services import log
     db, staff = world
-    order = World(db).produce(World(db).article(), 1)
+    order = new_firm(db, "Ereignis")
     log.event(db, "document.viewed", order.object_id, {"who": "Lea", "n": 3, "deep": {"x": 1}})
     rows = [r for e in history.page(db, order.object_id, staff).entries if e.kind == "change"
             for r in e.change.rows if r.event == "document.viewed"]
@@ -398,7 +394,7 @@ def test_without_changes_a_page_holds_only_what_is_shown(world):
     bestanden die Seiten aus lauter verborgenen Änderungen; die Oberfläche lud Seite um Seite,
     ohne dass etwas erschien, und «Lädt …» zuckte."""
     db, staff = world
-    order = World(db).produce(World(db).article(), 1)
+    order = new_firm(db, "Seitenweise")
     _note(db, staff, [order.object_id], subject="Eins")
     _note(db, staff, [order.object_id], subject="Zwei")
     db.flush()

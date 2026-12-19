@@ -14,7 +14,7 @@
 import { type ReactNode, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Quiet } from '@/components/erp/hints';
-import { Amount, LedgerRow } from '@/components/erp/module-ui';
+import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { useT } from '@/lib/lang';
 import { formatAmount } from '@/lib/utils';
 import { day, monthTitle } from '@/lib/when';

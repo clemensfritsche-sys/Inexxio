@@ -15,7 +15,7 @@ import time
 from sqlalchemy import text
 
 from app.core.actor import system_session
-from app.services import communication, history, objects, tasks
+from app.services import communication, history, kern, objects, tasks  # noqa: F401 – kern meldet seine Aufgaben an
 from app.models import UserProfile
 
 SEED = """

@@ -1,0 +1,471 @@
+{
+  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (heute alt.py, ab E2 der neue Kern). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
+  "faelle": [
+    {
+      "id": "inland_gemischt",
+      "titel": "Inland, drei Saetze auf einem Papier, eine Position mit Teilbetrag",
+      "art": "rechnung",
+      "recht": "MWSTG Art. 25 (Saetze), Art. 26 Abs. 2 Bst. f (Satz und Steuer je Satz auf dem Beleg)",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"preis": "320.00", "menge": 3, "satz": "normal"},
+          {"preis": "45.50", "menge": 2, "satz": "reduced"},
+          {"preis": "180.00", "menge": 1, "satz": "lodging"},
+          {"preis": "500.00", "menge": 2, "satz": "normal", "teilbetrag": "250.00"}
+        ]
+      },
+      "soll": {
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "1210.00", "steuer": "98.01", "pflichtsatz": null},
+          {"satz": "lodging", "prozent": "3.80", "netto": "180.00", "steuer": "6.84", "pflichtsatz": null},
+          {"satz": "reduced", "prozent": "2.60", "netto": "91.00", "steuer": "2.37", "pflichtsatz": null}
+        ],
+        "summe": {"netto": "1481.00", "steuer": "107.22", "brutto": "1588.22"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "rundung_je_satz_auf_der_summe",
+      "titel": "Zehn Positionen zu 0.15 – gerundet wird auf der Summe des Satzes, nicht je Zeile",
+      "art": "rechnung",
+      "recht": "Rundung je Satz auf der Summe (je Zeile gerundet waeren es 0.10 statt 0.12)",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"preis": "0.15", "menge": 1, "satz": "normal"}, {"preis": "0.15", "menge": 1, "satz": "normal"},
+          {"preis": "0.15", "menge": 1, "satz": "normal"}, {"preis": "0.15", "menge": 1, "satz": "normal"},
+          {"preis": "0.15", "menge": 1, "satz": "normal"}, {"preis": "0.15", "menge": 1, "satz": "normal"},
+          {"preis": "0.15", "menge": 1, "satz": "normal"}, {"preis": "0.15", "menge": 1, "satz": "normal"},
+          {"preis": "0.15", "menge": 1, "satz": "normal"}, {"preis": "0.15", "menge": 1, "satz": "normal"}
+        ]
+      },
+      "soll": {
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "1.50", "steuer": "0.12", "pflichtsatz": null}
+        ],
+        "summe": {"netto": "1.50", "steuer": "0.12", "brutto": "1.62"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "rundung_kaufmaennisch",
+      "titel": "Halber Rappen wird aufgerundet (kaufmaennisch, nicht Banker's Rounding)",
+      "art": "rechnung",
+      "recht": "Kaufmaennische Rundung auf die kleinste Einheit der Waehrung (12.50 x 2.6 % = 0.325 -> 0.33)",
+      "eingabe": {"waehrung": "CHF", "positionen": [{"preis": "12.50", "menge": 1, "satz": "reduced"}]},
+      "soll": {
+        "aufteilung": [
+          {"satz": "reduced", "prozent": "2.60", "netto": "12.50", "steuer": "0.33", "pflichtsatz": null}
+        ],
+        "summe": {"netto": "12.50", "steuer": "0.33", "brutto": "12.83"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "export",
+      "titel": "Ware an eine Lieferadresse in Deutschland – 0 % Export, fest",
+      "art": "rechnung",
+      "recht": "MWSTG Art. 23 Abs. 2 Ziff. 1 (steuerfreie Ausfuhr); Ware folgt der Lieferadresse; erledigt erst mit Ausfuhrnachweis",
+      "eingabe": {
+        "waehrung": "CHF",
+        "ort": {"dienstleistung": false, "lieferland": "DE", "sitzland": "DE", "firma": true},
+        "positionen": [{"preis": "320.00", "menge": 3}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["export"],
+        "aufteilung": [
+          {"satz": "export", "prozent": "0.00", "netto": "960.00", "steuer": "0.00", "pflichtsatz": "Steuerfreie Ausfuhrlieferung"}
+        ],
+        "summe": {"netto": "960.00", "steuer": "0.00", "brutto": "960.00"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "reverse_charge",
+      "titel": "Dienstleistung an eine Firma mit Sitz in Deutschland – Reverse Charge",
+      "art": "rechnung",
+      "recht": "MWSTG Art. 8 Abs. 1 (Ort der Dienstleistung = Sitz des Empfaengers); Steuerschuld beim Empfaenger",
+      "eingabe": {
+        "waehrung": "CHF",
+        "ort": {"dienstleistung": true, "lieferland": "DE", "sitzland": "DE", "firma": true},
+        "positionen": [{"preis": "150.00", "menge": 4}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["reverse"],
+        "aufteilung": [
+          {"satz": "reverse", "prozent": "0.00", "netto": "600.00", "steuer": "0.00", "pflichtsatz": "Steuerschuldnerschaft des Leistungsempfängers"}
+        ],
+        "summe": {"netto": "600.00", "steuer": "0.00", "brutto": "600.00"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "nicht_im_inland_steuerbar",
+      "titel": "Dienstleistung an eine Privatperson in Deutschland – nicht im Inland steuerbar",
+      "art": "rechnung",
+      "recht": "MWSTG Art. 8 Abs. 1 (gilt fuer Firmen UND Private); keine MWST-Nr. des Empfaengers noetig (Aenderungsakte V1)",
+      "eingabe": {
+        "waehrung": "CHF",
+        "ort": {"dienstleistung": true, "lieferland": "DE", "sitzland": "DE", "firma": false},
+        "positionen": [{"preis": "200.00", "menge": 2}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["outside"],
+        "aufteilung": [
+          {"satz": "outside", "prozent": "0.00", "netto": "400.00", "steuer": "0.00", "pflichtsatz": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"}
+        ],
+        "summe": {"netto": "400.00", "steuer": "0.00", "brutto": "400.00"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "dienstleistung_sitz_im_inland",
+      "titel": "Dienstleistung: der Sitz entscheidet, nicht die Lieferadresse im Ausland",
+      "art": "rechnung",
+      "recht": "MWSTG Art. 8 Abs. 1 – Sitz CH, also Inland-Saetze",
+      "eingabe": {
+        "waehrung": "CHF",
+        "ort": {"dienstleistung": true, "lieferland": "DE", "sitzland": "CH", "firma": true},
+        "positionen": [{"preis": "1000.00", "menge": 1, "satz": "normal"}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["normal", "reduced", "lodging"],
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "1000.00", "steuer": "81.00", "pflichtsatz": null}
+        ],
+        "summe": {"netto": "1000.00", "steuer": "81.00", "brutto": "1081.00"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "proforma",
+      "titel": "Ware ohne Preis ins Ausland – Rechnung ueber 0 heisst Proforma-Rechnung",
+      "art": "rechnung",
+      "recht": "Abgeben ohne Preis (T3 Nr. 34): Rechnungsbetrag 0, keine Steuer; ins Ausland das Papier 'Proforma-Rechnung' mit Wert fuer Zollzwecke",
+      "eingabe": {
+        "waehrung": "CHF",
+        "ort": {"dienstleistung": false, "lieferland": "DE", "sitzland": "DE", "firma": true},
+        "positionen": [{"preis": "0.00", "menge": 2}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["export"],
+        "aufteilung": [],
+        "summe": {"netto": "0.00", "steuer": "0.00", "brutto": "0.00"},
+        "papier": "Proforma-Rechnung"
+      }
+    },
+    {
+      "id": "fremdwaehrung_eur",
+      "titel": "Export in Euro – gerechnet in der Waehrung des Belegs",
+      "art": "rechnung",
+      "recht": "Eine Waehrung je Vorgang; Fremdwaehrung nur ins Ausland; kein Kurs im Beleg (Befund 5/M18: kommt im Neubau)",
+      "eingabe": {
+        "waehrung": "EUR",
+        "ort": {"dienstleistung": false, "lieferland": "DE", "sitzland": "DE", "firma": true},
+        "positionen": [{"preis": "299.95", "menge": 3}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["export"],
+        "aufteilung": [
+          {"satz": "export", "prozent": "0.00", "netto": "899.85", "steuer": "0.00", "pflichtsatz": "Steuerfreie Ausfuhrlieferung"}
+        ],
+        "summe": {"netto": "899.85", "steuer": "0.00", "brutto": "899.85"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "fremdwaehrung_ohne_nachkommastellen",
+      "titel": "Yen hat null Nachkommastellen – kein '30000.00'",
+      "art": "rechnung",
+      "recht": "ISO 4217 minor units (domain/currency)",
+      "eingabe": {
+        "waehrung": "JPY",
+        "ort": {"dienstleistung": true, "lieferland": "JP", "sitzland": "JP", "firma": true},
+        "positionen": [{"preis": "15000", "menge": 2}]
+      },
+      "soll": {
+        "saetze_waehlbar": ["reverse"],
+        "aufteilung": [
+          {"satz": "reverse", "prozent": "0.00", "netto": "30000", "steuer": "0", "pflichtsatz": "Steuerschuldnerschaft des Leistungsempfängers"}
+        ],
+        "summe": {"netto": "30000", "steuer": "0", "brutto": "30000"},
+        "papier": "Rechnung"
+      }
+    },
+    {
+      "id": "lieferantenrechnung_inland",
+      "titel": "Lieferantenrechnung brutto 427.00 zu 8.1 % – rueckwaerts in Netto und Steuer",
+      "art": "lieferantenrechnung",
+      "recht": "netto = brutto / (1 + Satz), Steuer = brutto - netto; Satz folgt dem Sitz des Lieferanten",
+      "eingabe": {"waehrung": "CHF", "lieferland": "CH", "brutto": "427.00", "satz": "normal"},
+      "soll": {
+        "saetze_waehlbar": ["normal", "reduced", "lodging", "none"],
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "395.00", "steuer": "32.00", "pflichtsatz": null}
+        ]
+      }
+    },
+    {
+      "id": "lieferantenrechnung_glatt",
+      "titel": "Lieferantenrechnung brutto 1081.00 zu 8.1 %",
+      "art": "lieferantenrechnung",
+      "recht": "wie oben",
+      "eingabe": {"waehrung": "CHF", "lieferland": "CH", "brutto": "1081.00", "satz": "normal"},
+      "soll": {
+        "saetze_waehlbar": ["normal", "reduced", "lodging", "none"],
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "1000.00", "steuer": "81.00", "pflichtsatz": null}
+        ]
+      }
+    },
+    {
+      "id": "lieferantenrechnung_ausland",
+      "titel": "Lieferant in Deutschland stellt keine Schweizer MWST",
+      "art": "lieferantenrechnung",
+      "recht": "Einfuhr- bzw. Bezugsteuer kommen separat (MWSTG Art. 45, 50); auf dem Papier des Lieferanten nur 'Ohne MWST'",
+      "eingabe": {"waehrung": "EUR", "lieferland": "DE", "brutto": "250.00", "satz": "none"},
+      "soll": {
+        "saetze_waehlbar": ["none"],
+        "aufteilung": [
+          {"satz": "none", "prozent": "0.00", "netto": "250.00", "steuer": "0.00", "pflichtsatz": null}
+        ]
+      }
+    },
+    {
+      "id": "ausbuchung",
+      "titel": "Zu wenig bezahlt (0.42 offen) – Rest ausgleichen = Ausbuchung mit Grund",
+      "art": "saldo",
+      "recht": "Entgeltsminderung MWSTG Art. 41; Grund Pflicht; Toleranz 0.05",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [["payment", "1037.34"]]
+      },
+      "soll": {
+        "rechnung": "1037.76",
+        "offen": "0.42",
+        "zustand": "partial",
+        "ausgleich": "writeoff",
+        "grund_pflicht": true,
+        "nach_ausgleich": {"offen": "0.00", "zustand": "settled"}
+      }
+    },
+    {
+      "id": "ueberzahlung",
+      "titel": "Zu viel bezahlt (54.08) – Rest ausgleichen = Ueberzahlung behalten",
+      "art": "saldo",
+      "recht": "Behaltene Ueberzahlung ist Entgelt, MWSTG Art. 24; kein Grund noetig",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [["payment", "1091.84"]]
+      },
+      "soll": {
+        "rechnung": "1037.76",
+        "offen": "-54.08",
+        "zustand": "overpaid",
+        "ausgleich": "tip",
+        "grund_pflicht": false,
+        "nach_ausgleich": {"offen": "0.00", "zustand": "settled"}
+      }
+    },
+    {
+      "id": "innerhalb_toleranz",
+      "titel": "4 Rappen offen – gilt als beglichen, nichts auszugleichen",
+      "art": "saldo",
+      "recht": "Rundungstoleranz 0.05 (liegengebliebene Rappen aus dem Ausland)",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [["payment", "1037.72"]]
+      },
+      "soll": {
+        "rechnung": "1037.76",
+        "offen": "0.04",
+        "zustand": "settled",
+        "ausgleich": null,
+        "grund_pflicht": false,
+        "nach_ausgleich": {"offen": "0.04", "zustand": "settled"}
+      }
+    },
+    {
+      "id": "skonto_saldo",
+      "titel": "Skonto 2 % abgezogen – ausgebucht mit Grund 'Skonto', Saldo null",
+      "art": "saldo",
+      "recht": "Skonto ist Entgeltsminderung, MWSTG Art. 41",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"preis": "1000.00", "menge": 1, "satz": "normal"},
+          {"preis": "500.00", "menge": 1, "satz": "reduced"}
+        ],
+        "geld": [["payment", "1562.12"]]
+      },
+      "soll": {
+        "rechnung": "1594.00",
+        "offen": "31.88",
+        "zustand": "partial",
+        "ausgleich": "writeoff",
+        "grund_pflicht": true,
+        "nach_ausgleich": {"offen": "0.00", "zustand": "settled"}
+      }
+    },
+    {
+      "id": "skonto_je_satz",
+      "titel": "Skonto 2 % – die Entgeltsminderung je Satz (M14)",
+      "art": "entgeltsminderung",
+      "recht": "MWSTG Art. 41: die Minderung mindert die Steuer des Satzes, zu dem die Leistung gehoerte (anteilig je Satz)",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"preis": "1000.00", "menge": 1, "satz": "normal"},
+          {"preis": "500.00", "menge": 1, "satz": "reduced"}
+        ],
+        "prozent": "2"
+      },
+      "soll": {
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "20.00", "steuer": "1.62", "pflichtsatz": null},
+          {"satz": "reduced", "prozent": "2.60", "netto": "10.00", "steuer": "0.26", "pflichtsatz": null}
+        ],
+        "summe": {"netto": "30.00", "steuer": "1.88", "brutto": "31.88"}
+      }
+    },
+    {
+      "id": "gutschrift_ganze_rechnung",
+      "titel": "Storno nach der Rechnung: Gutschrift ueber die ganze Rechnung, Bezahltes geht zurueck",
+      "art": "gutschrift",
+      "recht": "Berichtigung mit Gutschrift (MWSTG Art. 41), je Satz wie die Rechnung",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "fruehere_gutschriften": [],
+        "geld": [["payment", "500.00"]]
+      },
+      "soll": {
+        "rechnung": "1037.76",
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "960.00", "steuer": "77.76", "pflichtsatz": null}
+        ],
+        "gutgeschrieben": "1037.76",
+        "offen": "-500.00",
+        "zustand": "overpaid",
+        "nach_erstattung": {"offen": "0.00", "zustand": "void"}
+      }
+    },
+    {
+      "id": "gutschrift_rest_je_satz",
+      "titel": "Storno nach einer Teilgutschrift: nur der Rest, je Satz",
+      "art": "gutschrift",
+      "recht": "Gutschriften und Storno zusammen nie mehr als die Rechnung, je Satz",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"preis": "200.00", "menge": 1, "satz": "normal"},
+          {"preis": "100.00", "menge": 1, "satz": "reduced"}
+        ],
+        "fruehere_gutschriften": [[{"preis": "50.00", "menge": 1, "satz": "normal"}]],
+        "geld": []
+      },
+      "soll": {
+        "rechnung": "318.80",
+        "aufteilung": [
+          {"satz": "normal", "prozent": "8.10", "netto": "150.00", "steuer": "12.15", "pflichtsatz": null},
+          {"satz": "reduced", "prozent": "2.60", "netto": "100.00", "steuer": "2.60", "pflichtsatz": null}
+        ],
+        "gutgeschrieben": "264.75",
+        "offen": "54.05",
+        "zustand": "partial",
+        "nach_erstattung": {"offen": "54.05", "zustand": "partial"}
+      }
+    },
+    {
+      "id": "gutschrift_nie_unter_null",
+      "titel": "Ein Satz, den Gutschriften schon ganz minderten, bleibt bei null",
+      "art": "gutschrift",
+      "recht": "Gutschrift nie mehr als die Rechnung",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "100.00", "menge": 1, "satz": "reduced"}],
+        "fruehere_gutschriften": [[{"preis": "150.00", "menge": 1, "satz": "reduced"}]],
+        "geld": []
+      },
+      "soll": {
+        "rechnung": "102.60",
+        "aufteilung": [
+          {"satz": "reduced", "prozent": "2.60", "netto": "0.00", "steuer": "0.00", "pflichtsatz": null}
+        ],
+        "gutgeschrieben": "0.00",
+        "offen": "102.60",
+        "zustand": "open",
+        "nach_erstattung": {"offen": "102.60", "zustand": "open"}
+      }
+    },
+    {
+      "id": "mahnung_erste_stufe",
+      "titel": "Faellig vor 15 Tagen, 1000.00 offen – Zahlungserinnerung ab dem Tag nach der Faelligkeit",
+      "art": "mahnung",
+      "recht": "Drei Stufen je 10 Tage, von Hand, keine Gebuehr, kein Verzugszins; der Satz nennt den offenen Betrag",
+      "eingabe": {
+        "waehrung": "CHF", "richtung": "in",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [["payment", "37.76"]],
+        "faellig_vor_tagen": 15, "gemahnt_vor_tagen": []
+      },
+      "soll": {"zustand": "overdue", "naechste": {"stufe": 1, "wort": "Zahlungserinnerung", "ab_in_tagen": -14}, "betrag_im_satz": "1000.00"}
+    },
+    {
+      "id": "mahnung_zweite_stufe",
+      "titel": "Erinnerung vor 3 Tagen gesendet – die 2. Mahnung erst zehn Tage danach",
+      "art": "mahnung",
+      "recht": "wie oben",
+      "eingabe": {
+        "waehrung": "CHF", "richtung": "in",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [],
+        "faellig_vor_tagen": 20, "gemahnt_vor_tagen": [3]
+      },
+      "soll": {"zustand": "overdue", "naechste": {"stufe": 2, "wort": "2. Mahnung", "ab_in_tagen": 7}, "betrag_im_satz": "1037.76"}
+    },
+    {
+      "id": "mahnung_nach_der_letzten",
+      "titel": "Nach drei Mahnungen kommt keine vierte",
+      "art": "mahnung",
+      "recht": "Hoechstens drei Stufen; danach Betreibung ausserhalb des ERP",
+      "eingabe": {
+        "waehrung": "CHF", "richtung": "in",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [],
+        "faellig_vor_tagen": 40, "gemahnt_vor_tagen": [35, 25, 5]
+      },
+      "soll": {"zustand": "overdue", "naechste": null, "betrag_im_satz": "1037.76"}
+    },
+    {
+      "id": "mahnung_nicht_faellig",
+      "titel": "Vor der Faelligkeit wird nicht gemahnt",
+      "art": "mahnung",
+      "recht": "wie oben",
+      "eingabe": {
+        "waehrung": "CHF", "richtung": "in",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [],
+        "faellig_vor_tagen": -5, "gemahnt_vor_tagen": []
+      },
+      "soll": {"zustand": "open", "naechste": null, "betrag_im_satz": "1037.76"}
+    },
+    {
+      "id": "mahnung_lieferantenrechnung",
+      "titel": "Eine Lieferantenrechnung mahnt niemand – dort zahlen wir",
+      "art": "mahnung",
+      "recht": "Gemahnt wird nur, was wir stellen",
+      "eingabe": {
+        "waehrung": "CHF", "richtung": "out",
+        "positionen": [{"preis": "320.00", "menge": 3, "satz": "normal"}],
+        "geld": [],
+        "faellig_vor_tagen": 40, "gemahnt_vor_tagen": []
+      },
+      "soll": {"zustand": "overdue", "naechste": null, "betrag_im_satz": "1037.76"}
+    }
+  ]
+}

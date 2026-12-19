@@ -32,6 +32,30 @@ Artikel, nichts rechnet damit – Inhaber 06.12.2026), `notification_email`,
 `notification_inapp`. Die beiden `notification_*` nimmt seit November 2026 keine Route mehr an
 (`docs/history/2026-11-11-erp-master-pruefung.md`) – Kandidaten für die Zwei-Deploy-Regel.
 
+## Drop in E2: der alte Kern (Bauplan E1, §7.3)
+
+Mit E1 ist der Code des alten Kerns weg (Artikel, Aufträge, Instanzen, Prozess, Wiederholung,
+Beleg); **seine Tabellen bleiben bis E2 unberührt**, damit der Rückfall auf die Revision davor ohne
+Wiederherstellung der Datenbank geht. Sie stehen in `PENDING_DROP_TABLES`
+(`backend/tests/test_schema_is_built_by_the_migrations.py`); fallen mit der ersten Migration von E2,
+**sobald Produktion E1 hat**:
+
+- Tabellen: `articles`, `article_process_steps`, `process_steps`, `orders`, `order_lines`,
+  `order_units`, `instances`, `instance_units`, `captures`, `vouchers`, `voucher_lines`,
+  `voucher_quotes`, `voucher_entries` – samt ihren Zeilen-Triggern `trg_log_row` (die Datenbank hält
+  sie, bis die Tabelle fällt; `domain/log.OBJECT` kennt sie nicht mehr).
+- Sicht `process_log` (Migration 166) und die Funktion `log_process(jsonb)` (der Start schreibt sie
+  nicht mehr, entfernt sie aber nicht).
+- Der Endzustand-Wächter `trg_instance_units_terminal` mit seiner Funktion
+  (`instance_units_terminal_guard`; geschrieben hat ihn `statuses.terminal_guard_sql`, das es nicht
+  mehr gibt).
+- Die Indizes des Logs für Prozess-Ereignisse `ix_log_process_unit` · `ix_log_process_step`
+  (Migration 166) – das Log selbst bleibt, die Ereignisse `process.*` darin auch.
+- In der Registry `objects` bleiben die Nummern der Typen `article` · `order` · `instance`; benannt
+  werden sie als «… (früher)» (`objects.GONE`), nie neu vergeben.
+
+---
+
 ## Offene Befunde
 
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
@@ -52,10 +76,17 @@ Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursa
    `docs/history/2026-11-11-erp-master-pruefung.md`, Vorschlag 1): heute nur die Person im Konto
    (`policy.SELF_SERVICE`, `SelfOnly`). Vorschlag: Admin-Handlung – ohne je eine Anmeldung direkt
    über das Firebase Admin SDK, sonst der Bestätigungslink an die neue Adresse.
+6. **Website-Anfragen liest die KI nie** (Expertenrunde Sortiment, 16.12.2026): `follow._CANDIDATES`
+   verlangt `m.gmail_id IS NOT NULL` (`services/follow.py:72`), die Formular-Anfrage hat keine
+   (`services/inquiry.py`). Der Docstring von `follow` sagt anderes.
+7. **Eine Zahlung ohne Beleg bleibt still**: der Stripe-Webhook gibt `unknown` zurück, ohne Meldung über
+   `core/report` (`services/stripe_pay.py:340`); `charge.dispute.created` (Rückbuchung) kennt er nicht.
 
 ## Shop
 
-> **In Arbeit als Projekt «Sortiment»:** `docs/konzept/sortiment.md` (Konzept, nichts entschieden).
+> **In Arbeit als Projekt «Sortiment»:** `docs/konzept/sortiment.md` (Fassung 2 nach der Expertenrunde
+> vom 16.12.2026, nichts entschieden). Sie ersetzt die Vorschläge unten: Preis als eigene Zeile je Artikel,
+> keine Herkunft am Auftrag in Stufe 1.
 
 **Offen.** Das Zahlungsmodul trägt einen Shop (ein Aufruf legt den Auftrag samt Beleg an,
 `can` ist Auskunft und Tor auch für einen Shop-Server, Karte und QR-Rechnung sind da). Was

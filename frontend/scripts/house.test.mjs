@@ -4,18 +4,15 @@
  * Früher als Textsuche in `backend/tests/test_source_{beleg,ui}.py`. Je Regel ein Wächter,
  * je Wächter die Gegenprobe an einem Beispieltext:
  *
- * 1. **Eine Oberfläche fragt eine Eigenschaft, nie den Modultyp** (`step.verifies`,
- *    `step.moves`, `can`): ein Modulschlüssel als Text steht nur in `lib/modules.ts`. Sonst
- *    fehlt beim nächsten Modul derselben Art die Zeile (#945/#950).
- * 2. **`busy` sperrt Handlungen, nie Geometrie** (#1009/#1016): in einer Datei mit Auto-Save
+ * 1. **`busy` sperrt Handlungen, nie Geometrie** (#1009/#1016): in einer Datei mit Auto-Save
  *    entscheidet `busy` nie, ob etwas gezeichnet wird – sonst springt die Karte bei jedem
  *    Speichern.
- * 3. **Kein Steuerzeichen im Quelltext** (#943): PostgreSQL nimmt in `text` kein NUL auf; über
+ * 2. **Kein Steuerzeichen im Quelltext** (#943): PostgreSQL nimmt in `text` kein NUL auf; über
  *    die Stecknadel landet, was die Seite hergibt, in einer Erfassung.
- * 4. **Ein Firmenname wird nie zusammengesetzt** (#910/#984): «Name Rechtsform» kommt fertig
+ * 3. **Ein Firmenname wird nie zusammengesetzt** (#910/#984): «Name Rechtsform» kommt fertig
  *    vom Server (`sites.legal_name`, ohne «Muster AG AG»); ein `company_name + legal_form` im
  *    Browser ist die zweite Fassung einer Regel mit Ausnahme.
- * 5. **Die Hausregeln in ESLint sind scharf** – geprüft wird, dass ESLint die Bug-Form wirklich
+ * 4. **Die Hausregeln in ESLint sind scharf** – geprüft wird, dass ESLint die Bug-Form wirklich
  *    abweist (ein toter `useState`-Setter, `toLocaleString`, ein Datum über das ICU, ein
  *    Rollenvergleich, `disabled={busy}` an einem Feld), nicht, wie die Konfiguration aussieht.
  *
@@ -29,30 +26,7 @@ import assert from 'node:assert/strict';
 import { ESLint } from 'eslint';
 import { SRC, calls, files, find, line, parse, read, strings, ts } from './lib/source.mjs';
 
-// ─── 1. Der Modultyp steht an einer Stelle ───────────────────────────────────
-
-/** Die Modulschlüssel – aus dem generierten Vokabular gelesen, nicht abgetippt. */
-function moduleKeys() {
-  const vocab = parse('lib/vocab.ts');
-  const block = vocab.statements.find((s) => s.getText().startsWith('export const MODULE_KEYS'));
-  assert.ok(block, 'MODULE_KEYS fehlt in lib/vocab.ts – der Wächter wäre blind.');
-  const keys = strings(block).map((s) => s.text);
-  assert.ok(keys.includes('beleg'), 'MODULE_KEYS ohne Schlüssel gelesen – der Wächter wäre blind.');
-  return new Set(keys);
-}
-
-function moduleNames(sf, keys) {
-  return strings(sf).filter((s) => keys.has(s.text)).map((s) => `${line(s)}: '${s.text}'`);
-}
-
-test('ein Modultyp als Text steht nur in lib/modules.ts', () => {
-  const keys = moduleKeys();
-  const bad = files().filter((rel) => rel !== 'lib/modules.ts')
-    .flatMap((rel) => moduleNames(parse(rel), keys).map((f) => `${rel}:${f}`));
-  assert.deepEqual(bad, [], `Die Oberfläche fragt eine Eigenschaft des Schritts, nicht seinen Typ:\n${bad.join('\n')}`);
-});
-
-// ─── 2. busy und die Geometrie ───────────────────────────────────────────────
+// ─── 1. busy und die Geometrie ───────────────────────────────────────────────
 
 const isBusy = (e) => (ts.isIdentifier(e) && e.text === 'busy')
   || (ts.isPrefixUnaryExpression(e) && ts.isIdentifier(e.operand) && e.operand.text === 'busy');
@@ -81,7 +55,7 @@ test('in einer Datei mit Auto-Save entscheidet busy nie, ob etwas da ist', () =>
   assert.deepEqual(bad, [], `busy sperrt (disabled), es blendet nichts aus:\n${bad.join('\n')}`);
 });
 
-// ─── 3. Steuerzeichen ────────────────────────────────────────────────────────
+// ─── 2. Steuerzeichen ────────────────────────────────────────────────────────
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
 
@@ -90,7 +64,7 @@ test('kein Steuerzeichen im Quelltext', () => {
   assert.deepEqual(bad, [], `Diese Dateien tragen ein Steuerzeichen (NUL & Co.):\n${bad.join('\n')}`);
 });
 
-// ─── 4. Der Firmenname ───────────────────────────────────────────────────────
+// ─── 3. Der Firmenname ───────────────────────────────────────────────────────
 
 const NAME_PARTS = ['company_name', 'legal_form'];
 
@@ -109,7 +83,7 @@ test('ein Firmenname wird nicht aus Name und Rechtsform zusammengesetzt', () => 
   assert.deepEqual(bad, [], `Der Name kommt fertig vom Server (legal_name):\n${bad.join('\n')}`);
 });
 
-// ─── 5. ESLint weist die Bug-Formen ab ───────────────────────────────────────
+// ─── 4. ESLint weist die Bug-Formen ab ───────────────────────────────────────
 
 const eslint = new ESLint({ cwd: resolve(SRC, '..') });
 
@@ -145,9 +119,6 @@ test('npm run lint ist ESLint selbst – und neben der Flat Config liegt keine a
 
 test('die Wächter erkennen ihre Bug-Form', () => {
   const sample = (t) => parse(t, { text: true });
-  const keys = moduleKeys();
-  assert.equal(moduleNames(sample("if (step.module_type === 'beleg') go();"), keys).length, 1);
-  assert.equal(moduleNames(sample('// beleg im Kommentar\nif (step.verifies) go();'), keys).length, 0);
   assert.equal(busyDraws(sample('const a = <div>{!busy && <Knopf />}</div>;')).length, 1);
   assert.equal(busyDraws(sample('const a = <div>{busy ? null : <Knopf />}</div>;')).length, 1);
   assert.equal(busyDraws(sample('function A() { return busy ? null : (<Knopf />); }')).length, 1);

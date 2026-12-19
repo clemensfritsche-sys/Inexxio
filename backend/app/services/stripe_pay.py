@@ -1,60 +1,15 @@
-"""**Der Zahlungsdienst — dünn, und die Oberfläche bleibt unsere.**
+"""**Der Zahlungsdienst — der Kern als Bibliothek** (Bauplan E1).
 
-Drei Wege: eine Zahlung **vorbereiten**, eine Kartenzahlung **erstatten** (beides löst beim
-Dienst etwas aus und bucht nichts) und eine Rückmeldung **entgegennehmen** – nur der
-Webhook schreibt Geld-Zeilen (``voucher_money.record_payment``).
-
-## Das ERP nennt Betrag und Währung. Der Dienst kassiert.
-
-Der Geldvorgang gibt Betrag und Währung vor, und der Webhook schreibt **eine Zeile Geld**
-(``voucher_money.record_payment``) – er erzeugt keinen Auftrag und keine Stufe.
-
-## ►►► Bezahlt wird BEI UNS, nicht dort ◄◄◄
-
-Keine gehostete Kasse: hier entsteht nur eine **Zahlungsabsicht** (``PaymentIntent``),
-und ihr ``client_secret`` geht an unsere eigene Karte im ERP – das Formular ist unseres,
-die Wörter sind unsere, der Knopf ist unserer.
-
-**Was trotzdem vom Dienst kommt, sind die Eingabefelder selbst** (ein Element in einem
-iframe), und das ist ihr Sinn: so berührt **keine Kartennummer je unseren Server**. Und
-die 3-D-Secure-Abfrage gehört der Bank, nicht uns – sie liesse sich gar nicht nachbauen.
-
-## ►►► Was wir wissen, fragen wir nicht ◄◄◄
-
-Name, E-Mail und Rechnungsadresse der Gegenpartei stehen im ERP. Sie reisen darum **mit
-der Antwort** an unsere Karte, die sie dem Element als feste Werte übergibt – der Zahlende
-tippt sie nicht ein zweites Mal ab.
-
-**Nur was wir wirklich haben.** Fehlt die Adresse, sagt die Antwort das (``address:
-None``) und das Element fragt sie – eine erfundene halbe Adresse wäre schlimmer als die
-Frage. Dieselbe Regel wie überall im Haus: die Genauigkeit ist die der Quelle.
-
-## Was es bewusst NICHT gibt
-
-* **Keinen Kunden-Datensatz beim Dienst** (``Customer``, ``stripe_customer_id``). Wer ihn
-  führte, hätte zwei Stammdaten für dieselbe Person – und die zweite ausserhalb des ERP.
-  Die Angaben reisen je Zahlung mit; sie stehen ohnehin schon bei uns.
-* **Keine Quittungs-Mail des Dienstes** (``receipt_email``). Sie trüge fremdes Briefpapier
-  für einen Vorgang, der bei uns steht; der Nachweis ist die Zeile im Geldvorgang, und die
-  sieht die Gegenpartei in ihrer eigenen Ansicht.
-* **Keine Buchung beim Erstatten.** «Zurück auf die Karte» löst die Erstattung beim Dienst
-  aus; gebucht wird sie, wenn ``charge.refunded`` sie meldet – je Erstattung eine Zeile.
-* **Keine Liste von Zahlungsarten bei uns.** Welche angeboten werden (Karte, TWINT, …),
-  entscheidet das Konto beim Dienst – ``automatic_payment_methods``. Eine zweite Liste
-  hier wäre die Stelle, an der beim nächsten Freischalten jemand nichts sieht.
-* **Kein Stripe Tax.** Es berechnete eine Zahl, die wir nicht kennen – die Umkehrung des
-  Grundsatzes oben. Die Steuer gehört an den Beleg, wenn die Rechnung kommt.
-* **Kein Customer Portal, keine Subscriptions.** Wiederkehrende Aufträge werden eine
-  **Schlaufe im Prozess** (PROCESS_CORE §13), kein Abo-Objekt beim Zahlungsdienst.
-* **Keine ``stripe_*``-Spalten.** Die Id steht in ``voucher_entries.reference`` – in derselben
-  Spalte, in der bei einer Überweisung der Zahlungszweck steht. Ein Feld, zwei Wege.
+Was bleibt, ist, was nicht am alten Beleg hing: die eine Naht zum Dienst (``_speaking`` – jeder
+Rohfehler wird ein deutscher Satz), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔
+``_amount_of``), der Schlüssel (``_api``) und die **Signaturprüfung des Webhooks**
+(``handle_webhook``). Zahlung vorbereiten, erstatten und buchen hingen am alten Beleg und
+kommen mit dem Geldvorgang des Neubaus (E2) wieder: bis dahin quittiert der Webhook jede
+Meldung, bucht nichts und meldet es (``core/report``).
 
 ## Ohne Schlüssel gibt es das alles nicht
 
-``config.payment_service_ready()`` ist ``False``, der Knopf erscheint gar nicht erst
-(``voucher_actions.can`` führt ``pay_online`` dann nicht), und der Webhook antwortet mit 404. Ein
-503-Stub wäre die Behauptung, hier sei etwas abgeschaltet – es ist schlicht nicht
-eingerichtet.
+``config.payment_service_ready()`` ist ``False``, und der Webhook antwortet mit 404.
 """
 
 import logging
@@ -67,15 +22,8 @@ from sqlalchemy.orm import Session
 from ..core import outside
 from ..core.config import get_settings, payment_service_ready
 from ..domain import currency as cur
-from ..domain import voucher as dm
-from ..models import Order, UserProfile, Voucher
-from . import voucher as voucher_svc
-from . import voucher_actions, voucher_head, voucher_money
+from ..core import report
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
-
-#: **Der Faden zurück**: unter diesem Schlüssel steht der Beleg in den Metadaten der
-#: Zahlungsabsicht – darüber findet der Webhook ihn wieder, ohne ``stripe_*``-Spalte.
-META_KEY = "voucher_id"
 
 
 log = logging.getLogger(__name__)
@@ -177,134 +125,13 @@ def _minor(amount: Decimal, code: str) -> int:
     return int((amount.scaleb(cur.minor_units(code))).quantize(Decimal("1")))
 
 
-def prepare(db: Session, *, row: Voucher, order: Order,
-            viewer: Optional[UserProfile]) -> dict[str, Any]:
-    """►►► **Eine Zahlung über den offenen Betrag vorbereiten.** ◄◄◄
-
-    Zurück kommt, was **unsere** Karte zum Zeichnen braucht: das ``client_secret`` der
-    Zahlungsabsicht, der öffentliche Schlüssel, Betrag und Währung zum Anzeigen – und die
-    Angaben, die wir ohnehin haben, damit niemand sie ein zweites Mal tippt.
-
-    **Der offene Betrag, nicht die Zusage**: eine Anzahlung ist längst gebucht, und wer
-    die volle Summe verlangte, kassierte zweimal. Welche Rechnung gemeint ist, fragt
-    niemand: der Beleg **ist** die Rechnung.
-
-    **Gebucht wird hier nichts.** Diese Funktion ändert am Beleg keine Zeile; die Zahlung
-    entsteht, wenn der Dienst sie meldet (``handle_webhook``). Der Browser des Zahlenden
-    ist keine Quelle – wer ihn nach der Zahlung schliesst, darf keine Buchung verschlucken.
-
-    **Ohne Zustand bei uns**: jeder Aufruf erzeugt eine neue Absicht. Eine gespeicherte Id
-    wäre eine zweite Wahrheit über eine Sache, die dem Dienst gehört; eine unbenutzte
-    Absicht kostet nichts und verfällt dort von selbst.
-
-    Das Tor ist dasselbe wie für jede Handlung am Beleg (``assert_allowed``, gesperrt).
-    """
-    stripe = _api()
-    voucher_actions.assert_allowed(db, row, "pay_online", viewer)
-    owed = voucher_svc.balance_of(db, row).open
-    if owed <= 0:
-        raise Conflict("An diesem Beleg ist nichts offen – man kassiert nicht, was niemand "
-                    "gefordert hat.")
-    code = cur.assert_code(row.currency)
-    number = row.number or str(row.id)
-    with _speaking("Zahlung vorbereiten"):
-        intent = stripe.PaymentIntent.create(
-            amount=_minor(owed, code),
-            currency=code.lower(),
-            # **Welche Arten angeboten werden, entscheidet das Konto** – Karte, TWINT, was
-            # dort freigeschaltet ist. Eine Liste hier wäre die zweite Stelle, an der beim
-            # nächsten Freischalten jemand nichts sieht.
-            automatic_payment_methods={"enabled": True},
-            # ►►► **Der Faden zurück.** ◄◄◄ Metadaten sind der **maschinelle** Ort: hier
-            # sucht man beim Dienst, hierüber findet der Webhook den Beleg – ohne eine
-            # ``stripe_*``-Spalte bei uns. Die Rechnungsnummer steht daneben, weil sie im
-            # Dashboard lesbar sein soll; **gefunden** wird über den Beleg.
-            metadata={META_KEY: str(row.id),
-                      "invoice": number, "order": str(order.object_id)},
-            # **Die Beschreibung ist der MENSCHLICHE Ort der Rechnungsnummer** – selbst
-            # zusammengesetzt (der Auftragsname enthält seine Nummer schon).
-            #
-            # *Nicht hier: die «Zahlungsbeschreibung in der Abrechnung»
-            # (``statement_descriptor``). Das ist der Name, den die **Bank** dem Karteninhaber
-            # zeigt – höchstens 22 Zeichen, und er gehört dem Konto, nicht der einzelnen
-            # Zahlung; er lautet «Stripe», solange das Konto nicht aktiviert ist
-            # (``docs/stripe-setup.md`` §2).*
-            description=f"Rechnung {number} · Auftrag {order.object_id}",
-        )
-    return {
-        "client_secret": str(intent.client_secret),
-        "publishable_key": get_settings().stripe_publishable_key,
-        "amount": cur.money(owed, code),
-        "currency": code,
-        # **Wofür bezahlt wird** – die Karte nennt den Beleg, nicht nur eine Zahl.
-        "invoice": number,
-        "billing": voucher_head.billing_of(db, row),
-    }
-
-
-def refund(db: Session, *, row: Voucher, entry_id: Optional[int],
-           amount: Optional[str] = None, viewer: Optional[UserProfile]) -> None:
-    """►►► **Geld zurück – auf die Karte, über den Dienst, der sie belastet hat.** ◄◄◄
-
-    Bar und per Überweisung ist die Erstattung eine gewöhnliche negative Zahlung; eine Karte
-    kann nur der Dienst zurückgeben. **Gebucht wird hier nichts** – der Webhook meldet die
-    Erstattung (``charge.refunded``) und bucht sie.
-
-    **Der Betrag ist optional** (ohne Angabe der ganze Rest) und höchstens, was geschuldet
-    ist. **Zweimal geklickt ist EINE Erstattung**: der Idempotenz-Schlüssel nennt den Stand
-    vor dem Aufruf (``refunded``) – ein Doppelklick ist dasselbe Vorhaben, zwei gewollte
-    Teilerstattungen über denselben Betrag sind es nicht. Was dem Dienst sonst missfällt,
-    sagt ``_speaking`` auf Deutsch.
-    """
-    stripe = _api()
-    # **Welche Zahlung** zuerst (der Satz nennt die Lage), auf dem gesperrten Beleg – dann
-    # dasselbe Tor wie für jede Handlung.
-    voucher_svc.hold(db, row)
-    entry = voucher_money.card_payment(db, row, entry_id)
-    voucher_actions.assert_allowed(db, row, "refund_online", viewer)
-    code = cur.assert_code(row.currency)
-    # **Der Rest, nicht der Betrag der Zahlung** – eine teilweise erstattete Karte darf
-    # nur noch um den Rest zurückgehen.
-    rest = voucher_money.refundable_amount(db, entry)
-    done = entry.amount - rest
-    # **Höchstens, was geschuldet ist** – an einer Gutschrift ihr offener Betrag, an einer
-    # überzahlten Rechnung das Zuviel. Mehr zurückzugeben wäre eine neue Schuld.
-    owed = voucher_svc.balance_of(db, row).open
-    rest = max(Decimal("0"), min(rest, owed if voucher_svc.minus(row) else -owed))
-    # **Aus einer Eingabe wird an EINER Stelle eine Zahl** (``dm.amount``); die Grenzen
-    # (über null, höchstens der Rest) nennt der Satz darunter, darum ``allow_negative``.
-    try:
-        named = dm.amount(amount, code, allow_negative=True)
-    except ValueError as e:
-        raise Invalid(str(e))
-    back = rest if named is None else named
-    if not Decimal("0") < back <= rest:
-        raise Conflict(f"Eine Erstattung liegt über null und höchstens bei dem, was von "
-                    f"dieser Zahlung noch offen ist – {cur.money(rest, code)} {code}."
-                    + (f" ({cur.money(done, code)} {code} sind bereits zurückgegangen.)"
-                       if done > 0 else ""))
-    # **Die Referenz IST die Zahlungsabsicht** (``pi_…``); der Dienst findet über sie die
-    # Belastung. **Wohin die Erstattung gebucht wird, sagt die Metadate** – an der
-    # Gutschrift, aus der sie kommt, sonst an der Rechnung der Zahlung (``_note_refund``).
-    with _speaking("Erstattung"):
-        stripe.Refund.create(
-            payment_intent=str(entry.reference),
-            amount=_minor(back, code),
-            metadata={META_KEY: str(row.id)},
-            idempotency_key=(f"refund:{META_KEY}:{row.id}:{entry.id}"
-                             f":{_minor(done, code)}:{_minor(back, code)}"),
-        )
-
-
 def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     """**Eine Rückmeldung entgegennehmen — und genau eine Zeile schreiben.**
 
     Signaturgeprüft: ohne gültige Signatur ist es keine Meldung des Dienstes, sondern ein
     Fremder, der Zahlungen erfinden möchte.
 
-    **Idempotent über die Referenz** (``voucher_money.record_payment``): der Dienst stellt seine
-    Meldungen mehrfach zu – das ist zugesichert, nicht die Ausnahme. Ein zweiter Durchlauf
-    bucht darum nichts, er findet die Zeile.
+    Gebucht wird heute nichts: der Geldvorgang, an den eine Zahlung ginge, entsteht neu (E2).
     """
     stripe = _api()
     secret = get_settings().stripe_webhook_secret
@@ -322,118 +149,11 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     kind = str(event.get("type") or "")
     if kind not in EVENTS:
         return "ignored"
-    data = (event.get("data") or {}).get("object") or {}
-    handler = {PAID: _note_payment, REFUNDED: _note_refund,
-               REFUND_UPDATED: _note_refund}[kind]
-    return handler(db, stripe, data)
-
-
-def _note_payment(db: Session, api: Any, data: dict[str, Any]) -> str:
-    """``payment_intent.succeeded`` → eine Zahlung über den **erhaltenen** Betrag.
-
-    ``amount_received`` und nicht ``amount``: gebucht wird, was wirklich angekommen ist –
-    bei einer Teilautorisierung sind das zwei verschiedene Zahlen, und nur die zweite ist
-    eine Zahlung.
-    """
-    row = _row_of(db, data.get("metadata") or {})
-    if row is None:
-        return "unknown"
-    amount = _amount_of(data.get("amount_received"), row.currency)
-    if amount <= 0:
-        return "ignored"
-    voucher_money.record_payment(
-        db, row=row, amount=amount,
-        reference=str(data.get("id") or "") or None,
-        # **Kein Vermerk**: dass sie über den Dienst kam, sagt die Zahlungsart.
-        note=None,
-        # Die Zahlung gehört an den Beleg, auch wenn die Rechnung inzwischen
-        # zurückgenommen wurde: das Geld ist geflossen, der offene Betrag wird
-        # dann negativ, und die Erstattung steht als Handlung da.
-        # **Wie bezahlt wurde, weiss der Dienst** – und nur er: von Hand erfasst wäre die
-        # Karte eine Behauptung ohne Beleg (``dm.MANUAL_METHODS`` weist sie darum ab).
-        method=dm.CARD,
-    )
-    db.flush()
-    return "paid"
-
-
-def _note_refund(db: Session, api: Any, data: dict[str, Any]) -> str:
-    """``charge.refunded`` · ``refund.updated`` → **der Stand der Erstattungen, je eine Zeile.**
-
-    Beide Meldungen nennen die Zahlungsabsicht (``payment_intent``); die Erstattungen liest
-    der Dienst selbst vor (``_refunds``). Je Erstattung, idempotent über ihre Referenz:
-    unterwegs oder angekommen und noch nicht gebucht → eine Zeile (an der Gutschrift aus
-    ihren Metadaten als deren Zahlung, sonst negativ an der Rechnung); gescheitert oder
-    abgebrochen, aber gebucht → die Gegenbuchung (``_undo_refund``).
-    """
-    intent = str(data.get("payment_intent") or "")
-    # **Gesucht wird über die Referenz** – die Zahlungsabsicht steht an genau einer Zeile.
-    row = voucher_money.of_reference(db, intent) if intent else None
-    if row is None:
-        return "unknown"
-    booked = 0
-    for ref, amount, meta, status in _refunds(api, intent, row.currency):
-        if status not in BOOKED_REFUNDS:
-            booked += _undo_refund(db, ref)
-            continue
-        credit = _row_of(db, meta)
-        if credit is not None and credit.id != row.id and voucher_svc.minus(credit):
-            target, value = credit, amount
-        else:
-            target, value = row, -amount
-        seen = voucher_money.booked_as(db, ref)
-        if seen is not None and seen.voucher_id == target.id:
-            continue
-        voucher_money.record_payment(db, row=target, amount=value, reference=ref,
-                                     note="Erstattung", method=dm.CARD)
-        booked += 1
-    if not booked:
-        return "ignored"
-    db.flush()
-    return "refunded"
-
-
-def _undo_refund(db: Session, ref: str) -> int:
-    """**Eine gebuchte Erstattung, die gescheitert ist, wird gegengebucht** – eine Zeile über
-    den Gegenbetrag, Referenz ``<Erstattung>:failed``; die Zahlung ist wieder erstattbar
-    (``voucher_money.refunded_on``). Nie gebucht oder schon gegengebucht → nichts (0)."""
-    seen = voucher_money.booked_as(db, ref)
-    if seen is None:
-        return 0
-    undo = f"{ref}:failed"
-    if voucher_money.booked_as(db, undo) is not None:
-        return 0
-    row = db.query(Voucher).filter(Voucher.id == seen.voucher_id).first()
-    voucher_money.record_payment(db, row=row, amount=-seen.amount, reference=undo,
-                                 note="Erstattung gescheitert", method=dm.CARD,
-                                 reverses=seen)
-    return 1
-
-
-#: Welche Erstattungen gebucht werden – das Geld ist unterwegs oder angekommen. Eine
-#: gescheiterte oder abgebrochene ging nie hinaus.
-BOOKED_REFUNDS = ("succeeded", "pending")
-
-
-def _refunds(api: Any, intent: str,
-             code: Any) -> list[tuple[str, Decimal, dict[str, Any], str]]:
-    """►►► **Die Erstattungen einer Zahlung, wie der Dienst sie führt** – je eine Zeile. ◄◄◄
-
-    Gelesen über ``Refund.list(payment_intent=…)``, nicht aus der Meldung: dort ist die
-    Liste je nach Version gekürzt oder gar nicht dabei. Je Erstattung die Referenz
-    ``voucher.refund_reference(pi_…, re_…)``, ihr Betrag, ihre Metadaten und ihr Status.
-    """
-    with _speaking("Erstattungen lesen"):
-        listing = api.Refund.list(payment_intent=intent, limit=100)
-        rows = [_plain(r) for r in listing.auto_paging_iter()]
-    out: list[tuple[str, Decimal, dict[str, Any], str]] = []
-    for r in rows:
-        amount = _amount_of(r.get("amount"), code)
-        if amount <= 0 or not r.get("id"):
-            continue
-        out.append((voucher_money.refund_reference(intent, str(r["id"])), amount,
-                    dict(r.get("metadata") or {}), str(r.get("status") or "")))
-    return out
+    # **Es gibt (noch) keinen Geldvorgang, an den sie ginge** (Bauplan E1: der alte Beleg ist
+    # weg, der neue kommt mit E2). Quittiert, nicht gebucht – und gemeldet, denn eine Zahlung,
+    # die niemand bucht, darf nie still verschwinden.
+    report.warn(f"Zahlungsdienst: «{kind}» ohne Geldvorgang – nicht gebucht")
+    return "unknown"
 
 
 def _plain(obj: Any) -> dict[str, Any]:
@@ -448,14 +168,3 @@ def _amount_of(value: Any, code: Any) -> Decimal:
     1000 Yen zehn.
     """
     return Decimal(str(value or 0)).scaleb(-cur.minor_units(code))
-
-
-def _row_of(db: Session, meta: dict[str, Any]) -> Optional[Voucher]:
-    """Der Beleg, den der Metadaten-Schlüssel nennt – oder ``None``."""
-    try:
-        value = meta.get(META_KEY)
-        if value in (None, ""):
-            return None
-        return db.query(Voucher).filter(Voucher.id == int(value)).first()
-    except (TypeError, ValueError):
-        return None

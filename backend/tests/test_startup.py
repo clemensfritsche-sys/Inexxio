@@ -83,6 +83,28 @@ def test_the_start_runs_twice_without_harm():
         db.close()
 
 
+def test_the_start_runs_when_a_mapped_table_is_gone():
+    """**Ein Drop zerstört den Rückfallweg nicht** (Befund 6, Bauplan E0): fehlt eine Tabelle,
+    die der Code noch mappt (nach dem Drop zurück auf die Revision davor), schreibt der Start
+    die Trigger trotzdem – nur an die Tabellen, die stehen.
+
+    Gefahren in einer Transaktion, die zurückgerollt wird: zwei gemappte Tabellen sind weg
+    (``instance_units`` trägt den Endzustand-Trigger, ``holidays`` einen Zeilen-Trigger des
+    Logs). Bug-Form (gegengeprüft): ohne ``to_regclass`` in ``statuses.terminal_guard_sql``
+    bzw. ``log.triggers_sql`` → «relation … does not exist», der Start bricht ab."""
+    db = session()
+    try:
+        db.execute(text("ALTER TABLE instance_units RENAME TO instance_units_weg"))
+        db.execute(text("ALTER TABLE holidays RENAME TO holidays_weg"))
+        main._sync_database_rules(db)
+        rows = db.execute(text("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_log_row' "
+                               "AND tgrelid = 'messages'::regclass")).scalar()
+        assert rows == 1, "Die Tabellen, die stehen, tragen ihren Zeilen-Trigger weiter."
+    finally:
+        db.rollback()
+        db.close()
+
+
 def test_every_database_url_uses_the_installed_driver():
     """Ohne Treiber in der Adresse wählt SQLAlchemy ab 2.1 psycopg 3 – installiert ist
     psycopg2. Ein ``postgresql://`` aus einem Secret liesse den Dienst sonst beim Start

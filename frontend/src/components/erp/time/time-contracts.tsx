@@ -19,7 +19,7 @@ import { Check, FileSignature, Pencil, Plus, Undo2 } from 'lucide-react';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Row } from '@/components/erp/fields';
 import { FactLine, NO_ERROR, type Rejection, YesNo, rejection } from '../pay/pay-ui';
-import { LedgerRow } from '@/components/erp/module-ui';
+import { LedgerRow } from '@/components/erp/ui/ledger';
 import { DocLink } from '@/components/erp/document-field';
 import { DayField, Field, SelectField } from '@/components/form/field';
 import { ValidFrom } from '@/components/form/valid-from';

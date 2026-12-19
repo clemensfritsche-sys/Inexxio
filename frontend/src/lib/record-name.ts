@@ -1,4 +1,4 @@
-import type { Article, CompanySettings, Instance, OrderSummary, UserProfile } from '@/types';
+import type { CompanySettings, UserProfile } from '@/types';
 import { personFullName } from '@/lib/utils';
 
 /**
@@ -6,31 +6,12 @@ import { personFullName } from '@/lib/utils';
  * den Typ sagt das Symbol, nie das Namensfeld.
  *
  * - **Benutzer** → Anzeigename (Vor-/Nachname, sonst E-Mail).
- * - **Artikel** → sein Name.
- * - **Auftrag** → das Feld «Auftrag <Objektnummer>», vergeben bei der Freigabe.
- * - **Instanz** → der Artikel, dessen Exemplar sie ist.
  * - **Unternehmen** → Firmenname.
  *
  * `null` heisst «(noch) kein Name» – die Oberfläche setzt ihren eigenen Platzhalter.
  */
 export function userName(u: UserProfile): string | null {
   return personFullName(u) || null;
-}
-
-export function articleName(a: Article): string | null {
-  return a.name?.trim() || null;
-}
-
-/**
- * Der Auftrag trägt seinen Namen im Feld, vergeben im selben Zug wie die Nummer – hier nur
- * gelesen, nie zusammengesetzt.
- */
-export function orderName(o: Pick<OrderSummary, 'name'>): string | null {
-  return o.name?.trim() || null;
-}
-
-export function instanceName(i: Instance): string | null {
-  return i.article_name?.trim() || null;
 }
 
 /**

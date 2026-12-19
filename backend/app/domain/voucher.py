@@ -1,7 +1,8 @@
 """**Der Beleg — Geld mit einer zweiten Partei, als Dokument gedacht.**
 
-Der Fachkern des Prozessschrittmoduls «Zahlung» (``domain/modules.Beleg``): keine
-Datenbank, kein Dienst. Einkauf, Verkauf, Spedition, Miete, Lohn, Gebühr und
+**Eine Bibliothek seit E1** (Bauplan: der alte Beleg ist entfernt, der Neubau baut ab E2 darauf):
+Sätze und Steuer je Satz, Rundung, Saldo, Mahnstufen, Wörter der Papiere – keine Datenbank, kein
+Dienst. Das MWST-Soll (``tests/money_cases``) fährt diese Regeln. Einkauf, Verkauf, Spedition, Miete, Lohn, Gebühr und
 Vorauszahlung sind alle **Geld mit einer zweiten Partei**; die Karte hat die Ordnung eines
 Belegs (Kopf → Positionen → Konditionen → Angebote → Fordern · Begleichen) und wächst
 Stufe um Stufe, statt einen zweiten Beleg daneben zu stellen.
@@ -12,6 +13,7 @@ jedes Szenario ist eine andere Folge derselben Handlungen, keines ein Modus.
 """
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
@@ -466,6 +468,23 @@ REMINDER_LEADS: tuple[str, ...] = (
     "den nächsten 10 Tagen, sonst müssen wir die Betreibung einleiten.\n\nRufen Sie uns an, dann "
     "finden wir eine Lösung.",
 )
+
+
+def next_reminder(*, overdue: bool, sent: list[date], due_on: Optional[date],
+                  today: date) -> Optional[tuple[int, date]]:
+    """►► **Welche Mahnstufe als Nächste kommt, und ab wann** – oder ``None``. ◄◄ Nur bei einer
+    Rechnung, die wir stellen und die überfällig ist (``overdue``); ``sent`` = die Tage der
+    gesendeten Mahnungen (ihre Zahl ist die Stufe). Höchstens drei Stufen, zehn Tage Abstand."""
+    if not overdue or len(sent) >= len(REMIND_LEVELS):
+        return None
+    after = (sent[-1] + timedelta(days=REMIND_DAYS) if sent
+             else (due_on or today) + timedelta(days=1))
+    return len(sent) + 1, after
+
+
+def is_overdue(*, billed: bool, due_on: Optional[date], today: date, owed: bool) -> bool:
+    """**Überfällig** – gestellt, fällig, und es ist noch etwas offen."""
+    return bool(billed and due_on and due_on < today and owed)
 
 
 def remind_word(level: int) -> str:

@@ -55,12 +55,59 @@ GONE_TEXT = (
 
 # (Modul, Attribut-Pfad, Name, der darin nicht mehr vorkommt)
 GONE_NAMES = (
-    ("app.domain.capture_types", "ALL", "object"),
-    ("app.domain.modules", "KEYS", "zahlung"),
     ("app.schemas.communication", "MessageIn.model_fields", "reply_to"),
     ("app.schemas.communication", "MessageOut.model_fields", "reply_to"),
     ("app.models", "__dict__", "MessageReply"),
+    # Der alte Kern (E1): eine Mail trägt keine Handlung am Beleg mehr, die KI liest keine
+    # Artikel, Aufträge und Stücke über ihre alten Routen.
+    ("app.schemas.communication", "MessageIn.model_fields", "voucher"),
+    ("app.services.ai_tools", "ROUTES", "article"),
+    ("app.services.ai_tools", "ROUTES", "order"),
+    ("app.services.ai_tools", "ROUTES", "instance"),
+    ("app.services.objects", "TYPES", "article"),
+    ("app.services.objects", "TYPES", "order"),
+    ("app.services.objects", "TYPES", "instance"),
 )
+
+#: ►► **Routen, die es nicht mehr gibt** – der alte Kern (E1): Artikel, Aufträge mit Schritten und
+#: Beleg, Instanzen, Orte, Zahlungen-Liste, die Artikelnummer nach Onshape, und auf der Seite einer
+#: Mail das Annehmen, Ablehnen und Bezahlen eines Belegs. Ein Pfad zählt, wenn er so beginnt. ◄◄
+GONE_ROUTES = (
+    "/api/v1/erp/articles", "/api/v1/erp/orders", "/api/v1/erp/instances", "/api/v1/erp/places",
+    "/api/v1/erp/payments", "/api/v1/erp/onshape/number",
+    "/api/v1/public/document/{token}/{nr}/agree", "/api/v1/public/document/{token}/{nr}/reject",
+    "/api/v1/public/document/{token}/{nr}/payment",
+)
+
+
+def gone_routes(app) -> list[str]:
+    """Jede Route der App, deren Pfad mit einem entfernten beginnt – «METHODE Pfad»."""
+    from fastapi.routing import iter_route_contexts
+
+    out = []
+    for ctx in iter_route_contexts(app.routes):
+        route = getattr(ctx, "route", ctx)
+        path = getattr(ctx, "path", None) or getattr(route, "path", "")
+        if any(path == g or path.startswith(g + "/") or path.startswith(g + "?")
+               for g in GONE_ROUTES):
+            out += [f"{m} {path}" for m in sorted(getattr(route, "methods", None) or {"?"})]
+    return out
+
+
+def test_removed_routes_stay_removed():
+    from app.main import app
+    assert gone_routes(app) == [], "Eine entfernte Route ist zurück"
+
+
+def test_the_route_guard_sees_an_old_route_mounted_again():
+    """Gegenprobe: eine alte Route wieder eingehängt → gesehen."""
+    from fastapi import APIRouter, FastAPI
+
+    old = APIRouter(prefix="/api/v1/erp/orders")
+    old.add_api_route("/{object_id}", lambda object_id: None, methods=["GET"])
+    probe = FastAPI()
+    probe.include_router(old)
+    assert gone_routes(probe) == ["GET /api/v1/erp/orders/{object_id}"]
 
 
 def _resolve(module: str, path: str):

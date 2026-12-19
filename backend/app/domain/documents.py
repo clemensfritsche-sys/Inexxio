@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from . import statuses as st
+from . import document_states as ds
 from .errors import Invalid
 
 #: Woher ein Dokument kam – nur Auskunft. Jede Quelle endet in derselben Freigabe.
@@ -24,8 +24,6 @@ SOURCES: dict[str, str] = {
     "compose": "Verfasst",
     "mail": "Mail",
     "form": "Kontaktformular",
-    "capture": "Datenerfassung",
-    "voucher": "Beleg",
     "pay": "Lohn",
 }
 
@@ -33,12 +31,7 @@ SOURCES: dict[str, str] = {
 #: Dokumentseite ein Schloss statt ×: geändert wird sie nur dort, wo das Feld steht, und
 #: leer wird sie nie (Regel 6). Schlüssel → was auf dem Schloss steht.
 FIELDS: dict[str, str] = {
-    "voucher.original": "Originalbeleg im Zahlungsmodul",
-    "voucher.export": "Ausfuhrnachweis im Zahlungsmodul",
-    "voucher.doc": "Beleg des Zahlungsmoduls",
     "time.proof": "Nachweis einer Absenz",
-    "capture.photo": "Bild der Datenerfassung",
-    "step.document": "Unterlage eines Arbeitsschritts",
     "company.agb": "AGB der Gesellschaft",
     "company.privacy": "Datenschutzerklärung der Gesellschaft",
     "staff.contract": "Arbeitsvertrag",
@@ -57,8 +50,7 @@ FIELDS: dict[str, str] = {
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
 }
 
-#: Ein Teil ohne eigene Seite: ``step:<id>`` (Modul im Auftrag) · ``time:<id>`` (Absenz) ·
-#: ``unit:<Nummer>`` (Stück, z. B. ``unit:100000027-3``) · ``staff:<…>`` (Anstellung und
+#: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
 #: Personalangaben einer Person: ``staff:<Id des Vertrags>``, ``staff:permit``,
 #: ``staff:allowance-<Kind>``, die Anmeldung einer Absenz ``staff:eo-<Id>`` · ``staff:suva-<Id>``, beim
 #: Austritt ``staff:notice`` · ``staff:uvg`` · ``staff:reference`` · die Abmeldungen ``staff:pk-out`` ·
@@ -67,7 +59,7 @@ FIELDS: dict[str, str] = {
 #: ``pay:expense-<…>``, an der Gesellschaft die Zahlungsdatei ``pay:2027-01``, die Quellensteuer
 #: ``pay:qst-SG-2027-Q1`` und die Jahreslisten ``pay:2027-ahv`` · ``-suva`` · ``-pk``) ·
 #: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).
-PART = re.compile(r"^(step|time|unit|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
+PART = re.compile(r"^(time|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.
@@ -127,9 +119,9 @@ def status(f: Facts) -> str:
     """►►► **Der Zustand – abgeleitet, nie gespeichert.** ◄◄◄ Freigegeben ist ein Dokument erst,
     wenn alle verlangten Unterschriften da sind (Regel 7)."""
     if f.deleted:
-        return st.GELOESCHT
+        return ds.GELOESCHT
     if f.declined:
-        return st.ABGELEHNT
+        return ds.ABGELEHNT
     if f.signed < f.requested and not f.hangs:
-        return st.UNTERSCHRIFT_ANGEFRAGT
-    return st.FREIGEGEBEN
+        return ds.UNTERSCHRIFT_ANGEFRAGT
+    return ds.FREIGEGEBEN

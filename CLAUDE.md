@@ -5,10 +5,13 @@
 > **`docs/history/2026-10-claude-md-chronik.md`** (die frühere CLAUDE.md, wörtlich).
 > **Ein Rundenbericht gehört nach `docs/history/`, nicht in CLAUDE.md.**
 >
+> **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): Zielbild
+> `docs/konzept/neubau/zielbild-fassung-9.md` (verbindlich), gebaut in Etappen nach
+> `docs/konzept/neubau/bauplan.md` (E0 Vorarbeiten und E1 «Alter Kern weg» sind gebaut).
+>
 > **Lesereihenfolge:** `CLAUDE.md` (Kontext, Regeln, was gebaut ist) → `PROCESS_CORE.md`
-> (die Prozesslogik, verbindlich vor jeder Arbeit am Prozess; die Zeichenregeln des
-> Prozessbilds in `docs/prozessbild.md`) → `SYSTEM_LOGIC.md` (die
-> Regeln als prüfbare Sätze, Sackgassen-Analyse) → `docs/attic.md` (was entfernt ist und
+> (Verweis auf das Zielbild, was davon gebaut ist) → `SYSTEM_LOGIC.md` (Regeln R1–R84 und Tore
+> T1–T13 mit Stand – das Soll der Tests) → `docs/attic.md` (was entfernt ist und
 > welche Entscheidung darin steckt) → `docs/history/` (warum es so wurde). Dazu
 > `backend/CLAUDE.md`, `frontend/CLAUDE.md`, `website/WEBSITE_PLAN.md` für die Teilprojekte.
 > Anforderungen (Zielbild, mit Kopfstatus): `docs/Lastenheft_v1.0.md`.
@@ -17,9 +20,9 @@
 ## Was ist Inexxio?
 Zentrales Unternehmenssystem für ein produzierendes Schweizer KMU (GmbH, Maschinenbau,
 ca. 10 Mitarbeitende, ca. 1'000 Artikel). Ziel ist Website + ERP + Buchhaltung + HR +
-Qualitätsmanagement; **gebaut sind heute das Fundament, der Prozess mit fünf Modulen, das
+Qualitätsmanagement; **gebaut sind heute das Fundament, das
 CRM mit Kommunikation, die Zeiterfassung, die Dokumente (eine Ablage) und die öffentliche
-Website** (siehe «Status»).
+Website** (siehe «Status»); der Kern (Prozess, Artikel, Stück, Auftrag, Geld) wird neu gebaut.
 
 ## Architektur
 
@@ -37,8 +40,9 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
-Zahlung:   Stripe – eigene Bezahlkarte im ERP (Payment Element + Webhook). OPTIONAL:
-           ohne Schlüssel gibt es den Dienst nicht (docs/stripe-setup.md)
+Zahlung:   Stripe – Kern von services/stripe_pay bleibt als Bibliothek; die Bezahlkarte hing
+           am alten Beleg und kommt mit E3. Der Webhook prüft nur die Signatur und bucht nichts
+           (meldet es, core/report; docs/stripe-setup.md)
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),
@@ -53,9 +57,9 @@ Scanner:   OpenCV.js (Paket @techstark/opencv-js, als /vendor/opencv-<Version>.j
 3D:        OpenCascade (Paket occt-import-js, LGPL, als /vendor/occt-import-js-<Version>/
            ausgeliefert) + Three.js, geladen erst, wenn ein 3D-Modell geöffnet wird
 Onshape:   API-Schlüssel des Unternehmenskontos (ONSHAPE_ACCESS_KEY · _SECRET_KEY, Secret
-           Manager): das Feld «Onshape» im Artikel-Entwurf (services/onshape) liest; einzig
-           geschrieben wird die Artikelnummer ans Teil («Part number», Arbeitsstand). OPTIONAL:
-           ohne Schlüssel gibt es das Feld, Onshape antwortet 503
+           Manager). services/onshape liest ein Teil und holt seine STEP-Datei
+           (GET /erp/onshape · POST /erp/onshape/step); keine Artikelbindung, write_number
+           ruft niemand. Das Feld «Onshape» im Artikel-Entwurf kommt mit E8 (Artikel mit Fassung)
 ```
 
 **Geplant, aber NICHT verdrahtet** (keine Zeile Code): Typesense (Suche) ·
@@ -77,7 +81,7 @@ inexxio/
 │                       same-code.mjs (hat sich nur Text geändert, nie Code? – Prüfung für
 │                       Arbeiten an Kommentaren)
 └── docs/             ← adr/ (gültige, mit Kopfstatus; historische in history/adr/) · attic.md · backlog.md (offen, auch die Befunde)
-                         · design-system/ (README = Regeln, reference/assets/logo) · prozessbild.md · gmail-setup.md · stripe-setup.md
+                         · design-system/ (README = Regeln, reference/assets/logo) · konzept/neubau/ (Zielbild, Bauplan) · gmail-setup.md · stripe-setup.md
                          · passkeys.md · dokumente.md · history/
 ```
 Messwerkzeug: `backend/scripts/deadcode.py` – «was liest eigentlich niemand mehr?» für
@@ -85,28 +89,13 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 
 ## Datenmodell (gültig)
 
-```
-Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Keine Menge.
-  └─ Instanz   reine Gruppe (kind = einzeln | batch), eigene Objektnummer, KEINE Menge –
-               die Menge IST die Anzahl ihrer Einzelinstanzen.
-       └─ Einzelinstanz   das EINZIGE Arbeitsobjekt. Menge immer 1 (nicht gespeichert),
-                          eigener Status, Nummer = <Instanznr>-<Suffix> (nicht aus
-                          object_id_seq), Ort als Zeiger.
-```
-- **Material mit Inhalt** (`domain/content`, `articles.content`, Bauplan 03.12.2026): ein Artikel
-  kann einen **Inhalt je Stück** tragen (Rolle Kordel 50'000 mm, Schachtel 1'000 Schrauben; eine
-  Einheit ausser «Stk» verlangt ihn, nur einzeln serialisiert). Im Lager liegt das Stück, in der
-  Stückliste steht eine **Menge** daraus (`amount`, bis 3 Nachkommastellen, höchstens der Inhalt).
-  **Charge oder Inhalt?** Hat jedes Teil eine eigene Geschichte → Charge; sonst ist die Schachtel
-  bzw. Rolle das Stück. Je Auftragszeile höchstens 1'000 neue Stücke (`content.MAX_NEW`).
-- **Einzelinstanz-Regel:** im Prozess wird ausschliesslich mit Einzelinstanzen gearbeitet.
-  Jede Ansicht höherer Ebene (Instanz, Artikel, Bestand) ist Filterung/Summierung, nie eine
-  eigene Datenquelle. Eine Einzelinstanz zieht **keine** Objektnummer – es kann für sie gar
-  kein Etikett geben; gescannt wird immer die **Instanz**.
-- **Auftrag** → geordnete Modul-Liste (eingefrorene Kopie des Prozesses) → Einzelinstanzen
-  passieren sie. **Artikel und Auftrag entstehen erst mit ihrer Freigabe** (ein `POST`,
-  Anlegen = Freigeben); bis dahin lebt der Entwurf im Browser, ohne Zeile und ohne Nummer.
-  Ein Artikel wird danach nicht mehr geändert.
+**Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
+`docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
+steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Heute gibt es keinen Artikel, keinen Auftrag, keine
+Instanz, keinen Prozess und keinen Beleg** – der Code des alten Kerns ist mit Etappe E1 entfernt, seine
+Tabellen stehen noch (`PENDING_DROP_TABLES`, Drop in E2). Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
+und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alte Kern»).
+
 - **Das Log** (`log`, Projektakte `docs/konzept/lernende-firma.md` §1): **eine** Tabelle,
   append-only, für alles, was geschieht. **Die Datenbank schreibt es selbst**: ein Trigger
   (`domain/log.log_row`) an jeder Tabelle hält jede Änderung fest – wer (`actor_kind`
@@ -115,16 +104,11 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   (`changes`); Geheimes und Binäres nie im Klartext. **Wer handelt**, setzt `core/actor.act`
   an einer Stelle (Anmeldung, `public(…)` an öffentlichen Routen, Start, Migration) – **ohne
   Handelnden scheitert jedes Schreiben**. Fachliche Ereignisse ohne Zeilen-Änderung schreibt
-  `services/log.event` (z. B. `ai.call`, `mail.send_failed`, `document.read`,
-  `voucher.action`). Unveränderlich per Trigger (auch `TRUNCATE`); einzige Ausnahme die
-  Schwärzung `log.redact`, die sich selbst einträgt. Je abgeschlossenem Tag ein verkettetes
-  Siegel (`log_seal`, `log.seal_due` beim Start und im Takt, `log.verify`).
-- **Ereignisse des Prozesses** stehen im Log als `process.<art>` (`process._pass` ist die
-  eine Schreibstelle, über `log.process_events`); gelesen über die Sicht `process_log`
-  (`models.ProcessEvent`). Bild, Protokoll, Stückliste und Journey sind **Ableitungen aus dem
-  Log**, nie aus dem heutigen Zustand.
-- **Exklusivität**: ein Stück ist in genau einem Auftrag aktiv – als partieller
-  Unique-Index auf der offenen Zugehörigkeit (`order_units`).
+  `services/log.event` (z. B. `ai.call`, `mail.send_failed`, `document.read`). Unveränderlich per
+  Trigger (auch `TRUNCATE`); einzige Ausnahme die Schwärzung `log.redact`, die sich selbst einträgt.
+  Je abgeschlossenem Tag ein verkettetes Siegel (`log_seal`, `log.seal_due` beim Start und im Takt,
+  `log.verify`). Alte `process.*`-Ereignisse bleiben im Log; keine neue Ableitung liest sie
+  (Bauplan L5).
 - **Dokument** (`docs/dokumente.md`): Datei + Art + Name + Referenz(en), eigene
   Objektnummer. Neun Regeln; die wichtigsten: dieselbe Datei ist dasselbe Dokument, vorher gibt
   es nichts (Entwurf im Browser, «Freigeben» legt an), es erscheint genau dort, wohin seine
@@ -154,230 +138,18 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
   erbt es (`communication._inherited`, in `write`); ein Dokument aus dem Anhang einer
   abgeschlossenen Mail ebenso. Oberfläche: `components/erp/lock.tsx` (Knopf, Personen, Zeichen)
   in Entwurf, Eingabe, Dokumentseite, Kachel und Blase.
-- **Status** (`domain/statuses.py`, `CATALOG`): ein Eintrag trägt Beschriftung, Ampelton,
-  Achsen, Bestand ↔ Historie (`stock`) und Endgültigkeit (`terminal`); ein Stück-Status ohne
-  `stock` lässt die App nicht starten. Das Frontend **bekommt** den Katalog generiert
-  (`scripts/dump_statuses.py` → `frontend/src/lib/status-catalog.ts`). Stücke: Freigegeben ·
-  Im Prozess · Gesperrt · Verbaut · Verkauft · Verschrottet. **Verschrottet ist endgültig**,
-  durchgesetzt in `_pass` **und** per DB-Trigger `trg_instance_units_terminal` – ohne
-  Umgehung. **`Verkauft`** schreibt das Ziel des Auftrags: was einer anderen Partei gehört,
-  wird dort «Verkauft» statt «Freigegeben» – Historie wie Verbaut (kein Bestand, kein FIFO, kein
-  Verbrauch), aber ein **regulärer Start** (Service beim Kunden, Retoure).
-- **Auftragsstatus** (Im Prozess · Abgeschlossen · Abgebrochen) ist abgeleitet (`_derive`),
-  nie gesetzt. **Abgeschlossen** = den definierten Weg zu Ende gegangen (auch über einen
-  Ausgang). Es gibt **keine Abbruch-Funktion**: der Abbruch ist eine Abweichung mit gekappter
-  Rückführung.
-- **Die Wiederholung** (PROCESS_CORE §6.6, Projektakte `docs/konzept/wiederkehr.md`,
-  `domain/loop.py` · `services/loop.py` · `components/erp/loop-card.tsx`): eingeschaltet nur im
-  Entwurf eines regulären Auftrags (Takt, Ab, Bis – unbefristet oder ein Datum, «nach Anzahl» gibt
-  es nicht, `docs/attic.md` –, je Lager-Zeile «gleiche Einzelinstanzen» oder «FIFO»), eingefroren
-  als Ereignis `loop.set`. **Jeder Auftrag hat höchstens einen Nachfolger**,
-  eine 1:1-Kopie über `orders.create_order` (`loop.next`, eindeutiger Index); der Takt legt ihn am
-  Termin an. Fehlt etwas, **wartet** er (keine Periode geht verloren); ist ein Stück verschrottet,
-  «geht nicht mehr» – beides in «zu tun». Beendet wird am neuesten Auftrag (`loop.ended`). Die
-  Zahlung geht jedes Mal Offerte → Zusage → Rechnung; mit Zusage des Vorgängers und allen Preisen
-  vorgegeben macht das System Anfrage und Zusage still (`loop.agreed`; die Offerte liegt ab wie
-  «Nur ablegen»). Zustand abgeleitet:
-  läuft · wartet · geht nicht mehr · beendet · abgeschlossen · weiter im Nachfolger.
-- **Abweichungen sind ganz gewöhnliche Aufträge** (PROCESS_CORE §12): wer Stücke greift, die
-  nicht regulär starten (`statuses.REGULAR_STARTS`: `Freigegeben`, `Verkauft`), ist
-  automatisch eine dokumentierte Abweichung (entzogen, gesperrt, verbaut). Ob ein Stück zurückkehrt, ist eine Eigenschaft der **Verbindung**
-  (`order_units.return_to_order_id`). Solange eine Rückführung aussteht, ist das Modul
-  gesperrt (durchgesetzt in `process.confirm_step`). **Das Greifen IST das Aufheben**
-  (Gesperrt, Verbaut, Verkauft) – kein «entsperren»-Endpunkt.
-- **Ort** = Zeiger am Stück (`instance_units.place_object_id` ↔ `place_unit_id`, höchstens
-  eines): Halter ist eine Instanz, ein Benutzer oder ein Unternehmen, beim Verbauen das
-  Träger-Stück. Ändert nie Status oder Zugehörigkeit; keine Zyklen; **jedes Stück behält
-  seinen Ort, ausser es ist verschrottet** (auch Gesperrt und Verkauft). Wird ein verbautes
-  Stück gegriffen (Ausbau), bekommt es den Ort seines Trägers (`places.take_out`). Eine
-  Schreibstelle: `services/places.py`.
-- **Eigentum ist eine Ableitung, keine Spalte** (`voucher.sold_units`): das jüngste nicht
-  stornierte Zahlungsmodul, das ein Stück passiert hat, sagt «geht an die Partei» oder «geht
-  an uns» (ohne Zahlungsmodul: uns). Gelesen wird es nur am Ziel (`process._finish`): an die
-  Partei → **Verkauft**, sonst **Freigegeben**. Ein Storno wirkt damit von selbst; zurück in
-  den Bestand kommt Verkauftes nur über eine Retoure «an uns».
-- **Pflicht zur Freigabe eines Artikels** (`articles.missing_for_release`): der Name; bei **Ware**
-  dazu Abmessungen, Gewicht, Zolltarifnummer (HS – **eine Form** «8306.29», eingegeben mit oder ohne
-  Punkt, `domain/hs`, an Artikel und Belegzeile) und Ursprungsland – eine Dienstleistung braucht
-  nichts davon. **Das Gewicht einer Baugruppe rechnet die Stückliste vor** (`articles.bom_weight`,
-  `ArticleValidation.bom_weight_kg`: Gewicht × Menge, bei Inhalt der Anteil; fehlt eines, nichts) –
-  der Entwurf füllt es, solange niemand einen eigenen Wert schrieb.
-- **Artikel-Lebenszyklus**: keine Versionierung – Änderung = neuer Artikel, der den alten
-  **ersetzt** (`replaces_object_id` bei der Anlage → `replaced_by_id`). «Inaktiv» ist eine
-  **Projektion** von `replaced_by_id`, kein Schalter. Nur ein freigegebener Artikel erzeugt
-  Neues (`articles.may_create`); «ab Lager» bleibt erlaubt.
+- **Zustände eines Dokuments** sind ein eigener Katalog (`domain/document_states`, generiert nach
+  `frontend/src/lib/status-catalog.ts` als `DOCUMENT_STATE_CATALOG`).
 - **Person, Firma, Adressbuch, Nachricht** – siehe «CRM».
 
-## Die Module (heute fünf)
+## Die Module
 
-Was ein Modultyp ist, steht in `backend/app/domain/modules.py` (`MODULES`); was er im
-Editor mitbringt, in `frontend/src/lib/modules.ts`. Ausgeführt wird jedes Modul über
-**einen** Endpunkt (`…/steps/{id}/confirm`, `process.confirm_step`). Rahmenregeln, die jedes
-Modul erbt: **`Module.terminal` = Ausgang** (Editor bietet dahinter nichts an, Freigabe
-weist ab, das Bild endet dort); **`Module.passes_itself` = lässt von selbst durch** (kein
-«Bestätigen» von Hand, der Satz dazu; der Kern fragt die Eigenschaft, nie den Beleg – heute nur
-die Zahlung); Kettenregel `domain/chain.py`; Farbe/Symbol reisen mit dem
-Schritt (`ModuleFacts`), Unbekanntes sieht unbekannt aus; ein abgeschlossenes Modul zeigt
-sein Protokoll (`services/record.py`, eine Ableitung für alle); ein Modul zeigt seine Sache
-in jedem Zustand, nur die Aktionen hängen daran, ob es dran ist. **Jedes Modul beschreibt seine
-Einstellungen** neben `clean_config` als JSON-Schema mit Beispielen (`Module.config_schema`,
-Erfassungstypen `CaptureType.FIELDS`, `sampling.SCHEMA`); daraus beschreibt sich `ModuleInput`
-(`module_type` als `enum`, je Typ `x-config-by-module-type`; Herkunft einer Zeile und Takt/Wahl der Wiederholung ebenfalls als `enum`) und damit jede Route, die Schritte
-nimmt – die KI liest es über `handlung`. Wächter `test_module_config_schema`: was `clean_config`
-liest, ist beschrieben, und umgekehrt.
-
-**Der Arbeitsschritt** (Testlauf B4/B23/B50, `services/workstep.py`, `components/erp/step-frame.tsx`):
-zum Rahmen jedes Schritts (`clean_step`) gehören, wo das Modul es sagt, **Anleitung** (`guide`,
-nur `Module.guides` = Verbrauch: Schritt für Schritt, je Punkt ≤ 120 Zeichen, höchstens 20 – bei der
-Datenerfassung SIND die Erfassungspunkte die Anleitung), **Unterlagen** (`documents`) und
-**Hilfsmittel** (`aids`, beide nur `Module.equips` = Verbrauch und Datenerfassung; je höchstens 10
-Nummern). Der Kopf eines Schritts trägt nur den Namen des Moduls (T3 Nr. 12). Eine Unterlage ist ein Dokument und hängt mit dem Schritt am Datensatz
-(Artikel bzw. Auftrag, Teil `step:<id>`, Pflichtfeld `step.document`: Schloss, nicht abzulösen,
-nicht zu löschen). Ein Hilfsmittel ist ein gewöhnlicher Artikel – **nie verbraucht, nie
-reserviert, nicht gescannt**; der Schritt zeigt seine Instanzen mit Ort (`workstep.aids`). Bewegen,
-Aussondern und Zahlung tragen nichts davon. Es gibt keine dritte Artikelart (B51: ein Laser ist Ware).
-
-- **Datenerfassung** (PROCESS_CORE §4.4/§4.5/§9.0–§9.5, `capture-work.tsx`): **Ein Vorgang
-  ist EINE Instanz** – Charge = 1 Scan, Einzelserialisierung = n Scans. Ohne Verifikation
-  400; die Tastatur ist die Alternative im Scan-Dialog und wird als `verification='manual'`
-  geloggt. **Der Scan gilt der Instanz, die Erfassung der Einzelinstanz** (Nutzlast Nummer →
-  Punkt → Wert, Deckung in beide Richtungen). **«Nicht bestanden» rückt nicht vor** und legt
-  nichts an; der Halt ist eine **Auskunft** (`held_units`), keine Sperre – das System bietet
-  einen gewöhnlichen Auftrag mit vorgewählten Stücken an. **Die Stichprobe ist EINE Zahl**
-  (Anteil an der Gesamtmenge, `domain/sampling.py`), gezogen einmal je Modul mit
-  Erfassungspunkten beim Erreichen, zufällig, eingefroren als `sample`-Ereignis. **Bestätigt
-  wird nur, was gezogen ist** (`process._drawn_only`); der ungeprüfte Rest läuft erst, wenn die
-  Stichprobe durch und bestanden ist (`process.carry_on`). Erfassungspunkte: Text · Ja/Nein · Bild (nur
-  Kamera, genau eine Aufnahme je Stück) · Signatur · Soll-Ist (mit Einheit; Toleranz ± oder nach
-  unten anders, `below`) – je Typ eine Datei in `domain/capture_types/`. **Masse aus dem 3D-Modell**
-  (`components/erp/model-points`): hängt ein Modell als Unterlage am Schritt, klickt man im Editor
-  Masse an – nur, was man wählt, wird ein Soll-Ist-Punkt mit Bezug `model` (Dokument + Kennung des
-  Masses), Toleranz aus dem Modell, sonst **ISO 2768-m** (`step.ISO_2768_M`, generiert); der Server
-  prüft, dass das Modell Unterlage desselben Schritts ist und das Mass darin steht
-  (`workstep._model_problems`). Beim Erfassen steht das Modell über den Punkten, das Mass des
-  Punkts, an dem man ist, leuchtet.
-- **Aussondern** (§9.4): Verschrotten (`Verschrottet`, endgültig) ↔ Sperren (`Gesperrt`)
-  ist ein **Parameter** (`config.mode`), der Zustand wird abgeleitet (`exit_status_for`).
-  Ein **Ausgang**. Der **Grund ist Pflicht beim Modellieren** (`config.reason`), zur Laufzeit
-  ist der Scan die Bestätigung.
-- **Verbrauch** (§9.6): Komponenten **treten am Modul ein** (`process._enter_at_step`); die
-  Stückliste (`config.lines`) gilt **je Produkt-Stück** und wird beim Erreichen gerechnet.
-  Welche Komponente in welches Produkt ging, steht im Log (`payload.into`); die Stückliste
-  eines Stücks ist eine Ableitung (`services/genealogy`). **Nichtverfügbarkeit ist kein
-  Zustand** (`StepNeed`: gebraucht · verfügbar · davon am Ort); das Material muss dort
-  liegen, wo das Produkt liegt (`material_place`, «am Ort» heisst in der Halter-Kette).
-  **Aus welchen Kisten genommen wird, sagt der Server** (`StepNeed.plan`: älteste zuerst, am
-  Ort, wenn verlangt; dazu `missing` · `misplaced`) – die Oberfläche rechnet nicht nach.
-  `Verbaut` ist nicht terminal (Demontage = Greifen). Kein Ausgang. **Aus einem Stück mit Inhalt
-  wird entnommen** (`consumption._draw`, `process._draw_from`): je Produkt aus genau einer Rolle
-  mit genug Rest (angebrochene zuerst, am Ort; reicht keine, ein Satz – wie bei jedem Teil); die
-  Rolle tritt ein und gleich wieder aus («Freigegeben», gleicher Ort), das Log hält `into` und
-  `amount`. **Der Rest ist eine Ableitung** (`consumption.rests`), gezeigt umgerechnet («noch
-  23 m», `content.show` ↔ `lib/quantity`); leer ist eine Rolle erst, wenn ein Aussondern sie nimmt.
-- **Bewegen** (§9.8): setzt den Ort, ändert keinen Status. Das **Ziel ist optional**:
-  definiert → der Scan verifiziert, offen → der Scan wählt. **Ware zuerst, Ziel zuletzt**
-  (der Ziel-Scan ist die Quittung der Ablage). Eine Spedition ist ein Einkauf, also ein
-  Zahlungs-Modul daneben – Bewegen weiss nichts davon.
-- **Zahlung** (§9.15, Schlüssel `beleg`, `domain/voucher.py` · `services/voucher*.py` (Kern →
-  Kopf → Geld → Handlungen → Ansicht, `backend/CLAUDE.md`) · `services/voucher_docs.py` ·
-  `beleg-work.tsx`): Geld mit einer zweiten Partei, **Einnahme ↔
-  Ausgabe** als Einstellung (`Direction`). **Bei einer Ausgabe geht in keiner Stufe ein Papier an die
-  Partei** – der erste Schritt heisst darum «Anfrage erfassen» (Stift statt Papierflieger; das
-  Symbol folgt `paper_verbs`). Das Feld am Modul und die Zeile am Beleg heissen gleich:
-  **Leistungsbeschreibung** (`voucher.TASK`, generiert). Stufen `offer → agreed → billed` (+ `cancelled`),
-  **abgeleitet** aus den Tagen (`Voucher.stage`, keine Spalte);
-  **Erledigt ist abgeleitet** (Saldo 0, bei Export mit Ausfuhrnachweis). **Jedes Verb steht an
-  EINER Stelle** (`VERBS`, mit dem Satz, was es tut, und den Feldern, die es liest – daraus
-  `VoucherUpdate.action`), **`can` ist Auskunft UND Tor**, die Leiste der Karte ist
-  `situation` (nie leer ausser Erledigt/Storniert – Wächter «keine Sackgasse»; ihr Knopf ist das
-  erste Verb der Lage, das `can` führt, `voucher_actions.PRIMARY`). **Die Positionen sind bis
-  zur Zusage gerechnet** (`voucher.lines_of`: Artikel und Menge aus den Stücken, der Preis vom Modul
-  vorgegeben oder am Beleg je Artikel eingetragen – `price_of`, wo ein Preis am Artikel dazukommt –,
-  der Satz aus der Anschrift); festgeschrieben mit Zusage oder Storno (`settle_lines`) – niemand
-  führt nach, das Lesen schreibt nie. **Die Stücke
-  passieren das Modul von selbst** – mit der Zusage, bei Vorauszahlung mit dem Geld
-  (`process.carry_on` – die eine Stelle, die auch die Stichprobe fragt). **Preise** gibt das Modul
-  bei einer Einnahme je Artikel vor, wenn gewünscht (`Beleg.PRICES`, netto, Hauswährung; am
-  Beleg fest, `voucher_head.preset_prices`; den Steuersatz entscheidet die Anschrift) – die Liste
-  sind genau die Artikel, die ankommen (Auftrag: seine Zeilen; Artikel-Vorlage: «Dieser Artikel»
-  = `Beleg.THIS`, die Kopie im Auftrag setzt die Nummer ein), je Zeile nur der Preis.
-  **Eigentum** «geht an die Partei · geht an uns» ist eine
-  **Pflichtwahl ohne Vorbelegung** (`ownership_problem`: ohne Wahl kein Anbieten, keine
-  Zusage), eingefroren mit der Zusage; am Ziel macht sie aus dem Stück Verkauft oder
-  Freigegeben. **Unsere MWST-Nummer verlangt nur ein Papier, das wir stellen**
-  (Einnahme; bei einer Ausgabe stellt die Partei aus, `voucher_rules.gaps`). **Entfällt**: im
-  Entwurf, nichts ging hinaus und der Auftrag hat kein Stück mehr (`voucher.lapsed`) – kein Knopf,
-  keine Aufgabe, nichts zu stornieren. **Der Beleg IST die Rechnung – eine je Modul**; ein
-  **Wort für den Storno** («Stornieren»), nach der Rechnung entsteht die Gutschrift über die
-  ganze Rechnung von selbst; «Rechnung zurücknehmen» gibt es nicht. Passen die Stücke nicht
-  mehr (`units_problem`), bleibt nur «Stornieren». Geld-Zeilen: Zahlung · Ausbuchung (mit
-  Grund) · Überzahlung behalten – die beiden letzten aus **einem Verb «Rest ausgleichen»**
-  (`settle`): das Vorzeichen des Rests entscheidet (`vo.settle_kind`; zu wenig bezahlt →
-  Entgeltsminderung MWSTG Art. 41, Grund Pflicht; zu viel → Entgelt Art. 24, nur wo es uns
-  zufliesst); «falsch erfasst?» bucht eine Zeile gegen, **eine Referenz gehört zu
-  genau einer Zahlung** (Unique-Index). Gültigkeit der Offerte in Tagen, **angenommen wird nur
-  die aktuelle Fassung** (`offered_hash`). **Die Anschrift entscheidet** Steuersatz (Ware:
-  Lieferadresse, Dienstleistung: Sitz; Ausland fest Export bzw. Reverse Charge), Fremdwährung,
-  Zoll und den Ort der Lieferbedingung. **Unsere Gesellschaft** (die stellt bzw. kauft) ist am Beleg
-  **wählbar** (Verb `issuer`, nur eigene offene Gesellschaften, sonst abgewiesen am Feld; Inhaber
-  16.12.2026) und **vorgewählt** (`voucher_head.default_issuer`): bei einer **Einnahme** dieselbe Regel
-  wie die Website (`sites.company_for_country`: Land ≻ Region ≻ Betreiber, aus dem Land der
-  Rechnungsadresse), bei einer **Ausgabe** die Gesellschaft der Person, die den Auftrag anlegte
-  (`orders.creator` – der Handelnde der `insert`-Zeile im Log – → `sites.company_of_person`: ihre Firma,
-  wenn sie eine unserer ist – dieselbe Angabe ist die Gesellschaft ihrer Anstellung –, sonst der Betreiber). Eine Lesestelle `voucher_head.issuer_company`
-  (Wahl ≻ Vorwahl); die Wahl gilt bis zur Zusage, mit ihr eingefroren (`issuer_company_id`); die
-  eigene Gesellschaft ist nie Gegenpartei.
-  Lieferantenrechnung mit Nummer, Datum, MWST-Nr. und dem **Dokument** (Feld
-  `voucher.original`, die Werte liest die KI vor – auch bei einem gewählten, schon vorhandenen
-  Dokument, `reading.values_for`; ein anderes Dokument bringt seine Werte mit); **weicht sie von der Zusage ab, verlangt
-  die Erfassung den Grund in derselben Anfrage** (`note`, `voucher_billing.deviation_problem`,
-  Abweisung am Feld), er bleibt als Nachweis (`deviation_note`) – kein Zwischenzustand; ihr Steuersatz folgt dem Land des Lieferanten (`voucher.purchase_vat_choices`: aus dem
-  Ausland nur «Ohne MWST», im Inland die Sätze oder «Ohne MWST» – nie für unser Papier).
-  **Abgeben ohne Preis** (Garantie, Ersatz, Muster; T3 Nr. 34): eine Einnahme über null ist eine
-  Rechnung wie jede andere («Rechnung stellen», `voucher_billing.bill`), erledigt wie jede mit Saldo
-  0 (`is_done`, bei Export mit Ausfuhrnachweis) – **im Inland entsteht kein Papier und keine
-  weitere Nummer**, ins Ausland das gewöhnliche Rechnungspapier, das «Proforma-Rechnung» heisst
-  (`vo.is_proforma`: Rechnungsbetrag 0, unten «Wert für Zollzwecke», keine Zahlungsfrist, kein
-  Einzahlungsschein, eigene Mail). **Wert für den Zoll** (`voucher_lines.customs_value`, je Stück)
-  verlangt nur eine Warenzeile über null ins Ausland (`needs_customs`) – ohne ihn keine Anfrage und
-  kein Papier; auf jedem Papier steht er unter der Zeile. Eine Zeile über 0.00 steht trotzdem auf
-  dem Papier, bei Export mit Zolltarif, Ursprung und Gewicht. Proforma für eine Ausgabe (Ware zum
-  Lieferanten ins Ausland) ist nicht gebaut. **Ausfuhrnachweis** = Nummer der Veranlagungsverfügung + ihr Dokument (Feld
-  `voucher.export`) – beide über `components/erp/document-field.tsx`. Teilbetrag je Position. Mahnung 3 Stufen à 10 Tage, von Hand. **Jedes Papier**
-  (Offerte, AB, Rechnung bzw. Proforma-Rechnung, Quittung, Stornierung, Gutschrift, Mahnung) entsteht aus **einer
-  A4-Vorlage** (`services/a4.py`), nennt je Position die **Seriennummer** (Instanznummer,
-  `voucher.serials_of`), ist ein **Dokument** (Feld `voucher.doc`, nie löschbar; Art, Nummer,
-  Stufe in seinen Angaben, die Partei in `facts.party`; **ausgestellt ist es mit der Freigabe** – mit Mail trägt diese ihren Link (`mail_links`, Senden U20), «Nur ablegen» hat keinen; «Senden» teilt nur – keine Mahnstufe, keine Partei), trägt die
-  AGB der stellenden Gesellschaft auf eigenen A4-Seiten. **Vorschau → Freigeben**: was ein Papier
-  hinausgibt (`voucher_actions.PAPER_VERBS`, abgeleitet aus `Verb.paper`: anbieten, Rechnung,
-  Storno, Mahnung, `release` – die Zusage gibt keines aus), zeigt die Karte vorher (`voucher_docs.preview`,
-  zurückgerollter Lauf); **AB und Quittung stehen an** (`voucher.papers_due`, «zu tun») und
-  gehen immer mit «Prüfen und freigeben» durch einen Menschen (Verb `release`), nie von selbst.
-  **Ein Papier geht aus der Eingabe an der Person hinaus** (Senden U20): die Vorschau rechnet
-  Papier **und seine Mail** (`voucher_docs.letter`: Postfach, Partei, Betreff, Text); die Karte legt sie
-  als Entwurf an die Person (`lib/mail-draft`) und springt dorthin; dort ist das Papier unter
-  «Dokumente», **«Freigeben und senden»** führt die Handlung in derselben Anfrage aus
-  (`MessageIn.voucher` → `sending.voucher_papers`, die Papiere in diese Mail; Papiere an eine weitere
-  Partei bekommen ihre gewöhnliche Mail, `voucher_docs.mail_paper`), daneben **«Nur ablegen»**.
-  **Ein Weg**: die Tür des Belegs (`…/voucher`, auch für KI und API) legt ein Papier nur ab, ohne
-  Mail und Link (`voucher_docs.issue`) – hinaus geht es allein in einer Mail aus der Eingabe. Keine
-  Einstellung am Modul; eine Ausgabe sendet nie.
-  Es geht
-  per Mail hinaus – **ein Link je Mail** (`services/mail_link`, `/dokument?t=…`), die Seite zeigt die
-  Dokumente der Mail (ihre «Betrifft»-Parteien, eins oder mehrere) – **dieselbe Seite wie jedes
-  Dokument**; zustimmen (annehmen, unterschreiben – **eine Knopfreihe**, «Als <Name> …» · «Ablehnen»)
-  nur, wen das Dokument nennt: **wer auf der Seite handelt** (`mail_link.acting`), ist angemeldet die
-  Person selbst, sonst die eine Person im «An» ohne Cc/Bcc, solange nichts vertraulich ist; bezahlen
-  kann jeder, dem der Link das Dokument öffnet. **Unsere Rechnung trägt den Tag, an dem sie gestellt wird** (eine Lieferantenrechnung das
-  Datum auf ihrem Papier). Steuer je Position (MWSTG Art. 26), gerundet je Satz auf der Summe; **eine Währung
-  je Vorgang**. Drei Wege zum Geld: bar · Überweisung (Swiss QR-Rechnung) · Karte (Stripe,
-  gebucht nur vom Webhook; zurück auf die Karte nur, was geschuldet ist).
-- **Zahlungen-Liste** (`services/payment_list.py`, `GET /erp/payments`): eine Ableitung an
-  jeder Person und an jeder eigenen Gesellschaft (je ein Abschnitt); Überfälliges zählt in
-  «zu tun».
-
-Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (alt)» – siehe
-`docs/attic.md`.
+Im Neubau: der Schritt mit Start und Schluss (Zielbild Teil 5), gebaut ab E2. Die fünf Module des alten
+Kerns (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe,
+die Kette, die Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
+Bis zur Rechnung aus E2 schreibt eine Rechnung der Treuhänder ausserhalb; das ERP legt sie nur als
+Dokument ab (Bauplan §2). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
+`domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
 
 ## CRM
 
@@ -417,7 +189,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   unmöglich, nicht verboten. Kunden sehen keine fremden Firmen.
 - **Adressbuch** (`services/address_book.py`): die Anschriften gehören der Person, in zwei
   Konten (`private` · `business`, Letzteres nur mit Firma), dieselbe Maske in Konto und ERP;
-  je Konto genau ein Standard je Art. Der Beleg wählt daraus (Verb `address`) und friert ein.
+  je Konto genau ein Standard je Art.
 - **Kommunikation** (`domain/communication.py`, `services/communication.py`,
   `components/erp/communication.tsx`): **Alles ist eine Nachricht** (E-Mail, Anruf, intern,
   Notiz, Erinnerung) – ohne Objektnummer, ohne Status, ohne Typfeld. **Jede Nachricht hat einen
@@ -436,8 +208,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   nie offen (`asks` aus, `quiet`), nie hinaus, **nie eine Antwort** (schliesst kein Anliegen). **Der Server entscheidet**: eine interne Nachricht an niemanden mit Text IST eine Notiz (`dc.NOTE`); ohne Text bleibt sie intern («Erledigt ohne Antwort» schliesst das Anliegen). **Eine Heimat**; «Notiz gehört woandershin»
   gibt es noch nicht (entfernt bis zur Handlung, `docs/attic.md`).
 - **Der Verlauf** (`services/history.py`, `GET /erp/history/{nummer}`,
-  `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Auftrag,
-  Artikel, Instanz, Dokument –, gemischt nach Zeit und **in Seiten** (30, Cursor `before` =
+  `components/erp/history.tsx`): **ein Verlauf für jeden Datensatz** – Person, Firma, Dokument –, gemischt nach Zeit und **in Seiten** (30, Cursor `before` =
   Zeit · Art · Nummer; nie alles): Nachrichten (`communication.page`, Rundschreiben einmal),
   Dokumente an ihm (`access.visible`) und Änderungen aus dem Log an seiner Nummer – **je Handlung
   (`request_id`) ein Block**, technisch `feld: alt → neu`, Ereignisse mit Name und einfachen
@@ -468,7 +239,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   `mail_parse.bounce`) wird keine Nachricht: er steht an der Mail, die nicht ankam (`mail.bounced`,
   «nicht zugestellt» mit Adresse und Grund, `communication.undelivered`), sie beantwortet nichts,
   und eine interne Nachricht sagt es (`mailbox._bounced`). **Was die Gesellschaft schreibt, schreibt die
-  Gesellschaft**: automatische Mails (Bestätigung, Newsletter-Bitte, Beleg ohne Mensch) und was direkt
+  Gesellschaft**: automatische Mails (Bestätigung, Newsletter-Bitte) und was direkt
   in Gmail hinausging, haben die Gesellschaft als Absenderin, nicht den Admin des Postfachs. Ist
   das Postfach einer Mail getrennt, wählt die Antwort ihres von Hand – nie still ein anderes.
   **Nie verloren**: dasselbe Postfach neu verbunden macht weiter, wo es aufhörte; ist Gmails Stand zu
@@ -479,7 +250,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   kam (`communication.note_origin`): an der Mail steht dann **das Dokument statt des Anhangs**
   (Nummer, «Art · Name», ein Klick öffnet es – `communication.filed`).
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
-  Versand geben – Beleg, Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
+  Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
   **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
@@ -488,11 +259,11 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**
   (das Zeichen in der Schräge, Name des Menschen im Namen der Gesellschaft – ohne Funktion –, darunter die E-Mail des
   Postfachs und das Telefon der Gesellschaft; eine automatische Mail unterschreibt die Gesellschaft)
-  · **ein Knopf** («Offerte ansehen», «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
-  (Inhaber 10.12.2026): was zählt, steht im Satz – Gültigkeit der Offerte, Termin der AB, Betrag und
-  Fälligkeit der Rechnung, Betrag von Quittung und Gutschrift, bei der Mahnung der offene Betrag –,
-  Daten ausgeschrieben («9. Januar 2027», `core/clock.written`), der Rest auf dem Papier hinter dem Knopf;
-  Sätze nahbar, wie man schreibt (`domain/voucher.PAPERS` · `REMINDER_LEADS`, Schlusssatz `vo.UNCLEAR`)
+  · **ein Knopf** («… ansehen» aus `mail_link.button`, «Anmelden» …), ohne Adresse darunter · **keine Tabelle in der Mail**
+  (Inhaber 10.12.2026): was zählt, steht im Satz, Daten ausgeschrieben («9. Januar 2027»,
+  `core/clock.written`), der Rest auf dem Papier hinter dem Knopf; Sätze nahbar, wie man schreibt
+  (die Sätze der alten Belegmails liegen nur noch als Bibliothek in `domain/voucher.PAPERS` ·
+  `REMINDER_LEADS` · `UNCLEAR`; keine Mail liest sie heute)
   · unten **ein Bild randlos** (150 px) als einzige Werbefläche (heute die Nachfolge HS Steiner → INEXXIO;
   **Stichwort und Titel stehen im Bild**, je Sprache – Gmail kehrt im dunklen Modus Schriftfarben um,
   Bilder nicht; der Satz steht im `alt`) · unter der Karte, mittig, die **Fusszeile** (Gesellschaft,
@@ -561,7 +332,7 @@ Entfernt (nur noch Vermerk): Ausliefern · Beschaffen · Verkauf · «Zahlung (a
 
 Cloud Scheduler ruft alle 5 Minuten, Tag und Nacht, `POST /api/v1/internal/tick` – was nicht
 von einem offenen Browser abhängen darf. **Die Aufgaben stehen an einer Stelle**
-(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Wiederholungen anlegen (`loop`) · Mails holen und senden · Aufnahmen
+(`services/tick.TASKS`): Siegel des Logs · Website-Statistik aufräumen (`site`: Schlüssel des Vortags weg) · Mails holen und senden · Aufnahmen
 (`voice`) · die KI (Gespräche nachholen, auf die sie nicht antwortete, Vorschläge aus Mails,
 jede Seite gescannter PDF abschreiben (`services/pages`), Bedeutungs-Zahlen für «im Wissen suchen»; alles unter 50 s, `ai.until`). Je Aufgabe eigene Sitzung
 (das System, `job`), Advisory-Lock (läuft sie anderswo: übersprungen), Zeitgrenze, ein
@@ -580,8 +351,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   was das ERP kann. **Die KI führt nie aus.** Im Gespräch hat ein Vorschlag nur **Öffnen** (zum
   Entwurf, überall, wo es «Neu anlegen» gibt, sonst zum Datensatz – dort scrollt die Karte in «Auf
   einen Blick» ins Bild und leuchtet kurz) und **✕**; der Entwurf bekommt
-  den **ganzen** Wertesatz (Auftrag: alle Zeilen, Schritte mit Einstellungen, Wiederholung; Artikel:
-  Felder, Schritte, Vorgänger – `lib/proposal-draft`), was er nicht darstellen kann, nennt er oben; entschieden wird
+  den **ganzen** Wertesatz (`lib/proposal-draft`), was er nicht darstellen kann, nennt er oben; entschieden wird
   **am Datensatz** in «Auf einen Blick»: was sich ändert (`feld: alt → neu`, wie es jetzt ist,
   `handgriff.changes_of`) und **Übernehmen** – je Vorschlag einzeln, kein «Alles übernehmen».
   **Wissen** ist das Ergebnis: Notizen und Dokumente am richtigen Datensatz.
@@ -589,14 +359,14 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   im selben Prozess über ASGI, **mit den Rechten der Person** (`core/auth.ACTING`) und denselben
   Prüfungen – kein zweiter Weg. Welche Handlungen es gibt, **folgt aus den Routen**
   (`handgriff.operations`: schreibt, verlangt Personal – auch eine ERP-Route, die jede angemeldete
-  Person nimmt, wie die Zahlung –, nimmt JSON; mit Datei → nur von Hand; nichts aus
+  Person nimmt –, nimmt JSON; mit Datei → nur von Hand; nichts aus
   `routers/assistant`; ein Vorschlag, der auf andere wartet, probt mit der ganzen Kette davor;
   was die KI weiss und ein Feld hat, gehört gleich hinein, mit Quelle in der Zeile – so sagt es
   «vorbereiten» selbst, für «+», Mails und Claude) – **keine Liste, keine Regel, nur Rechte**. Die KI bekommt sie als
   **Katalog** (`ai_tools.catalog`, aus den Routen erzeugt, nie gepflegt) im zwischengespeicherten
   Auftrag, die Felder einer Handlung schlägt sie nach (`handlung`) – **jedes Feld sagt dort selbst,
   was es braucht** (siehe Leitbild «Das Feld erklärt sich»), keine Regel nur für die KI. **Lesen** ebenso: `abrufen` ruft
-  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht, z. B. der Auftrag) (`handgriff.reads` · `look`), als die Person, für die sie arbeitet,
+  jede lesende Route des Personals (auch die, die jede angemeldete Person sieht) (`handgriff.reads` · `look`), als die Person, für die sie arbeitet,
   hinter einem Sicherungspunkt, verworfen; den offenen Datensatz bekommt sie gleich mit der Nachricht.
 - **Vorbereiten = Probelauf** in eigener Sitzung, dann verworfen (Regel 1: nach aussen erst nach
   dem Speichern, `core/outside`); was nicht geht, wird keine Karte, die KI erfährt den Satz der
@@ -643,8 +413,10 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
-  «Stelle: Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text; der Hinweis ist
-  der Artikel **«ERP»** (auf `/erp`) bzw. **«Website»**.
+  «Stelle: ERP · Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text («ERP» auf
+  `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
+  hängt die Rückmeldung als Notiz. Ältere hingen an den Artikeln «ERP» und «Website»; diese
+  Datensätze gibt es seit E1 nicht mehr, die Nachrichten bleiben in der Datenbank.
 - **Das «+» auf der Website** (`website/src/scripts/capture.ts`): nur für angemeldetes Personal;
   öffnet `/erp/erfassen` (dasselbe «+») in einem Rahmen – das Gespräch läuft dort, die Stecknadel
   zeigt auf die Website, «Neu anlegen» und «Öffnen» springen ins ERP (`?neu=…&handgriff=…`, `?open=…`).
@@ -912,7 +684,7 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Aufgabe `pay-late`); die Differenz rechnet das ERP noch nicht. Aufgaben am Austritt (nur Admin,
   `payroll_exit.due`): Schlussabrechnung · PK-/FAK-/Suva-Abmeldung (`staff.registration`, Teile
   `staff:pk-out` …) · **Abredeversicherung** (Papier aus fester Vorlage, `POST …/pay/uvg`, Feld `staff.uvg`, ohne
-  Betrag) · Rückgabe (ein Stück liegt bei der Person) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
+  Betrag) · Rückgabe (ein Stück liegt bei der Person – `payroll_exit.HOLDS`, seit E1 meldet sich dort niemand an) · Zugang beenden (Rolle → `user`) · Arbeitszeugnis ·
   Lohnnachgenuss beim Tod (`leaving.death_due`, an `PersonPayView.death_pay`). **Arbeitszeugnis**: verfasst wie
   der Vertrag (`compose` `reference`: Person + Sorte, Fakten `composing.reference_facts` ohne Lohn, Absenzen und
   Grund, Regeln `assets/ai/arbeitszeugnis.md`), Feld `staff.reference`, unterschrieben = der Scan löst ab.
@@ -937,23 +709,19 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie
-  angelegt, nie abgehakt (`services/tasks.collect`): Stücke warten an einem Schritt (nicht an der
-  Zahlung, nicht bei offener Rückführung, am Verbrauch nur mit Material am Ort) · die Zahlung sagt
-  «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
-  Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
-  Anfragen der Website (`spam.open_held`, an der Gesellschaft) · Wiederholung ·
-  Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
+  angelegt, nie abgehakt (`services/tasks.collect` über die Quellen in `tasks.SOURCES` – jeder Bereich
+  meldet sich an; ebenso `fields.HANDLERS` und `requirements.SOURCES`): offene Nachrichten
+  (`communication.open_threads`) · aussortierte Anfragen der Website (`spam.open_held`, an der
+  Gesellschaft) · Vorschläge aus Mails · ein Dokument ohne Referenz (nur wer es freigab, `tasks._unfiled`; eine abgelöste Fassung hängt man ans neue Dokument) · eigene Zeiterfassung und Pflichtangaben (nur die Person) · Feiertage und
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
-- **Kompetenz** (`domain/competences`, acht: Kommunizieren · Verrechnen · Bewegen · Bauen ·
-  Prüfen · Schweissen · Elektrik · Kranprüfung). **Sie folgt dem Ort**: am Schritt die des Schritts
-  (`Module.competence`; im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?» – nur
-  wo der Inhalt sagt, wer es kann: Datenerfassung und Verbrauch, `Module.choosable`; bei Zahlung,
-  Bewegen und Aussondern steht sie fest), an
+- **Kompetenz** (`domain/competences`, elf: Kommunizieren · Verrechnen · Bewegen · Bauen ·
+  Prüfen · Schweissen · Elektrik · Kranprüfung · Büro · Lager · Konstruieren; der Wortschatz der
+  Fähigkeiten `SKILLS`, die alten Schlüssel gelten weiter, `LEGACY`). **Sie folgt dem Ort**: an
   einer fremden Person Kommunizieren, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
-  «Kompetenzen» der Stammdaten (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
+  «Fähigkeiten» der Stammdaten (`components/erp/competences.tsx`; im Code heissen sie Kompetenzen) (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
 - **Eine Liste, kein Zuteilen** (Inhaber 06.12.2026, `tasks.view`): jedes Personal sieht **jede
   Aufgabe, die es darf und kann** (Recht und Kompetenz, `tasks.may`; Eigenes nur die Person, Admin-
@@ -969,18 +737,11 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Aufgabe** – meine, sonst die früheste, die ich nehmen kann (mit «Nehmen»); ihr Datensatz rückt
   mit **seiner eigenen Zeile** nach oben und steht darunter nicht noch einmal (keine Kopie;
   Inhaber 06.12.2026); das
-  **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`, am Schritt `useTodoAt`) –
+  **rote Zeichen** am Symbol und an der Stelle (`TodoChip`, `TodoAt`) –
   Hover «Zu tun». Der Admin sieht jede Aufgabe, dazu wer sie genommen hat (im Hover); alle sehen
   «!», wo **niemand im Personal** sie kann (keine Kompetenz).
-- **Das eine Datum am Auftrag** (`domain/order_date.py`, `orders.date_kind` · `date_on`): «bis» X
-  (fertig bis, am Ende des Prozessbilds) oder «ab» X (nicht vor, am Start) – nie beide, leer = so
-  schnell wie möglich. Gesetzt im Entwurf, verschoben mit `POST /erp/orders/{nr}/date` (solange im
-  Prozess, nie in die Vergangenheit). **Arztpraxis-Modell**: eine Aufgabe am Auftrag (Schritt,
-  Zahlung) hat als Datum X statt «seit wann»; bei «ab» gibt es sie vorher nicht
-  (`tasks._dated`). Offerte und AB nennen es («Liefertermin» · «Ausführung ab»), verschoben ist
-  eine gesendete Offerte überholt (`voucher.fingerprint`). Die Wiederholung gibt dem Nachfolger
-  dasselbe Wort und denselben Abstand zu seinem Termin (nie vor heute, `loop._next_date`);
-  «Nachschub» und «Holen lassen» am Verbrauch schlagen das Datum als «bis» vor.
+- Aufgaben am Kern (Schritt, Zahlung, Wiederholung, das Datum am Auftrag) sind mit E1 entfernt; sie
+  kommen mit dem Neubau zurück (Aufgaben am Datensatz nehmen, Zielbild R49; E10).
 
 ## Website-Statistik (`services/site_stats` · `site_stats_view`, `domain/site_sources`)
 
@@ -1024,8 +785,7 @@ ihre eigenen Daten, und zwar über **denselben Pfad** (`people.apply_profile_upd
 ### Eine Sache, eine Stelle
 Gleiche Bedeutung → gleicher Name, gleiche Datenform, **eine** Implementierung:
 `services/address.py` (Adressen) · `services/people.py` (Personennamen, Personensuche
-`people.search` hinter `GET /erp/people`) · `services/address_book.py` · `services/places.py`
-(Orte, Halter) · `services/lookup.py` («welchen Datensatz meinst du», Nummer ODER Name) ·
+`people.search` hinter `GET /erp/people`) · `services/address_book.py` · `services/lookup.py` («welchen Datensatz meinst du», Nummer ODER Name) ·
 `services/sites.py` (Gesellschaften) · `objects.obj_nr` (Objektnummer) · `objects.TYPES` (**welche Typen eine Nummer tragen** – Tabelle und Wort; Namen über die Registry, `record_labels`) · `core/clock` (**jetzt, Tag, Zeitstempel** – `utcnow` · `day` · `stamp`; Wächter `test_clock`) · `core/locks` (**jede Sperre** – Räume und Schlüssel, `xact` · `hold`, eine Person `person`; Wächter `test_locks`) · `domain/policy.py` (**wer
 darf was** – eine Regeltabelle `RULES`, `may` ↔ `require`; Rollen nur dort) · `domain/errors.py`
 (**jede Abweisung**: `Invalid` · `Forbidden` · `NotFound` · `Conflict` …, EINE Antwortform
@@ -1052,14 +812,14 @@ kann, sagen Katalog und Felder – dieselben, die Claude über MCP und der Mensc
 
 ### Zwei Formen einer Regel – nie zwei Regeln
 Braucht eine Regel eine Form, die den **Grund** nennt, und eine, die **prüft/abweist**,
-stehen beide in EINEM Modul mit demselben Namensstamm (`release.pick_problem` ↔
-`unpickable`, `voucher_rules.ask_problem` ↔ `assert_ask`, `articles.may_create`). So sagen
+stehen beide in EINEM Modul mit demselben Namensstamm (`composing.title_problem` ↔
+`assert_title`, `competences.drop_problem` ↔ `assert_drop`, `sending.send_problem` ↔ `assert_send`). So sagen
 Oberfläche und Dienst garantiert dasselbe.
 
 ### Weitere Grundsätze
 - **Ableitung statt Spalte** – eine gespeicherte Kopie ist die zweite Wahrheit (offen,
-  fällig, Auftragsstatus, «inaktiv», Stückliste, Bild).
-- **Nichtverfügbarkeit ist kein Zustand** – `StepNeed`/`DataGap` sind Zeilen; das System
+  fällig, Zustand eines Dokuments, Stundenkonto, Ferien).
+- **Nichtverfügbarkeit ist kein Zustand** – was fehlt, ist eine Zeile; das System
   **bietet an**, der Mensch entscheidet; automatisch angelegt wird nie etwas.
 - **`can` ist Auskunft UND Tor** – ein Knopf, der nie etwas tun kann, steht nicht da.
 - **Kein Löschen, Gegenbuchung** – Soft-Delete, Korrekturbelege, Log append-only.
@@ -1070,13 +830,15 @@ Oberfläche und Dienst garantiert dasselbe.
   Ausfall der KI nennt seinen Grund (`ai.problem`).
 - **Über die API-Grenze wird generiert, nicht gespiegelt**: Status-Katalog
   (`scripts/dump_statuses` → `lib/status-catalog.ts`) und Vokabular (`scripts/dump_vocab` →
-  `lib/vocab.ts`: Instanz-Arten, Modulschlüssel und -farben, Erfassungstypen, `CapturePoint`,
-  Aussondern-Modi, Geld-Richtungen, -Stufen und -Vorgaben, Incoterms, Versandarten, Kanal-Arten,
-  Symbole der Zeiterfassung, Takte der Wiederholung, Länder mit Währung und Steuerkennungen
-  `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel, Wörter jeder Auswahl); was die Oberfläche selbst hält (Symbol,
-  Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<ModuleKey, …>`) – ein
+  `lib/vocab.ts`: Kompetenzen, Versandarten, Kanal-Arten, Symbole der Zeiterfassung, Länder mit Währung und
+  Steuerkennungen `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel,
+  Wörter jeder Auswahl; Lohnarten, Bundeswerte, Rollen); was die Oberfläche selbst hält (Symbol,
+  Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<…Key, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
-  (`tests/test_api_routes.py`).
+  (`tests/test_api_routes.py`). **Die Kernwörter** stehen EINMAL in `domain/words.py`
+  (`scripts/dump_words` → `lib/words.ts`); ein altes Wort in einer festen Zeichenkette macht den
+  Wächter R83 rot (`tests/test_woerterbuch.py`, `frontend/scripts/words.test.mjs`; die Ausnahmeliste
+  für den alten Kern ist seit E1 leer).
 
 ## Konventionen
 - DB-Felder snake_case, Englisch · API `/api/v1/{resource}` · Timestamps UTC in der DB.
@@ -1085,7 +847,7 @@ Oberfläche und Dienst garantiert dasselbe.
   `test_handgriff`); Hintergrundarbeit (Takt, Abgleich, Abschreiben) speichert je Einheit.
 - **Soft-Delete**: nie hard delete, nur `is_active=false` – und `is_active` gibt es **nur, wo
   wirklich gelöscht wird** (`models/base.SoftDeleteMixin`: Adressen, Referenzen, Feiertage,
-  Postfächer, Nachrichten, Belegzeilen und -angebote, Passkeys, Firmen). Append-only-Tabellen,
+  Postfächer, Nachrichten, Passkeys, Firmen). Append-only-Tabellen,
   Ableitungen und Belege tragen die Spalte nicht. `is_active` (Soft-Delete) und `status`
   (fachlich) sind zwei Achsen – nicht verwechseln.
 - **Fehler**: eine Art aus `domain/errors` mit einem Satz, der die Sache **nennt** (Nummer oder
@@ -1094,18 +856,15 @@ Oberfläche und Dienst garantiert dasselbe.
   (`message`, `code`, `field`, `fields`).
 - Max. Funktionslänge 80 Zeilen · TypeScript strict, kein `any` · ESLint `no-unused-vars`.
 - **Autosave** überall (`lib/use-autosave.ts`, debounced 3 s, Enter sofort, Rückmeldung im
-  Karten-Kopf). Kein Speichern-Knopf – Ausnahme: das Anlegen eines Prozessschritts.
+  Karten-Kopf). Kein Speichern-Knopf.
 - **Datum** nur über `lib/when.ts` (`when` = Auskunft, `day` = Tag auf dem Papier); eingegeben
   wird es mit oder ohne Punkte («3.12.26», «031226», «3.12» = dieses Jahr – `parseDay`), beim
   Tippen kommen die Punkte von selbst (`typeDay`).
 - **Nummernkreis**: universell 9-stellig, 100'000'001–999'999'999, für ALLE Objekte;
-  Registry `objects` (hält auch Nummern entfernter Typen). Einzelinstanz-Nummern und
-  Belegnummern (`<Auftragsnummer>-<laufend>`) sind Namen, keine Objektnummern. **Ein Beleg
-  (Zahlungsmodul) zieht seine Nummer mit dem ersten Papier** (`voucher_docs.issue`) – Offerte, AB,
-  Rechnung, Quittung und Mahnung tragen dieselbe, ein zweites Modul im Auftrag `-2`; Beleg und
-  Gutschrift ziehen aus **einer** Zählung je Auftrag (unter Sperre, je Nummer ein Unique-Index); die Gutschrift ist ein eigenes Papier und nennt die Originalrechnung mit
-  Nummer und Datum.
-- **MWST CH** (`domain/voucher.VAT_RATES`): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
+  Registry `objects` (hält auch Nummern entfernter Typen, `objects.TYPES`). Im Neubau ist die
+  Rechnungsnummer die Objektnummer des Rechnungspapiers, und ein Strich nach einer Nummer heisst
+  Fassung (Zielbild R1, R4; E2).
+- **MWST CH** (`domain/voucher.VAT_RATES`, als Bibliothek; im Neubau Steuercodes mit Gültigkeit, R63, E2): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
   0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
   Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg;
   dazu «Ohne MWST» nur für eine Lieferantenrechnung.
@@ -1141,7 +900,7 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
   `behind`), `revision` und `head` (503, wenn etwas nicht stimmt); nach jedem Deploy liest
   `scripts/check-schema.sh` das und macht den Lauf rot.
 - **Der Start schreibt nur, was aus dem Code folgt**: die Trigger aus der Fachschicht
-  (`statuses.terminal_guard_sql`, `log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
+  (`log.append_only_sql` (Liste `log.APPEND_ONLY`), `log.triggers_sql` – die
   Funktionen des Logs und je Tabelle ihr Zeilen-Trigger; eine Tabelle, die `domain/log.OBJECT`
   nicht kennt, hält den Start an), den Betreiber als Datensatz
   und die Rechtstexte als Dokumente (`main.lifespan`). Er löscht nichts und ernennt niemanden
@@ -1167,13 +926,12 @@ Eine unbekannte Tailwind-Klasse oder CSS-Variable erzeugt still nichts – hinse
 - **Tests prüfen Verhalten, nicht Quelltext** – Regeln der Oberfläche prüft die Oberfläche selbst
   (`frontend/scripts/*.test.mjs`, auf dem Syntaxbaum, `scripts/lib/source.mjs`); kein Backend-Test liest
   ihren Quelltext (Wächter `test_tests_read_behaviour`); Personen und Firmen kommen aus
-  `tests/factories.py` (Fixtures `make_person`, `make_firm`, `own_company`), die
-  Beleg-Szene aus `tests/scenes/voucher.py`.
+  `tests/factories.py` (Fixtures `make_person`, `make_firm`, `own_company`).
 - **Lokal testen wie die CI**: gegen ein Schema, das nur aus den Migrationen kommt
   (`tests/test_schema_is_built_by_the_migrations.py` baut es selbst).
-- Die Matrix (`tests/matrix.py`, Soll vorher notiert) und die Invarianten
-  (`tests/invariants.py`) prüfen, was wahr sein muss; Bericht:
-  `python -m scripts.scenario_report`.
+- Das Soll steht vor dem Test: `SYSTEM_LOGIC.md` (R1–R84, T1–T13) und das MWST-Soll
+  (`backend/tests/money_cases/mwst_soll.md` + `.json`). `tests/invariants.py` prüft heute nur I16
+  (Lohn); die Invarianten des Neubaus entstehen je Etappe (Bauplan §8, D3).
 - **Jeder neue Wächter wird gegen seine Bug-Form gegengeprüft** – ein Wächter, der nie
   anschlägt, ist von einem kaputten nicht zu unterscheiden. Wächter prüfen die **Regel**,
   nicht die Form der heutigen Lösung.
@@ -1227,7 +985,7 @@ später»). Der ursprüngliche Auftrag liegt in `docs/history/2026-10-04-website
   Besuchers, `/datenschutz` und `/impressum` die des Betreibers; das Impressum sind die Angaben des
   Betreibers in der Vorlage. Vorlage: `backend/app/assets/legal/<art>/<gültig ab>.md`; Name,
   Anschrift, Kontakt und UID setzt das ERP ein (`{{firma}}` …); ein PDF steht, wie es ist. Gezeigt als
-  A4-Dokument aus derselben Vorlage wie jeder Beleg (`services/a4.py`), **in echte
+  A4-Dokument aus derselben A4-Vorlage wie jedes Papier (`services/a4.py`), **in echte
   A4-Seiten geteilt** – der Download hat genau so viele Seiten, wie «Seite x von n» sagt; die Schrift
   steckt im Dokument (kein Abruf bei Google). Seite `components/beleg/legal-page.tsx`.
 - **INEXXIO bricht nie**: jedes sichtbare INEXXIO steht beim Bauen in `<ix-brand>` (`hyphens: manual`,
@@ -1391,22 +1149,15 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   (Website, Mails, Papiere, ERP); bestehende Nummern zog Migration 190 nach.
 - **Verlauf** an jedem Datensatz (Nachrichten, Notizen, Dokumente, Änderungen aus dem Log – in
   Seiten); Notiz an jedem Datensatz (ohne eigene Eingabe ausser an der Person).
-- **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Artikel · Aufträge · Instanzen
-  · Unternehmen · Dokumente; Objektnummer, QR-Etikett und Kamera-Scan an jedem Datensatz. **Jeder
+- **ERP-Feed** (Master-Detail, eine Route `/erp`): Benutzer · Unternehmen · Dokumente; Objektnummer und Kamera-Scan an jedem Datensatz. **Jeder
   Datensatz ist EINE Seite** (keine Reiter, mittig die Sprungleiste, `detail-frame.RecordPane`; ein Sprung
   bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
-- **Artikel** mit Spezifikation, Bestand in drei Ebenen, Reihe und gemeldeter Stückliste.
-- **Wiederkehrende Aufträge**: die Schlaufe im Entwurf (Karte «Wiederholen» unter dem Ende, Linie
-  links zurück zum Start), Nachfolger im Takt, Zahlung mit stiller Zusage, «zu tun», Beenden.
-- **Prozess** mit fünf Modulen, Abweichungen, Prozessbild als Graph aus dem Log
-  (`services/flow.py`) und Modul-Protokoll.
-- **Beleg** (Modul «Zahlung») vollständig nach MWSTG Art. 26, Incoterms 2020, Gutschriften,
-  Bezahlkarte, Swiss QR-Rechnung; Stücke ziehen von selbst weiter, am Ziel «Verkauft»; jedes
-  Papier als Dokument (A4-HTML, AGB als letzte Seiten), vorher als Vorschau, per Mail mit Link
-  auf die eine Dokumentseite `/dokument` (annehmen, ablehnen, bezahlen); Zahlungen-Liste an Person und
-  Gesellschaft.
+- **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten und E1 «Alter
+  Kern weg» sind gebaut – Artikel, Aufträge, Instanzen, Prozess, Wiederholung, Beleg und Zahlungen-Liste
+  gibt es nicht mehr (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`);
+  die alten Tabellen fallen in E2 («Rechnung stellen»).
 - **Lohn** im Personendatensatz, im Konto und an der Gesellschaft (siehe «Lohn»): Anstellung,
   Personalangaben, Lohn-Sätze, Arbeitsvertrag; Lohnlauf mit Zahlungsdatei und Quellensteuer; Zeit im
   Lohn; Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende
@@ -1422,8 +1173,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   Betrag, MWST-Nr. in der Form der Maske, `reading.clean`), **jede Seite eines PDF als Text** (der
   Takt schreibt Seite für Seite ab, `services/pages`; die KI liest jede Seite über
   `GET …/documents/{nr}/pages/{n}`, auch eine, die noch fehlt), Stichworte und
-  Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zahlung, Zeiterfassung, Datenerfassung
-  und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
+  Zuordnung durch die KI als Vorschlag; Pflichtfelder in Zeiterfassung, Lohn und Gesellschaft; Senden je Empfänger mit Link ohne Ablauf, Unterschreiben auf `/dokument` (gebeten
   wird erst beim Senden; gezeichnet oder mit der **hinterlegten Unterschrift** der
   angemeldeten Person – sie gehört ihr wie der Passkey, im Konto unter «Sicherheit»).
   **3D-Modell (STEP)** ist ein gewöhnliches Dokument (Art «3D-Modell», Sorte `model/step` an den
@@ -1432,28 +1182,15 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   feste Kennung aus dem CAD, Art, Wert, Toleranz, Grafik – Einheit am Wert gelesen, alles mm;
   `GET …/documents/{nr}/model`, im Entwurf `POST …/documents/model`); ein Mass ist im Modell und
   in der Liste anklickbar. **Die KI liest nie die rohe Datei**, nur die Zusammenfassung
-  (`step.summary`: Teil, Teile, Masse, weitere Angaben). **Onshape** ist ein Feld der
-  Spezifikation im Artikel-Entwurf («+ Feld hinzufügen», kein eigener Knopf – `components/erp/onshape-field`,
-  `services/onshape`): Link des Part Studios → Version (neueste; eine Version ändert sich nie) und
-  Teil → «Übernehmen»: Name (wenn leer), Hüllmass als Abmessungen, Material; das Gewicht nur
-  angekreuzt (ohne Material in Onshape keins). **Das 3D-Modell (STEP, AP242) wird sofort ein Dokument**
-  (ohne Referenz, dieselbe Datei = dasselbe Dokument) – so ist es im Entwurf schon Unterlage eines
-  Schritts; mit der Freigabe hängt es am Artikel (verworfen: «ohne Referenz» in «zu tun»). Ein Link
-  auf eine Baugruppe oder einen anderen Reiter bekommt einen Satz (`onshape._part_studio`); echte
-  Baugruppen übernehmen ist ein eigenes, nahes Projekt. **Einen CAD-Link gibt es nicht**: die
-  Verbindung steht im Log (`onshape.linked` mit Version), am Artikel «In Onshape öffnen» auf genau
-  diese Version (`onshape.opening`).
-  **Nach der Freigabe geht die Artikelnummer ans Teil in Onshape** («Part number», im Arbeitsstand –
-  eine Version ändert sich nie; Ereignisse `onshape.linked` · `onshape.numbered`); scheitert es, ist es
-  eine Aufgabe für die Person, die freigab (`tasks._onshape`), mit «Nochmal» unter «In Onshape öffnen». Die KI
-  kennt die Onshape-Routen nicht (`handgriff`).
+  (`step.summary`: Teil, Teile, Masse, weitere Angaben). Das Feld **Onshape** im Artikel-Entwurf ist mit
+  dem Artikel entfernt und kommt mit E8 wieder.
 - **Der Assistent** (Bauplan-Phasen 3–5): das «+» als Gespräch wie bei Claude (Schreiben, Aufnehmen im
   Feld, Foto, Datei, Stecknadel; auch auf der Website für Personal); die Antwort live, Wort für
   Wort, als Markdown; Diktieren ins Feld mit Auto-Stopp nach 30 s Stille; die KI bereitet Vorschläge vor – alles, was das ERP kann, mit Probelauf; im Gespräch nur
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; Vorschläge aus Mails am
   Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
-  als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
+  als Notiz an der Betreiber-Gesellschaft («ERP» bzw. «Website» in der Zeile «Stelle»); **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
 - **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
   was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, die Anfragen.
@@ -1462,13 +1199,13 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   bzw. nie in einem Probelauf (`core/outside`).
 
 **Nicht vorhanden** (entfernt, nicht abgeschaltet – `docs/attic.md`): Shop, Module
-Beschaffen/Verkauf/Ausliefern, «Zahlung (alt)», das alte Dokumentmodul (neu gebaut, siehe
+Beschaffen/Verkauf/Ausliefern, «Zahlung (alt)», der alte Kern (Artikel, Auftrag, Instanz, fünf Module,
+Beleg; E1), das alte Dokumentmodul (neu gebaut, siehe
 oben), der alte KI-Assistent (neu gebaut als «Der Assistent»), Versand-Anbindung, Ereignis-Strom, Feature-Schalter, Kontotyp,
 Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buchhaltung, HR.
 
 **Offen**
-- Prozess-Module nach Bedarf; ein Wiederaufbau beginnt bei der Modellfrage in
-  `docs/attic.md`, nicht bei der alten Datei.
+- Der Kern: Etappen E2–E15 nach `docs/konzept/neubau/bauplan.md` (Stand je Regel in `SYSTEM_LOGIC.md`).
 - Newsletter-Versand über einen Dienst (heute Gmail, 20 je Abgleich), Rückläufer;
   Google Workspace, zentrale Gmail-Signatur, persönliche Postfächer – verschoben.
 - Zeiterfassung: Export für die Lohnbuchhaltung, Schichtpläne (`docs/zeiterfassung-spezifikation.md` §12).
@@ -1477,7 +1214,7 @@ Plausible (ersetzt durch die eigene Statistik). Nie gebaut: Typesense-Suche, Buc
 - Der Assistent: Lektionen (ab ~100 Fällen) · «Notiz gehört woandershin» als Handlung
   (`docs/attic.md`) · Massenänderungen
   (eine eigene Handlung im ERP, dann kann die KI sie) · Schwärzen der Bedeutungs-Zahlen.
-- Bewusst offen: Werkzeug-/Prüfmittel-Nachweis (`SYSTEM_LOGIC.md` §5.9), Shop
+- Bewusst offen: Shop
   (`docs/backlog.md`), offene-Posten-Liste je Partner, TOTP-MFA.
 
 ## Phasenplan

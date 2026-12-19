@@ -12,7 +12,7 @@ import { Select } from '@/components/form/field';
 import { Check, ChevronLeft, ChevronRight, Download, Plus, Trash2 } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { StageAction } from '@/components/erp/module-ui';
+import { StageAction } from '@/components/erp/ui/action';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
 import { qk } from '@/lib/queries';

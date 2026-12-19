@@ -17,7 +17,7 @@ import { Check } from 'lucide-react';
 import { Card, TodoChip } from '@/components/erp/detail-frame';
 import { Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { Amount, LedgerRow } from '@/components/erp/module-ui';
+import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Field, SelectField } from '@/components/form/field';
 import { ApiError, api } from '@/lib/api';

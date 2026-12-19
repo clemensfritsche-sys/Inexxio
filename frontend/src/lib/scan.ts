@@ -10,11 +10,6 @@ const OBJECT_ID_MAX = 999_999_999;
 // 9-stellig, erste Ziffer ≠ 0, mit Wortgrenzen (eine 10-stellige Zahl matcht NICHT).
 const OBJECT_ID_RE = /\b([1-9]\d{8})\b/;
 
-/** Inhalt, der in den QR-Code eines Objekts geschrieben wird. */
-export function encodeObjectCode(objectId: number): string {
-  return String(objectId);
-}
-
 /** Extrahiert aus einem gescannten Rohtext die Objektnummer (oder null). */
 function parseScannedCode(raw: string | null | undefined): number | null {
   if (!raw) return null;
@@ -41,7 +36,7 @@ export interface ScanCandidate {
 
 // Erwarteter Objekttyp eines Scan-Schritts – für ein klares Symbol im Scanner
 // («was muss ich jetzt scannen?»).
-export type ScanKind = 'user' | 'instance' | 'company' | 'article' | 'process' | 'object';
+export type ScanKind = 'user' | 'company' | 'object';
 
 /** **Wie die Sorte heisst – aus EINER Quelle**: ohne Angabe aus dem Typ (`TYPE_META`). */
 export function scanKindLabel(step?: ScanStep | null): string {
@@ -63,14 +58,6 @@ export const LOOKUP_HINT = 'Nummer oder Name';
 export function lookupHint(kind?: string | null): string {
   return kind ? `${kind} – ${LOOKUP_HINT}` : LOOKUP_HINT;
 }
-
-/**
- * **Die eine Wahl «das entscheidet sich erst am Band».** In einer Definition ist «bewusst
- * keiner» eine Entscheidung, keine Lücke: erste Zeile der Liste (`SearchSelect.emptyOption`)
- * und im leeren Feld. «Definiert» statt «scannen», weil auch getippt wird. Jedes solche Feld
- * erbt diesen Satz.
- */
-export const RUNTIME_CHOICE = 'Beim Ausführen definieren';
 
 export interface ScanStep {
   /**
@@ -133,21 +120,6 @@ export function offersFor(step: ScanStep | undefined): ScanCandidate[] {
   if (step.expected == null) return [];
   const wanted = Array.isArray(step.expected) ? step.expected : [step.expected];
   return wanted.map((objectId) => ({ objectId, label: scanKindLabel(step) }));
-}
-
-/**
- * ►►► **Ware zuerst, Ziel zuletzt** – der Ziel-Scan ist die Quittung der Ablage. ◄◄◄ Zuerst
- * gescannt wäre der Zielort eine Absichtserklärung. Eine Fuhre geht an EINEN Ort: auch im
- * Sammel-Scan stehen alle Waren vorn und das Ziel einmal am Ende. Die beiden Hälften gehören
- * zusammen – {@link deliveredTo} liest das Ziel dort, wo diese Funktion es hinstellt.
- */
-export function deliverySteps(goods: ScanStep[], target: ScanStep | null): ScanStep[] {
-  return target ? [...goods, target] : goods;
-}
-
-/** Das Ziel eines Vorgangs aus {@link deliverySteps}: die letzte Nummer – ohne Ziel keines. */
-export function deliveredTo(objectIds: number[], withTarget: boolean): number | null {
-  return withTarget ? Number(objectIds[objectIds.length - 1]) || null : null;
 }
 
 // ─── Die Deutung – austauschbar, heute genau eine ────────────────────────────

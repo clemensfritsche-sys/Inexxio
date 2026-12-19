@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, Undo2 } from 'lucide-react';
 import { ErrorText } from '@/components/erp/hints';
-import { ActionButton } from '@/components/erp/module-ui';
+import { ActionButton } from '@/components/erp/ui/action';
 import { Skeleton } from '@/components/erp/skeleton';
 import { Field, SelectField } from '@/components/form/field';
 import { api } from '@/lib/api';

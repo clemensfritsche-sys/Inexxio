@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Callable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,7 @@ from ..domain import policy
 from ..domain.errors import Invalid
 from ..models import Document, DocumentRef, StaffFact, UserProfile
 from . import (address_book, documents, leaving, pay_slips, payroll, payroll_docs, payroll_final,
-               payroll_time, people, places, sites, staff_facts, time_book)
+               payroll_time, people, sites, staff_facts, time_book)
 
 
 # ─── Aufgaben des Austritts (Soll ``d3_soll.md`` §5) ──────────────────────────────────────
@@ -50,9 +50,14 @@ def _paper(db: Session, person: int, field: str, part: str) -> Optional[bool]:
     return any(v is not None for v in documents.hanging_at(db, ids).values())
 
 
+#: ►► **Wer weiss, ob etwas bei einer Person liegt** (Ort = sie) – angemeldet vom Ort der Stücke
+#: (heute keiner, der Neubau meldet sich an); ohne Anmeldung liegt nichts bei ihr. ◄◄
+HOLDS: list[Callable[[Session, int], bool]] = []
+
+
 def _held_by(db: Session, person: int) -> bool:
     """Liegt noch ein Stück bei der Person (Ort = sie)? – die Rückgabe (Werkzeug, Schlüssel …)."""
-    return places.holds_any(db, person)
+    return any(fn(db, person) for fn in HOLDS)
 
 
 def due(db: Session, staff: list[UserProfile], today: Optional[date] = None) -> list[Due]:

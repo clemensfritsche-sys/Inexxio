@@ -313,14 +313,13 @@
 .kt-input[aria-invalid='true'] { border-color: var(--warning); }
 textarea.kt-input { height: auto; min-height: 52px; padding: 14px 16px; line-height: 1.5; resize: vertical; }
 select.kt-input:disabled { color: var(--fg-2); cursor: default; }
-/* In einer grauen Karte (Anschrift bearbeiten, Formular einer Zahlung – `.kt-on-grey`) ist das
-   Feld weiss – ebenso die gefundene Anschrift. */
-.kt-card .kt-input, .kt-on-grey .kt-input { background: #fff; }
+/* In einer grauen Karte (Anschrift bearbeiten) ist das Feld weiss – ebenso die gefundene Anschrift. */
+.kt-card .kt-input { background: #fff; }
 .kt-addr-sum { background: var(--bg-2); }
 .kt-card .kt-addr-sum { background: #fff; }
 /* Nur lesen sieht aus wie Text, nicht wie ein Feld: keine Fläche, kein Rahmen, kein Fokus
    (nur `input` – eine Auswahl gilt dem Browser ebenfalls als «read-only»). */
-input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only, .kt-on-grey input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
+input.kt-input:read-only, textarea.kt-input:read-only, .kt-card input.kt-input:read-only { height: auto; min-height: 24px; padding: 2px 0 0; resize: none;
   background: transparent; border-color: transparent; color: var(--fg-1); cursor: default; }
 input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: transparent; border-color: transparent; }
 .kt-select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;
@@ -395,11 +394,6 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 .kt-nav.erp-jump { position: relative; top: auto; flex: none; padding: 8px 16px; background: var(--bg-1); }
 .kt-nav.erp-jump > div { margin-inline: auto; }
 .kt-nav.erp-jump a { height: 34px; padding: 0 14px; font-size: 13.5px; }
-/* Was ein Feld übernimmt (Onshape): eine kurze Liste, Wort grau links, Wert rechts. */
-.erp-take { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 24px; padding: 12px 0;
-  border-top: 1px solid var(--border-1); border-bottom: 1px solid var(--border-1); font-size: 13.5px; color: var(--fg-1); }
-.erp-take dt { color: var(--fg-3); }
-.erp-take dd { margin: 0; min-width: 0; }
 .erp-secs { container-type: inline-size; }
 /* Der Abstand oben gehört der Fläche (`DETAIL_PANE`), nicht dem ersten Abschnitt. */
 .erp-secs > .kt-sec:first-child, .erp-secs > .erp-sep:first-child { border-top: 0; padding-top: 0; }
@@ -435,34 +429,6 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
   .erp-head-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
 
-/* ── Die Parteien eines Belegs (`beleg/parties`) – «Von» und «An» ─────────────────
-   Breit nebeneinander, Zeile für Zeile auf gleicher Höhe (subgrid); im schmalen Beleg (Handy)
-   untereinander, getrennt durch eine Haarlinie – zwei Spalten zu je 140 px brachen jede Anschrift. */
-.erp-parties-box { container-type: inline-size; min-width: 0; }
-.erp-parties { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: repeat(var(--side-rows), auto); min-width: 0; }
-.erp-party { display: grid; grid-row: span var(--side-rows); grid-template-rows: subgrid; row-gap: 4px;
-  min-width: 0; align-content: start; padding-right: 24px; }
-.erp-party.is-second { padding: 0 0 0 24px; border-left: 1px solid var(--border-1); }
-@container (max-width: 420px) {
-  .erp-parties { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 16px; }
-  .erp-party { grid-row: auto; grid-template-rows: none; padding: 0; }
-  .erp-party.is-second { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border-1); }
-}
-
-/* ── Das Datum am Prozessbild (`order-date`) – «ab»/«bis» neben dem Kreis ──────
-   Breit Wort und Feld nebeneinander; schmal das Wort über dem Feld und das Feld so schmal, wie
-   ein Datum es braucht – sonst ragte es neben dem Kreis über den Rand (390 px: bis 408). */
-.erp-order-date { display: flex; align-items: center; gap: 8px; }
-.erp-order-date > span { font-size: 13px; color: var(--fg-2); }
-.erp-order-date > div { width: 150px; }
-@media (max-width: 560px) {
-  .erp-order-date { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .erp-order-date > span { font-size: 12px; }
-  .erp-order-date > div { width: 112px; }
-  .erp-order-date .kt-input { padding-inline: 12px; }
-}
-
 /* ── Kopf und Fuss des Konto-/ERP-Bereichs ────────────────────
    ►►► Es gibt sie hier NICHT. ◄◄◄ Kopf und Fuss sind die der Website (Header.astro,
    Footer.astro) – übernommen beim Bauen (`website/scripts/export-shell.mjs` →
@@ -479,13 +445,6 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
    Kopfes selbst gewinnt. Gewollt verschieden bleibt nur das Glas (`html[data-site]`). */
 .ix-shell :where(button, input, select, textarea) { letter-spacing: normal; }
 .ix-shell :where(img, svg, video, canvas, audio, iframe, embed, object) { vertical-align: baseline; }
-
-.ix-eyebrow {
-  font: 600 11px/1.2 var(--font-body);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--inexxio-red);
-}
 
 @layer base {
   * { @apply border-border-1; }
@@ -573,14 +532,9 @@ input.kt-input:read-only:focus, textarea.kt-input:read-only:focus { background: 
 /* Abweichung-Knopf hebt sich dezent hervor: ruhend leicht amber hinterlegt, beim Hover satter. */
 .erp-idbtn-flag { background: var(--warning-bg); color: var(--warning); }
 .erp-idbtn-flag:hover { background: var(--warning); color: #fff; }
-/* Auftrag-Shortcut: dieselbe dezente Tönung wie der Abweichung-Knopf, aber in der
-   leisen Stimme (Slate) statt Amber – eine Handlung, keine Warnung. */
-.erp-idbtn-act { background: var(--accent-soft); color: var(--accent-ink); }
-.erp-idbtn-act:hover { background: var(--accent); color: #fff; }
 /* Deaktivieren/Ersetzen: dieselbe Mechanik in Rot – die Aktion ist eine Verwerfung. */
 .erp-idbtn-danger { background: var(--danger-bg); color: var(--danger); }
 .erp-idbtn-danger:hover { background: var(--danger); color: #fff; }
-.erp-idbtn-act:disabled, .erp-idbtn-act:disabled:hover { background: var(--bg-2); color: var(--fg-4); }
 .erp-idbtn:disabled { opacity: .4; cursor: not-allowed; }
 .erp-idbtn:disabled:hover { background: var(--bg-2); color: var(--fg-4); }
 .erp-idbtn-flag:disabled, .erp-idbtn-flag:disabled:hover { background: var(--bg-2); color: var(--fg-4); }
@@ -1042,17 +996,10 @@ html[data-embed] .ix-shell { display: none !important; }
 * { scrollbar-width: none; -ms-overflow-style: none; }
 *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
-/* ── Modulauswahl im Prozess (PROCESS_CORE §9) ──────────────────────────────
-   Ein Symbol je Modultyp, in seiner Farbe; der Name klappt beim Hovern DANEBEN auf.
-   Dieselbe Geste wie die Mengeneinheit am Artikel – und derselbe Grund, warum er
-   daneben und nicht darunter wächst: eine feste Zelle hält das Layout still, der Name
-   legt sich darüber. Ein wachsender Knopf bräche die Zeile um und wanderte unter dem
-   Cursor weg (Testnotizen #502/#503/#624). */
 /* ── Ein Knopf, der seinen Namen beim Zeigen ausklappt ────────────────────────
    ►►► **«Nur das Icon sichtbar, und beim Hovern der Titel daneben»** (Testnotiz
-   #900, davor #877–#896). ◄◄◄ Der Nutzer zeigt auf die **Modul-Palette** – also gibt es
-   die Geste **einmal** und nicht zweimal: `.ix-palette` ist ihre getönte Ausprägung im
-   Prozess-Editor, `.erp-actbtn-icon` ihre in jeder Modul-Karte.
+   #900, davor #877–#896). ◄◄◄ Die Geste gibt es **einmal** und nicht zweimal:
+   `.erp-actbtn-icon` ist ihre Ausprägung an jedem Symbol-Knopf.
 
    **Der Name kostet nichts, solange er eingeklappt ist**: `max-width: 0` hinter dem
    `overflow: hidden` des Knopfes – ein unsichtbares Kind, das die Breite mitbestimmt,
@@ -1110,34 +1057,6 @@ html[data-embed] .ix-shell { display: none !important; }
    genau daran hing das Schwingen. Ausgeklappt schiebt der Knopf seine Nachbarn zur
    Seite, und das ist harmlos: er selbst bleibt, wo er ist. */
 .ix-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-
-/* Die getönte Ausprägung: die **Bewegung** steht oben, hier nur die Gestalt. */
-.ix-palette {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-md);
-  border: 1px solid transparent;
-}
-.ix-palette-sm { width: 32px; height: 32px; }
-
-/* ── Die aktuelle Stelle im Prozess ──────────────────────────────────────────
-   Die wichtigste Frage an einem laufenden Auftrag ist «wo stehen die
-   Einzelinstanzen JETZT». Die kräftige Prozesslinie beantwortet sie schon – sie
-   endet dort –, aber ein Blick über ein langes Bild braucht einen Fixpunkt. Der
-   Ring ist genau das: ein leiser Puls in der **Statusfarbe** der Stelle, also
-   keine neue Farbe und keine zweite Aussage.
-
-   `box-shadow` statt eines zusätzlichen Elements: nichts wird umgebrochen,
-   nichts verschoben – die Pille bleibt exakt, wo sie ist. */
-@keyframes ix-live {
-  0%   { box-shadow: 0 0 0 0 var(--ix-live, transparent); }
-  70%  { box-shadow: 0 0 0 7px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-.ix-live { animation: ix-live 2.6s cubic-bezier(.3,.7,.4,1) infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .ix-live { animation: none; box-shadow: 0 0 0 3px var(--ix-live, transparent); }
-}
 
 /* ►►► **Eine Zeilen-Aktion erscheint beim Hovern** (Testnotiz #832). ◄◄◄
 

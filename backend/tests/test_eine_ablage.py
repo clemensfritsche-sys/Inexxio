@@ -1,25 +1,23 @@
-"""►►► **Eine Ablage – Belege, Modulfelder, Rechtstexte sind Dokumente.** ◄◄◄
+"""►►► **Eine Ablage – Pflichtfelder und Rechtstexte sind Dokumente.** ◄◄◄
 
-Jeder Wächter steht neben der Fehlerform, die er fängt: ein Papier ohne Dokument, eine
-Übernahme, die zweimal anlegt, ein Rechtstext aus dem Code statt aus dem Feld, ein Papier,
-das ohne Freigabe hinausgeht.
+Jeder Wächter steht neben der Fehlerform, die er fängt: eine Übernahme, die zweimal
+anlegt, ein Rechtstext aus dem Code statt aus dem Feld, ein Feld mit zwei Dokumenten.
 """
 
 import uuid
 
 import pytest
 
-from app.domain import voucher as vo
 from app.models import Attachment, Document, DocumentRef
-from app.services import documents, legal, tasks, voucher as svc, voucher_docs
+from app.services import documents, legal, tasks
+from tests.factories import house as _house
 from tests.runner import session
-from tests.test_zahlung_ablauf import _do, _house, _ready, _scene
 
 
 @pytest.fixture
 def db():
-    """Wie in den Zahlungstests: eine Sitzung mit dem Haus, das Belege stellen kann (Anschrift,
-    MWST-Nummer, AGB) – in einer leeren Datenbank gibt es sonst keines."""
+    """Eine Sitzung mit dem Haus (Anschrift, MWST-Nummer, AGB) – in einer leeren Datenbank
+    gibt es sonst keines."""
     s = session()
     _house(s)
     try:
@@ -27,33 +25,6 @@ def db():
     finally:
         s.rollback()
         s.close()
-
-
-def test_every_paper_is_a_document_in_the_module_field(db):
-    """Bug-Formen: (a) das Papier steht nur in ``voucher_documents``; (b) es hängt nicht im
-    Pflichtfeld des Moduls (dann liesse es sich löschen); (c) nicht bei der Partei."""
-    order, step, row, who = _scene(db, first=True)
-    _ready(db, order, step, row)
-    _do(db, order, step, "ask")
-    rec = svc.documents_of(db, row, vo.OFFER_DOC)[0]
-    assert rec.document_id and not hasattr(rec, "html"), "(a)"
-    doc = documents.field_document(db, order.object_id, "voucher.doc", f"step:{step.id}")
-    assert doc is not None and doc.id == rec.document_id and doc.source == "voucher", "(b)"
-    assert documents.delete_problem(db, doc), "(b) ein Beleg lässt sich nie löschen"
-    refs = {r.object_id for r in documents.refs_of(db, [doc.id])[doc.id]}
-    assert who.object_id in refs, "(c)"
-    assert "Offerte" in voucher_docs.paper_of(db, rec)
-
-
-def test_nothing_goes_out_without_release(db):
-    """Bug-Form: eine Zusage oder ein Zahlungseingang gibt ein Papier von selbst hinaus."""
-    order, step, row, who = _scene(db, first=True)
-    _ready(db, order, step, row)
-    _do(db, order, step, "ask")
-    _do(db, order, step, "agree", party=who.object_id)
-    assert not svc.documents_of(db, row, vo.CONFIRM_DOC)
-    assert f"pay:{row.id}" in {t.key for t in tasks.collect(db)}, (
-        "Was ansteht, ist eine Aufgabe am Auftrag.")
 
 
 def test_adoption_seeds_the_legal_texts_once(db):
@@ -151,7 +122,7 @@ def test_a_file_is_private_unless_the_website_shows_it(db):
 def test_a_mandatory_field_holds_exactly_one_document(db):
     """Bug-Form: zwei gleichzeitige «In das Feld» lassen zwei aktive Referenzen stehen – das
     Feld hätte zwei Dokumente, gelesen würde zufällig das jüngste. Die Datenbank weist die
-    zweite ab; nur ``voucher.doc`` sammelt (jedes Papier des Moduls)."""
+    zweite ab."""
     import pytest
     from sqlalchemy.exc import IntegrityError
 
@@ -159,15 +130,11 @@ def test_a_mandatory_field_holds_exactly_one_document(db):
     docs = [documents.file(db, raw=b"%PDF-1.4\n" + uuid.uuid4().bytes, filename=f"{i}.pdf",
                            mime="application/pdf", art="AGB", name=f"AGB {i}", source="file",
                            refs=[], actor=None)[0] for i in range(2)]
-    for d in docs:
-        db.add(DocumentRef(document_id=d.id, object_id=house.object_id, field="voucher.doc",
-                           part="step:1"))
-    db.flush()
-    part = f"unit:{uuid.uuid4().hex[:12]}"
-    db.add(DocumentRef(document_id=docs[0].id, object_id=house.object_id, field="capture.photo",
+    part = f"time:{uuid.uuid4().hex[:12]}"
+    db.add(DocumentRef(document_id=docs[0].id, object_id=house.object_id, field="time.proof",
                        part=part))
     db.flush()
-    db.add(DocumentRef(document_id=docs[1].id, object_id=house.object_id, field="capture.photo",
+    db.add(DocumentRef(document_id=docs[1].id, object_id=house.object_id, field="time.proof",
                        part=part))
     with pytest.raises(IntegrityError):
         with db.begin_nested():

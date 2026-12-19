@@ -168,8 +168,7 @@ def of_operator(db) -> dict[str, str]:
 
 
 def _uid(company: Any) -> str:
-    from . import voucher_head
-    return voucher_head.uid_of(company) or ""
+    return sites.uid_of(company) or ""
 
 
 

@@ -52,9 +52,6 @@ from ..domain import policy
 ROUTES: dict[str, str] = {
     "user": "/api/v1/erp/records/{}",
     "organization": "/api/v1/admin/companies/{}",
-    "article": "/api/v1/erp/articles/{}",
-    "order": "/api/v1/erp/orders/{}",
-    "instance": "/api/v1/erp/instances/{}",
 }
 #: So viel einer Antwort geht an die KI (Zeichen).
 RECORD_MAX = 6000
@@ -196,12 +193,12 @@ def tools_for(db: Session, viewer: Optional[UserProfile] = None) -> list[Tool]:
     ``viewer``, der Person, für die die KI arbeitet; ohne Person ``reader`` (nur Offenes). ◄◄◄"""
     viewer = viewer or reader()
     return [
-        Tool("find", "Sucht Datensätze (Personen, Firmen, Aufträge, Artikel, Instanzen) nach "
+        Tool("find", "Sucht Datensätze (Personen, Firmen) nach "
                      "Objektnummer oder Name. Gibt «Nummer · Typ · Name» je Treffer.",
              {"q": {"type": "string", "description": "Nummer oder ein Teil des Namens"}},
              lambda a: find(db, viewer, a.get("q")), doing="sucht"),
-        Tool("record", "Liest die Angaben eines Datensatzes (Person, Firma, Auftrag, Artikel, "
-                       "Instanz, Dokument) über seine Objektnummer.",
+        Tool("record", "Liest die Angaben eines Datensatzes (Person, Firma, Dokument) über "
+                       "seine Objektnummer.",
              {"object_id": {"type": "integer", "description": "9-stellige Objektnummer"}},
              lambda a: record(db, viewer, a.get("object_id")), doing="liest"),
         Tool("history", "Liest die neuesten Einträge im Verlauf eines Datensatzes: Nachrichten, "
