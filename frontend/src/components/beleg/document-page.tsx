@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Clock, CreditCard, LogIn, X } from 'lucide-react';
+import { Check, Clock, CreditCard, Handshake, LogIn, X } from 'lucide-react';
 import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
@@ -15,6 +15,7 @@ import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
 import { useT } from '@/lib/lang';
 import { formatAmount } from '@/lib/utils';
+import { Field } from '@/components/form/field';
 
 const NO_LINK = { title: 'Diesen Link gibt es nicht.', text: 'Bitte prüfen Sie den Link in unserer Mail.' };
 
@@ -106,6 +107,7 @@ export function DocumentPage() {
             {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
             {!paid && <PayByCard token={token} view={d} />}
+            <AcceptOffer token={token} view={d} name={mail.person_name} onMail={setMail} />
           </section>
           <Body view={d} />
         </article>
@@ -185,6 +187,73 @@ function PayByCard({ token, view }: { token: string; view: View }) {
       </div>
       {error && <p className={css.err} role="alert">{error}</p>}
     </>
+  );
+}
+
+/** Warum sich eine Offerte nicht annehmen lässt – in der Sprache der Seite (der Satz des ERP ist deutsch). */
+function useOfferWhy() {
+  const t = useT();
+  return (o: NonNullable<View['offer']>): string => {
+    if (o.state === 'superseded') {
+      return o.replaced_by
+        ? t('Diese Offerte ist ersetzt durch die Offerte {neu}.', { neu: o.replaced_by })
+        : t('Diese Offerte ist durch eine neuere ersetzt.');
+    }
+    if (o.state === 'expired') return t('Diese Offerte ist am {tag} abgelaufen.', { tag: day(o.valid_until) });
+    return t('Diese Offerte gilt nicht mehr – sie wird neu gestellt.');
+  };
+}
+
+/**
+ * ►► **Offerte annehmen** (E4) – mit dem eigenen Namen: «Mit Ihrem Namen nehmen Sie die Offerte <Nr>
+ * über <Betrag> an». Danach «Angenommen von … am …». Lässt sie sich nicht annehmen (ersetzt,
+ * abgelaufen, verändert), steht der Grund mit dem Telefon. Ohne `offer` (kein Angebot) nichts. ◄◄
+ */
+function AcceptOffer({ token, view, name, onMail }: {
+  token: string; view: View; name: string | null | undefined; onMail: (m: Mail) => void;
+}) {
+  const t = useT();
+  const why = useOfferWhy();
+  const [who, setWho] = useState(name ?? '');
+  const { busy, error, run } = useAction();
+  const o = view.offer;
+  if (!o) return null;
+  const sum = `${o.currency} ${formatAmount(o.gross)}`;
+  if (o.state === 'accepted') {
+    return (
+      <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '32px auto 0', display: 'flex',
+        alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--success)' }}>
+        <Check size={18} strokeWidth={2.25} />
+        {t('Angenommen von {name} am {tag}', { name: o.accepted_by ?? '', tag: day(o.accepted_at) })}
+      </p>
+    );
+  }
+  if (o.state !== 'open') {
+    return (
+      <div className={css.note}>
+        <h2 className={css.noteTitle}>{why(o)}</h2>
+        {o.phone && (
+          <p className={css.noteText}>
+            {t('Bitte rufen Sie uns an:')} <a href={`tel:${o.phone.replace(/\s/g, '')}`} style={{ color: 'inherit' }}>{o.phone}</a>
+          </p>
+        )}
+      </div>
+    );
+  }
+  const accept = () => run(async () => { onMail(await api.acceptDocument(token, view.object_id, who.trim())); });
+  return (
+    <div style={{ maxWidth: 460, margin: '40px auto 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <p className={css.noteText} style={{ textAlign: 'center' }}>
+        {t('Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.', { nr: o.number, betrag: sum })}
+        {' '}{t('Gültig bis {tag}.', { tag: day(o.valid_until) })}
+      </p>
+      <Field name="name" label={t('Ihr Name')} value={who} onChange={setWho} maxLength={200} required
+        autoComplete="name" onEnter={() => { if (who.trim()) void accept(); }} />
+      <button type="button" className={`${css.btn} ${css.agree}`} disabled={busy || !who.trim()} onClick={() => void accept()}>
+        <Handshake size={18} strokeWidth={2.25} />{t('Offerte annehmen')}
+      </button>
+      {error && <p className={css.err} role="alert">{error}</p>}
+    </div>
   );
 }
 
