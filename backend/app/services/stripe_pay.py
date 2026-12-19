@@ -1,15 +1,24 @@
-"""**Der Zahlungsdienst — der Kern als Bibliothek** (Bauplan E1).
+"""**Der Zahlungsdienst — online mit Karte bezahlen** (Neubau E3, Soll
+``docs/konzept/neubau/e3-geld-herein.md`` «Online mit Karte»; ``docs/stripe-setup.md``).
 
-Was bleibt, ist, was nicht am alten Beleg hing: die eine Naht zum Dienst (``_speaking`` – jeder
-Rohfehler wird ein deutscher Satz), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔
-``_amount_of``), der Schlüssel (``_api``) und die **Signaturprüfung des Webhooks**
-(``handle_webhook``). Zahlung vorbereiten, erstatten und buchen hingen am alten Beleg und
-kommen mit dem Geldvorgang des Neubaus (E2) wieder: bis dahin quittiert der Webhook jede
-Meldung, bucht nichts und meldet es (``core/report``).
+* ``pay_problem`` ↔ ``assert_pay`` – ob eine Rechnung auf ``/dokument`` online bezahlt werden kann:
+  ein Rechnungspapier, Zahlungsdienst bereit, mehr als die Toleranz offen; ``offer`` ist dieselbe Regel
+  als Angabe der Seite (``pay``: offen, Währung), ``checkout`` legt die Bezahlseite an (Stripe Checkout,
+  gehostet, über den offenen Betrag; Metadaten Gesellschaft, Beleg, Rechnung).
+* ``handle_webhook`` – die **Signatur** prüfen; ``checkout.session.completed`` mit ``paid`` bucht
+  über ``payments.record`` (Weg ``online``, Referenz = Kennung der Zahlung, ohne Person, Quelle
+  ``payments.STRIPE``) – **gebucht wird nur hier**, nie auf der Rückkehr der Bezahlseite. Eine zweite
+  Zustellung bucht nichts; jede andere Meldung wird quittiert.
+* Die eine Naht zum Dienst (``_speaking`` – jeder Rohfehler wird ein deutscher Satz, im Probelauf geht
+  nichts hinaus), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔ ``_amount_of``), der
+  Schlüssel (``_api``).
+
+Erstatten kommt mit E5.
 
 ## Ohne Schlüssel gibt es das alles nicht
 
-``config.payment_service_ready()`` ist ``False``, und der Webhook antwortet mit 404.
+``config.payment_service_ready()`` ist ``False``: kein Knopf auf ``/dokument``, und der Webhook
+antwortet mit 404.
 """
 
 import logging
@@ -19,11 +28,14 @@ from typing import Any, Iterator, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import outside
+from ..core import clock, outside, report
 from ..core.config import get_settings, payment_service_ready
 from ..domain import currency as cur
-from ..core import report
+from ..domain import money
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
+from ..models import Document, Voucher
+from . import objects, payments
+from . import log as events
 
 
 log = logging.getLogger(__name__)
@@ -90,16 +102,12 @@ def _speaking(what: str) -> Iterator[None]:
 #: **quittiert und ignoriert**: ein Ereignis, das niemand liest, ist kein Fehler, und ein
 #: 400 darauf brächte den Dienst nur dazu, es endlos erneut zuzustellen.
 #:
-#: ``payment_intent.succeeded`` ist die Meldung der **eigenen** Kasse. Sie trägt
-#: ``amount_received`` und die ``pi_…``-Id, und genau die nennt später auch eine
-#: Erstattung: darum findet ``voucher.of_reference`` den Vorgang ohne eine zweite Spalte.
-#:
-#: ``refund.updated`` meldet den späteren Ausgang einer Erstattung: eine, die «ausstehend»
-#: gebucht war und dann scheitert, wird gegengebucht (``_note_refund``).
-PAID = "payment_intent.succeeded"
-REFUNDED = "charge.refunded"
-REFUND_UPDATED = "refund.updated"
-EVENTS = (PAID, REFUNDED, REFUND_UPDATED)
+#: ``checkout.session.completed`` meldet die abgeschlossene Bezahlseite (Stripe Checkout); bezahlt
+#: ist sie erst mit ``payment_status`` = ``paid``. Die Kennung der Zahlung (``payment_intent``) wird
+#: die Referenz des Geldereignisses – eindeutig je Gesellschaft, darum bucht eine zweite Zustellung
+#: nichts doppelt.
+COMPLETED = "checkout.session.completed"
+EVENTS = (COMPLETED,)
 
 
 def _api():
@@ -125,14 +133,84 @@ def _minor(amount: Decimal, code: str) -> int:
     return int((amount.scaleb(cur.minor_units(code))).quantize(Decimal("1")))
 
 
+# ---------------------------------------------------------------------------
+# Online bezahlen – ob, und die Bezahlseite
+# ---------------------------------------------------------------------------
+
+def _payable(db: Session, doc: Document) -> tuple[Optional[str], Optional[Voucher], Optional[Any]]:
+    """Der Grund, warum nicht – sonst ``None`` mit dem Beleg und seinem Saldo."""
+    nr = objects.obj_nr(doc.object_id)
+    if not payment_service_ready():
+        return "Online bezahlen ist nicht eingerichtet – bitte per Überweisung.", None, None
+    voucher = payments.voucher_by_invoice_number(db, nr)
+    if voucher is None:
+        return f"Das Dokument {nr} ist keine Rechnung – online bezahlt wird nur eine Rechnung.", None, None
+    problem = money.currency_problem(voucher.currency)
+    if problem:
+        return problem, None, None
+    b = payments.balance_of(db, voucher)
+    if not b.owed:
+        return (f"Die Rechnung {nr} ist beglichen – offen {cur.money(b.open, voucher.currency)}.",
+                None, None)
+    return None, voucher, b
+
+
+def pay_problem(db: Session, doc: Document) -> Optional[str]:
+    """►► **Warum diese Rechnung nicht online bezahlt werden kann** – oder ``None``: ein
+    Rechnungspapier, der Zahlungsdienst bereit, mehr als die Toleranz offen (``money.TOLERANCE``). ◄◄
+    Zweite Form: ``assert_pay``; als Angabe der Seite ``offer``."""
+    return _payable(db, doc)[0]
+
+
+def assert_pay(db: Session, doc: Document) -> tuple[Voucher, Any]:
+    """Dieselbe Regel als Tor – der Beleg und sein Saldo, sonst 409 ``not_payable`` mit dem Satz."""
+    why, voucher, b = _payable(db, doc)
+    if why or voucher is None:
+        raise Conflict(why or "", code="not_payable")
+    return voucher, b
+
+
+def offer(db: Session, doc: Document) -> Optional[dict[str, str]]:
+    """Was die Seite zum Knopf «Mit Karte bezahlen» braucht – ``None``, wenn er nicht dasteht."""
+    why, voucher, b = _payable(db, doc)
+    if why or voucher is None:
+        return None
+    return {"open": cur.money(b.open, voucher.currency), "currency": voucher.currency}
+
+
+def checkout(db: Session, doc: Document, *, back: str) -> str:
+    """►►► **Die Bezahlseite anlegen** (Stripe Checkout, gehostet) – über den offenen Betrag, eine
+    Zeile «Rechnung <Nr>», Metadaten Gesellschaft, Beleg, Rechnung (auch an der Zahlung selbst);
+    zurück auf ``back`` (die Seite des Links). Gebucht wird erst durch den Webhook. ◄◄◄"""
+    voucher, b = assert_pay(db, doc)
+    stripe = _api()
+    nr = objects.obj_nr(doc.object_id)
+    meta = {"company": str(voucher.company_object_id), "voucher": str(voucher.id), "invoice": nr}
+    with _speaking("Bezahlung mit Karte vorbereiten"):
+        session = stripe.checkout.Session.create(
+            mode="payment", client_reference_id=nr, metadata=meta,
+            line_items=[{"quantity": 1, "price_data": {
+                "currency": voucher.currency.lower(), "unit_amount": _minor(b.open, voucher.currency),
+                "product_data": {"name": f"Rechnung {nr}"}}}],
+            payment_intent_data={"metadata": meta, "description": f"Rechnung {nr}"},
+            success_url=f"{back}&bezahlt={nr}", cancel_url=back)
+    url = str(_plain(session).get("url") or "")
+    if not url:
+        raise Conflict(STRIPE_TROUBLE)
+    events.event(db, "money.checkout", payments.place_of(db, voucher), {"invoice": nr})
+    return url
+
+
+# ---------------------------------------------------------------------------
+# Die Rückmeldung – hier, und nur hier, wird online bezahltes Geld gebucht
+# ---------------------------------------------------------------------------
+
 def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
-    """**Eine Rückmeldung entgegennehmen — und genau eine Zeile schreiben.**
+    """►►► **Eine Rückmeldung entgegennehmen** – signaturgeprüft: ohne gültige Signatur ist es
+    keine Meldung des Dienstes, sondern ein Fremder, der Zahlungen erfinden möchte. ◄◄◄
 
-    Signaturgeprüft: ohne gültige Signatur ist es keine Meldung des Dienstes, sondern ein
-    Fremder, der Zahlungen erfinden möchte.
-
-    Gebucht wird heute nichts: der Geldvorgang, an den eine Zahlung ginge, entsteht neu (E2).
-    """
+    ``checkout.session.completed`` mit ``paid`` bucht die Zahlung (``booked``; schon gebucht:
+    ``known``); unbezahlt ``unpaid``; jede andere Meldung ``ignored``."""
     stripe = _api()
     secret = get_settings().stripe_webhook_secret
     if not secret:
@@ -149,11 +227,56 @@ def handle_webhook(db: Session, *, raw: bytes, signature: Optional[str]) -> str:
     kind = str(event.get("type") or "")
     if kind not in EVENTS:
         return "ignored"
-    # **Es gibt (noch) keinen Geldvorgang, an den sie ginge** (Bauplan E1: der alte Beleg ist
-    # weg, der neue kommt mit E2). Quittiert, nicht gebucht – und gemeldet, denn eine Zahlung,
-    # die niemand bucht, darf nie still verschwinden.
-    report.warn(f"Zahlungsdienst: «{kind}» ohne Geldvorgang – nicht gebucht")
-    return "unknown"
+    session = (event.get("data") or {}).get("object") or {}
+    if session.get("payment_status") != "paid":
+        report.info(f"Zahlungsdienst: Bezahlseite {session.get('id')} abgeschlossen, aber nicht "
+                    f"bezahlt – nichts gebucht")
+        return "unpaid"
+    return _book(db, session)
+
+
+def _voucher_of(db: Session, session: dict[str, Any]) -> Optional[Voucher]:
+    """Der Beleg aus den Metadaten – nur, wenn Gesellschaft, Beleg, Rechnung und Währung
+    zusammenpassen."""
+    meta = session.get("metadata") or {}
+    try:
+        voucher = db.get(Voucher, int(meta.get("voucher") or 0))
+    except (TypeError, ValueError):
+        return None
+    invoice = str(meta.get("invoice") or "")
+    found = payments.voucher_by_invoice_number(db, invoice) if invoice else None
+    if (voucher is None or found is None or found.id != voucher.id
+            or str(voucher.company_object_id) != str(meta.get("company") or "")
+            or str(session.get("currency") or "").upper() != voucher.currency):
+        return None
+    return voucher
+
+
+def _book(db: Session, session: dict[str, Any]) -> str:
+    """Die bezahlte Sitzung als Zahlung buchen – genau einmal (die Referenz ist eindeutig); was nicht
+    gebucht werden kann, meldet sich als Fehler (eine bezahlte Rechnung verschwindet nie still)."""
+    voucher = _voucher_of(db, session)
+    reference = str(session.get("payment_intent") or session.get("id") or "")
+    if voucher is None or not reference:
+        report.error(f"Zahlungsdienst: bezahlte Sitzung {session.get('id')} passt zu keiner Rechnung "
+                     f"– nicht gebucht")
+        return "unknown"
+    if payments.reference_problem(db, voucher.company_object_id, reference):
+        return "known"
+    amount = _amount_of(session.get("amount_total"), voucher.currency)
+    try:
+        with db.begin_nested():
+            payments.record(db, None, voucher, day=clock.today(), amount=amount, method=money.ONLINE,
+                            reference=reference, source=payments.STRIPE)
+    except Conflict as exc:
+        if exc.code == "reference":
+            return "known"
+        report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
+        return "unbooked"
+    except Rejected as exc:
+        report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
+        return "unbooked"
+    return "booked"
 
 
 def _plain(obj: Any) -> dict[str, Any]:

@@ -3305,6 +3305,63 @@
         }
       }
     },
+    "/api/v1/public/document/{token}/{nr}/pay": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Pay",
+        "description": "**Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer\nRechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.",
+        "operationId": "pay_api_v1_public_document__token___nr__pay_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/webhook": {
       "post": {
         "tags": [
@@ -8016,7 +8073,7 @@
           "money"
         ],
         "summary": "Money Of",
-        "description": "Der Abschnitt «Geld» eines Auftrags: Positionen, Summen je Steuersatz, gestellte Rechnungen und ob «Rechnung stellen» geht (sonst der Satz, warum).",
+        "description": "Der Abschnitt «Geld» eines Auftrags: Positionen, Summen je Steuersatz, gestellte Rechnungen, ob «Rechnung stellen» geht (sonst der Satz, warum), Saldo mit Zustand und die Geldereignisse.",
         "operationId": "money_of_api_v1_erp_orders__object_id__money_get",
         "security": [
           {
@@ -8411,6 +8468,302 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/payments": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Payment Record",
+        "description": "Eine Zahlung zum Auftrag erfassen (Betrag brutto, Valuta, Weg, Zahler, Referenz) – nach der Rechnung verteilt nach ihren Sätzen, vorher eine Vorauszahlung mit Quittung.",
+        "operationId": "payment_record_api_v1_erp_orders__object_id__money_payments_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/writeoff": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Payment Write Off",
+        "description": "Den offenen Rest der Rechnung des Auftrags ausbuchen – je Steuersatz, mit Grund (Skonto, Rundung, Kulanz, Uneinbringlich).",
+        "operationId": "payment_write_off_api_v1_erp_orders__object_id__money_writeoff_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/keep": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Payment Keep",
+        "description": "Eine Überzahlung am Auftrag behalten – das Zuviel wird Entgelt, je Steuersatz.",
+        "operationId": "payment_keep_api_v1_erp_orders__object_id__money_keep_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/money/events/{event_id}/reverse": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Payment Reverse",
+        "description": "Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung gegenbuchen – genau einmal, mit Grund; eine Online-Zahlung nie von Hand.",
+        "operationId": "payment_reverse_api_v1_erp_money_events__event_id__reverse_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/open-items": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Open Items",
+        "description": "Offene Posten einer eigenen Gesellschaft: je Rechnung, die noch offen ist, Partei, Datum, fällig und offen – die ältesten fälligen zuerst, 30 je Seite (`after` = `next` der vorigen Seite).",
+        "operationId": "open_items_api_v1_erp_companies__object_id__open_items_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenItemsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/companies/{object_id}/periods": {
       "get": {
         "tags": [
@@ -8498,6 +8851,123 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PeriodOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank-file/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Bank File Preview",
+        "description": "Eine Bankdatei (camt.054/camt.053) einer eigenen Gesellschaft lesen: je Gutschrift zugeordnet (Rechnung, Partei, offen), schon erfasst oder ohne Zuordnung mit Grund – nichts gespeichert.",
+        "operationId": "bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankFileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank-file": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Bank File Book",
+        "description": "Eine Bankdatei übernehmen: jede zugeordnete Gutschrift als Zahlung (Überweisung, Referenz der Bank) buchen und die Datei als Dokument «Bankauszug» an die Gesellschaft legen – dieselbe Datei zweimal bucht nichts doppelt.",
+        "operationId": "bank_file_book_api_v1_erp_companies__object_id__bank_file_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankFileOut"
                 }
               }
             }
@@ -9085,6 +9555,163 @@
         ],
         "title": "Attachment"
       },
+      "BankFileOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BankRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Die Gutschriften in der Reihenfolge der Datei."
+          },
+          "booked": {
+            "type": "integer",
+            "title": "Booked",
+            "description": "Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).",
+            "default": 0
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id",
+            "description": "Das Dokument «Bankauszug» an der Gesellschaft (Vorschau: leer)."
+          }
+        },
+        "type": "object",
+        "title": "BankFileOut",
+        "description": "**Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das\nDokument «Bankauszug»."
+      },
+      "BankInvoiceOut": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "Die Rechnungsnummer (Objektnummer des Rechnungspapiers, 9 Stellen)."
+          },
+          "order_object_id": {
+            "type": "integer",
+            "title": "Order Object Id",
+            "description": "Der Auftrag der Rechnung (Objektnummer)."
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut",
+            "description": "Die Partei der Rechnung."
+          },
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "description": "Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in derselben Datei abgezogen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "order_object_id",
+          "party",
+          "open"
+        ],
+        "title": "BankInvoiceOut",
+        "description": "Die Rechnung, der eine Gutschrift zugeordnet ist (bzw. die ihre Referenz nennt)."
+      },
+      "BankRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Die Referenz der Bank – fest je Gutschrift; gebucht wird sie als Referenz der Zahlung."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Valuta, sonst Buchungsdatum."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Der Betrag der Gutschrift (Dezimalzahl, Punkt)."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung (ISO 4217), wie in der Datei."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die strukturierte Referenz (RF… oder QR-Referenz), wie in der Datei."
+          },
+          "debtor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debtor",
+            "description": "Der Name des Zahlers aus der Datei."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "known",
+              "unmatched"
+            ],
+            "title": "State",
+            "description": "'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Zuordnung – ein Satz."
+          },
+          "invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankInvoiceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "day",
+          "amount",
+          "currency",
+          "state"
+        ],
+        "title": "BankRow",
+        "description": "Eine Gutschrift der Bankdatei und ihre Zuordnung."
+      },
       "Body_add_file_api_v1_erp_assistant_files_post": {
         "properties": {
           "files": {
@@ -9101,6 +9728,36 @@
           "files"
         ],
         "title": "Body_add_file_api_v1_erp_assistant_files_post"
+      },
+      "Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post"
+      },
+      "Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"
       },
       "Body_chunk_api_v1_erp_recordings__recording_id__chunks_post": {
         "properties": {
@@ -9153,7 +9810,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei).",
             "default": "file"
           },
           "refs": {
@@ -11839,6 +12496,133 @@
         "title": "ErpAdminUpdate",
         "description": "Was am **ERP-Benutzer-Datensatz** änderbar ist.\n\n**ERP ist Master:** das sind ALLE Felder, die die Person selbst pflegen kann\n(geerbt von ``UserProfileUpdate``) **plus** die Anstellungsdaten. Vorher war\ndies eine schmale Extra-Liste – das ERP konnte Name, Adresse, Firmenangaben und\nBankverbindung nur ANZEIGEN, editieren konnte sie allein die Person in ihrem\nKonto. Damit lag die Wahrheit ausserhalb des ERP, also genau verkehrt herum.\nDurch die Vererbung kann die Liste auch nicht mehr auseinanderlaufen."
       },
+      "EventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "journal_no": {
+            "type": "integer",
+            "title": "Journal No"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Doc Date"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "title": "Period"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "payer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id"
+          },
+          "reverses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reverses"
+          },
+          "reversed_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reversed By"
+          },
+          "can_reverse": {
+            "type": "boolean",
+            "title": "Can Reverse",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "word",
+          "journal_no",
+          "doc_date",
+          "period",
+          "gross"
+        ],
+        "title": "EventOut",
+        "description": "Ein Geldereignis am Beleg – Rechnung, Quittung (Zahlung mit Papier), Zahlung, Ausbuchung,\nÜberzahlung, Gegenbuchung."
+      },
       "ExpenseConfirmIn": {
         "properties": {
           "amount": {
@@ -12870,6 +13654,26 @@
         ],
         "title": "IssuedOut",
         "description": "Eine gestellte Rechnung – ihr Papier und ihr Geldereignis."
+      },
+      "KeepIn": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Tag, nicht in der Zukunft; leer = heute."
+          }
+        },
+        "type": "object",
+        "title": "KeepIn",
+        "description": "**Die Überzahlung behalten** – das Zuviel wird Entgelt, je Steuersatz."
       },
       "KnowledgeOut": {
         "properties": {
@@ -14067,6 +14871,68 @@
               }
             ],
             "title": "Why"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "default": "0.00"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "Der Zustand: 'open' (offen), 'partial' (teilweise), 'settled' (beglichen), 'overpaid' (überzahlt); leer = noch nichts zu bezahlen."
+          },
+          "paid": {
+            "type": "string",
+            "title": "Paid",
+            "default": "0.00"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue",
+            "default": false
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Events",
+            "default": []
+          },
+          "may_pay": {
+            "type": "boolean",
+            "title": "May Pay",
+            "default": false
+          },
+          "may_write_off": {
+            "type": "boolean",
+            "title": "May Write Off",
+            "default": false
+          },
+          "may_keep": {
+            "type": "boolean",
+            "title": "May Keep",
+            "default": false
           }
         },
         "type": "object",
@@ -14565,6 +15431,99 @@
         ],
         "title": "OnshapeVersion"
       },
+      "OpenItemOut": {
+        "properties": {
+          "voucher": {
+            "type": "integer",
+            "title": "Voucher"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "invoice": {
+            "type": "string",
+            "title": "Invoice"
+          },
+          "invoice_object_id": {
+            "type": "integer",
+            "title": "Invoice Object Id"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Doc Date"
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "title": "Due"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher",
+          "invoice",
+          "invoice_object_id",
+          "party",
+          "doc_date",
+          "due",
+          "overdue",
+          "open"
+        ],
+        "title": "OpenItemOut"
+      },
+      "OpenItemsOut": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenItemOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company"
+        ],
+        "title": "OpenItemsOut",
+        "description": "**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten."
+      },
       "OrderIn": {
         "properties": {
           "template": {
@@ -15001,6 +15960,30 @@
         "title": "PaperOut",
         "description": "Das Rechnungspapier – in der Vorschau ohne Nummer."
       },
+      "PartyOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id"
+        ],
+        "title": "PartyOut"
+      },
       "PasskeyLoginResult": {
         "properties": {
           "firebase_token": {
@@ -15262,6 +16245,21 @@
         ],
         "title": "PayMonthOut"
       },
+      "PayOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PayOut",
+        "description": "Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser."
+      },
       "PayPaymentsView": {
         "properties": {
           "company_object_id": {
@@ -15282,6 +16280,67 @@
           "months"
         ],
         "title": "PayPaymentsView"
+      },
+      "PaymentIn": {
+        "properties": {
+          "amount": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Amount",
+            "description": "Der Betrag BRUTTO in CHF, grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Valuta – der Tag, an dem das Geld einging, nicht in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt die nächste offene."
+          },
+          "method": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Method",
+            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen."
+          },
+          "payer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payer",
+            "description": "Die Objektnummer, wer bezahlt hat – eine Person oder eine Firma; leer = die Partei des Auftrags."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "method"
+        ],
+        "title": "PaymentIn",
+        "description": "**Eine Zahlung erfassen** – Geld kam zum Beleg des Auftrags herein (E3)."
       },
       "PeriodIn": {
         "properties": {
@@ -15886,6 +16945,17 @@
               }
             ],
             "title": "Hangs At"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."
           }
         },
         "type": "object",
@@ -15940,6 +17010,27 @@
         "type": "object",
         "title": "PublicMail",
         "description": "**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."
+      },
+      "PublicPay": {
+        "properties": {
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "description": "Was offen ist (Dezimalzahl, Punkt) – der Betrag der Bezahlseite."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung (ISO 4217)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "open",
+          "currency"
+        ],
+        "title": "PublicPay",
+        "description": "Was der Knopf «Mit Karte bezahlen» zeigt."
       },
       "PublicSigner": {
         "properties": {
@@ -16730,6 +17821,23 @@
           "field"
         ],
         "title": "RequirementOut"
+      },
+      "ReverseIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Was falsch war (Pflicht, höchstens 200 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReverseIn",
+        "description": "**Gegenbuchen** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben."
       },
       "RunAkontoOut": {
         "properties": {
@@ -20144,6 +21252,36 @@
         ],
         "title": "VoidIn",
         "description": "Eine Zeile von Hand zurücknehmen (append-only: eine Gegenzeile)."
+      },
+      "WriteOffIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Skonto, Rundung, Kulanz, Uneinbringlich."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Tag der Ausbuchung, nicht in der Zukunft; leer = heute."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "WriteOffIn",
+        "description": "**Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung)."
       },
       "YearListIn": {
         "properties": {

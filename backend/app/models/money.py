@@ -7,6 +7,9 @@
   Geldereignis und im Papier.
 * ``MoneyEvent`` · ``MoneyLine`` – das Geldereignis in fester Form (L7, R64) mit Journalnummer je
   Gesellschaft (R5) und Beträgen je Steuercode; **append-only**.
+* E3: eine Zahlung trägt ihren Weg (``method``) und die Referenz der Bank (``reference``, eindeutig je
+  Gesellschaft), eine Gegenbuchung ihr Original (``reverses_id``, eindeutig), Ausbuchung und
+  Gegenbuchung den Grund (``reason``) – Migration 218.
 * ``Period`` – «abgeschlossen bis» je Gesellschaft (R66, T13); **append-only**.
 """
 
@@ -86,6 +89,16 @@ class MoneyEvent(Base, TimestampMixin):
                         "OR document_id IS NOT NULL", name="ck_money_events_paper"),
         CheckConstraint("service_from IS NULL OR service_to IS NULL OR service_from <= service_to",
                         name="ck_money_events_service"),
+        # E3 (Migration 218): Zahlung mit Weg, Gegenbuchung mit Original, Grund wo Pflicht.
+        CheckConstraint("method IN ('bank', 'cash', 'card', 'online')",
+                        name="money_events_method_check"),
+        CheckConstraint("kind <> 'payment' OR method IS NOT NULL",
+                        name="ck_money_events_payment_method"),
+        CheckConstraint("(kind = 'offset') = (reverses_id IS NOT NULL)", name="ck_money_events_offset"),
+        CheckConstraint("kind NOT IN ('writeoff', 'offset') OR length(btrim(coalesce(reason, ''))) > 0",
+                        name="ck_money_events_reason"),
+        Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
+              postgresql_where=text("reference IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -111,6 +124,15 @@ class MoneyEvent(Base, TimestampMixin):
     service_from: Mapped[Optional[date]] = mapped_column(Date)
     service_to: Mapped[Optional[date]] = mapped_column(Date)
     supplier_number: Mapped[Optional[str]] = mapped_column(String(60))
+    #: Der Weg einer Zahlung (``domain/money.METHODS``) – ``online`` bucht nur der Zahlungsdienst.
+    method: Mapped[Optional[str]] = mapped_column(String(10))
+    #: Referenz der Bank bzw. Kennung des Zahlungsdienstes – eindeutig je Gesellschaft.
+    reference: Mapped[Optional[str]] = mapped_column(String(80))
+    #: Die Gegenbuchung zeigt auf ihr Original – je Original genau eine (eindeutig).
+    reverses_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), unique=True)
+    #: Der Grund – Pflicht an Ausbuchung und Gegenbuchung.
+    reason: Mapped[Optional[str]] = mapped_column(String(200))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 

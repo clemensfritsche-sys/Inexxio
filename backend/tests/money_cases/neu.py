@@ -3,8 +3,9 @@
 EINE Funktion ``rechne(fall) -> dict`` – wie ``alt.py``, aber Rechnung und Entgeltsminderung
 rechnet jetzt der neue Kern: Steuercode mit Satz am Leistungsdatum (heute), Rundung je Satz auf
 der Summe (``money.tax_on``), wählbare Codes nach Anschrift (``money.choices``), das Wort des
-Papiers (``money.paper_word``). Was E2 noch nicht baut (Lieferantenrechnung E6, Saldo,
-Gutschrift und Mahnung E3), fährt weiter die Bibliothek (``alt.py``) – dieselbe Tabelle, bis die
+Papiers (``money.paper_word``); seit E3 auch Saldo und Ausgleich (``money.balance``) und Skonto je
+Satz als verteilte Ausbuchung (``money.allocate``). Was noch nicht gebaut ist (Lieferantenrechnung E6,
+Gutschrift und Mahnung E5), fährt weiter die Bibliothek (``alt.py``) – dieselbe Tabelle, bis die
 Etappe ihren Teil hierher holt.
 """
 
@@ -14,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.core import clock
+from app.domain import currency as cur
 from app.domain import money
 from tests.money_cases import alt
 from tests.money_cases.alt import NichtGebaut  # noqa: F401 – der Test fängt sie hier
@@ -60,15 +62,42 @@ def _rechnung(e: dict) -> dict:
 
 
 def _entgeltsminderung(e: dict) -> dict:
+    """Skonto je Satz (M14) wie E3 es bucht: die Ausbuchung (brutto) über ``money.allocate`` nach den
+    Brutto-Beträgen je Satz verteilt, die Steuer aus dem Brutto heraus."""
     code = e["waehrung"]
     rows = money.split(_nets(e["positionen"], None, code), code, clock.today())
-    cut = money.reduction(rows, Decimal(e["prozent"]), code)
-    return {"aufteilung": _rows(cut), "summe": _summe(cut, code)}
+    gross = Decimal(money.totals(rows, code)["gross"])
+    cut = cur.round_to(gross * Decimal(e["prozent"]) / Decimal(100), code)
+    weights = {r["code"]: Decimal(r["net"]) + Decimal(r["tax"]) for r in rows}
+    parts = money.allocate(cut, weights, code, clock.today())
+    return {"aufteilung": _rows(parts), "summe": _summe(parts, code)}
+
+
+#: Die Tabelle nennt die behaltene Überzahlung mit dem Wort des alten Kerns («tip»).
+_AUSGLEICH = {money.WRITEOFF: "writeoff", money.OVERPAYMENT: "tip"}
+
+
+def _saldo(e: dict) -> dict:
+    """Saldo, Zustand und Ausgleich über ``money.balance`` (E3): die Rechnung als Ereignis, das Geld
+    als Zahlungen, der Ausgleich als Ausbuchung bzw. behaltene Überzahlung über den Rest."""
+    code = e["waehrung"]
+    rows = money.split(_nets(e["positionen"], None, code), code, clock.today())
+    gross = Decimal(money.totals(rows, code)["gross"])
+    entries = [money.Entry(money.INVOICE, gross)] + [money.Entry(k, Decimal(v)) for k, v in e["geld"]]
+    now = money.balance(entries)
+    kind = money.settle_kind(now)
+    after = now
+    if kind is not None:
+        after = money.balance(entries + [money.Entry(kind, abs(now.open))])
+    return {"rechnung": cur.money(gross, code), "offen": cur.money(now.open, code),
+            "zustand": now.state, "ausgleich": _AUSGLEICH.get(kind) if kind else None,
+            "grund_pflicht": kind is not None and money.reason_problem(kind, None) is not None,
+            "nach_ausgleich": {"offen": cur.money(after.open, code), "zustand": after.state}}
 
 
 def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
-    neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung}
+    neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

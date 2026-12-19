@@ -306,5 +306,7 @@
   "Je Jahr der Lohnausweis für die Steuererklärung.": "The salary certificate for each year, for your tax return.",
   "Lohnausweis {jahr}": "Salary certificate {jahr}",
   "Lohnausweis öffnen": "Open salary certificate",
-  "ändern": "change"
+  "ändern": "change",
+  "Danke – die Zahlung wird verbucht.": "Thank you – the payment is being booked.",
+  "Mit Karte bezahlen · {betrag}": "Pay by card · {betrag}"
 }

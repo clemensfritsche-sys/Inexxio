@@ -11,6 +11,7 @@ import { Card } from '@/components/erp/detail-frame';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Skeleton } from '@/components/erp/skeleton';
 import { DayField } from '@/components/form/field';
+import { BankFile, OpenItems } from './company-money';
 
 /** Der Vorschlag: das Monatsende nach dem bisherigen Abschluss – sonst das Ende des Vormonats. */
 function proposal(closed: string | null | undefined): string {
@@ -23,11 +24,33 @@ function proposal(closed: string | null | undefined): string {
 }
 
 /**
- * ►►► **Die Bücher einer eigenen Gesellschaft** (Neubau E2, Tor T13) – nur der Admin. ◄◄◄
- * «Abgeschlossen bis» und «Abschliessen» bis zu einem Monatsende. Endgültig: eine Periode öffnet sich
- * nie wieder, darum fragt der Knopf einmal nach. Welche Tage gehen, sagt der Server (am Feld).
+ * ►►► **Der Abschnitt «Geld» einer eigenen Gesellschaft** (Neubau E2 · E3). ◄◄◄ Offene Posten, Bankdatei
+ * einlesen (`company-money`) und die Bücher: «Abgeschlossen bis» und – nur der Admin – «Abschliessen» bis
+ * zu einem Monatsende (Tor T13). Endgültig: eine Periode öffnet sich nie wieder, darum fragt der Knopf
+ * einmal nach. Welche Tage gehen, sagt der Server (am Feld).
  */
-export function CompanyBooks({ company }: { company: number }) {
+export function CompanyBooks({ company, isAdmin }: { company: number; isAdmin: boolean }) {
+  return (
+    <Card title="Geld" jump wide>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="ix-micro is-quiet">Offene Posten</span>
+          <OpenItems company={company} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="ix-micro is-quiet">Bankdatei</span>
+          <BankFile company={company} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="ix-micro is-quiet">Bücher</span>
+          <Books company={company} isAdmin={isAdmin} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Books({ company, isAdmin }: { company: number; isAdmin: boolean }) {
   const qc = useQueryClient();
   const period = useQuery({
     queryKey: qk.period(company),
@@ -38,7 +61,7 @@ export function CompanyBooks({ company }: { company: number }) {
   const [sure, setSure] = useState(false);
   const [field, setField] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht abgeschlossen.');
-  if (!period) return <Card title="Bücher" jump><Skeleton lines={2} /></Card>;
+  if (!period) return <Skeleton lines={2} />;
   const value = until ?? proposal(period.closed_until);
   const close = async () => {
     setField(null);
@@ -48,12 +71,12 @@ export function CompanyBooks({ company }: { company: number }) {
     if (res) { qc.setQueryData(qk.period(company), res); setUntil(null); }
   };
   return (
-    <Card title="Bücher" jump>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <p style={{ margin: 0, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
           <LockKeyhole size={14} style={{ color: 'var(--fg-3)' }} />
           {period.closed_until ? <>Abgeschlossen bis <strong>{dayWritten(period.closed_until)}</strong></> : 'Noch keine Periode abgeschlossen.'}
         </p>
+        {isAdmin && <>
         <div style={{ maxWidth: 240 }}>
           <DayField name="until" label="Abschliessen bis" value={value} onChange={(v) => { setUntil(v); setSure(false); }}
             info="Das Ende eines Monats – höchstens das des laufenden." error={field === 'until' ? error : null} />
@@ -66,7 +89,7 @@ export function CompanyBooks({ company }: { company: number }) {
                 style={{ color: 'var(--danger)' }}>Endgültig abschliessen bis {dayWritten(value)}</button>}
         </div>
         {error && field !== 'until' && <ErrorText msg={error} />}
+        </>}
       </div>
-    </Card>
   );
 }

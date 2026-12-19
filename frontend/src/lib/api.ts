@@ -1091,6 +1091,52 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/invoice', { path: { object_id: objectId }, body });
   }
 
+  // ─── Geld kommt herein (Neubau E3) ──────────────────────────────────────────
+  /** Eine Zahlung zum Auftrag erfassen – vor der Rechnung eine Vorauszahlung mit Quittung. */
+  recordPayment(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/payments'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/payments', { path: { object_id: objectId }, body });
+  }
+
+  /** Den offenen Rest ausbuchen – je Steuersatz, mit Grund. */
+  writeOff(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/writeoff'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/writeoff', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Überzahlung behalten – das Zuviel wird Entgelt. */
+  keepOverpayment(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/keep', { path: { object_id: objectId }, body: {} });
+  }
+
+  /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */
+  reverseMoney(eventId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/money/events/{event_id}/reverse', { path: { event_id: eventId }, body: { reason } });
+  }
+
+  /** Offene Posten einer eigenen Gesellschaft – 30 je Seite, `after` = `next` der vorigen. */
+  openItems(objectId: number, after?: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/open-items',
+      { path: { object_id: objectId }, query: { after: after || undefined } }, req);
+  }
+
+  /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
+  bankFilePreview(objectId: number, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview', form, { object_id: objectId });
+  }
+
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
+  bankFileBook(objectId: number, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
+  }
+
+  /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – die Adresse der Kasse des Zahlungsdienstes. */
+  payDocument(token: string, nr: number) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr } });
+  }
+
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
   companyPeriod(objectId: number, req?: Req) {
     return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);

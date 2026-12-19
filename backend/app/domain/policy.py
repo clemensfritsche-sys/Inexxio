@@ -24,7 +24,7 @@ Die Rolle ist der Zugang (``ROLES``); ins ERP darf ``STAFF_ROLES``. Wer handelt,
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from .competences import RELEASE
+from .competences import BUERO, RELEASE
 from .errors import Forbidden
 
 ADMIN_ROLE, EMPLOYEE_ROLE, USER_ROLE = "admin", "employee", "user"
@@ -56,6 +56,9 @@ RULES: dict[str, Rule] = {
     "mailbox.connect": Rule(ADMIN, "Ein Postfach verbindet oder trennt nur der Admin."),
     # Geld (Neubau E2): Perioden schliessen (R66)
     "money.period": Rule(ADMIN, "Perioden schliesst nur der Admin."),
+    # Geld (Neubau E3): Zahlung erfassen, Rest ausbuchen, Überzahlung behalten, gegenbuchen
+    "money.payment": Rule(STAFF, f"Geld erfasst und bucht aus, wer «{BUERO}» kann – oder der Admin.",
+                          skill=BUERO),
     # Zeiterfassung
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),

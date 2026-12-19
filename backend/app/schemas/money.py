@@ -11,6 +11,8 @@ from ..domain import money as _m
 _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
 _CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values())
 _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
+_METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
+_STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
 LineKind = Literal["service", "goods"]
@@ -80,6 +82,93 @@ class PeriodIn(BaseModel):
                         "(«2026-12-31»), später als der bisherige Abschluss.")
 
 
+class PaymentIn(BaseModel):
+    """**Eine Zahlung erfassen** – Geld kam zum Beleg des Auftrags herein (E3)."""
+
+    amount: str = Field(max_length=20, description="Der Betrag BRUTTO in CHF, grösser als 0, zwei "
+                        "Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.")
+    day: Optional[date] = Field(None, description="Valuta – der Tag, an dem das Geld einging, nicht "
+                                "in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt "
+                                "die nächste offene.")
+    method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}. Online mit Karte bucht nur "
+                        "der Zahlungsdienst selbst – von Hand abgewiesen.")
+    payer: Optional[int] = Field(None, description="Die Objektnummer, wer bezahlt hat – eine Person "
+                                 "oder eine Firma; leer = die Partei des Auftrags.")
+    reference: Optional[str] = Field(None, max_length=80, description="Die Referenz der Bank bzw. "
+                                     "der Gutschrift (höchstens 80 Zeichen), eindeutig je "
+                                     "Gesellschaft; leer = keine.")
+
+
+class WriteOffIn(BaseModel):
+    """**Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung)."""
+
+    reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Der Grund (Pflicht, "
+                        f"höchstens {_m.REASON_MAX} Zeichen), z. B. {', '.join(_m.WRITEOFF_REASONS)}.")
+    day: Optional[date] = Field(None, description="Der Tag der Ausbuchung, nicht in der Zukunft; "
+                                "leer = heute.")
+
+
+class KeepIn(BaseModel):
+    """**Die Überzahlung behalten** – das Zuviel wird Entgelt, je Steuersatz."""
+
+    day: Optional[date] = Field(None, description="Der Tag, nicht in der Zukunft; leer = heute.")
+
+
+class ReverseIn(BaseModel):
+    """**Gegenbuchen** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben."""
+
+    reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Was falsch war "
+                        f"(Pflicht, höchstens {_m.REASON_MAX} Zeichen).")
+
+
+class PartyOut(BaseModel):
+    object_id: int
+    name: Optional[str] = None
+
+
+class EventOut(BaseModel):
+    """Ein Geldereignis am Beleg – Rechnung, Quittung (Zahlung mit Papier), Zahlung, Ausbuchung,
+    Überzahlung, Gegenbuchung."""
+    id: int
+    kind: str
+    word: str
+    journal_no: int
+    doc_date: date
+    period: date
+    #: Brutto, mit dem Vorzeichen seiner Zeilen (eine Gegenbuchung negativ).
+    gross: str
+    method: Optional[str] = None
+    payer: Optional[PartyOut] = None
+    reference: Optional[str] = None
+    reason: Optional[str] = None
+    #: Das Papier (Rechnung, Quittung).
+    document_object_id: Optional[int] = None
+    #: Die Gegenbuchung: welches Ereignis sie aufhebt – bzw. von welcher es aufgehoben ist.
+    reverses: Optional[int] = None
+    reversed_by: Optional[int] = None
+    can_reverse: bool = False
+
+
+class OpenItemOut(BaseModel):
+    voucher: int
+    order: Optional[int] = None
+    invoice: str
+    invoice_object_id: int
+    party: PartyOut
+    doc_date: date
+    due: date
+    overdue: bool
+    open: str
+
+
+class OpenItemsOut(BaseModel):
+    """**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten."""
+    company: int
+    items: list[OpenItemOut] = []
+    #: Die Stelle der nächsten Seite (``after``) – leer: keine weitere.
+    next: Optional[str] = None
+
+
 class CodeOut(BaseModel):
     code: str
     word: str
@@ -142,6 +231,18 @@ class MoneyOut(BaseModel):
     #: «Rechnung stellen» – und, wenn nicht, der Satz, warum (R84).
     may_issue: bool = False
     why: Optional[str] = None
+    #: Der Saldo (E3): offen (negativ = überzahlt), Zustand, bezahlt, «Zahlbar bis», fällig.
+    open: str = "0.00"
+    state: Optional[str] = Field(None, description=f"Der Zustand: {_STATES}; leer = noch nichts zu "
+                                 "bezahlen.")
+    paid: str = "0.00"
+    due: Optional[date] = None
+    overdue: bool = False
+    events: list[EventOut] = []
+    #: Was ich mit dem Geld tun darf: Zahlung erfassen · Rest ausbuchen · Überzahlung behalten.
+    may_pay: bool = False
+    may_write_off: bool = False
+    may_keep: bool = False
 
 
 class PaperOut(BaseModel):
@@ -158,3 +259,45 @@ class PaperOut(BaseModel):
 class PeriodOut(BaseModel):
     company: int
     closed_until: Optional[date] = None
+
+
+# ---------------------------------------------------------------------------
+# Bankdatei (E3) – camt.054 / camt.053
+# ---------------------------------------------------------------------------
+
+BankState = Literal["matched", "known", "unmatched"]
+
+
+class BankInvoiceOut(BaseModel):
+    """Die Rechnung, der eine Gutschrift zugeordnet ist (bzw. die ihre Referenz nennt)."""
+    number: str = Field(description="Die Rechnungsnummer (Objektnummer des Rechnungspapiers, 9 Stellen).")
+    order_object_id: int = Field(description="Der Auftrag der Rechnung (Objektnummer).")
+    party: PartyOut = Field(description="Die Partei der Rechnung.")
+    open: str = Field(description="Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in "
+                                  "derselben Datei abgezogen).")
+
+
+class BankRow(BaseModel):
+    """Eine Gutschrift der Bankdatei und ihre Zuordnung."""
+    key: str = Field(description="Die Referenz der Bank – fest je Gutschrift; gebucht wird sie als "
+                                 "Referenz der Zahlung.")
+    day: date = Field(description="Valuta, sonst Buchungsdatum.")
+    amount: str = Field(description="Der Betrag der Gutschrift (Dezimalzahl, Punkt).")
+    currency: str = Field(description="Die Währung (ISO 4217), wie in der Datei.")
+    reference: Optional[str] = Field(None, description="Die strukturierte Referenz (RF… oder QR-Referenz), "
+                                                       "wie in der Datei.")
+    debtor: Optional[str] = Field(None, description="Der Name des Zahlers aus der Datei.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon "
+                                         "erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    invoice: Optional[BankInvoiceOut] = Field(None, description="Die Rechnung der Referenz, wenn es sie "
+                                                                "bei dieser Gesellschaft gibt.")
+
+
+class BankFileOut(BaseModel):
+    """**Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das
+    Dokument «Bankauszug»."""
+    rows: list[BankRow] = Field(default_factory=list, description="Die Gutschriften in der Reihenfolge der Datei.")
+    booked: int = Field(0, description="Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).")
+    document_object_id: Optional[int] = Field(None, description="Das Dokument «Bankauszug» an der "
+                                                                "Gesellschaft (Vorschau: leer).")
