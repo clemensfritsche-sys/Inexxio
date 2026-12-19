@@ -40,9 +40,10 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
-Zahlung:   Stripe – Kern von services/stripe_pay bleibt als Bibliothek; die Bezahlkarte hing
-           am alten Beleg und kommt mit E3. Der Webhook prüft nur die Signatur und bucht nichts
-           (meldet es, core/report; docs/stripe-setup.md)
+Zahlung:   Stripe Checkout (gehostet, services/stripe_pay): «Mit Karte bezahlen» auf /dokument
+           einer offenen Rechnung; gebucht wird nur durch den Webhook (checkout.session.completed,
+           signaturgeprüft, genau einmal über payments.record; docs/stripe-setup.md). Bankdatei
+           camt.054/053 (domain/camt, services/bank_file) ordnet Gutschriften über die Referenz zu
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
 KI:        Claude API (Anthropic SDK) – EINE Tür services/ai.py: Lesen (Haiku 5.5),

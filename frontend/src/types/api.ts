@@ -1287,6 +1287,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/document/{token}/{nr}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay
+         * @description **Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer
+         *     Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
+         */
+        post: operations["pay_api_v1_public_document__token___nr__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/webhook": {
         parameters: {
             query?: never;
@@ -3222,6 +3243,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/companies/{object_id}/bank-file/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bank File Preview
+         * @description Eine Bankdatei (camt.054/camt.053) einer eigenen Gesellschaft lesen: je Gutschrift zugeordnet (Rechnung, Partei, offen), schon erfasst oder ohne Zuordnung mit Grund – nichts gespeichert.
+         */
+        post: operations["bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/bank-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bank File Book
+         * @description Eine Bankdatei übernehmen: jede zugeordnete Gutschrift als Zahlung (Überweisung, Referenz der Bank) buchen und die Datei als Dokument «Bankauszug» an die Gesellschaft legen – dieselbe Datei zweimal bucht nichts doppelt.
+         */
+        post: operations["bank_file_book_api_v1_erp_companies__object_id__bank_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -3471,10 +3532,122 @@ export interface components {
             /** Document Name */
             document_name?: string | null;
         };
+        /**
+         * BankFileOut
+         * @description **Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das
+         *     Dokument «Bankauszug».
+         */
+        BankFileOut: {
+            /**
+             * Rows
+             * @description Die Gutschriften in der Reihenfolge der Datei.
+             */
+            rows?: components["schemas"]["BankRow"][];
+            /**
+             * Booked
+             * @description Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).
+             * @default 0
+             */
+            booked: number;
+            /**
+             * Document Object Id
+             * @description Das Dokument «Bankauszug» an der Gesellschaft (Vorschau: leer).
+             */
+            document_object_id?: number | null;
+        };
+        /**
+         * BankInvoiceOut
+         * @description Die Rechnung, der eine Gutschrift zugeordnet ist (bzw. die ihre Referenz nennt).
+         */
+        BankInvoiceOut: {
+            /**
+             * Number
+             * @description Die Rechnungsnummer (Objektnummer des Rechnungspapiers, 9 Stellen).
+             */
+            number: string;
+            /**
+             * Order Object Id
+             * @description Der Auftrag der Rechnung (Objektnummer).
+             */
+            order_object_id: number;
+            /** @description Die Partei der Rechnung. */
+            party: components["schemas"]["PartyOut"];
+            /**
+             * Open
+             * @description Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in derselben Datei abgezogen).
+             */
+            open: string;
+        };
+        /**
+         * BankRow
+         * @description Eine Gutschrift der Bankdatei und ihre Zuordnung.
+         */
+        BankRow: {
+            /**
+             * Key
+             * @description Die Referenz der Bank – fest je Gutschrift; gebucht wird sie als Referenz der Zahlung.
+             */
+            key: string;
+            /**
+             * Day
+             * Format: date
+             * @description Valuta, sonst Buchungsdatum.
+             */
+            day: string;
+            /**
+             * Amount
+             * @description Der Betrag der Gutschrift (Dezimalzahl, Punkt).
+             */
+            amount: string;
+            /**
+             * Currency
+             * @description Die Währung (ISO 4217), wie in der Datei.
+             */
+            currency: string;
+            /**
+             * Reference
+             * @description Die strukturierte Referenz (RF… oder QR-Referenz), wie in der Datei.
+             */
+            reference?: string | null;
+            /**
+             * Debtor
+             * @description Der Name des Zahlers aus der Datei.
+             */
+            debtor?: string | null;
+            /**
+             * State
+             * @description 'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).
+             * @enum {string}
+             */
+            state: "matched" | "known" | "unmatched";
+            /**
+             * Reason
+             * @description Warum ohne Zuordnung – ein Satz.
+             */
+            reason?: string | null;
+            /** @description Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt. */
+            invoice?: components["schemas"]["BankInvoiceOut"] | null;
+        };
         /** Body_add_file_api_v1_erp_assistant_files_post */
         Body_add_file_api_v1_erp_assistant_files_post: {
             /** Files */
             files: string[];
+        };
+        /** Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post */
+        Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post: {
+            /**
+             * File
+             * @description Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB.
+             */
+            file: string;
+        };
+        /** Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post */
+        Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post: {
+            /**
+             * File
+             * @description Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB.
+             */
+            file: string;
         };
         /** Body_chunk_api_v1_erp_recordings__recording_id__chunks_post */
         Body_chunk_api_v1_erp_recordings__recording_id__chunks_post: {
@@ -3513,7 +3686,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei).
              * @default file
              */
             source: string;
@@ -6541,6 +6714,17 @@ export interface components {
              */
             payday: string;
         };
+        /**
+         * PayOut
+         * @description Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser.
+         */
+        PayOut: {
+            /**
+             * Url
+             * @description Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen).
+             */
+            url: string;
+        };
         /** PayPaymentsView */
         PayPaymentsView: {
             /** Company Object Id */
@@ -6870,6 +7054,8 @@ export interface components {
             actions: string[];
             /** Hangs At */
             hangs_at?: number | null;
+            /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
+            pay?: components["schemas"]["PublicPay"] | null;
         };
         /**
          * PublicMail
@@ -6890,6 +7076,22 @@ export interface components {
              * @default false
              */
             login: boolean;
+        };
+        /**
+         * PublicPay
+         * @description Was der Knopf «Mit Karte bezahlen» zeigt.
+         */
+        PublicPay: {
+            /**
+             * Open
+             * @description Was offen ist (Dezimalzahl, Punkt) – der Betrag der Bezahlseite.
+             */
+            open: string;
+            /**
+             * Currency
+             * @description Die Währung (ISO 4217).
+             */
+            currency: string;
         };
         /** PublicSigner */
         PublicSigner: {
@@ -10811,6 +11013,38 @@ export interface operations {
             };
         };
     };
+    pay_api_v1_public_document__token___nr__pay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     webhook_api_v1_payments_webhook_post: {
         parameters: {
             query?: never;
@@ -14111,6 +14345,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PeriodOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankFileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bank_file_book_api_v1_erp_companies__object_id__bank_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankFileOut"];
                 };
             };
             /** @description Validation Error */

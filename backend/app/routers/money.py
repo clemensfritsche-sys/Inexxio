@@ -1,9 +1,10 @@
-"""Geld am Auftrag (Neubau E2 · E3) – Positionen, Rechnung stellen, Zahlungen und Ausgleich, Perioden
-und offene Posten der Gesellschaft (``services/money`` · ``invoices`` · ``payments`` · ``periods``)."""
+"""Geld am Auftrag (Neubau E2 · E3) – Positionen, Rechnung stellen, Zahlungen und Ausgleich, Perioden,
+offene Posten und die Bankdatei der Gesellschaft (``services/money`` · ``invoices`` · ``payments`` ·
+``periods`` · ``bank_file``)."""
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
 
 from ..core.auth import require_admin, require_employee
@@ -11,10 +12,11 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    IssuedOut, KeepIn, LineIn, LinePatch, MoneyOut, OpenItemsOut, PaperOut, PaymentIn, PeriodIn,
+    BankFileOut, IssuedOut, KeepIn, LineIn, LinePatch, MoneyOut, OpenItemsOut, PaperOut, PaymentIn, PeriodIn,
     PeriodOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
-from ..services import invoices, money, payments, periods, sites
+from ..domain import camt
+from ..services import bank_file, invoices, money, payments, periods, sites
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
 
@@ -129,3 +131,28 @@ def period_close(object_id: int, data: PeriodIn, db: Session = DB,
     """Die Bücher einer eigenen Gesellschaft bis zum Ende eines Monats abschliessen – nur vorwärts, nur der Admin."""
     periods.close(db, user, object_id, data.until)
     return PeriodOut(company=object_id, closed_until=periods.closed_until(db, object_id))
+
+
+#: Die Bankdatei – ein Feld der Form.
+BANK_FILE = File(..., description=f"Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 "
+                                  f"(Kontoauszug) als XML, höchstens {camt.MAX_BYTES // 1024 // 1024} MB.")
+
+
+def _read(file: UploadFile) -> bytes:
+    """Höchstens eine Grenze mehr als erlaubt lesen – der Rest wird nie geladen."""
+    return file.file.read(camt.MAX_BYTES + 1)
+
+
+@router.post("/companies/{object_id}/bank-file/preview", response_model=BankFileOut,
+             openapi_extra={"x-draft": True})
+def bank_file_preview(object_id: int, file: UploadFile = BANK_FILE, db: Session = DB,
+                      user: UserProfile = Depends(require_employee)):
+    """Eine Bankdatei (camt.054/camt.053) einer eigenen Gesellschaft lesen: je Gutschrift zugeordnet (Rechnung, Partei, offen), schon erfasst oder ohne Zuordnung mit Grund – nichts gespeichert."""
+    return bank_file.preview(db, user, object_id, _read(file))
+
+
+@router.post("/companies/{object_id}/bank-file", response_model=BankFileOut)
+def bank_file_book(object_id: int, file: UploadFile = BANK_FILE, db: Session = DB,
+                   user: UserProfile = Depends(require_employee)):
+    """Eine Bankdatei übernehmen: jede zugeordnete Gutschrift als Zahlung (Überweisung, Referenz der Bank) buchen und die Datei als Dokument «Bankauszug» an die Gesellschaft legen – dieselbe Datei zweimal bucht nichts doppelt."""
+    return bank_file.book(db, user, object_id, _read(file), file.filename)

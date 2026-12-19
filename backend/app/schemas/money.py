@@ -259,3 +259,45 @@ class PaperOut(BaseModel):
 class PeriodOut(BaseModel):
     company: int
     closed_until: Optional[date] = None
+
+
+# ---------------------------------------------------------------------------
+# Bankdatei (E3) – camt.054 / camt.053
+# ---------------------------------------------------------------------------
+
+BankState = Literal["matched", "known", "unmatched"]
+
+
+class BankInvoiceOut(BaseModel):
+    """Die Rechnung, der eine Gutschrift zugeordnet ist (bzw. die ihre Referenz nennt)."""
+    number: str = Field(description="Die Rechnungsnummer (Objektnummer des Rechnungspapiers, 9 Stellen).")
+    order_object_id: int = Field(description="Der Auftrag der Rechnung (Objektnummer).")
+    party: PartyOut = Field(description="Die Partei der Rechnung.")
+    open: str = Field(description="Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in "
+                                  "derselben Datei abgezogen).")
+
+
+class BankRow(BaseModel):
+    """Eine Gutschrift der Bankdatei und ihre Zuordnung."""
+    key: str = Field(description="Die Referenz der Bank – fest je Gutschrift; gebucht wird sie als "
+                                 "Referenz der Zahlung.")
+    day: date = Field(description="Valuta, sonst Buchungsdatum.")
+    amount: str = Field(description="Der Betrag der Gutschrift (Dezimalzahl, Punkt).")
+    currency: str = Field(description="Die Währung (ISO 4217), wie in der Datei.")
+    reference: Optional[str] = Field(None, description="Die strukturierte Referenz (RF… oder QR-Referenz), "
+                                                       "wie in der Datei.")
+    debtor: Optional[str] = Field(None, description="Der Name des Zahlers aus der Datei.")
+    state: BankState = Field(description="'matched' (zugeordnet – wird gebucht) · 'known' (schon "
+                                         "erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`).")
+    reason: Optional[str] = Field(None, description="Warum ohne Zuordnung – ein Satz.")
+    invoice: Optional[BankInvoiceOut] = Field(None, description="Die Rechnung der Referenz, wenn es sie "
+                                                                "bei dieser Gesellschaft gibt.")
+
+
+class BankFileOut(BaseModel):
+    """**Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das
+    Dokument «Bankauszug»."""
+    rows: list[BankRow] = Field(default_factory=list, description="Die Gutschriften in der Reihenfolge der Datei.")
+    booked: int = Field(0, description="Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).")
+    document_object_id: Optional[int] = Field(None, description="Das Dokument «Bankauszug» an der "
+                                                                "Gesellschaft (Vorschau: leer).")

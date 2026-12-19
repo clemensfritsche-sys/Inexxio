@@ -1,10 +1,13 @@
 # Zahlungsdienst (Stripe) — Setup
 
-> **Stand E1 (Dezember 2026): die Bezahlkarte ruht bis zum Neubau des Belegs** (Bauplan E3,
-> `docs/konzept/neubau/bauplan.md`). Der alte Beleg ist entfernt; `services/stripe_pay` bleibt als
-> Bibliothek, und der Webhook (`POST /api/v1/payments/webhook`) prüft nur noch die Signatur, **bucht
-> nichts** und meldet das (`core/report`). Was unten über Beleg, Bezahlkarte und gebuchte Geld-Zeilen
-> steht, beschreibt den alten Stand; die Einrichtung der Schlüssel gilt weiter.
+> **Stand E3 (Dezember 2026): online mit Karte über Stripe Checkout (gehostet).** Auf `/dokument`
+> einer offenen Rechnung (offen > 0.05, beide Schlüssel gesetzt) steht «Mit Karte bezahlen»
+> (`POST /api/v1/public/document/{token}/{nr}/pay` → Bezahlseite von Stripe über den offenen Betrag,
+> Metadaten `company` · `voucher` · `invoice`, zurück auf `/dokument?t=…`). **Gebucht wird nur durch
+> den Webhook** (`checkout.session.completed` mit `payment_status = paid` → `payments.record`, Weg
+> `online`, Referenz = `payment_intent`; eine zweite Zustellung bucht nichts). Was unten über das
+> eingebettete Payment Element, Beleg und Erstattung steht, beschreibt den alten Stand (Erstatten
+> kommt mit E5); die Einrichtung der Schlüssel gilt weiter, die Ereignisse des Webhooks stehen in §3.
 
 Der Zahlungsdienst ist **optional**. Ohne Schlüssel läuft alles unverändert: bezahlt wird
 per **Überweisung**, und die trägt ein Mensch ein. Das ist kein Fallback, sondern der
@@ -81,8 +84,8 @@ Drei Texte, drei Orte, und nur zwei davon gehören uns (Testnotiz #858):
 
 | Text | wer setzt ihn | was er ist |
 |---|---|---|
-| **Description** | wir, je Zahlung | «Rechnung 100000884-1 · Auftrag 100000884» — der **menschliche** Ort, den man im Dashboard liest. |
-| **Metadata** | wir, je Zahlung | `voucher_id` · `invoice` · `order` — der **maschinelle**; über `voucher_id` (`stripe_pay.META_KEY`) findet der Webhook den Beleg. Eine Erstattung findet ihn über die Referenz der Zahlungsabsicht. |
+| **Description** | wir, je Zahlung | «Rechnung 100000884» — der **menschliche** Ort, den man im Dashboard liest. |
+| **Metadata** | wir, je Bezahlseite und Zahlung | `company` · `voucher` · `invoice` — der **maschinelle**; damit findet der Webhook den Beleg und prüft, dass Gesellschaft, Beleg und Rechnung zusammenpassen (`stripe_pay._voucher_of`). |
 | **Statement descriptor** | das **Konto** | Der Text, den die **Bank** dem Karteninhaber auf der Abrechnung zeigt. Höchstens 22 Zeichen. |
 
 Der dritte lautet «Stripe», **solange das Konto nicht aktiviert ist** — er ist keine
@@ -91,7 +94,7 @@ Eigenschaft der Zahlung und lässt sich darum auch nicht je Zahlung setzen: er s
 hinein: 22 Zeichen sind für den **Namen** da, an dem jemand die Belastung wiedererkennt,
 und wer den Beleg sucht, findet ihn über die Beschreibung.
 
-**Bezahlt wird immer genau eine Rechnung** (`open_charges` → die älteste offene), nie ein
+**Bezahlt wird immer genau eine Rechnung** (die des Dokuments auf `/dokument`, über ihren offenen Betrag), nie ein
 Saldo — darum steht dort *eine* Nummer und nicht «Auftrag …». Wer eine Überweisung über
 zwei Rechnungen hat, storniert sie und stellt eine gemeinsame.
 
@@ -119,19 +122,15 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
 
 1. **Developers → Webhooks → Add endpoint**
 2. **Endpoint URL**: die Adresse oben
-3. **Events** — genau diese drei, mehr liest der Code nicht:
-   - `payment_intent.succeeded`
-   - `charge.refunded`
-   - `refund.updated` (eine Erstattung, die nach «ausstehend» scheitert, wird gegengebucht)
+3. **Events** — genau dieses eine, mehr liest der Code nicht (E3):
+   - `checkout.session.completed`
 4. Speichern → **Signing secret** (`whsec_…`) kopieren.
 
-> ⚠ **Wer den Endpoint aus der Zeit des Zahllinks hat, muss ihn umstellen**: dort steht
-> `checkout.session.completed`, und die Meldung gibt es nicht mehr — die gehostete Kasse
-> ist weg. Der Beleg bliebe auf «offen» stehen, obwohl das Geld da ist.
->
-> **Für `inexxio-dev` ist das erledigt** (05.09.2026): der bestehende Endpoint
-> `we_1TnvmEQr3aoUqi8iTHk0Ukj0` hört auf die drei Ereignisse oben (`refund.updated` seit 29.10.2026). **Umgestellt, nicht
-> neu angelegt** — und das ist der Punkt: das *Signing Secret* eines Endpoints ändert sich
+> ⚠ **Seit E3 ist es wieder `checkout.session.completed`** (die gehostete Bezahlseite). Ein
+> Endpoint, der noch auf `payment_intent.succeeded` · `charge.refunded` · `refund.updated` hört
+> (Stand bis E1), muss **umgestellt** werden – sonst bleibt eine bezahlte Rechnung auf «offen»,
+> obwohl das Geld da ist. **Für `inexxio-dev` steht das noch aus** (Endpoint
+> `we_1TnvmEQr3aoUqi8iTHk0Ukj0`). **Umstellen, nicht neu anlegen** — und das ist der Punkt: das *Signing Secret* eines Endpoints ändert sich
 > beim Umstellen **nicht**, `STRIPE_WEBHOOK_SECRET` bleibt also gültig. Ein neuer Endpoint
 > hätte ein neues Secret gebraucht, und bis es im Secret Manager steht, liefe jede Meldung
 > in «Ungültige Signatur».
@@ -143,13 +142,13 @@ und zwar **nur bei der Anlage**):
 curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -u "sk_test_DEIN_KEY:" \
   -d url="https://inexxio-dev.web.app/api/v1/payments/webhook" \
-  -d "enabled_events[]=payment_intent.succeeded" \
-  -d "enabled_events[]=charge.refunded" \
-  -d "enabled_events[]=refund.updated" \
+  -d "enabled_events[]=checkout.session.completed" \
   -d description="Inexxio dev" | python3 -m json.tool
 ```
 
-Jedes andere Ereignis wird mit `200 {"status":"ignored"}` quittiert. Ein Fehlercode darauf
+Die Antwort nennt, was geschah: `booked` (gebucht) · `known` (schon gebucht) · `unpaid` (abgeschlossen,
+nicht bezahlt) · `unknown` (passt zu keiner Rechnung – Meldung `error`, nichts gebucht). Jedes andere
+Ereignis wird mit `200 {"status":"ignored"}` quittiert. Ein Fehlercode darauf
 brächte Stripe nur dazu, es endlos erneut zuzustellen.
 
 > **Bis der Endpoint steht, ist die Zahlung eine Einbahnstrasse**: die Karte kassiert, aber
