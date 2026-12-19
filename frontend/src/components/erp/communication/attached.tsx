@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from 'react';
 import { FilePlus } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { InvoiceDraft, Ref } from '@/lib/mail-draft';
-import { daySpan } from '@/lib/when';
+import { PAPER_WORDS, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
+import { day, daySpan } from '@/lib/when';
+import { formatAmount } from '@/lib/utils';
 import { RefChip } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DraftSheet } from '@/components/erp/document-draft';
@@ -59,7 +60,7 @@ export function Concerns({ home, about, setAbout }: {
 }
 
 /**
- * ►►► **Die Zeile «Rechnung»** – «Rechnung stellen» am Auftrag legt sie in die Mail: «Senden» heisst
+ * ►►► **Die Zeile «Rechnung» bzw. «Offerte»** – «Rechnung stellen» (Offerte, Anzahlung, Teil) am Auftrag legt sie in die Mail: «Senden» heisst
  * dann «Freigeben und senden», die Rechnung bekommt ihre Nummer erst damit (die Vorschau zeigt das
  * Papier ohne Nummer). Das Leistungsdatum steht hier nur als Text – gewählt wird es an EINER Stelle,
  * am Auftrag («Rechnung stellen»), und reist im Entwurf mit. ✕ nimmt sie heraus – dann ist es eine
@@ -68,15 +69,20 @@ export function Concerns({ home, about, setAbout }: {
 function InvoiceRow({ invoice, setInvoice }: {
   invoice: InvoiceDraft; setInvoice: (v: InvoiceDraft | null) => void;
 }) {
+  const paper = invoice.paper ?? 'invoice';
   const service = invoice.service_from
     ? `Leistung ${daySpan(invoice.service_from, invoice.service_to)}`
     : 'Leistung am Rechnungsdatum';
+  const share = invoice.percent != null ? `${invoice.percent} %` : invoice.amount ? `CHF ${formatAmount(invoice.amount)}` : '';
+  const said = paper === 'offer' ? `gültig bis ${invoice.valid_until ? day(invoice.valid_until) : 'in 30 Tagen'}`
+    : paper === 'deposit' ? `${PAPER_WORDS.deposit} ${share}`
+      : paper === 'partial' ? `${PAPER_WORDS.partial} ${share} · ${service}` : service;
   return (
-    <Row label="Rechnung">
+    <Row label={paper === 'offer' ? PAPER_WORDS.offer : PAPER_WORDS.invoice}>
       <RefChip objectId={invoice.order.object_id} label={invoice.order.name} onRemove={() => setInvoice(null)} />
       <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}
-        data-tip="Gewählt am Auftrag unter «Rechnung stellen»">
-        {service}
+        data-tip={`Gewählt am Auftrag unter «${PAPER_WORDS[paper]} stellen»`}>
+        {said}
       </span>
     </Row>
   );

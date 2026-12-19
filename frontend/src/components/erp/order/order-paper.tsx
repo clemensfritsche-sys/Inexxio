@@ -1,0 +1,88 @@
+'use client';
+
+import { useState } from 'react';
+import { orderName } from '@/lib/record-name';
+import { offerMail, PAPER_WORDS, type InvoiceDraft, type PaperKind } from '@/lib/mail-draft';
+import { GREETING } from '@/lib/vocab';
+import { InfoHint } from '@/components/erp/hints';
+import { useErpNav } from '@/components/erp/obj-id';
+import { DayField } from '@/components/form/field';
+import type { Order } from '@/types';
+
+/**
+ * ►►► **Ein Papier aus dem Geld des Auftrags** – was Rechnung, Offerte, Anzahlungs- und Teilrechnung
+ * teilen: die Mail an die Partei (`useOfferPaper`) und das Leistungsdatum an EINER Stelle
+ * (`ServiceDate`). Gelesen von `order-money` und `order-offer`. ◄◄◄
+ */
+
+/** Leistungsdatum bzw. -zeitraum, wie der Dienst sie nimmt (ISO, leer = das Rechnungsdatum). */
+export interface Service { service_from: string; service_to: string }
+export const serviceBody = (s: Service) => ({ service_from: s.service_from || null, service_to: s.service_to || null });
+
+/** Betreff und erster Satz der Mail je Papier – die Person ändert sie in der Eingabe. */
+const MAIL_LEAD: Record<PaperKind, string> = {
+  invoice: 'Gerne stelle ich Ihnen unsere Rechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
+  offer: 'Gerne sende ich Ihnen unsere Offerte zu «{name}». Sie können sie über den Link gleich annehmen.',
+  deposit: 'Gerne stelle ich Ihnen die vereinbarte Anzahlung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
+  partial: 'Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
+};
+
+/** Was ein Papier ausser dem Auftrag trägt – Art, Leistung, gültig bis, Anteil (`lib/mail-draft`). */
+type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & Partial<Service>;
+
+/**
+ * ►►► **Ein Papier stellen = eine Mail an die Partei, mit dem Papier darin** (Senden U20, E4). ◄◄◄
+ * Rechnung, Offerte, Anzahlungs- oder Teilrechnung: es gibt keine zweite Maske – der Entwurf geht in
+ * die Eingabe der Person (`lib/mail-draft`), dort heisst «Senden» dann «Freigeben und senden» – erst
+ * damit bekommt das Papier seine Nummer.
+ */
+export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
+  const nav = useErpNav();
+  return (p = {}) => {
+    const party = order.party;
+    const kind = p.paper ?? 'invoice';
+    const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
+    offerMail({
+      person: party.object_id, to: [party], subject: `${PAPER_WORDS[kind]} · ${name}`,
+      body: `${GREETING} ${party.name}\n\n${MAIL_LEAD[kind].replace('{name}', name)}`,
+      about: [], documents: [],
+      invoice: { ...p, order: { object_id: order.object_id, name }, paper: kind,
+        service_from: p.service_from ?? '', service_to: p.service_to ?? '' },
+    });
+    nav?.(party.object_id);
+  };
+}
+
+/** Warum das Leistungsdatum gefragt ist – und warum es nicht die Termine des Auftrags sind. */
+const SERVICE_WHY = 'Jede Rechnung nennt Datum oder Zeitraum der Leistung (MWSTG Art. 26). Ohne Angabe ist es '
+  + 'das Rechnungsdatum. Das ist etwas anderes als die Termine des Auftrags («nicht vor», «fertig bis») – '
+  + 'die sind Planung.';
+
+/**
+ * **Das Leistungsdatum – EINE Stelle** (Inhaber 19.12.2026): leise «am Rechnungsdatum»; erst «Anderes
+ * Datum oder Zeitraum» zeigt die zwei Tage. Die Mail übernimmt die Wahl nur als Text (`lib/mail-draft`).
+ */
+export function ServiceDate({ service, setService }: { service: Service; setService: (s: Service) => void }) {
+  const [open, setOpen] = useState(Boolean(service.service_from || service.service_to));
+  const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', maxWidth: 400 } as const;
+  if (!open) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-3)' }}>
+        <span>Leistung: am Rechnungsdatum</span>
+        <InfoHint text={SERVICE_WHY} />
+        <button type="button" onClick={() => setOpen(true)}
+          style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', fontSize: 12, color: 'var(--accent)' }}>
+          Anderes Datum oder Zeitraum
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div style={grid}>
+      <DayField name="service_from" label="Leistung am / ab" value={service.service_from}
+        onChange={(v) => setService({ ...service, service_from: v })} info={SERVICE_WHY} />
+      <DayField name="service_to" label="bis" value={service.service_to} min={service.service_from || undefined}
+        onChange={(v) => setService({ ...service, service_to: v })} info="Nur für einen Leistungszeitraum." />
+    </div>
+  );
+}

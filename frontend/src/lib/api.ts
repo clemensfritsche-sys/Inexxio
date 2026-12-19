@@ -1091,6 +1091,40 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/invoice', { path: { object_id: objectId }, body });
   }
 
+  // ─── Offerte, Zusage, Anzahlung (Neubau E4) ─────────────────────────────────
+  /** Die Eigentumswahl am Beleg (R15) – Pflicht bei Ware, bis zur Zusage änderbar. */
+  setOwnership(objectId: number, ownership: 'party' | 'us') {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/ownership',
+      { path: { object_id: objectId }, body: { ownership } });
+  }
+
+  /** Das Papier der Offerte ohne Nummer – nichts gespeichert. */
+  offerPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/offer/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/offer/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Offerte stellen ohne Mail: Nummer und Papier (Dokument am Auftrag); eine frühere wird abgelöst. */
+  issueOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/offer'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/offer', { path: { object_id: objectId }, body });
+  }
+
+  /** Die Zusage von Hand erfassen – wer, wie, optional ein Dokument; genau einmal. */
+  acceptOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/accept'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/accept', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Papier einer Anzahlungs- bzw. Teilrechnung ohne Nummer – nichts gespeichert. */
+  partPreview(objectId: number, kind: 'deposit' | 'partial',
+    body: In<'post', '/api/v1/erp/orders/{object_id}/money/{kind}/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/{kind}/preview',
+      { path: { object_id: objectId, kind }, body });
+  }
+
+  /** Anzahlungs- bzw. Teilrechnung stellen ohne Mail: Nummer, Papier und Geldereignis in einem Zug. */
+  issuePart(objectId: number, kind: 'deposit' | 'partial', body: In<'post', '/api/v1/erp/orders/{object_id}/money/{kind}'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/{kind}', { path: { object_id: objectId, kind }, body });
+  }
+
   // ─── Geld kommt herein (Neubau E3) ──────────────────────────────────────────
   /** Eine Zahlung zum Auftrag erfassen – vor der Rechnung eine Vorauszahlung mit Quittung. */
   recordPayment(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/payments'>) {
@@ -1135,6 +1169,11 @@ class ApiClient {
   /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – die Adresse der Kasse des Zahlungsdienstes. */
   payDocument(token: string, nr: number) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr } });
+  }
+
+  /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
+  acceptDocument(token: string, nr: number, name: string) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
   }
 
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
