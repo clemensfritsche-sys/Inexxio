@@ -3305,6 +3305,63 @@
         }
       }
     },
+    "/api/v1/public/document/{token}/{nr}/pay": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Pay",
+        "description": "**Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer\nRechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.",
+        "operationId": "pay_api_v1_public_document__token___nr__pay_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/webhook": {
       "post": {
         "tags": [
@@ -8811,6 +8868,123 @@
         }
       }
     },
+    "/api/v1/erp/companies/{object_id}/bank-file/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Bank File Preview",
+        "description": "Eine Bankdatei (camt.054/camt.053) einer eigenen Gesellschaft lesen: je Gutschrift zugeordnet (Rechnung, Partei, offen), schon erfasst oder ohne Zuordnung mit Grund – nichts gespeichert.",
+        "operationId": "bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankFileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/bank-file": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Bank File Book",
+        "description": "Eine Bankdatei übernehmen: jede zugeordnete Gutschrift als Zahlung (Überweisung, Referenz der Bank) buchen und die Datei als Dokument «Bankauszug» an die Gesellschaft legen – dieselbe Datei zweimal bucht nichts doppelt.",
+        "operationId": "bank_file_book_api_v1_erp_companies__object_id__bank_file_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankFileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "summary": "Root",
@@ -9381,6 +9555,163 @@
         ],
         "title": "Attachment"
       },
+      "BankFileOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BankRow"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "Die Gutschriften in der Reihenfolge der Datei."
+          },
+          "booked": {
+            "type": "integer",
+            "title": "Booked",
+            "description": "Wie viele Gutschriften eben gebucht wurden (Vorschau: 0).",
+            "default": 0
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id",
+            "description": "Das Dokument «Bankauszug» an der Gesellschaft (Vorschau: leer)."
+          }
+        },
+        "type": "object",
+        "title": "BankFileOut",
+        "description": "**Die Bankdatei** – je Gutschrift eine Zeile; nach «Übernehmen» wie viele gebucht sind und das\nDokument «Bankauszug»."
+      },
+      "BankInvoiceOut": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "Die Rechnungsnummer (Objektnummer des Rechnungspapiers, 9 Stellen)."
+          },
+          "order_object_id": {
+            "type": "integer",
+            "title": "Order Object Id",
+            "description": "Der Auftrag der Rechnung (Objektnummer)."
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyOut",
+            "description": "Die Partei der Rechnung."
+          },
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "description": "Was vor dieser Gutschrift offen ist, in CHF (Gutschriften davor in derselben Datei abgezogen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "order_object_id",
+          "party",
+          "open"
+        ],
+        "title": "BankInvoiceOut",
+        "description": "Die Rechnung, der eine Gutschrift zugeordnet ist (bzw. die ihre Referenz nennt)."
+      },
+      "BankRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Die Referenz der Bank – fest je Gutschrift; gebucht wird sie als Referenz der Zahlung."
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Valuta, sonst Buchungsdatum."
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "Der Betrag der Gutschrift (Dezimalzahl, Punkt)."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung (ISO 4217), wie in der Datei."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die strukturierte Referenz (RF… oder QR-Referenz), wie in der Datei."
+          },
+          "debtor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debtor",
+            "description": "Der Name des Zahlers aus der Datei."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "known",
+              "unmatched"
+            ],
+            "title": "State",
+            "description": "'matched' (zugeordnet – wird gebucht) · 'known' (schon erfasst) · 'unmatched' (ohne Zuordnung, Grund in `reason`)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Warum ohne Zuordnung – ein Satz."
+          },
+          "invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankInvoiceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Rechnung der Referenz, wenn es sie bei dieser Gesellschaft gibt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "day",
+          "amount",
+          "currency",
+          "state"
+        ],
+        "title": "BankRow",
+        "description": "Eine Gutschrift der Bankdatei und ihre Zuordnung."
+      },
       "Body_add_file_api_v1_erp_assistant_files_post": {
         "properties": {
           "files": {
@@ -9397,6 +9728,36 @@
           "files"
         ],
         "title": "Body_add_file_api_v1_erp_assistant_files_post"
+      },
+      "Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_bank_file_book_api_v1_erp_companies__object_id__bank_file_post"
+      },
+      "Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Die Bankdatei: camt.054 (Gutschriftsanzeige) oder camt.053 (Kontoauszug) als XML, höchstens 5 MB."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_bank_file_preview_api_v1_erp_companies__object_id__bank_file_preview_post"
       },
       "Body_chunk_api_v1_erp_recordings__recording_id__chunks_post": {
         "properties": {
@@ -9449,7 +9810,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei).",
             "default": "file"
           },
           "refs": {
@@ -15884,6 +16245,21 @@
         ],
         "title": "PayMonthOut"
       },
+      "PayOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PayOut",
+        "description": "Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser."
+      },
       "PayPaymentsView": {
         "properties": {
           "company_object_id": {
@@ -16569,6 +16945,17 @@
               }
             ],
             "title": "Hangs At"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."
           }
         },
         "type": "object",
@@ -16623,6 +17010,27 @@
         "type": "object",
         "title": "PublicMail",
         "description": "**Was die Seite eines Links zeigt** – die Dokumente seiner Mail, eins oder mehrere."
+      },
+      "PublicPay": {
+        "properties": {
+          "open": {
+            "type": "string",
+            "title": "Open",
+            "description": "Was offen ist (Dezimalzahl, Punkt) – der Betrag der Bezahlseite."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung (ISO 4217)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "open",
+          "currency"
+        ],
+        "title": "PublicPay",
+        "description": "Was der Knopf «Mit Karte bezahlen» zeigt."
       },
       "PublicSigner": {
         "properties": {

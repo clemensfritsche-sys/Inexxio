@@ -2,8 +2,9 @@
 jede Mail mit Dokumenten: wer den Link hat, sieht ihre offenen Dokumente – eins oder mehrere; ein
 **vertrauliches** nur, wer angemeldet im Schloss steht (``mail_link.opens``), sonst bittet die Seite
 um die Anmeldung (``login``). Je Dokument handelt, wer auf der Seite ist (``mail_link.acting``):
-unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist. Ist keins mehr da: 410 mit
-einem Satz."""
+unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist; eine offene Rechnung **online mit
+Karte bezahlen** (``stripe_pay``: ``pay`` je Dokument, ``…/pay`` → die Bezahlseite; gebucht wird erst
+durch den Webhook). Ist keins mehr da: 410 mit einem Satz."""
 
 from typing import Any, Optional
 
@@ -14,16 +15,17 @@ from ..core.actor import public
 from ..core.auth import maybe_user
 from ..core.database import DB
 from ..models import Document, UserProfile
-from ..schemas.documents import DeclineIn, PublicMail, SignIn
-from ..services import log, mail_link, people, signing
+from ..schemas.documents import DeclineIn, PayOut, PublicMail, SignIn
+from ..services import log, mail_link, people, signing, stripe_pay
 from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/public/document", tags=["public"])
 
 
 def _one(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
-    """Ein Dokument der Seite – mit seinen Unterschriften und wer handelt."""
-    return signing.view(db, doc, person)
+    """Ein Dokument der Seite – mit seinen Unterschriften, wer handelt, und ob es online bezahlt
+    werden kann (``stripe_pay.offer``)."""
+    return {**signing.view(db, doc, person), "pay": stripe_pay.offer(db, doc)}
 
 
 #: Wer angemeldet ist – oder niemand (die Seite geht auch ohne).
@@ -90,3 +92,13 @@ def decline(token: str, nr: int, data: DeclineIn, db: Session = DB,
     signing.decline(db, seen.doc(nr), seen.person, data.reason)
     db.flush()
     return _page(db, seen)
+
+
+@router.post("/{token}/{nr}/pay", response_model=PayOut, dependencies=[public("link")])
+def pay(token: str, nr: int, db: Session = DB, login: Optional[UserProfile] = LOGIN):
+    """**Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer
+    Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet."""
+    seen = _Seen(db, token, login)
+    url = stripe_pay.checkout(db, seen.doc(nr), back=mail_link.url(token))
+    db.flush()
+    return {"url": url}

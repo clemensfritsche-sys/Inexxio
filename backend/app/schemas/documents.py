@@ -247,6 +247,12 @@ class PublicSigner(BaseModel):
     declined_at: Optional[datetime] = None
 
 
+class PublicPay(BaseModel):
+    """Was der Knopf «Mit Karte bezahlen» zeigt."""
+    open: str = Field(description="Was offen ist (Dezimalzahl, Punkt) – der Betrag der Bezahlseite.")
+    currency: str = Field(description="Die Währung (ISO 4217).")
+
+
 class PublicDocument(BaseModel):
     """Ein Dokument auf der Seite einer Mail."""
     #: Die Nummer des Dokuments – an ihr handelt man (``…/{token}/{nr}/sign``).
@@ -263,7 +269,15 @@ class PublicDocument(BaseModel):
     actions: list[str] = []
     #: Abgelöst: das Dokument, an dem es hängt – hier unterschreibt niemand mehr.
     hangs_at: Optional[int] = None
-    #: Der Vorgang, wenn das Dokument ein Papier eines Belegs ist – sonst leer.
+    pay: Optional[PublicPay] = Field(None, description=(
+        "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der "
+        "Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."))
+
+
+class PayOut(BaseModel):
+    """Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser."""
+    url: str = Field(description="Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf "
+                                 "die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen).")
 
 
 class PublicMail(BaseModel):

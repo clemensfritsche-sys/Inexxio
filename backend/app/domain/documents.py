@@ -27,6 +27,7 @@ SOURCES: dict[str, str] = {
     "pay": "Lohn",
     "invoice": "Rechnung",
     "payment": "Zahlung",
+    "bank": "Bankdatei",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
