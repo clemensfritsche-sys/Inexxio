@@ -48,6 +48,8 @@ RULES: dict[str, Rule] = {
     "company.own": Rule(ADMIN, "Unsere eigenen Gesellschaften pflegt nur der Admin."),
     "company.legal": Rule(ADMIN, "Rechtstexte setzt nur der Admin."),
     "mailbox.connect": Rule(ADMIN, "Ein Postfach verbindet oder trennt nur der Admin."),
+    # Geld (Neubau E2): Perioden schliessen (R66)
+    "money.period": Rule(ADMIN, "Perioden schliesst nur der Admin."),
     # Zeiterfassung
     "time.see": Rule(SELF, "Die Zeiterfassung führt nur die Person selbst oder der Admin."),
     "time.contract": Rule(ADMIN, "Verträge pflegt nur der Admin."),

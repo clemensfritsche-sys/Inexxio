@@ -6,6 +6,10 @@ sagt sie selbst:
 
 * ``documents`` – Dokumente, die schon da sind. Sie stehen als «Betrifft» an der Mail, die Mail
   bekommt ihren Link und den einen Knopf («… ansehen», ``mail_link``).
+* ``invoice`` – «Freigeben und senden»: die Rechnung eines Auftrags wird mit der Mail gestellt,
+  ihr Papier geht hinaus wie ein Dokument (``invoice_paper``; das Geld meldet sich in ``INVOICE``
+  an, dieses Modul kennt es nicht). **In der Vorschau der Mail** (``PREVIEW``) entsteht nur ein
+  Papier ohne Nummer – nie ein Dokument, nie eine gezogene Nummer.
 
 **Vertraulich** geht nur, wenn alle Empfänger im Schloss stehen (``send_problem`` ↔
 ``assert_send``); die Mail erbt das Schloss. **Um eine Unterschrift gebeten** wird, wer einen
@@ -14,8 +18,9 @@ Unterschriftsblock auf dem Papier hat und die Mail bekommt (``signing.ask``).
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import replace
-from typing import Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +30,22 @@ from . import mail_layout as layout
 
 #: Wie viele Dokumente eine Mail höchstens trägt.
 MAX_DOCUMENTS = 20
+
+#: ►► **Nur Vorschau** – gesetzt von ``communication.preview``: was die Mail freigäbe (eine
+#: Rechnung), wird nur gezeigt, nie gestellt; es wird keine Nummer gezogen. ◄◄
+PREVIEW: ContextVar[bool] = ContextVar("mail_preview", default=False)
+
+#: Wer eine Rechnung mit der Mail stellt: ``(db, actor, auftrag, leistung, nur_vorschau) → Papier``
+#: (``services/invoices`` meldet sich an).
+INVOICE: list[Callable[..., Document]] = []
+
+
+def invoice_paper(db: Session, actor: UserProfile, data: Any) -> Document:
+    """►► **Die Rechnung der Mail** – gestellt mit der Mail (``MessageIn.invoice``); in der Vorschau
+    ein Papier ohne Nummer, das nirgends gespeichert wird. ◄◄"""
+    if not INVOICE:
+        raise Invalid("Rechnungen stellt dieses ERP noch nicht.", field="invoice")
+    return INVOICE[0](db, actor, data.order, data, PREVIEW.get())
 
 
 def _recipients(roles: dict[str, list[int]]) -> list[int]:
@@ -90,6 +111,8 @@ def attach(db: Session, msg: Message, docs: list[Document],
     mail_link.attach(db, msg, token)
     who = _recipients(roles)
     for doc in docs:
+        if doc.id is None:                    # das Papier einer Vorschau: gibt es nicht
+            continue
         if doc.mime == "text/html":
             raw = documents.raw_of(db, doc)
             blocks = set(a4.signers_on(raw.decode("utf-8", "replace"))) if raw else set()

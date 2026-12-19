@@ -890,8 +890,10 @@ def vat_split(lines: list[dict[str, Any]], code: str) -> list[dict[str, str]]:
 
 
 def _row(key: str, net: Decimal, code: str) -> dict[str, str]:
-    """Eine Zeile der Aufteilung – aus Schlüssel und Netto, samt ihrer Auskunft."""
-    tax = cur.round_to(net * vat_of(key) / Decimal(100), code)
+    """Eine Zeile der Aufteilung – aus Schlüssel und Netto, samt ihrer Auskunft. Die Steuer
+    rundet die EINE Stelle ``money.tax_on``."""
+    from .money import tax_on
+    tax = tax_on(net, vat_of(key), code)
     return _describe(key, {"net": cur.money(net, code), "tax": cur.money(tax, code)})
 
 

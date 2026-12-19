@@ -1,0 +1,287 @@
+"""►►► **Der Beleg am Auftrag – der Abschnitt «Geld»** (R58, R59, R63, R68; Bauplan E2). ◄◄◄
+
+* ``voucher_of`` – der Beleg eines Auftrags: eine Partei (die Person des Auftrags), eine Richtung
+  (Einnahme), ein Ort (der Auftrag, R58). Er entsteht mit der ersten Position, nie vorher; ein
+  Beleg je Auftrag und Partei (``uq_vouchers_order_party``).
+* ``add_line`` · ``change_line`` · ``drop_line`` – die Positionen (Soft-Delete), **solange nichts
+  gestellt ist**: eine gestellte Rechnung ändert sich nie (R60) – ihre Zahlen stehen eingefroren
+  im Geldereignis und im Papier.
+* ``billing`` – an wen die Rechnung geht: die Person, mit Firma «z. H.»; die Anschrift aus dem
+  Adressbuch (Geschäftskonto, wenn sie einer Firma zugeordnet ist). Daraus folgen die wählbaren
+  Steuercodes (``money.choices``) – eingefroren erst im Papier.
+* ``view`` – was der Abschnitt zeigt: Positionen, Summen je Satz, gestellte Rechnungen, und ob
+  «Rechnung stellen» geht – sonst der Satz, warum (R84).
+
+**Geld ändert nur der Beleg** (R59): Positionen schreibt nur dieses Modul, Geldereignisse nur
+``services/invoices``.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from ..core import clock
+from ..domain import money, number
+from ..domain import voucher as vo
+from ..domain.errors import Conflict, Invalid, NotFound
+from ..models import MoneyEvent, Order, Version, Voucher, VoucherLine
+from ..schemas.money import LineIn, LinePatch
+from . import address_book, objects, people, sites
+
+#: Die Zahlungsfrist eines neuen Belegs.
+DUE_DAYS = 30
+#: Höchstbetrag eines Preises – gegen Tippfehler.
+MAX_PRICE = Decimal("99999999.99")
+
+
+def order_of(db: Session, object_id: int) -> Order:
+    """Der Auftrag zu einer Objektnummer – sonst 404 mit der Nummer."""
+    order = db.query(Order).filter(Order.object_id == object_id).first()
+    if order is None:
+        raise NotFound(f"Einen Auftrag {objects.obj_nr(object_id)} gibt es nicht.")
+    return order
+
+
+def content_of(db: Session, order: Order) -> dict[str, Any]:
+    """Der Inhalt der Fassung, nach der der Auftrag läuft (R24)."""
+    version = db.get(Version, order.version_id)
+    return dict(version.content or {}) if version is not None else {}
+
+
+def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[Voucher]:
+    """Der Beleg des Auftrags (Einnahme, an seine Partei) – mit ``create`` angelegt."""
+    row = (db.query(Voucher).filter(Voucher.order_id == order.id,
+                                    Voucher.party_object_id == order.party_object_id,
+                                    Voucher.direction == vo.IN).first())
+    if row is None and create:
+        company = sites.require_own(db, order.company_object_id)
+        currency = (company.currency or money.HOME_CURRENCY).upper()
+        problem = money.currency_problem(currency)
+        if problem:
+            raise Invalid(problem)
+        row = Voucher(order_id=order.id, company_object_id=order.company_object_id,
+                      party_object_id=order.party_object_id, direction=vo.IN,
+                      currency=currency, due_days=DUE_DAYS)
+        db.add(row)
+        db.flush()
+    return row
+
+
+def lines_of(db: Session, voucher: Optional[Voucher]) -> list[VoucherLine]:
+    """Die gültigen Positionen eines Belegs, in ihrer Reihenfolge."""
+    if voucher is None:
+        return []
+    return (db.query(VoucherLine).filter(VoucherLine.voucher_id == voucher.id,
+                                         VoucherLine.is_active.is_(True))
+            .order_by(VoucherLine.pos, VoucherLine.id).all())
+
+
+def issued(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
+    """Die gestellten Rechnungen eines Belegs (Geldereignisse mit Papier), älteste zuerst."""
+    if voucher is None:
+        return []
+    return (db.query(MoneyEvent).filter(MoneyEvent.voucher_id == voucher.id,
+                                        MoneyEvent.kind == money.INVOICE)
+            .order_by(MoneyEvent.id).all())
+
+
+# ---------------------------------------------------------------------------
+# An wen die Rechnung geht
+# ---------------------------------------------------------------------------
+
+def billing(db: Session, party: int) -> dict[str, Any]:
+    """►► **Der Leistungsempfänger, wie er auf der Rechnung steht** – Zeilen (Firma zuerst, die
+    Person «z. H.»), Anschrift aus dem Adressbuch, Land von Sitz und Lieferung, ob eine Firma,
+    die UID. Abgeleitet bis zur Freigabe; eingefroren im Papier. ◄◄"""
+    u = people.by_object_id(db, party)
+    if u is None:
+        raise NotFound(f"Eine Person {objects.obj_nr(party)} gibt es nicht.")
+    firm = u.company if people.is_business(u) else None
+    account = address_book.BUSINESS if firm is not None else address_book.PRIVATE
+    billed = address_book.pick(db, u.id, None, "billing", account)
+    shipped = address_book.pick(db, u.id, None, "delivery", account) or billed
+    return {
+        "lines": people.billing_name(u, firm=firm is not None),
+        "name": sites.legal_name(firm) if firm is not None else people.name(u),
+        "address": address_book.lines(billed),
+        "street": billed.street1 if billed is not None else None,
+        "zip": billed.zip if billed is not None else None,
+        "city": billed.city if billed is not None else None,
+        "country": billed.country if billed is not None else None,
+        "delivery_country": shipped.country if shipped is not None else None,
+        "business": firm is not None,
+        "uid": sites.uid_of(firm),
+    }
+
+
+def allowed(bill: dict[str, Any], kind: str) -> tuple[str, ...]:
+    """Die Steuercodes, die an einer Position dieser Art wählbar sind (erster = Vorschlag)."""
+    return money.choices(service=kind == "service", delivery_country=bill.get("delivery_country"),
+                         seat_country=bill.get("country"), business=bool(bill.get("business")))
+
+
+# ---------------------------------------------------------------------------
+# Positionen
+# ---------------------------------------------------------------------------
+
+def _amount(value: Any, field: str, *, places: int) -> Decimal:
+    try:
+        found = number.decimal(value)
+    except ValueError as exc:
+        raise Invalid(str(exc), field=field) from None
+    if found is None:
+        raise Invalid("Hier fehlt eine Zahl.", field=field)
+    if found != found.quantize(Decimal(1).scaleb(-places)):
+        raise Invalid(f"«{value}» hat mehr als {places} Nachkommastellen.", field=field)
+    if abs(found) > MAX_PRICE:
+        raise Invalid(f"«{value}» ist zu gross (höchstens {MAX_PRICE}).", field=field)
+    return found
+
+
+def _editable(db: Session, order: Order, voucher: Optional[Voucher]) -> None:
+    done = issued(db, voucher)
+    if done:
+        raise Conflict(f"Der Auftrag {objects.obj_nr(order.object_id)} ist verrechnet (Rechnung "
+                       f"{objects.obj_nr(_paper_nr(db, done[0]))}) – Positionen ändern sich nicht "
+                       f"mehr; korrigiert wird mit einer Gutschrift (E3).", code="issued")
+
+
+def _paper_nr(db: Session, event: MoneyEvent) -> Optional[int]:
+    from ..models import Document
+    doc = db.get(Document, event.document_id) if event.document_id else None
+    return doc.object_id if doc is not None else None
+
+
+def _apply(db: Session, order: Order, line: VoucherLine, fields: dict[str, Any]) -> None:
+    """Die Werte an die Position – geprüft wie die Regel sie sagt (``money.line_problem``)."""
+    if "kind" in fields:
+        line.kind = fields["kind"]
+    if "text" in fields:
+        text = (fields["text"] or "").strip()
+        if not text:
+            raise Invalid("Eine Position braucht eine Bezeichnung.", field="text")
+        line.text = text
+    if "quantity" in fields:
+        line.quantity = _amount(fields["quantity"], "quantity", places=3)
+        if line.quantity <= 0:
+            raise Invalid("Die Menge ist grösser als 0.", field="quantity")
+    if "unit" in fields:
+        line.unit = (fields["unit"] or "").strip() or None
+    if "price" in fields:
+        line.price = _amount(fields["price"], "price", places=2)
+    if "zero_reason" in fields:
+        line.zero_reason = fields["zero_reason"]
+    choices = allowed(billing(db, order.party_object_id), line.kind)
+    if fields.get("tax_code") is not None:
+        line.tax_code = fields["tax_code"]
+    elif not line.tax_code or line.tax_code not in choices:
+        line.tax_code = choices[0]
+    problem = money.line_problem(kind=line.kind, code=line.tax_code, price=line.price,
+                                 zero_reason=line.zero_reason, allowed=choices)
+    if problem:
+        raise Invalid(problem[1], field=problem[0])
+
+
+def add_line(db: Session, order_nr: int, data: LineIn) -> VoucherLine:
+    """►► **Eine Position anlegen** – der Beleg entsteht mit der ersten. ◄◄"""
+    order = order_of(db, order_nr)
+    voucher = voucher_of(db, order, create=True)
+    assert voucher is not None
+    _editable(db, order, voucher)
+    top = max((ln.pos for ln in lines_of(db, voucher)), default=0)
+    line = VoucherLine(voucher_id=voucher.id, pos=top + 1, kind=data.kind, text="",
+                       quantity=Decimal(1), price=Decimal(0), tax_code="")
+    _apply(db, order, line, data.model_dump())
+    db.add(line)
+    db.flush()
+    return line
+
+
+def _line(db: Session, order: Order, line_id: int) -> tuple[Voucher, VoucherLine]:
+    voucher = voucher_of(db, order)
+    line = db.get(VoucherLine, line_id)
+    if voucher is None or line is None or line.voucher_id != voucher.id or not line.is_active:
+        raise NotFound(f"Die Position {line_id} gibt es am Auftrag "
+                       f"{objects.obj_nr(order.object_id)} nicht.")
+    return voucher, line
+
+
+def change_line(db: Session, order_nr: int, line_id: int, data: LinePatch) -> VoucherLine:
+    """Eine Position ändern – nur, was mitkam."""
+    order = order_of(db, order_nr)
+    voucher, line = _line(db, order, line_id)
+    _editable(db, order, voucher)
+    _apply(db, order, line, {k: getattr(data, k) for k in data.model_fields_set})
+    db.flush()
+    return line
+
+
+def drop_line(db: Session, order_nr: int, line_id: int) -> None:
+    """Eine Position entfernen (Soft-Delete) – solange nichts gestellt ist."""
+    order = order_of(db, order_nr)
+    voucher, line = _line(db, order, line_id)
+    _editable(db, order, voucher)
+    line.is_active = False
+    db.flush()
+
+
+def set_terms(db: Session, order_nr: int, due_days: int) -> Voucher:
+    """Die Zahlungsfrist des Belegs – solange nichts gestellt ist."""
+    order = order_of(db, order_nr)
+    voucher = voucher_of(db, order, create=True)
+    assert voucher is not None
+    _editable(db, order, voucher)
+    voucher.due_days = due_days
+    db.flush()
+    return voucher
+
+
+# ---------------------------------------------------------------------------
+# Was der Abschnitt zeigt
+# ---------------------------------------------------------------------------
+
+def line_dict(line: VoucherLine) -> dict[str, Any]:
+    """Was T7 von einer Position liest."""
+    return {"pos": line.pos, "text": line.text, "price": line.price,
+            "zero_reason": line.zero_reason}
+
+
+def view(db: Session, order_nr: int) -> dict[str, Any]:
+    """►► **Der Abschnitt «Geld»** – Positionen, Summen je Satz, gestellte Rechnungen,
+    ``may_issue`` mit Satz. ◄◄"""
+    from . import invoices
+    order = order_of(db, order_nr)
+    voucher = voucher_of(db, order)
+    currency = voucher.currency if voucher is not None else money.HOME_CURRENCY
+    bill = billing(db, order.party_object_id)
+    today = clock.today()
+    rows = lines_of(db, voucher)
+    lines = []
+    for ln in rows:
+        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price,
+                                   zero_reason=ln.zero_reason, allowed=allowed(bill, ln.kind))
+        problem = found[1] if found else money.zero_problem(line_dict(ln))
+        lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "text": ln.text,
+                      "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
+                      "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
+                      "tax_word": money.CODES[ln.tax_code].word if ln.tax_code in money.CODES
+                      else ln.tax_code, "zero_reason": ln.zero_reason,
+                      "net": f"{money.line_net(ln.quantity, ln.price, currency):f}",
+                      "problem": problem})
+    split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
+                         for ln in rows if ln.tax_code in money.CODES], currency, today)
+    codes = {kind: [{"code": c, "word": money.CODES[c].word,
+                     "rate": f"{money.rate_of(c, today):.2f}", "note": money.CODES[c].note}
+                    for c in allowed(bill, kind) if not money.CODES[c].closed]
+             for kind in money.LINE_KINDS}
+    why = invoices.issue_problem(db, order, voucher, today)
+    done = issued(db, voucher)
+    return {"order": order.object_id, "company": order.company_object_id,
+            "party": order.party_object_id, "currency": currency,
+            "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
+            "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
+            "invoices": [invoices.issued_out(db, e) for e in done],
+            "may_edit": not done, "may_issue": why is None, "why": why}

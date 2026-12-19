@@ -190,14 +190,15 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     if not dc.channel(data.channel).outside:
         _assert_internal(db, roles)
     if data.delivery != "mail":
-        if data.documents:
+        if data.documents or data.invoice is not None:
             raise Invalid("Dokumente gehen in einer gewöhnlichen Mail hinaus – nicht in einem "
                           f"{dc.DELIVERIES[data.delivery]}.", field="documents")
         return _create_group(db, data, actor, subject, body)
     sender = actor.object_id
     if data.incoming:
         sender, roles = _incoming_call(data, roles, actor)
-    elif (body or data.documents) and dc.is_mail(data.channel) and policy.is_staff(actor):
+    elif (body or data.documents or data.invoice) and dc.is_mail(data.channel) \
+            and policy.is_staff(actor):
         _assert_mail(data, roles)
     docs = _documents(db, data, actor, roles)
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
@@ -206,7 +207,9 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
                   viewers=lock.clean(db, data.viewers, actor.object_id))
     if docs and msg.viewers is None:
         msg.viewers = sending.lock_of(docs)
-    write(db, msg, {**roles, "about": [*roles["about"], *(d.object_id for d in docs)]})
+    order = [data.invoice.order] if data.invoice is not None else []
+    write(db, msg, {**roles, "about": [*roles["about"], *order,
+                                       *(d.object_id for d in docs if d.object_id is not None)]})
     extra = _closed(sending.attach(db, msg, docs, roles) if docs else None, data)
     _hand_to_mailbox(db, msg, roles, extra=extra)
     return msg
@@ -221,8 +224,12 @@ def preview(db: Session, data: MessageIn, actor: UserProfile) -> str:
     from . import attachments
     sp = db.begin_nested()
     try:
-        with attachments.in_database():       # zurückgerollt: nichts in den Bucket
-            return create(db, data, actor).html or ""
+        token = sending.PREVIEW.set(True)    # eine Rechnung wird nur gezeigt, nie gestellt
+        try:
+            with attachments.in_database():   # zurückgerollt: nichts in den Bucket
+                return create(db, data, actor).html or ""
+        finally:
+            sending.PREVIEW.reset(token)
     finally:
         sp.rollback()
         db.expire_all()
@@ -241,13 +248,17 @@ def _closed(extra: Any, data: MessageIn) -> Any:
 def _documents(db: Session, data: MessageIn, actor: UserProfile,
                roles: dict[str, list[int]]) -> list[Document]:
     """►► **Was die Mail hinausträgt** (``services/sending``): die gewählten Dokumente. Nur eine
-    E-Mail von uns mit Empfänger trägt Dokumente. ◄◄"""
-    if not data.documents:
+    E-Mail von uns mit Empfänger trägt Dokumente – und mit ``invoice`` die Rechnung, die sie
+    stellt («Freigeben und senden»; in der Vorschau nur ihr Papier ohne Nummer). ◄◄"""
+    if not data.documents and data.invoice is None:
         return []
     if not dc.is_mail(data.channel) or data.incoming or not policy.is_staff(actor):
-        raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.", field="documents")
+        raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.",
+                      field="documents" if data.documents else "invoice")
     docs = sending.documents_of(db, data.documents, actor)
-    sending.assert_send(db, actor, docs, roles)
+    if data.invoice is not None:
+        docs.append(sending.invoice_paper(db, actor, data.invoice))
+    sending.assert_send(db, actor, [d for d in docs if d.id is not None], roles)
     return docs
 
 

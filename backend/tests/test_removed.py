@@ -61,11 +61,11 @@ GONE_NAMES = (
     # Der alte Kern (E1): eine Mail trägt keine Handlung am Beleg mehr, die KI liest keine
     # Artikel, Aufträge und Stücke über ihre alten Routen.
     ("app.schemas.communication", "MessageIn.model_fields", "voucher"),
+    # (Der Auftrag kommt mit E2 neu – eigene Tabelle, eigene Route; die alten Nummern heissen
+    # «order_alt», ``objects.GONE``.)
     ("app.services.ai_tools", "ROUTES", "article"),
-    ("app.services.ai_tools", "ROUTES", "order"),
     ("app.services.ai_tools", "ROUTES", "instance"),
     ("app.services.objects", "TYPES", "article"),
-    ("app.services.objects", "TYPES", "order"),
     ("app.services.objects", "TYPES", "instance"),
 )
 
@@ -73,7 +73,7 @@ GONE_NAMES = (
 #: Beleg, Instanzen, Orte, Zahlungen-Liste, die Artikelnummer nach Onshape, und auf der Seite einer
 #: Mail das Annehmen, Ablehnen und Bezahlen eines Belegs. Ein Pfad zählt, wenn er so beginnt. ◄◄
 GONE_ROUTES = (
-    "/api/v1/erp/articles", "/api/v1/erp/orders", "/api/v1/erp/instances", "/api/v1/erp/places",
+    "/api/v1/erp/articles", "/api/v1/erp/instances", "/api/v1/erp/places",
     "/api/v1/erp/payments", "/api/v1/erp/onshape/number",
     "/api/v1/public/document/{token}/{nr}/agree", "/api/v1/public/document/{token}/{nr}/reject",
     "/api/v1/public/document/{token}/{nr}/payment",
@@ -103,11 +103,11 @@ def test_the_route_guard_sees_an_old_route_mounted_again():
     """Gegenprobe: eine alte Route wieder eingehängt → gesehen."""
     from fastapi import APIRouter, FastAPI
 
-    old = APIRouter(prefix="/api/v1/erp/orders")
+    old = APIRouter(prefix="/api/v1/erp/articles")
     old.add_api_route("/{object_id}", lambda object_id: None, methods=["GET"])
     probe = FastAPI()
     probe.include_router(old)
-    assert gone_routes(probe) == ["GET /api/v1/erp/orders/{object_id}"]
+    assert gone_routes(probe) == ["GET /api/v1/erp/articles/{object_id}"]
 
 
 def _resolve(module: str, path: str):
