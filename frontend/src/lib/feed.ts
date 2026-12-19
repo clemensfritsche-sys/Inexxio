@@ -103,9 +103,16 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die
+  // offenen Posten der Gesellschaft und «zu tun» (fällig).
+  ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders', ['orders', 'order', ...LOGGED]],
   // Bücher abschliessen ändert nur die Gesellschaft.
   ['erp/companies/*/periods', ['company', ...LOGGED]],
+  // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.
+  ['=erp/companies/*/bank-file/preview', []],
+  ['erp/companies/*/bank-file', ['company', 'orders', 'order', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,

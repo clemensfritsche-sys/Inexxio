@@ -46,6 +46,10 @@ export type Order = components['schemas']['OrderOut'];
 /** **Der Abschnitt «Geld» am Auftrag** – Positionen, Summen, Rechnungen (Neubau E2). */
 export type OrderMoney = components['schemas']['MoneyOut'];
 export type MoneyLine = components['schemas']['LineOut'];
+/** Ein Geldereignis am Beleg (E3) – Rechnung, Zahlung, Ausbuchung, Überzahlung, Gegenbuchung. */
+export type MoneyEvent = components['schemas']['EventOut'];
+/** Ein offener Posten einer eigenen Gesellschaft (E3). */
+export type OpenItem = components['schemas']['OpenItemOut'];
 
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];

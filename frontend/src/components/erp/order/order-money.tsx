@@ -23,6 +23,7 @@ import { Paper } from '@/components/beleg/paper';
 import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { LineEditor, NewLine } from './order-lines';
+import { MoneyActions, MoneyBalance, MoneyEvents } from './order-payments';
 import type { Order, OrderMoney as Money } from '@/types';
 
 /** **Das Sprungziel des Abschnitts «Geld»** (`data-todo`). */
@@ -64,7 +65,8 @@ export function useOfferInvoice(order: Order): (service?: Service) => void {
 /**
  * ►►► **Der Abschnitt «Geld» am Auftrag** (Zielbild 7.1 Nr. 6, E2). ◄◄◄ Positionen (Leistung oder
  * Ware, Auto-Save), Summen je Steuersatz und Total, die gestellte Rechnung mit ihrem Papier – und
- * «Rechnung stellen» oder das Schloss mit dem Satz des Servers (`why`, R84). Nach der Rechnung lassen
+ * «Rechnung stellen» oder das Schloss mit dem Satz des Servers (`why`, R84). Oben Saldo, Geldereignisse
+ * und die Handlungen am Geld (E3, `order-payments`). Nach der Rechnung lassen
  * sich die Positionen nicht mehr ändern (`may_edit`).
  */
 export function OrderMoney({ order }: { order: Order }) {
@@ -73,7 +75,9 @@ export function OrderMoney({ order }: { order: Order }) {
     <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART}>
       {!money ? <Skeleton lines={4} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <Issued money={money} />
+          <MoneyBalance money={money} />
+          {money.events?.length ? <MoneyEvents order={order} money={money} /> : <Issued money={money} />}
+          <MoneyActions order={order} money={money} />
           <div>
             {money.may_edit
               ? money.lines.map((l) => <LineEditor key={l.id} order={order.object_id} line={l} money={money} />)

@@ -409,8 +409,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           <PayPayments company={record.object_id} />
           <PayRates company={record.object_id} todo={sectionItems(todo, 'lohn-saetze')} />
         </>}
-        {/* ►►► **Die Bücher** – «abgeschlossen bis» (Tor T13); nur für eine eigene und nur der Admin. */}
-        {own && isAdmin && record.object_id != null && <CompanyBooks company={record.object_id} />}
+        {/* ►►► **Geld** – offene Posten, Bankdatei, Bücher (Tor T13; abschliessen nur der Admin); nur für eine eigene. */}
+        {own && record.object_id != null && <CompanyBooks company={record.object_id} isAdmin={isAdmin} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}

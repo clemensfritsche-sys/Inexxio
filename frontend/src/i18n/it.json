@@ -306,5 +306,7 @@
   "Je Jahr der Lohnausweis für die Steuererklärung.": "Il certificato di salario di ogni anno, per la dichiarazione d'imposta.",
   "Lohnausweis {jahr}": "Certificato di salario {jahr}",
   "Lohnausweis öffnen": "Aprire il certificato di salario",
-  "ändern": "modifica"
+  "ändern": "modifica",
+  "Danke – die Zahlung wird verbucht.": "Grazie – il pagamento verrà registrato.",
+  "Mit Karte bezahlen · {betrag}": "Paga con carta · {betrag}"
 }

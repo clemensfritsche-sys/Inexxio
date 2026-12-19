@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Clock, LogIn, X } from 'lucide-react';
+import { Check, Clock, CreditCard, LogIn, X } from 'lucide-react';
 import type { PublicDocument as View, PublicMail as Mail } from '@/types';
 import { api, ApiError, assetUrl } from '@/lib/api';
 import { day } from '@/lib/when';
@@ -13,6 +13,8 @@ import { Paper, StageWord } from './paper';
 import { Consent, NoteBlock } from './consent';
 import css from './beleg.module.css';
 import { errorText, useAction } from '@/lib/use-action';
+import { useT } from '@/lib/lang';
+import { formatAmount } from '@/lib/utils';
 
 const NO_LINK = { title: 'Diesen Link gibt es nicht.', text: 'Bitte prüfen Sie den Link in unserer Mail.' };
 
@@ -40,6 +42,9 @@ export function DocumentPage() {
   const [token, setToken] = useState<string | null>(null);
   const [mail, setMail] = useState<Mail | null>(null);
   const [failed, setFailed] = useState<{ title: string; text: string } | null>(null);
+  // Zurück von der Kasse des Zahlungsdienstes (`?paid=1`): gebucht wird erst über seine Meldung.
+  const [paid, setPaid] = useState(false);
+  const t = useT();
 
   const load = useCallback(async (t: string) => {
     try {
@@ -54,7 +59,9 @@ export function DocumentPage() {
   }, []);
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('t');
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get('t');
+    setPaid(params.get('paid') === '1');
     if (!t) { setFailed(NO_LINK); return; }
     setToken(t);
     void load(t);
@@ -86,11 +93,19 @@ export function DocumentPage() {
         </nav>
       )}
       {mail.login && <LoginBlock token={token} />}
+      {paid && (
+        <section className={css.wrap}>
+          <p className={css.noteText} role="status" style={{ textAlign: 'center', margin: '24px auto 0' }}>
+            {t('Danke – die Zahlung wird verbucht.')}
+          </p>
+        </section>
+      )}
       {docs.map((d) => (
         <article key={d.object_id} id={`d${d.object_id}`} style={many ? { scrollMarginTop: 140 } : undefined}>
           <section className={css.wrap}>
             {many && <h2 style={{ margin: '48px 0 0', textAlign: 'center', font: '600 24px/1.2 var(--font-display)' }}>{titleOf(d)}</h2>}
             <Signing token={token} view={d} person={mail.person} name={mail.person_name} onMail={setMail} />
+            {!paid && <PayByCard token={token} view={d} />}
           </section>
           <Body view={d} />
         </article>
@@ -144,6 +159,34 @@ function Signing({ token, view, person, name, onMail }: {
           <button type="button" className={`${css.btn} ${css.quiet}`} onClick={() => setSigning(false)}>Zurück</button>
         </div>
       )}
+      {error && <p className={css.err} role="alert">{error}</p>}
+    </>
+  );
+}
+
+// bis zum generierten Typ: `PublicDocument.pay` (E3, parallel im Backend gebaut) – offen und Währung,
+// nur wenn die Rechnung offen ist und der Zahlungsdienst bereitsteht.
+type Payable = View & { pay?: { open: string; currency: string } | null };
+
+/** ►► **Mit Karte bezahlen** (E3) – die Kasse des Zahlungsdienstes über den offenen Betrag; gebucht
+ *  wird erst, wenn er die Zahlung meldet. Ohne `pay` (beglichen, kein Zahlungsdienst) kein Knopf. ◄◄ */
+function PayByCard({ token, view }: { token: string; view: View }) {
+  const t = useT();
+  const { busy, error, run } = useAction();
+  const pay = (view as Payable).pay;
+  if (!pay) return null;
+  const go = () => run(async () => {
+    const { url } = await api.payDocument(token, view.object_id);
+    window.location.assign(url);
+  });
+  return (
+    <>
+      <div className={css.acts}>
+        <button type="button" className={`${css.btn} ${css.main}`} disabled={busy} onClick={() => void go()}>
+          <CreditCard size={18} strokeWidth={2.25} />
+          {t('Mit Karte bezahlen · {betrag}', { betrag: `${pay.currency} ${formatAmount(pay.open)}` })}
+        </button>
+      </div>
       {error && <p className={css.err} role="alert">{error}</p>}
     </>
   );

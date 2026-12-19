@@ -50,6 +50,16 @@ export function assetUrl(path: string): string {
 /** Das Signal, mit dem React Query eine überholte Anfrage abbricht. */
 export interface Req { signal?: AbortSignal }
 
+// bis zum generierten Typ – die Antwort der Bankdatei (E3), parallel im Backend gebaut; mit
+// `openapi.json` kommen `BankFileOut` und `BankRow` aus `types/api.ts` (Alias in `types/index.ts`).
+export interface BankRow {
+  key: string; day: string; amount: string; currency: string;
+  reference: string | null; debtor: string | null;
+  state: 'matched' | 'known' | 'unmatched'; reason: string | null;
+  invoice: { number: string; order_object_id: number; party: { object_id: number; name: string }; open: string } | null;
+}
+export interface BankFileOut { rows: BankRow[]; booked: number; document_object_id: number | null }
+
 function aborted(options: RequestInit): boolean {
   return !!options.signal?.aborted;
 }
@@ -1089,6 +1099,55 @@ class ApiClient {
   /** Rechnung stellen ohne Mail: Nummer, Papier (Dokument am Auftrag) und Geldereignis in einem Zug. */
   issueInvoice(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/invoice'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/invoice', { path: { object_id: objectId }, body });
+  }
+
+  // ─── Geld kommt herein (Neubau E3) ──────────────────────────────────────────
+  /** Eine Zahlung zum Auftrag erfassen – vor der Rechnung eine Vorauszahlung mit Quittung. */
+  recordPayment(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/payments'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/payments', { path: { object_id: objectId }, body });
+  }
+
+  /** Den offenen Rest ausbuchen – je Steuersatz, mit Grund. */
+  writeOff(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/writeoff'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/writeoff', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Überzahlung behalten – das Zuviel wird Entgelt. */
+  keepOverpayment(objectId: number) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/keep', { path: { object_id: objectId }, body: {} });
+  }
+
+  /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */
+  reverseMoney(eventId: number, reason: string) {
+    return this.call('post', '/api/v1/erp/money/events/{event_id}/reverse', { path: { event_id: eventId }, body: { reason } });
+  }
+
+  /** Offene Posten einer eigenen Gesellschaft – 30 je Seite, `after` = `next` der vorigen. */
+  openItems(objectId: number, after?: string, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/open-items',
+      { path: { object_id: objectId }, query: { after: after || undefined } }, req);
+  }
+
+  // Bankdatei und Karte (E3, parallel im Backend gebaut): bis die Routen in `types/api.ts` stehen,
+  // trägt der Aufruf `as never` und die Antwort ihren Typ von Hand (`BankFileOut`) – danach fallen
+  // beide weg (bis zum generierten Typ).
+  /** **Eine Bankdatei prüfen** (camt.054/053) – schreibt nichts. */
+  bankFilePreview(objectId: number, file: File): Promise<BankFileOut> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file/preview' as never, form, { object_id: objectId });
+  }
+
+  /** **Die zugeordneten Zahlungen einer Bankdatei buchen** – dieselbe Datei; doppelt bucht nichts. */
+  bankFileBook(objectId: number, file: File): Promise<BankFileOut> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.upload('/api/v1/erp/companies/{object_id}/bank-file' as never, form, { object_id: objectId });
+  }
+
+  /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – die Adresse der Kasse des Zahlungsdienstes. */
+  payDocument(token: string, nr: number): Promise<{ url: string }> {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay' as never, { path: { token, nr } } as never);
   }
 
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
