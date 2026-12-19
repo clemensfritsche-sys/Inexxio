@@ -23,13 +23,13 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'documents', 'todo'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay'] as const;
+  'held', 'pay', 'template', 'order'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -95,6 +95,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/messages', ['people', 'todo', ...LOGGED]],
   ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
   ['erp/tasks', ['todo']],
+  // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
+  ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  ['erp/orders', ['orders', 'order', ...LOGGED]],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,

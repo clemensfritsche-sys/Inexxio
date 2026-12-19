@@ -1012,6 +1012,50 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/newsletter/{object_id}/unsubscribe', { path: { object_id: objectId } });
   }
 
+  // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
+  /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
+  templates(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  }
+
+  template(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Eine Vorlage anlegen – noch ohne Fassung. */
+  createTemplate(body: In<'post', '/api/v1/erp/templates'>) {
+    return this.call('post', '/api/v1/erp/templates', { body });
+  }
+
+  /** Name oder Sparte – der Inhalt ändert sich nur mit einer neuen Fassung. */
+  updateTemplate(objectId: number, body: In<'patch', '/api/v1/erp/templates/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  /** **Die nächste Fassung freigeben** – mit Grund und ohne Lücke (Tor T1). */
+  releaseVersion(objectId: number, body: In<'post', '/api/v1/erp/templates/{object_id}/versions'>) {
+    return this.call('post', '/api/v1/erp/templates/{object_id}/versions', { path: { object_id: objectId }, body });
+  }
+
+  /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
+  orders(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  }
+
+  order(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Einen Auftrag anlegen – Anlegen ist Freigeben (R24). */
+  createOrder(body: In<'post', '/api/v1/erp/orders'>) {
+    return this.call('post', '/api/v1/erp/orders', { body });
+  }
+
+  /** Titel, Sparte oder Termine – die Fassung bleibt (R24). */
+  updateOrder(objectId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId }, body });
+  }
+
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
   getDocuments(search = '', limit = 100, offset = 0) {

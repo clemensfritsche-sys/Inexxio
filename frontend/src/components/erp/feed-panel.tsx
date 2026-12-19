@@ -20,7 +20,7 @@ import { Skeleton } from './skeleton';
 import { Haltung } from './haltung';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
-export type Creatable = 'person' | 'company' | 'document';
+export type Creatable = 'order' | 'person' | 'company' | 'document' | 'template';
 
 /** Wie viele Zeilen auf einmal gerendert werden; der Rest kommt beim Scrollen. */
 const CHUNK = 50;

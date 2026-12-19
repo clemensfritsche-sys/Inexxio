@@ -1,0 +1,139 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queries';
+import { orderName } from '@/lib/record-name';
+import { useAutosaveValue } from '@/lib/use-autosave';
+import { day, when } from '@/lib/when';
+import { TEMPLATE_WORDS } from '@/lib/vocab';
+import { WORDS } from '@/lib/words';
+import { Card, DetailBody, DetailHeader, ReadField, RecordPane, jumpToPart } from '@/components/erp/detail-frame';
+import { HistoryCard } from '@/components/erp/history';
+import { ObjId } from '@/components/erp/obj-id';
+import { DayField, Field } from '@/components/form/field';
+import { SaveStatusIndicator } from '@/components/form/save-status';
+import { DetailSkeleton } from '@/components/erp/skeleton';
+import { ORDER_MONEY_PART, OrderMoney } from './order-money';
+import type { Order } from '@/types';
+
+/**
+ * ►►► **Ein Auftrag** – einmal nach einer Vorlage-Fassung, für eine Person (Zielbild 7.3, E2). ◄◄◄
+ * Der Datensatz ist eine Query; die Seite füllt sich einmal (Titel, Sparte, Termine speichern
+ * selbst). `initial` ist die Zeile des Feeds.
+ */
+export function OrderDetail({ objectId, initial, onBack }: {
+  objectId: number; initial?: Order | null; onBack: () => void;
+}) {
+  const query = useQuery({
+    queryKey: qk.order(objectId),
+    queryFn: ({ signal }) => api.order(objectId, { signal }),
+    initialData: initial ?? undefined,
+    meta: { what: 'Auftrag' },
+  });
+  if (!query.data) {
+    return query.error
+      ? <div className="flex-1 flex items-center justify-center text-sm" style={{ color: 'var(--danger)' }}>{query.error.message}</div>
+      : <DetailSkeleton />;
+  }
+  return <OrderPage key={objectId} order={query.data} onBack={onBack} />;
+}
+
+interface OrderForm { title: string; branch: string; not_before: string; due: string }
+
+/** Die Seite: Kopf mit Türen und dem einen roten Knopf, Zahlen, Ablauf, Geld, Stammdaten, Verlauf. */
+function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
+  const qc = useQueryClient();
+  const id = order.object_id;
+  const [form, setForm] = useState<OrderForm>({
+    title: order.title ?? '', branch: order.branch ?? '', not_before: order.not_before ?? '', due: order.due ?? '',
+  });
+  const { status, errorMsg } = useAutosaveValue(form, async (v) => {
+    qc.setQueryData(qk.order(id), await api.updateOrder(id, {
+      title: v.title.trim() || null, branch: v.branch.trim() || null,
+      not_before: v.not_before || null, due: v.due || null,
+    }));
+  });
+  const set = (k: keyof OrderForm) => (val: string) => setForm((f) => ({ ...f, [k]: val }));
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <DetailHeader type="order" title={orderName({ title: form.title, party: order.party })}
+        placeholder="Ohne Titel" objectId={id} onBack={onBack}
+        actions={<Doors order={order} />}
+        right={<>
+          <SaveStatusIndicator status={status} errorMsg={errorMsg} />
+          {/* **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – heute führt er zum Abschnitt «Geld». */}
+          {order.invoices_at_end && (
+            <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}
+              onClick={() => jumpToPart(ORDER_MONEY_PART)}>
+              Rechnung stellen
+            </button>
+          )}
+        </>} />
+      <RecordPane>
+        <DetailBody>
+          <Figures order={order} />
+          <Card title="Ablauf" jump>
+            <div className="kt-grid2">
+              <ReadField label="Vorlage" value={<ObjId value={order.template.object_id} mono={false}
+                label={`${order.template.name} · ${WORDS.version} ${order.version_nr}`} />} />
+              <ReadField label="Schluss" value={TEMPLATE_WORDS.invoice[order.invoices_at_end ? 'at_end' : 'none']} />
+            </div>
+          </Card>
+          <OrderMoney order={order} />
+          <Card title="Stammdaten" jump>
+            <div className="kt-grid2">
+              <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
+                placeholder="Kran Halle 2 prüfen" />
+              <Field name="branch" label="Sparte" value={form.branch} onChange={set('branch')} maxLength={80}
+                placeholder="Service" info="Für die Buchhaltung – angelegt mit der Sparte der Vorlage." />
+              <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
+                info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
+              <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}
+                info="Termin am Schluss." />
+              <ReadField label="Gesellschaft" value={<ObjId value={order.company.object_id} mono={false} label={order.company.name} />} />
+              {order.belongs_to && (
+                <ReadField label="Gehört zu" value={<ObjId value={order.belongs_to.object_id} mono={false}
+                  label={order.belongs_to.name || undefined} />} />
+              )}
+            </div>
+          </Card>
+          <HistoryCard objectId={id} />
+        </DetailBody>
+      </RecordPane>
+    </div>
+  );
+}
+
+/** **Die Türen im Kopf** – für wen und nach welcher Fassung; ein Klick öffnet (Zielbild 7.3 Nr. 1). */
+function Doors({ order }: { order: Order }) {
+  const quiet: React.CSSProperties = { fontSize: 13, color: 'var(--fg-3)' };
+  return (
+    <>
+      <span style={quiet}>für</span>
+      <ObjId value={order.party.object_id} mono={false} label={order.party.name || undefined} />
+      <span style={quiet}>nach</span>
+      <ObjId value={order.template.object_id} label={order.version_nr} />
+    </>
+  );
+}
+
+/** **Höchstens vier Zahlen** (Zielbild 7.3 Nr. 3) – heute die Termine, nur wenn sie gesetzt sind. */
+function Figures({ order }: { order: Order }) {
+  const items = [
+    order.due && { label: 'Fertig bis', value: when(order.due), tip: day(order.due) },
+    order.not_before && { label: 'Nicht vor', value: when(order.not_before), tip: day(order.not_before) },
+  ].filter((x): x is { label: string; value: string; tip: string } => !!x).slice(0, 4);
+  if (!items.length) return null;
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 16 }}>
+      {items.map((f) => (
+        <div key={f.label} data-tip={f.tip}>
+          <div className="ix-micro is-quiet">{f.label}</div>
+          <div className="ix-tnum" style={{ font: '700 24px/1.2 var(--font-display)', color: 'var(--fg-1)', marginTop: 4 }}>{f.value}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
