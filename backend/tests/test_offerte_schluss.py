@@ -745,6 +745,34 @@ def _committed_order():
     return out
 
 
+def _purge(order_nr: int, staff_id: int) -> None:
+    """Was ein Test mit echtem Commit angelegt hat, wieder weg (Auftrag, Beleg, Rechnungen, Papiere, die
+    Person des Personals) – sonst zählten andere Tests es mit (Aufgaben, Journal des Hauses)."""
+    s = session()
+    s.execute(text("SET LOCAL session_replication_role = replica"))
+    p = {"o": order_nr, "s": staff_id}
+    s.execute(text("""CREATE TEMP TABLE purge_docs ON COMMIT DROP AS
+        SELECT e.document_id AS id FROM money_events e JOIN vouchers v ON v.id = e.voucher_id
+          JOIN orders o ON o.id = v.order_id WHERE o.object_id = :o AND e.document_id IS NOT NULL
+        UNION SELECT document_id FROM document_refs WHERE object_id = :o"""), p)
+    for sql in (
+        "DELETE FROM money_lines WHERE money_event_id IN (SELECT e.id FROM money_events e JOIN vouchers v "
+        "ON v.id = e.voucher_id JOIN orders o ON o.id = v.order_id WHERE o.object_id = :o)",
+        "DELETE FROM money_events WHERE voucher_id IN (SELECT v.id FROM vouchers v JOIN orders o "
+        "ON o.id = v.order_id WHERE o.object_id = :o)",
+        "DELETE FROM voucher_lines WHERE voucher_id IN (SELECT v.id FROM vouchers v JOIN orders o "
+        "ON o.id = v.order_id WHERE o.object_id = :o)",
+        "DELETE FROM vouchers WHERE order_id IN (SELECT id FROM orders WHERE object_id = :o)",
+        "DELETE FROM document_refs WHERE document_id IN (SELECT id FROM purge_docs)",
+        "DELETE FROM documents WHERE id IN (SELECT id FROM purge_docs)",
+        "DELETE FROM orders WHERE object_id = :o",
+        "DELETE FROM user_profiles WHERE id = :s",
+    ):
+        s.execute(text(sql), p)
+    s.commit()
+    s.close()
+
+
 def _billed_total(order_nr: int) -> Decimal:
     s = session()
     v = beleg.voucher_of(s, beleg.order_of(s, order_nr))
@@ -758,13 +786,19 @@ def test_two_partials_at_once_never_exceed_the_total(monkeypatch):
     («ganze Total schon gestellt»). Gegenprobe ohne die Sperre vor dem Prüfen: beide gehen durch –
     zusammen das doppelte Total."""
     order_nr, staff_id = _committed_order()
-    assert sorted(_race(order_nr, staff_id, monkeypatch)) == ["Invalid", "ok"]
-    assert _billed_total(order_nr) == D("1037.76")
+    try:
+        assert sorted(_race(order_nr, staff_id, monkeypatch)) == ["Invalid", "ok"]
+        assert _billed_total(order_nr) == D("1037.76")
+    finally:
+        _purge(order_nr, staff_id)
     monkeypatch.undo()
     order_nr, staff_id = _committed_order()
-    monkeypatch.setattr(beleg, "lock", lambda db, order: None)               # Bug-Form
-    assert _race(order_nr, staff_id, monkeypatch) == ["ok", "ok"]
-    assert _billed_total(order_nr) == D("2075.52")
+    try:
+        monkeypatch.setattr(beleg, "lock", lambda db, order: None)               # Bug-Form
+        assert _race(order_nr, staff_id, monkeypatch) == ["ok", "ok"]
+        assert _billed_total(order_nr) == D("2075.52")
+    finally:
+        _purge(order_nr, staff_id)
 
 
 # ---------------------------------------------------------------------------
@@ -1035,6 +1069,7 @@ def test_lines_and_ownership_wait_for_the_lock_of_the_voucher():
     t.rollback()
     t.close()
     s.close()
+    _purge(nr, who.id)
 
 
 # ---------------------------------------------------------------------------
