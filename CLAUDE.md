@@ -91,9 +91,12 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 
 **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
 `docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
-steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Heute gibt es keinen Artikel, keinen Auftrag, keine
-Instanz, keinen Prozess und keinen Beleg** – der Code des alten Kerns ist mit Etappe E1 entfernt, seine
-Tabellen stehen noch (`PENDING_DROP_TABLES`, Drop in E2). Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
+steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut ist E2 «Rechnung stellen»**: Vorlage mit
+Fassungen (`<Nr>-<n>`, `objects.version_nr`), Auftrag (Anlegen = Freigeben, Fassung fest), Beleg mit Positionen
+am Auftrag, Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
+Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
+**Es gibt noch keinen Artikel, kein Stück und keine Schritte.** Der alte Kern ist mit E1 (Code) und E2
+(Tabellen, Migration 216) entfernt. Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
 und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alte Kern»).
 
 - **Das Log** (`log`, Projektakte `docs/konzept/lernende-firma.md` §1): **eine** Tabelle,
@@ -147,8 +150,8 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
 Im Neubau: der Schritt mit Start und Schluss (Zielbild Teil 5), gebaut ab E2. Die fünf Module des alten
 Kerns (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe,
 die Kette, die Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
-Bis zur Rechnung aus E2 schreibt eine Rechnung der Treuhänder ausserhalb; das ERP legt sie nur als
-Dokument ab (Bauplan §2). Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
+Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`); Zahlungseingang,
+Mahnung, Storno und Gutschrift kommen mit E3/E5. Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
 
 ## CRM
@@ -716,10 +719,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
-- **Kompetenz** (`domain/competences`, elf: Kommunizieren · Verrechnen · Bewegen · Bauen ·
-  Prüfen · Schweissen · Elektrik · Kranprüfung · Büro · Lager · Konstruieren; der Wortschatz der
-  Fähigkeiten `SKILLS`, die alten Schlüssel gelten weiter, `LEGACY`). **Sie folgt dem Ort**: an
-  einer fremden Person Kommunizieren, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
+- **Kompetenz** (`domain/competences`, sieben Fähigkeiten: Büro · Lager · Bauen · Schweissen ·
+  Elektrik · Konstruieren · Kranprüfung; die alten Wörter bildete Migration 216 ab). **Sie folgt dem
+  Ort**: an einer fremden Person Büro, an mir nur ich, an der eigenen Gesellschaft das Recht Admin.
   Wer was kann: `user_profiles.competences`, nur am Personal, gesetzt vom Admin im Feld
   «Fähigkeiten» der Stammdaten (`components/erp/competences.tsx`; im Code heissen sie Kompetenzen) (dasselbe PATCH); **die letzte Person einer Kompetenz kann sie nicht
   verlieren** (`competences.drop_problem` ↔ `assert_drop`).
@@ -1154,10 +1156,10 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   bewegt nur die Fläche, die Überschrift landet 56 px unter der Leiste wie die erste in Ruhe). Ist
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
-- **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten und E1 «Alter
-  Kern weg» sind gebaut – Artikel, Aufträge, Instanzen, Prozess, Wiederholung, Beleg und Zahlungen-Liste
-  gibt es nicht mehr (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`);
-  die alten Tabellen fallen in E2 («Rechnung stellen»).
+- **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten, E1 «Alter
+  Kern weg» und E2 «Rechnung stellen» sind gebaut – Vorlagen und Aufträge im Feed, eine Rechnung aus dem
+  Auftrag per Mail mit QR, Journalnummer lückenlos, Perioden (siehe `PROCESS_CORE.md`); der alte Kern ist
+  ganz weg (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`).
 - **Lohn** im Personendatensatz, im Konto und an der Gesellschaft (siehe «Lohn»): Anstellung,
   Personalangaben, Lohn-Sätze, Arbeitsvertrag; Lohnlauf mit Zahlungsdatei und Quellensteuer; Zeit im
   Lohn; Austritt (Kündigung, Austrittstag, Schlussabrechnung, Aufgaben, Zeugnis) und Jahresende

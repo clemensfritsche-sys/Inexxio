@@ -48,6 +48,9 @@ def upgrade() -> None:
 DROP VIEW IF EXISTS process_log;
 DROP TABLE IF EXISTS {", ".join(KERN)};
 DROP FUNCTION IF EXISTS instance_units_terminal_guard();
+DROP FUNCTION IF EXISTS log_process(jsonb);
+DROP INDEX IF EXISTS ix_log_process_unit;
+DROP INDEX IF EXISTS ix_log_process_step;
 
 DELETE FROM task_focus WHERE task_key ~ '^(step|pay|loop):';
 
