@@ -2999,7 +2999,7 @@ export interface paths {
         };
         /**
          * Money Of
-         * @description Der Abschnitt «Geld» eines Auftrags: Positionen, Summen je Steuersatz, gestellte Rechnungen und ob «Rechnung stellen» geht (sonst der Satz, warum).
+         * @description Der Abschnitt «Geld» eines Auftrags: Positionen, Summen je Steuersatz, gestellte Rechnungen, ob «Rechnung stellen» geht (sonst der Satz, warum), Saldo mit Zustand und die Geldereignisse.
          */
         get: operations["money_of_api_v1_erp_orders__object_id__money_get"];
         put?: never;
@@ -3092,6 +3092,106 @@ export interface paths {
          * @description Rechnung stellen: Nummer, Papier (Dokument «Rechnung» am Auftrag) und Geldereignis in einem Zug – ohne Mail; senden geht über eine Mail mit «invoice».
          */
         post: operations["invoice_release_api_v1_erp_orders__object_id__invoice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Record
+         * @description Eine Zahlung zum Auftrag erfassen (Betrag brutto, Valuta, Weg, Zahler, Referenz) – nach der Rechnung verteilt nach ihren Sätzen, vorher eine Vorauszahlung mit Quittung.
+         */
+        post: operations["payment_record_api_v1_erp_orders__object_id__money_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/writeoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Write Off
+         * @description Den offenen Rest der Rechnung des Auftrags ausbuchen – je Steuersatz, mit Grund (Skonto, Rundung, Kulanz, Uneinbringlich).
+         */
+        post: operations["payment_write_off_api_v1_erp_orders__object_id__money_writeoff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Keep
+         * @description Eine Überzahlung am Auftrag behalten – das Zuviel wird Entgelt, je Steuersatz.
+         */
+        post: operations["payment_keep_api_v1_erp_orders__object_id__money_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/money/events/{event_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Reverse
+         * @description Eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung gegenbuchen – genau einmal, mit Grund; eine Online-Zahlung nie von Hand.
+         */
+        post: operations["payment_reverse_api_v1_erp_money_events__event_id__reverse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/companies/{object_id}/open-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Items
+         * @description Offene Posten einer eigenen Gesellschaft: je Rechnung, die noch offen ist, Partei, Datum, fällig und offen – die ältesten fälligen zuerst, 30 je Seite (`after` = `next` der vorigen Seite).
+         */
+        get: operations["open_items_api_v1_erp_companies__object_id__open_items_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3413,7 +3513,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung).
              * @default file
              */
             source: string;
@@ -4587,6 +4687,51 @@ export interface components {
             competences?: string[] | null;
         };
         /**
+         * EventOut
+         * @description Ein Geldereignis am Beleg – Rechnung, Quittung (Zahlung mit Papier), Zahlung, Ausbuchung,
+         *     Überzahlung, Gegenbuchung.
+         */
+        EventOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Word */
+            word: string;
+            /** Journal No */
+            journal_no: number;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Gross */
+            gross: string;
+            /** Method */
+            method?: string | null;
+            payer?: components["schemas"]["PartyOut"] | null;
+            /** Reference */
+            reference?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Document Object Id */
+            document_object_id?: number | null;
+            /** Reverses */
+            reverses?: number | null;
+            /** Reversed By */
+            reversed_by?: number | null;
+            /**
+             * Can Reverse
+             * @default false
+             */
+            can_reverse: boolean;
+        };
+        /**
          * ExpenseConfirmIn
          * @description ►► **Eine Spesenquittung bestätigen** (nur Admin) – Betrag in CHF (eine Fremdwährung rechnet
          *     der Admin um), Art und Datum; ausbezahlt mit der nächsten Abrechnung nach Netto. ◄◄
@@ -5084,6 +5229,17 @@ export interface components {
             period: string;
             /** Gross */
             gross: string;
+        };
+        /**
+         * KeepIn
+         * @description **Die Überzahlung behalten** – das Zuviel wird Entgelt, je Steuersatz.
+         */
+        KeepIn: {
+            /**
+             * Day
+             * @description Der Tag, nicht in der Zukunft; leer = heute.
+             */
+            day?: string | null;
         };
         /**
          * KnowledgeOut
@@ -5680,6 +5836,48 @@ export interface components {
             may_issue: boolean;
             /** Why */
             why?: string | null;
+            /**
+             * Open
+             * @default 0.00
+             */
+            open: string;
+            /**
+             * State
+             * @description Der Zustand: 'open' (offen), 'partial' (teilweise), 'settled' (beglichen), 'overpaid' (überzahlt); leer = noch nichts zu bezahlen.
+             */
+            state?: string | null;
+            /**
+             * Paid
+             * @default 0.00
+             */
+            paid: string;
+            /** Due */
+            due?: string | null;
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["EventOut"][];
+            /**
+             * May Pay
+             * @default false
+             */
+            may_pay: boolean;
+            /**
+             * May Write Off
+             * @default false
+             */
+            may_write_off: boolean;
+            /**
+             * May Keep
+             * @default false
+             */
+            may_keep: boolean;
         };
         /**
          * MySignature
@@ -5933,6 +6131,47 @@ export interface components {
             /** At */
             at?: string | null;
         };
+        /** OpenItemOut */
+        OpenItemOut: {
+            /** Voucher */
+            voucher: number;
+            /** Order */
+            order?: number | null;
+            /** Invoice */
+            invoice: string;
+            /** Invoice Object Id */
+            invoice_object_id: number;
+            party: components["schemas"]["PartyOut"];
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Open */
+            open: string;
+        };
+        /**
+         * OpenItemsOut
+         * @description **Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten.
+         */
+        OpenItemsOut: {
+            /** Company */
+            company: number;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["OpenItemOut"][];
+            /** Next */
+            next?: string | null;
+        };
         /**
          * OrderIn
          * @description Einen Auftrag anlegen – Anlegen ist Freigeben (R24).
@@ -6164,6 +6403,13 @@ export interface components {
             /** Journal No */
             journal_no?: number | null;
         };
+        /** PartyOut */
+        PartyOut: {
+            /** Object Id */
+            object_id: number;
+            /** Name */
+            name?: string | null;
+        };
         /**
          * PasskeyLoginResult
          * @description Erfolgreiche Passkey-Anmeldung → Firebase Custom Token für signInWithCustomToken.
@@ -6301,6 +6547,37 @@ export interface components {
             company_object_id: number;
             /** Months */
             months: components["schemas"]["PayMonthOut"][];
+        };
+        /**
+         * PaymentIn
+         * @description **Eine Zahlung erfassen** – Geld kam zum Beleg des Auftrags herein (E3).
+         */
+        PaymentIn: {
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO in CHF, grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.
+             */
+            amount: string;
+            /**
+             * Day
+             * @description Valuta – der Tag, an dem das Geld einging, nicht in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt die nächste offene.
+             */
+            day?: string | null;
+            /**
+             * Method
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Online mit Karte bucht nur der Zahlungsdienst selbst – von Hand abgewiesen.
+             */
+            method: string;
+            /**
+             * Payer
+             * @description Die Objektnummer, wer bezahlt hat – eine Person oder eine Firma; leer = die Partei des Auftrags.
+             */
+            payer?: number | null;
+            /**
+             * Reference
+             * @description Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
+             */
+            reference?: string | null;
         };
         /**
          * PeriodIn
@@ -7007,6 +7284,17 @@ export interface components {
             part?: string | null;
             /** Field */
             field: string;
+        };
+        /**
+         * ReverseIn
+         * @description **Gegenbuchen** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben.
+         */
+        ReverseIn: {
+            /**
+             * Reason
+             * @description Was falsch war (Pflicht, höchstens 200 Zeichen).
+             */
+            reason: string;
         };
         /**
          * RunAkontoOut
@@ -8297,6 +8585,22 @@ export interface components {
              * @description Warum die Zeile falsch war.
              */
             reason: string;
+        };
+        /**
+         * WriteOffIn
+         * @description **Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung).
+         */
+        WriteOffIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Skonto, Rundung, Kulanz, Uneinbringlich.
+             */
+            reason: string;
+            /**
+             * Day
+             * @description Der Tag der Ausbuchung, nicht in der Zukunft; leer = heute.
+             */
+            day?: string | null;
         };
         /**
          * YearListIn
@@ -13568,6 +13872,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_record_api_v1_erp_orders__object_id__money_payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_write_off_api_v1_erp_orders__object_id__money_writeoff_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteOffIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_keep_api_v1_erp_orders__object_id__money_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_reverse_api_v1_erp_money_events__event_id__reverse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_items_api_v1_erp_companies__object_id__open_items_get: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenItemsOut"];
                 };
             };
             /** @description Validation Error */

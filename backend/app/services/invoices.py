@@ -14,7 +14,7 @@ T13; Bauplan E2). ◄◄◄
 
 **Geldereignisse schreibt nur dieses Modul** (R59, Wächter in ``tests/test_geld.py``). Das
 Rechnungspapier meldet sich bei ``documents.FROZEN`` an: es wird nie abgelöst und nie gelöscht
-(R60) – korrigiert wird mit einer Gutschrift (E3).
+(R60) – korrigiert wird mit einer Gutschrift (E5).
 """
 
 from __future__ import annotations
@@ -59,10 +59,17 @@ class Draft:
     service_from: Optional[date]
     service_to: Optional[date]
     codes: list[str] = field(default_factory=list)
+    #: Vorauszahlungen mit Quittung (R65, ``payments.receipts``) – «Bereits erhalten».
+    received: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def gross(self) -> Decimal:
         return Decimal(self.sums["gross"])
+
+    @property
+    def rest(self) -> Decimal:
+        """Was nach den Vorauszahlungen noch zu bezahlen ist – der Betrag des Zahlteils."""
+        return self.gross - sum((r["gross"] for r in self.received), Decimal(0))
 
 
 # ---------------------------------------------------------------------------
@@ -99,7 +106,7 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
             return problem
     if sum((money.line_net(ln.quantity, ln.price, voucher.currency) for ln in rows),
            Decimal(0)) < 0:
-        return "Eine Rechnung geht nicht unter 0 – was zurückgeht, ist eine Gutschrift (E3)."
+        return "Eine Rechnung geht nicht unter 0 – was zurückgeht, ist eine Gutschrift (E5)."
     return None
 
 
@@ -130,6 +137,7 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
                           [beleg.line_dict(ln) for ln in beleg.lines_of(db, voucher)])
         raise Invalid(why)
     assert voucher is not None
+    from . import payments
     first, last = _span(service, day)
     rows = beleg.lines_of(db, voucher)
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency))
@@ -138,7 +146,8 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
                  lines=rows, split=split, sums=money.totals(split, voucher.currency),
                  doc_date=day, tax_day=last,
                  service_from=service.service_from, service_to=service.service_to,
-                 codes=list(dict.fromkeys(ln.tax_code for ln in rows)))
+                 codes=list(dict.fromkeys(ln.tax_code for ln in rows)),
+                 received=payments.receipts(db, voucher))
 
 
 # ---------------------------------------------------------------------------
@@ -181,10 +190,23 @@ def _creditor(company: Any) -> dict[str, Any]:
             "zip": seat["zip"] or None, "city": seat["city"] or None, "country": seat["country"]}
 
 
+def _received(d: Draft) -> tuple[list[tuple[str, str]], str]:
+    """Unter dem Total: «Bereits erhalten» je Quittung (Nr., Datum, Steuer je Satz) und «Noch zu
+    bezahlen» (R65) – ohne Vorauszahlung nichts."""
+    code = d.voucher.currency
+    rows: list[tuple[str, str]] = []
+    for r in d.received:
+        rows.append((f"Bereits erhalten · Quittung {r['number']} vom {clock.day(r['day'])}",
+                     "−" + _shown(r["gross"], code)))
+        rows += [(f"darin MWST {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["tax"], code))
+                 for x in r["rows"]]
+    return rows, (_shown(d.rest, code) if d.received else "")
+
+
 def _payslip(d: Draft, company: Any, number: Optional[str]) -> Optional[a4.Payslip]:
-    """Der Zahlteil – nur über einen positiven Betrag und wo er gelten kann; in der Vorschau
-    ohne Code und ohne Referenz (es gibt noch keine Nummer)."""
-    creditor, gross, code = _creditor(company), d.gross, d.voucher.currency
+    """Der Zahlteil – nur über einen positiven Betrag (nach Vorauszahlungen der Rest) und wo er gelten
+    kann; in der Vorschau ohne Code und ohne Referenz (es gibt noch keine Nummer)."""
+    creditor, gross, code = _creditor(company), d.rest, d.voucher.currency
     iban = getattr(company, "iban", None)
     if gross <= 0 or qrbill.problem(iban=iban, currency=code, amount=gross, creditor=creditor):
         return None
@@ -211,16 +233,22 @@ def _payslip(d: Draft, company: Any, number: Optional[str]) -> Optional[a4.Paysl
         info=f"Rechnung {number or NO_NUMBER}", qr_svg=qr)
 
 
+def sender_of(company: Any) -> str:
+    """Die Fusszeile eines Papiers: Name, Strasse, PLZ Ort, UID – eine Zeile (Rechnung, Quittung)."""
+    seat = address.of_company(company)
+    return " · ".join(x for x in (sites.legal_name(company) or "", seat.get("street1") or "",
+                                  " ".join(y for y in (seat.get("zip"), seat.get("city")) if y),
+                                  sites.uid_of(company) or "") if x and x != address.DASH)
+
+
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Rechnung** – ``number`` ``None`` = Vorschau. Dieselbe Funktion für
     Vorschau und Freigabe: was man sieht, ist, was gestellt wird. ◄◄◄"""
     company = sites.require_own(db, d.order.company_object_id)
-    seat = address.of_company(company)
-    sender = " · ".join(x for x in (sites.legal_name(company) or "", seat.get("street1") or "",
-                                    " ".join(y for y in (seat.get("zip"), seat.get("city")) if y),
-                                    sites.uid_of(company) or "") if x and x != address.DASH)
+    sender = sender_of(company)
     code = d.voucher.currency
     sums, notes = _sums(d)
+    received, rest = _received(d)
     lines = [a4.Line(qty=f"{ln.quantity.normalize():f}" + (f" {ln.unit}" if ln.unit else ""),
                      name=ln.text,
                      sub=money.ZERO_REASONS.get(ln.zero_reason or "", ""),
@@ -232,6 +260,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      if x and x not in HOME_LINES],
                  day=clock.day(d.doc_date), facts=_facts(d), lines=lines, currency=code,
                  sums=sums, notes=notes, total=_shown(d.sums["gross"], code),
+                 received=received, rest=rest,
                  payslip=_payslip(d, company, number), sender=sender,
                  terms_of=legal.text_of(db, company, legal.AGB))
     return a4.render(doc)
@@ -306,11 +335,14 @@ def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _frozen(db: Session, doc: Document) -> Optional[str]:
-    """R60: ein Rechnungspapier wird nie abgelöst und nie gelöscht."""
+    """R60: das Papier eines Geldereignisses (Rechnung, Quittung) wird nie abgelöst und nie gelöscht."""
     if db.query(MoneyEvent.id).filter(MoneyEvent.document_id == doc.id).first() is None:
         return None
+    if doc.art != ART:
+        return (f"Die {doc.art} {objects.obj_nr(doc.object_id)} gehört zu einer Buchung – ihr Papier "
+                f"wird nie abgelöst und nie gelöscht; falsch Erfasstes wird gegengebucht.")
     return (f"Die Rechnung {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
-            f"abgelöst und nie gelöscht; korrigiert wird mit einer Gutschrift (E3).")
+            f"abgelöst und nie gelöscht; korrigiert wird mit einer Gutschrift (E5).")
 
 
 def paper_for_mail(db: Session, actor: UserProfile, order_nr: int, service: ServiceIn,

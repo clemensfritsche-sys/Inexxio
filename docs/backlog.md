@@ -57,6 +57,19 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 - **Listen ohne Blättern**: `GET /erp/templates` und `/erp/orders` liefern höchstens 200.
 - **R23 zweite Person** und **R24 Abweichung an laufenden Aufträgen** sind nicht gebaut (E8 · E11).
 
+**Aus E3 (19.12.2026, Kern «Geld kommt herein»):**
+- **Für den Treuhänder – Vorauszahlung**: die Quittung bucht die Steuer am Steuerpunkt der Zahlung (verteilt nach
+  den Positionen am Tag der Zahlung); die spätere Rechnung bleibt die ganze Leistung, ihre Geldzeilen wie in E2.
+  Die MWST-Abrechnung (später) muss die Vorauszahlung an der Rechnung abziehen. Ändern sich die Positionen
+  zwischen Quittung und Rechnung (anderer Satz), stimmt die Steuer der Quittung nicht mehr mit dem Anteil der
+  Rechnung überein – vom Treuhänder bestätigen lassen.
+- **Steuerpunkt einer Zahlung nach der Rechnung** = ihr Datum (`tax_point`); bei vereinbartem Entgelt zählt er
+  nicht – nur für die Abrechnung nach vereinnahmtem Entgelt. Treuhänder fragen, welche Methode gilt.
+- **Gegenbuchung** bucht heute (Belegdatum und Steuerpunkt heute, nicht das des Originals) – eine Korrektur in
+  der laufenden Periode; vom Treuhänder bestätigen lassen.
+- **«Rest ausbuchen» auch ohne jede Zahlung** (ganz offen, «Uneinbringlich») ist erlaubt; das Soll nennt den
+  Knopf «nur bei teilweise». Zu zweit ab CHF 500 (R69) kommt mit E9.
+
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
 
 1. **S94 – «Noch nicht erfasst: OK.» nennt den Punkt, aber nicht das Stück.**

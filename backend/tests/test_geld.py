@@ -278,7 +278,7 @@ def test_invariant_journal_gap_is_seen(db, staff):
     """Gegenprobe I17: eine Lücke im Journal wird gemeldet."""
     company = sites.find_operator(db).object_id
     first = journal.next_number(db, company)
-    db.add(MoneyEvent(journal_no=first + 1, company_object_id=company, kind="payment",
+    db.add(MoneyEvent(journal_no=first + 1, company_object_id=company, kind="payment", method="bank",
                       doc_date=date(2026, 12, 1), tax_point=date(2026, 12, 1),
                       period=date(2026, 12, 1), currency="CHF"))
     db.flush()
@@ -306,7 +306,7 @@ def _book_in_parallel(company: int, n: int = 2, *, read_together: bool = False
             no = journal.next_number(s, company)
             if read_together:
                 read.wait(10)
-            s.add(MoneyEvent(journal_no=no, company_object_id=company, kind="payment",
+            s.add(MoneyEvent(journal_no=no, company_object_id=company, kind="payment", method="bank",
                              doc_date=date(2026, 12, 1), tax_point=date(2026, 12, 1),
                              period=date(2026, 12, 1), currency="CHF"))
             s.commit()
@@ -418,10 +418,11 @@ def _writers(name: str) -> set[str]:
 
 
 def test_r59_money_is_written_at_one_place():
-    """R59: Geldereignisse und Geldzeilen entstehen nur in ``services/invoices``; Beträge an
-    Positionen nur in ``services/money``. Gegenprobe: der Sucher findet die Stelle, die es gibt."""
-    assert _writers("MoneyEvent") == {"services/invoices.py"}
-    assert _writers("MoneyLine") == {"services/invoices.py"}
+    """R59: Geldereignisse und Geldzeilen entstehen nur in ``services/invoices`` (Rechnung) und
+    ``services/payments`` (Zahlung, Ausgleich, Gegenbuchung – E3); Beträge an Positionen nur in
+    ``services/money``. Gegenprobe: der Sucher findet die Stelle, die es gibt."""
+    assert _writers("MoneyEvent") == {"services/invoices.py", "services/payments.py"}
+    assert _writers("MoneyLine") == {"services/invoices.py", "services/payments.py"}
     assert _writers("VoucherLine") == {"services/money.py"}
     assert _writers("NoSuchModel") == set()
 

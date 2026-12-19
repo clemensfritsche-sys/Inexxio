@@ -141,6 +141,15 @@ def build() -> str:
                   "(`money.CODES`; der Satz am Tag sagt der Dienst).",
                   {c.key: {"word": c.word, "note": c.note} for c in money.CODES.values()},
                   "TaxCode")
+    lines += _map("PAYMENT_METHODS", "Der Weg einer Zahlung (`money.METHODS`; `online` bucht nur "
+                  "der Zahlungsdienst).", money.METHODS, "PaymentMethod")
+    lines += _map("MONEY_STATES", "Der Zustand eines Belegs (`money.STATES`).", money.STATES,
+                  "MoneyState")
+    lines += _map("MONEY_EVENT_WORDS", "Die Wörter der Geldereignisse (`money.EVENT_WORDS`).",
+                  money.EVENT_WORDS, "MoneyEventKind")
+    lines += _list("WRITEOFF_REASONS", "Vorschläge für den Grund einer Ausbuchung "
+                   "(`money.WRITEOFF_REASONS`, frei änderbar).", list(money.WRITEOFF_REASONS),
+                   "WriteoffReason")
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

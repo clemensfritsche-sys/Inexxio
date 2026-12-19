@@ -245,6 +245,38 @@ export const TAX_CODES = {
 } as const;
 export type TaxCode = keyof typeof TAX_CODES;
 
+/** Der Weg einer Zahlung (`money.METHODS`; `online` bucht nur der Zahlungsdienst). */
+export const PAYMENT_METHODS = {
+  "bank": "Überweisung",
+  "cash": "Bar",
+  "card": "Karte am Terminal",
+  "online": "Online mit Karte",
+} as const;
+export type PaymentMethod = keyof typeof PAYMENT_METHODS;
+
+/** Der Zustand eines Belegs (`money.STATES`). */
+export const MONEY_STATES = {
+  "open": "offen",
+  "partial": "teilweise",
+  "settled": "beglichen",
+  "overpaid": "überzahlt",
+} as const;
+export type MoneyState = keyof typeof MONEY_STATES;
+
+/** Die Wörter der Geldereignisse (`money.EVENT_WORDS`). */
+export const MONEY_EVENT_WORDS = {
+  "invoice": "Rechnung",
+  "payment": "Zahlung",
+  "writeoff": "Ausbuchung",
+  "overpayment": "Überzahlung behalten",
+  "offset": "Gegenbuchung",
+} as const;
+export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
+
+/** Vorschläge für den Grund einer Ausbuchung (`money.WRITEOFF_REASONS`, frei änderbar). */
+export const WRITEOFF_REASONS = ["Skonto", "Rundung", "Kulanz", "Uneinbringlich"] as const;
+export type WriteoffReason = (typeof WRITEOFF_REASONS)[number];
+
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;
 export type Role = (typeof ROLES)[number];

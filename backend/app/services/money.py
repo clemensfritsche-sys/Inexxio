@@ -13,7 +13,7 @@
   «Rechnung stellen» geht – sonst der Satz, warum (R84).
 
 **Geld ändert nur der Beleg** (R59): Positionen schreibt nur dieses Modul, Geldereignisse nur
-``services/invoices``.
+``services/invoices`` (Rechnung) und ``services/payments`` (Zahlung, Ausgleich, Gegenbuchung, E3).
 """
 
 from __future__ import annotations
@@ -146,7 +146,7 @@ def _editable(db: Session, order: Order, voucher: Optional[Voucher]) -> None:
     if done:
         raise Conflict(f"Der Auftrag {objects.obj_nr(order.object_id)} ist verrechnet (Rechnung "
                        f"{objects.obj_nr(_paper_nr(db, done[0]))}) – Positionen ändern sich nicht "
-                       f"mehr; korrigiert wird mit einer Gutschrift (E3).", code="issued")
+                       f"mehr; korrigiert wird mit einer Gutschrift (E5).", code="issued")
 
 
 def _paper_nr(db: Session, event: MoneyEvent) -> Optional[int]:
@@ -249,10 +249,11 @@ def line_dict(line: VoucherLine) -> dict[str, Any]:
             "zero_reason": line.zero_reason}
 
 
-def view(db: Session, order_nr: int) -> dict[str, Any]:
+def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, Any]:
     """►► **Der Abschnitt «Geld»** – Positionen, Summen je Satz, gestellte Rechnungen,
-    ``may_issue`` mit Satz. ◄◄"""
-    from . import invoices
+    ``may_issue`` mit Satz; dazu Saldo, Zustand, fällig, die Geldereignisse und was ``viewer`` mit
+    dem Geld tun darf (``payments.view``, E3). ◄◄"""
+    from . import invoices, payments
     order = order_of(db, order_nr)
     voucher = voucher_of(db, order)
     currency = voucher.currency if voucher is not None else money.HOME_CURRENCY
@@ -284,4 +285,5 @@ def view(db: Session, order_nr: int) -> dict[str, Any]:
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
             "invoices": [invoices.issued_out(db, e) for e in done],
-            "may_edit": not done, "may_issue": why is None, "why": why}
+            "may_edit": not done, "may_issue": why is None, "why": why,
+            **payments.view(db, voucher, viewer)}

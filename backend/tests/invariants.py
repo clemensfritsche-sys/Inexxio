@@ -9,7 +9,8 @@ gegen die *Tabellen* (unabhängiges SQL), nicht gegen die Ableitung, die geprüf
 
 **Ein Prüfwerkzeug, kein Teil der App** – darum steht es unter ``tests/``. Die Invarianten des
 alten Prozess-Kerns (I01–I15) sind mit ihm gegangen (E1); es bleiben der Lohn (I16) und das
-Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis).
+Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis; E3: I19 Saldo,
+I20 Referenz einmal, I21 Gegenbuchung einmal).
 """
 
 from dataclasses import dataclass, field
@@ -135,6 +136,56 @@ def i18(db: Session) -> list[str]:
          ORDER BY 1""")).scalars()
     return ([f"Rechnungspapier {nr} ohne Geldereignis" for nr in papers]
             + [f"Geldereignis {i}: Rechnung ohne Papier im Feld «money.invoice»" for i in events])
+
+
+@_check("I19", "Der Saldo eines Belegs ist die Summe seiner Geldzeilen",
+        "E3 – je Beleg mit Rechnung: Σ (Rechnung + behalten − Zahlung − Ausbuchung, Gegenbuchung wie "
+        "ihr Original) der Zeilen brutto (SQL) = offen aus ``domain/money.balance``.")
+def i19(db: Session) -> list[str]:
+    from decimal import Decimal
+
+    from app.models import Voucher
+    from app.services import payments
+
+    rows = db.execute(text("""
+        SELECT e.voucher_id, sum(CASE coalesce(o.kind, e.kind)
+                 WHEN 'invoice' THEN 1 WHEN 'overpayment' THEN 1
+                 WHEN 'payment' THEN -1 WHEN 'writeoff' THEN -1 ELSE 0 END
+               * coalesce(l.net + l.tax, 0)) AS open
+          FROM money_events e
+          LEFT JOIN money_events o ON o.id = e.reverses_id
+          LEFT JOIN money_lines l ON l.money_event_id = e.id
+         WHERE e.voucher_id IN (SELECT voucher_id FROM money_events WHERE kind = 'invoice')
+         GROUP BY 1 ORDER BY 1""")).mappings()
+    out = []
+    for r in rows:
+        got = payments.balance_of(db, db.get(Voucher, r["voucher_id"])).open
+        if got != Decimal(r["open"]):
+            out.append(f"Beleg {r['voucher_id']}: Saldo {got} ≠ Σ Zeilen {r['open']}")
+    return out
+
+
+@_check("I20", "Eine Referenz gehört zu genau einer Zahlung je Gesellschaft",
+        "E3 – dieselbe Gutschrift zweimal eingelesen bucht nichts doppelt (SQL).")
+def i20(db: Session) -> list[str]:
+    rows = db.execute(text("""
+        SELECT company_object_id, reference, count(*) AS n FROM money_events
+         WHERE reference IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1 ORDER BY 1, 2""")).mappings()
+    return [f"Gesellschaft {r['company_object_id']}: Referenz «{r['reference']}» {r['n']}-mal"
+            for r in rows]
+
+
+@_check("I21", "Eine Gegenbuchung je Original – und keine Gegenbuchung einer Gegenbuchung",
+        "E3 – je Zahlung, Ausbuchung, Überzahlung höchstens eine Gegenbuchung (SQL).")
+def i21(db: Session) -> list[str]:
+    twice = db.execute(text("""
+        SELECT reverses_id, count(*) AS n FROM money_events WHERE reverses_id IS NOT NULL
+         GROUP BY 1 HAVING count(*) > 1 ORDER BY 1""")).mappings()
+    wrong = db.execute(text("""
+        SELECT e.id, o.kind FROM money_events e JOIN money_events o ON o.id = e.reverses_id
+         WHERE o.kind NOT IN ('payment', 'writeoff', 'overpayment') ORDER BY 1""")).mappings()
+    return ([f"Geldereignis {r['reverses_id']}: {r['n']} Gegenbuchungen" for r in twice]
+            + [f"Gegenbuchung {r['id']} hebt eine «{r['kind']}» auf" for r in wrong])
 
 
 def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:

@@ -26,6 +26,7 @@ SOURCES: dict[str, str] = {
     "form": "Kontaktformular",
     "pay": "Lohn",
     "invoice": "Rechnung",
+    "payment": "Zahlung",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -51,6 +52,8 @@ FIELDS: dict[str, str] = {
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
     # Neubau E2: das Rechnungspapier am Auftrag (nie abgelöst, nie gelöscht – R60, R71)
     "money.invoice": "Rechnung",
+    # Neubau E3: die Quittung einer Vorauszahlung (R65) – eingefroren wie die Rechnung
+    "money.receipt": "Quittung",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
