@@ -697,15 +697,17 @@ def test_the_old_rule_had_a_dead_end(db, staff, monkeypatch):
 # 2 · Gleichzeitige Rechnungen sehen einander (dieselbe Sperre wie das Journal)
 # ---------------------------------------------------------------------------
 
-def _race(order_nr: int, staff_id: int, monkeypatch) -> list[str]:
+def _race(order_nr: int, staff_id: int, monkeypatch, wait: float = 2) -> list[str]:
     """Zwei Sitzungen stellen gleichzeitig je 100 % als Teilrechnung; die erste wartet nach ihrer Prüfung
-    (höchstens 2 s) auf die zweite – ohne Sperre prüfen beide, bevor eine schreibt."""
+    (höchstens ``wait`` s) auf die zweite – ohne Sperre prüfen beide, bevor eine schreibt. Mit Sperre kommt
+    die zweite nie an die Schranke (sie wartet auf die Sperre); ohne Sperre braucht die Gegenprobe mehr
+    Zeit, damit sie auch unter Last beide zusammenbringt."""
     met = threading.Barrier(2)
     real = invoices._issue
 
     def slow(*a, **k):
         try:
-            met.wait(2)
+            met.wait(wait)
         except threading.BrokenBarrierError:
             pass
         return real(*a, **k)
@@ -795,7 +797,7 @@ def test_two_partials_at_once_never_exceed_the_total(monkeypatch):
     order_nr, staff_id = _committed_order()
     try:
         monkeypatch.setattr(beleg, "lock", lambda db, order: None)               # Bug-Form
-        assert _race(order_nr, staff_id, monkeypatch) == ["ok", "ok"]
+        assert _race(order_nr, staff_id, monkeypatch, wait=20) == ["ok", "ok"]
         assert _billed_total(order_nr) == D("2075.52")
     finally:
         _purge(order_nr, staff_id)
