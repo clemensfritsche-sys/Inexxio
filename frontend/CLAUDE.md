@@ -100,7 +100,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `fields.tsx` | Grundtöne (das Mikro-Label ist die Klasse `.ix-micro`): `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
 | `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `anchor`, `wide`, `jump`), `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
 | `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «· fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
-| `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `Tooltip`, `InfoHint`, `ErrorText` |
+| `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `InfoHint`, `ErrorText` |
 | `feed-panel.tsx`, `detail-pane.tsx` | Die zwei Hälften der Feed-Seite: Liste (Suche, Typ-Filter, Zeilen, «+») · Detail (was angelegt wird oder ausgewählt ist, im `ErrorBoundary`; **jede Ansicht und das «+» laden erst beim Öffnen**, `next/dynamic` mit `DetailSkeleton`) |
 | `haltung.tsx` | **Unsere Haltung** – «Qualität in allem, was wir tun.» mit Funktioniert · Einfach · Günstig, Bilder freigestellt `public/brand/haltung-<art>-<prüfsumme>.webp` (neue Fassung = neuer Name, sonst zeigt der Browser bis zu 8 Tage die alte): im leeren Detailbereich eine **Bühne** (links Satz und Grundsätze, rechts EIN Bild, alle 6 s der nächste, Klick wählt); am Handy oben in der Liste alles auf einmal (`compact`: drei Zeilen, Bild links, derselbe Takt hebt eine nach der anderen hervor; nur ohne Suche und Filter) |
 | `ui/` | **Allgemeine Bauteile** (Tabelle unten): `action.tsx` (`ACT_H`, `ActionButton`, `Steady`, `RowActions`, `StageAction`) · `ledger.tsx` (`LedgerRow`, `Amount`) – Lohn, Zeit und Feed lesen sie von hier |
@@ -291,13 +291,17 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   Detailfenster über der ganzen Seite). Eine Liste in einem Dialog (`SearchSelect`) fängt ihr Escape selbst.
   Wächter `scripts/dialog.test.mjs`.
 - **Ein Klick daneben schliesst – über `lib/use-outside.ts`** (`useOutside(open, close, [refs],
-  ignore?)`, `pointerdown`): jedes Aufklapp-Menü und jede Liste; kein eigener Lauscher am
+  ignore?)`, Maus `pointerdown`, **ein Finger erst mit einem Tipp** – `onTap`: Scrollen am Handy ist
+  kein «daneben»): jedes Aufklapp-Menü und jede Liste; kein eigener Lauscher am
   Dokument (Wächter `scripts/hints.test.mjs`, Ausnahme die Stecknadel).
 - **Eine Hover-Blase** (`components/erp/hints.tsx`): wer etwas erklärt, setzt `data-tip="…"`
-  (oder `Tooltip`/`InfoHint`); gezeigt wird sie von `TipHost` im Wurzel-Layout – **am `body`**,
+  (oder `InfoHint` – das ⓘ, mit der Tastatur erreichbar); gezeigt wird sie von `TipHost` im
+  Wurzel-Layout – **am `body`**,
   aus dem Rechteck des Auslösers, kippt am Fensterrand, erbt nichts (keine Grossschreibung einer
   Überschrift), Satzschreibung wie geschrieben; die innere gewinnt; `data-tip-pos`
-  (`bottom|left|right`), `data-tip-list` (Zeilen), `data-tip-hidden`. **Kein natives `title=`**
+  (`bottom|left|right`), `data-tip-list` (Zeilen), `data-tip-hidden`. **Am Handy öffnet ein Tipp**
+  die Blase (ein zweiter Tipp, ein Tipp daneben oder Scrollen schliessen sie); auf einem Knopf, Link
+  oder Feld handelt der Tipp und zeigt keine Blase. **Kein natives `title=`**
   (ausser `iframe`: dort ist es der Name), kein `role="tooltip"`, kein `content: attr(…)` daneben
   – Wächter `scripts/hints.test.mjs`. `.ix-tuck` (Name klappt am Symbol aus) und `.ix-seg-label`
   sind kein Hinweis, sondern der Name des Knopfs – auch sie in Satzschreibung.
@@ -401,7 +405,10 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 - **`ObjectSelect`** ist auf `SearchSelect` gebaut: tippen sucht auf dem Server (Nummer ODER
   Name), die **Kamera sitzt im Feld** (`SearchSelect.action`), beides führt zur selben Wahl.
   «Nichts» ist eine Zeile der Liste (`emptyOption`). Die Vorschlagsliste hängt per Portal an
-  `document.body` (kein Vorfahr kann sie abschneiden).
+  `document.body` (kein Vorfahr kann sie abschneiden). **Am Handy** (`hover: none`) rückt das Feld
+  beim Fokus unter den oberen Rand des Sichtbaren, die Liste misst am `visualViewport` (endet über
+  der Tastatur), Scrollen schliesst sie nicht; ein Tipp auf eine Zeile nimmt dem Feld den Fokus
+  nicht (`onMouseDown`), nach der Wahl gibt es ihn ab.
 - **Scanner** (`lib/scan.ts` + `components/scan/`): Logik/Deutung (`ScanReading`,
   `objectCodes`) · Kamera (`use-camera.ts`, `pickCamera`) · Decoder
   (`use-barcode-scanner.ts`, nativer `BarcodeDetector` zuerst, ZXing dynamisch) · Dialog –

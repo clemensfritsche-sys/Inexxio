@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { useSearch } from '@/lib/use-search';
 import { useOutside } from '@/lib/use-outside';
@@ -44,6 +44,97 @@ const LIST_EDGE = 8;   // Luft zum Fensterrand
 const LIST_MIN = 160;  // darunter lohnt sich das Aufklappen nach unten nicht mehr
 const LIST_MAX = 240;
 const LIST_Z = 70;
+const LIST_FLOOR = 96;  // so wenig Platz es auch hat: drei Zeilen
+const LIFT_TOP = 16;    // am Handy: so weit unter dem oberen Rand des Sichtbaren steht das Feld
+const LIFT_WAIT = 400;  // ms: so lange wartet das Feld höchstens auf die Tastatur
+
+/**
+ * **Was man gerade sieht** (Bildschirm-Koordinaten wie `getBoundingClientRect`): am Handy der
+ * `visualViewport` – ohne die eingeblendete Tastatur –, sonst das Fenster.
+ */
+function visible(): { top: number; bottom: number } {
+  const vv = window.visualViewport;
+  return vv ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height } : { top: 0, bottom: window.innerHeight };
+}
+
+/** Ein Finger statt einer Maus – dort hebt sich das Feld über die Tastatur. */
+const touchScreen = () => window.matchMedia('(hover: none)').matches;
+
+/**
+ * ►►► **Am Handy rückt das Feld nach oben** ◄◄◄ – so weit unter den oberen Rand des Sichtbaren,
+ * dass die Liste zwischen Feld und Tastatur Platz hat. Gescrollt werden die Flächen, in denen es
+ * steht (die Fläche eines Datensatzes scrollt selbst, `DETAIL_PANE`), zuletzt das Fenster.
+ */
+function lift(el: Element) {
+  const view = visible();
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (!/(auto|scroll)/.test(getComputedStyle(p).overflowY) || p.scrollHeight <= p.clientHeight) continue;
+    const target = Math.max(view.top, p.getBoundingClientRect().top) + LIFT_TOP;
+    p.scrollTop += el.getBoundingClientRect().top - target;
+  }
+  const r = el.getBoundingClientRect();
+  if (r.top < view.top || r.bottom + LIST_MIN > view.bottom) window.scrollBy(0, r.top - view.top - LIFT_TOP);
+}
+
+/**
+ * ►►► **Die Liste steht am Feld – aber nicht IN ihm.** ◄◄◄ Sie hängt an `document.body` und
+ * steht `fixed` an der gemessenen Stelle des Feldes: kein Vorfahr mit `overflow: hidden`
+ * oder eigenem Stapelkontext kann sie schneiden oder überdecken.
+ */
+function useListBox(open: boolean, ref: RefObject<HTMLElement | null>): ListBox | null {
+  const [box, setBox] = useState<ListBox | null>(null);
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    // Gemessen am Sichtbaren – am Handy endet es über der Tastatur, nicht am Fensterrand.
+    const view = visible();
+    const below = view.bottom - r.bottom - LIST_GAP - LIST_EDGE;
+    const above = r.top - view.top - LIST_GAP - LIST_EDGE;
+    // Nach oben nur, wenn es unten wirklich eng wird.
+    const up = below < LIST_MIN && above > below;
+    const maxHeight = Math.max(LIST_FLOOR, Math.min(LIST_MAX, up ? above : below));
+    setBox({
+      left: r.left, width: r.width, maxHeight,
+      top: up ? Math.max(view.top + LIST_EDGE, r.top - LIST_GAP - maxHeight) : r.bottom + LIST_GAP,
+    });
+  }, [ref]);
+
+  // Gemessen wird vor dem Zeichnen (`useLayoutEffect`) – sonst blitzt die Liste oben links auf.
+  useLayoutEffect(() => {
+    if (!open) { setBox(null); return; }
+    measure();
+    // `capture: true`, damit auch innere Scroll-Container melden – die Liste wandert mit.
+    // Die Tastatur kommt und geht über den `visualViewport` – auch dann misst die Liste neu.
+    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', measure);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', measure);
+    vv?.addEventListener('scroll', measure);
+    return () => {
+      window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('resize', measure);
+      vv?.removeEventListener('resize', measure);
+      vv?.removeEventListener('scroll', measure);
+    };
+  }, [open, measure]);
+  return box;
+}
+
+/** Am Handy erst heben, wenn die Tastatur steht (der `visualViewport` wird kleiner) – sonst
+ *  stimmt das Sichtbare noch nicht; ohne Meldung nach kurzer Zeit (Tastatur schon offen). */
+function liftSoon(el: Element) {
+  const vv = window.visualViewport;
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    vv?.removeEventListener('resize', go);
+    lift(el);
+  };
+  vv?.addEventListener('resize', go);
+  window.setTimeout(go, LIFT_WAIT);
+}
 
 export function SearchSelect({ label, value, onChange, options, required, placeholder,
                                search, emptyOption, action }: {
@@ -68,8 +159,8 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<ListBox | null>(null);
   // Die Leer-Zeile steht vor der Sortierung und bleibt vorn.
   const all = emptyOption ? [{ value: '', label: emptyOption }, ...options] : options;
   const selected = all.find((o) => o.value === value);
@@ -78,36 +169,7 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
   // Entprellt, mit Veralterungs-Schutz – die eine Suche des Hauses (`useSearch`).
   const { hits: found, pending } = useSearch(query, search);
 
-  // ►►► **Die Liste steht am Feld – aber nicht IN ihm.** ◄◄◄ Sie hängt an `document.body` und
-  // steht `fixed` an der gemessenen Stelle des Feldes: kein Vorfahr mit `overflow: hidden`
-  // oder eigenem Stapelkontext kann sie schneiden oder überdecken.
-  const measure = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom - LIST_GAP - LIST_EDGE;
-    const above = r.top - LIST_GAP - LIST_EDGE;
-    // Nach oben nur, wenn es unten wirklich eng wird.
-    const up = below < LIST_MIN && above > below;
-    const maxHeight = Math.max(LIST_MIN, Math.min(LIST_MAX, up ? above : below));
-    setBox({
-      left: r.left, width: r.width, maxHeight,
-      top: up ? Math.max(LIST_EDGE, r.top - LIST_GAP - maxHeight) : r.bottom + LIST_GAP,
-    });
-  }, []);
-
-  // Gemessen wird vor dem Zeichnen (`useLayoutEffect`) – sonst blitzt die Liste oben links auf.
-  useLayoutEffect(() => {
-    if (!open) { setBox(null); return; }
-    measure();
-    // `capture: true`, damit auch innere Scroll-Container melden – die Liste wandert mit.
-    window.addEventListener('scroll', measure, true);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.removeEventListener('scroll', measure, true);
-      window.removeEventListener('resize', measure);
-    };
-  }, [open, measure]);
+  const box = useListBox(open, ref);
 
   // Die Liste ist kein Nachfahre des Feldes – darum zählt sie mit, sonst schlösse der Druck
   // sie, bevor der Klick auf eine Zeile ankommt.
@@ -132,16 +194,25 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
     ? (q ? [...empty, ...found] : ordered)
     : (q ? ordered.filter((o) => optionText(o).toLowerCase().includes(q)) : ordered);
 
-  function pick(v: string) { onChange(v); setOpen(false); setQuery(''); }
+  // Gewählt ist gewählt: die Liste zu, und das Feld gibt den Fokus ab (am Handy geht die Tastatur).
+  function pick(v: string) { onChange(v); setOpen(false); setQuery(''); input.current?.blur(); }
+
+  function opened() {
+    setOpen(true); setQuery('');
+    if (touchScreen() && ref.current) liftSoon(ref.current);
+  }
 
   // Mit Beschriftung ist es das eine Feld (`FieldFrame`, `.kt-input`); ohne eine Zelle in einer Zeile.
   const control = (id?: string) => (
     <div style={{ position: 'relative' }}>
       <input
         id={id}
+        ref={input}
         value={open ? query : (selected ? optionText(selected) : '')}
         placeholder={placeholder ?? '— wählen —'}
-        onFocus={() => { setOpen(true); setQuery(''); }}
+        onFocus={opened}
+        // Schon im Fokus (nach einer Wahl, nach «daneben»): ein Tipp öffnet die Liste wieder.
+        onClick={() => { if (!open) { setOpen(true); setQuery(''); } }}
         onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); }}
         className={label ? 'kt-input' : inputCls}
         style={{ paddingRight: label ? 48 : action ? 34 : 28 }}
@@ -161,7 +232,9 @@ export function SearchSelect({ label, value, onChange, options, required, placeh
     <div ref={ref} style={{ position: 'relative' }}>
       {label ? <FieldFrame label={label} mark={required && !value && 'missing'}>{control}</FieldFrame> : control()}
       {open && box && createPortal(
-        <div ref={listRef} style={{ position: 'fixed', zIndex: LIST_Z, left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight, overflowY: 'auto', background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-sm)', boxShadow: 'var(--shadow-lg)' }}>
+        // `onMouseDown`: der Druck auf eine Zeile nimmt dem Feld den Fokus nicht – sonst ginge am
+        // Handy die Tastatur zu, alles verschöbe sich, und der Tipp träfe daneben.
+        <div ref={listRef} onMouseDown={(e) => e.preventDefault()} style={{ position: 'fixed', zIndex: LIST_Z, left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight, overflowY: 'auto', background: 'var(--bg-1)', border: '1px solid var(--border-1)', borderRadius: 'var(--r-sm)', boxShadow: 'var(--shadow-lg)' }}>
           {filtered.length === 0 ? (
             <div style={{ padding: '10px 12px', fontSize: 13, color: 'var(--fg-4)' }}>
               {search && !q ? 'Nummer oder Name eingeben' : pending ? 'Sucht …' : 'Keine Treffer'}
