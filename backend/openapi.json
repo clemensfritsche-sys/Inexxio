@@ -2531,7 +2531,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplateIn"
+                "$ref": "#/components/schemas/app__schemas__documents__TemplateIn"
               }
             }
           },
@@ -7525,6 +7525,474 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SiteStatsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/templates": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "List Templates",
+        "description": "Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft.",
+        "operationId": "list_templates_api_v1_erp_templates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer oder Name (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer oder Name (Teil)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "title": "Response List Templates Api V1 Erp Templates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Create Template",
+        "description": "Eine Vorlage anlegen – noch ohne Fassung; die erste gibt «Fassung freigeben» frei.",
+        "operationId": "create_template_api_v1_erp_templates_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__process__TemplateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/templates/{object_id}": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Get Template",
+        "description": "Eine Vorlage mit ihren Fassungen, den Lücken des Entwurfs und dem Schloss «Freigeben».",
+        "operationId": "get_template_api_v1_erp_templates__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Update Template",
+        "description": "Name oder Sparte einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.",
+        "operationId": "update_template_api_v1_erp_templates__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/templates/{object_id}/versions": {
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Release Version",
+        "description": "Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), nur wer\n«Konstruieren» kann oder der Admin (R23).",
+        "operationId": "release_version_api_v1_erp_templates__object_id__versions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "List Orders",
+        "description": "Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft.",
+        "operationId": "list_orders_api_v1_erp_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer oder Titel (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer oder Titel (Teil)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response List Orders Api V1 Erp Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Create Order",
+        "description": "Einen Auftrag nach einer freigegebenen Fassung einer Vorlage anlegen – Anlegen ist Freigeben.",
+        "operationId": "create_order_api_v1_erp_orders_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Get Order",
+        "description": "Ein Auftrag mit Partei, Gesellschaft, Vorlage und Fassung, Terminen.",
+        "operationId": "get_order_api_v1_erp_orders__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Update Order",
+        "description": "Titel, Sparte oder Termine eines Auftrags ändern – die Fassung bleibt (R24).",
+        "operationId": "update_order_api_v1_erp_orders__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
                 }
               }
             }
@@ -13082,6 +13550,291 @@
         ],
         "title": "OnshapeVersion"
       },
+      "OrderIn": {
+        "properties": {
+          "template": {
+            "type": "integer",
+            "title": "Template",
+            "description": "Objektnummer (9-stellig) der Vorlage, nach der der Auftrag läuft."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Die Fassung n der Vorlage (1, 2, …); leer = die jüngste freigegebene."
+          },
+          "party": {
+            "type": "integer",
+            "title": "Party",
+            "description": "Objektnummer (9-stellig) der Person, für die der Auftrag ist – immer eine Person, nie eine Firma (die Firma steht an ihr)."
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company",
+            "description": "Objektnummer (9-stellig) der eigenen Gesellschaft, die den Auftrag führt; leer = die Gesellschaft der handelnden Person (sonst der Betreiber)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel des Auftrags, z. B. «Kran Halle 2 prüfen» (höchstens 200 Zeichen)."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = die Sparte der Vorlage."
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before",
+            "description": "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT)."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Termin am Schluss: fertig bis zu diesem Tag (JJJJ-MM-TT), nicht vor «nicht vor»."
+          },
+          "belongs_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Belongs To",
+            "description": "Objektnummer (9-stellig) eines anderen Auftrags, zu dem dieser gehört (leer = keiner)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "template",
+          "party"
+        ],
+        "title": "OrderIn",
+        "description": "Einen Auftrag anlegen – Anlegen ist Freigeben (R24)."
+      },
+      "OrderOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Auftrags."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte."
+          },
+          "party": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Für wen (eine Person)."
+          },
+          "company": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Die eigene Gesellschaft, die ihn führt."
+          },
+          "template": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Die Vorlage."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Die Fassung n, nach der er läuft (fest, R24)."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Vorlage mit Fassung, z. B. «100000123-1» (R4)."
+          },
+          "invoices_at_end": {
+            "type": "boolean",
+            "title": "Invoices At End",
+            "description": "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before",
+            "description": "Termin am Start: nicht vor."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Termin am Schluss: fertig bis."
+          },
+          "belongs_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Auftrag, zu dem er gehört."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Wann angelegt (= freigegeben, UTC)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "party",
+          "company",
+          "template",
+          "version",
+          "version_nr",
+          "invoices_at_end",
+          "created_at"
+        ],
+        "title": "OrderOut",
+        "description": "Ein Auftrag – nach welcher Fassung, für wen, wer führt ihn, bis wann."
+      },
+      "OrderPatch": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel (höchstens 200 Zeichen); leer = keiner."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine."
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before",
+            "description": "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT); null = keiner."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Termin am Schluss: fertig bis (JJJJ-MM-TT), nicht vor «nicht vor»; null = keiner."
+          }
+        },
+        "type": "object",
+        "title": "OrderPatch",
+        "description": "Titel, Sparte oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."
+      },
       "OvertimeOut": {
         "properties": {
           "year": {
@@ -17034,26 +17787,122 @@
         "title": "TasksOut",
         "description": "►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste\nDatum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"
       },
-      "TemplateIn": {
+      "TemplateOut": {
         "properties": {
-          "company": {
+          "object_id": {
             "type": "integer",
-            "title": "Company",
-            "description": "Objektnummer der eigenen Gesellschaft."
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) der Vorlage."
           },
-          "kind": {
+          "name": {
             "type": "string",
-            "title": "Kind",
-            "description": "Welcher Rechtstext: 'agb' oder 'datenschutz'."
+            "title": "Name",
+            "description": "Der Name."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte."
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "Die Fassungen, die erste zuerst."
+          },
+          "draft": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Draft",
+            "description": "Wovon der nächste Entwurf ausgeht: der Inhalt der jüngsten Fassung, sonst der leere."
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "Die Lücken dieses Entwurfs, je ein Satz (Tor T1)."
+          },
+          "may_release": {
+            "type": "boolean",
+            "title": "May Release",
+            "description": "Darf ich eine Fassung freigeben (R23)?"
+          },
+          "release_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Problem",
+            "description": "Warum nicht – der Satz des Schlosses (Recht oder erste Lücke); leer = frei, es fehlt höchstens der Grund."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Wann angelegt (UTC)."
           }
         },
         "type": "object",
         "required": [
-          "company",
-          "kind"
+          "object_id",
+          "name",
+          "versions",
+          "draft",
+          "gaps",
+          "may_release",
+          "created_at"
         ],
-        "title": "TemplateIn",
-        "description": "«Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``)."
+        "title": "TemplateOut",
+        "description": "Eine Vorlage mit ihren Fassungen und dem Schloss «Fassung freigeben» (R84)."
+      },
+      "TemplatePatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine."
+          }
+        },
+        "type": "object",
+        "title": "TemplatePatch",
+        "description": "Name oder Sparte einer Vorlage ändern; was fehlt, bleibt."
       },
       "TerritoryAssign": {
         "properties": {
@@ -18029,6 +18878,81 @@
         ],
         "title": "ValidationError"
       },
+      "VersionIn": {
+        "properties": {
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher; Vorgabe nothing), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"money_before\": \"nothing\", \"steps\": [], \"end\": {\"invoice\": \"at_end\"}}."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "description": "Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» oder «Rechnung am Schluss statt keine Rechnung»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "content",
+          "reason"
+        ],
+        "title": "VersionIn",
+        "description": "Die nächste Fassung einer Vorlage freigeben (Tor T1: Grund und keine Lücke)."
+      },
+      "VersionOut": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N",
+            "description": "Die Nummer der Fassung je Vorlage (1, 2, …)."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Nummer mit Fassung, z. B. «100000123-1» (R4)."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Warum diese Fassung."
+          },
+          "released_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wer sie freigab."
+          },
+          "released_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Released At",
+            "description": "Wann sie freigegeben wurde (UTC)."
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der eingefrorene Inhalt (``domain/template``)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "version_nr",
+          "reason",
+          "released_at",
+          "content"
+        ],
+        "title": "VersionOut",
+        "description": "Eine freigegebene Fassung – eingefroren."
+      },
       "ViewersIn": {
         "properties": {
           "viewers": {
@@ -18178,6 +19102,57 @@
         ],
         "title": "YearPaperOut",
         "description": "►► **Lohnausweis oder Jahresliste, wie sie jetzt wären** (nur Admin) – die Rechnung,\ndie Prüfsumme für die Freigabe, warum es (noch) nicht geht, das zuletzt freigegebene Papier. ◄◄"
+      },
+      "app__schemas__documents__TemplateIn": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company",
+            "description": "Objektnummer der eigenen Gesellschaft."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Welcher Rechtstext: 'agb' oder 'datenschutz'."
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "kind"
+        ],
+        "title": "TemplateIn",
+        "description": "«Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``)."
+      },
+      "app__schemas__process__TemplateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TemplateIn",
+        "description": "Eine Vorlage anlegen – noch ohne Fassung."
       }
     },
     "securitySchemes": {

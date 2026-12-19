@@ -20,6 +20,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
+from app.domain import template  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
@@ -89,6 +90,8 @@ def build() -> str:
     lines = [HEAD]
     lines += _list("COMPETENCES", "Die Fähigkeiten – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
+    lines += _map("TEMPLATE_WORDS", "Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort "
+                  "(`domain/template.WORDS`).", template.WORDS)
     lines += _map("DELIVERY_LABELS", "Versandarten einer E-Mail (`communication.DELIVERIES`).",
                   communication.DELIVERIES, "DeliveryKey")
     lines.append("/** Das Wort der Anrede einer Mail (`communication.GREETING`). */")
