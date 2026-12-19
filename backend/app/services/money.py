@@ -10,6 +10,9 @@
   Adressbuch (Geschäftskonto, wenn sie einer Firma zugeordnet ist). Daraus folgen die wählbaren
   Steuercodes (``money.choices``) – eingefroren erst im Papier.
 * ``set_ownership`` – die Eigentumswahl (R15, E4), bis zur Zusage.
+* ``lock`` – die Sperre des Belegs (= Journal der Gesellschaft): Positionen, Eigentum, Frist, Offerte, Zusage
+  und jede Rechnung prüfen erst unter ihr (E4).
+* ``addressee`` – die Anschrift der Partei, wie sie auf dem Papier steht (EINE Stelle).
 * ``view`` – was der Abschnitt zeigt: Positionen, Summen je Satz, gestellte Rechnungen, und ob
   «Rechnung stellen» geht – sonst der Satz, warum (R84).
 
@@ -24,7 +27,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
-from ..core import clock
+from ..core import clock, locks
 from ..domain import money, number
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
@@ -124,6 +127,17 @@ def billing(db: Session, party: int) -> dict[str, Any]:
     }
 
 
+#: Die Zeilen einer Anschrift, die im Inland nicht auf das Papier gehören.
+HOME_LINES = ("CH", "Schweiz")
+
+
+def addressee(bill: dict[str, Any]) -> list[str]:
+    """►► **Die Anschrift der Partei, wie sie auf dem Papier steht** – EINE Stelle für Offerte,
+    Rechnungen und Quittung (und den Fingerabdruck der Offerte). ◄◄"""
+    return [x for x in (*bill.get("lines", []), *(bill.get("address") or [])[1:])
+            if x and x not in HOME_LINES]
+
+
 def allowed(bill: dict[str, Any], kind: str) -> tuple[str, ...]:
     """Die Steuercodes, die an einer Position dieser Art wählbar sind (erster = Vorschlag)."""
     return money.choices(service=kind == "service", delivery_country=bill.get("delivery_country"),
@@ -146,6 +160,14 @@ def _amount(value: Any, field: str, *, places: int) -> Decimal:
     if abs(found) > MAX_PRICE:
         raise Invalid(f"«{value}» ist zu gross (höchstens {MAX_PRICE}).", field=field)
     return found
+
+
+def lock(db: Session, order: Order) -> None:
+    """►►► **Die Sperre des Belegs – dieselbe wie das Journal der Gesellschaft** (``locks.JOURNAL``).
+    Wer Positionen, Eigentum oder Frist ändert, eine Offerte stellt, eine Zusage erfasst oder eine
+    Rechnung jeder Art stellt, nimmt sie **vor** dem Prüfen: so prüft jeder, was der andere eben
+    gespeichert hat (Anzahlung + Teil ≤ Total, nichts ändert sich neben einer Zusage). ◄◄◄"""
+    locks.xact(db, locks.JOURNAL, order.company_object_id)
 
 
 def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
@@ -210,6 +232,7 @@ def _apply(db: Session, order: Order, line: VoucherLine, fields: dict[str, Any])
 def add_line(db: Session, order_nr: int, data: LineIn) -> VoucherLine:
     """►► **Eine Position anlegen** – der Beleg entsteht mit der ersten. ◄◄"""
     order = order_of(db, order_nr)
+    lock(db, order)
     voucher = voucher_of(db, order, create=True)
     assert voucher is not None
     _editable(db, order, voucher)
@@ -234,6 +257,7 @@ def _line(db: Session, order: Order, line_id: int) -> tuple[Voucher, VoucherLine
 def change_line(db: Session, order_nr: int, line_id: int, data: LinePatch) -> VoucherLine:
     """Eine Position ändern – nur, was mitkam."""
     order = order_of(db, order_nr)
+    lock(db, order)
     voucher, line = _line(db, order, line_id)
     _editable(db, order, voucher)
     _apply(db, order, line, {k: getattr(data, k) for k in data.model_fields_set})
@@ -244,6 +268,7 @@ def change_line(db: Session, order_nr: int, line_id: int, data: LinePatch) -> Vo
 def drop_line(db: Session, order_nr: int, line_id: int) -> None:
     """Eine Position entfernen (Soft-Delete) – solange nichts gestellt ist."""
     order = order_of(db, order_nr)
+    lock(db, order)
     voucher, line = _line(db, order, line_id)
     _editable(db, order, voucher)
     line.is_active = False
@@ -253,6 +278,7 @@ def drop_line(db: Session, order_nr: int, line_id: int) -> None:
 def set_terms(db: Session, order_nr: int, due_days: int) -> Voucher:
     """Die Zahlungsfrist des Belegs – solange nichts gestellt ist."""
     order = order_of(db, order_nr)
+    lock(db, order)
     voucher = voucher_of(db, order, create=True)
     assert voucher is not None
     _editable(db, order, voucher)
@@ -264,6 +290,7 @@ def set_terms(db: Session, order_nr: int, due_days: int) -> Voucher:
 def set_ownership(db: Session, order_nr: int, ownership: str) -> Voucher:
     """►► **Die Eigentumswahl** (R15) – ``party`` · ``us``; änderbar bis zur Zusage bzw. Rechnung. ◄◄"""
     order = order_of(db, order_nr)
+    lock(db, order)
     voucher = voucher_of(db, order, create=True)
     assert voucher is not None
     _editable(db, order, voucher)

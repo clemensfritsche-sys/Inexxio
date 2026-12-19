@@ -21,7 +21,7 @@ Soll ``docs/konzept/neubau/e3-geld-herein.md``; R59, R64–R67). ◄◄◄
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Any, Callable, Optional
 
@@ -107,12 +107,13 @@ def balance_of(db: Session, voucher: Optional[Voucher]) -> money.Balance:
 
 
 def due_of(db: Session, voucher: Optional[Voucher]) -> Optional[date]:
-    """«Zahlbar bis» – das Datum der jüngsten Rechnung (Anzahlung, Teil, Schluss) plus die Frist des
-    Belegs; ohne Rechnung keins."""
-    last = next((e for e in reversed(events_of(db, voucher)) if e.kind in money.INVOICE_KINDS), None)
-    if last is None or voucher is None:
+    """«Zahlbar bis» – der Tag der **ältesten nicht gedeckten Rechnung** plus die Frist des Belegs
+    (``_OPEN_SQL``, dieselbe Abfrage wie offene Posten und die Aufgabe «fällig»); nichts offen oder
+    ohne Rechnung: keins."""
+    if voucher is None:
         return None
-    return last.doc_date + timedelta(days=voucher.due_days)
+    rows = _open_rows(db, voucher=voucher.id, limit=1)
+    return rows[0]["due"] if rows else None
 
 
 def _invoiced(events: list[MoneyEvent]) -> bool:
@@ -453,7 +454,8 @@ def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason:
 def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date,
              method: str, payer: int, rows: list[dict[str, str]]) -> Document:
     """►► **Die Quittung** – Objektnummer ziehen, das A4-Papier aus derselben Vorlage (Beträge je Satz,
-    die Steuer darin ausgewiesen, «Erhalten am»), als Dokument am Auftrag (Feld ``money.receipt``)
+    die Steuer darin ausgewiesen, «Erhalten am»), als Dokument am Auftrag (Feld ``money.receipt``,
+    je Quittung ein Teil ``money:receipt-<Nummer>`` – es kann mehrere geben)
     und an der Partei; eingefroren wie die Rechnung (``documents.FROZEN``). ◄◄"""
     from . import invoices
     order_nr = place_of(db, voucher)
@@ -473,8 +475,7 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
     html = a4.render(a4.Doc(
         word=RECEIPT_ART, number=number, day=clock.day(day), facts=facts,
-        to=[x for x in (*bill.get("lines", []), *(bill.get("address") or [])[1:])
-            if x and x not in invoices.HOME_LINES],
+        to=beleg.addressee(bill),
         letter=(f"<p>Wir bestätigen, am {clock.written(day)} {code} {cur.shown(gross, code)} als "
                 f"Vorauszahlung für den Auftrag {objects.obj_nr(order_nr)} erhalten zu haben. "
                 f"Herzlichen Dank.</p>"),
@@ -484,7 +485,7 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
         db, raw=html.encode("utf-8"), filename=f"Quittung-{number}.html", mime="text/html",
         art=RECEIPT_ART, name=f"{number} · {bill.get('name') or objects.obj_nr(voucher.party_object_id)}",
         source="payment", actor=actor, object_id=nr,
-        refs=[documents.RefIn(object_id=order_nr, field=RECEIPT_FIELD),
+        refs=[documents.RefIn(object_id=order_nr, field=RECEIPT_FIELD, part=f"money:receipt-{number}"),
               documents.RefIn(object_id=voucher.party_object_id)],
         facts={"Quittung": number, "Auftrag": objects.obj_nr(order_nr),
                "Erhalten am": clock.day(day), "Total": f"{code} {cur.shown(gross, code)}"})
@@ -492,8 +493,9 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
 
 
 def receipts(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
-    """Die Vorauszahlungen eines Belegs mit Quittung, die nicht gegengebucht sind – für die Rechnung
-    («Bereits erhalten»): Nummer, Tag, Brutto, Zeilen je Satz."""
+    """Die Vorauszahlungen eines Belegs mit Quittung, die nicht gegengebucht sind, älteste zuerst:
+    Nummer, Tag, Brutto, Zeilen je Satz. Welche Rechnung welche anrechnet, sagt
+    ``invoices.credited`` (der Reihe nach, nie doppelt)."""
     events = [e for e in events_of(db, voucher) if e.kind == money.PAYMENT and e.document_id]
     if not events:
         return []
@@ -505,7 +507,8 @@ def receipts(db: Session, voucher: Optional[Voucher]) -> list[dict[str, Any]]:
     return [{"number": objects.obj_nr(papers[e.document_id]), "day": e.doc_date,
              "gross": _gross(lines[e.id]),
              "rows": [{"code": ln.tax_code, "rate": ln.rate, "word": money.CODES[ln.tax_code].word
-                       if ln.tax_code in money.CODES else ln.tax_code, "tax": ln.tax}
+                       if ln.tax_code in money.CODES else ln.tax_code, "tax": ln.tax,
+                       "gross": ln.net + ln.tax}
                       for ln in sorted(lines[e.id], key=lambda x: -x.rate)]}
             for e in events if e.id not in undone]
 
@@ -566,24 +569,42 @@ _SIGN_SQL = "CASE coalesce(o.kind, e.kind) " + " ".join(
 
 _KINDS_SQL = ", ".join(f"'{k}'" for k in money.INVOICE_KINDS)
 
+#: ►►► **Offen und fällig je Beleg – die EINE Abfrage** (offene Posten, Aufgabe «fällig», «Zahlbar bis»
+#: im Abschnitt). ◄◄◄ Der Saldo aus allen Ereignissen (``money.balance`` in SQL); bezahlt ist
+#: ``gestellt − offen``, angerechnet **der Reihe nach, älteste Rechnung zuerst**: fällig ist die erste
+#: Rechnung, deren Summe bis zu ihr mehr als das Bezahlte (+ Toleranz) ist – ihre Nummer, ihr Datum,
+#: ihr «Zahlbar bis».
 _OPEN_SQL = f"""
 SELECT * FROM (
-  SELECT v.id AS voucher, v.company_object_id AS company, v.party_object_id AS party,
-         ord.object_id AS order_nr, d.object_id AS invoice, inv.doc_date,
-         inv.doc_date + v.due_days AS due,
-         sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open
-    FROM vouchers v
-    JOIN LATERAL (SELECT i.document_id, i.doc_date FROM money_events i
-                   WHERE i.voucher_id = v.id AND i.kind IN ({_KINDS_SQL})
-                   ORDER BY i.id DESC LIMIT 1) inv ON true
+  SELECT b.voucher, b.company, b.party, b.order_nr, d.object_id AS invoice, inv.doc_date,
+         inv.doc_date + b.due_days AS due, b.open
+    FROM (
+      SELECT v.id AS voucher, v.company_object_id AS company, v.party_object_id AS party,
+             v.due_days, ord.object_id AS order_nr,
+             sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open,
+             sum(CASE WHEN e.kind IN ({_KINDS_SQL}) THEN coalesce(l.net + l.tax, 0) ELSE 0 END)
+               AS claimed
+        FROM vouchers v
+        JOIN money_events e ON e.voucher_id = v.id
+        LEFT JOIN money_events o ON o.id = e.reverses_id
+        LEFT JOIN money_lines l ON l.money_event_id = e.id
+        LEFT JOIN orders ord ON ord.id = v.order_id
+       WHERE v.direction = '{vo.IN}'
+         AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
+         AND (CAST(:voucher AS bigint) IS NULL OR v.id = :voucher)
+       GROUP BY v.id, ord.object_id
+      HAVING sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) > :tolerance
+    ) b
+    JOIN LATERAL (
+      SELECT x.document_id, x.doc_date FROM (
+        SELECT i.id, i.document_id, i.doc_date,
+               sum(sum(coalesce(m.net + m.tax, 0))) OVER (ORDER BY i.id) AS upto
+          FROM money_events i LEFT JOIN money_lines m ON m.money_event_id = i.id
+         WHERE i.voucher_id = b.voucher AND i.kind IN ({_KINDS_SQL})
+         GROUP BY i.id) x
+       WHERE x.upto > b.claimed - b.open + :tolerance
+       ORDER BY x.id LIMIT 1) inv ON true
     JOIN documents d ON d.id = inv.document_id
-    JOIN money_events e ON e.voucher_id = v.id
-    LEFT JOIN money_events o ON o.id = e.reverses_id
-    LEFT JOIN money_lines l ON l.money_event_id = e.id
-    LEFT JOIN orders ord ON ord.id = v.order_id
-   WHERE v.direction = '{vo.IN}' AND (CAST(:company AS bigint) IS NULL OR v.company_object_id = :company)
-   GROUP BY v.id, ord.object_id, d.object_id, inv.doc_date
-  HAVING sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) > :tolerance
 ) t
 WHERE (CAST(:due_before AS date) IS NULL OR t.due < :due_before)
   AND (CAST(:after_due AS date) IS NULL OR (t.due, t.voucher) > (:after_due, :after_id))
@@ -592,10 +613,11 @@ LIMIT :limit
 """
 
 
-def _open_rows(db: Session, *, company: Optional[int] = None, due_before: Optional[date] = None,
-               after: Optional[tuple[date, int]] = None, limit: int = 100_000) -> list[Any]:
+def _open_rows(db: Session, *, company: Optional[int] = None, voucher: Optional[int] = None,
+               due_before: Optional[date] = None, after: Optional[tuple[date, int]] = None,
+               limit: int = 100_000) -> list[Any]:
     return list(db.execute(text(_OPEN_SQL), {
-        "company": company, "tolerance": money.TOLERANCE, "due_before": due_before,
+        "company": company, "voucher": voucher, "tolerance": money.TOLERANCE, "due_before": due_before,
         "after_due": after[0] if after else None, "after_id": after[1] if after else 0,
         "limit": limit}).mappings())
 
@@ -680,12 +702,16 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
     """►► **Saldo, Zustand, fällig und die Ereignisse** – mit den Handlungen, die gehen (``may_*``,
     für ``viewer``; ohne ihn keine). ◄◄"""
     events = events_of(db, voucher)
-    if voucher is None or not events and not beleg.lines_of(db, voucher):
+    allowed = viewer is not None and policy.may(viewer, "money.payment")
+    if voucher is None or not events:
+        # Vor der ersten Rechnung bzw. Quittung ist nichts offen – auch nicht mit Positionen oder einer
+        # Offerte; eine Vorauszahlung (Quittung) geht, sobald es Positionen gibt.
         return {"open": "0.00", "state": None, "due": None, "overdue": False, "events": [],
-                "may_pay": False, "may_write_off": False, "may_keep": False}
+                "may_pay": allowed and voucher is not None
+                and bool(positions(db, voucher, clock.today())),
+                "may_write_off": False, "may_keep": False}
     b = balance_of(db, voucher)
     due = due_of(db, voucher)
-    allowed = viewer is not None and policy.may(viewer, "money.payment")
     invoiced = _invoiced(events)
     pay_ok = allowed and (invoiced or bool(positions(db, voucher, clock.today())))
     return {"open": cur.money(b.open, voucher.currency), "state": b.state,

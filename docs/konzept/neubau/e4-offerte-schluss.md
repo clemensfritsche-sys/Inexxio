@@ -25,7 +25,8 @@ er, ist das eine Lücke – T1). EINE Form in `domain/template` (nie eine zweite
 ## Tor T2 «Geld vorher» (R45)
 
 Steht in der Fassung `offer`, beginnt die Arbeit erst mit der Zusage; bei `deposit` erst, wenn die
-Anzahlungsrechnung **bezahlt** ist (Saldo der Anzahlungsrechnungen ≤ 0.05). EINE Regel
+Anzahlungsrechnung **bezahlt** ist (Saldo der Anzahlungsrechnungen ≤ 0.05). Eine **Ausbuchung** zählt dabei wie eine Zahlung: wer den
+Rest der Anzahlung ausbucht (Skonto, Kulanz), öffnet T2 bewusst – der Saldo ist dann ≤ 0.05. EINE Regel
 `domain/money.work_problem` ↔ `assert_work` (Gerüst `gates`, Code `gate_T2`). Arbeit (Schritte) gibt es
 erst ab E10 – in E4 zeigt der Auftrag oben **ein Schloss mit dem Satz** («Wartet auf die Zusage» · «Wartet auf
 die Anzahlung von CHF 3'000.00 (Rechnung 100000123)»), und die Schlussrechnung prüft das Tor ebenfalls
@@ -44,7 +45,8 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
   Offertnummer), Positionen, Total je Satz, **gültig bis** (vorbelegt heute + 30 Tage, änderbar), Zahlungsbedingung,
   bei `deposit` der Satz «Anzahlung 30 % nach Zusage». Kein Geldereignis, keine Journalnummer (eine Offerte
   bucht nichts).
-- Die Offerte trägt den **Fingerabdruck** der Positionen und der Eigentumswahl (Prüfsumme). Gilt nur, solange
+- Die Offerte trägt den **Fingerabdruck** der Positionen, der Eigentumswahl, der Zahlungsfrist, der Anschrift
+  der Partei (wie sie aufs Papier kommt) und der Steuercodes mit ihrem Satz (Prüfsumme). Gilt nur, solange
   sich nichts geändert hat: wer danach Positionen ändert, sieht «Die Offerte 100000150 gilt nicht mehr – neu
   stellen». **Eine neue Offerte löst die alte ab** (`documents.replace`; die alte hängt an der neuen, ihr Link
   sagt «ersetzt durch 100000151»).
@@ -72,7 +74,22 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
 | `partial` «Teilrechnung» | von Hand, mit Leistungszeitraum (Baufortschritt) | wie Anzahlung | wie Anzahlung |
 | `invoice` «Schlussrechnung» (allein: «Rechnung») | am Schluss, wie in E2 | ganze Leistung je Satz **minus** Anzahlungs- und Teilrechnungen je Satz | Rest je Satz |
 
-- Anzahlung und Teil zusammen höchstens das Total (sonst abgewiesen, Satz nennt den Rest).
+- Anzahlung und Teil zusammen höchstens das Total (sonst abgewiesen, Satz nennt den Rest). Geprüft unter der Sperre des
+  Belegs (dieselbe wie das Journal der Gesellschaft) – zwei gleichzeitige sehen einander; dieselbe Sperre nehmen
+  Positionen, Eigentum, Frist, Offerte und Zusage.
+- Steht in der Fassung `offer` oder `deposit`, gehen Anzahlungs- und Teilrechnung erst **nach der Zusage**; bei
+  `deposit` ist die erste Rechnung danach die Anzahlung (eine Teilrechnung erst, wenn sie gestellt ist). Bei
+  `nothing` geht die Teilrechnung von Hand jederzeit (die Anzahlung nach einer Zusage).
+- Anzahlung und Teil werden **kumulativ** je Satz verteilt (alles bisher Gestellte samt dieser Rechnung nach der
+  ganzen Leistung, minus das je Satz schon Gestellte, `money.allocate_part`): keine Zeile wird negativ, auch die
+  der Schlussrechnung nicht; ist alles in Teilen gestellt, geht eine Schlussrechnung über 0 (mit Papier).
+- Die Teilrechnung prüft ihren Leistungszeitraum wie die Rechnung (kein Satzwechsel darin); rechnet eine frühere
+  einen Code mit einem anderen Satz, wird die spätere abgewiesen («mit dem Treuhänder klären», Backlog «Aus E4»).
+- **Quittungen** (E3) werden der Reihe nach auf die gestellten Rechnungen angerechnet: jede zeigt die noch nicht
+  angerechneten unter «Bereits erhalten», höchstens bis zu ihrem eigenen Betrag, der Rest geht zur nächsten –
+  nie doppelt. Zahlteil = Betrag der Rechnung − hier angerechnete Quittungen.
+- **Fällig** ist die älteste nicht gedeckte Rechnung (Zahlungen der Reihe nach angerechnet): offene Posten, die
+  Aufgabe und «Zahlbar bis» nennen ihre Nummer und ihr Datum (EINE Abfrage).
 - Die **Geldzeilen der Schlussrechnung** sind je Satz `ganz − Σ frühere` (Netto **und** Steuer je für sich) –
   so ist **Σ Steuer aller Rechnungen eines Belegs = Steuer der Gesamtleistung**, auf den Rappen (R61, I22).
 - Das **Papier der Schlussrechnung** zeigt alle Positionen und das Total der ganzen Leistung je Satz, darunter
@@ -97,7 +114,8 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
 ## Rechte
 
 Offerte stellen, Zusage erfassen, Anzahlungs-/Teil-/Schlussrechnung: wie «Rechnung stellen» (E2). Annehmen per
-Link: wer den Link hat (öffentlich, wie Bezahlen), höchstens 10 Versuche je Stunde und Link.
+Link: wer den Link hat (öffentlich, wie Bezahlen), höchstens 10 Versuche je Stunde und Link. Die Grenze über alle
+Links zählt erst, wenn der Link gilt.
 
 ## Wächter und Invarianten
 

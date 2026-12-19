@@ -7,16 +7,18 @@ sind so gewählt, dass ein Abzug nur netto (Steuer neu gerechnet) um einen Rappe
 
 from __future__ import annotations
 
-from datetime import timedelta
+import random
+import threading
+from datetime import date, timedelta
 from html import escape
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
-from app.core import clock
+from app.core import clock, locks
 from app.core.actor import act
 from app.core.auth import get_current_user, maybe_user
 from app.core.database import get_db
@@ -26,10 +28,11 @@ from app.domain import gates, money
 from app.domain import template as tpl
 from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
-from app.models import Acceptance, Document, MailLink, Message, MoneyEvent, MoneyLine, Offer
+from app.models import (Acceptance, Document, MailLink, Message, MoneyEvent, MoneyLine, Offer,
+                        UserProfile)
 from app.schemas.communication import MessageIn
 from app.schemas.money import AcceptIn, LinePatch, PartIn, ServiceIn
-from app.services import communication, invoices, offers, payments, tasks, visitor
+from app.services import communication, invoices, mail_link, offers, payments, tasks, visitor
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -574,3 +577,520 @@ def test_the_mail_preview_of_an_offer_draws_no_number(db, staff):
     assert offers.current(db, _voucher(db, order)) is None
     communication.create(db, data, staff)
     assert offers.current(db, _voucher(db, order)) is not None
+
+
+# ===========================================================================
+# Befunde der Prüfung an E4 (19.12.2026) – je Regel ein Test und eine Gegenprobe:
+# Teilrechnung erst nach der Zusage, kein Zustand ohne Weg zur Schlussrechnung, gleichzeitige
+# Rechnungen, Quittungen nie doppelt, Satzwechsel, kumulative Verteilung, Fingerabdruck, fällig,
+# globale Grenze, Sperre an den Positionen, kein Saldo vor der Rechnung, Sprache im Link.
+# ===========================================================================
+
+
+# ---------------------------------------------------------------------------
+# 1 · Teilrechnung erst nach der Zusage; bei «… und Anzahlung» zuerst die Anzahlung
+# ---------------------------------------------------------------------------
+
+def test_partial_waits_for_the_acceptance_and_deposit_comes_first(db, staff):
+    """Bei «Offerte und Zusage» keine Teilrechnung vor der Zusage (sonst gäbe es keine Offerte mehr und
+    T2 hielte die Schlussrechnung für immer); bei «… und Anzahlung» ist die erste Rechnung nach der Zusage
+    die Anzahlung. Gegenprobe: bei «Nichts vorher» geht die Teilrechnung von Hand wie bisher."""
+    order = _order(db, staff, before="offer")
+    with pytest.raises(Invalid) as e:
+        invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=50))
+    assert "nach der Zusage" in e.value.detail
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    assert invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=50))[0]
+
+    dep = _order(db, staff, before="deposit", percent=30)
+    offers.release(db, staff, dep.object_id, None)
+    _accept(db, staff, dep)
+    why = invoices.part_problem(db, dep, _voucher(db, dep), "partial", clock.today())
+    assert why and "zuerst die Anzahlungsrechnung" in why
+    assert beleg.view(db, dep.object_id, staff)["next"] == "deposit"
+    invoices.part_release(db, staff, dep.object_id, "deposit", PartIn(percent=30))
+    assert invoices.part_problem(db, dep, _voucher(db, dep), "partial", clock.today()) is None
+
+    free = _order(db, staff)
+    assert invoices.part_release(db, staff, free.object_id, "partial", PartIn(percent=50))[0]
+
+
+def _do(db, staff, order, step: str) -> bool:
+    """Eine Handlung am Auftrag – ``True``, wenn sie ging."""
+    v = _voucher(db, order)
+    calls = {
+        "offer": lambda: offers.release(db, staff, order.object_id, None),
+        "accept": lambda: _accept(db, staff, order),
+        "deposit": lambda: invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30)),
+        "partial": lambda: invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=50)),
+        "all": lambda: invoices.part_release(db, staff, order.object_id, "partial", PartIn(
+            amount=str(invoices.billable(db, v)))),
+        "pay": lambda: _pay(db, staff, v, str(max(payments.balance_of(db, v).open, D("0.01")))),
+    }
+    try:
+        with db.begin_nested():
+            calls[step]()
+        return True
+    except (Invalid, Conflict):
+        return False
+
+
+def _finishes(db, staff, order) -> bool:
+    """Dem Hauptknopf (``next``) folgen, wo nötig zahlen – kommt man zur Schlussrechnung?"""
+    for _ in range(8):
+        view = beleg.view(db, order.object_id, staff)
+        if view["stage"] == "invoiced":
+            return True
+        step = view["next"]
+        if step == "invoice":
+            if view["may_issue"]:
+                invoices.release(db, staff, order.object_id, ServiceIn())
+                continue
+            step = "pay" if view["may_pay"] else None
+        if step is None or not _do(db, staff, order, step):
+            return False
+    return False
+
+
+def _explore(db, staff, order, depth: int, seen: list[str], path: tuple[str, ...] = ()) -> None:
+    sp = db.begin_nested()
+    try:
+        if not _finishes(db, staff, order):
+            seen.append(" → ".join(path) or "(Anfang)")
+    finally:
+        sp.rollback()
+    if depth == 0:
+        return
+    for step in ("offer", "accept", "deposit", "partial", "all", "pay"):
+        outer = db.begin_nested()
+        try:
+            if _do(db, staff, order, step):
+                _explore(db, staff, order, depth - 1, seen, (*path, step))
+        finally:
+            outer.rollback()
+
+
+@pytest.mark.parametrize("before", ["nothing", "offer", "deposit"])
+def test_no_state_ends_without_a_way_to_the_final_invoice(db, staff, before):
+    """Von jedem Zustand, der über die Handlungen erreichbar ist (bis drei Schritte), führt der
+    Hauptknopf – mit «Zahlung erfassen», wo die Anzahlung wartet – zur Schlussrechnung. Gegenprobe: mit
+    der alten Regel (Teilrechnung vor der Zusage) bleibt «Teilrechnung» ohne Weg stehen."""
+    order = _order(db, staff, before=before, percent=30 if before == "deposit" else None)
+    stuck: list[str] = []
+    _explore(db, staff, order, 3, stuck)
+    assert not stuck, stuck
+
+
+def test_the_old_rule_had_a_dead_end(db, staff, monkeypatch):
+    """Gegenprobe: mit der alten Regel (die Teilrechnung fragt nicht nach «Geld vorher») endet
+    «Teilrechnung» vor der Zusage ohne Weg – keine Offerte mehr, T2 hält die Schlussrechnung."""
+    from app.domain import template
+    order = _order(db, staff, before="offer")
+    with monkeypatch.context() as m:
+        m.setattr(template, "money_before", lambda content: "nothing")          # Bug-Form
+        assert _do(db, staff, order, "partial")
+    assert not _finishes(db, staff, order)
+
+
+# ---------------------------------------------------------------------------
+# 2 · Gleichzeitige Rechnungen sehen einander (dieselbe Sperre wie das Journal)
+# ---------------------------------------------------------------------------
+
+def _race(order_nr: int, staff_id: int, monkeypatch) -> list[str]:
+    """Zwei Sitzungen stellen gleichzeitig je 100 % als Teilrechnung; die erste wartet nach ihrer Prüfung
+    (höchstens 2 s) auf die zweite – ohne Sperre prüfen beide, bevor eine schreibt."""
+    met = threading.Barrier(2)
+    real = invoices._issue
+
+    def slow(*a, **k):
+        try:
+            met.wait(2)
+        except threading.BrokenBarrierError:
+            pass
+        return real(*a, **k)
+    monkeypatch.setattr(invoices, "_issue", slow)
+    out: list[str] = []
+
+    def one():
+        s = session()
+        try:
+            who = s.get(UserProfile, staff_id)
+            act(s, "person", who.object_id, "test")
+            invoices.part_release(s, who, order_nr, "partial", PartIn(percent=100))
+            s.commit()
+            out.append("ok")
+        except (Invalid, Conflict) as exc:
+            s.rollback()
+            out.append(type(exc).__name__)
+        finally:
+            s.close()
+    threads = [threading.Thread(target=one) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    return out
+
+
+def _committed_order():
+    s = session()
+    house(s)
+    who = new_person(s, "admin", first_name="Rita", last_name="Rennen")
+    act(s, "person", who.object_id, "test")
+    order = _order(s, who)
+    s.commit()
+    out = order.object_id, who.id
+    s.close()
+    return out
+
+
+def _billed_total(order_nr: int) -> Decimal:
+    s = session()
+    v = beleg.voucher_of(s, beleg.order_of(s, order_nr))
+    total = sum((Decimal(invoices.issued_out(s, e)["gross"]) for e in beleg.billed(s, v)), D(0))
+    s.close()
+    return total
+
+
+def test_two_partials_at_once_never_exceed_the_total(monkeypatch):
+    """Zwei gleichzeitige Teilrechnungen über je 100 %: eine geht durch, die andere wird abgewiesen
+    («ganze Total schon gestellt»). Gegenprobe ohne die Sperre vor dem Prüfen: beide gehen durch –
+    zusammen das doppelte Total."""
+    order_nr, staff_id = _committed_order()
+    assert sorted(_race(order_nr, staff_id, monkeypatch)) == ["Invalid", "ok"]
+    assert _billed_total(order_nr) == D("1037.76")
+    monkeypatch.undo()
+    order_nr, staff_id = _committed_order()
+    monkeypatch.setattr(beleg, "lock", lambda db, order: None)               # Bug-Form
+    assert _race(order_nr, staff_id, monkeypatch) == ["ok", "ok"]
+    assert _billed_total(order_nr) == D("2075.52")
+
+
+# ---------------------------------------------------------------------------
+# 3 · Quittungen der Reihe nach angerechnet – nie doppelt
+# ---------------------------------------------------------------------------
+
+def _receipt_case(db, staff):
+    order = _order(db, staff, line(quantity="1", price="10000.00"), before="deposit", percent=30)
+    v = _voucher(db, order)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    receipt = _pay(db, staff, v, "1000.00")
+    return order, v, receipt
+
+
+def test_a_receipt_is_credited_once(db, staff):
+    """Total 10'810, Quittung 1'000, Anzahlung 30 % (3'243): die Anzahlung rechnet die Quittung an
+    (Zahlteil 2'243); bezahlt; die Schlussrechnung rechnet sie nicht noch einmal an – ihr Zahlteil ist der
+    Saldo nach ihr (7'567). Gegenprobe: jede Rechnung mit allen Quittungen → Zahlteil 6'567 ≠ Saldo."""
+    order, v, receipt = _receipt_case(db, staff)
+    assert receipt.document_id is not None
+    part = invoices._part_draft(db, order.object_id, "deposit", PartIn(percent=30))
+    assert part.gross == D("3243.00") and part.rest == D("2243.00")
+    assert "Bereits erhalten" in invoices.part_paper(db, part, None)
+    invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
+    _pay(db, staff, v, "2243.00")
+    assert offers.order_lock(db, order) is None
+    d = invoices._draft(db, order.object_id, ServiceIn())
+    assert d.received == [] and d.rest == D("7567.00")
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    assert payments.balance_of(db, v).open == d.rest
+
+
+def test_a_receipt_bigger_than_the_deposit_goes_on_to_the_next(db, staff, monkeypatch):
+    """Quittung 5'000 > Anzahlung 3'243: die Anzahlung nimmt 3'243 (Zahlteil 0), die Schlussrechnung
+    den Rest 1'757 – zusammen genau die Quittung. Gegenprobe (Bug-Form: jede mit allen) → doppelt."""
+    order = _order(db, staff, line(quantity="1", price="10000.00"), before="deposit", percent=30)
+    v = _voucher(db, order)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    _pay(db, staff, v, "5000.00")
+    invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
+    d = invoices._draft(db, order.object_id, ServiceIn())
+    [r] = d.received
+    assert r["gross"] == D("1757.00") and d.rest == D("7567.00") - D("1757.00")
+    assert sum((x["tax"] for x in r["rows"]), D(0)) > 0
+    monkeypatch.setattr(invoices, "credited", lambda db_, v_, own: payments.receipts(db_, v_))
+    assert invoices._draft(db, order.object_id, ServiceIn()).rest == D("2567.00")      # doppelt
+
+
+# ---------------------------------------------------------------------------
+# 4 · Satzwechsel
+# ---------------------------------------------------------------------------
+
+def test_a_partial_checks_its_span_and_the_final_refuses_a_rate_switch(db, staff):
+    """Eine Teilrechnung über den Satzwechsel 2023/2024 wird abgewiesen (Feld ``service_to``); rechnet eine
+    frühere 7.7 %, die Schlussrechnung 8.1 %, wird die Schlussrechnung abgewiesen («mit dem Treuhänder
+    klären»). Gegenprobe: mit Leistung im selben Satz geht sie."""
+    order = _order(db, staff, line(quantity="1", price="1000.00"))
+    with pytest.raises(Invalid) as e:
+        invoices.part_release(db, staff, order.object_id, "partial", PartIn(
+            percent=50, service_from=date(2023, 12, 1), service_to=date(2024, 1, 31)))
+    assert "Wechsel des Satzes" in e.value.detail
+    invoices.part_release(db, staff, order.object_id, "partial", PartIn(
+        percent=10, service_from=date(2023, 6, 1), service_to=date(2023, 6, 30)))
+    with pytest.raises(Invalid) as e:
+        invoices.release(db, staff, order.object_id, ServiceIn())
+    assert "Treuhänder" in e.value.detail and e.value.field == "service_to"
+    with pytest.raises(Invalid) as e:
+        invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=10))
+    assert "Treuhänder" in e.value.detail
+    event, _doc = invoices.release(db, staff, order.object_id, ServiceIn(
+        service_from=date(2023, 7, 1), service_to=date(2023, 12, 31)))
+    assert {ln.rate for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)} \
+        == {D("7.70")}
+
+
+# ---------------------------------------------------------------------------
+# 5 · Kumulativ verteilt: keine negative Zeile, I22, Schluss über 0 mit Papier
+# ---------------------------------------------------------------------------
+
+def _whole(prices: dict[str, str]):
+    return money.split([(c, D(p)) for c, p in prices.items()], "CHF", date(2026, 12, 1))
+
+
+def _check_parts(whole, amounts, allocate) -> list[str]:
+    before: dict[str, tuple[Decimal, Decimal]] = {}
+    earlier = []
+    bad = []
+    for amount in amounts:
+        rows = allocate(amount, whole, before)
+        bad += [f"Teil {r['code']} {r['net']}/{r['tax']}" for r in rows
+                if D(r["net"]) < 0 or D(r["tax"]) < 0]
+        assert sum((D(r["net"]) + D(r["tax"]) for r in rows), D(0)) == amount
+        for r in rows:
+            g, t = before.get(r["code"], (D(0), D(0)))
+            before[r["code"]] = (g + D(r["net"]) + D(r["tax"]), t + D(r["tax"]))
+        earlier.append(rows)
+    final = money.final_rows(whole, earlier)
+    bad += [f"Schluss {r['code']} {r['net']}/{r['tax']}" for r in final
+            if D(r["net"]) < 0 or D(r["tax"]) < 0]
+    for w in whole:                                                  # I22 – per Bau
+        got = [r for r in final if r["code"] == w["code"]]
+        tax = sum((D(r["tax"]) for e in earlier for r in e if r["code"] == w["code"]), D(0)) \
+            + (D(got[0]["tax"]) if got else 0)
+        assert tax == D(w["tax"])
+    return bad
+
+
+def _old_allocate(amount, whole, before):
+    return money.allocate(amount, {r["code"]: D(r["net"]) + D(r["tax"]) for r in whole}, "CHF",
+                          date(2026, 12, 1), {r["code"]: D(r["rate"]) for r in whole})
+
+
+def test_many_parts_never_make_a_negative_row():
+    """Eigenschaft über 400 zufällige Fälle (Beträge, Sätze, auch 0 %): jede Teilrechnung und die
+    Schlussrechnung je Code ≥ 0, Σ Steuer = Steuer der ganzen Leistung (I22). Gegenprobe: die alte
+    Verteilung (jeder Teil für sich) macht eine negative Zeile."""
+    rnd = random.Random(4)
+    codes = ["normal", "reduced", "lodging", "reverse"]
+    for _ in range(400):
+        prices = {c: f"{rnd.choice([rnd.randint(1, 30), rnd.randint(1, 200000)]) / 100:.2f}"
+                  for c in rnd.sample(codes, rnd.randint(1, 4))}
+        whole = _whole(prices)
+        total = sum((D(r["net"]) + D(r["tax"]) for r in whole), D(0))
+        amounts, left = [], total
+        while left > 0 and len(amounts) < 12:
+            a = min(left, D(rnd.randint(1, max(1, int(total * 100 // 3)))) / 100)
+            amounts.append(a)
+            left -= a
+        assert not _check_parts(whole, amounts, lambda a, w, b: money.allocate_part(a, w, b)), prices
+    whole = _whole({"normal": "0.07", "reduced": "0.07", "lodging": "0.05"})
+    assert _check_parts(whole, [D("0.05")] * 4, _old_allocate)                    # Bug-Form
+
+
+def test_a_final_invoice_over_zero_has_its_paper(db, staff):
+    """Alles in Teilen gestellt (0.20 in Rappen-Teilen über drei Sätze): die Schlussrechnung über 0 geht,
+    bekommt Papier und Nummer, keine negative Zeile; I22 grün."""
+    order = _order(db, staff, line(quantity="1", price="0.07"),
+                   line(text="B", quantity="1", price="0.07", tax_code="reduced"),
+                   line(text="C", quantity="1", price="0.05", tax_code="lodging"))
+    v = _voucher(db, order)
+    while invoices.billable(db, v) > 0:
+        invoices.part_release(db, staff, order.object_id, "partial",
+                              PartIn(amount=str(min(D("0.05"), invoices.billable(db, v)))))
+    for e in beleg.billed(db, v):
+        assert all(n >= 0 and t >= 0 for n, t in _rows(db, e).values())
+    event, doc = invoices.release(db, staff, order.object_id, ServiceIn())
+    assert doc.art == "Schlussrechnung" and doc.object_id
+    assert all(n >= 0 and t >= 0 for n, t in _rows(db, event).values())
+    [i22] = invariants.run(db, only={"I22"})
+    assert i22.ok, i22.violations
+
+
+# ---------------------------------------------------------------------------
+# 6 · Fingerabdruck: Frist, Anschrift, Steuercodes
+# ---------------------------------------------------------------------------
+
+def test_the_fingerprint_covers_terms_address_and_codes(db, staff, monkeypatch):
+    """Nach der Offerte: eine andere Zahlungsfrist oder eine andere Anschrift auf dem Papier → «changed».
+    Gegenprobe: ohne Änderung bleibt sie «open»."""
+    order = _order(db, staff, before="offer")
+    offer, _doc = offers.release(db, staff, order.object_id, None)
+    assert offers.state_of(db, offer) == "open"
+    beleg.set_terms(db, order.object_id, 10)
+    assert offers.state_of(db, offer) == "changed"
+    beleg.set_terms(db, order.object_id, beleg.DUE_DAYS)
+    assert offers.state_of(db, offer) == "open"
+    real = beleg.billing
+    monkeypatch.setattr(beleg, "billing", lambda db_, p: {**real(db_, p), "address": ["", "Neue Gasse 1"]})
+    assert offers.state_of(db, offer) == "changed"
+    monkeypatch.setattr(money, "RATES", {**money.RATES, clock.today(): {
+        **money.RATES[max(money.RATES)], "normal": D("9.00")}})
+    monkeypatch.setattr(beleg, "billing", real)
+    assert offers.state_of(db, offer) == "changed"
+
+
+# ---------------------------------------------------------------------------
+# 7 · Fällig ist die älteste nicht gedeckte Rechnung
+# ---------------------------------------------------------------------------
+
+def test_due_is_the_oldest_invoice_not_covered(db, staff, monkeypatch):
+    """Anzahlung (heute − 40) und Teilrechnung (heute − 5): offen ist zuerst die Anzahlung – offene
+    Posten, Aufgabe und «Zahlbar bis» nennen sie; bezahlt → die Teilrechnung. Gegenprobe: die jüngste
+    Rechnung zu nennen (alte Abfrage) hiesse, die fällige Anzahlung nicht zu sehen."""
+    order = _order(db, staff, line(quantity="1", price="10000.00"), before="deposit", percent=30)
+    v = _voucher(db, order)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    today = clock.today()
+    monkeypatch.setattr(clock, "today", lambda: today - timedelta(days=40))
+    _dep, dep_doc = invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
+    monkeypatch.setattr(clock, "today", lambda: today - timedelta(days=5))
+    _part, part_doc = invoices.part_release(db, staff, order.object_id, "partial", PartIn(percent=20))
+    monkeypatch.setattr(clock, "today", lambda: today)
+    [row] = payments._open_rows(db, voucher=v.id)
+    assert row["invoice"] == dep_doc.object_id and row["due"] == today - timedelta(days=10)
+    assert payments.due_of(db, v) == row["due"]
+    assert f"money-due:{v.id}" in {t.key for t in payments._due_tasks(db)}
+    items = payments.open_items(db, v.company_object_id)["items"]
+    assert any(i["invoice_object_id"] == dep_doc.object_id for i in items)
+    _pay(db, staff, v, "3243.00")
+    [row] = payments._open_rows(db, voucher=v.id)
+    assert row["invoice"] == part_doc.object_id and row["due"] == today + timedelta(days=25)
+    assert f"money-due:{v.id}" not in {t.key for t in payments._due_tasks(db)}
+
+
+# ---------------------------------------------------------------------------
+# 8 · Öffentliches Annehmen: die globale Grenze zählt nur gültige Links
+# ---------------------------------------------------------------------------
+
+def test_made_up_links_do_not_use_up_the_global_limit(db, staff, http, monkeypatch):
+    """Mit einer globalen Grenze von 3: zehn erfundene Links (404) zählen nicht – der echte Link nimmt
+    danach an. Gegenprobe: echte Versuche zählen sehr wohl (der vierte gültige ist 429)."""
+    monkeypatch.setattr(visitor, "GLOBAL_LIMIT", 3)
+    order = _order(db, staff, before="offer")
+    offer, token = _sent_offer(db, staff, order)
+    nr = db.get(Document, offer.document_id).object_id
+    for i in range(10):
+        r = http.post(f"/api/v1/public/document/erfunden{i}/{nr}/accept", json={"name": "X"})
+        assert r.status_code == 404
+    for _ in range(3):
+        assert http.post(f"/api/v1/public/document/{token}/{nr}/accept",
+                         json={"name": " "}).status_code in (400, 422)
+    assert http.post(f"/api/v1/public/document/{token}/{nr}/accept",
+                     json={"name": "Hans"}).status_code == 429
+
+
+# ---------------------------------------------------------------------------
+# 9 · Positionen und Eigentum unter derselben Sperre wie Zusage und Rechnung
+# ---------------------------------------------------------------------------
+
+def test_lines_and_ownership_wait_for_the_lock_of_the_voucher():
+    """Hält eine Sitzung die Sperre des Belegs (eine Zusage, eine Rechnung …), wartet Ändern, Anlegen,
+    Entfernen und die Eigentumswahl – mit kurzer Wartezeit abgebrochen. Gegenprobe: ohne die Sperre geht
+    es sofort."""
+    s = session()
+    house(s)
+    who = new_person(s, "admin", first_name="Sara", last_name="Sperre")
+    act(s, "person", who.object_id, "test")
+    order = _order(s, who)
+    s.commit()
+    nr, company = order.object_id, order.company_object_id
+    [ln] = beleg.lines_of(s, beleg.voucher_of(s, order))
+    calls = [lambda t: beleg.change_line(t, nr, ln.id, LinePatch(price="1.00")),
+             lambda t: beleg.add_line(t, nr, line()),
+             lambda t: beleg.drop_line(t, nr, ln.id),
+             lambda t: beleg.set_ownership(t, nr, "party"),
+             lambda t: beleg.set_terms(t, nr, 10)]
+    holder = session()
+    locks.xact(holder, locks.JOURNAL, company)
+    try:
+        for call in calls:
+            t = session()
+            act(t, "person", who.object_id, "test")
+            t.execute(text("SET LOCAL lock_timeout = '200ms'"))
+            with pytest.raises(OperationalError):
+                call(t)
+            t.rollback()
+            t.close()
+    finally:
+        holder.rollback()
+        holder.close()
+    t = session()
+    act(t, "person", who.object_id, "test")
+    t.execute(text("SET LOCAL lock_timeout = '200ms'"))
+    calls[0](t)                                                             # Gegenprobe: frei
+    t.rollback()
+    t.close()
+    s.close()
+
+
+# ---------------------------------------------------------------------------
+# A · B · C aus dem Bau der Oberfläche
+# ---------------------------------------------------------------------------
+
+def test_nothing_is_open_before_the_first_invoice_or_receipt(db, staff):
+    """Mit Positionen und Offerte, ohne Rechnung und Quittung: Saldo 0.00, kein Zustand – «Zahlung erfassen»
+    (die Quittung) geht. Gegenprobe: nach der Quittung zählt der Saldo (offen = Total − Quittung)."""
+    order = _order(db, staff, before="offer")
+    offers.release(db, staff, order.object_id, None)
+    view = beleg.view(db, order.object_id, staff)
+    assert view["open"] == "0.00" and view["state"] is None and view["may_pay"]
+    _pay(db, staff, _voucher(db, order), "100.00")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["open"] == "937.76" and view["state"] == "partial"
+
+
+def test_a_settled_deposit_still_takes_a_payment(db, staff):
+    """Entscheid B: auch beglichen bleibt «Zahlung erfassen» – Geld, das eingeht (bar, Bank), muss sich
+    buchen lassen; es ist dann eine Überzahlung (behalten oder zurück, E5), keine Quittung."""
+    order = _order(db, staff, before="deposit", percent=30)
+    v = _voucher(db, order)
+    offers.release(db, staff, order.object_id, None)
+    _accept(db, staff, order)
+    invoices.part_release(db, staff, order.object_id, "deposit", PartIn(percent=30))
+    _pay(db, staff, v, "311.33")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["state"] == "settled" and view["may_pay"]
+    assert _pay(db, staff, v, "50.00").document_id is None
+    assert payments.balance_of(db, v).state == "overpaid"
+
+
+def test_the_mail_link_speaks_the_language_of_its_recipient(db, staff):
+    """Der Link der Mail trägt ``&lang=`` der ersten Empfängerin, wenn sie nicht Deutsch spricht.
+    Gegenprobe: Deutsch → kein ``lang``."""
+    order = _order(db, staff, before="offer")
+    party = db.query(UserProfile).filter(UserProfile.object_id == order.party_object_id).one()
+    assert mail_link.language_of(db, [party.object_id]) is None
+    assert "lang=" not in mail_link.url("abc", None)
+    party.language = "fr"
+    db.flush()
+    assert mail_link.language_of(db, [party.object_id]) == "fr"
+    _offer, token = _sent_offer(db, staff, order)
+    link = db.query(MailLink).filter(MailLink.token == token).one()
+    html = db.get(Message, link.message_id).html or ""
+    assert f"dokument?t={token}&amp;lang=fr" in html or f"dokument?t={token}&lang=fr" in html
+
+
+def test_two_receipts_before_the_invoice_each_have_their_paper(db, staff):
+    """Zwei Vorauszahlungen vor der Rechnung: zwei Quittungen, je im Feld ``money.receipt`` mit eigenem
+    Teil (vorher brach die zweite am eindeutigen Pflichtfeld ab); die Rechnung rechnet beide an."""
+    order = _order(db, staff)
+    v = _voucher(db, order)
+    first, second = _pay(db, staff, v, "100.00"), _pay(db, staff, v, "200.00")
+    assert first.document_id and second.document_id and first.document_id != second.document_id
+    d = invoices._draft(db, order.object_id, ServiceIn())
+    assert [r["gross"] for r in d.received] == [D("100.00"), D("200.00")]
+    assert d.rest == D("737.76")

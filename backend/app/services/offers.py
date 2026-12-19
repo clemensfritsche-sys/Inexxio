@@ -76,11 +76,18 @@ def number_of(db: Session, offer_id: int) -> Optional[str]:
 
 
 def fingerprint_of(db: Session, voucher: Voucher) -> str:
-    """Der Fingerabdruck des Belegs, wie er jetzt ist (Positionen, Eigentumswahl)."""
+    """Der Fingerabdruck des Belegs, wie er jetzt ist: Positionen, Eigentumswahl, Zahlungsfrist, die
+    Anschrift der Partei, wie sie aufs Papier kommt (``money.addressee``), und die Steuercodes mit ihrem
+    Satz von heute."""
+    from . import payments
+    rows = beleg.lines_of(db, voucher)
+    bill = beleg.billing(db, voucher.party_object_id)
     return money.fingerprint(
         ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
-          "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason}
-         for ln in beleg.lines_of(db, voucher)), voucher.ownership, voucher.currency)
+          "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
+        voucher.ownership, voucher.currency, due_days=voucher.due_days,
+        to=[*beleg.addressee(bill), bill.get("uid") or ""],
+        codes=payments.positions(db, voucher, clock.today()))
 
 
 def state_of(db: Session, offer: Offer, voucher: Optional[Voucher] = None) -> str:
@@ -207,8 +214,7 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      amount=cur.shown(money.line_net(ln.quantity, ln.price, code), code))
              for ln in d.lines]
     doc = a4.Doc(word=ART, number=number or invoices.NO_NUMBER,
-                 to=[x for x in (*d.bill.get("lines", []), *(d.bill.get("address") or [])[1:])
-                     if x and x not in invoices.HOME_LINES],
+                 to=beleg.addressee(d.bill),
                  day=clock.day(d.doc_date), facts=facts, lines=lines, currency=code, sums=sums,
                  notes=notes, total=cur.shown(d.gross, code), after=_after(d),
                  sender=invoices.sender_of(company), terms_of=legal.text_of(db, company, legal.AGB))
@@ -227,9 +233,10 @@ def release(db: Session, actor: UserProfile, order_nr: int,
             valid_until: Optional[date]) -> tuple[Offer, Document]:
     """►►► **Offerte stellen** – Nummer, Papier, Dokument im Feld ``money.offer`` am Auftrag (und an der
     Partei), die Zeile ``offers`` mit Fingerabdruck; eine frühere Offerte wird abgelöst
-    (``documents.replace``: sie hängt an der neuen). Keine Buchung. ◄◄◄"""
+    (``documents.replace``: sie hängt an der neuen). Keine Buchung. Geprüft unter der Sperre des
+    Belegs (``money.lock``): eine Offerte nach der anderen, nie neben einer Zusage. ◄◄◄"""
+    beleg.lock(db, beleg.order_of(db, order_nr))
     d = _draft(db, order_nr, valid_until)
-    locks.xact(db, locks.JOURNAL, d.voucher.company_object_id)   # eine Offerte nach der anderen
     before = current(db, d.voucher)
     nr = objects.next_object_id(db, "document")
     number = objects.obj_nr(nr)
@@ -327,7 +334,7 @@ def _accept(db: Session, actor: Optional[UserProfile], offer: Offer, *, name: st
     """►►► **Die Zusage – die EINE Stelle**: unter der Sperre des Belegs geprüft (``assert_accept``),
     genau eine je Beleg (eindeutiger Index), Ereignis ``money.accepted``, eine Notiz an der Partei. ◄◄◄"""
     voucher = db.get(Voucher, offer.voucher_id)
-    locks.xact(db, locks.JOURNAL, voucher.company_object_id)
+    locks.xact(db, locks.JOURNAL, voucher.company_object_id)      # dieselbe wie ``money.lock``
     assert_accept(db, offer)
     nr = number_of(db, offer.id)
     row = Acceptance(voucher_id=voucher.id, offer_id=offer.id, name=name, person_object_id=person,
