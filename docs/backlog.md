@@ -63,6 +63,10 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Die MWST-Abrechnung (später) muss die Vorauszahlung an der Rechnung abziehen. Ändern sich die Positionen
   zwischen Quittung und Rechnung (anderer Satz), stimmt die Steuer der Quittung nicht mehr mit dem Anteil der
   Rechnung überein – vom Treuhänder bestätigen lassen.
+- **MWST «vereinnahmt» als Option** (Inhaber 19.12.2026: heute **vereinbart**, der Standard ohne Antrag):
+  «vereinnahmt» (Steuer erst bei Zahlungseingang, Vorsteuer erst bei eigener Zahlung) schont die Liquidität und
+  erspart Korrekturen bei Verlusten; braucht einen Antrag bei der ESTV, bindet eine Steuerperiode. Das Journal
+  liefert beides (`tax_point` je Zahlung). Vor der ersten MWST-Abrechnung 2027 mit dem Treuhänder prüfen.
 - **Steuerpunkt einer Zahlung nach der Rechnung** = ihr Datum (`tax_point`); bei vereinbartem Entgelt zählt er
   nicht – nur für die Abrechnung nach vereinnahmtem Entgelt. Treuhänder fragen, welche Methode gilt.
 - **Gegenbuchung** bucht heute (Belegdatum und Steuerpunkt heute, nicht das des Originals) – eine Korrektur in
