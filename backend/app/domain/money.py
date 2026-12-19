@@ -16,6 +16,11 @@ sie als Argument.
 * **Tor T13** (``period_problem``): in einer abgeschlossenen Periode entsteht nichts.
 * **Tor T7** (``invoice_problem``): die Rechnung kommt am Schluss – nur, wenn die Fassung des
   Auftrags «Rechnung am Schluss» sagt –, und jede Position zu Preis 0 trägt einen Grund.
+* **E3 «Geld kommt herein»**: ``balance`` – Saldo und Zustand aus den Ereignissen (``Entry``,
+  Vorzeichen ``SIGN``, Toleranz 0.05), EINE Funktion; ``allocate`` – einen Betrag (brutto) anteilig
+  auf die Steuercodes verteilen, Steuer aus dem Brutto heraus (``tax_in``), auf den Rappen genau
+  (Skonto je Satz, MWSTG 41); ``settle_kind`` · ``reason_problem`` – wie der Rest ausgeglichen wird und
+  wann ein Grund Pflicht ist; die Wege einer Zahlung ``METHODS``.
 """
 
 from __future__ import annotations
@@ -157,18 +162,6 @@ def totals(rows: list[dict[str, str]], currency: str) -> dict[str, str]:
             "gross": cur.money(net + tax, currency)}
 
 
-def reduction(rows: list[dict[str, str]], percent: Decimal, currency: str) -> list[dict[str, str]]:
-    """►► **Eine Entgeltsminderung je Satz** (Skonto, MWSTG Art. 41): die Minderung mindert die
-    Steuer des Satzes, zu dem die Leistung gehörte – je Zeile ``percent`` vom Netto, die Steuer
-    darauf über ``tax_on``. ◄◄"""
-    out = []
-    for r in rows:
-        net = cur.round_to(D(r["net"]) * D(percent) / D(100), currency)
-        out.append({**r, "net": cur.money(net, currency),
-                    "tax": cur.money(tax_on(net, D(r["rate"]), currency), currency)})
-    return out
-
-
 def choices(*, service: bool, delivery_country: Optional[str], seat_country: Optional[str],
             business: bool) -> tuple[str, ...]:
     """Welche Codes an einer Position wählbar sind – die Anschrift entscheidet
@@ -239,4 +232,177 @@ def period_problem(closed: Optional[date], period: date) -> Optional[str]:
     if closed is not None and period <= closed:
         return (f"Die Periode {period:%m.%Y} ist abgeschlossen (bis {closed:%d.%m.%Y}) – "
                 f"darin entsteht nichts mehr; es gilt die nächste offene Periode.")
+    return None
+
+
+# ---------------------------------------------------------------------------
+# E3 «Geld kommt herein»: Arten, Wege, Saldo, Verteilen
+# ---------------------------------------------------------------------------
+
+#: Die Geldereignisse von E3 (``money_events.kind``).
+PAYMENT, WRITEOFF, OVERPAYMENT, OFFSET = "payment", "writeoff", "overpayment", "offset"
+
+#: ►► **Wie ein Geldereignis den Saldo bewegt** (+ schuldet uns mehr, − weniger). ◄◄ Eine Gegenbuchung
+#: trägt die Zeilen ihres Originals mit umgekehrtem Vorzeichen und zählt mit dem Vorzeichen des
+#: Originals – so hebt sie es genau auf.
+SIGN: dict[str, int] = {INVOICE: 1, OVERPAYMENT: 1, PAYMENT: -1, WRITEOFF: -1}
+
+#: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original).
+REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT)
+
+#: Die Wörter der Geldereignisse – für Liste und Verlauf.
+EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
+                               OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung"}
+
+#: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
+ONLINE = "online"
+METHODS: dict[str, str] = {"bank": "Überweisung", "cash": "Bar", "card": "Karte am Terminal",
+                           ONLINE: "Online mit Karte"}
+
+#: ►►► **Die Toleranz** – |offen| ≤ 0.05 gilt als beglichen, ohne Buchung (Rundung). ◄◄◄
+TOLERANCE = D("0.05")
+
+#: Der Zustand eines Belegs – Schlüssel → Wort.
+STATES: dict[str, str] = {"open": "offen", "partial": "teilweise", "settled": "beglichen",
+                          "overpaid": "überzahlt"}
+
+#: Vorschläge für den Grund einer Ausbuchung (frei änderbar).
+WRITEOFF_REASONS: tuple[str, ...] = ("Skonto", "Rundung", "Kulanz", "Uneinbringlich")
+
+
+@dataclass(frozen=True)
+class Entry:
+    """Ein Geldereignis für den Saldo: Art, Brutto (Σ seiner Zeilen) und – bei einer Gegenbuchung –
+    die Art des Originals."""
+
+    kind: str
+    gross: Decimal
+    reverses: Optional[str] = None
+
+
+def signed(entry: Entry) -> Decimal:
+    """Der Beitrag eines Ereignisses zum Saldo."""
+    kind = entry.reverses if entry.kind == OFFSET else entry.kind
+    if kind not in SIGN:
+        raise ValueError(f"«{entry.kind}» bewegt keinen Saldo in E3.")
+    return SIGN[kind] * entry.gross
+
+
+@dataclass(frozen=True)
+class Balance:
+    """►► **Der Saldo eines Belegs – abgeleitet, nie gespeichert.** ◄◄
+
+    ``open = gestellt + behalten − bezahlt − ausgebucht`` (Gegenbuchungen heben ihr Original auf)."""
+
+    claimed: Decimal
+    paid: Decimal
+    written_off: Decimal
+    kept: Decimal
+    open: Decimal
+    state: str
+
+    @property
+    def owed(self) -> bool:
+        """Es ist mehr als die Toleranz offen."""
+        return self.open > TOLERANCE
+
+    @property
+    def overpaid(self) -> bool:
+        return self.open < -TOLERANCE
+
+
+def _sum(entries: list[Entry], kind: str) -> Decimal:
+    return sum((signed(e) * SIGN[kind] for e in entries
+                if (e.reverses if e.kind == OFFSET else e.kind) == kind), D(0))
+
+
+def balance(entries: Iterable[Entry]) -> Balance:
+    """►►► **Saldo und Zustand aus den Ereignissen** – EINE Funktion. ◄◄◄ Zustand: ``open`` (nichts
+    bezahlt, nichts ausgebucht), ``partial``, ``settled`` (|offen| ≤ Toleranz), ``overpaid`` (offen <
+    −Toleranz). Fällig ist eine Frage des Datums – die stellt der Dienst (``overdue``)."""
+    rows = list(entries)
+    open_ = sum((signed(e) for e in rows), D(0))
+    claimed, paid = _sum(rows, INVOICE), _sum(rows, PAYMENT)
+    off, kept = _sum(rows, WRITEOFF), _sum(rows, OVERPAYMENT)
+    if abs(open_) <= TOLERANCE:
+        state = "settled"
+    elif open_ < 0:
+        state = "overpaid"
+    elif paid == 0 and off == 0:
+        state = "open"
+    else:
+        state = "partial"
+    return Balance(claimed=claimed, paid=paid, written_off=off, kept=kept, open=open_, state=state)
+
+
+def overdue(b: Balance, due: Optional[date], today: date) -> bool:
+    """Fällig seit «Zahlbar bis»: der Tag ist vorbei und mehr als die Toleranz offen."""
+    return due is not None and today > due and b.owed
+
+
+def tax_in(gross: Decimal, rate: Decimal, currency: str) -> Decimal:
+    """►► **Die Steuer aus dem Brutto heraus** – ``brutto × Satz / (100 + Satz)``, gerundet über
+    dieselbe Rundung wie ``tax_on`` (kaufmännisch, ``currency.round_to``). ◄◄"""
+    return cur.round_to(gross * rate / (D(100) + rate), currency)
+
+
+def allocate(amount: Decimal, weights: dict[str, Decimal], currency: str, day: date,
+             rates: Optional[dict[str, Decimal]] = None) -> list[dict[str, str]]:
+    """►►► **Einen Betrag (brutto) auf die Steuercodes verteilen** – anteilig nach den Brutto-Beträgen
+    je Code (``weights``), je Code auf die kleinste Einheit gerundet; **die Differenz geht an den
+    grössten Code**, Σ stimmt genau. Steuer je Code aus dem Brutto heraus (``tax_in``), der Satz aus
+    ``rates`` (eingefroren an der Rechnung) oder am Tag ``day`` (``rate_of``). ◄◄◄
+
+    Zeilen wie ``split`` (``code, rate, word, note, net, tax``) plus ``gross``, höchster Satz zuerst."""
+    amount = cur.round_to(D(amount), currency)
+    used = {c: D(w) for c, w in weights.items() if D(w) != 0}
+    total = sum(used.values(), D(0))
+    if amount == 0:
+        return []
+    if not used or total == 0:
+        raise ValueError("Es gibt nichts, nach dem sich der Betrag auf die Steuersätze verteilen liesse.")
+    order = list(CODES)
+    shares = {c: cur.round_to(amount * w / total, currency) for c, w in used.items()}
+    top = max(used, key=lambda c: (abs(used[c]), -order.index(c) if c in order else 0))
+    shares[top] += amount - sum(shares.values(), D(0))
+    rows = []
+    for code, gross in shares.items():
+        if gross == 0:                       # ein Satz ohne Anteil bekommt keine Zeile
+            continue
+        rate = D(rates[code]) if rates and code in rates else rate_of(code, day)
+        tax = tax_in(gross, rate, currency)
+        rows.append({"code": code, "rate": f"{rate:.2f}", "word": CODES[code].word if code in CODES
+                     else code, "note": CODES[code].note if code in CODES else None,
+                     "net": cur.money(gross - tax, currency), "tax": cur.money(tax, currency),
+                     "gross": cur.money(gross, currency)})
+    return sorted(rows, key=lambda r: (-D(r["rate"]), order.index(r["code"]) if r["code"] in order
+                                       else len(order)))
+
+
+#: Wo ein Grund Pflicht ist – Ausbuchung (Entgeltsminderung, MWSTG 41) und Gegenbuchung.
+REASON_REQUIRED: tuple[str, ...] = (WRITEOFF, OFFSET)
+#: Die Länge eines Grundes (``money_events.reason``).
+REASON_MAX = 200
+
+
+def settle_kind(b: Balance) -> Optional[str]:
+    """Wie sich der Rest ausgleichen lässt: zu wenig → ``writeoff``, zu viel → ``overpayment``,
+    innerhalb der Toleranz → nichts."""
+    if b.owed:
+        return WRITEOFF
+    if b.overpaid:
+        return OVERPAYMENT
+    return None
+
+
+def reason_problem(kind: str, reason: Optional[str]) -> Optional[str]:
+    """Warum der Grund nicht passt – oder ``None``: Pflicht an Ausbuchung und Gegenbuchung, höchstens
+    ``REASON_MAX`` Zeichen (nie gekürzt)."""
+    text = (reason or "").strip()
+    if kind in REASON_REQUIRED and not text:
+        what = "Eine Ausbuchung" if kind == WRITEOFF else "Eine Gegenbuchung"
+        return f"{what} braucht einen Grund (z. B. {', '.join(WRITEOFF_REASONS)})." \
+            if kind == WRITEOFF else f"{what} braucht einen Grund – was war falsch?"
+    if len(text) > REASON_MAX:
+        return f"Der Grund ist zu lang ({len(text)} Zeichen, höchstens {REASON_MAX})."
     return None

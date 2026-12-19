@@ -11,6 +11,8 @@ from ..domain import money as _m
 _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
 _CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values())
 _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
+_METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
+_STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
 LineKind = Literal["service", "goods"]
@@ -80,6 +82,93 @@ class PeriodIn(BaseModel):
                         "(«2026-12-31»), später als der bisherige Abschluss.")
 
 
+class PaymentIn(BaseModel):
+    """**Eine Zahlung erfassen** – Geld kam zum Beleg des Auftrags herein (E3)."""
+
+    amount: str = Field(max_length=20, description="Der Betrag BRUTTO in CHF, grösser als 0, zwei "
+                        "Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.")
+    day: Optional[date] = Field(None, description="Valuta – der Tag, an dem das Geld einging, nicht "
+                                "in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt "
+                                "die nächste offene.")
+    method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}. Online mit Karte bucht nur "
+                        "der Zahlungsdienst selbst – von Hand abgewiesen.")
+    payer: Optional[int] = Field(None, description="Die Objektnummer, wer bezahlt hat – eine Person "
+                                 "oder eine Firma; leer = die Partei des Auftrags.")
+    reference: Optional[str] = Field(None, max_length=80, description="Die Referenz der Bank bzw. "
+                                     "der Gutschrift (höchstens 80 Zeichen), eindeutig je "
+                                     "Gesellschaft; leer = keine.")
+
+
+class WriteOffIn(BaseModel):
+    """**Den Rest ausbuchen** – der offene Rest je Steuersatz (Entgeltsminderung)."""
+
+    reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Der Grund (Pflicht, "
+                        f"höchstens {_m.REASON_MAX} Zeichen), z. B. {', '.join(_m.WRITEOFF_REASONS)}.")
+    day: Optional[date] = Field(None, description="Der Tag der Ausbuchung, nicht in der Zukunft; "
+                                "leer = heute.")
+
+
+class KeepIn(BaseModel):
+    """**Die Überzahlung behalten** – das Zuviel wird Entgelt, je Steuersatz."""
+
+    day: Optional[date] = Field(None, description="Der Tag, nicht in der Zukunft; leer = heute.")
+
+
+class ReverseIn(BaseModel):
+    """**Gegenbuchen** – eine falsch erfasste Zahlung, Ausbuchung oder Überzahlung aufheben."""
+
+    reason: str = Field(min_length=1, max_length=_m.REASON_MAX, description="Was falsch war "
+                        f"(Pflicht, höchstens {_m.REASON_MAX} Zeichen).")
+
+
+class PartyOut(BaseModel):
+    object_id: int
+    name: Optional[str] = None
+
+
+class EventOut(BaseModel):
+    """Ein Geldereignis am Beleg – Rechnung, Quittung (Zahlung mit Papier), Zahlung, Ausbuchung,
+    Überzahlung, Gegenbuchung."""
+    id: int
+    kind: str
+    word: str
+    journal_no: int
+    doc_date: date
+    period: date
+    #: Brutto, mit dem Vorzeichen seiner Zeilen (eine Gegenbuchung negativ).
+    gross: str
+    method: Optional[str] = None
+    payer: Optional[PartyOut] = None
+    reference: Optional[str] = None
+    reason: Optional[str] = None
+    #: Das Papier (Rechnung, Quittung).
+    document_object_id: Optional[int] = None
+    #: Die Gegenbuchung: welches Ereignis sie aufhebt – bzw. von welcher es aufgehoben ist.
+    reverses: Optional[int] = None
+    reversed_by: Optional[int] = None
+    can_reverse: bool = False
+
+
+class OpenItemOut(BaseModel):
+    voucher: int
+    order: Optional[int] = None
+    invoice: str
+    invoice_object_id: int
+    party: PartyOut
+    doc_date: date
+    due: date
+    overdue: bool
+    open: str
+
+
+class OpenItemsOut(BaseModel):
+    """**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten."""
+    company: int
+    items: list[OpenItemOut] = []
+    #: Die Stelle der nächsten Seite (``after``) – leer: keine weitere.
+    next: Optional[str] = None
+
+
 class CodeOut(BaseModel):
     code: str
     word: str
@@ -142,6 +231,18 @@ class MoneyOut(BaseModel):
     #: «Rechnung stellen» – und, wenn nicht, der Satz, warum (R84).
     may_issue: bool = False
     why: Optional[str] = None
+    #: Der Saldo (E3): offen (negativ = überzahlt), Zustand, bezahlt, «Zahlbar bis», fällig.
+    open: str = "0.00"
+    state: Optional[str] = Field(None, description=f"Der Zustand: {_STATES}; leer = noch nichts zu "
+                                 "bezahlen.")
+    paid: str = "0.00"
+    due: Optional[date] = None
+    overdue: bool = False
+    events: list[EventOut] = []
+    #: Was ich mit dem Geld tun darf: Zahlung erfassen · Rest ausbuchen · Überzahlung behalten.
+    may_pay: bool = False
+    may_write_off: bool = False
+    may_keep: bool = False
 
 
 class PaperOut(BaseModel):

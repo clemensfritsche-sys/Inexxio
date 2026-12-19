@@ -73,15 +73,15 @@
 | R56 | «Nicht mehr erinnern» an einer Frist ist eine Tatsache mit Grund. | E14 | offen |
 | R57 | Kein Offline-Arbeiten; Nachgetragenes trägt Grund und «ohne Scan». | E10 | offen |
 | R58 | Ein Beleg hat genau eine Partei und Richtung und hängt an einem Auftrag oder einer eigenen Gesellschaft (mit Kostenart). | E2 · E6 | Gerüst E2 (Beleg am Auftrag) |
-| R59 | Geld ändert nur der Beleg. | E2 | gebaut in E2 |
+| R59 | Geld ändert nur der Beleg. | E2 | gebaut in E2; E3: Geldereignisse schreiben nur `services/invoices` und `services/payments` (Wächter `test_geld.test_r59…`) |
 | R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Storno bzw. Gutschrift mit Nummer und Datum des Originals. | E2 · E5 | Gerüst E2 (Papier unveränderlich; Storno offen) |
 | R61 | Die Schlussrechnung zieht Anzahlungs- und Teilrechnungen je Satz ab; Σ Steuer = Steuer der Gesamtleistung. | E4 | offen |
 | R62 | Als Lieferung verrechnet wird nur ein gutes Stück, ein gesperrtes nie (die Arbeit ist eine Leistungszeile). | E13 | offen |
 | R63 | Steuer je Position, Steuercode mit Gültigkeit nach Leistungsdatum, gerundet je Satz auf der Summe. | E2 | gebaut in E2 |
 | R64 | Jedes Geldereignis trägt Gesellschaft, Gegenpartei, Daten, Periode, Beträge je Steuercode, Währung (mit Kurs), Dokument, Bezug. | E2 · E5 | Gerüst E2 (Hauswährung CHF) |
-| R65 | Eine Zahlung vor jeder Rechnung erzeugt den Steuerpunkt an ihrem Datum (Quittung). | E3 | offen |
+| R65 | Eine Zahlung vor jeder Rechnung erzeugt den Steuerpunkt an ihrem Datum (Quittung). | E3 | gebaut in E3 (`payments.record`: Papier «Quittung», `tax_point` = Valuta; die Rechnung danach zeigt «Bereits erhalten» und trägt im Zahlteil den Rest) |
 | R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes bekommt die nächste offene Periode. | E2 | gebaut in E2 |
-| R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger. | E3 | offen |
+| R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger. | E3 | gebaut in E3 (`payer_object_id`: Person oder Firma, vorbelegt die Partei) |
 | R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | E2 | gebaut in E2 |
 | R69 | Zu zweit, wenn Geld hinausgeht, eine Prüfung wegfällt oder sich ändert, oder ab CHF 500 Wert verloren geht. | E7 · E9 | offen |
 | R70 | Ein Papier geht nur durch einen Menschen hinaus; die KI bereitet vor und zählt nie als Person. | E2 | gebaut in E2 |

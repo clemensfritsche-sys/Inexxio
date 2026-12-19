@@ -129,7 +129,7 @@ scripts/
 ### Wo was steht (`services/`)
 | Bereich | Datei(en) |
 |---|---|
-| Der Kern im Neubau (E2, `PROCESS_CORE.md`) | `templates.py` · `versions.py` (Fassung freigeben unter `locks.VERSION`, T1) · `orders.py` (Anlegen = Freigeben) · `money.py` (Positionen – die einzige Schreibstelle) · `invoices.py` (Vorschau ohne Nummer; Freigeben: Nummer → Papier → Dokument → Geldereignis; `sending.INVOICE`, `documents.FROZEN`) · `journal.py` (Journalnummer unter `locks.JOURNAL`) · `periods.py`; rein: `domain/template.py`, `domain/money.py` (Steuercodes je Jahr, Rundung `tax_on`, T7, T13), `domain/gates.py` (das Gerüst der Tore) |
+| Der Kern im Neubau (E2, `PROCESS_CORE.md`) | `templates.py` · `versions.py` (Fassung freigeben unter `locks.VERSION`, T1) · `orders.py` (Anlegen = Freigeben) · `money.py` (Positionen – die einzige Schreibstelle) · `invoices.py` (Vorschau ohne Nummer; Freigeben: Nummer → Papier → Dokument → Geldereignis; `sending.INVOICE`, `documents.FROZEN`) · `payments.py` (E3: Zahlung `record` – die eine Stelle, auch für Bankdatei und Zahlungsdienst –, `write_off`, `keep_overpayment`, `reverse`, Quittung einer Vorauszahlung, `balance_of`, `open_items`, `voucher_by_invoice_number`, Aufgabe `money-due`) · `journal.py` (Journalnummer unter `locks.JOURNAL`) · `periods.py`; rein: `domain/template.py`, `domain/money.py` (Steuercodes je Jahr, Rundung `tax_on`, T7, T13; E3: Saldo `balance`, Verteilen `allocate`), `domain/gates.py` (das Gerüst der Tore) |
 | Bibliothek | `a4.py` (die A4-Vorlage jedes Papiers), `legal.py`, `stripe_pay.py` (Webhook prüft nur die Signatur, bucht nichts), `qrbill.py`; `domain/voucher.py` · `currency.py` · `incoterms.py` · `hs.py` |
 | Personen, Adressen, Firmen | `people.py`, `address.py`, `address_book.py`, `sites.py`, `geography.py`, `geoip.py`, `phone.py` |
 | Kommunikation | `spam.py` (Anfragen der Website: die KI liest zuerst, Spam wird aussortiert – `seen` (wer schon aussortiert ist, bleibt es: gleiche E-Mail oder Name + Firma, vor der KI; ist der Absender schon als Spam entschieden, still verworfen: `auto`) · `screen` · `hold` · `open_held` · `sender` · `by_sender` (je Absender eine Gruppe und eine Aufgabe) · `release` (je Anfrage) · `discard` (für den Absender), Ereignisse `inquiry.held` · `.released` · `.discarded`), `communication.py` (anlegen, Seiten `page`, «offen» als Abfrage), `mailbox.py` (verbinden, abgleichen, senden; `usable` = die eine Regel «das Postfach kann senden») + `mail_parse.py` (eine Gmail-Nachricht lesen: Text, Zitate, Anhänge, Massenpost – rein), `sending.py` (Senden: Dokumente in einer Mail, `send_problem` ↔ `assert_send`, `attach`), `outbox.py` (jede Mail des Hauses: `deliver` – mit `documents` bekommt sie ihren Link und den einen Knopf –, `build`, `firm`, `signer`), `mail_link.py` (der Link einer Mail: `url`, `button`, `documents`, `person`, `first_of`), `mail_layout.py` (die eine Vorlage, `as_signer`, das Bild der Unterschrift `SIGNET`), `inquiry.py`, `newsletter.py`, `login_link.py` (der Anmeldelink im Kleid des Hauses) |
@@ -168,7 +168,7 @@ Ein neuer Zustand eines Dokuments ist **eine Zeile in `document_states.CATALOG`*
 
 ## API-Endpunkte (aus dem Code)
 Quelle: `@router.<methode>(…)` in `app/routers/*.py` mit dem Präfix aus `APIRouter(prefix=…)`,
-registriert in `main.py`. **186 Routen**. Auth: `admin` = `require_admin`,
+registriert in `main.py`. **191 Routen**. Auth: `admin` = `require_admin`,
 `staff` = `require_employee` (admin oder employee), `user` = angemeldet, `–` = ohne
 Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 
@@ -274,9 +274,12 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | GET · POST | `/api/v1/erp/templates` · GET · PATCH `/{nr}` | staff | **Vorlagen** lesen, anlegen (Name), ändern (`services/templates`) |
 | POST | `/api/v1/erp/templates/{nr}/versions` | staff (Fähigkeit «Konstruieren» · Admin) | **Fassung freigeben** (`content`, `reason`) – T1: Grund und keine Lücke (`versions.release`) |
 | GET · POST | `/api/v1/erp/orders` · GET · PATCH `/{nr}` | staff | **Aufträge**: Liste, anlegen = freigeben (Vorlage, Fassung, Person, Termine), ändern nur Titel, Termine (`services/orders`) |
-| GET · PATCH | `/api/v1/erp/orders/{nr}/money` | staff | **Geld am Auftrag**: Positionen, Summen je Satz, Rechnungen, `may_issue` mit Satz · Zahlungsfrist |
+| GET · PATCH | `/api/v1/erp/orders/{nr}/money` | staff | **Geld am Auftrag**: Positionen, Summen je Satz, Rechnungen, `may_issue` mit Satz; Saldo, Zustand, fällig, Geldereignisse, `may_pay` · `may_write_off` · `may_keep` (E3) · Zahlungsfrist |
 | POST · PATCH · DELETE | `/api/v1/erp/orders/{nr}/lines` · `/{id}` | staff | Positionen (nach der Rechnung 409 `issued`; `services/money`) |
 | POST | `/api/v1/erp/orders/{nr}/invoice/preview` · `/invoice` | staff | **Rechnung**: Vorschau ohne Nummer (`x-draft`) · stellen ohne Mail; mit Mail: `POST /erp/messages` mit `invoice` (`services/invoices`) |
+| POST | `/api/v1/erp/orders/{nr}/money/payments` · `/writeoff` · `/keep` | staff (Fähigkeit «Büro» · Admin) | **Geld kommt herein** (E3): Zahlung erfassen (vor der Rechnung mit Quittung; `online` abgewiesen) · Rest ausbuchen mit Grund · Überzahlung behalten – je Satz (`services/payments`) |
+| POST | `/api/v1/erp/money/events/{id}/reverse` | staff (Fähigkeit «Büro» · Admin) | **Gegenbuchen** – genau einmal, mit Grund; eine Online-Zahlung nie von Hand |
+| GET | `/api/v1/erp/companies/{nr}/open-items?after=` | staff | **Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, 30 je Seite |
 | GET · POST | `/api/v1/erp/companies/{nr}/periods` | staff · admin | «Abgeschlossen bis» lesen · schliessen (nur vorwärts, höchstens bis Ende des laufenden Monats, `services/periods`) |
 | GET · PUT | `/api/v1/erp/time/companies/{object_id}` · `/rules` | staff · admin | Feiertage und Regeln des Landes einer eigenen Gesellschaft / Kanton setzen (die Frist des Nachweises gilt fest je Absenzart) |
 | GET | `/api/v1/erp/time/companies/{object_id}/proposal?year=` | admin | Vorschlag der Feiertage (OpenHolidays) – geholt, nicht gespeichert |

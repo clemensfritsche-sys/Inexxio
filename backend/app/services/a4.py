@@ -186,6 +186,10 @@ class Doc:
     notes: list[str] = field(default_factory=list)
     total: str = ""
     total_label: str = "Total"
+    #: Unter dem Total: was schon bezahlt ist (Vorauszahlung, R65) – Zeilen (Text, Betrag) …
+    received: list[tuple[str, str]] = field(default_factory=list)
+    #: … und was danach noch zu bezahlen ist (leer = keine Zeile).
+    rest: str = ""
     terms: list[tuple[str, str]] = field(default_factory=list)
     #: Was nach den Konditionen steht – Annahme, Zahlungen, Storno, Mahntext (HTML).
     after: str = ""
@@ -376,10 +380,14 @@ def _sums(doc: Doc) -> str:
     rows = "".join(f'<span class="k">{escape(a)}</span><span class="v num">{escape(b)}</span>'
                    for a, b in doc.sums)
     notes = "".join(f'<span class="note">{escape(n)}</span>' for n in doc.notes)
+    paid = "".join(f'<span class="k">{escape(a)}</span><span class="v num">{escape(b)}</span>'
+                   for a, b in doc.received)
+    rest = (f'<div class="tot"><span>Noch zu bezahlen {escape(doc.currency)}</span>'
+            f'<span>{escape(doc.rest)}</span></div>' if doc.rest else "")
     # Das Total ist EINE Zeile über die ganze Breite – die Linie darüber läuft durch.
     return (f'<div class="sum num">{rows}<div class="tot"><span>{escape(doc.total_label)} '
             f'{escape(doc.currency)}</span><span>{escape(doc.total)}</span></div>'
-            f'{notes}</div>')
+            f'{paid}{rest}{notes}</div>')
 
 
 #: ►►► **Der Schweizer Zahlteil, wie überall in der Schweiz** – die Masse und Schriften der
@@ -499,8 +507,9 @@ def _slip_fits(doc: Doc) -> bool:
                            + (_lines(_plain(ln.sub), 11.5, 400, _NAME_W) * 16.7 if ln.sub else 0)
                            for ln in doc.lines)
     if doc.total:
-        y += 4 + 12 + len(doc.sums) * 24.85 + 37.25 + sum(
+        y += 4 + 12 + (len(doc.sums) + len(doc.received)) * 24.85 + 37.25 + sum(
             6 + _lines(n, 11, 400, 300) * 16 for n in doc.notes)
+        y += 37.25 if doc.rest else 0
     y += (45.4 + 40) if doc.terms else 0
     y += (14 + 2 * 16.7) if doc.terms_of is not None else 0
     if doc.after:
