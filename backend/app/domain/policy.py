@@ -13,6 +13,9 @@ Regeln. Ein Wächter (``tests/test_policy.py``) verbietet Rollenvergleiche ausse
 * ``OWN`` – die Person selbst **in jeder Rolle** und der Admin: was ihr bleibt, wenn sie nicht mehr
   Personal ist (Lohnpapiere und -angaben nach dem Austritt, OR 330a/OR 328b, d3_recht §9.4).
 
+Eine Regel kann dazu eine **Fähigkeit** verlangen (``skill``, ``domain/competences``): dann darf es
+Personal, das sie hat (``competences``), und der Admin immer – z. B. eine Fassung freigeben (R23).
+
 Die Rolle ist der Zugang (``ROLES``); ins ERP darf ``STAFF_ROLES``. Wer handelt, ist eine Person
 (``role``, ``object_id``) – oder niemand (``None``: das System, z. B. der Takt). Das System ist
 **innen** (``inside``), aber es hat keine Rechte einer Person.
@@ -21,6 +24,7 @@ Die Rolle ist der Zugang (``ROLES``); ins ERP darf ``STAFF_ROLES``. Wer handelt,
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from .competences import RELEASE
 from .errors import Forbidden
 
 ADMIN_ROLE, EMPLOYEE_ROLE, USER_ROLE = "admin", "employee", "user"
@@ -35,6 +39,8 @@ STAFF, ADMIN, SELF, OWN = "staff", "admin", "self", "own"
 class Rule:
     who: str
     why: str
+    #: Die Fähigkeit, die es dazu braucht (``domain/competences``) – der Admin braucht sie nie.
+    skill: Optional[str] = None
 
 
 #: ►►► **Die Regeltabelle.** Handlung → wer darf, und der Satz, wenn nicht. ◄◄◄
@@ -63,6 +69,9 @@ RULES: dict[str, Rule] = {
     "lock": Rule(SELF, "Das Schloss ändert nur, wer es angelegt hat, und der Admin."),
     # Überblick, den nur der Admin braucht
     "overview": Rule(ADMIN, "Diesen Überblick hat nur der Admin."),
+    # Der Kern (Neubau): eine Fassung einer Vorlage freigeben (R23) – wer «Konstruieren» kann
+    "version.release": Rule(STAFF, f"Eine Fassung gibt frei, wer «{RELEASE}» kann – oder der Admin.",
+                            skill=RELEASE),
 }
 
 
@@ -145,7 +154,11 @@ def may(who: Any, action: str, owner: Optional[int] = None) -> bool:
         return True                                  # auch nach dem Austritt (Rolle ``user``)
     if not is_staff(who):
         return False
-    if rule.who == STAFF or is_admin(who):
+    if is_admin(who):
+        return True
+    if rule.skill is not None and rule.skill not in (getattr(who, "competences", None) or ()):
+        return False
+    if rule.who == STAFF:
         return True
     if rule.who in (SELF, OWN):
         return owner is not None and getattr(who, "object_id", None) == owner

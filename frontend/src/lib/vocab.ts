@@ -9,6 +9,13 @@
 export const COMPETENCES = ["Büro", "Lager", "Bauen", "Schweissen", "Elektrik", "Konstruieren", "Kranprüfung"] as const;
 export type Competence = (typeof COMPETENCES)[number];
 
+/** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
+export const TEMPLATE_WORDS = {
+  "pieces": {"none": "Ohne Stück"},
+  "money_before": {"nothing": "Nichts vorher"},
+  "invoice": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss"},
+} as const;
+
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
 export const DELIVERY_LABELS = {
   "mail": "Mail",

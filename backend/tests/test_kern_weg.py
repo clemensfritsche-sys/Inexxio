@@ -5,7 +5,8 @@ Bis E0 hielt ``test_kern_grenze`` die bleibenden Teile vom Kern fern (der Kern m
 still zurückkommt: keine Datei des alten Kerns, kein Modell auf seine Tabellen, keine Anmeldung
 in den Registries (Aufgaben, Pflichtfelder, Anforderungen, Referenzen, Ort). Der Neubau trägt
 neue Namen bzw. meldet sich neu an; was er wieder unter einem alten Namen baut (E2: ``orders``,
-``vouchers``, ``voucher_lines`` – neue Tabellen aus Migration 217), nimmt er hier heraus.
+``vouchers``, ``voucher_lines`` – neue Tabellen aus Migration 217; die Dateien ``services/orders``,
+``routers/orders``, ``schemas/process``), nimmt er hier heraus.
 
 Gegenprobe (von Hand, Dezember 2026): ``services/kern.py`` mit einer Aufgabenquelle wieder
 angelegt und importiert → rot.
@@ -17,15 +18,15 @@ APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 
 #: ►► **Der alte Kern** – was E1 entfernt hat (bestandsaufnahme-code §1.2/§1.3). ◄◄
 GONE_FILES = [f"services/{n}.py" for n in """
-    process order_state order_view orders release consumption bom genealogy materialize places
+    process order_state order_view release consumption bom genealogy materialize places
     instances articles article_process article_names flow journey record workstep capture
     sampling loop kern payment_list voucher voucher_head voucher_money voucher_rules
     voucher_input voucher_offer voucher_billing voucher_actions voucher_view voucher_docs
 """.split()] + [f"domain/{n}.py" for n in """
     modules statuses loop order_date chain content sampling
 """.split()] + ["domain/capture_types"] + [f"routers/{n}.py" for n in """
-    articles instances orders places payments_list
-""".split()] + [f"schemas/{n}.py" for n in "article instance order place process voucher".split()]
+    articles instances places payments_list
+""".split()] + [f"schemas/{n}.py" for n in "article instance order place voucher".split()]
 
 #: Die Modelle des alten Kerns, die der Neubau nicht unter demselben Namen wieder baut.
 GONE_MODELS = """

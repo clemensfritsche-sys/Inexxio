@@ -15,7 +15,7 @@ Rein: keine Datenbank. ``gaps`` nennt die Lücken als Sätze, ``clean`` prüft d
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
 from .errors import Invalid
 
@@ -78,3 +78,41 @@ def gaps(content: dict[str, Any]) -> list[str]:
 def invoices_at_end(content: dict[str, Any]) -> bool:
     """Stellt der Auftrag am Schluss eine Rechnung (R44: Hauptknopf «Rechnung stellen»)?"""
     return (content.get("end") or {}).get("invoice") == "at_end"
+
+
+#: Wie der Inhalt aussieht – erzeugt aus den Wahlen oben, für das Feld (Mensch und KI lesen dasselbe).
+DESCRIPTION = (
+    "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: "
+    f"start.pieces ({' · '.join(f'{k} = {w}' for k, w in WORDS['pieces'].items())}; "
+    "Vorgabe none), "
+    f"money_before ({' · '.join(f'{k} = {w}' for k, w in WORDS['money_before'].items())}; "
+    "Vorgabe nothing), steps (leere Liste – Schritte kommen mit E3), "
+    f"end.invoice ({' · '.join(f'{k} = {w}' for k, w in WORDS['invoice'].items())}; "
+    "Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). "
+    'Beispiel: {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [], '
+    '"end": {"invoice": "at_end"}}.')
+
+#: Der Satz, wenn der Grund fehlt (T1).
+NO_REASON = "Eine Freigabe braucht einen Grund."
+
+
+# ─── Tor T1 «Freigabe» (R21): eine Fassung mit Lücken oder ohne Grund lässt sich nicht freigeben ─
+
+from . import gates  # noqa: E402 – das Gerüst lädt dieses Modul selbst (``gates._MODULES``)
+
+
+@gates.gate("T1")
+def release_problem(content: dict[str, Any], reason: Any) -> Optional[str]:
+    """►► **Warum diese Fassung nicht freigegeben werden kann** – die erste Lücke, sonst der
+    fehlende Grund; ``None`` = frei (Tor T1, R21). ◄◄"""
+    missing = gaps(content)
+    if missing:
+        return gates.Problem(missing[0], field="content")
+    if not str(reason or "").strip():
+        return gates.Problem(NO_REASON, field="reason")
+    return None
+
+
+def assert_release(content: dict[str, Any], reason: Any) -> None:
+    """Das Tor T1 – wirft ``Invalid`` mit dem Satz von ``release_problem`` (Code ``gate_T1``)."""
+    gates.require("T1", content, reason)
