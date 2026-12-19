@@ -51,7 +51,7 @@ def _paper(db: Session, person: int, field: str, part: str) -> Optional[bool]:
 
 
 #: ►► **Wer weiss, ob etwas bei einer Person liegt** (Ort = sie) – angemeldet vom Ort der Stücke
-#: (``services/kern``); ohne Anmeldung liegt nichts bei ihr. ◄◄
+#: (heute keiner, der Neubau meldet sich an); ohne Anmeldung liegt nichts bei ihr. ◄◄
 HOLDS: list[Callable[[Session, int], bool]] = []
 
 

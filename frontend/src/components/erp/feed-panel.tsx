@@ -20,7 +20,7 @@ import { Skeleton } from './skeleton';
 import { Haltung } from './haltung';
 
 /** Was «+» anlegen kann – ein Anlageweg je Sorte (`capture/capture-sheet.CREATE`). */
-export type Creatable = 'article' | 'order' | 'person' | 'company' | 'document';
+export type Creatable = 'person' | 'company' | 'document';
 
 /** Wie viele Zeilen auf einmal gerendert werden; der Rest kommt beim Scrollen. */
 const CHUNK = 50;
@@ -50,14 +50,13 @@ function FeedItem({ row, sel, onClick, todo, after }: {
       style={sel ? { background: TYPE_META[row.type].bg } : undefined}
       aria-current={sel || undefined}
     >
-      {/* **Dieselbe Komponente wie im Detail-Kopf** – Symbol, Farbfamilie, Form und das
-          Abweichungs-Zeichen kommen aus EINER Stelle; nur die Grösse unterscheidet sie. */}
+      {/* **Dieselbe Komponente wie im Detail-Kopf** – Symbol, Farbfamilie, Form und Zeichen
+          kommen aus EINER Stelle; nur die Grösse unterscheidet sie. */}
       <RecordIcon
         type={row.type}
         size={28}
         photoUrl={row.type === 'user' ? row.data.photo_url : undefined}
         initials={row.type === 'user' ? userInitials(title ?? '', row.data.email) : undefined}
-        deviation={row.type === 'order' && row.data.is_deviation}
         own={row.type === 'organization' && !!row.data.is_own}
         todo={todo}
       />
@@ -227,7 +226,7 @@ function CaptureButton({ onCapture }: { onCapture: () => void }) {
 /**
  * ►►► **Die Liste des Feeds** – Suche, Typ-Filter, die Zeilen und «+». ◄◄◄ Gerendert wird
  * in Häppchen (`CHUNK`); erreicht man das Ende, kommen die nächsten Zeilen und – wo
- * Instanzen dazugehören – die nächste Seite vom Server (`onMore`).
+ * Dokumente dazugehören – die nächste Seite vom Server (`onMore`).
  */
 export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, rows, count, loading,
   more, onMore, isSelected, onSelect, todos, mine, offered, selected, onOpen, staff, onScan, onCapture }: {
@@ -238,7 +237,7 @@ export function FeedPanel({ show, search, onSearch, typeFilter, onTypeFilter, ro
   rows: Row[];
   count: (t: ErpRecordType) => number;
   loading: boolean;
-  /** Gibt es auf dem Server noch mehr (Instanzen)? */
+  /** Gibt es auf dem Server noch mehr (Dokumente)? */
   more: boolean;
   onMore: () => void;
   isSelected: (row: Row) => boolean;

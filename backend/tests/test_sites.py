@@ -312,13 +312,13 @@ def test_a_company_is_named_with_its_legal_form_everywhere(db, make_firm):
     """►►► **Unternehmensname · Abstand · Rechtsform – an EINER Stelle** (#910, #984). ◄◄◄
 
     Genannt wird dieselbe Gesellschaft in der Detailantwort (Feed und Kopfzeile lesen sie),
-    auf der Gebietskarte und in der Halter-Suche – überall ``sites.legal_name``, mit seiner
+    auf der Gebietskarte und in der Referenzsuche – überall ``sites.legal_name``, mit seiner
     Ausnahme («Muster AG» + «AG» bleibt «Muster AG»). Die Oberfläche liest ihn
     (``organizationName``) und baut ihn nie selbst (``frontend/scripts/house.test.mjs``).
 
     Bug-Formen: (a) eine Antwort trägt den blossen Spaltenwert; (b) «AG AG»."""
     from app.routers.admin import _company_responses, _territory_map_response
-    from app.services import places
+    from app.services import record_labels
     from app.services.sites import legal_name
 
     tag = uuid.uuid4().hex[:6]
@@ -329,8 +329,8 @@ def test_a_company_is_named_with_its_legal_form_everywhere(db, make_firm):
     assert _company_responses(db, [firm])[0].legal_name == want, "(a) Detail"
     names = {c.object_id: c.name for c in _territory_map_response(db).companies}
     assert names.get(firm.object_id) == want, "(a) Gebietskarte"
-    found = {s.object_id: s.label for s in places.search(db, f"Werk{tag}")}
-    assert found.get(firm.object_id) == want, "(a) Halter-Suche"
+    found = {r.object_id: r.name for r in record_labels.search(db, f"Werk{tag}")}
+    assert found.get(firm.object_id) == want, "(a) Referenzsuche"
 
 
 def test_every_reader_of_the_territories_asks_the_one_rule(db, make_firm):

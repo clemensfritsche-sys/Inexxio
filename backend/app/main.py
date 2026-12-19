@@ -18,17 +18,13 @@ from .core import locks, outside
 from .core.actor import system_session
 from .core.database import Base
 from .domain import log as log_domain
-from .domain import statuses as st
 from .routers import (
-    access, admin, articles, assistant, attachments, auth, communication, contact, documents, erp, legal,
+    access, admin, assistant, attachments, auth, communication, contact, documents, erp, legal,
     health, history, internal, website,
-    instances, mcp, newsletter, onshape, orders, passkey, pay, payments, payments_list, places,
+    mcp, newsletter, onshape, passkey, pay, payments,
     public_documents, recordings, site_stats, spam, tasks, timekeeping,
 )
 from .core import report
-# Der alte Kern meldet seine Quellen an (Aufgaben, Pflichtfelder, Anforderungen …) – EINE Zeile,
-# die mit ihm geht (``services/kern``, Bauplan E1).
-from .services import kern  # noqa: F401
 
 settings = get_settings()
 
@@ -51,14 +47,11 @@ def _log_secrets() -> dict[str, list[str]]:
 
 
 def _sync_database_rules(db) -> None:
-    """**Endzustände sind terminal, Zeiteinträge append-only, und jede Änderung steht im Log
-    – das steht in der Datenbank.** Die Trigger werden bei jedem Start aus der Fachschicht neu
-    geschrieben (``statuses.terminal_guard_sql`` · ``log.append_only_sql`` ·
-    ``log.triggers_sql``): kommt ein zweiter Endzustand in den Katalog oder eine neue Tabelle
-    ins Modell, gilt es ab dem nächsten Start auch unten, ohne dass jemand an eine Migration
-    denken muss. Scheitert das (auch: eine Tabelle, von der das Log nicht weiss, an welchem
+    """**Zeiteinträge sind append-only, und jede Änderung steht im Log – das steht in der
+    Datenbank.** Die Trigger werden bei jedem Start aus der Fachschicht neu geschrieben
+    (``log.append_only_sql`` · ``log.triggers_sql``): kommt eine neue Tabelle ins Modell, gilt
+    es ab dem nächsten Start auch unten, ohne dass jemand an eine Migration denken muss. Scheitert das (auch: eine Tabelle, von der das Log nicht weiss, an welchem
     Ding sie hängt), startet der Dienst nicht."""
-    db.execute(text(st.terminal_guard_sql()))
     db.execute(text(log_domain.append_only_sql()))
     db.execute(text(log_domain.triggers_sql(_log_secrets())))
 
@@ -223,23 +216,8 @@ _VALIDATION_TEXTS: tuple[tuple[str, str], ...] = (
 #: auf. Eine erfundene Übersetzung wäre schlimmer.
 _FIELD_LABELS: dict[str, str] = {
     "name": "Name",
-    "quantity": "Menge",
-    "size": "Abmessungen",
-    "weight_kg": "Gewicht",
-    "unit": "Mengeneinheit",
-    "serialization": "Serialisierung",
-    "module_type": "Modultyp",
     "label": "Bezeichnung",
     "type": "Typ",
-    "target": "Sollwert",
-    "tolerance": "Toleranz",
-    "points": "Erfassungspunkte",
-    "steps": "Prozessschrittmodule",
-    "lines": "Definitionszeilen",
-    "article_object_id": "Artikel",
-    "origin": "Herkunft",
-    "values": "Erfassung",
-    "config": "Konfiguration",
 }
 
 
@@ -324,17 +302,12 @@ app.include_router(website.router)
 app.include_router(admin.router)
 app.include_router(erp.router)
 app.include_router(access.router)
-app.include_router(articles.router)
-app.include_router(orders.router)
-app.include_router(instances.router)
-app.include_router(places.router)
 app.include_router(attachments.router)
 app.include_router(documents.router)
 app.include_router(onshape.router)
 app.include_router(public_documents.router)
 app.include_router(payments.router)
 app.include_router(legal.router)
-app.include_router(payments_list.router)
 app.include_router(communication.router)
 app.include_router(communication.callback_router)
 app.include_router(history.router)

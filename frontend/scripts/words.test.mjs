@@ -3,9 +3,8 @@
  *
  * Die Kernwörter stehen EINMAL im Backend (`domain/words.py`) und kommen generiert hierher
  * (`lib/words.ts`, `scripts/dump_words`). Keine feste Zeichenkette und kein JSX-Text trägt ein
- * Wort aus `NEVER_WORDS` – ausser in den Dateien der Ausnahmeliste: dem alten Kern, den E1
- * entfernt, und den wenigen bleibenden Stellen, die heute noch ein altes Wort tragen. **E1 leert
- * die Liste.** Kommentare zählen nicht. Das Backend prüft dasselbe (`tests/test_woerterbuch.py`).
+ * Wort aus `NEVER_WORDS` – die Ausnahmeliste ist seit E1 leer (der alte Kern ist entfernt).
+ * Kommentare zählen nicht. Das Backend prüft dasselbe (`tests/test_woerterbuch.py`).
  *
  *     node --test scripts/words.test.mjs
  */
@@ -14,28 +13,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { files, find, line, load, parse, ts } from './lib/source.mjs';
 
-const KERN = 'alter Kern – E1 entfernt die Datei';
-/** Datei → warum sie heute noch ein altes Wort trägt. */
-const EXCEPTIONS = {
-  'components/erp/beleg/goods.tsx': KERN,
-  'components/erp/capture-work.tsx': KERN,
-  'components/erp/definition-lines.tsx': KERN,
-  'components/erp/flow-column.tsx': KERN,
-  'components/erp/instance-detail.tsx': KERN,
-  'components/erp/process-designer.tsx': KERN,
-  'components/erp/step-frame.tsx': KERN,
-  'components/erp/stock-view.tsx': KERN,
-  'components/erp/unit-number.tsx': KERN,
-  'components/erp/unit-numbers.tsx': KERN,
-  'components/erp/article-detail.tsx': KERN,
-  'lib/article.ts': KERN,
-  'app/(erp)/erp/page.tsx': 'Feed-Typ «Instanzen» – E1 nimmt den Kern aus dem Feed',
-  'lib/use-feed-lists.ts': 'Feed-Typ «Instanzen» – E1',
-  'lib/erp-record.ts': 'Typ «Instanz» – E1',
-  'components/erp/detail-frame.tsx': 'Zeichen für Einzelinstanzen – E1',
-  'lib/record-status.ts': 'Instanz-Art «Charge» – E1',
-  'components/erp/competences.tsx': '«Kompetenzen» → «Fähigkeiten» (E1/E2)',
-};
+/** Datei → warum sie noch ein altes Wort tragen darf. **Leer seit E1** (der alte Kern ist weg);
+ *  ein neuer Eintrag braucht einen Grund, der hier steht. */
+const EXCEPTIONS = {};
 
 const { NEVER_WORDS, ALLOWED_PHRASES } = await load('lib/words.ts');
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

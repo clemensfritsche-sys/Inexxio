@@ -15,28 +15,11 @@ import type { Detail } from '@/lib/feed';
  */
 const key = (area: Detail, ...rest: unknown[]) => [area, ...rest] as const;
 
-type Scope = { person: number } | { company: number };
-
 export const qk = {
-  order: (id: number) => key('order', id),
-  /** Das Protokoll eines Moduls – unter seinem Auftrag (lädt mit ihm nach). */
-  stepRecord: (order: number, step: number) => key('order', order, 'record', step),
-  transfer: (order: number, step: number) => key('order', order, 'transfer', step),
-  correctable: (order: number, step: number) => key('order', order, 'correctable', step),
-  instance: (id: number) => key('instance', id),
-  article: (id: number) => key('article', id),
-  /** Steht die Artikelnummer am Teil in Onshape? – unter dem Artikel. */
-  onshapeNumber: (id: number) => key('article', id, 'onshape'),
-  articleProcess: (id: number) => key('articleProcess', id),
-  stock: (id: number) => key('stock', id),
-  units: (id: number, statuses: readonly string[]) => key('units', id, statuses),
-  genealogy: (id: number, suffix: number) => key('units', id, 'genealogy', suffix),
-  unitOptions: (opts: object) => key('unitOptions', opts),
   document: (id: number) => key('document', id),
   documentsOf: (id: number) => key('documentsOf', id),
   /** Ein 3D-Modell: die Datei und was der Server aus ihr liest (gespeichert unter der Nummer). */
   model: (url: string, id?: number) => key('document', id ?? 0, 'model', url),
-  payments: (scope: Scope) => key('payments', scope),
   /** Mit oder ohne Änderungen aus dem Log – zwei Abfragen, je nur, was gezeigt wird. */
   history: (objectId: number, changes = false) => key('history', objectId, changes),
   senders: () => key('senders'),
@@ -70,7 +53,7 @@ export const qk = {
   siteStats: (days: number) => key('siteStats', days),
   /** Die aussortierten Anfragen einer Gesellschaft (Spam der Website, `services/spam`). */
   held: (company: number) => key('held', company),
-  /** Was sich selten ändert: der Modul-Katalog, die Auswahl für einen Entwurf. */
+  /** Was sich selten ändert: der Name hinter einer Nummer im Referenzfeld. */
   catalog: (what: string, ...rest: unknown[]) => key('catalog', what, ...rest),
 };
 
@@ -88,7 +71,7 @@ export function useDocumentsOf(objectId: number | null | undefined) {
 const SETTLE_MS = 250;
 
 /** Der Wert, nachdem er `ms` lang gleich geblieben ist (verglichen wie ein Query-Schlüssel). */
-export function useSettled<T>(value: T, ms = SETTLE_MS): T {
+function useSettled<T>(value: T, ms = SETTLE_MS): T {
   const [settled, setSettled] = useState(value);
   const latest = useRef(value);
   latest.current = value;
@@ -101,7 +84,7 @@ export function useSettled<T>(value: T, ms = SETTLE_MS): T {
 }
 
 /**
- * ►►► **Prüfen und Vorschau – eine Form für alle** (Auftrag, Artikel, Zeiterfassung). ◄◄◄
+ * ►►► **Prüfen und Vorschau – eine Form für alle** (Zeiterfassung, Kündigung). ◄◄◄
  *
  * Die Eingabe wird entprellt (`SETTLE_MS`) und ist Teil des Schlüssels: eine Antwort auf eine
  * ältere Eingabe kann die neuere nie überschreiben, eine überholte Anfrage bricht ab

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { formatObjectId } from '@/lib/utils';
 import { TYPE_META } from '@/lib/erp-record';
 import { absentOn404, api } from '@/lib/api';
@@ -9,8 +8,6 @@ import type { ErpRecordType } from '@/types';
 import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
-import type { OrderSeed } from '@/components/erp/order-detail';
-import { qk } from '@/lib/queries';
 import { tell } from '@/lib/notice';
 import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { useMailSync } from '@/lib/use-mail-sync';
@@ -21,7 +18,6 @@ import { DetailPane, type DetailHandlers } from '@/components/erp/detail-pane';
 import type { DraftSeed } from '@/components/erp/document-draft';
 import dynamic from 'next/dynamic';
 import type { CaptureHint } from '@/components/erp/capture/capture-sheet';
-import { orderFromProposal } from '@/lib/proposal-draft';
 
 // Das «+» (Gespräch, Aufnahme, Kamera) kommt erst beim ersten Öffnen.
 const CaptureSheet = dynamic(() => import('@/components/erp/capture/capture-sheet').then((m) => m.CaptureSheet), { ssr: false });
@@ -39,7 +35,7 @@ const SUGGEST_LIMIT = 8;
 /** Was ein Entwurf mitbringt (aus «+» oder einem Handgriff). */
 interface Seeds {
   no: number; draft: DraftSeed | null; record: Record<string, string> | null; handgriff: number | null;
-  /** Der ganze Wertesatz eines Vorschlags (Artikel: seine Schritte, wen er ablöst). */
+  /** Der ganze Wertesatz eines Vorschlags. */
   body: Record<string, unknown> | null;
 }
 
@@ -61,12 +57,6 @@ export default function ErpPage() {
   const [typeFilter, setTypeFilter] = useState<ErpRecordType | null>(null);
   const [sel, setSel] = useState<{ type: ErpRecordType; objectId: number } | null>(null);
   const [creating, setCreating] = useState<Creatable | null>(null);
-  /**
-   * **Der Entwurf mit einer bereits gewählten Einzelinstanz** (Abweichungsauftrag §3.1): ein
-   * ganz gewöhnlicher Auftragsentwurf, das Stück steht nur schon drin. Angelegt wird dabei
-   * nichts – ein Entwurf lebt im Browser, bis er freigegeben wird (§6.1).
-   */
-  const [orderSeed, setOrderSeed] = useState<OrderSeed | null>(null);
   /** Was ein Entwurf aus «+» oder einem Handgriff mitbringt; `no` beginnt ihn neu;
    *  `handgriff` ist erledigt, sobald der Entwurf freigegeben ist. */
   const [seeds, setSeeds] = useState<Seeds>({ no: 0, draft: null, record: null, handgriff: null, body: null });
@@ -91,7 +81,7 @@ export default function ErpPage() {
         }).catch(tell('Vorschlag', 'Nicht geladen'));
         return;
       }
-      startCreate(type, undefined, camera ? { draft: { start: 'scan' } } : {});
+      startCreate(type, camera ? { draft: { start: 'scan' } } : {});
     } });
 
   const counts = rows.reduce<Record<string, number>>((acc, r) => {
@@ -101,35 +91,12 @@ export default function ErpPage() {
   const count = (t: ErpRecordType): number => counts[t] ?? 0;
   const filtered = rows.filter((r) => {
     if (typeFilter && r.type !== typeFilter) return false;
-    // Artikel, Aufträge, Instanzen und Dokumente sind auf dem Server durchsucht – aber nur,
-    // wenn sie zu DIESER Suche gehören.
+    // Dokumente sind auf dem Server durchsucht – aber nur, wenn sie zu DIESER Suche gehören.
     if (isPaged(r.type)) return current;
     return !search || feedMatch(r, search.toLowerCase());
   });
 
-  const selectedRow = sel ? rows.find((r) => r.type === sel.type && r.objectId === sel.objectId) ?? null : null;
-  // Ein Artikel oder Auftrag, der (noch) nicht im Feed steht (Sprung aus einem anderen
-  // Datensatz, eben angelegt, nicht in der laufenden Suche), wird geholt – derselbe Schlüssel wie
-  // im Detail, EIN Abruf.
-  const navArticleId = sel && !selectedRow && sel.type === 'article' ? sel.objectId : null;
-  const navOrderId = sel && !selectedRow && sel.type === 'order' ? sel.objectId : null;
-  const navArticle = useQuery({
-    queryKey: qk.article(navArticleId ?? 0),
-    queryFn: ({ signal }) => api.getArticle(navArticleId!, { signal }),
-    enabled: navArticleId != null,
-    meta: { what: 'Artikel' },
-  }).data;
-  const navOrder = useQuery({
-    queryKey: qk.order(navOrderId ?? 0),
-    queryFn: ({ signal }) => api.getOrder(navOrderId!, { signal }),
-    enabled: navOrderId != null,
-    meta: { what: 'Auftrag' },
-  }).data;
-  const activeRow: Row | null = selectedRow
-    ?? (navArticleId != null && navArticle
-      ? { type: 'article', key: `a${navArticle.id}`, objectId: navArticleId, data: navArticle } : null)
-    ?? (navOrderId != null && navOrder
-      ? { type: 'order', key: `o${navOrder.id}`, objectId: navOrderId, data: navOrder } : null);
+  const activeRow: Row | null = sel ? rows.find((r) => r.type === sel.type && r.objectId === sel.objectId) ?? null : null;
 
   // Nachgeladen wird nur, was sichtbar ist (Feed «alle» oder der gewählte Typ).
   const more = feed.hasMore(typeFilter);
@@ -150,8 +117,7 @@ export default function ErpPage() {
 
   /**
    * **Die Suche des Feeds – für den Scanner.** Derselbe Aufruf, nicht nachgebaut: die
-   * geladenen Zeilen durch `feedMatch`, Artikel, Aufträge und Instanzen durch dieselbe
-   * Server-Suche wie die Liste.
+   * geladenen Zeilen durch `feedMatch`, Dokumente durch dieselbe Server-Suche wie die Liste.
    */
   async function suggestFromFeed(q: string): Promise<ScanCandidate[]> {
     const needle = q.trim().toLowerCase();
@@ -160,18 +126,10 @@ export default function ErpPage() {
       .filter((r) => r.objectId != null && !isPaged(r.type) && feedMatch(r, needle))
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
-    // Fällt eine Abfrage aus, bleibt der Rest – gemeldet.
-    const ask = <T,>(what: string, p: Promise<T[]>) => p.catch((e: unknown) => { tell(what)(e); return [] as T[]; });
-    const [articles, orders, instances] = await Promise.all([
-      ask('Artikel', api.getArticles(needle, SUGGEST_LIMIT)),
-      ask('Aufträge', api.getOrders(SUGGEST_LIMIT, 0, needle)),
-      ask('Instanzen', api.getInstances(SUGGEST_LIMIT, 0, needle)),
-    ]);
-    const found: Row[] = [
-      ...articles.map((a): Row => ({ type: 'article', key: `a${a.id}`, objectId: a.object_id, data: a })),
-      ...orders.map((o): Row => ({ type: 'order', key: `o${o.id}`, objectId: o.object_id, data: o })),
-      ...instances.map((i): Row => ({ type: 'instance', key: `i${i.id}`, objectId: i.object_id, data: i })),
-    ];
+    // Fällt die Abfrage aus, bleibt der Rest – gemeldet.
+    const documents = await api.getDocuments(needle, SUGGEST_LIMIT)
+      .catch((e: unknown) => { tell('Dokumente')(e); return []; });
+    const found = documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d }));
     return [...local, ...found.map(toCandidate)];
   }
 
@@ -191,11 +149,10 @@ export default function ErpPage() {
     });
   }
 
-  function startCreate(type: Creatable, seed?: OrderSeed,
+  function startCreate(type: Creatable,
     more: { draft?: DraftSeed; record?: Record<string, string>; handgriff?: number;
       body?: Record<string, unknown> } = {}) {
     setSel(null);
-    setOrderSeed(seed ?? null);
     setSeeds((s) => ({ no: s.no + 1, draft: more.draft ?? null, record: more.record ?? null,
       handgriff: more.handgriff ?? null, body: more.body ?? null }));
     setCreating(type);
@@ -209,18 +166,12 @@ export default function ErpPage() {
     label: (activeRow && rowTitle(activeRow)) || TYPE_META[sel.type]?.label || '',
   } : null;
   /** «Entwurf öffnen» aus einem Handgriff – der Anlege-Entwurf des ERP mit dem **ganzen**
-   *  Vorschlag: Person und Firma mit ihren Werten, ein Artikel mit Werten und Schritten, ein
-   *  Auftrag mit allen Zeilen, Schritten und der Wiederholung (`lib/proposal-draft`; was nicht
-   *  passt, nennt der Entwurf), ein Dokument mit der Datei aus dem Gespräch (`values.file`), Art,
+   *  Vorschlag: Person und Firma mit ihren Werten, ein Dokument mit der Datei aus dem Gespräch (`values.file`), Art,
    *  Name und seinen Referenzen (`refs`, auch die Nummer, die ein Vorschlag davor anlegte). */
   async function openDraft(d: DraftFromHandgriff) {
-    if (d.kind === 'order') {
-      startCreate('order', { proposal: orderFromProposal(d.body) }, { handgriff: d.handgriff });
-      return;
-    }
     if (d.kind !== 'document') {
       const type: Creatable = CREATABLE_OF[d.kind];
-      startCreate(type, undefined, { record: d.values, handgriff: d.handgriff, body: d.body });
+      startCreate(type, { record: d.values, handgriff: d.handgriff, body: d.body });
       return;
     }
     // Verfassen (Gespräch und/oder fertiges Papier): der Entwurf setzt es selbst.
@@ -239,7 +190,7 @@ export default function ErpPage() {
         (found) => ({ object_id: id, name: found.find((p) => p.object_id === id)?.name || String(id) }),
         (e: unknown) => { tell(`Person ${id}`, 'Nicht geladen')(e); return { object_id: id, name: String(id) }; }))),
     ]);
-    startCreate('document', undefined, { handgriff: d.handgriff, draft: {
+    startCreate('document', { handgriff: d.handgriff, draft: {
       ...(file ? { files: [file], source: 'file' as const } : {}), art: d.values.art, name: d.values.name, refs,
       ...(viewers ? { viewers } : {}),
       ...(compose ? { compose } : {}),
@@ -268,7 +219,6 @@ export default function ErpPage() {
       settle(objectId);
       select({ type, objectId: objectId ?? null });
     },
-    onCreate: startCreate,
     onOpen: select,
     onCancelCreate: () => { setCreating(null); setMobileView('list'); },
     onBack: () => setMobileView('list'),
@@ -292,7 +242,7 @@ export default function ErpPage() {
               onOpen={open} staff={staff} onScan={openScanner}
               onCapture={() => setCapture(true)} />
             <DetailPane show={mobileView !== 'list'} creating={creating} sel={sel} activeRow={activeRow}
-              orderSeed={orderSeed} seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
+              seeds={seeds} isAdmin={isAdmin} me={me} todos={todos} h={handlers} />
           </div>
         </div>
         {capture && (

@@ -57,7 +57,7 @@ def lenient(text: Any) -> Optional[Decimal]:
 def grouped(value: Decimal) -> str:
     """►► **Eine Zahl, wie ein Mensch sie liest** – Tausender mit «'» (ASCII), Minus als «−»,
     die Nachkommastellen, wie ``value`` sie trägt. Die eine Schreibweise für Beträge
-    (``currency.shown``) und Mengen (``content.show``). ◄◄"""
+    (``currency.shown``). ◄◄"""
     whole, _, frac = f"{value:f}".partition(".")
     sign = "−" if whole.startswith("-") else ""
     whole = whole.lstrip("-")
@@ -72,7 +72,7 @@ def grouped(value: Decimal) -> str:
 def date_of(value: Any) -> Optional[date]:
     """►► **Ein Tag aus einer Eingabe** (``JJJJ-MM-TT``, auch mit Uhrzeit dahinter) – ``None``,
     wenn nichts dasteht; ``ValueError`` mit Satz, wenn es keiner ist. ◄◄ Die Abweisung mit
-    ihrem Feld setzt der Aufrufer (``voucher_input.day_of``)."""
+    ihrem Feld setzt der Aufrufer."""
     if value in (None, ""):
         return None
     if isinstance(value, date):

@@ -202,30 +202,6 @@ def test_an_event_lives_and_dies_with_its_transaction(db):
     assert (row.actor_kind, row.actor_id, row.source) == ("ai", 456, "test")
 
 
-def test_process_events_are_read_through_the_view(db):
-    """Geschrieben ins Log, gelesen als ``ProcessEvent`` – in der Reihenfolge, mit Auftrag,
-    Modul, Stück, Vorher/Nachher, Nutzlast und handelnder Person."""
-    from app.models import ProcessEvent
-    from tests.scenarios import World
-
-    w = World(db)
-    order = w.produce(w.article(), 2)
-    events = (db.query(ProcessEvent).filter(ProcessEvent.order_id == order.id)
-              .order_by(ProcessEvent.id).all())
-    assert events and events[0].kind == "start"
-    assert all(e.instance_unit_id and e.status_before and e.status_after for e in events)
-    assert [e.id for e in events] == sorted(e.id for e in events)
-
-
-def test_a_process_event_without_an_order_fails(db):
-    from app.services import log
-
-    with pytest.raises(Exception, match="ohne Auftrag"):
-        log.process_events(db, [dict(order_id=-1, step_id=None, instance_unit_id=1, kind="step",
-                                     status_before="a", status_after="b", payload=None,
-                                     actor_id=None)])
-
-
 # ── Unveränderlich, versiegelt, geschwärzt ───────────────────────────────────────────
 
 
@@ -290,18 +266,16 @@ def test_redaction_is_the_only_change_and_logs_itself(db):
 
 
 def test_redaction_never_blanks_process_history(db):
-    """Prozess-Ereignisse tragen die Auftragsnummer als Ding – geschwärzt fielen die Stücke
-    aus Bild, Journey und Stückliste. Bug-Form (gegengeprüft): ohne den Ausschluss in
-    ``log_redact`` stünde ``order_id`` der Sicht danach leer."""
-    from app.models import ProcessEvent
+    """Die Ereignisse des früheren Prozesses (``process.*``) tragen nur Nummern und Zustände – die
+    Schwärzung lässt sie stehen. Bug-Form (gegengeprüft): ohne den Ausschluss in ``log_redact``
+    stünde ihre Nutzlast danach «geschwärzt»."""
+    from app.models import Log
     from app.services import log
-    from tests.scenarios import World
 
-    w = World(db)
-    order = w.produce(w.article(), 1)
-    before = db.query(ProcessEvent).filter(ProcessEvent.order_id == order.id).count()
-    log.redact(db, order.object_id, "Test")
-    assert db.query(ProcessEvent).filter(ProcessEvent.order_id == order.id).count() == before
+    eid = log.event(db, "process.step", 777000002, {"unit": 1, "before": "a", "after": "b"})
+    log.event(db, "test.other", 777000002, {"x": 1})
+    log.redact(db, 777000002, "Test")
+    assert db.get(Log, eid).payload == {"unit": 1, "before": "a", "after": "b"}
 
 
 def test_a_long_value_stands_in_the_log_as_its_checksum(db, make_person):

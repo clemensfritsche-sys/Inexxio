@@ -27,7 +27,6 @@ import { useAutosaveValue } from '@/lib/use-autosave';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { TerritoryMap } from '@/components/erp/territory-map';
 import { ObjId } from '@/components/erp/obj-id';
-import { PAYMENTS_TIP, PaymentList, usePayments } from '@/components/erp/payment-list';
 import { HeldInquiries } from '@/components/erp/held-inquiries';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
@@ -286,14 +285,11 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
       />
 
 
-      {/* ►►► **EINE Seite** (T3 Nr. 40): Verlauf · Zahlungen · Firma · Dokumente · Website –
+      {/* ►►► **EINE Seite** (T3 Nr. 40): Verlauf · Firma · Dokumente · Website –
           Abschnitte untereinander, die Sprungleiste darüber; keine Reiter. */}
       <RecordPane>
         <DetailBody>
         {record.object_id != null && <CompanyHistory company={record.object_id} own={own} />}
-        {own && record.object_id != null && (
-          <CompanyPayments company={record.object_id} name={organizationName(base)} />
-        )}
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           {/* ── 1. Allgemeine Angaben ────────────────────────────────────────── */}
           <Card title="Allgemeine Angaben" right={saveIndicator} jump="Firma">
@@ -437,24 +433,5 @@ function CompanyHistory({ company, own }: { company: number; own: boolean }) {
         <Communication company={company} ownCompany={own} changes={changes} />
       </Card>
     </>
-  );
-}
-
-/**
- * ►►► **Alle Zahlungen einer eigenen Gesellschaft** – dieselbe Liste wie an der Person, mit
- * der Partei je Zeile. Eine Ableitung aus den Zahlungsmodulen, keine eigene Liste.
- */
-function CompanyPayments({ company, name }: { company: number; name: string | null }) {
-  const rows = usePayments({ company });
-  return (
-    <Card title={name ? `Alle Zahlungen der ${name}` : 'Alle Zahlungen'} info={PAYMENTS_TIP} wide jump="Zahlungen">
-      {rows == null ? null : rows.length > 0 ? (
-        <PaymentList rows={rows} withParty />
-      ) : (
-        <p style={{ color: 'var(--fg-3)', fontSize: 13, margin: 0 }}>
-          Noch keine Zahlungen in ihrem Namen.
-        </p>
-      )}
-    </Card>
   );
 }

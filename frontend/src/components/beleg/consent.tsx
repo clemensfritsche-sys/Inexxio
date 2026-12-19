@@ -1,31 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, CreditCard, Loader2, X } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 import { TextArea } from '@/components/form/field';
-import type { BelegNote as Note } from '@/types';
 import css from './beleg.module.css';
 
 const SPIN = <Loader2 size={18} className="animate-spin" />;
 
-/** Ein Link des Servers (absolut, mit seiner Basis-URL) als Pfad dieser Domain. */
-function localHref(link: string): string {
-  try {
-    const u = new URL(link, window.location.href);
-    return u.pathname.endsWith('/dokument') ? `${u.pathname}${u.search}` : u.href;
-  } catch {
-    return link;
-  }
-}
-
 /**
  * ►►► **Die eine Knopfreihe** (Senden U20, Entscheid 4) – zustimmen und ablehnen sind an jedem
- * Dokument derselbe Ablauf, nur das Wort wechselt: grün «Als Anna Keller annehmen» bzw. «…
- * unterschreiben», rot «Ablehnen». Ablehnen fragt einmal nach – mit Grund, wo der Server einen
- * verlangt (`reason`). ◄◄◄
+ * Dokument derselbe Ablauf, nur das Wort wechselt: grün «Als Anna Keller unterschreiben», rot
+ * «Ablehnen». Ablehnen fragt einmal nach – mit Grund, wo der Server einen verlangt (`reason`). ◄◄◄
  */
 export function Consent({ verb, name, busy, reason, onAgree, onReject }: {
-  /** Was Zustimmen hier heisst: «zahlungspflichtig annehmen», «unterschreiben». */
+  /** Was Zustimmen hier heisst: «unterschreiben». */
   verb: string;
   /** Wer zustimmt – steht auf dem Knopf. */
   name: string | null | undefined;
@@ -68,26 +56,12 @@ export function Consent({ verb, name, busy, reason, onAgree, onReject }: {
   );
 }
 
-/** Mit Karte bezahlen – jeder mit dem Link. */
-export function PayButton({ onPay }: { onPay: () => void }) {
+/** Ein Satz statt einer Handlung – etwa, wenn sich ein Link nicht öffnen lässt. */
+export function NoteBlock({ title, text }: { title: string; text: string }) {
   return (
-    <div className={css.acts}>
-      <button type="button" className={`${css.btn} ${css.main}`} onClick={onPay}>
-        <CreditCard size={18} strokeWidth={2.25} />Mit Karte bezahlen
-      </button>
-    </div>
-  );
-}
-
-/** Ein Satz statt einer Handlung – mit dem Weg zur aktuellen Fassung, wo es sie gibt. */
-export function NoteBlock({ note }: { note: Note }) {
-  return (
-    <div className={css.note} role={note.kind === 'error' ? 'alert' : undefined}>
-      <h2 className={css.noteTitle}>{note.title}</h2>
-      <p className={css.noteText}>{note.text}</p>
-      {note.link && (
-        <a className={`${css.btn} ${css.main}`} href={localHref(note.link)}>Zur aktuellen Fassung</a>
-      )}
+    <div className={css.note} role="alert">
+      <h2 className={css.noteTitle}>{title}</h2>
+      <p className={css.noteText}>{text}</p>
     </div>
   );
 }

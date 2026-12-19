@@ -1,12 +1,11 @@
 """**Die eine Tür, durch die der Zahlungsdienst hereinruft.**
 
-Ein Endpunkt, keine Anmeldung, eine Signaturprüfung. Er schreibt **eine Zeile Geld**
-(``voucher_money.record_payment``); was daraus folgt (Quittung, die Stücke einer Vorauszahlung
-ziehen weiter), geschieht dort an derselben Stelle wie bei einer erfassten Zahlung.
+Ein Endpunkt, keine Anmeldung, eine Signaturprüfung. Seit E1 gibt es keinen Geldvorgang, den
+eine Rückmeldung buchen könnte (der alte Beleg ist entfernt): ``stripe_pay.handle_webhook``
+prüft die Signatur und meldet ein bekanntes Ereignis als Warnung, ohne zu buchen.
 
-Er steht **nicht** im Auftrags-Router, obwohl der Beleg dort lebt: dieser Router ist
-öffentlich, und die Grenze zwischen «angemeldetes Personal» und «ein Fremder mit einer
-Signatur» soll man an der Datei sehen.
+Der Router ist öffentlich – die Grenze zwischen «angemeldetes Personal» und «ein Fremder mit
+einer Signatur» soll man an der Datei sehen.
 """
 
 from fastapi import APIRouter, Header, Request
@@ -42,6 +41,6 @@ async def webhook(
 
 
 def _book(db: Session, raw: bytes, signature: str | None) -> str:
-    """Buchen und Folgen – synchron, im Threadpool (nie in der Event-Loop)."""
+    """Prüfen und melden – synchron, im Threadpool (nie in der Event-Loop)."""
     status = stripe_pay.handle_webhook(db, raw=raw, signature=signature)
     return status

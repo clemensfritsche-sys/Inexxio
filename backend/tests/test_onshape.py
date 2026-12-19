@@ -1,4 +1,4 @@
-"""►►► **Onshape – ein Teil übernehmen** (Etappe 3). Onshape ist hier nachgestellt. ◄◄◄"""
+"""►►► **Onshape – was ein Part Studio hergibt** (Bibliothek seit E1). Onshape ist hier nachgestellt. ◄◄◄"""
 
 import json
 
@@ -6,9 +6,8 @@ import httpx
 import pytest
 
 from app.core.config import get_settings
-from app.domain.errors import Invalid, Unavailable
-from app.services import handgriff, onshape, tasks
-from tests.scenes.voucher import article
+from app.domain.errors import Invalid, Rejected, Unavailable
+from app.services import handgriff, onshape
 
 D, W, V1, V2, E = "a" * 24, "b" * 24, "c" * 24, "d" * 24, "e" * 24
 URL = f"https://cad.onshape.com/documents/{D}/w/{W}/e/{E}"
@@ -121,21 +120,17 @@ def test_a_part_comes_as_step(fake):
     assert onshape.step(URL, V2, "JHD").startswith(b"ISO-10303-21")
 
 
-def test_the_article_number_goes_to_onshape_or_stays_a_task(db, fake):
-    """Nimmt Onshape die Nummer nicht, ist das ein Satz und eine Aufgabe – nie still, nie ein
-    Fehler nach der Freigabe; «Nochmal» nimmt die festgehaltene Verbindung."""
-    art = article(db)
+def test_the_number_goes_to_the_part_or_says_why(fake):
+    """``write_number`` (Bibliothek für den neuen Artikel): steht die Nummer schon da, wird nichts
+    geschrieben; nimmt Onshape sie nicht, ist das eine Abweisung mit Satz – nie still."""
     STORE.update(number="", writable=False, posts=0)
-    problem = onshape.number_article(db, art.object_id, URL, "JHD")
-    assert problem and "Write" in problem and onshape.numbered(db, art.object_id) is False
-    assert [t for t in tasks.collect(db) if t.key == f"onshape:{art.object_id}"]
+    with pytest.raises(Rejected):
+        onshape.write_number(URL, "JHD", "100000042")
     STORE["writable"] = True
-    assert onshape.number_article(db, art.object_id) is None  # Nochmal
-    assert STORE["number"] == str(art.object_id) and onshape.numbered(db, art.object_id)
-    assert not [t for t in tasks.collect(db) if t.key == f"onshape:{art.object_id}"]
-    onshape.number_article(db, art.object_id)  # steht schon da → nichts geschrieben
+    onshape.write_number(URL, "JHD", "100000042")
+    assert STORE["number"] == "100000042" and STORE["posts"] == 1
+    onshape.write_number(URL, "JHD", "100000042")   # steht schon da → nichts geschrieben
     assert STORE["posts"] == 1
-    assert onshape.numbered(db, article(db).object_id) is None  # nicht aus Onshape
 
 
 @pytest.mark.parametrize("kind, said", [("ASSEMBLY", "Baugruppe"), ("DRAWING", "«Haken»"),
@@ -146,13 +141,3 @@ def test_a_link_to_something_else_says_what_it_is(fake, kind, said):
     with pytest.raises(Invalid) as e:
         onshape.look(URL)
     assert said in str(e.value) and e.value.field == "url"
-
-
-def test_open_in_onshape_is_the_version_it_came_from(db, fake):
-    """Befund T3 8: kein CAD-Link am Artikel – «In Onshape öffnen» leitet sich aus der
-    Verbindung ab und zeigt die Version, nie den Arbeitsstand, der sich weiter ändert."""
-    art = article(db)
-    assert onshape.opening(db, art.object_id) is None
-    STORE.update(number="", writable=True, posts=0)
-    onshape.number_article(db, art.object_id, URL, "JHD", V2)
-    assert onshape.opening(db, art.object_id) == f"https://cad.onshape.com/documents/{D}/v/{V2}/e/{E}"

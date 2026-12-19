@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { FilePlus, X } from 'lucide-react';
+import { FilePlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Ref } from '@/lib/mail-draft';
 import { RefChip } from '@/components/erp/documents';
@@ -30,9 +30,7 @@ const findDocuments = (recipients: number[]) => (q: string) => api.getDocuments(
 
 /**
  * ►►► **Was eine Mail trägt** (Senden U20): «Betrifft» – die Datensätze, an denen sie im Verlauf
- * steht (der Auftrag) – und «Dokumente», die sie hinausträgt. Ein Papier eines Belegs entsteht
- * erst mit «Freigeben und senden» (`paper`); es lässt sich nicht einzeln entfernen – ohne es ist es
- * eine gewöhnliche Mail (× am Papier). Ein vertrauliches Dokument geht nur an Personen in seinem
+ * steht – und «Dokumente», die sie hinausträgt. Ein vertrauliches Dokument geht nur an Personen in seinem
  * Schloss – die Auswahl bietet es sonst gar nicht an, und der Server weist es am Feld ab.
  * **«Neues ablegen»** öffnet den Entwurf eines Dokuments an der Person; freigegeben steht es hier. ◄◄◄
  */
@@ -59,13 +57,11 @@ export function Concerns({ home, about, setAbout }: {
   );
 }
 
-export function AttachedRows({ home, about, setAbout, documents, setDocuments, paper, onDropPaper,
+export function AttachedRows({ home, about, setAbout, documents, setDocuments,
   recipients, person }: {
   home: HomeChip | null;
   about: Ref[]; setAbout: (v: Ref[]) => void;
   documents: Ref[]; setDocuments: (v: Ref[]) => void;
-  /** Das Papier, das die Handlung am Beleg ausgibt («Offerte 100000123-1»), sonst `null`. */
-  paper: string | null; onDropPaper: () => void;
   /** Wer die Mail bekommt (An, Cc, Bcc) – für das Schloss. */
   recipients: number[];
   /** Die Person, an der geschrieben wird – dort hängt ein neues Dokument. */
@@ -81,16 +77,6 @@ export function AttachedRows({ home, about, setAbout, documents, setDocuments, p
     <>
       <Concerns home={home} about={about} setAbout={setAbout} />
       <Row label="Dokumente">
-        {paper && (
-          <span data-tip="Entsteht mit «Freigeben und senden»" style={{ display: 'inline-flex',
-            alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999,
-            border: '1px dashed var(--border-2)', font: '500 13px var(--font-body)' }}>
-            {paper}
-            <button type="button" onClick={onDropPaper} aria-label="Ohne Papier"
-              data-tip="Ohne Papier – eine gewöhnliche Mail"
-              style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', color: 'var(--fg-4)', display: 'flex' }}><X size={13} /></button>
-          </span>
-        )}
         {documents.map((d) => (
           <RefChip key={d.object_id} objectId={d.object_id} label={d.name}
             onRemove={() => setDocuments(documents.filter((x) => x.object_id !== d.object_id))} />

@@ -4,15 +4,12 @@ import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-q
 import { api } from '@/lib/api';
 import { FEED_PAGE, feedKey, nextOffset } from '@/lib/feed';
 import { TYPE_META } from '@/lib/erp-record';
-import { articleName, orderName, organizationName, userName } from '@/lib/record-name';
-import { articleStatus, documentStatus, isAdmin, isStaff, orderStatus, organizationStatus, userStatus } from '@/lib/record-status';
+import { organizationName, userName } from '@/lib/record-name';
+import { documentStatus, isAdmin, isStaff, organizationStatus, userStatus } from '@/lib/record-status';
 import { userDisplayName } from '@/lib/utils';
 import type { ScanCandidate } from '@/lib/scan';
 import type { StatusCfg } from '@/lib/status-tone';
-import type {
-  Article, CompanySettings, DocumentSummary, ErpRecordType, InstanceSummary, OrderSummary, Tasks, Todo, TodoItem,
-  UserProfile,
-} from '@/types';
+import type { CompanySettings, DocumentSummary, ErpRecordType, Tasks, Todo, TodoItem, UserProfile } from '@/types';
 
 /**
  * ►►► **Die Listen des ERP-Feeds – als Queries, zusammengeführt zu EINER Zeilenfolge.** ◄◄◄
@@ -41,7 +38,7 @@ function todoByObject(t: Tasks): { marks: Map<number, Todo>; mine: TodoItem | nu
  * **Die Listen, die der Server blättert und durchsucht** – ein Weg für alle (`search`, `limit`,
  * `offset`, `lib/feed.nextOffset`). Ihre Zeilen gehören zu genau einer Suche.
  */
-const PAGED = ['article', 'order', 'instance', 'document'] as const;
+const PAGED = ['document'] as const;
 type Paged = (typeof PAGED)[number];
 const NO_TASKS: TodoItem[] = [];
 
@@ -54,7 +51,7 @@ function rowsOf<T extends { object_id: number | null }>(data: InfiniteData<T[]> 
 }
 
 /** Eine Liste des Feeds, seitenweise und auf dem Server durchsucht. */
-function usePaged<T>(list: 'articles' | 'orders' | 'instances' | 'documents', query: string,
+function usePaged<T>(list: 'documents', query: string,
   fetch: (offset: number) => Promise<T[]>, what: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: [...feedKey(list), query],
@@ -68,9 +65,6 @@ function usePaged<T>(list: 'articles' | 'orders' | 'instances' | 'documents', qu
 
 export type Row =
   | { type: 'user'; key: string; objectId: number | null; data: UserProfile }
-  | { type: 'article'; key: string; objectId: number | null; data: Article }
-  | { type: 'order'; key: string; objectId: number | null; data: OrderSummary }
-  | { type: 'instance'; key: string; objectId: number | null; data: InstanceSummary }
   | { type: 'organization'; key: string; objectId: number | null; data: CompanySettings }
   | { type: 'document'; key: string; objectId: number | null; data: DocumentSummary };
 
@@ -78,32 +72,23 @@ export type Row =
 // hier der Typ (den sagt das Symbol). `null` = noch ohne Namen.
 export function rowTitle(row: Row): string | null {
   if (row.type === 'user') return userName(row.data);
-  if (row.type === 'order') return orderName(row.data);
-  if (row.type === 'instance') return row.data.article_name?.trim() || null;
   if (row.type === 'organization') return organizationName(row.data);
-  if (row.type === 'document') return `${row.data.art} · ${row.data.name}`;
-  return articleName(row.data);
+  return `${row.data.art} · ${row.data.name}`;
 }
 
 // Der Zustand kommt aus der EINEN Ableitung (`lib/record-status`) – genau wie der Name.
 // Hier wird nur verteilt, nie gebaut: sonst läuft der Feed vom Detail weg.
 export function rowStatus(row: Row): StatusCfg | null {
   if (row.type === 'user') return userStatus(row.data);
-  if (row.type === 'order') return orderStatus(row.data);
-  // Die Instanz ist eine Gruppe und trägt keinen Zustand – ein Wort hier wäre bei einer
-  // Charge mit gemischten Stücken eine Behauptung.
-  if (row.type === 'instance') return null;
   if (row.type === 'organization') return organizationStatus(row.data);
-  if (row.type === 'document') return documentStatus(row.data);
-  return articleStatus(row.data);
+  return documentStatus(row.data);
 }
 
-// Gesucht wird über Name + Typ-Wort + Objektnummer: «auftrag» bleibt als Suchwort nützlich,
+// Gesucht wird über Name + Typ-Wort + Objektnummer: «dokument» bleibt als Suchwort nützlich,
 // obwohl es nicht mehr als Bezeichnung angezeigt wird.
 function rowSearchText(row: Row): string {
   const parts = [rowTitle(row) ?? '', TYPE_META[row.type].label, String(row.objectId ?? '')];
   if (row.type === 'user') parts.push(row.data.email);
-  if (row.type === 'article') parts.push(row.data.size ?? '');
   return parts.join(' ').toLowerCase();
 }
 
@@ -125,8 +110,7 @@ export function toCandidate(row: Row): ScanCandidate {
 
 /** Alle Zeilen, höchste Objektnummer zuerst (Zeilen ohne Nummer stabil ans Ende). */
 function toRows(l: {
-  companies: CompanySettings[]; users: UserProfile[]; articles: Article[]; orders: OrderSummary[];
-  instances: InstanceSummary[]; documents: DocumentSummary[];
+  companies: CompanySettings[]; users: UserProfile[]; documents: DocumentSummary[];
 }): Row[] {
   return [
     // Jede **Firma** ist ein nummerierter ERP-Datensatz – eigene wie fremde.
@@ -134,16 +118,12 @@ function toRows(l: {
       type: 'organization', key: `org${s.object_id}`, objectId: s.object_id ?? null, data: s,
     })),
     ...l.users.map((u): Row => ({ type: 'user', key: `u${u.id}`, objectId: u.object_id, data: u })),
-    ...l.articles.map((a): Row => ({ type: 'article', key: `a${a.id}`, objectId: a.object_id, data: a })),
-    ...l.orders.map((o): Row => ({ type: 'order', key: `o${o.id}`, objectId: o.object_id, data: o })),
-    ...l.instances.map((i): Row => ({ type: 'instance', key: `i${i.id}`, objectId: i.object_id, data: i })),
     ...l.documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
   ].sort((x, y) => (y.objectId ?? 0) - (x.objectId ?? 0));
 }
 
 /**
- * Die Listen für die Suche `query` (Artikel, Aufträge, Instanzen und Dokumente sucht und blättert
- * der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
+ * Die Listen für die Suche `query` (Dokumente sucht und blättert der Server). Firmen, Dokumente und «zu tun» fragen erst, wenn die Rolle feststeht
  * (Personal-Endpunkte).
  */
 export function useFeedLists(query: string) {
@@ -160,9 +140,6 @@ export function useFeedLists(query: string) {
     select: todoByObject,
   });
   const paged = {
-    article: usePaged('articles', query, (at) => api.getArticles(query, FEED_PAGE, at), 'Artikel'),
-    order: usePaged('orders', query, (at) => api.getOrders(FEED_PAGE, at, query), 'Aufträge'),
-    instance: usePaged('instances', query, (at) => api.getInstances(FEED_PAGE, at, query), 'Instanzen'),
     document: usePaged('documents', query, (at) => api.getDocuments(query, FEED_PAGE, at), 'Dokumente', staff),
   };
   /** Die geblätterten Listen, die der Feed gerade zeigt (`null` = alle). */
@@ -173,15 +150,14 @@ export function useFeedLists(query: string) {
     // **Kommunikation**: wer gerade arbeitet.
     me: profile?.object_id ? { object_id: profile.object_id, name: userDisplayName(profile) } : null,
     rows: toRows({
-      companies: companies.data ?? [], users: users.data ?? [], articles: rowsOf(paged.article.data),
-      orders: rowsOf(paged.order.data), instances: rowsOf(paged.instance.data), documents: rowsOf(paged.document.data),
+      companies: companies.data ?? [], users: users.data ?? [], documents: rowsOf(paged.document.data),
     }),
     todos: todo.data?.marks ?? new Map<number, Todo>(),
     /** **Meine Aufgabe** und **die, die ich nehmen kann** – ohne Filter zuoberst im Feed. */
     mine: todo.data?.mine ?? null,
     offered: todo.data?.offered ?? NO_TASKS,
     // Die Shell erscheint sofort; «Laden…» steht nur, bis die Kern-Listen geantwortet haben.
-    loading: users.isPending || paged.article.isPending || paged.order.isPending,
+    loading: users.isPending,
     /** Hat eine gezeigte Liste noch eine Seite? */
     hasMore: (t: ErpRecordType | null) => shown(t).some((q) => q.hasNextPage),
     /** Die nächste Seite jeder gezeigten Liste – ein Fehler meldet sich über die Query (`meta.what`). */

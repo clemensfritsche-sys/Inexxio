@@ -1,17 +1,14 @@
-import type { MessageIn, PaperOut } from '@/types';
-
 /**
  * ►►► **Eine Mail mit Dokumenten – in die Eingabe der Person** (Senden U20, Durchlauf 2). ◄◄◄
  *
- * «Anbieten», «Rechnung stellen» … am Beleg und «Senden» an einem Dokument schreiben nichts
- * selbst: sie legen den Entwurf hierher und springen zur Person. Ihre Eingabe
- * (`communication/composer`) nimmt ihn genau einmal – An, Betreff, Text, «Betrifft», die
- * Dokumente und (beim Beleg) die Handlung, die erst «Freigeben und senden» ausführt. Gehalten
+ * «Senden» an einem Dokument schreibt nichts selbst: es legt den Entwurf hierher und springt zur
+ * Person. Ihre Eingabe (`communication/composer`) nimmt ihn genau einmal – An, Betreff, Text,
+ * «Betrifft» und die Dokumente. Gehalten
  * wird er bis dahin im Browser (`sessionStorage`), wie `lib/note-draft`.
  */
 export interface Ref { object_id: number; name: string }
 
-export interface MailDraft {
+interface MailDraft {
   /** Die Person, an deren Eingabe der Entwurf geht. */
   person: number;
   channel?: string;
@@ -20,10 +17,6 @@ export interface MailDraft {
   body: string;
   about: Ref[];
   documents: Ref[];
-  /** Eine Handlung am Beleg, die das Papier erst mit dem Senden ausgibt. */
-  voucher?: NonNullable<MessageIn['voucher']>;
-  /** Die Papiere dieser Handlung, wie sie hinausgingen – die Vorschau. */
-  papers?: PaperOut[];
 }
 
 const KEY = 'ix-mail-draft';

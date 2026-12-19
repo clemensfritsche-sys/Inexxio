@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Clock, Eye, Lock, Mail, Reply, Send, X } from 'lucide-react';
 import meta from '@/lib/site-meta.json';
 import { api } from '@/lib/api';
 import { useOutside } from '@/lib/use-outside';
-import type { Message, MessageChannel, MessageIn, PaperOut } from '@/types';
+import type { Message, MessageChannel, MessageIn } from '@/types';
 import { notify, tell } from '@/lib/notice';
 import { DELIVERIES, Delivery, ICON_BTN, KINDS, Kind, Mode, Person, topicColor } from '@/components/erp/communication/shared';
 import { Sending } from '@/components/erp/communication/timeline';
@@ -13,7 +13,7 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
-import { MAIL_OFFERED, takeMail, type MailDraft, type Ref } from '@/lib/mail-draft';
+import { MAIL_OFFERED, takeMail, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
@@ -325,8 +325,6 @@ type Draft = {
   /** ✕ an «Betrifft: <Person>» – die Nachricht gehört dann nicht an den Datensatz, an dem sie
    *  geschrieben wird (er steht nur da, wenn die Person nicht selbst Empfänger ist). */
   homeOff: boolean;
-  /** Eine Handlung am Beleg, die ihr Papier erst mit dem Senden ausgibt – und die Vorschau. */
-  voucher: MailDraft['voucher'] | null; papers: PaperOut[];
   /** Der Gruss am Schluss, wie der Mensch ihn änderte – `null` = der des Postfachs (Entscheid 12). */
   closing: string | null;
 };
@@ -337,7 +335,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
     later: null, delivery: 'mail', viewers: null, handgriff: undefined,
-    about: [], documents: [], homeOff: false, voucher: null, papers: [], closing: null,
+    about: [], documents: [], homeOff: false, closing: null,
   };
 }
 
@@ -361,7 +359,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery, viewers, about, documents, homeOff, voucher, papers, closing } = draft;
+    delivery, viewers, about, documents, homeOff, closing } = draft;
   /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt. */
   const [preview, setPreview] = useState<string | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
@@ -425,16 +423,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     return () => window.removeEventListener(NOTE_OFFERED, take);
   }, [person.object_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ►►► **Eine Mail mit Dokumenten** – «Anbieten» am Beleg, «Senden» an einem Dokument legen sie
-  // hierher (`lib/mail-draft`): An, Betreff, Text, «Betrifft», Dokumente, die Handlung. ◄◄◄
+  // ►►► **Eine Mail mit Dokumenten** – «Senden» an einem Dokument legt sie hierher
+  // (`lib/mail-draft`): An, Betreff, Text, «Betrifft», Dokumente. ◄◄◄
   useEffect(() => {
     const take = () => {
       const m = takeMail(person.object_id);
       if (!m) return;
       setEdit(false); setError(null); setOpen(true);
       setDraft({ ...blank(person, 'email'), mailKey: m.channel, to: m.to, subject: m.subject,
-        body: m.body, about: m.about, documents: m.documents, voucher: m.voucher ?? null,
-        papers: m.papers ?? [] });
+        body: m.body, about: m.about, documents: m.documents });
     };
     take();
     window.addEventListener(MAIL_OFFERED, take);
@@ -500,7 +497,6 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     onDrop: others.some((p) => p.object_id !== me.object_id) ? () => patch({ homeOff: true }) : null } : null;
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
-      : carries && voucher ? 'Freigeben und senden'
       : later ? 'Später senden'
         : kind === 'mail' ? 'Senden' : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
@@ -512,25 +508,15 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     : mode === 'email' && !to.length ? 'Mindestens ein Empfänger im «An»'
       : !theSubject.trim() ? 'Betreff fehlt'
           : !reached ? `${reply?.sender.name} muss im «An» oder «Cc» stehen`
-            : !body.trim() ? 'Text fehlt'
-              : voucher && later ? 'Ein Papier geht jetzt hinaus – nicht später' : null;
+            : !body.trim() ? 'Text fehlt' : null;
 
   const restore = (d: Draft) => { setOpen(true); setDraft(d); };
-  /** «Vorschau»: die Mail selbst, vom Server gebaut – mit dem Papier darunter. Der Knopf ist nie
+  /** «Vorschau»: die Mail selbst, vom Server gebaut. Der Knopf ist nie
    *  still gesperrt: fehlt noch etwas, sagt ein Klick, was (Befund 13.12.2026: «macht nichts»). */
   const look = async () => {
     if (!channel) return;
     const shown = await run(async () => (await api.previewMessage(payloadOf(channel.key))).html);
     if (shown) setPreview(shown);
-  };
-  /** «Nur ablegen» – dieselbe Handlung am Beleg, ohne Mail: das Papier entsteht, nichts geht hinaus. */
-  const file = async () => {
-    if (!voucher) return;
-    const ok = await run(async () => {
-      await api.updateVoucher(voucher.order, voucher.step, voucher.update);
-      return true;
-    });
-    if (ok) { clear(); sent.current(); }
   };
   // Leer – die Art bleibt, wie sie gewählt war.
   const clear = () => { setOpen(false); setEdit(false); setDraft(blank(person, mode)); };
@@ -604,7 +590,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       viewers: viewers ? viewers.map((p) => p.object_id) : null,
       ...(carries ? {
         about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
-        documents: documents.map((d) => d.object_id), voucher: voucher ?? null,
+        documents: documents.map((d) => d.object_id),
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
     };
@@ -716,8 +702,6 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {carries && (
         <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}
           setDocuments={(v) => patch({ documents: v })}
-          paper={voucher && papers[0] ? `${papers[0].word}${papers[0].number ? ` ${papers[0].number}` : ''}` : null}
-          onDropPaper={() => patch({ voucher: null, papers: [] })}
           recipients={[...to, ...cc, ...bcc].map((p) => p.object_id)}
           person={{ object_id: person.object_id, name: person.name }} />
       )}
@@ -765,17 +749,12 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             disabled={busy} onClick={() => (problem ? setError(problem) : void look())} style={TOOL}>
             <Eye size={16} /></button>
         )}
-        {carries && voucher && (
-          <button type="button" aria-label="Nur ablegen" disabled={busy}
-            data-tip="Nur ablegen – das Papier entsteht, es geht keine Mail hinaus"
-            onClick={() => void file()} style={TOOL}><Archive size={16} /></button>
-        )}
         <span style={{ flex: 1 }} />
         <SendButton mode={mode} verb={verb} problem={problem} busy={busy} held={!!held} />
       </div>
       </fieldset>
     </form>
-    {preview !== null && <MailPreview html={preview} papers={voucher ? papers : []} onClose={() => setPreview(null)} />}
+    {preview !== null && <MailPreview html={preview} onClose={() => setPreview(null)} />}
     </>
   );
 }

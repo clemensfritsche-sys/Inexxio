@@ -2,8 +2,8 @@
 
 Was das Backend sagt (Abweisungen, Wörter des Verlaufs, Beschreibungen der Felder für Mensch und
 KI), steht in festen Zeichenketten. Keine davon trägt ein Wort aus ``domain/words.NEVER`` –
-ausser in den Dateien der Ausnahmeliste: dem alten Kern, den E1 entfernt, und den wenigen
-bleibenden Stellen, die heute noch ein altes Wort tragen. **E1 leert die Liste.** Docstrings und
+ausser in der Quelle selbst (``domain/words.py``). **Die Ausnahmeliste ist leer** (seit E1:
+der alte Kern ist entfernt). Docstrings und
 Kommentare zählen nicht (sie beschreiben auch, was es nicht mehr gibt).
 
 Die Oberfläche prüft dasselbe in ``frontend/scripts/words.test.mjs``. Gegenprobe (von Hand,
@@ -17,28 +17,14 @@ from app.domain import words
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 
-#: ►► **Die Ausnahmeliste** – Datei → warum sie heute noch ein altes Wort trägt. ◄◄
-KERN = "alter Kern – E1 entfernt die Datei"
-EXCEPTIONS = {
-    "domain/chain.py": KERN, "domain/loop.py": KERN, "domain/modules.py": KERN,
-    "domain/statuses.py": KERN, "domain/voucher.py": KERN,
-    "routers/instances.py": KERN, "routers/orders.py": KERN, "routers/places.py": KERN,
-    "schemas/article.py": KERN, "schemas/order.py": KERN, "schemas/process.py": KERN,
-    "services/articles.py": KERN, "services/consumption.py": KERN, "services/flow.py": KERN,
-    "services/instances.py": KERN, "services/kern.py": KERN, "services/loop.py": KERN,
-    "services/materialize.py": KERN, "services/order_state.py": KERN,
-    "services/orders.py": KERN, "services/places.py": KERN, "services/process.py": KERN,
-    "services/release.py": KERN, "services/voucher.py": KERN, "services/voucher_rules.py": KERN,
-    "services/workstep.py": KERN,
-    "domain/log.py": "Wort der Kern-Tabelle «instances» (TABLE_WORDS) – E1 nimmt den Kern heraus",
-    "services/objects.py": "Typ «instance» der Registry – E1 nimmt den Kern heraus",
-    "services/ai_tools.py": "Beschreibung der Werkzeuge nennt Instanzen – E1 mit ROUTES",
-    "services/reading.py": "Auftrag an die KI: «Chargen» → «Los / Charge-Nr.» mit E1",
-    "domain/competences.py": "«Kompetenz» → «Fähigkeit» (E1/E2, Migration der Wörter)",
-    "services/tasks.py": "«Kompetenz» → «Fähigkeit» (E1/E2)",
-    "schemas/admin.py": "Feld «Kompetenzen» → «Fähigkeiten» (E1/E2)",
-    "domain/words.py": "das Wörterbuch selbst nennt die verbotenen Wörter",
-}
+#: ►► **Die Quelle der Wörter** – sie nennt die verbotenen Wörter, um sie zu verbieten. Keine
+#: Ausnahme, sondern der Gegenstand des Wächters. ◄◄
+SOURCE = "domain/words.py"
+
+#: ►► **Die Ausnahmeliste – leer seit E1** (der alte Kern ist weg). Eine neue Ausnahme braucht
+#: einen Grund und einen Entscheid; ein Fachbegriff mit einem alten Wort gehört stattdessen nach
+#: ``words.ALLOWED`` («Reverse Charge»). ◄◄
+EXCEPTIONS: dict[str, str] = {}
 
 
 def _docstrings(tree: ast.AST) -> set[int]:
@@ -65,11 +51,16 @@ def test_no_old_word_outside_the_exceptions():
     bad = []
     for path in sorted(APP.rglob("*.py")):
         rel = path.relative_to(APP).as_posix()
-        if rel in EXCEPTIONS:
+        if rel in EXCEPTIONS or rel == SOURCE:
             continue
         bad += [f"{rel}:{line} → {', '.join(found)}" for line, found in old_words(path.read_text())]
     assert not bad, ("Ein altes Wort (domain/words.NEVER) – nimm das Wort aus dem Wörterbuch:\n  "
                      + "\n  ".join(bad))
+
+
+def test_the_exception_list_is_empty():
+    """Seit E1 trägt keine Datei mehr ein altes Wort – die Liste bleibt leer."""
+    assert EXCEPTIONS == {}
 
 
 def test_the_exceptions_do_not_rot():
@@ -88,3 +79,4 @@ def test_the_guard_sees_its_bug_form():
     assert old_words(src) == [(3, ["Einzelinstanzen"])]
     assert words.forbidden_in("Kompetenzen und Chargennummer") == ["Kompetenzen", "Chargennummer"]
     assert words.forbidden_in("Fassung · Stück · Inhalt · Los") == []
+    assert words.forbidden_in("0 % Reverse Charge, aber eine Charge") == ["Charge"]

@@ -89,7 +89,7 @@ def _prompt(reqs: list[Requirement], arts: list[str], hint: Optional[str] = None
              "- text: der lesbare Text, wörtlich, höchstens 6000 Zeichen (der Anfang, wenn es mehr ist).",
              "- keywords_de / keywords_en: je 5 bis 15 Stichworte für die Suche.",
              "- numbers: jede Nummer und Referenz (Bestellnummer, Rechnungsnummer, neunstellige "
-             "Nummern, Chargen).",
+             "Nummern, Lose).",
              "- facts: die wichtigsten Angaben (höchstens 30) als Bezeichnung und Wert.",
              "- requirement und values: Passt das Dokument zu einer dieser offenen Anforderungen, "
              "gib ihre Nummer an und lies jedes ihrer Felder ab, wie es dort beschrieben ist (label "
@@ -203,7 +203,7 @@ def values_for(db: Session, doc: Document, *, field: str, part: Optional[str],
 
 
 #: ►► **Wer eine Referenz auf dem Blatt kennt** (eine Bestellreferenz → der Datensatz dazu) – jede
-#: Stelle meldet sich an; heute die Bestellung im Zahlungsmodul (``services/kern``). ◄◄
+#: Stelle meldet sich an (heute keine – der Neubau meldet die Bestellung an, E2). ◄◄
 REFERENCES: list[Callable[[Session, list[str]], Optional[tuple[int, str]]]] = []
 
 

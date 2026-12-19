@@ -27,4 +27,4 @@ export type WordKey = keyof typeof WORDS;
 /** Die alten Wörter, die nie vorkommen (Wächter R83) – als Wortanfang, auch gebeugt. */
 export const NEVER_WORDS = ["Revision", "Instanz", "Einzelinstanz", "Gebinde", "Charge", "Aussondern", "aussondern", "Abweichungsauftrag", "Nichtkonformität", "Vier-Augen", "Kompetenz", "Prüfer", "Mietstück", "Betriebsmittel", "Hilfsmittel"] as const;
 /** Was trotz eines verbotenen Wortes so heisst (das Feld «Los / Charge-Nr.»). */
-export const ALLOWED_PHRASES = ["Los / Charge-Nr."] as const;
+export const ALLOWED_PHRASES = ["Los / Charge-Nr.", "Reverse Charge"] as const;

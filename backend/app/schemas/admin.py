@@ -325,7 +325,7 @@ class ErpAdminUpdate(UserProfileUpdate):
     role: Optional[Role] = Field(None, description="Zugang: 'admin', 'employee' (Personal) oder 'user' (Kunde, Lieferant). Nur der Admin.")
     #: **Was die Person kann** (Projektakte «Aufgaben») – Wörter aus ``domain/competences``;
     #: nur am Personal, nur der Admin (Angaben von Mitarbeitenden, ``person.staff``).
-    competences: Optional[list[str]] = Field(None, description="Was die Person kann (nur Personal, nur der Admin): Wörter aus der Liste der Kompetenzen.")
+    competences: Optional[list[str]] = Field(None, description="Was die Person kann (nur Personal, nur der Admin): Wörter aus der Liste der Fähigkeiten.")
 
 
 class PersonCreate(BaseModel):

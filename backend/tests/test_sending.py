@@ -8,15 +8,12 @@ import pytest
 
 from app.core.actor import act
 from app.domain import communication as dc
-from app.domain import voucher as vo
 from app.domain.errors import Rejected
 from app.models import Document, MailLink, Message, MessageParty
-from app.schemas.communication import MessageIn, MessageVoucher
-from app.schemas.voucher import VoucherUpdate
+from app.schemas.communication import MessageIn
 from app.services import communication, documents, mailbox, sites
-from app.services import voucher as svc
 from tests.runner import session
-from tests.test_zahlung_ablauf import _house, _person, _ready, _scene, _staff
+from tests.factories import house as _house, new_person, party as _person
 
 
 @pytest.fixture
@@ -28,6 +25,10 @@ def db():
     finally:
         s.rollback()
         s.close()
+
+
+def _staff(db):
+    return new_person(db, "admin", first_name="Clemens", last_name="Fritsche")
 
 
 def _channel(db, staff):
@@ -80,34 +81,6 @@ def test_a_document_rides_in_the_mail_and_the_lock_holds(db):
                                            body="x", delivery="circular",
                                            documents=[doc.object_id]), staff)
     assert e.value.field == "documents", "(d)"
-
-
-def test_the_offer_goes_out_in_the_mail_written_at_the_person(db):
-    """Anbieten aus der Eingabe. Bug-Formen: (a) das Papier geht in einer zweiten, automatischen
-    Mail hinaus; (b) die Mail trägt das Papier nicht; (c) scheitert die Mail, bleibt das Papier
-    trotzdem ausgestellt (nicht ganz oder gar nicht)."""
-    staff = _staff(db)
-    act(db, "person", staff.object_id, "ui")
-    channel = _channel(db, staff)
-    order, step, row, who = _scene(db, first=True)
-    _ready(db, order, step, row)
-    before = db.query(Message).count()
-    msg = communication.create(db, MessageIn(
-        channel=channel, to=[who.object_id], subject="Offerte", body="Gerne.",
-        voucher=MessageVoucher(order=order.object_id, step=step.id,
-                               update=VoucherUpdate(action="ask"))), staff)
-    (offer,) = svc.documents_of(db, svc.of_step(db, step.id), vo.OFFER_DOC)
-    assert db.query(Message).count() == before + 1, "(a) genau eine Mail"
-    paper = db.get(Document, offer.document_id)
-    assert paper.object_id in _about(db, msg), "(b)"
-    sp = db.begin_nested()
-    with pytest.raises(Rejected):
-        communication.create(db, MessageIn(
-            channel=channel, to=[], subject="Mahnung", body="x",
-            voucher=MessageVoucher(order=order.object_id, step=step.id,
-                                   update=VoucherUpdate(action="revoke"))), staff)
-    sp.rollback()
-    assert svc.of_step(db, step.id).stage != vo.CANCELLED, "(c)"
 
 
 def test_the_page_opens_by_the_lock_and_names_who_acts(db):
@@ -179,21 +152,18 @@ def test_the_closing_stands_in_the_draft_and_goes_out_as_left(db):
 
 def test_the_preview_is_the_mail_and_leaves_nothing(db):
     """«Vorschau» zeigt die Mail selbst (Entscheid 12). Bug-Formen: (a) die Vorschau weicht von
-    der Mail ab (zweite Vorlage); (b) sie legt etwas an – Mail, Papier, Link."""
+    der Mail ab (zweite Vorlage); (b) sie legt etwas an – Mail, Link."""
     staff = _staff(db)
     act(db, "person", staff.object_id, "ui")
-    channel = _channel(db, staff)
-    order, step, row, who = _scene(db, first=True)
-    _ready(db, order, step, row)
-    data = MessageIn(channel=channel, to=[who.object_id], subject="Offerte", body="Gerne.",
-                     closing="Herzlich",
-                     voucher=MessageVoucher(order=order.object_id, step=step.id,
-                                            update=VoucherUpdate(action="ask")))
+    channel, who = _channel(db, staff), _person(db)
+    doc = _doc(db, staff)
+    data = MessageIn(channel=channel, to=[who.object_id], subject="Brief", body="Gerne.",
+                     closing="Herzlich", documents=[doc.object_id])
     before = (db.query(Message).count(), db.query(MailLink).count(), db.query(Document).count())
     html = communication.preview(db, data, staff)
     assert (db.query(Message).count(), db.query(MailLink).count(),
             db.query(Document).count()) == before, "(b)"
-    assert "Offerte ansehen" in html and "Herzlich" in html and "Gerne." in html, "(a)"
+    assert "Herzlich" in html and "Gerne." in html, "(a)"
     sent = communication.create(db, data, staff)
     strip = lambda h: re.sub(r"t=[\w-]+|<[^>]*Message-ID[^>]*>", "", h)  # noqa: E731
     assert strip(sent.html) == strip(html), "(a) dieselbe Mail bis auf den Link"

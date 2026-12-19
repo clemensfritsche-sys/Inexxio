@@ -2,10 +2,8 @@
 jede Mail mit Dokumenten: wer den Link hat, sieht ihre offenen Dokumente – eins oder mehrere; ein
 **vertrauliches** nur, wer angemeldet im Schloss steht (``mail_link.opens``), sonst bittet die Seite
 um die Anmeldung (``login``). Je Dokument handelt, wer auf der Seite ist (``mail_link.acting``):
-unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist; ist es ein **Papier eines
-Belegs** (Offerte, Rechnung …), annehmen oder ablehnen, wenn sie die Partei ist – mit denselben
-Verben wie im ERP (``voucher_docs.public_act``, ``can`` ist die Tür). **Bezahlen** kann jeder mit
-dem Link. Ist keins mehr da: 410 mit einem Satz."""
+unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist. Ist keins mehr da: 410 mit
+einem Satz."""
 
 from typing import Any, Optional
 
@@ -15,25 +13,17 @@ from sqlalchemy.orm import Session
 from ..core.actor import public
 from ..core.auth import maybe_user
 from ..core.database import DB
-from ..models import Document, Order, UserProfile
+from ..models import Document, UserProfile
 from ..schemas.documents import DeclineIn, PublicMail, SignIn
-from ..schemas.process import PaymentSetup
-from ..services import log, mail_link, people, signing, stripe_pay, voucher_docs
-from ..domain.errors import Conflict, NotFound
+from ..services import log, mail_link, people, signing
+from ..domain.errors import NotFound
 
 router = APIRouter(prefix="/api/v1/public/document", tags=["public"])
 
 
 def _one(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
-    """Ein Dokument der Seite – und, bei einem Papier eines Belegs, der Vorgang (dann zeigt sie
-    das aktuelle Papier dieser Partei)."""
-    out = signing.view(db, doc, person)
-    found = voucher_docs.deal_of(db, doc)
-    if found is not None:
-        deal = voucher_docs.public_view(db, *found, person)
-        out["html"] = deal.pop("html")
-        out["deal"] = deal
-    return out
+    """Ein Dokument der Seite – mit seinen Unterschriften und wer handelt."""
+    return signing.view(db, doc, person)
 
 
 #: Wer angemeldet ist – oder niemand (die Seite geht auch ohne).
@@ -100,41 +90,3 @@ def decline(token: str, nr: int, data: DeclineIn, db: Session = DB,
     signing.decline(db, seen.doc(nr), seen.person, data.reason)
     db.flush()
     return _page(db, seen)
-
-
-def _deal(seen: _Seen, db: Session, nr: int):
-    found = voucher_docs.deal_of(db, seen.doc(nr))
-    if found is None:
-        raise Conflict("Dieses Dokument ist kein Angebot und keine Rechnung.")
-    return found
-
-
-@router.post("/{token}/{nr}/agree", response_model=PublicMail, dependencies=[public("link")])
-def agree(token: str, nr: int, db: Session = DB, login: Optional[UserProfile] = LOGIN):
-    """**Die Offerte annehmen** – als die Partei; die Auftragsbestätigung geht hinaus."""
-    seen = _Seen(db, token, login)
-    voucher_docs.public_act(db, *_deal(seen, db, nr), "agree", seen.person)
-    db.flush()
-    return _page(db, seen)
-
-
-@router.post("/{token}/{nr}/reject", response_model=PublicMail, dependencies=[public("link")])
-def reject(token: str, nr: int, db: Session = DB, login: Optional[UserProfile] = LOGIN):
-    """**Die Offerte ablehnen** – als die Partei."""
-    seen = _Seen(db, token, login)
-    voucher_docs.public_act(db, *_deal(seen, db, nr), "reject", seen.person)
-    db.flush()
-    return _page(db, seen)
-
-
-@router.post("/{token}/{nr}/payment", response_model=PaymentSetup, dependencies=[public("link")])
-def payment(token: str, nr: int, db: Session = DB, login: Optional[UserProfile] = LOGIN):
-    """**Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag; jeder, dem der Link
-    das Dokument öffnet. Gebucht wird erst, wenn der Zahlungsdienst es meldet."""
-    seen = _Seen(db, token, login)
-    row, rec = _deal(seen, db, nr)
-    if "pay_online" not in voucher_docs.public_view(db, row, rec)["actions"]:
-        raise Conflict("Hier ist nichts mit Karte zu bezahlen.")
-    order = db.query(Order).filter(Order.id == row.order_id).first()
-    return PaymentSetup(**stripe_pay.prepare(db, row=row, order=order,
-                                             viewer=voucher_docs.party_user(db, rec)))

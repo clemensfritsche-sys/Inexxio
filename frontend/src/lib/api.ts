@@ -1,5 +1,5 @@
 import type { components, paths } from '@/types/api';
-import type { Article, UserProfile } from '@/types';
+import type { UserProfile } from '@/types';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
@@ -107,10 +107,9 @@ type Ok<O> = O extends { responses: infer R }
 type In<M extends Method, P extends Route<M>> = BodyOf<Op<M, P>>;
 type Res<M extends Method, P extends Route<M>> = Narrowed<Ok<Op<M, P>>>;
 
-/** **Was `types/index.ts` enger fasst als das Backend** (die Rolle einer Person; Status,
- *  Einheit und Serialisierung eines Artikels – dort `string`) – verengt an dieser einen Stelle. */
+/** **Was `types/index.ts` enger fasst als das Backend** (die Rolle einer Person – dort
+ *  `string`) – verengt an dieser einen Stelle. */
 type Narrowed<T> = T extends components['schemas']['UserProfileResponse'] ? UserProfile
-  : T extends components['schemas']['ArticleResponse'] ? Article
   : T extends (infer E)[] ? Narrowed<E>[] : T;
 
 type Loose = { path?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown };
@@ -421,22 +420,6 @@ class ApiClient {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/decline', { path: { token, nr }, body: { reason } });
   }
 
-  /** **Die Offerte annehmen** – als die Partei eines Belegs; die Antwort ist die neue Seite. */
-  agreeDocument(token: string, nr: number) {
-    return this.call('post', '/api/v1/public/document/{token}/{nr}/agree', { path: { token, nr } });
-  }
-
-  /** **Die Offerte ablehnen** – als die Partei; die Antwort ist die neue Seite. */
-  rejectDocument(token: string, nr: number) {
-    return this.call('post', '/api/v1/public/document/{token}/{nr}/reject', { path: { token, nr } });
-  }
-
-  /** **Mit Karte bezahlen** – die Zahlungsabsicht über den offenen Betrag (wie
-   *  `prepareVoucherPayment`); jeder mit dem Link, gebucht wird vom Webhook. */
-  prepareDocumentPayment(token: string, nr: number) {
-    return this.call('post', '/api/v1/public/document/{token}/{nr}/payment', { path: { token, nr } });
-  }
-
   // ─── Claude (MCP): verbinden und trennen (`routers/mcp.py`) ─────────────────
 
   /** Welcher Claude-Client verbunden werden will (Seite `/erp/verbinden`). */
@@ -530,21 +513,7 @@ class ApiClient {
     return this.call('patch', '/api/v1/erp/records/{object_id}', { path: { object_id: objectId }, body });
   }
 
-  // ─── Der Beleg (Modul «Zahlung») ────────────────────────────────────────────
-
-  /** **Eine Handlung am Beleg** – ein Endpunkt, eine Tabelle (`voucher.VERBS`). */
-  updateVoucher(orderObjectId: number, stepId: number,
-                body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher'>) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher',
-      { path: { object_id: orderObjectId, step_id: stepId }, body });
-  }
-
-  /** **Vorschau → Freigeben**: das Papier, das diese Handlung hinausgäbe – es geschieht nichts. */
-  previewVoucher(orderObjectId: number, stepId: number,
-                 body: In<'post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher/preview'>) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher/preview',
-      { path: { object_id: orderObjectId, step_id: stepId }, body });
-  }
+  // ─── Dokumente, Personen, Verlauf, Nachrichten, Aufgaben ────────────────────
 
   /** **Ein Anhang einer Nachricht als Datei** – für den Entwurf eines Dokuments. */
   async messageAttachment(messageId: number, index: number, name: string): Promise<File> {
@@ -566,43 +535,10 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/documents/template', { body: { company, kind } });
   }
 
-  /** **Eine Zahlung über den offenen Betrag vorbereiten** (Karte) – ändert am Beleg nichts;
-   *  gebucht wird vom Webhook. */
-  prepareVoucherPayment(objectId: number, stepId: number) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher/payment',
-      { path: { object_id: objectId, step_id: stepId } });
-  }
-
-  /** **Wie man diese Rechnung überweist** – Bankverbindung, Referenz, QR-Rechnung als Bild. */
-  voucherTransfer(objectId: number, stepId: number, req: Req = {}) {
-    return this.call('get', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher/transfer',
-      { path: { object_id: objectId, step_id: stepId } }, req);
-  }
-
-  /**
-   * ►►► **Welche Rechnung mindert dieser Beleg?** ◄◄◄ Gesucht über **alle Aufträge** (auf dem
-   * Server): eine Gutschrift gehört in den Auftrag, in dem die Ware zurückkommt.
-   */
-  voucherCorrectable(objectId: number, stepId: number, search = '', req: Req = {}) {
-    return this.call('get', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher/correctable',
-      { path: { object_id: objectId, step_id: stepId }, query: { search: search.trim() || undefined } }, req);
-  }
-
-  /**
-   * **Geld zurück – über den Dienst, der es eingezogen hat.** Nur für eine **Karten**-
-   * Zahlung: bar und per Überweisung ist die Erstattung eine gewöhnliche negative Zahlung.
-   */
-  refundVoucherPayment(objectId: number, stepId: number, entryId: number, amount?: string) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/voucher/refund', {
-      path: { object_id: objectId, step_id: stepId },
-      body: { action: 'refund_online', entry: entryId, ...(amount ? { amount } : {}) },
-    });
-  }
-
   /**
    * **Personen suchen** – Nummer, Firma, Name oder E-Mail, ohne Rollenfilter
-   * (`people.search`, die eine Personensuche). Gegenpartei eines Belegs, Partner im
-   * Editor, Empfänger einer Nachricht.
+   * (`people.search`, die eine Personensuche). Empfänger einer Nachricht, wer im Schloss
+   * steht, wer unterschreibt.
    */
   searchPeople(search?: string, limit = 20, staff = false) {
     return this.call('get', '/api/v1/erp/people',
@@ -790,13 +726,6 @@ class ApiClient {
   /** **Verwerfen** – eine gescheiterte Aufnahme verschwindet aus dem «+». */
   dismissRecording(id: number) {
     return this.call('post', '/api/v1/erp/recordings/{recording_id}/dismiss', { path: { recording_id: id } });
-  }
-
-  // ─── Zahlungen (eine Ableitung aus den Zahlungsmodulen) ────────────────────
-  /** **Die Zahlungen einer Person** (`person`) **oder einer eigenen Gesellschaft**
-   *  (`company`) – neueste Nummer zuoberst. */
-  paymentsOf(scope: { person: number } | { company: number }, req?: Req) {
-    return this.call('get', '/api/v1/erp/payments', { query: scope }, req);
   }
 
   // ─── Website-Statistik ─────────────────────────────────────────────────────
@@ -1083,37 +1012,8 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/newsletter/{object_id}/unsubscribe', { path: { object_id: objectId } });
   }
 
-  // ─── ERP Articles ──────────────────────────────────────────────────────────
-
-  /** Der Artikel-Feed; `search` sucht im Namen. */
-  getArticles(search?: string, limit?: number, offset = 0) {
-    return this.call('get', '/api/v1/erp/articles',
-      { query: { search: search?.trim() || undefined, limit: limit || undefined, offset: offset || undefined } });
-  }
-
-  getArticle(objectId: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/articles/{object_id}', { path: { object_id: objectId } }, req);
-  }
-
-  /** Wäre dieser Artikel-Entwurf freigebbar? Legt nichts an und zieht keine Nummer –
-   *  dieselbe Regel, die auch die Anlage prüft (services/articles.validate_draft). */
-  validateArticle(body: In<'post', '/api/v1/erp/articles/validate'>, req?: Req) {
-    return this.call('post', '/api/v1/erp/articles/validate', { body }, req);
-  }
-
-  /** Anlegen **ist** Freigeben: Spezifikation UND Erzeugungsprozess in einem Aufruf –
-   *  erst dabei entsteht der Datensatz und seine Objektnummer. */
-  createArticle(body: In<'post', '/api/v1/erp/articles'>) {
-    return this.call('post', '/api/v1/erp/articles', { body });
-  }
-
-  /** Namensvorschläge gegen Dubletten; leer → die häufigsten bestehenden Namen. */
-  articleNameSuggestions(q: string) {
-    return this.call('get', '/api/v1/erp/articles/name-suggestions', { query: { q } });
-  }
-
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
-  /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie die Instanzen). */
+  /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
   getDocuments(search = '', limit = 100, offset = 0) {
     return this.call('get', '/api/v1/erp/documents', { query: { search, limit, offset } });
   }
@@ -1151,12 +1051,6 @@ class ApiClient {
     const route: Route<'post'> = '/api/v1/erp/onshape/step';
     const blob = await this.request<Blob>(fill(route, {}), { method: 'POST', body: JSON.stringify(body) }, 'blob');
     return new File([blob], name, { type: 'model/step' });
-  }
-  onshapeNumbered(objectId: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/onshape/number/{object_id}', { path: { object_id: objectId } }, req);
-  }
-  onshapeNumber(objectId: number, body: In<'post', '/api/v1/erp/onshape/number/{object_id}'>) {
-    return this.call('post', '/api/v1/erp/onshape/number/{object_id}', { path: { object_id: objectId }, body });
   }
 
   /** **Ein 3D-Modell im Entwurf lesen** – Masse und ihre Grafik (`domain/step`), nichts gespeichert. */
@@ -1238,170 +1132,11 @@ class ApiClient {
     return res.json();
   }
 
-  // Bestand eines Artikels: Aufstellung über ALLE Stücke + eine Seite Instanzen.
-  getArticleStock(objectId: number, limit = 50, offset = 0, req?: Req) {
-    return this.call('get', '/api/v1/erp/articles/{object_id}/stock',
-      { path: { object_id: objectId }, query: { limit, offset } }, req);
-  }
-
-  // Ebene 3: die Nummern der Einzelinstanzen – seitenweise, auf Klick; `statuses` ist eine Menge.
-  getInstanceUnits(objectId: number, opts: {
-    statuses?: readonly string[]; limit?: number; offset?: number;
-  } = {}, req?: Req) {
-    return this.call('get', '/api/v1/erp/instances/{object_id}/units', {
-      path: { object_id: objectId },
-      query: { status: [...(opts.statuses ?? [])], limit: opts.limit ?? 60, offset: opts.offset ?? 0 },
-    }, req);
-  }
-
-  /** **Woraus besteht ein Stück – und worin steckt es?** Abgeleitet aus dem Log
-   *  (`services/genealogy`); erst auf Klick. */
-  getUnitGenealogy(objectId: number, suffix: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/instances/{object_id}/units/{suffix}/genealogy',
-      { path: { object_id: objectId, suffix } }, req);
-  }
-
-  // ─── Auftrag ───────────────────────────────────────────────────────────────
-  // Kein Entwurfs-Endpunkt: der Entwurf lebt im Browser, erst `createOrder` legt ihn an.
-
-  getOrders(limit = 0, offset = 0, search = '') {
-    return this.call('get', '/api/v1/erp/orders',
-      { query: { limit: limit || undefined, offset: offset || undefined, search: search || undefined } });
-  }
-
-  getOrder(objectId: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId } }, req);
-  }
-
-  /** Wäre dieser Entwurf speicherbar? Dieselbe Regel wie beim Anlegen, legt nichts an. */
-  validateOrder(body: In<'post', '/api/v1/erp/orders/validate'>, req?: Req) {
-    return this.call('post', '/api/v1/erp/orders/validate', { body }, req);
-  }
-
-  /** Anlegen **ist** Freigeben: ein Aufruf, eine Transaktion – der Auftrag entsteht,
-   *  bekommt seine Nummer, die Stücke passieren das Start-Objekt (PROCESS_CORE.md §6.3). */
-  createOrder(body: In<'post', '/api/v1/erp/orders'>) {
-    return this.call('post', '/api/v1/erp/orders', { body });
-  }
-
-  /** **Das Datum des Auftrags** setzen oder verschieben – «bis» oder «ab», `null` = keins. */
-  setOrderDate(objectId: number, date: In<'post', '/api/v1/erp/orders/{object_id}/date'>['date']) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/date',
-      { path: { object_id: objectId }, body: { date } });
-  }
-
-  /** **Die Wiederholung beenden** – nur am neuesten Auftrag der Kette (`services/loop.end`). */
-  endLoop(objectId: number) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/loop/end', { path: { object_id: objectId } });
-  }
-
-  /** **Eine Seite wählbarer Einzelinstanzen** – Gesperrte kommen mit (die Oberfläche nennt
-   *  den Grund). `preselect`: die FIFO-Vorauswahl rechnet der Server, nie eine gekappte Seite. */
-  getUnitOptions(opts: {
-    articleObjectId?: number; search?: string; status?: string[];
-    preselect?: number; limit?: number; offset?: number;
-  } = {}, req?: Req) {
-    return this.call('get', '/api/v1/erp/orders/unit-options', {
-      query: {
-        article: opts.articleObjectId || undefined, search: opts.search?.trim() || undefined,
-        status: opts.status, preselect: opts.preselect || undefined,
-        limit: opts.limit || undefined, offset: opts.offset || undefined,
-      },
-    }, req);
-  }
-
-  /** Welche Artikel kann eine Definitionszeile aufnehmen? **Gesucht, nicht geladen** –
-   *  passend zur Eingabe oder genau der gewählte (`objectId`). */
-  getArticleOptions(opts: { search?: string; objectId?: number; limit?: number } = {}, req: Req = {}) {
-    return this.call('get', '/api/v1/erp/orders/article-options', {
-      query: {
-        object_id: opts.objectId,
-        search: opts.objectId == null ? opts.search?.trim() || undefined : undefined,
-        limit: opts.limit || undefined,
-      },
-    }, req);
-  }
-
-  /** Die Stücke **einer Kante** des Prozessbildes – erst beim Aufklappen. */
-  getOrderUnits(objectId: number, edge: string, limit = 100, offset = 0) {
-    return this.call('get', '/api/v1/erp/orders/{object_id}/units',
-      { path: { object_id: objectId }, query: { edge, limit, offset } });
-  }
-
-  // ─── Erzeugungsprozess des Artikels (Vorlage) ──────────────────────────────
-  // Die Vorlage führt nichts aus und hat keinen Schreib-Endpunkt (entsteht mit dem Artikel).
-
-  getArticleProcess(objectId: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/articles/{object_id}/process', { path: { object_id: objectId } }, req);
-  }
-
-  /** Was sich modellieren lässt – Modultypen und Erfassungspunkt-Typen, vom Backend. */
-  getModuleCatalog(req: Req = {}) {
-    return this.call('get', '/api/v1/erp/orders/module-catalog', {}, req);
-  }
-
-  /**
-   * «Bestätigen» – der eine Ausführungs-Endpunkt, **für genau eine Instanz**. `values`:
-   * Nummer der Einzelinstanz → (Punkt-`key` → Wert); `verification` = `scan` | `manual`.
-   */
-  confirmStep(objectId: number, stepId: number, values: Record<string, Record<string, unknown>> = {},
-              instanceObjectId?: number | null, verification?: string,
-              sources: number[] = [], place: number | null = null) {
-    return this.call('post', '/api/v1/erp/orders/{object_id}/steps/{step_id}/confirm', {
-      path: { object_id: objectId, step_id: stepId },
-      body: {
-        values,
-        instance_object_id: instanceObjectId ?? null,
-        verification: verification ?? null,
-        // Woraus verbaut wird; leer = der freie Bestand, älteste zuerst.
-        sources,
-        // Wohin bewegt wurde: Verifikation eines festen Ziels, sonst die Wahl.
-        place,
-      },
-    });
-  }
-
-  /**
-   * Die Nummern **einer Gruppe dieser Instanz an diesem Modul** – erst auf Klick.
-   * `sample` = die gezogenen (je ein Wertesatz). Die durchgefallenen stehen in `StepWork.failed_numbers`.
-   */
-  stepHold(objectId: number, stepId: number, instance: number, group: 'sample') {
-    return this.call('get', '/api/v1/erp/orders/{object_id}/steps/{step_id}/hold',
-      { path: { object_id: objectId, step_id: stepId }, query: { instance, group } });
-  }
-
-  /** **Was an diesem Modul passiert ist** – je Einzelinstanz, aus dem Log (`services/record`),
-   *  erst auf Klick. */
-  stepRecord(objectId: number, stepId: number, limit = 200, offset = 0, req: Req = {}) {
-    return this.call('get', '/api/v1/erp/orders/{object_id}/steps/{step_id}/record',
-      { path: { object_id: objectId, step_id: stepId }, query: { limit, offset } }, req);
-  }
-
-  // Instanz-Feed: Zusammenfassungen, durchsucht und seitenweise auf dem Server.
-  getInstances(limit = 0, offset = 0, search = '') {
-    return this.call('get', '/api/v1/erp/instances',
-      { query: { limit: limit || undefined, offset: offset || undefined, search: search || undefined } });
-  }
-
   // Universelle Objektnummer serverseitig auf ihren Typ auflösen (Scan/Navigation)
   resolveObject(objectId: number) {
     return this.call('get', '/api/v1/erp/objects/{object_id}', { path: { object_id: objectId } });
   }
 
-  /** **Kann diese Objektnummer etwas halten?** 404 ist die Antwort «kein Ort», kein Ausfall. */
-  getPlace(objectId: number, req: Req = {}) {
-    return this.call('get', '/api/v1/erp/places/{object_id}', { path: { object_id: objectId } }, req);
-  }
-
-  /** **Halter suchen** – Nummer oder Name; die eine Quelle jeder Zielort-Eingabe, angeboten
-   *  wird nur, was Halter sein kann. */
-  searchPlaces(search: string) {
-    return this.call('get', '/api/v1/erp/places', { query: { search } });
-  }
-
-  getInstance(objectId: number, req?: Req) {
-    return this.call('get', '/api/v1/erp/instances/{object_id}', { path: { object_id: objectId } }, req);
-  }
 }
 
 /** Ein Gespräch des Assistenten, wie das Backend es zurückgibt (auch im Stream von `say`). */

@@ -5,10 +5,8 @@ Modultyp einmal (``SENTENCES``). Die Lücken füllt das Modul aus seinen eigenen
 (Partei, Bestellung, Betrag). Offen ist eine Anforderung, solange ihr Pflichtfeld leer ist;
 eine Tabelle «offene Anforderungen» gibt es nicht.
 
-Heute fordern an: das Zahlungsmodul (Lieferantenrechnung bei einer Ausgabe,
-Ausfuhrnachweis bei einem Export – angemeldet aus ``services/kern``) und die Zeiterfassung
-(Nachweis einer Absenz). Eine
-offene Anforderung zählt ins «zu tun» des Datensatzes, an dem sie steht.
+Heute fordert die Zeiterfassung an (Nachweis einer Absenz); der Neubau meldet seine Quellen
+in ``SOURCES`` an (Bauplan E2: Lieferantenrechnung, Ausfuhrnachweis). Eine offene Anforderung zählt ins «zu tun» des Datensatzes, an dem sie steht.
 """
 
 from __future__ import annotations
@@ -28,7 +26,7 @@ from ..domain import policy
 class Requirement:
     """Ein Dokument, auf das ein Modul wartet."""
 
-    key: str                      # «voucher.original:<step>» – stabil, für die Zuordnung
+    key: str                      # «time.proof:<Eintrag>» – stabil, für die Zuordnung
     label: str                    # «Lieferantenrechnung fehlt»
     sentence: str                 # der Satz der Anforderung, Lücken gefüllt
     fields: tuple[str, ...]       # was die KI ablesen soll
@@ -39,8 +37,8 @@ class Requirement:
     expected: dict = field(default_factory=dict)   # was der Code vergleicht (Betrag …)
 
 
-#: ►►► **Die Sätze – je Art einmal.** ◄◄◄ ``{…}`` sind die Lücken. Die des Kerns
-#: (Lieferantenrechnung, Ausfuhrnachweis) stehen bei ihrer Quelle (``services/kern``).
+#: ►►► **Die Sätze – je Art einmal.** ◄◄◄ ``{…}`` sind die Lücken. Eine angemeldete Quelle
+#: bringt ihre eigenen mit.
 SENTENCES = {
     "time.proof": (
         "Nachweis",
@@ -113,7 +111,7 @@ def expense(db: Session, viewer: UserProfile, hint: Optional[str]) -> Optional[R
 Source = Callable[[Session, UserProfile], list[Requirement]]
 
 #: ►►► **Jede Quelle meldet sich an** (``source``). ◄◄◄ Hier die Zeiterfassung (Nachweis einer
-#: Absenz); das Zahlungsmodul des Kerns meldet seine in ``services/kern`` an.
+#: Absenz); eine neue Quelle meldet sich ebenso an.
 SOURCES: list[Source] = []
 
 

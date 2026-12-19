@@ -8,8 +8,8 @@ Wunsch die **STEP-Datei** (AP242, mit den Massen), die dann ein gewöhnliches Do
 
 Anmeldung: der API-Schlüssel des Unternehmenskontos (``ONSHAPE_ACCESS_KEY`` ·
 ``ONSHAPE_SECRET_KEY``, Secret Manager) als HTTP-Basic – ohne ihn gibt es Onshape nicht
-(``Unavailable``). Gelesen wird immer eine Version; **geschrieben wird nur eins**: nach der
-Freigabe die Artikelnummer ans Teil («Part number», ``number_article``).
+(``Unavailable``). Gelesen wird immer eine Version; **geschrieben wird nur eins**: eine Nummer ans
+Teil («Part number», ``write_number`` – eine Bibliothek, bis der neue Artikel sie wieder ruft).
 """
 
 from __future__ import annotations
@@ -17,16 +17,12 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Optional
 
 import httpx
-from sqlalchemy.orm import Session, aliased
 
 from ..core.config import get_settings
-from ..domain.errors import Invalid, NotFound, Rejected, Unavailable, Upstream
-from ..models import Article, Log
-from . import log
+from ..domain.errors import Invalid, NotFound, Unavailable, Upstream
 
 BASE = "https://cad.onshape.com"
 #: Wie lange auf den STEP-Export gewartet wird – unter den 60 s des Hostings.
@@ -232,72 +228,3 @@ def write_number(url: str, part: str, number: str) -> None:
         except httpx.HTTPError:
             raise Upstream("Onshape antwortet gerade nicht.")
         _check(r, writing=True)
-
-
-# ─── Am Artikel: die Nummer zurück nach Onshape ─────────────────────────────────────────
-#: Ereignisse am Artikel: aus Onshape übernommen (``url``, ``part``, ``version``) · Nummer dort
-#: geschrieben. Die Verbindung steht nur hier – der Artikel hat kein Feld dafür.
-LINKED, NUMBERED = "onshape.linked", "onshape.numbered"
-Log_ = aliased(Log)
-
-
-def _last_link(db: Session, article: int) -> Optional[Log]:
-    return (db.query(Log).filter(Log.event == LINKED, Log.object_id == article)
-            .order_by(Log.id.desc()).first())
-
-
-def number_article(db: Session, article: int, url: Optional[str] = None,
-                   part: Optional[str] = None, version: Optional[str] = None) -> Optional[str]:
-    """►► **Die Artikelnummer ans Teil schreiben** – gleich nach der Freigabe (mit ``url`` und
-    ``part``: die Verbindung wird festgehalten) oder als «Nochmal» (ohne: die festgehaltene).
-    Scheitert Onshape, bleibt die Verbindung stehen und ist eine Aufgabe (``pending``); der
-    Grund kommt als Satz zurück, nie als Fehler – die Freigabe ist ja geschehen. ◄◄"""
-    if db.query(Article.id).filter(Article.object_id == article).first() is None:
-        raise NotFound(f"Einen Artikel {article} gibt es nicht.")
-    if url and part:
-        parse(url)
-        log.event(db, LINKED, article, {"url": url, "part": part, "version": version})
-    else:
-        last = _last_link(db, article)
-        if last is None:
-            raise NotFound(f"Der Artikel {article} kam nicht aus Onshape.")
-        url, part = last.payload["url"], last.payload["part"]
-    try:
-        write_number(url, part, str(article))
-    except Rejected as e:
-        return str(e)
-    log.event(db, NUMBERED, article, {"part": part})
-    return None
-
-
-def opening(db: Session, article: int) -> Optional[str]:
-    """►► **«In Onshape öffnen»** – genau die Version, aus der der Artikel stammt (eine Version
-    ändert sich nie, der Artikel auch nicht). Ohne Version (frühe Verbindungen) der Link, wie er
-    eingefügt wurde. ``None``: der Artikel kam nicht aus Onshape. ◄◄"""
-    last = _last_link(db, article)
-    if last is None:
-        return None
-    url, version = last.payload["url"], last.payload.get("version")
-    if not version:
-        return url
-    link = parse(url)
-    return f"{BASE}/documents/{link.document}/v/{version}/e/{link.element}"
-
-
-def numbered(db: Session, article: int) -> Optional[bool]:
-    """Steht die Nummer in Onshape? ``None``: der Artikel kam nicht aus Onshape."""
-    last = _last_link(db, article)
-    if last is None:
-        return None
-    return db.query(Log.id).filter(Log.event == NUMBERED, Log.object_id == article,
-                                   Log.id > last.id).first() is not None
-
-
-def pending(db: Session) -> list[tuple[int, Optional[int], datetime]]:
-    """Artikel, deren Nummer noch nicht in Onshape steht – (Artikel, wer verband, seit)."""
-    later = (db.query(Log.id).filter(Log.event == NUMBERED, Log.object_id == Log_.object_id,
-                                     Log.id > Log_.id).exists())
-    newest = (db.query(Log.id).filter(Log.event == LINKED, Log.object_id == Log_.object_id,
-                                      Log.id > Log_.id).exists())
-    return [(r.object_id, r.actor_id, r.at) for r in
-            db.query(Log_).filter(Log_.event == LINKED, ~later, ~newest).all()]

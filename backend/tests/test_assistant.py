@@ -524,27 +524,28 @@ def test_missing_values_make_a_card_that_waits_for_the_person(db, api, house, mo
     ergänzt sie im Entwurf; «Übernehmen» ohne sie sagt den Satz der Route. Was sie nicht darf,
     wird nie einer (``test_the_ai_cannot_prepare_what_the_person_may_not_do``)."""
     _boss, staff, _firm = house
-    script = _turns(_prepare(1, "POST /api/v1/erp/articles", "/api/v1/erp/articles",
-                             {"name": "ERP"}, "Artikel «ERP» anlegen"))
+    script = _turns(_prepare(1, "POST /api/v1/erp/records", "/api/v1/erp/records",
+                             {"first_name": "Lea", "last_name": "Muster"},
+                             "Person «Lea Muster» anlegen"))
     _ready(monkeypatch, script)
-    t = _say(api, staff, "Leg den Artikel ERP an.")
+    t = _say(api, staff, "Leg Lea Muster an.")
     (h,) = t["handgriffe"]
     assert h["state"] == "open"
     result = script.seen[1]["messages"][-1]["content"][0]["content"]
     assert "unvollständig" in result
     r = api.as_(staff).post(f"/api/v1/erp/assistant/handgriffe/{h['id']}/run")
-    assert r.status_code == 400 and "Abmessungen" in r.json()["detail"]   # der Satz der Route
+    assert r.status_code in (400, 422) and "email" in r.json()["detail"]  # der Satz der Route
 
 
 def test_the_ai_reads_what_every_staff_member_sees(db, house):
     """«abrufen»: jede lesende Route des Personals, durch die echte Route – nichts, was nur ein
     Admin sieht, und keine schreibende."""
-    out = handgriff.look("/api/v1/erp/orders/module-catalog")
+    out = handgriff.look("/api/v1/erp/records")
     assert out.ok and out.data, out.detail
     assert not handgriff.look("/api/v1/admin/territories").ok          # nur Admin
     assert not handgriff.look("/api/v1/erp/messages").ok               # schreibt
     keys = {o.key for o in handgriff.reads()}
-    assert "GET /api/v1/erp/orders/module-catalog" in keys
+    assert "GET /api/v1/erp/records" in keys
     assert not any(k.startswith("GET /api/v1/erp/assistant") for k in keys)
 
 
@@ -603,7 +604,7 @@ def test_the_ai_gets_what_it_needs_up_front(db, api, house, monkeypatch):
     _say(api, staff, "Was ist hier los?", hint_object_id=firm.object_id)
     sent = script.seen[0]
     system = sent["system"][0]["text"]
-    assert "POST /api/v1/erp/messages" in system and "GET /api/v1/erp/orders/module-catalog" in system
+    assert "POST /api/v1/erp/messages" in system and "GET /api/v1/erp/records" in system
     assert sent["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert firm.company_name in sent["messages"][0]["content"][0]["text"]
     assert "handlungen" not in {t["name"] for t in sent["tools"]}

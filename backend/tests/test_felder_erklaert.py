@@ -111,35 +111,10 @@ def client(db, monkeypatch):
 
 
 def test_a_rejection_names_its_field(client):
-    r = client.post("/api/v1/erp/articles/validate",
-                    json={"name": "Welle", "size": "40x3", "weight_kg": "abc"})
+    r = client.post("/api/v1/erp/records",
+                    json={"first_name": "Lea", "last_name": "Muster", "email": "lea@x.ch",
+                          "phone": "1" * 60, "date_of_birth": "abc"})
     assert r.status_code == 422
     body = r.json()
-    assert body["field"] in ("size", "weight_kg")
-    assert set(body["fields"]) == {"size", "weight_kg"}, body
-
-
-def test_a_partner_is_always_a_person(db):
-    """Bug-Form: eine Firma wird als Partner modelliert – der Fehler kommt erst beim Handeln,
-    mit einem Satz, der nichts erklärt («kein Datensatz, mit dem man handeln kann»)."""
-    from app.domain.errors import Invalid
-    from app.services import articles, voucher_input
-    from tests.factories import new_person
-    from app.services import sites
-
-    firm = sites.resolve(db, {"company_name": "Digitec Galaxus", "legal_form": "AG"},
-                         allow_own=False)
-    person = new_person(db, "user")
-    pay = {"module_type": "beleg", "config": {"direction": "out", "parties": [
-        {"party": firm.object_id, "ref": "https://www.galaxus.ch/…"}]}}
-    [why] = voucher_input.step_party_problems(db, [pay])
-    assert "ist eine Firma" in why and "Person" in why
-    spec = {"name": "Satz PB 5543", "size": "36x70x200", "weight_kg": "0.327", "hs_code": "8431.10", "origin_country": "CH", "steps": [pay]}
-    assert articles.validate_draft(db, spec) == [why]
-    pay["config"]["parties"][0]["party"] = person.object_id
-    assert articles.validate_draft(db, spec) == []
-    try:
-        voucher_input.assert_party(db, firm.object_id)
-        raise AssertionError("Eine Firma darf kein Partner sein.")
-    except Invalid as e:
-        assert e.field == "party"
+    assert body["field"] in ("phone", "date_of_birth")
+    assert set(body["fields"]) == {"phone", "date_of_birth"}, body

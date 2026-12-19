@@ -8,11 +8,10 @@ import type { ComposeSeed } from '@/components/erp/compose-chat';
 /** Ein Entwurf, den ein Handgriff öffnet – die Werte vorausgefüllt, `handgriff` wird erledigt,
  *  sobald der Entwurf freigegeben ist. */
 export interface DraftFromHandgriff {
-  kind: 'user' | 'organization' | 'article' | 'order' | 'document';
+  kind: 'user' | 'organization' | 'document';
   /** Die einfachen Werte als Text (Felder des Entwurfs). */
   values: Record<string, string>;
-  /** **Der ganze Wertesatz**, wie die KI ihn vorbereitete – der Entwurf übernimmt ihn ganz
-   *  (Zeilen, Schritte, Wiederholung; `lib/proposal-draft`). */
+  /** **Der ganze Wertesatz**, wie die KI ihn vorbereitete. */
   body?: Record<string, unknown>;
   /** Die Datensätze, an denen ein Dokument hängen soll (`refs`) – schon als Nummern, also erst,
    *  wenn der Vorschlag davor übernommen ist. */
@@ -25,16 +24,13 @@ export interface DraftFromHandgriff {
 }
 
 /**
- * **Wo das ERP einen Entwurf hat** – überall, wo es «Neu anlegen» gibt (Person, Firma, Artikel,
- * Auftrag, Dokument): die Anlage-Route der Handlung ist der Schlüssel. Der Entwurf öffnet
+ * **Wo das ERP einen Entwurf hat** – überall, wo es «Neu anlegen» gibt (Person, Firma, Dokument): die Anlage-Route der Handlung ist der Schlüssel. Der Entwurf öffnet
  * ausgefüllt; mit «Freigeben» ist der Vorschlag erledigt.
  */
 const COMPOSE = '/api/v1/erp/documents/compose';
 const DRAFTS: Record<string, DraftFromHandgriff['kind']> = {
   '/api/v1/erp/records': 'user',
   '/api/v1/admin/companies': 'organization',
-  '/api/v1/erp/articles': 'article',
-  '/api/v1/erp/orders': 'order',
   '/api/v1/erp/documents': 'document',
   // Verfassen speichert nichts – der Vorschlag öffnet den Dokument-Entwurf mit dem Papier.
   [COMPOSE]: 'document',
@@ -42,7 +38,7 @@ const DRAFTS: Record<string, DraftFromHandgriff['kind']> = {
 
 /** Welche Anlage der Feed zu einem Entwurf öffnet – die eine Zuordnung (ERP und Website-«+»). */
 export const CREATABLE_OF: Record<DraftFromHandgriff['kind'], Creatable> = {
-  user: 'person', organization: 'company', article: 'article', order: 'order', document: 'document',
+  user: 'person', organization: 'company', document: 'document',
 };
 
 /** ►► **Der Entwurf zu einem Vorschlag** – oder `null`, wenn das ERP dafür keinen hat. Die eine

@@ -149,9 +149,7 @@ Handler = Callable[[Session, UserProfile, Document, int, Optional[str], dict[str
                    Optional[str]]
 
 #: ►►► **Was ein Pflichtfeld am Datensatz auslöst** – jedes Feld meldet sich an (``handler``). ◄◄◄
-#: Hier stehen die Felder der bleibenden Teile; die des Kerns (``voucher.original``,
-#: ``voucher.export``, ``capture.photo``) meldet ``services/kern`` an. ``voucher.doc`` setzt nur
-#: das Zahlungsmodul selbst (``voucher_docs``) – von aussen gibt es dafür keinen Weg.
+#: Hier stehen die Felder der bleibenden Teile; der Neubau meldet seine ebenso an.
 HANDLERS: dict[str, Handler] = {}
 
 

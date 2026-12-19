@@ -10,12 +10,12 @@ from ..models import UserProfile, WebAuthnCredential
 from ..schemas.admin import (
     AddressIn, CompanyRef, ErpAdminUpdate, PersonCreate, UserProfileResponse,
 )
-from ..schemas.voucher import VoucherParty
+from ..schemas.common import NamedRef
 from ..services import address_book, people
 from ..services import sites
-from ..services.objects import resolve_object_type
+from ..services.objects import GONE, TYPES, obj_nr, resolve_object_type
 from ..domain import policy
-from ..domain.errors import NotFound
+from ..domain.errors import Gone, NotFound
 
 router = APIRouter(prefix="/api/v1/erp", tags=["erp"])
 
@@ -61,7 +61,10 @@ def resolve_object(
 ):
     """Typ einer Objektnummer in O(1) auflösen (zentrale Registry, Fallback Scan)."""
     otype = resolve_object_type(db, object_id)
-    if not otype:
+    if otype in GONE:
+        # Die Nummer bleibt vergeben, ihr Datensatz ist mit dem alten Kern weg (Bauplan E1).
+        raise Gone(f"«{obj_nr(object_id)}» gehört zu «{GONE[otype]}» – das lässt sich nicht mehr öffnen.")
+    if otype not in TYPES:
         raise NotFound("Objekt nicht gefunden")
     return ObjectResolution(object_id=object_id, object_type=otype)
 
@@ -93,7 +96,7 @@ def create_erp_record(
     return _record(people.create_person(db, data, current_user), viewer=current_user)
 
 
-@router.get("/people", response_model=list[VoucherParty])
+@router.get("/people", response_model=list[NamedRef])
 def search_people(
     search: str = Query("", max_length=80),
     limit: int = Query(20, ge=1, le=50),
@@ -104,7 +107,7 @@ def search_people(
     """**Welche Person ist gemeint?** – Nummer, Firma, Name oder E-Mail
     (``people.search``), gesucht statt als Liste geladen. Gegenpartei eines Belegs,
     Partner im Editor, Empfänger einer Nachricht; ``staff`` engt auf das Personal ein."""
-    return [VoucherParty(object_id=u.object_id or 0, name=u.display_name)
+    return [NamedRef(object_id=u.object_id or 0, name=u.display_name)
             for u in people.search(db, search, staff=staff, limit=limit)]
 
 
