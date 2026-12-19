@@ -45,6 +45,18 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 
 ## Offene Befunde
 
+**Aus E2 (19.12.2026):**
+- **Postfach einer Rechnung**: «Rechnung stellen» öffnet die Eingabe an der Partei; steht sie bei mehreren
+  Gesellschaften mit Postfach, wählt die Eingabe das erste – nicht das der Gesellschaft des Auftrags. Heute mit
+  einer Gesellschaft ohne Folgen; vor einer zweiten Gesellschaft mit Postfach beheben (die Mail mit `invoice`
+  geht aus dem Postfach der Gesellschaft des Auftrags, sonst abgewiesen).
+- **Eine Rechnung je Auftrag** (`uq_document_refs_field` + `uq_vouchers_order_party`): passt zur Einzelrechnung;
+  Teil- und Schlussrechnungen (E3/E5) brauchen eine Änderung.
+- **Probelauf eines Vorschlags «Rechnung stellen»** zieht eine Objektnummer und verwirft sie: eine Lücke in den
+  Objektnummern (nie im Journal). Zulässig (R1 verlangt Lückenlosigkeit nur im Journal); dem Treuhänder nennen.
+- **Listen ohne Blättern**: `GET /erp/templates` und `/erp/orders` liefern höchstens 200.
+- **R23 zweite Person** und **R24 Abweichung an laufenden Aufträgen** sind nicht gebaut (E8 · E11).
+
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
 
 1. **S94 – «Noch nicht erfasst: OK.» nennt den Punkt, aber nicht das Stück.**
