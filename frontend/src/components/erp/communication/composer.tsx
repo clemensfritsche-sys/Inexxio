@@ -598,7 +598,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       ...(carries ? {
         about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
         documents: documents.map((d) => d.object_id),
-        invoice: invoice ? { order: invoice.order.object_id, ...service(invoice) } : null,
+        invoice: invoice ? { order: invoice.order.object_id, paper: 'invoice', ...service(invoice) } : null,
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
     };

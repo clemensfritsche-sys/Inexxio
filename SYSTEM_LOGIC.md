@@ -29,7 +29,7 @@
 | R12 | Der Eingang verlangt Los und Zeugnis nach Rückverfolgung und hält den Einstand fest; ohne Zeugnis nichts in ein sicherheitsrelevantes Produkt. | E9 | offen |
 | R13 | Ort ist ein Zeiger auf genau einen Halter (Stück, Person, Firma), ohne Zyklen; jedes Stück ausser verschrottetem hat einen Ort. | E9 | offen |
 | R14 | «Frei bei uns» = unser Eigentum, Halter-Kette bei uns, nicht gesperrt, in keinem laufenden Auftrag. | E9 | offen |
-| R15 | Eigentum folgt dem jüngsten nicht stornierten Beleg mit dem Stück, sonst der Herkunft; der Schluss setzt nie Eigentum. | E4 · E9 | offen |
+| R15 | Eigentum folgt dem jüngsten nicht stornierten Beleg mit dem Stück, sonst der Herkunft; der Schluss setzt nie Eigentum. | E4 · E9 | Gerüst E4: die Pflichtwahl am Beleg (`vouchers.ownership`, `money.ownership_problem` ↔ `assert_ownership`; ohne Wahl bei Ware keine Offerte und keine Rechnung, eingefroren mit Zusage oder Rechnung) – gelesen ab E9 (Stück) |
 | R16 | Verbautes gehört dem Eigentümer des Trägers; ändert sich dadurch Eigentum, entsteht «Verrechnen». | E12 | offen |
 | R17 | Eine Sperre endet, wenn ein Auftrag das Stück greift; wer Gesperrtes, Verbautes oder Verkauftes greift, nennt einen Grund. | E9 | offen |
 | R18 | Ein Betriebsmittel zählt nie als Lager und wird belegt, nie verbraucht. | E9 | offen |
@@ -59,7 +59,7 @@
 | R42 | Hinaus und Papiere nur für Stücke mit allen Prüfpunkten gut, ohne offene Prüfung oder Befund, mit gültiger Fähigkeit. | E13 | offen |
 | R43 | Die Konformitätserklärung nur für gute Stücke, unterschrieben von einer bevollmächtigten Person, nie von der KI. | E13 | offen |
 | R44 | Der Ausgang ist abgeleitet; ein Auftrag ohne Stück ist erfüllt, wenn jeder Schritt erledigt oder «nicht nötig» ist. | E2 | offen |
-| R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. bezahlter Anzahlung. | E4 | offen |
+| R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. bezahlter Anzahlung. | E4 | gebaut in E4 (`money_before` der Fassung, Offerte, Zusage per Link und von Hand, Anzahlungsrechnung; Tor T2) – die Arbeit hinter dem Schloss kommt mit E10 |
 | R46 | «Gehört zu» zeigt auf höchstens einen Auftrag, ohne Zyklus; Stunden, Kosten, Fortschritt rechnen hoch. | E14 | offen |
 | R47 | Eine Fähigkeit «mit Nachweis» gilt nur an Tagen mit gültigem Nachweis-Dokument. | E13 | offen |
 | R48 | Ein Prüfpunkt kann ein Papier im Schluss verlangen; welche, steht in der Vorlage des Betriebs. | E13 | offen |
@@ -75,7 +75,7 @@
 | R58 | Ein Beleg hat genau eine Partei und Richtung und hängt an einem Auftrag oder einer eigenen Gesellschaft (mit Kostenart). | E2 · E6 | Gerüst E2 (Beleg am Auftrag) |
 | R59 | Geld ändert nur der Beleg. | E2 | gebaut in E2; E3: Geldereignisse schreiben nur `services/invoices` und `services/payments` (Wächter `test_geld.test_r59…`) |
 | R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Storno bzw. Gutschrift mit Nummer und Datum des Originals. | E2 · E5 | Gerüst E2 (Papier unveränderlich; Storno offen) |
-| R61 | Die Schlussrechnung zieht Anzahlungs- und Teilrechnungen je Satz ab; Σ Steuer = Steuer der Gesamtleistung. | E4 | offen |
+| R61 | Die Schlussrechnung zieht Anzahlungs- und Teilrechnungen je Satz ab; Σ Steuer = Steuer der Gesamtleistung. | E4 | gebaut in E4 (`money.final_rows`: Netto und Steuer je Satz für sich; Invariante I22, Gegenprobe «nur netto» rot) |
 | R62 | Als Lieferung verrechnet wird nur ein gutes Stück, ein gesperrtes nie (die Arbeit ist eine Leistungszeile). | E13 | offen |
 | R63 | Steuer je Position, Steuercode mit Gültigkeit nach Leistungsdatum, gerundet je Satz auf der Summe. | E2 | gebaut in E2 |
 | R64 | Jedes Geldereignis trägt Gesellschaft, Gegenpartei, Daten, Periode, Beträge je Steuercode, Währung (mit Kurs), Dokument, Bezug. | E2 · E5 | Gerüst E2 (Hauswährung CHF) |
@@ -105,7 +105,7 @@
 | Nr | Tor (`TORE`) | Satz | Etappe | Stand |
 |---|---|---|---|---|
 | T1 | `freigabe` | Eine Fassung mit Lücken oder ohne Grund lässt sich nicht freigeben. | E2 · E8 | gebaut in E2 (Vorlage) |
-| T2 | `geld` | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. Anzahlung. | E4 | offen |
+| T2 | `geld` | Steht im Start «Geld vorher», beginnt die Arbeit erst mit Zusage bzw. Anzahlung. | E4 | gebaut in E4 (`money.work_problem` ↔ `assert_work`, Code `gate_T2`): Schloss oben am Auftrag (`OrderOut.lock`), hält die Schlussrechnung |
 | T3 | `zweite` | Prüft eine zweite Person, wartet das Stück – nie prüft, wer es gemacht hat. | E11 | offen |
 | T4 | `nacharbeit` | Nicht gut → nacharbeiten; nach dem letzten erlaubten Mal ist das Stück gesperrt. | E11 | offen |
 | T5 | `gesperrt` | Ein gesperrtes Stück geht nicht als geliefert hinaus und wird nicht als Lieferung verrechnet. | E13 | offen |

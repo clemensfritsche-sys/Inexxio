@@ -135,7 +135,7 @@ def build() -> str:
                   money.LINE_KINDS, "MoneyLineKind")
     lines += _map("ZERO_REASONS", "Gründe für Preis 0 (R68, `money.ZERO_REASONS`).",
                   money.ZERO_REASONS, "ZeroReason")
-    lines += _map("INVOICE_KINDS", "Rechnungsarten (`money.INVOICE_KINDS`; E2: nur Einzel).",
+    lines += _map("INVOICE_KINDS", "Rechnungsarten (`money.INVOICE_KINDS`; E4: Schluss-, Anzahlungs- und Teilrechnung).",
                   money.INVOICE_KINDS, "InvoiceKind")
     lines += _map("TAX_CODES", "Die Steuercodes – Wort und Pflichtsatz auf dem Papier "
                   "(`money.CODES`; der Satz am Tag sagt der Dienst).",
@@ -147,6 +147,14 @@ def build() -> str:
                   "MoneyState")
     lines += _map("MONEY_EVENT_WORDS", "Die Wörter der Geldereignisse (`money.EVENT_WORDS`).",
                   money.EVENT_WORDS, "MoneyEventKind")
+    lines += _map("MONEY_STAGES", "Die Stufen eines Belegs (E4, `money.STAGES`, abgeleitet).",
+                  money.STAGES, "MoneyStage")
+    lines += _map("OWNERSHIP", "Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`).",
+                  money.OWNERSHIP, "Ownership")
+    lines += _map("ACCEPT_WAYS", "Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument).",
+                  money.ACCEPT_WAYS, "AcceptWay")
+    lines += _map("OFFER_STATES", "Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`).",
+                  money.OFFER_STATES, "OfferState")
     lines += _list("WRITEOFF_REASONS", "Vorschläge für den Grund einer Ausbuchung "
                    "(`money.WRITEOFF_REASONS`, frei änderbar).", list(money.WRITEOFF_REASONS),
                    "WriteoffReason")
