@@ -19,10 +19,9 @@ export function NewTemplate({ initial, onSaved, onBack }: {
   initial?: Record<string, string> | null;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [branch, setBranch] = useState(initial?.branch ?? '');
   const { busy, error, run } = useAction('Anlegen nicht möglich.');
   const create = () => run(async () => onSaved(await api.createTemplate({
-    name: name.trim(), branch: branch.trim() || null,
+    name: name.trim(),
   })));
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -38,8 +37,6 @@ export function NewTemplate({ initial, onSaved, onBack }: {
             <div className="kt-grid2">
               <Field name="name" label="Name" required value={name} onChange={setName} maxLength={200}
                 placeholder="Service Regie" autoFocus />
-              <Field name="branch" label="Sparte" value={branch} onChange={setBranch} maxLength={80}
-                placeholder="Service" info="Der Auftrag übernimmt sie für die Buchhaltung." />
             </div>
           </Card>
         </DetailBody>

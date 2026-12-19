@@ -2916,7 +2916,7 @@ export interface paths {
         head?: never;
         /**
          * Update Template
-         * @description Name oder Sparte einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.
+         * @description Den Namen einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.
          */
         patch: operations["update_template_api_v1_erp_templates__object_id__patch"];
         trace?: never;
@@ -2985,7 +2985,7 @@ export interface paths {
         head?: never;
         /**
          * Update Order
-         * @description Titel, Sparte oder Termine eines Auftrags ändern – die Fassung bleibt (R24).
+         * @description Titel oder Termine eines Auftrags ändern – die Fassung bleibt (R24).
          */
         patch: operations["update_order_api_v1_erp_orders__object_id__patch"];
         trace?: never;
@@ -5964,11 +5964,6 @@ export interface components {
              */
             title?: string | null;
             /**
-             * Branch
-             * @description Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = die Sparte der Vorlage.
-             */
-            branch?: string | null;
-            /**
              * Not Before
              * @description Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT).
              */
@@ -5999,11 +5994,6 @@ export interface components {
              * @description Der Titel.
              */
             title?: string | null;
-            /**
-             * Branch
-             * @description Die Sparte.
-             */
-            branch?: string | null;
             /** @description Für wen (eine Person). */
             party: components["schemas"]["NamedRef"];
             /** @description Die eigene Gesellschaft, die ihn führt. */
@@ -6017,7 +6007,7 @@ export interface components {
             version: number;
             /**
              * Version Nr
-             * @description Vorlage mit Fassung, z. B. «100000123-1» (R4).
+             * @description Vorlage mit Fassung, z. B. «100000123-2» (R4) – so nennt der Auftrag die Fassung, nach der er läuft.
              */
             version_nr: string;
             /**
@@ -6046,7 +6036,7 @@ export interface components {
         };
         /**
          * OrderPatch
-         * @description Titel, Sparte oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24).
+         * @description Titel oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24).
          */
         OrderPatch: {
             /**
@@ -6054,11 +6044,6 @@ export interface components {
              * @description Der Titel (höchstens 200 Zeichen); leer = keiner.
              */
             title?: string | null;
-            /**
-             * Branch
-             * @description Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine.
-             */
-            branch?: string | null;
             /**
              * Not Before
              * @description Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT); null = keiner.
@@ -7762,11 +7747,6 @@ export interface components {
              */
             name: string;
             /**
-             * Branch
-             * @description Die Sparte.
-             */
-            branch?: string | null;
-            /**
              * Versions
              * @description Die Fassungen, die erste zuerst.
              */
@@ -7802,7 +7782,7 @@ export interface components {
         };
         /**
          * TemplatePatch
-         * @description Name oder Sparte einer Vorlage ändern; was fehlt, bleibt.
+         * @description Den Namen einer Vorlage ändern; was fehlt, bleibt.
          */
         TemplatePatch: {
             /**
@@ -7810,11 +7790,6 @@ export interface components {
              * @description Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen).
              */
             name?: string | null;
-            /**
-             * Branch
-             * @description Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine.
-             */
-            branch?: string | null;
         };
         /**
          * TermsIn
@@ -8272,12 +8247,12 @@ export interface components {
         VersionOut: {
             /**
              * N
-             * @description Die Nummer der Fassung je Vorlage (1, 2, …).
+             * @description Die Fassung je Vorlage (1, 2, …) – an der Vorlage selbst heisst sie nur so, «Fassung 2».
              */
             n: number;
             /**
              * Version Nr
-             * @description Nummer mit Fassung, z. B. «100000123-1» (R4).
+             * @description Nummer mit Fassung, z. B. «100000123-2» (R4) – so nennt man sie von aussen (Auftrag, Papier).
              */
             version_nr: string;
             /**
@@ -8399,11 +8374,6 @@ export interface components {
              * @description Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen).
              */
             name: string;
-            /**
-             * Branch
-             * @description Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung.
-             */
-            branch?: string | null;
         };
     };
     responses: never;

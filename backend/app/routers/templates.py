@@ -27,7 +27,7 @@ def view(db: Session, found: Template, viewer: UserProfile) -> TemplateOut:
     # Das Schloss (R84): erst das Recht, dann die erste Lücke (T1) – den Grund nennt man beim Freigeben.
     problem = policy.problem(viewer, "version.release") or (gaps[0] if gaps else None)
     return TemplateOut(
-        object_id=found.object_id, name=found.name, branch=found.branch,
+        object_id=found.object_id, name=found.name,
         versions=[VersionOut(n=v.n, version_nr=version_nr(v.thing_object_id, v.n), reason=v.reason,
                              released_by=who.get(v.released_by),
                              released_at=v.created_at, content=v.content) for v in all_versions],
@@ -47,7 +47,7 @@ def list_templates(q: str = Query("", max_length=200, description="Nummer oder N
 def create_template(body: TemplateIn, db: Session = DB,
                     actor: UserProfile = Depends(require_employee)):
     """Eine Vorlage anlegen – noch ohne Fassung; die erste gibt «Fassung freigeben» frei."""
-    return view(db, templates.create(db, actor, body.name, body.branch), actor)
+    return view(db, templates.create(db, actor, body.name), actor)
 
 
 @router.get("/templates/{object_id}", response_model=TemplateOut)
@@ -60,7 +60,7 @@ def get_template(object_id: int, db: Session = DB,
 @router.patch("/templates/{object_id}", response_model=TemplateOut)
 def update_template(object_id: int, body: TemplatePatch, db: Session = DB,
                     actor: UserProfile = Depends(require_employee)):
-    """Name oder Sparte einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung."""
+    """Den Namen einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung."""
     found = templates.update(db, templates.get(db, object_id), body.model_dump(exclude_unset=True))
     return view(db, found, actor)
 

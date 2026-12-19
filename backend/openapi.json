@@ -7695,7 +7695,7 @@
           "templates"
         ],
         "summary": "Update Template",
-        "description": "Name oder Sparte einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.",
+        "description": "Den Namen einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.",
         "operationId": "update_template_api_v1_erp_templates__object_id__patch",
         "security": [
           {
@@ -7958,7 +7958,7 @@
           "orders"
         ],
         "summary": "Update Order",
-        "description": "Titel, Sparte oder Termine eines Auftrags ändern – die Fassung bleibt (R24).",
+        "description": "Titel oder Termine eines Auftrags ändern – die Fassung bleibt (R24).",
         "operationId": "update_order_api_v1_erp_orders__object_id__patch",
         "security": [
           {
@@ -14615,19 +14615,6 @@
             "title": "Title",
             "description": "Der Titel des Auftrags, z. B. «Kran Halle 2 prüfen» (höchstens 200 Zeichen)."
           },
-          "branch": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch",
-            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = die Sparte der Vorlage."
-          },
           "not_before": {
             "anyOf": [
               {
@@ -14694,18 +14681,6 @@
             "title": "Title",
             "description": "Der Titel."
           },
-          "branch": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch",
-            "description": "Die Sparte."
-          },
           "party": {
             "$ref": "#/components/schemas/NamedRef",
             "description": "Für wen (eine Person)."
@@ -14726,7 +14701,7 @@
           "version_nr": {
             "type": "string",
             "title": "Version Nr",
-            "description": "Vorlage mit Fassung, z. B. «100000123-1» (R4)."
+            "description": "Vorlage mit Fassung, z. B. «100000123-2» (R4) – so nennt der Auftrag die Fassung, nach der er läuft."
           },
           "invoices_at_end": {
             "type": "boolean",
@@ -14806,19 +14781,6 @@
             "title": "Title",
             "description": "Der Titel (höchstens 200 Zeichen); leer = keiner."
           },
-          "branch": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch",
-            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine."
-          },
           "not_before": {
             "anyOf": [
               {
@@ -14848,7 +14810,7 @@
         },
         "type": "object",
         "title": "OrderPatch",
-        "description": "Titel, Sparte oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."
+        "description": "Titel oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."
       },
       "OvertimeOut": {
         "properties": {
@@ -18995,18 +18957,6 @@
             "title": "Name",
             "description": "Der Name."
           },
-          "branch": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch",
-            "description": "Die Sparte."
-          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/VersionOut"
@@ -19081,24 +19031,11 @@
             ],
             "title": "Name",
             "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
-          },
-          "branch": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch",
-            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine."
           }
         },
         "type": "object",
         "title": "TemplatePatch",
-        "description": "Name oder Sparte einer Vorlage ändern; was fehlt, bleibt."
+        "description": "Den Namen einer Vorlage ändern; was fehlt, bleibt."
       },
       "TermsIn": {
         "properties": {
@@ -20119,12 +20056,12 @@
           "n": {
             "type": "integer",
             "title": "N",
-            "description": "Die Nummer der Fassung je Vorlage (1, 2, …)."
+            "description": "Die Fassung je Vorlage (1, 2, …) – an der Vorlage selbst heisst sie nur so, «Fassung 2»."
           },
           "version_nr": {
             "type": "string",
             "title": "Version Nr",
-            "description": "Nummer mit Fassung, z. B. «100000123-1» (R4)."
+            "description": "Nummer mit Fassung, z. B. «100000123-2» (R4) – so nennt man sie von aussen (Auftrag, Papier)."
           },
           "reason": {
             "type": "string",
@@ -20345,19 +20282,6 @@
             "minLength": 1,
             "title": "Name",
             "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
-          },
-          "branch": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch",
-            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung."
           }
         },
         "type": "object",

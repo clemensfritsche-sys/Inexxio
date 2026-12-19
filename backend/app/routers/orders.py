@@ -26,7 +26,7 @@ def view(db: Session, order: Order) -> OrderOut:
         return NamedRef(object_id=oid, name=rec.name if rec else "")
 
     return OrderOut(
-        object_id=order.object_id, title=order.title, branch=order.branch,
+        object_id=order.object_id, title=order.title,
         party=ref(order.party_object_id), company=ref(order.company_object_id),
         template=ref(found.object_id), version=version.n,
         version_nr=version_nr(found.object_id, version.n),
@@ -58,6 +58,6 @@ def get_order(object_id: int, db: Session = DB, _: UserProfile = Depends(require
 @router.patch("/orders/{object_id}", response_model=OrderOut)
 def update_order(object_id: int, body: OrderPatch, db: Session = DB,
                  _: UserProfile = Depends(require_employee)):
-    """Titel, Sparte oder Termine eines Auftrags ändern – die Fassung bleibt (R24)."""
+    """Titel oder Termine eines Auftrags ändern – die Fassung bleibt (R24)."""
     found = orders.get(db, object_id)
     return view(db, orders.update(db, found, body.model_dump(exclude_unset=True)))

@@ -19,7 +19,7 @@ import type { Template, TemplateVersion } from '@/types';
 
 /**
  * ►►► **Eine Vorlage** – so machen wir es immer (Zielbild 5.1, Neubau E2). ◄◄◄ Der Datensatz ist
- * eine Query; die Seite füllt sich einmal (Name und Sparte speichern selbst). `initial` ist die
+ * eine Query; die Seite füllt sich einmal (der Name speichert selbst). `initial` ist die
  * Zeile des Feeds – dieselbe Form wie die Antwort.
  */
 export function TemplateDetail({ objectId, initial, onBack }: {
@@ -44,11 +44,11 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
   const qc = useQueryClient();
   const id = template.object_id;
   const put = (t: Template) => qc.setQueryData(qk.template(id), t);
-  const [form, setForm] = useState({ name: template.name, branch: template.branch ?? '' });
+  const [form, setForm] = useState({ name: template.name });
   const { status, errorMsg } = useAutosaveValue(form, async (v) => {
     // Ein leerer Name geht nicht hinaus – das Feld sagt «fehlt».
     if (!v.name.trim()) return;
-    put(await api.updateTemplate(id, { name: v.name.trim(), branch: v.branch.trim() || null }));
+    put(await api.updateTemplate(id, { name: v.name.trim() }));
   });
   const latest = template.versions.at(-1);
   return (
@@ -59,7 +59,7 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
         actions={latest && (
           <span className="ix-tnum" style={{ fontSize: 13, color: 'var(--fg-3)' }}
             data-tip={`Die jüngste ${WORDS.version} – nach ihr laufen neue Aufträge.`} data-tip-pos="bottom">
-            {WORDS.version} {latest.version_nr}
+            {WORDS.version} {latest.n}
           </span>
         )} />
       <RecordPane>
@@ -74,9 +74,6 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
             <div className="kt-grid2">
               <Field name="name" label="Name" required value={form.name} maxLength={200}
                 onChange={(name) => setForm((f) => ({ ...f, name }))} />
-              <Field name="branch" label="Sparte" value={form.branch} maxLength={80} placeholder="Service"
-                info="Der Auftrag übernimmt sie für die Buchhaltung."
-                onChange={(branch) => setForm((f) => ({ ...f, branch }))} />
             </div>
           </Card>
           <HistoryCard objectId={id} />
@@ -86,7 +83,7 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
   );
 }
 
-/** **Die Fassungen** – die jüngste zuoberst: Nummer, Grund, wer, wann. Eingefroren (R19). */
+/** **Die Fassungen** – die jüngste zuoberst: «Fassung n» (an der Vorlage nur die Zahl), Grund, wer, wann. Eingefroren (R19). */
 function Versions({ versions }: { versions: TemplateVersion[] }) {
   if (!versions.length) return <Quiet>Noch keine {WORDS.version} – erst mit ihr kann ein Auftrag nach dieser Vorlage laufen.</Quiet>;
   return (
@@ -97,7 +94,7 @@ function Versions({ versions }: { versions: TemplateVersion[] }) {
           <div key={v.n} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '10px 0',
             borderBottom: '1px solid var(--border-1)', minWidth: 0 }}>
             <span className="ix-tnum" style={{ flex: 'none', fontWeight: 600, fontSize: 13, color: 'var(--fg-1)' }}>
-              {v.version_nr}
+              {WORDS.version} {v.n}
             </span>
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>{v.reason}</span>
             <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>

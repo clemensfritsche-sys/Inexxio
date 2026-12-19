@@ -10,8 +10,6 @@ from ..domain import template as tpl
 from .common import NamedRef
 
 _NAME = "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
-_BRANCH = ("Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie "
-           "für die Buchhaltung.")
 _NR = "Objektnummer (9-stellig)"
 
 
@@ -20,13 +18,11 @@ _NR = "Objektnummer (9-stellig)"
 class TemplateIn(BaseModel):
     """Eine Vorlage anlegen – noch ohne Fassung."""
     name: str = Field(min_length=1, max_length=200, description=_NAME)
-    branch: Optional[str] = Field(None, max_length=80, description=_BRANCH)
 
 
 class TemplatePatch(BaseModel):
-    """Name oder Sparte einer Vorlage ändern; was fehlt, bleibt."""
+    """Den Namen einer Vorlage ändern; was fehlt, bleibt."""
     name: Optional[str] = Field(None, min_length=1, max_length=200, description=_NAME)
-    branch: Optional[str] = Field(None, max_length=80, description=_BRANCH + " Leer = keine.")
 
 
 class VersionIn(BaseModel):
@@ -50,8 +46,6 @@ class OrderIn(BaseModel):
         "handelnden Person (sonst der Betreiber)."))
     title: Optional[str] = Field(None, max_length=200, description=(
         "Der Titel des Auftrags, z. B. «Kran Halle 2 prüfen» (höchstens 200 Zeichen)."))
-    branch: Optional[str] = Field(None, max_length=80, description=(
-        _BRANCH + " Leer = die Sparte der Vorlage."))
     not_before: Optional[date] = Field(None, description=(
         "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT)."))
     due: Optional[date] = Field(None, description=(
@@ -61,10 +55,9 @@ class OrderIn(BaseModel):
 
 
 class OrderPatch(BaseModel):
-    """Titel, Sparte oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."""
+    """Titel oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."""
     title: Optional[str] = Field(None, max_length=200, description=(
         "Der Titel (höchstens 200 Zeichen); leer = keiner."))
-    branch: Optional[str] = Field(None, max_length=80, description=_BRANCH + " Leer = keine.")
     not_before: Optional[date] = Field(None, description=(
         "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT); null = keiner."))
     due: Optional[date] = Field(None, description=(
@@ -75,8 +68,10 @@ class OrderPatch(BaseModel):
 
 class VersionOut(BaseModel):
     """Eine freigegebene Fassung – eingefroren."""
-    n: int = Field(description="Die Nummer der Fassung je Vorlage (1, 2, …).")
-    version_nr: str = Field(description="Nummer mit Fassung, z. B. «100000123-1» (R4).")
+    n: int = Field(description=(
+        "Die Fassung je Vorlage (1, 2, …) – an der Vorlage selbst heisst sie nur so, «Fassung 2»."))
+    version_nr: str = Field(description=(
+        "Nummer mit Fassung, z. B. «100000123-2» (R4) – so nennt man sie von aussen (Auftrag, Papier)."))
     reason: str = Field(description="Warum diese Fassung.")
     released_by: Optional[NamedRef] = Field(None, description="Wer sie freigab.")
     released_at: datetime = Field(description="Wann sie freigegeben wurde (UTC).")
@@ -87,7 +82,6 @@ class TemplateOut(BaseModel):
     """Eine Vorlage mit ihren Fassungen und dem Schloss «Fassung freigeben» (R84)."""
     object_id: int = Field(description=f"{_NR} der Vorlage.")
     name: str = Field(description="Der Name.")
-    branch: Optional[str] = Field(None, description="Die Sparte.")
     versions: list[VersionOut] = Field(description="Die Fassungen, die erste zuerst.")
     draft: dict[str, Any] = Field(description=(
         "Wovon der nächste Entwurf ausgeht: der Inhalt der jüngsten Fassung, sonst der leere."))
@@ -103,12 +97,12 @@ class OrderOut(BaseModel):
     """Ein Auftrag – nach welcher Fassung, für wen, wer führt ihn, bis wann."""
     object_id: int = Field(description=f"{_NR} des Auftrags.")
     title: Optional[str] = Field(None, description="Der Titel.")
-    branch: Optional[str] = Field(None, description="Die Sparte.")
     party: NamedRef = Field(description="Für wen (eine Person).")
     company: NamedRef = Field(description="Die eigene Gesellschaft, die ihn führt.")
     template: NamedRef = Field(description="Die Vorlage.")
     version: int = Field(description="Die Fassung n, nach der er läuft (fest, R24).")
-    version_nr: str = Field(description="Vorlage mit Fassung, z. B. «100000123-1» (R4).")
+    version_nr: str = Field(description=(
+        "Vorlage mit Fassung, z. B. «100000123-2» (R4) – so nennt der Auftrag die Fassung, nach der er läuft."))
     invoices_at_end: bool = Field(description=(
         "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"))
     not_before: Optional[date] = Field(None, description="Termin am Start: nicht vor.")

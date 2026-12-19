@@ -25,8 +25,6 @@ class Template(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     object_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    #: Die Sparte (Daten des Betriebs, frei) – der Auftrag übernimmt sie (Buchhaltung, Zielbild 6.8).
-    branch: Mapped[Optional[str]] = mapped_column(String(80))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
@@ -65,7 +63,6 @@ class Order(Base, TimestampMixin):
     #: Welche unserer Gesellschaften ihn führt (stellt den Beleg).
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     title: Mapped[Optional[str]] = mapped_column(String(200))
-    branch: Mapped[Optional[str]] = mapped_column(String(80))
     #: Termin am Start («nicht vor») und am Schluss («fertig bis») – R52.
     not_before: Mapped[Optional[date]] = mapped_column(Date)
     due: Mapped[Optional[date]] = mapped_column(Date)

@@ -20,7 +20,7 @@ import type { Order } from '@/types';
 
 /**
  * ►►► **Ein Auftrag** – einmal nach einer Vorlage-Fassung, für eine Person (Zielbild 7.3, E2). ◄◄◄
- * Der Datensatz ist eine Query; die Seite füllt sich einmal (Titel, Sparte, Termine speichern
+ * Der Datensatz ist eine Query; die Seite füllt sich einmal (Titel und Termine speichern
  * selbst). `initial` ist die Zeile des Feeds.
  */
 export function OrderDetail({ objectId, initial, onBack }: {
@@ -40,18 +40,18 @@ export function OrderDetail({ objectId, initial, onBack }: {
   return <OrderPage key={objectId} order={query.data} onBack={onBack} />;
 }
 
-interface OrderForm { title: string; branch: string; not_before: string; due: string }
+interface OrderForm { title: string; not_before: string; due: string }
 
 /** Die Seite: Kopf mit Türen und dem einen roten Knopf, Zahlen, Ablauf, Geld, Stammdaten, Verlauf. */
 function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
   const qc = useQueryClient();
   const id = order.object_id;
   const [form, setForm] = useState<OrderForm>({
-    title: order.title ?? '', branch: order.branch ?? '', not_before: order.not_before ?? '', due: order.due ?? '',
+    title: order.title ?? '', not_before: order.not_before ?? '', due: order.due ?? '',
   });
   const { status, errorMsg } = useAutosaveValue(form, async (v) => {
     qc.setQueryData(qk.order(id), await api.updateOrder(id, {
-      title: v.title.trim() || null, branch: v.branch.trim() || null,
+      title: v.title.trim() || null,
       not_before: v.not_before || null, due: v.due || null,
     }));
   });
@@ -80,8 +80,6 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
             <div className="kt-grid2">
               <Field name="title" label="Titel" value={form.title} onChange={set('title')} maxLength={200}
                 placeholder="Kran Halle 2 prüfen" />
-              <Field name="branch" label="Sparte" value={form.branch} onChange={set('branch')} maxLength={80}
-                placeholder="Service" info="Für die Buchhaltung – angelegt mit der Sparte der Vorlage." />
               <DayField name="not_before" label="Nicht vor" value={form.not_before} onChange={set('not_before')}
                 info="Termin am Start: der Auftrag beginnt nicht vor diesem Tag." />
               <DayField name="due" label="Fertig bis" value={form.due} onChange={set('due')} min={form.not_before || undefined}

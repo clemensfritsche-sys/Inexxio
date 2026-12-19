@@ -4,13 +4,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { AlertCircle, Info } from 'lucide-react';
+import { onTap } from '@/lib/use-outside';
 
-// ►►► **Was erklärt oder meldet** – Hover-Blase (`data-tip` · `Tooltip`), ⓘ (`InfoHint`),
+// ►►► **Was erklärt oder meldet** – Hover-Blase (`data-tip`), ⓘ (`InfoHint`),
 // Fehlerzeile (`ErrorText`), leiser Satz (`Quiet`). Erklärungen gehören in den Hover, nicht in die Fläche. ◄◄◄
 
 /**
  * ►►► **EINE Hover-Blase für die ganze App** – wer etwas erklärt, setzt `data-tip="…"` an das
- * Element (oder nimmt `Tooltip`/`InfoHint`); gezeigt wird sie von `TipHost`, der einmal im
+ * Element (oder nimmt `InfoHint`); gezeigt wird sie von `TipHost`, der einmal im
  * Wurzel-Layout hängt. ◄◄◄
  *
  * - **Am `body`, nicht im Element** (Portal, `position: fixed` aus dem Rechteck des Auslösers):
@@ -22,26 +23,32 @@ import { AlertCircle, Info } from 'lucide-react';
  * - **Die innere gewinnt**: gezeigt wird das nächste `[data-tip]` vom Zeiger aus.
  * - **Ohne Zeigegerät ist der Fokus der Hover**; mit Maus nur der Fokus der Tastatur
  *   (`:focus-visible`) – ein Klick lässt keine Blase stehen.
+ * - **Am Handy ist das Tippen der Hover** (`useTouchTip`): ein Tipp auf ein `[data-tip]` öffnet
+ *   die Blase, ein zweiter Tipp – auf es oder irgendwo sonst – und Scrollen schliessen sie. **Was
+ *   eine Handlung ist** (Knopf, Link, Feld), handelt beim Tippen und zeigt keine Blase.
  * - `data-tip-pos="bottom|left|right"` ändert die Vorgabe, `data-tip-list` setzt Zeilen
  *   (`\n`) untereinander, `data-tip-hidden` schweigt.
  */
 export function TipHost() {
   const [at, setAt] = useState<Element | null>(null);
+  const touched = useTouchTip(setAt);
   useEffect(() => {
-    const tipOf = (t: EventTarget | null) => (t instanceof Element ? t.closest('[data-tip]') : null);
     const over = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       setAt(tipOf(e.target));
     };
     const out = (e: PointerEvent) => {
-      if (!tipOf(e.relatedTarget)) setAt(null);
+      // Ein Finger «verlässt» das Element nach jedem Tipp – das schliesst nichts (`useTouchTip`).
+      if (e.pointerType !== 'touch' && !tipOf(e.relatedTarget)) setAt(null);
     };
     const focus = (e: FocusEvent) => {
       const el = tipOf(e.target);
+      // Der Fokus nach einem Tipp gehört dem Tippen – sonst stünde an jedem Knopf eine Blase.
+      if (!el || touched()) return;
       const touch = window.matchMedia('(hover: none)').matches;
-      if (el && (touch || (e.target as Element).matches(':focus-visible'))) setAt(el);
+      if (touch || (e.target as Element).matches(':focus-visible')) setAt(el);
     };
-    const blur = () => setAt(null);
+    const blur = () => { if (!touched()) setAt(null); };
     const away = () => setAt(null);
     document.addEventListener('pointerover', over);
     document.addEventListener('pointerout', out);
@@ -57,9 +64,33 @@ export function TipHost() {
       window.removeEventListener('scroll', away, true);
       document.removeEventListener('keydown', away);
     };
-  }, []);
+  }, [touched]);
   const gone = useCallback(() => setAt(null), []);
   return at ? <Bubble at={at} onGone={gone} /> : null;
+}
+
+const tipOf = (t: EventTarget | null) => (t instanceof Element ? t.closest('[data-tip]') : null);
+
+/** Was beim Tippen **handelt** – dort bleibt es bei der Handlung, ohne Blase. */
+const ACTS = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [contenteditable="true"]';
+/** So lange (ms) nach einem Tipp gehört ein Fokuswechsel noch dem Tippen. */
+const TAP_FOCUS_MS = 800;
+
+/**
+ * **Das Tippen als Hover** – ein Tipp (`lib/use-outside.onTap`, nicht Scrollen) auf ein
+ * `[data-tip]`, das keine Handlung ist, öffnet seine Blase; derselbe Tipp noch einmal oder ein
+ * Tipp daneben schliesst sie. Gibt zurück, ob eben getippt wurde (für den Fokus, der dem Tipp folgt).
+ */
+function useTouchTip(setAt: (u: (cur: Element | null) => Element | null) => void): () => boolean {
+  const last = useRef(0);
+  useEffect(() => onTap((e) => {
+    last.current = Date.now();
+    const t = e.target instanceof Element ? e.target : null;
+    const el = tipOf(t);
+    const show = el && !t?.closest(ACTS) ? el : null;
+    setAt((cur) => (show && cur !== show ? show : null));
+  }), [setAt]);
+  return useCallback(() => Date.now() - last.current < TAP_FOCUS_MS, []);
 }
 
 type Side = 'top' | 'bottom' | 'left' | 'right';
@@ -122,24 +153,14 @@ function position(r: DOMRect, b: DOMRect, want: Side): { left: number; top: numb
   };
 }
 
-/** **Ein Hinweis an einem beliebigen Inhalt** – dieselbe Blase wie `data-tip`. */
-export function Tooltip({ text, children, side = 'top' }: {
-  text: string; children: ReactNode; side?: 'top' | 'bottom';
-}) {
-  return (
-    <span data-tip={text} data-tip-pos={side === 'top' ? undefined : side}
-      style={{ display: 'inline-flex', alignItems: 'center' }}>
-      {children}
-    </span>
-  );
-}
-
 /** Dezentes ⓘ-Symbol; die Erklärung erscheint im Hover. Ersetzt Infotext-Blöcke. */
 export function InfoHint({ text }: { text: string }) {
+  // Erreichbar mit der Tastatur (Fokus = Hover), vorgelesen als sein Text; am Handy öffnet ein Tipp.
   return (
-    <Tooltip text={text}>
-      <Info size={13} style={{ color: 'var(--fg-4)', cursor: 'help', flexShrink: 0 }} />
-    </Tooltip>
+    <span data-tip={text} tabIndex={0} role="img" aria-label={text}
+      style={{ display: 'inline-flex', alignItems: 'center', cursor: 'help', flexShrink: 0 }}>
+      <Info size={13} aria-hidden style={{ color: 'var(--fg-4)' }} />
+    </span>
   );
 }
 

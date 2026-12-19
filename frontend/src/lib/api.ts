@@ -1027,7 +1027,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/templates', { body });
   }
 
-  /** Name oder Sparte – der Inhalt ändert sich nur mit einer neuen Fassung. */
+  /** Der Name – der Inhalt ändert sich nur mit einer neuen Fassung. */
   updateTemplate(objectId: number, body: In<'patch', '/api/v1/erp/templates/{object_id}'>) {
     return this.call('patch', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId }, body });
   }
@@ -1051,7 +1051,7 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders', { body });
   }
 
-  /** Titel, Sparte oder Termine – die Fassung bleibt (R24). */
+  /** Titel oder Termine – die Fassung bleibt (R24). */
   updateOrder(objectId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}'>) {
     return this.call('patch', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId }, body });
   }

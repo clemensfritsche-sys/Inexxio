@@ -1,6 +1,6 @@
 """►►► **Die Vorlage – EINE Stelle** (Zielbild Fassung 9 §3.1, Teil 5; R19, R28; Bauplan E2). ◄◄◄
 
-Eine Vorlage ist «so machen wir es immer»: eigene Objektnummer, Name, Sparte – und ihre Fassungen
+Eine Vorlage ist «so machen wir es immer»: eigene Objektnummer, Name – und ihre Fassungen
 (``services/versions``). **Den Inhalt trägt nur die Fassung**: einen gespeicherten Entwurf gibt es
 nicht (die Tabelle hat keine Spalte dafür – eine Kopie neben der Fassung wäre die zweite Wahrheit).
 Der Entwurf lebt im Browser; «Fassung freigeben» nimmt den Inhalt im Aufruf entgegen. Ohne Fassung
@@ -9,7 +9,7 @@ gilt als Entwurf der leere Inhalt (``template.empty``) mit seiner offenen Pflich
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -26,10 +26,6 @@ def _name(raw: Any) -> str:
     return name
 
 
-def _branch(raw: Any) -> Optional[str]:
-    return str(raw).strip() or None if raw is not None else None
-
-
 def get(db: Session, object_id: int) -> Template:
     """Die Vorlage zu einer Nummer – sonst ``NotFound``."""
     found = db.query(Template).filter(Template.object_id == object_id).one_or_none()
@@ -44,21 +40,19 @@ def listing(db: Session, q: str = "", limit: int = 200) -> list[Template]:
             .order_by(Template.id.desc()).limit(limit).all())
 
 
-def create(db: Session, actor: UserProfile, name: Any, branch: Any = None) -> Template:
+def create(db: Session, actor: UserProfile, name: Any) -> Template:
     """Eine Vorlage anlegen – noch ohne Fassung (die erste gibt ``release`` frei)."""
     found = Template(object_id=objects.next_object_id(db, "template"), name=_name(name),
-                     branch=_branch(branch), created_by=actor.id)
+                     created_by=actor.id)
     db.add(found)
     db.flush()
     return found
 
 
 def update(db: Session, found: Template, fields: dict[str, Any]) -> Template:
-    """Name und Sparte ändern – der Inhalt ändert sich nur durch eine neue Fassung (R19)."""
+    """Den Namen ändern – der Inhalt ändert sich nur durch eine neue Fassung (R19)."""
     if "name" in fields:
         found.name = _name(fields["name"])
-    if "branch" in fields:
-        found.branch = _branch(fields["branch"])
     db.flush()
     return found
 

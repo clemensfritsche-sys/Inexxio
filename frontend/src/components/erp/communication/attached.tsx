@@ -4,9 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { FilePlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { InvoiceDraft, Ref } from '@/lib/mail-draft';
-import { DayInput } from '@/components/form/field';
-import { inputClass } from '@/components/erp/controls';
-import { NOTHING } from '@/lib/when';
+import { daySpan } from '@/lib/when';
 import { RefChip } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DraftSheet } from '@/components/erp/document-draft';
@@ -63,25 +61,22 @@ export function Concerns({ home, about, setAbout }: {
 /**
  * ►►► **Die Zeile «Rechnung»** – «Rechnung stellen» am Auftrag legt sie in die Mail: «Senden» heisst
  * dann «Freigeben und senden», die Rechnung bekommt ihre Nummer erst damit (die Vorschau zeigt das
- * Papier ohne Nummer). Leistungsdatum oder -zeitraum: leer = das Rechnungsdatum. ✕ nimmt sie heraus –
- * dann ist es eine gewöhnliche Mail. ◄◄◄
+ * Papier ohne Nummer). Das Leistungsdatum steht hier nur als Text – gewählt wird es an EINER Stelle,
+ * am Auftrag («Rechnung stellen»), und reist im Entwurf mit. ✕ nimmt sie heraus – dann ist es eine
+ * gewöhnliche Mail. ◄◄◄
  */
 function InvoiceRow({ invoice, setInvoice }: {
   invoice: InvoiceDraft; setInvoice: (v: InvoiceDraft | null) => void;
 }) {
-  const cell = { width: 112, height: 30, padding: '4px 8px' } as const;
+  const service = invoice.service_from
+    ? `Leistung ${daySpan(invoice.service_from, invoice.service_to)}`
+    : 'Leistung am Rechnungsdatum';
   return (
     <Row label="Rechnung">
       <RefChip objectId={invoice.order.object_id} label={invoice.order.name} onRemove={() => setInvoice(null)} />
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fg-3)' }}
-        data-tip="Leistungsdatum – oder mit «bis» der Zeitraum; leer = das Rechnungsdatum">
-        Leistung
-        <DayInput name="service_from" aria-label="Leistung von" value={invoice.service_from}
-          onChange={(v) => setInvoice({ ...invoice, service_from: v })} className={inputClass()} style={cell} />
-        bis
-        <DayInput name="service_to" aria-label="Leistung bis" value={invoice.service_to}
-          min={invoice.service_from || undefined} placeholder={NOTHING}
-          onChange={(v) => setInvoice({ ...invoice, service_to: v })} className={inputClass()} style={cell} />
+      <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}
+        data-tip="Gewählt am Auftrag unter «Rechnung stellen»">
+        {service}
       </span>
     </Row>
   );

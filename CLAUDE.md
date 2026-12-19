@@ -92,7 +92,7 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
 `docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
 steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut ist E2 «Rechnung stellen»**: Vorlage mit
-Fassungen (`<Nr>-<n>`, `objects.version_nr`), Auftrag (Anlegen = Freigeben, Fassung fest), Beleg mit Positionen
+Fassungen (`<Nr>-<n>`, `objects.version_nr` – an der Vorlage selbst nur «Fassung n»), Auftrag (Anlegen = Freigeben, Fassung fest), Beleg mit Positionen
 am Auftrag, Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
 Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
 **Es gibt noch keinen Artikel, kein Stück und keine Schritte.** Der alte Kern ist mit E1 (Code) und E2

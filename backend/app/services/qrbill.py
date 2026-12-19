@@ -42,7 +42,7 @@ def reference(number: str) -> str:
 
 
 def payload(*, iban: str, creditor: dict[str, Any], amount: Decimal, currency: str,
-            debtor: Optional[dict[str, Any]], number: str) -> str:
+            debtor: Optional[dict[str, Any]], number: str, message: str = "") -> str:
     """Die Nutzlast – **einunddreissig Zeilen in fester Reihenfolge**, leere Zeilen
     eingeschlossen (der Endempfänger ist bei uns immer leer)."""
     lines = [
@@ -64,41 +64,50 @@ def payload(*, iban: str, creditor: dict[str, Any], amount: Decimal, currency: s
         # Ohne **vollständige** Anschrift steht der Zahlende nicht da – leer heisst «trägt
         # sich selbst ein».
         lines += ["", "", "", "", "", "", ""]
-    lines += ["SCOR", reference(number), "", _TRAILER]
+    # Die Mitteilung steht im Code, wie sie im Zahlteil unter «Zusätzliche Informationen» steht.
+    lines += ["SCOR", reference(number), message[:140], _TRAILER]
     return "\n".join(lines)
 
 
 def svg(text: str) -> str:
     """Der Code als **SVG** – mit dem Schweizerkreuz in der Mitte (Fehlerkorrektur `M`,
-    beides von der Spezifikation verlangt). Die Grösse bestimmt der Kasten (``viewBox``,
-    ``display:block``)."""
-    matrix = [list(row) for row in segno.make(text, error="m").matrix]
+    beides von der Spezifikation verlangt). Die Grösse bestimmt der Kasten (46 × 46 mm im
+    Zahlteil, ``a4._slip``): die ``viewBox`` ist genau der Code, **die Ruhezone ist der Rand
+    von 5 mm um ihn** (Implementation Guidelines, Kapitel «Gestaltung»)."""
+    matrix = [list(row) for row in segno.make(text, error="m", boost_error=False).matrix]
     n = len(matrix)
     dots = " ".join(f"M{x} {y}h1v1h-1z"
                     for y, row in enumerate(matrix)
                     for x, on in enumerate(row) if on)
-    # Das Kreuz misst 7 × 7 Prozent der Kantenlänge, in Modulen gerechnet.
-    box = max(3.0, n * 0.14)
-    off = (n - box) / 2
-    arm, thick = box * 0.6, box * 0.2
-    # **Die Ruhezone gehört zum Code** (vier Module, ISO/IEC 18004) – in der ``viewBox``,
-    # damit sie mitskaliert.
-    quiet, span = 4, n + 8
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" '
-        f'viewBox="{-quiet} {-quiet} {span} {span}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" '
+        f'shape-rendering="crispEdges" '
         f'style="display:block;width:100%;height:auto" '
         f'role="img" aria-label="QR-Rechnung">'
-        f'<rect x="{-quiet}" y="{-quiet}" width="{span}" height="{span}" fill="#fff"/>'
-        f'<path d="{dots}" fill="#000"/>'
-        f'<rect x="{off:.2f}" y="{off:.2f}" width="{box:.2f}" height="{box:.2f}" '
-        f'fill="#000" stroke="#fff" stroke-width="{box * 0.06:.2f}"/>'
-        f'<rect x="{off + (box - thick) / 2:.2f}" y="{off + (box - arm) / 2:.2f}" '
-        f'width="{thick:.2f}" height="{arm:.2f}" fill="#fff"/>'
-        f'<rect x="{off + (box - arm) / 2:.2f}" y="{off + (box - thick) / 2:.2f}" '
-        f'width="{arm:.2f}" height="{thick:.2f}" fill="#fff"/>'
-        f'</svg>'
+        f'<rect width="{n}" height="{n}" fill="#fff"/>'
+        f'<path d="{dots}" fill="#000"/>{_cross(n)}</svg>'
     )
+
+
+#: Das Schweizerkreuz misst 7 × 7 mm auf einem Code von 46 × 46 mm – ein weisser Rand, darin
+#: das schwarze Quadrat mit dem weissen Kreuz (wie die Fahne: 20 von 32 lang, 6 von 32 breit).
+CROSS_MM, CODE_MM = 7, 46
+
+
+def _cross(n: int) -> str:
+    box = n * CROSS_MM / CODE_MM
+    off = (n - box) / 2
+    rim = box * 0.04                       # der weisse Rand um das schwarze Quadrat
+    black = box - 2 * rim
+    arm, thick = black * 0.625, black * 0.1875
+    mid = off + box / 2
+    return (f'<rect x="{off:.3f}" y="{off:.3f}" width="{box:.3f}" height="{box:.3f}" fill="#fff"/>'
+            f'<rect x="{off + rim:.3f}" y="{off + rim:.3f}" width="{black:.3f}" '
+            f'height="{black:.3f}" fill="#000"/>'
+            f'<rect x="{mid - thick / 2:.3f}" y="{mid - arm / 2:.3f}" width="{thick:.3f}" '
+            f'height="{arm:.3f}" fill="#fff"/>'
+            f'<rect x="{mid - arm / 2:.3f}" y="{mid - thick / 2:.3f}" width="{arm:.3f}" '
+            f'height="{thick:.3f}" fill="#fff"/>')
 
 
 def complete(party: Optional[dict[str, Any]]) -> bool:
