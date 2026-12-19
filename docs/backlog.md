@@ -69,6 +69,14 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   der laufenden Periode; vom Treuhänder bestätigen lassen.
 - **«Rest ausbuchen» auch ohne jede Zahlung** (ganz offen, «Uneinbringlich») ist erlaubt; das Soll nennt den
   Knopf «nur bei teilweise». Zu zweit ab CHF 500 (R69) kommt mit E9.
+- **Stripe-Webhook auf Dev und Prod umstellen** (Dashboard, der Inhaber): Endpunkt hört neu auf
+  `checkout.session.completed` (`docs/stripe-setup.md`); vorher bleibt eine bezahlte Rechnung «offen».
+- **/dokument hat keine eigene Sprache**: «Mit Karte bezahlen» ist in fr/en/it übersetzt, die Seite zeigt
+  aber Deutsch (das Layout `(public)` setzt keine Sprache; träfe auch /agb, /datenschutz, /impressum).
+- **Bankdatei-Knopf ohne `may`**: jedes Personal sieht ihn; ohne «Büro» kommt die Abweisung erst nach der
+  Dateiwahl. Die Ansicht der Gesellschaft sollte `may_pay` mitgeben.
+- **Offene Posten ohne Währung** in der Antwort (heute nur CHF; mit E5 nötig).
+- **Bankauszug ist abgeschlossen** (nur wer ihn einlas und der Admin): camt.053 enthält auch Löhne.
 
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
 
