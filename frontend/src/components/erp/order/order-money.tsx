@@ -72,8 +72,8 @@ export function OrderMoney({ order }: { order: Order }) {
           <Totals money={money} />
           <OwnershipChoice order={order.object_id} money={money} />
           {money.may_edit && <Terms order={order.object_id} money={money} />}
-          <OfferSteps order={order} money={money} />
-          {money.next === 'invoice' && <Issue order={order} money={money} />}
+          <OfferSteps order={order} money={money}
+            invoice={money.next === 'invoice' ? <Issue order={order} money={money} /> : null} />
         </div>
       )}
     </Card>

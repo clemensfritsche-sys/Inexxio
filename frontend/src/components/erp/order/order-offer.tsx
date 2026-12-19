@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Check, CircleDollarSign, Eye, FilePlus, FileSignature, HandCoins, Handshake, House, Layers, Send, UserRound,
   type LucideIcon,
@@ -109,18 +109,20 @@ export function OfferList({ money }: { money: Money }) {
           <div key={o.number} data-tip={o.why ?? undefined}>
             <LedgerRow
               ident={<>Offerte <ObjId value={o.document_object_id} mono={false} /></>}
-              meta={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              // Der Zustand schrumpft nie (Platz des Datums); «gültig bis» gibt am Handy zuerst nach.
+              meta={`gültig bis ${day(o.valid_until)}`}
+              date={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <StatusDot color={st.color} />{st.word}</span>}
-              date={`bis ${day(o.valid_until)}`}
               amount={<span style={o.current ? undefined : { color: 'var(--fg-4)' }}>
                 <Amount value={o.gross} currency={money.currency} /></span>} />
           </div>
         );
       })}
       {yes && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
-          <Handshake size={15} style={{ color: 'var(--success)', flex: 'none' }} aria-hidden />
-          <span>Angenommen von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> am {day(yes.at)} {yes.via_word}
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-2)' }}>
+          <span style={{ flex: '1 1 0', minWidth: 0 }}>
+            <Handshake size={15} style={{ color: 'var(--success)', display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden />
+            Angenommen von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> am {day(yes.at)} {yes.via_word}
             {' '}· Offerte {yes.offer}</span>
           {yes.document_object_id != null && <ObjId value={yes.document_object_id} label="Beleg" mono={false} />}
         </div>
@@ -181,10 +183,10 @@ type Open = 'offer' | 'accept' | 'deposit' | 'partial' | null;
 /**
  * **Was als Nächstes kommt** – nach `next`: «Offerte stellen» (mit «gültig bis»), «Zusage erfassen»,
  * «Anzahlungsrechnung stellen» (vorbelegt mit dem Anteil der Fassung). «Rechnung stellen» baut
- * `order-money.Issue`. Daneben leise: «Neue Offerte», «Anzahlung», «Teilrechnung» – nur solange der
+ * `order-money.Issue` und kommt als `invoice` herein – verdeckt, solange ein anderes Papier offen ist. Daneben leise: «Neue Offerte», «Anzahlung», «Teilrechnung» – nur solange der
  * Beleg nicht verrechnet ist; was nicht geht, sagt im Hover warum.
  */
-export function OfferSteps({ order, money }: { order: Order; money: Money }) {
+export function OfferSteps({ order, money, invoice }: { order: Order; money: Money; invoice?: ReactNode }) {
   const [open, setOpen] = useState<Open>(null);
   const next = money.next ?? null;
   // Der Hauptknopf steht immer offen da (ausser «Zusage erfassen» – erst die Offerte nennen).
@@ -193,6 +195,9 @@ export function OfferSteps({ order, money }: { order: Order; money: Money }) {
   const toggle = (o: Exclude<Open, null>) => setOpen((now) => (now === o ? null : o));
   const final = money.stage === 'invoiced';
   const latest = money.offers?.find((o) => o.current);
+  // Die Fassung verlangt eine Offerte, sie geht aber noch nicht (`next` leer): das Schloss mit dem Satz.
+  const offerLock = !final && !money.acceptance && !money.may_offer && money.money_before !== 'nothing'
+    && (next === 'offer' || next == null) ? money.why_offer ?? null : null;
   const quiet = (o: 'offer' | 'deposit' | 'partial', label: string, Icon: LucideIcon, may: boolean, why?: string | null) => (
     <span data-tip={may ? undefined : why ?? undefined} className="inline-flex">
       <button type="button" className="erp-actbtn" aria-pressed={shown === o} disabled={!may} onClick={() => toggle(o)}>
@@ -210,10 +215,10 @@ export function OfferSteps({ order, money }: { order: Order; money: Money }) {
           )}
         </div>
       )}
-      {next === 'offer' && !money.may_offer && <GateLock sentence={money.why_offer ?? ''} />}
+      {offerLock && <GateLock sentence={offerLock} />}
       {!final && money.lines.length > 0 && (
         <div style={ROW}>
-          {next !== 'offer' && !money.acceptance && quiet('offer', money.offers?.length ? 'Neue Offerte' : 'Offerte',
+          {next !== 'offer' && !money.acceptance && !offerLock && quiet('offer', money.offers?.length ? 'Neue Offerte' : 'Offerte',
             Layers, money.may_offer, money.why_offer)}
           {next !== 'deposit' && quiet('deposit', 'Anzahlung', HandCoins, money.may_deposit, money.why_deposit)}
           {quiet('partial', PAPER_WORDS.partial, CircleDollarSign, money.may_partial, money.why_partial)}
@@ -223,6 +228,8 @@ export function OfferSteps({ order, money }: { order: Order; money: Money }) {
       {shown === 'accept' && money.may_accept && <AcceptForm order={order} onDone={() => setOpen(null)} />}
       {shown === 'deposit' && money.may_deposit && <PartForm order={order} money={money} kind="deposit" main={main === 'deposit'} />}
       {shown === 'partial' && money.may_partial && <PartForm order={order} money={money} kind="partial" main={false} />}
+      {/* Die Schlussrechnung steht da, solange kein anderes Papier offen ist – nie zwei Formulare übereinander. */}
+      {shown == null && invoice}
     </div>
   );
 }
