@@ -90,13 +90,33 @@ font-size:12.5px}
 .foot{margin-top:auto;padding-top:10mm}
 .foot div{display:flex;justify-content:space-between;gap:16px;padding-top:10px;
 border-top:1px solid var(--line);font-size:9.5px;color:var(--fg-3)}
-.slip{margin:6mm -20mm -12mm;border-top:1px dashed var(--fg-4);display:grid;
-grid-template-columns:62mm 1fr;min-height:105mm;font-size:10.5px}
-.slip .rcpt{padding:20px 18px;border-right:1px dashed var(--fg-4)}
-.slip .pay{padding:20px 18px;display:grid;grid-template-columns:52mm 1fr;gap:16px}
-.slip b{display:block;font-weight:600;margin-top:10px}
-.slip .h{font:700 12px var(--body)}
-.slip .qr svg{width:46mm;height:46mm;display:block;margin-top:14px}
+.slip{position:relative;flex:0 0 auto;height:105mm;margin:6mm -20mm -12mm;
+font-family:Arial,Helvetica,'Liberation Sans',sans-serif;color:#000;
+font-style:normal;font-weight:400;break-inside:avoid;page-break-inside:avoid}
+.slip>*{position:absolute}
+.slip .vl{left:62mm;top:0;bottom:0;border-left:.2mm solid #000}
+.slip .hl{left:0;right:0;top:0;border-top:.2mm solid #000}
+.slip .cut{left:0;right:0;top:-4mm;text-align:center;font-size:7pt;line-height:3.5mm}
+.slip .sc{width:4mm;height:4mm;background:#fff;display:block}
+.slip .sch{left:7mm;top:-2.1mm}.slip .scv{left:60.1mm;top:7mm;transform:rotate(90deg)}
+.slip .rc{left:5mm;top:5mm;width:52mm;height:95mm}
+.slip .pp{left:67mm;top:5mm;width:51mm;height:95mm}
+.slip .pi{left:118mm;top:5mm;width:87mm;height:85mm;overflow:hidden}
+.slip .t{font-size:11pt;font-weight:700;line-height:11pt;height:7mm}
+.slip .rc .inf{height:56mm;overflow:hidden}
+.slip .rc .k{font-size:6pt;font-weight:700;line-height:9pt}
+.slip .rc .v{font-size:8pt;line-height:9pt}
+.slip .rc .gap{margin-top:9pt}
+.slip .pp .k,.slip .pi .k{font-size:8pt;font-weight:700;line-height:11pt}
+.slip .pp .v,.slip .pi .v{font-size:10pt;line-height:11pt}
+.slip .pi .gap{margin-top:11pt}
+.slip .amt{position:absolute;left:0;top:63mm;display:flex}
+.slip .rc .amt div:first-child{width:12mm}.slip .pp .amt div:first-child{width:15mm}
+.slip .acc{position:absolute;right:0;top:77mm;font-size:6pt;font-weight:700;line-height:9pt}
+.slip .qr{position:absolute;left:0;top:12mm;width:46mm;height:46mm;overflow:hidden}
+.slip .qr svg{width:46mm;height:46mm;display:block}
+.slip .qr>div{height:100%;border:.2mm solid #000;font-size:8pt;line-height:11pt}
+.slip .blank{display:block;margin-top:1pt}
 .legal h3{font:600 13px/1.45 var(--body);margin:16px 0 0}
 .legal p,.legal li{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--fg-2);
 text-align:justify;hyphens:auto;-webkit-hyphens:auto}
@@ -183,12 +203,17 @@ class Doc:
 
 def render(doc: Doc) -> str:
     """►►► **Das Dokument als eigenständiges HTML** – Seite 1, dann die AGB auf ihren
-    A4-Seiten. ◄◄◄"""
+    A4-Seiten. ◄◄◄ Der Zahlteil steht am Fuss von Seite 1; reicht der Platz dort nicht, auf
+    einer eigenen Seite gleich danach – nie geteilt (``_slip_fits``)."""
     agb = doc.terms_of
     agb_sheets = _legal_chunks(agb) if agb is not None else []
-    pages = 1 + len(agb_sheets)
-    first = _first_page(doc, pages)
-    rest = "".join(_legal_sheet(agb, chunk, sender=doc.sender, page=2 + i, of=pages)
+    apart = doc.payslip is not None and not _slip_fits(doc)
+    pages = 1 + apart + len(agb_sheets)
+    first = _first_page(doc, pages, slip=not apart)
+    if apart and doc.payslip is not None:
+        first += (f'<section class="sheet">{_head(doc.word, _nr_day(doc.number, doc.day))}'
+                  f'{_foot(doc.sender, 2, pages)}{_slip(doc.payslip)}</section>')
+    rest = "".join(_legal_sheet(agb, chunk, sender=doc.sender, page=2 + apart + i, of=pages)
                    for i, chunk in enumerate(agb_sheets)) if agb is not None else ""
     return _html(f"{doc.word} {doc.number}".strip(), first + rest)
 
@@ -306,7 +331,7 @@ def _foot(sender: str, page: int, of: int) -> str:
             f'<span>Seite {page} von {of}</span></div></div>')
 
 
-def _first_page(doc: Doc, pages: int) -> str:
+def _first_page(doc: Doc, pages: int, *, slip: bool = True) -> str:
     facts = "".join(f'<span class="lbl">{escape(a)}</span><span class="fact num">{b}</span>'
                     for a, b in doc.facts)
     to = "<br>".join(escape(x) for x in doc.to if x)
@@ -323,7 +348,7 @@ def _first_page(doc: Doc, pages: int) -> str:
     return (f'<section class="sheet">{_head(doc.word, meta)}'
             f'<div class="head"><div class="to">{to}</div><div class="facts">{facts}</div>'
             f'</div>{body}{terms}{agbline}{doc.after}{_foot(doc.sender, 1, pages)}'
-            f'{_slip(doc.payslip) if doc.payslip else ""}</section>')
+            f'{_slip(doc.payslip) if doc.payslip and slip else ""}</section>')
 
 
 def _letter(doc: Doc) -> str:
@@ -357,20 +382,59 @@ def _sums(doc: Doc) -> str:
             f'{notes}</div>')
 
 
+#: ►►► **Der Schweizer Zahlteil, wie überall in der Schweiz** – die Masse und Schriften der
+#: Implementation Guidelines QR-Rechnung (SIX, Kapitel «Gestaltung») und des Style Guide. ◄◄◄
+#: 210 × 105 mm am Fuss der A4-Seite: links der Empfangsschein (62 mm), rechts der Zahlteil
+#: (148 mm), Ränder 5 mm. Abschnitte (ab Oberkante): Titel 7 mm, dann Angaben 56 mm, Betrag ab
+#: 68 mm, Annahmestelle ab 82 mm; im Zahlteil der Code 46 × 46 mm ab 17 mm, die Angaben ab
+#: 118 mm (87 mm breit). Nur Arial, Helvetica oder Liberation Sans, schwarz, nicht kursiv;
+#: Titel 11 pt fett, Überschriften 8 pt (Empfangsschein 6 pt) fett, Werte 10 pt (8 pt). Als PDF
+#: gibt es keine Perforation – darum Linien mit Schere und «Vor der Einzahlung abzutrennen».
+
+#: Die Schere auf der Trennlinie – gezeichnet, nicht aus einer Schrift (die fehlt sonst still).
+_SCISSORS = ('<svg class="sc {}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6" '
+             'stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/>'
+             '<circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>')
+
+
+def _blank(w: float, h: float) -> str:
+    """Das leere Feld mit Eckmarken (Strich 0.75 pt, 3 mm lang) – hier schreibt der Zahlende von Hand."""
+    a, s = 3, 0.13
+    d = (f"M{s} {a}V{s}H{a} M{w - a} {s}H{w - s}V{a} M{w - s} {h - a}V{h - s}H{w - a} "
+         f"M{a} {h - s}H{s}V{h - a}")
+    return (f'<svg class="blank" style="width:{w}mm;height:{h}mm" viewBox="0 0 {w} {h}" '
+            f'aria-hidden="true"><path d="{d}" fill="none" stroke="#000" stroke-width=".26"/></svg>')
+
+
+def _block(head: str, lines: list[str], first: bool = False) -> str:
+    rows = "".join(f'<div class="v">{escape(x)}</div>' for x in lines if x)
+    return f'<div class="k{"" if first else " gap"}">{escape(head)}</div>{rows}'
+
+
 def _slip(p: Payslip) -> str:
-    """Der Zahlteil – Empfangsschein und Zahlteil mit dem Swiss QR Code."""
-    cred = "<br>".join(escape(x) for x in [p.iban, *p.creditor] if x)
-    debt = "<br>".join(escape(x) for x in p.debtor if x)
-    money = (f'<div style="margin-top:14px;display:flex;gap:18px"><div><b>Währung</b>'
-             f'{escape(p.currency)}</div><div><b>Betrag</b>{escape(p.amount)}</div></div>')
-    return (f'<div class="slip"><div class="rcpt"><div class="h">Empfangsschein</div>'
-            f'<b>Konto / Zahlbar an</b><div>{cred}</div><b>Referenz</b>'
-            f'<div>{escape(p.reference)}</div><b>Zahlbar durch</b><div>{debt}</div>{money}</div>'
-            f'<div class="pay"><div><div class="h">Zahlteil</div><div class="qr">{p.qr_svg}'
-            f'</div>{money}</div><div style="margin-top:16px"><b>Konto / Zahlbar an</b>'
-            f'<div>{cred}</div><b>Referenz</b><div>{escape(p.reference)}</div>'
-            f'<b>Zusätzliche Informationen</b><div>{escape(p.info)}</div>'
-            f'<b>Zahlbar durch</b><div>{debt}</div></div></div></div>')
+    """►►► **Der Zahlteil** – Empfangsschein und Zahlteil mit dem Swiss QR Code, in den Wörtern der Guidelines. ◄◄◄
+    Ohne Zahlenden steht «Zahlbar durch (Name/Adresse)» mit leerem Feld (65 × 25 mm, im
+    Empfangsschein 52 × 20 mm)."""
+    cred, ref = [p.iban, *p.creditor], [p.reference] if p.reference else []
+    if p.debtor:
+        debt_r = debt_p = _block("Zahlbar durch", p.debtor)
+    else:
+        debt_r = f'<div class="k gap">Zahlbar durch (Name/Adresse)</div>{_blank(52, 20)}'
+        debt_p = f'<div class="k gap">Zahlbar durch (Name/Adresse)</div>{_blank(65, 25)}'
+    money = (f'<div class="amt"><div><div class="k">Währung</div><div class="v">'
+             f'{escape(p.currency)}</div></div><div><div class="k">Betrag</div>'
+             f'<div class="v">{escape(p.amount)}</div></div></div>')
+    receipt = (f'<div class="rc"><div class="t">Empfangsschein</div><div class="inf">'
+               f'{_block("Konto / Zahlbar an", cred, True)}'
+               f'{_block("Referenz", ref) if ref else ""}{debt_r}</div>{money}'
+               f'<div class="acc">Annahmestelle</div></div>')
+    info = (f'<div class="pi">{_block("Konto / Zahlbar an", cred, True)}'
+            f'{_block("Referenz", ref) if ref else ""}'
+            f'{_block("Zusätzliche Informationen", [p.info]) if p.info else ""}{debt_p}</div>')
+    return (f'<div class="slip"><div class="cut">Vor der Einzahlung abzutrennen</div>'
+            f'<div class="hl"></div><div class="vl"></div>{_SCISSORS.format("sch")}{_SCISSORS.format("scv")}{receipt}'
+            f'<div class="pp"><div class="t">Zahlteil</div><div class="qr">{p.qr_svg}</div>'
+            f'{money}</div>{info}</div>')
 
 
 #: ►►► **Seiten wie auf Papier** – jedes Blatt ist eine A4-Seite, der Druck ergibt genau
@@ -412,6 +476,37 @@ def _height(kind: str, text: str) -> float:
     size, weight, line, gap = _TYPE[kind]
     room = _TEXT_W - (_BULLET if kind == "li" else 0)
     return gap + _lines(text, size, weight, room) * line
+
+
+#: Seite 1 mit Zahlteil: der Inhalt endet spätestens hier (px ab Oberkante des Blatts) – darunter
+#: Fusszeile (63), Abstand (6 mm) und der Zahlteil (105 mm); im Browser gemessen.
+_SLIP_ROOM = 640
+_HEAD_TOP, _NAME_W = 200, 300     # wo die Anschrift beginnt · Breite der Spalte «Bezeichnung» (knapp)
+
+
+def _plain(html: str) -> str:
+    return re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>|</p>|</div>", "\n", html))
+
+
+def _slip_fits(doc: Doc) -> bool:
+    """**Passt der Zahlteil unter den Inhalt von Seite 1?** – gerechnet wie die Seiten eines
+    Rechtstexts (``_lines``), mit einer Zeile Reserve; im Zweifel eine eigene Seite."""
+    y = _HEAD_TOP + max(len([x for x in doc.to if x]) * 21, len(doc.facts) * 24.5)
+    if doc.letter:
+        y += 53 + sum(_lines(t, 13, 400, _TEXT_W) * 18.85 for t in _plain(doc.letter).split("\n"))
+    else:
+        y += 53 + 26 + sum(23 + _lines(ln.name, 13, 600, _NAME_W) * 18.85
+                           + (_lines(_plain(ln.sub), 11.5, 400, _NAME_W) * 16.7 if ln.sub else 0)
+                           for ln in doc.lines)
+    if doc.total:
+        y += 4 + 12 + len(doc.sums) * 24.85 + 37.25 + sum(
+            6 + _lines(n, 11, 400, 300) * 16 for n in doc.notes)
+    y += (45.4 + 40) if doc.terms else 0
+    y += (14 + 2 * 16.7) if doc.terms_of is not None else 0
+    if doc.after:
+        y += 22 + sum(_lines(t, 13, 400, _TEXT_W) * 18.85
+                      for t in _plain(doc.after).split("\n") if t.strip())
+    return y + 19 <= _SLIP_ROOM
 
 
 def _legal_blocks(text: legal.Text) -> list[list[tuple[str, str]]]:
