@@ -155,6 +155,7 @@ def _facts(d: Draft) -> list[tuple[str, str]]:
         facts.append(("Leistungszeitraum", f"{clock.day(d.service_from)} – {clock.day(d.service_to)}"))
     else:
         facts.append(("Leistungsdatum", clock.day(d.service_from or d.doc_date)))
+    # Die Frist steht nur hier, als Tag – keine zweite Zeile «Zahlungsfrist» darunter (Inhaber 19.12.2026).
     facts.append(("Zahlbar bis", clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
@@ -228,8 +229,6 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      if x and x not in HOME_LINES],
                  day=clock.day(d.doc_date), facts=_facts(d), lines=lines, currency=code,
                  sums=sums, notes=notes, total=_shown(d.sums["gross"], code),
-                 terms=[("Zahlungsfrist", f"{d.voucher.due_days} Tage netto"
-                         if d.voucher.due_days else "sofort")],
                  payslip=_payslip(d, company, number), sender=sender,
                  terms_of=legal.text_of(db, company, legal.AGB))
     return a4.render(doc)

@@ -13,7 +13,7 @@ import { day } from '@/lib/when';
 import { GREETING, ZERO_REASONS, lookup } from '@/lib/vocab';
 import { WORDS } from '@/lib/words';
 import { Card } from '@/components/erp/detail-frame';
-import { ErrorText, Quiet } from '@/components/erp/hints';
+import { ErrorText, InfoHint, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import { Skeleton } from '@/components/erp/skeleton';
@@ -144,6 +144,40 @@ function Terms({ order, money }: { order: number; money: Money }) {
   );
 }
 
+/** Warum das Leistungsdatum gefragt ist – und warum es nicht die Termine des Auftrags sind. */
+const SERVICE_WHY = 'Jede Rechnung nennt Datum oder Zeitraum der Leistung (MWSTG Art. 26). Ohne Angabe ist es '
+  + 'das Rechnungsdatum. Das ist etwas anderes als die Termine des Auftrags («nicht vor», «fertig bis») – '
+  + 'die sind Planung.';
+
+/**
+ * **Das Leistungsdatum – EINE Stelle** (Inhaber 19.12.2026): leise «am Rechnungsdatum»; erst «Anderes
+ * Datum oder Zeitraum» zeigt die zwei Tage. Die Mail übernimmt die Wahl nur als Text (`lib/mail-draft`).
+ */
+function ServiceDate({ service, setService }: { service: Service; setService: (s: Service) => void }) {
+  const [open, setOpen] = useState(Boolean(service.service_from || service.service_to));
+  const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', maxWidth: 400 } as const;
+  if (!open) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-3)' }}>
+        <span>Leistung: am Rechnungsdatum</span>
+        <InfoHint text={SERVICE_WHY} />
+        <button type="button" onClick={() => setOpen(true)}
+          style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', fontSize: 12, color: 'var(--accent)' }}>
+          Anderes Datum oder Zeitraum
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div style={grid}>
+      <DayField name="service_from" label="Leistung am / ab" value={service.service_from}
+        onChange={(v) => setService({ ...service, service_from: v })} info={SERVICE_WHY} />
+      <DayField name="service_to" label="bis" value={service.service_to} min={service.service_from || undefined}
+        onChange={(v) => setService({ ...service, service_to: v })} info="Nur für einen Leistungszeitraum." />
+    </div>
+  );
+}
+
 /**
  * **Rechnung stellen** – Leistungsdatum oder Zeitraum, «Vorschau» (das Papier ohne Nummer), «Rechnung
  * stellen» (die Mail an die Partei, «Freigeben und senden») und – ohne Mail – «Ohne Mail stellen».
@@ -165,15 +199,9 @@ function Issue({ order, money }: { order: Order; money: Money }) {
     await run(() => api.issueInvoice(order.object_id, serviceBody(service)));
     setSure(false);
   };
-  const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', maxWidth: 400 } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={grid}>
-        <DayField name="service_from" label="Leistung am / ab" value={service.service_from}
-          onChange={(v) => setService((s) => ({ ...s, service_from: v }))} info="Leer = das Rechnungsdatum." />
-        <DayField name="service_to" label="bis" value={service.service_to} min={service.service_from || undefined}
-          onChange={(v) => setService((s) => ({ ...s, service_to: v }))} info="Nur für einen Leistungszeitraum." />
-      </div>
+      <ServiceDate service={service} setService={setService} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button type="button" className="erp-actbtn erp-actbtn-main" onClick={() => offer(service)}
           data-tip="Eine Mail an die Partei – mit «Freigeben und senden» bekommt die Rechnung ihre Nummer">

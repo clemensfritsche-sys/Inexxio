@@ -31,7 +31,7 @@ const source = readFileSync(resolve(here, '../src/lib/when.ts'), 'utf8');
 const js = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { when, whenDay, day, whenTitle, formatWhen, happened, NOTHING, parseDay, typeDay } =
+const { when, whenDay, day, daySpan, whenTitle, formatWhen, happened, NOTHING, parseDay, typeDay } =
   await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 /** Der feste Bezugspunkt aller Prüfungen – ein Zeitpunkt, keine Uhr. */
@@ -172,4 +172,12 @@ test('jede Schreibweise eines Geburtstags wird TT.MM.JJJJ – getippt wie eingef
   assert.equal(typed('1.5.1980'), '1.5.1980');
   assert.equal(typed('17.12.19971'), '17.12.1997', 'das Jahr hat vier Ziffern');
   assert.equal(parseDay(typed('1/5/1980'), NOW), '1980-05-01');
+});
+
+test('daySpan – ein Tag oder eine Spanne, das gemeinsame Jahr einmal', () => {
+  assert.equal(daySpan('2026-12-19'), '19.12.2026');
+  assert.equal(daySpan('2026-12-19', '2026-12-19'), '19.12.2026', 'gleicher Tag ist keine Spanne');
+  assert.equal(daySpan('2026-12-01', '2026-12-15'), '01.12.–15.12.2026');
+  assert.equal(daySpan('2026-12-20', '2027-01-05'), '20.12.2026–05.01.2027');
+  assert.equal(daySpan(''), NOTHING);
 });

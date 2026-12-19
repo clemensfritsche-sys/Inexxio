@@ -16,10 +16,10 @@ import type { Order } from '@/types';
 interface Choice { object_id: number; name: string }
 
 /** **Nur Vorlagen mit Fassung** – nach einer ohne kann kein Auftrag laufen (R24). Der Name trägt
- *  die jüngste Fassung, nach der der Auftrag laufen wird. */
+ *  die jüngste Fassung («<Nr>-<n>» – von aussen gesehen), nach der der Auftrag laufen wird. */
 const findTemplates = (q: string): Promise<Choice[]> => api.templates(q).then((rows) => rows
   .filter((t) => t.versions.length > 0)
-  .map((t) => ({ object_id: t.object_id, name: `${t.name} · ${WORDS.version} -${t.versions.length}` })));
+  .map((t) => ({ object_id: t.object_id, name: `${t.name} · ${WORDS.version} ${t.versions[t.versions.length - 1].version_nr}` })));
 
 const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
   .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));

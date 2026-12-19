@@ -105,10 +105,9 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
     company = _company(db, actor, data.get("company"))
     _dates(data.get("not_before"), data.get("due"))
     belongs = _belongs_to(db, data.get("belongs_to"))
-    branch = _text(data["branch"]) if "branch" in data else found.branch
     order = Order(object_id=objects.next_object_id(db, "order"), version_id=version.id,
                   party_object_id=party.object_id, company_object_id=company,
-                  title=_text(data.get("title")), branch=branch,
+                  title=_text(data.get("title")),
                   not_before=data.get("not_before"), due=data.get("due"),
                   belongs_to=belongs, created_by=actor.id)
     db.add(order)
@@ -117,11 +116,11 @@ def create(db: Session, actor: UserProfile, data: dict[str, Any]) -> Order:
 
 
 #: Was sich an einem Auftrag ändern lässt – die Fassung nie (R24), Partei und Gesellschaft nicht.
-EDITABLE = ("title", "branch", "not_before", "due")
+EDITABLE = ("title", "not_before", "due")
 
 
 def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
-    """Titel, Sparte und Termine ändern – nichts sonst (``EDITABLE``)."""
+    """Titel und Termine ändern – nichts sonst (``EDITABLE``)."""
     unknown = set(fields) - set(EDITABLE)
     if unknown:
         raise Invalid(f"Das lässt sich an einem Auftrag nicht ändern: {', '.join(sorted(unknown))}.",
@@ -129,9 +128,8 @@ def update(db: Session, order: Order, fields: dict[str, Any]) -> Order:
     not_before = fields.get("not_before", order.not_before)
     due = fields.get("due", order.due)
     _dates(not_before, due)
-    for key in ("title", "branch"):
-        if key in fields:
-            setattr(order, key, _text(fields[key]))
+    if "title" in fields:
+        order.title = _text(fields["title"])
     order.not_before, order.due = not_before, due
     db.flush()
     return order

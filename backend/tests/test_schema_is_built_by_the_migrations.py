@@ -154,6 +154,8 @@ PENDING_DROP: set[str] = {
     "time_contracts.exit_kind", "time_contracts.exit_reason", "time_contracts.arg_group",
     # Die Firma eine Quelle (16.12.2026): die Anstellung ist bei der Firma der Person.
     "time_contracts.company_object_id",
+    # Die Sparte fällt weg (Inhaber 19.12.2026): Vorlage und Auftrag tragen keine.
+    "templates.branch", "orders.branch",
 }
 
 #: Dasselbe für ganze **Tabellen** (zuletzt ``audit_log``, ``process_events``: Migration 167).

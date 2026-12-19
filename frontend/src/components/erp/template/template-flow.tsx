@@ -90,7 +90,7 @@ export function TemplateFlow({ template, onReleased }: {
 }
 
 /**
- * **Die nächste Fassung freigeben** – Grund und Knopf «Fassung -n freigeben». Darf ich nicht, oder
+ * **Die nächste Fassung freigeben** – Grund und Knopf «Fassung n freigeben» (an der Vorlage nur die Zahl). Darf ich nicht, oder
  * fehlt die Wahl am Schluss, steht das Schloss mit genau dem Satz des Servers (`release_problem`
  * bzw. die Lücke) – kein toter Knopf. Ein fehlender Grund ist die Antwort des Tors T1, am Feld.
  */
@@ -119,7 +119,7 @@ function Release({ template, invoice, onReleased }: {
       <div>
         <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy}
           onClick={() => void release()}>
-          {WORDS.version} -{n} freigeben
+          {WORDS.version} {n} freigeben
         </button>
       </div>
     </div>

@@ -178,6 +178,16 @@ export function dayShort(value: string | Date | null | undefined): string {
   return d ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.` : NOTHING;
 }
 
+/** **Ein Tag oder eine Spanne, wie auf dem Papier** – «19.12.2026», «01.12.–15.12.2026» (gleiches
+ *  Jahr: es steht einmal), sonst beide Tage ganz. Ohne Ende oder gleiches Ende: der eine Tag. */
+export function daySpan(from: string | Date | null | undefined, to?: string | Date | null): string {
+  const a = parse(from);
+  const b = parse(to);
+  if (!a) return NOTHING;
+  if (!b || day(a) === day(b)) return day(a);
+  return a.getFullYear() === b.getFullYear() ? `${dayShort(a)}–${day(b)}` : `${day(a)}–${day(b)}`;
+}
+
 /** **Ein Tag ausgeschrieben** – «1. Februar 2027» (wie in den Mails, `core/clock.written`). */
 export function dayWritten(value: string | Date | null | undefined): string {
   const d = parse(value);

@@ -21,7 +21,7 @@ def builder(make_person):
 
 @pytest.fixture
 def regie(db, builder):
-    return templates.create(db, builder, "Service Regie", "Service")
+    return templates.create(db, builder, "Service Regie")
 
 
 def test_versions_count_from_one_per_thing_and_read_as_nr_dash_n(db, builder, regie):
@@ -85,6 +85,16 @@ def test_an_order_keeps_its_version(db, builder, regie, make_person, own_company
     assert record_labels.labels(db, [order.object_id])[order.object_id].label == "Auftrag · Kran Halle 2"
 
 
+def test_an_order_has_no_branch(db, builder, regie, make_person, own_company):
+    """Die Sparte fällt weg (Inhaber 19.12.2026): am Auftrag lässt sie sich nicht mehr setzen."""
+    templates.release(db, builder, regie, AT_END, "Erste")
+    order = orders.create(db, builder, {"template": regie.object_id, "party": make_person().object_id,
+                                        "company": own_company.object_id})
+    with pytest.raises(Invalid) as exc:
+        orders.update(db, order, {"branch": "Service"})
+    assert exc.value.field == "branch"
+
+
 def test_an_order_is_for_a_person_never_a_firm(db, builder, regie, make_firm):
     """Es bestellt immer eine Person; ohne freigegebene Fassung kein Auftrag."""
     with pytest.raises(Invalid, match="noch keine freigegebene Fassung"):
@@ -117,10 +127,12 @@ def test_the_routes_show_the_lock_and_the_version_nr(db, builder, make_person, o
         r = c.post(f"/api/v1/erp/templates/{t['object_id']}/versions",
                    json={"content": AT_END, "reason": "Erste Fassung"})
         assert r.status_code == 201 and r.json()["versions"][0]["version_nr"].endswith("-1")
+        assert r.json()["versions"][0]["n"] == 1 and "branch" not in r.json()     # an der Vorlage: die Zahl
         o = c.post("/api/v1/erp/orders", json={"template": t["object_id"], "party": staff.object_id,
                                                 "company": own_company.object_id,
                                                 "due": "2027-01-31"}).json()
         assert o["version_nr"] == f"{t['object_id']:09d}-1" and o["invoices_at_end"] is True
+        assert o["version"] == 1 and "branch" not in o
         assert c.get(f"/api/v1/erp/objects/{o['object_id']}").json()["object_type"] == "order"
         who["me"] = staff
         seen = c.get(f"/api/v1/erp/templates/{t['object_id']}").json()

@@ -232,6 +232,17 @@ def test_the_preview_draws_no_number(db, staff):
     assert db.execute(text("SELECT last_value FROM object_id_seq")).scalar() > before
 
 
+def test_the_paper_says_the_term_once_and_the_service_day_is_the_invoice_day(db, staff):
+    """Die Frist steht nur als «Zahlbar bis» (keine Zeile «Zahlungsfrist» daneben, Inhaber 19.12.2026);
+    ohne Wahl ist das Leistungsdatum das Rechnungsdatum."""
+    order = make_order(db, staff)
+    beleg.add_line(db, order.object_id, line())
+    html = invoices.preview(db, order.object_id, ServiceIn())["html"]
+    # (Das Wort «Zahlungsfrist» darf in den angehängten AGB stehen – nur nicht als Zeile der Rechnung.)
+    assert "Zahlbar bis" in html and 'class="terms"' not in html and "Tage netto" not in html
+    assert "Leistungsdatum" in html and "Leistungszeitraum" not in html
+
+
 def test_an_invoice_paper_is_never_replaced_or_deleted(db, staff):
     """R60: das Rechnungspapier wird nie abgelöst und nie gelöscht; Gegenprobe: ein gewöhnliches
     Papier lässt sich ablösen."""
