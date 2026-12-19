@@ -42,7 +42,7 @@ def reference(number: str) -> str:
 
 
 def payload(*, iban: str, creditor: dict[str, Any], amount: Decimal, currency: str,
-            debtor: Optional[dict[str, Any]], number: str) -> str:
+            debtor: Optional[dict[str, Any]], number: str, message: str = "") -> str:
     """Die Nutzlast – **einunddreissig Zeilen in fester Reihenfolge**, leere Zeilen
     eingeschlossen (der Endempfänger ist bei uns immer leer)."""
     lines = [
@@ -64,7 +64,8 @@ def payload(*, iban: str, creditor: dict[str, Any], amount: Decimal, currency: s
         # Ohne **vollständige** Anschrift steht der Zahlende nicht da – leer heisst «trägt
         # sich selbst ein».
         lines += ["", "", "", "", "", "", ""]
-    lines += ["SCOR", reference(number), "", _TRAILER]
+    # Die Mitteilung steht im Code, wie sie im Zahlteil unter «Zusätzliche Informationen» steht.
+    lines += ["SCOR", reference(number), message[:140], _TRAILER]
     return "\n".join(lines)
 
 

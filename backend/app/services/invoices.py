@@ -195,14 +195,17 @@ def _payslip(d: Draft, company: Any, number: Optional[str]) -> Optional[a4.Paysl
     else:
         ref = qrbill.reference(number)
         qr = qrbill.svg(qrbill.payload(iban=iban or "", creditor=creditor, amount=gross,
-                                       currency=code, debtor=debtor, number=number))
+                                       currency=code, debtor=debtor, number=number,
+                                       message=f"Rechnung {number}"))
     plain = "".join((iban or "").split()).upper()
     return a4.Payslip(
         iban=" ".join(plain[i:i + 4] for i in range(0, len(plain), 4)),
         creditor=[creditor["name"], creditor.get("street") or "",
                   " ".join(x for x in (creditor.get("zip"), creditor.get("city")) if x)],
+        # Der Zahlende steht nur da, wo er auch im Code steht (vollständige Anschrift) – sonst
+        # das leere Feld «Zahlbar durch (Name/Adresse)».
         debtor=[x for x in (d.bill.get("name"), *(d.bill.get("address") or []))
-                if x and x not in HOME_LINES],
+                if x and x not in HOME_LINES] if qrbill.complete(debtor) else [],
         reference=" ".join(ref[i:i + 4] for i in range(0, len(ref), 4)) if number else ref,
         currency=code, amount=_shown(gross, code).replace("'", " "),
         info=f"Rechnung {number or NO_NUMBER}", qr_svg=qr)
