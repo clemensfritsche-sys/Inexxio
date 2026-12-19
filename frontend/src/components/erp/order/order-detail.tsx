@@ -15,7 +15,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
-import { ORDER_MONEY_PART, OrderMoney } from './order-money';
+import { ORDER_MONEY_PART, OrderMoney, useOfferInvoice, useOrderMoney } from './order-money';
 import type { Order } from '@/types';
 
 /**
@@ -63,13 +63,7 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
         actions={<Doors order={order} />}
         right={<>
           <SaveStatusIndicator status={status} errorMsg={errorMsg} />
-          {/* **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – heute führt er zum Abschnitt «Geld». */}
-          {order.invoices_at_end && (
-            <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}
-              onClick={() => jumpToPart(ORDER_MONEY_PART)}>
-              Rechnung stellen
-            </button>
-          )}
+          <MainButton order={order} />
         </>} />
       <RecordPane>
         <DetailBody>
@@ -103,6 +97,24 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
         </DetailBody>
       </RecordPane>
     </div>
+  );
+}
+
+/**
+ * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44): «Rechnung stellen» öffnet die Mail an die Partei
+ * mit der Rechnung darin. Geht es noch nicht, führt er zum Abschnitt «Geld» – dort steht das Schloss
+ * mit dem Satz (im Hover auch hier). Ist die Rechnung gestellt, steht er nicht mehr da.
+ */
+function MainButton({ order }: { order: Order }) {
+  const money = useOrderMoney(order.object_id);
+  const offer = useOfferInvoice(order);
+  if (!order.invoices_at_end || !money || money.invoices.length) return null;
+  return (
+    <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}
+      data-tip={money.may_issue ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt die Rechnung ihre Nummer' : money.why ?? undefined}
+      onClick={() => (money.may_issue ? offer() : jumpToPart(ORDER_MONEY_PART))}>
+      Rechnung stellen
+    </button>
   );
 }
 

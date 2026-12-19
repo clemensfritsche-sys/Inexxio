@@ -12,6 +12,7 @@ import { ChangesSwitch } from '@/components/erp/history';
 import { Segmented } from '@/components/erp/controls';
 import { DocumentTiles } from '@/components/erp/documents';
 import { LegalTexts } from '@/components/erp/legal-texts';
+import { CompanyBooks } from '@/components/erp/company-books';
 import { CompanyTime } from '@/components/erp/time/company-time';
 import { PayRates } from '@/components/erp/pay/pay-rates';
 import { PayPayments, PayRun } from '@/components/erp/pay/pay-run';
@@ -408,6 +409,8 @@ export function OrganizationDetail({ record, isAdmin, onBack, todo }: {
           <PayPayments company={record.object_id} />
           <PayRates company={record.object_id} todo={sectionItems(todo, 'lohn-saetze')} />
         </>}
+        {/* ►►► **Die Bücher** – «abgeschlossen bis» (Tor T13); nur für eine eigene und nur der Admin. */}
+        {own && isAdmin && record.object_id != null && <CompanyBooks company={record.object_id} />}
         <DocumentTiles objectId={record.object_id} />
         {/* Die Statistik der Website steht am Betreiber – er betreibt sie; sie fragt erst,
             wenn man zu ihr hinunterscrollt. */}

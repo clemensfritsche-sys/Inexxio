@@ -31,6 +31,10 @@ export const qk = {
   /** Neubau E2: eine Vorlage (mit Fassungen und Schloss), ein Auftrag. */
   template: (id: number) => key('template', id),
   order: (id: number) => key('order', id),
+  /** Der Abschnitt «Geld» eines Auftrags – unter dem Auftrag, lädt mit ihm nach. */
+  orderMoney: (id: number) => key('order', id, 'money'),
+  /** «Bücher abgeschlossen bis» einer eigenen Gesellschaft. */
+  period: (company: number) => key('company', company, 'period'),
   /** Das Angeheftete eines Datensatzes (offene Handgriffe, Wissen). */
   pins: (objectId: number) => key('pins', objectId),
   /** Meine offenen Gespräche (die Zahl am «+»). */

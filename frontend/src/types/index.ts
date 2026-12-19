@@ -43,6 +43,9 @@ export type Template = components['schemas']['TemplateOut'];
 export type TemplateVersion = components['schemas']['VersionOut'];
 /** **Ein Auftrag** – nach welcher Fassung, für wen, bis wann (Neubau E2). */
 export type Order = components['schemas']['OrderOut'];
+/** **Der Abschnitt «Geld» am Auftrag** – Positionen, Summen, Rechnungen (Neubau E2). */
+export type OrderMoney = components['schemas']['MoneyOut'];
+export type MoneyLine = components['schemas']['LineOut'];
 
 /** **Ein Dokument** – jede freigegebene Datei (`services/documents`). */
 export type DocumentSummary = components['schemas']['DocumentSummary'];

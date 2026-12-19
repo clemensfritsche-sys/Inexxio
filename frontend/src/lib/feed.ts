@@ -66,6 +66,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
+  // Die Vorschau einer Mail oder Rechnung zieht keine Nummer und speichert nichts.
+  ['=erp/messages/preview', []],
+  ['=erp/orders/*/invoice/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
@@ -92,12 +95,17 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Ein unbekannter Absender wird Person; eine Nachricht von uns schliesst Offenes.
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
-  ['erp/messages', ['people', 'todo', ...LOGGED]],
+  // «Freigeben und senden» stellt mit der Mail die Rechnung eines Auftrags (ein Dokument daran).
+  ['erp/messages', ['people', 'todo', 'order', 'documents', 'documentsOf', ...LOGGED]],
   ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
   ['erp/tasks', ['todo']],
   // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
   ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  // Rechnung stellen legt das Papier als Dokument am Auftrag an.
+  ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders', ['orders', 'order', ...LOGGED]],
+  // Bücher abschliessen ändert nur die Gesellschaft.
+  ['erp/companies/*/periods', ['company', ...LOGGED]],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,
