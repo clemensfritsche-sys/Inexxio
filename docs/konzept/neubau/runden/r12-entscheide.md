@@ -21,6 +21,12 @@
 11. **Betriebsstunden**: Ablesen beim Service (D), eigene Wartung und Händler beide abbildbar (Wahl der Service-Vorlage).
 12. **Abos** (r13-abo.md): überall die Empfehlung – verpasste Lieferungen nur die älteste + Aufgabe; Lieferstopp als
    Aufgabe, Mensch entscheidet; Miete **monatlich** (kann sich ändern), Kaufoption zum Restwert ohne Anrechnung.
+13. **Grundsatz Wörter (18.12.2026):** Das System ist allgemeingültig, nicht auf INEXXIO/Werkstatt zugeschnitten.
+   Kernwörter allgemein; Spezifisches (Fähigkeiten usw.) sind Daten des Betriebs. W34 (Wort für Anlagegut) entscheidet
+   das Expertenteam. Rechnungsnummer (Inhaber: alte Logik = Auftragsnummer) und W19 → Expertenteam.
+14. **Entscheid 4 (Bauplan):** Das alte System wird auf Prod nicht für Rechnungen genutzt, bis der Neubau steht.
+15. **Entscheid 5 (Bauplan):** Release-Fenster offen lassen, kein fester Rhythmus. (Hinweis Claude: nur um den Lohnlauf
+   keine Umbauten auf Prod.)
 7. **Unzufrieden**: (a) Prozess planen/definieren ist «völlig chaotisch und wirr» – er weiss nicht, was was ist und wie
    die Steps zu definieren sind. Beispiel Screenshot: Satz «Rechnung · Rechnung – Antwort erledigt. Macht jemand mit
    Verrechnen. ⛨ Pflicht · einmal · ohne Termin · immer ✕ Entfernen»; «Lieferschein · Bewegen».

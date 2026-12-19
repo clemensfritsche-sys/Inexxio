@@ -4,12 +4,16 @@
 > Dieses Dokument ersetzt Fassung 8 (`runden/r9-synthese.md`) und alle Änderungen danach. Wie es so wurde, steht in
 > `runden/`; hier steht nur, was gilt. Rangfolge bei Widerspruch: **Entscheid des Inhabers** (`runden/r10-entscheide.md`,
 > `runden/r12-entscheide.md`) > späteste Runde > frühere Runde. Aufgelöste Widersprüche: Teil 11.
+> **Nachgezogen 18.12.2026: Entscheide E-1 bis E-4 des Inhabers** (`runden/r12-entscheide.md` 13,
+> `runden/r14-nummer-w19.md`, `runden/r14-objektnummer.md`): E-1 Rechnungsnummer = Objektnummer des Rechnungspapiers ·
+> E-2 W19 bestätigt · E-3 «Betriebsmittel» statt «Anlagegut» · E-4 Kernwörter allgemeingültig. (E-5 und E-6 betreffen
+> nur den Bauplan.)
 
 ---
 
 ## 1 · Ziel und Grundsätze
 
-**Ziel.** Ein ERP, in dem ein Maschinenbau-KMU mit ~10 Leuten Ware, Arbeit, Prüfung und Geld **an einer Stelle**
+**Ziel.** Ein ERP, in dem ein KMU – zuerst ein Maschinenbau-Betrieb mit ~10 Leuten – Ware, Arbeit, Prüfung und Geld **an einer Stelle**
 führt: jedes Stück mit Nummer und Lebenslauf, jede Prüfung als Nachweis, jede Rechnung MWST-sauber und später
 buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung baut.
 
@@ -30,6 +34,10 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
    Zeit, Lohn und Log bleiben** und bleiben aufrufbar (`prod-bestand.md`).
 8. **Recht wird beachtet, auch wo es (noch) nicht gilt:** EU-Maschinenverordnung 2023/1230, EN 1090 / ISO 3834 /
    ISO 9606, MWSTG (effektive Methode), GeBüV.
+9. **Allgemeingültig** (Entscheid Inhaber E-4). Jedes Wort und jede Regel im Kern gilt für jedes produzierende KMU,
+   jeden Handel und jeden Servicebetrieb; nichts ist auf INEXXIO oder eine Werkstatt zugeschnitten. Was nur ein
+   Betrieb braucht (Fähigkeiten wie «Schweissen», Prüfpunkte, Pauschalen, Normen), sind **Daten des Betriebs** in
+   seinen Listen und Vorlagen – mitgelieferte Beispiele sind Startdaten und änderbar.
 
 ---
 
@@ -42,7 +50,7 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | 3 | **Firma** | Fremde Firma als Identität; eine **eigene Gesellschaft** stellt Belege, führt Journal und Periode. |
 | 4 | **Dokument** | Datei + Art + Name + Referenzen, mit Schloss; trägt bei Bedarf **«gültig bis»**. |
 | 5 | **Nachricht** | Mail, Anruf, intern, Notiz – wie heute. |
-| 6 | **Artikel** | Was etwas ist: Spezifikation, Nachweisstufe, Merkmale; ändert sich nur über Fassungen. |
+| 6 | **Artikel** | Was etwas ist: Spezifikation, Rückverfolgung, Merkmale; ändert sich nur über Fassungen. |
 | 7 | **Vorlage** | So machen wir es immer: Start · Schritte · Schluss; ändert sich nur über Fassungen. |
 | 8 | **Fassung** | Eingefrorener Stand eines Artikels oder einer Vorlage, geschrieben **«100000245-3»**; die erste ist «-1». |
 | 9 | **Freigabe** | Macht eine Fassung gültig: mit Grund, ohne Lücke, bei geänderter Prüfung mit zweiter Person. |
@@ -53,16 +61,16 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | 14 | **Befund** | Ein Prüfpunkt ist «nicht gut»; Folge: **nacharbeiten** (höchstens n-mal) oder **sperren**. |
 | 15 | **Zweite Person** | «Wer prüft: jemand anderes» – eine andere Person als die, die den Schritt erledigte; nie KI oder Maschine. |
 | 16 | **Manchmal** | Ein Schritt, den Büro oder die Person am Schritt als **«nicht nötig»** auslassen darf – mit Namen und Grund. |
-| 17 | **Womit** | Artikel + Menge an einem Schritt: Material wird verbraucht, ein **Anlagegut** wird belegt. |
-| 18 | **Fähigkeit** | Was eine Person kann (Start: Büro · Lager · Bauen · Schweissen · Elektrik · Konstruieren · Kranprüfung); Liste änderbar, frei zuordenbar. |
+| 17 | **Womit** | Artikel + Menge an einem Schritt: Material wird verbraucht, ein **Betriebsmittel** wird belegt. |
+| 18 | **Fähigkeit** | Was eine Person kann (Name, optional «mit Nachweis»); die Liste sind **Daten des Betriebs**, frei zuordenbar (Startdaten als Beispiel, änderbar: Büro · Lager · Bauen · Schweissen · Elektrik · Konstruieren · Kranprüfung). |
 | 19 | **Auftrag** | Einmal nach einer Vorlage-Fassung, mit bestimmten Stücken; kann auf einen anderen Auftrag zeigen («gehört zu»). |
 | 20 | **Abweichung** | Im Auftrag anders gemacht als die Fassung – immer mit Grund und Namen. |
 | 21 | **Ausgang** | Abgeleitet: alle Stücke gut = erfüllt · einige = teilweise · keines = gescheitert. |
 | 22 | **Stück** | Das einzige Ding, das sich bewegt; jedes hat eine eigene Nummer. |
 | 23 | **Inhalt** | Wie viel in einem Stück steckt (Rolle 50 m, Schachtel 1'000 Schrauben, 200 Laschen); Einzelteil = 1. |
 | 24 | **Los** | Herkunftskennung vom Zeugnis (Feld «Los / Charge-Nr.»); ein Stück mit Inhalt trägt höchstens ein Los. |
-| 25 | **Nachweisstufe** | Am Artikel, Pflichtwahl ohne Vorbelegung: einzeln · Los · ohne; dazu das Merkmal **tragend**. |
-| 26 | **Anlagegut** | Merkmal am Artikel: eigenes Arbeits- oder Mietgerät – nie Lager, wird belegt statt verbraucht, trägt Fristen und Anschaffungswert. |
+| 25 | **Rückverfolgung** | Am Artikel, Pflichtwahl ohne Vorbelegung: einzeln · Los · ohne; dazu das Merkmal **sicherheitsrelevant**. |
+| 26 | **Betriebsmittel** | Merkmal am Artikel: «wir nutzen oder vermieten es selbst – nie verkauft, nie verbraucht»; nie Lager, wird belegt, trägt Fristen. Ob es aktiviert ist (Anlagevermögen: Anschaffungswert, Abschreibung), ist ein eigenes Merkmal der Buchhaltung. |
 | 27 | **Ort** | Wer ein Stück hält: ein Stück (Lagerplatz, Fahrzeug, Mietvertrag, Träger), eine Person oder eine Firma. |
 | 28 | **Eigentum** | Abgeleitet aus dem Beleg: «geht an die Partei» oder «geht an uns». |
 | 29 | **Sperre** | Die zwei gespeicherten Zustände eines Stücks: **gesperrt** (mit Grund, aufhebbar) und **verschrottet** (endgültig). |
@@ -87,19 +95,35 @@ buchbar – und dabei so einfach, dass der Inhaber eine Vorlage ohne Schulung ba
 | Ding | Nummer | Gespeichert (neu gebaut) | Abgeleitet |
 |---|---|---|---|
 | Person, Firma, Gesellschaft, Dokument | 9-stellig (bleibt) | bleibt wie heute; Dokument dazu «gültig bis» | Fähigkeit am Tag, fällige Fristen |
-| **Artikel** | 9-stellig | Name, Einheit, Nachweisstufe, tragend, Anlagegut, Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung, Garantie bis |
+| **Artikel** | 9-stellig | Name, Einheit, Rückverfolgung, sicherheitsrelevant, Betriebsmittel (dazu «aktiviert» der Buchhaltung mit Anschaffungswert, -datum, Beleg), Prüfintervall (Monate, optional «oder x h/km»), Garantiedauer, Mindestbestand | aktuelle Fassung, Bestand je Fassung, Garantie bis |
 | **Artikel-Fassung** | `<Nummer>-<n>` | Spezifikation, Reifegrad (Muster · Serie), austauschbar (Ja/Nein), Grund, wer, zweite Person, gilt ab, Vorfassung «aufbrauchen bis \| gesperrt», Onshape-Abzug als Dokument | Etikett des Fachs |
 | **Vorlage** | 9-stellig | Name, Sparte | aktuelle Fassung |
 | **Vorlage-Fassung** | `<Nummer>-<n>` | Start, Schritte, Schluss (eine Datenform mit JSON-Schema), Grund, wer, zweite Person | Vergleich zur Vorfassung |
 | **Auftrag** | 9-stellig | Vorlage-Fassung (Verweis, keine Kopie), Partei, Termine, «gehört zu», Grund (bei gegriffenen gesperrten Stücken), Sparte | Status, Ausgang, Stunden, Kosten, Marge, Prozessbild |
 | **Stück** | 9-stellig, **jedes** | Artikel, Inhalt beim Entstehen | Zustand, Ort, Rest, Eigentum, Fassung, Lebenslauf, «steckt in», Einstand |
 | **Beleg** | keine eigene (Abschnitt «Geld» an Auftrag oder Gesellschaft) | Ort (Auftrag \| Gesellschaft + Kostenart), Partei, Richtung, Gesellschaft, Positionen, Eigentumswahl, Preise | Stufe, Saldo, erledigt, Positionen bis zur Zusage |
-| **Geldereignis** | **Journalnummer** je Gesellschaft | Art, Gesellschaft, Gegenpartei, Zahler, Belegdatum, Steuerpunkt, Buchungsperiode, Beträge je Steuercode, Währung + Kurs + Quelle + Stichtag, Dokument, Bezug | Saldo, OP-Liste je Stichtag, MWST-Ziffern |
-| Papier (Offerte, AB, Rechnung, Lieferschein, Prüfprotokoll, Konformitätserklärung …) | 9-stellig (ist ein Dokument) | wie heute | – |
+| **Geldereignis** | **Journalnummer** je Gesellschaft (im Hintergrund, nie Rechnungsnummer) | Art, Gesellschaft, Gegenpartei, Zahler, Belegdatum, Steuerpunkt, Buchungsperiode, Beträge je Steuercode, Währung + Kurs + Quelle + Stichtag, Dokument (Rechnung/Gutschrift: genau ihr Papier, 1:1), Bezug, bei einer Lieferantenrechnung deren Nummer | Saldo, OP-Liste je Stichtag, MWST-Ziffern |
+| Papier (Offerte, AB, Rechnung, Gutschrift, Mahnung, Quittung, Lieferschein, Prüfprotokoll, Konformitätserklärung …) | 9-stellig (ist ein Dokument); **die Nummer eines Papiers ist seine Objektnummer** – beim Rechnungspapier die Rechnungsnummer | wie heute; Rechnung und Gutschrift nie ablösbar | – |
 
 **Nummern-Regeln:** ein Kreis 100'000'001–999'999'999 für alle Dinge · **keine Buchstaben** · **ein Strich heisst
-immer Fassung** · die Einzelinstanz-Endung `-<Suffix>` und die Belegnummer `<Auftrag>-<n>` entfallen · die Rechnung trägt
-als Rechnungsnummer ihre Journalnummer, die Gutschrift nennt die Journalnummer und das Datum der Originalrechnung.
+immer Fassung** · die Einzelinstanz-Endung `-<Suffix>` und die Belegnummer `<Auftrag>-<n>` entfallen.
+
+**Rechnungsnummer** (Entscheid Inhaber E-1): **die Rechnungsnummer ist die 9-stellige Objektnummer des ausgestellten
+Rechnungspapiers** (Dokument Art «Rechnung»), vergeben bei «Freigeben» in derselben Transaktion wie die Journalnummer
+(Nummer ziehen → Papier mit ihr rendern → Dokument anlegen → Geldereignis schreiben; die Vorschau sagt «wird bei der
+Freigabe vergeben»). Es gibt **keinen zweiten Nummernkreis auf Papieren**:
+- Jedes Papier (Offerte, AB, Anzahlungs-, Teil-, Schlussrechnung, Gutschrift, Mahnung, Quittung) hat seine eigene
+  Objektnummer und nennt **«Auftrag <Nr>»**, wo es einen gibt; jede Nummer steht mit Beschriftung («Rechnung 100004711»).
+- Die Mahnung nennt gross die Rechnungsnummer; die Gutschrift nennt Rechnungsnummer und Datum der Originalrechnung; die
+  Schlussrechnung die abgezogenen Rechnungen mit Nummer und Datum.
+- Die **Journalnummer** bleibt lückenlos je Gesellschaft **im Hintergrund** (Buchhaltung, Revision, Journal-Export neben
+  der Rechnungsnummer); **1:1** Rechnung bzw. Gutschrift ↔ Geldereignis, ohne Ausnahme – auch eine Rechnung über 0 im
+  Inland bekommt ein Papier mit Nummer.
+- Ein Rechnungs- oder Gutschriftspapier wird **nie abgelöst**; korrigiert wird nur mit Storno bzw. Gutschrift.
+- Die QR-Referenz enthält die Rechnungsnummer. Die Nummer einer **Lieferantenrechnung** bleibt ihre – ein Feld am
+  Geldereignis; ihr abgelegtes Dokument heisst «Dokument 100…», nie Rechnungsnummer.
+- **Offen:** Der Treuhänder bestätigt den Prüfweg (Vollständigkeit über Journal ↔ Registry, Sprünge in der
+  Rechnungsnummer) in der Verfahrensdokumentation (Teil 10).
 
 ### 3.2 Gespeichert ↔ abgeleitet
 
@@ -129,11 +153,11 @@ Vorschläge für den Neubau.
 
 | R | Regel | Durchsetzung |
 |---|---|---|
-| R1 | Jedes Ding hat genau eine 9-stellige Objektnummer aus einem Kreis; keine Nummer enthält einen Buchstaben. | DB: Registry `objects`, Check Bereich/Ziffern |
+| R1 | Jedes Ding hat genau eine 9-stellige Objektnummer aus einem Kreis; keine Nummer enthält einen Buchstaben. Die Nummer eines Papiers ist seine Objektnummer – die Rechnungsnummer ist die des Rechnungspapiers, vergeben mit «Freigeben». | DB: Registry `objects`, Check Bereich/Ziffern; Dienst Freigeben (Nummer, Papier, Geldereignis in einer Transaktion) |
 | R2 | Jedes Stück – auch eines mit Inhalt – ist ein Ding mit eigener Nummer; es gibt keine Gruppe über Stücken und kein Stück-Suffix. | DB: FK `pieces.id → objects`; Wächter: kein Suffix-Feld |
 | R3 | Eine Fassung heisst `<Nummer>-<n>`, n beginnt bei 1 und ist lückenlos je Artikel bzw. Vorlage. | DB: Unique (ding, n), Vergabe unter Sperre |
 | R4 | Ein Strich nach einer Objektnummer bedeutet überall Fassung; nichts anderes trägt einen Strich. | Wächter: eine Formatier-Funktion, Test über alle Papiere |
-| R5 | Jedes Geldereignis trägt eine Journalnummer, lückenlos je eigener Gesellschaft. | DB: Sequenz je Gesellschaft unter Sperre + Unique; Invariante «keine Lücke» |
+| R5 | Jedes Geldereignis trägt eine Journalnummer, lückenlos je eigener Gesellschaft; jede Rechnung und Gutschrift hat genau ein Geldereignis und umgekehrt (1:1, ohne Ausnahme). | DB: Zähler je Gesellschaft unter Sperre (keine Postgres-Sequenz) + Unique; Unique beidseitig Papier ↔ Geldereignis; Invarianten «keine Lücke», «Registry = Journal» |
 
 ### 4.2 Stück, Menge, Ort, Eigentum
 
@@ -142,16 +166,16 @@ Vorschläge für den Neubau.
 | R6 | Am Stück gespeichert sind nur Tatsachen; als Zustand gespeichert sind nur «gesperrt» (mit Grund) und «verschrottet». | Ableitung `pieces.state`; Wächter: Projektion = Neuberechnung aus Log |
 | R7 | Verschrottet ist endgültig. | DB-Trigger + Dienst |
 | R8 | Ein Stück ist in höchstens einem laufenden Auftrag. | DB: partieller Unique-Index |
-| R9 | Die Nachweisstufe (einzeln · Los · ohne) und «tragend» sind am Artikel Pflichtwahl ohne Vorbelegung. | Tor T1 (Artikel-Freigabe) |
+| R9 | Die Rückverfolgung (einzeln · Los · ohne) und «sicherheitsrelevant» sind am Artikel Pflichtwahl ohne Vorbelegung. | Tor T1 (Artikel-Freigabe) |
 | R10 | «einzeln» wird ganz gescannt, «Los» als Stück plus Menge, «ohne» braucht keinen Scan. | Dienst `steps.done` |
 | R11 | Eine Menge kleiner als der Inhalt lässt den Rest im Stück; geht die Menge weiter und nimmt das Ziel sie nicht auf, entsteht ein neues Stück; ein gescanntes Stück entsteht nie neu. | Dienst `womit` |
-| R12 | Der Eingang verlangt Los und Zeugnis nach Nachweisstufe und hält den Einstand der Belegzeile fest; ohne Zeugnis kommt nichts in ein tragendes Produkt. | Tor T6 + Dienst Eingang |
+| R12 | Der Eingang verlangt Los und Zeugnis nach Rückverfolgung und hält den Einstand der Belegzeile fest; ohne Zeugnis kommt nichts in ein sicherheitsrelevantes Produkt. | Tor T6 + Dienst Eingang |
 | R13 | Ort ist ein Zeiger auf genau einen Halter (Stück, Person, Firma); keine Zyklen; jedes Stück ausser verschrottetem hat einen Ort. | DB-Check + Dienst `places` |
 | R14 | «Frei bei uns» heisst: unser Eigentum, Halter-Kette endet bei uns, nicht gesperrt, in keinem laufenden Auftrag. | Ableitung (eine Lesestelle für Bestand, FIFO, Verbrauch); Wächter: Mietgerät beim Kunden ist nie Bestand |
 | R15 | Eigentum folgt allein dem jüngsten nicht stornierten Beleg mit dem Stück; ohne Beleg gilt die Herkunft (neu/Lieferant = uns, vom Kunden = Kunde). Der Schluss setzt nie Eigentum. | Ableitung `ownership`; Test «Schluss zum Kunden ohne Beleg bleibt unser» |
 | R16 | Verbautes gehört dem Eigentümer des Trägers; ändert sich dadurch Eigentum, entsteht die Aufgabe «Verrechnen». | Ableitung + Aufgabe |
 | R17 | Eine Sperre endet, wenn ein Auftrag das Stück greift; ein Auftrag, der gesperrte, verbaute oder verkaufte Stücke greift, braucht einen Grund. | Dienst Auftrag anlegen |
-| R18 | Ein Anlagegut zählt nie als Lager und wird an einem Schritt belegt, nie verbraucht. | Ableitung Bestand; Dienst `womit` |
+| R18 | Ein Betriebsmittel zählt nie als Lager und wird an einem Schritt belegt, nie verbraucht. | Ableitung Bestand; Dienst `womit` |
 
 ### 4.3 Fassung und Freigabe
 
@@ -160,8 +184,8 @@ Vorschläge für den Neubau.
 | R19 | Artikel und Vorlage ändern sich nur durch eine neue Fassung; eine freigegebene Fassung ändert sich nie. | DB-Trigger append-only auf Fassungen |
 | R20 | Bei einer neuen Artikel-Fassung ist «Passt das neue Teil überall, wo das alte hinging?» Pflichtwahl ohne Vorbelegung; «Nein» oder «unsicher» ergibt eine neue Artikelnummer (die alte zeigt «ersetzt durch»), «Ja» die nächste Fassung. | Tor T1 |
 | R21 | Eine Freigabe braucht einen Grund und keine Lücke. | Tor T1 |
-| R22 | Ändert, entfernt oder fügt eine Fassung einen Prüfpunkt, «Wer prüft» oder «Wenn nicht gut» – oder ist ein tragender Artikel «austauschbar: Ja» –, gilt sie erst nach Bestätigung durch eine zweite Person; bis dahin gilt die alte. | Tor T9 |
-| R23 | Freigeben darf, wer Konstruieren kann (Werkstattleiter); zweite Person ist eine andere Person, vorbelegt der Inhaber, auch extern per Link mit Namen. | Dienst `versions.release`; `policy` |
+| R22 | Ändert, entfernt oder fügt eine Fassung einen Prüfpunkt, «Wer prüft» oder «Wenn nicht gut» – oder ist ein sicherheitsrelevanter Artikel «austauschbar: Ja» –, gilt sie erst nach Bestätigung durch eine zweite Person; bis dahin gilt die alte. | Tor T9 |
+| R23 | Freigeben darf, wer die Fähigkeit hat, die die Gesellschaft dafür nennt (Startdaten: Konstruieren, Werkstattleiter); zweite Person ist eine andere Person, vorbelegt der Inhaber, auch extern per Link mit Namen. | Dienst `versions.release`; `policy` |
 | R24 | Ein Auftrag läuft nach der Fassung, die beim Anlegen galt; eine neue Fassung erreicht ihn nur als vorgeschlagene Abweichung. | DB: FK auf Fassung, unveränderlich; Dienst Vorschlag |
 | R25 | Jedes Stück trägt als Tatsache die Artikel- und Vorlage-Fassung, nach der es entstand; nur ein Auftrag «auf -n bringen» ändert sie. | Log; Dienst |
 | R26 | Der Scan weist ein Stück einer gesperrten oder noch nicht gültigen Fassung beim Verbauen und Hinausgeben ab – mit Satz und Fach der gültigen Fassung. | Tor T10 |
@@ -178,7 +202,7 @@ Vorschläge für den Neubau.
 | R32 | Nicht gut ist ein Befund: «nacharbeiten» gibt den Schritt mit dem Befund an dieselbe Fähigkeit zurück, höchstens n-mal, danach ist das Stück gesperrt; «sperren» sperrt sofort. | Tor T4 |
 | R33 | Prüft «jemand anderes», bestätigt eine Person, die den Schritt für dieses Stück nicht erledigt hat; bis dahin wartet dieses Stück am nächsten Schritt (die anderen nicht). | Tor T3 |
 | R34 | Erledigt jemand einen wartenden Schritt trotzdem, wird es nicht abgewiesen: es entsteht die Abweichung «vor der Prüfung gemacht» mit Namen, und der Schluss hält das Stück bis zur Prüfung. | Dienst + Tor T6 |
-| R35 | Die zweite Person darf am Foto prüfen, ausser bei tragenden Artikeln und bei Kranprüfung (dort nur vor Ort); am Foto Geprüftes ist vermerkt. | Tor T3 |
+| R35 | Die zweite Person darf am Foto prüfen, ausser bei sicherheitsrelevanten Artikeln und an Prüfpunkten, die die Vorlage «nur vor Ort» nennt (Beispiel: Kranprüfung); am Foto Geprüftes ist vermerkt. | Tor T3 |
 | R36 | «Nicht nötig» an einem «manchmal»-Schritt setzen Büro (beim Anlegen) oder die Person am Schritt, mit Namen und Grund; fallen dadurch Prüfpunkte weg, bestätigt eine zweite Person; zurücknehmbar bis zum Schluss. | Tor T8 |
 | R37 | Ein Prüfpunkt fällt nur als Abweichung mit Grund und zweiter Person weg. | Tor T8 |
 | R38 | Jede Abweichung hat Grund und Namen; berührt sie Geld, fragt das System «verrechnen?» – ohne Nachtrag steht sie als Kulanz am Beleg. | Dienst + Aufgabe |
@@ -190,8 +214,8 @@ Vorschläge für den Neubau.
 | R44 | Der Ausgang wird abgeleitet (alle gut · einige · keines); ein Auftrag ohne Stück ist erfüllt, wenn jeder Schritt erledigt oder «nicht nötig» ist. | Ableitung |
 | R45 | Steht im Start «Geld vorher», beginnt die Arbeit erst mit der Zusage bzw. der bezahlten Anzahlung. | Tor T2 |
 | R46 | «Gehört zu» zeigt auf höchstens einen Auftrag, ohne Zyklus; Stunden, Kosten und Fortschritt rechnen sich hoch. | DB-Check; Ableitung |
-| R47 | Eine Fähigkeit mit Nachweis gilt nur an Tagen mit gültigem Dokument an der Person (Schweissen: früheres Datum von Zeugnis und 6-Monats-Bestätigung); ohne sie wird die Aufgabe nicht angeboten; eine Antwort trotzdem ist ein Befund. | Ableitung; Tor T6 |
-| R48 | Ein Umbau einer bestehenden Maschine trägt den Prüfpunkt «wesentliche Veränderung?»; Ja verlangt eine Konformitätserklärung im Schluss. | Hinweis beim Freigeben einer Vorlage mit Start «vom Kunden»; bei «Ja» Tor T6 |
+| R47 | Eine Fähigkeit gilt nur mit gültigem Nachweis-Dokument: eine Fähigkeit «mit Nachweis» gilt nur an Tagen, an denen ein gültiges Dokument («gültig bis») an der Person hängt – welche Dokumente und Fristen, sind Daten des Betriebs (Beispiel Schweissen: Zeugnis und 6-Monats-Bestätigung); ohne sie wird die Aufgabe nicht angeboten; eine Antwort trotzdem ist ein Befund. | Ableitung; Tor T6 |
+| R48 | Ein Prüfpunkt kann ein Papier im Schluss verlangen: fällt die Antwort so aus, hält der Schluss, bis das Papier da ist. Welche Prüfpunkte das sind, steht in der Vorlage des Betriebs, nie im Kern (Beispiel Maschinenbau: «wesentliche Veränderung?» beim Umbau → Konformitätserklärung). | Datenform Prüfpunkt; Tor T6 |
 
 ### 4.5 Zeit, Termin, Frist, Aufgaben
 
@@ -201,7 +225,7 @@ Vorschläge für den Neubau.
 | R50 | Gestempelte Arbeitszeit gehört der Aufgabe, die die Person gerade genommen hat; Zuordnen ändert nie die Arbeitszeit; Unzugeordnetes ist bis zum Abschluss des Tages (7 Tage) verteilbar. | Dienst `time_entries`; Invariante Σ zugeordnet ≤ gestempelt |
 | R51 | Stunden je Person und Auftrag sind auswertbar – für die Person selbst und den Admin. | `policy` |
 | R52 | Ein Termin ist ein Datum oder von–bis am Start (nicht vor), an einem Schritt (am) oder am Schluss (fertig bis) und gehört dem Auftrag, nie der Vorlage. | Datenform; Dienst |
-| R53 | Ein Schritt mit Termin belegt seine Personen und sein Anlagegut; Doppelbelegung, Absenz oder fehlende gültige Fähigkeit ergeben eine Warnung, nie eine Sperre. | Ableitung Woche; Wächter: kein Tor liest die Belegung |
+| R53 | Ein Schritt mit Termin belegt seine Personen und sein Betriebsmittel; Doppelbelegung, Absenz oder fehlende gültige Fähigkeit ergeben eine Warnung, nie eine Sperre. | Ableitung Woche; Wächter: kein Tor liest die Belegung |
 | R54 | Eine Frist ist «gültig bis» an einem Dokument; fällig wird eine Aufgabe «Starten» an dem Ding, an dem es hängt; nie entsteht still ein Auftrag. | Ableitung `tasks` |
 | R55 | Ein Prüfintervall am Artikel füllt «gültig bis» nur vor: das frühere von (Datum + Monate) und (Datum + Stundenintervall ÷ Stunden je Tag aus den letzten zwei Zählerständen); der Mensch sieht es beim Abschluss und kann es ändern. | Dienst Vorbelegung |
 | R56 | «Nicht mehr erinnern» an einer Frist ist eine Tatsache mit Grund. | Log |
@@ -213,16 +237,16 @@ Vorschläge für den Neubau.
 |---|---|---|
 | R58 | Ein Beleg hat genau eine Partei und eine Richtung und hängt an genau einem Ort: einem Auftrag oder einer eigenen Gesellschaft (dann mit Kostenart). | DB-Check «genau eins» |
 | R59 | Geld ändert nur der Beleg. | Wächter: keine andere Schreibstelle für Beträge |
-| R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Gutschrift (ganz oder teilweise) mit Bezug auf die Original-Journalnummer. | DB append-only |
+| R60 | Eine gestellte Rechnung ändert sich nie, ihr Papier wird nie abgelöst; Korrektur nur durch Storno bzw. Gutschrift (ganz oder teilweise) mit Rechnungsnummer und Datum der Originalrechnung. | DB append-only; `documents.replace` gesperrt für Rechnung und Gutschrift |
 | R61 | Die Schlussrechnung rechnet die ganze Leistung je Steuersatz und zieht Anzahlungs- und Teilrechnungen je Satz mit Nummer, Datum, Netto und Steuer ab; Σ Steuer aller Rechnungen eines Belegs = Steuer der Gesamtleistung. | Dienst; Invariante |
-| R62 | Als Lieferung verrechnet wird nur ein Stück, das gut am Schluss ankam; ein gesperrtes nie – Arbeit an ihm nur als Leistungszeile (z. B. Befundpauschale). | Tor T5, T7 |
+| R62 | Als Lieferung verrechnet wird nur ein Stück, das gut am Schluss ankam; ein gesperrtes nie – die Arbeit daran ist eine gewöhnliche Leistungszeile (eine Pauschale dafür legt der Betrieb in seiner Vorlage an); «wie besehen» verkauft wird es nur, nachdem ein Auftrag die Sperre mit Grund aufgehoben hat (R17). | Tor T5, T7 |
 | R63 | Steuer je Position, Steuercode mit Gültigkeit nach Leistungsdatum bzw. -zeitraum, gerundet je Satz auf der Summe. | Dienst; Tabelle je Jahr (wie `payroll_federal`) |
 | R64 | Jedes Geldereignis trägt Gesellschaft, Gegenpartei, Belegdatum, Steuerpunkt, Buchungsperiode, Beträge je Steuercode, Währung, bei Fremdwährung Kurs + Quelle + Stichtag, Dokument und Bezug. | DB: NOT NULL/Check |
 | R65 | Eine Zahlung vor jeder Rechnung erzeugt den Steuerpunkt an ihrem Datum (Quittung). | Dienst |
-| R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes behält sein Belegdatum und bekommt die nächste offene Buchungsperiode. | Tor T14 |
+| R66 | In einer gesperrten Periode entsteht kein Geldereignis; ein verspätetes behält sein Belegdatum und bekommt die nächste offene Buchungsperiode. | Tor T13 |
 | R67 | Der Zahler darf eine andere Partei sein als der Rechnungsempfänger (Versicherung); Empfänger bleibt der Leistungsempfänger. | Datenform |
 | R68 | Preis 0 verlangt einen Grund: Garantie · Kulanz · Muster · Geschenk. | Tor T7 |
-| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn ein Wert ab CHF 500 verloren geht. | Tore T9, T12, T13 |
+| R69 | Zu zweit, wenn Geld hinausgeht (Zahlungsdatei), wenn eine Prüfung wegfällt oder sich ändert, oder wenn ein Wert ab CHF 500 verloren geht. | Tore T9, T11, T12 |
 | R70 | Ein Papier geht nur durch einen Menschen hinaus (Vorschau → Freigeben); die KI bereitet vor und zählt nie als Person. | Dienst; `handgriff` |
 | R71 | Ein Buchungsbeleg ist nie löschbar; der Datei-Bucket hält ≥ 11 Jahre. | Dienst `documents`; Infra |
 | R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile (inkl. Bezugskosten); fehlt er, heisst es «ohne Preis», nie 0. | Ableitung |
@@ -241,7 +265,7 @@ Vorschläge für den Neubau.
 | R80 | Ein Etikett zeigt einen Zustand und handelt nie (höchstens eine Tür). | Wächter |
 | R81 | Die Suche findet und öffnet; das «+» legt an und spricht. | Wächter: keine Handlung unter Suchtreffern |
 | R82 | Kein `<select>`: ≤ 3 Werte Segment, ≤ 7 Etiketten-Reihe, mehr Suchblatt. | ESLint |
-| R83 | Jedes Wort der Oberfläche kommt aus dem Wörterbuch; verbotene Wörter (7.5) kommen nie vor. | Wächter über generiertes `lib/vocab.ts` |
+| R83 | Jedes Wort der Oberfläche kommt aus dem Wörterbuch; verbotene Wörter (7.5) kommen nie vor; Wörter, die nur ein Betrieb braucht, sind seine Daten, nie Wörter des Kerns (E-4). | Wächter über generiertes `lib/vocab.ts` |
 | R84 | Jedes Tor zeigt sich am Datensatz als Schloss mit einem Satz und der Person bzw. dem Datensatz, der es löst. | Wächter: je Tor ein sichtbarer Satz (Gegenprobe je Tor) |
 
 ---
@@ -260,9 +284,9 @@ VORLAGE  (Fassung 100000245-3)
  │            Wer          eine oder mehrere Fähigkeiten («Wer kann das?»)
  │            Prüfpunkte   je: Frage · Form (Ja/Nein | Zahl mit Soll ± und Einheit | Text | Foto | Unterschrift)
  │                         Soll optional (ohne Soll = festhalten, z. B. Aufmass, Zählerstand, Seriennummer)
- │                         Wer prüft:      wer es macht | jemand anderes (am Foto erlaubt? nicht bei tragend/Kran)
+ │                         Wer prüft:      wer es macht | jemand anderes (am Foto erlaubt? nicht bei sicherheitsrelevant/«nur vor Ort»)
  │                         Wenn nicht gut: nacharbeiten (höchstens n×, dann gesperrt) | sperren
- │            Womit        Artikel + Menge je Stück (Material: verbraucht; Anlagegut: belegt)
+ │            Womit        Artikel + Menge je Stück (Material: verbraucht; Betriebsmittel: belegt)
  │            Wo           bei uns · beim Kunden · auswärts (bei Partei) · nach <Ort> (Ziel-Scan = Quittung)
  │            immer | manchmal
  │            Unterlagen   Dokumente (Zeichnung, Sägeplan, 3D-Modell, WPS)
@@ -284,8 +308,8 @@ Im Normalfall sieht man drei Einträge je Schritt (Was, Wer, Prüfpunkt); der Re
 | Teilauftrag | eigener Auftrag «gehört zu»; der Schritt wartet auf sein Material |
 | Zählen | Vorlage «Inventur»; ein Fach nachzählen = «Berichtigen» am Stück |
 
-Einstieg: leere Vorlage mit drei Fragen (Was kommt herein? Welche Schritte? Wohin am Ende?), Vorschläge («+ Schweissen»
-mit fertigen Prüfpunkten) und «Sag, wie es abläuft» (KI füllt dieselben Karten als markierten Entwurf; unsichere Werte
+Einstieg: leere Vorlage mit drei Fragen (Was kommt herein? Welche Schritte? Wohin am Ende?), Vorschläge aus den Daten des
+Betriebs («+ Schweissen» mit fertigen Prüfpunkten) und «Sag, wie es abläuft» (KI füllt dieselben Karten als markierten Entwurf; unsichere Werte
 bleiben Lücken). Alle drei Wege schreiben **eine** Form.
 
 ### 5.2 Ausführung
@@ -340,9 +364,10 @@ gesperrte Stücke greift (mit Grund). «Abweichungsauftrag» gibt es nicht mehr.
 - **Etikett**: QR = Stücknummer · gross **«100000123-3»** · Name, bei Inhalt Los und Inhalt. Fach: «gültig -3»,
   darunter «-2 aufbrauchen bis 1.3.» oder rot «-2 gesperrt».
 - Bestellung beim Lieferanten nennt «100000123-3 · Zeichnung C»; der Eingang bestätigt die Fassung, sonst Abweichung.
-- Wer: Werkstattleiter gibt frei (Fähigkeit Konstruieren), Inhaber ist zweite Person, extern per Link erlaubt.
-  **Schweissaufsicht** (ISO 14731) ist der Inhaber – eine Angabe der Gesellschaft; sie bestätigt die 6-Monats-Bestätigung
-  nach ISO 9606, das System schlägt die Belege (erledigte Schweiss-Schritte) vor.
+- Wer: Werkstattleiter gibt frei (bei INEXXIO Fähigkeit Konstruieren), Inhaber ist zweite Person, extern per Link
+  erlaubt. Die **Aufsicht** über eine Fähigkeit mit Nachweis ist eine Angabe der Gesellschaft (bei INEXXIO:
+  Schweissaufsicht nach ISO 14731 = der Inhaber); sie bestätigt Nachweise mit Frist (Beispiel: 6-Monats-Bestätigung
+  nach ISO 9606), das System schlägt die Belege (erledigte Schritte dieser Fähigkeit) vor.
 
 ---
 
@@ -358,6 +383,8 @@ gesperrte Stücke greift (mit Grund). «Abweichungsauftrag» gibt es nicht mehr.
 - Bleibt aus dem heutigen Beleg: Vorschau → Freigeben, Papier als Dokument aus einer A4-Vorlage mit AGB, Mail mit Link
   auf `/dokument`, annehmen/unterschreiben/bezahlen, QR-Rechnung, Stripe, Mahnung 3 Stufen von Hand, «Rest
   ausgleichen», Proforma ins Ausland, Zollwert, Ausfuhrnachweis, Lieferantenrechnung mit Dokument und Abweichungsgrund.
+- **Nummern (E-1, 3.1):** jedes Papier trägt seine Objektnummer, die Rechnung als Rechnungsnummer; anders als heute
+  bekommt auch eine Rechnung über 0 im Inland ein Papier mit Nummer.
 
 ### 6.2 Rechnungsarten
 
@@ -400,7 +427,7 @@ Auftrag Zeilen «aus dem Lager / FIFO» oder «gleiche Stücke», Karte «Wieder
 ### 6.6 Miete = Mietvertrag als Halter
 
 - Artikel «Miete <Gerät> (Monat)»; **je Vertrag ein Stück** (in der Oberfläche «Mietvertrag 100004711»). Das Mietgerät
-  (Anlagegut) **liegt im Mietvertrag**, der Mietvertrag beim Kunden – Anzeige «vermietet an Keller seit 1.4.2027».
+  (Betriebsmittel) **liegt im Mietvertrag**, der Mietvertrag beim Kunden – Anzeige «vermietet an Keller seit 1.4.2027».
 - Vorlage «Mietbeginn» (Gerät prüfen · Übergeben mit Unterschrift; Schluss: Gerät in den Mietvertrag, Mietvertrag zum
   Kunden, Papiere Mietvertrag + Übergabeprotokoll, Rechnung erste Monatsmiete); Wiederholung **monatlich** über den
   Mietvertrag, Vorlage «Mietperiode» ohne Schritte, Rechnung im Voraus mit Zeitraum, Frist > 0.
@@ -428,8 +455,8 @@ frühere Buchungen). Jetzt im Neubau (≈ 1–2 Wochen): Geldereignis in fester 
 Schluss · Gutschrift · Zahlung · Ausbuchung · Überzahlung · Verrechnung · Lieferantenrechnung · Einfuhr · Lohnlauf ·
 Zahlungsdatei · Spesen) · Steuercode mit Gültigkeit · Journalnummer lückenlos je Gesellschaft · Belegdatum ≠
 Buchungsperiode, Periodensperre · Kurs + Quelle (ESTV-Monatsmittel) + Stichtag · Einstand in CHF am Stück ·
-Beleg an der Gesellschaft · Grund bei Preis 0, Zahler ≠ Partei, Sparte am Auftrag · Anlagegut mit Anschaffungswert,
--datum, Beleg · zwei Sätze der Gesellschaft mit Stichtag (**Herstellkostensatz** für Bestand, **Verrechnungssatz** für
+Beleg an der Gesellschaft · Grund bei Preis 0, Zahler ≠ Partei, Sparte am Auftrag · Merkmal «aktiviert» der
+Buchhaltung mit Anschaffungswert, -datum, Beleg · zwei Sätze der Gesellschaft mit Stichtag (**Herstellkostensatz** für Bestand, **Verrechnungssatz** für
 Offerte/Regie) · Buchungsbelege nie löschbar · keine Kontonummer im Kern.
 Später (Etappen E1–E6): Journal-Export + Belegpaket → Kontenplan/Kontierung/Saldenliste → MWST-Abrechnung → camt-Import
 und Kreditoren-Zahlungslauf (QR der Lieferantenrechnung lesen, zu zweit) → Abschluss → Archiv-Export und
@@ -506,7 +533,10 @@ verbotene Wörter.
 | Tor | Schloss mit Satz | `TORE` | Tor |
 | Fähigkeit | «Wer kann das?» | `skill` | Kompetenz, Prüfer, Modul |
 | Mietstück | Mietvertrag | (gewöhnliches `piece`) | Mietstück |
-| Anlagegut | Anlagegut | `asset` | Betriebsmittel, Hilfsmittel |
+| Betriebsmittel | Betriebsmittel («wir nutzen oder vermieten es selbst – nie verkauft, nie verbraucht») | `asset` | Anlagegut, Anlage, Hilfsmittel |
+| Rückverfolgung | Rückverfolgung: einzeln · Los · ohne | `trace` | Nachweisstufe |
+| sicherheitsrelevant | sicherheitsrelevant | `safety` | tragend |
+| Rechnungsnummer | «Rechnung 100004711» (Objektnummer des Papiers), darunter «Auftrag 100000245» | Objektnummer des Dokuments | Belegnummer, Journalnummer auf dem Papier |
 | Termin | «nicht vor», «am», «fertig bis» | `date` (Ort) | ab \| bis am Auftrag |
 | Geld | Abschnitt «Geld» | `voucher` | Zahlung als Datensatz, Modul «Zahlung» |
 
@@ -524,10 +554,11 @@ verbotene Wörter.
 | «Änderung = neuer Artikel» als einziger Weg, `replaced_by` als Kaskade | Fassung; neue Nummer nur bei «nicht austauschbar» |
 | eingefrorene Modul-Kopie je Auftrag | Verweis auf die unveränderliche Fassung + Abweichungen |
 | Datum am Auftrag «ab \| bis, nie beide» | ein Termin an Start, Schritt oder Schluss |
-| acht Kompetenzen (Kommunizieren, Verrechnen, Bewegen, Prüfen …) | sieben Fähigkeiten, Liste änderbar; Recht ≠ Fähigkeit |
+| acht Kompetenzen (Kommunizieren, Verrechnen, Bewegen, Prüfen …) | Fähigkeiten als Daten des Betriebs (sieben als Startdaten, änderbar); Recht ≠ Fähigkeit |
 | Anleitung (`guide`) und Hilfsmittel (`aids`) als eigene Listen | «Was» (Beschreibung) und «Womit» |
 | «Eine Rechnung je Modul», «Rechnung zurücknehmen» gibt es nicht | mehrere Rechnungen je Beleg mit Art; Teilgutschrift |
-| Belegnummer `<Auftrag>-<n>` | Journalnummer je Gesellschaft |
+| Belegnummer `<Auftrag>-<n>` | Rechnungsnummer = Objektnummer des Rechnungspapiers; Journalnummer je Gesellschaft im Hintergrund |
+| Inland-Rechnung über 0 ohne Papier und Nummer | Papier mit Nummer, 1:1 mit dem Geldereignis |
 | MWST-Sätze als Konstanten (`VAT_RATES`), Proforma-Sonderwege bleiben | Steuercodes mit Gültigkeit |
 | Stille Zusage mit Offerte und AB je Periode (`loop.agreed`) | Zusage des ersten Auftrags trägt, Rechnung am Schluss |
 | Wiederholung holt alle verpassten Perioden nach | nur die älteste + Aufgabe (Miete: alle) |
@@ -573,13 +604,13 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 23 | Haltbarkeit Öl, O-Ringe | «gültig bis» am Zeugnis des Loses; FIFO nimmt das Älteste | R |
 | 24 | Falsch gescannt, später bemerkt | «Berichtigen» mit Grund; Ort und «steckt in» folgen | R |
 | 25 | Diebstahl | verschrotten mit Grund, ab CHF 500 zu zweit; Anzeige als Dokument | ✓ |
-| 26 | Eigenes Werkzeug im Bestand | Merkmal Anlagegut → nie Lager | ✓ |
+| 26 | Eigenes Werkzeug im Bestand | Merkmal Betriebsmittel → nie Lager | ✓ |
 | 27 | Serie 50 Konsolen, Verzinker | Vorlage K-200, Schritt «Verzinken» Wo: auswärts | ✓ |
 | 28 | Zuschnitt aus Stange | Womit 0.6 m aus Inhalt, Rest bleibt | ✓ |
 | 29 | Naht nicht gut | nacharbeiten ≤ 2×, dann gesperrt | ✓ |
 | 30 | 200 Laschen, Stichprobe | Stück mit Inhalt; Messungen am Stück, nicht gut → gesperrt, Gutes abteilen | R (Detail offen) |
 | 31 | Zeichnung ändert in Fertigung | neue Fassung; Stücke behalten ihre; Vorschlag «auf -4 bringen» | ✓ |
-| 32 | Abkantpresse fällt aus | Anlagegut gesperrt; Woche zeigt belegende Schritte und «ohne Termin» | ✓ |
+| 32 | Abkantpresse fällt aus | Betriebsmittel gesperrt; Woche zeigt belegende Schritte und «ohne Termin» | ✓ |
 | 33 | Wer arbeitet nächste Woche woran | Woche aus Terminen und Aufgaben | ✓ |
 | 34 | Nachkalkulation Stunden | Zeit auf genommener Aufgabe + Material × Einstand | ✓ |
 | 35 | Schweisser ohne gültiges Zeugnis | Aufgabe nicht angeboten; trotzdem → Befund, Schluss hält | ✓ |
@@ -596,10 +627,10 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 46 | Teile im Servicewagen | Ort = Fahrzeug (Stück) | ✓ |
 | 47 | Teil ohne Scan verbaut | Nachtrag mit Grund, «ohne Scan» sichtbar | R |
 | 48 | Kran nach 8 Jahren zurück | Start «vom Kunden», ganze Akte | ✓ |
-| 49 | Fremdgerät zur Reparatur | Artikel «Fremdgerät» (Nachweis ohne), Prüfpunkt Text Seriennummer | R |
+| 49 | Fremdgerät zur Reparatur | Artikel «Fremdgerät» (Rückverfolgung ohne), Prüfpunkt Text Seriennummer | R |
 | 50 | Reklamation in Garantie | Garantie bis = Verkauf + Dauer am Artikel; Rechnung Preis 0, Grund «Garantie» | R |
 | 51 | Kulanz halbe Kosten | Teilbetrag mit Grund | ✓ |
-| 52 | Bedienfehler | Befund → Befundpauschale als Leistungszeile | ✓ |
+| 52 | Bedienfehler | Befund → Leistungszeile (Pauschale aus der Vorlage des Betriebs) | ✓ |
 | 53 | Hubwerk Garantie beim Lieferanten | Start «aus einem Stück», Rücksendung, Gutschrift; Herkunft nennt Bestellung | ✓ |
 | 54 | Rücktritt vom Kauf | Gutschrift ganz, Retoure «geht an uns» | ✓ |
 | 55 | Abweichungsmeldung intern | Befund bzw. Auftrag nach Vorlage «Nichtkonformität» mit Grund | ✓ |
@@ -609,7 +640,7 @@ Disziplin · **L** Lücke, nicht im Neubau · **A** gehört nicht ins ERP.
 | 59 | EN 1090 / ISO 3834 läuft ab | Zertifikat an der Gesellschaft mit «gültig bis» | ✓ |
 | 60 | Internes Audit jährlich | Dokument an der Gesellschaft mit «gültig bis» → «Starten» | ✓ |
 | 61 | Fehlerkosten im Jahr | Kosten der Aufträge mit Grund «Nichtkonformität/Garantie» | ✓ |
-| 62 | Lieferwagen MFK | Frist am Prüfbericht des Fahrzeugs (Anlagegut) | ✓ |
+| 62 | Lieferwagen MFK | Frist am Prüfbericht des Fahrzeugs (Betriebsmittel) | ✓ |
 | 63 | Kompressor alle 500 h | Zählerstand beim Service, «12 Monate oder 500 h» | ✓ |
 | 64 | Stapler + Fahrausweis | Jahresprüfung als Frist ✓; Fahrausweis nur als Dokument an der Person, ohne Prüfung am Schritt | H |
 | 65 | Presse extern reparieren | Auftrag, Schritt auswärts, Eigentum uns | ✓ |
@@ -685,7 +716,7 @@ Zählung: **✓ 60 · R 28 · H 10 · L 5 · A 2** (Fassung 8: 43 ✓ · 35 R ·
 
 ---
 
-## 10 · Offene Punkte (5)
+## 10 · Offene Punkte (6)
 
 1. **Prüfen an einem Stück mit Inhalt** (200 Laschen): wie viele Messungen, wer wählt sie, wie wird Gutes abgeteilt –
    vor dem Bau des Prüfpunkts entscheiden (Fall 30).
@@ -696,6 +727,9 @@ Zählung: **✓ 60 · R 28 · H 10 · L 5 · A 2** (Fassung 8: 43 ✓ · 35 R ·
 4. **Schalter ohne Namen**: Laufkundschaft über eine Sammelperson je Gesellschaft – der Nachweis endet dort; ob das genügt.
 5. **Später, bewusst nicht jetzt:** Wiederholung und Frist zu einer Mechanik vereinen; Mietvertrag als eigener
    Datensatz ab > 30 Verträgen; die Massen-Handlung (Brand, Rückruf) als eigene Handlung im ERP.
+6. **Prüfweg der Nummern (E-1) vom Treuhänder bestätigen** – vor dem ersten Prod-Release mit Rechnungen: Vollständigkeit
+   über Journal ↔ Registry statt über eine Rechnungsfolge, Sprünge in der Rechnungsnummer, ob die Journalnummer klein
+   auf das Papier soll; festgehalten in der Verfahrensdokumentation. Bei einer eigenen EU-Gesellschaft dort bestätigen.
 
 ---
 
@@ -705,12 +739,12 @@ Zählung: **✓ 60 · R 28 · H 10 · L 5 · A 2** (Fassung 8: 43 ✓ · 35 R ·
 |---|---|---|---|
 | W1 | Artikel ändern: immer neue Nummer (Neigung Inhaber) ↔ Fassung (Runde) | Fassung; neue Nummer nur bei «nicht austauschbar» (Pflichtwahl ohne Vorbelegung) | r12-entscheide 10; r10-nummer |
 | W2 | Fassung als «F3» ↔ Nummern ohne Buchstaben | «100000245-3», erste «-1» | r12-entscheide 10 |
-| W3 | Strich in Einzelinstanz-Nummern und Belegnummern ↔ Strich = Fassung | Stück eigene Nummer; Rechnung trägt die Journalnummer; Strich nur für Fassung | r12-entscheide 10 + r12-treuhand J4 (Auflösung CA) |
+| W3 | Strich in Einzelinstanz-Nummern und Belegnummern ↔ Strich = Fassung | Stück eigene Nummer; **Rechnungsnummer = Objektnummer des Rechnungspapiers**, jedes Papier seine eigene, Journalnummer lückenlos im Hintergrund (1:1); Strich nur für Fassung. *Früher (Auflösung CA): Rechnung trägt die Journalnummer, ab 1001.* | **Entscheid Inhaber E-1** (18.12.2026); r14-objektnummer; früher r12-entscheide 10 + r12-treuhand J4 |
 | W4 | 13 Werkstattwörter in 5 Familien ↔ «chaotisch und wirr» | ein Grundelement Schritt, Start und Schluss | r12-entscheide 7a, 8; r13-experten A.1 |
 | W5 | Absicherung frei/Pflicht/zu zweit ↔ Selbstprüfung offen | jeder Prüfpunkt Pflicht; «Wer prüft» je Schritt in der Vorlage | r12-entscheide 2; r13-experten A.2 |
 | W6 | Zweite Person: nächster Schritt wartet ↔ nur Hinausgehen wartet | nächster Schritt wartet **je Stück**; trotzdem → Abweichung, Schluss hält | r13-experten B.1 |
 | W7 | «Manchmal» nur ohne Prüfpunkte (r12) ↔ auch mit Prüfpunkten | erlaubt; wegfallende Prüfpunkte zu zweit; Büro und Person am Schritt | r13-experten B.2 |
-| W8 | Kompetenzen (8, heute) ↔ Personenwörter inkl. «Prüfer» (r12) | sieben Tätigkeiten, frei zuordenbar, Liste änderbar | r12-entscheide 9; r13-experten B.3 |
+| W8 | Kompetenzen (8, heute) ↔ Personenwörter inkl. «Prüfer» (r12) | sieben Tätigkeiten als Startdaten, frei zuordenbar, Liste änderbar – Daten des Betriebs (E-4) | r12-entscheide 9; r13-experten B.3 |
 | W9 | Zähler-Fristen streichen (r13-experten V7) ↔ «wäre perfekt» | Ablesen beim Service, «12 Monate oder 500 h», Frist bleibt ein Datum | r12-entscheide 11; r13-betriebsstunden |
 | W10 | Termin «ab \| bis» am Auftrag + «am» am Schritt ↔ Termin in der Vorlage (r12) | ein Termin an Start/Schritt/Schluss, gehört dem Auftrag | r13-experten V6 |
 | W11 | Prüfpunkt «Soll ist Pflicht» (r13-bau) ↔ «ohne Soll = festhalten» | Soll optional; ohne Soll nie «nicht gut» (Zählerstand, Aufmass) | r13-experten A.2; r13-betriebsstunden |
@@ -721,7 +755,7 @@ Zählung: **✓ 60 · R 28 · H 10 · L 5 · A 2** (Fassung 8: 43 ✓ · 35 R ·
 | W16 | Teilauftrag/«erst wenn»/Projekt ↔ gerade Liste | eigener Auftrag «gehört zu», Schritt wartet auf Material | r13-experten V9 |
 | W17 | Drei Tore (Fassung 8) ↔ Tor nur Code-Wort (V12) ↔ 9 Tor-Schlüssel (Prototyp) | Tor = Code-Wort, 13 Schlüssel (5.3) als Testliste, Oberfläche: Schloss mit Satz | r13-experten V12; r13-bau |
 | W18 | Drei feste Vier-Augen-Regeln + ⛨ | ein Satz: Geld hinaus · Prüfung fällt weg/ändert · Verlust ≥ CHF 500 | r13-experten V11 |
-| W19 | Gesperrte Stücke nie verrechnen (r13-bau) ↔ Befundpauschale für aussortierte (r12) | nie als Lieferung; Arbeit daran als Leistungszeile | Auflösung CA aus r13-bau + r12-prozess 5.2 |
+| W19 | Gesperrte Stücke nie verrechnen (r13-bau) ↔ Befundpauschale für aussortierte (r12) | nie als Lieferung; die Arbeit daran ist eine gewöhnliche Leistungszeile (die Pauschale legt der Betrieb in seiner Vorlage an, früher «Befundpauschale» im Kern); «wie besehen» nur nach Aufheben der Sperre mit Grund | **Entscheid Inhaber E-2** (18.12.2026); r14-nummer-w19 Frage 2; früher Auflösung CA aus r13-bau + r12-prozess 5.2 |
 | W20 | Schluss «zum Kunden (gehört dann ihm)» ↔ Eigentum aus dem Beleg | Schluss setzt nie Eigentum | r13-abo 2.3 |
 | W21 | «Frei» = Status Freigegeben ↔ Mietgerät beim Kunden | unser Eigentum + Halter-Kette bei uns | r13-abo M1 |
 | W22 | Beleg nur am Auftrag ↔ Kreditoren ohne Auftrag | Beleg an Auftrag **oder** Gesellschaft | r12-entscheide 8; r13-experten V10 |
@@ -736,6 +770,7 @@ Zählung: **✓ 60 · R 28 · H 10 · L 5 · A 2** (Fassung 8: 43 ✓ · 35 R ·
 | W31 | Wiederholung «später, zahlt heute Rechnungen» ↔ Prod hat 0 Aufträge | bleibt «später», aber wegen G3, nicht wegen Prod | r13-abo §0 |
 | W32 | Rot nur für «zu tun» (r9-ux) ↔ ein roter Hauptknopf | ein roter Hauptknopf je Datensatz; rotes Zeichen «zu tun» bleibt | r12-entscheide 7b; r12-feed |
 | W33 | Handlungen in Feed/Suche/«Jetzt» (Fassung 8 E3) ↔ «one source of interaction» | Handlung nur am Datensatz; Schnellverkauf im «+» | r12-entscheide 7b; r12-feed |
-| W34 | Betriebsmittel (Fassung 8) ↔ Anlage (r13-abo) – zwei Wörter für ein Merkmal | ein Merkmal **Anlagegut** (nicht «Anlage», das kollidiert mit Heukrananlage) | Auflösung CA aus r12-treuhand A7 + r13-abo M5 |
+| W34 | Betriebsmittel (Fassung 8) ↔ Anlage (r13-abo) – zwei Wörter für ein Merkmal | ein Merkmal **Betriebsmittel** («wir nutzen oder vermieten es selbst – nie verkauft, nie verbraucht»); «aktiviert» (Anlagevermögen) ist ein eigenes Merkmal der Buchhaltung. *Früher (Auflösung CA): «Anlagegut».* | **Entscheid Inhaber E-3** (18.12.2026); r14-nummer-w19 Frage 3 |
 | W35 | Vorlage als Teil der Artikel-Fassung (V13) | nein: eigenes Ding mit Fassung, Artikel zeigt darauf | r13-experten V13 |
 | W36 | Wer gibt frei: «verantwortliche Person» ↔ Inhaber | Werkstattleiter gibt frei, Inhaber zweite Person, extern erlaubt | r10-entscheide F5 |
+| W37 | Kernwörter auf INEXXIO/Werkstatt zugeschnitten (früher: Nachweisstufe, «tragend», Schweiss-Regel R47, R48 «wesentliche Veränderung» als Kernregel, Befundpauschale, feste Fähigkeiten) ↔ allgemeingültig | Kernwörter allgemein: Rückverfolgung, sicherheitsrelevant, R47 «Fähigkeit gilt nur mit gültigem Nachweis-Dokument», R48 als Prüfpunkt in der Vorlage, Leistungszeile; Fähigkeiten und Pauschalen sind Daten des Betriebs | **Entscheid Inhaber E-4** (18.12.2026); r12-entscheide 13; r14-nummer-w19 |
