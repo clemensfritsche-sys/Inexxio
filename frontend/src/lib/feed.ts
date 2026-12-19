@@ -66,9 +66,13 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
-  // Die Vorschau einer Mail oder Rechnung zieht keine Nummer und speichert nichts.
+  // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung zieht keine Nummer
+  // und speichert nichts.
   ['=erp/messages/preview', []],
   ['=erp/orders/*/invoice/preview', []],
+  ['=erp/orders/*/money/offer/preview', []],
+  ['=erp/orders/*/money/deposit/preview', []],
+  ['=erp/orders/*/money/partial/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
@@ -104,7 +108,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Rechnung stellen legt das Papier als Dokument am Auftrag an.
   ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
   // Geld kommt herein (E3): eine Zahlung vor der Rechnung legt eine Quittung an; jede ändert die
-  // offenen Posten der Gesellschaft und «zu tun» (fällig).
+  // offenen Posten der Gesellschaft und «zu tun» (fällig). E4: Offerte, Zusage, Anzahlungs- und
+  // Teilrechnung legen ihr Papier an und ändern das Schloss des Auftrags (`OrderOut.lock`).
   ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders', ['orders', 'order', ...LOGGED]],

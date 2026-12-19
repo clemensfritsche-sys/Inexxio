@@ -63,6 +63,10 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Die MWST-Abrechnung (später) muss die Vorauszahlung an der Rechnung abziehen. Ändern sich die Positionen
   zwischen Quittung und Rechnung (anderer Satz), stimmt die Steuer der Quittung nicht mehr mit dem Anteil der
   Rechnung überein – vom Treuhänder bestätigen lassen.
+- **MWST «vereinnahmt» als Option** (Inhaber 19.12.2026: heute **vereinbart**, der Standard ohne Antrag):
+  «vereinnahmt» (Steuer erst bei Zahlungseingang, Vorsteuer erst bei eigener Zahlung) schont die Liquidität und
+  erspart Korrekturen bei Verlusten; braucht einen Antrag bei der ESTV, bindet eine Steuerperiode. Das Journal
+  liefert beides (`tax_point` je Zahlung). Vor der ersten MWST-Abrechnung 2027 mit dem Treuhänder prüfen.
 - **Steuerpunkt einer Zahlung nach der Rechnung** = ihr Datum (`tax_point`); bei vereinbartem Entgelt zählt er
   nicht – nur für die Abrechnung nach vereinnahmtem Entgelt. Treuhänder fragen, welche Methode gilt.
 - **Gegenbuchung** bucht heute (Belegdatum und Steuerpunkt heute, nicht das des Originals) – eine Korrektur in
@@ -71,12 +75,20 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   Knopf «nur bei teilweise». Zu zweit ab CHF 500 (R69) kommt mit E9.
 - **Stripe-Webhook auf Dev und Prod umstellen** (Dashboard, der Inhaber): Endpunkt hört neu auf
   `checkout.session.completed` (`docs/stripe-setup.md`); vorher bleibt eine bezahlte Rechnung «offen».
-- **/dokument hat keine eigene Sprache**: «Mit Karte bezahlen» ist in fr/en/it übersetzt, die Seite zeigt
-  aber Deutsch (das Layout `(public)` setzt keine Sprache; träfe auch /agb, /datenschutz, /impressum).
 - **Bankdatei-Knopf ohne `may`**: jedes Personal sieht ihn; ohne «Büro» kommt die Abweisung erst nach der
   Dateiwahl. Die Ansicht der Gesellschaft sollte `may_pay` mitgeben.
 - **Offene Posten ohne Währung** in der Antwort (heute nur CHF; mit E5 nötig).
 - **Bankauszug ist abgeschlossen** (nur wer ihn einlas und der Admin): camt.053 enthält auch Löhne.
+
+**Aus E4 (19.12.2026, «Offerte, Zusage, Anzahlung, Schlussrechnung»):**
+- **Satzwechsel zwischen den Rechnungen eines Belegs** – mit dem Treuhänder klären: rechnet eine Anzahlungs- oder
+  Teilrechnung einen Code mit einem anderen Satz als eine spätere (Leistung vor und nach einem Stichtag), weist das
+  ERP die spätere ab («… Satzwechsel zwischen den Rechnungen – mit dem Treuhänder klären»,
+  `domain/money.rate_change_problem`); die Schlussrechnung lässt sich dann nur mit einem Leistungszeitraum im Satz
+  der früheren stellen. Wie die Gesamtleistung über einen Satzwechsel abgerechnet wird (Abzug je Satz, R61), ist offen.
+- **Zahlung, wenn alles beglichen ist** (Entscheid im Bau): «Zahlung erfassen» bleibt auch bei beglichenem Saldo –
+  Geld, das eingeht (bar, Bank), muss sich buchen lassen; es ist dann eine Überzahlung (behalten, zurück mit E5),
+  keine Quittung. Die Oberfläche belegt den Betrag dort nicht mit 0.00 vor.
 
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
 

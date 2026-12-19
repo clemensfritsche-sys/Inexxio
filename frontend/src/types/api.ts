@@ -1308,6 +1308,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/document/{token}/{nr}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description **Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
+         *     unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``).
+         */
+        post: operations["accept_api_v1_public_document__token___nr__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/webhook": {
         parameters: {
             query?: never;
@@ -3119,6 +3140,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Ownership
+         * @description Die Eigentumswahl am Beleg des Auftrags setzen (Ware geht an die Partei oder bleibt bei uns) – Pflicht, sobald eine Position Ware ist; bis zur Zusage oder Rechnung änderbar.
+         */
+        put: operations["set_ownership_api_v1_erp_orders__object_id__money_ownership_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/offer/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Preview
+         * @description Die Offerte eines Auftrags als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["offer_preview_api_v1_erp_orders__object_id__money_offer_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Release
+         * @description Offerte stellen: Nummer, Papier (Dokument «Offerte» am Auftrag) und Fingerabdruck der Positionen – ohne Mail; eine frühere Offerte wird abgelöst; senden geht über eine Mail mit «invoice» und `paper` 'offer'.
+         */
+        post: operations["offer_release_api_v1_erp_orders__object_id__money_offer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Accept
+         * @description Die Zusage zur aktuellen Offerte von Hand erfassen (wer, wie – Mail, Telefon, Brief, vor Ort –, optional ein Dokument als Beleg) – genau einmal je Auftrag.
+         */
+        post: operations["offer_accept_api_v1_erp_orders__object_id__money_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/payments": {
         parameters: {
             query?: never;
@@ -3173,6 +3274,46 @@ export interface paths {
          * @description Eine Überzahlung am Auftrag behalten – das Zuviel wird Entgelt, je Steuersatz.
          */
         post: operations["payment_keep_api_v1_erp_orders__object_id__money_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/{kind}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Part Preview
+         * @description Die Anzahlungs- ('deposit') bzw. Teilrechnung ('partial') als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["part_preview_api_v1_erp_orders__object_id__money__kind__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Part Release
+         * @description Anzahlungs- ('deposit') bzw. Teilrechnung ('partial') stellen: ein Anteil des Totals (Prozent oder Betrag brutto), Nummer, Papier und Geldereignis in einem Zug – ohne Mail.
+         */
+        post: operations["part_release_api_v1_erp_orders__object_id__money__kind__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3354,6 +3495,72 @@ export interface components {
             end_from?: string | null;
             /** End Note */
             end_note?: string | null;
+        };
+        /**
+         * AcceptIn
+         * @description **Eine Zusage von Hand erfassen** – die Partei hat die aktuelle Offerte angenommen.
+         */
+        AcceptIn: {
+            /**
+             * Name
+             * @description Wer zugesagt hat – der Name, wie er gesagt oder geschrieben hat (1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Person
+             * @description Die Objektnummer der Person, die zugesagt hat; leer = die Partei des Auftrags.
+             */
+            person?: number | null;
+            /**
+             * Via
+             * @description Wie: 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @enum {string}
+             */
+            via: "mail" | "phone" | "letter" | "site";
+            /**
+             * Document
+             * @description Die Objektnummer eines Dokuments, das die Zusage belegt (die unterschriebene Bestellung); leer = keins.
+             */
+            document?: number | null;
+        };
+        /**
+         * AcceptLinkIn
+         * @description **Eine Offerte über ihren Link annehmen.**
+         */
+        AcceptLinkIn: {
+            /**
+             * Name
+             * @description Ihr Name (Pflicht, 1–200 Zeichen) – mit ihm nehmen Sie die Offerte an.
+             */
+            name: string;
+        };
+        /**
+         * AcceptanceOut
+         * @description Die Zusage – genau eine je Beleg.
+         */
+        AcceptanceOut: {
+            /**
+             * Offer
+             * @description Die Nummer der angenommenen Offerte.
+             */
+            offer: string;
+            /** Name */
+            name: string;
+            person?: components["schemas"]["PartyOut"] | null;
+            /**
+             * Via
+             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             */
+            via: string;
+            /** Via Word */
+            via_word: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Document Object Id */
+            document_object_id?: number | null;
         };
         /**
          * AddressIn
@@ -3686,7 +3893,7 @@ export interface components {
             name: string;
             /**
              * Source
-             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei).
+             * @description Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung), 'payment' (Zahlung), 'bank' (Bankdatei), 'offer' (Offerte).
              * @default file
              */
             source: string;
@@ -5360,7 +5567,8 @@ export interface components {
         };
         /**
          * InvoiceIn
-         * @description **Eine Rechnung in einer Mail** – freigegeben mit der Mail, ihr Papier hängt daran.
+         * @description **Ein Papier aus dem Geld in einer Mail** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung wird
+         *     mit der Mail freigegeben, ihr Papier hängt daran.
          */
         InvoiceIn: {
             /**
@@ -5374,16 +5582,50 @@ export interface components {
              */
             service_to?: string | null;
             /**
+             * Percent
+             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt.
+             */
+            percent?: number | null;
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. Anzahlung und Teilrechnungen zusammen höchstens das Total.
+             */
+            amount?: string | null;
+            /**
              * Order
-             * @description Die Objektnummer des Auftrags, der die Rechnung stellt.
+             * @description Die Objektnummer des Auftrags, der das Papier stellt.
              */
             order: number;
+            /**
+             * Paper
+             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden letzten mit `percent` oder `amount`.
+             * @default invoice
+             * @enum {string}
+             */
+            paper: "invoice" | "offer" | "deposit" | "partial";
+            /**
+             * Valid Until
+             * @description Nur bei 'offer': gültig bis; leer = heute + 30 Tage.
+             */
+            valid_until?: string | null;
         };
         /**
          * IssuedOut
          * @description Eine gestellte Rechnung – ihr Papier und ihr Geldereignis.
          */
         IssuedOut: {
+            /**
+             * Kind
+             * @description Die Art: 'invoice' (Rechnung bzw. Schlussrechnung), 'deposit' (Anzahlungsrechnung), 'partial' (Teilrechnung).
+             * @default invoice
+             */
+            kind: string;
+            /**
+             * Word
+             * @description Wie das Papier heisst.
+             * @default Rechnung
+             */
+            word: string;
             /** Number */
             number: string;
             /** Document Object Id */
@@ -5735,7 +5977,7 @@ export interface components {
              * @description Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht.
              */
             documents?: number[];
-            /** @description Nur E-Mail ('mail'): «Freigeben und senden» – die Rechnung dieses Auftrags wird mit der Mail gestellt (Nummer, Papier, Geldereignis) und geht als Dokument hinaus; der Auftrag steht als «Betrifft» an der Mail. In der Vorschau der Mail nur das Papier ohne Nummer. */
+            /** @description Nur E-Mail ('mail'): «Freigeben und senden» – das Papier dieses Auftrags (`paper`: Rechnung, Offerte, Anzahlungs- oder Teilrechnung) wird mit der Mail gestellt (Nummer, Papier, bei Rechnungen das Geldereignis) und geht als Dokument hinaus; der Auftrag steht als «Betrifft» an der Mail. In der Vorschau der Mail nur das Papier ohne Nummer. */
             invoice?: components["schemas"]["InvoiceIn"] | null;
             /**
              * Closing
@@ -6051,6 +6293,90 @@ export interface components {
              * @default false
              */
             may_keep: boolean;
+            /**
+             * Stage
+             * @description Die Stufe des Belegs (abgeleitet): 'draft' (Entwurf), 'offered' (offeriert), 'accepted' (zugesagt), 'invoiced' (verrechnet).
+             * @default draft
+             */
+            stage: string;
+            /**
+             * Ownership
+             * @description Die Eigentumswahl: 'party' (geht an die Partei), 'us' (bleibt bei uns); leer = nicht gewählt.
+             */
+            ownership?: string | null;
+            /**
+             * Needs Ownership
+             * @description Eine Position ist Ware – die Wahl ist Pflicht.
+             * @default false
+             */
+            needs_ownership: boolean;
+            /**
+             * May Own
+             * @description Die Eigentumswahl lässt sich (noch) ändern.
+             * @default false
+             */
+            may_own: boolean;
+            /**
+             * Offers
+             * @description Die Offerten, jüngste zuerst.
+             */
+            offers?: components["schemas"]["OfferOut"][];
+            acceptance?: components["schemas"]["AcceptanceOut"] | null;
+            /**
+             * Work
+             * @description Tor T2: das Schloss mit dem Satz (Wartet auf die Zusage · auf die Anzahlung …); leer = die Arbeit kann beginnen.
+             */
+            work?: string | null;
+            /**
+             * Money Before
+             * @description Geld vor der Arbeit aus der Fassung.
+             * @default nothing
+             */
+            money_before: string;
+            /**
+             * May Offer
+             * @default false
+             */
+            may_offer: boolean;
+            /** Why Offer */
+            why_offer?: string | null;
+            /**
+             * May Accept
+             * @default false
+             */
+            may_accept: boolean;
+            /** Why Accept */
+            why_accept?: string | null;
+            /**
+             * May Deposit
+             * @default false
+             */
+            may_deposit: boolean;
+            /** Why Deposit */
+            why_deposit?: string | null;
+            /**
+             * Deposit Percent
+             * @description Der Anteil der Anzahlung aus der Fassung (Vorbelegung).
+             */
+            deposit_percent?: number | null;
+            /**
+             * May Partial
+             * @default false
+             */
+            may_partial: boolean;
+            /** Why Partial */
+            why_partial?: string | null;
+            /**
+             * Billable
+             * @description Was Anzahlung und Teilrechnungen noch stellen dürfen: Total − frühere (brutto).
+             * @default 0.00
+             */
+            billable: string;
+            /**
+             * Next
+             * @description Der Hauptknopf: 'offer' · 'accept' · 'deposit' · 'invoice'; leer = keiner.
+             */
+            next?: string | null;
         };
         /**
          * MySignature
@@ -6233,6 +6559,55 @@ export interface components {
             object_id: number;
             /** Object Type */
             object_type: string;
+        };
+        /**
+         * OfferIn
+         * @description **Was eine Offerte beim Freigeben braucht** – bis wann sie gilt.
+         */
+        OfferIn: {
+            /**
+             * Valid Until
+             * @description Gültig bis (nicht vor heute); leer = heute + 30 Tage. Danach lässt sie sich nicht mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen».
+             */
+            valid_until?: string | null;
+        };
+        /**
+         * OfferOut
+         * @description Eine Offerte des Belegs.
+         */
+        OfferOut: {
+            /**
+             * Number
+             * @description Die Offertnummer (Objektnummer des Papiers).
+             */
+            number: string;
+            /** Document Object Id */
+            document_object_id: number;
+            /**
+             * Valid Until
+             * Format: date
+             */
+            valid_until: string;
+            /**
+             * Gross
+             * @description Das Total brutto (Dezimalzahl, Punkt).
+             */
+            gross: string;
+            /**
+             * State
+             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired' – 'open' = ja.
+             */
+            state: string;
+            /**
+             * Why
+             * @description Der Satz zum Zustand (leer bei 'open').
+             */
+            why?: string | null;
+            /**
+             * Current
+             * @description Die jüngste Offerte des Belegs (nur sie gilt).
+             */
+            current: boolean;
         };
         /** OnshapeLook */
         OnshapeLook: {
@@ -6445,6 +6820,11 @@ export interface components {
              * @description Wann angelegt (= freigegeben, UTC).
              */
             created_at: string;
+            /**
+             * Lock
+             * @description Das Schloss oben am Auftrag (T2): warum die Arbeit noch nicht beginnt – «Wartet auf die Zusage.» bzw. auf die Anzahlung; leer = offen (und in der Liste immer leer).
+             */
+            lock?: string | null;
         };
         /**
          * OrderPatch
@@ -6478,6 +6858,18 @@ export interface components {
             minutes: number;
             /** Max Minutes */
             max_minutes: number;
+        };
+        /**
+         * OwnershipIn
+         * @description **Die Eigentumswahl am Beleg** (R15) – Pflicht, sobald eine Position Ware ist.
+         */
+        OwnershipIn: {
+            /**
+             * Ownership
+             * @description Wohin das Eigentum an der Ware geht: 'party' (geht an die Partei), 'us' (bleibt bei uns). Änderbar bis zur Zusage; steht nicht auf dem Papier.
+             * @enum {string}
+             */
+            ownership: "party" | "us";
         };
         /**
          * PageOut
@@ -6575,6 +6967,32 @@ export interface components {
             document_object_id?: number | null;
             /** Journal No */
             journal_no?: number | null;
+        };
+        /**
+         * PartIn
+         * @description **Eine Anzahlungs- oder Teilrechnung** – ein Anteil des Totals, brutto, verteilt nach den Sätzen.
+         */
+        PartIn: {
+            /**
+             * Service From
+             * @description Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum.
+             */
+            service_from?: string | null;
+            /**
+             * Service To
+             * @description Ende des Leistungszeitraums (nicht vor `service_from`); leer = ein Leistungsdatum.
+             */
+            service_to?: string | null;
+            /**
+             * Percent
+             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt.
+             */
+            percent?: number | null;
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. Anzahlung und Teilrechnungen zusammen höchstens das Total.
+             */
+            amount?: string | null;
         };
         /** PartyOut */
         PartyOut: {
@@ -7056,6 +7474,8 @@ export interface components {
             hangs_at?: number | null;
             /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
             pay?: components["schemas"]["PublicPay"] | null;
+            /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
+            offer?: components["schemas"]["PublicOffer"] | null;
         };
         /**
          * PublicMail
@@ -7076,6 +7496,63 @@ export interface components {
              * @default false
              */
             login: boolean;
+        };
+        /**
+         * PublicOffer
+         * @description Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache.
+         */
+        PublicOffer: {
+            /**
+             * State
+             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) oder 'expired' (abgelaufen).
+             */
+            state: string;
+            /**
+             * Number
+             * @description Die Nummer der Offerte (Objektnummer ihres Papiers).
+             */
+            number: string;
+            /**
+             * Gross
+             * @description Das Total brutto (Dezimalzahl, Punkt).
+             */
+            gross: string;
+            /**
+             * Currency
+             * @description Die Währung (ISO 4217).
+             */
+            currency: string;
+            /**
+             * Valid Until
+             * Format: date
+             * @description Gültig bis.
+             */
+            valid_until: string;
+            /**
+             * Accepted By
+             * @description Angenommen von (Name) – nur bei 'accepted'.
+             */
+            accepted_by?: string | null;
+            /**
+             * Accepted At
+             * @description Angenommen am – nur bei 'accepted'.
+             */
+            accepted_at?: string | null;
+            /**
+             * Replaced By
+             * @description Die neuere Offerte – nur bei 'superseded'.
+             */
+            replaced_by?: string | null;
+            /**
+             * Phone
+             * @description Das Telefon der Gesellschaft – für «rufen Sie uns an».
+             */
+            phone?: string | null;
+            /**
+             * Why
+             * @description Warum sie sich nicht annehmen lässt (deutsch, der Satz des ERP); leer = annehmbar.
+             */
+            why?: string | null;
         };
         /**
          * PublicPay
@@ -8719,7 +9196,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher; Vorgabe nothing), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [], "end": {"invoice": "at_end"}}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher · offer = Offerte und Zusage · deposit = Offerte, Zusage und Anzahlung; Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [], "end": {"invoice": "at_end"}}.
              */
             content: {
                 [key: string]: unknown;
@@ -11032,6 +11509,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_v1_public_document__token___nr__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMail"];
                 };
             };
             /** @description Validation Error */
@@ -14119,6 +14632,146 @@ export interface operations {
             };
         };
     };
+    set_ownership_api_v1_erp_orders__object_id__money_ownership_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offer_preview_api_v1_erp_orders__object_id__money_offer_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offer_release_api_v1_erp_orders__object_id__money_offer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offer_accept_api_v1_erp_orders__object_id__money_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     payment_record_api_v1_erp_orders__object_id__money_payments_post: {
         parameters: {
             query?: never;
@@ -14211,6 +14864,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    part_preview_api_v1_erp_orders__object_id__money__kind__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                kind: "deposit" | "partial";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    part_release_api_v1_erp_orders__object_id__money__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+                kind: "deposit" | "partial";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedOut"];
                 };
             };
             /** @description Validation Error */

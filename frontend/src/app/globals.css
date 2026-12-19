@@ -678,6 +678,26 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-choice-tile:disabled { cursor: default; }
 .erp-choice-tile:disabled:not([aria-pressed='true']) { opacity: .5; }
 
+/* **Die Stufen des Geldes** (E4, `order/order-offer.MoneyStages`): Offerte · Zusage · Rechnungen als
+   Leiste – drei gleiche Spuren an einer Haarlinie; erledigt mit Haken (dunkel), die laufende im leisen
+   Akzent, darunter je ein kurzer Satz. Schmal bleibt es dreispurig, der Satz bricht um. */
+.erp-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.erp-stages li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-top: 26px; min-width: 0; }
+.erp-stages li::before {
+  content: ''; position: absolute; top: 8px; left: 20px; right: 4px; height: 1px; background: var(--border-2);
+}
+.erp-stages li:last-child::before { display: none; }
+.erp-stages li[data-done]::before { background: var(--fg-1); }
+.erp-stage-mark {
+  position: absolute; top: 0; left: 0; width: 17px; height: 17px; border-radius: 999px; display: grid; place-items: center;
+  border: 1.5px solid var(--border-2); background: var(--bg-1); color: var(--bg-1);
+}
+.erp-stages li[data-done] .erp-stage-mark { background: var(--fg-1); border-color: var(--fg-1); }
+.erp-stages li[data-now] .erp-stage-mark { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--bg-1); background: var(--accent); }
+.erp-stage-word { font: 600 13px var(--font-body); color: var(--fg-3); }
+.erp-stages li[data-done] .erp-stage-word, .erp-stages li[data-now] .erp-stage-word { color: var(--fg-1); }
+.erp-stage-said { font-size: 12px; color: var(--fg-3); overflow-wrap: anywhere; padding-right: 8px; }
+
 /* ── «+» = Erfassen (components/erp/capture/) ──────────────────────────────────
    EINE Ansicht, wie das Eingabefeld bei Claude: oben die Eingabe (Aufnahme läuft darin), an
    ihrer Stelle darunter das Skeleton und dann «Abgelegt», darunter «Nicht abgelegt» und «Neu

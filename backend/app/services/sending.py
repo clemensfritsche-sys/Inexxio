@@ -120,4 +120,5 @@ def attach(db: Session, msg: Message, docs: list[Document],
         documents.add_refs(db, doc, [documents.RefIn(object_id=i)
                                      for i in [*roles.get("to", []), *roles.get("cc", [])]])
     word = docs[0].art if len(docs) == 1 else None
-    return replace(layout.Extra(), action=mail_link.button(token, docs, word))
+    lang = mail_link.language_of(db, roles.get("to", []))
+    return replace(layout.Extra(), action=mail_link.button(token, docs, word, lang))

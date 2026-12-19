@@ -13,7 +13,7 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
-import { MAIL_OFFERED, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
+import { MAIL_OFFERED, paperBody, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
@@ -363,7 +363,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
     delivery, viewers, about, documents, homeOff, closing, invoice } = draft;
   /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt; mit einer
-   *  Rechnung darunter ihr Papier ohne Nummer (`POST …/invoice/preview`). */
+   *  Rechnung (Offerte, Anzahlung, Teil) darunter ihr Papier ohne Nummer. */
   const [preview, setPreview] = useState<{ html: string; paper: string | null } | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
@@ -520,7 +520,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     if (!channel) return;
     const shown = await run(async () => {
       const mail = await api.previewMessage(payloadOf(channel.key));
-      const paper = carries && invoice ? await api.invoicePreview(invoice.order.object_id, service(invoice)) : null;
+      const paper = carries && invoice ? await paperPreview(invoice) : null;
       return { html: mail.html, paper: paper?.html ?? null };
     });
     if (shown) setPreview(shown);
@@ -598,7 +598,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       ...(carries ? {
         about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
         documents: documents.map((d) => d.object_id),
-        invoice: invoice ? { order: invoice.order.object_id, ...service(invoice) } : null,
+        invoice: invoice ? { order: invoice.order.object_id, ...paperBody(invoice) } : null,
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
     };
@@ -793,8 +793,14 @@ function Closing({ value, signature, onChange }: {
   );
 }
 
-/** Leistungsdatum bzw. -zeitraum einer Rechnung, wie der Dienst sie nimmt – leer = keiner. */
-const service = (i: InvoiceDraft) => ({ service_from: i.service_from || null, service_to: i.service_to || null });
+/** **Das Papier der Mail ohne Nummer** – Rechnung, Offerte, Anzahlungs- oder Teilrechnung (E4). */
+function paperPreview(i: InvoiceDraft) {
+  const { paper, service_from, service_to, valid_until, percent, amount } = paperBody(i);
+  const nr = i.order.object_id;
+  if (paper === 'offer') return api.offerPreview(nr, { valid_until });
+  if (paper === 'deposit' || paper === 'partial') return api.partPreview(nr, paper, { percent, amount, service_from, service_to });
+  return api.invoicePreview(nr, { service_from, service_to });
+}
 
 /** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */
 const TOOL = { width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',

@@ -1,6 +1,6 @@
 """Dokumente – was über die API-Grenze geht (``services/documents``)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -253,6 +253,23 @@ class PublicPay(BaseModel):
     currency: str = Field(description="Die Währung (ISO 4217).")
 
 
+class PublicOffer(BaseModel):
+    """Was ``/dokument`` zu einer Offerte zeigt – die Wörter sagt die Seite in ihrer Sprache."""
+    state: str = Field(description="'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', "
+                       "'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) "
+                       "oder 'expired' (abgelaufen).")
+    number: str = Field(description="Die Nummer der Offerte (Objektnummer ihres Papiers).")
+    gross: str = Field(description="Das Total brutto (Dezimalzahl, Punkt).")
+    currency: str = Field(description="Die Währung (ISO 4217).")
+    valid_until: date = Field(description="Gültig bis.")
+    accepted_by: Optional[str] = Field(None, description="Angenommen von (Name) – nur bei 'accepted'.")
+    accepted_at: Optional[datetime] = Field(None, description="Angenommen am – nur bei 'accepted'.")
+    replaced_by: Optional[str] = Field(None, description="Die neuere Offerte – nur bei 'superseded'.")
+    phone: Optional[str] = Field(None, description="Das Telefon der Gesellschaft – für «rufen Sie uns an».")
+    why: Optional[str] = Field(None, description="Warum sie sich nicht annehmen lässt (deutsch, der Satz "
+                               "des ERP); leer = annehmbar.")
+
+
 class PublicDocument(BaseModel):
     """Ein Dokument auf der Seite einer Mail."""
     #: Die Nummer des Dokuments – an ihr handelt man (``…/{token}/{nr}/sign``).
@@ -272,6 +289,9 @@ class PublicDocument(BaseModel):
     pay: Optional[PublicPay] = Field(None, description=(
         "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der "
         "Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."))
+    offer: Optional[PublicOffer] = Field(None, description=(
+        "Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` "
+        "(Name Pflicht) an; sonst leer."))
 
 
 class PayOut(BaseModel):

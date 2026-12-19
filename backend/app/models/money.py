@@ -10,14 +10,16 @@
 * E3: eine Zahlung trägt ihren Weg (``method``) und die Referenz der Bank (``reference``, eindeutig je
   Gesellschaft), eine Gegenbuchung ihr Original (``reverses_id``, eindeutig), Ausbuchung und
   Gegenbuchung den Grund (``reason``) – Migration 218.
+* E4 (Migration 219): die Eigentumswahl am Beleg (``ownership``), die Offerte (``Offer``) und die Zusage
+  (``Acceptance``, genau eine je Beleg) – beide **append-only**.
 * ``Period`` – «abgeschlossen bis» je Gesellschaft (R66, T13); **append-only**.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import (BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String,
+from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String,
                         UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +33,7 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("(order_id IS NULL) <> (cost_kind IS NULL)", name="ck_vouchers_one_place"),
         CheckConstraint("direction IN ('in', 'out')", name="vouchers_direction_check"),
         CheckConstraint("due_days >= 0", name="vouchers_due_days_check"),
+        CheckConstraint("ownership IN ('party', 'us')", name="vouchers_ownership_check"),
         Index("uq_vouchers_order_party", "order_id", "party_object_id", "direction", unique=True,
               postgresql_where=text("order_id IS NOT NULL")),
     )
@@ -47,6 +50,8 @@ class Voucher(Base, TimestampMixin):
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     due_days: Mapped[int] = mapped_column(Integer, nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Wohin das Eigentum an der Ware geht (R15): ``party`` · ``us``; leer = nicht gewählt.
+    ownership: Mapped[Optional[str]] = mapped_column(String(10))
 
 
 class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
@@ -157,4 +162,48 @@ class Period(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     closed_until: Mapped[date] = mapped_column(Date, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class Offer(Base, TimestampMixin):
+    """Die Offerte eines Belegs (E4) – ihr Papier, ihr Fingerabdruck, «gültig bis»; die jüngste gilt."""
+    __tablename__ = "offers"
+    __table_args__ = (Index("ix_offers_voucher", "voucher_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    voucher_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False)
+    #: Das Papier – die Offertnummer ist seine Objektnummer.
+    document_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    #: Die Prüfsumme der Positionen und der Eigentumswahl (``domain/money.fingerprint``).
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    valid_until: Mapped[date] = mapped_column(Date, nullable=False)
+    gross: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class Acceptance(Base, TimestampMixin):
+    """Die Zusage zu einer Offerte (E4) – genau eine je Beleg; append-only."""
+    __tablename__ = "acceptances"
+    __table_args__ = (
+        CheckConstraint("length(btrim(name)) > 0", name="acceptances_name_check"),
+        CheckConstraint("via IN ('link', 'mail', 'phone', 'letter', 'site')",
+                        name="acceptances_via_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    voucher_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    offer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("offers.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    #: Wer zusagt – wie er sich nennt (per Link Pflicht) bzw. wie das Büro ihn erfasst.
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    person_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Wie: ``link`` (auf /dokument) · ``mail`` · ``phone`` · ``letter`` · ``site`` (vor Ort).
+    via: Mapped[str] = mapped_column(String(10), nullable=False)
+    #: Die unterschriebene Bestellung, wenn es eine gibt.
+    document_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)

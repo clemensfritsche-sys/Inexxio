@@ -308,5 +308,15 @@
   "Lohnausweis öffnen": "Aprire il certificato di salario",
   "ändern": "modifica",
   "Danke – die Zahlung wird verbucht.": "Grazie – il pagamento verrà registrato.",
-  "Mit Karte bezahlen · {betrag}": "Paga con carta · {betrag}"
+  "Mit Karte bezahlen · {betrag}": "Paga con carta · {betrag}",
+  "Diese Offerte ist ersetzt durch die Offerte {neu}.": "Questa offerta è stata sostituita dall’offerta {neu}.",
+  "Diese Offerte ist durch eine neuere ersetzt.": "Questa offerta è stata sostituita da una più recente.",
+  "Diese Offerte ist am {tag} abgelaufen.": "Questa offerta è scaduta il {tag}.",
+  "Diese Offerte gilt nicht mehr – sie wird neu gestellt.": "Questa offerta non è più valida – ne verrà emessa una nuova.",
+  "Angenommen von {name} am {tag}": "Accettata da {name} il {tag}",
+  "Bitte rufen Sie uns an:": "Vi preghiamo di chiamarci:",
+  "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "Con il vostro nome accettate l’offerta {nr} di {betrag}.",
+  "Gültig bis {tag}.": "Valida fino al {tag}.",
+  "Ihr Name": "Il vostro nome",
+  "Offerte annehmen": "Accettare l’offerta"
 }

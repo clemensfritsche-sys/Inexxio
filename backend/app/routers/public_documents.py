@@ -4,7 +4,8 @@ jede Mail mit Dokumenten: wer den Link hat, sieht ihre offenen Dokumente – ein
 um die Anmeldung (``login``). Je Dokument handelt, wer auf der Seite ist (``mail_link.acting``):
 unterschreiben oder ablehnen, wenn sie als Unterzeichner verlangt ist; eine offene Rechnung **online mit
 Karte bezahlen** (``stripe_pay``: ``pay`` je Dokument, ``…/pay`` → die Bezahlseite; gebucht wird erst
-durch den Webhook). Ist keins mehr da: 410 mit einem Satz."""
+durch den Webhook); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht). Ist keins mehr
+da: 410 mit einem Satz."""
 
 from typing import Any, Optional
 
@@ -16,16 +17,21 @@ from ..core.auth import maybe_user
 from ..core.database import DB
 from ..models import Document, UserProfile
 from ..schemas.documents import DeclineIn, PayOut, PublicMail, SignIn
-from ..services import log, mail_link, people, signing, stripe_pay
-from ..domain.errors import NotFound
+from ..schemas.money import AcceptLinkIn
+from ..services import log, mail_link, offers, people, signing, stripe_pay, visitor
+from ..domain.errors import NotFound, TooMany
 
 router = APIRouter(prefix="/api/v1/public/document", tags=["public"])
 
+#: Versuche einer Zusage je Link und Stunde – wie die anderen öffentlichen Türen (``services/visitor``).
+ACCEPT_LIMIT = 10
+
 
 def _one(db: Session, doc: Document, person: Optional[int]) -> dict[str, Any]:
-    """Ein Dokument der Seite – mit seinen Unterschriften, wer handelt, und ob es online bezahlt
-    werden kann (``stripe_pay.offer``)."""
-    return {**signing.view(db, doc, person), "pay": stripe_pay.offer(db, doc)}
+    """Ein Dokument der Seite – mit seinen Unterschriften, wer handelt, ob es online bezahlt
+    werden kann (``stripe_pay.offer``) und, bei einer Offerte, ob sie sich annehmen lässt (``offers.public``)."""
+    return {**signing.view(db, doc, person), "pay": stripe_pay.offer(db, doc),
+            "offer": offers.public(db, doc)}
 
 
 #: Wer angemeldet ist – oder niemand (die Seite geht auch ohne).
@@ -102,3 +108,19 @@ def pay(token: str, nr: int, db: Session = DB, login: Optional[UserProfile] = LO
     url = stripe_pay.checkout(db, seen.doc(nr), back=mail_link.url(token))
     db.flush()
     return {"url": url}
+
+
+@router.post("/{token}/{nr}/accept", response_model=PublicMail, dependencies=[public("link")])
+def accept(token: str, nr: int, data: AcceptLinkIn, db: Session = DB,
+           login: Optional[UserProfile] = LOGIN):
+    """**Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
+    unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``)."""
+    busy = "Zu viele Versuche in kurzer Zeit – bitte später noch einmal oder rufen Sie uns an."
+    if not visitor.allow_link("accept", token, ACCEPT_LIMIT):
+        raise TooMany(busy)
+    seen = _Seen(db, token, login)                 # ein erfundener Link endet hier (404) …
+    if not visitor.allow_all("accept"):            # … und zählt nicht über alle Links
+        raise TooMany(busy)
+    offers.accept_by_link(db, seen.doc(nr), name=data.name, person=seen.person)
+    db.flush()
+    return _page(db, seen)

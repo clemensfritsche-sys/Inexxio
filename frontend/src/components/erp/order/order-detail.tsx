@@ -15,7 +15,9 @@ import { ObjId } from '@/components/erp/obj-id';
 import { DayField, Field } from '@/components/form/field';
 import { SaveStatusIndicator } from '@/components/form/save-status';
 import { DetailSkeleton } from '@/components/erp/skeleton';
-import { ORDER_MONEY_PART, OrderMoney, useOfferInvoice, useOrderMoney } from './order-money';
+import { GateLock } from '@/components/erp/gate-lock';
+import { ORDER_MONEY_PART, OrderMoney, useOrderMoney } from './order-money';
+import { useOfferPaper } from './order-paper';
 import type { Order } from '@/types';
 
 /**
@@ -67,6 +69,7 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
         </>} />
       <RecordPane>
         <DetailBody>
+          {order.lock && <GateLock sentence={order.lock} />}
           <Figures order={order} />
           <Card title="Ablauf" jump>
             <div className="kt-grid2">
@@ -98,20 +101,38 @@ function OrderPage({ order, onBack }: { order: Order; onBack: () => void }) {
   );
 }
 
+/** Was der Hauptknopf je Stufe sagt (`MoneyOut.next`). */
+const MAIN_WORD = {
+  offer: 'Offerte stellen', accept: 'Zusage erfassen', deposit: 'Anzahlungsrechnung stellen', invoice: 'Rechnung stellen',
+} as const;
+
 /**
- * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44): «Rechnung stellen» öffnet die Mail an die Partei
- * mit der Rechnung darin. Geht es noch nicht, führt er zum Abschnitt «Geld» – dort steht das Schloss
- * mit dem Satz (im Hover auch hier). Ist die Rechnung gestellt, steht er nicht mehr da.
+ * **Der eine Hauptknopf** (Zielbild 7.1 Nr. 4, R44) – nach der Stufe des Geldes (`next`): «Offerte
+ * stellen» · «Zusage erfassen» · «Anzahlungsrechnung stellen» · «Rechnung stellen» (diese nur bei
+ * `invoices_at_end`). Die Rechnung und die Anzahlung (mit dem Anteil der Fassung) öffnen gleich die
+ * Mail an die Partei; sonst – und wenn es noch nicht geht – führt er zum Abschnitt «Geld», wo Form
+ * bzw. Schloss mit Satz stehen (der Satz auch hier im Hover).
  */
 function MainButton({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
-  const offer = useOfferInvoice(order);
-  if (!order.invoices_at_end || !money || money.invoices.length) return null;
+  const offer = useOfferPaper(order);
+  const next = money?.next;
+  if (!money || !next || !(next in MAIN_WORD)) return null;
+  if (next === 'invoice' && !order.invoices_at_end) return null;
+  const key = next as keyof typeof MAIN_WORD;
+  const direct = key === 'invoice' ? (money.may_issue ? () => offer() : null)
+    : key === 'deposit' && money.may_deposit && money.deposit_percent != null
+      ? () => offer({ paper: 'deposit', percent: money.deposit_percent }) : null;
+  const why = key === 'invoice' ? money.why : key === 'offer' ? money.why_offer
+    : key === 'deposit' ? money.why_deposit : money.why_accept;
+  const may = key === 'invoice' ? money.may_issue : key === 'offer' ? money.may_offer
+    : key === 'deposit' ? money.may_deposit : money.may_accept;
   return (
     <button type="button" className="erp-actbtn erp-actbtn-main" style={{ height: 34 }}
-      data-tip={money.may_issue ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt die Rechnung ihre Nummer' : money.why ?? undefined}
-      onClick={() => (money.may_issue ? offer() : jumpToPart(ORDER_MONEY_PART))}>
-      Rechnung stellen
+      data-tip={direct ? 'Eine Mail an die Partei – mit «Freigeben und senden» bekommt das Papier seine Nummer'
+        : !may ? why ?? undefined : undefined}
+      onClick={() => (direct ? direct() : jumpToPart(ORDER_MONEY_PART))}>
+      {MAIN_WORD[key]}
     </button>
   );
 }

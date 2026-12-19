@@ -1,8 +1,8 @@
-"""Geld am Auftrag (Neubau E2 · E3) – Positionen, Rechnung stellen, Zahlungen und Ausgleich, Perioden,
+"""Geld am Auftrag (Neubau E2 · E3 · E4) – Positionen, Rechnung stellen, Zahlungen und Ausgleich, Perioden,
 offene Posten und die Bankdatei der Gesellschaft (``services/money`` · ``invoices`` · ``payments`` ·
 ``periods`` · ``bank_file``)."""
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
@@ -12,11 +12,11 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    BankFileOut, IssuedOut, KeepIn, LineIn, LinePatch, MoneyOut, OpenItemsOut, PaperOut, PaymentIn, PeriodIn,
-    PeriodOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
+    AcceptIn, BankFileOut, IssuedOut, KeepIn, LineIn, LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn,
+    PaperOut, PartIn, PaymentIn, PeriodIn, PeriodOut, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, invoices, money, payments, periods, sites
+from ..services import bank_file, invoices, money, offers, payments, periods, sites
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
 
@@ -75,6 +75,38 @@ def invoice_release(object_id: int, data: ServiceIn, db: Session = DB,
     return invoices.issued_out(db, event)
 
 
+@router.put("/orders/{object_id}/money/ownership", response_model=MoneyOut)
+def set_ownership(object_id: int, data: OwnershipIn, db: Session = DB,
+                  user: UserProfile = Depends(require_employee)):
+    """Die Eigentumswahl am Beleg des Auftrags setzen (Ware geht an die Partei oder bleibt bei uns) – Pflicht, sobald eine Position Ware ist; bis zur Zusage oder Rechnung änderbar."""
+    money.set_ownership(db, object_id, data.ownership)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/offer/preview", response_model=PaperOut,
+             openapi_extra={"x-draft": True})
+def offer_preview(object_id: int, data: OfferIn, db: Session = DB,
+                  _: UserProfile = Depends(require_employee)):
+    """Die Offerte eines Auftrags als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert."""
+    return offers.preview(db, object_id, data.valid_until)
+
+
+@router.post("/orders/{object_id}/money/offer", response_model=MoneyOut)
+def offer_release(object_id: int, data: OfferIn, db: Session = DB,
+                  user: UserProfile = Depends(require_employee)):
+    """Offerte stellen: Nummer, Papier (Dokument «Offerte» am Auftrag) und Fingerabdruck der Positionen – ohne Mail; eine frühere Offerte wird abgelöst; senden geht über eine Mail mit «invoice» und `paper` 'offer'."""
+    offers.release(db, user, object_id, data.valid_until)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/accept", response_model=MoneyOut)
+def offer_accept(object_id: int, data: AcceptIn, db: Session = DB,
+                 user: UserProfile = Depends(require_employee)):
+    """Die Zusage zur aktuellen Offerte von Hand erfassen (wer, wie – Mail, Telefon, Brief, vor Ort –, optional ein Dokument als Beleg) – genau einmal je Auftrag."""
+    offers.accept_by_hand(db, user, object_id, data)
+    return money.view(db, object_id, user)
+
+
 @router.post("/orders/{object_id}/money/payments", response_model=MoneyOut)
 def payment_record(object_id: int, data: PaymentIn, db: Session = DB,
                    user: UserProfile = Depends(require_employee)):
@@ -101,6 +133,22 @@ def payment_keep(object_id: int, data: KeepIn, db: Session = DB,
     voucher = payments.voucher_for_order(db, object_id)
     payments.keep_overpayment(db, user, voucher, day=data.day or clock.today())
     return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/{kind}/preview", response_model=PaperOut,
+             openapi_extra={"x-draft": True})
+def part_preview(object_id: int, kind: Literal["deposit", "partial"], data: PartIn, db: Session = DB,
+                 _: UserProfile = Depends(require_employee)):
+    """Die Anzahlungs- ('deposit') bzw. Teilrechnung ('partial') als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert."""
+    return invoices.part_preview(db, object_id, kind, data)
+
+
+@router.post("/orders/{object_id}/money/{kind}", response_model=IssuedOut)
+def part_release(object_id: int, kind: Literal["deposit", "partial"], data: PartIn, db: Session = DB,
+                 user: UserProfile = Depends(require_employee)):
+    """Anzahlungs- ('deposit') bzw. Teilrechnung ('partial') stellen: ein Anteil des Totals (Prozent oder Betrag brutto), Nummer, Papier und Geldereignis in einem Zug – ohne Mail."""
+    event, _doc = invoices.part_release(db, user, object_id, kind, data)
+    return invoices.issued_out(db, event)
 
 
 @router.post("/money/events/{event_id}/reverse", response_model=MoneyOut)

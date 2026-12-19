@@ -16,8 +16,9 @@
 | E0 · Vorarbeiten | gebaut – nur Gerüst, keine fachliche Änderung: Start robust (`to_regclass`), Registries für Aufgaben, Pflichtfelder und Anforderungen, Wörterbuch `domain/words` mit Wächter (R83), Fähigkeiten als Wortschatz, MWST-Soll `backend/tests/money_cases/` |
 | E1 · Alter Kern weg | gebaut – Code des alten Kerns entfernt |
 | E2 · Rechnung stellen | gebaut – Tabellen des alten Kerns entfernt (Migration 216); **Vorlage** mit Fassungen (Start «ohne Stück», Schluss «Rechnung am Schluss» oder keine, Schritte noch nicht), **Auftrag** (Anlegen = Freigeben, Fassung fest), **Beleg** mit Positionen am Auftrag, **Rechnung** (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer, QR, per Mail aus der Eingabe), **Perioden** («abgeschlossen bis»), Tore T1, T7 (Teil), T13 |
-| E3 · Geld kommt herein | Kern gebaut (Backend): **Zahlung** (von Hand, Weg bar · Überweisung · Karte; online nur der Zahlungsdienst), **Rest ausbuchen** und **Überzahlung behalten** je Satz, **Gegenbuchung** genau einmal, **Quittung** einer Vorauszahlung (R65), Zahler ≠ Partei (R67), Saldo mit Zustand und fällig, **offene Posten**, Aufgabe «fällig» – Migration 218; **Bankdatei** (camt.054/053: Vorschau, Übernehmen, Dokument «Bankauszug») und **Karte online** (Stripe Checkout auf `/dokument`, gebucht nur durch den Webhook). Offen in E3: Oberfläche |
-| E4 – E15 | offen |
+| E3 · Geld kommt herein | Kern gebaut (Backend): **Zahlung** (von Hand, Weg bar · Überweisung · Karte; online nur der Zahlungsdienst), **Rest ausbuchen** und **Überzahlung behalten** je Satz, **Gegenbuchung** genau einmal, **Quittung** einer Vorauszahlung (R65), Zahler ≠ Partei (R67), Saldo mit Zustand und fällig, **offene Posten**, Aufgabe «fällig» – Migration 218; **Bankdatei** (camt.054/053: Vorschau, Übernehmen, Dokument «Bankauszug») und **Karte online** (Stripe Checkout auf `/dokument`, gebucht nur durch den Webhook). Oberfläche am Abschnitt «Geld» |
+| E4 · Offerte, Zusage, Anzahlung, Schluss | gebaut – Soll `docs/konzept/neubau/e4-offerte-schluss.md`: **Offerte** (Papier, gültig bis, Fingerabdruck aus Positionen, Eigentum, Frist, Anschrift und Codes; eine neue löst die alte ab), **Zusage** per Link auf `/dokument` (Name) oder von Hand, genau einmal je Beleg, friert Positionen und Eigentum ein; **«Geld vorher»** in der Vorlage (nichts · Offerte und Zusage · + Anzahlung x %) mit Tor **T2** (Schloss am Auftrag); **Anzahlungs- und Teilrechnung** (kumulativ je Satz verteilt), **Schlussrechnung** zieht sie je Satz ab (R61, I22); **Eigentumswahl** Pflicht bei Ware (R15); Quittungen der Reihe nach angerechnet; fällig = älteste offene Rechnung – Migration 219 |
+| E5 – E15 | offen |
 
 Es gibt heute **keinen Artikel, kein Stück und keine Schritte**. Die Regeln und Tore mit ihrem
 Stand: `SYSTEM_LOGIC.md`.
@@ -34,7 +35,7 @@ Stand: `SYSTEM_LOGIC.md`.
 | Beleg und Positionen | `models/money.py` (Voucher, VoucherLine), `services/money.py` (die einzige Schreibstelle für Positionen), `routers/money.py` |
 | Rechnung | `services/invoices.py`: Vorschau ohne Nummer; Leistungsdatum = Rechnungsdatum, ausser am Auftrag («Rechnung stellen», die EINE Stelle) anders gewählt – die Mail zeigt es nur als Text; auf dem Papier die Frist nur als «Zahlbar bis»; Freigeben in einer Transaktion – Objektnummer ziehen → Papier → `documents.file(object_id=…)` → `money_events` + `money_lines` (die einzige Schreibstelle, R59); Papier nie ablösbar, nie löschbar (`documents.FROZEN`, R60); Mail «Freigeben und senden» über `MessageIn.invoice` (`sending.INVOICE`), die Vorschau der Mail zieht keine Nummer (`sending.PREVIEW`) |
 | Journal und Perioden | `services/journal.py` (max+1 unter `locks.JOURNAL`, lückenlos je Gesellschaft, R5), `services/periods.py` (nur vorwärts, höchstens bis Ende des laufenden Monats, Buchungsperiode = Monat des Belegdatums oder der nächste offene, R66) |
-| Invarianten | `tests/invariants.py`: I16 (Lohn), I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis 1:1; E3: I19 Saldo = Σ Geldzeilen, I20 Referenz einmal, I21 Gegenbuchung einmal |
+| Invarianten | `tests/invariants.py`: I16 (Lohn), I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis 1:1; E3: I19 Saldo = Σ Geldzeilen, I20 Referenz einmal, I21 Gegenbuchung einmal; E4: I22 Σ Steuer aller Rechnungen = Steuer der Gesamtleistung je Satz |
 
 ## Was E3 gebaut hat – wo es steht
 
@@ -50,6 +51,17 @@ Soll: `docs/konzept/neubau/e3-geld-herein.md`.
 | Bankdatei | `domain/camt.py` (rein: nur Gutschriften `CRDT`, gebucht, nicht storniert; je `TxDtls` eine Zeile; Betrag, Valuta sonst Buchungsdatum, `RF…`/QRR, Zahler; Referenz der Bank `TxDtls/Refs/AcctSvcrRef`, sonst `Ntry/AcctSvcrRef`-Stelle, sonst `NtryRef`-Stelle; ≤ 5 MB, kein DOCTYPE/ENTITY, auf lokale Namen – jede Fassung von camt.054/053) · `services/bank_file.py` (`preview` schreibt nichts: `matched` · `known` · `unmatched` mit Satz – Fremdwährung, keine Referenz, Rechnung unbekannt, andere Gesellschaft, Valuta in der Zukunft, schon beglichen (auch durch eine Gutschrift davor in derselben Datei); `book` bucht jede zugeordnete über `payments.record` – Weg `bank`, Referenz der Bank, Quelle `BANK_FILE` – und legt die Datei als Dokument «Bankauszug» (Quelle `bank`, mit Schloss: wer einliest; der Admin) an die Gesellschaft; dieselbe Datei zweimal bucht nichts) |
 | Karte online | `services/stripe_pay.py`: `pay_problem` ↔ `assert_pay` (ein Rechnungspapier, Zahlungsdienst bereit, offen > 0.05; `offer` = `pay` je Dokument auf der Seite des Links), `checkout` (Stripe Checkout über den offenen Betrag, eine Zeile «Rechnung <Nr>», Metadaten Gesellschaft · Beleg · Rechnung, zurück auf `/dokument?t=…`, Ereignis `money.checkout`), `handle_webhook` (Signatur; `checkout.session.completed` + `paid` → `payments.record` ohne Person, Weg `online`, Referenz = `payment_intent`, heute; schon gebucht: `known`; passt nicht zusammen: Meldung `error`, nichts gebucht) |
 | Routen | `routers/money.py`: `POST /erp/orders/{nr}/money/payments` · `/writeoff` · `/keep`, `POST /erp/money/events/{id}/reverse`, `GET /erp/companies/{nr}/open-items?after=`, `POST /erp/companies/{nr}/bank-file/preview` · `/bank-file` (multipart `file`); `routers/public_documents.py`: `POST /public/document/{token}/{nr}/pay`; `routers/payments.py`: `POST /payments/webhook` |
+
+## Was E4 gebaut hat – wo es steht
+
+Soll: `docs/konzept/neubau/e4-offerte-schluss.md`.
+
+| Teil | Code |
+|---|---|
+| Rein | `domain/template.py` (`money_before` nothing · offer · deposit, `deposit_percent`, Lücke T1) · `domain/money.py` (Tor T2 `work_problem` ↔ `assert_work`, Stufe des Belegs, `ownership_problem` ↔ `assert_ownership`, `part_problem`, `allocate_part` kumulativ, `final_rows` ganz − frühere je Satz, `credit_receipts`, Fingerabdruck) |
+| Offerte und Zusage | `services/offers.py` (Vorschau/Freigabe ohne Geldereignis, Ablösen über `documents.replace`, Zusage per Link und von Hand – EINE Regel, Ereignis `money.accepted`, Aufgabe «Offerte nachfassen», `order_lock` = Satz von T2); Tabellen `offers` · `acceptances` (append-only, eine Zusage je Beleg) |
+| Rechnungen | `services/invoices.py`: `_issue` für alle Arten unter `money.lock` (dieselbe Sperre wie das Journal, auch für Positionen und Eigentum); Papierteil `money:<art>-<Nr>` |
+| Routen | `routers/money.py`: `PUT …/money/ownership`, `POST …/money/offer/preview` · `/offer`, `POST …/money/accept`, `POST …/money/{deposit|partial}/preview` · `/{deposit|partial}`; `routers/public_documents.py`: `POST /public/document/{token}/{nr}/accept` (10 je Link und Stunde) |
 
 **Grenzen in E2:** nur Hauswährung CHF; Ware ins Ausland gesperrt («kommt mit E5»); eine Rechnung je
 Auftrag und Partei (Einzelrechnung); kein Storno und keine Gutschrift (E5); keine Schritte, keine

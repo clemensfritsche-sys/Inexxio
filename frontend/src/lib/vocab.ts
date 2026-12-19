@@ -12,7 +12,7 @@ export type Competence = (typeof COMPETENCES)[number];
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
   "pieces": {"none": "Ohne Stück"},
-  "money_before": {"nothing": "Nichts vorher"},
+  "money_before": {"nothing": "Nichts vorher", "offer": "Offerte und Zusage", "deposit": "Offerte, Zusage und Anzahlung"},
   "invoice": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss"},
 } as const;
 
@@ -228,9 +228,11 @@ export const ZERO_REASONS = {
 } as const;
 export type ZeroReason = keyof typeof ZERO_REASONS;
 
-/** Rechnungsarten (`money.INVOICE_KINDS`; E2: nur Einzel). */
+/** Rechnungsarten (`money.INVOICE_KINDS`; E4: Schluss-, Anzahlungs- und Teilrechnung). */
 export const INVOICE_KINDS = {
-  "invoice": "Einzel",
+  "invoice": "Schlussrechnung",
+  "deposit": "Anzahlungsrechnung",
+  "partial": "Teilrechnung",
 } as const;
 export type InvoiceKind = keyof typeof INVOICE_KINDS;
 
@@ -266,12 +268,50 @@ export type MoneyState = keyof typeof MONEY_STATES;
 /** Die Wörter der Geldereignisse (`money.EVENT_WORDS`). */
 export const MONEY_EVENT_WORDS = {
   "invoice": "Rechnung",
+  "deposit": "Anzahlungsrechnung",
+  "partial": "Teilrechnung",
   "payment": "Zahlung",
   "writeoff": "Ausbuchung",
   "overpayment": "Überzahlung behalten",
   "offset": "Gegenbuchung",
 } as const;
 export type MoneyEventKind = keyof typeof MONEY_EVENT_WORDS;
+
+/** Die Stufen eines Belegs (E4, `money.STAGES`, abgeleitet). */
+export const MONEY_STAGES = {
+  "draft": "Entwurf",
+  "offered": "offeriert",
+  "accepted": "zugesagt",
+  "invoiced": "verrechnet",
+} as const;
+export type MoneyStage = keyof typeof MONEY_STAGES;
+
+/** Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`). */
+export const OWNERSHIP = {
+  "party": "geht an die Partei",
+  "us": "bleibt bei uns",
+} as const;
+export type Ownership = keyof typeof OWNERSHIP;
+
+/** Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument). */
+export const ACCEPT_WAYS = {
+  "link": "über den Link",
+  "mail": "per Mail",
+  "phone": "am Telefon",
+  "letter": "per Brief",
+  "site": "vor Ort",
+} as const;
+export type AcceptWay = keyof typeof ACCEPT_WAYS;
+
+/** Ob sich eine Offerte annehmen lässt (`money.OFFER_STATES`). */
+export const OFFER_STATES = {
+  "open": "Die Offerte lässt sich annehmen.",
+  "accepted": "Die Offerte ist angenommen.",
+  "superseded": "Die Offerte ist durch eine neuere ersetzt.",
+  "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
+  "expired": "Die Offerte ist abgelaufen.",
+} as const;
+export type OfferState = keyof typeof OFFER_STATES;
 
 /** Vorschläge für den Grund einer Ausbuchung (`money.WRITEOFF_REASONS`, frei änderbar). */
 export const WRITEOFF_REASONS = ["Skonto", "Rundung", "Kulanz", "Uneinbringlich"] as const;

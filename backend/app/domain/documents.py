@@ -28,6 +28,7 @@ SOURCES: dict[str, str] = {
     "invoice": "Rechnung",
     "payment": "Zahlung",
     "bank": "Bankdatei",
+    "offer": "Offerte",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -55,6 +56,8 @@ FIELDS: dict[str, str] = {
     "money.invoice": "Rechnung",
     # Neubau E3: die Quittung einer Vorauszahlung (R65) – eingefroren wie die Rechnung
     "money.receipt": "Quittung",
+    # Neubau E4: die Offerte am Auftrag – eine neue löst die alte ab, eine angenommene ist eingefroren
+    "money.offer": "Offerte",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
@@ -65,8 +68,11 @@ FIELDS: dict[str, str] = {
 #: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, der Lohnausweis ``pay:2027``, eine Spesenquittung
 #: ``pay:expense-<…>``, an der Gesellschaft die Zahlungsdatei ``pay:2027-01``, die Quellensteuer
 #: ``pay:qst-SG-2027-Q1`` und die Jahreslisten ``pay:2027-ahv`` · ``-suva`` · ``-pk``) ·
-#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).
-PART = re.compile(r"^(time|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
+#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft) ·
+#: ``money:<Art>-<Nummer>`` (E4: eine Anzahlungs- oder Teilrechnung im Feld ``money.invoice`` am Auftrag,
+#: ``money:deposit-100000123`` – die Schlussrechnung steht ohne Teil; je Quittung ``money:receipt-<Nummer>``
+#: im Feld ``money.receipt``).
+PART = re.compile(r"^(time|staff|pay|qst|money):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.
