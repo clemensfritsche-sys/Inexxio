@@ -46,15 +46,19 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/refs`), ['documents', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/time/${oid}/swipe`), ['todo']);
   assert.deepEqual(touched(`/api/v1/admin/companies/${oid}`), ['companies', 'todo']);
-  assert.deepEqual(touched('/api/v1/erp/messages'), ['people', 'todo']);
+  // «Freigeben und senden» legt mit der Mail das Rechnungspapier an (ein Dokument).
+  assert.deepEqual(touched('/api/v1/erp/messages'), ['documents', 'people', 'todo']);
   // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung); ein Auftrag nur an sich.
   assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates']);
   assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);
 });
 
 test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
   for (const p of [`/api/v1/erp/records/${oid}/staff-facts/notice/preview`, '/api/v1/erp/documents/model',
-    '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose',
+    '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose', '/api/v1/erp/messages/preview',
+    `/api/v1/erp/orders/${oid}/invoice/preview`,
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }

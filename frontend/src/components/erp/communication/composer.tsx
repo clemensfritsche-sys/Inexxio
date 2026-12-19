@@ -13,7 +13,7 @@ import { CHIP, HIT, LIST, People } from '@/components/erp/communication/people';
 import { LockButton, LockPeople } from '@/components/erp/lock';
 import { errorText, useAction } from '@/lib/use-action';
 import { NOTE_OFFERED, takeNote } from '@/lib/note-draft';
-import { MAIL_OFFERED, takeMail, type Ref } from '@/lib/mail-draft';
+import { MAIL_OFFERED, takeMail, type InvoiceDraft, type Ref } from '@/lib/mail-draft';
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
@@ -327,6 +327,8 @@ type Draft = {
   homeOff: boolean;
   /** Der Gruss am Schluss, wie der Mensch ihn änderte – `null` = der des Postfachs (Entscheid 12). */
   closing: string | null;
+  /** «Rechnung stellen» am Auftrag: die Mail stellt sie – «Freigeben und senden» (`MessageIn.invoice`). */
+  invoice: InvoiceDraft | null;
 };
 
 /** Eine leere Eingabe – an diese Person, ausser intern (dort an niemanden: eine Notiz). */
@@ -335,7 +337,7 @@ function blank(person: Person, mode: Mode = 'email'): Draft {
     mode, incoming: false, to: mode === 'internal' ? [] : [person], cc: [], bcc: [],
     showCc: false, showBcc: false, subject: '', reply: null, mailKey: undefined, body: '',
     later: null, delivery: 'mail', viewers: null, handgriff: undefined,
-    about: [], documents: [], homeOff: false, closing: null,
+    about: [], documents: [], homeOff: false, closing: null, invoice: null,
   };
 }
 
@@ -359,9 +361,10 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const [draft, setDraft] = useState<Draft>(() => blank(person));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const { mode, incoming, to, cc, bcc, showCc, showBcc, subject, reply, mailKey, body, later,
-    delivery, viewers, about, documents, homeOff, closing } = draft;
-  /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt. */
-  const [preview, setPreview] = useState<string | null>(null);
+    delivery, viewers, about, documents, homeOff, closing, invoice } = draft;
+  /** Die Mail, wie sie hinausginge (`POST /erp/messages/preview`) – gezeigt im Blatt; mit einer
+   *  Rechnung darunter ihr Papier ohne Nummer (`POST …/invoice/preview`). */
+  const [preview, setPreview] = useState<{ html: string; paper: string | null } | null>(null);
   const setTo: Set<Person[]> = (v) => patch({ to: v });
   const setCc: Set<Person[]> = (v) => patch({ cc: v });
   const setBcc: Set<Person[]> = (v) => patch({ bcc: v });
@@ -431,7 +434,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       if (!m) return;
       setEdit(false); setError(null); setOpen(true);
       setDraft({ ...blank(person, 'email'), mailKey: m.channel, to: m.to, subject: m.subject,
-        body: m.body, about: m.about, documents: m.documents });
+        body: m.body, about: m.about, documents: m.documents, invoice: m.invoice ?? null });
     };
     take();
     window.addEventListener(MAIL_OFFERED, take);
@@ -498,7 +501,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
   const verb = mode === 'phone' ? 'Anruf festhalten'
     : mode === 'internal' ? (later ? 'Erinnerung setzen' : 'Speichern')
       : later ? 'Später senden'
-        : kind === 'mail' ? 'Senden' : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
+        : kind === 'mail' ? (invoice ? 'Freigeben und senden' : 'Senden') : `${DELIVERIES.find((d) => d.key === kind)?.label} senden`;
 
   /** Warum noch nicht gesendet werden kann – dieselben Regeln wie im Dienst, hier nur
    *  früher gesagt: am Knopf, im Hover. ``null`` = vollständig. */
@@ -515,7 +518,11 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
    *  still gesperrt: fehlt noch etwas, sagt ein Klick, was (Befund 13.12.2026: «macht nichts»). */
   const look = async () => {
     if (!channel) return;
-    const shown = await run(async () => (await api.previewMessage(payloadOf(channel.key))).html);
+    const shown = await run(async () => {
+      const mail = await api.previewMessage(payloadOf(channel.key));
+      const paper = carries && invoice ? await api.invoicePreview(invoice.order.object_id, service(invoice)) : null;
+      return { html: mail.html, paper: paper?.html ?? null };
+    });
     if (shown) setPreview(shown);
   };
   // Leer – die Art bleibt, wie sie gewählt war.
@@ -591,6 +598,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       ...(carries ? {
         about: [...new Set([...(home ? [person.object_id] : []), ...about.map((r) => r.object_id)])],
         documents: documents.map((d) => d.object_id),
+        invoice: invoice ? { order: invoice.order.object_id, ...service(invoice) } : null,
       } : {}),
       ...(mode === 'email' ? { closing } : {}),
     };
@@ -702,6 +710,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       {carries && (
         <AttachedRows home={homeChip} about={about} setAbout={(v) => patch({ about: v })} documents={documents}
           setDocuments={(v) => patch({ documents: v })}
+          invoice={invoice} setInvoice={(v) => patch({ invoice: v })}
           recipients={[...to, ...cc, ...bcc].map((p) => p.object_id)}
           person={{ object_id: person.object_id, name: person.name }} />
       )}
@@ -754,7 +763,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
       </div>
       </fieldset>
     </form>
-    {preview !== null && <MailPreview html={preview} onClose={() => setPreview(null)} />}
+    {preview !== null && <MailPreview html={preview.html} paper={preview.paper} onClose={() => setPreview(null)} />}
     </>
   );
 }
@@ -783,6 +792,9 @@ function Closing({ value, signature, onChange }: {
     </div>
   );
 }
+
+/** Leistungsdatum bzw. -zeitraum einer Rechnung, wie der Dienst sie nimmt – leer = keiner. */
+const service = (i: InvoiceDraft) => ({ service_from: i.service_from || null, service_to: i.service_to || null });
 
 /** Ein Werkzeug in der Leiste der Eingabe – Symbol, Name im Hover. */
 const TOOL = { width: 36, height: 36, borderRadius: 8, border: 0, cursor: 'pointer',
