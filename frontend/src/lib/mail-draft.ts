@@ -3,10 +3,14 @@
  *
  * «Senden» an einem Dokument schreibt nichts selbst: es legt den Entwurf hierher und springt zur
  * Person. Ihre Eingabe (`communication/composer`) nimmt ihn genau einmal – An, Betreff, Text,
- * «Betrifft» und die Dokumente. Gehalten
+ * «Betrifft», die Dokumente und – von «Rechnung stellen» am Auftrag – die Rechnung. Gehalten
  * wird er bis dahin im Browser (`sessionStorage`), wie `lib/note-draft`.
  */
 export interface Ref { object_id: number; name: string }
+
+/** **Die Rechnung einer Mail** – «Freigeben und senden» stellt sie (`MessageIn.invoice`): der
+ *  Auftrag und das Leistungsdatum bzw. der Zeitraum (ISO, leer = das Rechnungsdatum). */
+export interface InvoiceDraft { order: Ref; service_from: string; service_to: string }
 
 interface MailDraft {
   /** Die Person, an deren Eingabe der Entwurf geht. */
@@ -17,6 +21,8 @@ interface MailDraft {
   body: string;
   about: Ref[];
   documents: Ref[];
+  /** «Rechnung stellen» am Auftrag – die Mail stellt sie beim Senden. */
+  invoice?: InvoiceDraft;
 }
 
 const KEY = 'ix-mail-draft';

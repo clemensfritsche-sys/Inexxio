@@ -12,12 +12,20 @@ from typing import Any, Iterable
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..models import CompanySettings, Document, ObjectRef, UserProfile
+from ..models import CompanySettings, Document, ObjectRef, Order, Template, UserProfile
 
 def obj_nr(object_id: int | None) -> str:
     """9-stellige Objektnummer als Text – die EINE Formatierung (Spiegel des Frontend
     ``formatObjectId``). Ohne Nummer der Gedankenstrich, damit Belege/Labels nie «None» zeigen."""
     return str(object_id).zfill(9) if object_id else "—"
+
+
+def version_nr(object_id: int | None, n: int | None) -> str:
+    """►► **Nummer mit Fassung – EIN Format** (Zielbild R4): «100000123-2». Ein Strich nach einer
+    Nummer heisst immer Fassung, nie etwas anderes; ohne Fassung die blosse Nummer. ◄◄"""
+    return obj_nr(object_id) if not n else f"{obj_nr(object_id)}-{int(n)}"
+
+
 OBJECT_ID_SEQUENCE = "object_id_seq"
 
 @dataclass(frozen=True)
@@ -33,15 +41,18 @@ TYPES: dict[str, Kind] = {
     "user": Kind(UserProfile, "Benutzer"),
     "organization": Kind(CompanySettings, "Unternehmen"),
     "document": Kind(Document, "Dokument"),
+    "template": Kind(Template, "Vorlage"),
+    "order": Kind(Order, "Auftrag"),
 }
 
 #: ►► **Typen, die es nicht mehr gibt** – ihre Nummern stehen weiter in der Registry, im Log und
 #: in Referenzen (Bauplan E1: der alte Kern ist weg, seine Tabellen stehen bis E2). Gelesen werden
-#: sie nur mit ihrem Wort (``record_labels``), geöffnet nie. ◄◄
+#: sie nur mit ihrem Wort (``record_labels``), geöffnet nie. Migration 216 benannte sie um
+#: (``*_alt``), damit eine alte Nummer nie auf eine neue Tabelle gleichen Namens zeigt. ◄◄
 GONE: dict[str, str] = {
-    "article": "Artikel (früher)",
-    "order": "Auftrag (früher)",
-    "instance": "Stücke (früher)",
+    "article_alt": "Artikel (früher)",
+    "order_alt": "Auftrag (früher)",
+    "instance_alt": "Stücke (früher)",
 }
 
 # **Der Nummernraum ist eine andere Aussage als der Typ.** Ein Typ kann verschwinden,

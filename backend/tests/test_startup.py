@@ -76,8 +76,8 @@ def test_the_start_runs_twice_without_harm():
     db = session()
     try:
         assert db.query(CompanySettings).filter(CompanySettings.is_operator).count() == 1
-        trigger = db.execute(text("SELECT count(*) FROM pg_trigger "
-                                  "WHERE tgname = 'trg_instance_units_terminal'")).scalar()
+        trigger = db.execute(text("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_log_row' "
+                                  "AND tgrelid = 'messages'::regclass")).scalar()
         assert trigger == 1
     finally:
         db.close()
@@ -88,13 +88,11 @@ def test_the_start_runs_when_a_mapped_table_is_gone():
     die der Code noch mappt (nach dem Drop zurück auf die Revision davor), schreibt der Start
     die Trigger trotzdem – nur an die Tabellen, die stehen.
 
-    Gefahren in einer Transaktion, die zurückgerollt wird: zwei gemappte Tabellen sind weg
-    (``instance_units`` trägt den Endzustand-Trigger, ``holidays`` einen Zeilen-Trigger des
-    Logs). Bug-Form (gegengeprüft): ohne ``to_regclass`` in ``statuses.terminal_guard_sql``
-    bzw. ``log.triggers_sql`` → «relation … does not exist», der Start bricht ab."""
+    Gefahren in einer Transaktion, die zurückgerollt wird: eine gemappte Tabelle ist weg
+    (``holidays`` trägt einen Zeilen-Trigger des Logs). Bug-Form (gegengeprüft): ohne
+    ``to_regclass`` in ``log.triggers_sql`` → «relation … does not exist», der Start bricht ab."""
     db = session()
     try:
-        db.execute(text("ALTER TABLE instance_units RENAME TO instance_units_weg"))
         db.execute(text("ALTER TABLE holidays RENAME TO holidays_weg"))
         main._sync_database_rules(db)
         rows = db.execute(text("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_log_row' "

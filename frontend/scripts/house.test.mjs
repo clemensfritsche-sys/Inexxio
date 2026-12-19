@@ -14,7 +14,8 @@
  *    Browser ist die zweite Fassung einer Regel mit Ausnahme.
  * 4. **Die Hausregeln in ESLint sind scharf** – geprüft wird, dass ESLint die Bug-Form wirklich
  *    abweist (ein toter `useState`-Setter, `toLocaleString`, ein Datum über das ICU, ein
- *    Rollenvergleich, `disabled={busy}` an einem Feld), nicht, wie die Konfiguration aussieht.
+ *    Rollenvergleich, `disabled={busy}` an einem Feld, ein `<select>` im Neubau – R82), nicht, wie
+ *    die Konfiguration aussieht.
  *
  *     node --test scripts/house.test.mjs
  */
@@ -106,6 +107,12 @@ test('ESLint weist jede Hausregel als Fehler ab – und lässt das Richtige durc
   ];
   for (const [what, code, rule] of cases) {
     assert.ok((await rules(head + code)).includes(rule), `ESLint lässt durch: ${what}`);
+  }
+  // R82: im Neubau (Vorlage, Auftrag) kein <select> – auch nicht über den Feld-Baustein.
+  for (const code of ['export const A = () => <select><option>a</option></select>;',
+    "export const A = () => <SelectField name=\"x\" label=\"x\" value=\"\" onChange={() => {}} options={[]} />;"]) {
+    assert.ok((await rules(head + code, 'src/components/erp/order/probe.tsx')).includes('no-restricted-syntax'),
+      `ESLint lässt im Auftrag durch: ${code}`);
   }
   const fine = 'export function A({ go }: { go: () => void }) { const [x, _setX] = useState(0); return <b onClick={go}>{x}</b>; }';
   assert.deepEqual(await rules(head + fine), [], 'ESLint weist richtigen Code ab');

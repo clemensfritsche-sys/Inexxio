@@ -1012,6 +1012,95 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/newsletter/{object_id}/unsubscribe', { path: { object_id: objectId } });
   }
 
+  // ─── Vorlagen und Aufträge (Neubau E2, `routers/templates` · `routers/orders`) ──────
+  /** Der Feed «Vorlage» – die jüngste zuerst, durchsucht auf dem Server (Nummer oder Name). */
+  templates(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/templates', { query: { q } }, req);
+  }
+
+  template(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Eine Vorlage anlegen – noch ohne Fassung. */
+  createTemplate(body: In<'post', '/api/v1/erp/templates'>) {
+    return this.call('post', '/api/v1/erp/templates', { body });
+  }
+
+  /** Name oder Sparte – der Inhalt ändert sich nur mit einer neuen Fassung. */
+  updateTemplate(objectId: number, body: In<'patch', '/api/v1/erp/templates/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/templates/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  /** **Die nächste Fassung freigeben** – mit Grund und ohne Lücke (Tor T1). */
+  releaseVersion(objectId: number, body: In<'post', '/api/v1/erp/templates/{object_id}/versions'>) {
+    return this.call('post', '/api/v1/erp/templates/{object_id}/versions', { path: { object_id: objectId }, body });
+  }
+
+  /** Der Feed «Auftrag» – der jüngste zuerst, durchsucht auf dem Server (Nummer oder Titel). */
+  orders(q = '', req?: Req) {
+    return this.call('get', '/api/v1/erp/orders', { query: { q } }, req);
+  }
+
+  order(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId } }, req);
+  }
+
+  /** Einen Auftrag anlegen – Anlegen ist Freigeben (R24). */
+  createOrder(body: In<'post', '/api/v1/erp/orders'>) {
+    return this.call('post', '/api/v1/erp/orders', { body });
+  }
+
+  /** Titel, Sparte oder Termine – die Fassung bleibt (R24). */
+  updateOrder(objectId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}', { path: { object_id: objectId }, body });
+  }
+
+  // ─── Geld am Auftrag (Neubau E2, `routers/money`) ───────────────────────────
+  /** Der Abschnitt «Geld»: Positionen, Summen je Satz, gestellte Rechnungen, `may_issue` mit Satz. */
+  orderMoney(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/orders/{object_id}/money', { path: { object_id: objectId } }, req);
+  }
+
+  addOrderLine(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/lines'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/lines', { path: { object_id: objectId }, body });
+  }
+
+  changeOrderLine(objectId: number, lineId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}/lines/{line_id}'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}/lines/{line_id}',
+      { path: { object_id: objectId, line_id: lineId }, body });
+  }
+
+  dropOrderLine(objectId: number, lineId: number) {
+    return this.call('delete', '/api/v1/erp/orders/{object_id}/lines/{line_id}',
+      { path: { object_id: objectId, line_id: lineId } });
+  }
+
+  /** Die Zahlungsfrist des Belegs. */
+  setOrderTerms(objectId: number, body: In<'patch', '/api/v1/erp/orders/{object_id}/money'>) {
+    return this.call('patch', '/api/v1/erp/orders/{object_id}/money', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Rechnungspapier ohne Nummer – nichts gespeichert, keine Nummer gezogen. */
+  invoicePreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/invoice/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/invoice/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Rechnung stellen ohne Mail: Nummer, Papier (Dokument am Auftrag) und Geldereignis in einem Zug. */
+  issueInvoice(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/invoice'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/invoice', { path: { object_id: objectId }, body });
+  }
+
+  /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */
+  companyPeriod(objectId: number, req?: Req) {
+    return this.call('get', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId } }, req);
+  }
+
+  /** Die Bücher bis zum Ende eines Monats abschliessen – nur vorwärts, nur der Admin. */
+  closePeriod(objectId: number, body: In<'post', '/api/v1/erp/companies/{object_id}/periods'>) {
+    return this.call('post', '/api/v1/erp/companies/{object_id}/periods', { path: { object_id: objectId }, body });
+  }
+
   // ─── Dokumente (`services/documents`) ───────────────────────────────────────
   /** Der Feed «Dokument» – seitenweise, durchsucht auf dem Server (wie jede Liste des Feeds). */
   getDocuments(search = '', limit = 100, offset = 0) {

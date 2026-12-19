@@ -1,4 +1,4 @@
-import { Users, Building2, FileText } from 'lucide-react';
+import { Users, Building2, FileText, Workflow, ClipboardList } from 'lucide-react';
 import type { ElementType } from 'react';
 import type { ErpRecordType } from '@/types';
 
@@ -22,6 +22,9 @@ export const TYPE_META: Record<ErpRecordType, TypeMeta> = {
   organization:     { label: 'Unternehmen', icon: Building2,     bg: 'var(--type-company-bg)',  fg: 'var(--type-company)' },
   // Jede freigegebene Datei (`services/documents`).
   document:         { label: 'Dokument',    icon: FileText,      bg: 'var(--type-document-bg)', fg: 'var(--type-document)' },
+  // Neubau E2: so machen wir es immer (Start · Schritte · Schluss), und einmal danach.
+  template:         { label: 'Vorlage',     icon: Workflow,      bg: 'var(--type-template-bg)', fg: 'var(--type-template)' },
+  order:            { label: 'Auftrag',     icon: ClipboardList, bg: 'var(--type-order-bg)',    fg: 'var(--type-order)' },
 };
 
 /**
@@ -39,5 +42,5 @@ export const SCAN_RECORD_TYPE: Record<string, ErpRecordType> = {
 
 // 'organization' sieht jedes Personal (displayCount blendet 0-Zähler aus).
 export const FILTER_TYPES: ErpRecordType[] = [
-  'user', 'organization', 'document',
+  'order', 'user', 'organization', 'document', 'template',
 ];

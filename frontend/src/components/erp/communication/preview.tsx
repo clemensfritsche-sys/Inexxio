@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '@/lib/use-dialog';
+import { Paper } from '@/components/beleg/paper';
 
 /**
  * ►►► **Die Vorschau einer Mail** (Entscheid 12, Senden U20): genau die Mail, die hinausginge –
@@ -14,9 +15,13 @@ import { useDialog } from '@/lib/use-dialog';
  * Pop-up – kein weisser Rahmen darum, Ecke 8 px wie jeder Dialog, so hoch wie die Mail (höchstens
  * das Fenster). Messen darf die Seite das nur, weil das Fenster derselben Herkunft ist
  * (`allow-same-origin`); Skripte laufen darin nie (kein `allow-scripts`).
+ *
+ * **Stellt die Mail eine Rechnung** («Freigeben und senden»), steht darunter ihr Papier – ohne
+ * Nummer, die vergibt erst die Freigabe (`paper`, `POST …/invoice/preview`). Dann ist die Mail so
+ * hoch wie sie selbst, und das Fenster scrollt über beide.
  */
-export function MailPreview({ html, onClose }: {
-  html: string; onClose: () => void;
+export function MailPreview({ html, paper, onClose }: {
+  html: string; paper?: string | null; onClose: () => void;
 }) {
   const dialog = useDialog(onClose, { focus: 'self' });
   const [height, setHeight] = useState<number | null>(null);
@@ -34,12 +39,18 @@ export function MailPreview({ html, onClose }: {
     <div ref={dialog.ref} onKeyDown={dialog.onKeyDown} tabIndex={-1}
       className="ix-login-scrim ix-scrim-blur" role="dialog" aria-modal="true" aria-label="Vorschau der Mail"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="ix-preview-card" style={{ maxWidth: 680 }}>
+      <div className="ix-preview-card" style={{ maxWidth: paper ? 860 : 680 }}>
         <iframe title="Vorschau der Mail" srcDoc={html} sandbox="allow-same-origin"
           onLoad={(e) => fit(e.currentTarget)}
           style={{ display: 'block', width: '100%', border: 0, borderRadius: 8,
-            height: height ? `min(${height}px, calc(100dvh - 32px))` : 'min(720px, calc(100dvh - 32px))',
+            height: paper ? (height ? `${height}px` : '720px')
+              : height ? `min(${height}px, calc(100dvh - 32px))` : 'min(720px, calc(100dvh - 32px))',
             boxShadow: '0 24px 64px rgba(10, 10, 11, 0.18)' }} />
+        {paper && (
+          <div style={{ borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden' }}>
+            <Paper html={paper} label="Vorschau der Rechnung" printable={false} />
+          </div>
+        )}
       </div>
     </div>,
     document.body,

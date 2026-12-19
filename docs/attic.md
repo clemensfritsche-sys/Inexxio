@@ -324,8 +324,13 @@ release,places,consumption,genealogy,flow,record,loop,voucher*,payment_list,work
 Auftrag und Instanz im Feed · Prozess-Editor, Prozessbild, Beleg-Karte.
 
 **Der Stand:** Commit `de156375` (E0, letzter Stand mit dem alten Kern). Die Logik steht wörtlich in
-`docs/history/2026-12-neubau-e1-process-core.md` und `…-system-logic.md`. Die Tabellen stehen noch
-(`PENDING_DROP_TABLES`), der Drop kommt in E2. Prod hatte 0 Artikel, 0 Aufträge, 0 Instanzen.
+`docs/history/2026-12-neubau-e1-process-core.md` und `…-system-logic.md`. Die Tabellen fielen in E2
+(Migration 216, mit Abbruch auf Produktion, falls eine Zeilen hat). Prod hatte 0 Artikel, 0 Aufträge, 0 Instanzen.
+
+**Die alten Wörter der Kompetenzen** (Kommunizieren, Verrechnen, Bewegen, Prüfen; `LEGACY`, E2). *Entscheidung
+darin:* eine Aufgabe braucht eine Kompetenz, die jemand im Personal hat. *Neu:* sieben Fähigkeiten (Glossar 18);
+«Verrechnen» ist ein Recht, keine Fähigkeit (V15). Migration 216 bildete ab: Kommunizieren und Verrechnen →
+Büro, Bewegen → Lager, Prüfen entfiel; der Admin bekam Konstruieren.
 
 **Warum weg – für alle Einträge unten:** Neubau nach dem **Zielbild Fassung 9**
 (`docs/konzept/neubau/zielbild-fassung-9.md`, eingefroren 18.12.2026), ohne Rückwärtskompatibilität für den Kern

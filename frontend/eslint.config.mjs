@@ -85,6 +85,18 @@ const RAW_FIELD_ALLOWED = [
   'src/components/erp/compose-chat.tsx',            // Eingabe im Chat «Verfassen» (KI)
 ];
 
+/**
+ * ►►► **R82: kein `<select>`** (Zielbild Fassung 9, Teil 7) – bis drei Werte ein Segment, bis
+ * sieben eine Reihe Etiketten, mehr ein Suchblatt. Gilt für die Oberflächen des Neubaus
+ * (Vorlage, Auftrag); auch der Feld-Baustein mit fertiger Liste (`Select`, `SelectField`) ist
+ * dort ein `<select>`. Weitere Verzeichnisse kommen mit ihrer Etappe dazu. ◄◄◄
+ */
+const NO_SELECT = {
+  selector: "JSXOpeningElement[name.name=/^(select|Select|SelectField)$/]",
+  message: 'R82: kein <select> – bis drei Werte ein Segment, bis sieben Etiketten, mehr ein Suchblatt (ObjectSelect).',
+};
+const NEW_CORE_UI = ['src/components/erp/order/**', 'src/components/erp/template/**'];
+
 // Gemeinsame Bausteine wohnen nicht unter «account»: nur das Konto importiert von dort.
 const ACCOUNT_IMPORT = {
   regex: '^@/components/account/',
@@ -132,6 +144,10 @@ const config = [
   {
     files: RECORD_UI,
     rules: { 'no-restricted-syntax': ['error', ...HOUSE_SYNTAX, RAW_FIELD] },
+  },
+  {
+    files: NEW_CORE_UI,
+    rules: { 'no-restricted-syntax': ['error', ...HOUSE_SYNTAX, RAW_FIELD, NO_SELECT] },
   },
   {
     files: RAW_FIELD_ALLOWED,

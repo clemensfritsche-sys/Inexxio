@@ -9,7 +9,7 @@ import { ErpNavContext } from '@/components/erp/obj-id';
 import { useScan } from '@/components/scan/scan-provider';
 import type { ScanCandidate } from '@/lib/scan';
 import { tell } from '@/lib/notice';
-import { type Row, feedMatch, isPaged, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
+import { type Row, feedMatch, isSearched, rowTitle, toCandidate, useFeedLists } from '@/lib/use-feed-lists';
 import { useMailSync } from '@/lib/use-mail-sync';
 import { TodoContext } from '@/lib/todo';
 import { useUrlParams } from '@/lib/use-url-params';
@@ -91,8 +91,9 @@ export default function ErpPage() {
   const count = (t: ErpRecordType): number => counts[t] ?? 0;
   const filtered = rows.filter((r) => {
     if (typeFilter && r.type !== typeFilter) return false;
-    // Dokumente sind auf dem Server durchsucht – aber nur, wenn sie zu DIESER Suche gehören.
-    if (isPaged(r.type)) return current;
+    // Dokumente, Vorlagen und Aufträge sind auf dem Server durchsucht – aber nur, wenn sie zu
+    // DIESER Suche gehören.
+    if (isSearched(r.type)) return current;
     return !search || feedMatch(r, search.toLowerCase());
   });
 
@@ -123,13 +124,20 @@ export default function ErpPage() {
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
     const local = rows
-      .filter((r) => r.objectId != null && !isPaged(r.type) && feedMatch(r, needle))
+      .filter((r) => r.objectId != null && !isSearched(r.type) && feedMatch(r, needle))
       .slice(0, SUGGEST_LIMIT)
       .map(toCandidate);
     // Fällt die Abfrage aus, bleibt der Rest – gemeldet.
-    const documents = await api.getDocuments(needle, SUGGEST_LIMIT)
-      .catch((e: unknown) => { tell('Dokumente')(e); return []; });
-    const found = documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d }));
+    const [documents, orders, templates] = await Promise.all([
+      api.getDocuments(needle, SUGGEST_LIMIT).catch((e: unknown) => { tell('Dokumente')(e); return []; }),
+      api.orders(needle).catch((e: unknown) => { tell('Aufträge')(e); return []; }),
+      api.templates(needle).catch((e: unknown) => { tell('Vorlagen')(e); return []; }),
+    ]);
+    const found = [
+      ...orders.slice(0, SUGGEST_LIMIT).map((o): Row => ({ type: 'order', key: `o${o.object_id}`, objectId: o.object_id, data: o })),
+      ...documents.map((d): Row => ({ type: 'document', key: `d${d.object_id}`, objectId: d.object_id, data: d })),
+      ...templates.slice(0, SUGGEST_LIMIT).map((t): Row => ({ type: 'template', key: `t${t.object_id}`, objectId: t.object_id, data: t })),
+    ];
     return [...local, ...found.map(toCandidate)];
   }
 

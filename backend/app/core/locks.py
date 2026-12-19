@@ -28,6 +28,8 @@ HANDGRIFF = 5051        # «dieser Handgriff läuft gerade» (``services/handgri
 TALK = 5052             # «die KI antwortet in diesem Gespräch» – Stream und Takt nie beide
 SPAM = 5053             # «über diese aussortierte Anfrage wird entschieden» (``services/spam``)
 PAYROLL = 5054          # Lohnlauf einer Gesellschaft: Freigabe und Zahlungsdatei (``services/payroll``)
+JOURNAL = 5055          # Journal einer Gesellschaft: die nächste Journalnummer, lückenlos (``services/journal``)
+VERSION = 5056          # eine Sache bekommt ihre nächste Fassung (``services/versions``)
 # ─── Einzelne Schlüssel (ein Schlüssel; überschneiden sich nie mit den Räumen) ─────────
 STARTUP = 778_899_001   # der Start (``main``): Trigger einer nach dem anderen
 SEAL = 778_899_003      # das Siegel des Logs (im SQL von ``domain/log``)

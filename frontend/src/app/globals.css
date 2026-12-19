@@ -661,6 +661,22 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-actbtn-danger:not(:disabled):hover { background: var(--danger-bg); }
 .erp-actbtn-neutral { background: var(--bg-1); border-color: var(--border-2); color: var(--fg-2); }
 .erp-actbtn-neutral:not(:disabled):hover { background: var(--bg-2); }
+/* **Der eine Hauptknopf eines Datensatzes** (Zielbild 7.1/7.3: höchstens einer, rot, Verb + Sache). */
+.erp-actbtn-main { background: var(--inexxio-red); color: var(--fg-on-red); }
+.erp-actbtn-main:not(:disabled):hover { background: var(--inexxio-red-hover); }
+
+/* **Eine Wahl aus wenigen grossen Knöpfen** (R82: kein <select>) – z. B. «Rechnung am Schluss» ·
+   «Keine Rechnung» an der Vorlage. Gewählt: der leise Akzent (Slate); keine Wahl ist vorbelegt. */
+.erp-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.erp-choice-tile {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 12px 14px; text-align: left;
+  border-radius: var(--r-md); border: 1px solid var(--border-2); background: var(--bg-1);
+  color: var(--fg-1); font: 600 14px var(--font-body); cursor: pointer; transition: background .15s, border-color .15s;
+}
+.erp-choice-tile:not(:disabled):hover { background: var(--bg-2); }
+.erp-choice-tile[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.erp-choice-tile:disabled { cursor: default; }
+.erp-choice-tile:disabled:not([aria-pressed='true']) { opacity: .5; }
 
 /* ── «+» = Erfassen (components/erp/capture/) ──────────────────────────────────
    EINE Ansicht, wie das Eingabefeld bei Claude: oben die Eingabe (Aufnahme läuft darin), an

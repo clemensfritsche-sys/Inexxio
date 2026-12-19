@@ -28,7 +28,7 @@ const { touchedBy, areaKey, DETAILS, feedKey, DATA_CHANGED, FEED_PAGE, nextOffse
 // Nur die Listen des Feeds (ihr Schlüssel beginnt mit «feed»).
 const touched = (p) => touchedBy(p).filter((a) => areaKey(a)[0] === 'feed').sort();
 /** Die Listen des Feeds – vorher notiert. */
-const FEED_LISTS = ['companies', 'documents', 'people', 'todo'];
+const FEED_LISTS = ['companies', 'documents', 'orders', 'people', 'templates', 'todo'];
 // Beispielwerte für die Pfad-Teile – die Pfade selbst sind echte Routen (test_api_routes).
 const oid = 100000123, step = 4, token = 'abc', month = '2027-01';
 const API = '/api/v1';
@@ -46,12 +46,19 @@ test('Personen, Firmen, Dokumente, Zeit – je ihre Listen', () => {
   assert.deepEqual(touched(`/api/v1/erp/documents/${oid}/refs`), ['documents', 'todo']);
   assert.deepEqual(touched(`/api/v1/erp/time/${oid}/swipe`), ['todo']);
   assert.deepEqual(touched(`/api/v1/admin/companies/${oid}`), ['companies', 'todo']);
-  assert.deepEqual(touched('/api/v1/erp/messages'), ['people', 'todo']);
+  // «Freigeben und senden» legt mit der Mail das Rechnungspapier an (ein Dokument).
+  assert.deepEqual(touched('/api/v1/erp/messages'), ['documents', 'people', 'todo']);
+  // Neubau E2: eine Vorlage steht auch an ihren Aufträgen (Name, Fassung); ein Auftrag nur an sich.
+  assert.deepEqual(touched(`/api/v1/erp/templates/${oid}/versions`), ['orders', 'templates']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}`), ['orders']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/lines`), ['orders']);
+  assert.deepEqual(touched(`/api/v1/erp/orders/${oid}/invoice`), ['documents', 'orders']);
 });
 
 test('Prüfen und Vorschau-Lesen ändern keine Liste', () => {
   for (const p of [`/api/v1/erp/records/${oid}/staff-facts/notice/preview`, '/api/v1/erp/documents/model',
-    '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose',
+    '/api/v1/erp/documents/read', '/api/v1/erp/documents/compose', '/api/v1/erp/messages/preview',
+    `/api/v1/erp/orders/${oid}/invoice/preview`,
     '/api/v1/auth/passkeys/register/verify', `/api/v1/public/document/${token}/${oid}/sign`]) {
     assert.deepEqual(touched(p), [], p);
   }

@@ -52,6 +52,8 @@ from ..domain import policy
 ROUTES: dict[str, str] = {
     "user": "/api/v1/erp/records/{}",
     "organization": "/api/v1/admin/companies/{}",
+    "template": "/api/v1/erp/templates/{}",
+    "order": "/api/v1/erp/orders/{}",
 }
 #: So viel einer Antwort geht an die KI (Zeichen).
 RECORD_MAX = 6000

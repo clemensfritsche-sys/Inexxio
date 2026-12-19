@@ -34,9 +34,11 @@ export interface PinHost { doc: Document; win: Window; hide: () => void; show: (
 
 /** Neu anlegen – dieselben Wege wie bisher, in den Farben des Feeds. */
 const CREATE: { type: Creatable; record: ErpRecordType; label: string }[] = [
+  { type: 'order', record: 'order', label: 'Auftrag' },
   { type: 'person', record: 'user', label: 'Person' },
   { type: 'company', record: 'organization', label: 'Firma' },
   { type: 'document', record: 'document', label: 'Dokument' },
+  { type: 'template', record: 'template', label: 'Vorlage' },
 ];
 
 /**

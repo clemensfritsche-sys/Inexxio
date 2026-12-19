@@ -20,7 +20,9 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
+from app.domain import template  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
+from app.domain import money  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
@@ -89,6 +91,8 @@ def build() -> str:
     lines = [HEAD]
     lines += _list("COMPETENCES", "Die Fähigkeiten – eine Liste (`domain/competences`).",
                    list(competences.COMPETENCES), "Competence")
+    lines += _map("TEMPLATE_WORDS", "Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort "
+                  "(`domain/template.WORDS`).", template.WORDS)
     lines += _map("DELIVERY_LABELS", "Versandarten einer E-Mail (`communication.DELIVERIES`).",
                   communication.DELIVERIES, "DeliveryKey")
     lines.append("/** Das Wort der Anrede einer Mail (`communication.GREETING`). */")
@@ -127,6 +131,16 @@ def build() -> str:
     lines += _list("CANTONS", "Die Kantone (`timekeeping.CANTONS`): Kürzel und Name.",
                    [{"code": c, "name": n} for c, n in timekeeping.CANTONS], "Canton")
     lines += _staff_facts()
+    lines += _map("MONEY_LINE_KINDS", "Arten einer Position am Beleg (`money.LINE_KINDS`).",
+                  money.LINE_KINDS, "MoneyLineKind")
+    lines += _map("ZERO_REASONS", "Gründe für Preis 0 (R68, `money.ZERO_REASONS`).",
+                  money.ZERO_REASONS, "ZeroReason")
+    lines += _map("INVOICE_KINDS", "Rechnungsarten (`money.INVOICE_KINDS`; E2: nur Einzel).",
+                  money.INVOICE_KINDS, "InvoiceKind")
+    lines += _map("TAX_CODES", "Die Steuercodes – Wort und Pflichtsatz auf dem Papier "
+                  "(`money.CODES`; der Satz am Tag sagt der Dienst).",
+                  {c.key: {"word": c.word, "note": c.note} for c in money.CODES.values()},
+                  "TaxCode")
     lines += _list("ROLES", "Die Rollen – die Rolle ist der Zugang (`policy.ROLES`).",
                    list(policy.ROLES), "Role")
     lines += _list("STAFF_ROLES", "Wer ins ERP darf (`policy.STAFF_ROLES`) – gefragt nur über "

@@ -2531,7 +2531,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplateIn"
+                "$ref": "#/components/schemas/app__schemas__documents__TemplateIn"
               }
             }
           },
@@ -7542,6 +7542,979 @@
         }
       }
     },
+    "/api/v1/erp/templates": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "List Templates",
+        "description": "Die Vorlagen, die jüngste zuerst – mit ``q`` nur, was Nummer oder Name trifft.",
+        "operationId": "list_templates_api_v1_erp_templates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer oder Name (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer oder Name (Teil)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "title": "Response List Templates Api V1 Erp Templates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Create Template",
+        "description": "Eine Vorlage anlegen – noch ohne Fassung; die erste gibt «Fassung freigeben» frei.",
+        "operationId": "create_template_api_v1_erp_templates_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__process__TemplateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/templates/{object_id}": {
+      "get": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Get Template",
+        "description": "Eine Vorlage mit ihren Fassungen, den Lücken des Entwurfs und dem Schloss «Freigeben».",
+        "operationId": "get_template_api_v1_erp_templates__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Update Template",
+        "description": "Name oder Sparte einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.",
+        "operationId": "update_template_api_v1_erp_templates__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplatePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/templates/{object_id}/versions": {
+      "post": {
+        "tags": [
+          "templates"
+        ],
+        "summary": "Release Version",
+        "description": "Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), nur wer\n«Konstruieren» kann oder der Admin (R23).",
+        "operationId": "release_version_api_v1_erp_templates__object_id__versions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "List Orders",
+        "description": "Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft.",
+        "operationId": "list_orders_api_v1_erp_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Nummer oder Titel (Teil).",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Nummer oder Titel (Teil)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response List Orders Api V1 Erp Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Create Order",
+        "description": "Einen Auftrag nach einer freigegebenen Fassung einer Vorlage anlegen – Anlegen ist Freigeben.",
+        "operationId": "create_order_api_v1_erp_orders_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Get Order",
+        "description": "Ein Auftrag mit Partei, Gesellschaft, Vorlage und Fassung, Terminen.",
+        "operationId": "get_order_api_v1_erp_orders__object_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Update Order",
+        "description": "Titel, Sparte oder Termine eines Auftrags ändern – die Fassung bleibt (R24).",
+        "operationId": "update_order_api_v1_erp_orders__object_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Money Of",
+        "description": "Der Abschnitt «Geld» eines Auftrags: Positionen, Summen je Steuersatz, gestellte Rechnungen und ob «Rechnung stellen» geht (sonst der Satz, warum).",
+        "operationId": "money_of_api_v1_erp_orders__object_id__money_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Set Terms",
+        "description": "Die Zahlungsfrist des Belegs eines Auftrags setzen – solange keine Rechnung gestellt ist.",
+        "operationId": "set_terms_api_v1_erp_orders__object_id__money_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/lines": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Add Line",
+        "description": "Eine Position (Leistung oder Ware, Preis netto in CHF) an den Beleg des Auftrags – solange keine Rechnung gestellt ist.",
+        "operationId": "add_line_api_v1_erp_orders__object_id__lines_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/lines/{line_id}": {
+      "patch": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Change Line",
+        "description": "Eine Position des Auftrags ändern – nur, was mitkommt; solange keine Rechnung gestellt ist.",
+        "operationId": "change_line_api_v1_erp_orders__object_id__lines__line_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Drop Line",
+        "description": "Eine Position des Auftrags entfernen – solange keine Rechnung gestellt ist.",
+        "operationId": "drop_line_api_v1_erp_orders__object_id__lines__line_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/invoice/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Invoice Preview",
+        "description": "Die Rechnung eines Auftrags als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert, keine Nummer gezogen.",
+        "operationId": "invoice_preview_api_v1_erp_orders__object_id__invoice_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/invoice": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Invoice Release",
+        "description": "Rechnung stellen: Nummer, Papier (Dokument «Rechnung» am Auftrag) und Geldereignis in einem Zug – ohne Mail; senden geht über eine Mail mit «invoice».",
+        "operationId": "invoice_release_api_v1_erp_orders__object_id__invoice_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/companies/{object_id}/periods": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Period Of",
+        "description": "Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind.",
+        "operationId": "period_of_api_v1_erp_companies__object_id__periods_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Period Close",
+        "description": "Die Bücher einer eigenen Gesellschaft bis zum Ende eines Monats abschliessen – nur vorwärts, nur der Admin.",
+        "operationId": "period_close_api_v1_erp_companies__object_id__periods_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "summary": "Root",
@@ -8180,7 +9153,7 @@
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn).",
+            "description": "Woher die Datei kommt: 'file' (Datei), 'scan' (Scan), 'compose' (Verfasst), 'mail' (Mail), 'form' (Kontaktformular), 'pay' (Lohn), 'invoice' (Rechnung).",
             "default": "file"
           },
           "refs": {
@@ -8568,6 +9541,40 @@
           "outside"
         ],
         "title": "ChannelOut"
+      },
+      "CodeOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "word",
+          "rate"
+        ],
+        "title": "CodeOut"
       },
       "CompanyCreate": {
         "properties": {
@@ -11782,6 +12789,88 @@
         "title": "HolidaysIn",
         "description": "Mehrere Feiertage auf einmal übernehmen (der bestätigte Vorschlag)."
       },
+      "InvoiceIn": {
+        "properties": {
+          "service_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service From",
+            "description": "Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum."
+          },
+          "service_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service To",
+            "description": "Ende des Leistungszeitraums (nicht vor `service_from`); leer = ein Leistungsdatum."
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Die Objektnummer des Auftrags, der die Rechnung stellt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "InvoiceIn",
+        "description": "**Eine Rechnung in einer Mail** – freigegeben mit der Mail, ihr Papier hängt daran."
+      },
+      "IssuedOut": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "document_object_id": {
+            "type": "integer",
+            "title": "Document Object Id"
+          },
+          "journal_no": {
+            "type": "integer",
+            "title": "Journal No"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Doc Date"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "title": "Period"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "document_object_id",
+          "journal_no",
+          "doc_date",
+          "period",
+          "gross"
+        ],
+        "title": "IssuedOut",
+        "description": "Eine gestellte Rechnung – ihr Papier und ihr Geldereignis."
+      },
       "KnowledgeOut": {
         "properties": {
           "text": {
@@ -11891,6 +12980,284 @@
         ],
         "title": "LegalOut",
         "description": "Ein Rechtstext, wie er heute gilt – Art, Wort, Titel, Datum und das A4-Dokument; ist\ner eine andere Datei (PDF), steht statt des Papiers ihr Link da."
+      },
+      "LineIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "service",
+              "goods"
+            ],
+            "title": "Kind",
+            "description": "Was die Position ist: 'service' (Leistung), 'goods' (Ware)."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text",
+            "description": "Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen)."
+          },
+          "quantity": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Quantity",
+            "description": "Die Menge, grösser als 0, höchstens drei Nachkommastellen («1», «2.5», «1'000»).",
+            "default": "1"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Die Einheit («h», «Stk», «Pauschal»), höchstens 20 Zeichen; leer = keine."
+          },
+          "price": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Price",
+            "description": "Der Preis je Einheit NETTO in CHF, zwei Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`)."
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code",
+            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Wählbar ist, was zur Anschrift des Kunden passt (Inland die drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5."
+          },
+          "zero_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "garantie",
+                  "kulanz",
+                  "muster",
+                  "geschenk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zero Reason",
+            "description": "Nur bei Preis 0, dann Pflicht: 'garantie' (Garantie), 'kulanz' (Kulanz), 'muster' (Muster), 'geschenk' (Geschenk)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "price"
+        ],
+        "title": "LineIn",
+        "description": "**Eine Position** am Beleg des Auftrags – Leistung oder Ware."
+      },
+      "LineOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "pos": {
+            "type": "integer",
+            "title": "Pos"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "tax_code": {
+            "type": "string",
+            "title": "Tax Code"
+          },
+          "tax_word": {
+            "type": "string",
+            "title": "Tax Word"
+          },
+          "zero_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zero Reason"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "pos",
+          "kind",
+          "text",
+          "quantity",
+          "price",
+          "tax_code",
+          "tax_word",
+          "net"
+        ],
+        "title": "LineOut"
+      },
+      "LinePatch": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "service",
+                  "goods"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "Was die Position ist: 'service' (Leistung), 'goods' (Ware)."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "Die Bezeichnung (1–500 Zeichen)."
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Die Menge, grösser als 0 («1», «2.5»)."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Die Einheit; leer = keine."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Der Preis je Einheit NETTO in CHF («120.00»)."
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code",
+            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar)."
+          },
+          "zero_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "garantie",
+                  "kulanz",
+                  "muster",
+                  "geschenk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zero Reason",
+            "description": "Nur bei Preis 0: 'garantie' (Garantie), 'kulanz' (Kulanz), 'muster' (Muster), 'geschenk' (Geschenk)."
+          }
+        },
+        "type": "object",
+        "title": "LinePatch",
+        "description": "**Eine Position ändern** – nur, was mitkommt, ändert sich."
       },
       "LogRow": {
         "properties": {
@@ -12189,6 +13556,17 @@
             "maxItems": 20,
             "title": "Documents",
             "description": "Nur E-Mail ('mail'): Objektnummern von Dokumenten, die die Mail hinausträgt – sie stehen als «Betrifft» an ihr, die Mail bekommt ihren Link. Ein vertrauliches nur, wenn jeder Empfänger in seinem Schloss steht."
+          },
+          "invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur E-Mail ('mail'): «Freigeben und senden» – die Rechnung dieses Auftrags wird mit der Mail gestellt (Nummer, Papier, Geldereignis) und geht als Dokument hinaus; der Auftrag steht als «Betrifft» an der Mail. In der Vorschau der Mail nur das Papier ohne Nummer."
           },
           "closing": {
             "anyOf": [
@@ -12596,6 +13974,111 @@
         "type": "object",
         "title": "ModelOut",
         "description": "Was das ERP aus einem 3D-Modell liest – die Geometrie zeichnet der Browser."
+      },
+      "MoneyOut": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "company": {
+            "type": "integer",
+            "title": "Company"
+          },
+          "party": {
+            "type": "integer",
+            "title": "Party"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "due_days": {
+            "type": "integer",
+            "title": "Due Days"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "default": []
+          },
+          "codes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/CodeOut"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Codes",
+            "default": {}
+          },
+          "split": {
+            "items": {
+              "$ref": "#/components/schemas/SplitOut"
+            },
+            "type": "array",
+            "title": "Split",
+            "default": []
+          },
+          "net": {
+            "type": "string",
+            "title": "Net",
+            "default": "0.00"
+          },
+          "tax": {
+            "type": "string",
+            "title": "Tax",
+            "default": "0.00"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross",
+            "default": "0.00"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/IssuedOut"
+            },
+            "type": "array",
+            "title": "Invoices",
+            "default": []
+          },
+          "may_edit": {
+            "type": "boolean",
+            "title": "May Edit",
+            "default": true
+          },
+          "may_issue": {
+            "type": "boolean",
+            "title": "May Issue",
+            "default": false
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "company",
+          "party",
+          "currency",
+          "due_days"
+        ],
+        "title": "MoneyOut",
+        "description": "**Der Abschnitt «Geld» am Auftrag.**"
       },
       "MySignature": {
         "properties": {
@@ -13082,6 +14565,291 @@
         ],
         "title": "OnshapeVersion"
       },
+      "OrderIn": {
+        "properties": {
+          "template": {
+            "type": "integer",
+            "title": "Template",
+            "description": "Objektnummer (9-stellig) der Vorlage, nach der der Auftrag läuft."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Die Fassung n der Vorlage (1, 2, …); leer = die jüngste freigegebene."
+          },
+          "party": {
+            "type": "integer",
+            "title": "Party",
+            "description": "Objektnummer (9-stellig) der Person, für die der Auftrag ist – immer eine Person, nie eine Firma (die Firma steht an ihr)."
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company",
+            "description": "Objektnummer (9-stellig) der eigenen Gesellschaft, die den Auftrag führt; leer = die Gesellschaft der handelnden Person (sonst der Betreiber)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel des Auftrags, z. B. «Kran Halle 2 prüfen» (höchstens 200 Zeichen)."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = die Sparte der Vorlage."
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before",
+            "description": "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT)."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Termin am Schluss: fertig bis zu diesem Tag (JJJJ-MM-TT), nicht vor «nicht vor»."
+          },
+          "belongs_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Belongs To",
+            "description": "Objektnummer (9-stellig) eines anderen Auftrags, zu dem dieser gehört (leer = keiner)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "template",
+          "party"
+        ],
+        "title": "OrderIn",
+        "description": "Einen Auftrag anlegen – Anlegen ist Freigeben (R24)."
+      },
+      "OrderOut": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) des Auftrags."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte."
+          },
+          "party": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Für wen (eine Person)."
+          },
+          "company": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Die eigene Gesellschaft, die ihn führt."
+          },
+          "template": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Die Vorlage."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Die Fassung n, nach der er läuft (fest, R24)."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Vorlage mit Fassung, z. B. «100000123-1» (R4)."
+          },
+          "invoices_at_end": {
+            "type": "boolean",
+            "title": "Invoices At End",
+            "description": "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before",
+            "description": "Termin am Start: nicht vor."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Termin am Schluss: fertig bis."
+          },
+          "belongs_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Der Auftrag, zu dem er gehört."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Wann angelegt (= freigegeben, UTC)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "party",
+          "company",
+          "template",
+          "version",
+          "version_nr",
+          "invoices_at_end",
+          "created_at"
+        ],
+        "title": "OrderOut",
+        "description": "Ein Auftrag – nach welcher Fassung, für wen, wer führt ihn, bis wann."
+      },
+      "OrderPatch": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Der Titel (höchstens 200 Zeichen); leer = keiner."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine."
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before",
+            "description": "Termin am Start: nicht vor diesem Tag (JJJJ-MM-TT); null = keiner."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Termin am Schluss: fertig bis (JJJJ-MM-TT), nicht vor «nicht vor»; null = keiner."
+          }
+        },
+        "type": "object",
+        "title": "OrderPatch",
+        "description": "Titel, Sparte oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."
+      },
       "OvertimeOut": {
         "properties": {
           "year": {
@@ -13207,6 +14975,69 @@
         ],
         "title": "Paper",
         "description": "Das Papier, wie die KI es schreibt – und was sie dem Menschen dazu sagt."
+      },
+      "PaperOut": {
+        "properties": {
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "html": {
+            "type": "string",
+            "title": "Html"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          },
+          "period": {
+            "type": "string",
+            "format": "date",
+            "title": "Period"
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id"
+          },
+          "journal_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "word",
+          "html",
+          "gross",
+          "period"
+        ],
+        "title": "PaperOut",
+        "description": "Das Rechnungspapier – in der Vorschau ohne Nummer."
       },
       "PasskeyLoginResult": {
         "properties": {
@@ -13489,6 +15320,47 @@
           "months"
         ],
         "title": "PayPaymentsView"
+      },
+      "PeriodIn": {
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date",
+            "title": "Until",
+            "description": "Abgeschlossen bis zu diesem Tag – das Ende eines Monats («2026-12-31»), später als der bisherige Abschluss."
+          }
+        },
+        "type": "object",
+        "required": [
+          "until"
+        ],
+        "title": "PeriodIn",
+        "description": "**Eine Periode schliessen** – nur vorwärts."
+      },
+      "PeriodOut": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company"
+          },
+          "closed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company"
+        ],
+        "title": "PeriodOut"
       },
       "PersonCreate": {
         "properties": {
@@ -15262,6 +17134,39 @@
         ],
         "title": "Section"
       },
+      "ServiceIn": {
+        "properties": {
+          "service_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service From",
+            "description": "Leistungsdatum (allein) bzw. Beginn des Leistungszeitraums; leer = das Rechnungsdatum."
+          },
+          "service_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service To",
+            "description": "Ende des Leistungszeitraums (nicht vor `service_from`); leer = ein Leistungsdatum."
+          }
+        },
+        "type": "object",
+        "title": "ServiceIn",
+        "description": "**Was eine Rechnung beim Freigeben braucht** – das Leistungsdatum oder den Zeitraum."
+      },
       "SignIn": {
         "properties": {
           "image": {
@@ -15827,6 +17732,50 @@
           "checksum"
         ],
         "title": "SlipOut"
+      },
+      "SplitOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "tax": {
+            "type": "string",
+            "title": "Tax"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "rate",
+          "word",
+          "net",
+          "tax"
+        ],
+        "title": "SplitOut"
       },
       "StaffFactIn": {
         "properties": {
@@ -17034,26 +18983,139 @@
         "title": "TasksOut",
         "description": "►►► **Was eine Person sieht** – ihre Aufgabe und jede, die sie nehmen kann, das früheste\nDatum zuerst; beim Admin alle (mit wem sie hat), bei allen die, die niemand kann. ◄◄◄"
       },
-      "TemplateIn": {
+      "TemplateOut": {
         "properties": {
-          "company": {
+          "object_id": {
             "type": "integer",
-            "title": "Company",
-            "description": "Objektnummer der eigenen Gesellschaft."
+            "title": "Object Id",
+            "description": "Objektnummer (9-stellig) der Vorlage."
           },
-          "kind": {
+          "name": {
             "type": "string",
-            "title": "Kind",
-            "description": "Welcher Rechtstext: 'agb' oder 'datenschutz'."
+            "title": "Name",
+            "description": "Der Name."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte."
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "Die Fassungen, die erste zuerst."
+          },
+          "draft": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Draft",
+            "description": "Wovon der nächste Entwurf ausgeht: der Inhalt der jüngsten Fassung, sonst der leere."
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "Die Lücken dieses Entwurfs, je ein Satz (Tor T1)."
+          },
+          "may_release": {
+            "type": "boolean",
+            "title": "May Release",
+            "description": "Darf ich eine Fassung freigeben (R23)?"
+          },
+          "release_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Problem",
+            "description": "Warum nicht – der Satz des Schlosses (Recht oder erste Lücke); leer = frei, es fehlt höchstens der Grund."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Wann angelegt (UTC)."
           }
         },
         "type": "object",
         "required": [
-          "company",
-          "kind"
+          "object_id",
+          "name",
+          "versions",
+          "draft",
+          "gaps",
+          "may_release",
+          "created_at"
         ],
-        "title": "TemplateIn",
-        "description": "«Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``)."
+        "title": "TemplateOut",
+        "description": "Eine Vorlage mit ihren Fassungen und dem Schloss «Fassung freigeben» (R84)."
+      },
+      "TemplatePatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung. Leer = keine."
+          }
+        },
+        "type": "object",
+        "title": "TemplatePatch",
+        "description": "Name oder Sparte einer Vorlage ändern; was fehlt, bleibt."
+      },
+      "TermsIn": {
+        "properties": {
+          "due_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Due Days",
+            "description": "Die Zahlungsfrist in Tagen ab Rechnungsdatum (0–365; 0 = sofort)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "due_days"
+        ],
+        "title": "TermsIn",
+        "description": "**Die Konditionen des Belegs.**"
       },
       "TerritoryAssign": {
         "properties": {
@@ -18029,6 +20091,81 @@
         ],
         "title": "ValidationError"
       },
+      "VersionIn": {
+        "properties": {
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher; Vorgabe nothing), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"money_before\": \"nothing\", \"steps\": [], \"end\": {\"invoice\": \"at_end\"}}."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "description": "Warum diese Fassung (Pflicht, nicht leer, höchstens 2000 Zeichen), z. B. «Erste Fassung» oder «Rechnung am Schluss statt keine Rechnung»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "content",
+          "reason"
+        ],
+        "title": "VersionIn",
+        "description": "Die nächste Fassung einer Vorlage freigeben (Tor T1: Grund und keine Lücke)."
+      },
+      "VersionOut": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N",
+            "description": "Die Nummer der Fassung je Vorlage (1, 2, …)."
+          },
+          "version_nr": {
+            "type": "string",
+            "title": "Version Nr",
+            "description": "Nummer mit Fassung, z. B. «100000123-1» (R4)."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Warum diese Fassung."
+          },
+          "released_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wer sie freigab."
+          },
+          "released_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Released At",
+            "description": "Wann sie freigegeben wurde (UTC)."
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "Der eingefrorene Inhalt (``domain/template``)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "version_nr",
+          "reason",
+          "released_at",
+          "content"
+        ],
+        "title": "VersionOut",
+        "description": "Eine freigegebene Fassung – eingefroren."
+      },
       "ViewersIn": {
         "properties": {
           "viewers": {
@@ -18178,6 +20315,57 @@
         ],
         "title": "YearPaperOut",
         "description": "►► **Lohnausweis oder Jahresliste, wie sie jetzt wären** (nur Admin) – die Rechnung,\ndie Prüfsumme für die Freigabe, warum es (noch) nicht geht, das zuletzt freigegebene Papier. ◄◄"
+      },
+      "app__schemas__documents__TemplateIn": {
+        "properties": {
+          "company": {
+            "type": "integer",
+            "title": "Company",
+            "description": "Objektnummer der eigenen Gesellschaft."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Welcher Rechtstext: 'agb' oder 'datenschutz'."
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "kind"
+        ],
+        "title": "TemplateIn",
+        "description": "«Aus Vorlage»: welche Gesellschaft, welcher Rechtstext (``agb`` · ``datenschutz``)."
+      },
+      "app__schemas__process__TemplateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch",
+            "description": "Die Sparte (frei, höchstens 80 Zeichen, z. B. «Service») – der Auftrag übernimmt sie für die Buchhaltung."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TemplateIn",
+        "description": "Eine Vorlage anlegen – noch ohne Fassung."
       }
     },
     "securitySchemes": {

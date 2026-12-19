@@ -23,7 +23,7 @@ denen nie gelöscht wird; `created_by` an `attachments`, `document_refs`, `docum
 `orders.name`; `instances.label`; `vouchers.original_id`, `export_photo_id`. Davor: `message_parties.person_object_id` samt Brücke und Index
 (Migration 169, ersetzt durch `object_id`); davor die Tabellen `audit_log` und `process_events` (Migration 167,
 durch das Log ersetzt); davor `orders.end_status`, `user_profiles.department`, `job_title`
-(Migration 165). Ganze Tabellen stehen dazwischen in `PENDING_DROP_TABLES`.
+(Migration 165).
 Wer eine Spalte entmappt, trägt sie in `PENDING_DROP`
 (`backend/tests/test_schema_is_built_by_the_migrations.py`) **und** hier ein; der Eintrag geht mit
 dem Drop.
@@ -32,31 +32,30 @@ Artikel, nichts rechnet damit – Inhaber 06.12.2026), `notification_email`,
 `notification_inapp`. Die beiden `notification_*` nimmt seit November 2026 keine Route mehr an
 (`docs/history/2026-11-11-erp-master-pruefung.md`) – Kandidaten für die Zwei-Deploy-Regel.
 
-## Drop in E2: der alte Kern (Bauplan E1, §7.3)
+## Drop in E2: der alte Kern – erledigt (Migration 216)
 
-Mit E1 ist der Code des alten Kerns weg (Artikel, Aufträge, Instanzen, Prozess, Wiederholung,
-Beleg); **seine Tabellen bleiben bis E2 unberührt**, damit der Rückfall auf die Revision davor ohne
-Wiederherstellung der Datenbank geht. Sie stehen in `PENDING_DROP_TABLES`
-(`backend/tests/test_schema_is_built_by_the_migrations.py`); fallen mit der ersten Migration von E2,
-**sobald Produktion E1 hat**:
-
-- Tabellen: `articles`, `article_process_steps`, `process_steps`, `orders`, `order_lines`,
-  `order_units`, `instances`, `instance_units`, `captures`, `vouchers`, `voucher_lines`,
-  `voucher_quotes`, `voucher_entries` – samt ihren Zeilen-Triggern `trg_log_row` (die Datenbank hält
-  sie, bis die Tabelle fällt; `domain/log.OBJECT` kennt sie nicht mehr).
-- Sicht `process_log` (Migration 166) und die Funktion `log_process(jsonb)` (der Start schreibt sie
-  nicht mehr, entfernt sie aber nicht).
-- Der Endzustand-Wächter `trg_instance_units_terminal` mit seiner Funktion
-  (`instance_units_terminal_guard`; geschrieben hat ihn `statuses.terminal_guard_sql`, das es nicht
-  mehr gibt).
-- Die Indizes des Logs für Prozess-Ereignisse `ix_log_process_unit` · `ix_log_process_step`
-  (Migration 166) – das Log selbst bleibt, die Ereignisse `process.*` darin auch.
-- In der Registry `objects` bleiben die Nummern der Typen `article` · `order` · `instance`; benannt
-  werden sie als «… (früher)» (`objects.GONE`), nie neu vergeben.
+Die 13 Tabellen des alten Kerns, die Sicht `process_log`, die Funktionen `instance_units_terminal_guard`
+und `log_process`, die Log-Indizes `ix_log_process_unit` · `ix_log_process_step` und die
+`task_focus`-Zeilen des Kerns fielen mit Migration 216 (sie bricht auf Produktion ab, wenn eine
+Kern-Tabelle Zeilen hat). Die Nummern des alten Kerns bleiben in `objects` als `article_alt` ·
+`order_alt` · `instance_alt` (`objects.GONE`). **Reihenfolge der Releases:** Produktion bekommt E1
+zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederherstellung (Bauplan §7.3).
 
 ---
 
 ## Offene Befunde
+
+**Aus E2 (19.12.2026):**
+- **Postfach einer Rechnung**: «Rechnung stellen» öffnet die Eingabe an der Partei; steht sie bei mehreren
+  Gesellschaften mit Postfach, wählt die Eingabe das erste – nicht das der Gesellschaft des Auftrags. Heute mit
+  einer Gesellschaft ohne Folgen; vor einer zweiten Gesellschaft mit Postfach beheben (die Mail mit `invoice`
+  geht aus dem Postfach der Gesellschaft des Auftrags, sonst abgewiesen).
+- **Eine Rechnung je Auftrag** (`uq_document_refs_field` + `uq_vouchers_order_party`): passt zur Einzelrechnung;
+  Teil- und Schlussrechnungen (E3/E5) brauchen eine Änderung.
+- **Probelauf eines Vorschlags «Rechnung stellen»** zieht eine Objektnummer und verwirft sie: eine Lücke in den
+  Objektnummern (nie im Journal). Zulässig (R1 verlangt Lückenlosigkeit nur im Journal); dem Treuhänder nennen.
+- **Listen ohne Blättern**: `GET /erp/templates` und `/erp/orders` liefern höchstens 200.
+- **R23 zweite Person** und **R24 Abweichung an laufenden Aufträgen** sind nicht gebaut (E8 · E11).
 
 Aus dem Audit vom August 2026 (`docs/history/2026-08-findings.md`, dort mit Ursache).
 

@@ -25,6 +25,7 @@ SOURCES: dict[str, str] = {
     "mail": "Mail",
     "form": "Kontaktformular",
     "pay": "Lohn",
+    "invoice": "Rechnung",
 }
 
 #: ►►► **Die Pflichtfelder** – eine Referenz, die ihr Datensatz braucht. ◄◄◄ Sie hat auf der
@@ -48,6 +49,8 @@ FIELDS: dict[str, str] = {
     "pay.certificate": "Lohnausweis",
     "pay.year": "Jahresliste des Lohns",
     "company.qst_tariff": "Quellensteuer-Tarifdatei",
+    # Neubau E2: das Rechnungspapier am Auftrag (nie abgelöst, nie gelöscht – R60, R71)
+    "money.invoice": "Rechnung",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und

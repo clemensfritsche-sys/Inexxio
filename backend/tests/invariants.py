@@ -8,7 +8,8 @@ betroffenen Datensatzes ist eine Meldung, mit der niemand etwas anfangen kann. G
 gegen die *Tabellen* (unabhängiges SQL), nicht gegen die Ableitung, die geprüft werden soll.
 
 **Ein Prüfwerkzeug, kein Teil der App** – darum steht es unter ``tests/``. Die Invarianten des
-alten Prozess-Kerns (I01–I15) sind mit ihm gegangen (E1); es bleibt der Lohn (I16).
+alten Prozess-Kerns (I01–I15) sind mit ihm gegangen (E1); es bleiben der Lohn (I16) und das
+Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis).
 """
 
 from dataclasses import dataclass, field
@@ -104,6 +105,36 @@ def i16(db: Session) -> list[str]:
         if len(out) > LIMIT:
             break
     return out
+
+
+@_check("I17", "Die Journalnummer ist je Gesellschaft lückenlos, ab 1",
+        "R5 – je Gesellschaft sind die Journalnummern der Geldereignisse genau 1 … n (SQL).")
+def i17(db: Session) -> list[str]:
+    rows = db.execute(text("""
+        SELECT company_object_id, count(*) AS n, min(journal_no) AS lo, max(journal_no) AS hi
+          FROM money_events GROUP BY 1 HAVING min(journal_no) <> 1 OR max(journal_no) <> count(*)
+          ORDER BY 1""")).mappings()
+    return [f"Gesellschaft {r['company_object_id']}: {r['n']} Ereignisse, Nummern "
+            f"{r['lo']}–{r['hi']}" for r in rows]
+
+
+@_check("I18", "Rechnungspapier und Geldereignis gehören 1:1 zusammen",
+        "R1/R59 – jedes Dokument im Feld «money.invoice» hat genau ein Geldereignis, und jede "
+        "Rechnung (Geldereignis «invoice») hat ihr Papier mit diesem Feld (SQL).")
+def i18(db: Session) -> list[str]:
+    papers = db.execute(text("""
+        SELECT d.object_id FROM documents d
+          JOIN document_refs r ON r.document_id = d.id AND r.field = 'money.invoice'
+         WHERE NOT EXISTS (SELECT 1 FROM money_events e WHERE e.document_id = d.id)
+         ORDER BY 1""")).scalars()
+    events = db.execute(text("""
+        SELECT e.id FROM money_events e
+         WHERE e.kind = 'invoice' AND NOT EXISTS (
+               SELECT 1 FROM document_refs r WHERE r.document_id = e.document_id
+                  AND r.field = 'money.invoice')
+         ORDER BY 1""")).scalars()
+    return ([f"Rechnungspapier {nr} ohne Geldereignis" for nr in papers]
+            + [f"Geldereignis {i}: Rechnung ohne Papier im Feld «money.invoice»" for i in events])
 
 
 def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:

@@ -23,13 +23,13 @@ export const MESSAGES_CHANGED = 'inexxio:messages';
  *  Neuladen der Seite (Testlauf 29.11.2026, B13). */
 export const HANDGRIFF_TAKEN = 'inexxio:handgriff-taken';
 
-const FEED_LISTS = ['people', 'companies', 'documents', 'todo'] as const;
+const FEED_LISTS = ['people', 'companies', 'documents', 'todo', 'templates', 'orders'] as const;
 type FeedList = (typeof FEED_LISTS)[number];
 
 /** Die Bereiche der Detailansichten – je einer ist das erste Glied ihrer Schlüssel. */
 export const DETAILS = ['document', 'documentsOf', 'history', 'senders', 'mailboxes',
   'newsletter', 'access', 'company', 'pins', 'talks', 'recordings', 'time', 'catalog', 'siteStats',
-  'held', 'pay'] as const;
+  'held', 'pay', 'template', 'order'] as const;
 export type Detail = (typeof DETAILS)[number];
 type Area = FeedList | Detail;
 const AREAS: readonly Area[] = [...FEED_LISTS, ...DETAILS];
@@ -66,6 +66,9 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
+  // Die Vorschau einer Mail oder Rechnung zieht keine Nummer und speichert nichts.
+  ['=erp/messages/preview', []],
+  ['=erp/orders/*/invoice/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],
@@ -92,9 +95,17 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Ein unbekannter Absender wird Person; eine Nachricht von uns schliesst Offenes.
   // «Kein Spam» legt Person und Nachricht an, «Spam» nimmt eine Aufgabe weg.
   ['erp/inquiries', ['held', 'people', 'todo', ...LOGGED]],
-  ['erp/messages', ['people', 'todo', ...LOGGED]],
+  // «Freigeben und senden» stellt mit der Mail die Rechnung eines Auftrags (ein Dokument daran).
+  ['erp/messages', ['people', 'todo', 'order', 'documents', 'documentsOf', ...LOGGED]],
   ['erp/time', ['todo', 'time', 'pay', ...LOGGED]],
   ['erp/tasks', ['todo']],
+  // Neubau E2: eine Vorlage (Name, Fassung) steht auch an ihren Aufträgen; ein Auftrag nur an sich.
+  ['erp/templates', ['templates', 'orders', 'template', 'order', ...LOGGED]],
+  // Rechnung stellen legt das Papier als Dokument am Auftrag an.
+  ['erp/orders/*/invoice', ['orders', 'order', 'documents', 'documentsOf', 'document', ...LOGGED]],
+  ['erp/orders', ['orders', 'order', ...LOGGED]],
+  // Bücher abschliessen ändert nur die Gesellschaft.
+  ['erp/companies/*/periods', ['company', ...LOGGED]],
   ['admin', ['companies', 'todo', 'company', 'documentsOf', ...LOGGED]],
   // Phase 5 · Der Assistent: ein Handgriff kann ALLES ändern, was das ERP kann – er lädt
   // alles nach (wie ein unbekannter Pfad). Sagen, Weglegen, eine Datei ändern nur Gespräche,
