@@ -24,7 +24,7 @@ from typing import Callable, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..models import Document, Order, UserProfile, Voucher, VoucherQuote
+from ..models import Document, UserProfile
 from ..core import clock
 from ..domain import number, step, uid
 from . import ai, objects, record_labels
@@ -202,6 +202,11 @@ def values_for(db: Session, doc: Document, *, field: str, part: Optional[str],
     return (p.values, p.why) if p.requirement == key and p.read else ({}, "")
 
 
+#: ►► **Wer eine Referenz auf dem Blatt kennt** (eine Bestellreferenz → der Datensatz dazu) – jede
+#: Stelle meldet sich an; heute die Bestellung im Zahlungsmodul (``services/kern``). ◄◄
+REFERENCES: list[Callable[[Session, list[str]], Optional[tuple[int, str]]]] = []
+
+
 def _by_number(db: Session, numbers: list[str]) -> Optional[tuple[int, str]]:
     """Stufe 2: eine unserer Nummern auf dem Blatt – Objektnummer oder Bestellreferenz."""
     for n in numbers:
@@ -209,14 +214,10 @@ def _by_number(db: Session, numbers: list[str]) -> Optional[tuple[int, str]]:
         if len(digits) == 9 and objects.resolve_object_type(db, int(digits)):
             return int(digits), n
     refs = [n.strip() for n in numbers if n.strip()]
-    if refs:
-        q = (db.query(Order.object_id, VoucherQuote.reference)
-             .join(Voucher, Voucher.order_id == Order.id)
-             .join(VoucherQuote, VoucherQuote.voucher_id == Voucher.id)
-             .filter(VoucherQuote.reference.in_(refs), VoucherQuote.is_active.is_(True)))
-        hit = q.first()
+    for find in REFERENCES if refs else ():
+        hit = find(db, refs)
         if hit:
-            return hit[0], hit[1]
+            return hit
     return None
 
 

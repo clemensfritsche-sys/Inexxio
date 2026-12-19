@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from . import statuses as st
+from . import document_states as ds
 from .errors import Invalid
 
 #: Woher ein Dokument kam – nur Auskunft. Jede Quelle endet in derselben Freigabe.
@@ -127,9 +127,9 @@ def status(f: Facts) -> str:
     """►►► **Der Zustand – abgeleitet, nie gespeichert.** ◄◄◄ Freigegeben ist ein Dokument erst,
     wenn alle verlangten Unterschriften da sind (Regel 7)."""
     if f.deleted:
-        return st.GELOESCHT
+        return ds.GELOESCHT
     if f.declined:
-        return st.ABGELEHNT
+        return ds.ABGELEHNT
     if f.signed < f.requested and not f.hangs:
-        return st.UNTERSCHRIFT_ANGEFRAGT
-    return st.FREIGEGEBEN
+        return ds.UNTERSCHRIFT_ANGEFRAGT
+    return ds.FREIGEGEBEN

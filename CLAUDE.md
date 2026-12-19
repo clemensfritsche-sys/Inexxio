@@ -157,7 +157,9 @@ Artikel        Ordner + Spezifikation + Erfassungsmaske + Erzeugungsprozess. Kei
 - **Status** (`domain/statuses.py`, `CATALOG`): ein Eintrag trägt Beschriftung, Ampelton,
   Achsen, Bestand ↔ Historie (`stock`) und Endgültigkeit (`terminal`); ein Stück-Status ohne
   `stock` lässt die App nicht starten. Das Frontend **bekommt** den Katalog generiert
-  (`scripts/dump_statuses.py` → `frontend/src/lib/status-catalog.ts`). Stücke: Freigegeben ·
+  (`scripts/dump_statuses.py` → `frontend/src/lib/status-catalog.ts`); die Zustände eines
+  Dokuments sind ein eigener Katalog (`domain/document_states`, im selben Generat
+  `DOCUMENT_STATE_CATALOG`). Stücke: Freigegeben ·
   Im Prozess · Gesperrt · Verbaut · Verkauft · Verschrottet. **Verschrottet ist endgültig**,
   durchgesetzt in `_pass` **und** per DB-Trigger `trg_instance_units_terminal` – ohne
   Umgehung. **`Verkauft`** schreibt das Ziel des Auftrags: was einer anderen Partei gehört,
@@ -643,8 +645,9 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
-  «Stelle: Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text; der Hinweis ist
-  der Artikel **«ERP»** (auf `/erp`) bzw. **«Website»**.
+  «Stelle: ERP · Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text («ERP» auf
+  `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
+  hängt die Rückmeldung als Notiz. Was früher an den Artikeln «ERP» und «Website» hing, bleibt dort.
 - **Das «+» auf der Website** (`website/src/scripts/capture.ts`): nur für angemeldetes Personal;
   öffnet `/erp/erfassen` (dasselbe «+») in einem Rahmen – das Gespräch läuft dort, die Stecknadel
   zeigt auf die Website, «Neu anlegen» und «Öffnen» springen ins ERP (`?neu=…&handgriff=…`, `?open=…`).
@@ -937,7 +940,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
 ## Aufgaben – wer macht was (Projektakte `docs/konzept/aufgaben.md`, gebaut)
 
 - **Eine Aufgabe ist eine Stelle im ERP, an der jemand etwas tun muss** – abgeleitet, nie
-  angelegt, nie abgehakt (`services/tasks.collect`): Stücke warten an einem Schritt (nicht an der
+  angelegt, nie abgehakt (`services/tasks.collect` über die Quellen in `tasks.SOURCES` – jeder Bereich
+  meldet sich an, der Prozess-Kern in `services/kern.py`; ebenso `fields.HANDLERS` und
+  `requirements.SOURCES`): Stücke warten an einem Schritt (nicht an der
   Zahlung, nicht bei offener Rückführung, am Verbrauch nur mit Material am Ort) · die Zahlung sagt
   «wir sind dran» (`voucher_view.situation` → `ours`: Offerte, Rechnung, Papier, Ausfuhrnachweis,
   Mahnen, Bezahlen, Erstatten) · offene Nachrichten (`communication.open_threads`) · aussortierte
@@ -946,8 +951,9 @@ Verbindlich: **`docs/zeiterfassung-spezifikation.md`**. Kurz:
   Rechtstexte (Admin). Der KI-Deckel ab 80 % ist eine gewöhnliche Aufgabe des Admins (`tasks._ai_cap`; einen «Hinweis» daneben gibt es nicht).
   Eine Aufgabe trägt keinen Satz: Schlüssel, Ort (`object_id` + `part` = `data-todo`), Kompetenz,
   Datum.
-- **Kompetenz** (`domain/competences`, acht: Kommunizieren · Verrechnen · Bewegen · Bauen ·
-  Prüfen · Schweissen · Elektrik · Kranprüfung). **Sie folgt dem Ort**: am Schritt die des Schritts
+- **Kompetenz** (`domain/competences`, elf: Kommunizieren · Verrechnen · Bewegen · Bauen ·
+  Prüfen · Schweissen · Elektrik · Kranprüfung · Büro · Lager · Konstruieren; der Wortschatz der
+  Fähigkeiten `SKILLS`, die alten Schlüssel gelten weiter, `LEGACY`). **Sie folgt dem Ort**: am Schritt die des Schritts
   (`Module.competence`; im Editor tauschbar über `Module.clean_step` – Feld «Wer kann das?» – nur
   wo der Inhalt sagt, wer es kann: Datenerfassung und Verbrauch, `Module.choosable`; bei Zahlung,
   Bewegen und Aussondern steht sie fest), an
@@ -1076,7 +1082,10 @@ Oberfläche und Dienst garantiert dasselbe.
   `domain/countries`, Kantone, Anrede, die Personalangaben `domain/staff_facts`: Arten, Titel, Wörter jeder Auswahl); was die Oberfläche selbst hält (Symbol,
   Farbwert, Hover), ist gegen die generierten Schlüssel getippt (`Record<ModuleKey, …>`) – ein
   neuer Schlüssel ist ein Typfehler. Die CI prüft, dass alles Generierte aktuell ist. Jeder Aufruf in `lib/api.ts` trifft eine Backend-Route
-  (`tests/test_api_routes.py`).
+  (`tests/test_api_routes.py`). **Die Kernwörter** stehen EINMAL in `domain/words.py`
+  (`scripts/dump_words` → `lib/words.ts`); ein altes Wort in einer festen Zeichenkette macht den
+  Wächter R83 rot (`tests/test_woerterbuch.py`, `frontend/scripts/words.test.mjs`, je mit
+  Ausnahmeliste für den alten Kern).
 
 ## Konventionen
 - DB-Felder snake_case, Englisch · API `/api/v1/{resource}` · Timestamps UTC in der DB.
@@ -1453,7 +1462,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   «Öffnen», übernommen nur von der Person am Datensatz, genau einmal; Vorschläge aus Mails am
   Datensatz; «Auf einen Blick» mit dem Wissen, das jetzt zählt (auf Bedarf); im Wissen
   suchen nach Bedeutung; Deckel in Franken (siehe «Der Assistent»); Rückmeldungen zur Software
-  als Notiz an den Artikeln «ERP» und «Website»; **Claude über MCP** (lesen, vorbereiten) für
+  als Notiz an der Betreiber-Gesellschaft («ERP» bzw. «Website» in der Zeile «Stelle»); **Claude über MCP** (lesen, vorbereiten) für
   jeden Claude-Client der Person.
 - **Website-Statistik** (eigene, ohne Cookies und ohne IP) im Abschnitt «Website» am Betreiber:
   was Anfragen bringt, Quellen inkl. KI-Assistenten, Karte, Seiten, die Anfragen.

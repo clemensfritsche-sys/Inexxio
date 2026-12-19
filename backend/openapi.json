@@ -17213,7 +17213,10 @@
                       "Prüfen",
                       "Schweissen",
                       "Elektrik",
-                      "Kranprüfung"
+                      "Kranprüfung",
+                      "Büro",
+                      "Lager",
+                      "Konstruieren"
                     ],
                     "type": "string"
                   },
@@ -17304,7 +17307,10 @@
                       "Prüfen",
                       "Schweissen",
                       "Elektrik",
-                      "Kranprüfung"
+                      "Kranprüfung",
+                      "Büro",
+                      "Lager",
+                      "Konstruieren"
                     ],
                     "type": "string"
                   },

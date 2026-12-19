@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from ..domain import hs
 from ..domain import incoterms as inc
 from ..domain import modules
-from ..domain import uid as uid_fmt
 from ..domain import voucher as vo
 from ..models import (
     Article, Order, ProcessStep,
@@ -453,7 +452,7 @@ def billing_of(db: Session, row: Voucher,
             # leer, und privat immer, gilt die der Person.
             "email": (billed.email if billed is not None else None) or u.email,
             "phone": u.phone,
-            "uid": uid_of(firm),
+            "uid": sites.uid_of(firm),
             "address": {
                 "line1": billed.street1, "line2": billed.street2, "city": billed.city,
                 "postal_code": billed.zip, "country": billed.country,
@@ -489,7 +488,7 @@ def _ours(db: Session, row: Voucher) -> dict[str, Any]:
         # – daraus folgt die Beschriftung der zweiten Anschrift.
         **_addresses(address.lines(seat) if address.has_content(seat) else [],
                      [], sends=flow.collects),
-        "uid": uid_of(company),
+        "uid": sites.uid_of(company),
         "email": getattr(company, "email", None),
         "phone": getattr(company, "phone", None),
         # **Der Sitz als Ort** – woher die Ware abgeht (Lieferbedingung) und ob wir im
@@ -505,21 +504,6 @@ def _place(a) -> Optional[dict[str, Any]]:
     if a is None:
         return None
     return {"city": a.city or None, "zip": a.zip or None, "country": a.country or None}
-
-
-def uid_of(company) -> Optional[str]:
-    """►►► **Die Nummer einer Firma, wie sie auf dem Beleg steht** – auf BEIDEN Seiten. ◄◄◄
-
-    Die MWST-Nummer zuerst (eine Schweizer heisst «CHE-123.456.789 MWST»), sonst die UID;
-    gegliedert über ``domain/uid.display``. Vorher stand unsere Seite roh, die des
-    Partners gegliedert und ohne Zusatz – dieselbe Angabe zweimal anders auf einem Papier.
-    """
-    if company is None:
-        return None
-    vat = uid_fmt.display(company.vat_number)
-    if vat:
-        return f"{vat} MWST" if vat.startswith("CHE-") else vat
-    return uid_fmt.display(company.uid_number) or None
 
 
 def creditor_of(db: Session, row: Voucher) -> dict[str, Any]:

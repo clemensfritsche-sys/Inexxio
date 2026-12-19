@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Vollständiger Dump (Schema + Daten) der Cloud-SQL-Dev-Datenbank.
+# Vollständiger Dump (Schema + Daten) einer Cloud-SQL-Datenbank – Dev, sofern
+# nicht ausdrücklich anders verlangt.
 #
 # Zweck: Rollback-Punkt vor einem Umbau. Der Dump gehört NICHT ins Repository
 # (er enthält Geschäftsdaten) – .gitignore hält backups/*.sql draussen.
@@ -10,17 +11,22 @@
 # Aufruf (aus Google Cloud Shell oder einer angemeldeten lokalen Shell):
 #   ./scripts/dump-db.sh                 # -> backups/<heute>_pre-refactor.sql
 #   ./scripts/dump-db.sh mein-name       # -> backups/<heute>_mein-name.sql
+#   PROJECT=inexxio-prod ./scripts/dump-db.sh vor-release   # Produktion – nur so
+#
+# Die Umgebung ist das Projekt (PROJECT, Vorgabe inexxio-dev); Instanz und
+# Datenbank folgen aus ihm (<projekt>-db, <projekt> mit «_»), überschreibbar mit
+# DB_INSTANCE und DB_NAME. Produktion gibt es nur, wenn PROJECT sie nennt.
 #
 # Das Skript bricht bei jedem fehlenden Baustein mit klarer Ursache ab.
 # Es gibt keine Fallbacks und keinen Teil-Dump.
 
 set -euo pipefail
 
-PROJECT=inexxio-dev
-REGION=europe-west6
-DB_INSTANCE=inexxio-dev-db
-DB_NAME=inexxio_dev
-DB_USER=backend
+PROJECT="${PROJECT:-inexxio-dev}"
+REGION="${REGION:-europe-west6}"
+DB_INSTANCE="${DB_INSTANCE:-${PROJECT}-db}"
+DB_NAME="${DB_NAME:-${PROJECT//-/_}}"
+DB_USER="${DB_USER:-backend}"
 
 LABEL="${1:-pre-refactor}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,6 +34,12 @@ OUT_DIR="$REPO_ROOT/backups"
 OUT_FILE="$OUT_DIR/$(date +%Y%m%d)_${LABEL}.sql"
 
 fail() { echo "ABBRUCH: $*" >&2; exit 1; }
+
+case "$PROJECT" in
+  inexxio-dev|inexxio-prod) ;;
+  *) fail "Unbekanntes Projekt «$PROJECT» (inexxio-dev oder inexxio-prod)." ;;
+esac
+echo "=== Umgebung: $PROJECT · $DB_INSTANCE · $DB_NAME ==="
 
 command -v gcloud >/dev/null || fail "gcloud nicht gefunden. Ohne gcloud gibt es keinen Zugang zum Secret und keinen Proxy."
 command -v pg_dump >/dev/null || fail "pg_dump nicht gefunden (postgresql-client installieren)."

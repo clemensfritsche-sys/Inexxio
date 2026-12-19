@@ -13,7 +13,7 @@ import { useOpenRecordings, useOpenTalks, useTalk } from '@/lib/assistant';
 import { canRecord } from '@/lib/use-recorder';
 import { runtime } from '@/lib/recorder';
 import { follow } from '@/lib/transcribe';
-import { PIN_UI, describePlace, pickPlace, pinHome } from '@/lib/pin-point';
+import { PIN_UI, describePlace, pickPlace } from '@/lib/pin-point';
 import { ObjId } from '@/components/erp/obj-id';
 import { TextArea } from '@/components/form/field';
 import { HandgriffCard } from '@/components/erp/capture/handgriff-card';
@@ -243,15 +243,15 @@ function useAlive() {
 
 /**
  * ►► **Die Stecknadel** – das «+» tritt beiseite, man zeigt auf die Stelle, das «+» kommt
- * zurück mit «Stelle: …» im Feld. Der Hinweis wird der Artikel der Software («ERP» auf
- * `/erp`, sonst «Website»); gibt es ihn (noch) nicht, legt die KI ab, wo es passt. ◄◄
+ * zurück mit «Stelle: ERP · …» bzw. «Stelle: Website · …» im Feld. Der Hinweis wird die
+ * Betreiber-Gesellschaft – dort hängt die Rückmeldung als Notiz. ◄◄
  */
 function usePin({ host, hint, setPicking, setPlace, setAbout, setHomeless }: {
   host?: PinHost; hint: CaptureHint | null; setPicking: (b: boolean) => void;
   setPlace: (s: string) => void; setAbout: (h: CaptureHint | null) => void; setHomeless: (s: string) => void;
 }) {
   // Das laufende Zeigen (zum Aufräumen) und eine Nummer je Zeigen: eine späte Antwort der Suche
-  // nach dem Artikel gilt nur, solange niemand die Stelle wieder entfernt oder neu gezeigt hat.
+  // nach dem Betreiber gilt nur, solange niemand die Stelle wieder entfernt oder neu gezeigt hat.
   const stopRef = useRef<() => void>(() => undefined);
   const turn = useRef(0);
   // Wird das «+» mitten im Zeigen entfernt: Listener, Fadenkreuz und Leiste gehen mit.
@@ -268,12 +268,11 @@ function usePin({ host, hint, setPicking, setPlace, setAbout, setHomeless }: {
       const stop = pickPlace(where.doc, (el) => {
         setPlace(describePlace(el, hint?.objectId, where.win));
         back();
-        const name = pinHome(where.win.location.pathname);
-        void homeOf(name).then((home) => {
+        void operatorHome().then((home) => {
           if (turn.current !== mine) return;
           setAbout(home);
-          setHomeless(home ? '' : `Den Artikel «${name}» gibt es noch nicht – die KI legt es ab, wo es passt.`);
-        }, tell(`Artikel «${name}»`, 'Nicht gefunden'));
+          setHomeless(home ? '' : 'Es gibt keinen Betreiber – die KI legt es ab, wo es passt.');
+        }, tell('Betreiber', 'Nicht gefunden'));
       }, back);
       stopRef.current = () => { stop(); back(); };
       // Eingebettet bleibt der Fokus in diesem (unsichtbaren) Fenster – Esc auch hier hören.
@@ -287,12 +286,11 @@ function usePin({ host, hint, setPicking, setPlace, setAbout, setHomeless }: {
   return { pin, forget: () => { turn.current += 1; } };
 }
 
-/** Der Artikel, der die Software ist («ERP», «Website») – gesucht wie jedes Referenzfeld. */
-async function homeOf(name: string): Promise<CaptureHint | null> {
-  const found = await api.documentTargets(name);
-  const hit = found.find((r) => r.type === 'article' && r.label.trim().toLowerCase()
-    .replace(/^artikel\s*·\s*/, '') === name.toLowerCase());
-  return hit ? { objectId: hit.object_id, label: name } : null;
+/** **Die Heimat einer Rückmeldung zur Software** – die Betreiber-Gesellschaft (`is_operator`,
+ *  am Server `sites.find_operator`); ob ERP oder Website, sagt die Zeile «Stelle: …». */
+async function operatorHome(): Promise<CaptureHint | null> {
+  const op = (await api.getCompanies()).find((c) => c.is_operator);
+  return op?.object_id ? { objectId: op.object_id, label: op.legal_name || op.company_name } : null;
 }
 
 /** «zu 100000123 · Hans Muster ✕» – wohin die KI zuerst schaut. */

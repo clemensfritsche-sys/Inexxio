@@ -1,4 +1,4 @@
-// ⚠ GENERIERT aus backend/app/domain/statuses.py – NICHT EDITIEREN.
+// ⚠ GENERIERT aus backend/app/domain/statuses.py und document_states.py – NICHT EDITIEREN.
 //   Neu erzeugen: cd backend && python -m scripts.dump_statuses
 //
 // **Die Statusliste ist eine Quelle, kein Spiegel.** Was hier steht, steht dort – ein
@@ -17,7 +17,7 @@ export interface StatusEntry {
   value: string;
   label: string;
   tone: StatusTone;
-  /** Welche Achsen ihn tragen können: unit | order | article | document. */
+  /** Welche Achsen ihn tragen können: unit | order | article. */
   axes: readonly string[];
   /** Nur für Zustände, die ein Stück tragen kann – sonst `null`. */
   stock: StockKind | null;
@@ -38,16 +38,13 @@ export const VERSCHROTTET = "verschrottet";
 export const ABGESCHLOSSEN = "abgeschlossen";
 export const ABGEBROCHEN = "abgebrochen";
 export const INAKTIV = "inaktiv";
-export const UNTERSCHRIFT_ANGEFRAGT = "unterschrift_angefragt";
-export const ABGELEHNT = "abgelehnt";
-export const GELOESCHT = "geloescht";
 
 /** Jeder Wert als Typ – was die Oberfläche je Status hält (Symbol), tippt sie dagegen (`Record<Status, …>`). */
-export type Status = typeof FREIGEGEBEN | typeof IM_PROZESS | typeof GESPERRT | typeof VERBAUT | typeof VERKAUFT | typeof VERSCHROTTET | typeof ABGESCHLOSSEN | typeof ABGEBROCHEN | typeof INAKTIV | typeof UNTERSCHRIFT_ANGEFRAGT | typeof ABGELEHNT | typeof GELOESCHT;
+export type Status = typeof FREIGEGEBEN | typeof IM_PROZESS | typeof GESPERRT | typeof VERBAUT | typeof VERKAUFT | typeof VERSCHROTTET | typeof ABGESCHLOSSEN | typeof ABGEBROCHEN | typeof INAKTIV;
 
 /** Der Katalog. Reihenfolge = Anzeige-Reihenfolge (Leiste, Legende).*/
 export const STATUS_CATALOG: readonly StatusEntry[] = [
-  { value: FREIGEGEBEN, label: "Freigegeben", tone: "done", axes: ["unit", "article", "document"], stock: "live", terminal: false },
+  { value: FREIGEGEBEN, label: "Freigegeben", tone: "done", axes: ["unit", "article"], stock: "live", terminal: false },
   { value: IM_PROZESS, label: "Im Prozess", tone: "pending", axes: ["unit", "order"], stock: "live", terminal: false },
   { value: GESPERRT, label: "Gesperrt", tone: "pending", axes: ["unit"], stock: "live", terminal: false },
   { value: VERBAUT, label: "Verbaut", tone: "done", axes: ["unit"], stock: "history", terminal: false },
@@ -56,9 +53,6 @@ export const STATUS_CATALOG: readonly StatusEntry[] = [
   { value: ABGESCHLOSSEN, label: "Abgeschlossen", tone: "done", axes: ["order"], stock: null, terminal: false },
   { value: ABGEBROCHEN, label: "Abgebrochen", tone: "danger", axes: ["order"], stock: null, terminal: false },
   { value: INAKTIV, label: "Inaktiv", tone: "danger", axes: ["article"], stock: null, terminal: false },
-  { value: UNTERSCHRIFT_ANGEFRAGT, label: "Unterschrift angefragt", tone: "pending", axes: ["document"], stock: null, terminal: false },
-  { value: ABGELEHNT, label: "Abgelehnt", tone: "danger", axes: ["document"], stock: null, terminal: false },
-  { value: GELOESCHT, label: "Gelöscht", tone: "danger", axes: ["document"], stock: null, terminal: false },
 ];
 
 /** Alle Werte in Anzeige-Reihenfolge. */
@@ -73,3 +67,23 @@ export const ARTICLE_STATUSES: readonly string[] = STATUS_CATALOG.filter((s) => 
 export const START_BEFORE = FREIGEGEBEN;
 export const START_AFTER = IM_PROZESS;
 export const END_BEFORE = IM_PROZESS;
+
+// ── Dokument ─────────────────────────────────────────────────────────────
+
+/** Ein Zustand eines Dokuments (abgeleitet, nie gespeichert). */
+export interface DocumentStateEntry {
+  value: string;
+  label: string;
+  tone: StatusTone;
+}
+
+/** Jeder Zustand eines Dokuments als Typ – die Oberfläche tippt ihre Symbole dagegen. */
+export type DocumentState = "freigegeben" | "unterschrift_angefragt" | "abgelehnt" | "geloescht";
+
+/** Der Katalog der Dokumente. Reihenfolge = Anzeige-Reihenfolge. */
+export const DOCUMENT_STATE_CATALOG: readonly DocumentStateEntry[] = [
+  { value: "freigegeben", label: "Freigegeben", tone: "done" },
+  { value: "unterschrift_angefragt", label: "Unterschrift angefragt", tone: "pending" },
+  { value: "abgelehnt", label: "Abgelehnt", tone: "danger" },
+  { value: "geloescht", label: "Gelöscht", tone: "danger" },
+];

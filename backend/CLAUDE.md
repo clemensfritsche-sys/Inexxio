@@ -108,7 +108,9 @@ app/
 │   ├── newsletter.py ← Quellen der Einwilligung, Gültigkeit der Bestätigung
 │   ├── timekeeping.py← Zeiterfassung: Absenzarten (je EINE Wirkung), Regeln CH (ArG/OR),
 │   │                   Hinweise, Reglement-Texte (ⓘ), append-only-Trigger
-│   ├── uid.py        ← UID-Normalform und Prüfziffer (eCH-0097)
+│   ├── uid.py        ← UID-Normalform und Prüfziffer (eCH-0097); die UID einer Firma liest `sites.uid_of`
+│   ├── document_states.py ← die Zustände eines Dokuments (eigener Katalog, nicht in `statuses`)
+│   ├── words.py      ← die Kernwörter (Wort · nie · besser nicht), Wächter R83 `tests/test_woerterbuch.py`
 │   ├── countries.py  ← die Länder: Namen → ISO-2 (`ALIASES`, `address.iso2`), Währung je Land
 │   │                   (`CURRENCY`, `sites.currency_for_country`), die Wahl für Firma und
 │   │                   Adressbuch, Steuerkennungen je Land – generiert nach `lib/vocab.ts`
@@ -124,7 +126,8 @@ app/
 
 scripts/
 ├── dump_openapi.py   ← OpenAPI → backend/openapi.json (Quelle der Frontend-Typen)
-├── dump_statuses.py  ← domain/statuses.py → frontend/src/lib/status-catalog.ts
+├── dump_statuses.py  ← domain/statuses.py + document_states.py → frontend/src/lib/status-catalog.ts
+├── dump_words.py     ← domain/words.py (die Kernwörter) → frontend/src/lib/words.ts
 ├── dump_vocab.py     ← Schlüssel und Wörter aus domain/… → frontend/src/lib/vocab.ts
 ├── deadcode.py       ← «was liest eigentlich niemand mehr?» (beide Seiten)
 ├── measure_verlauf.py← Messung: Verlauf und Aufgaben bei 50'000 Nachrichten (rollt zurück)
@@ -152,7 +155,7 @@ scripts/
 | Der Assistent (Phase 5, `docs/konzept/phase5-bauplan.md`) | `handgriff.py` (Handlungen aus den Routen `operations`, das Lesbare `reads` + `look` (jede lesende Route des Personals, als die Person, für die die KI arbeitet – ohne sie `ai_tools.reader` –, verworfen), `incomplete` (fehlen nur Werte → trotzdem ein Vorschlag), `call` über ASGI mit den Rechten der Person – Probelauf oder Übernehmen genau einmal; der Vorschlag im Log: `prepare` mit Probelauf, `run` = Übernehmen (wartet auf), `changes_of` (alt → neu, wie es jetzt ist), `drop`, `settle` (wartet auf, wie `run`); eine Route mit Datei beschreibt sich über die Felder ihrer Form, `open_at`, `open_where` – wo offene Vorschläge stehen, für «zu tun»), `talk.py` (das Gespräch: `say` (auch mit dem Text von Aufnahmen, `recordings`), die KI `answer` mit Werkzeugen lesen · abrufen · nachschlagen · vorbereiten · weglegen – sie führt nie aus; eine Sperre je Gespräch, «Stopp» über `talk.stop`; `stream` live in eigenem Faden, Text Wort für Wort, `catch_up` im Takt; `clean` putzt Steuerzeichen), `ai.py` (die Tür: `converse` mit Werkzeugen, Schritten live `on_step`, Text live `on_text`, `stopped`, Zwischenspeicher `cache_control`, Dauer `ms` je `ai.call`, Deckel in Franken), `ai_tools.py` (die Werkzeuge der KI mit EINEM ausdrücklichen Betrachter – der Person, für die sie arbeitet; `tools_for` lesen + `wissen`, `erp_tools` nachschlagen · abrufen · vorbereiten · weglegen; `reader` nur für «Auf einen Blick» und das Wissen; `catalog` = die Handlungen als Text für den Auftrag, aus den Routen), `memory.py` (im Wissen suchen: Notizen, Dokumente, entschiedene Handgriffe, pgvector), `pins.py` («Auf einen Blick»: offene Vorschläge + Wissen, das Wissen nur auf Bedarf (`refresh`), neu gewählt nur bei Änderung am Datensatz – die Marke ist seine jüngste Log-Id, `_mark`; der Takt rechnet nichts vorab), `follow.py` (Vorschläge aus einer eingehenden Mail, im Takt), `core/outside.py` (nach aussen erst nach dem Speichern; im Probelauf `NeedsHand`) |
 | Sprache (Phase 4, `docs/konzept/phase4-bauplan.md`) | `recordings.py` (EINE Stelle: `start`, `add_chunk`, `stop`, `advance` – Abschnitte der Reihe nach über `ai.transcribe` → `recording.segment`, dann der ganze Text → `recording.done` (er geht in die Eingabe, die Person schickt ihn), Stücke weg; `due`/`sweep` für den Takt, `dismiss` verwirft eine gescheiterte oder abgeschriebene; `context` = die Stecknadel), `ai.py` (`transcribe`, Gemini über `_vertex` – dieselbe Stelle wie `embed`), Stücke in `recording_chunks` (nicht im Log), Bytes über `attachments.put_object` (eigener Bucket `RECORDINGS_BUCKET`, sonst die Zeile) |
 | Claude über MCP | `mcp.py` (Metadaten, Client/Code/Zugang signiert, `token`, `bearer`, `grants`/`revoke` (offen = `_OPEN`: nicht getrennt, zuletzt benutzt ≤ `REFRESH_TTL`), JSON-RPC `handle` mit den Werkzeugen des «+» als die Person), Route `routers/mcp.py` (am Datensatz: `routers/access.py`), Projektakte `docs/konzept/mcp.md` |
-| Aufgaben | `tasks.py` (EINE Stelle: `collect` – Quellen, Kompetenz folgt dem Ort –, `may`, `view` – jede Aufgabe, die ich darf und kann, früheste zuerst –, `take` – wer nimmt, hat sie, `task_focus` –, `set_competences`), Kompetenzen in `domain/competences.py`, Projektakte `docs/konzept/aufgaben.md` |
+| Aufgaben | `tasks.py` (EINE Stelle: `collect` – Quellen aus `SOURCES` (`source(fn)`; der Prozess-Kern meldet seine in `kern.py` an, wie bei `fields.HANDLERS`, `requirements.SOURCES`, `reading.REFERENCES`, `sending.PAPERS`, `payroll_exit.HOLDS`; Wächter `test_kern_grenze`: Lohn, Zeit, Dokumente, Kommunikation, Rechtstexte, Website, Personen importieren keinen Kern-Dienst), Kompetenz folgt dem Ort –, `may`, `view` – jede Aufgabe, die ich darf und kann, früheste zuerst –, `take` – wer nimmt, hat sie, `task_focus` –, `set_competences`), Kompetenzen in `domain/competences.py`, Projektakte `docs/konzept/aufgaben.md` |
 | Website-Statistik | `site_stats.py` (Meldung der Seite `record`, Anfrage `convert`, Tagesschlüssel, `prune` im Takt) · `site_stats_view.py` (die Auswertung, `view`) · `domain/site_sources.py` (woher: die eine Regel, beim Lesen) · Tabellen `site_hits` · `site_salts` (nicht im Log) |
 | Querschnitt | `objects.py` (Nummernkreis), `lookup.py` (Nummer ODER Name), `visitor.py` (öffentliche Türen: Absender, Begrenzung, Land), `attachments.py` (der Korb: Cloud Storage, sonst DB), `passkey.py`, `log.py` (das eine Log: Ereignisse, Prozess, Siegel, Schwärzen) |
 
@@ -164,9 +167,10 @@ Stufe, Vorgabe, Incoterm, Versandart, Kanal-Art, Symbol der Zeiterfassung, Takt 
 cd backend && python -m scripts.dump_openapi     # → backend/openapi.json
 cd backend && python -m scripts.dump_statuses    # → frontend/src/lib/status-catalog.ts
 cd backend && python -m scripts.dump_vocab       # → frontend/src/lib/vocab.ts
+cd backend && python -m scripts.dump_words       # → frontend/src/lib/words.ts
 cd ../frontend && npm run generate:types          # → src/types/api.ts
 ```
-Die CI generiert alle vier neu und bricht bei jedem Unterschied ab. Ein neuer Schlüssel in
+Die CI generiert alle neu und bricht bei jedem Unterschied ab. Ein neuer Schlüssel in
 `vocab.ts` macht das Frontend rot, bis seine Tabellen (Symbol, Farbe, Hover) ihn kennen – das
 ist gewollt (`Record<ModuleKey, …>`). Das Ergebnis hängt an
 der FastAPI-/Pydantic-Version – vorher prüfen:

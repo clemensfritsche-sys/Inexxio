@@ -84,7 +84,7 @@ src/lib/       ← api.ts · modules.ts · scan.ts · when.ts (auch `NOTHING`) �
                  der Anschluss `scripts/use-recorder.test.mjs`) · transcribe.ts (eine Aufnahme
                  zu Ende abschreiben lassen, auch wenn das «+» zu ist) · assistant.ts (Gespräche,
                  Aufnahmen, «Auf einen Blick» – die Queries des Assistenten) · pin-point.ts (die
-                 Stecknadel: auf eine Stelle zeigen, «Stelle: …», Artikel «ERP»/«Website») ·
+                 Stecknadel: auf eine Stelle zeigen, «Stelle: ERP · …» bzw. «Website · …»; Heimat ist der Betreiber) ·
                  note-draft.ts (eine Notiz aus einem Vorschlag bis in die Eingabe ihres Datensatzes) ·
                  mail-draft.ts (eine Mail mit Dokumenten bzw. einem Papier des Belegs bis in die Eingabe der Person) ·
                  proposal-draft.ts (ein Vorschlag ganz als Entwurf: Auftrag und Artikel mit allen
@@ -107,7 +107,8 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `Tooltip`, `InfoHint`, `ErrorText` |
 | `feed-panel.tsx`, `detail-pane.tsx` | Die zwei Hälften der Feed-Seite: Liste (Suche, Typ-Filter, Zeilen, «+») · Detail (was angelegt wird oder ausgewählt ist, im `ErrorBoundary`; **jede Ansicht und das «+» laden erst beim Öffnen**, `next/dynamic` mit `DetailSkeleton`) |
 | `haltung.tsx` | **Unsere Haltung** – «Qualität in allem, was wir tun.» mit Funktioniert · Einfach · Günstig, Bilder freigestellt `public/brand/haltung-<art>-<prüfsumme>.webp` (neue Fassung = neuer Name, sonst zeigt der Browser bis zu 8 Tage die alte): im leeren Detailbereich eine **Bühne** (links Satz und Grundsätze, rechts EIN Bild, alle 6 s der nächste, Klick wählt); am Handy oben in der Liste alles auf einmal (`compact`: drei Zeilen, Bild links, derselbe Takt hebt eine nach der anderen hervor; nur ohne Suche und Filter) |
-| `module-ui.tsx` | Bauteile eines Prozessschrittmoduls (Tabelle unten) |
+| `ui/` | **Allgemeine Bauteile** (Tabelle unten): `action.tsx` (`ACT_H`, `ActionButton`, `Steady`, `RowActions`, `StageAction`) · `ledger.tsx` (`LedgerRow`, `Amount`) – Lohn, Zeit, Zahlungen, Feed und Beleg lesen sie von hier |
+| `module-ui.tsx` | Was nur der Prozess braucht: `MODULE_CARD` · `MODULE_TITLE` · `FIELD_GAP` · `ValueBar` |
 | `object-select.tsx` | **Jedes Referenzfeld** («welchen Datensatz meinst du?»), Kamera im Feld |
 | `address-field.tsx`, `address-book.tsx` | Jede Adress-Eingabe (Google Places) · das Adressbuch einer Person (zwei Konten) |
 | `company-field.tsx` | Firmenzuordnung einer Person (Konto und ERP) |
@@ -195,6 +196,11 @@ Skill `inexxio-design-system`.
   (`python -m scripts.dump_statuses`). Eine **Quelle, kein Spiegel**: Beschriftung,
   Ampelton, Achsen, Bestand/Historie, Endgültigkeit kommen von dort; jeder Wert auch als Typ
   `Status`. `lib/process-status.ts` trägt nur das **Symbol** (`Record<Status, …>`) und `isPickable`.
+  Die Zustände eines Dokuments sind ein eigener Katalog (`DOCUMENT_STATE_CATALOG`, Typ
+  `DocumentState`, aus `domain/document_states.py`), gelesen über `record-status.documentStatus`.
+- `src/lib/words.ts` – die Kernwörter aus `backend/app/domain/words.py`
+  (`python -m scripts.dump_words`); Wächter R83 `scripts/words.test.mjs`: kein altes Wort
+  (`NEVER_WORDS`) in einer festen Zeichenkette ausserhalb der Ausnahmeliste (alter Kern bis E1).
 - `src/lib/vocab.ts` – Schlüssel und Wörter aus `backend/app/domain/…`
   (`python -m scripts.dump_vocab`): Instanz-Arten, Modulschlüssel und Farbfamilien,
   Erfassungstypen, `CapturePoint`, Aussondern-Modi, Geld-Richtungen/-Stufen/-Vorgaben,
@@ -358,7 +364,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   vorgeschlagene Tag als Satz (heute, `nextMonthFirst()`, der Tag der Kündigung), ein anderer
   ausgeschrieben («1. Februar 2027», `when.dayWritten`); «ändern» bzw. eine Abweisung am Stichtag
   öffnet das Datumsfeld. Gebraucht an Vertrag, Personalangaben, Lohn-Sätzen und Austrittsvertrag.
-- **Beträge** über `module-ui.Amount` (Währung als Kind der Zahl, gleiche Farbe, Stellenzahl
+- **Beträge** über `ui/ledger.Amount` (Währung als Kind der Zahl, gleiche Farbe, Stellenzahl
   der Währung, Vorzeichen über `sign`).
 - **Ein Knopf, der nie etwas tun kann, steht nicht da**; ein Knopf, der *noch nicht* kann,
   ist gesperrt und nennt den **Grund vom Server** im Hover. Ob man kann, sagt `can`.
@@ -369,7 +375,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
 - **Ein Symbol-Knopf besitzt seine Form in der Klasse** (`.erp-actbtn` / `.erp-actbtn-icon`,
   `.ix-tuck`), keine Inline-Breiten.
 
-## Die Bauteile eines Moduls (`components/erp/module-ui.tsx`)
+## Die allgemeinen Bauteile (`components/erp/ui/`) und die des Prozesses (`module-ui.tsx`)
 | Bauteil | Was es ist |
 |---|---|
 | `MODULE_CARD` · `MODULE_TITLE` | Fläche und Name der Modul-Karte (weiss wie jeder Datensatz; die Modulfarbe sitzt in der Marke und im Rahmen, wenn das Modul dran ist). Gesetzt in `ModuleShell`. |

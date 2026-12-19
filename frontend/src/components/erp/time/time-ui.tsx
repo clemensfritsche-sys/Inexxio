@@ -190,7 +190,7 @@ export function IconBar<T extends string>({ value, options, onChange }: {
 }
 
 /** Ein Symbol-Knopf, der **nicht** ausklappt – der Name steht in der Blase (wie in einer
- *  Zeile, `module-ui.RowActions`), damit nichts unter dem Zeiger springt. */
+ *  Zeile, `ui/action.RowActions`), damit nichts unter dem Zeiger springt. */
 export function IconButton({ icon: Icon, label, onClick, height = 26 }: {
   icon: ElementType; label: string; onClick: () => void; height?: number;
 }) {
