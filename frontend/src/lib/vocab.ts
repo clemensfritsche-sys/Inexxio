@@ -212,6 +212,39 @@ export type MarriedStatus = (typeof MARRIED)[number];
 /** Die Lohnwerte des Bundes je Jahr – fest im Code, nur gezeigt: [Schlüssel, Wort, Wert] (`domain/payroll_federal`). */
 export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, string, string])[]>> = {"2026": [["ahv_employee_pct", "AHV/IV/EO Person %", "5.30"], ["ahv_employer_pct", "AHV/IV/EO Firma %", "5.30"], ["alv_employee_pct", "ALV Person %", "1.10"], ["alv_employer_pct", "ALV Firma %", "1.10"], ["alv_ceiling_year", "ALV-Höchstlohn je Jahr", "148200"], ["uvg_ceiling_year", "UVG-Höchstverdienst je Jahr", "148200"], ["allowance_min_wage_month", "Mindestlohn für Familienzulagen je Monat", "630"], ["retiree_allowance_month", "AHV-Freibetrag Rentner je Monat", "1400"], ["low_wage_year", "Geringfügiger Lohn je Jahr", "2500"], ["bvg_entry_threshold_year", "BVG-Eintrittsschwelle je Jahr", "22680"]], "2027": [["ahv_employee_pct", "AHV/IV/EO Person %", "5.30"], ["ahv_employer_pct", "AHV/IV/EO Firma %", "5.30"], ["alv_employee_pct", "ALV Person %", "1.10"], ["alv_employer_pct", "ALV Firma %", "1.10"], ["alv_ceiling_year", "ALV-Höchstlohn je Jahr", "148200"], ["uvg_ceiling_year", "UVG-Höchstverdienst je Jahr", "148200"], ["allowance_min_wage_month", "Mindestlohn für Familienzulagen je Monat", "640"], ["retiree_allowance_month", "AHV-Freibetrag Rentner je Monat", "1400"], ["low_wage_year", "Geringfügiger Lohn je Jahr", "2500"], ["bvg_entry_threshold_year", "BVG-Eintrittsschwelle je Jahr", "23040"]]} as const;
 
+/** Arten einer Position am Beleg (`money.LINE_KINDS`). */
+export const MONEY_LINE_KINDS = {
+  "service": "Leistung",
+  "goods": "Ware",
+} as const;
+export type MoneyLineKind = keyof typeof MONEY_LINE_KINDS;
+
+/** Gründe für Preis 0 (R68, `money.ZERO_REASONS`). */
+export const ZERO_REASONS = {
+  "garantie": "Garantie",
+  "kulanz": "Kulanz",
+  "muster": "Muster",
+  "geschenk": "Geschenk",
+} as const;
+export type ZeroReason = keyof typeof ZERO_REASONS;
+
+/** Rechnungsarten (`money.INVOICE_KINDS`; E2: nur Einzel). */
+export const INVOICE_KINDS = {
+  "invoice": "Einzel",
+} as const;
+export type InvoiceKind = keyof typeof INVOICE_KINDS;
+
+/** Die Steuercodes – Wort und Pflichtsatz auf dem Papier (`money.CODES`; der Satz am Tag sagt der Dienst). */
+export const TAX_CODES = {
+  "normal": {"word": "Normalsatz", "note": null},
+  "reduced": {"word": "Reduziert", "note": null},
+  "lodging": {"word": "Beherbergung", "note": null},
+  "export": {"word": "Export", "note": "Steuerfreie Ausfuhrlieferung"},
+  "reverse": {"word": "Reverse Charge", "note": "Steuerschuldnerschaft des Leistungsempfängers"},
+  "outside": {"word": "Nicht im Inland steuerbar", "note": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"},
+} as const;
+export type TaxCode = keyof typeof TAX_CODES;
+
 /** Die Rollen – die Rolle ist der Zugang (`policy.ROLES`). */
 export const ROLES = ["admin", "employee", "user"] as const;
 export type Role = (typeof ROLES)[number];

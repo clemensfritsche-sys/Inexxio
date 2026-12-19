@@ -17,7 +17,7 @@ from __future__ import annotations
 import hashlib
 import io
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, aliased
@@ -36,6 +36,17 @@ class RefIn:
     object_id: int
     part: Optional[str] = None
     field: Optional[str] = None
+
+
+#: ►►► **Dokumente, die sich nie ablösen und nie löschen lassen** – je Bereich eine Satz-Funktion
+#: (``None`` = nicht betroffen). Das Geld meldet das Rechnungspapier an (``services/invoices``,
+#: R60, R71); dieses Modul kennt das Geld nicht. ◄◄◄
+FROZEN: list[Callable[[Session, Document], Optional[str]]] = []
+
+
+def frozen_problem(db: Session, doc: Document) -> Optional[str]:
+    """Warum ``doc`` unverrückbar ist – oder ``None``."""
+    return next((why for fn in FROZEN if (why := fn(db, doc))), None)
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +225,7 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
          text: Optional[str] = None,
          keywords: Optional[str] = None, facts: Optional[dict] = None,
          viewers: Optional[list[int]] = None,
+         object_id: Optional[int] = None,
          ) -> tuple[Document, bool]:
     """►►► **Freigeben – die einzige Stelle, an der ein Dokument entsteht.** ◄◄◄
 
@@ -223,7 +235,11 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
 
     Ohne ``actor`` gibt das System frei (ein Beleg, den die Partei über ihren Link auslöst;
     die Übernahme beim Start). ``viewers`` ist das Schloss (``services/viewers``): leer = offen;
-    eine Datei, die es schon gibt, behält ihres."""
+    eine Datei, die es schon gibt, behält ihres.
+
+    ``object_id``: die Nummer ist schon gezogen (``objects.next_object_id(db, "document")``),
+    weil sie auf dem Papier selbst steht – die Rechnung (R1). Dann gibt es kein «schon da»: liegt
+    dieselbe Datei schon ab, ist das ein Konflikt, nie still ein anderes Dokument."""
     art, name = dd.clean(art, dd.ART_MAX), dd.clean(name, dd.NAME_MAX)
     if not art or not name:
         raise Invalid("Ohne Art und Name lässt sich nichts freigeben.")
@@ -234,12 +250,20 @@ def file(db: Session, *, raw: bytes, filename: Optional[str], mime: str, art: st
     same = (db.query(Document).filter(Document.sha256 == digest,
                                       Document.deleted_at.is_(None)).first())
     if same is not None:
+        if object_id is not None:
+            raise Conflict(f"Diese Datei ist schon das Dokument {objects.obj_nr(same.object_id)}.")
         return same, True
+    if object_id is not None:
+        db.flush()                                    # die gezogene Nummer steht in der Registry
+    if object_id is not None and (objects.resolve_object_type(db, object_id) != "document"
+                                  or db.query(Document.id).filter(
+                                      Document.object_id == object_id).first() is not None):
+        raise Invalid(f"Die Nummer {objects.obj_nr(object_id)} ist keine freie Dokumentnummer.")
     refs = check_refs(db, refs)
     mime = sniff(raw, mime)
     by = actor.id if actor is not None else None
     att = attachments.store_raw(db, raw, filename, mime)
-    doc = Document(object_id=objects.next_object_id(db, "document"), art=art, name=name,
+    doc = Document(object_id=object_id or objects.next_object_id(db, "document"), art=art, name=name,
                    source=source, file_id=att.id, mime=mime, filename=filename or None,
                    byte_size=len(raw), sha256=digest, created_by=by,
                    text=(text or None) and text[:20000], keywords=(keywords or None) and keywords[:4000],
@@ -327,6 +351,9 @@ def replace(db: Session, new: Document, old_object_id: int, actor: UserProfile) 
     ist; das Original hängt danach am Scan, wie die alte AGB an der neuen (Regel 4). Wer die
     Referenz am Original wieder entfernt, hat es rückgängig gemacht – gemerkt wird nichts."""
     old = readable(db, old_object_id, actor)
+    frozen = frozen_problem(db, old)
+    if frozen:
+        raise Conflict(frozen, field="replaces")
     if old.id == new.id:
         raise Invalid("Ein Dokument löst sich nicht selbst ab.", field="replaces")
     if old.deleted_at is not None:
@@ -381,6 +408,9 @@ def delete_problem(db: Session, doc: Document) -> Optional[str]:
     """Warum sich dieses Dokument (noch) nicht löschen lässt – oder ``None``."""
     if doc.deleted_at is not None:
         return "Es ist schon gelöscht."
+    frozen = frozen_problem(db, doc)
+    if frozen:
+        return frozen
     if refs_of(db, [doc.id])[doc.id]:
         return "Erst die Referenz entfernen – gelöscht wird nur, was nirgends hängt."
     return None
