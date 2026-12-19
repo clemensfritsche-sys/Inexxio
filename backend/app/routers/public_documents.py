@@ -7,12 +7,12 @@ Karte bezahlen** (``stripe_pay``: ``pay`` je Dokument, ``…/pay`` → die Bezah
 durch den Webhook); eine Offerte **annehmen** (``offers.accept_by_link``, Name Pflicht). Ist keins mehr
 da: 410 mit einem Satz."""
 
-#: Zusagen je Absender und Stunde – wie die anderen öffentlichen Türen (``services/visitor``).
+#: Versuche einer Zusage je Link und Stunde – wie die anderen öffentlichen Türen (``services/visitor``).
 ACCEPT_LIMIT = 10
 
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..core.actor import public
@@ -111,11 +111,11 @@ def pay(token: str, nr: int, db: Session = DB, login: Optional[UserProfile] = LO
 
 
 @router.post("/{token}/{nr}/accept", response_model=PublicMail, dependencies=[public("link")])
-def accept(token: str, nr: int, data: AcceptLinkIn, request: Request, db: Session = DB,
+def accept(token: str, nr: int, data: AcceptLinkIn, db: Session = DB,
            login: Optional[UserProfile] = LOGIN):
     """**Offerte annehmen** – mit dem eigenen Namen; genau einmal je Auftrag, nur die aktuelle,
     unveränderte und nicht abgelaufene Offerte (``offers.accept_problem``)."""
-    if not visitor.allow_send("accept", request, ACCEPT_LIMIT):
+    if not visitor.allow_link("accept", token, ACCEPT_LIMIT):
         raise TooMany("Zu viele Versuche in kurzer Zeit – bitte später noch einmal oder rufen Sie uns an.")
     seen = _Seen(db, token, login)
     offers.accept_by_link(db, seen.doc(nr), name=data.name, person=seen.person)

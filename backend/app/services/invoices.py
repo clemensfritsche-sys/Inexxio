@@ -379,7 +379,8 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
            gross: Decimal) -> tuple[MoneyEvent, Document]:
     """►► **Eine Rechnung jeder Art buchen – die EINE Stelle** (Schluss, Anzahlung, Teil): Journalnummer
     unter Sperre, Periode, T13, Nummer, Papier mit genau dieser Nummer, Dokument im Feld
-    ``money.invoice``, Geldereignis, je Steuercode eine Zeile, Ereignis ``money.<Art>``. ◄◄"""
+    ``money.invoice`` (Anzahlung und Teil je mit eigenem Teil, ``part_of``), Geldereignis, je Steuercode
+    eine Zeile, Ereignis ``money.<Art>``. ◄◄"""
     company = voucher.company_object_id
     jno = journal.next_number(db, company)            # sperrt das Journal der Gesellschaft
     period = periods.booking_period(db, company, doc_date)
@@ -392,7 +393,8 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
         db, raw=html_of(number).encode("utf-8"), filename=f"{art}-{number}.html", mime="text/html",
         art=art, name=f"{number} · {bill.get('name') or objects.obj_nr(party)}",
         source="invoice", actor=actor, object_id=nr,
-        refs=[documents.RefIn(object_id=order.object_id, field=FIELD), documents.RefIn(object_id=party)],
+        refs=[documents.RefIn(object_id=order.object_id, field=FIELD, part=part_of(kind, number)),
+              documents.RefIn(object_id=party)],
         facts={word: number, "Auftrag": objects.obj_nr(order.object_id),
                "Total": f"{voucher.currency} {_shown(gross, voucher.currency)}"})
     event = MoneyEvent(journal_no=jno, company_object_id=company, kind=kind,
@@ -410,6 +412,12 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
     log.event(db, f"money.{kind}", order.object_id,
               {"document": nr, "journal_no": jno, "period": period.isoformat()})
     return event, doc
+
+
+def part_of(kind: str, number: str) -> Optional[str]:
+    """Der Teil des Papiers im Feld ``money.invoice`` am Auftrag – die Schlussrechnung ohne (wie E2),
+    Anzahlung und Teil je ``money:<Art>-<Nummer>``, so stehen alle Rechnungen eines Auftrags nebeneinander."""
+    return None if kind == money.INVOICE else f"money:{kind}-{number}"
 
 
 def issued_out(db: Session, event: MoneyEvent) -> dict[str, Any]:

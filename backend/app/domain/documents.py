@@ -68,8 +68,10 @@ FIELDS: dict[str, str] = {
 #: ``pay:<…>`` (Lohn: an der Person ``pay:2027-01``, der Lohnausweis ``pay:2027``, eine Spesenquittung
 #: ``pay:expense-<…>``, an der Gesellschaft die Zahlungsdatei ``pay:2027-01``, die Quellensteuer
 #: ``pay:qst-SG-2027-Q1`` und die Jahreslisten ``pay:2027-ahv`` · ``-suva`` · ``-pk``) ·
-#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft).
-PART = re.compile(r"^(time|staff|pay|qst):[0-9A-Za-z\-]{1,48}$")
+#: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft) ·
+#: ``money:<Art>-<Nummer>`` (E4: eine Anzahlungs- oder Teilrechnung im Feld ``money.invoice`` am Auftrag,
+#: ``money:deposit-100000123`` – die Schlussrechnung steht ohne Teil).
+PART = re.compile(r"^(time|staff|pay|qst|money):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
 #: Gesellschaft heisst das: nur der Admin.
