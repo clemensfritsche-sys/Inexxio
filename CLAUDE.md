@@ -92,7 +92,7 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 
 **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
 `docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
-steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen» und E3 «Geld kommt herein»** (Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
+steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen», E3 «Geld kommt herein» und E4 «Offerte, Zusage, Anzahlung, Schlussrechnung»** (Offerte mit Zusage per Link, «Geld vorher» mit Tor T2, Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl – `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`; E3: Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
 Fassungen (`<Nr>-<n>`, `objects.version_nr` – an der Vorlage selbst nur «Fassung n»), Auftrag (Anlegen = Freigeben, Fassung fest), Beleg mit Positionen
 am Auftrag, Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
 Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
@@ -151,8 +151,8 @@ und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alt
 Im Neubau: der Schritt mit Start und Schluss (Zielbild Teil 5), gebaut ab E2. Die fünf Module des alten
 Kerns (Datenerfassung, Aussondern, Verbrauch, Bewegen, Zahlung), der Arbeitsschritt, die Stichprobe,
 die Kette, die Wiederholung, der Beleg und die Zahlungen-Liste sind entfernt (`docs/attic.md`).
-Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`); Zahlungseingang,
-Zahlungseingang steht seit E3 (`services/payments`); Mahnung, Storno und Gutschrift kommen mit E5. Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
+Eine Rechnung stellt seit E2 der Auftrag (`services/invoices`, `PROCESS_CORE.md`), Offerte, Zusage, Anzahlungs-, Teil- und
+Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`services/payments`); Mahnung, Storno und Gutschrift kommen mit E5. Als Bibliothek bleiben `services/a4.py` (A4-Vorlage), `qrbill`,
 `domain/currency`, `domain/incoterms` und der Kern von `stripe_pay`.
 
 ## CRM
@@ -1158,7 +1158,7 @@ Phase 1 · Deployment develop → https://inexxio-dev.web.app
   nichts geöffnet, steht dort **unsere Haltung** («Qualität in allem, was wir tun.» als Bühne mit
   Funktioniert · Einfach · Günstig – `components/erp/haltung.tsx`; am Handy oben in der Liste, alle drei auf einmal).
 - **Der Kern im Neubau** (Zielbild Fassung 9, `docs/konzept/neubau/`): E0 Vorarbeiten, E1 «Alter
-  Kern weg», E2 «Rechnung stellen» und E3 «Geld kommt herein» sind gebaut – Vorlagen und Aufträge im Feed, eine Rechnung aus dem
+  Kern weg», E2 «Rechnung stellen», E3 «Geld kommt herein» und E4 «Offerte bis Schlussrechnung» sind gebaut – Vorlagen und Aufträge im Feed, Offerte mit Zusage per Link, Anzahlung, Teil- und Schlussrechnung, eine Rechnung aus dem
   Auftrag per Mail mit QR, Journalnummer lückenlos, Perioden; Zahlungen von Hand, aus der Bankdatei und mit
   Karte, Saldo je Auftrag, offene Posten je Gesellschaft (siehe `PROCESS_CORE.md`); der alte Kern ist
   ganz weg (alter Stand `docs/history/2026-12-neubau-e1-*.md`, Entscheide `docs/attic.md`).
