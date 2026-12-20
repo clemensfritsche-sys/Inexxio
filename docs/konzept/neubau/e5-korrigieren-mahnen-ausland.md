@@ -342,6 +342,10 @@ Jede Quelle ist EINE Abfrage ohne Altersfilter.
   gegengebuchte) ≤ Σ Rechnungen. *Gegenprobe:* Rest je Satz ohne Abzug der Ausbuchung → Storno nach voller
   Ausbuchung schreibt noch einmal gut → rot.
 - **I31 Rückzahlungen ≤ Zahlungen** (im Bau dazu, E5a): je Beleg Σ Rückzahlungen ≤ Σ Zahlungen und Quittungen.
+- **I32 Gutschrift zur Quittung** (E5 Runde 2, A2): eine Rückzahlung mit `credits_id` zeigt auf eine Zahlung mit
+  Quittung desselben Belegs und hat ihr Papier im Feld `money.credit`; je Quittung und Satz Σ Rückzahlungen ≤ ihre
+  Zeile; eine Rückzahlung vor jeder Rechnung an einem Beleg mit Quittung hat Papier. I24 lässt im Feld
+  `money.credit` auch diese Papiere zu.
   *Gegenprobe:* Schranke «nur was eingegangen ist» entfernt → rot.
 - **I28 Ausfuhrnachweis verschwindet nie still** (E5b): jede Rechnung mit Export-Zeilen ohne Dokument im Feld hat
   ihre Aufgabe. *Gegenprobe:* der alte Vorfilter (> 120 Tage, keine Geldzeile) → rot (Befund 3).
@@ -418,8 +422,24 @@ Wo dieses Soll dem Code oder sich selbst widersprach, gilt «einfach und robust�
 - **Der Satz der Mahnung** (`REMINDER_LEADS` mit `{invoice}`) steht auf dem Papier und als `reminder.lead` in der
   Antwort; die Mail füllt ihn nicht selbst ein – die Oberfläche legt ihn in die Eingabe (der Mensch sendet, M5).
 - **Ein Storno braucht einen Beleg** am Auftrag (ohne Positionen gibt es nichts zu stornieren, `cancel_why`).
-- **Stornogebühr:** ohne `tax_code` der erste Code, den der Beleg für eine Dienstleistung erlaubt; die Rechnung
-  der Gebühr trägt im Faden «Auftrag | Rechnung …» wie jede Rechnung.
+- **Stornogebühr – Rechtsgrund Pflicht, ohne Vorbelegung** (E5 Runde 2, A1, ersetzt «ohne `tax_code` der erste
+  Code»): `fee.kind` `remuneration` (Entgelt – Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung, mit
+  einem Steuercode einer Leistung, Pflicht) · `damages` (Schadenersatz – Annullierungsentschädigung nach AGB /
+  Reugeld, MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8): eigener Code **`damages`** «Nicht steuerbar
+  (Schadenersatz)» in `domain/money.CODES` (`taxable=False`, Satz 0, nie an einer Position), auf dem Papier keine
+  Zeile Netto/MWST, nur der Satz «Annullierungsentschädigung, nicht der MWST unterliegend». Regel
+  `money.fee_problem` ↔ `assert_fee`, Abweisung an `fee.kind` · `fee.tax_code` · `fee.net`; der Grund steht am
+  Storno (`cancellations.fee_kind`, Migration 223). MWST-Soll `storno_schadenersatz`. Die Rechnung der Gebühr
+  trägt den Faden wie jede Rechnung.
+- **Gutschrift zur Quittung** (E5 Runde 2, A2): eine Rückzahlung **vor jeder Rechnung** korrigiert die Quittung
+  einer Vorauszahlung – die Rückzahlung selbst trägt das Papier «Gutschrift» mit der ersten Zeile «Gutschrift zur
+  Quittung <Nr> vom <Datum>», Netto und Steuer je Satz (anteilig wie die Quittung, ihr ganzer Rest genau), Faden
+  «Auftrag | Quittung», Feld `money.credit`, und zeigt mit `credits_id` auf die Zahlung (Migration 223: ein
+  `credits_id` an `credit` oder `refund`, eine Rückzahlung hat genau dann ein Papier). **Kein eigenes
+  Geldereignis `credit`**: es würde den Saldo doppelt mindern, die Zeilen der Rückzahlung tragen die Steuer schon.
+  Mehrere Quittungen: die jüngste zuerst, keine über ihren Rest (`payments.receipt_left`); eine spätere Rechnung
+  rechnet nur den Rest der Quittung an. Die Rückzahlung mit Papier wird nicht gegengebucht. Nach einer Rechnung
+  (Gutschrift, doppelte Zahlung) bleibt sie ohne Papier. Invarianten I24 (erweitert) und **I32**.
 - **Rückzahlung über den Webhook** wird auch gebucht, wenn das ERP keine Überzahlung sieht (die Erstattung ist
   im Dashboard schon geschehen – das ERP hält fest, was ist; der Saldo zeigt dann «offen» und I25 stimmt).
 - **Behalten** (`keepable`) ist an einem stornierten Beleg 0 – zu viel Bezahltes geht zurück (Z3).
@@ -458,6 +478,24 @@ Wo dieses Soll dem Code oder sich selbst widersprach, gilt «einfach und robust�
 - **MWST-Soll:** `gutschrift_nie_unter_null` wird **abgewiesen** (das Tor lässt keine Gutschrift über die Rechnung
   zu, der Satz nennt den Rest); `gutschrift_ganze_rechnung` nach der Rückzahlung «beglichen» statt «storniert» –
   storniert ist eine Stufe des Belegs (`cancelled`), kein Zustand des Saldos.
+
+## Im Bau entschieden (E5 Runde 2 G «Ort der Leistung», 20.12.2026)
+
+Soll: `mwst-ort-und-codes.md` und `e5-runde2-entscheide.md` §G/§H; Stand in `PROCESS_CORE.md`.
+
+- **Ware ins Ausland ist offen** (bisher «kommt mit E5»): Code `export` aus der Entscheidungstabelle
+  (`domain/vat_place.decide`), A5 als Feld `money.export_proof` am **Auftrag** (nicht je Rechnung) und Aufgabe
+  `money-export-proof:<Auftrag>` ohne Altersfilter – I28 gilt damit je Auftrag. Keine Umbuchung auf 8.1 %.
+- **Montage im Ausland** ist eine Pflichtwahl ohne Vorgabe am Beleg (`vouchers.assembly`), DDP eine
+  Lieferbedingung (`vouchers.incoterm`): DDP nach DE/AT und Privatkunden mit Lieferung im Ausland halten an
+  (Aufgabe `money-register`, nur Admin – Inhaber H3). Privat FR/IT mit Lieferung im Ausland hält **nicht** an
+  (H3 nennt DE/AT) – vom Treuhänder zu prüfen.
+- **Stornogebühr**: «Schadenersatz» heisst jetzt «Annullierungsentschädigung (AGB Ziff. 12.2)», ohne Vermerk, nur
+  mit der Klausel in den AGB der angenommenen Offerte (H1); die Vergütung trägt den Code der Leistung des
+  Auftrags (`credits.fee_codes`). Mahngebühr bleibt in AGB Ziff. 6, das ERP mahnt ohne Gebühr (H2).
+- **Beherbergung** (3.8 %) bleibt wählbar (das Soll sagt «nicht angeboten»): bestehende Positionen und Tests
+  tragen sie; Entfernen ist ein eigener Entscheid.
+- **Geschenke > 500** nicht gebaut (kein Einstand vor E8) – `docs/backlog.md`.
 
 ## Nicht in E5
 

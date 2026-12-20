@@ -323,5 +323,15 @@
   "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "Con il vostro nome accettate l’offerta {nr} di {betrag}.",
   "Gültig bis {tag}.": "Valida fino al {tag}.",
   "Ihr Name": "Il vostro nome",
-  "Offerte annehmen": "Accettare l’offerta"
+  "Offerte annehmen": "Accettare l’offerta",
+  "Abgelehnt von {name} am {tag}": "Rifiutata da {name} il {tag}",
+  "Preis": "Prezzo",
+  "Termin": "Scadenza",
+  "Anderer Anbieter": "Altro fornitore",
+  "Verschoben": "Rinviato",
+  "Anderer Grund": "Altro motivo",
+  "Offerte ablehnen": "Rifiutare l’offerta",
+  "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "Peccato. Se vuole, ci dica perché – è facoltativo.",
+  "Grund": "Motivo",
+  "Ein Satz dazu (freiwillig)": "Una frase in merito (facoltativo)"
 }

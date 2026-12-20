@@ -39,7 +39,7 @@ from tests.factories import house, new_person, party
 from tests.runner import session
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
-AT_END = {"end": {"invoice": "at_end"}}
+AT_END = {"billing": "at_end"}
 
 
 @pytest.fixture
@@ -114,15 +114,17 @@ def test_rates_follow_the_service_date_and_one_rounding():
 # Positionen
 # ---------------------------------------------------------------------------
 
-def test_a_line_gets_its_code_from_the_address_and_e5_is_blocked(db, staff):
-    """Der Code folgt der Anschrift (Inland: normal); Ware ins Ausland und Fremdwährung «kommt mit E5»."""
+def test_a_line_gets_its_code_from_the_place_and_foreign_currency_is_blocked(db, staff):
+    """Der Code folgt dem Ort der Leistung (Inland: normal; Ware nach DE: Ausfuhr, fest – kein Inlandsatz);
+    Fremdwährung «kommt mit E5»."""
     order = make_order(db, staff)
     ln = beleg.add_line(db, order.object_id, line())
     assert ln.tax_code == "normal"
     abroad = make_order(db, staff, customer=party(db, "Kunde DE", country="DE", zip_code="80331"))
+    assert beleg.add_line(db, abroad.object_id, line(kind="goods")).tax_code == "export"
     with pytest.raises(Invalid) as e:
-        beleg.add_line(db, abroad.object_id, line(kind="goods", tax_code="export"))
-    assert money.LATER_E5 in e.value.detail and e.value.field == "tax_code"
+        beleg.add_line(db, abroad.object_id, line(kind="goods", tax_code="normal"))
+    assert "Ort der Leistung" in e.value.detail and e.value.field == "tax_code"
     assert money.currency_problem("EUR") and money.LATER_E5 in money.currency_problem("EUR")
 
 
@@ -156,10 +158,10 @@ def test_t7_a_zero_price_without_reason_holds_with_its_sentence(db, staff, monke
 
 
 def test_t7_a_version_without_invoice_at_end_does_not_invoice(db, staff, monkeypatch):
-    order = make_order(db, staff, content={"end": {"invoice": "none"}})
+    order = make_order(db, staff, content={"billing": "none"})
     beleg.add_line(db, order.object_id, line())
     assert gates.check("T7", beleg.content_of(db, order), []) == \
-        "Die Fassung dieses Auftrags stellt keine Rechnung am Schluss."
+        "Die Fassung dieses Auftrags stellt keine Rechnung (Verrechnung «Keine Rechnung»)."
     with pytest.raises(Invalid):
         invoices.release(db, staff, order.object_id, ServiceIn())
     with gates.off("T7"):

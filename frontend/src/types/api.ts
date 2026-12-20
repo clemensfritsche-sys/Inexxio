@@ -1350,6 +1350,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/document/{token}/{nr}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description **Offerte ablehnen** – mit dem eigenen Namen, der Grund freiwillig; genau einmal je Offerte, nie nach
+         *     der Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht.
+         */
+        post: operations["reject_api_v1_public_document__token___nr__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/webhook": {
         parameters: {
             query?: never;
@@ -3182,6 +3203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/abroad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Abroad
+         * @description Lieferbedingung (Incoterm mit Ort) und Montage im Ausland am Beleg des Auftrags setzen – daraus folgt der Steuercode jeder Ware und Arbeit; bis zur Zusage oder Rechnung änderbar.
+         */
+        put: operations["set_abroad_api_v1_erp_orders__object_id__money_abroad_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/offer/preview": {
         parameters: {
             query?: never;
@@ -3236,6 +3277,26 @@ export interface paths {
          * @description Die Zusage zur aktuellen Offerte von Hand erfassen (wer, wie – Mail, Telefon, Brief, vor Ort –, optional ein Dokument als Beleg) – genau einmal je Auftrag.
          */
         post: operations["offer_accept_api_v1_erp_orders__object_id__money_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Reject
+         * @description Die Ablehnung der aktuellen Offerte von Hand erfassen (wer, wie, der Grund freiwillig) – genau einmal je Offerte; danach keine Zusage zu ihr, der Auftrag bleibt.
+         */
+        post: operations["offer_reject_api_v1_erp_orders__object_id__money_reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3396,6 +3457,26 @@ export interface paths {
          * @description Eine Rückzahlung erfassen – nur bei «überzahlt», höchstens die Überzahlung (Betrag brutto, Tag, Weg, Empfänger, Referenz); eine Kartenzahlung online erstattet der Zahlungsdienst, das ERP bucht sie selbst.
          */
         post: operations["refund_record_api_v1_erp_orders__object_id__money_refunds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/card-refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card Refund
+         * @description Eine Kartenzahlung mit Karte erstatten (ganz oder teilweise) über den Zahlungsdienst – gebucht wird die Rückzahlung erst, wenn er es meldet; bis dahin steht sie als «ausgelöst»; derselbe Schlüssel erstattet nie zweimal.
+         */
+        post: operations["card_refund_api_v1_erp_orders__object_id__money_card_refunds_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3610,6 +3691,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AbroadIn
+         * @description **Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt.
+         */
+        AbroadIn: {
+            /**
+             * Incoterm
+             * @description Die Lieferbedingung (Incoterms 2020): 'EXW' (Ab Werk), 'FCA' (Frei Frachtführer), 'CPT' (Frachtfrei), 'CIP' (Frachtfrei versichert), 'DAP' (Geliefert benannter Ort), 'DPU' (Geliefert entladen), 'DDP' (Geliefert verzollt), 'FAS' (Frei Längsseite Schiff), 'FOB' (Frei an Bord), 'CFR' (Kosten und Fracht), 'CIF' (Kosten, Versicherung, Fracht); leer = keine. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre Einführerin) – DAP statt DDP.
+             */
+            incoterm?: string | null;
+            /**
+             * Incoterm Place
+             * @description Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit `incoterm`.
+             */
+            incoterm_place?: string | null;
+            /**
+             * Assembly
+             * @description Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort); leer = noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags.
+             */
+            assembly?: ("attach" | "install") | null;
+        };
         /** AbsenceOut */
         AbsenceOut: {
             /** Id */
@@ -4219,6 +4321,27 @@ export interface components {
              * @default
              */
             lead: string;
+        };
+        /**
+         * CardRefundIn
+         * @description **Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet.
+         */
+        CardRefundIn: {
+            /**
+             * Payment
+             * @description Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses (`events[].id`, Weg `online`, `can_card_refund`).
+             */
+            payment: number;
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `events[].card_refund_left` dieser Zahlung (vorbelegt).
+             */
+            amount: string;
+            /**
+             * Key
+             * @description Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal; nach einer Abweisung einen neuen wählen.
+             */
+            key: string;
         };
         /**
          * CertificateIn
@@ -4880,7 +5003,7 @@ export interface components {
         CreditRateIn: {
             /**
              * Code
-             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar).
+             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland).
              */
             code: string;
             /**
@@ -5377,6 +5500,12 @@ export interface components {
             period: string;
             /** Gross */
             gross: string;
+            /**
+             * Minus
+             * @description Steht mit Minus da: eine Gutschrift mindert die Forderung, eine Rückzahlung geht hinaus (`money.MINUS`; nur die Anzeige, `gross` bleibt, wie er ist).
+             * @default false
+             */
+            minus: boolean;
             /** Method */
             method?: string | null;
             payer?: components["schemas"]["PartyOut"] | null;
@@ -5397,6 +5526,22 @@ export interface components {
             can_reverse: boolean;
             /** Credits */
             credits?: string | null;
+            /**
+             * Can Card Refund
+             * @description An einer Kartenzahlung: «Mit Karte erstatten» geht.
+             * @default false
+             */
+            can_card_refund: boolean;
+            /**
+             * Card Refund Left
+             * @description An einer Kartenzahlung: was sich von ihr höchstens erstatten lässt (bezahlt − ihre gebuchten und ausgelösten Erstattungen, nie mehr als der Beleg) – der vorbelegte Betrag.
+             */
+            card_refund_left?: string | null;
+            /**
+             * Card Pending
+             * @description An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».
+             */
+            card_pending?: string | null;
         };
         /**
          * ExpenseConfirmIn
@@ -5475,18 +5620,22 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); vorbelegt «Stornogebühr».
-             * @default Stornogebühr
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung (AGB Ziff. 12.2)».
              */
-            text: string;
+            text?: string | null;
             /**
              * Net
              * @description Der Betrag NETTO in der Währung des Belegs, grösser als 0 («500.00»).
              */
             net: string;
             /**
+             * Kind
+             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`).
+             */
+            kind?: string | null;
+            /**
              * Tax Code
-             * @description Der Steuercode einer Leistung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift (im Inland der Normalsatz).
+             * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
         };
@@ -5892,7 +6041,7 @@ export interface components {
             service_to?: string | null;
             /**
              * Percent
-             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt.
+             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4).
              */
             percent?: number | null;
             /**
@@ -5907,7 +6056,7 @@ export interface components {
             order: number;
             /**
              * Paper
-             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
+             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
              * @default invoice
              * @enum {string}
              */
@@ -6109,15 +6258,20 @@ export interface components {
         };
         /**
          * LineIn
-         * @description **Eine Position** am Beleg des Auftrags – Leistung oder Ware.
+         * @description **Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung.
          */
         LineIn: {
             /**
              * Kind
-             * @description Was die Position ist: 'service' (Leistung), 'goods' (Ware).
+             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
              * @enum {string}
              */
-            kind: "service" | "goods";
+            kind: "goods" | "work" | "service";
+            /**
+             * Work Place
+             * @description Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse.
+             */
+            work_place?: ("workshop" | "site") | null;
             /**
              * Text
              * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen).
@@ -6141,7 +6295,7 @@ export interface components {
             price: string;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Wählbar ist, was zur Anschrift des Kunden passt (Inland die drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5.
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -6185,6 +6339,11 @@ export interface components {
             pos: number;
             /** Kind */
             kind: string;
+            /**
+             * Work Place
+             * @description Der Ort der Arbeit (nur bei `work`): 'workshop' (bei INEXXIO), 'site' (beim Kunden).
+             */
+            work_place?: string | null;
             /** Text */
             text: string;
             /** Quantity */
@@ -6214,9 +6373,14 @@ export interface components {
         LinePatch: {
             /**
              * Kind
-             * @description Was die Position ist: 'service' (Leistung), 'goods' (Ware).
+             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
              */
-            kind?: ("service" | "goods") | null;
+            kind?: ("goods" | "work" | "service") | null;
+            /**
+             * Work Place
+             * @description Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse.
+             */
+            work_place?: ("workshop" | "site") | null;
             /**
              * Text
              * @description Die Bezeichnung (1–500 Zeichen).
@@ -6239,7 +6403,7 @@ export interface components {
             price?: string | null;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar).
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -6652,6 +6816,49 @@ export interface components {
                 [key: string]: components["schemas"]["CodeOut"][];
             };
             /**
+             * Incoterm
+             * @description Die Lieferbedingung (Incoterms 2020).
+             */
+            incoterm?: string | null;
+            /**
+             * Incoterm Place
+             * @description Ihr benannter Ort.
+             */
+            incoterm_place?: string | null;
+            /**
+             * Assembly
+             * @description Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort).
+             */
+            assembly?: string | null;
+            /**
+             * Needs Assembly
+             * @description Die Wahl der Montage gilt (Ware und Arbeit beim Kunden im Ausland) – ohne sie geht kein Papier.
+             * @default false
+             */
+            needs_assembly: boolean;
+            /**
+             * Abroad
+             * @description Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.
+             * @default false
+             */
+            abroad: boolean;
+            /**
+             * Place Hints
+             * @description Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).
+             */
+            place_hints?: string[];
+            /**
+             * Place Halt
+             * @description Warum kein Papier geht (Montage wählen, Registrierung DE/AT nötig, UID in AT) – sonst leer.
+             */
+            place_halt?: string | null;
+            /**
+             * Export Proof Open
+             * @description Eine Rechnung mit Ausfuhr ist gestellt, der Ausfuhrnachweis (Feld `money.export_proof`) fehlt.
+             * @default false
+             */
+            export_proof_open: boolean;
+            /**
              * Split
              * @default []
              */
@@ -6774,9 +6981,20 @@ export interface components {
             refund_payee?: components["schemas"]["PartyOut"] | null;
             /**
              * Refund Note
-             * @description Bei einer Kartenzahlung: im Zahlungsdienst erstatten, das ERP bucht es selbst.
+             * @description Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst.
              */
             refund_note?: string | null;
+            /**
+             * May Card Refund
+             * @description «Mit Karte erstatten» geht an einer Kartenzahlung (E2).
+             * @default false
+             */
+            may_card_refund: boolean;
+            /**
+             * Card Refund Amount
+             * @description Was sich mit Karte höchstens erstatten lässt – ohne ausgelöste, noch nicht gebuchte Erstattungen.
+             */
+            card_refund_amount?: string | null;
             /**
              * Cancelled
              * @description Der Auftrag ist storniert.
@@ -6814,6 +7032,16 @@ export interface components {
              * @description Vorschläge für den Grund einer Gutschrift.
              */
             credit_reasons?: string[];
+            /**
+             * Fee Codes
+             * @description Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen.
+             */
+            fee_codes?: string[];
+            /**
+             * Damages Why
+             * @description Warum es keine Annullierungsentschädigung gibt (AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar.
+             */
+            damages_why?: string | null;
             /**
              * Delivery Hint
              * @description Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen.
@@ -6854,11 +7082,10 @@ export interface components {
              */
             work?: string | null;
             /**
-             * Money Before
-             * @description Geld vor der Arbeit aus der Fassung.
-             * @default nothing
+             * Billing
+             * @description Die Verrechnung aus der Fassung: 'none' · 'at_end' · 'offer' · 'deposit' (`domain/template`).
              */
-            money_before: string;
+            billing?: string | null;
             /**
              * May Offer
              * @default false
@@ -6874,6 +7101,21 @@ export interface components {
             /** Why Accept */
             why_accept?: string | null;
             /**
+             * May Reject
+             * @description «Ablehnung erfassen» geht (die aktuelle Offerte, D5).
+             * @default false
+             */
+            may_reject: boolean;
+            /** Why Reject */
+            why_reject?: string | null;
+            /**
+             * Reject Reasons
+             * @description Die Gründe einer Ablehnung: Schlüssel → Wort.
+             */
+            reject_reasons?: {
+                [key: string]: string;
+            };
+            /**
              * May Deposit
              * @default false
              */
@@ -6882,9 +7124,19 @@ export interface components {
             why_deposit?: string | null;
             /**
              * Deposit Percent
-             * @description Der Anteil der Anzahlung aus der Fassung (Vorbelegung).
+             * @description Die Anzahlung als Anteil – die der angenommenen Offerte, sonst der Fassung (Vorbelegung der Anzahlungsrechnung).
              */
             deposit_percent?: number | null;
+            /**
+             * Deposit Amount
+             * @description Die Anzahlung als Betrag brutto – nennt die angenommene Offerte einen Betrag (Vorbelegung).
+             */
+            deposit_amount?: string | null;
+            /**
+             * Offer Deposit Percent
+             * @description Der Anteil der Fassung – Vorbelegung der Anzahlung in «Offerte stellen».
+             */
+            offer_deposit_percent?: number | null;
             /**
              * May Partial
              * @default false
@@ -7109,7 +7361,8 @@ export interface components {
         };
         /**
          * OfferIn
-         * @description **Was eine Offerte beim Freigeben braucht** – bis wann sie gilt.
+         * @description **Was eine Offerte beim Freigeben braucht** – bis wann sie gilt und, bei der Verrechnung mit
+         *     Anzahlung, die Anzahlung.
          */
         OfferIn: {
             /**
@@ -7117,6 +7370,16 @@ export interface components {
              * @description Gültig bis (nicht vor heute); leer = heute + 30 Tage. Danach lässt sie sich nicht mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen».
              */
             valid_until?: string | null;
+            /**
+             * Deposit Percent
+             * @description Nur bei der Verrechnung «Offerte → Anzahlung → Schlussrechnung»: die Anzahlung als Anteil am Total in Prozent (ganze Zahl 1–100) – höchstens eins von `deposit_percent` und `deposit_amount`; beide leer = der Anteil der Fassung. Sonst leer lassen.
+             */
+            deposit_percent?: number | null;
+            /**
+             * Deposit Amount
+             * @description Nur bei der Verrechnung mit Anzahlung: die Anzahlung als Betrag BRUTTO in CHF («3000.00», «3'000.00»), höchstens das Total – statt des Anteils.
+             */
+            deposit_amount?: string | null;
         };
         /**
          * OfferOut
@@ -7131,6 +7394,11 @@ export interface components {
             /** Document Object Id */
             document_object_id: number;
             /**
+             * Doc Date
+             * @description Der Tag, an dem sie gestellt wurde (Schweizer Tag) – ihr Platz in der Zeitlinie «Papiere und Zahlungen».
+             */
+            doc_date?: string | null;
+            /**
              * Valid Until
              * Format: date
              */
@@ -7142,7 +7410,7 @@ export interface components {
             gross: string;
             /**
              * State
-             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja.
+             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'rejected', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja.
              */
             state: string;
             /**
@@ -7155,6 +7423,18 @@ export interface components {
              * @description Die jüngste Offerte des Belegs (nur sie gilt).
              */
             current: boolean;
+            /**
+             * Deposit Percent
+             * @description Die Anzahlung, die sie nennt, als Anteil (%).
+             */
+            deposit_percent?: number | null;
+            /**
+             * Deposit
+             * @description Die Anzahlung, die sie nennt, brutto – leer = keine.
+             */
+            deposit?: string | null;
+            /** @description Die Ablehnung – leer = nicht abgelehnt. */
+            rejection?: components["schemas"]["RejectionOut"] | null;
         };
         /** OnshapeLook */
         OnshapeLook: {
@@ -7368,10 +7648,10 @@ export interface components {
              */
             why_buyer?: string | null;
             /**
-             * Invoices At End
-             * @description Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?
+             * Billing
+             * @description Die Verrechnung aus seiner Fassung: 'none' (keine Rechnung) · 'at_end' (Rechnung am Schluss) · 'offer' (Offerte → Schlussrechnung) · 'deposit' (Offerte → Anzahlung → Schlussrechnung).
              */
-            invoices_at_end: boolean;
+            billing?: string | null;
             /**
              * Not Before
              * @description Termin am Start: nicht vor.
@@ -7566,7 +7846,7 @@ export interface components {
             service_to?: string | null;
             /**
              * Percent
-             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt.
+             * @description Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4).
              */
             percent?: number | null;
             /**
@@ -8113,7 +8393,7 @@ export interface components {
         PublicOffer: {
             /**
              * State
-             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) oder 'expired' (abgelaufen).
+             * @description 'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert).
              */
             state: string;
             /**
@@ -8152,6 +8432,27 @@ export interface components {
              * @description Die neuere Offerte – nur bei 'superseded'.
              */
             replaced_by?: string | null;
+            /**
+             * Rejected By
+             * @description Abgelehnt von (Name) – nur bei 'rejected'.
+             */
+            rejected_by?: string | null;
+            /**
+             * Rejected At
+             * @description Abgelehnt am – nur bei 'rejected'.
+             */
+            rejected_at?: string | null;
+            /**
+             * May Reject
+             * @description «Offerte ablehnen» geht (offen, abgelaufen oder verändert).
+             * @default false
+             */
+            may_reject: boolean;
+            /**
+             * Reasons
+             * @description Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache).
+             */
+            reasons?: string[];
             /**
              * Phone
              * @description Das Telefon der Gesellschaft – für «rufen Sie uns an».
@@ -8504,7 +8805,7 @@ export interface components {
             day?: string | null;
             /**
              * Method
-             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird im Zahlungsdienst erstattet – das ERP bucht sie dann selbst.
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird mit «Mit Karte erstatten» erstattet – das ERP bucht sie, wenn der Zahlungsdienst meldet.
              */
             method: string;
             /**
@@ -8564,6 +8865,91 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /**
+         * RejectIn
+         * @description **Eine Ablehnung von Hand erfassen** – die Partei lehnt die aktuelle Offerte ab (der Auftrag bleibt).
+         */
+        RejectIn: {
+            /**
+             * Name
+             * @description Wer abgelehnt hat – der Name, wie er gesagt oder geschrieben hat (1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund).
+             */
+            reason?: ("price" | "date" | "competitor" | "postponed" | "other") | null;
+            /**
+             * Note
+             * @description Ein Satz dazu (freiwillig, höchstens 500 Zeichen).
+             */
+            note?: string | null;
+            /**
+             * Person
+             * @description Die Objektnummer der Person, die abgelehnt hat; leer = die Partei des Auftrags.
+             */
+            person?: number | null;
+            /**
+             * Via
+             * @description Wie: 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @enum {string}
+             */
+            via: "mail" | "phone" | "letter" | "site";
+        };
+        /**
+         * RejectLinkIn
+         * @description **Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig.
+         */
+        RejectLinkIn: {
+            /**
+             * Name
+             * @description Ihr Name (Pflicht, 1–200 Zeichen).
+             */
+            name: string;
+            /**
+             * Reason
+             * @description Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund).
+             */
+            reason?: ("price" | "date" | "competitor" | "postponed" | "other") | null;
+            /**
+             * Note
+             * @description Ein Satz dazu (freiwillig, höchstens 500 Zeichen).
+             */
+            note?: string | null;
+        };
+        /**
+         * RejectionOut
+         * @description Die Ablehnung einer Offerte (D5).
+         */
+        RejectionOut: {
+            /** Name */
+            name: string;
+            /**
+             * Via
+             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             */
+            via: string;
+            /** Via Word */
+            via_word: string;
+            /**
+             * Reason
+             * @description Der Grund: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt.
+             */
+            reason?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Words
+             * @description Grund und Satz in Worten («Preis: zu teuer»).
+             */
+            words?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /**
          * ReleaseIn
@@ -9869,7 +10255,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher · offer = Offerte und Zusage · deposit = Offerte, Zusage und Anzahlung; Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [], "end": {"invoice": "at_end"}}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung · at_end = Rechnung am Schluss · offer = Offerte → Schlussrechnung · deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.
              */
             content: {
                 [key: string]: unknown;
@@ -12255,6 +12641,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AcceptLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_public_document__token___nr__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLinkIn"];
             };
         };
         responses: {
@@ -15387,6 +15809,41 @@ export interface operations {
             };
         };
     };
+    set_abroad_api_v1_erp_orders__object_id__money_abroad_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbroadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     offer_preview_api_v1_erp_orders__object_id__money_offer_preview_post: {
         parameters: {
             query?: never;
@@ -15469,6 +15926,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offer_reject_api_v1_erp_orders__object_id__money_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
             };
         };
         responses: {
@@ -15749,6 +16241,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RefundIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_refund_api_v1_erp_orders__object_id__money_card_refunds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardRefundIn"];
             };
         };
         responses: {

@@ -191,6 +191,15 @@ worauf sie sich bezieht, fühlt sich aber schief an. Es ist derselbe offene Punk
 **«ein Beleg ganz ohne Ware»** (Miete, Lohn, Gebühr): `assert_releasable` verlangt
 mindestens eine Einzelinstanz. Fällt die Regel eines Tages, fällt sie für beide.
 
+## Geschenke über 500 je Person und Jahr (MWST-Soll §7, E5 Runde 2 G – nicht gebaut)
+
+Soll: `docs/konzept/neubau/mwst-ort-und-codes.md` §7 – Einstand ohne MWST je Person und Jahr, über 500 eine
+Aufgabe `money-gift` «unternehmerischen Grund belegen oder Vorsteuer korrigieren (Ziff. 415)». **Nicht
+gebaut, weil es keinen Ort gibt**: ein Geschenk ist eine Position zu Preis 0 mit Grund (R68), aber der
+**Einstand** fehlt – es gibt noch keinen Artikel, kein Stück und keine Kosten (kommt mit E8 «Artikel mit
+Fassung»). Ohne Einstand lässt sich die Grenze nicht rechnen; eine Aufgabe ohne Betrag wäre geraten. Mit E8
+neu ansetzen: Summe Einstand der Preis-0-Positionen mit Grund «Geschenk» je Empfänger und Jahr.
+
 ## Recht: offen nach der Prüfung vom November 2026
 
 Umgesetzt am 21.11.2026: neue Fassungen von AGB, Datenschutz und Impressum (Vorlagen

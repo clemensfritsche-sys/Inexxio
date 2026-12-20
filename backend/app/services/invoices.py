@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import currency as cur
-from ..domain import gates, money
+from ..domain import gates, incoterms, money, vat_place
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
@@ -164,8 +164,8 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
 def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any], day: date,
                     service: Optional[ServiceIn]) -> Optional[str]:
     """Was jede Rechnung braucht (Schluss, Anzahlung, Teil – und die Offerte ohne Leistungsdatum):
-    Hauswährung, Eigentumswahl bei Ware (R15), Steuercodes nach Anschrift, Sätze über den
-    Leistungszeitraum, kein Minus."""
+    Hauswährung, Eigentumswahl bei Ware (R15), Steuercodes nach dem Ort der Leistung und sein Halt (G:
+    Montage wählen, Registrierung DE/AT, UID in AT), Sätze über den Leistungszeitraum, kein Minus."""
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem
@@ -174,10 +174,14 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
         return problem
     bill = beleg.billing(db, order)
     for ln in rows:
-        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price,
-                                   zero_reason=ln.zero_reason, allowed=beleg.allowed(bill, ln.kind))
+        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
+                                   allowed=beleg.allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
+                                   work_place=ln.work_place)
         if found:
             return f"Position {ln.pos} «{ln.text}»: {found[1]}"
+    halt = beleg.place_problem(db, order, voucher, bill)
+    if halt is not None:
+        return halt.halt
     first, last = _span(service, day)
     for code in dict.fromkeys(ln.tax_code for ln in rows):
         problem = money.rate_problem(code, first, last)
@@ -288,6 +292,9 @@ def _facts(d: Draft) -> list[tuple[str, str]]:
     facts.append(("Zahlbar bis", clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
+    term = incoterms.sentence(d.voucher.incoterm, d.voucher.incoterm_place)
+    if term:
+        facts.append((incoterms.LABEL, term))
     return facts
 
 
@@ -300,7 +307,12 @@ def _sums(d: Draft) -> tuple[list[tuple[str, str]], list[str]]:
                      f"{_shown(row['net'], code)}", _shown(row["tax"], code)))
         if row.get("note") and row["note"] not in notes:
             notes.append(row["note"])
-    return sums, notes
+    return sums, notes + place_notes(d.split, d.bill, d.voucher)
+
+
+def place_notes(split: list[dict[str, Any]], bill: dict[str, Any], voucher: Voucher) -> list[str]:
+    """Was der Ort der Leistung ausser den Pflichtsätzen der Codes auf das Papier setzt (``vat_place.notes``)."""
+    return vat_place.notes((r["code"] for r in split), beleg.place_of(bill, voucher))
 
 
 def _creditor(company: Any) -> dict[str, Any]:
@@ -380,6 +392,14 @@ def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tup
     return refs
 
 
+def final_lead(earlier: list[dict[str, Any]]) -> str:
+    """►► **Die fette erste Zeile der Schlussrechnung** (B2: gross steht «Rechnung») – «Schlussrechnung –
+    abzüglich Anzahlungsrechnung <Nr>, …»; ohne frühere Rechnungen keine. ◄◄"""
+    if not earlier:
+        return ""
+    return "Schlussrechnung – abzüglich " + ", ".join(f"{e['word']} {e['number']}" for e in earlier)
+
+
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Rechnung** – ``number`` ``None`` = Vorschau. Dieselbe Funktion für
     Vorschau und Freigabe: was man sieht, ist, was gestellt wird. ◄◄◄"""
@@ -394,9 +414,9 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      price=_shown(ln.price, code),
                      amount=_shown(money.line_net(ln.quantity, ln.price, code), code))
              for ln in d.lines]
-    doc = a4.Doc(word=d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
+    doc = a4.Doc(word=ART if d.earlier else d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
                  day=clock.day(d.doc_date), refs=thread_of(db, d.order, d.voucher), facts=_facts(d),
-                 lines=lines, currency=code, sums=sums, notes=notes,
+                 lead=final_lead(d.earlier), lines=lines, currency=code, sums=sums, notes=notes,
                  total=_shown(d.sums["gross"], code), received=received, rest=rest,
                  payslip=_payslip(d, company, number), sender=sender)
     return a4.render(doc)
@@ -507,6 +527,9 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
     kind = db.query(MoneyEvent.kind).filter(MoneyEvent.document_id == doc.id).scalar()
     if kind is None:
         return None
+    if kind == money.REFUND:
+        return (f"Die Gutschrift zur Quittung {objects.obj_nr(doc.object_id)} gehört zu einer Rückzahlung – "
+                f"ihr Papier wird nie abgelöst und nie gelöscht.")
     if kind == money.CREDIT:
         return (f"Die Gutschrift {objects.obj_nr(doc.object_id)} ist gestellt – ihr Papier wird nie "
                 f"abgelöst und nie gelöscht; falsch gutgeschrieben wird mit einer neuen Rechnung.")
@@ -593,17 +616,19 @@ def part_problem(db: Session, order: Order, voucher: Optional[Voucher], kind: st
     rows = beleg.lines_of(db, voucher)
     if voucher is None or not rows:
         return f"Der Auftrag {nr} hat keine Position – eine Rechnung braucht mindestens eine."
-    problem = _common_problem(db, order, voucher, rows, day, service)
+    content = beleg.content_of(db, order)
+    problem = gates.check("T7", content, [beleg.line_dict(ln) for ln in rows]) or \
+        _common_problem(db, order, voucher, rows, day, service)
     if problem:
         return problem
     from . import offers
-    before = tpl.money_before(beleg.content_of(db, order))
+    before = tpl.money_before(content)
     if offers.acceptance_of(db, voucher) is None and (kind == money.DEPOSIT or before != "nothing"):
         return f"Eine {word} kommt nach der Zusage – zuerst die Offerte annehmen lassen."
     if kind == money.PARTIAL and before == tpl.DEPOSIT and not any(
             e.kind == money.DEPOSIT for e in beleg.billed(db, voucher)):
-        return ("Bei «Offerte, Zusage und Anzahlung» ist die erste Rechnung nach der Zusage die Anzahlung "
-                "– zuerst die Anzahlungsrechnung stellen.")
+        return (f"Bei «{tpl.WORDS['billing'][tpl.DEPOSIT]}» ist die erste Rechnung nach der Zusage die "
+                "Anzahlung – zuerst die Anzahlungsrechnung stellen.")
     if billable(db, voucher) <= 0:
         return f"Am Auftrag {nr} ist das ganze Total schon gestellt."
     return switch_problem(db, voucher, rows, _span(service, day)[1], word)
@@ -629,14 +654,17 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
     service = data if kind == money.PARTIAL else ServiceIn()
     why = part_problem(db, order, voucher, kind, day, service)
     if why:
-        _part_refuse(db, voucher, kind, why, day, service)
+        _part_refuse(db, order, voucher, kind, why, day, service)
     assert voucher is not None
     first, last = _span(service, day)
     split = payments.positions(db, voucher, last)
     total = Decimal(money.totals(split, voucher.currency)["gross"])
     amount = payments.amount_of(data.amount) if getattr(data, "amount", None) else None
+    percent = data.percent
+    if kind == money.DEPOSIT and percent is None and amount is None:      # die Anzahlung der Offerte (D4)
+        percent, amount = offers.deposit_of(db, order, voucher)
     before = earlier(db, voucher)
-    gross = money.part_amount(total, total - billable(db, voucher), percent=data.percent,
+    gross = money.part_amount(total, total - billable(db, voucher), percent=percent,
                               amount=amount, currency=voucher.currency)
     had: dict[str, tuple[Decimal, Decimal]] = {}
     for e in before:
@@ -648,18 +676,20 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
     return Part(order=order, voucher=voucher, kind=kind, bill=beleg.billing(db, order),
                 rows=rows, total=total, gross=gross, doc_date=day,
                 service_from=service.service_from, service_to=service.service_to,
-                percent=data.percent, offer=offers.number_of(db, current.offer_id) if current else None,
+                percent=percent, offer=offers.number_of(db, current.offer_id) if current else None,
                 received=credited(db, voucher, gross))
 
 
-def _part_refuse(db: Session, voucher: Optional[Voucher], kind: str, why: str, day: date,
-                 service: ServiceIn) -> None:
-    """Die Abweisung einer Anzahlungs- bzw. Teilrechnung – mit Code bzw. Feld, wo es eins gibt."""
+def _part_refuse(db: Session, order: Order, voucher: Optional[Voucher], kind: str, why: str,
+                 day: date, service: ServiceIn) -> None:
+    """Die Abweisung einer Anzahlungs- bzw. Teilrechnung – mit Code bzw. Feld, wo es eins gibt (T7 mit
+    seinem Code ``gate_T7``)."""
     beleg.assert_not_cancelled(db, None, voucher)
     if beleg.issued(db, voucher):
         raise Conflict(why, code="issued")
     if voucher is not None:
         rows = beleg.lines_of(db, voucher)
+        gates.require("T7", beleg.content_of(db, order), [beleg.line_dict(ln) for ln in rows])
         if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
             raise Invalid(why, field="ownership")
         if rows and why == switch_problem(db, voucher, rows, _span(service, day)[1],
@@ -669,11 +699,11 @@ def _part_refuse(db: Session, voucher: Optional[Voucher], kind: str, why: str, d
 
 
 def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
-    """►► **Das Papier einer Anzahlungs- bzw. Teilrechnung** – Bezug auf die Offerte bzw. Zusage, der
-    Betrag je Satz mit Steuer, der Zahlteil; dieselbe Funktion für Vorschau und Freigabe. ◄◄"""
+    """►► **Das Papier einer Anzahlungs- bzw. Teilrechnung** – gross «Rechnung», die Art als fette erste
+    Zeile mit dem Bezug auf die Offerte (B2), der Betrag je Satz mit Steuer, der Zahlteil; dieselbe Funktion
+    für Vorschau und Freigabe. ◄◄"""
     company = sites.require_own(db, p.order.company_object_id)
     code = p.voucher.currency
-    word = money.EVENT_WORDS[p.kind]
     facts: list[tuple[str, str]] = []
     if p.service_from is not None:
         facts.append(("Leistungszeitraum", f"{clock.day(p.service_from)} – "
@@ -682,17 +712,18 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     if p.bill.get("uid"):
         facts.append(("Ihre UID", p.bill["uid"]))
     share = f"{p.percent} % " if p.percent else ""
-    what = "Anzahlung" if p.kind == money.DEPOSIT else "Teilbetrag"
-    letter = (f"<p>{what} {share}auf das Total von {code} {_shown(p.total, code)}"
-              + (f" gemäss Offerte {p.offer}" if p.offer else "") + ".</p>")
+    what = "Anzahlung" if p.kind == money.DEPOSIT else "Teilrechnung"
+    lead = (f"{what} {share}auf das Total von {code} {_shown(p.total, code)}"
+            + (f" gemäss Offerte {p.offer}" if p.offer else ""))
     sums = [(f"Netto {r['word']} {Decimal(r['rate']):.1f} %", _shown(r["net"], code)) for r in p.rows]
     sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {_shown(r['net'], code)}",
               _shown(r["tax"], code)) for r in p.rows]
     notes = list(dict.fromkeys(r["note"] for r in p.rows if r.get("note")))
+    notes += place_notes(p.rows, p.bill, p.voucher)
     received, rest = _received(p)
-    doc = a4.Doc(word=word, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
+    doc = a4.Doc(word=ART, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
                  day=clock.day(p.doc_date), refs=thread_of(db, p.order, p.voucher), facts=facts,
-                 letter=letter, currency=code, sums=sums,
+                 lead=lead, currency=code, sums=sums,
                  notes=notes, total=_shown(p.gross, code), received=received, rest=rest,
                  payslip=_payslip(p, company, number), sender=sender_of(company))
     return a4.render(doc)

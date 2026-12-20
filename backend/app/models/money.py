@@ -12,6 +12,8 @@
   Gegenbuchung den Grund (``reason``) – Migration 218.
 * E4 (Migration 219): die Eigentumswahl am Beleg (``ownership``), die Offerte (``Offer``) und die Zusage
   (``Acceptance``, genau eine je Beleg) – beide **append-only**.
+* E5 Runde 2 (Migration 224): die Anzahlung an der Offerte (``deposit_percent`` · ``deposit_amount``) und
+  die Ablehnung einer Offerte (``Rejection``, genau eine je Offerte) – **append-only**.
 * ``Period`` – «abgeschlossen bis» je Gesellschaft (R66, T13); **append-only**.
 * E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung (``credits_id``), je Position, was sie
   mindert (``CreditLine``), der Storno eines Belegs (``Cancellation``, genau einer) und die Mahnung
@@ -23,7 +25,7 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String,
-                        UniqueConstraint, text)
+                        Text, UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.database import Base
@@ -37,6 +39,9 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("direction IN ('in', 'out')", name="vouchers_direction_check"),
         CheckConstraint("due_days >= 0", name="vouchers_due_days_check"),
         CheckConstraint("ownership IN ('party', 'us')", name="vouchers_ownership_check"),
+        CheckConstraint("incoterm IN ('EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', "
+                        "'CIF')", name="vouchers_incoterm_check"),
+        CheckConstraint("assembly IN ('attach', 'install')", name="vouchers_assembly_check"),
         Index("uq_vouchers_order_party", "order_id", "party_object_id", "direction", unique=True,
               postgresql_where=text("order_id IS NOT NULL")),
     )
@@ -55,13 +60,21 @@ class Voucher(Base, TimestampMixin):
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     #: Wohin das Eigentum an der Ware geht (R15): ``party`` · ``us``; leer = nicht gewählt.
     ownership: Mapped[Optional[str]] = mapped_column(String(10))
+    #: Die Lieferbedingung (Incoterms 2020, ``domain/incoterms``) mit benanntem Ort – leer erlaubt (G, 225).
+    incoterm: Mapped[Optional[str]] = mapped_column(String(3))
+    incoterm_place: Mapped[Optional[str]] = mapped_column(String(100))
+    #: Die Montage ausserhalb der Schweiz (``domain/vat_place.ASSEMBLY``): ``attach`` · ``install``; leer =
+    #: nicht gewählt.
+    assembly: Mapped[Optional[str]] = mapped_column(String(10))
 
 
 class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "voucher_lines"
     __table_args__ = (
         Index("ix_voucher_lines_voucher", "voucher_id"),
-        CheckConstraint("kind IN ('service', 'goods')", name="voucher_lines_kind_check"),
+        CheckConstraint("kind IN ('service', 'goods', 'work')", name="voucher_lines_kind_check"),
+        CheckConstraint("work_place IN ('workshop', 'site')", name="voucher_lines_work_place_check"),
+        CheckConstraint("(kind = 'work') = (work_place IS NOT NULL)", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
                         name="voucher_lines_zero_reason_check"),
     )
@@ -79,6 +92,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     tax_code: Mapped[str] = mapped_column(String(20), nullable=False)
     zero_reason: Mapped[Optional[str]] = mapped_column(String(20))
+    #: Der Ort der Arbeit (``domain/vat_place.WORK_PLACES``) – Pflicht genau bei ``work``.
+    work_place: Mapped[Optional[str]] = mapped_column(String(10))
 
 
 class MoneyEvent(Base, TimestampMixin):
@@ -107,7 +122,12 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("kind NOT IN ('writeoff', 'offset', 'credit') "
                         "OR length(btrim(coalesce(reason, ''))) > 0", name="ck_money_events_reason"),
         # E5a (Migration 222): die Gutschrift zeigt auf ihre Rechnung, die Rückzahlung trägt ihren Weg.
-        CheckConstraint("(kind = 'credit') = (credits_id IS NOT NULL)", name="ck_money_events_credit"),
+        CheckConstraint("kind <> 'credit' OR credits_id IS NOT NULL", name="ck_money_events_credit"),
+        # E5 Runde 2 (Migration 223): eine Rückzahlung zur Quittung zeigt auf deren Zahlung und trägt
+        # genau dann ihr Papier «Gutschrift zur Quittung».
+        CheckConstraint("credits_id IS NULL OR kind IN ('credit', 'refund')", name="ck_money_events_credits_kind"),
+        CheckConstraint("kind <> 'refund' OR (credits_id IS NULL) = (document_id IS NULL)",
+                        name="ck_money_events_refund_paper"),
         CheckConstraint("kind <> 'refund' OR method IS NOT NULL", name="ck_money_events_refund_method"),
         Index("ix_money_events_credits", "credits_id"),
         Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
@@ -147,7 +167,8 @@ class MoneyEvent(Base, TimestampMixin):
     #: Der Grund – Pflicht an Ausbuchung, Gegenbuchung und Gutschrift.
     reason: Mapped[Optional[str]] = mapped_column(String(200))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
-    #: Die Gutschrift zeigt auf genau eine Rechnung desselben Belegs (E5a, G1).
+    #: Die Gutschrift zeigt auf genau eine Rechnung desselben Belegs (E5a, G1); eine Rückzahlung mit
+    #: Papier auf die Zahlung, deren Quittung sie korrigiert (Migration 223).
     credits_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"))
 
@@ -177,9 +198,15 @@ class Period(Base, TimestampMixin):
 
 
 class Offer(Base, TimestampMixin):
-    """Die Offerte eines Belegs (E4) – ihr Papier, ihr Fingerabdruck, «gültig bis»; die jüngste gilt."""
+    """Die Offerte eines Belegs (E4) – ihr Papier, ihr Fingerabdruck, «gültig bis», die Anzahlung (D4); die
+    jüngste gilt."""
     __tablename__ = "offers"
-    __table_args__ = (Index("ix_offers_voucher", "voucher_id"),)
+    __table_args__ = (
+        Index("ix_offers_voucher", "voucher_id"),
+        CheckConstraint("deposit_percent BETWEEN 1 AND 100", name="offers_deposit_percent_check"),
+        CheckConstraint("deposit_amount > 0", name="offers_deposit_amount_check"),
+        CheckConstraint("deposit_percent IS NULL OR deposit_amount IS NULL", name="ck_offers_deposit_one"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     voucher_id: Mapped[int] = mapped_column(
@@ -197,6 +224,11 @@ class Offer(Base, TimestampMixin):
     #: gilt genau einer Offerte – so steht fest, welche Fassung galt.
     terms_document_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    #: ►► **Die Anzahlung, die die Offerte nennt** (E5 Runde 2, D4) – ein Anteil in Prozent ODER ein Betrag
+    #: brutto; beides leer: keine Anzahlung (bzw. eine Offerte vor Migration 224 – sie liest den Anteil
+    #: ihrer Fassung). Teil des Fingerabdrucks; die Anzahlungsrechnung übernimmt sie vorbelegt. ◄◄
+    deposit_percent: Mapped[Optional[int]] = mapped_column(Integer)
+    deposit_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
 
 
 class Acceptance(Base, TimestampMixin):
@@ -221,6 +253,37 @@ class Acceptance(Base, TimestampMixin):
     #: Die unterschriebene Bestellung, wenn es eine gibt.
     document_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class Rejection(Base, TimestampMixin):
+    """Die Ablehnung einer Offerte (E5 Runde 2, D5) – genau eine je Offerte; danach keine Zusage zu ihr
+    (und umgekehrt, unter der Sperre des Belegs). Der Grund ist freiwillig; append-only. Der Auftrag
+    bleibt – nie automatisch storniert."""
+    __tablename__ = "offer_rejections"
+    __table_args__ = (
+        Index("ix_offer_rejections_voucher", "voucher_id"),
+        CheckConstraint("length(btrim(name)) > 0", name="offer_rejections_name_check"),
+        CheckConstraint("via IN ('link', 'mail', 'phone', 'letter', 'site')",
+                        name="offer_rejections_via_check"),
+        CheckConstraint("reason IN ('price', 'date', 'competitor', 'postponed', 'other')",
+                        name="offer_rejections_reason_check"),
+        CheckConstraint("length(note) <= 500", name="offer_rejections_note_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    voucher_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False)
+    offer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("offers.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    person_object_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    via: Mapped[str] = mapped_column(String(10), nullable=False)
+    #: Der Grund (freiwillig): ``price`` · ``date`` · ``competitor`` · ``postponed`` · ``other``.
+    reason: Mapped[Optional[str]] = mapped_column(String(20))
+    #: Ein freier Satz dazu (freiwillig, höchstens 500 Zeichen).
+    note: Mapped[Optional[str]] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
@@ -251,6 +314,8 @@ class Cancellation(Base, TimestampMixin):
     __tablename__ = "cancellations"
     __table_args__ = (
         CheckConstraint("length(btrim(reason)) > 0", name="cancellations_reason_check"),
+        CheckConstraint("fee_kind IN ('remuneration', 'damages')", name="cancellations_fee_kind_check"),
+        CheckConstraint("(fee_event_id IS NULL) = (fee_kind IS NULL)", name="ck_cancellations_fee_kind"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -259,6 +324,8 @@ class Cancellation(Base, TimestampMixin):
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
     fee_event_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, ForeignKey("money_events.id", ondelete="RESTRICT"), unique=True)
+    #: Der Rechtsgrund der Gebühr (Migration 223, ``domain/money.FEE_KINDS``): Entgelt · Schadenersatz.
+    fee_kind: Mapped[Optional[str]] = mapped_column(String(20))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 

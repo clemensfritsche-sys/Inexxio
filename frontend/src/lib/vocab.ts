@@ -12,8 +12,7 @@ export type Competence = (typeof COMPETENCES)[number];
 /** Die Wahlen im Inhalt einer Vorlage: Teil → Wert → Wort (`domain/template.WORDS`). */
 export const TEMPLATE_WORDS = {
   "pieces": {"none": "Ohne Stück"},
-  "money_before": {"nothing": "Nichts vorher", "offer": "Offerte und Zusage", "deposit": "Offerte, Zusage und Anzahlung"},
-  "invoice": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss"},
+  "billing": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss", "offer": "Offerte → Schlussrechnung", "deposit": "Offerte → Anzahlung → Schlussrechnung"},
 } as const;
 
 /** Versandarten einer E-Mail (`communication.DELIVERIES`). */
@@ -214,10 +213,41 @@ export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, 
 
 /** Arten einer Position am Beleg (`money.LINE_KINDS`). */
 export const MONEY_LINE_KINDS = {
-  "service": "Leistung",
   "goods": "Ware",
+  "work": "Arbeit an einem Gegenstand",
+  "service": "Dienstleistung",
 } as const;
 export type MoneyLineKind = keyof typeof MONEY_LINE_KINDS;
+
+/** Der Ort der Arbeit an einem Gegenstand (`vat_place.WORK_PLACES`). */
+export const WORK_PLACES = {
+  "workshop": "bei INEXXIO",
+  "site": "beim Kunden",
+} as const;
+export type WorkPlace = keyof typeof WORK_PLACES;
+
+/** Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`). */
+export const ASSEMBLY = {
+  "attach": "nur aufstellen, anschliessen, Probelauf",
+  "install": "eingebaut, angepasst oder Abnahme vor Ort",
+} as const;
+export type Assembly = keyof typeof ASSEMBLY;
+
+/** Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz. */
+export const INCOTERMS = {
+  "EXW": {"label": "Ab Werk", "hint": "Der Käufer holt ab. Ab unserer Rampe trägt er Kosten und Risiko."},
+  "FCA": {"label": "Frei Frachtführer", "hint": "Wir übergeben dem Transporteur des Käufers. Ab der Übergabe trägt er Kosten und Risiko."},
+  "CPT": {"label": "Frachtfrei", "hint": "Wir zahlen den Transport bis zum Zielort – das Risiko geht aber schon bei der Übergabe an den ersten Frachtführer über."},
+  "CIP": {"label": "Frachtfrei versichert", "hint": "Wie CPT, und wir zahlen zusätzlich die Transportversicherung."},
+  "DAP": {"label": "Geliefert benannter Ort", "hint": "Wir liefern bis zum Ort. Abgeladen wird vom Käufer, den Einfuhrzoll zahlt er."},
+  "DPU": {"label": "Geliefert entladen", "hint": "Wie DAP, und wir laden zusätzlich ab."},
+  "DDP": {"label": "Geliefert verzollt", "hint": "Wir tragen alles bis zur Tür – inklusive Einfuhrzoll und Einfuhrsteuer."},
+  "FAS": {"label": "Frei Längsseite Schiff", "hint": "Nur See-/Binnenschiff. Wir stellen die Ware am Kai neben das Schiff."},
+  "FOB": {"label": "Frei an Bord", "hint": "Nur See-/Binnenschiff. Wir bringen die Ware an Bord; ab da trägt der Käufer."},
+  "CFR": {"label": "Kosten und Fracht", "hint": "Nur See-/Binnenschiff. Wir zahlen die Seefracht bis zum Zielhafen – das Risiko geht an Bord über."},
+  "CIF": {"label": "Kosten, Versicherung, Fracht", "hint": "Wie CFR, zusätzlich mit Versicherung."},
+} as const;
+export type Incoterm = keyof typeof INCOTERMS;
 
 /** Die Einheiten einer Position, in dieser Reihenfolge – Zeichen → Wort und UN/ECE-Code (`money.UNITS`); die erste ist der Vorschlag. */
 export const MONEY_UNITS = {
@@ -256,9 +286,11 @@ export const TAX_CODES = {
   "normal": {"word": "Normalsatz", "note": null},
   "reduced": {"word": "Reduziert", "note": null},
   "lodging": {"word": "Beherbergung", "note": null},
-  "export": {"word": "Export", "note": "Steuerfreie Ausfuhrlieferung"},
+  "export": {"word": "Export", "note": "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)"},
   "reverse": {"word": "Reverse Charge", "note": "Steuerschuldnerschaft des Leistungsempfängers"},
   "outside": {"word": "Nicht im Inland steuerbar", "note": "Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar"},
+  "abroad": {"word": "Lieferung im Ausland", "note": "Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar."},
+  "damages": {"word": "Nicht steuerbar (Schadenersatz)", "note": null},
 } as const;
 export type TaxCode = keyof typeof TAX_CODES;
 
@@ -313,6 +345,13 @@ export const CREDIT_MODES = {
 } as const;
 export type CreditMode = keyof typeof CREDIT_MODES;
 
+/** Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit dem Code der Leistung · Annullierungsentschädigung ohne MWST. */
+export const FEE_KINDS = {
+  "remuneration": "Vergütung erbrachter Leistung",
+  "damages": "Annullierungsentschädigung (AGB Ziff. 12.2)",
+} as const;
+export type FeeKind = keyof typeof FEE_KINDS;
+
 /** Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, `money.invoice_state`). */
 export const INVOICE_STATES = {
   "overdue": "überfällig",
@@ -343,6 +382,7 @@ export type AcceptWay = keyof typeof ACCEPT_WAYS;
 export const OFFER_STATES = {
   "open": "Die Offerte lässt sich annehmen.",
   "accepted": "Die Offerte ist angenommen.",
+  "rejected": "Die Offerte ist abgelehnt.",
   "superseded": "Die Offerte ist durch eine neuere ersetzt.",
   "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
   "expired": "Die Offerte ist abgelaufen.",

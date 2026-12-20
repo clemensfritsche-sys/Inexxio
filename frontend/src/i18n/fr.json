@@ -323,5 +323,15 @@
   "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "En indiquant votre nom, vous acceptez l’offre {nr} d’un montant de {betrag}.",
   "Gültig bis {tag}.": "Valable jusqu’au {tag}.",
   "Ihr Name": "Votre nom",
-  "Offerte annehmen": "Accepter l’offre"
+  "Offerte annehmen": "Accepter l’offre",
+  "Abgelehnt von {name} am {tag}": "Refusée par {name} le {tag}",
+  "Preis": "Prix",
+  "Termin": "Délai",
+  "Anderer Anbieter": "Autre fournisseur",
+  "Verschoben": "Reporté",
+  "Anderer Grund": "Autre raison",
+  "Offerte ablehnen": "Refuser l’offre",
+  "Schade. Wenn Sie mögen, sagen Sie uns warum – freiwillig.": "Dommage. Si vous le souhaitez, dites-nous pourquoi – c’est facultatif.",
+  "Grund": "Raison",
+  "Ein Satz dazu (freiwillig)": "Une phrase à ce sujet (facultatif)"
 }

@@ -678,10 +678,11 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-choice-tile:disabled { cursor: default; }
 .erp-choice-tile:disabled:not([aria-pressed='true']) { opacity: .5; }
 
-/* **Die Stufen des Geldes** (E4, `order/order-offer.MoneyStages`): Offerte · Zusage · Rechnungen als
-   Leiste – drei gleiche Spuren an einer Haarlinie; erledigt mit Haken (dunkel), die laufende im leisen
-   Akzent, darunter je ein kurzer Satz. Schmal bleibt es dreispurig, der Satz bricht um. */
-.erp-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* **Die Stufen des Geldes** (E5 Runde 2 C1, `order/order-stand`): Offerte → Zusage → Rechnung → Bezahlt –
+   nur die Stufen, die die Verrechnung kennt (die Zahl der Spuren setzt das Bauteil), gleiche Spuren an einer
+   Haarlinie; erledigt mit Haken (dunkel), die laufende im leisen Akzent, darunter ein kurzes Wort. Schmal
+   bleibt die Leiste in einer Reihe, das Wort bricht um. */
+.erp-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .erp-stages li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-top: 26px; min-width: 0; }
 .erp-stages li::before {
   content: ''; position: absolute; top: 8px; left: 20px; right: 4px; height: 1px; background: var(--border-2);
@@ -697,6 +698,64 @@ fieldset:disabled .ix-editable.is-missing {
 .erp-stage-word { font: 600 13px var(--font-body); color: var(--fg-3); }
 .erp-stages li[data-done] .erp-stage-word, .erp-stages li[data-now] .erp-stage-word { color: var(--fg-1); }
 .erp-stage-said { font-size: 12px; color: var(--fg-3); overflow-wrap: anywhere; padding-right: 8px; }
+
+/* **«Weitere ▾»** (E5 Runde 2 C2, `order/order-next`): die übrigen Handlungen einer Stufe als Liste unter dem
+   Knopf – sie schwebt, darum mit Schatten; ein Klick daneben schliesst (`lib/use-outside`). */
+.erp-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 220px; max-width: min(320px, 80vw);
+  display: flex; flex-direction: column; padding: 4px; background: var(--bg-1);
+  border: 1px solid var(--border-1); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+}
+.erp-menu-item {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; background: none; text-align: left;
+  border-radius: var(--r-md); font: 600 13px var(--font-body); color: var(--fg-1); cursor: pointer;
+}
+.erp-menu-item:not(:disabled):hover { background: var(--bg-2); }
+.erp-menu-item svg { flex: none; color: var(--fg-3); }
+
+/* **Eine Zeile der Zeitlinie** «Papiere und Zahlungen» (E5 Runde 2 C3, `order/order-timeline`): links Wort,
+   Nummer und Etikett (sie brechen um, die Nummer wird nie gekürzt), rechts Datum und Betrag; ein Klick klappt
+   auf, was dazu gehört (Stand, Mahnungen, Handlungen). Schmal wandert das Datum unter das Wort. */
+.erp-tl { container-type: inline-size; }
+.erp-tl-row { border-bottom: 1px solid var(--border-1); }
+.erp-tl-head {
+  display: flex; align-items: baseline; gap: 4px 12px; padding: 10px 0; flex-wrap: wrap; cursor: default;
+}
+.erp-tl-head[data-open-able] { cursor: pointer; }
+.erp-tl-head[data-open-able]:hover .erp-tl-word { color: var(--accent-ink); }
+.erp-tl-left { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+.erp-tl-word { font: 600 13px var(--font-body); color: var(--fg-1); white-space: nowrap; }
+.erp-tl-nr { white-space: nowrap; }
+.erp-tl-right { flex: none; display: flex; align-items: baseline; gap: 12px; margin-left: auto; }
+.erp-tl-date { font-size: 12px; color: var(--fg-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.erp-tl-meta { flex-basis: 100%; font-size: 12px; color: var(--fg-3); overflow-wrap: anywhere; }
+.erp-tl-row[data-struck] .erp-tl-word, .erp-tl-row[data-struck] .erp-tl-amount { text-decoration: line-through; color: var(--fg-4); }
+.erp-tl-chev { flex: none; color: var(--fg-4); transition: transform .15s; align-self: center; }
+.erp-tl-head[aria-expanded='true'] .erp-tl-chev { transform: rotate(90deg); }
+.erp-tl-body { display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px 20px; font-size: 12.5px; color: var(--fg-2); }
+@container (max-width: 420px) {
+  .erp-tl-body { padding-left: 0; }
+}
+
+/* **Eine Position als Zeile** (E5 Runde 2 C4, `order/order-lines.LineList`): Bezeichnung und Menge × Preis
+   links (brechen um), der Betrag rechts; ein Klick öffnet den Editor nur für sie. «+ Position» ist selbst
+   eine Zeile. Ein leiser Link-Knopf (`.erp-linkbtn`) klappt zu und auf, ändert «Bedingungen». */
+.erp-line {
+  display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 9px 0; border: 0; background: none;
+  border-bottom: 1px solid var(--border-1); text-align: left; font: inherit; color: var(--fg-1);
+}
+button.erp-line { cursor: pointer; }
+button.erp-line:hover .erp-line-text { color: var(--accent-ink); }
+.erp-line-text { flex: 1 1 auto; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.erp-line-meta { display: inline-block; margin-left: 10px; font-size: 12px; color: var(--fg-3); white-space: nowrap; }
+.erp-line-problem { display: flex; gap: 4px; align-items: center; margin-top: 2px; font-size: 12px; color: var(--warning); }
+.erp-line-add {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 0; border: 0; background: none;
+  border-bottom: 1px solid var(--border-1); font: 600 13px var(--font-body); color: var(--accent); cursor: pointer; text-align: left;
+}
+.erp-line-add:hover { color: var(--accent-ink); }
+.erp-linkbtn { border: 0; background: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--accent); }
+.erp-linkbtn:hover { color: var(--accent-ink); text-decoration: underline; }
 
 /* ── «+» = Erfassen (components/erp/capture/) ──────────────────────────────────
    EINE Ansicht, wie das Eingabefeld bei Claude: oben die Eingabe (Aufnahme läuft darin), an

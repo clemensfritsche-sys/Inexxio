@@ -3512,6 +3512,73 @@
         }
       }
     },
+    "/api/v1/public/document/{token}/{nr}/refuse": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Reject",
+        "description": "**Offerte ablehnen** – mit dem eigenen Namen, der Grund freiwillig; genau einmal je Offerte, nie nach\nder Zusage (``offers.reject_problem``). Bei uns wird daraus eine offene Nachricht.",
+        "operationId": "reject_api_v1_public_document__token___nr__refuse_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "nr",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nr"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLinkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/webhook": {
       "post": {
         "tags": [
@@ -8676,6 +8743,64 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/abroad": {
+      "put": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Set Abroad",
+        "description": "Lieferbedingung (Incoterm mit Ort) und Montage im Ausland am Beleg des Auftrags setzen – daraus folgt der Steuercode jeder Ware und Arbeit; bis zur Zusage oder Rechnung änderbar.",
+        "operationId": "set_abroad_api_v1_erp_orders__object_id__money_abroad_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbroadIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/offer/preview": {
       "post": {
         "tags": [
@@ -8823,6 +8948,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AcceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/reject": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Offer Reject",
+        "description": "Die Ablehnung der aktuellen Offerte von Hand erfassen (wer, wie, der Grund freiwillig) – genau einmal je Offerte; danach keine Zusage zu ihr, der Auftrag bleibt.",
+        "operationId": "offer_reject_api_v1_erp_orders__object_id__money_reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectIn"
               }
             }
           }
@@ -9289,6 +9472,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RefundIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/card-refunds": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Card Refund",
+        "description": "Eine Kartenzahlung mit Karte erstatten (ganz oder teilweise) über den Zahlungsdienst – gebucht wird die Rückzahlung erst, wenn er es meldet; bis dahin steht sie als «ausgelöst»; derselbe Schlüssel erstattet nie zweimal.",
+        "operationId": "card_refund_api_v1_erp_orders__object_id__money_card_refunds_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardRefundIn"
               }
             }
           }
@@ -9940,6 +10181,55 @@
   },
   "components": {
     "schemas": {
+      "AbroadIn": {
+        "properties": {
+          "incoterm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm",
+            "description": "Die Lieferbedingung (Incoterms 2020): 'EXW' (Ab Werk), 'FCA' (Frei Frachtführer), 'CPT' (Frachtfrei), 'CIP' (Frachtfrei versichert), 'DAP' (Geliefert benannter Ort), 'DPU' (Geliefert entladen), 'DDP' (Geliefert verzollt), 'FAS' (Frei Längsseite Schiff), 'FOB' (Frei an Bord), 'CFR' (Kosten und Fracht), 'CIF' (Kosten, Versicherung, Fracht); leer = keine. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre Einführerin) – DAP statt DDP."
+          },
+          "incoterm_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm Place",
+            "description": "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit `incoterm`."
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "attach",
+                  "install"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly",
+            "description": "Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort); leer = noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."
+          }
+        },
+        "type": "object",
+        "title": "AbroadIn",
+        "description": "**Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt."
+      },
       "AbsenceOut": {
         "properties": {
           "id": {
@@ -11164,6 +11454,37 @@
         "type": "object",
         "title": "CancelPreviewOut",
         "description": "Die Papiere eines Storno, wie sie entstünden – ohne Nummer."
+      },
+      "CardRefundIn": {
+        "properties": {
+          "payment": {
+            "type": "integer",
+            "title": "Payment",
+            "description": "Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses (`events[].id`, Weg `online`, `can_card_refund`)."
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Amount",
+            "description": "Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `events[].card_refund_left` dieser Zahlung (vorbelegt)."
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Key",
+            "description": "Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal; nach einer Abweisung einen neuen wählen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment",
+          "amount",
+          "key"
+        ],
+        "title": "CardRefundIn",
+        "description": "**Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet."
       },
       "CertificateIn": {
         "properties": {
@@ -12689,7 +13010,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Code",
-            "description": "Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar)."
+            "description": "Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland)."
           },
           "gross": {
             "type": "string",
@@ -13801,6 +14122,12 @@
             "type": "string",
             "title": "Gross"
           },
+          "minus": {
+            "type": "boolean",
+            "title": "Minus",
+            "description": "Steht mit Minus da: eine Gutschrift mindert die Forderung, eine Rückzahlung geht hinaus (`money.MINUS`; nur die Anzeige, `gross` bleibt, wie er ist).",
+            "default": false
+          },
           "method": {
             "anyOf": [
               {
@@ -13892,6 +14219,36 @@
               }
             ],
             "title": "Credits"
+          },
+          "can_card_refund": {
+            "type": "boolean",
+            "title": "Can Card Refund",
+            "description": "An einer Kartenzahlung: «Mit Karte erstatten» geht.",
+            "default": false
+          },
+          "card_refund_left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Refund Left",
+            "description": "An einer Kartenzahlung: was sich von ihr höchstens erstatten lässt (bezahlt − ihre gebuchten und ausgelösten Erstattungen, nie mehr als der Beleg) – der vorbelegte Betrag."
+          },
+          "card_pending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Pending",
+            "description": "An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht»."
           }
         },
         "type": "object",
@@ -14041,18 +14398,37 @@
       "FeeIn": {
         "properties": {
           "text": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Text",
-            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); vorbelegt «Stornogebühr».",
-            "default": "Stornogebühr"
+            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung (AGB Ziff. 12.2)»."
           },
           "net": {
             "type": "string",
             "maxLength": 20,
             "title": "Net",
             "description": "Der Betrag NETTO in der Währung des Belegs, grösser als 0 («500.00»)."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`)."
           },
           "tax_code": {
             "anyOf": [
@@ -14065,7 +14441,7 @@
               }
             ],
             "title": "Tax Code",
-            "description": "Der Steuercode einer Leistung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift (im Inland der Normalsatz)."
+            "description": "Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Bei der Annullierungsentschädigung leer."
           }
         },
         "type": "object",
@@ -14934,7 +15310,7 @@
               }
             ],
             "title": "Percent",
-            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt."
+            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4)."
           },
           "amount": {
             "anyOf": [
@@ -14966,7 +15342,7 @@
               "reminder"
             ],
             "title": "Paper",
-            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
+            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
             "default": "invoice"
           },
           "valid_until": {
@@ -15391,11 +15767,28 @@
           "kind": {
             "type": "string",
             "enum": [
-              "service",
-              "goods"
+              "goods",
+              "work",
+              "service"
             ],
             "title": "Kind",
-            "description": "Was die Position ist: 'service' (Leistung), 'goods' (Ware)."
+            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
+          },
+          "work_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workshop",
+                  "site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Place",
+            "description": "Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse."
           },
           "text": {
             "type": "string",
@@ -15441,7 +15834,7 @@
               }
             ],
             "title": "Tax Code",
-            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Wählbar ist, was zur Anschrift des Kunden passt (Inland die drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5."
+            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag."
           },
           "zero_reason": {
             "anyOf": [
@@ -15469,7 +15862,7 @@
           "price"
         ],
         "title": "LineIn",
-        "description": "**Eine Position** am Beleg des Auftrags – Leistung oder Ware."
+        "description": "**Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung."
       },
       "LineLeftOut": {
         "properties": {
@@ -15526,6 +15919,18 @@
           "kind": {
             "type": "string",
             "title": "Kind"
+          },
+          "work_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Place",
+            "description": "Der Ort der Arbeit (nur bei `work`): 'workshop' (bei INEXXIO), 'site' (beim Kunden)."
           },
           "text": {
             "type": "string",
@@ -15601,8 +16006,9 @@
               {
                 "type": "string",
                 "enum": [
-                  "service",
-                  "goods"
+                  "goods",
+                  "work",
+                  "service"
                 ]
               },
               {
@@ -15610,7 +16016,23 @@
               }
             ],
             "title": "Kind",
-            "description": "Was die Position ist: 'service' (Leistung), 'goods' (Ware)."
+            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
+          },
+          "work_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workshop",
+                  "site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Place",
+            "description": "Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse."
           },
           "text": {
             "anyOf": [
@@ -15676,7 +16098,7 @@
               }
             ],
             "title": "Tax Code",
-            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar)."
+            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag."
           },
           "zero_reason": {
             "anyOf": [
@@ -16458,6 +16880,80 @@
             "title": "Codes",
             "default": {}
           },
+          "incoterm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm",
+            "description": "Die Lieferbedingung (Incoterms 2020)."
+          },
+          "incoterm_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm Place",
+            "description": "Ihr benannter Ort."
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly",
+            "description": "Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort)."
+          },
+          "needs_assembly": {
+            "type": "boolean",
+            "title": "Needs Assembly",
+            "description": "Die Wahl der Montage gilt (Ware und Arbeit beim Kunden im Ausland) – ohne sie geht kein Papier.",
+            "default": false
+          },
+          "abroad": {
+            "type": "boolean",
+            "title": "Abroad",
+            "description": "Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.",
+            "default": false
+          },
+          "place_hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Place Hints",
+            "description": "Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung)."
+          },
+          "place_halt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Halt",
+            "description": "Warum kein Papier geht (Montage wählen, Registrierung DE/AT nötig, UID in AT) – sonst leer."
+          },
+          "export_proof_open": {
+            "type": "boolean",
+            "title": "Export Proof Open",
+            "description": "Eine Rechnung mit Ausfuhr ist gestellt, der Ausfuhrnachweis (Feld `money.export_proof`) fehlt.",
+            "default": false
+          },
           "split": {
             "items": {
               "$ref": "#/components/schemas/SplitOut"
@@ -16647,7 +17143,25 @@
               }
             ],
             "title": "Refund Note",
-            "description": "Bei einer Kartenzahlung: im Zahlungsdienst erstatten, das ERP bucht es selbst."
+            "description": "Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
+          },
+          "may_card_refund": {
+            "type": "boolean",
+            "title": "May Card Refund",
+            "description": "«Mit Karte erstatten» geht an einer Kartenzahlung (E2).",
+            "default": false
+          },
+          "card_refund_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Refund Amount",
+            "description": "Was sich mit Karte höchstens erstatten lässt – ohne ausgelöste, noch nicht gebuchte Erstattungen."
           },
           "cancelled": {
             "type": "boolean",
@@ -16705,6 +17219,26 @@
             "type": "array",
             "title": "Credit Reasons",
             "description": "Vorschläge für den Grund einer Gutschrift."
+          },
+          "fee_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fee Codes",
+            "description": "Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen."
+          },
+          "damages_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Damages Why",
+            "description": "Warum es keine Annullierungsentschädigung gibt (AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar."
           },
           "delivery_hint": {
             "anyOf": [
@@ -16778,11 +17312,17 @@
             "title": "Work",
             "description": "Tor T2: das Schloss mit dem Satz (Wartet auf die Zusage · auf die Anzahlung …); leer = die Arbeit kann beginnen."
           },
-          "money_before": {
-            "type": "string",
-            "title": "Money Before",
-            "description": "Geld vor der Arbeit aus der Fassung.",
-            "default": "nothing"
+          "billing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing",
+            "description": "Die Verrechnung aus der Fassung: 'none' · 'at_end' · 'offer' · 'deposit' (`domain/template`)."
           },
           "may_offer": {
             "type": "boolean",
@@ -16816,6 +17356,31 @@
             ],
             "title": "Why Accept"
           },
+          "may_reject": {
+            "type": "boolean",
+            "title": "May Reject",
+            "description": "«Ablehnung erfassen» geht (die aktuelle Offerte, D5).",
+            "default": false
+          },
+          "why_reject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Reject"
+          },
+          "reject_reasons": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Reject Reasons",
+            "description": "Die Gründe einer Ablehnung: Schlüssel → Wort."
+          },
           "may_deposit": {
             "type": "boolean",
             "title": "May Deposit",
@@ -16842,7 +17407,31 @@
               }
             ],
             "title": "Deposit Percent",
-            "description": "Der Anteil der Anzahlung aus der Fassung (Vorbelegung)."
+            "description": "Die Anzahlung als Anteil – die der angenommenen Offerte, sonst der Fassung (Vorbelegung der Anzahlungsrechnung)."
+          },
+          "deposit_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Amount",
+            "description": "Die Anzahlung als Betrag brutto – nennt die angenommene Offerte einen Betrag (Vorbelegung)."
+          },
+          "offer_deposit_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Deposit Percent",
+            "description": "Der Anteil der Fassung – Vorbelegung der Anzahlung in «Offerte stellen»."
           },
           "may_partial": {
             "type": "boolean",
@@ -17259,11 +17848,38 @@
             ],
             "title": "Valid Until",
             "description": "Gültig bis (nicht vor heute); leer = heute + 30 Tage. Danach lässt sie sich nicht mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen»."
+          },
+          "deposit_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Percent",
+            "description": "Nur bei der Verrechnung «Offerte → Anzahlung → Schlussrechnung»: die Anzahlung als Anteil am Total in Prozent (ganze Zahl 1–100) – höchstens eins von `deposit_percent` und `deposit_amount`; beide leer = der Anteil der Fassung. Sonst leer lassen."
+          },
+          "deposit_amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Amount",
+            "description": "Nur bei der Verrechnung mit Anzahlung: die Anzahlung als Betrag BRUTTO in CHF («3000.00», «3'000.00»), höchstens das Total – statt des Anteils."
           }
         },
         "type": "object",
         "title": "OfferIn",
-        "description": "**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt."
+        "description": "**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt und, bei der Verrechnung mit\nAnzahlung, die Anzahlung."
       },
       "OfferOut": {
         "properties": {
@@ -17275,6 +17891,19 @@
           "document_object_id": {
             "type": "integer",
             "title": "Document Object Id"
+          },
+          "doc_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date",
+            "description": "Der Tag, an dem sie gestellt wurde (Schweizer Tag) – ihr Platz in der Zeitlinie «Papiere und Zahlungen»."
           },
           "valid_until": {
             "type": "string",
@@ -17289,7 +17918,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja."
+            "description": "Ob sie sich annehmen lässt: 'open', 'accepted', 'rejected', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja."
           },
           "why": {
             "anyOf": [
@@ -17307,6 +17936,41 @@
             "type": "boolean",
             "title": "Current",
             "description": "Die jüngste Offerte des Belegs (nur sie gilt)."
+          },
+          "deposit_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Percent",
+            "description": "Die Anzahlung, die sie nennt, als Anteil (%)."
+          },
+          "deposit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit",
+            "description": "Die Anzahlung, die sie nennt, brutto – leer = keine."
+          },
+          "rejection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RejectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Ablehnung – leer = nicht abgelehnt."
           }
         },
         "type": "object",
@@ -17759,10 +18423,17 @@
             "title": "Why Buyer",
             "description": "Warum nicht – der Satz (`money.buyer_problem`)."
           },
-          "invoices_at_end": {
-            "type": "boolean",
-            "title": "Invoices At End",
-            "description": "Stellt er am Schluss eine Rechnung (aus der Fassung; Hauptknopf «Rechnung stellen»)?"
+          "billing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing",
+            "description": "Die Verrechnung aus seiner Fassung: 'none' (keine Rechnung) · 'at_end' (Rechnung am Schluss) · 'offer' (Offerte → Schlussrechnung) · 'deposit' (Offerte → Anzahlung → Schlussrechnung)."
           },
           "not_before": {
             "anyOf": [
@@ -17829,7 +18500,6 @@
           "version",
           "version_nr",
           "business",
-          "invoices_at_end",
           "created_at"
         ],
         "title": "OrderOut",
@@ -18147,7 +18817,7 @@
               }
             ],
             "title": "Percent",
-            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung ist der Anteil der Fassung vorbelegt."
+            "description": "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4)."
           },
           "amount": {
             "anyOf": [
@@ -19285,7 +19955,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert) oder 'expired' (abgelaufen)."
+            "description": "'open' (annehmbar: Knopf «Offerte annehmen»), 'accepted', 'rejected' (abgelehnt), 'superseded' (eine neuere gilt), 'changed' (die Positionen sind seither geändert), 'expired' (abgelaufen) oder 'cancelled' (storniert)."
           },
           "number": {
             "type": "string",
@@ -19344,6 +20014,45 @@
             ],
             "title": "Replaced By",
             "description": "Die neuere Offerte – nur bei 'superseded'."
+          },
+          "rejected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected By",
+            "description": "Abgelehnt von (Name) – nur bei 'rejected'."
+          },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected At",
+            "description": "Abgelehnt am – nur bei 'rejected'."
+          },
+          "may_reject": {
+            "type": "boolean",
+            "title": "May Reject",
+            "description": "«Offerte ablehnen» geht (offen, abgelaufen oder verändert).",
+            "default": false
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "Die Gründe einer Ablehnung (Schlüssel; die Wörter sagt die Seite in ihrer Sprache)."
           },
           "phone": {
             "anyOf": [
@@ -20071,7 +20780,7 @@
             "type": "string",
             "maxLength": 10,
             "title": "Method",
-            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird im Zahlungsdienst erstattet – das ERP bucht sie dann selbst."
+            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird mit «Mit Karte erstatten» erstattet – das ERP bucht sie, wenn der Zahlungsdienst meldet."
           },
           "payee": {
             "anyOf": [
@@ -20167,6 +20876,194 @@
         ],
         "title": "RegistrationOut",
         "description": "Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn\nder Pflicht, fällig nach 8 Tagen), nur für den Admin."
+      },
+      "RejectIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Wer abgelehnt hat – der Name, wie er gesagt oder geschrieben hat (1–200 Zeichen)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "price",
+                  "date",
+                  "competitor",
+                  "postponed",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund)."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Ein Satz dazu (freiwillig, höchstens 500 Zeichen)."
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person",
+            "description": "Die Objektnummer der Person, die abgelehnt hat; leer = die Partei des Auftrags."
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "mail",
+              "phone",
+              "letter",
+              "site"
+            ],
+            "title": "Via",
+            "description": "Wie: 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "via"
+        ],
+        "title": "RejectIn",
+        "description": "**Eine Ablehnung von Hand erfassen** – die Partei lehnt die aktuelle Offerte ab (der Auftrag bleibt)."
+      },
+      "RejectLinkIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Ihr Name (Pflicht, 1–200 Zeichen)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "price",
+                  "date",
+                  "competitor",
+                  "postponed",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund (freiwillig): 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund)."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Ein Satz dazu (freiwillig, höchstens 500 Zeichen)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RejectLinkIn",
+        "description": "**Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig."
+      },
+      "RejectionOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "via": {
+            "type": "string",
+            "title": "Via",
+            "description": "Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort)."
+          },
+          "via_word": {
+            "type": "string",
+            "title": "Via Word"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Der Grund: 'price' (Preis), 'date' (Termin), 'competitor' (anderer Anbieter), 'postponed' (verschoben), 'other' (anderer Grund); leer = keiner genannt."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words",
+            "description": "Grund und Satz in Worten («Preis: zu teuer»)."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "via",
+          "via_word",
+          "at"
+        ],
+        "title": "RejectionOut",
+        "description": "Die Ablehnung einer Offerte (D5)."
       },
       "ReleaseIn": {
         "properties": {
@@ -23637,7 +24534,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher · offer = Offerte und Zusage · deposit = Offerte, Zusage und Anzahlung; Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"money_before\": \"nothing\", \"steps\": [], \"end\": {\"invoice\": \"at_end\"}}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung · at_end = Rechnung am Schluss · offer = Offerte → Schlussrechnung · deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"billing\": \"at_end\", \"steps\": []}."
           },
           "name": {
             "anyOf": [

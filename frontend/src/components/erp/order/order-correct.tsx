@@ -1,32 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import { AlarmClock, Ban, CircleCheck, Clock, Gavel, Mail, ReceiptText, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Ban, CircleCheck, Clock, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day } from '@/lib/when';
-import { CREDIT_MODES, INVOICE_STATES, MONEY_STAGES, lookup, type CreditMode, type InvoiceState as InvoiceStateKey } from '@/lib/vocab';
+import { CREDIT_MODES, FEE_KINDS, INVOICE_STATES, MONEY_STAGES, lookup, type CreditMode, type FeeKind, type InvoiceState as InvoiceStateKey } from '@/lib/vocab';
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
-import { todoChanged } from '@/lib/todo';
 import { StatusBadge } from '@/components/erp/fields';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
-import { ObjId } from '@/components/erp/obj-id';
-import { DraftSheet } from '@/components/erp/document-draft';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
-import { PaperButtons, PreviewSheet } from './order-offer';
+import { BackButton, PaperButtons, PreviewSheet } from './order-offer';
 import { useOfferPaper } from './order-paper';
+import { todoChanged } from '@/lib/todo';
+import { DraftSheet } from '@/components/erp/document-draft';
 import type { CancelIn, CreditIn, IssuedInvoice, Order, OrderMoney as Money } from '@/types';
 
 /**
  * ►►► **Korrigieren und mahnen am Abschnitt «Geld»** (E5a, `docs/konzept/neubau/
- * e5-korrigieren-mahnen-ausland.md` «Oberfläche»). ◄◄◄ Je Rechnung ihr Stand (offen · überfällig ·
- * beglichen · gutgeschrieben, fällig, Mahnungen) und leise «Gutschrift» und die nächste Mahnstufe; am
- * Auftrag «Auftrag stornieren» (leise, unten), das Etikett «storniert» und der Lieferstopp als Hinweis.
+ * e5-korrigieren-mahnen-ausland.md` «Oberfläche»; Aufbau E5 Runde 2 C). ◄◄◄ Der Stand einer Rechnung als
+ * Etikett (`invoiceCfg`), die Formulare «Gutschrift», Mahnung und «Auftrag stornieren» (geöffnet in der
+ * Zeile der Rechnung bzw. unter «Als Nächstes»), das Etikett «storniert» und der Lieferstopp als Hinweis.
  * Ob etwas geht, sagt der Server (`may_*` mit `*_why`) – die Oberfläche baut keine Regel nach. Jedes
  * Papier wie jedes andere: per Mail («Freigeben und senden» in der Eingabe der Partei), Vorschau ohne
  * Nummer, oder ohne Mail.
@@ -39,103 +37,24 @@ const refusalOf = (e: unknown, fallback: string): Refusal =>
 const ROW = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } as const;
 const FORM = { display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 0 4px' } as const;
 const GRID = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
-const LEISE = { border: 0, background: 'none', padding: '4px 0', cursor: 'pointer', fontSize: 12,
-  color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 } as const;
 
 // ─── Stand je Rechnung ───────────────────────────────────────────────────────
 
 /** Ton und Symbol je Stand – gegen die Schlüssel des Servers getippt (ein neuer Stand ist ein Typfehler). */
 const STATE_LOOK: Record<InvoiceStateKey, { tone: keyof typeof TONE; icon: LucideIcon }> = {
-  overdue: { tone: 'danger', icon: AlarmClock },
+  // Gelb, nicht rot: rot ist nur der Kopf des Auftrags (E5 Runde 2 C2); das Wort sagt «überfällig».
+  overdue: { tone: 'pending', icon: AlarmClock },
   open: { tone: 'pending', icon: Clock },
   settled: { tone: 'done', icon: CircleCheck },
   credited: { tone: 'done', icon: CircleCheck },
 };
 
 /** Der Stand einer Rechnung als Etikett mit Wort – vom Server (`state`), die Oberfläche rechnet nichts nach. */
-function invoiceCfg(inv: IssuedInvoice): StatusCfg | null {
+export function invoiceCfg(inv: IssuedInvoice): StatusCfg | null {
   const key = inv.state as InvoiceStateKey | null | undefined;
   const word = key ? lookup(INVOICE_STATES, key) : undefined;
   if (!key || !word) return null;
   return { label: word, ...TONE[STATE_LOOK[key].tone], icon: STATE_LOOK[key].icon };
-}
-
-/** Was eine Rechnung ausser ihrer Zeile sagt: Stand, fällig, offen, gutgeschrieben, gestellte Mahnungen. */
-function InvoiceState({ inv, currency }: { inv: IssuedInvoice; currency: string }) {
-  const cfg = invoiceCfg(inv);
-  const owed = inv.state === 'open' || inv.state === 'overdue';
-  return (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', minWidth: 0 }}>
-      {cfg && <StatusBadge cfg={cfg} size={10} />}
-      {inv.due && owed && (
-        <span style={inv.overdue ? { color: 'var(--danger)' } : undefined}>
-          {inv.overdue ? 'fällig seit' : 'fällig am'} {day(inv.due)}</span>
-      )}
-      {owed && inv.open !== inv.gross && (
-        <span>offen <Amount value={inv.open} currency={currency} size={12} weight={500} /></span>
-      )}
-      {Number(inv.credited ?? 0) > 0 && (
-        <span>gutgeschrieben <Amount value={inv.credited} currency={currency} size={12} weight={500} /></span>
-      )}
-      {(inv.reminders ?? []).map((r) => (
-        <span key={r.level} data-tip={`Neue Frist bis ${day(r.pay_until)}`}>
-          {r.word} {r.document_object_id != null ? <ObjId value={r.document_object_id} mono={false} /> : null}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-type Open = 'credit' | 'remind' | 'collect' | null;
-
-/**
- * **Eine Rechnung in der Liste der Geldereignisse** – ihr Stand und die leisen Knöpfe: «Gutschrift»
- * (nur wenn sie geht) und die nächste Mahnstufe («Zahlungserinnerung» · «2. Mahnung» · «Letzte
- * Mahnung»; gibt es sie, aber noch nicht heute, gesperrt mit dem Satz des Servers – «… ab dem …»).
- */
-export function InvoiceExtras({ order, money, inv }: { order: Order; money: Money; inv: IssuedInvoice }) {
-  const [open, setOpen] = useState<Open>(null);
-  const toggle = (o: Exclude<Open, null>) => setOpen((now) => (now === o ? null : o));
-  const next = inv.reminder;
-  return (
-    <>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--fg-3)' }}>
-        <InvoiceState inv={inv} currency={money.currency} />
-        <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 14, flex: 'none' }}>
-          {inv.may_credit && (
-            <button type="button" style={LEISE} aria-pressed={open === 'credit'} onClick={() => toggle('credit')}
-              data-tip="Die Rechnung ganz oder teilweise mindern – mit Grund, als eigenes Papier">
-              <ReceiptText size={12} /> Gutschrift</button>
-          )}
-          {next && (
-            <span data-tip={inv.may_remind ? undefined : inv.remind_why ?? undefined} className="inline-flex">
-              <button type="button" style={{ ...LEISE, ...(inv.may_remind ? {} : { color: 'var(--fg-4)', cursor: 'default' }) }}
-                disabled={!inv.may_remind} aria-pressed={open === 'remind'} onClick={() => toggle('remind')}>
-                <Mail size={12} /> {next.word}</button>
-            </span>
-          )}
-          {inv.may_collect && inv.collect_part && (
-            <button type="button" style={LEISE} aria-pressed={open === 'collect'} onClick={() => toggle('collect')}
-              data-tip="Dreimal gemahnt, die Frist ist vorbei – den Zahlungsbefehl scannen oder als Datei ablegen">
-              <Gavel size={12} /> Zahlungsbefehl ablegen</button>
-          )}
-        </span>
-      </div>
-      {open === 'credit' && inv.may_credit && (
-        <CreditForm order={order} money={money} inv={inv} onDone={() => setOpen(null)} />
-      )}
-      {open === 'remind' && inv.may_remind && next && (
-        <ReminderForm order={order} inv={inv} onDone={() => setOpen(null)} />
-      )}
-      {open === 'collect' && inv.collect_part && (
-        <DraftSheet onCancel={() => setOpen(null)}
-          seed={{ source: 'scan', art: 'Zahlungsbefehl',
-                  target: { object_id: order.object_id, part: inv.collect_part, field: 'money.collection', extra: {},
-                            label: 'Betreibung' } }}
-          onFiled={() => { setOpen(null); todoChanged(); }} />
-      )}
-    </>
-  );
 }
 
 // ─── Gutschrift ──────────────────────────────────────────────────────────────
@@ -173,7 +92,7 @@ function creditFieldOf(field: string | null, body: CreditIn): string | null {
  * **Gutschrift zu einer Rechnung** – Segment «Ganze Rechnung · Je Position · Betrag je Satz» («Je
  * Position» nur an einer Rechnung mit Positionen), der Rest steht daneben; Grund mit Vorschlägen.
  */
-function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money; inv: IssuedInvoice; onDone: () => void }) {
+export function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money; inv: IssuedInvoice; onDone: () => void }) {
   const qc = useQueryClient();
   const [mode, setMode] = useState<CreditMode>('whole');
   const [perLine, setPerLine] = useState<PerLine>({});
@@ -217,12 +136,12 @@ function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money;
         info="Steht auf dem Papier – die Partei muss die Minderung verstehen."
         error={errAt('reason')} />
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
-        <PaperButtons word={PAPER_WORDS.credit} main={false} busy={busy}
+        <PaperButtons word={PAPER_WORDS.credit} busy={busy} onBack={onDone}
           send="Gutschrift senden" issue="Ohne Mail freigeben" sure="Endgültig freigeben – Nummer ziehen"
           onMail={() => void send()} onLook={() => void look()} onIssue={() => void issue()} />
       )}
+      {!reason.trim() && <div><BackButton onClick={onDone} /></div>}
       {refusal && placed === null && <ErrorText msg={refusal.msg} />}
-      <div><button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button></div>
       {paper !== null && <PreviewSheet word={PAPER_WORDS.credit} html={paper} onClose={() => setPaper(null)} />}
     </div>
   );
@@ -279,7 +198,7 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
 // ─── Mahnung ─────────────────────────────────────────────────────────────────
 
 /** **Mahnen** – die nächste Stufe; ihr Satz vom Server geht als Text in die Mail (der Mensch sendet, M5). */
-function ReminderForm({ order, inv, onDone }: { order: Order; inv: IssuedInvoice; onDone: () => void }) {
+export function ReminderForm({ order, inv, onDone }: { order: Order; inv: IssuedInvoice; onDone: () => void }) {
   const qc = useQueryClient();
   const [paper, setPaper] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht gemahnt.');
@@ -297,11 +216,10 @@ function ReminderForm({ order, inv, onDone }: { order: Order; inv: IssuedInvoice
   return (
     <div style={FORM}>
       {next.lead && <Quiet>«{next.lead}»</Quiet>}
-      <PaperButtons word={next.word} main={false} busy={busy} send={`${next.word} senden`}
+      <PaperButtons word={next.word} busy={busy} send={`${next.word} senden`} onBack={onDone}
         onMail={() => mail({ paper: 'reminder', reminder: inv.number, word: next.word, lead: next.lead })}
         onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
-      <div><button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button></div>
       {paper !== null && <PreviewSheet word={next.word} html={paper} onClose={() => setPaper(null)} />}
     </div>
   );
@@ -317,7 +235,7 @@ export function MoneyNotes({ money }: { money: Money }) {
       {money.cancelled && (
         // Der Satz «Storniert am …» steht oben am Auftrag (`OrderOut.lock`); hier das Etikett.
         <div style={ROW} data-tip={money.cancelled_words ?? undefined}>
-          <StatusBadge cfg={{ label: MONEY_STAGES.cancelled, ...TONE.danger, icon: Ban }} size={11} />
+          <StatusBadge cfg={{ label: MONEY_STAGES.cancelled, color: 'var(--fg-2)', bg: 'var(--bg-3)', icon: Ban }} size={11} />
         </div>
       )}
       {money.delivery_hint && (
@@ -330,42 +248,34 @@ export function MoneyNotes({ money }: { money: Money }) {
   );
 }
 
-/**
- * **«Auftrag stornieren»** – leise unten (nie der rote Hauptknopf, R79); gesperrt mit dem Satz des
- * Servers, solange es nicht geht; nach dem Storno steht er nicht mehr da.
- */
-export function CancelOrder({ order, money }: { order: Order; money: Money }) {
-  const [open, setOpen] = useState(false);
-  if (money.cancelled || (!money.may_cancel && !money.cancel_why)) return null;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid var(--border-1)', paddingTop: 12 }}>
-      <span data-tip={money.may_cancel ? 'Jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine '
-        + 'Rechnung «Stornogebühr» – nicht zurückzunehmen' : money.cancel_why ?? undefined} className="inline-flex">
-        <button type="button" className="erp-actbtn" disabled={!money.may_cancel} aria-pressed={open}
-          onClick={() => setOpen((o) => !o)}><Ban size={14} /> Auftrag stornieren</button>
-      </span>
-      {open && money.may_cancel && <CancelForm order={order} money={money} onDone={() => setOpen(false)} />}
-    </div>
-  );
-}
-
 const FEE = [{ value: 'none', label: 'Ohne Stornogebühr' }, { value: 'fee', label: 'Mit Stornogebühr' }];
+/** Der Name des Knopfs je Rechtsgrund – der ganze Satz kommt vom Server (`FEE_KINDS`). */
+const FEE_KIND_LABEL: Record<FeeKind, string> = { remuneration: 'Vergütung (mit MWST)', damages: 'Annullierungsentschädigung (ohne MWST)' };
 
-/** Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, Steuercode als Knöpfe), Vorschau aller Papiere. */
-function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
+/**
+ * Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, **Rechtsgrund als Knöpfe ohne
+ * Vorbelegung** – die Vergütung mit dem Code der Leistung (`fee_codes`; Knöpfe nur bei mehr als einem);
+ * die Annullierungsentschädigung ohne MWST nur, wenn die AGB der angenommenen Offerte sie tragen – sonst
+ * steht der Grund des Servers da, `damages_why`; E5 Runde 2 A1 · G), Vorschau aller Papiere.
+ */
+export function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const qc = useQueryClient();
-  const codes = money.codes.service ?? [];
+  const known = new Map(Object.values(money.codes).flat().map((c) => [c.code, c]));
+  const codes = (money.fee_codes ?? []).map((k) => known.get(k) ?? { code: k, word: k, rate: '0' });
+  const kinds = (Object.keys(FEE_KINDS) as FeeKind[]).filter((k) => k !== 'damages' || !money.damages_why);
   const [reason, setReason] = useState('');
   const [withFee, setWithFee] = useState('none');
   const [text, setText] = useState('Stornogebühr');
   const [net, setNet] = useState('');
-  const [code, setCode] = useState(codes[0]?.code ?? '');
+  const [kind, setKind] = useState<FeeKind | ''>('');
+  const [code, setCode] = useState('');
   const [papers, setPapers] = useState<string[] | null>(null);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const { busy, run } = useAction('Nicht storniert.');
   const mail = useOfferPaper(order);
   const body: CancelIn = { reason: reason.trim(),
-    fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), tax_code: code || null } : null };
+    fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), kind: kind || null,
+      tax_code: kind === 'remuneration' ? (codes.length === 1 ? codes[0].code : code || null) : null } : null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht storniert.'));
   const at = (f: string) => (refusal?.field === f || refusal?.field === `fee.${f}` ? refusal.msg : null);
   const look = async () => {
@@ -398,20 +308,46 @@ function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDo
             <Field name="fee_net" label={`Betrag netto (${money.currency})`} value={net} onChange={setNet} decimals={2}
               required error={at('net')} />
           </div>
-          <Segmented value={code} onChange={setCode}
-            options={codes.map((c) => ({ value: c.code, label: `${c.word} ${Number(c.rate)} %` }))} />
+          <div>
+            <Label missing={!kind}>Rechtsgrund</Label>
+            <Segmented value={kind} onChange={(v) => setKind(v as FeeKind)}
+              options={kinds.map((k) => ({ value: k, label: FEE_KIND_LABEL[k] }))} />
+            <Quiet>{kind ? FEE_KINDS[kind] : 'Wählen: Vergütung oder Annullierungsentschädigung – davon hängt die MWST ab.'}</Quiet>
+            {money.damages_why && <Quiet>Keine Annullierungsentschädigung: {money.damages_why}.</Quiet>}
+            {at('kind') && <ErrorText msg={at('kind') ?? ''} />}
+          </div>
+          {kind === 'remuneration' && codes.length > 1 && (
+            <div>
+              <Label missing={!code}>Steuercode</Label>
+              <Segmented value={code} onChange={setCode}
+                options={codes.map((c) => ({ value: c.code, label: `${c.word} ${Number(c.rate)} %` }))} />
+              {at('tax_code') && <ErrorText msg={at('tax_code') ?? ''} />}
+            </div>
+          )}
         </>
       )}
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
-        <PaperButtons word={PAPER_WORDS.cancel} main={false} busy={busy}
+        <PaperButtons word={PAPER_WORDS.cancel} busy={busy} onBack={onDone}
           send="Stornieren und senden" issue="Ohne Mail stornieren" sure="Endgültig stornieren"
           onMail={papered ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}
-      {refusal && !['reason', 'fee.text', 'fee.net', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
-      <div><button type="button" className="erp-actbtn" onClick={onDone}><Undo2 size={14} /> Zurück</button></div>
+      {!reason.trim() && <div><BackButton onClick={onDone} /></div>}
+      {refusal && !['reason', 'fee.text', 'fee.net', 'fee.kind', 'fee.tax_code', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       {papers !== null && (papers.length
         ? <PreviewSheet word={PAPER_WORDS.cancel} html={papers} onClose={() => setPapers(null)} />
         : <Quiet>Der Storno stellt kein Papier – es gibt nichts gutzuschreiben.</Quiet>)}
     </div>
+  );
+}
+
+/** **Zahlungsbefehl ablegen** – der Entwurf eines Dokuments im Feld `money.collection` der Rechnung. */
+export function CollectSheet({ order, inv, onDone }: { order: Order; inv: IssuedInvoice; onDone: () => void }) {
+  if (!inv.collect_part) return null;
+  return (
+    <DraftSheet onCancel={onDone}
+      seed={{ source: 'scan', art: 'Zahlungsbefehl',
+              target: { object_id: order.object_id, part: inv.collect_part, field: 'money.collection', extra: {},
+                        label: 'Betreibung' } }}
+      onFiled={() => { onDone(); todoChanged(); }} />
   );
 }

@@ -19,13 +19,54 @@ Währung. Eine Währung je Vorgang. Toleranz 0.05 – darunter gilt eine Forderu
 | `inland_gemischt` | 3 × 320.00 (8.1) · 2 × 45.50 (2.6) · 1 × 180.00 (3.8) · 2 × 500.00 (8.1), Teilbetrag 250.00 | 8.1: 1210.00 · 3.8: 180.00 · 2.6: 91.00 | 98.01 · 6.84 · 2.37 | 1481.00 / 107.22 / 1588.22 | MWSTG 25, 26 Abs. 2 f |
 | `rundung_je_satz_auf_der_summe` | 10 × 0.15 (8.1) als einzelne Positionen | 1.50 | 0.12 (je Zeile wären es 0.10) | 1.50 / 0.12 / 1.62 | Rundung je Satz auf der Summe |
 | `rundung_kaufmaennisch` | 1 × 12.50 (2.6) | 12.50 | 0.325 → **0.33** | 12.50 / 0.33 / 12.83 | kaufmännisch, nicht Banker's |
-| `export` | Ware, Lieferadresse DE, 3 × 320.00 | Export 0 %: 960.00 | 0.00, Pflichtsatz «Steuerfreie Ausfuhrlieferung» | 960.00 / 0.00 / 960.00 | MWSTG 23 Abs. 2 Ziff. 1; Satz fest, wählbar nur `export`; erledigt erst mit Ausfuhrnachweis |
+| `export` | Ware, Lieferadresse DE, 3 × 320.00 | Export 0 %: 960.00 | 0.00, Pflichtsatz «Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)» | 960.00 / 0.00 / 960.00 | MWSTG 23 Abs. 2 Ziff. 1; Satz fest, wählbar nur `export`; erledigt erst mit Ausfuhrnachweis |
 | `reverse_charge` | Dienstleistung, Firma mit Sitz DE, 4 × 150.00 | Reverse Charge 0 %: 600.00 | 0.00, «Steuerschuldnerschaft des Leistungsempfängers» | 600.00 / 0.00 / 600.00 | MWSTG 8 Abs. 1 |
 | `nicht_im_inland_steuerbar` | Dienstleistung, Privatperson DE, 2 × 200.00 | 0 %: 400.00 | 0.00, «Ort der Dienstleistung im Ausland (MWSTG Art. 8 Abs. 1) – nicht im Inland steuerbar» | 400.00 / 0.00 / 400.00 | MWSTG 8 Abs. 1, keine MWST-Nr. nötig (V1) |
 | `dienstleistung_sitz_im_inland` | Dienstleistung, Lieferadresse DE, Sitz CH, 1 × 1000.00 (8.1) | 1000.00 | 81.00; wählbar normal · reduziert · Beherbergung | 1000.00 / 81.00 / 1081.00 | Dienstleistung folgt dem Sitz |
 | `proforma` | Ware DE, 2 × 0.00 | – (Positionen über null zählen) | – | 0.00 / 0.00 / 0.00, Papier **«Proforma-Rechnung»** | T3 Nr. 34; Wert für den Zoll steht auf dem Papier (nicht in dieser Tabelle) |
 | `fremdwaehrung_eur` | Ware DE, EUR, 3 × 299.95 | Export: 899.85 EUR | 0.00 | 899.85 / 0.00 / 899.85 | eine Währung je Vorgang; **kein Kurs** im alten Kern (Befund 5, M18) |
 | `fremdwaehrung_ohne_nachkommastellen` | Dienstleistung, Firma JP, JPY, 2 × 15000 | Reverse Charge: 30000 | 0 | 30000 / 0 / 30000 (ohne «.00») | ISO 4217 |
+
+## Ort der Leistung – die Entscheidungstabelle (E5 Runde 2, G, `domain/vat_place.decide`)
+
+Soll: `docs/konzept/neubau/mwst-ort-und-codes.md`, Inhaber H3. Je Position die Art (Ware · Arbeit an einem
+Gegenstand mit **Ort der Arbeit** · Dienstleistung); Spesen, Reise und Transport bekommen die Art der
+Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage («nur aufstellen, anschliessen,
+Probelauf» · «eingebaut, angepasst oder Abnahme vor Ort») ist eine **Pflichtwahl ohne Vorgabe**, sobald der
+Auftrag Ware und Arbeit beim Kunden im Ausland hat; sie gilt für alle Waren und Arbeiten des Auftrags. Eine
+Registrierung in DE/AT ist nicht geplant: was sie verlangte, hält an (Aufgabe `money-register`, nur Admin).
+Codes: Inland `normal/reduced/lodging` (wählbar) · `export` (0 %, «Steuerfreie Ausfuhr (Art. 23 Abs. 2
+MWSTG)», Ausfuhrnachweis Pflicht – ohne ihn 8.1 % im Hundert, keine Umbuchung) · `abroad` (0 %, «Ort der
+Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.», Ziffer 221; an ein
+Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und seine UID) · `reverse` ·
+`outside` (Dienstleistung). Spalte «Codes» je Position, «/» = wählbar, der erste der Vorschlag.
+
+| Fall | Positionen | Lieferadresse | Käufer | Bedingung | Codes | Halt | Vermerk | Recht |
+|---|---|---|---|---|---|---|---|---|
+| `ort_ware_inland` | Ware | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_ware_liechtenstein` | Ware | LI | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 3 Bst. a (Inland mit LI) |
+| `ort_ware_buesingen` | Ware | DE 78266 | privat | – | normal/reduced/lodging | – | – | MWSTG Art. 3 Bst. a (Büsingen) |
+| `ort_ware_export_dap` | Ware | DE 78462 | Firma DE123456789 | DAP | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1; Ausfuhrnachweis Pflicht |
+| `ort_ware_export_privat` | Ware | DE | privat | – | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1 |
+| `ort_ware_ddp_de` | Ware | DE | Firma DE123456789 | DDP | export | **Halt** `incoterm` + Aufgabe `money-register` | – | Inhaber H3; INEXXIO wäre Einführerin (EUSt) |
+| `ort_ware_ddp_at` | Ware | AT | Firma ATU12345678 | DDP | export | **Halt** `incoterm` + Aufgabe `money-register` | – | Inhaber H3 |
+| `ort_ware_ddp_fr` | Ware | FR | Firma ohne UID | DDP | export | – | – | Inhaber H3 nennt DE/AT |
+| `ort_arbeit_bei_inexxio_ch` | Arbeit (bei INEXXIO) | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_arbeit_bei_inexxio_ausgefuehrt` | Arbeit (bei INEXXIO) | DE | Firma DE123456789 | – | export | – | – | MWSTG Art. 23 Abs. 2 Ziff. 1; 48-h-Regel (MWST-Info 04 Ziff. 8.2.2.3) |
+| `ort_montage_ch` | Ware + Arbeit (beim Kunden) | CH | Firma ohne UID | – | normal/reduced/lodging · normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1 |
+| `ort_montage_de_ohne_wahl` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | – | export · export | **Halt** `assembly` | – | MWST-Info 06 Ziff. 2.3, 3.1, 3.3 |
+| `ort_montage_de_aufstellen` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | aufstellen | export · export | – | – | MWST-Info 06 Ziff. 3.1 |
+| `ort_montage_de_einbau_firma` | Ware + Arbeit (beim Kunden) | DE | Firma DE123456789 | Einbau | abroad · abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |
+| `ort_montage_de_einbau_privat` | Ware + Arbeit (beim Kunden) | DE | privat | Einbau | abroad · abroad | **Halt** `business` + Aufgabe `money-register` | – | Inhaber H3 |
+| `ort_pruefung_vor_ort_de_firma` | Arbeit (beim Kunden) | DE | Firma DE123456789 | – | abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 7 Abs. 1 Bst. a; § 13b UStG |
+| `ort_arbeit_vor_ort_at_privat` | Arbeit (beim Kunden) | AT | privat | – | abroad | **Halt** `business` + Aufgabe `money-register` | – | Inhaber H3 |
+| `ort_arbeit_vor_ort_at_ohne_uid` | Arbeit (beim Kunden) | AT | Firma ohne UID | – | abroad | **Halt** `uid` | «Steuerschuldnerschaft des Leistungsempfängers» | § 11 Abs. 1a UStG AT |
+| `ort_arbeit_vor_ort_at_firma` | Arbeit (beim Kunden) | AT | Firma ATU12345678 | – | abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | § 19 Abs. 1 UStG AT |
+| `ort_dienstleistung_ch` | DL | DE, Sitz CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 8 Abs. 1 |
+| `ort_dienstleistung_de_firma` | DL | DE | Firma DE123456789 | – | reverse | – | – | MWSTG Art. 8 Abs. 1 |
+| `ort_dienstleistung_de_privat` | DL | DE | privat | – | outside | – | – | MWSTG Art. 8 Abs. 1 |
+| `ort_dienstleistung_at_ohne_uid` | DL | AT | Firma ohne UID | – | reverse | **Halt** `uid` | – | § 11 Abs. 1a UStG AT |
+| `ort_spesen_folgen_der_hauptleistung` | Arbeit (beim Kunden) + Arbeit (beim Kunden) | DE | Firma DE123456789 | – | abroad · abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 19 Abs. 4 (Nebenleistung teilt das Los der Hauptleistung) |
 
 ## Lieferantenrechnung (Ausgabe) – brutto rückwärts
 
@@ -76,6 +117,7 @@ höchstens der Rest der Position; erreicht das Netto eines Satzes den Rest, ist 
 | Fall | Eingabe | Ergebnis |
 |---|---|---|
 | `storno_nach_anzahlung` | 10'000.00 netto zu 8.1; Anzahlung 30 % = 3'243.00 bezahlt; Gebühr 500.00 zu 8.1 | Gutschrift 3'000.00 / 243.00; Gebühr 500.00 / 40.50 = 540.50; offen −2'702.50 / überzahlt; Rückzahlung → 0.00 / beglichen |
+| `storno_schadenersatz` | wie oben, die Gebühr 500.00 als Schadenersatz (Annullierungsentschädigung nach AGB) | Gutschrift 3'000.00 / 243.00; Gebühr «Annullierungsentschädigung (AGB Ziff. 12.2)» 500.00 / 0.00 = 500.00, ohne Zeile MWST und **ohne Vermerk** (kein Entgelt, MWSTG Art. 18 Abs. 2 Bst. i; Code `damages`, in der Abrechnung Ziffer 910 – nachzuprüfen); nur, wenn die AGB der angenommenen Offerte Ziff. 12.2 tragen (Inhaber H1); offen −2'743.00 / überzahlt; Rückzahlung → 0.00 / beglichen |
 
 ## Mahnung – seit E5a im Neubau (`money.next_reminder`)
 
@@ -98,6 +140,11 @@ Export gestellt und bezahlt, Nachweis fehlt → Leiste «proof», `ours`, Aufgab
 Tagen ohne Änderung und ohne Geld-Zeile lässt der Vorfilter `tasks._PAYMENT_CANDIDATES` den Beleg weg:
 **die Aufgabe ist fort, der Nachweis fehlt weiter. Bestätigt** (Vorbedingung grün, bei 119 Tagen steht
 sie noch da). Soll: eine Aufgabe verschwindet nie still. `xfail(strict)` «Befund 3, behebt E5».
+
+**Im Neubau (E5 Runde 2, G):** die Aufgabe heisst `money-export-proof:<Auftrag>` (Büro, `services/place`) und
+steht von der ersten gestellten Rechnung mit Ausfuhr, **ohne Altersfilter**, bis ein Dokument im Feld
+«Ausfuhrnachweis» (`money.export_proof`) am Auftrag liegt – geprüft auch nach 200 Tagen
+(`test_ort_der_leistung.py`).
 
 ## Nicht in der Tabelle (heute nicht als Zahl prüfbar ohne Datenbank)
 

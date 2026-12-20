@@ -21,17 +21,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from html import escape
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..domain import money, policy
+from ..domain import money, policy, vat_place
 from ..domain import currency as cur
 from ..domain import number
 from ..domain.errors import Conflict, Invalid
-from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
+from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, invoices, log, objects, periods, sites
 from . import money as beleg
 
@@ -292,6 +291,11 @@ def _qty(line: money.LineLeft, quantity: Optional[Decimal]) -> str:
     return f"{quantity.normalize():f} {line.unit}".strip() if quantity is not None else ""
 
 
+def _taxable(code: str) -> bool:
+    """Trägt der Code eine Steuerzeile auf dem Papier? (Schadenersatz nicht, A1.)"""
+    return money.CODES[code].taxable if code in money.CODES else True
+
+
 def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Gutschrift** – Faden «Auftrag | Rechnung <Nr>», in den Angaben «Rechnung vom»
     und der Grund; je Position bzw. je Satz eine Zeile, Netto, MWST je Satz, «Gutschrift total»; kein
@@ -307,11 +311,13 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     net = sum((Decimal(r["net"]) for r in c.rows), Decimal(0))
     sums = [("Netto", invoices._shown(net, code))]
     sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {invoices._shown(r['net'], code)}",
-              invoices._shown(r["tax"], code)) for r in c.rows]
+              invoices._shown(r["tax"], code)) for r in c.rows if _taxable(r["code"])]
+    if not any(_taxable(r["code"]) for r in c.rows):
+        sums = []
     notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
-    facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", escape(c.reason))]
+    facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
     if c.bill.get("uid"):
-        facts.append(("Ihre UID", escape(c.bill["uid"])))
+        facts.append(("Ihre UID", c.bill["uid"]))
     doc = a4.Doc(word=ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(c.bill),
                  day=clock.day(c.doc_date),
                  refs=[("Auftrag", objects.obj_nr(c.order.object_id)), ("Rechnung", c.invoice.number)],
@@ -400,6 +406,8 @@ class FeeDraft:
     code: str
     rows: list[dict[str, str]]
     doc_date: date
+    #: Der Rechtsgrund (``money.FEE_KINDS``) – Entgelt oder Schadenersatz.
+    kind: str = money.FEE_REMUNERATION
 
     @property
     def gross(self) -> Decimal:
@@ -419,28 +427,55 @@ class CancelDraft:
     fee: Optional[FeeDraft]
 
 
+def fee_codes(db: Session, order: Order, voucher: Voucher, bill: dict[str, Any]) -> tuple[str, ...]:
+    """►► **Die Codes einer Vergütung erbrachter Leistung** – die Codes, die an den Positionen des Auftrags
+    wählbar sind (die Vergütung folgt der Leistung); ohne Position die einer Dienstleistung. ◄◄"""
+    rows = beleg.lines_of(db, voucher)
+    found = [c for ln in rows for c in beleg.allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows)]
+    return tuple(dict.fromkeys(found)) or beleg.allowed(bill, vat_place.SERVICE, voucher=voucher)
+
+
+def damages_problem(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Warum es keine Annullierungsentschädigung gibt** – oder ``None``: die AGB der angenommenen
+    Offerte tragen die Klausel Ziff. 12.2 (``legal.clause_problem``, Inhaber H1). ◄◄"""
+    from . import legal, offers
+    yes = offers.acceptance_of(db, voucher)
+    if yes is None:
+        return "es gibt keine angenommene Offerte"
+    offer = db.get(Offer, yes.offer_id)
+    doc = db.get(Document, offer.terms_document_id) if offer is not None and offer.terms_document_id else None
+    if doc is None:
+        return "die angenommene Offerte hält keine AGB fest"
+    return legal.clause_problem(db, doc)
+
+
 def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> Optional[FeeDraft]:
-    """Die Gebühr aus der Eingabe – Betrag netto > 0, Steuercode einer Leistung (nach Anschrift wählbar,
-    vorbelegt der erste, R63), mit einem Satz für heute."""
+    """Die Gebühr aus der Eingabe – Rechtsgrund Pflicht ohne Vorbelegung (A1, G, ``money.assert_fee``): die
+    Vergütung erbrachter Leistung mit dem Code der Leistung (``fee_codes``) und dem Halt des Orts der Leistung
+    (``money.assert_place``), die Annullierungsentschädigung
+    ohne MWST (Code ``damages``) nur mit der Klausel in den AGB der Zusage (``damages_problem``); Betrag
+    netto > 0, mit einem Satz für heute."""
     if data is None:
         return None
     bill = beleg.billing(db, order)
-    choices = beleg.allowed(bill, "service")
-    code = data.tax_code or choices[0]
-    net = _value(data.net, "net")
+    code = money.assert_fee(getattr(data, "kind", None), data.tax_code, fee_codes(db, order, voucher, bill),
+                            damages_problem(db, voucher))
+    if data.kind != money.FEE_DAMAGES:
+        # Die Vergütung erbrachter Leistung ist Entgelt mit dem Code der Leistung – sie hält wie jedes Papier am
+        # Ort der Leistung (G). Die Annullierungsentschädigung ist Schadenersatz, keine Leistung: kein Ort, kein Halt.
+        beleg.assert_place(db, order, voucher, field="fee.kind", bill=bill)
+    net = _value(data.net, "fee.net")
     if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
         raise Invalid(f"Die Stornogebühr ist ein Betrag netto über 0, auf {voucher.currency} gerundet "
-                      f"(«500.00»).", field="net")
-    found = money.line_problem(kind="service", code=code, price=net, zero_reason=None, allowed=choices)
-    if found:
-        raise Invalid(found[1], field="tax_code")
+                      f"(«500.00»).", field="fee.net")
     problem = money.rate_problem(code, day, day)
     if problem:
-        raise Invalid(problem, field="tax_code")
-    text = (data.text or "").strip() or money.FEE_TEXT
+        raise Invalid(problem, field="fee.tax_code")
+    text = (data.text or "").strip() or (money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
+                                         else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
-                    doc_date=day)
+                    doc_date=day, kind=data.kind)
 
 
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
@@ -465,14 +500,16 @@ def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data:
 
 def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil; Faden wie jede
-    Rechnung (Auftrag, angenommene Offerte). ◄◄"""
+    Rechnung (Auftrag, angenommene Offerte). Als Annullierungsentschädigung ohne Netto, ohne MWST und ohne
+    Vermerk (G); die Zeile nennt die Klausel. ◄◄"""
     company = sites.require_own(db, f.order.company_object_id)
     code = f.voucher.currency
     row = f.rows[0]
+    taxable = money.CODES[row["code"]].taxable
     facts = [("Leistungsdatum", clock.day(f.doc_date)),
              ("Zahlbar bis", clock.day(f.doc_date + timedelta(days=f.voucher.due_days)))]
     if f.bill.get("uid"):
-        facts.append(("Ihre UID", escape(f.bill["uid"])))
+        facts.append(("Ihre UID", f.bill["uid"]))
     doc = a4.Doc(word=invoices.ART, number=number_ or invoices.NO_NUMBER, to=beleg.addressee(f.bill),
                  day=clock.day(f.doc_date), refs=invoices.thread_of(db, f.order, f.voucher), facts=facts,
                  lines=[a4.Line(qty="1", name=f.text, sub="", price=invoices._shown(f.net, code),
@@ -480,7 +517,7 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
                  currency=code,
                  sums=[("Netto", invoices._shown(row["net"], code)),
                        (f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf {invoices._shown(row['net'], code)}",
-                        invoices._shown(row["tax"], code))],
+                        invoices._shown(row["tax"], code))] if taxable else [],
                  notes=[row["note"]] if row.get("note") else [], total=invoices._shown(f.gross, code),
                  payslip=invoices._payslip(f, company, number_), sender=invoices.sender_of(company))
     return a4.render(doc)
@@ -515,11 +552,13 @@ def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) 
         docs.append(doc)
     db.add(Cancellation(voucher_id=s.voucher.id, reason=s.reason,
                         fee_event_id=fee_event.id if fee_event is not None else None,
+                        fee_kind=s.fee.kind if s.fee is not None else None,
                         created_by=actor.id if actor is not None else None))
     db.flush()
     log.event(db, "money.cancel", s.order.object_id,
               {"credits": [d.object_id for d in docs[:len(s.credits)]],
-               "fee": docs[-1].object_id if fee_event is not None else None})
+               "fee": docs[-1].object_id if fee_event is not None else None,
+               "fee_kind": s.fee.kind if s.fee is not None else None})
     return docs
 
 
@@ -563,7 +602,8 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     """►► **Je Rechnung Gutschrift und Mahnung, dazu Storno und Lieferstopp** – jede Handlung mit ``may_*``
     und Satz (R84): ``may_credit`` / ``credit_why`` mit dem Rest je Satz und je Position, offen je Rechnung,
     die Mahnungen und die nächste Stufe (``may_remind`` / ``remind_why``), ``may_cancel`` / ``cancel_why``,
-    die Gutschriften. ◄◄"""
+    die Gutschriften; zur Stornogebühr die Codes einer Vergütung (``fee_codes``) und warum es keine
+    Annullierungsentschädigung gibt (``damages_why``). ◄◄"""
     from . import reminders
     today = clock.today()
     allowed = viewer is not None and policy.may(viewer, "money.payment")
@@ -595,4 +635,6 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
             "cancelled": gone is not None, "cancelled_words": beleg.cancelled_words(gone) if gone else None,
             "may_cancel": why_cancel is None, "cancel_why": why_cancel,
             "cancel_credits": sum(1 for b in found if b.gross != 0 and b.left) if gone is None else 0,
+            "fee_codes": list(fee_codes(db, order, voucher, beleg.billing(db, order))) if voucher else [],
+            "damages_why": damages_problem(db, voucher),
             "delivery_hint": reminders.hint(db, order, voucher)}

@@ -1099,6 +1099,11 @@ class ApiClient {
       { path: { object_id: objectId }, body: { ownership } });
   }
 
+  /** Lieferbedingung und Montage im Ausland (E5 Runde 2, G) – daraus folgt der Steuercode von Ware und Arbeit. */
+  setAbroad(objectId: number, body: In<'put', '/api/v1/erp/orders/{object_id}/money/abroad'>) {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/abroad', { path: { object_id: objectId }, body });
+  }
+
   /** Das Papier der Offerte ohne Nummer – nichts gespeichert. */
   offerPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/offer/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/offer/preview', { path: { object_id: objectId }, body });
@@ -1112,6 +1117,11 @@ class ApiClient {
   /** Die Zusage von Hand erfassen – wer, wie, optional ein Dokument; genau einmal. */
   acceptOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/accept'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/accept', { path: { object_id: objectId }, body });
+  }
+
+  /** **Ablehnung erfassen** (D5) – die aktuelle Offerte von Hand, der Grund freiwillig; die Antwort ist der Abschnitt «Geld». */
+  rejectOffer(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reject'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reject', { path: { object_id: objectId }, body });
   }
 
   /** Das Papier einer Anzahlungs- bzw. Teilrechnung ohne Nummer – nichts gespeichert. */
@@ -1168,6 +1178,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/refunds', { path: { object_id: objectId }, body });
   }
 
+  /** «Mit Karte erstatten» (E2) – ausgelöst beim Zahlungsdienst, gebucht erst über seine Meldung. */
+  cardRefund(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/card-refunds'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/card-refunds', { path: { object_id: objectId }, body });
+  }
+
   /** Das Papier der nächsten Mahnung ohne Nummer – nichts gespeichert. */
   reminderPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/preview', { path: { object_id: objectId }, body });
@@ -1217,6 +1232,11 @@ class ApiClient {
   /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */
   acceptDocument(token: string, nr: number, name: string) {
     return this.call('post', '/api/v1/public/document/{token}/{nr}/accept', { path: { token, nr }, body: { name } });
+  }
+
+  /** **Offerte ablehnen** (öffentlich, `/dokument`, D5) – Name, Grund freiwillig; die Antwort ist die Seite. */
+  rejectDocument(token: string, nr: number, body: In<'post', '/api/v1/public/document/{token}/{nr}/refuse'>) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/refuse', { path: { token, nr }, body });
   }
 
   /** Bis wann die Bücher einer eigenen Gesellschaft abgeschlossen sind. */

@@ -218,7 +218,8 @@ def _unsigned(db: Session, book, today: date) -> list:
 
 
 def _companies(db: Session) -> list[Task]:
-    """An einer eigenen Gesellschaft: fehlende Feiertage und Rechtstexte – nur der Admin."""
+    """An einer eigenen Gesellschaft: fehlende Feiertage, fehlende Rechtstexte und eine neue Fassung der
+    Vorlage – nur der Admin."""
     from . import holidays, legal
     out: list[Task] = []
     today = clock.today()
@@ -233,6 +234,11 @@ def _companies(db: Session) -> list[Task]:
                                 part="dokumente", since=born.get(c.object_id) or clock.utcnow(),
                                 competence=None,
                                 rule="admin"))
+            newer = legal.outdated(db, c, kind)
+            if newer is not None:
+                # Eine neue Fassung der Vorlage gilt (z. B. AGB mit Ziff. 12.2 ab 1.1.2027): «Aus Vorlage».
+                out.append(Task(key=f"legal:{c.object_id}:{kind}:{newer.isoformat()}", object_id=c.object_id,
+                                part="dokumente", since=start_of(newer), competence=None, rule="admin"))
         for found in holidays.holiday_tasks(db, c, today):
             out.append(Task(key=f"holidays:{c.object_id}:{_hash(found.label)}",
                             object_id=c.object_id, part="feiertage",

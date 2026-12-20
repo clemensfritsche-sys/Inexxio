@@ -42,7 +42,12 @@ Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler r
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
 Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
            einer offenen Rechnung setzt das Zahlfeld auf unsere Seite (Stripe.js erst beim Klick); gebucht wird nur durch den Webhook (checkout.session.completed,
-           signaturgeprüft, genau einmal über payments.record; docs/stripe-setup.md). Bankdatei
+           signaturgeprüft, genau einmal über payments.record; danach genau eine Zahlungsbestätigung
+           über outbox, stripe_pay._thank; docs/stripe-setup.md). Schlüssel eingeschränkt (rk_…).
+           «Mit Karte erstatten» im ERP (stripe_pay.card_refund: Refund API, Idempotency-Key je
+           Dialog; money.refund_requested VOR dem Aufruf in eigener, sofort gespeicherter Sitzung, danach
+           money.refund_sent bzw. money.refund_failed; höchstens der Rest DIESER Zahlung,
+           payments.card_left – gebucht nur durch charge.refunded). Bankdatei
            camt.054/053 (domain/camt, services/bank_file) ordnet Gutschriften über die Referenz zu
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.
            OPTIONAL: ohne OAuth-Client wird eine Mail nur erfasst (docs/gmail-setup.md)
@@ -92,12 +97,16 @@ Backend und Frontend (Erreichbarkeit + Exporte ohne Leser).
 
 **Der Kern ist im Neubau** (Prozess, Artikel, Stück, Auftrag, Geld): verbindlich ist das Zielbild
 `docs/konzept/neubau/zielbild-fassung-9.md`, gebaut wird nach `docs/konzept/neubau/bauplan.md`; was davon
-steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte, Zusage, Anzahlung, Schlussrechnung» und E5a «Korrigieren und mahnen»** (E5a: Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr, Rückzahlung – Karte nur über den Webhook `charge.refunded` –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp als Hinweis – `services/credits`, `reminders`, Migration 222, Oberfläche `order/order-correct.tsx`, `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`; Offerte mit Zusage per Link, «Geld vorher» mit Tor T2, Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl – `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`; E3: Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
+steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnung stellen», E3 «Geld kommt herein», E4 «Offerte, Zusage, Anzahlung, Schlussrechnung» und E5a «Korrigieren und mahnen»** (E5a: Gutschrift ganz · je Position · je Satz, Storno mit Stornogebühr – **Rechtsgrund Pflicht, ohne Vorbelegung**: Vergütung mit dem Code der Leistung oder Annullierungsentschädigung ohne MWST und ohne Vermerk – diese nur, wenn die AGB der angenommenen Offerte Ziff. 12.2 tragen (`money.fee_problem` ↔ `assert_fee`, `credits.damages_problem`, `cancellations.fee_kind`) –, Rückzahlung – Karte ausgelöst im ERP mit «Mit Karte erstatten» (`stripe_pay.card_refund`, Obergrenze ohne ausgelöste `payments.card_refundable`, an der Zahlung «Erstattung ausgelöst, wird gebucht»), gebucht nur über den Webhook `charge.refunded`; an einer Vorauszahlung «Quittung senden» (die Mail mit dem Papier); vor jeder Rechnung je Quittung ein Papier «Gutschrift zur Quittung <Nr> vom <Datum>» mit Netto und Steuer je Satz (`payments.refund`, `money_events.credits_id` → die Zahlung, I32) –, Mahnung 1–3 ohne Gebühr und Zins, Lieferstopp als Hinweis; **Ort der Leistung** (E5 Runde 2 G): Positionsart Ware · Arbeit (mit Ort) · Dienstleistung, Lieferbedingung und Montage am Beleg (`PUT …/money/abroad`), Codes nach `domain/vat_place`, Halt mit Satz, Aufgaben `money-register` · `money-export-proof` (`services/place`), Quittung mit Pflichtzeile «Für: … gemäss Offerte <Nr> vom <Datum>», AGB-Vorlage `2027-01-01` mit Ziff. 12.2 (ältere Rechtstexte: Admin-Aufgabe, die neue Vorlage zu übernehmen – `legal.outdated`) – `services/credits`, `reminders`, `place`, Migrationen 222 · 223 · 225, Oberfläche im Abschnitt «Geld» des Auftrags – Stand mit Stufenleiste · «Als Nächstes» mit genau einer Handlung, der Rest unter «Weitere» · Papiere und Zahlungen als Zeitlinie · Positionen · Summen · Bedingungen (`order/order-money.tsx`), `docs/konzept/neubau/e5-korrigieren-mahnen-ausland.md`; Offerte mit Zusage oder Ablehnung per Link (oder von Hand, genau eins je Offerte, eine Ablehnung von aussen wird eine offene Nachricht, `offer_rejections`), «gültig bis» mit 14 · 30 · 60 Tagen, die Anzahlung in der Offerte (im Fingerabdruck, vorbelegt in der Anzahlungsrechnung), **die Verrechnung als EINE Frage der Vorlage** (`billing`: keine Rechnung · Rechnung am Schluss · Offerte → Schlussrechnung · Offerte → Anzahlung x % → Schlussrechnung; «Geld vorher» daraus abgeleitet, Tor T2; bei «keine Rechnung» weist T7 jede Rechnung ab – Migration 224), Aufgabe «Schlussrechnung stellen», Anzahlungs-, Teil- und Schlussrechnung mit Abzug je Satz, Eigentumswahl – `services/offers`, `docs/konzept/neubau/e4-offerte-schluss.md`; E3: Zahlung, Ausbuchung je Satz, Überzahlung, Gegenbuchung, Quittung vor der Rechnung, offene Posten, Bankdatei camt.054/053, Karte über Stripe Checkout – `services/payments`, `bank_file`, `docs/konzept/neubau/e3-geld-herein.md`). E2: Vorlage mit
 Fassungen (`<Nr>-<n>`, `objects.version_nr` – an der Vorlage selbst nur «Fassung n», sonst überall nur «Nr-n»; **der Name gehört zur Fassung**: frei nur vor der ersten, danach nur mit einer neuen, `templates.name_problem` ↔ `assert_name`, `versions.name`), Auftrag (Anlegen = Freigeben, Fassung fest; **für die Firma oder privat** `orders.business`, vorbelegt «Firma», fest ab dem ersten Papier – `money.buyer_problem` ↔ `assert_buyer`, `billing` liest es), Beleg mit Positionen
 am Auftrag (Einheit aus der festen Liste `domain/money.UNITS` mit UN/ECE-Code, als Knöpfe), Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
 Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
-**Die Papiere des Geldes** (Inhaber 20.12.2026, `services/a4`): im Kopf Nummer | Datum, darunter **der rote
-Faden** (`Doc.refs`: «Auftrag <Nr>», dazu die angenommene Offerte bzw. bei der Quittung die Rechnung); getrennt
+**Die Papiere des Geldes** (Inhaber 20.12.2026, Änderungsakte U24, `services/a4`): über der Haarlinie nur das grosse
+Wort und «Nr. <Nr> | <Datum>»; unter der Linie zuoberst in den Angaben fett **der rote Faden** (`Doc.refs`: «Auftrag
+<Nr>», dazu die angenommene Offerte bzw. bei Quittung und Gutschrift die Rechnung oder Quittung), eine feine Linie,
+dann die übrigen Angaben; eine Folgeseite mit nur dem Zahlteil trägt «Nr. | Datum | Auftrag <Nr>». **Jede Rechnung
+heisst gross «Rechnung»** (auch Anzahlungs-, Teil- und Schlussrechnung), ihre Art steht als fette erste Zeile
+(`Doc.lead`), Betreff «Rechnung <Nr>» (`money.paper_title`); im ERP bleibt die Art. Getrennt
 wird mit einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»; **AGB hängen an keinem Papier** – nur die
 Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält das Dokument fest
 (`offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers «<Wort> <Nr>
@@ -873,10 +882,20 @@ Oberfläche und Dienst garantiert dasselbe.
   Registry `objects` (hält auch Nummern entfernter Typen, `objects.TYPES`). Im Neubau ist die
   Rechnungsnummer die Objektnummer des Rechnungspapiers, und ein Strich nach einer Nummer heisst
   Fassung (Zielbild R1, R4; E2).
-- **MWST CH** (`domain/voucher.VAT_RATES`, als Bibliothek; im Neubau Steuercodes mit Gültigkeit, R63, E2): 8.1 % · 2.6 % · 3.8 % · 0 % Export (Ware ins Ausland) ·
-  0 % Reverse Charge (Dienstleistung an eine Firma im Ausland, mit ihrer MWST-Nr.) · 0 % nicht im
-  Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) – je mit Pflichtsatz auf dem Beleg;
-  dazu «Ohne MWST» nur für eine Lieferantenrechnung.
+- **MWST CH** (Steuercodes `domain/money.CODES` aus `domain/voucher.VAT_RATES`, mit Gültigkeit, R63): 8.1 % ·
+  2.6 % · 3.8 % · 0 % Export «Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)» (Ware ins Ausland, Ausfuhrnachweis
+  im Feld `money.export_proof`, sonst 8.1 % im Hundert – keine Umbuchung) · 0 % `abroad` «Ort der Lieferung im
+  Ausland» (Ziff. 221: Arbeit oder Montage mit Einbau beim Kunden im Ausland; an Unternehmer DE/AT dazu
+  «Steuerschuldnerschaft des Leistungsempfängers» und UID) · 0 % Reverse Charge (Dienstleistung an eine Firma
+  im Ausland) · 0 % nicht im Inland steuerbar (Dienstleistung an eine Privatperson im Ausland) · `damages`
+  ohne MWST und ohne Vermerk (nur die Annullierungsentschädigung) – je mit Pflichtsatz auf dem Papier. **Der
+  Code folgt dem Ort der Leistung** (E5 Runde 2 G): EINE reine Funktion `domain/vat_place.decide` aus der Art
+  der Position (Ware · Arbeit an einem Gegenstand mit Ort «bei INEXXIO» · «beim Kunden» · Dienstleistung),
+  Lieferadresse, Sitz, Firma/privat, UID, Lieferbedingung (Incoterm) und Montage (Pflichtwahl ohne Vorgabe,
+  nur bei Ware mit Arbeit beim Kunden im Ausland); Inland = CH, LI, Büsingen 78266; gewählt wird nur bei mehr
+  als einem Code. Was in DE/AT eine Registrierung verlangte (privat mit Lieferung im Ausland, DDP), hält an
+  (Satz am Feld, Aufgabe `money-register`, Admin); Unternehmer in AT ohne UID ebenso. Die Entscheidungstabelle
+  steht als Fälle im MWST-Soll; dazu «Ohne MWST» nur für eine Lieferantenrechnung.
 
 ## Design System (VERBINDLICH)
 Grundlage ALLER Oberflächen (Website, Konto, ERP, E-Mail, Papiere). Regeln, wie sie gebaut sind:

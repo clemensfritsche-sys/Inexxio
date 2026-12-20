@@ -63,6 +63,8 @@ FIELDS: dict[str, str] = {
     "money.credit": "Gutschrift",
     "money.reminder": "Mahnung",
     "money.collection": "Betreibung",
+    # E5 Runde 2 G: der Ausfuhrnachweis (Veranlagungsverfügung Export) am Auftrag mit Ausfuhr
+    "money.export_proof": "Ausfuhrnachweis",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und

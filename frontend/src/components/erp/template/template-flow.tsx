@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CircleSlash, FileText, HandCoins, Handshake, ReceiptSwissFranc, type LucideIcon } from 'lucide-react';
+import { CircleSlash, HandCoins, Handshake, ReceiptSwissFranc, type LucideIcon } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { TEMPLATE_WORDS, lookup } from '@/lib/vocab';
@@ -12,39 +12,31 @@ import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import type { Template } from '@/types';
 
-/** Die Wahl am Schluss: Rechnung oder keine – Pflicht, ohne Vorbelegung (`domain/template`). */
-export type Invoice = keyof typeof TEMPLATE_WORDS.invoice;
+/** Die Verrechnung – EINE Frage (`domain/template`, D1): Pflicht, ohne Vorbelegung. */
+export type Billing = keyof typeof TEMPLATE_WORDS.billing;
 
-const INVOICE_ICONS: Record<Invoice, LucideIcon> = { at_end: ReceiptSwissFranc, none: CircleSlash };
-/** Zuerst die Rechnung – der häufigere Fall (Zielbild 5.1: «Rechnung: keine | am Schluss»). */
-const INVOICE_ORDER: Invoice[] = ['at_end', 'none'];
-
-/** Geld vor der Arbeit (R45, E4): nichts · Offerte und Zusage · dazu eine Anzahlung (`domain/template`). */
-type Before = keyof typeof TEMPLATE_WORDS.money_before;
-const BEFORE_ORDER: Before[] = ['nothing', 'offer', 'deposit'];
-const BEFORE_ICONS: Record<Before, LucideIcon> = { nothing: FileText, offer: Handshake, deposit: HandCoins };
-const BEFORE_TIP: Record<Before, string> = {
-  nothing: 'Die Arbeit beginnt gleich mit dem Auftrag.',
-  offer: 'Die Arbeit beginnt erst mit der Zusage zur Offerte.',
-  deposit: 'Die Arbeit beginnt erst, wenn die Anzahlung bezahlt ist.',
+/** Die Reihenfolge der Knöpfe – vom Einfachen zum Vollen. */
+const BILLING_ORDER: Billing[] = ['none', 'at_end', 'offer', 'deposit'];
+const BILLING_ICONS: Record<Billing, LucideIcon> = {
+  none: CircleSlash, at_end: ReceiptSwissFranc, offer: Handshake, deposit: HandCoins,
+};
+const BILLING_TIP: Record<Billing, string> = {
+  none: 'Der Auftrag stellt keine Rechnung.',
+  at_end: 'Die Arbeit beginnt gleich; am Schluss die Rechnung.',
+  offer: 'Zuerst die Offerte – die Arbeit beginnt mit der Zusage; am Schluss die Schlussrechnung.',
+  deposit: 'Zuerst die Offerte – die Arbeit beginnt, wenn die Anzahlung bezahlt ist; am Schluss die Schlussrechnung.',
 };
 
-/** Die Wahl «Geld vorher» des Entwurfs – eine ältere Fassung ohne Angabe: nichts. */
-function beforeOf(content: Template['draft']): Before {
-  const v = content.money_before;
-  return v === 'offer' || v === 'deposit' ? v : 'nothing';
+/** Die Verrechnung des Entwurfs – `null`, solange keine gewählt ist. */
+function billingOf(content: Template['draft']): Billing | null {
+  const v = content.billing;
+  return typeof v === 'string' && (BILLING_ORDER as string[]).includes(v) ? v as Billing : null;
 }
 
 /** Ein Teil des Inhalts (`draft`), wie ihn der Server schickt – ein Objekt oder nichts. */
 function part(content: Template['draft'], key: string): Record<string, unknown> {
   const v = content[key];
   return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-}
-
-/** Die Wahl «Rechnung» des Entwurfs – `null`, solange keine getroffen ist. */
-export function invoiceOf(content: Template['draft']): Invoice | null {
-  const v = part(content, 'end').invoice;
-  return v === 'at_end' || v === 'none' ? v : null;
 }
 
 /** Ein Wert als Etikett – heute die einzige Wahl, darum keine Auswahl (R82). */
@@ -58,21 +50,20 @@ function Chip({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * ►►► **Der Ablauf einer Vorlage – Start · Schritte · Schluss** (Zielbild 5.1, E2). ◄◄◄
+ * ►►► **Der Ablauf einer Vorlage – Start · Verrechnung · Schritte** (Zielbild 5.1, E2; D1). ◄◄◄
  *
- * Start hat heute eine Wahl (Etikett, keine Auswahl); **Geld vorher** (R45, E4) als drei Knöpfe –
- * «Nichts vorher» · «Offerte und Zusage» · «Offerte, Zusage und Anzahlung» mit dem Anteil in Prozent;
- * Schritte kommen später; am Schluss die **Pflichtwahl** «Rechnung am Schluss» · «Keine Rechnung» als zwei grosse
- * Knöpfe, nichts vorbelegt. Darunter das Freigeben der nächsten Fassung – oder das Schloss mit dem
- * Satz des Servers (R84).
+ * Start hat heute eine Wahl (Etikett, keine Auswahl); die **Verrechnung** ist EINE Pflichtfrage als vier
+ * Knöpfe, nichts vorbelegt – «Keine Rechnung» · «Rechnung am Schluss» · «Offerte → Schlussrechnung» ·
+ * «Offerte → Anzahlung → Schlussrechnung» mit dem Anteil in Prozent (die Regel des Betriebs, vorbelegt in
+ * der Offerte). Schritte kommen später. Darunter das Freigeben der nächsten Fassung – oder das Schloss mit
+ * dem Satz des Servers (R84).
  */
 export function TemplateFlow({ template, onReleased }: {
   template: Template; onReleased: (t: Template) => void;
 }) {
-  const [invoice, setInvoice] = useState<Invoice | null>(() => invoiceOf(template.draft));
+  const [billing, setBilling] = useState<Billing | null>(() => billingOf(template.draft));
   const start = part(template.draft, 'start');
   const pieces = lookup(TEMPLATE_WORDS.pieces, String(start.pieces ?? 'none'));
-  const [before, setBefore] = useState<Before>(() => beforeOf(template.draft));
   const [percent, setPercent] = useState(() => {
     const p = template.draft.deposit_percent;
     return typeof p === 'number' ? String(p) : '';
@@ -87,22 +78,22 @@ export function TemplateFlow({ template, onReleased }: {
         </div>
       </div>
       <div>
-        <Label>Geld vorher</Label>
-        <div className="erp-choice" role="group" aria-label="Geld vorher">
-          {BEFORE_ORDER.map((k) => {
-            const Icon = BEFORE_ICONS[k];
+        <Label missing={!billing}>Verrechnung</Label>
+        <div className="erp-choice" role="group" aria-label="Verrechnung">
+          {BILLING_ORDER.map((k) => {
+            const Icon = BILLING_ICONS[k];
             return (
-              <button key={k} type="button" className="erp-choice-tile" aria-pressed={before === k}
-                disabled={!may} onClick={() => setBefore(k)} data-tip={BEFORE_TIP[k]}>
-                <Icon size={20} aria-hidden /> {TEMPLATE_WORDS.money_before[k]}
+              <button key={k} type="button" className="erp-choice-tile" aria-pressed={billing === k}
+                disabled={!may} onClick={() => setBilling(k)} data-tip={BILLING_TIP[k]}>
+                <Icon size={20} aria-hidden /> {TEMPLATE_WORDS.billing[k]}
               </button>
             );
           })}
         </div>
-        {before === 'deposit' && (
+        {billing === 'deposit' && (
           <div style={{ maxWidth: 200, marginTop: 12 }}>
             <Field name="deposit_percent" label="Anzahlung (%)" value={percent} onChange={setPercent} decimals={0}
-              required readOnly={!may} info="Der Anteil am Total brutto, ganze Zahl 1–100 – vorbelegt in der Anzahlungsrechnung." />
+              required readOnly={!may} info="Der Anteil am Total brutto, ganze Zahl 1–100 – vorbelegt in der Offerte, die Anzahlungsrechnung übernimmt sie." />
           </div>
         )}
       </div>
@@ -110,32 +101,18 @@ export function TemplateFlow({ template, onReleased }: {
         <Label>Schritte</Label>
         <Quiet>Schritte kommen mit der nächsten Etappe – heute läuft ein Auftrag von Start bis Schluss.</Quiet>
       </div>
-      <div>
-        <Label missing={!invoice}>Schluss · Rechnung</Label>
-        <div className="erp-choice" role="group" aria-label="Rechnung am Schluss">
-          {INVOICE_ORDER.map((k) => {
-            const Icon = INVOICE_ICONS[k];
-            return (
-              <button key={k} type="button" className="erp-choice-tile" aria-pressed={invoice === k}
-                disabled={!may} onClick={() => setInvoice(k)}>
-                <Icon size={20} aria-hidden /> {TEMPLATE_WORDS.invoice[k]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <Release template={template} invoice={invoice} money={{ before, percent }} onReleased={onReleased} />
+      <Release template={template} billing={billing} percent={percent} onReleased={onReleased} />
     </div>
   );
 }
 
 /**
  * **Die nächste Fassung freigeben** – Grund und Knopf «Fassung n freigeben» (an der Vorlage nur die Zahl). Darf ich nicht, oder
- * fehlt die Wahl am Schluss, steht das Schloss mit genau dem Satz des Servers (`release_problem`
+ * fehlt die Verrechnung, steht das Schloss mit genau dem Satz des Servers (`release_problem`
  * bzw. die Lücke) – kein toter Knopf. Ein fehlender Grund ist die Antwort des Tors T1, am Feld.
  */
-function Release({ template, invoice, money, onReleased }: {
-  template: Template; invoice: Invoice | null; money: { before: Before; percent: string };
+function Release({ template, billing, percent, onReleased }: {
+  template: Template; billing: Billing | null; percent: string;
   onReleased: (t: Template) => void;
 }) {
   const [reason, setReason] = useState('');
@@ -145,12 +122,12 @@ function Release({ template, invoice, money, onReleased }: {
   const { busy, error, run } = useAction('Nicht freigegeben.');
   const n = template.versions.length + 1;
   if (!template.may_release) return <GateLock sentence={template.release_problem ?? ''} />;
-  if (!invoice) return <GateLock sentence={template.gaps[0] ?? template.release_problem ?? ''} />;
+  if (!billing) return <GateLock sentence={template.gaps[0] ?? template.release_problem ?? ''} />;
   const release = async () => {
     setField(null);
     // Der Anteil gehört nur zur Anzahlung – sonst weist der Dienst ihn ab (`domain/template.clean`).
-    const content: Template['draft'] = { ...template.draft, money_before: money.before, end: { ...part(template.draft, 'end'), invoice } };
-    if (money.before === 'deposit') content.deposit_percent = money.percent.trim() ? Number(money.percent) : null;
+    const content: Template['draft'] = { ...template.draft, billing };
+    if (billing === 'deposit') content.deposit_percent = percent.trim() ? Number(percent) : null;
     else delete content.deposit_percent;
     const done = await run(() => api.releaseVersion(template.object_id, { content, reason, name: n > 1 ? name.trim() || null : null }),
       (e) => setField(e instanceof ApiError ? e.field ?? null : null));

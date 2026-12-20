@@ -130,7 +130,7 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
         facts.insert(1, ("Austritt", short(a)))
     doc = a4.Doc(word="Schlussabrechnung" if final else "Lohnabrechnung", number="", numbered=True,
                  to=head.person,
-                 facts=[(a, escape(b)) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
+                 facts=[(a, b) for a, b in facts if b], day=f"{pay:%d.%m.%Y}",
                  letter=_lines(slip) + _time(slip) + _foot(slip, pay, head.iban), sender=head.sender)
     return a4.render(doc)
 
@@ -192,9 +192,9 @@ def qst_html(*, canton: str, label: str, start: date, end: date, employer: str, 
              f"<tbody>{body}</tbody></table>")
     doc = a4.Doc(word="Quellensteuer", number="", numbered=True,
                  to=[f"Kanton {canton}", "Abrechnung über die Quellensteuern"],
-                 facts=[("Periode", escape(label)), ("Von–bis", f"{start:%d.%m.%Y}–{end:%d.%m.%Y}"),
-                        ("Arbeitgeberin", escape(employer)),
-                        ("Abrechnungsnummer", escape(debtor or "noch keine"))],
+                 facts=[("Periode", label), ("Von–bis", f"{start:%d.%m.%Y}–{end:%d.%m.%Y}"),
+                        ("Arbeitgeberin", employer),
+                        ("Abrechnungsnummer", debtor or "noch keine")],
                  day=f"{clock.today():%d.%m.%Y}", letter=table, currency="CHF",
                  sums=[("Total Quellensteuer", chf(total)),
                        (f"abzüglich {commission_pct:.2f} % Bezugsprovision", "−" + chf(provision))],
@@ -226,7 +226,7 @@ def uvg_html(*, person: list[str], employer: str, sender: str | list[str], exit_
               + f'<p style="font-size:11px;color:#666">{escape(employer)} · Versicherer: Suva · '
                 'UVG Art. 3 Abs. 2 und 3, UVV Art. 72 Abs. 2</p>')
     doc = a4.Doc(word="Abredeversicherung", number="", to=person,
-                 facts=[("Arbeitgeberin", escape(employer)), ("Austritt", f"{exit_day:%d.%m.%Y}"),
+                 facts=[("Arbeitgeberin", employer), ("Austritt", f"{exit_day:%d.%m.%Y}"),
                         ("Versichert bis", f"{until:%d.%m.%Y}")],
                  day=f"{today:%d.%m.%Y}", letter=letter, sender=sender)
     return a4.render(doc)
@@ -326,7 +326,7 @@ def certificate_html(cert: dict, head: CertificateHead) -> str:
               + '<p style="margin:12px 0 4px;font-size:12px;font-weight:600">15 · Bemerkungen</p>'
               + f'<div style="font-size:11.5px">{remarks}</div>' + sign)
     doc = a4.Doc(word="Lohnausweis", number="", numbered=True, to=head.person,
-                 facts=[(a, escape(b)) for a, b in facts if b], day=f"{head.day:%d.%m.%Y}",
+                 facts=[(a, b) for a, b in facts if b], day=f"{head.day:%d.%m.%Y}",
                  letter=letter, sender=head.sender)
     return a4.render(doc)
 
@@ -437,6 +437,6 @@ def list_html(kind: str, data: dict, *, year: int, employer: str, numbers: list[
     """►►► **Eine Jahresliste** als A4-Papier (Soll d3 §4) – aus den Abrechnungen abgeleitet. ◄◄◄"""
     word, body = LIST_PAPERS[kind]
     doc = a4.Doc(word=word, number="", numbered=True, to=[employer, f"{word} {year}"],
-                 facts=[("Jahr", str(year))] + [(a, escape(b)) for a, b in numbers if b],
+                 facts=[("Jahr", str(year))] + [(a, b) for a, b in numbers if b],
                  day=f"{day:%d.%m.%Y}", letter=body(data), sender=sender)
     return a4.render(doc)

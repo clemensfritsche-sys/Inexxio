@@ -6,23 +6,41 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import incoterms as _inco
 from ..domain import money as _m
+from ..domain import vat_place as _vp
 
 _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
-_CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values())
+_CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values() if c.taxable)
+_FEE_KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.FEE_KINDS.items())
 _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
 _METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
 _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
 _UNITS = " · ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
-LineKind = Literal["service", "goods"]
+LineKind = Literal["goods", "work", "service"]
+WorkPlace = Literal["workshop", "site"]
+Assembly = Literal["attach", "install"]
+_PLACES = ", ".join(f"'{k}' ({w})" for k, w in _vp.WORK_PLACES.items())
+_ASSEMBLY = ", ".join(f"'{k}' ({w})" for k, w in _vp.ASSEMBLY.items())
+_INCOTERMS = ", ".join(f"'{t.key}' ({t.label})" for t in _inco.INCOTERMS)
+_KIND_HELP = (f"Was die Position ist: {_KINDS}. Ware = ein Gegenstand wird geliefert; Arbeit an einem "
+              "Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = "
+              "Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der "
+              "Hauptleistung.")
+_PLACE_HELP = (f"Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: {_PLACES}. "
+               "Beim Kunden heisst: im Land der Lieferadresse.")
+_CODE_HELP = (f"Der Steuercode: {_CODES}. Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, "
+              "Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur "
+              "Wahl, sonst steht er fest. Leer = der Vorschlag.")
 
 
 class LineIn(BaseModel):
-    """**Eine Position** am Beleg des Auftrags – Leistung oder Ware."""
+    """**Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung."""
 
-    kind: LineKind = Field(description=f"Was die Position ist: {_KINDS}.")
+    kind: LineKind = Field(description=_KIND_HELP)
+    work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
     text: str = Field(min_length=1, max_length=500, description="Die Bezeichnung, wie sie auf "
                       "der Rechnung steht (1–500 Zeichen).")
     quantity: str = Field("1", max_length=20, description="Die Menge, grösser als 0, höchstens "
@@ -31,10 +49,7 @@ class LineIn(BaseModel):
         f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
     price: str = Field(max_length=20, description="Der Preis je Einheit NETTO in CHF, zwei "
                        "Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`).")
-    tax_code: Optional[str] = Field(None, max_length=20, description=(
-        f"Der Steuercode: {_CODES}. Wählbar ist, was zur Anschrift des Kunden passt (Inland die "
-        "drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); "
-        "leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5."))
+    tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0, dann Pflicht: "
                                               f"{_REASONS}.")
 
@@ -42,7 +57,8 @@ class LineIn(BaseModel):
 class LinePatch(BaseModel):
     """**Eine Position ändern** – nur, was mitkommt, ändert sich."""
 
-    kind: Optional[LineKind] = Field(None, description=f"Was die Position ist: {_KINDS}.")
+    kind: Optional[LineKind] = Field(None, description=_KIND_HELP)
+    work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
     text: Optional[str] = Field(None, min_length=1, max_length=500,
                                 description="Die Bezeichnung (1–500 Zeichen).")
     quantity: Optional[str] = Field(None, max_length=20,
@@ -51,8 +67,22 @@ class LinePatch(BaseModel):
         f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
     price: Optional[str] = Field(None, max_length=20,
                                  description="Der Preis je Einheit NETTO in CHF («120.00»).")
-    tax_code: Optional[str] = Field(None, max_length=20, description=f"Der Steuercode: {_CODES}.")
+    tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0: {_REASONS}.")
+
+
+class AbroadIn(BaseModel):
+    """**Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt."""
+
+    incoterm: Optional[str] = Field(None, max_length=3, description=(
+        f"Die Lieferbedingung (Incoterms 2020): {_INCOTERMS}; leer = keine. Mit Ware nach DE/AT hält DDP an "
+        "(INEXXIO wäre Einführerin) – DAP statt DDP."))
+    incoterm_place: Optional[str] = Field(None, max_length=100, description=(
+        "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit "
+        "`incoterm`."))
+    assembly: Optional[Assembly] = Field(None, description=(
+        f"Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: {_ASSEMBLY}; leer = "
+        "noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."))
 
 
 class TermsIn(BaseModel):
@@ -76,14 +106,23 @@ _WAYS = ", ".join(f"'{k}' ({w})" for k, w in _m.ACCEPT_WAYS.items() if k != _m.L
 _STAGES = ", ".join(f"'{k}' ({w})" for k, w in _m.STAGES.items())
 _INVOICE_STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.INVOICE_STATES.items())
 _OFFER_STATES = ", ".join(f"'{k}'" for k in _m.OFFER_STATES)
+_REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.REJECT_REASONS.items())
 
 
 class OfferIn(BaseModel):
-    """**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt."""
+    """**Was eine Offerte beim Freigeben braucht** – bis wann sie gilt und, bei der Verrechnung mit
+    Anzahlung, die Anzahlung."""
 
     valid_until: Optional[date] = Field(None, description=(
         f"Gültig bis (nicht vor heute); leer = heute + {_m.OFFER_DAYS} Tage. Danach lässt sie sich nicht "
         "mehr annehmen, und es entsteht die Aufgabe «Offerte nachfassen»."))
+    deposit_percent: Optional[int] = Field(None, ge=1, le=100, description=(
+        "Nur bei der Verrechnung «Offerte → Anzahlung → Schlussrechnung»: die Anzahlung als Anteil am Total "
+        "in Prozent (ganze Zahl 1–100) – höchstens eins von `deposit_percent` und `deposit_amount`; beide "
+        "leer = der Anteil der Fassung. Sonst leer lassen."))
+    deposit_amount: Optional[str] = Field(None, max_length=20, description=(
+        "Nur bei der Verrechnung mit Anzahlung: die Anzahlung als Betrag BRUTTO in CHF («3000.00», "
+        "«3'000.00»), höchstens das Total – statt des Anteils."))
 
 
 class PartIn(ServiceIn):
@@ -91,7 +130,7 @@ class PartIn(ServiceIn):
 
     percent: Optional[int] = Field(None, ge=1, le=100, description=(
         "Der Anteil am Total in Prozent (ganze Zahl 1–100) – genau eins von `percent` und `amount`; "
-        "bei einer Anzahlung ist der Anteil der Fassung vorbelegt."))
+        "bei einer Anzahlung: beide leer = die Anzahlung der angenommenen Offerte (D4)."))
     amount: Optional[str] = Field(None, max_length=20, description=(
         "Der Betrag BRUTTO in CHF («3000.00», «3'000.00») – genau eins von `percent` und `amount`. "
         "Anzahlung und Teilrechnungen zusammen höchstens das Total."))
@@ -141,13 +180,18 @@ class CreditIn(BaseModel):
 class FeeIn(BaseModel):
     """**Die Rechnung «Stornogebühr»** beim Storno – eine Zeile."""
 
-    text: str = Field(_m.FEE_TEXT, min_length=1, max_length=500, description="Die Bezeichnung auf dem "
-                      f"Papier (1–500 Zeichen); vorbelegt «{_m.FEE_TEXT}».")
+    text: Optional[str] = Field(None, min_length=1, max_length=500, description=(
+        f"Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «{_m.FEE_TEXT}» bzw. bei der "
+        f"Annullierungsentschädigung «{_m.FEE_KINDS[_m.FEE_DAMAGES]}»."))
     net: str = Field(max_length=20, description="Der Betrag NETTO in der Währung des Belegs, grösser als 0 "
                      "(«500.00»).")
+    kind: Optional[str] = Field(None, max_length=20, description=(
+        f"Der Rechtsgrund – Pflicht, ohne Vorbelegung: {_FEE_KINDS}. Die Vergütung trägt die MWST der "
+        "Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 "
+        "Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`)."))
     tax_code: Optional[str] = Field(None, max_length=20, description=(
-        f"Der Steuercode einer Leistung: {_CODES}; leer = der Vorschlag nach Anschrift (im Inland der "
-        "Normalsatz)."))
+        f"Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags "
+        f"(`fee_codes`): {_CODES}. Bei der Annullierungsentschädigung leer."))
 
 
 class CancelIn(BaseModel):
@@ -173,11 +217,24 @@ class RefundIn(BaseModel):
     day: Optional[date] = Field(None, description="Der Tag, an dem das Geld hinausging, nicht in der "
                                 "Zukunft; leer = heute.")
     method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}. Eine Kartenzahlung online wird "
-                        "im Zahlungsdienst erstattet – das ERP bucht sie dann selbst.")
+                        "mit «Mit Karte erstatten» erstattet – das ERP bucht sie, wenn der Zahlungsdienst meldet.")
     payee: Optional[int] = Field(None, description="Die Objektnummer, wer das Geld bekommt – eine Person "
                                  "oder eine Firma; leer = wer zuletzt bezahlt hat (`refund_payee`).")
     reference: Optional[str] = Field(None, max_length=80, description="Die Referenz der Bank (höchstens 80 "
                                      "Zeichen), eindeutig je Gesellschaft; leer = keine.")
+
+
+class CardRefundIn(BaseModel):
+    """**Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet."""
+
+    payment: int = Field(description="Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses "
+                         "(`events[].id`, Weg `online`, `can_card_refund`).")
+    amount: str = Field(max_length=20, description="Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; "
+                        "höchstens `events[].card_refund_left` dieser Zahlung (vorbelegt).")
+    key: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$",
+                     description="Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. "
+                     "eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal; nach einer Abweisung "
+                     "einen neuen wählen.")
 
 
 class InvoiceIn(PartIn):
@@ -188,8 +245,10 @@ class InvoiceIn(PartIn):
     paper: Literal["invoice", "offer", "deposit", "partial", "credit", "cancel", "reminder"] = Field(
         "invoice", description=(
             "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit "
-            "`valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden "
-            "mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle "
+            "`valid_until`; bei der Verrechnung mit Anzahlung nennen `percent` oder `amount` deren "
+            "Anzahlung, leer = der Anteil der Fassung), 'deposit' (Anzahlungsrechnung; leer = die Anzahlung "
+            "der angenommenen Offerte) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder "
+            "`amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle "
             "seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`)."))
     valid_until: Optional[date] = Field(None, description="Nur bei 'offer': gültig bis; leer = heute + "
                                         f"{_m.OFFER_DAYS} Tage.")
@@ -222,6 +281,26 @@ class AcceptLinkIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen) – "
                       "mit ihm nehmen Sie die Offerte an.")
+
+
+class RejectLinkIn(BaseModel):
+    """**Eine Offerte über ihren Link ablehnen** – der Grund ist freiwillig."""
+
+    name: str = Field(min_length=1, max_length=200, description="Ihr Name (Pflicht, 1–200 Zeichen).")
+    reason: Optional[Literal["price", "date", "competitor", "postponed", "other"]] = Field(
+        None, description=f"Der Grund (freiwillig): {_REASONS}.")
+    note: Optional[str] = Field(None, max_length=_m.REJECT_NOTE_MAX, description=(
+        f"Ein Satz dazu (freiwillig, höchstens {_m.REJECT_NOTE_MAX} Zeichen)."))
+
+
+class RejectIn(RejectLinkIn):
+    """**Eine Ablehnung von Hand erfassen** – die Partei lehnt die aktuelle Offerte ab (der Auftrag bleibt)."""
+
+    name: str = Field(min_length=1, max_length=200, description="Wer abgelehnt hat – der Name, wie er "
+                      "gesagt oder geschrieben hat (1–200 Zeichen).")
+    person: Optional[int] = Field(None, description="Die Objektnummer der Person, die abgelehnt hat; "
+                                  "leer = die Partei des Auftrags.")
+    via: Literal["mail", "phone", "letter", "site"] = Field(description=f"Wie: {_WAYS}.")
 
 
 class PeriodIn(BaseModel):
@@ -286,6 +365,8 @@ class EventOut(BaseModel):
     period: date
     #: Brutto, mit dem Vorzeichen seiner Zeilen (eine Gegenbuchung negativ).
     gross: str
+    minus: bool = Field(False, description="Steht mit Minus da: eine Gutschrift mindert die Forderung, eine "
+                        "Rückzahlung geht hinaus (`money.MINUS`; nur die Anzeige, `gross` bleibt, wie er ist).")
     method: Optional[str] = None
     payer: Optional[PartyOut] = None
     reference: Optional[str] = None
@@ -298,6 +379,12 @@ class EventOut(BaseModel):
     can_reverse: bool = False
     #: Die Gutschrift: die Nummer ihrer Rechnung (E5a).
     credits: Optional[str] = None
+    can_card_refund: bool = Field(False, description="An einer Kartenzahlung: «Mit Karte erstatten» geht.")
+    card_refund_left: Optional[str] = Field(None, description="An einer Kartenzahlung: was sich von ihr höchstens "
+                                            "erstatten lässt (bezahlt − ihre gebuchten und ausgelösten Erstattungen, "
+                                            "nie mehr als der Beleg) – der vorbelegte Betrag.")
+    card_pending: Optional[str] = Field(None, description="An einer Kartenzahlung: ausgelöste Erstattungen, die "
+                                        "der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».")
 
 
 class OpenItemOut(BaseModel):
@@ -331,6 +418,7 @@ class LineOut(BaseModel):
     id: int
     pos: int
     kind: str
+    work_place: Optional[str] = Field(None, description=f"Der Ort der Arbeit (nur bei `work`): {_PLACES}.")
     text: str
     quantity: str
     unit: str = Field(description="Die Einheit (Zeichen aus `money.UNITS`).")
@@ -425,15 +513,31 @@ class IssuedOut(BaseModel):
                                         "`may_collect`.")
 
 
+class RejectionOut(BaseModel):
+    """Die Ablehnung einer Offerte (D5)."""
+    name: str
+    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via_word: str
+    reason: Optional[str] = Field(None, description=f"Der Grund: {_REASONS}; leer = keiner genannt.")
+    note: Optional[str] = None
+    words: Optional[str] = Field(None, description="Grund und Satz in Worten («Preis: zu teuer»).")
+    at: datetime
+
+
 class OfferOut(BaseModel):
     """Eine Offerte des Belegs."""
     number: str = Field(description="Die Offertnummer (Objektnummer des Papiers).")
     document_object_id: int
+    doc_date: Optional[date] = Field(None, description="Der Tag, an dem sie gestellt wurde (Schweizer Tag) – "
+                                     "ihr Platz in der Zeitlinie «Papiere und Zahlungen».")
     valid_until: date
     gross: str = Field(description="Das Total brutto (Dezimalzahl, Punkt).")
     state: str = Field(description=f"Ob sie sich annehmen lässt: {_OFFER_STATES} – 'open' = ja.")
     why: Optional[str] = Field(None, description="Der Satz zum Zustand (leer bei 'open').")
     current: bool = Field(description="Die jüngste Offerte des Belegs (nur sie gilt).")
+    deposit_percent: Optional[int] = Field(None, description="Die Anzahlung, die sie nennt, als Anteil (%).")
+    deposit: Optional[str] = Field(None, description="Die Anzahlung, die sie nennt, brutto – leer = keine.")
+    rejection: Optional[RejectionOut] = Field(None, description="Die Ablehnung – leer = nicht abgelehnt.")
 
 
 class AcceptanceOut(BaseModel):
@@ -459,8 +563,22 @@ class MoneyOut(BaseModel):
     currency: str
     due_days: int
     lines: list[LineOut] = []
-    #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag).
+    #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag) – Schlüssel die Art,
+    #: bei der Arbeit «work:workshop» bzw. «work:site».
     codes: dict[str, list[CodeOut]] = {}
+    incoterm: Optional[str] = Field(None, description="Die Lieferbedingung (Incoterms 2020).")
+    incoterm_place: Optional[str] = Field(None, description="Ihr benannter Ort.")
+    assembly: Optional[str] = Field(None, description=f"Die Montage im Ausland: {_ASSEMBLY}.")
+    needs_assembly: bool = Field(False, description="Die Wahl der Montage gilt (Ware und Arbeit beim Kunden "
+                                 "im Ausland) – ohne sie geht kein Papier.")
+    abroad: bool = Field(False, description="Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, "
+                         "Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.")
+    place_hints: list[str] = Field(default_factory=list, description="Was zum Ort der Leistung zu wissen ist "
+                                   "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).")
+    place_halt: Optional[str] = Field(None, description="Warum kein Papier geht (Montage wählen, Registrierung "
+                                      "DE/AT nötig, UID in AT) – sonst leer.")
+    export_proof_open: bool = Field(False, description="Eine Rechnung mit Ausfuhr ist gestellt, der "
+                                    "Ausfuhrnachweis (Feld `money.export_proof`) fehlt.")
     split: list[SplitOut] = []
     net: str = "0.00"
     tax: str = "0.00"
@@ -495,8 +613,11 @@ class MoneyOut(BaseModel):
     refund_amount: Optional[str] = Field(None, description="Die Überzahlung – vorbelegter Betrag.")
     refund_payee: Optional[PartyOut] = Field(None, description="Wer zuletzt bezahlt hat – vorbelegter "
                                              "Empfänger.")
-    refund_note: Optional[str] = Field(None, description="Bei einer Kartenzahlung: im Zahlungsdienst "
-                                       "erstatten, das ERP bucht es selbst.")
+    refund_note: Optional[str] = Field(None, description="Bei einer Kartenzahlung: «Mit Karte erstatten» an "
+                                       "der Zahlung, gebucht durch den Zahlungsdienst.")
+    may_card_refund: bool = Field(False, description="«Mit Karte erstatten» geht an einer Kartenzahlung (E2).")
+    card_refund_amount: Optional[str] = Field(None, description="Was sich mit Karte höchstens erstatten lässt – "
+                                              "ohne ausgelöste, noch nicht gebuchte Erstattungen.")
     cancelled: bool = Field(False, description="Der Auftrag ist storniert.")
     cancelled_words: Optional[str] = Field(None, description="«Storniert am 3. März 2027».")
     may_cancel: bool = False
@@ -506,6 +627,10 @@ class MoneyOut(BaseModel):
     credits: list[IssuedOut] = Field(default_factory=list, description="Die Gutschriften, älteste zuerst.")
     credit_reasons: list[str] = Field(default_factory=lambda: list(_m.CREDIT_REASONS),
                                       description="Vorschläge für den Grund einer Gutschrift.")
+    fee_codes: list[str] = Field(default_factory=list, description="Die Codes einer Stornogebühr als "
+                                 "Vergütung erbrachter Leistung – die der Positionen.")
+    damages_why: Optional[str] = Field(None, description="Warum es keine Annullierungsentschädigung gibt "
+                                       "(AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar.")
     delivery_hint: Optional[str] = Field(None, description="Lieferstopp als Hinweis: eine andere Rechnung "
                                          "der Partei ist ab der 2. Mahnung offen.")
     #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.
@@ -517,15 +642,24 @@ class MoneyOut(BaseModel):
     acceptance: Optional[AcceptanceOut] = None
     work: Optional[str] = Field(None, description="Tor T2: das Schloss mit dem Satz (Wartet auf die "
                                 "Zusage · auf die Anzahlung …); leer = die Arbeit kann beginnen.")
-    money_before: str = Field("nothing", description="Geld vor der Arbeit aus der Fassung.")
+    billing: Optional[str] = Field(None, description=(
+        "Die Verrechnung aus der Fassung: 'none' · 'at_end' · 'offer' · 'deposit' (`domain/template`)."))
     may_offer: bool = False
     why_offer: Optional[str] = None
     may_accept: bool = False
     why_accept: Optional[str] = None
+    may_reject: bool = Field(False, description="«Ablehnung erfassen» geht (die aktuelle Offerte, D5).")
+    why_reject: Optional[str] = None
+    reject_reasons: dict[str, str] = Field(default_factory=lambda: dict(_m.REJECT_REASONS),
+                                           description="Die Gründe einer Ablehnung: Schlüssel → Wort.")
     may_deposit: bool = False
     why_deposit: Optional[str] = None
-    deposit_percent: Optional[int] = Field(None, description="Der Anteil der Anzahlung aus der Fassung "
-                                           "(Vorbelegung).")
+    deposit_percent: Optional[int] = Field(None, description="Die Anzahlung als Anteil – die der angenommenen "
+                                           "Offerte, sonst der Fassung (Vorbelegung der Anzahlungsrechnung).")
+    deposit_amount: Optional[str] = Field(None, description="Die Anzahlung als Betrag brutto – nennt die "
+                                          "angenommene Offerte einen Betrag (Vorbelegung).")
+    offer_deposit_percent: Optional[int] = Field(None, description="Der Anteil der Fassung – Vorbelegung der "
+                                                 "Anzahlung in «Offerte stellen».")
     may_partial: bool = False
     why_partial: Optional[str] = None
     billable: str = Field("0.00", description="Was Anzahlung und Teilrechnungen noch stellen dürfen: "

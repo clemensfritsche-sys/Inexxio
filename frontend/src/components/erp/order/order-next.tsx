@@ -1,0 +1,182 @@
+'use client';
+
+import { useRef, useState, type ReactNode } from 'react';
+import {
+  Ban, Banknote, ChevronDown, CircleDollarSign, FileSignature, Gavel, HandCoins, Layers, Mail, Redo2,
+  Send, XCircle, type LucideIcon,
+} from 'lucide-react';
+import { day } from '@/lib/when';
+import { PAPER_WORDS } from '@/lib/mail-draft';
+import { useOutside } from '@/lib/use-outside';
+import { ErrorText, Quiet } from '@/components/erp/hints';
+import { GateLock } from '@/components/erp/gate-lock';
+import { formWithButton, useMoneyForm } from './order-form';
+import { AcceptForm, IssueForm, OfferForm, PartForm, RejectForm, needsOffer } from './order-offer';
+import { PaymentForm, RefundForm, WriteOffForm, useKeep } from './order-payments';
+import { CancelForm, CollectSheet, ReminderForm } from './order-correct';
+import type { IssuedInvoice, Order, OrderMoney as Money } from '@/types';
+
+/**
+ * ►►► **Als Nächstes** (E5 Runde 2, C2) – genau EINE Handlung schwarz, alles andere, was in dieser Stufe
+ * geht, hinter «Weitere ▾». ◄◄◄ Was geht, sagt der Server (`may_*`); was erst später geht, steht nicht da.
+ * Welche Handlung vorne steht: zuerst die Stufe des Servers (`next`: Offerte · Zusage · Anzahlung ·
+ * Rechnung), sonst der Zahlungsbefehl, die fällige Mahnung, die Zahlung, die Rückzahlung. Geht die Stufe
+ * noch nicht, steht ihr Schloss mit dem Satz des Servers (R84). Ein Formular zugleich (`order-form`): ist
+ * eines offen, steht es hier statt der Knöpfe – oder, liegt es in einer Zeile, treten die Knöpfe zurück.
+ */
+
+interface Act {
+  key: string; label: string; icon: LucideIcon; tip?: string;
+  /** Nie vorne – nur unter «Weitere» (ablehnen, Teilrechnung, ausbuchen, behalten, stornieren, Zahlung ohne Offenes). */
+  aside?: boolean;
+  /** Eine Handlung ohne Formular (Überzahlung behalten). */
+  now?: () => void;
+}
+
+/** Die Rechnung, die als Nächstes gemahnt werden kann bzw. deren Zahlungsbefehl fällig ist. */
+const remindable = (m: Money) => m.invoices.find((i) => i.may_remind && i.reminder);
+const collectable = (m: Money) => m.invoices.find((i) => i.may_collect && i.collect_part);
+
+/** **Was in dieser Stufe geht** – in der Reihenfolge, in der es vorne stünde. */
+function actsOf(money: Money, keep: () => void): Act[] {
+  const remind = remindable(money);
+  const collect = collectable(money);
+  const owed = Number(money.open) > 0.005;
+  const all: (Act | false)[] = [
+    money.may_offer && { key: 'offer', label: money.offers?.length ? 'Neue Offerte' : 'Offerte stellen', icon: Layers },
+    money.may_accept && { key: 'accept', label: 'Zusage erfassen', icon: FileSignature },
+    money.may_deposit && { key: 'deposit', label: `${PAPER_WORDS.deposit} stellen`, icon: HandCoins },
+    money.may_issue && money.billing !== 'none' && { key: 'invoice', label: `${PAPER_WORDS.invoice} stellen`, icon: Send },
+    !!collect && { key: `collect:${collect.number}`, label: 'Zahlungsbefehl ablegen', icon: Gavel,
+      tip: `Rechnung ${collect.number} – dreimal gemahnt, die Frist ist vorbei` },
+    !!remind && { key: `remind:${remind.number}`, label: remind.reminder!.word, icon: Mail, tip: `Zu Rechnung ${remind.number}` },
+    money.may_pay && owed && { key: 'pay', label: money.pay_word, icon: Banknote },
+    money.may_refund && { key: 'refund', label: 'Rückzahlung erfassen', icon: Redo2,
+      tip: 'Geld geht an die Partei zurück – Überweisung, bar oder Karte am Terminal.' },
+    money.may_reject && { key: 'reject', label: 'Ablehnung erfassen', icon: Ban, aside: true },
+    money.may_partial && { key: 'partial', label: `${PAPER_WORDS.partial} stellen`, icon: CircleDollarSign, aside: true },
+    money.may_pay && !owed && { key: 'pay', label: money.pay_word, icon: Banknote, aside: true },
+    money.may_write_off && { key: 'writeoff', label: 'Rest ausbuchen', icon: XCircle, aside: true,
+      tip: 'Der offene Rest je Steuersatz – Entgeltsminderung' },
+    money.may_keep && { key: 'keep', label: 'Überzahlung behalten', icon: HandCoins, aside: true,
+      tip: 'Das Zuviel wird Entgelt, je Steuersatz', now: keep },
+    money.may_cancel && !money.cancelled && { key: 'cancel', label: 'Auftrag stornieren', icon: Ban, aside: true,
+      tip: 'Jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung «Stornogebühr» – nicht zurückzunehmen' },
+  ];
+  return all.filter((a): a is Act => !!a);
+}
+
+/** Die Stufe des Servers, die (noch) nicht geht – ihr Satz statt eines toten Knopfs. */
+function lockOf(money: Money): string | null {
+  const next = money.next;
+  if (next === 'offer' && !money.may_offer) return money.why_offer ?? null;
+  if (next === 'accept' && !money.may_accept) return money.why_accept ?? null;
+  if (next === 'deposit' && !money.may_deposit) return money.why_deposit ?? null;
+  if (next === 'invoice' && !money.may_issue && money.billing !== 'none') return money.why ?? null;
+  if (next == null && !money.acceptance && needsOffer(money) && !money.may_offer && money.stage !== 'invoiced'
+    && !money.cancelled) return money.why_offer ?? null;
+  return null;
+}
+
+/** Was vorne steht: die Stufe des Servers, wenn sie geht – sonst die erste Handlung der Liste. */
+function mainOf(money: Money, acts: Act[], lock: string | null): Act | null {
+  const staged = money.next ? acts.find((a) => a.key === money.next) : undefined;
+  if (staged) return staged;
+  if (lock) return null;
+  const first = acts[0];
+  return first && !first.aside ? first : null;
+}
+
+/** **Der Schlüssel der Handlung, die vorne steht** (`remind:<Nr>`, `pay` …) – die Zeitlinie zeigt sie nicht
+ * noch einmal (C2: eine Handlung, eine Stelle). Dieselbe Wahl wie `NextStep`. */
+export function mainKey(money: Money): string | null {
+  const acts = actsOf(money, () => undefined);
+  return mainOf(money, acts, lockOf(money))?.key ?? null;
+}
+
+export function NextStep({ order, money }: { order: Order; money: Money }) {
+  const form = useMoneyForm();
+  const keep = useKeep(order.object_id);
+  const acts = actsOf(money, () => void keep.run());
+  const lock = lockOf(money);
+  const main = mainOf(money, acts, lock);
+  const more = acts.filter((a) => a !== main);
+  const latest = money.offers?.find((o) => o.current);
+  const open = form.open;
+  const here = open?.at === 'bar' ? open.key : null;
+  const note = money.refund_note ?? (money.may_refund ? money.keep_why : null);
+  if (!main && !more.length && !lock && !note) return null;
+  const pick = (a: Act) => (a.now ? a.now() : form.show(a.key, 'bar'));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <span className="ix-micro is-quiet">Als Nächstes</span>
+      {money.next === 'accept' && latest && !here && (
+        <Quiet>Wartet auf die Zusage – die Offerte gilt bis {day(latest.valid_until)}.</Quiet>
+      )}
+      {lock && <GateLock sentence={lock} />}
+      {here ? <BarForm order={order} money={money} which={here} onDone={form.close} />
+        : !formWithButton(open) && (main || more.length > 0) && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {main && (
+              <button type="button" className="erp-actbtn erp-actbtn-primary" data-tip={main.tip} onClick={() => pick(main)}>
+                <main.icon size={14} /> {main.label}</button>
+            )}
+            {more.length > 0 && <More acts={more} onPick={pick} busy={keep.busy} />}
+          </div>
+        )}
+      {note && <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>{note}</div>}
+      {keep.error && <ErrorText msg={keep.error} />}
+    </div>
+  );
+}
+
+/** **«Weitere ▾»** – die übrigen Handlungen dieser Stufe als Liste; ein Klick daneben schliesst. */
+function More({ acts, onPick, busy }: { acts: Act[]; onPick: (a: Act) => void; busy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useOutside(open, () => setOpen(false), [box]);
+  return (
+    <div ref={box} style={{ position: 'relative' }}>
+      <button type="button" className="erp-actbtn erp-actbtn-neutral" aria-expanded={open} aria-haspopup="menu"
+        onClick={() => setOpen((o) => !o)}>Weitere <ChevronDown size={14} /></button>
+      {open && (
+        <div role="menu" className="erp-menu">
+          {acts.map((a) => (
+            <button key={a.key} type="button" role="menuitem" className="erp-menu-item" disabled={busy}
+              data-tip={a.tip} data-tip-pos="right" onClick={() => { setOpen(false); onPick(a); }}>
+              <a.icon size={14} aria-hidden /> {a.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Die Rechnung hinter einem Schlüssel `remind:<Nr>` · `collect:<Nr>`. */
+const invoiceOf = (money: Money, key: string): IssuedInvoice | undefined =>
+  money.invoices.find((i) => i.number === key.split(':')[1]);
+
+/** **Das Formular der gewählten Handlung** – an der Stelle der Knöpfe, mit «Zurück». */
+function BarForm({ order, money, which, onDone }: { order: Order; money: Money; which: string; onDone: () => void }) {
+  const inv = invoiceOf(money, which);
+  const forms: Record<string, ReactNode> = {
+    offer: money.may_offer && <OfferForm order={order} money={money} onDone={onDone} />,
+    accept: money.may_accept && <AcceptForm order={order} onDone={onDone} />,
+    reject: money.may_reject && <RejectForm order={order} money={money} onDone={onDone} />,
+    deposit: money.may_deposit && <PartForm order={order} money={money} kind="deposit" onDone={onDone} />,
+    partial: money.may_partial && <PartForm order={order} money={money} kind="partial" onDone={onDone} />,
+    invoice: <IssueForm order={order} money={money} onDone={onDone} />,
+    pay: money.may_pay && <PaymentForm order={order} money={money} onDone={onDone} />,
+    writeoff: money.may_write_off && <WriteOffForm order={order.object_id} onDone={onDone} />,
+    refund: money.may_refund && <RefundForm order={order} money={money} onDone={onDone} />,
+    cancel: money.may_cancel && <CancelForm order={order} money={money} onDone={onDone} />,
+  };
+  if (which.startsWith('remind:')) {
+    return inv?.may_remind && inv.reminder ? <ReminderForm order={order} inv={inv} onDone={onDone} /> : null;
+  }
+  if (which.startsWith('collect:')) {
+    return inv?.collect_part ? <CollectSheet order={order} inv={inv} onDone={onDone} /> : null;
+  }
+  return <>{forms[which] || null}</>;
+}

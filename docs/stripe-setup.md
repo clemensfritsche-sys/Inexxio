@@ -11,7 +11,9 @@
 > **schreibt nichts**) und sagt ihn in einem Satz. **Gebucht wird nur durch den Webhook**
 > (`checkout.session.completed` mit `payment_status = paid` → `payments.record`, Weg `online`, Referenz =
 > `payment_intent`; eine zweite Zustellung bucht nichts). Die gehostete Bezahlseite (E3) gibt es nicht mehr.
-> Erstatten kommt mit E5.
+> **Seit E5 Runde 2 (20.12.2026):** ein **eingeschränkter Schlüssel** `rk_…` statt `sk_…` (§1), **«Mit Karte
+> erstatten» im ERP** (§3 «Erstatten») und eine **eigene Zahlungsbestätigung** nach einer Kartenzahlung – die
+> Quittungen von Stripe sind darum aus (§2).
 
 **Die Checkout Session** (`stripe_pay.checkout`, API-Fassung `2026-09-30.endive` des SDK 16.0):
 
@@ -33,8 +35,22 @@ Im Stripe-Dashboard oben das **Sandbox/Test**-Konto wählen. Unter
 
 | Schlüssel | wofür |
 |---|---|
-| **Secret key** (`sk_test_…`) | Der Server legt die Bezahlung (Checkout Session) an, liest ihren Stand und prüft den Webhook. |
+| **Eingeschränkter Schlüssel** (`rk_test_…`) | Der Server legt die Bezahlung (Checkout Session) an, liest ihren Stand, löst Erstattungen aus und liest sie. |
 | **Publishable key** (`pk_test_…`) | Der Browser setzt damit das Zahlfeld ein (`loadStripe`). |
+
+**Der eingeschränkte Schlüssel statt des Secret Key** (Entscheid E1): unter **Developers → API keys → Create
+restricted key** genau diese Rechte setzen, alles andere «None»:
+
+| Bereich | Recht | wofür |
+|---|---|---|
+| Checkout Sessions | **Write** | `stripe.checkout.Session.create` (`stripe_pay.checkout`) und `retrieve` (`returned`) – Write schliesst Read ein |
+| Charges | **Read** | was eine Zahlung ist, lesen (Erstattungen einer Zahlung) |
+| Refunds | **Write** | «Mit Karte erstatten» (`stripe.Refund.create`, `stripe_pay.card_refund`) und die Erstattungen einer Zahlung lesen (`Refund.list` im Webhook) |
+
+Er kommt wie bisher in `STRIPE_SECRET_KEY` (§4) – **der Code macht keinen Unterschied** zwischen `sk_…` und `rk_…`
+(nur «gesetzt oder nicht», `config.payment_service_ready`). Fehlt ihm ein Recht, antwortet der Dienst mit einem
+Fehler, und die Tür sagt den allgemeinen Satz «Der Zahlungsdienst hat die Anfrage abgelehnt …»; im Protokoll steht
+der Bereich, der fehlt. Den Webhook prüft das Signing Secret, nicht der Schlüssel.
 
 **Beide sind Pflicht**, und das ist eine Ableitung, keine Einstellung: einer allein wäre
 eine halbe Strasse — der Knopf erschiene, und das Zahlfeld bliebe leer
@@ -99,6 +115,14 @@ Abschnitte Stripe.js und Checkout, gelesen am 20.12.2026):
 Link (`*.link.com`) läuft im Rahmen von Stripe und steht darum nicht in unserer Regel. Fehlt dort etwas, zeigt
 die Konsole des Browsers «Refused to …» – dann genau diese Adresse ergänzen, nicht breiter.
 
+### Quittungen des Dienstes aus
+
+**Settings → Business → Customer emails** (`dashboard.stripe.com/settings/emails`): **«Successful payments»** und
+**«Refunds»** ausschalten. Nach einer Kartenzahlung schreibt das ERP selbst eine kurze Bestätigung im Kleid des
+Hauses (E3, `stripe_pay._thank`, genau einmal – nur eine neu gebuchte Zahlung); eine zweite Mail von Stripe wäre
+fremdes Briefpapier für denselben Vorgang. Die Bestätigung kommt nur mit verbundenem Postfach der Gesellschaft
+und einer E-Mail der Partei (wie die Eingangsbestätigung der Website).
+
 **Stripe Tax bleibt aus.** Es berechnete eine Steuer, die wir nicht kennen — die
 Umkehrung des Grundsatzes oben. Die Steuer steht am Beleg (`vouchers.vat`).
 
@@ -150,10 +174,11 @@ ebenso — sie ist nur nirgends aufgeschrieben, während diese hier stabil und b
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded` (eine Zahlart, die erst später bestätigt –
      ohne dieses Ereignis bliebe eine solche Zahlung nie gebucht)
-   - `charge.refunded` (seit E5a: eine Erstattung, **von Hand im Stripe-Dashboard** ausgelöst,
-     wird im ERP eine Rückzahlung `online` an der Rechnung – je Erstattung `re_…` genau einmal)
+   - `charge.refunded` (seit E5a: eine Erstattung – im ERP mit «Mit Karte erstatten» oder im Dashboard
+     ausgelöst – wird im ERP eine Rückzahlung `online` an der Rechnung, je Erstattung `re_…` genau einmal)
    - `charge.refund.updated` (eine Erstattung, die beim ersten Ereignis noch `pending` war, wird
-     gebucht, sobald sie `succeeded` ist)
+     gebucht, sobald sie `succeeded` ist; eine im ERP ausgelöste, die `failed` bzw. `canceled` wird, wartet
+     nicht mehr – Ereignis `money.refund_failed`, Antwort `failed`)
 4. Speichern → **Signing secret** (`whsec_…`) kopieren.
 
 > ⚠ **Seit E3 ist es wieder `checkout.session.completed`** (die gehostete Bezahlseite). Ein
@@ -180,14 +205,28 @@ curl -sS https://api.stripe.com/v1/webhook_endpoints \
   -d description="Inexxio dev" | python3 -m json.tool
 ```
 
+Dieser einmalige Aufruf braucht einen Schlüssel mit «Webhook Endpoints: Write» (den Secret Key im Dashboard) –
+**nicht** den eingeschränkten des Dienstes, der dieses Recht bewusst nicht hat.
+
 Die Antwort nennt, was geschah: `booked` (gebucht) · `known` (schon gebucht) · `unpaid` (abgeschlossen,
 nicht bezahlt) · `pending` (Erstattung noch nicht durch) · `unknown` (passt zu keiner Rechnung bzw. zu keiner
 gebuchten Zahlung – Meldung `error`, nichts gebucht).
 
-> **Erstatten (E5a, Entscheid des Inhabers 20.12.2026):** eine Kartenzahlung erstattet man **von Hand im
-> Stripe-Dashboard** (Zahlung öffnen → «Erstatten»); das ERP hat dafür keinen Knopf und bucht eine Rückzahlung
-> `online` nie von Hand. Gebucht wird sie nur durch `charge.refunded` bzw. `charge.refund.updated`. Ein
-> Endpoint, der diese zwei Ereignisse nicht hört, lässt die Rechnung «überzahlt» stehen. Jedes andere
+> **Erstatten (E5 Runde 2, E2 – ersetzt den E5a-Entscheid «nur im Dashboard»):** an einer Kartenzahlung im
+> Abschnitt «Geld» steht **«Mit Karte erstatten»** (Recht `money.payment`, nur bei «überzahlt»). Betrag brutto,
+> Teilbetrag erlaubt, höchstens was sich zurückzahlen lässt und online kam (`online_left`, `refundable`) –
+> **je Zahlung: bezahlt − ihre gebuchten Online-Rückzahlungen − ihre ausgelösten, noch nicht gebuchten**
+> (`payments.card_left`, vorbelegt als `card_refund_left`). Der Server schreibt **zuerst** `money.refund_requested`
+> (Schlüssel, Zahlung, Betrag) in einer eigenen, sofort gespeicherten Sitzung – so zählt eine Erstattung auch,
+> wenn die Anfrage danach scheitert –, ruft dann `POST /v1/refunds` (`payment_intent` der Zahlung, `amount` in der
+> kleinsten Einheit, Idempotency-Key `inexxio-refund-<Schlüssel>`, der Schlüssel auch in `metadata.key` –
+> derselbe Dialog erstattet nie zweimal) und schreibt `money.refund_sent` (`re_…`) bzw. bei einem Fehler
+> `money.refund_failed`; ein Fehler des Dienstes ist ein deutscher Satz am Betrag (auch `idempotency_error`),
+> ein verbrauchter Schlüssel wird abgewiesen (`key`) – die Oberfläche zieht einen neuen. Fehlt `sent`, verknüpft
+> der Webhook die Erstattung über `metadata.key`. Im Probelauf der KI geht nichts hinaus, auch kein Ereignis. An der Zahlung steht dann «Erstattung ausgelöst, wird gebucht».
+> **Gebucht wird nur durch `charge.refunded` bzw. `charge.refund.updated`** – dieselbe Quelle wie für eine
+> Erstattung, die jemand im Dashboard auslöst (das geht weiterhin). Ein Endpoint, der diese zwei Ereignisse nicht
+> hört, lässt die Rechnung «überzahlt» und die Erstattung «ausgelöst» stehen. Jedes andere
 Ereignis wird mit `200 {"status":"ignored"}` quittiert. Ein Fehlercode darauf
 brächte Stripe nur dazu, es endlos erneut zuzustellen.
 
@@ -210,7 +249,7 @@ brächte Stripe nur dazu, es endlos erneut zuzustellen.
 Nur diese beiden — der *Publishable Key* ist keines und geht den kürzeren Weg (§5).
 
 ```bash
-printf '%s' 'sk_test_DEIN_KEY' | gcloud secrets create STRIPE_SECRET_KEY \
+printf '%s' 'rk_test_DEIN_KEY' | gcloud secrets create STRIPE_SECRET_KEY \
   --project=inexxio-dev --replication-policy=automatic --data-file=-
 
 printf '%s' 'whsec_DEIN_SECRET' | gcloud secrets create STRIPE_WEBHOOK_SECRET \
@@ -220,7 +259,7 @@ printf '%s' 'whsec_DEIN_SECRET' | gcloud secrets create STRIPE_WEBHOOK_SECRET \
 Existieren sie schon, eine neue Version anhängen:
 
 ```bash
-printf '%s' 'sk_test_…' | gcloud secrets versions add STRIPE_SECRET_KEY --project=inexxio-dev --data-file=-
+printf '%s' 'rk_test_…' | gcloud secrets versions add STRIPE_SECRET_KEY --project=inexxio-dev --data-file=-
 printf '%s' 'whsec_…'   | gcloud secrets versions add STRIPE_WEBHOOK_SECRET --project=inexxio-dev --data-file=-
 ```
 
@@ -281,14 +320,14 @@ nicht (`stripe_pay.offer` gibt `None`).
 |---|---|
 | Ein Zahllink / gehostete Kasse | Der Kunde stand auf einer fremden Seite mit fremdem Namen (bis E3 die gehostete Bezahlseite; seit 20.12.2026 eingebettet). Die Seite ist unsere; nur das Zahlfeld gehört dem Dienst — und genau deshalb berührt keine Kartennummer unseren Server. |
 | Ein Kunden-Datensatz beim Dienst (`Customer`) | Zwei Stammdaten für dieselbe Person, und die zweite ausserhalb des ERP. Die Angaben reisen je Zahlung mit. |
-| Eine Quittungs-Mail des Dienstes | Fremdes Briefpapier für einen Vorgang, der bei uns steht. Der Nachweis ist die Zeile am Beleg. |
+| Eine Quittungs-Mail des Dienstes | Fremdes Briefpapier für einen Vorgang, der bei uns steht – im Dashboard ausgeschaltet (§2); die Bestätigung schreibt das ERP. Der Nachweis ist die Zeile am Beleg. |
 | Eine eigene Liste von Zahlungsarten | Was angeboten wird, entscheidet das Konto (dynamische Zahlarten der Checkout Session, kein `payment_method_types`). Eine zweite Liste sähe beim nächsten Freischalten nichts. |
 | Ein `manual`-Provider | Er simulierte einen Zahlungsdienstleister samt eigener Bezahlseite. Eine Überweisung braucht keine Simulation — sie braucht ein Feld. |
 | Ein Provider-Rahmen mit zwei Implementierungen | Eine Abstraktion über einer Zeile. |
 | Stripe Tax | Es berechnete eine Zahl, die wir nicht kennen. |
 | Customer Portal / Subscriptions | Wiederkehrende Aufträge werden eine **Schlaufe im Prozess** (PROCESS_CORE §6.6), kein Abo-Objekt beim Zahlungsdienst. |
 | `stripe_customer_id` & Co. | Die Id steht in `voucher_entries.reference` — in derselben Spalte, in der bei einer Überweisung der Zahlungszweck steht. Ein Feld, zwei Wege. |
-| Ein zweiter Weg für die **Buchung** einer Erstattung | Ausgelöst wird eine Erstattung im Stripe-Dashboard (Inhaber 20.12.2026: kein Knopf im ERP, keine geheime Schreibberechtigung für Erstattungen am Dienst); **gebucht** wird sie nur vom Webhook (`charge.refunded` · `charge.refund.updated`) – eine Quelle. |
+| Ein zweiter Weg für die **Buchung** einer Erstattung | Ausgelöst wird eine Erstattung im ERP («Mit Karte erstatten») oder im Dashboard; **gebucht** wird sie nur vom Webhook (`charge.refunded` · `charge.refund.updated`) – eine Quelle. Die Route bucht nichts. |
 | Eine Überweisung beim Dienst | Für **CHF** bietet er gar keine an, und wo er sie anbietet, kostet sie Gebühren für Geld, das sonst gratis ankommt. Genau deshalb überweist man — die **QR-Rechnung** (`services/qrbill`) ist eine Auskunft, keine Buchung. |
 
 ## Go-Live

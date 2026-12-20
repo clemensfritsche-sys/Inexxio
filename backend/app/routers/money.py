@@ -12,12 +12,13 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    AcceptIn, BankFileOut, CancelIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
+    AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
     PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites
+from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
+from ..services import place  # noqa: F401 – meldet Aufgaben und das Feld «Ausfuhrnachweis» an
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
 
@@ -84,19 +85,30 @@ def set_ownership(object_id: int, data: OwnershipIn, db: Session = DB,
     return money.view(db, object_id, user)
 
 
+@router.put("/orders/{object_id}/money/abroad", response_model=MoneyOut)
+def set_abroad(object_id: int, data: AbroadIn, db: Session = DB,
+               user: UserProfile = Depends(require_employee)):
+    """Lieferbedingung (Incoterm mit Ort) und Montage im Ausland am Beleg des Auftrags setzen – daraus folgt der Steuercode jeder Ware und Arbeit; bis zur Zusage oder Rechnung änderbar."""
+    money.set_abroad(db, object_id, incoterm=data.incoterm, incoterm_place=data.incoterm_place,
+                     assembly=data.assembly)
+    return money.view(db, object_id, user)
+
+
 @router.post("/orders/{object_id}/money/offer/preview", response_model=PaperOut,
              openapi_extra={"x-draft": True})
 def offer_preview(object_id: int, data: OfferIn, db: Session = DB,
                   _: UserProfile = Depends(require_employee)):
     """Die Offerte eines Auftrags als Papier, wie sie freigegeben würde – ohne Nummer; nichts gespeichert."""
-    return offers.preview(db, object_id, data.valid_until)
+    return offers.preview(db, object_id, data.valid_until, deposit_percent=data.deposit_percent,
+                          deposit_amount=data.deposit_amount)
 
 
 @router.post("/orders/{object_id}/money/offer", response_model=MoneyOut)
 def offer_release(object_id: int, data: OfferIn, db: Session = DB,
                   user: UserProfile = Depends(require_employee)):
     """Offerte stellen: Nummer, Papier (Dokument «Offerte» am Auftrag) und Fingerabdruck der Positionen – ohne Mail; eine frühere Offerte wird abgelöst; senden geht über eine Mail mit «invoice» und `paper` 'offer'."""
-    offers.release(db, user, object_id, data.valid_until)
+    offers.release(db, user, object_id, data.valid_until, deposit_percent=data.deposit_percent,
+                   deposit_amount=data.deposit_amount)
     return money.view(db, object_id, user)
 
 
@@ -105,6 +117,14 @@ def offer_accept(object_id: int, data: AcceptIn, db: Session = DB,
                  user: UserProfile = Depends(require_employee)):
     """Die Zusage zur aktuellen Offerte von Hand erfassen (wer, wie – Mail, Telefon, Brief, vor Ort –, optional ein Dokument als Beleg) – genau einmal je Auftrag."""
     offers.accept_by_hand(db, user, object_id, data)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/reject", response_model=MoneyOut)
+def offer_reject(object_id: int, data: RejectIn, db: Session = DB,
+                 user: UserProfile = Depends(require_employee)):
+    """Die Ablehnung der aktuellen Offerte von Hand erfassen (wer, wie, der Grund freiwillig) – genau einmal je Offerte; danach keine Zusage zu ihr, der Auftrag bleibt."""
+    offers.reject_by_hand(db, user, object_id, data)
     return money.view(db, object_id, user)
 
 
@@ -175,6 +195,16 @@ def refund_record(object_id: int, data: RefundIn, db: Session = DB,
     voucher = payments.voucher_for_order(db, object_id)
     payments.refund(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
                     method=data.method, payee=data.payee, reference=data.reference)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/card-refunds", response_model=MoneyOut)
+def card_refund(object_id: int, data: CardRefundIn, db: Session = DB,
+                user: UserProfile = Depends(require_employee)):
+    """Eine Kartenzahlung mit Karte erstatten (ganz oder teilweise) über den Zahlungsdienst – gebucht wird die Rückzahlung erst, wenn er es meldet; bis dahin steht sie als «ausgelöst»; derselbe Schlüssel erstattet nie zweimal."""
+    voucher = payments.voucher_for_order(db, object_id)
+    stripe_pay.card_refund(db, user, voucher, payment=data.payment, amount=payments.amount_of(data.amount),
+                           key=data.key)
     return money.view(db, object_id, user)
 
 

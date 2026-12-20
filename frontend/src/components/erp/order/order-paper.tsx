@@ -64,6 +64,25 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
   };
 }
 
+/**
+ * **«Quittung senden»** (E5 Runde 2, E4) – nach einer Vorauszahlung: die Eingabe der Partei mit der Quittung als
+ * Dokument (derselbe Weg wie «Anfragen» an einem Dokument, `lib/mail-draft`); das Papier steht schon, es wird
+ * nichts freigegeben.
+ */
+export function useSendReceipt(order: Order): (receipt: number) => void {
+  const nav = useErpNav();
+  return (receipt) => {
+    const party = order.party;
+    const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
+    offerMail({
+      person: party.object_id, to: [party], subject: `Quittung ${receipt}`,
+      body: `${GREETING} ${party.name}\n\nGerne schicke ich Ihnen die Quittung für Ihre Vorauszahlung zu «${name}». Herzlichen Dank.`,
+      about: [], documents: [{ object_id: receipt, name: `Quittung ${receipt}` }],
+    });
+    nav?.(party.object_id);
+  };
+}
+
 /** Warum das Leistungsdatum gefragt ist – und warum es nicht die Termine des Auftrags sind. */
 const SERVICE_WHY = 'Jede Rechnung nennt Datum oder Zeitraum der Leistung (MWSTG Art. 26). Ohne Angabe ist es '
   + 'das Rechnungsdatum. Das ist etwas anderes als die Termine des Auftrags («nicht vor», «fertig bis») – '

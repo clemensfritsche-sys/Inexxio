@@ -5,13 +5,14 @@ mit genau diesen Teilen. Was E2 kann, steht hier – jede spätere Etappe fügt 
 eine zweite Form:
 
 - ``start.pieces`` – womit der Auftrag beginnt: ``none`` («ohne Stück»; Stücke kommen mit E4).
-- ``money_before`` – Geld vor der Arbeit (R45, E4): ``nothing`` · ``offer`` (Offerte und Zusage) ·
-  ``deposit`` (Offerte, Zusage und Anzahlung) mit ``deposit_percent`` (ganze Zahl 1–100, Pflicht genau
-  bei ``deposit`` – fehlt er, ist das eine Lücke, T1). Ältere Fassungen ohne ``deposit_percent`` bleiben
-  gültig.
+- ``billing`` – **die Verrechnung, EINE Frage** (R45, E4; E5 Runde 2, D1): ``none`` (keine Rechnung) ·
+  ``at_end`` (Rechnung am Schluss) · ``offer`` (Offerte → Schlussrechnung: die Arbeit beginnt mit der
+  Zusage) · ``deposit`` (Offerte → Anzahlung x % → Schlussrechnung) mit ``deposit_percent`` (ganze Zahl
+  1–100, Pflicht genau bei ``deposit``). **Pflichtwahl ohne Vorbelegung**: fehlt sie, ist das eine Lücke
+  (T1). Früher zwei Schalter («Geld vorher» und «Rechnung am Schluss»); Migration 224 hat jede Fassung
+  abgebildet – ein widersprüchliches Paar gibt es nicht mehr. ``money_before`` und ``invoices_at_end``
+  sind nur noch Lesarten dieser einen Wahl.
 - ``steps`` – die Schritte (kommen mit E3; in E2 leer).
-- ``end.invoice`` – die Rechnung am Schluss: ``none`` · ``at_end``. **Pflichtwahl ohne
-  Vorbelegung**: fehlt sie, ist das eine Lücke, und die Fassung lässt sich nicht freigeben (T1).
 
 Rein: keine Datenbank. ``gaps`` nennt die Lücken als Sätze, ``clean`` prüft die Form.
 """
@@ -23,24 +24,23 @@ from typing import Any, Optional
 from .errors import Invalid
 
 PIECES = ("none",)
-MONEY_BEFORE = ("nothing", "offer", "deposit")
-#: Die Wahl mit Anzahlung – nur sie trägt ``deposit_percent``.
-DEPOSIT = "deposit"
-INVOICE = ("none", "at_end")
+#: ►► **Die Verrechnung – die eine Frage** (D1), in der Reihenfolge der Oberfläche. ◄◄
+NONE, AT_END, OFFER, DEPOSIT = "none", "at_end", "offer", "deposit"
+BILLING = (NONE, AT_END, OFFER, DEPOSIT)
+#: Was die Wahl für «Geld vor der Arbeit» heisst (T2) – eine Lesart, keine zweite Angabe.
+MONEY_BEFORE = {NONE: "nothing", AT_END: "nothing", OFFER: "offer", DEPOSIT: "deposit"}
 
 #: Die Wörter der Wahlen – generiert für die Oberfläche (``dump_vocab``).
 WORDS: dict[str, dict[str, str]] = {
     "pieces": {"none": "Ohne Stück"},
-    "money_before": {"nothing": "Nichts vorher", "offer": "Offerte und Zusage",
-                     "deposit": "Offerte, Zusage und Anzahlung"},
-    "invoice": {"none": "Keine Rechnung", "at_end": "Rechnung am Schluss"},
+    "billing": {NONE: "Keine Rechnung", AT_END: "Rechnung am Schluss",
+                OFFER: "Offerte → Schlussrechnung", DEPOSIT: "Offerte → Anzahlung → Schlussrechnung"},
 }
 
 
 def empty() -> dict[str, Any]:
-    """Der Inhalt einer neuen Vorlage – mit der offenen Pflichtwahl «Rechnung»."""
-    return {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [],
-            "end": {"invoice": None}}
+    """Der Inhalt einer neuen Vorlage – mit der offenen Pflichtwahl «Verrechnung»."""
+    return {"start": {"pieces": "none"}, "billing": None, "steps": []}
 
 
 def _pick(value: Any, allowed: tuple[str, ...], field: str, nullable: bool = False) -> Any:
@@ -55,27 +55,24 @@ def clean(raw: Any) -> dict[str, Any]:
     """Der Inhalt aus einer Eingabe – genau die bekannten Teile, sonst abgewiesen (nie still)."""
     if not isinstance(raw, dict):
         raise Invalid("Der Inhalt einer Vorlage ist ein Objekt.", field="content")
-    unknown = set(raw) - {"start", "money_before", "deposit_percent", "steps", "end"}
+    unknown = set(raw) - {"start", "billing", "deposit_percent", "steps"}
     if unknown:
         raise Invalid(f"Unbekannter Teil: {', '.join(sorted(unknown))}.", field="content")
     start = raw.get("start") or {}
-    end = raw.get("end") or {}
     steps = raw.get("steps") or []
     if steps:
         raise Invalid("Schritte kommen mit einer späteren Etappe (E3).", field="content.steps")
-    before = _pick(raw.get("money_before", "nothing"), MONEY_BEFORE, "content.money_before")
+    choice = _pick(raw.get("billing"), BILLING, "content.billing", nullable=True)
     out = {
         "start": {"pieces": _pick(start.get("pieces", "none"), PIECES, "content.start.pieces")},
-        "money_before": before,
+        "billing": choice,
         "steps": [],
-        "end": {"invoice": _pick(end.get("invoice"), INVOICE, "content.end.invoice",
-                                 nullable=True)},
     }
     percent = _percent(raw.get("deposit_percent"))
-    if before == DEPOSIT:
+    if choice == DEPOSIT:
         out["deposit_percent"] = percent
     elif percent is not None:
-        raise Invalid("Einen Anteil der Anzahlung gibt es nur bei «Offerte, Zusage und Anzahlung».",
+        raise Invalid(f"Einen Anteil der Anzahlung gibt es nur bei «{WORDS['billing'][DEPOSIT]}».",
                       field="content.deposit_percent")
     return out
 
@@ -93,27 +90,35 @@ def _percent(value: Any) -> Optional[int]:
 def gaps(content: dict[str, Any]) -> list[str]:
     """►► **Die Lücken einer Fassung** – je ein Satz; leer = freigebbar (T1). ◄◄"""
     out: list[str] = []
-    if (content.get("end") or {}).get("invoice") is None:
-        out.append("Am Schluss fehlt die Wahl: Rechnung am Schluss oder keine Rechnung.")
-    if money_before(content) == DEPOSIT and deposit_percent(content) is None:
-        out.append("Bei «Offerte, Zusage und Anzahlung» fehlt der Anteil der Anzahlung (1–100 %).")
+    if billing(content) is None:
+        out.append("Die Verrechnung fehlt: " + " · ".join(WORDS["billing"].values()) + ".")
+    if billing(content) == DEPOSIT and deposit_percent(content) is None:
+        out.append(f"Bei «{WORDS['billing'][DEPOSIT]}» fehlt der Anteil der Anzahlung (1–100 %).")
     return out
 
 
+def billing(content: dict[str, Any]) -> Optional[str]:
+    """►► **Die Verrechnung der Fassung** (D1) – ``None``: noch nicht gewählt (eine Lücke). ◄◄"""
+    value = content.get("billing")
+    return value if value in BILLING else None
+
+
 def money_before(content: dict[str, Any]) -> str:
-    """Geld vor der Arbeit (R45) – eine ältere Fassung ohne Angabe: nichts."""
-    return content.get("money_before") or "nothing"
+    """Geld vor der Arbeit (R45, T2) – gelesen aus der Verrechnung: ``nothing`` · ``offer`` ·
+    ``deposit``."""
+    return MONEY_BEFORE.get(billing(content) or NONE, "nothing")
 
 
 def deposit_percent(content: dict[str, Any]) -> Optional[int]:
-    """Der Anteil der Anzahlung in Prozent – nur bei ``deposit``."""
+    """Der Anteil der Anzahlung in Prozent – nur bei ``deposit`` (die Regel des Betriebs)."""
     value = content.get("deposit_percent")
-    return value if money_before(content) == DEPOSIT and isinstance(value, int) else None
+    return value if billing(content) == DEPOSIT and isinstance(value, int) else None
 
 
 def invoices_at_end(content: dict[str, Any]) -> bool:
-    """Stellt der Auftrag am Schluss eine Rechnung (R44: Hauptknopf «Rechnung stellen»)?"""
-    return (content.get("end") or {}).get("invoice") == "at_end"
+    """Stellt der Auftrag Rechnungen (Schluss, Anzahlung, Teil – R44, T7)? Jede Wahl ausser «keine
+    Rechnung»."""
+    return billing(content) in (AT_END, OFFER, DEPOSIT)
 
 
 #: Wie der Inhalt aussieht – erzeugt aus den Wahlen oben, für das Feld (Mensch und KI lesen dasselbe).
@@ -121,15 +126,13 @@ DESCRIPTION = (
     "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: "
     f"start.pieces ({' · '.join(f'{k} = {w}' for k, w in WORDS['pieces'].items())}; "
     "Vorgabe none), "
-    f"money_before ({' · '.join(f'{k} = {w}' for k, w in WORDS['money_before'].items())}; "
-    "Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit "
-    "der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in "
-    "Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen "
-    "mit E3), "
-    f"end.invoice ({' · '.join(f'{k} = {w}' for k, w in WORDS['invoice'].items())}; "
-    "Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). "
-    'Beispiel: {"start": {"pieces": "none"}, "money_before": "nothing", "steps": [], '
-    '"end": {"invoice": "at_end"}}.')
+    f"billing ({' · '.join(f'{k} = {w}' for k, w in WORDS['billing'].items())}; "
+    "die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht "
+    "freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der "
+    "bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der "
+    "Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der "
+    "Offerte), steps (leere Liste – Schritte kommen mit E3). "
+    'Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.')
 
 #: Der Satz, wenn der Grund fehlt (T1).
 NO_REASON = "Eine Freigabe braucht einen Grund."

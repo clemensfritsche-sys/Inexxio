@@ -9,9 +9,9 @@ sie als Argument.
 * **Rundung je Satz auf der Summe** – EINE Stelle: ``tax_on`` (kaufmännisch, ``currency.round_to``);
   ``domain/voucher`` (Bibliothek bis E3) rundet über dieselbe Funktion. ``split`` teilt Positionen
   je Steuercode auf, ``totals`` sagt Netto · Steuer · Brutto.
-* **Welcher Code an einer Position wählbar ist** folgt der Anschrift (``choices`` →
-  ``voucher.vat_choices``, EINE Regel). In E2 gesperrt: Ware ins Ausland und Fremdwährung –
-  «kommt mit E5» (``line_problem``, ``currency_problem``).
+* **Welcher Code an einer Position wählbar ist** folgt dem Ort der Leistung (``choices`` →
+  ``vat_place.decide``, EINE Regel: Art der Position, Ort der Arbeit, Lieferland, Firma oder privat,
+  Lieferbedingung, Montage). Noch gesperrt: Fremdwährung – «kommt mit E5» (``currency_problem``).
 * **Preis 0 braucht einen Grund** (R68): ``ZERO_REASONS``.
 * **Tor T13** (``period_problem``): in einer abgeschlossenen Periode entsteht nichts.
 * **Tor T7** (``invoice_problem``): die Rechnung kommt am Schluss – nur, wenn die Fassung des
@@ -42,6 +42,7 @@ from typing import Any, Iterable, Optional
 from . import currency as cur
 from . import gates
 from . import template
+from . import vat_place as vp
 from . import voucher as vo
 from .errors import Conflict, Invalid
 
@@ -56,11 +57,22 @@ HOME_CURRENCY = "CHF"
 INVOICE, DEPOSIT, PARTIAL, FEE = "invoice", "deposit", "partial", "fee"
 INVOICE_KINDS: dict[str, str] = {INVOICE: "Schlussrechnung", DEPOSIT: "Anzahlungsrechnung",
                                  PARTIAL: "Teilrechnung", FEE: "Rechnung Stornogebühr"}
+
+
+def paper_title(art: str) -> str:
+    """►► **Das grosse Wort auf dem Papier und im Betreff seiner Mail** (B2, Inhaber 20.12.2026): jede Art
+    einer Rechnung – Schluss-, Anzahlungs-, Teilrechnung, Stornogebühr – heisst dort «Rechnung»; die Art
+    selbst bleibt im ERP (``Document.art``, Listen) und steht auf dem Papier als erste Zeile. Alle übrigen
+    Papiere behalten ihr Wort. ◄◄"""
+    return vo.INVOICE_NOUN if art in INVOICE_KINDS.values() else art
+
+
 #: Was vor der Schlussrechnung gestellt wird – sie zieht es je Satz ab.
 EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 
-#: Was eine Position ist (``voucher_lines.kind``).
-LINE_KINDS: dict[str, str] = {"service": "Leistung", "goods": "Ware"}
+#: Was eine Position ist (``voucher_lines.kind``) – die Arten des Orts der Leistung (``vat_place.KINDS``):
+#: Ware · Arbeit an einem Gegenstand · Dienstleistung.
+LINE_KINDS: dict[str, str] = vp.KINDS
 
 @dataclass(frozen=True)
 class Unit:
@@ -109,33 +121,46 @@ LATER_E5 = "kommt mit E5"
 
 @dataclass(frozen=True)
 class Code:
-    """Ein Steuercode: Wort, Pflichtsatz auf dem Papier, ob Inland, und – wenn er gesperrt ist –
-    warum."""
+    """Ein Steuercode: Wort, Pflichtsatz auf dem Papier, ob Inland, ob ein Entgelt."""
 
     key: str
     word: str
     note: Optional[str] = None
     domestic: bool = True
-    closed: Optional[str] = None
+    #: Ein Entgelt (``True``) – oder kein Entgelt, nicht der MWST unterliegend (Schadenersatz): dann
+    #: steht keine Steuerzeile auf dem Papier, und an einer Position ist der Code nie wählbar.
+    taxable: bool = True
 
 
+#: Der Code für **Schadenersatz** (E5 Runde 2, A1 · G): eine Stornogebühr als Annullierungsentschädigung nach
+#: AGB Ziff. 12.2 ist kein Entgelt (MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8) – Satz 0, auf dem
+#: Papier **keine Zeile MWST und kein Vermerk** (Gremium 20.12.2026). In der Abrechnung Ziffer 910 –
+#: nachzuprüfen (``mwst-ort-und-codes.md`` §8). Nur an der Stornogebühr, nie an einer Position.
+DAMAGES = "damages"
+#: ►► **Lieferung im Ausland** (G): Ort der Lieferung ausserhalb der Schweiz (MWSTG Art. 7 Abs. 1 Bst. a) –
+#: Werklieferung, Arbeit beim Kunden, Montage mit Einbau. In der Abrechnung Ziffer 221. ◄◄
+ABROAD = "abroad"
 #: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Wort und Pflichtsatz aus der Bibliothek
-#: (``voucher.VAT_RATES``, eine Stelle für die Wörter); Ware ins Ausland ist ein Code, in E2 gesperrt.
+#: (``voucher.VAT_RATES``, eine Stelle für die Wörter); dazu die Lieferung im Ausland und der Schadenersatz.
 CODES: dict[str, Code] = {
-    v.key: Code(key=v.key, word=v.label, note=v.note, domestic=v.key in vo.DOMESTIC_VAT,
-                closed=(f"Ware ins Ausland {LATER_E5}." if v.key == vo.EXPORT_VAT else None))
+    v.key: Code(key=v.key, word=v.label, note=v.note, domestic=v.key in vo.DOMESTIC_VAT)
     for v in vo.VAT_RATES if v.key != vo.NONE_VAT
-}
+} | {ABROAD: Code(key=ABROAD, word="Lieferung im Ausland",
+                  note="Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.",
+                  domestic=False),
+     DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)", note=None, taxable=False)}
 
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
 #: eine alte ändert sich nie (gestellte Rechnungen tragen ihren Satz eingefroren).
 RATES: dict[date, dict[str, Decimal]] = {
     # MWSTG Art. 25, gültig 1.1.2018–31.12.2023 (Ablauf der IV-Zusatzfinanzierung).
     date(2018, 1, 1): {"normal": D("7.70"), "reduced": D("2.50"), "lodging": D("3.70"),
-                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00")},
+                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
+                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
     # MWSTG Art. 25, gültig ab 1.1.2024 (Zusatzfinanzierung AHV 21, Volksabstimmung 25.9.2022).
     date(2024, 1, 1): {"normal": D("8.10"), "reduced": D("2.60"), "lodging": D("3.80"),
-                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00")},
+                       "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
+                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
 }
 
 
@@ -143,7 +168,7 @@ def code_problem(code: Any) -> Optional[str]:
     """Warum ``code`` kein Steuercode ist – oder ``None``."""
     if code not in CODES:
         return (f"«{code}» ist kein Steuercode. Möglich: "
-                + ", ".join(f"{c.key} ({c.word})" for c in CODES.values()) + ".")
+                + ", ".join(f"{c.key} ({c.word})" for c in CODES.values() if c.taxable) + ".")
     return None
 
 
@@ -213,12 +238,11 @@ def totals(rows: list[dict[str, str]], currency: str) -> dict[str, str]:
             "gross": cur.money(net + tax, currency)}
 
 
-def choices(*, service: bool, delivery_country: Optional[str], seat_country: Optional[str],
-            business: bool) -> tuple[str, ...]:
-    """Welche Codes an einer Position wählbar sind – die Anschrift entscheidet
-    (``voucher.vat_choices``, EINE Regel); der erste ist der Vorschlag."""
-    return vo.vat_choices(service=service, delivery_country=delivery_country,
-                          seat_country=seat_country, business=business)
+def choices(kind: str, work_place: Optional[str], place: vp.Place,
+            lines: Iterable[tuple[str, Optional[str]]]) -> tuple[str, ...]:
+    """Welche Codes an einer Position wählbar sind – der Ort der Leistung entscheidet
+    (``vat_place.decide``, EINE Regel); der erste ist der Vorschlag."""
+    return vp.decide(kind, work_place, place, lines).codes
 
 
 def paper_word(gross: Decimal, codes: Iterable[str]) -> str:
@@ -237,19 +261,23 @@ def currency_problem(code: str) -> Optional[str]:
 
 
 def line_problem(*, kind: str, code: str, price: Decimal, zero_reason: Optional[str],
-                 allowed: tuple[str, ...]) -> Optional[tuple[str, str]]:
-    """►► **Was an einer Position nicht passt** – (Feld, Satz) oder ``None``: Art, Code (nach
-    Anschrift wählbar, nicht gesperrt), Grund nur bei Preis 0. Preis 0 ohne Grund hält erst das
-    Tor T7 (die Position darf so stehen, bis gestellt wird – ``zero_problem``). ◄◄"""
+                 allowed: tuple[str, ...], work_place: Optional[str] = None) -> Optional[tuple[str, str]]:
+    """►► **Was an einer Position nicht passt** – (Feld, Satz) oder ``None``: Art und Ort der Arbeit, Code
+    (nach dem Ort der Leistung wählbar), Grund nur bei Preis 0. Preis 0 ohne Grund hält erst das Tor T7 (die
+    Position darf so stehen, bis gestellt wird – ``zero_problem``). ◄◄"""
     if kind not in LINE_KINDS:
-        return "kind", f"«{kind}» ist keine Art einer Position. Möglich: service (Leistung), goods (Ware)."
+        return "kind", (f"«{kind}» ist keine Art einer Position. Möglich: "
+                        + ", ".join(f"{k} ({w})" for k, w in LINE_KINDS.items()) + ".")
+    place = vp.work_place_problem(kind, work_place)
+    if place:
+        return "work_place", place
     problem = code_problem(code)
     if problem:
         return "tax_code", problem
-    if CODES[code].closed:
-        return "tax_code", CODES[code].closed
+    if not CODES[code].taxable:
+        return "tax_code", f"«{CODES[code].word}» gibt es nur an der Stornogebühr, nie an einer Position."
     if code not in allowed:
-        return "tax_code", (f"«{CODES[code].word}» passt nicht zur Anschrift des Kunden – möglich: "
+        return "tax_code", (f"«{CODES[code].word}» passt nicht zum Ort der Leistung – möglich: "
                             + ", ".join(CODES[c].word for c in allowed) + ".")
     if zero_reason is not None and zero_reason not in ZERO_REASONS:
         return "zero_reason", f"«{zero_reason}» ist kein Grund. Möglich: {', '.join(ZERO_REASONS.values())}."
@@ -269,10 +297,12 @@ def zero_problem(line: dict[str, Any]) -> Optional[str]:
 
 @gates.gate("T7")
 def invoice_problem(content: dict[str, Any], lines: list[dict[str, Any]]) -> Optional[str]:
-    """►►► **Tor T7 «Rechnung»** – die Rechnung kommt am Schluss (die Fassung des Auftrags sagt
-    «Rechnung am Schluss»); Preis 0 nur mit Grund (R68). ◄◄◄"""
+    """►►► **Tor T7 «Rechnung»** – der Auftrag stellt Rechnungen (die Verrechnung der Fassung ist nicht
+    «Keine Rechnung», D1) – das gilt für die Schluss-, die Anzahlungs- und die Teilrechnung; Preis 0
+    nur mit Grund (R68). ◄◄◄"""
     if not template.invoices_at_end(content):
-        return "Die Fassung dieses Auftrags stellt keine Rechnung am Schluss."
+        return (f"Die Fassung dieses Auftrags stellt keine Rechnung (Verrechnung "
+                f"«{template.WORDS['billing'][template.NONE]}»).")
     return next((why for ln in lines if (why := zero_problem(ln))), None)
 
 
@@ -300,6 +330,10 @@ CREDIT, REFUND = "credit", "refund"
 #: Rückzahlung erhöht wie eine Rechnung (E5a, G8 · Z1).
 SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT: 1, REFUND: 1,
                         PAYMENT: -1, WRITEOFF: -1, CREDIT: -1}
+
+#: ►► **Was mit Minus dasteht** (Zeitlinie am Auftrag): eine Gutschrift mindert die Forderung, eine
+#: Rückzahlung geht hinaus. ◄◄ Nur die Anzeige – der Saldo rechnet mit ``SIGN``.
+MINUS: tuple[str, ...] = (CREDIT, REFUND)
 
 #: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original; eine Gutschrift
 #: nie – falsch gutgeschrieben ist eine neue Rechnung, G7).
@@ -775,11 +809,14 @@ def _receipt_part(rows: dict[str, dict[str, Any]], take: Decimal, have: Decimal,
 
 def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], currency: str, *,
                 due_days: Optional[int] = None, to: Iterable[str] = (),
-                codes: Iterable[dict[str, Any]] = ()) -> str:
+                codes: Iterable[dict[str, Any]] = (),
+                deposit: Optional[tuple[Optional[int], Optional[Decimal]]] = None) -> str:
     """►► **Der Fingerabdruck einer Offerte** – die Prüfsumme der Positionen (Art, Text, Menge,
     Einheit, Preis, Steuercode, Grund), der Eigentumswahl, der Zahlungsfrist (``due_days``), der
-    Anschrift der Partei, wie sie auf dem Papier steht (``to``), und der Steuercodes mit ihrem Satz
-    (``codes`` = ``split``). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
+    Anschrift der Partei, wie sie auf dem Papier steht (``to``), der Steuercodes mit ihrem Satz
+    (``codes`` = ``split``) und der Anzahlung, die die Offerte nennt (``deposit`` = Prozent, Betrag –
+    D4; ohne Anzahlung nicht im Text, so bleibt der Abdruck älterer Offerten gleich). Ändert sich eins
+    davon, gilt die Offerte nicht mehr. ◄◄"""
     import hashlib
     import json
     rows = [[str(ln["kind"]), str(ln["text"]), f"{D(ln['quantity']).normalize():f}",
@@ -787,7 +824,9 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
              ln.get("zero_reason") or ""] for ln in lines]
     body = json.dumps({"lines": rows, "ownership": ownership, "currency": currency,
                        "due_days": due_days, "to": list(to),
-                       "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes]},
+                       "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes],
+                       **({"deposit": [deposit[0], None if deposit[1] is None else f"{D(deposit[1]):.2f}"]}
+                          if deposit is not None and deposit != (None, None) else {})},
                       ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
@@ -797,6 +836,7 @@ def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], curre
 OFFER_STATES: dict[str, str] = {
     "open": "Die Offerte lässt sich annehmen.",
     "accepted": "Die Offerte ist angenommen.",
+    "rejected": "Die Offerte ist abgelehnt.",
     "superseded": "Die Offerte ist durch eine neuere ersetzt.",
     "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
     "expired": "Die Offerte ist abgelaufen.",
@@ -807,11 +847,14 @@ OFFER_DAYS = 30
 
 
 def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
-                today: date, cancelled: bool = False) -> str:
-    """►►► **Die Lage einer Offerte** – angenommen ≻ storniert (E5a) ≻ ersetzt (nicht die jüngste des
-    Belegs) ≻ verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻ ``open``. ◄◄◄"""
+                today: date, cancelled: bool = False, rejected: bool = False) -> str:
+    """►►► **Die Lage einer Offerte** – angenommen ≻ abgelehnt (D5) ≻ storniert (E5a) ≻ ersetzt (nicht
+    die jüngste des Belegs) ≻ verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻
+    ``open``. ◄◄◄"""
     if accepted:
         return "accepted"
+    if rejected:
+        return "rejected"
     if cancelled:
         return "cancelled"
     if not current:
@@ -828,6 +871,64 @@ LINK = "link"
 ACCEPT_WAYS: dict[str, str] = {LINK: "über den Link", "mail": "per Mail", "phone": "am Telefon",
                                "letter": "per Brief", "site": "vor Ort"}
 
+#: ►► **Warum eine Offerte abgelehnt wurde** (D5, ``offer_rejections.reason``) – freiwillig. ◄◄
+REJECT_REASONS: dict[str, str] = {"price": "Preis", "date": "Termin", "competitor": "anderer Anbieter",
+                                  "postponed": "verschoben", "other": "anderer Grund"}
+#: Welche Lagen einer Offerte sich ablehnen lassen: annehmbar, abgelaufen oder bei uns verändert – nie eine
+#: angenommene, abgelehnte, ersetzte oder stornierte.
+REJECTABLE = ("open", "expired", "changed")
+#: Wie lang der freie Satz zur Ablehnung sein darf.
+REJECT_NOTE_MAX = 500
+
+
+def reject_words(reason: Optional[str], note: Optional[str]) -> str:
+    """Der Grund einer Ablehnung in Worten – «Preis: zu teuer», «Preis», «zu teuer» oder leer."""
+    word = REJECT_REASONS.get(reason or "", "")
+    text_ = " ".join(str(note or "").split())
+    return ": ".join(p for p in (word, text_) if p)
+
+
+def offer_deposit_problem(*, deposit: bool, percent: Optional[int], amount: Optional[Decimal],
+                          gross: Decimal, currency: str = HOME_CURRENCY) -> Optional[tuple[str, str]]:
+    """►►► **Was an der Anzahlung einer Offerte nicht passt** (D4) – (Feld, Satz) oder ``None``. Nur bei
+    der Verrechnung mit Anzahlung, dort genau eins von Anteil (ganze Zahl 1–100) und Betrag (brutto, > 0,
+    höchstens das Total). ◄◄◄"""
+    if not deposit:
+        if percent is not None or amount is not None:
+            return ("deposit_percent" if percent is not None else "deposit_amount",
+                    "Eine Anzahlung nennt die Offerte nur, wenn die Fassung des Auftrags eine verlangt.")
+        return None
+    if (percent is None) == (amount is None):
+        return "deposit_percent", "Die Anzahlung: entweder ein Anteil in Prozent oder ein Betrag – genau eins."
+    if percent is not None and (isinstance(percent, bool) or not isinstance(percent, int)
+                                or not 1 <= percent <= 100):
+        return "deposit_percent", f"«{percent}» ist kein Anteil – eine ganze Zahl von 1 bis 100."
+    if amount is not None and D(amount) <= 0:
+        return "deposit_amount", "Die Anzahlung ist grösser als 0."
+    if amount is not None and D(amount) > gross:
+        return "deposit_amount", (f"Die Anzahlung geht höchstens bis zum Total {currency} "
+                                  f"{cur.shown(gross, currency)}.")
+    return None
+
+
+def assert_offer_deposit(*, deposit: bool, percent: Optional[int], amount: Optional[Decimal],
+                         gross: Decimal, currency: str = HOME_CURRENCY) -> None:
+    """Dieselbe Regel als Tor – ``Invalid`` am Feld."""
+    why = offer_deposit_problem(deposit=deposit, percent=percent, amount=amount, gross=gross,
+                                currency=currency)
+    if why:
+        raise Invalid(why[1], field=why[0])
+
+
+def offer_deposit(percent: Optional[int], amount: Optional[Decimal], gross: Decimal,
+                  currency: str = HOME_CURRENCY) -> Optional[Decimal]:
+    """Der Betrag der Anzahlung brutto, die eine Offerte nennt – ``None``: keine."""
+    if amount is not None:
+        return D(amount)
+    if percent is not None:
+        return cur.round_to(gross * D(percent) / D(100), currency)
+    return None
+
 
 # ---------------------------------------------------------------------------
 # E5a «Korrigieren und mahnen» (R60; Soll e5-korrigieren-mahnen-ausland.md G1–G8, Z1–Z3, M1–M6)
@@ -842,6 +943,50 @@ CREDIT_REASONS: tuple[str, ...] = ("Mängel", "Preisnachlass", "Rücknahme", "Fa
 STORNO_REASON = "Storno"
 #: Die Bezeichnung der Rechnung «Stornogebühr», vorbelegt (S2).
 FEE_TEXT = "Stornogebühr"
+#: ►►► **Der Rechtsgrund der Stornogebühr – Pflicht, ohne Vorbelegung** (E5 Runde 2, A1 · G). ◄◄◄
+#: Vergütung erbrachter Leistung: mit dem Code der Leistung; Annullierungsentschädigung: kein Entgelt, ohne
+#: MWST (Code ``DAMAGES``) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen.
+FEE_REMUNERATION, FEE_DAMAGES = "remuneration", "damages"
+FEE_KINDS: dict[str, str] = {
+    FEE_REMUNERATION: "Vergütung erbrachter Leistung",
+    FEE_DAMAGES: "Annullierungsentschädigung (AGB Ziff. 12.2)",
+}
+#: Warum die Annullierungsentschädigung fehlt, wenn die AGB der Zusage die Klausel nicht tragen.
+NO_CLAUSE = ("Eine Annullierungsentschädigung verlangt die Klausel Ziff. 12.2 in den AGB der angenommenen "
+             "Offerte – {why}. Möglich ist die Vergütung erbrachter Leistung.")
+
+
+def fee_problem(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...],
+                no_clause: Optional[str] = None) -> Optional[tuple[str, str]]:
+    """►► **Was am Rechtsgrund der Stornogebühr nicht passt** – (Feld, Satz) oder ``None`` (A1, G). ◄◄
+
+    Der Grund ist Pflicht (``fee.kind``); die Annullierungsentschädigung nur ohne ``no_clause`` (warum die
+    AGB der Zusage die Klausel nicht tragen) und ohne Steuercode; eine Vergütung braucht einen Code der
+    Leistung aus ``allowed`` (``fee.tax_code``). ↔ ``assert_fee``."""
+    if kind not in FEE_KINDS:
+        return "fee.kind", ("Wählen Sie den Rechtsgrund der Stornogebühr: «" + "» oder «".join(FEE_KINDS.values())
+                            + "».")
+    if kind == FEE_DAMAGES:
+        if no_clause:
+            return "fee.kind", NO_CLAUSE.format(why=no_clause)
+        if code not in (None, "", DAMAGES):
+            return "fee.tax_code", ("Schadenersatz ist kein Entgelt und trägt keine MWST – ohne Steuercode.")
+        return None
+    if not code:
+        return "fee.tax_code", "Eine Vergütung braucht einen Steuercode – den Code der Leistung."
+    if code_problem(code) or not CODES[code].taxable or code not in allowed:
+        return "fee.tax_code", (f"«{code}» passt nicht – möglich: "
+                                + ", ".join(CODES[c].word for c in allowed if c in CODES) + ".")
+    return None
+
+
+def assert_fee(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...],
+               no_clause: Optional[str] = None) -> str:
+    """Weist ab, was ``fee_problem`` nennt; gibt den Steuercode der Gebühr zurück."""
+    found = fee_problem(kind, code, allowed, no_clause)
+    if found:
+        raise Invalid(found[1], field=found[0])
+    return DAMAGES if kind == FEE_DAMAGES else str(code)
 
 
 def _code_row(code: str, rate: Any, net: Decimal, tax: Decimal, currency: str) -> dict[str, str]:
@@ -1068,8 +1213,9 @@ def keep_problem(b: Balance, *, cancelled: bool = False, currency: str = HOME_CU
 
 #: Der Satz zu einem Betrag ≤ 0 an einer Rückzahlung.
 REFUND_POSITIVE = "Eine Rückzahlung ist grösser als 0."
-#: Der Satz zu einer Kartenzahlung (Z2) – erstattet wird im Zahlungsdienst, gebucht über den Webhook.
-ONLINE_REFUND = "Im Zahlungsdienst erstatten – das ERP bucht es selbst."
+#: Der Satz zu einer Kartenzahlung (Z2, E5 Runde 2 E2) – erstattet wird über den Zahlungsdienst («Mit Karte
+#: erstatten» an der Zahlung), gebucht erst über seinen Webhook.
+ONLINE_REFUND = "an der Zahlung «Mit Karte erstatten»; gebucht wird, sobald der Zahlungsdienst es meldet."
 
 
 def refund_by_hand(b: Balance, online: Decimal) -> Decimal:
