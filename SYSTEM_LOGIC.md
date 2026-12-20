@@ -19,7 +19,7 @@
 | R2 | Jedes Stück, auch eines mit Inhalt, ist ein Ding mit eigener Nummer; keine Gruppe über Stücken, kein Suffix. | E9 | offen |
 | R3 | Eine Fassung heisst `<Nummer>-<n>`, n ab 1, lückenlos je Artikel bzw. Vorlage. | E2 | gebaut in E2 (Vorlage) |
 | R4 | Ein Strich nach einer Objektnummer bedeutet überall Fassung, sonst nichts. | E2 | gebaut in E2 |
-| R5 | Jedes Geldereignis trägt eine lückenlose Journalnummer je eigener Gesellschaft; Rechnung bzw. Gutschrift und Geldereignis stehen 1:1. | E2 | gebaut in E2 |
+| R5 | Jedes Geldereignis trägt eine lückenlose Journalnummer je eigener Gesellschaft; Rechnung bzw. Gutschrift und Geldereignis stehen 1:1. | E2 | gebaut in E2; Gutschrift und Rechnung Stornogebühr in E5a (I18) |
 | R6 | Am Stück gespeichert sind nur Tatsachen; als Zustand nur «gesperrt» (mit Grund) und «verschrottet». | E9 | offen |
 | R7 | Verschrottet ist endgültig. | E9 | offen |
 | R8 | Ein Stück ist in höchstens einem laufenden Auftrag. | E9 | offen |
@@ -74,7 +74,7 @@
 | R57 | Kein Offline-Arbeiten; Nachgetragenes trägt Grund und «ohne Scan». | E10 | offen |
 | R58 | Ein Beleg hat genau eine Partei und Richtung und hängt an einem Auftrag oder einer eigenen Gesellschaft (mit Kostenart). | E2 · E6 | Gerüst E2 (Beleg am Auftrag) |
 | R59 | Geld ändert nur der Beleg. | E2 | gebaut in E2; E3: Geldereignisse schreiben nur `services/invoices` und `services/payments` (Wächter `test_geld.test_r59…`) |
-| R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Storno bzw. Gutschrift mit Nummer und Datum des Originals. | E2 · E5 | Gerüst E2 (Papier unveränderlich; Storno offen) |
+| R60 | Eine gestellte Rechnung ändert sich nie; Korrektur nur durch Storno bzw. Gutschrift mit Nummer und Datum des Originals. | E2 · E5 | gebaut in E5a (`services/credits`: Gutschrift je Rechnung – ganz, je Position, Betrag je Satz – höchstens der Rest je Satz und je Position, Invarianten I23 · I24; Papier «Gutschrift» mit «Auftrag | Rechnung <Nr>» und «Rechnung vom», eingefroren wie die Rechnung; Storno als feste Handlung mit Gutschriften und optionaler Stornogebühr, I26) |
 | R61 | Die Schlussrechnung zieht Anzahlungs- und Teilrechnungen je Satz ab; Σ Steuer = Steuer der Gesamtleistung. | E4 | gebaut in E4 (`money.final_rows`: Netto und Steuer je Satz für sich; Invariante I22, Gegenprobe «nur netto» rot) |
 | R62 | Als Lieferung verrechnet wird nur ein gutes Stück, ein gesperrtes nie (die Arbeit ist eine Leistungszeile). | E13 | offen |
 | R63 | Steuer je Position, Steuercode mit Gültigkeit nach Leistungsdatum, gerundet je Satz auf der Summe. | E2 | gebaut in E2 |
@@ -89,7 +89,7 @@
 | R72 | Der Einstand in CHF hängt am Stück aus der Belegzeile; fehlt er, heisst es «ohne Preis», nie 0. | E6 · E12 | offen |
 | R73 | Miete hat den Steuercode «Vermietung», nur Inland, Zahlungsfrist > 0. | E15 | offen |
 | R74 | Ein Auftrag hat höchstens einen Nachfolger; nach einem Halt nur die älteste verpasste Lieferung plus Aufgabe; Miete holt nach. | E15 | offen |
-| R75 | Ein Lieferstopp ist eine Aufgabe ab der 2. Mahnung, nie selbsttätig; Miete ab der 3. «Gerät zurückholen?». | E15 | offen |
+| R75 | Ein Lieferstopp ist eine Aufgabe ab der 2. Mahnung, nie selbsttätig; Miete ab der 3. «Gerät zurückholen?». | E15 | Gerüst E5a: nur der Hinweis an jedem anderen offenen Auftrag der Partei ab der 2. Mahnung (`reminders.hint`, `MoneyOut.delivery_hint`); die Aufgabe kommt mit E15 |
 | R76 | «Kündigen zum <Datum>» lässt die Kette bis dahin laufen; «sofort» = heute. | E15 | offen |
 | R77 | Der Kern kennt keine Kontonummer; Buchungen entstehen später aus Geldereignissen. | E2 | gebaut in E2 |
 | R78 | Eine Handlung steht nur an ihrem Datensatz; Liste, Feed und «Jetzt» haben keinen Knopf. | E2 | offen |

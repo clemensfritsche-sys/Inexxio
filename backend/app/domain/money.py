@@ -20,6 +20,11 @@ sie als Argument.
   ``work_problem`` ↔ ``assert_work``, Eigentumswahl ``ownership_problem`` ↔ ``assert_ownership``,
   Anzahlung und Teil ``part_problem`` ↔ ``part_amount``, Abzug je Satz ``final_rows``, Fingerabdruck
   der Offerte ``fingerprint`` und wann sie sich annehmen lässt ``offer_state``.
+* **E5a «Korrigieren und mahnen»** (unten): Gutschrift ``credit_left`` · ``credit_whole`` ·
+  ``credit_nets`` · ``credit_grosses`` (je Satz nie mehr als gestellt, die Steuer des Rests genau),
+  je Position ``line_credit_problem`` ↔ ``line_credit``; Rückzahlung ``refund_problem``, behalten nur,
+  was zu viel bezahlt ist (``keepable`` · ``keep_problem``); Mahnung ``next_reminder`` ·
+  ``remind_problem`` ↔ ``assert_remind``; der Storno als Stufe ``cancelled``.
 * **E3 «Geld kommt herein»**: ``balance`` – Saldo und Zustand aus den Ereignissen (``Entry``,
   Vorzeichen ``SIGN``, Toleranz 0.05), EINE Funktion; ``allocate`` – einen Betrag (brutto) anteilig
   auf die Steuercodes verteilen, Steuer aus dem Brutto heraus (``tax_in``), auf den Rappen genau
@@ -30,7 +35,7 @@ sie als Argument.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Iterable, Optional
 
@@ -46,10 +51,11 @@ D = Decimal
 HOME_CURRENCY = "CHF"
 
 #: Die Rechnungsarten (``money_events.kind``, R61): die Rechnung am Schluss – allein «Rechnung», nach
-#: Anzahlungs- oder Teilrechnungen die «Schlussrechnung» (E4) –, die Anzahlungs- und die Teilrechnung.
-INVOICE, DEPOSIT, PARTIAL = "invoice", "deposit", "partial"
+#: Anzahlungs- oder Teilrechnungen die «Schlussrechnung» (E4) –, die Anzahlungs- und die Teilrechnung,
+#: und die Rechnung «Stornogebühr» (E5a – ihr Papier heisst «Rechnung»).
+INVOICE, DEPOSIT, PARTIAL, FEE = "invoice", "deposit", "partial", "fee"
 INVOICE_KINDS: dict[str, str] = {INVOICE: "Schlussrechnung", DEPOSIT: "Anzahlungsrechnung",
-                                 PARTIAL: "Teilrechnung"}
+                                 PARTIAL: "Teilrechnung", FEE: "Rechnung Stornogebühr"}
 #: Was vor der Schlussrechnung gestellt wird – sie zieht es je Satz ab.
 EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 
@@ -284,22 +290,27 @@ def period_problem(closed: Optional[date], period: date) -> Optional[str]:
 # E3 «Geld kommt herein»: Arten, Wege, Saldo, Verteilen
 # ---------------------------------------------------------------------------
 
-#: Die Geldereignisse von E3 (``money_events.kind``).
+#: Die Geldereignisse von E3 (``money_events.kind``) – und von E5a die Gutschrift und die Rückzahlung.
 PAYMENT, WRITEOFF, OVERPAYMENT, OFFSET = "payment", "writeoff", "overpayment", "offset"
+CREDIT, REFUND = "credit", "refund"
 
 #: ►► **Wie ein Geldereignis den Saldo bewegt** (+ schuldet uns mehr, − weniger). ◄◄ Eine Gegenbuchung
 #: trägt die Zeilen ihres Originals mit umgekehrtem Vorzeichen und zählt mit dem Vorzeichen des
-#: Originals – so hebt sie es genau auf.
-SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, OVERPAYMENT: 1, PAYMENT: -1,
-                        WRITEOFF: -1}
+#: Originals – so hebt sie es genau auf. Eine Gutschrift mindert wie eine Zahlung (Zeilen positiv), eine
+#: Rückzahlung erhöht wie eine Rechnung (E5a, G8 · Z1).
+SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, FEE: 1, OVERPAYMENT: 1, REFUND: 1,
+                        PAYMENT: -1, WRITEOFF: -1, CREDIT: -1}
 
-#: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original).
-REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT)
+#: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original; eine Gutschrift
+#: nie – falsch gutgeschrieben ist eine neue Rechnung, G7).
+REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT, REFUND)
 
 #: Die Wörter der Geldereignisse – für Liste und Verlauf.
 EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung",
-                               PARTIAL: "Teilrechnung", PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
-                               OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung"}
+                               PARTIAL: "Teilrechnung", FEE: "Rechnung Stornogebühr",
+                               PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
+                               OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung",
+                               CREDIT: "Gutschrift", REFUND: "Rückzahlung"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
 ONLINE = "online"
@@ -349,7 +360,8 @@ def signed(entry: Entry) -> Decimal:
 class Balance:
     """►► **Der Saldo eines Belegs – abgeleitet, nie gespeichert.** ◄◄
 
-    ``open = gestellt + behalten − bezahlt − ausgebucht`` (Gegenbuchungen heben ihr Original auf)."""
+    ``open = gestellt + behalten + zurückbezahlt − bezahlt − ausgebucht − gutgeschrieben``
+    (Gegenbuchungen heben ihr Original auf)."""
 
     claimed: Decimal
     paid: Decimal
@@ -357,6 +369,8 @@ class Balance:
     kept: Decimal
     open: Decimal
     state: str
+    credited: Decimal = D(0)
+    refunded: Decimal = D(0)
 
     @property
     def owed(self) -> bool:
@@ -375,21 +389,24 @@ def _sum(entries: list[Entry], *kinds: str) -> Decimal:
 
 def balance(entries: Iterable[Entry]) -> Balance:
     """►►► **Saldo und Zustand aus den Ereignissen** – EINE Funktion. ◄◄◄ Zustand: ``open`` (nichts
-    bezahlt, nichts ausgebucht), ``partial``, ``settled`` (|offen| ≤ Toleranz), ``overpaid`` (offen <
-    −Toleranz). Fällig ist eine Frage des Datums – die stellt der Dienst (``overdue``)."""
+    bezahlt, nichts ausgebucht, nichts gutgeschrieben), ``partial``, ``settled`` (|offen| ≤ Toleranz),
+    ``overpaid`` (offen < −Toleranz). Fällig ist eine Frage des Datums – die stellt der Dienst
+    (``overdue``)."""
     rows = list(entries)
     open_ = sum((signed(e) for e in rows), D(0))
     claimed, paid = _sum(rows, *INVOICE_KINDS), _sum(rows, PAYMENT)
     off, kept = _sum(rows, WRITEOFF), _sum(rows, OVERPAYMENT)
+    credited, refunded = _sum(rows, CREDIT), _sum(rows, REFUND)
     if abs(open_) <= TOLERANCE:
         state = "settled"
     elif open_ < 0:
         state = "overpaid"
-    elif paid == 0 and off == 0:
+    elif paid == 0 and off == 0 and credited == 0:
         state = "open"
     else:
         state = "partial"
-    return Balance(claimed=claimed, paid=paid, written_off=off, kept=kept, open=open_, state=state)
+    return Balance(claimed=claimed, paid=paid, written_off=off, kept=kept, open=open_, state=state,
+                   credited=credited, refunded=refunded)
 
 
 def overdue(b: Balance, due: Optional[date], today: date) -> bool:
@@ -436,8 +453,9 @@ def allocate(amount: Decimal, weights: dict[str, Decimal], currency: str, day: d
                                        else len(order)))
 
 
-#: Wo ein Grund Pflicht ist – Ausbuchung (Entgeltsminderung, MWSTG 41) und Gegenbuchung.
-REASON_REQUIRED: tuple[str, ...] = (WRITEOFF, OFFSET)
+#: Wo ein Grund Pflicht ist – Ausbuchung (Entgeltsminderung, MWSTG 41), Gegenbuchung und Gutschrift
+#: (E5a, G5: er steht auf dem Papier).
+REASON_REQUIRED: tuple[str, ...] = (WRITEOFF, OFFSET, CREDIT)
 #: Die Länge eines Grundes (``money_events.reason``).
 REASON_MAX = 200
 
@@ -457,9 +475,12 @@ def reason_problem(kind: str, reason: Optional[str]) -> Optional[str]:
     ``REASON_MAX`` Zeichen (nie gekürzt)."""
     text = (reason or "").strip()
     if kind in REASON_REQUIRED and not text:
-        what = "Eine Ausbuchung" if kind == WRITEOFF else "Eine Gegenbuchung"
-        return f"{what} braucht einen Grund (z. B. {', '.join(WRITEOFF_REASONS)})." \
-            if kind == WRITEOFF else f"{what} braucht einen Grund – was war falsch?"
+        if kind == WRITEOFF:
+            return f"Eine Ausbuchung braucht einen Grund (z. B. {', '.join(WRITEOFF_REASONS)})."
+        if kind == CREDIT:
+            return (f"Eine Gutschrift braucht einen Grund – er steht auf dem Papier (z. B. "
+                    f"{', '.join(CREDIT_REASONS)}).")
+        return "Eine Gegenbuchung braucht einen Grund – was war falsch?"
     if len(text) > REASON_MAX:
         return f"Der Grund ist zu lang ({len(text)} Zeichen, höchstens {REASON_MAX})."
     return None
@@ -470,14 +491,16 @@ def reason_problem(kind: str, reason: Optional[str]) -> Optional[str]:
 # ---------------------------------------------------------------------------
 
 #: ►► **Die Stufen eines Belegs** – abgeleitet, nie gespeichert (``stage``). ◄◄
-DRAFT, OFFERED, ACCEPTED, INVOICED = "draft", "offered", "accepted", "invoiced"
+DRAFT, OFFERED, ACCEPTED, INVOICED, CANCELLED = "draft", "offered", "accepted", "invoiced", "cancelled"
 STAGES: dict[str, str] = {DRAFT: "Entwurf", OFFERED: "offeriert", ACCEPTED: "zugesagt",
-                          INVOICED: "verrechnet"}
+                          INVOICED: "verrechnet", CANCELLED: "storniert"}
 
 
-def stage(*, final: bool, accepted: bool, offer_valid: bool) -> str:
-    """►►► **Die Stufe des Belegs – EINE Ableitung**: verrechnet (die Schlussrechnung ist gestellt) ≻
-    zugesagt ≻ offeriert (eine gültige Offerte ohne Zusage) ≻ Entwurf. ◄◄◄"""
+def stage(*, final: bool, accepted: bool, offer_valid: bool, cancelled: bool = False) -> str:
+    """►►► **Die Stufe des Belegs – EINE Ableitung**: storniert (E5a) ≻ verrechnet (die Schlussrechnung
+    ist gestellt) ≻ zugesagt ≻ offeriert (eine gültige Offerte ohne Zusage) ≻ Entwurf. ◄◄◄"""
+    if cancelled:
+        return CANCELLED
     if final:
         return INVOICED
     if accepted:
@@ -769,17 +792,20 @@ OFFER_STATES: dict[str, str] = {
     "superseded": "Die Offerte ist durch eine neuere ersetzt.",
     "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
     "expired": "Die Offerte ist abgelaufen.",
+    "cancelled": "Der Auftrag ist storniert – die Offerte lässt sich nicht mehr annehmen.",
 }
 #: Wie lange eine Offerte gilt, wenn nichts anderes steht.
 OFFER_DAYS = 30
 
 
 def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
-                today: date) -> str:
-    """►►► **Die Lage einer Offerte** – angenommen ≻ ersetzt (nicht die jüngste des Belegs) ≻
-    verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻ ``open``. ◄◄◄"""
+                today: date, cancelled: bool = False) -> str:
+    """►►► **Die Lage einer Offerte** – angenommen ≻ storniert (E5a) ≻ ersetzt (nicht die jüngste des
+    Belegs) ≻ verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻ ``open``. ◄◄◄"""
     if accepted:
         return "accepted"
+    if cancelled:
+        return "cancelled"
     if not current:
         return "superseded"
     if not same:
@@ -793,3 +819,284 @@ def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
 LINK = "link"
 ACCEPT_WAYS: dict[str, str] = {LINK: "über den Link", "mail": "per Mail", "phone": "am Telefon",
                                "letter": "per Brief", "site": "vor Ort"}
+
+
+# ---------------------------------------------------------------------------
+# E5a «Korrigieren und mahnen» (R60; Soll e5-korrigieren-mahnen-ausland.md G1–G8, Z1–Z3, M1–M6)
+# ---------------------------------------------------------------------------
+
+#: ►► **Die drei Formen einer Gutschrift** (G2). ◄◄
+BY_WHOLE, BY_LINES, BY_RATES = "whole", "lines", "rates"
+CREDIT_MODES: dict[str, str] = {BY_WHOLE: "Ganze Rechnung", BY_LINES: "Je Position", BY_RATES: "Betrag je Satz"}
+#: Vorschläge für den Grund einer Gutschrift (frei änderbar, G5).
+CREDIT_REASONS: tuple[str, ...] = ("Mängel", "Preisnachlass", "Rücknahme", "Falsch verrechnet")
+#: Der Grund der Gutschriften eines Storno – er steht auf ihrem Papier (S2).
+STORNO_REASON = "Storno"
+#: Die Bezeichnung der Rechnung «Stornogebühr», vorbelegt (S2).
+FEE_TEXT = "Stornogebühr"
+
+
+def _code_row(code: str, rate: Any, net: Decimal, tax: Decimal, currency: str) -> dict[str, str]:
+    return {"code": code, "rate": f"{D(rate):.2f}", "word": CODES[code].word if code in CODES else code,
+            "note": CODES[code].note if code in CODES else None, "net": cur.money(net, currency),
+            "tax": cur.money(tax, currency), "gross": cur.money(net + tax, currency)}
+
+
+def _by_rate(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    order = list(CODES)
+    return sorted(rows, key=lambda r: (-D(r["rate"]), order.index(r["code"]) if r["code"] in order
+                                       else len(order)))
+
+
+def credit_left(invoice: Iterable[dict[str, Any]], credits: Iterable[Iterable[dict[str, Any]]],
+                currency: str = HOME_CURRENCY) -> list[dict[str, str]]:
+    """►►► **Was je Steuercode einer Rechnung noch gutschreibbar ist** (G3) – ihre Zeile minus alle
+    Gutschriften zu ihr, **Netto und Steuer je für sich**; der Satz bleibt der eingefrorene der Rechnung
+    (G4). ``invoice`` = ihre Zeilen (``code, rate, net, tax``), ``credits`` = die Zeilen jeder
+    Gutschrift zu ihr. Ein Code ohne Rest steht nicht da. ◄◄◄"""
+    rows: dict[str, dict[str, Any]] = {
+        r["code"]: {"rate": D(r["rate"]), "net": D(r["net"]), "tax": D(r["tax"])} for r in invoice}
+    for credit in credits:
+        for r in credit:
+            row = rows.setdefault(r["code"], {"rate": D(r["rate"]), "net": D(0), "tax": D(0)})
+            row["net"] -= D(r["net"])
+            row["tax"] -= D(r["tax"])
+    return _by_rate([_code_row(c, r["rate"], r["net"], r["tax"], currency)
+                     for c, r in rows.items() if r["net"] != 0 or r["tax"] != 0])
+
+
+def left_words(left: list[dict[str, str]], currency: str = HOME_CURRENCY) -> str:
+    """Der Rest in Worten – «CHF 320.00 netto zu 8.1 % (345.92 brutto)», je Satz; ohne Rest «nichts
+    mehr»."""
+    if not left:
+        return "nichts mehr"
+    return " · ".join(f"{currency} {cur.shown(D(r['net']), currency)} netto zu {D(r['rate']):.1f} % "
+                      f"({cur.shown(D(r['net']) + D(r['tax']), currency)} brutto)" for r in left)
+
+
+def credit_whole(left: list[dict[str, str]]) -> list[dict[str, str]]:
+    """«Ganze Rechnung» (G2): alles Gutschreibbare je Code – Netto und Steuer genau der Rest, kein
+    Rundungsrest bleibt."""
+    return [dict(r) for r in left]
+
+
+def credit_problem(left: list[dict[str, str]], amounts: dict[str, Decimal], *, gross: bool,
+                   currency: str = HOME_CURRENCY) -> Optional[str]:
+    """►►► **Warum diese Beträge je Steuercode nicht gutschreibbar sind** (G3) – oder ``None``.
+    ``amounts`` = Code → Betrag (``gross``: brutto, «Betrag je Satz»; sonst netto, aus den Positionen).
+    Je Code höchstens der Rest; der Satz nennt den Rest je Satz. ◄◄◄"""
+    used = {c: D(v) for c, v in amounts.items() if D(v) != 0}
+    if not used:
+        return "Eine Gutschrift ist grösser als 0."
+    rest = {r["code"]: r for r in left}
+    what = "brutto" if gross else "netto"
+    for code, value in used.items():
+        word = CODES[code].word if code in CODES else code
+        if value < 0:
+            return f"Der Betrag zu «{word}» ist grösser als 0."
+        if value != cur.round_to(value, currency):
+            return f"«{value}» hat mehr Nachkommastellen, als {currency} kennt."
+        row = rest.get(code)
+        cap = (D(row["net"]) + (D(row["tax"]) if gross else D(0))) if row is not None else D(0)
+        if value > cap:
+            return (f"{currency} {cur.shown(value, currency)} {what} zu «{word}» ist mehr, als die Rechnung "
+                    f"noch hergibt. Gutschreibbar sind noch {left_words(left, currency)}.")
+    return None
+
+
+def credit_rows(left: list[dict[str, str]], amounts: dict[str, Decimal], *, gross: bool,
+                currency: str = HOME_CURRENCY, field: str = "rates") -> list[dict[str, str]]:
+    """►►► **Die Zeilen einer Gutschrift je Satz** – dieselbe Regel als Tor (``credit_problem``, sonst
+    ``Invalid`` am Feld ``field``). Netto (aus den Positionen): Steuer = ``tax_on`` mit dem Satz der
+    Rechnung; erreicht das Netto den Rest, ist die Steuer genau der Rest (G4). Brutto («Betrag je
+    Satz»): Steuer aus dem Brutto heraus (``tax_in``); erreicht es den Rest, genau der Rest. Nie mehr
+    Steuer als ihr Rest, nie mehr Netto als seiner. ◄◄◄"""
+    why = credit_problem(left, amounts, gross=gross, currency=currency)
+    if why:
+        raise Invalid(why, field=field)
+    rest = {r["code"]: r for r in left}
+    rows = []
+    for code, value in amounts.items():
+        value = D(value)
+        if value == 0:
+            continue
+        r = rest[code]
+        rate, net_left, tax_left = D(r["rate"]), D(r["net"]), D(r["tax"])
+        if (gross and value == net_left + tax_left) or (not gross and value == net_left):
+            net, tax = net_left, tax_left
+        elif gross:
+            tax = min(max(tax_in(value, rate, currency), value - net_left), tax_left)
+            net = value - tax
+        else:
+            net, tax = value, min(tax_on(value, rate, currency), tax_left)
+        rows.append(_code_row(code, rate, net, tax, currency))
+    return _by_rate(rows)
+
+
+@dataclass(frozen=True)
+class LineLeft:
+    """Eine Position einer Rechnung und was an ihr noch gutschreibbar ist (``credit_lines`` abgezogen)."""
+
+    id: int
+    pos: int
+    text: str
+    unit: str
+    price: Decimal
+    code: str
+    rate: Decimal
+    #: Noch gutschreibbar: die Menge (nur Gutschriften nach Menge zählen) und das Netto (alle).
+    quantity: Decimal
+    net: Decimal
+
+
+def _qty(value: Decimal) -> str:
+    return f"{D(value).normalize():f}"
+
+
+def line_credit_problem(left: LineLeft, quantity: Optional[Decimal], net: Optional[Decimal],
+                        currency: str = HOME_CURRENCY) -> Optional[tuple[str, str]]:
+    """►►► **Warum diese Gutschrift an einer Position nicht geht** – (Feld, Satz) oder ``None`` (G2,
+    G3): genau eins von Menge und Betrag netto, grösser als 0, höchstens der Rest der Position. Der
+    Satz nennt den Rest («Position 1 «Kran»: gutschreibbar sind noch 2 Stk, 640.00 netto zu
+    8.1 %»). ◄◄◄"""
+    head = f"Position {left.pos} «{left.text}»"
+    rest = (f"{head}: gutschreibbar sind noch {_qty(left.quantity)} {left.unit}, "
+            f"{cur.shown(left.net, currency)} netto zu {left.rate:.1f} %.")
+    if (quantity is None) == (net is None):
+        return "lines", f"{head}: entweder eine Menge oder einen Betrag netto – genau eins von beiden."
+    if left.net <= 0:
+        return "lines", f"{head} ist ganz gutgeschrieben."
+    if quantity is not None:
+        if D(quantity) <= 0 or D(quantity) != D(quantity).quantize(D("0.001")):
+            return "quantity", f"{head}: die Menge ist grösser als 0, höchstens drei Nachkommastellen."
+        if D(quantity) > left.quantity:
+            return "quantity", rest
+        return None
+    value = D(net)
+    if value <= 0 or value != cur.round_to(value, currency):
+        return "net", f"{head}: der Betrag netto ist grösser als 0, auf die Währung gerundet."
+    if value > left.net:
+        return "net", rest
+    return None
+
+
+def line_credit(left: LineLeft, quantity: Optional[Decimal], net: Optional[Decimal],
+                currency: str = HOME_CURRENCY) -> Decimal:
+    """Dieselbe Regel als Tor – das Netto, das die Gutschrift an der Position mindert: der Betrag, bzw.
+    Menge × Preis (höchstens der Rest; die ganze Restmenge = das ganze Rest-Netto)."""
+    why = line_credit_problem(left, quantity, net, currency)
+    if why:
+        raise Invalid(why[1], field=why[0])
+    if quantity is None:
+        return D(net)
+    if D(quantity) == left.quantity:
+        return left.net
+    return min(line_net(D(quantity), left.price, currency), left.net)
+
+
+def keepable(b: Balance, *, cancelled: bool = False) -> Decimal:
+    """►►► **Was sich von einer Überzahlung behalten lässt** (Z3) – nur, was über alles Gestellte hinaus
+    bezahlt ist: ``max(0, bezahlt − zurückbezahlt − behalten − gestellt)``, höchstens die Überzahlung.
+    Was aus einer Gutschrift entsteht, gehört der Partei; an einem stornierten Beleg nichts. ◄◄◄"""
+    if cancelled or not b.overpaid:
+        return D(0)
+    return max(D(0), min(-b.open, b.paid - b.refunded - b.kept - b.claimed))
+
+
+def keep_problem(b: Balance, *, cancelled: bool = False, currency: str = HOME_CURRENCY) -> Optional[str]:
+    """Warum sich die Überzahlung nicht behalten lässt – oder ``None`` (Z3)."""
+    if not b.overpaid:
+        return f"Es ist nicht zu viel bezahlt – offen {cur.money(b.open, currency)} ({STATES[b.state]})."
+    if keepable(b, cancelled=cancelled) <= TOLERANCE:
+        return (f"Die Überzahlung von {currency} {cur.shown(-b.open, currency)} kommt aus einer Gutschrift "
+                f"bzw. dem Storno – sie gehört der Partei und wird zurückbezahlt.")
+    return None
+
+
+def refund_problem(b: Balance, amount: Decimal, currency: str = HOME_CURRENCY) -> Optional[str]:
+    """►► **Warum diese Rückzahlung nicht geht** – oder ``None`` (Z1): nur bei «überzahlt», höchstens
+    die Überzahlung. ◄◄"""
+    if not b.overpaid:
+        return (f"Zurückbezahlt wird nur, was zu viel bezahlt ist – offen "
+                f"{currency} {cur.shown(b.open, currency)} ({STATES[b.state]}).")
+    if D(amount) > -b.open:
+        return (f"Zurückbezahlt wird höchstens die Überzahlung von "
+                f"{currency} {cur.shown(-b.open, currency)}.")
+    return None
+
+
+#: ►► **Die Mahnstufen** (M1, M2) – drei, je ``REMIND_DAYS`` Tage Frist; Wörter aus der Bibliothek. ◄◄
+REMIND_DAYS = vo.REMIND_DAYS
+REMIND_LEVELS: tuple[str, ...] = vo.REMIND_LEVELS
+
+
+@dataclass(frozen=True)
+class NextReminder:
+    """Die nächste Mahnstufe einer Rechnung: Stufe, Wort, ab welchem Tag."""
+
+    level: int
+    word: str
+    since: date
+
+
+def pay_until(day: date) -> date:
+    """Die neue Frist einer Mahnung – ihr Tag plus ``REMIND_DAYS``."""
+    return day + timedelta(days=REMIND_DAYS)
+
+
+def next_reminder(due: date, sent: list[date]) -> Optional[NextReminder]:
+    """►►► **Die nächste Mahnstufe einer Rechnung, und ab wann** (M2) – oder ``None`` nach Stufe 3.
+    ``due`` = «Zahlbar bis», ``sent`` = die Fristen der gestellten Mahnungen in ihrer Reihenfolge. Stufe
+    1 am Tag nach «Zahlbar bis», Stufe n am Tag nach der Frist von Stufe n−1. ◄◄◄"""
+    if len(sent) >= len(REMIND_LEVELS):
+        return None
+    after = sent[-1] if sent else due
+    return NextReminder(len(sent) + 1, REMIND_LEVELS[len(sent)], after + timedelta(days=1))
+
+
+def remind_problem(*, number: str, owed: bool, due: date, sent: list[date],
+                   today: date) -> Optional[str]:
+    """►►► **Warum diese Rechnung (noch) keine Mahnung bekommt** – oder ``None`` (M1, M2, M6): offen
+    mehr als die Toleranz, höchstens drei Stufen, die nächste erst ab ihrem Tag. ◄◄◄"""
+    if not owed:
+        return f"Die Rechnung {number} ist beglichen – gemahnt wird nur, was offen ist."
+    found = next_reminder(due, sent)
+    if found is None:
+        return (f"Die Rechnung {number} ist dreimal gemahnt – danach kommt die Betreibung (der "
+                f"Zahlungsbefehl als Dokument im Feld «Betreibung»).")
+    if today < found.since:
+        if not sent:
+            return (f"Die Rechnung {number} ist bis {due:%d.%m.%Y} zahlbar – gemahnt wird ab dem "
+                    f"{found.since:%d.%m.%Y}.")
+        return (f"Die Frist der {REMIND_LEVELS[len(sent) - 1]} zur Rechnung {number} läuft bis "
+                f"{sent[-1]:%d.%m.%Y} – die {found.word} geht ab dem {found.since:%d.%m.%Y}.")
+    return None
+
+
+def assert_remind(*, number: str, owed: bool, due: date, sent: list[date], today: date) -> NextReminder:
+    """Dieselbe Regel als Tor – die Stufe, sonst 409 ``remind`` mit dem Satz."""
+    why = remind_problem(number=number, owed=owed, due=due, sent=sent, today=today)
+    if why:
+        raise Conflict(why, code="remind")
+    found = next_reminder(due, sent)
+    assert found is not None
+    return found
+
+
+def open_per_invoice(nets: list[Decimal], open_: Decimal) -> list[Decimal]:
+    """►►► **Offen je Rechnung** – der Betrag jeder Rechnung (abzüglich ihrer Gutschriften, ``nets``, in
+    ihrer Reihenfolge) minus was ihr **der Reihe nach** angerechnet ist (älteste zuerst, E4): angerechnet
+    ist ``Σ nets − offen`` (Zahlungen, Ausbuchungen, abzüglich Rückzahlungen). ◄◄◄"""
+    pool = sum(nets, D(0)) - open_
+    out = []
+    for net in nets:
+        take = min(max(pool, D(0)), max(net, D(0)))
+        out.append(net - take)
+        pool -= take
+    return out
+
+
+def delivery_hint(word: str, number: str) -> str:
+    """Der Hinweis «Lieferstopp» (R75, Entscheid 9) – ab der 2. Mahnung an den anderen offenen Aufträgen
+    der Partei."""
+    return f"{word} offen: Rechnung {number} – vor einer Lieferung klären."

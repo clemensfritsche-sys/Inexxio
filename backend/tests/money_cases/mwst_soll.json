@@ -1,5 +1,5 @@
 {
-  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (heute alt.py, ab E2 der neue Kern). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
+  "_lies_mich": "MWST-/Geld-Soll (Etappe E0, Bauplan docs/konzept/neubau/bauplan.md). Lesbar: mwst_soll.md. Gefahren von test_mwst_soll.py ueber EINE Funktion rechne(fall) (seit E2 der neue Kern, neu.py; nur die Lieferantenrechnung noch alt.py). Betraege als Text, Geld nie als float. Positionspreise NETTO, Betraege von Lieferantenrechnung und Saldo BRUTTO.",
   "faelle": [
     {
       "id": "inland_gemischt",
@@ -351,12 +351,12 @@
         "gutgeschrieben": "1037.76",
         "offen": "-500.00",
         "zustand": "overpaid",
-        "nach_erstattung": {"offen": "0.00", "zustand": "void"}
+        "nach_erstattung": {"offen": "0.00", "zustand": "settled"}
       }
     },
     {
       "id": "gutschrift_rest_je_satz",
-      "titel": "Storno nach einer Teilgutschrift: nur der Rest, je Satz",
+      "titel": "Storno nach einer Teilgutschrift: nur der Rest, je Satz – die fruehere gehoert zum Beleg",
       "art": "gutschrift",
       "recht": "Gutschriften und Storno zusammen nie mehr als die Rechnung, je Satz",
       "eingabe": {
@@ -375,14 +375,14 @@
           {"satz": "reduced", "prozent": "2.60", "netto": "100.00", "steuer": "2.60", "pflichtsatz": null}
         ],
         "gutgeschrieben": "264.75",
-        "offen": "54.05",
-        "zustand": "partial",
-        "nach_erstattung": {"offen": "54.05", "zustand": "partial"}
+        "offen": "0.00",
+        "zustand": "settled",
+        "nach_erstattung": {"offen": "0.00", "zustand": "settled"}
       }
     },
     {
       "id": "gutschrift_nie_unter_null",
-      "titel": "Ein Satz, den Gutschriften schon ganz minderten, bleibt bei null",
+      "titel": "Eine Gutschrift ueber mehr als die Rechnung wird abgewiesen – nie unter null",
       "art": "gutschrift",
       "recht": "Gutschrift nie mehr als die Rechnung",
       "eingabe": {
@@ -393,13 +393,106 @@
       },
       "soll": {
         "rechnung": "102.60",
-        "aufteilung": [
-          {"satz": "reduced", "prozent": "2.60", "netto": "0.00", "steuer": "0.00", "pflichtsatz": null}
+        "abgewiesen": "CHF 150.00 netto zu «Reduziert» ist mehr, als die Rechnung noch hergibt. Gutschreibbar sind noch CHF 100.00 netto zu 2.6 % (102.60 brutto)."
+      }
+    },
+    {
+      "id": "gutschrift_teil_position",
+      "titel": "Gutschrift an einer Position: Menge 1 von 3",
+      "art": "gutschrift_position",
+      "recht": "Berichtigung mit Gutschrift (MWSTG Art. 41), Satz der Rechnung",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"text": "Kran", "preis": "320.00", "menge": 3, "satz": "normal"},
+          {"text": "Seil", "preis": "45.50", "menge": 2, "satz": "reduced"}
         ],
-        "gutgeschrieben": "0.00",
-        "offen": "102.60",
-        "zustand": "open",
-        "nach_erstattung": {"offen": "102.60", "zustand": "open"}
+        "gutschriften": [[{"position": 1, "menge": 1}]]
+      },
+      "soll": {
+        "rechnung": "1131.13",
+        "gutschriften": [
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "320.00", "steuer": "25.92", "pflichtsatz": null}
+          ], "gutgeschrieben": "345.92"}
+        ],
+        "offen": "785.21",
+        "zustand": "partial"
+      }
+    },
+    {
+      "id": "gutschrift_rundung_rest",
+      "titel": "Zwei Gutschriften je ein Stueck: die zweite nimmt den Rundungsrest der Steuer",
+      "art": "gutschrift_position",
+      "recht": "Steuer je Satz nie mehr als die Rechnung; erreicht das Netto den Rest, ist die Steuer genau der Rest",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"text": "Schraube", "preis": "0.55", "menge": 2, "satz": "normal"}],
+        "gutschriften": [[{"position": 1, "menge": 1}], [{"position": 1, "menge": 1}]]
+      },
+      "soll": {
+        "rechnung": "1.19",
+        "gutschriften": [
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "0.55", "steuer": "0.04", "pflichtsatz": null}
+          ], "gutgeschrieben": "0.59"},
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "0.55", "steuer": "0.05", "pflichtsatz": null}
+          ], "gutgeschrieben": "0.60"}
+        ],
+        "offen": "0.00",
+        "zustand": "settled"
+      }
+    },
+    {
+      "id": "gutschrift_nie_mehr",
+      "titel": "Mehr als der Rest einer Position wird abgewiesen, der Satz nennt den Rest",
+      "art": "gutschrift_position",
+      "recht": "Gutschriften zusammen nie mehr als die Rechnung",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [
+          {"text": "Kran", "preis": "320.00", "menge": 3, "satz": "normal"},
+          {"text": "Seil", "preis": "45.50", "menge": 2, "satz": "reduced"}
+        ],
+        "gutschriften": [[{"position": 1, "menge": 1}], [{"position": 1, "menge": 3}]]
+      },
+      "soll": {
+        "rechnung": "1131.13",
+        "gutschriften": [
+          {"aufteilung": [
+            {"satz": "normal", "prozent": "8.10", "netto": "320.00", "steuer": "25.92", "pflichtsatz": null}
+          ], "gutgeschrieben": "345.92"},
+          {"abgewiesen": "Position 1 «Kran»: gutschreibbar sind noch 2 Stk, 640.00 netto zu 8.1 %."}
+        ],
+        "offen": "785.21",
+        "zustand": "partial"
+      }
+    },
+    {
+      "id": "storno_nach_anzahlung",
+      "titel": "Storno nach bezahlter Anzahlung 30 %, mit Stornogebuehr 500.00",
+      "art": "storno",
+      "recht": "Gutschrift ueber die Anzahlung (MWSTG Art. 41), die Gebuehr ein eigenes Entgelt (Art. 24); zu viel Bezahltes geht zurueck",
+      "eingabe": {
+        "waehrung": "CHF",
+        "positionen": [{"preis": "10000.00", "menge": 1, "satz": "normal"}],
+        "anzahlung_prozent": "30",
+        "geld": [["payment", "3243.00"]],
+        "gebuehr": [{"preis": "500.00", "menge": 1, "satz": "normal"}]
+      },
+      "soll": {
+        "anzahlung": "3243.00",
+        "gutschrift": [
+          {"satz": "normal", "prozent": "8.10", "netto": "3000.00", "steuer": "243.00", "pflichtsatz": null}
+        ],
+        "gebuehr": [
+          {"satz": "normal", "prozent": "8.10", "netto": "500.00", "steuer": "40.50", "pflichtsatz": null}
+        ],
+        "gebuehr_brutto": "540.50",
+        "offen": "-2702.50",
+        "zustand": "overpaid",
+        "nach_rueckzahlung": {"offen": "0.00", "zustand": "settled"}
       }
     },
     {
@@ -417,7 +510,7 @@
     },
     {
       "id": "mahnung_zweite_stufe",
-      "titel": "Erinnerung vor 3 Tagen gesendet – die 2. Mahnung erst zehn Tage danach",
+      "titel": "Erinnerung vor 3 Tagen gesendet (Frist in 7 Tagen) – die 2. Mahnung ab dem Tag nach der Frist",
       "art": "mahnung",
       "recht": "wie oben",
       "eingabe": {
@@ -426,7 +519,7 @@
         "geld": [],
         "faellig_vor_tagen": 20, "gemahnt_vor_tagen": [3]
       },
-      "soll": {"zustand": "overdue", "naechste": {"stufe": 2, "wort": "2. Mahnung", "ab_in_tagen": 7}, "betrag_im_satz": "1037.76"}
+      "soll": {"zustand": "overdue", "naechste": {"stufe": 2, "wort": "2. Mahnung", "ab_in_tagen": 8}, "betrag_im_satz": "1037.76"}
     },
     {
       "id": "mahnung_nach_der_letzten",

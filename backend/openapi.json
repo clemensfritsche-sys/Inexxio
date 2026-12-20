@@ -9025,6 +9025,415 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/credit/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Credit Preview",
+        "description": "Die Gutschrift zu einer Rechnung des Auftrags als Papier, wie sie freigegeben würde (ganze Rechnung, je Position oder Betrag je Satz, mit Grund) – ohne Nummer; nichts gespeichert.",
+        "operationId": "credit_preview_api_v1_erp_orders__object_id__money_credit_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/credit": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Credit Release",
+        "description": "Gutschrift stellen: zu genau einer Rechnung des Auftrags, nie mehr als gestellt – Nummer, Papier (Dokument «Gutschrift» am Auftrag) und Geldereignis in einem Zug; ohne Mail (senden über eine Mail mit `paper` 'credit').",
+        "operationId": "credit_release_api_v1_erp_orders__object_id__money_credit_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/cancel/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Cancel Preview",
+        "description": "Die Papiere eines Storno, wie sie entstünden (je Rechnung mit Rest eine Gutschrift, dazu die Rechnung «Stornogebühr») – ohne Nummer; nichts gespeichert.",
+        "operationId": "cancel_preview_api_v1_erp_orders__object_id__money_cancel_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/cancel": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Cancel Release",
+        "description": "Den Auftrag stornieren: jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung «Stornogebühr», danach keine Offerte, Rechnung oder Position mehr – in einem Zug, nicht zurückzunehmen; ohne Mail (senden über eine Mail mit `paper` 'cancel').",
+        "operationId": "cancel_release_api_v1_erp_orders__object_id__money_cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/refunds": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Refund Record",
+        "description": "Eine Rückzahlung erfassen – nur bei «überzahlt», höchstens die Überzahlung (Betrag brutto, Tag, Weg, Empfänger, Referenz); eine Kartenzahlung online erstattet der Zahlungsdienst, das ERP bucht sie selbst.",
+        "operationId": "refund_record_api_v1_erp_orders__object_id__money_refunds_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/reminder/preview": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Reminder Preview",
+        "description": "Die nächste Mahnung zu einer überfälligen Rechnung des Auftrags als Papier (Stufe 1–3, offener Betrag, neue Frist, Zahlteil) – ohne Nummer; nichts gespeichert.",
+        "operationId": "reminder_preview_api_v1_erp_orders__object_id__money_reminder_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-draft": true
+      }
+    },
+    "/api/v1/erp/orders/{object_id}/money/reminder": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Reminder Release",
+        "description": "Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder').",
+        "operationId": "reminder_release_api_v1_erp_orders__object_id__money_reminder_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/{kind}/preview": {
       "post": {
         "tags": [
@@ -10686,6 +11095,70 @@
         ],
         "title": "BookingOut"
       },
+      "CancelIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht, 1–200 Zeichen) – intern; auf den Gutschriften steht «Storno»."
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeeIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Stornogebühr; leer = ohne."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "CancelIn",
+        "description": "**Den Auftrag stornieren** – jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung\n«Stornogebühr»; nicht zurückzunehmen."
+      },
+      "CancelOut": {
+        "properties": {
+          "documents": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Documents",
+            "description": "Die Objektnummern der Papiere."
+          },
+          "money": {
+            "$ref": "#/components/schemas/MoneyOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "money"
+        ],
+        "title": "CancelOut",
+        "description": "Der Storno – die Papiere und der Abschnitt danach."
+      },
+      "CancelPreviewOut": {
+        "properties": {
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperOut"
+            },
+            "type": "array",
+            "title": "Papers",
+            "description": "Gutschriften, dann die Stornogebühr."
+          }
+        },
+        "type": "object",
+        "title": "CancelPreviewOut",
+        "description": "Die Papiere eines Storno, wie sie entstünden – ohne Nummer."
+      },
       "CertificateIn": {
         "properties": {
           "checksum": {
@@ -12112,6 +12585,121 @@
         ],
         "title": "ContractOut"
       },
+      "CreditIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung (9 Ziffern, die Objektnummer ihres Papiers) – Anzahlungs-, Teil-, Schlussrechnung oder Stornogebühr."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "whole",
+              "lines",
+              "rates"
+            ],
+            "title": "Mode",
+            "description": "Die Form: 'whole' (Ganze Rechnung), 'lines' (Je Position), 'rates' (Betrag je Satz). 'lines' nur an der Rechnung mit Positionen.",
+            "default": "whole"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CreditLineIn"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Nur bei 'lines': je Position Menge oder Betrag netto."
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/CreditRateIn"
+            },
+            "type": "array",
+            "title": "Rates",
+            "description": "Nur bei 'rates': je Steuercode der Betrag brutto."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice",
+          "reason"
+        ],
+        "title": "CreditIn",
+        "description": "**Eine Gutschrift** zu genau einer gestellten Rechnung des Auftrags (R60)."
+      },
+      "CreditLineIn": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "Die Position (Id aus `lines` des Abschnitts «Geld»), an der Rechnung mit Positionen."
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Die Menge, grösser als 0, höchstens die noch gutschreibbare (`lines_left`), höchstens drei Nachkommastellen («1», «0.5») – genau eins von `quantity` und `net`."
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net",
+            "description": "Der Betrag NETTO in der Währung des Belegs («120.00»), höchstens der noch gutschreibbare – genau eins von `quantity` und `net`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line"
+        ],
+        "title": "CreditLineIn",
+        "description": "**Je Position, was gutgeschrieben wird** – eine Menge ODER ein Betrag netto."
+      },
+      "CreditRateIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Code",
+            "description": "Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar)."
+          },
+          "gross": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Gross",
+            "description": "Der Betrag BRUTTO in der Währung des Belegs («345.92»), höchstens der Rest dieses Codes (`credit_left`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "gross"
+        ],
+        "title": "CreditRateIn",
+        "description": "**Je Steuercode, was gutgeschrieben wird** – brutto."
+      },
       "DayOut": {
         "properties": {
           "day": {
@@ -13287,6 +13875,17 @@
             "type": "boolean",
             "title": "Can Reverse",
             "default": false
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
           }
         },
         "type": "object",
@@ -13432,6 +14031,43 @@
         "type": "object",
         "title": "ExpenseReadOut",
         "description": "Betrag und Tag einer Quittung, wie die KI sie las (``payroll_time.expense_read``)."
+      },
+      "FeeIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text",
+            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); vorbelegt «Stornogebühr».",
+            "default": "Stornogebühr"
+          },
+          "net": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Net",
+            "description": "Der Betrag NETTO in der Währung des Belegs, grösser als 0 («500.00»)."
+          },
+          "tax_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Code",
+            "description": "Der Steuercode einer Leistung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift (im Inland der Normalsatz)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "net"
+        ],
+        "title": "FeeIn",
+        "description": "**Die Rechnung «Stornogebühr»** beim Storno – eine Zeile."
       },
       "FieldChange": {
         "properties": {
@@ -14318,10 +14954,13 @@
               "invoice",
               "offer",
               "deposit",
-              "partial"
+              "partial",
+              "credit",
+              "cancel",
+              "reminder"
             ],
             "title": "Paper",
-            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden letzten mit `percent` oder `amount`.",
+            "description": "Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).",
             "default": "invoice"
           },
           "valid_until": {
@@ -14336,6 +14975,39 @@
             ],
             "title": "Valid Until",
             "description": "Nur bei 'offer': gültig bis; leer = heute + 30 Tage."
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreditIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur bei 'credit': die Gutschrift."
+          },
+          "cancel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CancelIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur bei 'cancel': der Storno."
+          },
+          "reminder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReminderIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nur bei 'reminder': die Rechnung."
           }
         },
         "type": "object",
@@ -14350,7 +15022,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "Die Art: 'invoice' (Rechnung bzw. Schlussrechnung), 'deposit' (Anzahlungsrechnung), 'partial' (Teilrechnung).",
+            "description": "Die Art: 'invoice' (Rechnung bzw. Schlussrechnung), 'deposit' (Anzahlungsrechnung), 'partial' (Teilrechnung), 'fee' (Stornogebühr) – bzw. 'credit' (Gutschrift).",
             "default": "invoice"
           },
           "word": {
@@ -14384,6 +15056,117 @@
           "gross": {
             "type": "string",
             "title": "Gross"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "Offen je Rechnung: Betrag − Gutschriften − was ihr der Reihe nach angerechnet ist."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "Zahlbar bis."
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue",
+            "default": false
+          },
+          "credited": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credited",
+            "description": "Brutto aller Gutschriften zu ihr."
+          },
+          "credit_left": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array",
+            "title": "Credit Left",
+            "description": "Gutschreibbar je Steuercode."
+          },
+          "lines_left": {
+            "items": {
+              "$ref": "#/components/schemas/LineLeftOut"
+            },
+            "type": "array",
+            "title": "Lines Left",
+            "description": "Gutschreibbar je Position (nur an der Rechnung mit Positionen)."
+          },
+          "may_credit": {
+            "type": "boolean",
+            "title": "May Credit",
+            "default": false
+          },
+          "credit_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Why",
+            "description": "Warum keine Gutschrift geht (leer: sie geht)."
+          },
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderOut"
+            },
+            "type": "array",
+            "title": "Reminders",
+            "description": "Die gestellten Mahnungen."
+          },
+          "reminder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextReminderOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die nächste Stufe; leer = keine mehr bzw. nichts offen."
+          },
+          "may_remind": {
+            "type": "boolean",
+            "title": "May Remind",
+            "default": false
+          },
+          "remind_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind Why",
+            "description": "Warum (noch) keine Mahnung geht – mit dem Datum."
           }
         },
         "type": "object",
@@ -14396,7 +15179,7 @@
           "gross"
         ],
         "title": "IssuedOut",
-        "description": "Eine gestellte Rechnung – ihr Papier und ihr Geldereignis."
+        "description": "Eine gestellte Rechnung – ihr Papier und ihr Geldereignis; im Abschnitt dazu Gutschrift und Mahnung\n(E5a)."
       },
       "KeepIn": {
         "properties": {
@@ -14476,6 +15259,45 @@
         },
         "type": "object",
         "title": "LatestOut"
+      },
+      "LeftOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "tax": {
+            "type": "string",
+            "title": "Tax"
+          },
+          "gross": {
+            "type": "string",
+            "title": "Gross"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "rate",
+          "word",
+          "net",
+          "tax",
+          "gross"
+        ],
+        "title": "LeftOut",
+        "description": "Was je Steuercode einer Rechnung noch gutschreibbar ist."
       },
       "LegalOut": {
         "properties": {
@@ -14612,6 +15434,48 @@
         ],
         "title": "LineIn",
         "description": "**Eine Position** am Beleg des Auftrags – Leistung oder Ware."
+      },
+      "LineLeftOut": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "Die Id der Position."
+          },
+          "pos": {
+            "type": "integer",
+            "title": "Pos"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity",
+            "description": "Die noch gutschreibbare Menge."
+          },
+          "net": {
+            "type": "string",
+            "title": "Net",
+            "description": "Das noch gutschreibbare Netto."
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "pos",
+          "text",
+          "unit",
+          "quantity",
+          "net"
+        ],
+        "title": "LineLeftOut",
+        "description": "Was an einer Position der Rechnung noch gutschreibbar ist."
       },
       "LineOut": {
         "properties": {
@@ -15678,10 +16542,144 @@
             "title": "May Keep",
             "default": false
           },
+          "keepable": {
+            "type": "string",
+            "title": "Keepable",
+            "description": "Was sich von der Überzahlung behalten lässt (Z3).",
+            "default": "0.00"
+          },
+          "keep_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Why",
+            "description": "Warum sich die Überzahlung nicht behalten lässt."
+          },
+          "credited": {
+            "type": "string",
+            "title": "Credited",
+            "description": "Brutto aller Gutschriften.",
+            "default": "0.00"
+          },
+          "refunded": {
+            "type": "string",
+            "title": "Refunded",
+            "description": "Brutto aller Rückzahlungen.",
+            "default": "0.00"
+          },
+          "may_refund": {
+            "type": "boolean",
+            "title": "May Refund",
+            "description": "«Rückzahlung erfassen» geht (überzahlt).",
+            "default": false
+          },
+          "refund_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Amount",
+            "description": "Die Überzahlung – vorbelegter Betrag."
+          },
+          "refund_payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartyOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wer zuletzt bezahlt hat – vorbelegter Empfänger."
+          },
+          "refund_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Note",
+            "description": "Bei einer Kartenzahlung: im Zahlungsdienst erstatten, das ERP bucht es selbst."
+          },
+          "cancelled": {
+            "type": "boolean",
+            "title": "Cancelled",
+            "description": "Der Auftrag ist storniert.",
+            "default": false
+          },
+          "cancelled_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled Words",
+            "description": "«Storniert am 3. März 2027»."
+          },
+          "may_cancel": {
+            "type": "boolean",
+            "title": "May Cancel",
+            "default": false
+          },
+          "cancel_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Why",
+            "description": "Warum «Auftrag stornieren» nicht geht."
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/IssuedOut"
+            },
+            "type": "array",
+            "title": "Credits",
+            "description": "Die Gutschriften, älteste zuerst."
+          },
+          "credit_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Credit Reasons",
+            "description": "Vorschläge für den Grund einer Gutschrift."
+          },
+          "delivery_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Hint",
+            "description": "Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen."
+          },
           "stage": {
             "type": "string",
             "title": "Stage",
-            "description": "Die Stufe des Belegs (abgeleitet): 'draft' (Entwurf), 'offered' (offeriert), 'accepted' (zugesagt), 'invoiced' (verrechnet).",
+            "description": "Die Stufe des Belegs (abgeleitet): 'draft' (Entwurf), 'offered' (offeriert), 'accepted' (zugesagt), 'invoiced' (verrechnet), 'cancelled' (storniert).",
             "default": "draft"
           },
           "ownership": {
@@ -15997,6 +16995,37 @@
         "title": "NewsletterState",
         "description": "Angemeldet oder nicht – die jüngste Zeile; dazu der Satz, dem man zustimmt."
       },
+      "NextReminderOut": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead",
+            "description": "Der Satz der Stufe – auf dem Papier und als Text der Mail.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "word",
+          "since"
+        ],
+        "title": "NextReminderOut",
+        "description": "Die nächste Mahnstufe einer Rechnung und ab wann."
+      },
       "NoticeIn": {
         "properties": {
           "value": {
@@ -16218,7 +17247,7 @@
           "state": {
             "type": "string",
             "title": "State",
-            "description": "Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired' – 'open' = ja."
+            "description": "Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja."
           },
           "why": {
             "anyOf": [
@@ -18969,6 +19998,67 @@
         "title": "ReferenceIn",
         "description": "Ein Arbeitszeugnis: wessen und welche Sorte."
       },
+      "RefundIn": {
+        "properties": {
+          "amount": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Amount",
+            "description": "Der Betrag BRUTTO, grösser als 0, höchstens die Überzahlung (`refund_amount`, vorbelegt)."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Der Tag, an dem das Geld hinausging, nicht in der Zukunft; leer = heute."
+          },
+          "method": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Method",
+            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird im Zahlungsdienst erstattet – das ERP bucht sie dann selbst."
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee",
+            "description": "Die Objektnummer, wer das Geld bekommt – eine Person oder eine Firma; leer = wer zuletzt bezahlt hat (`refund_payee`)."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "Die Referenz der Bank (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "method"
+        ],
+        "title": "RefundIn",
+        "description": "**Eine Rückzahlung erfassen** – Geld geht an die Partei zurück; nur bei «überzahlt»."
+      },
       "RegistrationOut": {
         "properties": {
           "task": {
@@ -19062,6 +20152,58 @@
           "message"
         ],
         "title": "ReleasedOut"
+      },
+      "ReminderIn": {
+        "properties": {
+          "invoice": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Invoice",
+            "description": "Die Nummer der Rechnung (9 Ziffern)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice"
+        ],
+        "title": "ReminderIn",
+        "description": "**Eine Mahnung** zu einer überfälligen Rechnung – die Stufe ergibt sich (1–3)."
+      },
+      "ReminderOut": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "word": {
+            "type": "string",
+            "title": "Word"
+          },
+          "pay_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Pay Until"
+          },
+          "document_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Object Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "word",
+          "pay_until"
+        ],
+        "title": "ReminderOut",
+        "description": "Eine gestellte Mahnung."
       },
       "RequirementOut": {
         "properties": {

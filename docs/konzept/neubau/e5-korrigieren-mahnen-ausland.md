@@ -390,6 +390,32 @@ wie «Rechnung stellen». Kurse: Admin. Auslandsangaben: wie Positionen; Bestät
 - **Ein Weg gegen ein sauberes Journal – Proforma:** ein Geldereignis über 0 im Journal statt eines Sonderwegs.
   Gewählt: ein Weg (TH4).
 
+## Im Bau entschieden (E5a, 20.12.2026)
+
+Wo dieses Soll dem Code oder sich selbst widersprach, gilt «einfach und robust»:
+
+- **Mahnfrist und nächste Stufe:** jede Mahnung setzt die Frist «ihr Tag + 10»; die nächste Stufe geht ab dem Tag
+  **nach** dieser Frist (wie Stufe 1 ab dem Tag nach «Zahlbar bis», M2). `mahnung_zweite_stufe` (gemahnt vor 3
+  Tagen) ergibt darum «in 8 Tagen», nicht 7 – die Zeile oben («Frist + 1 = in 7 Tagen») rechnete falsch.
+- **Aufgabe «mahnen»** (`money-due:<Beleg>`) steht erst, wenn die nächste Stufe **heute** gehen kann (Datum = ihr
+  ab-Tag); vorher sagt `remind_why` das Datum. So ist jede Aufgabe eine, die man sofort lösen kann.
+- **Lieferstopp-Hinweis** an jedem anderen Auftrag der Partei mit offener Rechnung ab der 2. Mahnung – ein Auftrag
+  ohne Beleg zählt mit (Entscheid 9: Hinweis, keine Aufgabe).
+- **Der Satz der Mahnung** (`REMINDER_LEADS` mit `{invoice}`) steht auf dem Papier und als `reminder.lead` in der
+  Antwort; die Mail füllt ihn nicht selbst ein – die Oberfläche legt ihn in die Eingabe (der Mensch sendet, M5).
+- **Ein Storno braucht einen Beleg** am Auftrag (ohne Positionen gibt es nichts zu stornieren, `cancel_why`).
+- **Stornogebühr:** ohne `tax_code` der erste Code, den der Beleg für eine Dienstleistung erlaubt; die Rechnung
+  der Gebühr trägt im Faden «Auftrag | Rechnung …» wie jede Rechnung.
+- **Rückzahlung über den Webhook** wird auch gebucht, wenn das ERP keine Überzahlung sieht (die Erstattung ist
+  im Dashboard schon geschehen – das ERP hält fest, was ist; der Saldo zeigt dann «offen» und I25 stimmt).
+- **Behalten** (`keepable`) ist an einem stornierten Beleg 0 – zu viel Bezahltes geht zurück (Z3).
+- **Der Rest einer Position** nennt das Zeichen der Einheit («2 Stk»), wie die Position selbst.
+- **I25** ist als Erweiterung von **I19** gebaut (Schlüssel `I19`: der Saldo jedes Belegs, auch mit Gutschrift,
+  Rückzahlung, Gebühr und Storno) – eine Prüfung, nicht zwei.
+- **MWST-Soll:** `gutschrift_nie_unter_null` wird **abgewiesen** (das Tor lässt keine Gutschrift über die Rechnung
+  zu, der Satz nennt den Rest); `gutschrift_ganze_rechnung` nach der Rückzahlung «beglichen» statt «storniert» –
+  storniert ist eine Stufe des Belegs (`cancelled`), kein Zustand des Saldos.
+
 ## Nicht in E5
 
 Buchhaltung (Kontierung, Kursdifferenz, Eigenverbrauch als Buchung, MWST-Abrechnung) · Lieferantenrechnung und

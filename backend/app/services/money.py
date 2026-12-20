@@ -31,7 +31,7 @@ from ..core import clock, locks
 from ..domain import money, number
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
-from ..models import MoneyEvent, Order, Version, Voucher, VoucherLine
+from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
 from . import address_book, objects, people, sites
 
@@ -239,16 +239,55 @@ def lock(db: Session, order: Order) -> None:
     locks.xact(db, locks.JOURNAL, order.company_object_id)
 
 
+def cancellation_of(db: Session, voucher: Optional[Voucher]) -> Optional[Cancellation]:
+    """Der Storno eines Belegs (E5a) – höchstens einer; ``None``: nicht storniert."""
+    if voucher is None or voucher.id is None:
+        return None
+    return db.query(Cancellation).filter(Cancellation.voucher_id == voucher.id).first()
+
+
+def cancelled_words(row: Cancellation) -> str:
+    """Der Satz oben am Auftrag (S3) – «Storniert am 3. März 2027»."""
+    return f"Storniert am {clock.written(row.created_at)}"
+
+
+def cancelled_problem(db: Session, order: Optional[Order], voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Der Auftrag ist storniert** (E5a, S3) – der Satz, der jede Offerte, Zusage, Rechnung und
+    Position abweist; ``None``: nicht storniert. ◄◄"""
+    row = cancellation_of(db, voucher)
+    if row is None:
+        return None
+    nr = objects.obj_nr(order.object_id if order is not None else _place(db, voucher))
+    return (f"Der Auftrag {nr} ist storniert ({cancelled_words(row)}) – es gibt keine Offerte, keine "
+            f"Rechnung und keine Position mehr; ein neuer Auftrag ist der Weg.")
+
+
+def assert_not_cancelled(db: Session, order: Optional[Order], voucher: Optional[Voucher]) -> None:
+    """Dieselbe Regel als Tor – 409 ``cancelled``."""
+    why = cancelled_problem(db, order, voucher)
+    if why:
+        raise Conflict(why, code="cancelled")
+
+
+def _place(db: Session, voucher: Voucher) -> int:
+    order = db.get(Order, voucher.order_id) if voucher.order_id else None
+    return order.object_id if order is not None else voucher.company_object_id
+
+
 def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optional[str]:
     """►► **Warum sich Positionen und Eigentumswahl nicht mehr ändern** – oder ``None``: es gibt eine
-    Zusage oder eine Rechnung (auch eine Anzahlung, E4); Nachträge kommen mit E10. ◄◄"""
+    Zusage oder eine Rechnung (auch eine Anzahlung, E4), oder der Auftrag ist storniert (E5a);
+    Nachträge kommen mit E10. ◄◄"""
     from . import offers
     nr = objects.obj_nr(order.object_id)
+    gone = cancelled_problem(db, order, voucher)
+    if gone:
+        return gone
     done = billed(db, voucher)
     if done:
         word = money.EVENT_WORDS.get(done[0].kind, "Rechnung")
         return (f"Der Auftrag {nr} ist verrechnet ({word} {objects.obj_nr(_paper_nr(db, done[0]))}) – "
-                f"Positionen ändern sich nicht mehr; korrigiert wird mit einer Gutschrift (E5).")
+                f"Positionen ändern sich nicht mehr; korrigiert wird mit einer Gutschrift.")
     yes = offers.acceptance_of(db, voucher)
     if yes is not None:
         return (f"Der Auftrag {nr} ist zugesagt (von {yes.name} am {clock.day(yes.at)}) – Positionen "
@@ -257,6 +296,7 @@ def edit_problem(db: Session, order: Order, voucher: Optional[Voucher]) -> Optio
 
 
 def _editable(db: Session, order: Order, voucher: Optional[Voucher]) -> None:
+    assert_not_cancelled(db, order, voucher)
     why = edit_problem(db, order, voucher)
     if why:
         raise Conflict(why, code="issued")
@@ -411,7 +451,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                     for c in allowed(bill, kind) if not money.CODES[c].closed]
              for kind in money.LINE_KINDS}
     why = invoices.issue_problem(db, order, voucher, today)
-    from . import offers
+    from . import credits, offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency,
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
@@ -420,4 +460,5 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, **payments.view(db, voucher, viewer),
-            **offers.view(db, order, voucher, viewer, may_issue=why is None)}
+            **offers.view(db, order, voucher, viewer, may_issue=why is None),
+            **credits.view(db, order, voucher, viewer)}

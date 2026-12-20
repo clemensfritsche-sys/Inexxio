@@ -200,9 +200,9 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     elif (body or data.documents or data.invoice) and dc.is_mail(data.channel) \
             and policy.is_staff(actor):
         _assert_mail(data, roles)
-    docs = _documents(db, data, actor, roles)
-    if data.invoice is not None:              # die Mail heisst wie ihr Papier: «Rechnung 100000207»
-        subject = sending.paper_subject(docs[-1])
+    docs, papers = _documents(db, data, actor, roles)
+    if papers:                                # die Mail heisst wie ihr (erstes) Papier: «Rechnung 100000207»
+        subject = sending.paper_subject(papers[0])
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),
@@ -248,20 +248,21 @@ def _closed(extra: Any, data: MessageIn) -> Any:
 
 
 def _documents(db: Session, data: MessageIn, actor: UserProfile,
-               roles: dict[str, list[int]]) -> list[Document]:
+               roles: dict[str, list[int]]) -> tuple[list[Document], list[Document]]:
     """►► **Was die Mail hinausträgt** (``services/sending``): die gewählten Dokumente. Nur eine
-    E-Mail von uns mit Empfänger trägt Dokumente – und mit ``invoice`` die Rechnung, die sie
-    stellt («Freigeben und senden»; in der Vorschau nur ihr Papier ohne Nummer). ◄◄"""
+    E-Mail von uns mit Empfänger trägt Dokumente – und mit ``invoice`` die Papiere, die sie
+    stellt («Freigeben und senden»; in der Vorschau nur Papiere ohne Nummer). Gibt alle Dokumente und
+    davon die gestellten Papiere zurück. ◄◄"""
     if not data.documents and data.invoice is None:
-        return []
+        return [], []
     if not dc.is_mail(data.channel) or data.incoming or not policy.is_staff(actor):
         raise Invalid("Dokumente gehen in einer E-Mail von uns hinaus.",
                       field="documents" if data.documents else "invoice")
     docs = sending.documents_of(db, data.documents, actor)
-    if data.invoice is not None:
-        docs.append(sending.invoice_paper(db, actor, data.invoice))
+    papers = sending.invoice_paper(db, actor, data.invoice) if data.invoice is not None else []
+    docs += papers
     sending.assert_send(db, actor, [d for d in docs if d.id is not None], roles)
-    return docs
+    return docs, papers
 
 
 def _assert_group(db: Session, data: MessageIn, actor: UserProfile, body: str) -> list[int]:

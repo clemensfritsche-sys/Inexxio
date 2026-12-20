@@ -37,15 +37,17 @@ PREVIEW: ContextVar[bool] = ContextVar("mail_preview", default=False)
 
 #: Wer eine Rechnung mit der Mail stellt: ``(db, actor, auftrag, leistung, nur_vorschau) → Papier``
 #: (``services/invoices`` meldet sich an).
-INVOICE: list[Callable[..., Document]] = []
+INVOICE: list[Callable[..., Any]] = []
 
 
-def invoice_paper(db: Session, actor: UserProfile, data: Any) -> Document:
-    """►► **Die Rechnung der Mail** – gestellt mit der Mail (``MessageIn.invoice``); in der Vorschau
-    ein Papier ohne Nummer, das nirgends gespeichert wird. ◄◄"""
+def invoice_paper(db: Session, actor: UserProfile, data: Any) -> list[Document]:
+    """►► **Die Papiere der Mail** – gestellt mit der Mail (``MessageIn.invoice``); in der Vorschau
+    Papiere ohne Nummer, die nirgends gespeichert werden. Meist eins; der Storno (E5a) trägt alle seine
+    Papiere (Gutschriften, Rechnung «Stornogebühr») – die Mail heisst wie das erste. ◄◄"""
     if not INVOICE:
         raise Invalid("Rechnungen stellt dieses ERP noch nicht.", field="invoice")
-    return INVOICE[0](db, actor, data.order, data, PREVIEW.get())
+    found = INVOICE[0](db, actor, data.order, data, PREVIEW.get())
+    return list(found) if isinstance(found, (list, tuple)) else [found]
 
 
 def paper_subject(doc: Document) -> str:

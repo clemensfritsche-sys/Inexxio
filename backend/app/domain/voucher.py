@@ -437,11 +437,11 @@ PAPERS: dict[str, PaperKind] = {
         lead="Ihre Zahlung{amount} ist angekommen, vielen Dank. Es hat uns gefreut."),
     STORNO_DOC: PaperKind(
         "Stornierung", subject="Ihre Stornierung",
-        lead="Der Auftrag ist storniert.\n\n" + UNCLEAR),
+        lead="Wie besprochen haben wir den Auftrag storniert. Die Gutschrift liegt bei{fee}.\n\n" + UNCLEAR),
     CREDIT_DOC: PaperKind(
         "Gutschrift", billed=True, subject="Ihre Gutschrift",
-        lead="Gerne schicken wir Ihnen die Gutschrift{amount}. Was Sie schon bezahlt haben, bekommen "
-             "Sie zurück.\n\n" + UNCLEAR),
+        lead="Gerne schicken wir Ihnen die Gutschrift über {amount} zu unserer Rechnung {invoice}.{rest}"
+             "\n\n" + UNCLEAR),
     # Der Satz einer Mahnung hängt an ihrer Stufe (``REMINDER_LEADS``).
     REMINDER_DOC: PaperKind("Mahnung", billed=True, subject="Ihre Rechnung"),
 }
@@ -458,14 +458,17 @@ EXPORT_PROOF = ("Die Nummer der Veranlagungsverfügung Export und ihr PDF kommen
 #: Stufe ist die Zahl der gesendeten Mahnungen (Papiere im Feld ``voucher.doc``), keine Spalte.
 REMIND_DAYS = 10
 REMIND_LEVELS: tuple[str, ...] = ("Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung")
-#: Der Satz einer Mahnung je Stufe – derselbe auf dem Papier und in der Mail.
+#: Der Satz einer Mahnung je Stufe – derselbe auf dem Papier und in der Mail (``{invoice}`` · ``{amount}`` ·
+#: ``{due}``, eingesetzt von ``services/reminders.lead``; «10 Tage» = ``REMIND_DAYS``).
+#: ``CREDIT_DOC``: ``{rest}`` je nach Saldo «Sie mindert den offenen Betrag auf …» · «Was Sie zu viel
+#: bezahlt haben, überweisen wir Ihnen zurück.» · leer (E5a).
 REMINDER_LEADS: tuple[str, ...] = (
-    "Kann passieren: Unsere Rechnung über {amount} war am {due} fällig und ist noch offen. Wären "
-    "Sie so nett, sie in den nächsten 10 Tagen zu bezahlen?",
-    "Unsere Rechnung über {amount} ist leider immer noch offen. Bitte bezahlen Sie sie in den "
+    "Kann passieren: Unsere Rechnung {invoice} über {amount} war am {due} fällig und ist noch offen. "
+    "Wären Sie so nett, sie in den nächsten 10 Tagen zu bezahlen?",
+    "Unsere Rechnung {invoice} über {amount} ist leider immer noch offen. Bitte bezahlen Sie sie in den "
     "nächsten 10 Tagen.\n\nGibt es ein Problem? Dann rufen Sie uns gerne an.",
-    "Unsere Rechnung über {amount} ist trotz zwei Mahnungen noch offen. Bitte bezahlen Sie sie in "
-    "den nächsten 10 Tagen, sonst müssen wir die Betreibung einleiten.\n\nRufen Sie uns an, dann "
+    "Unsere Rechnung {invoice} über {amount} ist trotz zwei Mahnungen noch offen. Bitte bezahlen Sie sie "
+    "in den nächsten 10 Tagen, sonst müssen wir die Betreibung einleiten.\n\nRufen Sie uns an, dann "
     "finden wir eine Lösung.",
 )
 

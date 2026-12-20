@@ -4,19 +4,22 @@ EINE Funktion ``rechne(fall) -> dict`` – wie ``alt.py``, aber Rechnung und Ent
 rechnet jetzt der neue Kern: Steuercode mit Satz am Leistungsdatum (heute), Rundung je Satz auf
 der Summe (``money.tax_on``), wählbare Codes nach Anschrift (``money.choices``), das Wort des
 Papiers (``money.paper_word``); seit E3 auch Saldo und Ausgleich (``money.balance``) und Skonto je
-Satz als verteilte Ausbuchung (``money.allocate``). Was noch nicht gebaut ist (Lieferantenrechnung E6,
-Gutschrift und Mahnung E5), fährt weiter die Bibliothek (``alt.py``) – dieselbe Tabelle, bis die
-Etappe ihren Teil hierher holt.
+Satz als verteilte Ausbuchung (``money.allocate``); seit E5a Gutschrift (Rest je Satz ``money.credit_left``,
+je Position ``money.line_credit``, je Satz ``money.credit_rows``), Storno mit Gebühr und Rückzahlung und die
+Mahnstufen (``money.next_reminder``). Was noch nicht gebaut ist (Lieferantenrechnung E6), fährt weiter die
+Bibliothek (``alt.py``) – dieselbe Tabelle, bis die Etappe ihren Teil hierher holt.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
 from app.core import clock
 from app.domain import currency as cur
 from app.domain import money
+from app.domain.errors import Invalid
 from tests.money_cases import alt
 from tests.money_cases.alt import NichtGebaut  # noqa: F401 – der Test fängt sie hier
 
@@ -95,9 +98,135 @@ def _saldo(e: dict) -> dict:
             "nach_ausgleich": {"offen": cur.money(after.open, code), "zustand": after.state}}
 
 
+def _split(positionen: list[dict], code: str) -> list[dict[str, str]]:
+    return money.split(_nets(positionen, None, code), code, clock.today())
+
+
+def _gross(rows: list[dict[str, str]], code: str) -> Decimal:
+    return Decimal(money.totals(rows, code)["gross"])
+
+
+def _after_refund(entries: list[money.Entry], code: str) -> dict:
+    """Was zu viel bezahlt ist, geht zurück (Z1, ``money.refund_problem``) – Saldo danach."""
+    now = money.balance(entries)
+    if now.overpaid and money.refund_problem(now, -now.open, code) is None:
+        now = money.balance(entries + [money.Entry(money.REFUND, -now.open)])
+    return {"offen": cur.money(now.open, code), "zustand": now.state}
+
+
+def _gutschrift(e: dict) -> dict:
+    """Storno nach der Rechnung (G2, G3): frühere Gutschriften (netto je Satz, durch dasselbe Tor
+    ``credit_rows``), dann die ganze Rechnung über den Rest je Satz (``credit_whole``); die früheren
+    gehören zum Beleg. Was zu viel bezahlt ist, geht als Rückzahlung zurück."""
+    code = e["waehrung"]
+    invoice = _split(e["positionen"], code)
+    gross = _gross(invoice, code)
+    taken: list[list[dict[str, str]]] = []
+    for g in e["fruehere_gutschriften"]:
+        amounts: dict[str, Decimal] = {}
+        for satz, net in _nets(g, None, code):
+            amounts[satz] = amounts.get(satz, Decimal(0)) + net
+        try:
+            taken.append(money.credit_rows(money.credit_left(invoice, taken, code), amounts,
+                                           gross=False, currency=code))
+        except Invalid as no:
+            return {"rechnung": cur.money(gross, code), "abgewiesen": str(no)}
+    split = money.credit_whole(money.credit_left(invoice, taken, code))
+    credited = _gross(split, code)
+    entries = ([money.Entry(money.INVOICE, gross)]
+               + [money.Entry(money.CREDIT, _gross(t, code)) for t in taken + [split]]
+               + [money.Entry(k, Decimal(v)) for k, v in e["geld"]])
+    now = money.balance(entries)
+    return {"rechnung": cur.money(gross, code), "aufteilung": _rows(split),
+            "gutgeschrieben": cur.money(credited, code), "offen": cur.money(now.open, code),
+            "zustand": now.state, "nach_erstattung": _after_refund(entries, code)}
+
+
+def _lines_left(positionen: list[dict], rows: list[dict[str, str]], code: str) -> list[money.LineLeft]:
+    rates = {r["code"]: Decimal(r["rate"]) for r in rows}
+    return [money.LineLeft(id=n, pos=n, text=p.get("text", f"Position {n}"), unit=p.get("einheit", "Stk"),
+                           price=Decimal(p["preis"]), code=p["satz"], rate=rates[p["satz"]],
+                           quantity=Decimal(p["menge"]), net=net)
+            for n, (p, (_, net)) in enumerate(zip(positionen, _nets(positionen, None, code)), start=1)]
+
+
+def _gutschrift_position(e: dict) -> dict:
+    """Gutschriften je Position (G2, G3) nacheinander: Menge oder Betrag netto, höchstens der Rest der
+    Position; je Satz durch ``credit_rows`` (erreicht das Netto den Rest, ist die Steuer genau der Rest)."""
+    code = e["waehrung"]
+    invoice = _split(e["positionen"], code)
+    gross = _gross(invoice, code)
+    lines = {left.pos: left for left in _lines_left(e["positionen"], invoice, code)}
+    taken: list[list[dict[str, str]]] = []
+    out: list[dict[str, Any]] = []
+    for g in e["gutschriften"]:
+        try:
+            amounts: dict[str, Decimal] = {}
+            used = []
+            for c in g:
+                left = lines[c["position"]]
+                qty = Decimal(str(c["menge"])) if "menge" in c else None
+                net = money.line_credit(left, qty, Decimal(c["netto"]) if "netto" in c else None, code)
+                amounts[left.code] = amounts.get(left.code, Decimal(0)) + net
+                used.append((left, qty, net))
+            rows = money.credit_rows(money.credit_left(invoice, taken, code), amounts,
+                                     gross=False, currency=code, field="lines")
+        except Invalid as no:
+            out.append({"abgewiesen": str(no)})
+            continue
+        for left, qty, net in used:
+            lines[left.pos] = money.LineLeft(**{**left.__dict__, "net": left.net - net,
+                                                "quantity": left.quantity - (qty or 0)})
+        taken.append(rows)
+        out.append({"aufteilung": _rows(rows), "gutgeschrieben": cur.money(_gross(rows, code), code)})
+    now = money.balance([money.Entry(money.INVOICE, gross)]
+                        + [money.Entry(money.CREDIT, _gross(t, code)) for t in taken])
+    return {"rechnung": cur.money(gross, code), "gutschriften": out,
+            "offen": cur.money(now.open, code), "zustand": now.state}
+
+
+def _storno(e: dict) -> dict:
+    """Storno nach einer bezahlten Anzahlung (S1–S3): die Anzahlungsrechnung ganz gutgeschrieben, die
+    Stornogebühr eine eigene Rechnung; zu viel Bezahltes geht als Rückzahlung zurück."""
+    code = e["waehrung"]
+    pct = Decimal(e["anzahlung_prozent"]) / Decimal(100)
+    deposit = money.split([(s, cur.round_to(n * pct, code)) for s, n in _nets(e["positionen"], None, code)],
+                          code, clock.today())
+    credit = money.credit_whole(money.credit_left(deposit, [], code))
+    fee = _split(e["gebuehr"], code)
+    entries = [money.Entry(money.DEPOSIT, _gross(deposit, code))]
+    entries += [money.Entry(k, Decimal(v)) for k, v in e["geld"]]
+    entries += [money.Entry(money.CREDIT, _gross(credit, code)), money.Entry(money.FEE, _gross(fee, code))]
+    now = money.balance(entries)
+    return {"anzahlung": cur.money(_gross(deposit, code), code), "gutschrift": _rows(credit),
+            "gebuehr": _rows(fee), "gebuehr_brutto": cur.money(_gross(fee, code), code),
+            "offen": cur.money(now.open, code), "zustand": now.state,
+            "nach_rueckzahlung": _after_refund(entries, code)}
+
+
+def _mahnung(e: dict) -> dict:
+    """Die Mahnstufen (M1, M2, M6): je Mahnung die Frist ``pay_until`` (ihr Tag + 10), die nächste Stufe
+    ab dem Tag danach – nur an einer fälligen Rechnung, die wir stellen (``richtung`` «in»)."""
+    code = e["waehrung"]
+    gross = _gross(_split(e["positionen"], code), code)
+    now = money.balance([money.Entry(money.INVOICE, gross)]
+                        + [money.Entry(k, Decimal(v)) for k, v in e["geld"]])
+    today = clock.today()
+    due = today - timedelta(days=e["faellig_vor_tagen"])
+    late = money.overdue(now, due, today)
+    sent = [money.pay_until(today - timedelta(days=n)) for n in sorted(e["gemahnt_vor_tagen"], reverse=True)]
+    found = money.next_reminder(due, sent) if late and e["richtung"] == "in" else None
+    nxt = None if found is None else {"stufe": found.level, "wort": found.word,
+                                      "ab_in_tagen": (found.since - today).days}
+    return {"zustand": "overdue" if late else now.state, "naechste": nxt,
+            "betrag_im_satz": cur.money(now.open, code)}
+
+
 def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
-    neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo}
+    neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo,
+           "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
+           "mahnung": _mahnung}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

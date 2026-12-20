@@ -1,9 +1,9 @@
 """**Das MWST-Soll** (Etappe E0): jeder Fall aus ``mwst_soll.json`` gegen den Kern.
 
 Seit E2 fährt ``neu.rechne`` den Neubau (``domain/money``): Rechnung und Entgeltsminderung, seit E3
-auch Saldo und Ausgleich (``money.balance``, Skonto je Satz über ``money.allocate``); was noch nicht
-gebaut ist (Gutschrift, Mahnung, Lieferantenrechnung), weiter die Bibliothek
-(``alt.py``). Die Tabelle bleibt unverändert.
+auch Saldo und Ausgleich (``money.balance``, Skonto je Satz über ``money.allocate``), seit E5a
+Gutschrift, Storno und Mahnung; was noch nicht gebaut ist (Lieferantenrechnung), weiter die Bibliothek
+(``alt.py``). Eine Etappe ändert die Tabelle nur, wo ihr Soll es sagt (E5a: ``mwst_soll.md``).
 
 Ohne Datenbank: reine Funktionen.
 """

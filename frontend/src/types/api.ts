@@ -3302,6 +3302,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/credit/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Credit Preview
+         * @description Die Gutschrift zu einer Rechnung des Auftrags als Papier, wie sie freigegeben würde (ganze Rechnung, je Position oder Betrag je Satz, mit Grund) – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["credit_preview_api_v1_erp_orders__object_id__money_credit_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Credit Release
+         * @description Gutschrift stellen: zu genau einer Rechnung des Auftrags, nie mehr als gestellt – Nummer, Papier (Dokument «Gutschrift» am Auftrag) und Geldereignis in einem Zug; ohne Mail (senden über eine Mail mit `paper` 'credit').
+         */
+        post: operations["credit_release_api_v1_erp_orders__object_id__money_credit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/cancel/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Preview
+         * @description Die Papiere eines Storno, wie sie entstünden (je Rechnung mit Rest eine Gutschrift, dazu die Rechnung «Stornogebühr») – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["cancel_preview_api_v1_erp_orders__object_id__money_cancel_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Release
+         * @description Den Auftrag stornieren: jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung «Stornogebühr», danach keine Offerte, Rechnung oder Position mehr – in einem Zug, nicht zurückzunehmen; ohne Mail (senden über eine Mail mit `paper` 'cancel').
+         */
+        post: operations["cancel_release_api_v1_erp_orders__object_id__money_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund Record
+         * @description Eine Rückzahlung erfassen – nur bei «überzahlt», höchstens die Überzahlung (Betrag brutto, Tag, Weg, Empfänger, Referenz); eine Kartenzahlung online erstattet der Zahlungsdienst, das ERP bucht sie selbst.
+         */
+        post: operations["refund_record_api_v1_erp_orders__object_id__money_refunds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/reminder/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reminder Preview
+         * @description Die nächste Mahnung zu einer überfälligen Rechnung des Auftrags als Papier (Stufe 1–3, offener Betrag, neue Frist, Zahlteil) – ohne Nummer; nichts gespeichert.
+         */
+        post: operations["reminder_preview_api_v1_erp_orders__object_id__money_reminder_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/orders/{object_id}/money/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reminder Release
+         * @description Die nächste Mahnung zu einer überfälligen Rechnung stellen – ein Papier (Dokument der Stufe am Auftrag), kein Geldereignis; Stufe n erst nach der Frist von Stufe n−1, höchstens drei; ohne Mail (senden über eine Mail mit `paper` 'reminder').
+         */
+        post: operations["reminder_release_api_v1_erp_orders__object_id__money_reminder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/{kind}/preview": {
         parameters: {
             query?: never;
@@ -4038,6 +4178,43 @@ export interface components {
             voidable: boolean;
         };
         /**
+         * CancelIn
+         * @description **Den Auftrag stornieren** – jede Rechnung mit Rest wird ganz gutgeschrieben, auf Wunsch eine Rechnung
+         *     «Stornogebühr»; nicht zurückzunehmen.
+         */
+        CancelIn: {
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, 1–200 Zeichen) – intern; auf den Gutschriften steht «Storno».
+             */
+            reason: string;
+            /** @description Die Stornogebühr; leer = ohne. */
+            fee?: components["schemas"]["FeeIn"] | null;
+        };
+        /**
+         * CancelOut
+         * @description Der Storno – die Papiere und der Abschnitt danach.
+         */
+        CancelOut: {
+            /**
+             * Documents
+             * @description Die Objektnummern der Papiere.
+             */
+            documents?: number[];
+            money: components["schemas"]["MoneyOut"];
+        };
+        /**
+         * CancelPreviewOut
+         * @description Die Papiere eines Storno, wie sie entstünden – ohne Nummer.
+         */
+        CancelPreviewOut: {
+            /**
+             * Papers
+             * @description Gutschriften, dann die Stornogebühr.
+             */
+            papers?: components["schemas"]["PaperOut"][];
+        };
+        /**
          * CertificateIn
          * @description ►► **Lohnausweis prüfen und freigeben** – mit der Prüfsumme der Vorschau. ◄◄ Geändert seit
          *     der Vorschau → 409 ``stale``; schon so freigegeben → 409 ``released``.
@@ -4636,6 +4813,76 @@ export interface components {
             /** Closing Vacation */
             closing_vacation?: number | null;
         };
+        /**
+         * CreditIn
+         * @description **Eine Gutschrift** zu genau einer gestellten Rechnung des Auftrags (R60).
+         */
+        CreditIn: {
+            /**
+             * Invoice
+             * @description Die Nummer der Rechnung (9 Ziffern, die Objektnummer ihres Papiers) – Anzahlungs-, Teil-, Schlussrechnung oder Stornogebühr.
+             */
+            invoice: string;
+            /**
+             * Mode
+             * @description Die Form: 'whole' (Ganze Rechnung), 'lines' (Je Position), 'rates' (Betrag je Satz). 'lines' nur an der Rechnung mit Positionen.
+             * @default whole
+             * @enum {string}
+             */
+            mode: "whole" | "lines" | "rates";
+            /**
+             * Lines
+             * @description Nur bei 'lines': je Position Menge oder Betrag netto.
+             */
+            lines?: components["schemas"]["CreditLineIn"][];
+            /**
+             * Rates
+             * @description Nur bei 'rates': je Steuercode der Betrag brutto.
+             */
+            rates?: components["schemas"]["CreditRateIn"][];
+            /**
+             * Reason
+             * @description Der Grund (Pflicht, höchstens 200 Zeichen), z. B. Mängel, Preisnachlass, Rücknahme, Falsch verrechnet – er steht auf dem Papier.
+             */
+            reason: string;
+        };
+        /**
+         * CreditLineIn
+         * @description **Je Position, was gutgeschrieben wird** – eine Menge ODER ein Betrag netto.
+         */
+        CreditLineIn: {
+            /**
+             * Line
+             * @description Die Position (Id aus `lines` des Abschnitts «Geld»), an der Rechnung mit Positionen.
+             */
+            line: number;
+            /**
+             * Quantity
+             * @description Die Menge, grösser als 0, höchstens die noch gutschreibbare (`lines_left`), höchstens drei Nachkommastellen («1», «0.5») – genau eins von `quantity` und `net`.
+             */
+            quantity?: string | null;
+            /**
+             * Net
+             * @description Der Betrag NETTO in der Währung des Belegs («120.00»), höchstens der noch gutschreibbare – genau eins von `quantity` und `net`.
+             */
+            net?: string | null;
+        };
+        /**
+         * CreditRateIn
+         * @description **Je Steuercode, was gutgeschrieben wird** – brutto.
+         */
+        CreditRateIn: {
+            /**
+             * Code
+             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar).
+             */
+            code: string;
+            /**
+             * Gross
+             * @description Der Betrag BRUTTO in der Währung des Belegs («345.92»), höchstens der Rest dieses Codes (`credit_left`).
+             */
+            gross: string;
+        };
         /** DayOut */
         DayOut: {
             /**
@@ -5142,6 +5389,8 @@ export interface components {
              * @default false
              */
             can_reverse: boolean;
+            /** Credits */
+            credits?: string | null;
         };
         /**
          * ExpenseConfirmIn
@@ -5212,6 +5461,28 @@ export interface components {
              * @description Datum der Quittung.
              */
             day?: string | null;
+        };
+        /**
+         * FeeIn
+         * @description **Die Rechnung «Stornogebühr»** beim Storno – eine Zeile.
+         */
+        FeeIn: {
+            /**
+             * Text
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); vorbelegt «Stornogebühr».
+             * @default Stornogebühr
+             */
+            text: string;
+            /**
+             * Net
+             * @description Der Betrag NETTO in der Währung des Belegs, grösser als 0 («500.00»).
+             */
+            net: string;
+            /**
+             * Tax Code
+             * @description Der Steuercode einer Leistung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift (im Inland der Normalsatz).
+             */
+            tax_code?: string | null;
         };
         /**
          * FieldChange
@@ -5630,25 +5901,32 @@ export interface components {
             order: number;
             /**
              * Paper
-             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden letzten mit `percent` oder `amount`.
+             * @description Was die Mail freigibt: 'invoice' (Rechnung bzw. Schlussrechnung), 'offer' (Offerte, mit `valid_until`), 'deposit' (Anzahlungsrechnung) oder 'partial' (Teilrechnung) – die beiden mit `percent` oder `amount` –, 'credit' (Gutschrift, mit `credit`), 'cancel' (Storno – alle seine Papiere, mit `cancel`) oder 'reminder' (Mahnung, mit `reminder`).
              * @default invoice
              * @enum {string}
              */
-            paper: "invoice" | "offer" | "deposit" | "partial";
+            paper: "invoice" | "offer" | "deposit" | "partial" | "credit" | "cancel" | "reminder";
             /**
              * Valid Until
              * @description Nur bei 'offer': gültig bis; leer = heute + 30 Tage.
              */
             valid_until?: string | null;
+            /** @description Nur bei 'credit': die Gutschrift. */
+            credit?: components["schemas"]["CreditIn"] | null;
+            /** @description Nur bei 'cancel': der Storno. */
+            cancel?: components["schemas"]["CancelIn"] | null;
+            /** @description Nur bei 'reminder': die Rechnung. */
+            reminder?: components["schemas"]["ReminderIn"] | null;
         };
         /**
          * IssuedOut
-         * @description Eine gestellte Rechnung – ihr Papier und ihr Geldereignis.
+         * @description Eine gestellte Rechnung – ihr Papier und ihr Geldereignis; im Abschnitt dazu Gutschrift und Mahnung
+         *     (E5a).
          */
         IssuedOut: {
             /**
              * Kind
-             * @description Die Art: 'invoice' (Rechnung bzw. Schlussrechnung), 'deposit' (Anzahlungsrechnung), 'partial' (Teilrechnung).
+             * @description Die Art: 'invoice' (Rechnung bzw. Schlussrechnung), 'deposit' (Anzahlungsrechnung), 'partial' (Teilrechnung), 'fee' (Stornogebühr) – bzw. 'credit' (Gutschrift).
              * @default invoice
              */
             kind: string;
@@ -5676,6 +5954,63 @@ export interface components {
             period: string;
             /** Gross */
             gross: string;
+            /**
+             * Open
+             * @description Offen je Rechnung: Betrag − Gutschriften − was ihr der Reihe nach angerechnet ist.
+             */
+            open?: string | null;
+            /**
+             * Due
+             * @description Zahlbar bis.
+             */
+            due?: string | null;
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /**
+             * Credited
+             * @description Brutto aller Gutschriften zu ihr.
+             */
+            credited?: string | null;
+            /**
+             * Credit Left
+             * @description Gutschreibbar je Steuercode.
+             */
+            credit_left?: components["schemas"]["LeftOut"][];
+            /**
+             * Lines Left
+             * @description Gutschreibbar je Position (nur an der Rechnung mit Positionen).
+             */
+            lines_left?: components["schemas"]["LineLeftOut"][];
+            /**
+             * May Credit
+             * @default false
+             */
+            may_credit: boolean;
+            /**
+             * Credit Why
+             * @description Warum keine Gutschrift geht (leer: sie geht).
+             */
+            credit_why?: string | null;
+            /**
+             * Reminders
+             * @description Die gestellten Mahnungen.
+             */
+            reminders?: components["schemas"]["ReminderOut"][];
+            /** @description Die nächste Stufe; leer = keine mehr bzw. nichts offen. */
+            reminder?: components["schemas"]["NextReminderOut"] | null;
+            /**
+             * May Remind
+             * @default false
+             */
+            may_remind: boolean;
+            /**
+             * Remind Why
+             * @description Warum (noch) keine Mahnung geht – mit dem Datum.
+             */
+            remind_why?: string | null;
         };
         /**
          * KeepIn
@@ -5709,6 +6044,24 @@ export interface components {
              * @default 0
              */
             latest: number;
+        };
+        /**
+         * LeftOut
+         * @description Was je Steuercode einer Rechnung noch gutschreibbar ist.
+         */
+        LeftOut: {
+            /** Code */
+            code: string;
+            /** Rate */
+            rate: string;
+            /** Word */
+            word: string;
+            /** Net */
+            net: string;
+            /** Tax */
+            tax: string;
+            /** Gross */
+            gross: string;
         };
         /**
          * LegalOut
@@ -5774,6 +6127,33 @@ export interface components {
              * @description Nur bei Preis 0, dann Pflicht: 'garantie' (Garantie), 'kulanz' (Kulanz), 'muster' (Muster), 'geschenk' (Geschenk).
              */
             zero_reason?: ("garantie" | "kulanz" | "muster" | "geschenk") | null;
+        };
+        /**
+         * LineLeftOut
+         * @description Was an einer Position der Rechnung noch gutschreibbar ist.
+         */
+        LineLeftOut: {
+            /**
+             * Line
+             * @description Die Id der Position.
+             */
+            line: number;
+            /** Pos */
+            pos: number;
+            /** Text */
+            text: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Quantity
+             * @description Die noch gutschreibbare Menge.
+             */
+            quantity: string;
+            /**
+             * Net
+             * @description Das noch gutschreibbare Netto.
+             */
+            net: string;
         };
         /** LineOut */
         LineOut: {
@@ -6335,8 +6715,85 @@ export interface components {
              */
             may_keep: boolean;
             /**
+             * Keepable
+             * @description Was sich von der Überzahlung behalten lässt (Z3).
+             * @default 0.00
+             */
+            keepable: string;
+            /**
+             * Keep Why
+             * @description Warum sich die Überzahlung nicht behalten lässt.
+             */
+            keep_why?: string | null;
+            /**
+             * Credited
+             * @description Brutto aller Gutschriften.
+             * @default 0.00
+             */
+            credited: string;
+            /**
+             * Refunded
+             * @description Brutto aller Rückzahlungen.
+             * @default 0.00
+             */
+            refunded: string;
+            /**
+             * May Refund
+             * @description «Rückzahlung erfassen» geht (überzahlt).
+             * @default false
+             */
+            may_refund: boolean;
+            /**
+             * Refund Amount
+             * @description Die Überzahlung – vorbelegter Betrag.
+             */
+            refund_amount?: string | null;
+            /** @description Wer zuletzt bezahlt hat – vorbelegter Empfänger. */
+            refund_payee?: components["schemas"]["PartyOut"] | null;
+            /**
+             * Refund Note
+             * @description Bei einer Kartenzahlung: im Zahlungsdienst erstatten, das ERP bucht es selbst.
+             */
+            refund_note?: string | null;
+            /**
+             * Cancelled
+             * @description Der Auftrag ist storniert.
+             * @default false
+             */
+            cancelled: boolean;
+            /**
+             * Cancelled Words
+             * @description «Storniert am 3. März 2027».
+             */
+            cancelled_words?: string | null;
+            /**
+             * May Cancel
+             * @default false
+             */
+            may_cancel: boolean;
+            /**
+             * Cancel Why
+             * @description Warum «Auftrag stornieren» nicht geht.
+             */
+            cancel_why?: string | null;
+            /**
+             * Credits
+             * @description Die Gutschriften, älteste zuerst.
+             */
+            credits?: components["schemas"]["IssuedOut"][];
+            /**
+             * Credit Reasons
+             * @description Vorschläge für den Grund einer Gutschrift.
+             */
+            credit_reasons?: string[];
+            /**
+             * Delivery Hint
+             * @description Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen.
+             */
+            delivery_hint?: string | null;
+            /**
              * Stage
-             * @description Die Stufe des Belegs (abgeleitet): 'draft' (Entwurf), 'offered' (offeriert), 'accepted' (zugesagt), 'invoiced' (verrechnet).
+             * @description Die Stufe des Belegs (abgeleitet): 'draft' (Entwurf), 'offered' (offeriert), 'accepted' (zugesagt), 'invoiced' (verrechnet), 'cancelled' (storniert).
              * @default draft
              */
             stage: string;
@@ -6504,6 +6961,27 @@ export interface components {
             history: components["schemas"]["ConsentRow"][];
         };
         /**
+         * NextReminderOut
+         * @description Die nächste Mahnstufe einer Rechnung und ab wann.
+         */
+        NextReminderOut: {
+            /** Level */
+            level: number;
+            /** Word */
+            word: string;
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /**
+             * Lead
+             * @description Der Satz der Stufe – auf dem Papier und als Text der Mail.
+             * @default
+             */
+            lead: string;
+        };
+        /**
          * NoticeIn
          * @description Eine Kündigung prüfen, ohne sie zu speichern (dieselbe Rechnung wie beim Speichern).
          */
@@ -6636,7 +7114,7 @@ export interface components {
             gross: string;
             /**
              * State
-             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired' – 'open' = ja.
+             * @description Ob sie sich annehmen lässt: 'open', 'accepted', 'superseded', 'changed', 'expired', 'cancelled' – 'open' = ja.
              */
             state: string;
             /**
@@ -7976,6 +8454,37 @@ export interface components {
             sort: "full" | "interim" | "confirmation";
         };
         /**
+         * RefundIn
+         * @description **Eine Rückzahlung erfassen** – Geld geht an die Partei zurück; nur bei «überzahlt».
+         */
+        RefundIn: {
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO, grösser als 0, höchstens die Überzahlung (`refund_amount`, vorbelegt).
+             */
+            amount: string;
+            /**
+             * Day
+             * @description Der Tag, an dem das Geld hinausging, nicht in der Zukunft; leer = heute.
+             */
+            day?: string | null;
+            /**
+             * Method
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird im Zahlungsdienst erstattet – das ERP bucht sie dann selbst.
+             */
+            method: string;
+            /**
+             * Payee
+             * @description Die Objektnummer, wer das Geld bekommt – eine Person oder eine Firma; leer = wer zuletzt bezahlt hat (`refund_payee`).
+             */
+            payee?: number | null;
+            /**
+             * Reference
+             * @description Die Referenz der Bank (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine.
+             */
+            reference?: string | null;
+        };
+        /**
          * RegistrationOut
          * @description Eine offene Anmeldung – EO (Militär, Vaterschaft), Suva (Unfall) oder Quellensteuer (Beginn
          *     der Pflicht, fällig nach 8 Tagen), nur für den Admin.
@@ -8043,6 +8552,34 @@ export interface components {
              * @description Nummer der angelegten Nachricht.
              */
             message: number;
+        };
+        /**
+         * ReminderIn
+         * @description **Eine Mahnung** zu einer überfälligen Rechnung – die Stufe ergibt sich (1–3).
+         */
+        ReminderIn: {
+            /**
+             * Invoice
+             * @description Die Nummer der Rechnung (9 Ziffern).
+             */
+            invoice: string;
+        };
+        /**
+         * ReminderOut
+         * @description Eine gestellte Mahnung.
+         */
+        ReminderOut: {
+            /** Level */
+            level: number;
+            /** Word */
+            word: string;
+            /**
+             * Pay Until
+             * Format: date
+             */
+            pay_until: string;
+            /** Document Object Id */
+            document_object_id?: number | null;
         };
         /** RequirementOut */
         RequirementOut: {
@@ -15003,6 +15540,251 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credit_preview_api_v1_erp_orders__object_id__money_credit_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credit_release_api_v1_erp_orders__object_id__money_credit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_preview_api_v1_erp_orders__object_id__money_cancel_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_release_api_v1_erp_orders__object_id__money_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refund_record_api_v1_erp_orders__object_id__money_refunds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_preview_api_v1_erp_orders__object_id__money_reminder_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reminder_release_api_v1_erp_orders__object_id__money_reminder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderIn"];
             };
         };
         responses: {

@@ -49,31 +49,45 @@ Währung. Eine Währung je Vorgang. Toleranz 0.05 – darunter gilt eine Forderu
 | `skonto_saldo` | 1594.00 (1000.00 zu 8.1 + 500.00 zu 2.6) | 1562.12 bezahlt (−2 %) | 31.88 / teilweise | Ausbuchung, Grund «Skonto» | 0.00 / beglichen | MWSTG 41 |
 | `skonto_je_satz` (**nur Soll**, M14) | wie oben, Skonto 2 % | – | – | Minderung je Satz: 8.1: 20.00 netto / 1.62 Steuer · 2.6: 10.00 / 0.26 → 31.88 | – | MWSTG 41: die Minderung mindert die Steuer ihres Satzes. **Der alte Kern rechnet das nicht** (eine Ausbuchung ist ein Betrag, «die Steuer rechnet die Buchhaltung») → erwarteter Fehler bis E2 |
 
-## Gutschrift (Storno nach der Rechnung)
+## Gutschrift (Storno nach der Rechnung) – seit E5a im Neubau (`neu.py`)
 
 Die Gutschrift umfasst die ganze Rechnung abzüglich der Gutschriften, die sie schon minderten – **je Satz,
-nie unter null**. Was bezahlt ist, geht zurück.
+Netto und Steuer je für sich** (`money.credit_left`); eine Gutschrift über mehr als den Rest wird
+abgewiesen, der Satz nennt den Rest. Die früheren Gutschriften gehören zum Beleg (E5a, die Fussnote des
+alten Kerns entfällt). Was zu viel bezahlt ist, geht als **Rückzahlung** zurück (`refund`).
 
-| Fall | Rechnung | Frühere Gutschrift | Gutschrift je Satz | gutgeschrieben | Offen / Zustand | Nach Erstatten |
+| Fall | Rechnung | Frühere Gutschrift | Gutschrift je Satz | gutgeschrieben | Offen / Zustand | Nach Rückzahlung |
 |---|---|---|---|---|---|---|
-| `gutschrift_ganze_rechnung` | 1037.76 (960.00 zu 8.1), 500.00 bezahlt | – | 8.1: 960.00 / 77.76 | 1037.76 | −500.00 / überzahlt | 0.00 / storniert |
-| `gutschrift_rest_je_satz` | 318.80 (200.00 zu 8.1 + 100.00 zu 2.6) | 50.00 zu 8.1 (54.05) | 8.1: 150.00 / 12.15 · 2.6: 100.00 / 2.60 | 264.75 | 54.05 / teilweise* | – |
-| `gutschrift_nie_unter_null` | 102.60 (100.00 zu 2.6) | 150.00 zu 2.6 | 2.6: 0.00 / 0.00 | 0.00 | 102.60 / offen* | – |
+| `gutschrift_ganze_rechnung` | 1037.76 (960.00 zu 8.1), 500.00 bezahlt | – | 8.1: 960.00 / 77.76 | 1037.76 | −500.00 / überzahlt | 0.00 / beglichen |
+| `gutschrift_rest_je_satz` | 318.80 (200.00 zu 8.1 + 100.00 zu 2.6) | 50.00 zu 8.1 (54.05) | 8.1: 150.00 / 12.15 · 2.6: 100.00 / 2.60 | 264.75 | 0.00 / beglichen | – |
+| `gutschrift_nie_unter_null` | 102.60 (100.00 zu 2.6) | 150.00 zu 2.6 | – | – | **abgewiesen**: «Gutschreibbar sind noch CHF 100.00 netto zu 2.6 % (102.60 brutto).» | – |
 
-\* So rechnet der alte Kern: der Saldo der stornierten Rechnung zählt nur ihre eigene Storno-Gutschrift;
-die frühere Teilgutschrift ist ein eigener Beleg. Im Neubau (Journal) gehört das zusammen – dort neu
-entscheiden, nicht blind übernehmen. Der dritte Fall kommt im Betrieb nicht vor (das Tor lässt keine
-Gutschrift über die Rechnung zu); er hält nur «nie unter null» je Satz fest.
+**Je Position** (`gutschrift_position`, `money.line_credit` → `money.credit_rows`): Menge oder Betrag netto,
+höchstens der Rest der Position; erreicht das Netto eines Satzes den Rest, ist die Steuer genau der Rest.
 
-## Mahnung
+| Fall | Rechnung | Gutschriften | Ergebnis |
+|---|---|---|---|
+| `gutschrift_teil_position` | 1131.13 (3 × 320.00 zu 8.1 + 2 × 45.50 zu 2.6) | Position 1, Menge 1 | 8.1: 320.00 / 25.92 = 345.92; offen 785.21 / teilweise |
+| `gutschrift_rundung_rest` | 1.19 (2 × 0.55 zu 8.1 = 1.10 / 0.09) | Position 1 je 1 Stück, zweimal | erste 0.55 / 0.04, zweite 0.55 / **0.05** (der Rest); offen 0.00 |
+| `gutschrift_nie_mehr` | wie `teil_position` | danach Position 1, Menge 3 | **abgewiesen**: «Position 1 «Kran»: gutschreibbar sind noch 2 Stk, 640.00 netto zu 8.1 %.» |
 
-Drei Stufen (Zahlungserinnerung · 2. Mahnung · Letzte Mahnung), je 10 Tage Abstand, von Hand, **keine
-Gebühr, kein Verzugszins**; der Satz nennt den offenen Betrag. Gemahnt wird nur, was wir stellen.
+**Storno** (`storno`): die Anzahlungsrechnung ganz gutgeschrieben, die Stornogebühr eine eigene Rechnung.
+
+| Fall | Eingabe | Ergebnis |
+|---|---|---|
+| `storno_nach_anzahlung` | 10'000.00 netto zu 8.1; Anzahlung 30 % = 3'243.00 bezahlt; Gebühr 500.00 zu 8.1 | Gutschrift 3'000.00 / 243.00; Gebühr 500.00 / 40.50 = 540.50; offen −2'702.50 / überzahlt; Rückzahlung → 0.00 / beglichen |
+
+## Mahnung – seit E5a im Neubau (`money.next_reminder`)
+
+Drei Stufen (Zahlungserinnerung · 2. Mahnung · Letzte Mahnung), von Hand, **keine Gebühr, kein
+Verzugszins**; der Satz nennt den offenen Betrag. Gemahnt wird nur, was wir stellen. Jede Mahnung setzt
+eine neue Frist (ihr Tag + 10); die nächste Stufe geht **ab dem Tag nach dieser Frist** – wie die erste ab
+dem Tag nach «Zahlbar bis».
 
 | Fall | Fällig | Gemahnt | Offen | Nächste Stufe |
 |---|---|---|---|---|
 | `mahnung_erste_stufe` | vor 15 Tagen | – | 1000.00 (37.76 bezahlt) | 1 «Zahlungserinnerung», ab Tag nach Fälligkeit (vor 14 Tagen) |
-| `mahnung_zweite_stufe` | vor 20 Tagen | vor 3 Tagen | 1037.76 | 2 «2. Mahnung», in 7 Tagen |
+| `mahnung_zweite_stufe` | vor 20 Tagen | vor 3 Tagen (Frist in 7 Tagen) | 1037.76 | 2 «2. Mahnung», **in 8 Tagen** (E5a: Frist + 1; vorher «in 7») |
 | `mahnung_nach_der_letzten` | vor 40 Tagen | vor 35, 25, 5 Tagen | 1037.76 | keine |
 | `mahnung_nicht_faellig` | in 5 Tagen | – | 1037.76 (offen) | keine |
 | `mahnung_lieferantenrechnung` | vor 40 Tagen, Ausgabe | – | 1037.76 (überfällig) | keine – dort zahlen wir |

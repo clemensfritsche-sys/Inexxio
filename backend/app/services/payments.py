@@ -10,11 +10,16 @@ Soll ``docs/konzept/neubau/e3-geld-herein.md``; R59, R64–R67). ◄◄◄
 * ``write_off`` · ``keep_overpayment`` – den Rest ausgleichen, je Satz (MWSTG 41 · 24).
 * ``reverse`` – die Gegenbuchung: die Zeilen des Originals mit umgekehrtem Vorzeichen, je Original
   genau einmal; eine Online-Zahlung nie von Hand.
+* ``refund`` – die Rückzahlung (E5a, Z1–Z3): Geld geht an die Partei zurück, nur bei «überzahlt»,
+  verteilt je Satz wie die Überzahlung; von Hand nie ``online`` – eine Kartenzahlung erstattet der
+  Zahlungsdienst, gebucht wird sie über seinen Webhook (``stripe_pay``). Behalten lässt sich nur, was
+  zu viel bezahlt ist (``money.keepable``).
 * ``balance_of`` · ``due_of`` · ``events_out`` · ``open_items`` – was der Beleg weiss (abgeleitet, nie
   gespeichert; der Saldo rechnet ``domain/money.balance``).
 * ``voucher_by_invoice_number`` – der Beleg zu einer Rechnungsnummer, auch aus der Referenz ``RF…``
   oder einer QR-Referenz (für die Bankdatei).
-* Aufgabe ``money-due:<Beleg>`` – eine Rechnung über «Zahlbar bis» und offen: am Auftrag, «Büro».
+* Die Aufgabe «mahnen» (``money-due:<Beleg>``) steht in ``services/reminders``; hier
+  ``money-refund:<Beleg>`` – überzahlt, und nichts davon lässt sich behalten (Z3).
 
 **Geldereignisse schreiben nur ``services/invoices`` und dieses Modul** (R59).
 """
@@ -97,10 +102,11 @@ def positions(db: Session, voucher: Voucher, day: date) -> list[dict[str, str]]:
 def balance_of(db: Session, voucher: Optional[Voucher]) -> money.Balance:
     """►►► **Der Saldo eines Belegs** – aus seinen Geldereignissen (``money.balance``). Vor jeder
     Rechnung ist die Forderung das Total der Positionen (so heisst eine volle Vorauszahlung
-    «beglichen»); danach zählen nur die gestellten Rechnungen. ◄◄◄"""
+    «beglichen»), ausser der Auftrag ist storniert (E5a, S4: dann ist nichts gefordert); danach zählen nur
+    die gestellten Rechnungen und ihre Gutschriften. ◄◄◄"""
     events = events_of(db, voucher)
     entries = _entries(events, _lines_by_event(db, events))
-    if voucher is not None and not _invoiced(events):
+    if voucher is not None and not _invoiced(events) and beleg.cancellation_of(db, voucher) is None:
         gross = Decimal(money.totals(positions(db, voucher, clock.today()), voucher.currency)["gross"])
         entries.insert(0, money.Entry(money.INVOICE, gross))
     return money.balance(entries)
@@ -215,13 +221,13 @@ def assert_reference(db: Session, company: int, reference: Optional[str]) -> Non
         raise Conflict(why, code="reference", field="reference")
 
 
-def _payer(db: Session, voucher: Voucher, payer: Optional[int]) -> int:
+def _payer(db: Session, voucher: Voucher, payer: Optional[int], field: str = "payer") -> int:
     """Der Zahler – vorbelegt die Partei; sonst eine Person oder eine Firma (R67)."""
     if payer is None:
         return voucher.party_object_id
     if objects.resolve_object_type(db, payer) not in ("user", "organization"):
-        raise Invalid(f"{objects.obj_nr(payer)} ist keine Person und keine Firma – zahlen kann nur "
-                      f"eine von beiden.", field="payer")
+        raise Invalid(f"{objects.obj_nr(payer)} ist keine Person und keine Firma – Geld geht nur an bzw. "
+                      f"kommt nur von einer von beiden.", field=field)
     return payer
 
 
@@ -239,16 +245,24 @@ def _voucher_ok(voucher: Voucher) -> None:
 
 def _invoice_weights(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]
                      ) -> tuple[dict[str, Decimal], dict[str, Decimal]]:
-    """Brutto je Code aus den gestellten Rechnungen (jede Art) – mit ihrem eingefrorenen Satz."""
+    """Brutto je Code aus den gestellten Rechnungen (jede Art) abzüglich ihrer Gutschriften (E5a) – mit
+    ihrem eingefrorenen Satz. Ist alles gutgeschrieben, die Rechnungen selbst (eine Zahlung, die danach
+    noch kommt, verteilt sich wie sie; sie wird zurückbezahlt)."""
     weights: dict[str, Decimal] = {}
+    gross: dict[str, Decimal] = {}
     rates: dict[str, Decimal] = {}
     for e in events:
-        if e.kind not in money.INVOICE_KINDS:
+        if e.kind not in money.INVOICE_KINDS and e.kind != money.CREDIT:
             continue
+        sign = -1 if e.kind == money.CREDIT else 1
         for ln in lines[e.id]:
-            weights[ln.tax_code] = weights.get(ln.tax_code, Decimal(0)) + ln.net + ln.tax
+            weights[ln.tax_code] = weights.get(ln.tax_code, Decimal(0)) + sign * (ln.net + ln.tax)
+            if sign > 0:
+                gross[ln.tax_code] = gross.get(ln.tax_code, Decimal(0)) + ln.net + ln.tax
             rates[ln.tax_code] = ln.rate
-    return weights, rates
+    if not any(w > 0 for w in weights.values()):
+        weights = gross
+    return {c: w for c, w in weights.items() if w > 0}, rates
 
 
 def _rest(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> dict[str, Decimal]:
@@ -324,6 +338,9 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
     return event
 
 
+#: Der Satz zu einer Kartenzahlung (Z2) – erstattet wird im Zahlungsdienst, gebucht über den Webhook.
+ONLINE_REFUND = "Im Zahlungsdienst erstatten – das ERP bucht es selbst."
+
 #: Der Satz, wenn vor der Rechnung nichts da ist, nach dem sich die Steuer richten könnte (R65).
 NO_LINES = "Zuerst Positionen erfassen – die Steuer richtet sich nach ihnen."
 
@@ -347,6 +364,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     who = _payer(db, voucher, payer)
     events = events_of(db, voucher)
     paper: Optional[Callable[[], Document]] = None
+    if not _invoiced(events):
+        beleg.assert_not_cancelled(db, None, voucher)
     if _invoiced(events):
         weights, rates = _invoice_weights(events, _lines_by_event(db, events))
     else:
@@ -388,7 +407,14 @@ def _settle(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind
         raise Conflict(f"Am Auftrag {nr} ist nicht {words[kind]} – offen {cur.money(b.open, voucher.currency)} "
                        f"({money.STATES[b.state]}).", code="state")
     sign = 1 if kind == money.WRITEOFF else -1
-    rows = _settle_rows(db, voucher, events, sign * b.open, sign, day)
+    amount = sign * b.open
+    if kind == money.OVERPAYMENT:                 # Z3: nur, was zu viel bezahlt ist – nie eine Gutschrift
+        cancelled = beleg.cancellation_of(db, voucher) is not None
+        why = money.keep_problem(b, cancelled=cancelled, currency=voucher.currency)
+        if why:
+            raise Conflict(why, code="keep")
+        amount = money.keepable(b, cancelled=cancelled)
+    rows = _settle_rows(db, voucher, events, amount, sign, day)
     return _book(db, actor, voucher, kind=kind, day=day, rows=rows,
                  reason=(reason or "").strip() or None)
 
@@ -402,7 +428,8 @@ def write_off(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, da
 
 def keep_overpayment(db: Session, actor: Optional[UserProfile], voucher: Voucher, *,
                      day: date) -> MoneyEvent:
-    """►► **«Überzahlung behalten»** – das Zuviel je Satz (Entgelt, MWSTG 24); nur wenn überzahlt. ◄◄"""
+    """►► **«Überzahlung behalten»** – das Zuviel je Satz (Entgelt, MWSTG 24); nur wenn überzahlt, und nur
+    was über alles Gestellte hinaus bezahlt ist (E5a, Z3: ``money.keepable``). ◄◄"""
     return _settle(db, actor, voucher, kind=money.OVERPAYMENT, day=day, reason=None)
 
 
@@ -413,8 +440,8 @@ def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     if event.kind not in money.REVERSIBLE:
         return f"Eine {word} (Journal Nr. {event.journal_no}) wird nicht gegengebucht."
     if event.method == money.ONLINE:
-        return (f"Die Online-Zahlung (Journal Nr. {event.journal_no}) wird nicht von Hand gegengebucht – "
-                f"erstattet wird über den Zahlungsdienst (E5).")
+        return (f"Die {word} online (Journal Nr. {event.journal_no}) wird nicht von Hand gegengebucht – "
+                f"{ONLINE_REFUND}")
     done = db.query(MoneyEvent).filter(MoneyEvent.reverses_id == event.id).first()
     if done is not None:
         return (f"Die {word} (Journal Nr. {event.journal_no}) ist schon gegengebucht "
@@ -445,6 +472,94 @@ def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason:
     return _book(db, actor, voucher, kind=money.OFFSET, day=clock.today(), rows=rows,
                  method=event.method, payer=event.payer_object_id, reason=reason.strip(),
                  reverses_id=event.id)
+
+
+# ---------------------------------------------------------------------------
+# Die Rückzahlung (E5a, Z1–Z3)
+# ---------------------------------------------------------------------------
+
+def refund_problem(db: Session, voucher: Voucher, amount: Decimal) -> Optional[str]:
+    """►► **Warum diese Rückzahlung nicht geht** – oder ``None`` (Z1): nur bei «überzahlt», höchstens
+    die Überzahlung (``money.refund_problem``). ◄◄"""
+    return money.refund_problem(balance_of(db, voucher), amount, voucher.currency)
+
+
+def assert_refund(db: Session, voucher: Voucher, amount: Decimal) -> None:
+    """Dieselbe Regel als Tor – 409 ``refund`` am Feld ``amount``."""
+    why = refund_problem(db, voucher, amount)
+    if why:
+        raise Conflict(why, code="refund", field="amount")
+
+
+def last_payer(db: Session, voucher: Optional[Voucher]) -> Optional[int]:
+    """Wer zuletzt bezahlt hat (nicht gegengebucht) – der vorbelegte Empfänger einer Rückzahlung (R67)."""
+    events = events_of(db, voucher)
+    undone = {e.reverses_id for e in events if e.reverses_id}
+    paid = [e for e in events if e.kind == money.PAYMENT and e.id not in undone]
+    if not paid:
+        return voucher.party_object_id if voucher is not None else None
+    return paid[-1].payer_object_id or voucher.party_object_id
+
+
+def _refund_rows(db: Session, voucher: Voucher, events: list[MoneyEvent], amount: Decimal,
+                 day: date) -> list[dict[str, str]]:
+    """Die Rückzahlung je Satz – verteilt wie die Überzahlung (der Rest je Code, ``_settle_rows``); ohne
+    Rechnung (Storno nach einer Vorauszahlung) wie die Zahlungen."""
+    lines = _lines_by_event(db, events)
+    if _invoice_weights(events, lines)[0]:
+        return _settle_rows(db, voucher, events, amount, -1, day)
+    weights: dict[str, Decimal] = {}
+    rates: dict[str, Decimal] = {}
+    for e in events:
+        if e.kind == money.PAYMENT:
+            for ln in lines[e.id]:
+                weights[ln.tax_code] = weights.get(ln.tax_code, Decimal(0)) + ln.net + ln.tax
+                rates[ln.tax_code] = ln.rate
+    return money.allocate(amount, {c: w for c, w in weights.items() if w > 0}, voucher.currency, day,
+                          rates)
+
+
+def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date, amount: Decimal,
+           method: str, payee: Optional[int] = None, reference: Optional[str] = None,
+           source: str = HAND) -> MoneyEvent:
+    """►►► **«Rückzahlung erfassen»** (Z1) – Geld geht an die Partei zurück: nur bei «überzahlt», Betrag
+    höchstens die Überzahlung, Weg ohne ``online`` (eine Kartenzahlung erstattet der Zahlungsdienst; sein
+    Webhook bucht sie mit ``source="stripe"`` – das Geld ist dann schon draussen, gebucht wird es immer),
+    Empfänger vorbelegt der Zahler der letzten Zahlung (R67). Je Satz verteilt wie die Überzahlung;
+    gegenbuchbar wie eine Zahlung. Geprüft unter der Sperre des Journals. ◄◄◄"""
+    _may(actor, source)
+    _voucher_ok(voucher)
+    assert_method(method, source)
+    amount = _amount(amount, voucher.currency)
+    day = _day(day)
+    reference = _reference(reference)
+    who = _payer(db, voucher, payee if payee is not None else last_payer(db, voucher), field="payee")
+    locks.xact(db, locks.JOURNAL, voucher.company_object_id)      # Saldo und Buchung in einem Zug
+    if source != STRIPE:
+        assert_refund(db, voucher, amount)
+    events = events_of(db, voucher)
+    try:
+        rows = _refund_rows(db, voucher, events, amount, day)
+    except ValueError:
+        raise Invalid(f"Am Auftrag {objects.obj_nr(place_of(db, voucher))} ist kein Geld eingegangen – "
+                      f"zurückbezahlt wird nur, was da ist.", field="amount") from None
+    return _book(db, actor, voucher, kind=money.REFUND, day=day, rows=rows, method=method,
+                 payer=who, reference=reference)
+
+
+def _refund_tasks(db: Session) -> list[tasks.Task]:
+    """Aufgabe «zurückbezahlen» (``money-refund:<Beleg>``): überzahlt, und nichts davon lässt sich
+    behalten (Z3: aus einer Gutschrift oder dem Storno) – am Auftrag, «Büro», Datum = Tag der jüngsten
+    Gutschrift (sonst des jüngsten Ereignisses). EINE Abfrage, ohne Altersfilter."""
+    out = []
+    for r in db.execute(text(_REFUND_SQL), {"tolerance": money.TOLERANCE}).mappings():
+        b = money.Balance(claimed=r["claimed"], paid=r["paid"], written_off=Decimal(0), kept=r["kept"],
+                          open=r["open"], state="overpaid", refunded=r["refunded"])
+        if -b.open - money.keepable(b, cancelled=r["cancelled"]) <= money.TOLERANCE:
+            continue
+        out.append(tasks.Task(key=f"money-refund:{r['voucher']}", object_id=r["order_nr"], part=PART,
+                              competence=comp.BUERO, since=tasks.start_of(r["credited_on"] or r["last_day"])))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -589,7 +704,8 @@ SELECT * FROM (
       SELECT v.id AS voucher, v.company_object_id AS company, v.party_object_id AS party,
              v.due_days, ord.object_id AS order_nr,
              sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open,
-             sum(CASE WHEN e.kind IN ({_KINDS_SQL}) THEN coalesce(l.net + l.tax, 0) ELSE 0 END)
+             sum(CASE WHEN e.kind IN ({_KINDS_SQL}) THEN coalesce(l.net + l.tax, 0)
+                      WHEN e.kind = '{money.CREDIT}' THEN -coalesce(l.net + l.tax, 0) ELSE 0 END)
                AS claimed
         FROM vouchers v
         JOIN money_events e ON e.voucher_id = v.id
@@ -605,10 +721,12 @@ SELECT * FROM (
     JOIN LATERAL (
       SELECT x.document_id, x.doc_date FROM (
         SELECT i.id, i.document_id, i.doc_date,
-               sum(sum(coalesce(m.net + m.tax, 0))) OVER (ORDER BY i.id) AS upto
-          FROM money_events i LEFT JOIN money_lines m ON m.money_event_id = i.id
-         WHERE i.voucher_id = b.voucher AND i.kind IN ({_KINDS_SQL})
-         GROUP BY i.id) x
+               sum(coalesce((SELECT sum(m.net + m.tax) FROM money_lines m WHERE m.money_event_id = i.id), 0)
+                   - coalesce((SELECT sum(c.net + c.tax) FROM money_events g
+                                 JOIN money_lines c ON c.money_event_id = g.id
+                                WHERE g.credits_id = i.id), 0)) OVER (ORDER BY i.id) AS upto
+          FROM money_events i
+         WHERE i.voucher_id = b.voucher AND i.kind IN ({_KINDS_SQL})) x
        WHERE x.upto > b.claimed - b.open + :tolerance
        ORDER BY x.id LIMIT 1) inv ON true
     JOIN documents d ON d.id = inv.document_id
@@ -617,6 +735,34 @@ WHERE (CAST(:due_before AS date) IS NULL OR t.due < :due_before)
   AND (CAST(:after_due AS date) IS NULL OR (t.due, t.voucher) > (:after_due, :after_id))
 ORDER BY t.due, t.voucher
 LIMIT :limit
+"""
+
+#: ►► **Überzahlt je Beleg** – die Aufgabe «zurückbezahlen» (``_refund_tasks``): der Saldo und seine
+#: Teile, nur an Belegen mit Rechnung oder Storno (vorher ist eine Vorauszahlung kein Zuviel). ◄◄
+_REFUND_SQL = f"""
+SELECT v.id AS voucher, ord.object_id AS order_nr,
+       EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id) AS cancelled,
+       max(e.doc_date) FILTER (WHERE e.kind = '{money.CREDIT}') AS credited_on,
+       max(e.doc_date) AS last_day,
+       sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) AS open,
+       coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
+                FILTER (WHERE coalesce(o.kind, e.kind) IN ({_KINDS_SQL})), 0) AS claimed,
+       coalesce(-sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
+                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.PAYMENT}'), 0) AS paid,
+       coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
+                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.REFUND}'), 0) AS refunded,
+       coalesce(sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0))
+                FILTER (WHERE coalesce(o.kind, e.kind) = '{money.OVERPAYMENT}'), 0) AS kept
+  FROM vouchers v
+  JOIN money_events e ON e.voucher_id = v.id
+  LEFT JOIN money_events o ON o.id = e.reverses_id
+  LEFT JOIN money_lines l ON l.money_event_id = e.id
+  JOIN orders ord ON ord.id = v.order_id
+ WHERE v.direction = '{vo.IN}'
+ GROUP BY v.id, ord.object_id
+HAVING sum(({_SIGN_SQL}) * coalesce(l.net + l.tax, 0)) < -:tolerance
+   AND (bool_or(e.kind IN ({_KINDS_SQL}))
+        OR EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id))
 """
 
 
@@ -660,15 +806,7 @@ def open_items(db: Session, company: int, *, after: Optional[str] = None) -> dic
             "next": f"{last['due'].isoformat()}_{last['voucher']}" if last else None}
 
 
-def _due_tasks(db: Session) -> list[tasks.Task]:
-    """Aufgabe: eine Rechnung über «Zahlbar bis» und mehr als die Toleranz offen – am Auftrag,
-    Abschnitt «Geld», «Büro», Datum = fällig. EINE Abfrage für alle Belege (Mahnen kommt mit E5)."""
-    return [tasks.Task(key=f"money-due:{r['voucher']}", object_id=r["order_nr"], part=PART,
-                       competence=comp.BUERO, since=tasks.start_of(r["due"]))
-            for r in _open_rows(db, due_before=clock.today()) if r["order_nr"] is not None]
-
-
-tasks.source(lambda db, staff, now: _due_tasks(db))
+tasks.source(lambda db, staff, now: _refund_tasks(db))
 
 
 # ---------------------------------------------------------------------------
@@ -690,7 +828,10 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     out = []
     for e in events:
         payer = e.payer_object_id
+        credits = by_id.get(e.credits_id) if e.credits_id else None
         out.append({"id": e.id, "kind": e.kind, "word": money.EVENT_WORDS.get(e.kind, e.kind),
+                    "credits": objects.obj_nr(papers[credits.document_id])
+                    if credits is not None and credits.document_id in papers else None,
                     "journal_no": e.journal_no, "doc_date": e.doc_date, "period": e.period,
                     "gross": cur.money(_gross(lines[e.id]), e.currency), "method": e.method,
                     "payer": {"object_id": payer, "name": names[payer].name if payer in names else None}
@@ -707,26 +848,43 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
 def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] = None
          ) -> dict[str, Any]:
     """►► **Saldo, Zustand, fällig und die Ereignisse** – mit den Handlungen, die gehen (``may_*``,
-    für ``viewer``; ohne ihn keine). ◄◄"""
+    für ``viewer``; ohne ihn keine): Zahlung, Ausbuchung, behalten (nur was zu viel bezahlt ist, Z3) und
+    die Rückzahlung (E5a, Z1) mit ihrem vorbelegten Empfänger; bei einer Kartenzahlung der Satz, dass
+    der Zahlungsdienst erstattet (Z2). ◄◄"""
     events = events_of(db, voucher)
     allowed = viewer is not None and policy.may(viewer, "money.payment")
+    gone = beleg.cancellation_of(db, voucher) is not None
     if voucher is None or not events:
         # Vor der ersten Rechnung bzw. Quittung ist nichts offen – auch nicht mit Positionen oder einer
-        # Offerte; eine Vorauszahlung (Quittung) geht, sobald es Positionen gibt.
+        # Offerte; eine Vorauszahlung (Quittung) geht, sobald es Positionen gibt (nicht nach dem Storno).
         return {"open": "0.00", "state": None, "due": None, "overdue": False, "events": [],
-                "may_pay": allowed and voucher is not None
+                "may_pay": allowed and voucher is not None and not gone
                 and bool(positions(db, voucher, clock.today())),
-                "may_write_off": False, "may_keep": False}
+                "may_write_off": False, "may_keep": False, "may_refund": False}
     b = balance_of(db, voucher)
     due = due_of(db, voucher)
     invoiced = _invoiced(events)
-    pay_ok = allowed and (invoiced or bool(positions(db, voucher, clock.today())))
+    pay_ok = allowed and (invoiced or (not gone and bool(positions(db, voucher, clock.today()))))
+    keep = money.keepable(b, cancelled=gone)
+    online = any(e.method == money.ONLINE and e.kind == money.PAYMENT for e in events)
+    payee = last_payer(db, voucher) if b.overpaid else None
+    names = record_labels.labels(db, [payee]) if payee else {}
     return {"open": cur.money(b.open, voucher.currency), "state": b.state,
             "paid": cur.money(b.paid, voucher.currency), "due": due,
             "overdue": money.overdue(b, due, clock.today()),
             "events": events_out(db, voucher, viewer), "may_pay": pay_ok,
             "may_write_off": allowed and invoiced and money.settle_kind(b) == money.WRITEOFF,
-            "may_keep": allowed and invoiced and money.settle_kind(b) == money.OVERPAYMENT}
+            "may_keep": allowed and invoiced and money.keep_problem(b, cancelled=gone) is None,
+            "keepable": cur.money(keep, voucher.currency),
+            "keep_why": money.keep_problem(b, cancelled=gone, currency=voucher.currency)
+            if b.overpaid else None,
+            "credited": cur.money(b.credited, voucher.currency),
+            "refunded": cur.money(b.refunded, voucher.currency),
+            "may_refund": allowed and b.overpaid,
+            "refund_amount": cur.money(-b.open, voucher.currency) if b.overpaid else None,
+            "refund_payee": {"object_id": payee, "name": names[payee].name if payee in names else None}
+            if payee else None,
+            "refund_note": ONLINE_REFUND if online and b.overpaid else None}
 
 
 def voucher_for_order(db: Session, order_nr: int) -> Voucher:

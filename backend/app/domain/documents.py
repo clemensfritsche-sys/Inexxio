@@ -58,6 +58,11 @@ FIELDS: dict[str, str] = {
     "money.receipt": "Quittung",
     # Neubau E4: die Offerte am Auftrag – eine neue löst die alte ab, eine angenommene ist eingefroren
     "money.offer": "Offerte",
+    # Neubau E5a: die Gutschrift zu einer Rechnung und die Mahnung – eingefroren wie die Rechnung (R60);
+    # der Zahlungsbefehl einer Betreibung legt ein Mensch ab (Teil ``money:collect-<Rechnungsnr>``)
+    "money.credit": "Gutschrift",
+    "money.reminder": "Mahnung",
+    "money.collection": "Betreibung",
 }
 
 #: Ein Teil ohne eigene Seite: ``time:<id>`` (Absenz) · ``staff:<…>`` (Anstellung und
@@ -71,7 +76,9 @@ FIELDS: dict[str, str] = {
 #: ``qst:<Kanton>-<Jahr>`` (Tarifdatei der Quellensteuer an der Gesellschaft) ·
 #: ``money:<Art>-<Nummer>`` (E4: eine Anzahlungs- oder Teilrechnung im Feld ``money.invoice`` am Auftrag,
 #: ``money:deposit-100000123`` – die Schlussrechnung steht ohne Teil; je Quittung ``money:receipt-<Nummer>``
-#: im Feld ``money.receipt``).
+#: im Feld ``money.receipt``; E5a: ``money:credit-<Nummer>`` im Feld ``money.credit``, die Rechnung
+#: «Stornogebühr» ``money:fee-<Nummer>``, die Mahnung ``money:reminder-<Rechnungsnr>-<Stufe>`` im Feld
+#: ``money.reminder``, der Zahlungsbefehl ``money:collect-<Rechnungsnr>`` im Feld ``money.collection``).
 PART = re.compile(r"^(time|staff|pay|qst|money):[0-9A-Za-z\-]{1,48}$")
 
 #: Teile, die nur die Person selbst und der Admin sehen (``services/access``) – an einer
