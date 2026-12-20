@@ -12,6 +12,7 @@ import type { AddressEntry, AddressInput, UserProfile } from '@/types';
 import { errorText } from '@/lib/use-action';
 import { useT, type T } from '@/lib/lang';
 import { ADDRESS_COUNTRIES, type AddressCountry } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
 
 /**
  * **Die Anschriften EINES Kontos – dasselbe Bauteil für Privat und Geschäftskonto, für
@@ -94,7 +95,7 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
   // Lieferadressen. Ob es eine eigene Lieferadresse gibt, sagt die Liste selbst; wer an
   // die Rechnungsadresse liefert, sieht es am Wort.
   const lines: { a: AddressEntry; tag: string; note?: string; removable: boolean }[] = [
-    { a: main, tag: delivery ? t('Rechnung') : t('Rechnung · Lieferung'), removable: false,
+    { a: main, tag: delivery ? t('Rechnung') : t('Rechnung und Lieferung'), removable: false,
       note: t('Rechnung per E-Mail an {mail}', { mail: business ? main.email || loginEmail : loginEmail }) },
     ...(delivery ? [{ a: delivery, tag: t('Lieferung'), note: t('Standard'), removable: true }] : []),
     ...rest.map((a) => ({ a, tag: t('Lieferung'), removable: true })),
@@ -117,7 +118,7 @@ export function AddressBook({ owner, account, addresses, loginEmail, readOnly, m
               <div className="kt-card-text">
                 <div>{a.street1}</div>
                 {a.street2 && <div>{a.street2}</div>}
-                <div>{[a.zip, a.city].filter(Boolean).join(' ')} · {countries(t).find(([c]) => c === a.country)?.[1] ?? a.country}</div>
+                <div>{[a.zip, a.city].filter(Boolean).join(' ')}{SEP}{countries(t).find(([c]) => c === a.country)?.[1] ?? a.country}</div>
                 {note && <small>{note}</small>}
               </div>
             )}

@@ -14,7 +14,7 @@ export const start = t('start', {
 
   /** Bühne: Video (oder Foto), wenig Text. */
   hero: {
-    eyebrow: 'Seit {{history.founded}} · {{address.town}}',
+    eyebrow: 'Seit {{history.founded}} | {{address.town}}',
     h1: 'Fahrmischer, Krane und Spezialmaschinen.',
     sub: 'Mit Funktionsgarantie.',
     photo: 'heukran-einsatz',

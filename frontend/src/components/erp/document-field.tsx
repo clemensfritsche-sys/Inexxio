@@ -10,12 +10,13 @@ import { FieldFrame } from '@/components/form/field';
 import { useErpNav } from '@/components/erp/obj-id';
 import { DraftSheet, type DraftSeed } from '@/components/erp/document-draft';
 import type { DocumentDetail, DocumentProposal, DocumentTarget } from '@/types';
+import { SEP } from '@/lib/words';
 
 /** Ein Dokument zum Wählen – in der Form, die `ObjectSelect` kennt. */
 interface DocumentOption { object_id: number; name: string }
 
 const findDocuments = (q: string): Promise<DocumentOption[]> =>
-  api.getDocuments(q, 20).then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+  api.getDocuments(q, 20).then((rows) => rows.map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**
  * ►►► **Ein Pflichtfeld, in dem ein Dokument steht** (Regel 6: änderbar, nie leer). ◄◄◄

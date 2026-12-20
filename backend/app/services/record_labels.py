@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from ..models import CompanySettings, Document, Order, Template, UserProfile
 from . import lookup, objects, sites, templates
 from .objects import obj_nr
+from ..domain.words import joined
 
 @dataclass(frozen=True)
 class Record:
@@ -29,7 +30,7 @@ class Record:
         word = kind.word if kind else objects.GONE.get(self.type, self.type)
         if not self.name:
             return word
-        return self.name if self.name.startswith(word) else f"{word} · {self.name}"
+        return self.name if self.name.startswith(word) else joined([word, self.name])
 
 
 #: Der Name eines Dokuments hinter dem Schloss.
@@ -43,7 +44,7 @@ _NAMES: dict[str, Callable[[Session, set[int]], dict[int, str]]] = {
                                      db.query(CompanySettings).filter(CompanySettings.object_id.in_(ids))},
     # Ein Dokument mit Schloss (``services/viewers``) nennt hier seinen Namen nicht – ein Name
     # erscheint auch dort, wo niemand nach dem Schloss fragt (Betrifft, Log).
-    "document": lambda db, ids: {d: LOCKED if v is not None else f"{art} · {name}"
+    "document": lambda db, ids: {d: LOCKED if v is not None else joined([art, name])
                                  for d, art, name, v in
                                  db.query(Document.object_id, Document.art, Document.name,
                                           Document.viewers)

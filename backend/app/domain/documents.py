@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 from . import document_states as ds
 from .errors import Invalid
+from .words import joined
 
 #: Woher ein Dokument kam – nur Auskunft. Jede Quelle endet in derselben Freigabe.
 SOURCES: dict[str, str] = {
@@ -121,7 +122,7 @@ def part_kind(part: str | None) -> str | None:
 
 def title(art: str, name: str) -> str:
     """Der Titel ist immer «Art · Name»."""
-    return f"{art} · {name}" if name else art
+    return joined([art, name])
 
 
 @dataclass(frozen=True)

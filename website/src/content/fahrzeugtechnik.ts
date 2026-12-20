@@ -133,7 +133,7 @@ export const trommeltausch: SubPage = t('fahrzeugtechnik', {
   description:
     'Neue Trommel auf das bestehende Fahrgestell statt neuer Fahrmischer – mit verbindlicher Offerte. Funktioniert garantiert. Sonst übernehmen wir die Hälfte.',
   hero: {
-    eyebrow: 'Fahrzeugtechnik · Trommeltausch',
+    eyebrow: 'Fahrzeugtechnik | Trommeltausch',
     h1: 'Neue Trommel. Gleicher Fahrmischer.',
     lead: 'Ist nur die Trommel am Ende, setzen wir eine neue auf Ihr Fahrgestell – mit verbindlicher Offerte. Funktioniert garantiert. Sonst übernehmen wir die Hälfte.',
     photo: 'fahrmischer-werkstatt',
@@ -213,7 +213,7 @@ export const verschleissteile: SubPage = t('fahrzeugtechnik', {
   description:
     'Rinnen, Schurren und Trichter für Fahrmischer – auf Bestellung und schnell beschafft. Mit oder ohne Einbau, mit verbindlicher Offerte vorab.',
   hero: {
-    eyebrow: 'Fahrzeugtechnik · Verschleissteile',
+    eyebrow: 'Fahrzeugtechnik | Verschleissteile',
     h1: 'Verschleissteile. Schnell beschafft.',
     lead: 'Rinnen, Schurren und Trichter. Nennen Sie Marke und Typ – wir beschaffen das Teil, mit oder ohne Einbau.',
     photo: 'teil-auslaufrinne',

@@ -77,6 +77,25 @@ def forbidden_in(text: str) -> list[str]:
     return _NEVER.findall(text)
 
 
+#: ►► **Das eine Trennzeichen** (R1b, Inhaber 21.12.2026): was nebeneinander steht (Nummer |
+#: Datum, Art | Name, Wer | Wann), trennt « | »; eine Aufzählung von Möglichkeiten im Satz trennt
+#: das Komma, zuletzt «oder». Der Mittelpunkt ist nirgends sichtbar (Wächter
+#: ``tests/test_kein_punkt.py``, ``frontend/scripts/sep.test.mjs``). Auf dem Papier und in der Mail
+#: ist es der Strich ``a4.SEP``; generiert nach ``lib/words.ts`` (``SEP``, ``joined``). ◄◄
+SEP = " | "
+
+
+def joined(parts) -> str:
+    """Teile nebeneinander, getrennt mit ``SEP``; was leer ist, fällt weg."""
+    return SEP.join(str(p) for p in parts if p)
+
+
+def either(items) -> str:
+    """Eine Aufzählung von Möglichkeiten im Satz: «a, b oder c» – Sprache, kein Trenner."""
+    items = [str(i) for i in items if i]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " oder " + items[-1] if items else ""
+
+
 def _check() -> None:
     """Kein Schlüssel zweimal, kein Wort der Oberfläche ist selbst verboten."""
     keys = [w.key for w in WORDS]

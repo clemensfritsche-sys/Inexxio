@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ElementType, ReactNode } from 'react';
 import { type LucideIcon } from 'lucide-react';
 import { useDialog } from '@/lib/use-dialog';
+import { SEP } from '@/lib/words';
 
 // ►►► **Die Bedienelemente** – die Haut einer Feld-Zelle ohne Beschriftung (`inputClass`), die
 // Beschriftung einer Wahl (`Label`), Schieber (`IconSwitch`), Umschalter (`Segmented`), Dialog
@@ -141,7 +142,7 @@ export function Dialog({ icon: Icon, title, tone = 'var(--warning)', width = 520
 export function Label({ children, missing }: { children: React.ReactNode; missing?: boolean }) {
   return (
     <div className="kt-f-label" style={{ marginBottom: 6 }}>
-      {children}{missing && <em> · fehlt</em>}
+      {children}{missing && <em>{SEP}fehlt</em>}
     </div>
   );
 }

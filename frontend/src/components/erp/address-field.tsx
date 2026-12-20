@@ -14,6 +14,7 @@ import { useGoogleMaps } from '@/lib/use-google-maps';
 import { Field, SelectField } from '@/components/form/field';
 import { useT } from '@/lib/lang';
 import { COMPANY_COUNTRIES, COUNTRY_ALIASES, lookup } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
 
 export type Address = {
   /** Strasse inkl. Hausnummer – genau so, wie Google sie liefert (eine Zeile). */
@@ -110,7 +111,7 @@ export function AddressField({
 
   const missing = required && !hasAddress(value);
   // Dieselbe Beschriftung wie jedes Feld (`form/field`); im Suchmodus gehört sie zum Suchfeld.
-  const mark = missing && <em> · {t('fehlt')}</em>;
+  const mark = missing && <em>{SEP}{t('fehlt')}</em>;
   const labelNode = (searching || !hasAddress(value)) && !manual
     ? <label htmlFor={searchId} className="kt-f-label">{label}{mark}</label>
     : <span className="kt-f-label">{label}{mark}</span>;

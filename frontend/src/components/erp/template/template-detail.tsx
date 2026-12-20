@@ -7,7 +7,7 @@ import { qk } from '@/lib/queries';
 import { templateStatus } from '@/lib/record-status';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import { formatWhen } from '@/lib/when';
-import { WORDS } from '@/lib/words';
+import { WORDS, SEP } from '@/lib/words';
 import { Card, DetailBody, DetailHeader, RecordPane } from '@/components/erp/detail-frame';
 import { HistoryCard } from '@/components/erp/history';
 import { Quiet } from '@/components/erp/hints';
@@ -72,7 +72,7 @@ function TemplatePage({ template, onBack }: { template: Template; onBack: () => 
         )} />
       <RecordPane>
         <DetailBody>
-          <Card title="Ablauf" jump info="Name · Start · Verrechnung · Schritte – gilt erst mit der nächsten Fassung.">
+          <Card title="Ablauf" jump info="Name, Start, Verrechnung und Schritte – gilt erst mit der nächsten Fassung.">
             <TemplateFlow template={template} form={form} setForm={setForm} onReleased={released}
               onName={free ? <Field name="name" label="Name" required value={form.name} maxLength={200}
                 onChange={(n) => setForm({ ...form, name: n })} /> : undefined} />
@@ -101,7 +101,7 @@ function Versions({ versions }: { versions: TemplateVersion[] }) {
               {WORDS.version} {v.n}
             </span>
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--fg-2)', overflowWrap: 'anywhere' }}>
-              <span style={{ color: 'var(--fg-1)' }}>{v.name}</span> · {v.reason}
+              <span style={{ color: 'var(--fg-1)' }}>{v.name}</span>{SEP}{v.reason}
             </span>
             <span style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }}>{v.released_by?.name}</span>
             <span className="ix-tnum" style={{ flex: 'none', fontSize: 12, color: 'var(--fg-3)' }} data-tip={w.title}>{w.text}</span>

@@ -1,7 +1,7 @@
 {
   "{{brand.name}}: Fahrmischer, Krane, Spezialmaschinen": "{{brand.name}}: camions malaxeurs, grues, machines spéciales",
   "Krane nach Mass und INEXXIO 365, Trommeltausch für Fahrmischer, Spezialmaschinen für den Bau – mit Funktionsgarantie. Aus {{address.home}}.": "Grues sur mesure, INEXXIO 365, nouveaux tambours pour camions malaxeurs, machines spéciales – avec garantie de bon fonctionnement. Depuis {{address.home}}.",
-  "Seit {{history.founded}} · {{address.town}}": "Depuis {{history.founded}} · {{address.town}}",
+  "Seit {{history.founded}} | {{address.town}}": "Depuis {{history.founded}} | {{address.town}}",
   "Fahrmischer, Krane und Spezialmaschinen.": "Camions malaxeurs, grues et machines spéciales.",
   "Mit Funktionsgarantie.": "Avec garantie de bon fonctionnement.",
   "Was kein Hersteller liefert, bauen wir.": "Ce qu'aucun fabricant ne livre, nous le construisons.",

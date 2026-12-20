@@ -19,6 +19,7 @@ import { SaveStatusIndicator } from '@/components/form/save-status';
 import { formatAmount } from '@/lib/utils';
 import { useMoneyForm } from './order-form';
 import type { MoneyLine, OrderMoney } from '@/types';
+import { SEP } from '@/lib/words';
 
 /** Was eine Position in der Eingabe hält – alles als Text, wie getippt. */
 interface LineForm {
@@ -244,12 +245,12 @@ export function LineList({ order, money }: { order: number; money: OrderMoney })
 function LineRow({ line: l, currency, rates, onOpen }: {
   line: MoneyLine; currency: string; rates: boolean; onOpen?: () => void;
 }) {
-  const zero = l.zero_reason ? ` · ${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
+  const zero = l.zero_reason ? `${SEP}${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
   const body = (
     <>
       <span className="erp-line-text">
         <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
-        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? ` · ${l.tax_word}` : ''}{zero}</span>
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}</span>
         {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
       </span>
       <Amount value={l.net} currency={currency} />

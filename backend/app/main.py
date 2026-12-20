@@ -221,6 +221,11 @@ _FIELD_LABELS: dict[str, str] = {
 }
 
 
+def _sentence(text: str) -> str:
+    """Ein Satz endet mit einem Punkt – so reihen sich mehrere Abweisungen als Sätze aneinander."""
+    return text if text.endswith((".", "?", "!")) else f"{text}."
+
+
 def _field_path(loc: tuple) -> str:
     """``('body', 'steps', 0, 'name')`` → «Prozessschrittmodule → 1 → Name» – **wo** der
     Fehler steckt; Listen-Indizes ab 1."""
@@ -278,7 +283,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     code = "unknown_field" if any(t == "extra_forbidden" for _loc, t in shape) else "invalid"
     return JSONResponse(
         status_code=422,
-        content={"detail": " · ".join(seen) or "Die Eingaben sind unvollständig.",
+        content={"detail": " ".join(_sentence(s) for s in seen) or "Die Eingaben sind unvollständig.",
                  "code": code, **({"field": next(iter(fields)), "fields": fields}
                                        if fields else {})},
     )

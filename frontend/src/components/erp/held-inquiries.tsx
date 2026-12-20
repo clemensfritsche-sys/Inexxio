@@ -22,6 +22,7 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { formatWhen, when } from '@/lib/when';
 import type { HeldGroup, HeldInquiry } from '@/types';
+import { joined } from '@/lib/words';
 
 export function HeldInquiries({ company }: { company: number }) {
   const q = useQuery({
@@ -52,7 +53,7 @@ function Group({ g, last }: { g: HeldGroup; last: boolean }) {
   const { busy, error, run } = useAction('Nicht gespeichert');
   const h = g.items[0];
   const many = g.count > 1;
-  const facts = [h.firm, many ? null : h.phone, h.source].filter(Boolean).join(' · ');
+  const facts = joined([h.firm, many ? null : h.phone, h.source]);
   return (
     <div style={{ display: 'grid', gap: 6, ...(last ? {} : { paddingBottom: 16, borderBottom: '1px solid var(--border-1)' }) }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>

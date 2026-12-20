@@ -34,6 +34,7 @@ import { PayQst } from './pay-qst';
 import { SlipState } from './pay-slips';
 import { DocLink, FactLine, monthChoices, rejection } from './pay-ui';
 import { TimeBlock } from './pay-time';
+import { SEP } from '@/lib/words';
 
 // ─── Die Abrechnung, wie der Server sie rechnet (`domain/payroll.calc`) ─────────────────────
 
@@ -65,7 +66,7 @@ function CalcLines({ title, lines, sign }: { title: string; lines: CalcLine[]; s
     <div style={{ display: 'grid', gap: 4 }}>
       <span className="ix-micro">{title}</span>
       {lines.map((l, i) => (
-        <LedgerRow key={i} ident={l.note ? `${l.word} · ${l.note}` : l.word}
+        <LedgerRow key={i} ident={l.note ? `${l.word}${SEP}${l.note}` : l.word}
           meta={l.base != null ? `${formatAmount(l.base)}${l.rate != null ? ` × ${l.rate} %` : ''}` : undefined}
           amount={<Amount value={l.amount} sign={sign} weight={500} />} />
       ))}
@@ -102,7 +103,7 @@ function PersonRun({ p }: { p: PayRunPerson }) {
           <ObjId value={p.object_id} /><span style={{ color: 'var(--fg-1)' }}>{p.name}</span></span>}
         state={<PersonState p={p} />}
         value={c ? <span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>
-          Brutto {formatAmount(c.gross)} · Abzüge {formatAmount(c.deductions)} · Netto {formatAmount(c.net)}</span> : undefined}
+          Brutto {formatAmount(c.gross)}{SEP}Abzüge {formatAmount(c.deductions)}{SEP}Netto {formatAmount(c.net)}</span> : undefined}
         actions={c ? <>
           <Steady><ActionButton icon={open ? ChevronUp : ChevronDown} label={open ? 'Zeilen zu' : 'Zeilen zeigen'}
             onClick={() => setOpen(!open)} /></Steady>
@@ -215,7 +216,7 @@ function PayFile({ run, company }: { run: PayRunView; company: number }) {
 function RunBody({ run, company }: { run: PayRunView; company: number }) {
   return (
     <>
-      <Quiet>Zahltag {day(run.payday)} · Ausführung {day(run.execution)}</Quiet>
+      <Quiet>Zahltag {day(run.payday)}{SEP}Ausführung {day(run.execution)}</Quiet>
       {run.people.length
         ? <div style={{ display: 'grid', gap: 14 }}>{run.people.map((p) => <PersonRun key={p.object_id} p={p} />)}</div>
         : <Quiet>Niemand mit Lohnvertrag in diesem Monat.</Quiet>}
@@ -263,7 +264,7 @@ export function PayPayments({ company }: { company: number }) {
           <div style={{ display: 'grid', gap: 8 }}>
             {data.months.map((m) => (
               <LedgerRow key={m.month} ident={monthTitle(m.month)}
-                meta={`${m.count} ${m.count === 1 ? 'Person' : 'Personen'} · Zahltag ${day(m.payday)}`}
+                meta={`${m.count} ${m.count === 1 ? 'Person' : 'Personen'}${SEP}Zahltag ${day(m.payday)}`}
                 date={<SlipState state={m.state} />} amount={<Amount value={m.payout} currency="CHF" />} />
             ))}
           </div>

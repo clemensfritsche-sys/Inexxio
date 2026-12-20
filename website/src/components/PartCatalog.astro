@@ -24,7 +24,7 @@ const parts = catalog.groups.flatMap((g) => g.items.map((it, i) => ({ ...it, gro
           <p class="catalog__spec">
             {it.sku && <span class="tnum">{T.sku} {it.sku}</span>}
             {it.material && <Rich as="span" text={it.material} />}
-            {it.fits && <span>{T.fits} {it.fits.join(' · ')}</span>}
+            {it.fits && <span>{T.fits} {it.fits.join(', ')}</span>}
           </p>
         )}
       </PhotoCard>

@@ -28,6 +28,7 @@ import { daysLabel, hm, hours, sgn, vacationText } from './time-ui';
 import { tell } from '@/lib/notice';
 import { useAction } from '@/lib/use-action';
 import { Skeleton } from '../skeleton';
+import { SEP } from '@/lib/words';
 
 const OFFLINE = 'Keine Verbindung – nicht gespeichert. Bitte erneut versuchen, sobald das Netz da ist.';
 const OFFLINE_SWIPE = 'Keine Verbindung – nicht gestempelt. Bitte erneut wischen, sobald das Netz da ist.';
@@ -79,13 +80,13 @@ function VacationFigure({ view }: { view: TimeView }) {
   const parts = [`${daysOf(y.entitled, soll)} Tage Anspruch`, `${daysOf(y.used, soll)} bezogen`,
     y.planned ? `${daysOf(y.planned, soll)} geplant` : '', y.booked ? `${y.booked > 0 ? '+' : ''}${daysOf(y.booked, soll)} gebucht` : '']
     .filter(Boolean);
-  const tip = `${hm(y.free)} h frei · Anspruch ${hm(y.entitled)} h · bezogen ${hm(y.used)} h · geplant ${hm(y.planned)} h`
-    + `${y.carry ? ` · Übertrag ${sgn(y.carry)} h` : ''}. Bei Ein- oder Austritt im Jahr anteilig.`;
+  const tip = `${hm(y.free)} h frei${SEP}Anspruch ${hm(y.entitled)} h${SEP}bezogen ${hm(y.used)} h${SEP}geplant ${hm(y.planned)} h`
+    + `${y.carry ? `${SEP}Übertrag ${sgn(y.carry)} h` : ''}. Bei Ein- oder Austritt im Jahr anteilig.`;
   return (
     <Figure label={`Ferien ${y.year}`} info={view.vocab.texts.vacation} color={y.free < 0 ? 'var(--danger)' : undefined}>
       <span data-tip={tip}>{daysOf(y.free, soll)} Tage frei</span>
       <span style={{ display: 'block', color: 'var(--fg-3)', fontWeight: 500, fontSize: 12.5, fontFamily: 'var(--font-body)' }}>
-        {parts.join(' · ')}{y.carry ? ` (inkl. ${daysOf(y.carry, soll)} Tage Übertrag aus ${y.year - 1})` : ''}</span>
+        {parts.join(SEP)}{y.carry ? ` (inkl. ${daysOf(y.carry, soll)} Tage Übertrag aus ${y.year - 1})` : ''}</span>
     </Figure>
   );
 }
@@ -101,7 +102,7 @@ function Overtime({ view }: { view: TimeView }) {
     'Stunden über 45 h je Woche (gestempelt, ohne Absenzen), die Woche im Jahr ihres Sonntags – '
       + 'im Lohn mit 25 % Zuschlag, wenn ausbezahlt.',
     ...years.slice(0, -1).map((y) => `${y.year}: ${hours(y.minutes)} h`),
-  ].join(' · ');
+  ].join(SEP);
   return (
     <Figure label={`Überzeit ${now.year}`} info={tip} color={over ? 'var(--danger)' : undefined}>
       {hours(now.minutes)} h <span style={{ color: 'var(--fg-3)', fontWeight: 500, fontSize: 14 }}>
@@ -214,7 +215,7 @@ export function TimeCard({ person, todo }: {
           <div style={{ flex: 1, minWidth: 0 }}>
             <span className="kt-card-tag">Zeiterfassung</span>
             <div className="kt-card-text">Kein Vertrag
-              <small>Stempeln, Stundenkonto und Ferien beginnen mit dem ersten Vertrag – er steht unter «Lohn» · Anstellung.</small></div>
+              <small>Stempeln, Stundenkonto und Ferien beginnen mit dem ersten Vertrag – er steht unter «Lohn» bei der Anstellung.</small></div>
           </div>
         </div>
       </Card>
@@ -240,7 +241,7 @@ export function TimeCard({ person, todo }: {
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
             style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: 'var(--accent-ink)',
               cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            {current ? `${hours(current.weekly_minutes)} h · ${daysLabel(current.workdays)}` : 'Kein Vertrag'}
+            {current ? `${hours(current.weekly_minutes)} h${SEP}${daysLabel(current.workdays)}` : 'Kein Vertrag'}
             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         </Figure>
@@ -248,7 +249,7 @@ export function TimeCard({ person, todo }: {
       </div>
       {open && (
         <div style={{ display: 'grid', gap: 12 }}>
-          <Quiet>Der Vertrag ist die Anstellung – er steht unter «Lohn» · Anstellung.</Quiet>
+          <Quiet>Der Vertrag ist die Anstellung – er steht unter «Lohn» bei der Anstellung.</Quiet>
           <Bookings view={view} onBook={book} />
         </div>
       )}

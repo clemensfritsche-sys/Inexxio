@@ -17,6 +17,7 @@ import { MAIL_OFFERED, paperBody, takeMail, type InvoiceDraft, type Ref } from '
 import { AttachedRows, Concerns } from '@/components/erp/communication/attached';
 import { MailPreview } from '@/components/erp/communication/preview';
 import { GREETING, REPLY_PREFIX } from '@/lib/vocab';
+import { SEP } from '@/lib/words';
 
 // ─── Eingabe ────────────────────────────────────────────────────────────────
 
@@ -120,7 +121,7 @@ function From({ mails, value, onChange, me }: {
   }
   // ►►► Wie der Absender im Verlauf (`author`): «Gesellschaft · Mensch». ◄◄◄
   // Die Adresse des Postfachs steht im Hover, nicht im Chip.
-  const text = (c: MessageChannel) => (c.name ? `${c.name} · ${me.name}` : me.name);
+  const text = (c: MessageChannel) => (c.name ? `${c.name}${SEP}${me.name}` : me.name);
   // Ohne Wahl (die Mail kam in einem Postfach an, das nicht mehr verbunden ist) wählt der
   // Mensch – es wird nie still ein anderes genommen.
   const cur = value;
@@ -689,7 +690,7 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
             {mode === 'phone' ? `mit ${person.name}`
               : to.length ? `an ${to.map((p) => p.name).join(', ')}` : 'Notiz'}
             {cc.length > 0 && `, Cc ${cc.map((p) => p.name).join(', ')}`}
-            {mode === 'email' && channel?.name && ` · von ${channel.name}`}</span>}
+            {mode === 'email' && channel?.name && `${SEP}von ${channel.name}`}</span>}
           {!edit && <button type="button" onClick={() => setEdit(true)}
             style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12,
               color: 'var(--accent)', cursor: 'pointer' }}>ändern</button>}

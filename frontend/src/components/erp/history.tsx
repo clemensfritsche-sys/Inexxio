@@ -39,6 +39,7 @@ import { Card } from '@/components/erp/detail-frame';
 import { MoreButton } from '@/components/erp/fields';
 import { Skeleton } from './skeleton';
 import { ErrorText } from '@/components/erp/hints';
+import { SEP } from '@/lib/words';
 
 /** Die Seiten des Verlaufs – eine Query je Nummer; dieselbe für den Verlauf und die
  *  Kommunikation darüber (React Query fragt nur einmal). */
@@ -94,15 +95,15 @@ function ChangeRow({ c, at }: { c: ChangeBlock; at: string }) {
         minWidth: 0 }}>
         <Icon size={12} style={{ flex: 'none' }} />
         <span className="truncate" data-tip={`Quelle: ${c.source}`}>{actorOf(c)}</span>
-        <span aria-hidden>·</span>
+        <span aria-hidden>{SEP.trim()}</span>
         <span className="tabular-nums" style={{ flex: 'none' }} data-tip={whenTitle(at)}>{formatWhen(at).text}</span>
-        {words.length > 0 && <><span aria-hidden>·</span><span className="truncate">{words.join(', ')}</span></>}
+        {words.length > 0 && <><span aria-hidden>{SEP.trim()}</span><span className="truncate">{words.join(', ')}</span></>}
       </div>
       {c.rows.map((r, i) => (
         <div key={i} style={{ ...MONO, marginTop: 2 }}>
           {c.rows.length > 1 && (
             <div style={{ color: 'var(--fg-3)' }}>
-              {r.event ?? `${r.word ?? r.table} · ${r.action}`}{r.row && !r.event ? ` #${r.row}` : ''}
+              {r.event ?? `${r.word ?? r.table}${SEP}${r.action}`}{r.row && !r.event ? ` #${r.row}` : ''}
             </div>
           )}
           {r.event
@@ -130,7 +131,7 @@ function DocumentRow({ e }: { e: HistoryEntry }) {
       <FileText size={14} style={{ flex: 'none', color: 'var(--fg-3)' }} />
       <ObjId value={d.object_id} />
       <span className="truncate" style={{ flex: 1, minWidth: 0 }}>
-        {d.art} · {d.name}{d.deleted ? ' (gelöscht)' : ''}</span>
+        {d.art}{SEP}{d.name}{d.deleted ? ' (gelöscht)' : ''}</span>
       <span className="tabular-nums" style={{ flex: 'none', fontSize: 11, color: 'var(--fg-3)' }}
         data-tip={whenTitle(e.at)}>{formatWhen(e.at).text}</span>
     </div>

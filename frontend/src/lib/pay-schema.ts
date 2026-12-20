@@ -337,7 +337,7 @@ export const STAFF_FACT_FIELDS = {
       "key": "kind",
       "type": "string",
       "required": true,
-      "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung), z. B. child. Endet die Zulage, wird die Angabe beendet.",
+      "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage), education (Ausbildungszulage) oder difference (Differenzzahlung), z. B. child. Endet die Zulage, wird die Angabe beendet.",
       "enum": [
         "child",
         "education",
@@ -456,7 +456,7 @@ export const STAFF_FACT_FIELDS = {
       "key": "status",
       "type": "string",
       "required": true,
-      "description": "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig) · married (verheiratet) · registered (eingetragene Partnerschaft) · separated (getrennt) · divorced (geschieden) · dissolved (aufgelöste Partnerschaft) · widowed (verwitwet), z. B. married.",
+      "description": "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig), married (verheiratet), registered (eingetragene Partnerschaft), separated (getrennt), divorced (geschieden), dissolved (aufgelöste Partnerschaft) oder widowed (verwitwet), z. B. married.",
       "enum": [
         "single",
         "married",
@@ -498,7 +498,7 @@ export const STAFF_FACT_FIELDS = {
       "key": "by",
       "type": "string",
       "required": true,
-      "description": "Wie das Arbeitsverhältnis endet: employee (die Person kündigt) · company (die Firma kündigt) · mutual (Aufhebungsvertrag) · fixed_end (befristet) · death (Tod), z. B. company. Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher Abholtag), z. B. 2027-06-15 – nie in der Zukunft.",
+      "description": "Wie das Arbeitsverhältnis endet: employee (die Person kündigt), company (die Firma kündigt), mutual (Aufhebungsvertrag), fixed_end (befristet) oder death (Tod), z. B. company. Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher Abholtag), z. B. 2027-06-15 – nie in der Zukunft.",
       "enum": [
         "employee",
         "company",
@@ -511,13 +511,13 @@ export const STAFF_FACT_FIELDS = {
       "key": "immediate",
       "type": "boolean",
       "required": false,
-      "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false."
+      "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee oder company, z. B. false."
     },
     {
       "key": "requested_exit",
       "type": "date",
       "required": false,
-      "description": "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31."
+      "description": "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); leer = frühester zulässiger. Pflicht bei mutual, fixed_end oder death, z. B. 2027-08-31."
     },
     {
       "key": "bans_checked",
@@ -563,7 +563,7 @@ export const STAFF_FACT_FIELDS = {
       "key": "kind",
       "type": "string",
       "required": true,
-      "description": "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt) · C (Niederlassung) · Ci (Familie von Diplomaten) · L (Kurzaufenthalt) · G (Grenzgänger) · F (vorläufig aufgenommen) · N (Asylsuchende) · S (Schutzstatus), z. B. B.",
+      "description": "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt), C (Niederlassung), Ci (Familie von Diplomaten), L (Kurzaufenthalt), G (Grenzgänger), F (vorläufig aufgenommen), N (Asylsuchende) oder S (Schutzstatus), z. B. B.",
       "enum": [
         "B",
         "C",

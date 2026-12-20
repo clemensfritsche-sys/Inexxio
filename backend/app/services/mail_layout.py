@@ -33,7 +33,7 @@ Die übrigen Regeln:
   und Titel stehen **im Bild** (``make-assets.mjs --mail``, je Sprache) – Gmail kehrt im dunklen
   Modus die Schriftfarben um, Bilder nicht; Outlook am Computer zeigt kein Hintergrundbild. Das
   ganze Bild ist der Link; der Satz steht im ``alt`` und in der Textfassung.
-* **Der Absendername folgt daraus**: «Clemens Fritsche · INEXXIO» bzw. «INEXXIO».
+* **Der Absendername folgt daraus**: «Clemens Fritsche | INEXXIO» bzw. «INEXXIO».
 * **Links öffnen ein neues Fenster** (``target="_blank"``).
 * **Eine Spalte, mittig, 600 px.** Wo der Client den dunklen Modus meldet (Apple Mail,
   Outlook), tragen dieselben Elemente die dunkle Palette (``_DARK``); Gmail kehrt selbst um und
@@ -52,6 +52,7 @@ from urllib.parse import quote, urlparse
 
 from ..core.config import get_settings
 from ..domain import communication as dc
+from ..domain.words import joined
 
 BRAND = "INEXXIO"
 #: ►► **Der Briefkopf ist EIN Bild, weiss, randlos** (Inhaber 07.12.2026): links INEXXIO mit
@@ -64,7 +65,7 @@ BRAND = "INEXXIO"
 #: derselben Adresse bis zu 8 Tage – ein korrigiertes Bild käme sonst nicht an (07.12.2026). ◄◄
 HEAD = "/mail/briefkopf-f2c607d3.png"
 HEAD_W, HEAD_H = 600, 64
-HEAD_ALT = "INEXXIO – Kranbau · Fahrzeugbau · Service – ehemals HS Steiner"
+HEAD_ALT = "INEXXIO – Kranbau | Fahrzeugbau | Service – ehemals HS Steiner"
 #: ►► **Das Bild der Unterschrift – EIN Bild für jede Mail** (Inhaber 10.12.2026): das Zeichen von
 #: INEXXIO weiss auf Rot in der Schräge, durchsichtiger Grund – kein Profilbild, nichts zu rechnen,
 #: in jedem Modus gleich (``make-assets.mjs --mail``). **So hoch wie der Text daneben** (drei Zeilen
@@ -165,7 +166,7 @@ def closing(firm: Firm, lang: str = "de") -> str:
 
 def sender_name(signer: Optional[Signer]) -> str:
     """Der Name im «Von» – der Mensch und die Marke, oder nur die Marke."""
-    return f"{signer.name} · {BRAND}" if signer else BRAND
+    return joined([signer.name, BRAND]) if signer else BRAND
 
 
 def _paragraphs(body: str) -> list[str]:

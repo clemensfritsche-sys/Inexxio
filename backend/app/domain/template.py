@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from .errors import Invalid
+from .words import either
 
 PIECES = ("none",)
 #: ►► **Die Verrechnung – die eine Frage** (D1), in der Reihenfolge der Oberfläche. ◄◄
@@ -91,7 +92,7 @@ def gaps(content: dict[str, Any]) -> list[str]:
     """►► **Die Lücken einer Fassung** – je ein Satz; leer = freigebbar (T1). ◄◄"""
     out: list[str] = []
     if billing(content) is None:
-        out.append("Die Verrechnung fehlt: " + " · ".join(WORDS["billing"].values()) + ".")
+        out.append("Die Verrechnung fehlt: " + either(WORDS["billing"].values()) + ".")
     if billing(content) == DEPOSIT and deposit_percent(content) is None:
         out.append(f"Bei «{WORDS['billing'][DEPOSIT]}» fehlt der Anteil der Anzahlung (1–100 %).")
     return out
@@ -124,9 +125,9 @@ def invoices_at_end(content: dict[str, Any]) -> bool:
 #: Wie der Inhalt aussieht – erzeugt aus den Wahlen oben, für das Feld (Mensch und KI lesen dasselbe).
 DESCRIPTION = (
     "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: "
-    f"start.pieces ({' · '.join(f'{k} = {w}' for k, w in WORDS['pieces'].items())}; "
+    f"start.pieces ({', '.join(f'{k} = {w}' for k, w in WORDS['pieces'].items())}; "
     "Vorgabe none), "
-    f"billing ({' · '.join(f'{k} = {w}' for k, w in WORDS['billing'].items())}; "
+    f"billing ({', '.join(f'{k} = {w}' for k, w in WORDS['billing'].items())}; "
     "die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht "
     "freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der "
     "bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der "

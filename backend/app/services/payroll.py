@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks
 from ..domain import payroll as pr
 from ..domain import payroll_federal
+from ..domain.words import SEP
 from ..domain import policy
 from ..domain import qst_tariff as qt
 from ..domain import staff_facts as sf
@@ -446,7 +447,7 @@ def _head(db: Session, person: UserProfile, company: CompanySettings, rows, mont
         sender=[owner or "", f"{company.street or ''} {company.street_nr or ''}, "
                 f"{company.zip_code or ''} {company.city or ''}".replace(" ,", ",").strip(" ,")],
         ahv_nr=ahv.get("number", ""), function=(c.function if c is not None else "") or "",
-        pensum=f"{pct:.0f} % · {Decimal(secs[-1].minutes) / 60:.1f} h".replace(".0 h", " h"),
+        pensum=f"{pct:.0f} %{SEP}{Decimal(secs[-1].minutes) / 60:.1f} h".replace(".0 h", " h"),
         since=f"{since:%d.%m.%Y}", iban=iban)
 
 

@@ -98,9 +98,9 @@ CIVIL = {"single": "ledig", "married": "verheiratet", "registered": "eingetragen
 
 class CivilStatus(_Value):
     status: Literal[tuple(CIVIL)] = Field(title="Zivilstand", description=(  # type: ignore[valid-type]
-        "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig) · married "
-        "(verheiratet) · registered (eingetragene Partnerschaft) · separated (getrennt) · divorced "
-        "(geschieden) · dissolved (aufgelöste Partnerschaft) · widowed (verwitwet), z. B. married."))
+        "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig), married "
+        "(verheiratet), registered (eingetragene Partnerschaft), separated (getrennt), divorced "
+        "(geschieden), dissolved (aufgelöste Partnerschaft) oder widowed (verwitwet), z. B. married."))
 
 
 class Nationality(_Value):
@@ -124,9 +124,9 @@ PERMITS = {"B": "B – Aufenthalt", "C": "C – Niederlassung", "Ci": "Ci – Fa
 
 class Permit(_Value):
     kind: Literal[tuple(PERMITS)] = Field(title="Art des Ausweises", description=(  # type: ignore[valid-type]
-        "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt) · C (Niederlassung) · Ci "
-        "(Familie von Diplomaten) · L (Kurzaufenthalt) · G (Grenzgänger) · F (vorläufig "
-        "aufgenommen) · N (Asylsuchende) · S (Schutzstatus), z. B. B."))
+        "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt), C (Niederlassung), Ci "
+        "(Familie von Diplomaten), L (Kurzaufenthalt), G (Grenzgänger), F (vorläufig "
+        "aufgenommen), N (Asylsuchende) oder S (Schutzstatus), z. B. B."))
     valid_until: Optional[date] = Field(None, title="Gültig bis", description=(
         "Gültig bis laut Ausweis (Pflicht ausser bei C, dort die Kontrollfrist), z. B. 2029-06-30."))
     document_id: Optional[int] = Field(None, title="Ausweis (Dokument)", json_schema_extra=_doc("staff.permit"), description=(
@@ -220,8 +220,8 @@ ALLOWANCES = {"child": "Kinderzulage", "education": "Ausbildungszulage",
 class Allowance(_Value):
     kind: Literal[tuple(ALLOWANCES)] = Field(  # type: ignore[valid-type]
         title="Art", description=(
-        "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education "
-        "(Ausbildungszulage) · difference (Differenzzahlung), z. B. child. Endet die Zulage, wird "
+        "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage), education "
+        "(Ausbildungszulage) oder difference (Differenzzahlung), z. B. child. Endet die Zulage, wird "
         "die Angabe beendet."))
     amount: Optional[Decimal] = Field(None, title="Differenzbetrag je Monat", ge=Decimal("0.05"), le=Decimal("1000"), decimal_places=2,
                                       description="Differenzbetrag je Monat laut Verfügung (nur bei "
@@ -297,15 +297,15 @@ assert set(NOTICE_BY) == set(_leaving.BY), "Jede Art des Austritts braucht ihren
 
 class Notice(_Value):
     by: Literal[tuple(NOTICE_BY)] = Field(title="Wie es endet", description=(  # type: ignore[valid-type]
-        "Wie das Arbeitsverhältnis endet: employee (die Person kündigt) · company (die Firma "
-        "kündigt) · mutual (Aufhebungsvertrag) · fixed_end (befristet) · death (Tod), z. B. company. "
+        "Wie das Arbeitsverhältnis endet: employee (die Person kündigt), company (die Firma "
+        "kündigt), mutual (Aufhebungsvertrag), fixed_end (befristet) oder death (Tod), z. B. company. "
         "Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher "
         "Abholtag), z. B. 2027-06-15 – nie in der Zukunft."))
     immediate: bool = Field(False, title="Fristlos", description=(
-        "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false."))
+        "Fristlos aus wichtigem Grund (OR 337) – nur bei employee oder company, z. B. false."))
     requested_exit: Optional[date] = Field(None, title="Genannter Termin", description=(
         "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); "
-        "leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31."))
+        "leer = frühester zulässiger. Pflicht bei mutual, fixed_end oder death, z. B. 2027-08-31."))
     bans_checked: bool = Field(False, title="Übrige Sperrgründe geprüft", description=(
         "Geprüft: keine Schwangerschaft, kein Betreuungsurlaub, kein Einsatz in einer Hilfsaktion "
         "des Bundes (OR 336c Abs. 1 lit. c–d) – das ERP kennt diese Zeiten nicht. Pflicht true bei "
@@ -388,13 +388,13 @@ def words_problem(kinds: dict[str, Kind]) -> Optional[str]:
     for k in kinds.values():
         for name, f in k.model.model_fields.items():
             if not f.title:
-                return f"«{k.label}» · {name}: der Titel fehlt."
+                return f"«{k.label}», Feld «{name}»: der Titel fehlt."
             allowed = literal_values(f.annotation)
             have = k.words.get(name)
             if allowed is None and have is not None:
-                return f"«{k.label}» · {name}: Wörter ohne Auswahl."
+                return f"«{k.label}», Feld «{name}»: Wörter ohne Auswahl."
             if allowed is not None and set(allowed) != set(have or ()):
-                return f"«{k.label}» · {name}: die Wörter passen nicht zu den Werten {', '.join(allowed)}."
+                return f"«{k.label}», Feld «{name}»: die Wörter passen nicht zu den Werten {', '.join(allowed)}."
         if extra := set(k.words) - set(k.model.model_fields):
             return f"«{k.label}»: Wörter für unbekannte Felder {', '.join(sorted(extra))}."
     return None
@@ -458,7 +458,7 @@ def _rejected(kind: Kind, e: ValidationError) -> Invalid:
     if err.get("type") in _TEXTS:
         shown = err.get("input")
         what = f"«{shown}» " if shown is not None and not isinstance(shown, dict) else ""
-        msg = f"{kind.label} · {loc[-1] if loc else 'Wert'}: {what}{_TEXTS[err['type']]}."
+        msg = f"{kind.label}, {loc[-1] if loc else 'Wert'}: {what}{_TEXTS[err['type']]}."
         if err["type"] == "literal_error":
             allowed = str(err.get("ctx", {}).get("expected", "")).replace("' or '", "', '")
             msg = msg[:-1] + f" (erlaubt: {allowed})."

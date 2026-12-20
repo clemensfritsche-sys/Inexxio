@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 import { useDebouncedQuery } from '@/lib/queries';
 import { day } from '@/lib/when';
 import { rejection } from './pay-ui';
+import { SEP } from '@/lib/words';
 
 type Value = Record<string, unknown>;
 /** Wer kündigen kann (`notice.by`) – die Person selbst oder die Firma; die übrigen Arten sind kein Kündigen. */
@@ -62,7 +63,7 @@ function Steps({ p }: { p: Preview }) {
           <span className="ix-tnum" style={{ color: s.day ? 'var(--fg-1)' : 'var(--fg-4)' }}>{day(s.day)}</span>
           <span style={{ color: 'var(--fg-2)', minWidth: 0 }}>
             {s.text}
-            {s.source && <span style={{ color: 'var(--fg-4)' }}> · {s.source}</span>}
+            {s.source && <span style={{ color: 'var(--fg-4)' }}>{SEP}{s.source}</span>}
           </span>
         </li>
       ))}

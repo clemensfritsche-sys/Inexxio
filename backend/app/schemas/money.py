@@ -17,7 +17,7 @@ _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
 _METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
 _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
-_UNITS = " · ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
+_UNITS = ", ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
 LineKind = Literal["goods", "work", "service"]
 WorkPlace = Literal["workshop", "site"]

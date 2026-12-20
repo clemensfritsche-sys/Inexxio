@@ -8,6 +8,7 @@ import { qk } from '@/lib/queries';
 import { envelope, readBody } from '@/lib/model';
 import type { Scene } from '@/lib/model-scene';
 import type { ModelDim, ModelOut } from '@/types';
+import { SEP, joined } from '@/lib/words';
 
 /**
  * ►►► **Der 3D-Betrachter** – ein STEP-Modell mit seinen Massen (Testlauf B1/B5/B19). ◄◄◄
@@ -97,7 +98,7 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
         )}
         {state === 'ready' && (
           <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Einpassen"
-            data-tip="Einpassen (Doppelklick) · drehen: ziehen · schieben: rechte Taste, Shift oder zwei Finger · zoomen: Rad"
+            data-tip={`Einpassen (Doppelklick)${SEP}drehen: ziehen${SEP}schieben: rechte Taste, Shift oder zwei Finger${SEP}zoomen: Rad`}
             data-tip-pos="left" onClick={() => scene.current?.fit()}
             style={{ position: 'absolute', right: 8, top: 8, background: 'var(--bg-1)' }}>
             <Scan size={15} />
@@ -106,7 +107,7 @@ export function ModelView({ url, file, objectId, picked = [], glow = null, onPic
       </div>
       {(hull || model?.product) && (
         <span style={{ font: '400 12.5px var(--font-body)', color: 'var(--fg-3)' }}>
-          {[model?.product, hull && `Hüllmass ${hull}`].filter(Boolean).join(' · ')}
+          {joined([model?.product, hull && `Hüllmass ${hull}`])}
         </span>
       )}
       {model && <DimList dims={model.dims} picked={picked} glow={glow ?? chosen}

@@ -19,6 +19,7 @@ import { useOfferPaper } from './order-paper';
 import { todoChanged } from '@/lib/todo';
 import { DraftSheet } from '@/components/erp/document-draft';
 import type { CancelIn, CreditIn, IssuedInvoice, Order, OrderMoney as Money } from '@/types';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Korrigieren und mahnen am Abschnitt «Geld»** (E5a, `docs/konzept/neubau/
@@ -158,7 +159,7 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13, color: 'var(--fg-2)' }}>
         {(inv.credit_left ?? []).map((l) => (
-          <span key={l.code}>{l.word} {Number(l.rate)} % · <Amount value={l.gross} currency={currency} size={13} weight={600} /></span>
+          <span key={l.code}>{l.word} {Number(l.rate)} %{SEP}<Amount value={l.gross} currency={currency} size={13} weight={600} /></span>
         ))}
       </div>
     );
@@ -170,7 +171,7 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {(inv.lines_left ?? []).map((l) => (
           <div key={l.line}>
-            <Label>{l.pos} · {l.text}</Label>
+            <Label>{l.pos}{SEP}{l.text}</Label>
             <div style={GRID}>
               <Field name={`quantity-${l.line}`} label="Menge" value={perLine[l.line]?.quantity ?? ''} decimals={3}
                 onChange={(v) => set(l.line, 'quantity', v)} info={`Noch gutschreibbar: ${l.quantity} ${l.unit}. Menge ODER Betrag.`}

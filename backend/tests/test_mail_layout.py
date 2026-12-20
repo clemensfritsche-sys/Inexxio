@@ -74,7 +74,7 @@ def test_a_reply_goes_out_as_it_stands_in_the_history(monkeypatch):
                                      body="Danke, das passt.\n\n\n\nBis bald", created_by=staff.id),
                          {"to": [lea.object_id], "cc": [], "bcc": [], "about": []})
         mime = mb._mime(db, box, msg, None)
-        assert mime["From"].startswith(f"{staff.display_name} · INEXXIO")
+        assert mime["From"].startswith(f"{staff.display_name} | INEXXIO")
         html = mime.get_body(("html",)).get_content()
         assert ">Seilwinde</h1>" in html and staff.display_name in html
         assert words(inner(html)) == words(msg.body)
@@ -90,7 +90,7 @@ def test_a_person_signs_in_the_name_of_the_company_with_a_picture():
     text = layout.text("Offerte", "Hallo", FIRM, layout.Signer("Clemens Fritsche"))
     sign = text.split("Beste Grüsse aus Tuttwil\n\n", 1)[1].split("\n")[:3]
     assert sign == ["Clemens Fritsche", "info@inexxio.com", "+41 52 378 22 47"]
-    assert layout.sender_name(layout.Signer("Clemens Fritsche")) == "Clemens Fritsche · INEXXIO"
+    assert layout.sender_name(layout.Signer("Clemens Fritsche")) == "Clemens Fritsche | INEXXIO"
     assert layout.sender_name(None) == "INEXXIO"
     plain = layout.compose("x", "y", FIRM, layout.Signer("Clemens Fritsche")).html
     assert len(signets(plain)) == 1

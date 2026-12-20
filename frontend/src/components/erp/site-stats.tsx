@@ -13,6 +13,7 @@ import { useErpNav } from '@/components/erp/obj-id';
 import { GeoMap, WORLD } from '@/components/erp/geo-map';
 import { formatAmount } from '@/lib/utils';
 import { NOTHING, dayShort, when, formatWhen } from '@/lib/when';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Der Reiter «Website» am Betreiber** – was bringt Anfragen? ◄◄◄
@@ -55,7 +56,7 @@ export function SiteStats() {
     <DetailBody gap={16}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <Segmented value={days} onChange={setDays} options={PERIODS} />
-        {s && <span style={MUTED}>{dayShort(s.start)} – {dayShort(s.end)} · ohne Cookies, ohne IP · Personal zählt nicht</span>}
+        {s && <span style={MUTED}>{dayShort(s.start)} – {dayShort(s.end)}{SEP}ohne Cookies, ohne IP{SEP}Personal zählt nicht</span>}
       </div>
       {!s ? <Skeleton rows={8} /> : <Body s={s} />}
     </DetailBody>
@@ -148,7 +149,7 @@ function Trend({ s }: { s: Stats }) {
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth={1.8} strokeLinejoin="round" />
         {s.series.map((d, i) => d.inquiries > 0 && (
           <circle key={d.day} cx={x(i)} cy={y(d.visits)} r={s.series.length > 120 ? 2.5 : 4} fill="var(--inexxio-red)"
-            data-tip={`${dayShort(d.day)} · ${n(d.visits)} Besuche · ${n(d.inquiries)} Anfrage${d.inquiries > 1 ? 'n' : ''}`} />
+            data-tip={`${dayShort(d.day)}${SEP}${n(d.visits)} Besuche${SEP}${n(d.inquiries)} Anfrage${d.inquiries > 1 ? 'n' : ''}`} />
         ))}
         {ticks.map((i) => s.series[i] && (
           <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === ticks[2] ? 'end' : 'middle'}
@@ -185,7 +186,7 @@ function Sources({ s }: { s: Stats }) {
         {byChannel.map((c) => (
           <span key={c.key} style={NUM}>
             <b style={{ fontWeight: 600, color: c.key === 'ai' ? 'var(--inexxio-red)' : 'var(--fg-1)' }}>{c.label}</b>{' '}
-            <span style={{ color: 'var(--fg-3)' }}>{pct(c.visits, total)} · {n(c.inquiries)} Anfr.</span>
+            <span style={{ color: 'var(--fg-3)' }}>{pct(c.visits, total)}{SEP}{n(c.inquiries)} Anfr.</span>
           </span>
         ))}
       </div>
@@ -195,8 +196,8 @@ function Sources({ s }: { s: Stats }) {
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {x.label} <span style={MUTED}>{label[x.channel] ?? ''}</span>
             </span>
-            <span style={{ ...NUM, color: 'var(--fg-3)' }} data-tip="Besuche · Anfragen · Anrufe">
-              {n(x.visits)} · <b style={{ color: x.inquiries ? 'var(--inexxio-red)' : 'var(--fg-3)' }}>{n(x.inquiries)}</b> · {n(x.calls)}
+            <span style={{ ...NUM, color: 'var(--fg-3)' }} data-tip={`Besuche${SEP}Anfragen${SEP}Anrufe`}>
+              {n(x.visits)}{SEP}<b style={{ color: x.inquiries ? 'var(--inexxio-red)' : 'var(--fg-3)' }}>{n(x.inquiries)}</b>{SEP}{n(x.calls)}
             </span>
             <div style={{ gridColumn: '1 / -1' }}>
               <Bar share={x.visits / max} tone={x.channel === 'ai' ? 'var(--inexxio-red)' : 'var(--accent)'} />
@@ -228,12 +229,12 @@ function Countries({ s }: { s: Stats }) {
           <GeoMap label="Weltkarte der Besuche" zoomable
             fill={(code) => (by[code]?.visits ? 'var(--accent)' : 'var(--bg-4)')}
             opacity={(code) => (by[code]?.visits ? 0.18 + 0.82 * Math.sqrt(by[code].visits / max) : 1)}
-            tip={(code) => `${countryName(code)} · ${n(by[code]?.visits ?? 0)} Besuche · ${n(by[code]?.inquiries ?? 0)} Anfragen`}>
+            tip={(code) => `${countryName(code)}${SEP}${n(by[code]?.visits ?? 0)} Besuche${SEP}${n(by[code]?.inquiries ?? 0)} Anfragen`}>
             {(unit) => s.countries.filter((c) => c.inquiries > 0 && WORLD.centers[c.key]).map((c) => {
               const [cx, cy] = WORLD.centers[c.key];
               return <circle key={c.key} cx={cx} cy={cy} r={(3 + Math.sqrt(c.inquiries) * 2) * unit}
                 fill="var(--inexxio-red)" stroke="var(--bg-1)" strokeWidth={0.8} vectorEffect="non-scaling-stroke"
-                data-tip={`${countryName(c.key)} · ${n(c.inquiries)} Anfrage${c.inquiries > 1 ? 'n' : ''}`} />;
+                data-tip={`${countryName(c.key)}${SEP}${n(c.inquiries)} Anfrage${c.inquiries > 1 ? 'n' : ''}`} />;
             })}
           </GeoMap>
         </div>
@@ -241,13 +242,13 @@ function Countries({ s }: { s: Stats }) {
           {list.map((c) => (
             <div key={c.key || 'x'} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '4px 12px', fontSize: 13.5 }}>
               <span>{countryName(c.key)}</span>
-              <span style={{ ...NUM, color: 'var(--fg-3)' }}>{n(c.visits)} · <b style={{ color: c.inquiries ? 'var(--inexxio-red)' : 'var(--fg-3)' }}>{n(c.inquiries)}</b></span>
+              <span style={{ ...NUM, color: 'var(--fg-3)' }}>{n(c.visits)}{SEP}<b style={{ color: c.inquiries ? 'var(--inexxio-red)' : 'var(--fg-3)' }}>{n(c.inquiries)}</b></span>
               <div style={{ gridColumn: '1 / -1' }}><Bar share={c.visits / max} /></div>
             </div>
           ))}
           {!list.length && <span style={MUTED}>Noch kein Land.</span>}
           {outside.length > 0 && (
-            <span style={MUTED}>Zu klein für die Karte: {outside.map((c) => `${countryName(c.key)} ${n(c.visits)}`).join(' · ')}</span>
+            <span style={MUTED}>Zu klein für die Karte: {outside.map((c) => `${countryName(c.key)} ${n(c.visits)}`).join(SEP)}</span>
           )}
         </div>
       </div>
@@ -280,7 +281,7 @@ function Pages({ s }: { s: Stats }) {
                 <td style={{ ...TD, ...R }}>{n(p.entries)}</td>
                 <td style={{ ...TD, ...R }}>{n(p.calls)}</td>
                 <td style={{ ...TD, ...R, fontWeight: p.inquiries ? 600 : 400, color: p.inquiries ? 'var(--inexxio-red)' : undefined }}
-                  data-tip={`Begonnen: ${n(p.inquiries)} · hier gesendet: ${n(p.sent)}`}>{n(p.inquiries)}</td>
+                  data-tip={`Begonnen: ${n(p.inquiries)}${SEP}hier gesendet: ${n(p.sent)}`}>{n(p.inquiries)}</td>
               </tr>
             ))}
             {!s.pages.length && <tr><td colSpan={5} style={{ ...TD, color: 'var(--fg-3)' }}>Noch keine Seite.</td></tr>}

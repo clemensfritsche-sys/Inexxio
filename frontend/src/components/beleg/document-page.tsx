@@ -248,7 +248,7 @@ function PayByCard({ token, view }: { token: string; view: View }) {
         <div className={css.acts}>
           <button type="button" className={`${css.btn} ${css.main}`} disabled={busy} onClick={() => void open()}>
             <CreditCard size={18} strokeWidth={2.25} />
-            {t('Mit Karte bezahlen · {betrag}', { betrag: `${pay.currency} ${formatAmount(pay.open)}` })}
+            {t('Mit Karte bezahlen: {betrag}', { betrag: `${pay.currency} ${formatAmount(pay.open)}` })}
           </button>
         </div>
       )}

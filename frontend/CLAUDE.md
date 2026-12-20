@@ -82,7 +82,7 @@ src/lib/       ← api.ts · scan.ts · when.ts (auch `NOTHING`) · status-catal
                  der Anschluss `scripts/use-recorder.test.mjs`) · transcribe.ts (eine Aufnahme
                  zu Ende abschreiben lassen, auch wenn das «+» zu ist) · assistant.ts (Gespräche,
                  Aufnahmen, «Auf einen Blick» – die Queries des Assistenten) · pin-point.ts (die
-                 Stecknadel: auf eine Stelle zeigen, «Stelle: ERP · …» bzw. «Website · …»; Heimat ist der Betreiber) ·
+                 Stecknadel: auf eine Stelle zeigen, «Stelle: ERP | …» bzw. «Website | …»; Heimat ist der Betreiber) ·
                  note-draft.ts (eine Notiz aus einem Vorschlag bis in die Eingabe ihres Datensatzes) ·
                  mail-draft.ts (eine Mail mit Dokumenten bis in die Eingabe der Person)
                  … und **alle Hooks** als `use-*.ts`
@@ -99,7 +99,7 @@ src/types/api.ts ← generiert aus backend/openapi.json – NICHT editieren
 | `skeleton.tsx` | **Laden = die graue Form dessen, was kommt**: `Skeleton` (`lines` · `rows` · `block`) und `DetailSkeleton` (ganzes Fenster) – an jeder Stelle, die auf den Server wartet; kein «Lädt …», kein Kreisel. Der Schimmer ist `.erp-skel` (still bei «weniger Bewegung») |
 | `fields.tsx` | Grundtöne (das Mikro-Label ist die Klasse `.ix-micro`): `StatusDot` (der eine Zustandspunkt, 6 px), `StatusBadge`, `Row` |
 | `detail-frame.tsx` | Anatomie eines Datensatz-Fensters: `DetailHeader`, `RecordIcon` (+ `IconMark`, rotes Zeichen der Aufgaben aus `lib/todo`; «!» = niemand im Personal kann es), `TodoChip` (das Zeichen an der Stelle, Hover «Zu tun»), `TodoAt` (Stelle mit Sprungziel und Zeichen), `HeaderAction`, `DetailBody`/`DETAIL_MAXW`, `RecordPane` (die Seite mit Sprungleiste), `WhenSeen`, `Card` (`info`, `extra`, `anchor`, `wide`, `jump`), `SPEC` (Werteraster), `SpecSection`, `ReadField` (Link nur ins Web, `lib/web-link`), `SectionSep`, `TodoChip` |
-| `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «· fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
+| `controls.tsx` | Bedienelemente: **die eine Feldform** `inputClass` (normal · warn · read) / `inputCls`, **die eine Beschriftung** `Label` (13 px, `fg-2`, Satzschreibung; Pflicht zeigt das Feld selbst als «| fehlt», nur solange leer – kein `*`), `IconSwitch`, `Segmented`, `Dialog` (modal; das Verhalten aus `lib/use-dialog`), `FieldAction` |
 | `search-select.tsx`, `hints.tsx` | `SearchSelect`/`OptionRow` (Liste per Portal am `body`) · **die eine Hover-Blase** `TipHost` (Wurzel-Layout) + `InfoHint`, `ErrorText` |
 | `feed-panel.tsx`, `detail-pane.tsx` | Die zwei Hälften der Feed-Seite: Liste (Suche, Typ-Filter, Zeilen, «+») · Detail (was angelegt wird oder ausgewählt ist, im `ErrorBoundary`; **jede Ansicht und das «+» laden erst beim Öffnen**, `next/dynamic` mit `DetailSkeleton`) |
 | `haltung.tsx` | **Unsere Haltung** – «Qualität in allem, was wir tun.» mit Funktioniert · Einfach · Günstig, Bilder freigestellt `public/brand/haltung-<art>-<prüfsumme>.webp` (neue Fassung = neuer Name, sonst zeigt der Browser bis zu 8 Tage die alte): im leeren Detailbereich eine **Bühne** (links Satz und Grundsätze, rechts EIN Bild, alle 6 s der nächste, Klick wählt); am Handy oben in der Liste alles auf einmal (`compact`: drei Zeilen, Bild links, derselbe Takt hebt eine nach der anderen hervor; nur ohne Suche und Filter) |
@@ -348,7 +348,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   `day()` = Tag auf dem Papier, `formatWhen()` gibt beides (Hover), `happened()`
   setzt Zeit + Zustandswort. Die Wörter stehen im Modul, nicht im ICU. Wächter:
   `scripts/when.test.mjs`.
-- **Ein Stichtag = «Gilt ab heute · ändern»** (`components/form/valid-from.tsx`, `ValidFrom`): der
+- **Ein Stichtag = «Gilt ab heute | ändern»** (`components/form/valid-from.tsx`, `ValidFrom`): der
   vorgeschlagene Tag als Satz (heute, `nextMonthFirst()`, der Tag der Kündigung), ein anderer
   ausgeschrieben («1. Februar 2027», `when.dayWritten`); «ändern» bzw. eine Abweisung am Stichtag
   öffnet das Datumsfeld. Gebraucht an Vertrag, Personalangaben, Lohn-Sätzen und Austrittsvertrag.
@@ -390,7 +390,7 @@ eine Antwort, keine Meldung «Nicht geladen» (`lib/use-feed`).
   Unterschreiben (dieselbe Fläche wie `signature-pad.tsx`, `onSigned`; nur zeichnen – ein Foto der
   Unterschrift gibt es nicht –, fürs Papier nur die Tinte `lib/signature-ink.paperSignature`, Wächter
   `scripts/signature-ink.test.mjs`; gilt der Link der angemeldeten Person, `offer` = ihre hinterlegte Unterschrift)
-  oder Ablehnen; gelöscht → ein Satz (410). **Mit Karte bezahlen** (E3): trägt ein Dokument `pay` (offen, Währung), steht «Mit Karte bezahlen · CHF …» → `api.payDocument` → das **Zahlfeld auf unserer Seite** unter dem Knopf (Stripe Embedded Checkout, `@stripe/stripe-js` erst beim Klick geladen, `createEmbeddedCheckoutPage`; eines je Seite, «Abbrechen» schliesst es); zurück mit `?bezahlt=<Rechnung>&sitzung=<Kennung>` liest `api.payState` den Stand und sagt ihn in einem Satz (eingegangen · wird bestätigt · nicht abgeschlossen; gebucht wird nur über die Meldung des Dienstes; übersetzt über `useT`). **Zustimmen ist EINE Knopfreihe**
+  oder Ablehnen; gelöscht → ein Satz (410). **Mit Karte bezahlen** (E3): trägt ein Dokument `pay` (offen, Währung), steht «Mit Karte bezahlen: CHF …» → `api.payDocument` → das **Zahlfeld auf unserer Seite** unter dem Knopf (Stripe Embedded Checkout, `@stripe/stripe-js` erst beim Klick geladen, `createEmbeddedCheckoutPage`; eines je Seite, «Abbrechen» schliesst es); zurück mit `?bezahlt=<Rechnung>&sitzung=<Kennung>` liest `api.payState` den Stand und sagt ihn in einem Satz (eingegangen · wird bestätigt · nicht abgeschlossen; gebucht wird nur über die Meldung des Dienstes; übersetzt über `useT`). **Zustimmen ist EINE Knopfreihe**
   (`beleg/consent.Consent`, Senden U20): grün «Als <Name> … unterschreiben» (dann die Fläche),
   rot «Ablehnen» (fragt einmal nach, beim Unterschreiben mit
   Grund); der Name kommt vom Server (`person_name`). **Vertraulich** (`view.login`): ohne Anmeldung

@@ -31,7 +31,7 @@ function facts(base: string): string[] {
   const a = site.address;
   const o = site.people.owner;
   const lines = [
-    `- Rechtlicher Name: ${plain(site.brand.legalName)} – früher ${site.brand.alternateNames.join(' · ')}`,
+    `- Rechtlicher Name: ${plain(site.brand.legalName)} – früher ${site.brand.alternateNames.join(', ')}`,
     `- Gegründet ${site.history.founded} von ${site.people.founder.name} in ${plain('{{address.home}}')}; heute geführt von ${o.name} (${o.role}).`,
     `- Telefon: ${site.phone.display}${site.phone.intl === site.phone.display ? '' : ` (${site.phone.intl})`}`,
     `- E-Mail: ${contactEmail()}`,
@@ -105,7 +105,7 @@ function articleText(slug: string, base: string): string[] {
   // Ohne Kopfangaben; Überschriften eine Stufe tiefer – der Artikel ist hier ein Abschnitt (##).
   const body = source.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^(#{2,5}) /gm, '#$1 ');
   return [
-    `Autor: ${a.author.name}, ${a.author.role}, ${plain(site.brand.full)} · veröffentlicht ${a.published} · aktualisiert ${a.updated}`,
+    `Autor: ${a.author.name}, ${a.author.role}, ${plain(site.brand.full)} | veröffentlicht ${a.published} | aktualisiert ${a.updated}`,
     '',
     '### Kurz gesagt',
     '',

@@ -267,7 +267,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Entwurf eines Dokuments (`mailbox.attachment`); ebenso die Fotos des Kontaktformulars. Mit der
   Freigabe merkt sich das Ereignis `document.origin`, aus welcher Mail und welchem Anhang die Datei
   kam (`communication.note_origin`): an der Mail steht dann **das Dokument statt des Anhangs**
-  (Nummer, «Art · Name», ein Klick öffnet es – `communication.filed`).
+  (Nummer, «Art | Name», ein Klick öffnet es – `communication.filed`).
 - **Eine Stelle für jede Mail des Hauses** (`services/outbox.py`): `deliver` (anlegen, bauen, zum
   Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
@@ -299,7 +299,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   `mail_parse.text_and_quote`), an der Mail zugeklappt hinter «···» (mit der Signatur), und die KI liest
   es mit (Vorschläge aus Mails, Verlauf) – bei einer Weiterleitung steht dort die eigentliche Sache;
   eine Grussformel-Erkennung (`domain/communication.is_greeting`). **Ein Unterzeichner**
-  für jede Mail (`mail_layout.as_signer`: der Name). **Die Eingangsbestätigung** grüsst
+  für jede Mail (`mail_layout.as_signer`: der Name; im «Von» «Name | INEXXIO», eine automatische Mail nur «INEXXIO», `sender_name`). **Die Eingangsbestätigung** grüsst
   mit dem Namen aus dem Formular, aber nur, wenn er wie ein Name aussieht (`inquiry.salutation_name`:
   Buchstaben, Bindestrich, Apostroph, höchstens 4 Wörter und 40 Zeichen) – sonst «Guten Tag». **Das Bild der Unterschrift**
   ist **EIN Bild für jede Mail** (`mail_layout.SIGNET`, Inhaber 10.12.2026): das Zeichen von INEXXIO
@@ -432,7 +432,7 @@ in `core/oidc` (`TICK_AUDIENCE`, `TICK_SERVICE_ACCOUNT`; ohne sie 503). Eingeric
   **Ein Vorschlag hat genau einen Ort, den Datensatz, den er betrifft** – dort wird entschieden; ein offener
   eigener Vorschlag (aus dem «+» oder aus Claude) ist eine Aufgabe nur für die Person (`tasks._proposals`).
 - **Die Stecknadel = Rückmeldung zur Software** (`lib/pin-point.ts`): auf eine Stelle zeigen →
-  «Stelle: ERP · Seite · Datensatz · Herkunft (`data-where-*`) · Element» vor dem Text («ERP» auf
+  «Stelle: ERP | Seite | Datensatz | Herkunft (`data-where-*`) | Element» vor dem Text («ERP» auf
   `/erp`, sonst «Website»); der Hinweis ist die **Betreiber-Gesellschaft** (`is_operator`) – dort
   hängt die Rückmeldung als Notiz. Ältere hingen an den Artikeln «ERP» und «Website»; diese
   Datensätze gibt es seit E1 nicht mehr, die Nachrichten bleiben in der Datenbank.
@@ -815,6 +815,13 @@ KI-Aufruf) · `components/erp/document-draft.tsx` (jeder Entwurf) ·
 `components/erp/address-field.tsx` · `object-select.tsx` (jedes Referenzfeld) ·
 `lib/when.ts` (die einzige Datums-Ausgabe) · `lib/use-autosave.ts`. Zwei Wege für dieselbe
 Sache sind ein Bug, auch wenn beide funktionieren.
+
+**Ein Trennzeichen** (R1b, Inhaber 21.12.2026): Getrennt wird mit « | » (`domain/words.SEP` ·
+`joined`, generiert nach `lib/words.ts`; auf Papier und in der Mail der Strich `a4.SEP` · `a4.joined`),
+aufgezählt mit Komma und «oder» (`words.either`); «·» ist nirgends sichtbar – nicht im ERP, nicht in
+Mails, Papieren, Abweisungen und auf der Website (Wächter `tests/test_kein_punkt.py`,
+`frontend/scripts/sep.test.mjs`, `website/scripts/check-site.mjs`). Kommentare, Docstrings und Texte
+nur für die KI dürfen es tragen.
 
 ### Das Feld erklärt sich – für Mensch und KI
 Eine Regel steht **am Feld** (Länge, Muster, Einheit, Bereich, Beispiel, worauf eine Nummer zeigt –

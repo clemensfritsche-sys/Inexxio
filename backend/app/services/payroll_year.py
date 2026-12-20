@@ -416,7 +416,7 @@ def year_list(db: Session, company: int, year: int, kind: str) -> ListView:
     neuen Jahreslohns). Schreibt nichts. ◄◄◄"""
     from . import payroll_qst
     if kind not in LISTS:
-        raise NotFound(f"Eine Jahresliste «{kind}» gibt es nicht (ahv · suva · pk).")
+        raise NotFound(f"Eine Jahresliste «{kind}» gibt es nicht (ahv, suva oder pk).")
     sites.require_own(db, company)
     src = _source_year(kind, year)
     released = _released(db, "pay.year", company, year=year, list=kind)
@@ -452,7 +452,7 @@ def release_list(db: Session, actor: UserProfile, company: int, year: int, kind:
     from . import documents, log, payroll_docs
     firm = payroll.require_company(db, actor, company)
     if kind not in LISTS:
-        raise NotFound(f"Eine Jahresliste «{kind}» gibt es nicht (ahv · suva · pk).")
+        raise NotFound(f"Eine Jahresliste «{kind}» gibt es nicht (ahv, suva oder pk).")
     locks.xact(db, locks.PAYROLL, company)
     assert_year(db, company, _source_year(kind, year))
     view = year_list(db, company, year, kind)

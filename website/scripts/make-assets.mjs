@@ -57,9 +57,9 @@ const base = `
  *  zeigt die Übergabe: rechts Heiri und Clemens, freigestellt (Inhaber 13.12.2026); der Titel ist
  *  derselbe wie im Streifen der Mail. */
 const OG = [
-  { file: 'og/default.png', eyebrow: 'Tuttwil-Wängi TG · seit 1982', title: 'Krane, Fahrmischer und Spezialmaschinen mit Handschlagqualität' },
+  { file: 'og/default.png', eyebrow: 'Tuttwil-Wängi TG | seit 1982', title: 'Krane, Fahrmischer und Spezialmaschinen mit Handschlagqualität' },
   ...site.areas.map((a) => ({ file: `og/${a.id}.png`, eyebrow: a.label, title: a.ogTitle })),
-  { file: 'og/uebergabe.png', eyebrow: 'Tuttwil-Wängi TG · seit 1982', title: plainIn('de', inquiry.letter.promo.title),
+  { file: 'og/uebergabe.png', eyebrow: 'Tuttwil-Wängi TG | seit 1982', title: plainIn('de', inquiry.letter.promo.title),
     photo: 'src/assets/photos/uebergabe-heiri-clemens.webp' },
 ];
 

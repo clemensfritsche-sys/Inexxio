@@ -8,6 +8,7 @@ import { formatObjectId } from '@/lib/utils';
 import { SectionSep } from '@/components/erp/detail-frame';
 import { ObjId, useErpNav } from '@/components/erp/obj-id';
 import type { DocumentRefOut, DocumentSummary } from '@/types';
+import { SEP } from '@/lib/words';
 
 /**
  * ►►► **Die Dokumente eines Datensatzes – unten, zentriert, als Kacheln.** ◄◄◄
@@ -47,7 +48,7 @@ function DocumentTile({ doc }: { doc: DocumentSummary }) {
   const Icon = mimeIcon(doc.mime);
   return (
     <button type="button" onClick={() => nav?.(doc.object_id)}
-      data-tip={`${doc.art} · ${doc.name} · ${formatObjectId(doc.object_id)}`}
+      data-tip={`${doc.art}${SEP}${doc.name}${SEP}${formatObjectId(doc.object_id)}`}
       style={{ width: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
                background: 'none', border: 'none', cursor: nav ? 'pointer' : 'default', padding: 0 }}>
       <span style={{ position: 'relative', width: 62, height: 86, borderRadius: 4, overflow: 'hidden',

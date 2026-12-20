@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { DayField } from '@/components/form/field';
 import { currentLang, useT } from '@/lib/lang';
 import { day, dayWritten, today } from '@/lib/when';
+import { SEP } from '@/lib/words';
 
 export interface ValidFromProps {
   /** Das Wort davor – «Gilt ab», «Geändert ab», «Letzter Arbeitstag» … */
@@ -45,7 +46,7 @@ export function ValidFrom({ word, name = 'valid_from', value, onChange, fallback
       style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 6, fontSize: 14, color: 'var(--fg-2)',
         alignSelf: 'end', minHeight: 38 }}>
       <span>{word} <strong style={{ fontWeight: 600, color: 'var(--fg-1)' }}>{said}</strong></span>
-      <span aria-hidden>·</span>
+      <span aria-hidden>{SEP.trim()}</span>
       <button type="button" onClick={() => setOpen(true)}
         style={{ border: 'none', background: 'none', padding: 0, font: 'inherit', color: 'var(--accent-ink)', cursor: 'pointer' }}>
         {t('ändern')}</button>

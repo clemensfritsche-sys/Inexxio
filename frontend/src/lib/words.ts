@@ -28,3 +28,10 @@ export type WordKey = keyof typeof WORDS;
 export const NEVER_WORDS = ["Revision", "Instanz", "Einzelinstanz", "Gebinde", "Charge", "Aussondern", "aussondern", "Abweichungsauftrag", "Nichtkonformität", "Vier-Augen", "Kompetenz", "Prüfer", "Mietstück", "Betriebsmittel", "Hilfsmittel"] as const;
 /** Was trotz eines verbotenen Wortes so heisst (das Feld «Los / Charge-Nr.»). */
 export const ALLOWED_PHRASES = ["Los / Charge-Nr.", "Reverse Charge"] as const;
+
+/** Das eine Trennzeichen für Teile nebeneinander (Nummer | Datum, Art | Name) – `words.SEP`. */
+export const SEP = " | ";
+/** Teile nebeneinander, getrennt mit `SEP`; was leer ist, fällt weg (`words.joined`). */
+export function joined(parts: readonly (string | number | null | undefined | false)[]): string {
+  return parts.filter(Boolean).map(String).join(SEP);
+}

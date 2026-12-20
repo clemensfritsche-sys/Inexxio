@@ -32,6 +32,7 @@ import {
   IconBar, IconButton, Pill, QuietButton, ROW_FORM, TimeDate, TimeField, hm,
   parseHm, timeIcon, vacationText,
 } from './time-ui';
+import { SEP, joined } from '@/lib/words';
 
 /** Was im Werkzeug «Erfassen» gerade steht. */
 export interface Capture {
@@ -143,7 +144,7 @@ function EndEdit({ a, person, onSave, onClose }: {
         <IconButton icon={X} label="Abbrechen" onClick={onClose} />
       </div>
       {problem && <ErrorText msg={problem} />}
-      {ready && p && <Row k="Danach" v={`${dayShort(a.day)}–${dayShort(until)} · ${p.workdays} Arbeitstage · ${hm(p.minutes)} h`} />}
+      {ready && p && <Row k="Danach" v={`${dayShort(a.day)}–${dayShort(until)}${SEP}${p.workdays} Arbeitstage${SEP}${hm(p.minutes)} h`} />}
     </div>
   );
 }
@@ -182,9 +183,9 @@ function AbsenceRow({ a, view, onVoid, onProof, onEnd, onCut }: {
     <LedgerRow
       ident={<span data-tip={art ? `${art.effect_label}: ${art.effect_tip}` : undefined} style={{ cursor: 'help' }}>
         <Icon size={13} style={{ display: 'inline', verticalAlign: -2, marginRight: 8, color: 'var(--fg-3)' }} />
-        {art?.label ?? a.art}{a.note ? ` · ${a.note}` : ''}</span>}
-      meta={[multi ? `${dayShort(a.day)}–${dayShort(a.until)}` : '',
-        a.event_day && a.event_day !== a.day ? `Unfall vom ${dayShort(a.event_day)}` : ''].filter(Boolean).join(' · ') || undefined}
+        {art?.label ?? a.art}{a.note ? `${SEP}${a.note}` : ''}</span>}
+      meta={joined([multi ? `${dayShort(a.day)}–${dayShort(a.until)}` : '',
+        a.event_day && a.event_day !== a.day ? `Unfall vom ${dayShort(a.event_day)}` : '']) || undefined}
       actions={actions}
       date={<>{a.replaces && <Pill tone="neutral" label="ersetzt" icon={Undo2} tip={a.replaces} />}{proof}</>}
       amount={`${hm(a.minutes_on_day)} h`} />
@@ -215,7 +216,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
   return (
     <div style={{ display: 'grid', gap: 12, paddingTop: 12, borderTop: '1px solid var(--border-1)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ font: '600 13.5px var(--font-body)' }}>Erfassen{sel && <> · <span style={{ color: 'var(--accent-ink)' }}>{sel.label}</span></>}</span>
+        <span style={{ font: '600 13.5px var(--font-body)' }}>Erfassen{sel && <>{SEP}<span style={{ color: 'var(--accent-ink)' }}>{sel.label}</span></>}</span>
         <InfoHint text={view.vocab.texts.capture} />
         <span style={{ flex: 1 }} />
         <IconButton icon={ChevronDown} label="Schliessen" onClick={() => setCap(null)} />
@@ -271,7 +272,7 @@ function CaptureTool({ view, d, cap, setCap, onSubmit, preview }: {
               {preview.replaces && <Row k="Ersetzt" v={preview.replaces}
                 hint="Die neue Absenz gilt an diesen Tagen. Ferientage, an denen man krank war, kommen zurück." />}
               <Row k="Wirkung" v={art.effect_label} hint={art.effect_tip} />
-              <Row k="Arbeitstage · Stunden" v={`${preview.workdays} · ${hm(preview.minutes)} h`}
+              <Row k={`Arbeitstage${SEP}Stunden`} v={`${preview.workdays}${SEP}${hm(preview.minutes)} h`}
                 hint="Nur Arbeitstage gemäss Vertrag; Feiertage am Standort zählen nicht." />
               {vac && (art.effect !== 'fulfilled' || preview.replaces) && (
                 <Row k="Ferien danach" v={`${vac.h} ${vac.d}`}

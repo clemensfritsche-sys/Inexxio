@@ -9,6 +9,7 @@ import { formatAmount } from '@/lib/utils';
 import { RefChip } from '@/components/erp/documents';
 import { ObjectSelect } from '@/components/erp/object-select';
 import { DraftSheet } from '@/components/erp/document-draft';
+import { SEP } from '@/lib/words';
 
 /** Eine Zeile der Eingabe – dieselbe Form wie «An», «Cc», «Betreff». */
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -28,7 +29,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const findDocuments = (recipients: number[]) => (q: string) => api.getDocuments(q, 20)
   .then((rows) => rows
     .filter((d) => !d.lock || recipients.every((r) => d.lock!.includes(r)))
-    .map((d) => ({ object_id: d.object_id, name: `${d.art} · ${d.name}` })));
+    .map((d) => ({ object_id: d.object_id, name: `${d.art}${SEP}${d.name}` })));
 
 /**
  * ►►► **Was eine Mail trägt** (Senden U20): «Betrifft» – die Datensätze, an denen sie im Verlauf
@@ -77,8 +78,8 @@ function InvoiceRow({ invoice, setInvoice }: {
   const share = invoice.percent != null ? `${invoice.percent} %` : invoice.amount ? `CHF ${formatAmount(invoice.amount)}` : '';
   const said = paper === 'offer' ? `gültig bis ${invoice.valid_until ? day(invoice.valid_until) : 'in 30 Tagen'}`
     : paper === 'deposit' ? `${PAPER_WORDS.deposit} ${share}`
-      : paper === 'partial' ? `${PAPER_WORDS.partial} ${share} · ${service}`
-        : paper === 'credit' ? `zu Rechnung ${invoice.credit?.invoice ?? ''} · «${invoice.credit?.reason ?? ''}»`
+      : paper === 'partial' ? `${PAPER_WORDS.partial} ${share}${SEP}${service}`
+        : paper === 'credit' ? `zu Rechnung ${invoice.credit?.invoice ?? ''}${SEP}«${invoice.credit?.reason ?? ''}»`
           : paper === 'cancel' ? `Gutschriften${invoice.cancel?.fee ? ' und Rechnung Stornogebühr' : ''}`
             : paper === 'reminder' ? `${invoice.word ?? PAPER_WORDS.reminder} zu Rechnung ${invoice.reminder ?? ''}` : service;
   const label = paper === 'offer' || paper === 'credit' || paper === 'cancel' || paper === 'reminder'
@@ -133,7 +134,7 @@ export function AttachedRows({ home, about, setAbout, documents, setDocuments,
       {drafting && (
         <DraftSheet seed={{ refs: [{ object_id: person.object_id, label: person.name }] }}
           onCancel={() => setDrafting(false)}
-          onFiled={(doc) => { setDrafting(false); add(doc.object_id, { object_id: doc.object_id, name: `${doc.art} · ${doc.name}` }); }} />
+          onFiled={(doc) => { setDrafting(false); add(doc.object_id, { object_id: doc.object_id, name: `${doc.art}${SEP}${doc.name}` }); }} />
       )}
     </>
   );
