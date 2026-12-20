@@ -117,6 +117,13 @@ const OFFER_BADGE: Record<string, StatusCfg> = {
 /** Der erste Satz eines Textes – kurz genug für die Zeile. */
 const firstSentence = (t: string) => (t.match(/^.*?[.!?](\s|$)/)?.[0] ?? t).trim();
 
+/** Der Grund einer Ablehnung kurz: das Wort des Grundes (`words` ohne den Satz des Kunden), sonst dessen erster Satz. */
+function reasonOf(no: NonNullable<Offer['rejection']>): string | undefined {
+  const note = no.note?.trim() ?? '';
+  const word = no.words && note && no.words.endsWith(note) ? no.words.slice(0, -note.length).replace(/[\s:–·]+$/, '') : no.words;
+  return word || (note ? firstSentence(note) : undefined);
+}
+
 /**
  * **Eine Offerte – eine Zeile** (R1 Punkt 4): Etikett mit dem Zustand; bei «abgelehnt» der Grund kurz daneben (das
  * Wort, sonst der erste Satz des Kunden). Aufgeklappt nur, was die Zeile nicht sagt: offen «gültig bis», offen oder
@@ -126,8 +133,7 @@ function OfferRow({ money, o }: { money: Money; o: Offer }) {
   const badge = OFFER_BADGE[o.state] ?? { label: o.state, color: 'var(--fg-3)', bg: 'var(--bg-3)' };
   const no = o.rejection;
   const live = o.state === 'open' || o.state === 'accepted';
-  const meta = o.state === 'open' ? `gültig bis ${day(o.valid_until)}`
-    : no ? (no.words ?? (no.note ? firstSentence(no.note) : undefined)) : undefined;
+  const meta = o.state === 'open' ? `gültig bis ${day(o.valid_until)}` : no ? reasonOf(no) : undefined;
   const deposit = live && o.deposit;
   const body = deposit || no || o.why;
   return (
@@ -144,7 +150,7 @@ function OfferRow({ money, o }: { money: Money; o: Offer }) {
             </span>
           )}
           {no?.note && <span>«{no.note}»</span>}
-          {o.why && <Quiet>{o.why}</Quiet>}
+          {o.why && !no && <Quiet>{o.why}</Quiet>}
         </>
       ) : null}
     </Row>

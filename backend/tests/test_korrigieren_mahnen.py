@@ -156,7 +156,8 @@ def test_credit_paper_has_payslip_with_rest(db, staff):
     [state] = reminders.of_voucher(db, v)
     assert state.open == D("837.76")
     assert credits.credit_note(db, doc) == (f"Offen sind noch CHF 837.76 (Gutschrift {paper.object_id:09d} vom "
-                                            f"{clock.day(clock.today())}).")
+                                            f"{clock.day(clock.today())}). Bitte mit dem Zahlteil der Gutschrift "
+                                            "bezahlen – der Zahlteil dieser Rechnung gilt nicht mehr.")
 
 
 def test_credit_whole_no_payslip(db, staff):

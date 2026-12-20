@@ -362,7 +362,8 @@ def credit_note(db: Session, doc: Document) -> Optional[str]:
         return None
     code = voucher.currency
     return (f"Offen sind noch {code} {cur.shown(state.open, code)} (Gutschrift {objects.obj_nr(paper_.object_id)} "
-            f"vom {clock.day(last.doc_date)}).")
+            f"vom {clock.day(last.doc_date)}). Bitte mit dem Zahlteil der Gutschrift bezahlen – der Zahlteil dieser "
+            "Rechnung gilt nicht mehr.")
 
 
 def _out(word: str, html: str, gross: Decimal, c_voucher: Voucher, db: Session, day: date) -> dict[str, Any]:
