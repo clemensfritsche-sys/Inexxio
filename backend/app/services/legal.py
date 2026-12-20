@@ -273,23 +273,6 @@ def for_visitor(db, kind: str, country: Optional[str]) -> tuple[Optional[Text], 
     return None, documents.file_url(db, doc), values
 
 
-#: ►►► **Woran das ERP die Klausel «Rücktritt vor Fertigstellung» erkennt** (AGB Ziff. 12.2, Inhaber H1). ◄◄◄
-#: Beide Wörter stehen im Text der AGB-Fassung (Vorlage ab 1.1.2027 – ein eigenes PDF trägt sie in seinem
-#: gelesenen Text); nur dann gibt es eine Annullierungsentschädigung als Stornogebühr.
-CLAUSE: tuple[str, ...] = ("Rücktritt vor Fertigstellung", "Annullierungsentschädigung")
-
-
-def clause_problem(db, doc: Any) -> Optional[str]:
-    """►► **Warum die AGB-Fassung ``doc`` die Klausel Ziff. 12.2 nicht trägt** – oder ``None``. ◄◄"""
-    from . import documents, objects
-    raw = documents.raw_of(db, doc) if doc.mime == MARKDOWN else None
-    text = raw.decode("utf-8", "replace") if raw is not None else (doc.text or "")
-    if all(word in text for word in CLAUSE):
-        return None
-    return (f"die AGB {objects.obj_nr(doc.object_id)} in der Fassung vom {clock.day(valid_from_of(doc))} "
-            f"tragen sie nicht")
-
-
 def outdated(db, company: Any, kind: str) -> Optional[date]:
     """►► **Gilt eine neuere Vorlage als die im Pflichtfeld?** – ihr Datum, oder ``None``. ◄◄ Nur für ein
     Dokument, das selbst aus der Vorlage stammt (``facts.template``); ein eigenes (PDF) wählt der Mensch."""

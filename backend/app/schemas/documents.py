@@ -294,6 +294,9 @@ class PublicDocument(BaseModel):
     pay: Optional[PublicPay] = Field(None, description=(
         "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der "
         "Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."))
+    credit_note: Optional[str] = Field(None, description=(
+        "Nur bei einer Rechnung mit Gutschrift und offenem Rest: «Offen sind noch CHF x (Gutschrift <Nr> vom …).» "
+        "– ihr Zahlteil gilt nicht mehr, der der Gutschrift schon; sonst leer."))
     offer: Optional[PublicOffer] = Field(None, description=(
         "Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` "
         "(Name Pflicht) an; sonst leer."))

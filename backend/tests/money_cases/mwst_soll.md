@@ -30,7 +30,9 @@ Währung. Eine Währung je Vorgang. Toleranz 0.05 – darunter gilt eine Forderu
 ## Ort der Leistung – die Entscheidungstabelle (E5 Runde 2, G, `domain/vat_place.decide`)
 
 Soll: `docs/konzept/neubau/mwst-ort-und-codes.md`, Inhaber H3. Je Position die Art (Ware · Arbeit an einem
-Gegenstand mit **Ort der Arbeit** · Dienstleistung); Spesen, Reise und Transport bekommen die Art der
+Gegenstand mit **Ort der Arbeit** · Dienstleistung = «nur Planung, Beratung, Schulung»); im Inland (Lieferadresse
+**und** Sitz) ist eine Arbeit ohne Ort richtig, mit Bezug zum Ausland hält sie, bis «Wo und woran?» beantwortet ist
+(R1 Korrekturen, Inhaber 20.12.2026); Spesen, Reise und Transport bekommen die Art der
 Hauptleistung. Inland = CH, LI und Büsingen (DE 78266). Die Montage («nur aufstellen, anschliessen,
 Probelauf» · «eingebaut, angepasst oder Abnahme vor Ort») ist eine **Pflichtwahl ohne Vorgabe**, sobald der
 Auftrag Ware und Arbeit beim Kunden im Ausland hat; sie gilt für alle Waren und Arbeiten des Auftrags. Eine
@@ -67,6 +69,9 @@ Unternehmen in DE/AT dazu «Steuerschuldnerschaft des Leistungsempfängers» und
 | `ort_dienstleistung_de_privat` | DL | DE | privat | – | outside | – | – | MWSTG Art. 8 Abs. 1 |
 | `ort_dienstleistung_at_ohne_uid` | DL | AT | Firma ohne UID | – | reverse | **Halt** `uid` | – | § 11 Abs. 1a UStG AT |
 | `ort_spesen_folgen_der_hauptleistung` | Arbeit (beim Kunden) + Arbeit (beim Kunden) | DE | Firma DE123456789 | – | abroad · abroad | – | «Steuerschuldnerschaft des Leistungsempfängers» | MWSTG Art. 19 Abs. 4 (Nebenleistung teilt das Los der Hauptleistung) |
+| `ort_arbeit_inland_ohne_ort` | Arbeit | CH | Firma ohne UID | – | normal/reduced/lodging | – | – | MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 |
+| `ort_arbeit_ausland_ohne_ort_haelt` | Arbeit (ohne Antwort) | DE | Firma DE123456789 | – | export | **Halt** `lines.0.work_place` «Wo und woran?» | – | MWSTG Art. 7 / Art. 8 |
+| `ort_sitz_ausland_lieferung_ch` | Arbeit (bei uns) + Planung + Arbeit (ohne Antwort) | CH, Sitz DE | Firma DE123456789 | – | normal/reduced/lodging · reverse · normal/reduced/lodging | **Halt** `lines.2.work_place` | – | MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 |
 
 ## Lieferantenrechnung (Ausgabe) – brutto rückwärts
 

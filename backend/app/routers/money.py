@@ -12,7 +12,7 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
+    AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, ConfirmIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
     PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
@@ -238,6 +238,15 @@ def part_release(object_id: int, kind: Literal["deposit", "partial"], data: Part
     """Anzahlungs- ('deposit') bzw. Teilrechnung ('partial') stellen: ein Anteil des Totals (Prozent oder Betrag brutto), Nummer, Papier und Geldereignis in einem Zug – ohne Mail."""
     event, _doc = invoices.part_release(db, user, object_id, kind, data)
     return invoices.issued_out(db, event)
+
+
+@router.post("/money/events/{event_id}/confirm", response_model=MoneyOut)
+def payment_confirm(event_id: int, data: ConfirmIn, db: Session = DB,
+                    user: UserProfile = Depends(require_employee)):
+    """Eine Zahlung oder Rückzahlung der Partei per Mail bestätigen – ohne Papier und ohne MWST, genau einmal (ein zweites Mal mit `again`)."""
+    event = payments.event_by_id(db, event_id)
+    payments.confirm(db, user, event, again=data.again)
+    return money.view(db, payments.place_of(db, payments.voucher_of_event(db, event)), user)
 
 
 @router.post("/money/events/{event_id}/reverse", response_model=MoneyOut)

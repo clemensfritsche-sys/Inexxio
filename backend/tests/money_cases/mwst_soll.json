@@ -777,6 +777,30 @@
       "recht": "MWSTG Art. 19 Abs. 4 (Nebenleistung teilt das Los der Hauptleistung)",
       "eingabe": {"positionen": [{"art": "work", "ort": "site"}, {"art": "work", "ort": "site"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
       "soll": {"codes": [["abroad"], ["abroad"]], "halt": null, "registrierung": false, "vermerke": ["Steuerschuldnerschaft des Leistungsempfängers"]}
+    },
+    {
+      "id": "ort_arbeit_inland_ohne_ort",
+      "titel": "Arbeit ohne Ort, Lieferadresse und Sitz in der Schweiz – Inland, keine Frage",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 (im Inland ergeben alle Arbeiten dieselben Codes; R1 Korrekturen)",
+      "eingabe": {"positionen": [{"art": "work"}], "lieferland": "CH", "firma": true},
+      "soll": {"codes": [["normal", "reduced", "lodging"]], "halt": null, "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_arbeit_ausland_ohne_ort_haelt",
+      "titel": "Arbeit ohne Ort, Lieferadresse in DE – Halt «Wo und woran?» am Feld der Position",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 / Art. 8 (Lieferung oder Dienstleistung entscheidet den Ort; R1 Korrekturen)",
+      "eingabe": {"positionen": [{"art": "work"}], "lieferland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["export"]], "halt": "lines.0.work_place", "registrierung": false, "vermerke": []}
+    },
+    {
+      "id": "ort_sitz_ausland_lieferung_ch",
+      "titel": "Firma in DE, Lieferadresse CH: Arbeit Inland, Planung Reverse Charge – die Frage wird gestellt",
+      "art": "ort_der_leistung",
+      "recht": "MWSTG Art. 7 Abs. 1, Art. 8 Abs. 1 (R1 Korrekturen)",
+      "eingabe": {"positionen": [{"art": "work", "ort": "workshop"}, {"art": "service"}, {"art": "work"}], "lieferland": "CH", "sitzland": "DE", "firma": true, "uid": "DE123456789"},
+      "soll": {"codes": [["normal", "reduced", "lodging"], ["reverse"], ["normal", "reduced", "lodging"]], "halt": "lines.2.work_place", "registrierung": false, "vermerke": []}
     }
   ]
 }

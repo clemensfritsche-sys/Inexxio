@@ -135,6 +135,68 @@ def test_the_credit_paper_names_its_invoice_and_reason(db, staff):
                                               None)
 
 
+def test_credit_paper_has_payslip_with_rest(db, staff):
+    """R1 Punkt 7: Rechnung 1037.76, Gutschrift 200.00 brutto → die Gutschrift trägt den Zahlteil über den neuen
+    offenen Betrag 837.76 mit Referenz und Mitteilung der Rechnung und den Satz «Neu offen». Dieselbe Zahl zeigt
+    danach die Mahnung (eine Rechenstelle, ``reminders.states``). Gegenprobe: ohne Gutschrift steht der Rest
+    nicht so da."""
+    from app.services import qrbill
+    order, v, doc = _invoiced(db, staff)
+    nr = f"{doc.object_id:09d}"
+    data = CreditIn(invoice=nr, mode="rates", reason="Preisnachlass", rates=[_rate("normal", "200.00")])
+    c = credits.draft(db, staff, order.object_id, data)
+    assert c.rest == D("837.76")
+    html = credits.paper(db, c, None)
+    ref = qrbill.reference(nr)
+    assert "Empfangsschein" in html and "837.76" in html and f"Rechnung {nr}" in html
+    assert " ".join(ref[i:i + 4] for i in range(0, len(ref), 4)) in html
+    assert credits.NEW_OPEN.format(amount="CHF 837.76", invoice=nr) in html
+    _event, paper = credits.release(db, staff, order.object_id, data)
+    assert "Empfangsschein" in documents.raw_of(db, paper).decode()
+    [state] = reminders.of_voucher(db, v)
+    assert state.open == D("837.76")
+    assert credits.credit_note(db, doc) == (f"Offen sind noch CHF 837.76 (Gutschrift {paper.object_id:09d} vom "
+                                            f"{clock.day(clock.today())}).")
+
+
+def test_credit_whole_no_payslip(db, staff):
+    """Ganz gutgeschrieben: nichts mehr offen – kein Zahlteil, kein Satz «Neu offen»."""
+    order, _v, doc = _invoiced(db, staff)
+    c = credits.draft(db, staff, order.object_id, CreditIn(invoice=str(doc.object_id), reason="Rücknahme"))
+    assert c.rest == 0
+    html = credits.paper(db, c, None)
+    assert "Empfangsschein" not in html and "Neu offen" not in html
+    assert credits.credit_note(db, doc) is None                         # noch keine Gutschrift
+    _credit(db, staff, order, doc, reason="Rücknahme")
+    assert credits.credit_note(db, doc) is None                         # nichts mehr offen
+
+
+def test_credit_after_payment_no_payslip(db, staff):
+    """Schon bezahlt, dann gutgeschrieben: an der Rechnung ist nichts offen (es ist zu viel bezahlt) – kein
+    Zahlteil."""
+    order, v, doc = _invoiced(db, staff)
+    payments.record(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank")
+    c = credits.draft(db, staff, order.object_id, CreditIn(invoice=str(doc.object_id), mode="rates",
+                                                             reason="Preisnachlass", rates=[_rate("normal", "200.00")]))
+    assert c.rest == 0 and "Empfangsschein" not in credits.paper(db, c, None)
+
+
+def test_old_qr_after_credit_is_matched_as_overpayment(db, staff):
+    """Zahlt der Kunde nach der Gutschrift trotzdem mit dem alten Zahlteil den alten Betrag, ordnet die Bankdatei
+    über dieselbe Referenz zu (``matched``) – der Beleg ist danach überzahlt (Rückzahlung, E5a)."""
+    from app.services import bank_file, qrbill
+    from tests.test_bankdatei import _camt054, _entry, _tx
+    order, v, doc = _invoiced(db, staff)
+    nr = f"{doc.object_id:09d}"
+    _credit(db, staff, order, doc, mode="rates", rates=[_rate("normal", "200.00")])
+    raw = _camt054(_entry("1037.76", [_tx("1037.76", qrbill.reference(nr), kind="SCOR")], ref="OLD-QR"))
+    company = order.company_object_id
+    [row] = bank_file.preview(db, staff, company, raw)["rows"]
+    assert row["state"] == "matched"
+    bank_file.book(db, staff, company, raw, "camt.xml")
+    assert payments.balance_of(db, v).state == "overpaid"
+
+
 def test_rounding_leaves_no_rest(db, staff):
     """MWST-Soll ``gutschrift_rundung_rest``: 2 × 0.55 = 1.10 / 0.09; 1 Stück → 0.55 / 0.04, das zweite →
     0.55 / 0.05 (der Rest). Gegenprobe: ``tax_on`` allein gäbe 0.04 – ein Rappen bliebe."""

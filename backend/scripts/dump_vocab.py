@@ -135,6 +135,9 @@ def build() -> str:
                   money.LINE_KINDS, "MoneyLineKind")
     lines += _map("WORK_PLACES", "Der Ort der Arbeit an einem Gegenstand (`vat_place.WORK_PLACES`).",
                   vat_place.WORK_PLACES, "WorkPlace")
+    lines += _map("WORK_WHERE", f"«{vat_place.WHERE_QUESTION}» – die Frage an eine Arbeit mit Bezug zum Ausland "
+                  "(`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe.",
+                  {k: {"label": w, "hint": h} for k, (w, h) in vat_place.WHERE.items()}, "WorkWhere")
     lines += _map("ASSEMBLY", "Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`).",
                   vat_place.ASSEMBLY, "Assembly")
     lines += _map("INCOTERMS", "Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz.",

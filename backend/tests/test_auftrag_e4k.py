@@ -51,8 +51,24 @@ def test_the_name_is_free_until_the_first_version_then_only_a_new_version_change
     two = templates.release(db, staff, tpl, AT_END, "Neuer Name", name="Service Regie Halle")
     assert (one.name, two.name) == ("Service Regie Kran", "Service Regie Halle")
     assert templates.name_of(db, tpl) == "Service Regie Halle"
-    three = templates.release(db, staff, tpl, AT_END, "Nur Inhalt")     # leer = der bisherige
+    three = templates.release(db, staff, tpl, OFFER, "Nur Inhalt")      # leer = der bisherige
     assert three.name == "Service Regie Halle"
+
+
+def test_version_unchanged_is_refused(db, staff):
+    """Keine Fassung ohne Änderung (R1 Korrekturen): gleicher Inhalt und gleicher Name → 422 am Feld
+    ``content`` mit «Nichts geändert»; nur der Name anders → geht durch; nur der Inhalt anders → geht durch.
+    Gegenprobe: die erste Fassung kennt keine Vorgängerin."""
+    tpl = templates.create(db, staff, "Service")
+    templates.release(db, staff, tpl, AT_END, "Erste")
+    with pytest.raises(Invalid) as exc:
+        templates.release(db, staff, tpl, AT_END, "Gleich")
+    assert exc.value.field == "content" and "Nichts geändert – Fassung 1 gilt schon so." == exc.value.detail
+    with pytest.raises(Invalid):
+        templates.release(db, staff, tpl, {"billing": "at_end", "steps": []}, "Gleich, nur anders geschrieben",
+                          name="Service")
+    assert templates.release(db, staff, tpl, AT_END, "Neuer Name", name="Service Kran").n == 2
+    assert templates.release(db, staff, tpl, OFFER, "Neuer Inhalt").n == 3
 
 
 def test_an_order_is_named_after_its_own_version(db, staff):

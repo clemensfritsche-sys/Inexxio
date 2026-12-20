@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock, locks
 from ..core.config import payment_service_ready
+from ..domain import communication as dc
 from ..domain import competences as comp
 from ..domain import currency as cur
 from ..domain import gates, money, number, policy
@@ -512,9 +513,7 @@ def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason:
     ihre Zeilen mit umgekehrtem Vorzeichen, Grund Pflicht, je Original genau einmal (eindeutiger
     Index ``reverses_id``), heute gebucht (Periode wie jede Buchung). ◄◄◄"""
     _may(actor, HAND)
-    event = db.get(MoneyEvent, event_id)
-    if event is None or event.voucher_id is None:
-        raise NotFound(f"Ein Geldereignis {event_id} an einem Beleg gibt es nicht.")
+    event = event_by_id(db, event_id)
     why = money.reason_problem(money.OFFSET, reason)
     if why:
         raise Invalid(why, field="reason")
@@ -1176,7 +1175,8 @@ tasks.source(lambda db, staff, now: _refund_tasks(db))
 def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] = None
                ) -> list[dict[str, Any]]:
     """Die Geldereignisse eines Belegs als Liste: Art, Datum, Brutto, Weg, Zahler, Referenz, Grund,
-    Papier, gegengebucht durch, und ob «Gegenbuchen» geht (``can_reverse`` – Auskunft UND Tor)."""
+    Papier, gegengebucht durch, und ob «Gegenbuchen» geht (``can_reverse`` – Auskunft UND Tor); an einer Zahlung
+    und Rückzahlung, ob «Bestätigung senden» geht (``can_confirm``, ``confirmed_at``)."""
     events = events_of(db, voucher)
     lines = _lines_by_event(db, events)
     by_id = {e.id: e for e in events}
@@ -1186,6 +1186,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     names = record_labels.labels(db, {e.payer_object_id for e in events if e.payer_object_id})
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     card = _card_rows(db, voucher, events, allowed)
+    sent = confirmed(db, voucher)
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -1203,8 +1204,16 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "reverses": e.reverses_id if e.reverses_id in by_id else None,
                     "reversed_by": undone.get(e.id),
                     "can_reverse": allowed and e.kind in money.REVERSIBLE and reverse_problem(db, e) is None,
-                    **card.get(e.id, {})})
+                    **_confirm_row(db, e, sent, allowed), **card.get(e.id, {})})
     return out
+
+
+def _confirm_row(db: Session, e: MoneyEvent, sent: dict[int, Any], allowed: bool) -> dict[str, Any]:
+    """«Bestätigung senden» an einer Zahlung oder Rückzahlung: wann zuletzt, ob es geht und warum nicht."""
+    if not allowed or e.kind not in CONFIRM_SUBJECT or e.reverses_id is not None:
+        return {}
+    why = confirm_problem(db, e, again=e.id in sent)
+    return {"confirmed_at": sent.get(e.id), "can_confirm": why is None, "confirm_why": why}
 
 
 def _card_rows(db: Session, voucher: Optional[Voucher], events: list[MoneyEvent], allowed: bool
@@ -1289,9 +1298,125 @@ def voucher_for_order(db: Session, order_nr: int) -> Voucher:
     return voucher
 
 
+def event_by_id(db: Session, event_id: int) -> MoneyEvent:
+    """Ein Geldereignis an einem Beleg – sonst ``NotFound``."""
+    event = db.get(MoneyEvent, event_id)
+    if event is None or event.voucher_id is None:
+        raise NotFound(f"Ein Geldereignis {event_id} an einem Beleg gibt es nicht.")
+    return event
+
+
 def voucher_of_event(db: Session, event: MoneyEvent) -> Voucher:
     """Der Beleg eines Geldereignisses."""
     voucher = db.get(Voucher, event.voucher_id) if event.voucher_id else None
     if voucher is None:
         raise NotFound(f"Das Geldereignis {event.id} hängt an keinem Beleg.")
     return voucher
+
+
+# ---------------------------------------------------------------------------
+# «Bestätigung senden» – eine Mail ohne MWST (R1 Korrekturen, Punkt 8, Inhaber 20.12.2026)
+# ---------------------------------------------------------------------------
+
+#: Das Ereignis je gesendeter Bestätigung (``payload``: Beleg, Geldereignis, automatisch oder von Hand).
+CONFIRMED = "money.confirmed"
+#: Die Betreffe – nie «Quittung», nie eine Steuer (eine Quittung mit MWST gibt es nur vor jeder Rechnung).
+CONFIRM_SUBJECT = {money.PAYMENT: "Zahlung erhalten – {about}", money.REFUND: "Rückzahlung – {about}"}
+
+_CONFIRMED_SQL = text("SELECT payload ->> 'event', max(at) FROM log WHERE event = :name AND object_id = :place "
+                      "AND payload ->> 'voucher' = :voucher GROUP BY 1")
+
+
+def confirm_lead(name: str, *, kind: str, amount: str, order: str, day: str, invoice: Optional[str] = None,
+                 card: bool = False) -> str:
+    """►► **Der Text der Bestätigung** – ein Satz, wie man schreibt: Betrag, Tag, Auftrag (und Rechnung). Ohne
+    Steuer, ohne «Quittung» – die Rechnung ist der Beleg (MWSTG Art. 26; OR 88: auf Verlangen). ◄◄"""
+    if kind == money.REFUND:
+        body = f"wir haben Ihnen am {day} {amount} zurückbezahlt (Auftrag {order})."
+        return f"{dc.greeting(name)}\n\nGerne bestätigen wir: {body}"
+    what = f"für die Rechnung {invoice} (Auftrag {order})" if invoice else f"für den Auftrag {order}"
+    way = " mit Karte" if card else ""
+    return f"{dc.greeting(name)}\n\nIhre Zahlung von {amount} {what} ist am {day}{way} bei uns eingegangen. Vielen Dank!"
+
+
+def confirmed(db: Session, voucher: Optional[Voucher]) -> dict[int, Any]:
+    """►► **Welche Zahlungen und Rückzahlungen bestätigt sind** – Geldereignis → wann zuletzt. ◄◄"""
+    if voucher is None:
+        return {}
+    rows = db.execute(_CONFIRMED_SQL, {"name": CONFIRMED, "place": place_of(db, voucher),
+                                       "voucher": str(voucher.id)}).all()
+    return {int(e): at for e, at in rows if e and str(e).isdigit()}
+
+
+def confirm_problem(db: Session, event: MoneyEvent, *, again: bool = False) -> Optional[str]:
+    """►► **Warum es zu diesem Geldereignis keine Bestätigung gibt** – oder ``None``: eine Zahlung oder
+    Rückzahlung, nicht gegengebucht, die Partei hat eine E-Mail, das Postfach der Gesellschaft kann senden; schon
+    bestätigt nur mit «Neu senden» (``again``). ↔ ``assert_confirm``. ◄◄"""
+    from . import mailbox, people
+    if event.kind not in CONFIRM_SUBJECT or event.reverses_id is not None:
+        return "Bestätigt wird eine Zahlung oder eine Rückzahlung."
+    if db.query(MoneyEvent.id).filter(MoneyEvent.reverses_id == event.id).first() is not None:
+        return "Diese Buchung ist gegengebucht – es gibt nichts zu bestätigen."
+    voucher = voucher_of_event(db, event)
+    who = people.by_object_id(db, voucher.party_object_id)
+    if who is None or not people.is_email((who.email or "").strip()):
+        return "Die Partei des Auftrags hat keine E-Mail – die Bestätigung geht per Mail."
+    if mailbox.usable(db, dc.company(voucher.company_object_id)) is None:
+        return "Das Postfach der Gesellschaft ist nicht verbunden – ohne es geht keine Mail hinaus."
+    if not again and event.id in confirmed(db, voucher):
+        return "Schon bestätigt – ein zweites Mal mit «Neu senden»."
+    return None
+
+
+def assert_confirm(db: Session, event: MoneyEvent, *, again: bool = False) -> None:
+    """``confirm_problem`` als Tor – schon bestätigt: 409 ``confirmed``, sonst 409 ``confirm``."""
+    why = confirm_problem(db, event, again=again)
+    if why:
+        code = "confirmed" if not again and event.id in confirmed(db, voucher_of_event(db, event)) else "confirm"
+        raise Conflict(why, code=code)
+
+
+def _invoice_of_payment(db: Session, voucher: Voucher, event: MoneyEvent) -> Optional[Document]:
+    """Die Rechnung, auf die eine Zahlung geht: die jüngste, die an ihrem Tag gestellt war – sonst ``None``
+    (Vorauszahlung)."""
+    bills = [e for e in beleg.billed(db, voucher) if e.doc_date <= event.doc_date and e.document_id]
+    return db.get(Document, bills[-1].document_id) if bills else None
+
+
+def confirm(db: Session, actor: Optional[UserProfile], event: MoneyEvent, *, again: bool = False,
+            invoice: Optional[Document] = None) -> None:
+    """►►► **«Bestätigung senden»** – EINE Stelle für den Knopf an jeder Zahlung und Rückzahlung und für die
+    automatische Zahlungsbestätigung nach einer Kartenzahlung (``stripe_pay._thank``): eine Mail des Hauses über
+    ``outbox.deliver``, **ohne Papier und ohne MWST**; der Knopf führt zur Rechnung, wenn sie ohne Schloss ist.
+    Genau einmal je Geldereignis (``money.confirmed``, unter der Sperre des Belegs), ein zweites Mal nur mit
+    ``again``. ◄◄◄"""
+    from . import outbox, people
+    if actor is not None:
+        policy.require(actor, "money.payment")
+    voucher = voucher_of_event(db, event)
+    order = place_of(db, voucher)
+    if voucher.order_id is not None:
+        beleg.lock(db, db.get(Order, voucher.order_id))
+    assert_confirm(db, event, again=again)
+    who = people.by_object_id(db, voucher.party_object_id)
+    assert who is not None
+    paper = invoice if invoice is not None else (
+        _invoice_of_payment(db, voucher, event) if event.kind == money.PAYMENT else None)
+    code = voucher.currency
+    amount = f"{code} {cur.shown(_gross_of(db, event), code)}"
+    lead = confirm_lead(who.display_name or "", kind=event.kind, amount=amount,
+                        order=objects.obj_nr(order), day=clock.written(event.doc_date),
+                        invoice=objects.obj_nr(paper.object_id) if paper is not None else None,
+                        card=event.method == money.ONLINE)
+    docs = [paper] if paper is not None and paper.viewers is None else []
+    about = f"Rechnung {objects.obj_nr(paper.object_id)}" if paper is not None else f"Auftrag {objects.obj_nr(order)}"
+    outbox.deliver(db, channel=dc.company(voucher.company_object_id), to=[who.object_id],
+                   subject=CONFIRM_SUBJECT[event.kind].format(about=about), lead=lead,
+                   author=actor, documents=docs, word="Rechnung", about=[order])
+    log.event(db, CONFIRMED, order, {"voucher": voucher.id, "event": event.id, "again": again,
+                                     "auto": actor is None})
+
+
+def _gross_of(db: Session, event: MoneyEvent) -> Decimal:
+    return sum((ln.net + ln.tax for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id)),
+               Decimal(0))

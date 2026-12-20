@@ -101,32 +101,27 @@ def _deposit_with_clause(db, staff):
 
 def test_the_agb_from_2027_carry_the_clause_and_the_old_ones_do_not(db):
     """Die Vorlage ab 1.1.2027 trägt Ziff. 12.2 (10 %), Ziff. 6 mit der Mahngebühr bleibt; die Fassung vom
-    28.11.2026 trägt sie nicht – so erkennt sie ``legal.clause_problem``."""
+    28.11.2026 trägt sie nicht (die Aufgabe ``legal.outdated`` führt sie nach)."""
     new, old = legal.template("agb", CLAUSE_FROM), legal.template("agb", date(2026, 12, 20))
     assert new[0] == CLAUSE_FROM and old[0] == date(2026, 11, 28)
     assert "12.2 Rücktritt vor Fertigstellung" in new[1] and "Annullierungsentschädigung von 10 %" in new[1]
     assert "Mahngebühr" in new[1] and new[1].count("## ") == old[1].count("## ")
-    assert legal.clause_problem(db, _agb(db, CLAUSE_FROM)) is None
-    assert "tragen sie nicht" in legal.clause_problem(db, _agb(db, date(2026, 12, 20)))
+    assert "Rücktritt vor Fertigstellung" not in old[1]
 
 
-def test_damages_only_with_the_clause_in_the_agb_of_the_acceptance(db, staff):
-    """Ohne Klausel in den AGB der angenommenen Offerte ist die Annullierungsentschädigung abgewiesen am Feld
-    ``fee.kind`` (mit dem Grund), die Vergütung geht; ``damages_why`` sagt es. Gegenprobe: mit den AGB ab
-    2027 geht sie, ``damages_why`` ist leer."""
+def test_damages_without_clause_allowed(db, staff):
+    """Die Annullierungsentschädigung geht auch mit AGB ohne Ziff. 12.2 (Prüfung entfernt, Inhaber 20.12.2026):
+    die Gebühr trägt den Code ``damages`` (ohne MWST, ohne Vermerk). Ohne Rechtsgrund bleibt die Abweisung am
+    Feld ``fee.kind`` (Gegenprobe: die Pflichtwahl bleibt)."""
     _agb(db, date(2026, 12, 20))
     order, v = _deposit_paid(db, staff)
+    assert "damages_why" not in credits.view(db, order, v, staff)
+    found = credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(
+        net="500.00", kind="damages")))
+    assert len(found["papers"]) == 2
     with pytest.raises(Invalid) as e:
-        credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00",
-                                                                                          kind="damages")))
-    assert e.value.field == "fee.kind" and "Ziff. 12.2" in e.value.detail and "tragen sie nicht" in e.value.detail
-    assert credits.view(db, order, v, staff)["damages_why"]
-    credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(
-        net="500.00", kind="remuneration", tax_code="normal")))
-    other, w = _deposit_with_clause(db, staff)
-    assert credits.view(db, other, w, staff)["damages_why"] is None
-    assert len(credits.cancel_preview(db, staff, other.object_id, CancelIn(
-        reason="weg", fee=FeeIn(net="500.00", kind="damages")))["papers"]) == 2
+        credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00")))
+    assert e.value.field == "fee.kind"
 
 
 def test_a_remuneration_takes_the_code_of_the_lines(db, staff):

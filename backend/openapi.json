@@ -9818,6 +9818,64 @@
         }
       }
     },
+    "/api/v1/erp/money/events/{event_id}/confirm": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Payment Confirm",
+        "description": "Eine Zahlung oder Rückzahlung der Partei per Mail bestätigen – ohne Papier und ohne MWST, genau einmal (ein zweites Mal mit `again`).",
+        "operationId": "payment_confirm_api_v1_erp_money_events__event_id__confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/money/events/{event_id}/reverse": {
       "post": {
         "tags": [
@@ -12414,6 +12472,19 @@
         "title": "ComposeOut",
         "description": "Das Papier dieser Runde – als A4-HTML und als Stand für die nächste Runde."
       },
+      "ConfirmIn": {
+        "properties": {
+          "again": {
+            "type": "boolean",
+            "title": "Again",
+            "description": "«Neu senden»: schon bestätigt, noch einmal (sonst 409 `confirmed`).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ConfirmIn",
+        "description": "**Bestätigung senden** – eine Mail ohne MWST zu einer Zahlung oder Rückzahlung."
+      },
       "ConsentRow": {
         "properties": {
           "subscribed": {
@@ -14249,6 +14320,37 @@
             ],
             "title": "Card Pending",
             "description": "An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht»."
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At",
+            "description": "An einer Zahlung oder Rückzahlung: wann zuletzt eine Bestätigung hinausging (`money.confirmed`) – sonst leer."
+          },
+          "can_confirm": {
+            "type": "boolean",
+            "title": "Can Confirm",
+            "description": "«Bestätigung senden» geht (bzw. «Neu senden», wenn schon bestätigt) – Recht, E-Mail der Partei, Postfach (`payments.confirm_problem`).",
+            "default": false
+          },
+          "confirm_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Why",
+            "description": "Warum «Bestätigung senden» nicht geht – nur an einer Zahlung oder Rückzahlung, die man bestätigen dürfte."
           }
         },
         "type": "object",
@@ -14428,7 +14530,7 @@
               }
             ],
             "title": "Kind",
-            "description": "Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`)."
+            "description": "Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn der Kunde vor der Ablieferung zurücktritt und es nicht um geleistete Arbeit geht."
           },
           "tax_code": {
             "anyOf": [
@@ -15772,7 +15874,7 @@
               "service"
             ],
             "title": "Kind",
-            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
+            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit), 'service' (Arbeit: nur Planung, Beratung, Schulung). Ware = ein Gegenstand wird geliefert; Arbeit = jede Arbeit (Service, Reparatur, Prüfung, Montage) – im Inland genügt `work` ohne Ort. Mit Bezug zum Ausland (Lieferadresse oder Sitz ausserhalb CH, LI, Büsingen; `abroad`) braucht eine Arbeit die Antwort auf «Wo und woran?»: an einem Gegenstand `work` mit `work_place`, nur Planung, Beratung, Schulung `service`. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
           },
           "work_place": {
             "anyOf": [
@@ -15788,7 +15890,7 @@
               }
             ],
             "title": "Work Place",
-            "description": "Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse."
+            "description": "Nur bei `work`: der Ort der Arbeit, 'workshop' (bei INEXXIO), 'site' (beim Kunden). Leer im Inland; mit Bezug zum Ausland Pflicht (sonst hält das Papier). Beim Kunden heisst: im Land der Lieferadresse."
           },
           "text": {
             "type": "string",
@@ -15862,7 +15964,7 @@
           "price"
         ],
         "title": "LineIn",
-        "description": "**Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung."
+        "description": "**Eine Position** am Beleg des Auftrags – Ware oder Arbeit."
       },
       "LineLeftOut": {
         "properties": {
@@ -16016,7 +16118,7 @@
               }
             ],
             "title": "Kind",
-            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
+            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit), 'service' (Arbeit: nur Planung, Beratung, Schulung). Ware = ein Gegenstand wird geliefert; Arbeit = jede Arbeit (Service, Reparatur, Prüfung, Montage) – im Inland genügt `work` ohne Ort. Mit Bezug zum Ausland (Lieferadresse oder Sitz ausserhalb CH, LI, Büsingen; `abroad`) braucht eine Arbeit die Antwort auf «Wo und woran?»: an einem Gegenstand `work` mit `work_place`, nur Planung, Beratung, Schulung `service`. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
           },
           "work_place": {
             "anyOf": [
@@ -16032,7 +16134,7 @@
               }
             ],
             "title": "Work Place",
-            "description": "Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse."
+            "description": "Nur bei `work`: der Ort der Arbeit, 'workshop' (bei INEXXIO), 'site' (beim Kunden). Leer im Inland; mit Bezug zum Ausland Pflicht (sonst hält das Papier). Beim Kunden heisst: im Land der Lieferadresse."
           },
           "text": {
             "anyOf": [
@@ -16925,7 +17027,7 @@
           "abroad": {
             "type": "boolean",
             "title": "Abroad",
-            "description": "Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.",
+            "description": "Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung, und eine Arbeit fragt «Wo und woran?».",
             "default": false
           },
           "place_hints": {
@@ -17227,18 +17329,6 @@
             "type": "array",
             "title": "Fee Codes",
             "description": "Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen."
-          },
-          "damages_why": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Damages Why",
-            "description": "Warum es keine Annullierungsentschädigung gibt (AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar."
           },
           "delivery_hint": {
             "anyOf": [
@@ -19884,6 +19974,18 @@
               }
             ],
             "description": "Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf)."
+          },
+          "credit_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Note",
+            "description": "Nur bei einer Rechnung mit Gutschrift und offenem Rest: «Offen sind noch CHF x (Gutschrift <Nr> vom …).» – ihr Zahlteil gilt nicht mehr, der der Gutschrift schon; sonst leer."
           },
           "offer": {
             "anyOf": [

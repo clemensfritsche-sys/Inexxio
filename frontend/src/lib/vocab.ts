@@ -214,8 +214,8 @@ export const FEDERAL_RATES: Readonly<Record<string, readonly (readonly [string, 
 /** Arten einer Position am Beleg (`money.LINE_KINDS`). */
 export const MONEY_LINE_KINDS = {
   "goods": "Ware",
-  "work": "Arbeit an einem Gegenstand",
-  "service": "Dienstleistung",
+  "work": "Arbeit",
+  "service": "Arbeit: nur Planung, Beratung, Schulung",
 } as const;
 export type MoneyLineKind = keyof typeof MONEY_LINE_KINDS;
 
@@ -225,6 +225,14 @@ export const WORK_PLACES = {
   "site": "beim Kunden",
 } as const;
 export type WorkPlace = keyof typeof WORK_PLACES;
+
+/** «Wo und woran?» – die Frage an eine Arbeit mit Bezug zum Ausland (`vat_place.WHERE`): Ort der Arbeit bzw. `service` → Wort und Hilfe. */
+export const WORK_WHERE = {
+  "workshop": {"label": "bei uns, an einer Maschine oder einem Fahrzeug", "hint": "Service, Reparatur, Prüfung, Umbau bei INEXXIO."},
+  "site": {"label": "beim Kunden, an einer Maschine oder Anlage", "hint": "Service, Reparatur, Prüfung, Montage vor Ort."},
+  "service": {"label": "nur Planung, Beratung, Schulung", "hint": "Engineering, Pläne, Beratung, Schulung – ohne Arbeit an einem Gegenstand."},
+} as const;
+export type WorkWhere = keyof typeof WORK_WHERE;
 
 /** Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`). */
 export const ASSEMBLY = {

@@ -70,9 +70,12 @@ class InvoiceState:
                                     today=today)
 
 
-def states(db: Session, vouchers: list[Voucher]) -> dict[int, list[InvoiceState]]:
+def states(db: Session, vouchers: list[Voucher], credit: Optional[tuple[int, Decimal]] = None
+           ) -> dict[int, list[InvoiceState]]:
     """►►► **Je Beleg seine Rechnungen mit «offen je Rechnung» und den Mahnungen** – drei Abfragen für
-    alle Belege (Ereignisse mit Zeilen, Papiere, Mahnungen). ◄◄◄"""
+    alle Belege (Ereignisse mit Zeilen, Papiere, Mahnungen). ◄◄◄ ``credit`` = (Rechnung, Betrag brutto) einer
+    Gutschrift, die erst entsteht: so stünde es danach – dieselbe Rechnung wie für die Mahnung, für den Zahlteil
+    der Gutschrift (R1 Korrekturen, Punkt 7)."""
     by_id = {v.id: v for v in vouchers}
     if not by_id:
         return {}
@@ -93,12 +96,15 @@ def states(db: Session, vouchers: list[Voucher]) -> dict[int, list[InvoiceState]
     out: dict[int, list[InvoiceState]] = {}
     for vid, v in by_id.items():
         mine = [e for e in events if e.voucher_id == vid]
-        b = money.balance(_entries(mine, lines))
+        extra = [money.Entry(money.CREDIT, credit[1])] if credit is not None else []
+        b = money.balance(_entries(mine, lines) + extra)
         found = []
         for e in (x for x in mine if x.kind in money.INVOICE_KINDS):
             gross = sum((ln.net + ln.tax for ln in lines[e.id]), Decimal(0))
             credited = sum((ln.net + ln.tax for c in mine if c.kind == money.CREDIT and c.credits_id == e.id
                             for ln in lines[c.id]), Decimal(0))
+            if credit is not None and credit[0] == e.id:
+                credited += credit[1]
             doc = papers.get(e.document_id)
             found.append(InvoiceState(
                 event=e, number=objects.obj_nr(doc.object_id) if doc is not None else "",
@@ -109,6 +115,15 @@ def states(db: Session, vouchers: list[Voucher]) -> dict[int, list[InvoiceState]
             s.open = rest
         out[vid] = found
     return out
+
+
+def open_after_credit(db: Session, voucher: Voucher, invoice_event_id: int, gross: Decimal) -> Decimal:
+    """►► **Was an dieser Rechnung nach einer Gutschrift über ``gross`` noch offen wäre** – ``states`` mit der
+    Gutschrift, die erst entsteht (dieselbe Zahl, die die Mahnung danach zeigte). ◄◄"""
+    for s in states(db, [voucher], credit=(invoice_event_id, gross)).get(voucher.id, []):
+        if s.event.id == invoice_event_id:
+            return s.open
+    return Decimal(0)
 
 
 def _entries(events: list[MoneyEvent], lines: dict[int, list[MoneyLine]]) -> list[money.Entry]:

@@ -20,7 +20,7 @@
   gelungene Erstattung eine Rückzahlung über ``payments.refund`` (Weg ``online``, Referenz = Kennung der
   Erstattung ``re_…``, Beleg über die gebuchte Zahlung) – genau einmal, das Geld ist dann schon draussen.
 * **Zahlungsbestätigung** (E5 Runde 2, E3): eine neu gebuchte Kartenzahlung schreibt genau eine Mail des Hauses
-  (``_thank`` über ``outbox.deliver``).
+  (``_thank`` über ``payments.confirm`` – dieselbe Mail wie der Knopf «Bestätigung senden»).
 
 ## Ohne Schlüssel gibt es das alles nicht
 
@@ -40,7 +40,6 @@ from sqlalchemy.orm import Session
 from ..core import clock, locks, outside, report
 from ..core.config import get_settings, payment_service_ready
 from ..domain import currency as cur
-from ..domain import communication as dc
 from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, MoneyEvent, Voucher
@@ -448,8 +447,8 @@ def _book(db: Session, session: dict[str, Any]) -> str:
     amount = _amount_of(session.get("amount_total"), voucher.currency)
     try:
         with db.begin_nested():
-            payments.record(db, None, voucher, day=clock.today(), amount=amount, method=money.ONLINE,
-                            reference=reference, source=payments.STRIPE)
+            event = payments.record(db, None, voucher, day=clock.today(), amount=amount, method=money.ONLINE,
+                                    reference=reference, source=payments.STRIPE)
     except Conflict as exc:
         if exc.code == "reference":
             return "known"
@@ -458,42 +457,24 @@ def _book(db: Session, session: dict[str, Any]) -> str:
     except Rejected as exc:
         report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
         return "unbooked"
-    _thank(db, voucher, amount, str((session.get("metadata") or {}).get("invoice") or ""))
+    _thank(db, event, str((session.get("metadata") or {}).get("invoice") or ""))
     return "booked"
 
 
-#: Der Betreff der Zahlungsbestätigung (E3) – das Papier, um das es geht.
-THANKS_SUBJECT = "Zahlung erhalten – Rechnung {invoice}"
-
-
-def thanks_lead(name: str, amount: str, invoice: str, order: str, day: str) -> str:
-    """Der Text der Zahlungsbestätigung – ein Satz, wie man schreibt (Betrag, Rechnung, Auftrag, Tag)."""
-    return (f"{dc.greeting(name)}\n\nIhre Zahlung von {amount} für die Rechnung {invoice} (Auftrag {order}) ist "
-            f"am {day} mit Karte bei uns eingegangen. Vielen Dank!")
-
-
-def _thank(db: Session, voucher: Voucher, amount: Decimal, invoice: str) -> None:
+def _thank(db: Session, event: MoneyEvent, invoice: str) -> None:
     """►► **Die Zahlungsbestätigung nach einer Kartenzahlung** (E5 Runde 2, E3) – genau einmal, weil nur eine
     **neu gebuchte** Zahlung sie schreibt (``booked``; eine zweite Zustellung ist ``known``, die Referenz ist
-    eindeutig) und sie in derselben Transaktion wie die Buchung entsteht. Eine Mail des Hauses
-    (``outbox.deliver``, unterschrieben von der Gesellschaft), kein neues Papier; der Knopf führt zur Rechnung,
-    wenn sie offen ist (ohne Schloss). Ohne verbundenes Postfach oder ohne E-Mail der Partei keine Mail – wie
-    die Eingangsbestätigung; eine Bestätigung, die nie hinausgeht, stünde als Lüge im Verlauf. Scheitert sie,
-    bleibt die Buchung (eigener Sicherungspunkt, Meldung). ◄◄"""
-    from . import mailbox, outbox
-    channel = dc.company(voucher.company_object_id)
-    who = people.by_object_id(db, voucher.party_object_id)
-    if who is None or not people.is_email((who.email or "").strip()) or mailbox.usable(db, channel) is None:
+    eindeutig) und sie in derselben Transaktion wie die Buchung entsteht. Dieselbe Mail wie «Bestätigung senden»
+    (``payments.confirm`` – EINE Stelle, ohne Papier, ohne MWST, unterschrieben von der Gesellschaft). Ohne
+    verbundenes Postfach oder ohne E-Mail der Partei keine Mail (``payments.confirm_problem``); eine Bestätigung,
+    die nie hinausgeht, stünde als Lüge im Verlauf. Scheitert sie, bleibt die Buchung (eigener Sicherungspunkt,
+    Meldung). ◄◄"""
+    if payments.confirm_problem(db, event) is not None:
         return
     paper = db.query(Document).filter(Document.object_id == int(invoice)).first() if invoice.isdigit() else None
-    docs = [paper] if paper is not None and paper.viewers is None else []
-    order = payments.place_of(db, voucher)
-    lead = thanks_lead(who.display_name or "", f"{voucher.currency} {cur.shown(amount, voucher.currency)}",
-                       invoice, objects.obj_nr(order), clock.written(clock.today()))
     try:
         with db.begin_nested():
-            outbox.deliver(db, channel=channel, to=[who.object_id], subject=THANKS_SUBJECT.format(invoice=invoice),
-                           lead=lead, documents=docs, word="Rechnung", about=[order])
+            payments.confirm(db, None, event, invoice=paper)
     except Exception as exc:  # noqa: BLE001 – die Buchung steht, die Mail ist eine Kür
         report.error(f"Zahlungsdienst: Zahlungsbestätigung zur Rechnung {invoice} nicht angelegt – {exc}")
 

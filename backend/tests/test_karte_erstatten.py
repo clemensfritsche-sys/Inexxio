@@ -286,3 +286,83 @@ def test_the_receipt_goes_out_in_an_ordinary_mail(db, staff):
     about = {p.object_id for p in db.query(MessageParty).filter(MessageParty.message_id == msg.id,
                                                                MessageParty.role == "about")}
     assert receipt.object_id in about
+
+
+# ---------------------------------------------------------------------------
+# R1 Punkt 8 – «Bestätigung senden» an jeder Zahlung und Rückzahlung (Inhaber 20.12.2026)
+# ---------------------------------------------------------------------------
+
+def _confirms(db, about: str) -> list[Message]:
+    return db.query(Message).filter(Message.subject.like(f"% – {about}")).order_by(Message.id).all()
+
+
+def test_a_payment_is_confirmed_once_then_only_again(db, staff):
+    """Eine Zahlung von Hand → «Bestätigung senden»: genau eine Mail des Hauses, Betreff «Zahlung erhalten –
+    Rechnung <Nr>», kein Papier, keine Steuer, kein Wort «Quittung». Ein zweites Mal 409 ``confirmed``; mit
+    «Neu senden» (``again``) geht es. Die Zeile sagt ``confirmed_at`` (dann heisst der Knopf «Neu senden») und ``can_confirm``."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+    event = payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
+    row = {e["id"]: e for e in payments.events_out(db, voucher, staff)}[event.id]
+    assert row["can_confirm"] and row["confirmed_at"] is None
+    payments.confirm(db, staff, event)
+    nr = f"{paper.object_id:09d}"
+    [mail] = _confirms(db, f"Rechnung {nr}")
+    assert mail.subject == f"Zahlung erhalten – Rechnung {nr}"
+    assert "CHF 1'037.76" in mail.body and nr in mail.body
+    for word in ("MWST", "Quittung", "8.1"):
+        assert word not in mail.body and word not in (mail.html or "")
+    row = {e["id"]: e for e in payments.events_out(db, voucher, staff)}[event.id]
+    assert row["confirmed_at"] is not None and row["can_confirm"]       # der Knopf heisst nun «Neu senden»
+    with pytest.raises(Conflict) as e:
+        payments.confirm(db, staff, event)
+    assert e.value.code == "confirmed"
+    payments.confirm(db, staff, event, again=True)
+    assert len(_confirms(db, f"Rechnung {nr}")) == 2
+
+
+def test_a_refund_is_confirmed_and_a_reversed_payment_is_not(db, staff):
+    """Eine Rückzahlung bekommt ihre Bestätigung («Rückzahlung – Auftrag <Nr>»); eine Gegenbuchung und die
+    gegengebuchte Zahlung nicht (Gegenprobe)."""
+    paper, voucher, _ = _sent_invoice(db, staff)
+    payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
+    extra = payments.record(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
+    back = payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
+    assert payments.confirm_problem(db, back) is None
+    payments.confirm(db, staff, back)
+    order = payments.place_of(db, voucher)
+    [mail] = _confirms(db, f"Auftrag {order:09d}")
+    assert mail.subject.startswith("Rückzahlung") and "CHF 100.00" in mail.body and "MWST" not in mail.body
+    wrong = payments.record(db, staff, voucher, day=clock.today(), amount=D("5.00"), method="bank")
+    gone = payments.reverse(db, staff, wrong.id, reason="Falsch erfasst")
+    assert payments.confirm_problem(db, gone) and payments.confirm_problem(db, wrong)
+    assert payments.confirm_problem(db, extra) is None
+
+
+def test_no_confirmation_without_a_mailbox(db, staff):
+    """Ohne verbundenes Postfach gibt es keinen Weg hinaus – der Knopf sagt es, das Tor weist ab."""
+    from app.models import Mailbox
+    paper, voucher, _ = _sent_invoice(db, staff)
+    event = payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
+    for box in db.query(Mailbox):
+        box.is_active = False
+    db.flush()
+    assert "Postfach" in payments.confirm_problem(db, event)
+    with pytest.raises(Conflict):
+        payments.confirm(db, staff, event)
+
+
+def test_the_confirm_route(db, staff, http):
+    """``POST …/money/events/{id}/confirm`` antwortet mit dem Abschnitt «Geld»; das zweite Mal 409."""
+    from app.core.auth import get_current_user
+    from app.main import app
+    paper, voucher, _ = _sent_invoice(db, staff)
+    event = payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
+    app.dependency_overrides[get_current_user] = lambda: staff
+    r = http.post(f"/api/v1/erp/money/events/{event.id}/confirm", json={})
+    assert r.status_code == 200, r.text
+    row = [e for e in r.json()["events"] if e["id"] == event.id][0]
+    assert row["confirmed_at"] and row["can_confirm"]
+    r = http.post(f"/api/v1/erp/money/events/{event.id}/confirm", json={})
+    assert r.status_code == 409 and r.json()["code"] == "confirmed"
+    assert http.post(f"/api/v1/erp/money/events/{event.id}/confirm", json={"again": True}).status_code == 200
+    app.dependency_overrides.pop(get_current_user, None)
