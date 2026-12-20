@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Banknote, CircleCheck, Clock, HandCoins, Redo2, Undo2, XCircle } from 'lucide-react';
+import { Banknote, CircleCheck, Clock, CreditCard, HandCoins, Redo2, Send, Undo2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
-import { day, today } from '@/lib/when';
+import { day, NOTHING, today } from '@/lib/when';
 import { MONEY_EVENT_WORDS, MONEY_STATES, PAYMENT_METHODS, WRITEOFF_REASONS, lookup } from '@/lib/vocab';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
 import { StatusBadge } from '@/components/erp/fields';
@@ -17,6 +17,7 @@ import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
 import { InvoiceExtras } from './order-correct';
+import { useSendReceipt } from './order-paper';
 import type { MoneyEvent, Order, OrderMoney as Money } from '@/types';
 
 /**
@@ -99,13 +100,21 @@ export function MoneyEvents({ order, money }: { order: Order; money: Money }) {
   );
 }
 
+/** Ein leiser Knopf in der Zeile eines Ereignisses – sichtbar auch am Handy. */
+const ROW_BTN = { flex: 'none', border: 0, background: 'none', padding: '4px 0', cursor: 'pointer', fontSize: 12,
+  color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 } as const;
+
 function EventRow({ order, money, event: e }: { order: Order; money: Money; event: MoneyEvent }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'reverse' | 'card' | null>(null);
+  const sendReceipt = useSendReceipt(order);
   const undone = e.reversed_by != null;
   const meta = [
     ...(undone ? ['gegengebucht'] : e.reverses != null ? ['hebt eine Buchung auf'] : []),
     ...metaOf(e, money.party),
   ];
+  // Eine Vorauszahlung trägt ihre Quittung – «Quittung senden» öffnet die Mail mit dem Papier (E4).
+  const receipt = e.kind === 'payment' && !undone && e.document_object_id != null ? e.document_object_id : null;
+  const actions = (e.can_reverse || e.can_card_refund || receipt != null) && !asking;
   const word = lookup(MONEY_EVENT_WORDS, e.kind) ?? e.word;
   // Eine Rechnung trägt darunter ihren Stand, Gutschrift und Mahnung (E5a).
   const bill = BILLS.has(e.kind) && !undone
@@ -121,19 +130,33 @@ function EventRow({ order, money, event: e }: { order: Order; money: Money; even
         tip={`Journal ${e.journal_no} · Periode ${day(e.period)}`}
         amount={<span style={undone ? { textDecoration: 'line-through', color: 'var(--fg-4)' } : undefined}>
           <Amount value={e.gross} currency={money.currency} /></span>} />
-      {(meta.length > 0 || (e.can_reverse && !asking)) && (
-        <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', fontSize: 12, color: 'var(--fg-3)' }}>
-          <span style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{meta.join(' · ')}</span>
+      {(meta.length > 0 || actions) && (
+        <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', fontSize: 12, color: 'var(--fg-3)', flexWrap: 'wrap' }}>
+          <span style={{ overflowWrap: 'anywhere', minWidth: 0, marginRight: 'auto' }}>{meta.join(' · ')}</span>
           {/* Sichtbar auch am Handy – kein Knopf, der erst beim Zeigen erscheint. */}
-          {e.can_reverse && !asking && (
-            <button type="button" onClick={() => setAsking(true)}
-              style={{ marginLeft: 'auto', flex: 'none', border: 0, background: 'none', padding: '4px 0', cursor: 'pointer',
-                       fontSize: 12, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          {actions && receipt != null && (
+            <button type="button" style={ROW_BTN} onClick={() => sendReceipt(receipt)}
+              data-tip="Eine Mail an die Partei – die Quittung steht schon darin"><Send size={12} /> Quittung senden</button>
+          )}
+          {actions && e.can_card_refund && (
+            <button type="button" style={ROW_BTN} onClick={() => setAsking('card')}
+              data-tip="Über den Zahlungsdienst zurück auf die Karte – gebucht wird, sobald er es meldet">
+              <CreditCard size={12} /> Mit Karte erstatten</button>
+          )}
+          {actions && e.can_reverse && (
+            <button type="button" style={ROW_BTN} onClick={() => setAsking('reverse')}>
               <Undo2 size={12} /> Gegenbuchen</button>
           )}
         </div>
       )}
-      {asking && <Reverse order={order.object_id} event={e} onDone={() => setAsking(false)} />}
+      {e.card_pending && (
+        <div style={{ fontSize: 12, color: 'var(--fg-3)', display: 'flex', gap: 4, alignItems: 'baseline' }}>
+          <Clock size={12} style={{ alignSelf: 'center' }} /> Erstattung ausgelöst, wird gebucht ·{' '}
+          <Amount value={e.card_pending} currency={money.currency} size={12} weight={500} />
+        </div>
+      )}
+      {asking === 'reverse' && <Reverse order={order.object_id} event={e} onDone={() => setAsking(null)} />}
+      {asking === 'card' && <CardRefund order={order.object_id} money={money} event={e} onDone={() => setAsking(null)} />}
       {bill && <InvoiceExtras order={order} money={money} inv={bill} />}
     </div>
   );
@@ -163,10 +186,46 @@ function Reverse({ order, event, onDone }: { order: number; event: MoneyEvent; o
   );
 }
 
+/** Ein neuer Schlüssel je Dialog – derselbe Schlüssel erstattet beim Dienst nie zweimal (E2). */
+const dialogKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
+  ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
+
+/**
+ * **Mit Karte erstatten** (E5 Runde 2, E2) – Betrag (vorbelegt: was diese Zahlung brachte, höchstens was sich
+ * erstatten lässt), ein Schlüssel je geöffnetem Dialog. Gebucht wird nichts: bis der Zahlungsdienst meldet, steht
+ * an der Zahlung «Erstattung ausgelöst, wird gebucht».
+ */
+function CardRefund({ order, money, event, onDone }: { order: number; money: Money; event: MoneyEvent; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [key] = useState(dialogKey);
+  const cap = money.card_refund_amount ?? '';
+  const [amount, setAmount] = useState(cap && Number(cap) < Number(event.gross) ? cap : event.gross);
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const { busy, run } = useAction('Nicht erstattet.');
+  const go = async () => {
+    setRefusal(null);
+    const res = await run(() => api.cardRefund(order, { payment: event.id, amount: amount.trim(), key }),
+      (e) => setRefusal(refusalOf(e)));
+    if (res) { qc.setQueryData(qk.orderMoney(order), res); onDone(); }
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 0 4px' }}>
+      <Field name="amount" label={`Betrag (${money.currency})`} value={amount} onChange={setAmount} decimals={2}
+        required autoFocus error={refusal ? refusal.msg : null} onEnter={() => void go()}
+        info={`Brutto, Teilbetrag erlaubt – höchstens ${cap || NOTHING}.`} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
+          onClick={() => void go()}><CreditCard size={14} /> Mit Karte erstatten</button>
+        <button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button>
+      </div>
+    </div>
+  );
+}
+
 type Open = 'pay' | 'writeoff' | 'refund' | null;
 
-/** Wie man eine Karte erstattet – im Zahlungsdienst; das ERP bucht die Rückzahlung dann selbst (Z2). */
-const CARD_REFUND = 'Eine Kartenzahlung erstattet man im Dashboard des Zahlungsdienstes – das ERP bucht sie dann selbst.';
+/** Wie man eine Karte erstattet – an der Zahlung; das ERP bucht die Rückzahlung, sobald der Dienst meldet (E2). */
+const CARD_REFUND = 'Eine Kartenzahlung erstattet man an ihrer Zeile mit «Mit Karte erstatten» – gebucht wird, sobald der Zahlungsdienst es meldet.';
 
 /** **Die Handlungen am Geld** – nur, was der Server erlaubt; je eine Maske in der Zeile. */
 export function MoneyActions({ order, money }: { order: Order; money: Money }) {

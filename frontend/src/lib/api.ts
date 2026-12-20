@@ -1168,6 +1168,11 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/refunds', { path: { object_id: objectId }, body });
   }
 
+  /** «Mit Karte erstatten» (E2) – ausgelöst beim Zahlungsdienst, gebucht erst über seine Meldung. */
+  cardRefund(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/card-refunds'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/card-refunds', { path: { object_id: objectId }, body });
+  }
+
   /** Das Papier der nächsten Mahnung ohne Nummer – nichts gespeichert. */
   reminderPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/preview', { path: { object_id: objectId }, body });

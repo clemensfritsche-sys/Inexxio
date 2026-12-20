@@ -3402,6 +3402,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/card-refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card Refund
+         * @description Eine Kartenzahlung mit Karte erstatten (ganz oder teilweise) über den Zahlungsdienst – gebucht wird die Rückzahlung erst, wenn er es meldet; bis dahin steht sie als «ausgelöst»; derselbe Schlüssel erstattet nie zweimal.
+         */
+        post: operations["card_refund_api_v1_erp_orders__object_id__money_card_refunds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/reminder/preview": {
         parameters: {
             query?: never;
@@ -4219,6 +4239,27 @@ export interface components {
              * @default
              */
             lead: string;
+        };
+        /**
+         * CardRefundIn
+         * @description **Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet.
+         */
+        CardRefundIn: {
+            /**
+             * Payment
+             * @description Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses (`events[].id`, Weg `online`, `can_card_refund`).
+             */
+            payment: number;
+            /**
+             * Amount
+             * @description Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `card_refund_amount` (vorbelegt) und was diese Zahlung brachte.
+             */
+            amount: string;
+            /**
+             * Key
+             * @description Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal.
+             */
+            key: string;
         };
         /**
          * CertificateIn
@@ -5397,6 +5438,17 @@ export interface components {
             can_reverse: boolean;
             /** Credits */
             credits?: string | null;
+            /**
+             * Can Card Refund
+             * @description An einer Kartenzahlung: «Mit Karte erstatten» geht.
+             * @default false
+             */
+            can_card_refund: boolean;
+            /**
+             * Card Pending
+             * @description An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».
+             */
+            card_pending?: string | null;
         };
         /**
          * ExpenseConfirmIn
@@ -6779,9 +6831,20 @@ export interface components {
             refund_payee?: components["schemas"]["PartyOut"] | null;
             /**
              * Refund Note
-             * @description Bei einer Kartenzahlung: im Zahlungsdienst erstatten, das ERP bucht es selbst.
+             * @description Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst.
              */
             refund_note?: string | null;
+            /**
+             * May Card Refund
+             * @description «Mit Karte erstatten» geht an einer Kartenzahlung (E2).
+             * @default false
+             */
+            may_card_refund: boolean;
+            /**
+             * Card Refund Amount
+             * @description Was sich mit Karte höchstens erstatten lässt – ohne ausgelöste, noch nicht gebuchte Erstattungen.
+             */
+            card_refund_amount?: string | null;
             /**
              * Cancelled
              * @description Der Auftrag ist storniert.
@@ -8509,7 +8572,7 @@ export interface components {
             day?: string | null;
             /**
              * Method
-             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird im Zahlungsdienst erstattet – das ERP bucht sie dann selbst.
+             * @description Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird mit «Mit Karte erstatten» erstattet – das ERP bucht sie, wenn der Zahlungsdienst meldet.
              */
             method: string;
             /**
@@ -15754,6 +15817,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RefundIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_refund_api_v1_erp_orders__object_id__money_card_refunds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardRefundIn"];
             };
         };
         responses: {

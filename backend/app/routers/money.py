@@ -12,12 +12,12 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    AcceptIn, BankFileOut, CancelIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
+    AcceptIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
     PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
-from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites
+from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
 
@@ -175,6 +175,16 @@ def refund_record(object_id: int, data: RefundIn, db: Session = DB,
     voucher = payments.voucher_for_order(db, object_id)
     payments.refund(db, user, voucher, day=data.day or clock.today(), amount=payments.amount_of(data.amount),
                     method=data.method, payee=data.payee, reference=data.reference)
+    return money.view(db, object_id, user)
+
+
+@router.post("/orders/{object_id}/money/card-refunds", response_model=MoneyOut)
+def card_refund(object_id: int, data: CardRefundIn, db: Session = DB,
+                user: UserProfile = Depends(require_employee)):
+    """Eine Kartenzahlung mit Karte erstatten (ganz oder teilweise) über den Zahlungsdienst – gebucht wird die Rückzahlung erst, wenn er es meldet; bis dahin steht sie als «ausgelöst»; derselbe Schlüssel erstattet nie zweimal."""
+    voucher = payments.voucher_for_order(db, object_id)
+    stripe_pay.card_refund(db, user, voucher, payment=data.payment, amount=payments.amount_of(data.amount),
+                           key=data.key)
     return money.view(db, object_id, user)
 
 

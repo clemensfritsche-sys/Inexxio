@@ -14,10 +14,13 @@
   nichts hinaus), Beträge in der kleinsten Einheit der Währung (``_minor`` ↔ ``_amount_of``), der
   Schlüssel (``_api``).
 
-* **Erstatten** (E5a, Z2): erstattet wird **von Hand im Dashboard des Dienstes**; ``charge.refunded`` (je
+* **Erstatten** (E5a, Z2; E5 Runde 2, E2): ausgelöst im ERP mit ``card_refund`` (Refund API, Idempotency-Key je
+  Dialog, nur das Ereignis ``money.refund_requested``) oder im Dashboard des Dienstes; ``charge.refunded`` (je
   Erstattung der Zahlung) bzw. ``charge.refund.updated`` (eine Erstattung, die erst später gelingt) bucht je
   gelungene Erstattung eine Rückzahlung über ``payments.refund`` (Weg ``online``, Referenz = Kennung der
   Erstattung ``re_…``, Beleg über die gebuchte Zahlung) – genau einmal, das Geld ist dann schon draussen.
+* **Zahlungsbestätigung** (E5 Runde 2, E3): eine neu gebuchte Kartenzahlung schreibt genau eine Mail des Hauses
+  (``_thank`` über ``outbox.deliver``).
 
 ## Ohne Schlüssel gibt es das alles nicht
 
@@ -31,12 +34,14 @@ from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Iterator, Optional
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..core import clock, outside, report
+from ..core import clock, locks, outside, report
 from ..core.config import get_settings, payment_service_ready
 from ..domain import currency as cur
-from ..domain import money
+from ..domain import communication as dc
+from ..domain import money, policy
 from ..domain.errors import Conflict, Invalid, NotFound, Rejected
 from ..models import Document, MoneyEvent, Voucher
 from . import objects, payments, people
@@ -85,12 +90,13 @@ def _message(exc: Exception) -> str:
 
 
 @contextmanager
-def _speaking(what: str) -> Iterator[None]:
+def _speaking(what: str, field: Optional[str] = None) -> Iterator[None]:
     """►►► **Die eine Naht zum Dienst** – und alles, was durch sie kommt, spricht Deutsch.
 
     Sie steht um **jeden** Aufruf, der Geld bewegt (Vorbereiten, Erstatten): eine Stelle,
     die sie vergisst, ist genau die, an der wieder ein englischer Rohtext im Browser
-    steht. Eine Abweisung (``Rejected``) reist unangetastet weiter – sie ist bereits unser Satz.
+    steht. Eine Abweisung (``Rejected``) reist unangetastet weiter – sie ist bereits unser Satz;
+    ``field`` nennt das Feld, an dem der Satz des Dienstes steht (beim Erstatten der Betrag).
     Im Probelauf geht nichts zum Dienst (``core/outside.now``).
     """
     outside.now(what)
@@ -101,7 +107,7 @@ def _speaking(what: str) -> Iterator[None]:
     except Exception as exc:  # noqa: BLE001 – die Tür gibt nichts Technisches weiter
         log.warning("Zahlungsdienst: %s fehlgeschlagen – %s: %s",
                     what, type(exc).__name__, exc)
-        raise Conflict(_message(exc))
+        raise Conflict(_message(exc), field=field)
 
 #: Was wir vom Zahlungsdienst hören wollen — und sonst nichts. Jede weitere Meldung wird
 #: **quittiert und ignoriert**: ein Ereignis, das niemand liest, ist kein Fehler, und ein
@@ -264,6 +270,52 @@ def returned(doc: Document, session_id: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# «Mit Karte erstatten» (E5 Runde 2, E2) – ausgelöst im ERP, gebucht nur durch den Webhook
+# ---------------------------------------------------------------------------
+
+def card_refund(db: Session, actor: Any, voucher: Voucher, *, payment: int, amount: Decimal,
+                key: str) -> Optional[str]:
+    """►►► **Eine Kartenzahlung erstatten** – beim Dienst (Refund über ihre Kennung ``payment_intent``, Betrag in
+    der kleinsten Einheit, Teilbetrag erlaubt), **gebucht wird nichts**: die Rückzahlung bucht erst der Webhook
+    (``charge.refunded`` · ``charge.refund.updated``) – eine Quelle. Hier steht nur das Ereignis
+    ``money.refund_requested`` (Betrag, Zahlung, Kennung der Erstattung, Schlüssel). ◄◄◄
+
+    **Nie doppelt**: ``key`` ist der Schlüssel des Dialogs (der Browser wählt ihn beim Öffnen) – derselbe
+    Schlüssel noch einmal fragt den Dienst nicht und schreibt nichts (zurück die Kennung von damals); beim Dienst
+    ist er der Idempotency-Key. Die Obergrenze zieht ausgelöste, noch nicht gebuchte Erstattungen ab
+    (``payments.card_refundable``), geprüft unter der Sperre des Journals. Ein Fehler des Dienstes ist ein
+    deutscher Satz am Feld ``amount``; im Probelauf geht nichts hinaus (``_speaking`` → ``outside.now``).
+
+    Der Dienst wird **vor** dem Speichern gefragt (wie ``checkout``) – seine Antwort braucht das Ereignis. Geht
+    das Speichern danach schief, fehlt nur die Anzeige «ausgelöst»: gebucht wird trotzdem, durch den Webhook."""
+    policy.require(actor, "money.payment")
+    if not re.fullmatch(payments.KEY_PATTERN, key or ""):
+        raise Invalid("Der Schlüssel des Dialogs fehlt oder ist ungültig – bitte das Formular neu öffnen.",
+                      field="key")
+    paid = payments.card_payment(db, voucher, payment)
+    locks.xact(db, locks.JOURNAL, voucher.company_object_id)     # Obergrenze und Auslösen in einem Zug
+    for done in payments.requested_refunds(db, voucher, waiting=False):
+        if done.get("key") == key:
+            return str(done.get("refund") or "") or None
+    payments.assert_card_refund(db, voucher, paid, amount)
+    stripe = _api()
+    with _speaking("Mit Karte erstatten", field="amount"):
+        refund = _plain(stripe.Refund.create(
+            payment_intent=paid.reference, amount=_minor(amount, voucher.currency),
+            metadata={"company": str(voucher.company_object_id), "voucher": str(voucher.id),
+                      "payment": str(paid.id)},
+            idempotency_key=f"inexxio-refund-{key}"))
+    rid = str(refund.get("id") or "")
+    if not rid or refund.get("status") in FAILED:
+        raise Conflict(STRIPE_REASONS.get(str(refund.get("failure_reason") or ""), STRIPE_TROUBLE),
+                       field="amount")
+    events.event(db, payments.REFUND_REQUESTED, payments.place_of(db, voucher), {
+        "voucher": voucher.id, "payment": paid.id, "amount": cur.money(amount, voucher.currency),
+        "currency": voucher.currency, "refund": rid, "key": key})
+    return rid
+
+
+# ---------------------------------------------------------------------------
 # Die Rückmeldung – hier, und nur hier, wird online bezahltes Geld gebucht
 # ---------------------------------------------------------------------------
 
@@ -344,7 +396,44 @@ def _book(db: Session, session: dict[str, Any]) -> str:
     except Rejected as exc:
         report.error(f"Zahlungsdienst: Zahlung {reference} nicht gebucht – {exc.detail}")
         return "unbooked"
+    _thank(db, voucher, amount, str((session.get("metadata") or {}).get("invoice") or ""))
     return "booked"
+
+
+#: Der Betreff der Zahlungsbestätigung (E3) – das Papier, um das es geht.
+THANKS_SUBJECT = "Zahlung erhalten – Rechnung {invoice}"
+
+
+def thanks_lead(name: str, amount: str, invoice: str, order: str, day: str) -> str:
+    """Der Text der Zahlungsbestätigung – ein Satz, wie man schreibt (Betrag, Rechnung, Auftrag, Tag)."""
+    return (f"{dc.greeting(name)}\n\nIhre Zahlung von {amount} für die Rechnung {invoice} (Auftrag {order}) ist "
+            f"am {day} mit Karte bei uns eingegangen. Vielen Dank!")
+
+
+def _thank(db: Session, voucher: Voucher, amount: Decimal, invoice: str) -> None:
+    """►► **Die Zahlungsbestätigung nach einer Kartenzahlung** (E5 Runde 2, E3) – genau einmal, weil nur eine
+    **neu gebuchte** Zahlung sie schreibt (``booked``; eine zweite Zustellung ist ``known``, die Referenz ist
+    eindeutig) und sie in derselben Transaktion wie die Buchung entsteht. Eine Mail des Hauses
+    (``outbox.deliver``, unterschrieben von der Gesellschaft), kein neues Papier; der Knopf führt zur Rechnung,
+    wenn sie offen ist (ohne Schloss). Ohne verbundenes Postfach oder ohne E-Mail der Partei keine Mail – wie
+    die Eingangsbestätigung; eine Bestätigung, die nie hinausgeht, stünde als Lüge im Verlauf. Scheitert sie,
+    bleibt die Buchung (eigener Sicherungspunkt, Meldung). ◄◄"""
+    from . import mailbox, outbox
+    channel = dc.company(voucher.company_object_id)
+    who = people.by_object_id(db, voucher.party_object_id)
+    if who is None or not people.is_email((who.email or "").strip()) or mailbox.usable(db, channel) is None:
+        return
+    paper = db.query(Document).filter(Document.object_id == int(invoice)).first() if invoice.isdigit() else None
+    docs = [paper] if paper is not None and paper.viewers is None else []
+    order = payments.place_of(db, voucher)
+    lead = thanks_lead(who.display_name or "", f"{voucher.currency} {cur.shown(amount, voucher.currency)}",
+                       invoice, objects.obj_nr(order), clock.written(clock.today()))
+    try:
+        with db.begin_nested():
+            outbox.deliver(db, channel=channel, to=[who.object_id], subject=THANKS_SUBJECT.format(invoice=invoice),
+                           lead=lead, documents=docs, word="Rechnung", about=[order])
+    except Exception as exc:  # noqa: BLE001 – die Buchung steht, die Mail ist eine Kür
+        report.error(f"Zahlungsdienst: Zahlungsbestätigung zur Rechnung {invoice} nicht angelegt – {exc}")
 
 
 def _refunds_of(charge: dict[str, Any]) -> list[dict[str, Any]]:
@@ -387,7 +476,7 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
                          f"Rückzahlung gebucht (Auftrag {objects.obj_nr(place) if place else '?'}, "
                          f"Geldereignis {booked.id}) – im Dashboard prüfen und klären")
             return "failed"
-        return "pending"
+        return _refund_failed(db, refund) if ref else "pending"
     if refund.get("status") != "succeeded" or not ref:
         return "pending"
     paid = (db.query(MoneyEvent).filter(MoneyEvent.reference == str(intent or ""),
@@ -413,6 +502,26 @@ def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
         report.error(f"Zahlungsdienst: Erstattung {ref} nicht gebucht – {exc.detail}")
         return "unbooked"
     return "booked"
+
+
+_ASKED_SQL = text("SELECT object_id, payload ->> 'voucher' FROM log WHERE event = :name "
+                  "AND payload ->> 'refund' = :ref ORDER BY id LIMIT 1")
+
+
+def _refund_failed(db: Session, refund: dict[str, Any]) -> str:
+    """Eine im ERP ausgelöste Erstattung (``money.refund_requested``), die der Dienst ``failed`` bzw.
+    ``canceled`` meldet: sie wartet nicht mehr («ausgelöst» verschwindet), das Ereignis ``money.refund_failed``
+    sagt es im Verlauf, einmal; das Geld ist nicht draussen, gebucht wird nichts. Eine fremde bleibt ``pending``."""
+    ref = str(refund.get("id") or "")
+    asked = db.execute(_ASKED_SQL, {"name": payments.REFUND_REQUESTED, "ref": ref}).first()
+    if asked is None:
+        return "pending"
+    if db.execute(_ASKED_SQL, {"name": payments.REFUND_FAILED, "ref": ref}).first() is None:
+        events.event(db, payments.REFUND_FAILED, asked[0], {"voucher": asked[1], "refund": ref,
+                                                            "status": refund.get("status")})
+        report.warn(f"Zahlungsdienst: ausgelöste Erstattung {ref} ist «{refund.get('status')}» – nichts gebucht "
+                    f"(Auftrag {objects.obj_nr(asked[0])})")
+    return "failed"
 
 
 def _plain(obj: Any) -> dict[str, Any]:

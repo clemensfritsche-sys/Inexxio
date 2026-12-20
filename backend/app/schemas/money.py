@@ -177,11 +177,23 @@ class RefundIn(BaseModel):
     day: Optional[date] = Field(None, description="Der Tag, an dem das Geld hinausging, nicht in der "
                                 "Zukunft; leer = heute.")
     method: str = Field(max_length=10, description=f"Der Weg: {_METHODS}. Eine Kartenzahlung online wird "
-                        "im Zahlungsdienst erstattet – das ERP bucht sie dann selbst.")
+                        "mit «Mit Karte erstatten» erstattet – das ERP bucht sie, wenn der Zahlungsdienst meldet.")
     payee: Optional[int] = Field(None, description="Die Objektnummer, wer das Geld bekommt – eine Person "
                                  "oder eine Firma; leer = wer zuletzt bezahlt hat (`refund_payee`).")
     reference: Optional[str] = Field(None, max_length=80, description="Die Referenz der Bank (höchstens 80 "
                                      "Zeichen), eindeutig je Gesellschaft; leer = keine.")
+
+
+class CardRefundIn(BaseModel):
+    """**Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet."""
+
+    payment: int = Field(description="Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses "
+                         "(`events[].id`, Weg `online`, `can_card_refund`).")
+    amount: str = Field(max_length=20, description="Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; "
+                        "höchstens `card_refund_amount` (vorbelegt) und was diese Zahlung brachte.")
+    key: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$",
+                     description="Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. "
+                     "eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal.")
 
 
 class InvoiceIn(PartIn):
@@ -302,6 +314,9 @@ class EventOut(BaseModel):
     can_reverse: bool = False
     #: Die Gutschrift: die Nummer ihrer Rechnung (E5a).
     credits: Optional[str] = None
+    can_card_refund: bool = Field(False, description="An einer Kartenzahlung: «Mit Karte erstatten» geht.")
+    card_pending: Optional[str] = Field(None, description="An einer Kartenzahlung: ausgelöste Erstattungen, die "
+                                        "der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht».")
 
 
 class OpenItemOut(BaseModel):
@@ -499,8 +514,11 @@ class MoneyOut(BaseModel):
     refund_amount: Optional[str] = Field(None, description="Die Überzahlung – vorbelegter Betrag.")
     refund_payee: Optional[PartyOut] = Field(None, description="Wer zuletzt bezahlt hat – vorbelegter "
                                              "Empfänger.")
-    refund_note: Optional[str] = Field(None, description="Bei einer Kartenzahlung: im Zahlungsdienst "
-                                       "erstatten, das ERP bucht es selbst.")
+    refund_note: Optional[str] = Field(None, description="Bei einer Kartenzahlung: «Mit Karte erstatten» an "
+                                       "der Zahlung, gebucht durch den Zahlungsdienst.")
+    may_card_refund: bool = Field(False, description="«Mit Karte erstatten» geht an einer Kartenzahlung (E2).")
+    card_refund_amount: Optional[str] = Field(None, description="Was sich mit Karte höchstens erstatten lässt – "
+                                              "ohne ausgelöste, noch nicht gebuchte Erstattungen.")
     cancelled: bool = Field(False, description="Der Auftrag ist storniert.")
     cancelled_words: Optional[str] = Field(None, description="«Storniert am 3. März 2027».")
     may_cancel: bool = False

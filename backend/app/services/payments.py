@@ -34,6 +34,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
+from ..core.config import payment_service_ready
 from ..domain import competences as comp
 from ..domain import currency as cur
 from ..domain import gates, money, number, policy
@@ -522,6 +523,97 @@ def assert_refund(db: Session, voucher: Voucher, amount: Decimal) -> None:
         raise Conflict(why, code="refund", field="amount")
 
 
+# ---------------------------------------------------------------------------
+# «Mit Karte erstatten» (E5 Runde 2, E2) – ausgelöst im ERP, gebucht nur durch den Webhook
+# ---------------------------------------------------------------------------
+
+#: Das Ereignis einer im ERP ausgelösten Erstattung (``stripe_pay.card_refund``) – gebucht wird sie erst,
+#: wenn der Zahlungsdienst sie meldet (Referenz = Kennung der Erstattung ``re_…``).
+REFUND_REQUESTED = "money.refund_requested"
+#: Der Zahlungsdienst meldet eine ausgelöste Erstattung als gescheitert – sie wartet nicht mehr.
+REFUND_FAILED = "money.refund_failed"
+#: Der Schlüssel eines Dialogs «Mit Karte erstatten» (vom Browser beim Öffnen gewählt).
+KEY_PATTERN = r"^[A-Za-z0-9-]{8,64}$"
+
+_REQUESTED_SQL = text(
+    "SELECT payload FROM log WHERE event = :name AND object_id = :place ORDER BY id")
+
+
+def requested_refunds(db: Session, voucher: Optional[Voucher], *, waiting: bool = True) -> list[dict[str, Any]]:
+    """►► **Die ausgelösten Erstattungen eines Belegs** (``money.refund_requested``) – mit ``waiting`` nur die,
+    die noch **nicht gebucht** sind (keine Rückzahlung ``online`` mit ihrer Kennung) und nicht als gescheitert
+    gemeldet. EINE Lesart für Obergrenze und Anzeige «Erstattung ausgelöst, wird gebucht». ◄◄"""
+    if voucher is None:
+        return []
+    place = place_of(db, voucher)
+    rows = [r[0] for r in db.execute(_REQUESTED_SQL, {"name": REFUND_REQUESTED, "place": place})
+            if r[0] and str(r[0].get("voucher")) == str(voucher.id)]
+    if not waiting or not rows:
+        return rows
+    ids = [str(r.get("refund") or "") for r in rows]
+    booked = {e.reference for e in db.query(MoneyEvent.reference).filter(
+        MoneyEvent.company_object_id == voucher.company_object_id, MoneyEvent.kind == money.REFUND,
+        MoneyEvent.method == money.ONLINE, MoneyEvent.reference.in_(ids))}
+    failed = {str(r[0].get("refund")) for r in db.execute(_REQUESTED_SQL, {"name": REFUND_FAILED, "place": place})
+              if r[0]}
+    return [r for r in rows if str(r.get("refund")) not in booked | failed]
+
+
+def _waiting_sum(rows: list[dict[str, Any]], payment: Optional[int] = None) -> Decimal:
+    return sum((Decimal(str(r.get("amount") or 0)) for r in rows
+                if payment is None or str(r.get("payment")) == str(payment)), Decimal(0))
+
+
+def card_refundable(db: Session, voucher: Optional[Voucher]) -> Decimal:
+    """►►► **Was sich mit Karte erstatten lässt** (E2) – die Obergrenze wie bei jeder Rückzahlung: höchstens das
+    Zurückzahlbare (``money.refundable``) und was online kam und nicht erstattet ist (``online_left``), **abzüglich
+    der ausgelösten, noch nicht gebuchten Erstattungen** – ein zweiter Dialog erstattet nie dasselbe Geld. ◄◄◄"""
+    if voucher is None:
+        return Decimal(0)
+    b = balance_of(db, voucher)
+    whole = min(max(online_left(db, voucher), Decimal(0)), money.refundable(b))
+    return max(Decimal(0), whole - _waiting_sum(requested_refunds(db, voucher)))
+
+
+def card_payment(db: Session, voucher: Voucher, payment: int) -> MoneyEvent:
+    """Die Kartenzahlung, die erstattet wird – eine Zahlung ``online`` dieses Belegs, nicht gegengebucht."""
+    event = db.get(MoneyEvent, payment)
+    if (event is None or event.voucher_id != voucher.id or event.kind != money.PAYMENT
+            or event.method != money.ONLINE or not event.reference):
+        raise Invalid(f"Das Geldereignis {payment} ist keine Kartenzahlung dieses Auftrags.", field="payment")
+    return event
+
+
+def card_refund_problem(db: Session, voucher: Voucher, payment: MoneyEvent, amount: Decimal
+                        ) -> Optional[str]:
+    """►► **Warum diese Erstattung mit Karte nicht geht** – oder ``None``: grösser als 0, in der Genauigkeit der
+    Währung, höchstens ``card_refundable`` und höchstens, was diese Zahlung brachte, ohne ihre ausgelösten. ◄◄"""
+    code = voucher.currency
+    if amount <= 0:
+        return money.REFUND_POSITIVE
+    if amount != cur.round_to(amount, code):
+        return f"«{amount}» hat mehr Nachkommastellen, als {code} kennt."
+    cap = card_refundable(db, voucher)
+    if cap <= money.TOLERANCE:
+        if not balance_of(db, voucher).overpaid:
+            return ("Erstattet wird nur, was zu viel bezahlt ist – zuerst eine Gutschrift bzw. den Storno "
+                    "stellen.")
+        return ("Mit Karte ist nichts mehr zu erstatten – ausgelöste Erstattungen werden gebucht, sobald der "
+                "Zahlungsdienst sie meldet.")
+    paid = _gross(_lines_by_event(db, [payment])[payment.id])
+    cap = min(cap, paid - _waiting_sum(requested_refunds(db, voucher), payment.id))
+    if amount > cap:
+        return f"Mit Karte erstattet wird höchstens {code} {cur.shown(max(cap, Decimal(0)), code)}."
+    return None
+
+
+def assert_card_refund(db: Session, voucher: Voucher, payment: MoneyEvent, amount: Decimal) -> None:
+    """Dieselbe Regel als Tor – 409 ``refund`` am Feld ``amount``."""
+    why = card_refund_problem(db, voucher, payment, amount)
+    if why:
+        raise Conflict(why, code="refund", field="amount")
+
+
 def last_payer(db: Session, voucher: Optional[Voucher]) -> Optional[int]:
     """Wer zuletzt bezahlt hat (nicht gegengebucht) – der vorbelegte Empfänger einer Rückzahlung (R67)."""
     events = events_of(db, voucher)
@@ -980,6 +1072,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
     names = record_labels.labels(db, {e.payer_object_id for e in events if e.payer_object_id})
     allowed = viewer is not None and policy.may(viewer, "money.payment")
     gone = beleg.cancellation_of(db, voucher) is not None
+    card = _card_rows(db, voucher, events, allowed)
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -998,7 +1091,25 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "can_reverse": allowed and e.kind in money.REVERSIBLE
                     and e.method != money.ONLINE and e.id not in undone
                     and not (gone and e.kind == money.WRITEOFF)
-                    and not (e.kind == money.REFUND and e.credits_id is not None)})
+                    and not (e.kind == money.REFUND and e.credits_id is not None),
+                    **card.get(e.id, {})})
+    return out
+
+
+def _card_rows(db: Session, voucher: Optional[Voucher], events: list[MoneyEvent], allowed: bool
+               ) -> dict[int, dict[str, Any]]:
+    """Je Kartenzahlung, was «Mit Karte erstatten» braucht: ob es geht (``can_card_refund`` – Recht, Dienst
+    eingerichtet, etwas zu erstatten) und was ausgelöst ist und noch auf die Buchung wartet (``card_pending``)."""
+    cards = [e for e in events if e.kind == money.PAYMENT and e.method == money.ONLINE and e.reference]
+    if voucher is None or not cards:
+        return {}
+    waiting = requested_refunds(db, voucher)
+    can = allowed and payment_service_ready() and card_refundable(db, voucher) > money.TOLERANCE
+    out = {}
+    for e in cards:
+        pending = _waiting_sum(waiting, e.id)
+        out[e.id] = {"can_card_refund": can,
+                     "card_pending": cur.money(pending, voucher.currency) if pending > 0 else None}
     return out
 
 
@@ -1043,7 +1154,15 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
             "refund_payee": {"object_id": payee, "name": names[payee].name if payee in names else None}
             if payee else None,
             "refund_note": (f"{cur.money(online, voucher.currency)} kam online mit Karte – {ONLINE_REFUND}"
-                            if online > money.TOLERANCE else None)}
+                            if online > money.TOLERANCE else None),
+            **_card_view(db, voucher, allowed)}
+
+
+def _card_view(db: Session, voucher: Voucher, allowed: bool) -> dict[str, Any]:
+    """«Mit Karte erstatten» am Abschnitt (E2): ob es geht und wie viel höchstens (vorbelegt)."""
+    cap = card_refundable(db, voucher)
+    may = allowed and payment_service_ready() and cap > money.TOLERANCE
+    return {"may_card_refund": may, "card_refund_amount": cur.money(cap, voucher.currency) if may else None}
 
 
 def voucher_for_order(db: Session, order_nr: int) -> Voucher:

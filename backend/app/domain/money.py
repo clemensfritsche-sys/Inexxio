@@ -1127,8 +1127,9 @@ def keep_problem(b: Balance, *, cancelled: bool = False, currency: str = HOME_CU
 
 #: Der Satz zu einem Betrag ≤ 0 an einer Rückzahlung.
 REFUND_POSITIVE = "Eine Rückzahlung ist grösser als 0."
-#: Der Satz zu einer Kartenzahlung (Z2) – erstattet wird im Zahlungsdienst, gebucht über den Webhook.
-ONLINE_REFUND = "Im Zahlungsdienst erstatten – das ERP bucht es selbst."
+#: Der Satz zu einer Kartenzahlung (Z2, E5 Runde 2 E2) – erstattet wird über den Zahlungsdienst («Mit Karte
+#: erstatten» an der Zahlung), gebucht erst über seinen Webhook.
+ONLINE_REFUND = "an der Zahlung «Mit Karte erstatten»; gebucht wird, sobald der Zahlungsdienst es meldet."
 
 
 def refund_by_hand(b: Balance, online: Decimal) -> Decimal:

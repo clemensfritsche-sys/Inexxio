@@ -9317,6 +9317,64 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/card-refunds": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Card Refund",
+        "description": "Eine Kartenzahlung mit Karte erstatten (ganz oder teilweise) über den Zahlungsdienst – gebucht wird die Rückzahlung erst, wenn er es meldet; bis dahin steht sie als «ausgelöst»; derselbe Schlüssel erstattet nie zweimal.",
+        "operationId": "card_refund_api_v1_erp_orders__object_id__money_card_refunds_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardRefundIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/reminder/preview": {
       "post": {
         "tags": [
@@ -11164,6 +11222,37 @@
         "type": "object",
         "title": "CancelPreviewOut",
         "description": "Die Papiere eines Storno, wie sie entstünden – ohne Nummer."
+      },
+      "CardRefundIn": {
+        "properties": {
+          "payment": {
+            "type": "integer",
+            "title": "Payment",
+            "description": "Die Kartenzahlung, die erstattet wird: die Id des Geldereignisses (`events[].id`, Weg `online`, `can_card_refund`)."
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Amount",
+            "description": "Der Betrag BRUTTO, grösser als 0 – Teilbetrag erlaubt; höchstens `card_refund_amount` (vorbelegt) und was diese Zahlung brachte."
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Key",
+            "description": "Der Schlüssel des Dialogs (8–64 Zeichen, Buchstaben, Ziffern, Bindestrich, z. B. eine UUID), gewählt beim Öffnen: derselbe Schlüssel noch einmal erstattet nie ein zweites Mal."
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment",
+          "amount",
+          "key"
+        ],
+        "title": "CardRefundIn",
+        "description": "**Mit Karte erstatten** (E5 Runde 2, E2) – über den Zahlungsdienst; gebucht wird erst, wenn er es meldet."
       },
       "CertificateIn": {
         "properties": {
@@ -13892,6 +13981,24 @@
               }
             ],
             "title": "Credits"
+          },
+          "can_card_refund": {
+            "type": "boolean",
+            "title": "Can Card Refund",
+            "description": "An einer Kartenzahlung: «Mit Karte erstatten» geht.",
+            "default": false
+          },
+          "card_pending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Pending",
+            "description": "An einer Kartenzahlung: ausgelöste Erstattungen, die der Zahlungsdienst noch nicht gemeldet hat (brutto) – «wird gebucht»."
           }
         },
         "type": "object",
@@ -16660,7 +16767,25 @@
               }
             ],
             "title": "Refund Note",
-            "description": "Bei einer Kartenzahlung: im Zahlungsdienst erstatten, das ERP bucht es selbst."
+            "description": "Bei einer Kartenzahlung: «Mit Karte erstatten» an der Zahlung, gebucht durch den Zahlungsdienst."
+          },
+          "may_card_refund": {
+            "type": "boolean",
+            "title": "May Card Refund",
+            "description": "«Mit Karte erstatten» geht an einer Kartenzahlung (E2).",
+            "default": false
+          },
+          "card_refund_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Refund Amount",
+            "description": "Was sich mit Karte höchstens erstatten lässt – ohne ausgelöste, noch nicht gebuchte Erstattungen."
           },
           "cancelled": {
             "type": "boolean",
@@ -20084,7 +20209,7 @@
             "type": "string",
             "maxLength": 10,
             "title": "Method",
-            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird im Zahlungsdienst erstattet – das ERP bucht sie dann selbst."
+            "description": "Der Weg: 'bank' (Überweisung), 'cash' (Bar), 'card' (Karte am Terminal). Eine Kartenzahlung online wird mit «Mit Karte erstatten» erstattet – das ERP bucht sie, wenn der Zahlungsdienst meldet."
           },
           "payee": {
             "anyOf": [
