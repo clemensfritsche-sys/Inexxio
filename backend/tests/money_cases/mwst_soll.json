@@ -156,6 +156,105 @@
       }
     },
     {
+      "id": "proforma_zollwert",
+      "titel": "Zwei Muster ohne Preis nach DE – Proforma-Rechnung mit Wert fuer Zollzwecke",
+      "art": "zoll",
+      "recht": "T3 Nr. 34; Zollverordnung (Wert fuer Zollzwecke); E5b-2 A4/A5, D6",
+      "eingabe": {
+        "lieferland": "DE",
+        "incoterm": "DAP",
+        "incoterm_ort": "Konstanz",
+        "positionen": [
+          {"text": "Muster", "preis": "0.00", "menge": "2", "zolltarif": "8431.10", "ursprung": "CH", "zollwert": "150.00"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": null,
+        "papier": "Proforma-Rechnung",
+        "geldzeilen": [["export", "0.00", "0.00"]],
+        "wert_zoll": "300.00",
+        "zahlteil": false,
+        "ausfuhrnachweis": true
+      }
+    },
+    {
+      "id": "export_ohne_zolltarif",
+      "titel": "Ware nach DE ohne Zolltarifnummer – Halt am Feld",
+      "art": "zoll",
+      "recht": "E5b-2 A2 (Zollanmeldung braucht die Tarifnummer)",
+      "eingabe": {
+        "lieferland": "DE",
+        "incoterm": "DAP",
+        "incoterm_ort": "Konstanz",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1", "ursprung": "CH"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": "lines.0.hs_code",
+        "satz": "Position 1 «Ware»: Zolltarifnummer fehlt – 6 bis 8 Ziffern, z. B. 8306.29."
+      }
+    },
+    {
+      "id": "export_ohne_ursprung",
+      "titel": "Ware nach DE mit Zolltarif, ohne Ursprung – Halt am Feld",
+      "art": "zoll",
+      "recht": "E5b-2 A2 (Ursprung ohne Vorbelegung, D7)",
+      "eingabe": {
+        "lieferland": "DE",
+        "incoterm": "DAP",
+        "incoterm_ort": "Konstanz",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1", "zolltarif": "8426.19"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": "lines.0.origin",
+        "satz": "Position 1 «Ware»: Ursprung fehlt – das Land, in dem die Ware hergestellt ist (ISO-2, z. B. CH)."
+      }
+    },
+    {
+      "id": "export_ohne_lieferbedingung",
+      "titel": "Ware nach DE, Zollangaben da, ohne Incoterm – Halt am Feld",
+      "art": "zoll",
+      "recht": "E5b-2 A3 (Lieferbedingung mit Ort fuer Spediteur und Zoll)",
+      "eingabe": {
+        "lieferland": "DE",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1", "zolltarif": "8426.19", "ursprung": "CH"}
+        ]
+      },
+      "soll": {
+        "codes": ["export"],
+        "halt": "incoterm",
+        "satz": "Mit Ausfuhr braucht das Papier eine Lieferbedingung mit Ort (z. B. DAP Konstanz) – Spediteur und Zoll lesen sie."
+      }
+    },
+    {
+      "id": "inland_ohne_zollangaben",
+      "titel": "Ware in der Schweiz ohne Zolltarif – keine Frage, kein Halt",
+      "art": "zoll",
+      "recht": "E5b-2 A2 (Zollangaben nur mit Ausfuhr)",
+      "eingabe": {
+        "lieferland": "CH",
+        "positionen": [
+          {"preis": "1000.00", "menge": "1"}
+        ]
+      },
+      "soll": {
+        "codes": ["normal"],
+        "halt": null,
+        "papier": "Rechnung",
+        "geldzeilen": [["normal", "1000.00", "81.00"]],
+        "wert_zoll": null,
+        "zahlteil": true,
+        "ausfuhrnachweis": false
+      }
+    },
+    {
       "id": "fremdwaehrung_eur",
       "titel": "Export in Euro – gerechnet in der Waehrung des Belegs",
       "art": "rechnung",

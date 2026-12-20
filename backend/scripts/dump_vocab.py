@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
-from app.domain import incoterms, money, vat_place  # noqa: E402
+from app.domain import hs, incoterms, money, vat_place  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
@@ -165,6 +165,11 @@ def build() -> str:
                   "`money.RATE_SOURCES`) – Quelle → Hover.", money.RATE_SOURCES, "RateSource")
     lines += _map("SALE_CURRENCIES", "In diesen Währungen verkauft das ERP (E5b-1, `money.SALE_CURRENCIES`).",
                   {c: c for c in money.SALE_CURRENCIES}, "SaleCurrency")
+    lines += _map("ORIGIN_FIRST", "Die Ursprungsländer, die eine Ware mit Ausfuhr zuerst anbietet (E5b-2, "
+                  "`money.ORIGIN_FIRST`) – jedes andere über «andere …»; ohne Vorbelegung.",
+                  {c: c for c in money.ORIGIN_FIRST}, "OriginFirst")
+    lines.append("/** Was die Zolltarifnummer verlangt (E5b-2, `hs.RULE`) – der Satz im Hover des Feldes. */")
+    lines.append(f"export const HS_RULE = {_ts(hs.RULE)};\n")
     lines += _map("CREDIT_MODES", "Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`).",
                   money.CREDIT_MODES, "CreditMode")
     lines += _map("FEE_KINDS", "Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit "

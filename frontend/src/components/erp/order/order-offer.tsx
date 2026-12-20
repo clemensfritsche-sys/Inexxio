@@ -426,11 +426,17 @@ export function PartForm({ order, money, kind, onDone }: {
  * stellen» (die Mail an die Partei, «Freigeben und senden») und – ohne Mail – «Ohne Mail stellen».
  * Geht es nicht, steht nur das Schloss mit dem Satz des Servers.
  */
+/** Der Knopf der Rechnung: «Rechnung stellen», über 0 mit Ausfuhr «Proforma stellen» (Abnahme E5b-2). */
+export const issueLabel = (money: Money) =>
+  (money.invoice_word && money.invoice_word !== PAPER_WORDS.invoice ? 'Proforma stellen' : `${PAPER_WORDS.invoice} stellen`);
+
 export function IssueForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const [service, setService] = useState<Service>({ service_from: '', service_to: '' });
   const [paper, setPaper] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht gestellt.');
   const offer = useOfferPaper(order);
+  // Über 0 mit Ausfuhr heisst das Papier «Proforma-Rechnung» und bringt seinen Satz für die Mail (E5b-2, A4).
+  const word = money.invoice_word || PAPER_WORDS.invoice;
   if (!money.may_issue) return <GateLock sentence={money.why ?? ''} />;
   const look = async () => {
     const res = await run(() => api.invoicePreview(order.object_id, serviceBody(service)));
@@ -444,10 +450,11 @@ export function IssueForm({ order, money, onDone }: { order: Order; money: Money
   return (
     <div style={FORM}>
       <ServiceDate service={service} setService={setService} />
-      <PaperButtons word={PAPER_WORDS.invoice} busy={busy} onBack={onDone}
-        onMail={() => offer(service)} onLook={() => void look()} onIssue={() => void issue()} />
+      <PaperButtons word={word} busy={busy} onBack={onDone} send={issueLabel(money)}
+        onMail={() => offer({ ...service, word, lead: money.invoice_lead ?? undefined })}
+        onLook={() => void look()} onIssue={() => void issue()} />
       {error && <ErrorText msg={error} />}
-      {paper !== null && <PreviewSheet word={PAPER_WORDS.invoice} html={paper} onClose={() => setPaper(null)} />}
+      {paper !== null && <PreviewSheet word={word} html={paper} onClose={() => setPaper(null)} />}
     </div>
   );
 }

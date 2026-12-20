@@ -11,7 +11,7 @@ import { useOutside } from '@/lib/use-outside';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { GateLock } from '@/components/erp/gate-lock';
 import { formWithButton, useMoneyForm } from './order-form';
-import { AcceptForm, IssueForm, OfferForm, PartForm, RejectForm, needsOffer } from './order-offer';
+import { AcceptForm, IssueForm, OfferForm, PartForm, RejectForm, issueLabel, needsOffer } from './order-offer';
 import { PaymentForm, RefundForm, WriteOffForm, useKeep } from './order-payments';
 import { CancelForm, CollectSheet, ReminderForm } from './order-correct';
 import type { IssuedInvoice, Order, OrderMoney as Money } from '@/types';
@@ -46,7 +46,7 @@ function actsOf(money: Money, keep: () => void): Act[] {
     money.may_offer && { key: 'offer', label: money.offers?.length ? 'Neue Offerte' : 'Offerte stellen', icon: Layers },
     money.may_accept && { key: 'accept', label: 'Zusage erfassen', icon: FileSignature },
     money.may_deposit && { key: 'deposit', label: `${PAPER_WORDS.deposit} stellen`, icon: HandCoins },
-    money.may_issue && money.billing !== 'none' && { key: 'invoice', label: `${PAPER_WORDS.invoice} stellen`, icon: Send },
+    money.may_issue && money.billing !== 'none' && { key: 'invoice', label: issueLabel(money), icon: Send },
     !!collect && { key: `collect:${collect.number}`, label: 'Zahlungsbefehl ablegen', icon: Gavel,
       tip: `Rechnung ${collect.number} – dreimal gemahnt, die Frist ist vorbei` },
     !!remind && { key: `remind:${remind.number}`, label: remind.reminder!.word, icon: Mail, tip: `Zu Rechnung ${remind.number}` },

@@ -77,6 +77,11 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
         CheckConstraint("kind = 'work' OR work_place IS NULL", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
                         name="voucher_lines_zero_reason_check"),
+        # E5b-2 (Migration 228): Zollangaben nur an einer Ware.
+        CheckConstraint("origin ~ '^[A-Z]{2}$'", name="ck_voucher_lines_origin"),
+        CheckConstraint("customs_value >= 0", name="ck_voucher_lines_customs_value"),
+        CheckConstraint("kind = 'goods' OR (hs_code IS NULL AND origin IS NULL AND customs_value IS NULL)",
+                        name="ck_voucher_lines_customs_goods"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -94,6 +99,12 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     zero_reason: Mapped[Optional[str]] = mapped_column(String(20))
     #: Der Ort der Arbeit (``domain/vat_place.WORK_PLACES``) – nur bei ``work``; Pflicht erst mit Bezug zum Ausland.
     work_place: Mapped[Optional[str]] = mapped_column(String(10))
+    #: E5b-2: die Zolltarifnummer in der einen Form («8431.10», ``domain/hs``) – nur an einer Ware.
+    hs_code: Mapped[Optional[str]] = mapped_column(String(10))
+    #: E5b-2: das Ursprungsland der Ware (ISO-2) – ohne Vorbelegung.
+    origin: Mapped[Optional[str]] = mapped_column(String(2))
+    #: E5b-2: der Zollwert je Einheit in der Währung des Belegs – gebraucht nur bei Preis 0.
+    customs_value: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
 
 
 class MoneyEvent(Base, TimestampMixin):
@@ -131,7 +142,7 @@ class MoneyEvent(Base, TimestampMixin):
         CheckConstraint("kind <> 'refund' OR method IS NOT NULL", name="ck_money_events_refund_method"),
         Index("ix_money_events_credits", "credits_id"),
         # E5b-1 (Migration 227): woher der Kurs kommt – das Monatsmittel, die Bank, die Karte.
-        CheckConstraint("rate_source IS NULL OR rate_source IN ('ESTV-Monatsmittel', 'Bank', 'Karte')",
+        CheckConstraint("rate_source IS NULL OR rate_source IN ('ESTV-Monatsmittel', 'Bank', 'Karte', 'Kasse')",
                         name="ck_money_events_rate_source"),
         Index("uq_money_events_reference", "company_object_id", "reference", unique=True,
               postgresql_where=text("reference IS NOT NULL")),

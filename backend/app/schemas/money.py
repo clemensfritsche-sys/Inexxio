@@ -6,6 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import hs as _hs
 from ..domain import incoterms as _inco
 from ..domain import money as _m
 from ..domain import vat_place as _vp
@@ -37,6 +38,14 @@ _CODE_HELP = (f"Der Steuercode: {_CODES}. Er folgt dem Ort der Leistung (Art der
               "Wahl, sonst steht er fest. Leer = der Vorschlag.")
 
 
+_HS_HELP = (f"Nur an einer Ware mit Ausfuhr (Code `export`): die Zolltarifnummer – {_hs.RULE}. Leer = noch "
+            "keine; ohne sie hält das Papier (Rechnung, Proforma-Rechnung).")
+_ORIGIN_HELP = ("Nur an einer Ware mit Ausfuhr: das Ursprungsland, wo die Ware hergestellt ist – ISO-2 in "
+                "Grossbuchstaben (CH, DE, AT, IT, FR …). Keine Vorbelegung: ohne Ursprung hält das Papier.")
+_CUSTOMS_HELP = ("Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des "
+                 "Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.")
+
+
 class LineIn(BaseModel):
     """**Eine Position** am Beleg des Auftrags – Ware oder Arbeit."""
 
@@ -53,6 +62,9 @@ class LineIn(BaseModel):
     tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0, dann Pflicht: "
                                               f"{_REASONS}.")
+    hs_code: Optional[str] = Field(None, max_length=20, description=_HS_HELP)
+    origin: Optional[str] = Field(None, max_length=2, description=_ORIGIN_HELP)
+    customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP)
 
 
 class LinePatch(BaseModel):
@@ -70,17 +82,21 @@ class LinePatch(BaseModel):
                                  description="Der Preis je Einheit NETTO in CHF («120.00»).")
     tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0: {_REASONS}.")
+    hs_code: Optional[str] = Field(None, max_length=20, description=_HS_HELP + " Leer (\"\") löscht.")
+    origin: Optional[str] = Field(None, max_length=2, description=_ORIGIN_HELP + " Leer (\"\") löscht.")
+    customs_value: Optional[str] = Field(None, max_length=20, description=_CUSTOMS_HELP + " Leer (\"\") löscht.")
 
 
 class AbroadIn(BaseModel):
     """**Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt."""
 
     incoterm: Optional[str] = Field(None, max_length=3, description=(
-        f"Die Lieferbedingung (Incoterms 2020): {_INCOTERMS}; leer = keine. Mit Ware nach DE/AT hält DDP an "
-        "(INEXXIO wäre Einführerin) – DAP statt DDP."))
+        f"Die Lieferbedingung (Incoterms 2020): {_INCOTERMS}; leer = keine. Mit Ausfuhr (eine Position mit Code "
+        "`export`) Pflicht samt Ort – sonst hält jedes Papier. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre "
+        "Einführerin) – DAP statt DDP."))
     incoterm_place: Optional[str] = Field(None, max_length=100, description=(
         "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit "
-        "`incoterm`."))
+        "`incoterm`, mit Ausfuhr Pflicht."))
     assembly: Optional[Assembly] = Field(None, description=(
         f"Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: {_ASSEMBLY}; leer = "
         "noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."))
@@ -498,8 +514,14 @@ class LineOut(BaseModel):
     tax_word: str
     zero_reason: Optional[str] = None
     net: str
-    #: Der Satz, der an der Position hält (Preis 0 ohne Grund, Code passt nicht) – sonst leer.
+    #: Der Satz, der an der Position hält (Preis 0 ohne Grund, Code passt nicht, Zollangaben fehlen) – sonst leer.
     problem: Optional[str] = None
+    problem_field: Optional[str] = Field(None, description="Das Feld zum Satz, wo es eines gibt (`hs_code`, "
+                                         "`origin`, `customs_value` – E5b-2); sonst leer.")
+    customs: bool = Field(False, description="Die Position fragt nach Zollangaben (Ware mit Ausfuhr, `export`).")
+    hs_code: Optional[str] = Field(None, description="Die Zolltarifnummer, wie sie auf dem Papier steht (8426.19).")
+    origin: Optional[str] = Field(None, description="Das Ursprungsland (ISO-2).")
+    customs_value: Optional[str] = Field(None, description="Der Zollwert je Einheit (nur bei Preis 0).")
 
 
 class SplitOut(BaseModel):
@@ -646,6 +668,9 @@ class MoneyOut(BaseModel):
     codes: dict[str, list[CodeOut]] = {}
     incoterm: Optional[str] = Field(None, description="Die Lieferbedingung (Incoterms 2020).")
     incoterm_place: Optional[str] = Field(None, description="Ihr benannter Ort.")
+    incoterm_need: Optional[str] = Field(None, description="Mit Ausfuhr ist die Lieferbedingung Pflicht (A3) – "
+                                         "der Satz, solange sie oder ihr Ort fehlt; sonst leer.")
+    incoterm_field: Optional[str] = Field(None, description="Das Feld zum Satz: `incoterm` oder `incoterm_place`.")
     assembly: Optional[str] = Field(None, description=f"Die Montage im Ausland: {_ASSEMBLY}.")
     needs_assembly: bool = Field(False, description="Die Wahl der Montage gilt (Ware und Arbeit beim Kunden "
                                  "im Ausland) – ohne sie geht kein Papier.")
@@ -667,6 +692,9 @@ class MoneyOut(BaseModel):
     #: «Rechnung stellen» – und, wenn nicht, der Satz, warum (R84).
     may_issue: bool = False
     why: Optional[str] = None
+    invoice_word: str = Field(_m.vo.INVOICE_NOUN, description=(
+        "Wie die nächste Rechnung heisst: «Rechnung», über 0 mit Ausfuhr «Proforma-Rechnung» (`money.paper_word`)."))
+    invoice_lead: Optional[str] = Field(None, description="Der Satz der Mail zur Proforma-Rechnung – sonst leer.")
     #: Der Saldo (E3): offen (negativ = überzahlt), Zustand, bezahlt, «Zahlbar bis», fällig.
     open: str = "0.00"
     state: Optional[str] = Field(None, description=f"Der Zustand: {_STATES}; leer = noch nichts zu "

@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 from ..core import clock
 from ..domain import currency as cur
 from ..domain import gates, incoterms, money, vat_place
+from ..domain import voucher as vo
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
@@ -99,12 +100,24 @@ class Draft:
     def rows(self) -> list[dict[str, str]]:
         """Die Geldzeilen: die ganze Leistung je Satz minus die früheren (R61, ``final_rows``)."""
         if not self.earlier:
-            return self.split
+            return money.proforma_rows(self.split, self.codes, self.voucher.currency)
         return money.final_rows(self.split, (e["rows"] for e in self.earlier), self.voucher.currency)
 
     @property
     def word(self) -> str:
         return "Schlussrechnung" if self.earlier else money.paper_word(self.gross, self.codes)
+
+    @property
+    def proforma(self) -> bool:
+        """Die Rechnung über 0 mit Ausfuhr (A4) – ohne Zahlteil, mit «Wert für Zollzwecke»."""
+        return self.word == vo.PROFORMA_WORD
+
+
+def issue_words(gross: Any, codes: list[str]) -> dict[str, Any]:
+    """►► **Wie der Knopf und die Mail der Rechnung heissen** (E5b-2, A4): über 0 mit Ausfuhr «Proforma-Rechnung»
+    mit ihrem Satz für die Mail (``voucher.PROFORMA.lead``), sonst «Rechnung» ohne eigenen Satz. ◄◄"""
+    word = money.paper_word(Decimal(gross), codes)
+    return {"invoice_word": word, "invoice_lead": vo.PROFORMA.lead if word == vo.PROFORMA_WORD else None}
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +142,8 @@ def issue_problem(db: Session, order: Order, voucher: Optional[Voucher], day: da
     gate = gates.check("T7", beleg.content_of(db, order), [beleg.line_dict(ln) for ln in rows])
     if gate:
         return gate
-    return _common_problem(db, order, voucher, rows, day, service) or \
+    customs = money.customs_halt(rows)
+    return _common_problem(db, order, voucher, rows, day, service) or (customs[1] if customs else None) or \
         switch_problem(db, voucher, rows, _span(service, day)[1], "Schlussrechnung") or \
         gates.check("T2", beleg.content_of(db, order), **work_state(db, voucher)) or \
         fx.rate_problem(db, voucher.currency, day)
@@ -185,6 +199,9 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
     halt = beleg.place_problem(db, order, voucher, bill)
     if halt is not None:
         return halt.halt
+    term = vat_place.incoterm_problem(beleg.place_of(bill, voucher), (ln.tax_code for ln in rows))
+    if term:
+        return term[1]
     first, last = _span(service, day)
     for code in dict.fromkeys(ln.tax_code for ln in rows):
         problem = money.rate_problem(code, first, last)
@@ -198,14 +215,22 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
 
 def common_field(db: Session, order: Order, voucher: Voucher, why: str) -> Optional[str]:
     """►► **Das Feld zum Satz von ``_common_problem``** – für jede Abweisung eines Papiers (Rechnung, Offerte,
-    Anzahlung, Teil): die Eigentumswahl (``ownership``) oder der Halt des Orts der Leistung mit seinem Feld
-    (``money.halt_field``: «Wo und woran?» an ``lines.{i}.work_place``); sonst ``None``. ◄◄"""
+    Anzahlung, Teil): die Eigentumswahl (``ownership``), der Halt des Orts der Leistung mit seinem Feld
+    (``money.halt_field``: «Wo und woran?» an ``lines.{i}.work_place``), die Lieferbedingung bei Ausfuhr
+    (``incoterm`` · ``incoterm_place``, E5b-2) oder die Zollangaben einer Position (``lines.{i}.hs_code`` …);
+    sonst ``None``. ◄◄"""
     rows = beleg.lines_of(db, voucher)
     if money.ownership_problem((ln.kind for ln in rows), voucher.ownership) == why:
         return "ownership"
     halt = beleg.place_problem(db, order, voucher)
     if halt is not None and halt.halt == why:
         return beleg.halt_field(halt)
+    term = vat_place.incoterm_problem(beleg.place_of(beleg.billing(db, order), voucher), (ln.tax_code for ln in rows))
+    if term and term[1] == why:
+        return term[0]
+    customs = money.customs_halt(rows)
+    if customs and customs[1] == why:
+        return customs[0]
     return None
 
 
@@ -306,14 +331,25 @@ def _facts(d: Draft) -> list[tuple[str, str]]:
         facts.append(("Leistungszeitraum", f"{clock.day(d.service_from)} – {clock.day(d.service_to)}"))
     else:
         facts.append(("Leistungsdatum", clock.day(d.service_from or d.doc_date)))
-    # Die Frist steht nur hier, als Tag – keine zweite Zeile «Zahlungsfrist» darunter (Inhaber 19.12.2026).
-    facts.append(("Zahlbar bis", clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
+    # Die Frist steht nur hier, als Tag – keine zweite Zeile «Zahlungsfrist» darunter (Inhaber 19.12.2026);
+    # die Proforma-Rechnung hat nichts zu zahlen (A4).
+    if not d.proforma:
+        facts.append(("Zahlbar bis", clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
     term = incoterms.sentence(d.voucher.incoterm, d.voucher.incoterm_place)
     if term:
         facts.append((incoterms.LABEL, term))
     return facts
+
+
+def customs_sub(ln: Any) -> str:
+    """►► **Die leise zweite Zeile einer Position** (E5b-2, §3.3): der Grund bei Preis 0 und – an einer Ware mit
+    Ausfuhr – «Zolltarif 8426.19 | Ursprung CH»; getrennt mit dem Strich der Vorlage, maskiert (``a4.joined``). ◄◄"""
+    parts = [money.ZERO_REASONS.get(ln.zero_reason or "", "")]
+    if money.needs_customs(ln.kind, ln.tax_code):
+        parts += [f"Zolltarif {ln.hs_code}" if ln.hs_code else "", f"Ursprung {ln.origin}" if ln.origin else ""]
+    return a4.joined(parts)
 
 
 def _sums(d: Draft) -> tuple[list[tuple[str, str]], list[str]]:
@@ -430,23 +466,30 @@ def final_lead(earlier: list[dict[str, Any]]) -> str:
 
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
     """►►► **Das Papier der Rechnung** – ``number`` ``None`` = Vorschau. Dieselbe Funktion für
-    Vorschau und Freigabe: was man sieht, ist, was gestellt wird. ◄◄◄"""
+    Vorschau und Freigabe: was man sieht, ist, was gestellt wird. Die Proforma-Rechnung (A4) zeigt je
+    Position den Wert für den Zoll, darunter «Wert für Zollzwecke» und den Satz «Ohne Berechnung …» – ohne
+    MWST-Zeilen und ohne Zahlteil. ◄◄◄"""
     company = sites.require_own(db, d.order.company_object_id)
-    sender = sender_of(company)
     code = d.voucher.currency
-    sums, notes = _sums(d)
-    received, rest = _received(d)
     lines = [a4.Line(qty=f"{ln.quantity.normalize():f}" + (f" {ln.unit}" if ln.unit else ""),
-                     name=ln.text,
-                     sub=money.ZERO_REASONS.get(ln.zero_reason or "", ""),
-                     price=_shown(ln.price, code),
-                     amount=_shown(money.line_net(ln.quantity, ln.price, code), code))
+                     name=ln.text, sub=customs_sub(ln),
+                     price=_shown(money.customs_unit(ln) if d.proforma else ln.price, code),
+                     amount=_shown(money.line_net(ln.quantity, money.customs_unit(ln) if d.proforma else ln.price,
+                                                  code), code))
              for ln in d.lines]
     doc = a4.Doc(word=ART if d.earlier else d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
                  day=clock.day(d.doc_date), refs=thread_of(db, d.order, d.voucher), facts=_facts(d),
-                 lead=final_lead(d.earlier), lines=lines, currency=code, sums=sums, notes=notes,
-                 total=_shown(d.sums["gross"], code), received=received, rest=rest,
-                 payslip=_payslip(d, company, number), sender=sender)
+                 lead=final_lead(d.earlier), lines=lines, currency=code, sender=sender_of(company))
+    if d.proforma:
+        doc.columns = ("Wert je Einheit", "Wert")
+        doc.total_label = vo.PROFORMA_TOTAL
+        doc.total = _shown(money.customs_total(d.lines, code), code)
+        doc.notes = [money.PROFORMA_NOTE, *place_notes(d.rows, d.bill, d.voucher)]
+        return a4.render(doc)
+    doc.sums, doc.notes = _sums(d)
+    doc.received, doc.rest = _received(d)
+    doc.total = _shown(d.sums["gross"], code)
+    doc.payslip = _payslip(d, company, number)
     return a4.render(doc)
 
 
@@ -473,7 +516,7 @@ def release(db: Session, actor: Optional[UserProfile], order_nr: int,
     beleg.lock(db, beleg.order_of(db, order_nr))
     d = _draft(db, order_nr, service)
     return _issue(db, actor, d.order, d.voucher, kind=money.INVOICE,
-                  art=d.word if d.earlier else ART, bill=d.bill,
+                  art=d.word if d.earlier or d.proforma else ART, bill=d.bill,
                   html_of=lambda number: paper(db, d, number), doc_date=d.doc_date,
                   service=(d.service_from, d.service_to), rows=d.rows, gross=d.gross, rate=d.fx)
 

@@ -350,6 +350,7 @@ export const RATE_SOURCES = {
   "ESTV-Monatsmittel": "ESTV-Monatsmittelkurs, publiziert um den 25. des Vormonats",
   "Bank": "Der Betrag, den die Bank in Franken gutschrieb oder belastete",
   "Karte": "Der Betrag in Franken auf dem Beleg des Terminals",
+  "Kasse": "Der Betrag in Franken, den die Kasse bei der Barzahlung festhielt",
 } as const;
 export type RateSource = keyof typeof RATE_SOURCES;
 
@@ -359,6 +360,19 @@ export const SALE_CURRENCIES = {
   "EUR": "EUR",
 } as const;
 export type SaleCurrency = keyof typeof SALE_CURRENCIES;
+
+/** Die Ursprungsländer, die eine Ware mit Ausfuhr zuerst anbietet (E5b-2, `money.ORIGIN_FIRST`) – jedes andere über «andere …»; ohne Vorbelegung. */
+export const ORIGIN_FIRST = {
+  "CH": "CH",
+  "DE": "DE",
+  "AT": "AT",
+  "IT": "IT",
+  "FR": "FR",
+} as const;
+export type OriginFirst = keyof typeof ORIGIN_FIRST;
+
+/** Was die Zolltarifnummer verlangt (E5b-2, `hs.RULE`) – der Satz im Hover des Feldes. */
+export const HS_RULE = "6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29";
 
 /** Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`). */
 export const CREDIT_MODES = {

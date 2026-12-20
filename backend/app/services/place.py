@@ -25,7 +25,7 @@ from ..domain import competences as comp
 from ..domain import money, policy, vat_place
 from ..domain.errors import NotFound
 from ..models import Document, Order, UserProfile, Voucher
-from . import fields, objects, tasks
+from . import fields, objects, requirements, tasks
 from . import money as beleg
 
 #: Das Feld des Ausfuhrnachweises am Auftrag (Veranlagungsverfügung Export, e-dec).
@@ -34,7 +34,8 @@ EXPORT_PROOF = "money.export_proof"
 PART = "geld"
 
 #: Aufträge mit einer gestellten Rechnung mit Ausfuhr, **deren Ausfuhr noch steht** – nicht storniert und nicht
-#: ganz gutgeschrieben (Netto ``export`` der Rechnung minus ihre Gutschriften zu diesem Code über 0) – ohne
+#: ganz gutgeschrieben (Netto ``export`` der Rechnung minus ihre Gutschriften zu diesem Code über 0 – **oder 0**: die
+#: Proforma-Rechnung, E5b-2 A5, hat eine Zeile ``export`` 0.00 und braucht den Nachweis genauso) – ohne
 #: Dokument im Feld «Ausfuhrnachweis»; der Tag der ersten solchen Rechnung. EINE Abfrage.
 _PROOF_SQL = f"""
 SELECT o.object_id AS order_nr, min(e.doc_date) AS first_day
@@ -45,9 +46,10 @@ SELECT o.object_id AS order_nr, min(e.doc_date) AS first_day
  WHERE e.kind IN ({", ".join(f"'{k}'" for k in money.INVOICE_KINDS)})
    AND (CAST(:order AS bigint) IS NULL OR o.object_id = :order)
    AND NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id)
-   AND l.net > coalesce((SELECT sum(cl.net) FROM money_events c
-                           JOIN money_lines cl ON cl.money_event_id = c.id AND cl.tax_code = l.tax_code
-                          WHERE c.kind = '{money.CREDIT}' AND c.credits_id = e.id), 0)
+   AND (l.net = 0
+        OR l.net > coalesce((SELECT sum(cl.net) FROM money_events c
+                               JOIN money_lines cl ON cl.money_event_id = c.id AND cl.tax_code = l.tax_code
+                              WHERE c.kind = '{money.CREDIT}' AND c.credits_id = e.id), 0))
    AND NOT EXISTS (SELECT 1 FROM document_refs r
                     WHERE r.object_id = o.object_id AND r.field = '{EXPORT_PROOF}' AND r.is_active)
  GROUP BY o.object_id
@@ -100,5 +102,24 @@ def proof_open(db: Session, order: Order) -> bool:
     return bool(_proof_tasks(db, order.object_id))
 
 
+#: Der Satz der Anforderung «Ausfuhrnachweis» (E5b-2, A5) – die KI liest Nummer und Datum der Veranlagungsverfügung ab.
+PROOF_SENTENCE = ("Die Veranlagungsverfügung Export (e-dec) zum Auftrag {order} – sie belegt, dass die Ware die "
+                  "Schweiz verlassen hat.")
+PROOF_FIELDS = ("Nummer der Veranlagungsverfügung", "Datum")
+
+
+def _proof_requirements(db: Session, viewer: UserProfile) -> list[requirements.Requirement]:
+    """►► **Der Ausfuhrnachweis als Anforderung** (A5) – je offene Aufgabe ``money-export-proof`` dieselbe Zeile
+    (``_PROOF_SQL``), gelesen wie eine Quittung: wer ihn ablegt, bekommt Nummer und Datum abgelesen
+    (``reading.propose``). Nur wer Geld bucht (``money.payment``). ◄◄"""
+    if not policy.may(viewer, "money.payment"):
+        return []
+    return [requirements.Requirement(
+        key=f"{EXPORT_PROOF}:{t.object_id}", label="Ausfuhrnachweis fehlt",
+        sentence=PROOF_SENTENCE.format(order=objects.obj_nr(t.object_id)), fields=PROOF_FIELDS,
+        object_id=t.object_id, part=None, field=EXPORT_PROOF) for t in _proof_tasks(db)]
+
+
 tasks.source(lambda db, staff, now: _proof_tasks(db) + _register_tasks(db))
+requirements.source(_proof_requirements)
 fields.handler(EXPORT_PROOF, _proof)

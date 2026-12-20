@@ -337,6 +337,33 @@ def test_bank_payment_takes_the_bank_francs(db, staff, monkeypatch):
     assert e.value.field == "chf"
 
 
+def test_the_bank_francs_must_fit_the_month_rate(db, staff, monkeypatch):
+    """►► Befund aus der Prüfung von E5b-1: der Franken-Betrag einer Zahlung in Fremdwährung wird plausibilisiert –
+    weicht der Kurs daraus mehr als 10 % vom Monatskurs ab (ein Tippfehler × 10: CHF 8'381.20 statt 838.12), wird
+    abgewiesen am Feld ``chf`` mit dem Satz, der den Monatskurs und den ungefähren Betrag nennt; 10 % genau geht
+    (``money.bank_rate_problem`` ↔ ``payments.assert_chf``). Ohne Monatskurs keine Prüfung. Bar mit Franken heisst
+    die Quelle «Kasse», nicht «Bank». Gegenprobe: ohne die Prüfung würde der Kurs 9.314 still gebucht. ◄◄"""
+    _today(monkeypatch, MARCH)
+    _rate(db, staff, "EUR", date(2027, 3, 1), "0.94")
+    order = _eur_order(db, staff, line(quantity="1", price="832.42"))
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    voucher = beleg.voucher_of(db, order)
+    with pytest.raises(Invalid) as e:
+        payments.record(db, staff, voucher, day=MARCH, amount=D("899.85"), method="bank", chf=D("8381.20"))
+    assert e.value.field == "chf"
+    assert str(e.value) == ("CHF 8'381.20 für EUR 899.85 ergäbe einen Kurs von 9.313997 – der Monatskurs ist "
+                            "0.94000 (etwa CHF 845.86). Mehr als 10 % daneben: den Betrag auf dem Beleg prüfen.")
+    assert money.bank_rate_problem(D("100.00"), D("103.40"), D("0.94"), "EUR") is None        # genau +10 %
+    assert money.bank_rate_problem(D("100.00"), D("103.41"), D("0.94"), "EUR") is not None
+    assert money.bank_rate_problem(D("100.00"), D("1000.00"), None, "EUR") is None              # ohne Monatskurs
+    cash = payments.record(db, staff, voucher, day=MARCH, amount=D("100.00"), method="cash", chf=D("93.00"))
+    assert cash.rate_source == money.CASH_RATE == "Kasse"
+    _ok(db, "I29", "I33")
+    monkeypatch.setattr(money, "bank_rate_problem", lambda *a: None)                         # Bug-Form
+    wrong = payments.record(db, staff, voucher, day=MARCH, amount=D("10.00"), method="bank", chf=D("93.14"))
+    assert wrong.rate == D("9.314000")
+
+
 def test_writeoff_and_reverse_keep_their_francs(db, staff, monkeypatch):
     """Ausbuchung zum Monatskurs, die Gegenbuchung hebt in CHF genau auf (dieselben Franken, umgekehrt)."""
     _today(monkeypatch, MARCH)
@@ -423,6 +450,35 @@ def test_bank_file_pays_an_eur_invoice_with_instructed_amount(db, staff, monkeyp
     assert (pay.rate, pay.rate_source) == (D("0.931400"), "Bank")
     assert payments.balance_of(db, voucher).state == "settled"
     _ok(db, "I29", "I33")
+
+
+def test_bank_file_row_with_wrong_francs_stays_unmatched(db, staff, monkeypatch):
+    """►► Befund der Prüfung von E5b-2: passt der Betrag in CHF einer Gutschrift nicht zum Betrag in EUR (mehr als
+    10 % neben dem Monatskurs, ``payments.chf_problem``), steht diese Zeile «ohne Zuordnung» mit dem Satz – und
+    die übrigen Zeilen derselben Datei buchen. Gegenprobe (der Stand vor dem Befund): Vorschau «zugeordnet»,
+    «Übernehmen» scheitert als Ganzes an der einen Zeile. ◄◄"""
+    _rate(db, staff, "EUR", clock.today().replace(day=1), "0.94")
+    a, b = (_eur_order(db, staff, line(quantity="1", price="832.42")) for _ in range(2))
+    for o in (a, b):
+        invoices.release(db, staff, o.object_id, ServiceIn())
+    va, vb = beleg.voucher_of(db, a), beleg.voucher_of(db, b)
+    company = sites.find_operator(db).object_id
+
+    def tx(voucher, key, chf):
+        return (f"<TxDtls><Refs><AcctSvcrRef>{key}</AcctSvcrRef></Refs><Amt Ccy=\"CHF\">{chf}</Amt>"
+                f"<AmtDtls><InstdAmt><Amt Ccy=\"EUR\">899.85</Amt></InstdAmt></AmtDtls><CdtDbtInd>CRDT</CdtDbtInd>"
+                f"<RmtInf><Strd><CdtrRefInf><Ref>{_qrr(bank_file._invoice_of(db, voucher))}</Ref></CdtrRefInf>"
+                f"</Strd></RmtInf></TxDtls>")
+    raw = _camt054(_entry("9219.32", [tx(va, "K1", "8381.20"), tx(vb, "K2", "838.12")], ref="E9"))
+    rows = bank_file.preview(db, staff, company, raw)["rows"]
+    assert [r["state"] for r in rows] == ["unmatched", "matched"]
+    assert rows[0]["reason"].startswith("CHF 8'381.20 für EUR 899.85 ergäbe einen Kurs von 9.313997")
+    out = bank_file.book(db, staff, company, raw, "camt.xml")
+    assert out["booked"] == 1
+    assert payments.balance_of(db, va).state != "settled" and payments.balance_of(db, vb).state == "settled"
+    _ok(db, "I29", "I33")
+    monkeypatch.setattr(payments, "chf_problem", lambda *a, **k: None)          # Bug-Form: die Datei prüft nicht
+    assert bank_file.preview(db, staff, company, raw)["rows"][0]["state"] == "matched"
 
 
 def test_online_card_needs_the_rate_of_this_month(db, staff, monkeypatch):

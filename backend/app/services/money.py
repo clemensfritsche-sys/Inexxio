@@ -28,7 +28,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import incoterms, money, number, vat_place
+from ..domain import hs, incoterms, money, number, vat_place
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
@@ -216,7 +216,8 @@ def place_of(bill: dict[str, Any], voucher: Optional[Voucher]) -> vat_place.Plac
         delivery_country=bill.get("delivery_country"), delivery_zip=bill.get("delivery_zip"),
         seat_country=bill.get("country"), seat_zip=bill.get("zip"), business=bool(bill.get("business")),
         uid=bill.get("uid"), incoterm=voucher.incoterm if voucher is not None else None,
-        assembly=voucher.assembly if voucher is not None else None)
+        assembly=voucher.assembly if voucher is not None else None,
+        incoterm_place=voucher.incoterm_place if voucher is not None else None)
 
 
 def kinds_of(rows: list[VoucherLine]) -> list[tuple[str, Optional[str]]]:
@@ -391,6 +392,7 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
         line.price = _amount(fields["price"], "price", places=2)
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
+    _customs(line, fields)
     others = [ln for ln in lines_of(db, voucher) if ln.id != line.id]
     choices = allowed(billing(db, order), line.kind, line.work_place, voucher=voucher, rows=[*others, line])
     if fields.get("tax_code") is not None:
@@ -401,6 +403,40 @@ def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, field
                                  zero_reason=line.zero_reason, allowed=choices, work_place=line.work_place)
     if problem:
         raise Invalid(problem[1], field=problem[0])
+
+
+#: Die Zollangaben einer Ware (E5b-2) – die Felder der Position.
+CUSTOMS_FIELDS = ("hs_code", "origin", "customs_value")
+
+
+def _customs(line: VoucherLine, fields: dict[str, Any]) -> None:
+    """►► **Die Zollangaben einer Ware** (E5b-2, A2) – Zolltarifnummer in der einen Form (``domain/hs``), Ursprung
+    als ISO-2, Zollwert je Einheit ≥ 0; leer ist erlaubt (Pflicht erst beim Papier, ``money.customs_problem``).
+    Nur an einer Ware: an einer Arbeit abgewiesen, und wird eine Ware zur Arbeit, fallen sie weg. ◄◄"""
+    given = {k: fields[k] for k in CUSTOMS_FIELDS if k in fields}
+    if line.kind != vat_place.GOODS:
+        bad = next((k for k, v in given.items() if v not in (None, "")), None)
+        if bad:
+            raise Invalid("Zollangaben gibt es nur an einer Ware.", field=bad)
+        line.hs_code = line.origin = line.customs_value = None
+        return
+    if "hs_code" in given:
+        problem = hs.problem(given["hs_code"])
+        if problem:
+            raise Invalid(problem, field="hs_code")
+        line.hs_code = hs.tidy(given["hs_code"])
+    if "origin" in given:
+        origin = (given["origin"] or "").strip().upper() or None
+        problem = money.origin_problem(origin)
+        if problem:
+            raise Invalid(problem, field="origin")
+        line.origin = origin
+    if "customs_value" in given:
+        raw = given["customs_value"]
+        value = None if raw is None or str(raw).strip() == "" else _amount(raw, "customs_value", places=2)
+        if value is not None and value < 0:
+            raise Invalid("Der Zollwert ist nicht negativ.", field="customs_value")
+        line.customs_value = value
 
 
 def add_line(db: Session, order_nr: int, data: LineIn) -> VoucherLine:
@@ -564,7 +600,14 @@ def abroad_view(db: Session, order: Order, voucher: Optional[Voucher], bill: dic
             "abroad": vat_place.foreign(place),
             "place_hints": vat_place.hints(codes, place, kinds),
             "export_proof_open": place_service.proof_open(db, order),
-            "place_halt": halt.halt if halt is not None else None}
+            "place_halt": halt.halt if halt is not None else None,
+            **_incoterm_view(place, codes)}
+
+
+def _incoterm_view(place: vat_place.Place, codes: set[str]) -> dict[str, Any]:
+    """Was der Lieferbedingung fehlt, solange der Auftrag Ausfuhr hat (E5b-2, A3) – Feld und Satz."""
+    need = vat_place.incoterm_problem(place, codes)
+    return {"incoterm_need": need[1] if need else None, "incoterm_field": need[0] if need else None}
 
 
 # ---------------------------------------------------------------------------
@@ -612,15 +655,20 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
         found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
                                    allowed=allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
                                    work_place=ln.work_place)
+        customs = money.customs_problem(ln)
         problem = (found[1] if found else vat_place.where_problem(ln.kind, ln.work_place, place_of(bill, voucher))
-                   or money.zero_problem(line_dict(ln)))
+                   or money.zero_problem(line_dict(ln)) or (customs[1] if customs else None))
         lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "work_place": ln.work_place,
                       "text": ln.text, "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
                       "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
                       "tax_word": money.CODES[ln.tax_code].word if ln.tax_code in money.CODES
                       else ln.tax_code, "zero_reason": ln.zero_reason,
                       "net": f"{money.line_net(ln.quantity, ln.price, currency):f}",
-                      "problem": problem})
+                      "customs": money.needs_customs(ln.kind, ln.tax_code), "hs_code": ln.hs_code,
+                      "origin": ln.origin,
+                      "customs_value": f"{ln.customs_value:.2f}" if ln.customs_value is not None else None,
+                      "problem": problem,
+                      "problem_field": customs[0] if customs and problem == customs[1] else None})
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
     kinds = [(k, None) for k in money.LINE_KINDS] + [(vat_place.WORK, w) for w in vat_place.WORK_PLACES]
@@ -636,6 +684,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
             **abroad_view(db, order, voucher, bill),
             "invoices": [invoices.issued_out(db, e) for e in billed(db, voucher)],
+            **invoices.issue_words(money.totals(split, currency)["gross"], [ln.tax_code for ln in rows]),
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, **payments.view(db, voucher, viewer),

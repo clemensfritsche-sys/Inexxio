@@ -242,6 +242,38 @@ def _ort(e: dict) -> dict:
             "vermerke": vat_place.notes((d.codes[0] for d in found), place)}
 
 
+def _zoll(e: dict) -> dict:
+    """►► **Zoll, Proforma, Ausfuhrnachweis** (E5b-2, A2–A5) – rein über ``vat_place.decide`` (der Code),
+    ``money.customs_halt`` und ``vat_place.incoterm_problem`` (der Halt mit Feld und Satz), ``money.paper_word``,
+    ``money.proforma_rows`` (die Geldzeilen – die Proforma mit ``export`` 0.00/0.00) und ``money.customs_total``
+    («Wert für Zollzwecke»). Die Aufgabe am Auftrag prüft ``test_ort_der_leistung.py``; hier, ob eine Geldzeile
+    ``export`` entsteht (``ausfuhrnachweis``). ◄◄"""
+    from types import SimpleNamespace
+    code = "CHF"
+    place = vat_place.Place(delivery_country=e["lieferland"], seat_country=e["lieferland"], business=True,
+                            incoterm=e.get("incoterm"), incoterm_place=e.get("incoterm_ort"))
+    lines = []
+    for i, p in enumerate(e["positionen"], start=1):
+        tax = vat_place.decide("goods", None, place, [("goods", None)]).codes[0]
+        lines.append(SimpleNamespace(pos=i, text=p.get("text", "Ware"), kind="goods", tax_code=tax,
+                                     quantity=Decimal(p["menge"]), price=Decimal(p["preis"]),
+                                     hs_code=p.get("zolltarif"), origin=p.get("ursprung"),
+                                     customs_value=Decimal(p["zollwert"]) if p.get("zollwert") else None))
+    codes = [ln.tax_code for ln in lines]
+    halt = money.customs_halt(lines) or vat_place.incoterm_problem(place, codes)
+    if halt:
+        return {"codes": codes, "halt": halt[0], "satz": halt[1]}
+    split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, code)) for ln in lines], code,
+                        clock.today())
+    gross = Decimal(money.totals(split, code)["gross"])
+    rows = money.proforma_rows(split, codes, code)
+    word = money.paper_word(gross, codes)
+    return {"codes": codes, "halt": None, "papier": word,
+            "geldzeilen": [[r["code"], r["net"], r["tax"]] for r in rows],
+            "wert_zoll": f"{money.customs_total(lines, code):.2f}" if word == "Proforma-Rechnung" else None,
+            "zahlteil": gross > 0, "ausfuhrnachweis": any(r["code"] == vat_place.EXPORT for r in rows)}
+
+
 # ---------------------------------------------------------------------------
 # Währung und Kurs (E5b-1) – rein über ``domain/money`` (to_chf, spread_chf, bank_rate) und die Sätze aus
 # ``services/fx`` (Kurszeile, Halt), ohne Datenbank; die Wege am Auftrag prüft ``tests/test_kurs.py``.
@@ -348,7 +380,7 @@ def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
     neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo,
            "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
-           "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs}
+           "mahnung": _mahnung, "ort_der_leistung": _ort, "kurs": _kurs, "zoll": _zoll}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

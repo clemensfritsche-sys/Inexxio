@@ -3762,12 +3762,12 @@ export interface components {
         AbroadIn: {
             /**
              * Incoterm
-             * @description Die Lieferbedingung (Incoterms 2020): 'EXW' (Ab Werk), 'FCA' (Frei Frachtführer), 'CPT' (Frachtfrei), 'CIP' (Frachtfrei versichert), 'DAP' (Geliefert benannter Ort), 'DPU' (Geliefert entladen), 'DDP' (Geliefert verzollt), 'FAS' (Frei Längsseite Schiff), 'FOB' (Frei an Bord), 'CFR' (Kosten und Fracht), 'CIF' (Kosten, Versicherung, Fracht); leer = keine. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre Einführerin) – DAP statt DDP.
+             * @description Die Lieferbedingung (Incoterms 2020): 'EXW' (Ab Werk), 'FCA' (Frei Frachtführer), 'CPT' (Frachtfrei), 'CIP' (Frachtfrei versichert), 'DAP' (Geliefert benannter Ort), 'DPU' (Geliefert entladen), 'DDP' (Geliefert verzollt), 'FAS' (Frei Längsseite Schiff), 'FOB' (Frei an Bord), 'CFR' (Kosten und Fracht), 'CIF' (Kosten, Versicherung, Fracht); leer = keine. Mit Ausfuhr (eine Position mit Code `export`) Pflicht samt Ort – sonst hält jedes Papier. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre Einführerin) – DAP statt DDP.
              */
             incoterm?: string | null;
             /**
              * Incoterm Place
-             * @description Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit `incoterm`.
+             * @description Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit `incoterm`, mit Ausfuhr Pflicht.
              */
             incoterm_place?: string | null;
             /**
@@ -6413,6 +6413,21 @@ export interface components {
              * @description Nur bei Preis 0, dann Pflicht: 'garantie' (Garantie), 'kulanz' (Kulanz), 'muster' (Muster), 'geschenk' (Geschenk).
              */
             zero_reason?: ("garantie" | "kulanz" | "muster" | "geschenk") | null;
+            /**
+             * Hs Code
+             * @description Nur an einer Ware mit Ausfuhr (Code `export`): die Zolltarifnummer – 6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29. Leer = noch keine; ohne sie hält das Papier (Rechnung, Proforma-Rechnung).
+             */
+            hs_code?: string | null;
+            /**
+             * Origin
+             * @description Nur an einer Ware mit Ausfuhr: das Ursprungsland, wo die Ware hergestellt ist – ISO-2 in Grossbuchstaben (CH, DE, AT, IT, FR …). Keine Vorbelegung: ohne Ursprung hält das Papier.
+             */
+            origin?: string | null;
+            /**
+             * Customs Value
+             * @description Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier.
+             */
+            customs_value?: string | null;
         };
         /**
          * LineLeftOut
@@ -6475,6 +6490,32 @@ export interface components {
             net: string;
             /** Problem */
             problem?: string | null;
+            /**
+             * Problem Field
+             * @description Das Feld zum Satz, wo es eines gibt (`hs_code`, `origin`, `customs_value` – E5b-2); sonst leer.
+             */
+            problem_field?: string | null;
+            /**
+             * Customs
+             * @description Die Position fragt nach Zollangaben (Ware mit Ausfuhr, `export`).
+             * @default false
+             */
+            customs: boolean;
+            /**
+             * Hs Code
+             * @description Die Zolltarifnummer, wie sie auf dem Papier steht (8426.19).
+             */
+            hs_code?: string | null;
+            /**
+             * Origin
+             * @description Das Ursprungsland (ISO-2).
+             */
+            origin?: string | null;
+            /**
+             * Customs Value
+             * @description Der Zollwert je Einheit (nur bei Preis 0).
+             */
+            customs_value?: string | null;
         };
         /**
          * LinePatch
@@ -6521,6 +6562,21 @@ export interface components {
              * @description Nur bei Preis 0: 'garantie' (Garantie), 'kulanz' (Kulanz), 'muster' (Muster), 'geschenk' (Geschenk).
              */
             zero_reason?: ("garantie" | "kulanz" | "muster" | "geschenk") | null;
+            /**
+             * Hs Code
+             * @description Nur an einer Ware mit Ausfuhr (Code `export`): die Zolltarifnummer – 6 bis 8 Ziffern, mit oder ohne Punkt, z. B. 8306.29. Leer = noch keine; ohne sie hält das Papier (Rechnung, Proforma-Rechnung). Leer ("") löscht.
+             */
+            hs_code?: string | null;
+            /**
+             * Origin
+             * @description Nur an einer Ware mit Ausfuhr: das Ursprungsland, wo die Ware hergestellt ist – ISO-2 in Grossbuchstaben (CH, DE, AT, IT, FR …). Keine Vorbelegung: ohne Ursprung hält das Papier. Leer ("") löscht.
+             */
+            origin?: string | null;
+            /**
+             * Customs Value
+             * @description Nur an einer Ware mit Ausfuhr und Preis 0: der Wert je Einheit für den Zoll in der Währung des Belegs, zwei Nachkommastellen («150.00»). Leer = keiner; bei Preis 0 Pflicht für das Papier. Leer ("") löscht.
+             */
+            customs_value?: string | null;
         };
         /**
          * LogRow
@@ -6961,6 +7017,16 @@ export interface components {
              */
             incoterm_place?: string | null;
             /**
+             * Incoterm Need
+             * @description Mit Ausfuhr ist die Lieferbedingung Pflicht (A3) – der Satz, solange sie oder ihr Ort fehlt; sonst leer.
+             */
+            incoterm_need?: string | null;
+            /**
+             * Incoterm Field
+             * @description Das Feld zum Satz: `incoterm` oder `incoterm_place`.
+             */
+            incoterm_field?: string | null;
+            /**
              * Assembly
              * @description Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort).
              */
@@ -7030,6 +7096,17 @@ export interface components {
             may_issue: boolean;
             /** Why */
             why?: string | null;
+            /**
+             * Invoice Word
+             * @description Wie die nächste Rechnung heisst: «Rechnung», über 0 mit Ausfuhr «Proforma-Rechnung» (`money.paper_word`).
+             * @default Rechnung
+             */
+            invoice_word: string;
+            /**
+             * Invoice Lead
+             * @description Der Satz der Mail zur Proforma-Rechnung – sonst leer.
+             */
+            invoice_lead?: string | null;
             /**
              * Open
              * @default 0.00

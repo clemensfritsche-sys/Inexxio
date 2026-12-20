@@ -66,7 +66,14 @@ def _order(db, staff, country="DE", zip_code="78462", *, firm=True, vat="DE12345
 
 
 def _goods(**kw):
-    return line(kind="goods", text="Schwenkkran", quantity="1", price="8000.00", **kw)
+    """Eine Ware – mit Zollangaben (E5b-2: ohne sie hält ein Papier mit Ausfuhr)."""
+    kw = {"text": "Schwenkkran", "quantity": "1", "price": "8000.00", "hs_code": "8426.19", "origin": "CH", **kw}
+    return line(kind="goods", **kw)
+
+
+def _dap(db, order):
+    """Die Lieferbedingung mit Ort – mit Ausfuhr Pflicht (E5b-2, A3)."""
+    beleg.set_abroad(db, order.object_id, incoterm="DAP", incoterm_place="Konstanz", assembly=None)
 
 
 def _site(**kw):
@@ -250,6 +257,7 @@ def test_an_austrian_business_needs_its_uid(db, staff):
 def _exported(db, staff, **kw):
     order = _order(db, staff, lines=[_goods()], **kw)
     beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
     invoices.release(db, staff, order.object_id, ServiceIn())
     return order
 
@@ -308,6 +316,7 @@ def test_a_receipt_names_what_it_is_for_and_the_offer(db, staff):
     Gegenprobe: ohne Offerte nur die Position."""
     order = _order(db, staff, lines=[_goods()])
     beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
     offers.release(db, staff, order.object_id, None)
     v = beleg.voucher_of(db, order)
     for_line, offer_nr = payments.receipt_for(db, v)
@@ -344,3 +353,144 @@ def test_an_issued_order_cannot_change_its_place(db, staff):
     order = _exported(db, staff)
     with pytest.raises(Conflict):
         beleg.set_abroad(db, order.object_id, incoterm="EXW", incoterm_place=None, assembly=None)
+
+
+# ---------------------------------------------------------------------------
+# E5b-2 «Zoll, Proforma, Ausfuhrnachweis» (Bau-Soll e5b-e6 §3)
+# ---------------------------------------------------------------------------
+
+def _muster(**kw):
+    """Zwei Muster ohne Preis, Zollwert je Einheit 150.00 – die Proforma-Rechnung der Abnahme (300.00)."""
+    kw = {"zero_reason": "muster", "customs_value": "150.00", **kw}
+    return _goods(text="Muster Laufrolle", quantity="2", price="0", **kw)
+
+
+def test_proforma_gets_the_proof_task(db, staff):
+    """►► Abnahme E5b-2: zwei Muster nach DE ohne Preis → «Proforma stellen»; das Papier heisst
+    «Proforma-Rechnung», zeigt je Position Zolltarif und Ursprung, «Wert für Zollzwecke 300.00» und den Satz «Ohne
+    Berechnung …» – ohne «Zahlbar bis» und ohne Zahlteil; die Geldzeile ist ``export`` 0.00/0.00 (D6), danach steht
+    die Aufgabe «Ausfuhrnachweis ablegen» und die Anforderung mit Nummer und Datum der Verfügung (A5), I28 hält.
+    Gegenprobe (Bug-Form): die Abfrage ohne «oder 0» verliert die Proforma – die Aufgabe fehlt, I28 wird rot. ◄◄"""
+    from app.domain import voucher as vo
+    from app.services import requirements
+    from tests import invariants
+    order = _order(db, staff, lines=[_muster()])
+    beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
+    view = beleg.view(db, order.object_id, staff)
+    assert view["may_issue"], view["why"]
+    assert (view["invoice_word"], view["invoice_lead"]) == (vo.PROFORMA_WORD, vo.PROFORMA.lead)
+    event, doc = invoices.release(db, staff, order.object_id, ServiceIn())
+    html = documents.raw_of(db, doc).decode()
+    assert doc.art == vo.PROFORMA_WORD and doc.name.startswith(f"{vo.PROFORMA_WORD} ")
+    assert vo.PROFORMA_TOTAL in html and "300.00" in html and "150.00" in html and "Ohne Berechnung" in html
+    assert "Zolltarif 8426.19" in html and "Ursprung CH" in html and "Muster" in html
+    assert "Zahlbar bis" not in html and "Zahlteil" not in html and "DAP Konstanz" in html
+    from app.models import MoneyLine
+    rows = db.query(MoneyLine).filter(MoneyLine.money_event_id == event.id).all()
+    assert [(r.tax_code, r.net, r.tax) for r in rows] == [("export", D("0.00"), D("0.00"))]
+    key = f"money-export-proof:{order.object_id}"
+    assert [t.competence for t in _tasks(db, key)] == ["Büro"]
+    req = [r for r in requirements.open_for(db, staff) if r.key == f"{place.EXPORT_PROOF}:{order.object_id}"]
+    assert len(req) == 1 and req[0].fields == ("Nummer der Veranlagungsverfügung", "Datum")
+    [i28] = invariants.run(db, only={"I28"})
+    assert i28.ok, i28.violations
+    old = place._PROOF_SQL.replace("(l.net = 0\n        OR l.net >", "(l.net >")       # Bug-Form: ohne «oder 0»
+    assert old != place._PROOF_SQL
+    real = place._PROOF_SQL
+    place._PROOF_SQL = old
+    try:
+        assert not _tasks(db, key)
+        [i28] = invariants.run(db, only={"I28"})
+        assert not i28.ok and str(order.object_id) in i28.violations[0]
+    finally:
+        place._PROOF_SQL = real
+
+
+def test_customs_halt_only_with_export(db, staff):
+    """►► A2: eine Ware mit Ausfuhr ohne Zolltarifnummer hält die Rechnung am Feld ``lines.0.hs_code`` mit dem
+    Satz «Zolltarifnummer fehlt – 6 bis 8 Ziffern, z. B. 8306.29.»; dann der Ursprung (``lines.0.origin``), bei
+    Preis 0 der Zollwert je Einheit (``lines.0.customs_value``); die Position nennt den Satz und ihr Feld.
+    Gegenprobe: dieselbe Ware im Inland fragt nichts – die Rechnung geht ohne Zollangaben. ◄◄"""
+    order = _order(db, staff, lines=[_goods(hs_code=None, origin=None)])
+    beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
+    view = beleg.view(db, order.object_id, staff)
+    assert not view["may_issue"] and view["lines"][0]["customs"]
+    assert view["lines"][0]["problem_field"] == "hs_code" and "Zolltarifnummer fehlt" in view["lines"][0]["problem"]
+    ln = beleg.lines_of(db, beleg.voucher_of(db, order))[0]
+    for patch, field in ((None, "lines.0.hs_code"), (LinePatch(hs_code="842619"), "lines.0.origin"),
+                         (LinePatch(origin="ch", price="0", zero_reason="muster"), "lines.0.customs_value")):
+        if patch is not None:
+            beleg.change_line(db, order.object_id, ln.id, patch)
+        with pytest.raises(Invalid) as e:
+            invoices.preview(db, order.object_id, ServiceIn())
+        assert e.value.field == field
+    assert str(e.value).startswith("Position 1 «Schwenkkran»: Zollwert je Einheit fehlt")
+    assert ln.hs_code == "8426.19" and ln.origin == "CH"
+    beleg.change_line(db, order.object_id, ln.id, LinePatch(customs_value="7500.00"))
+    assert "Proforma-Rechnung" in invoices.preview(db, order.object_id, ServiceIn())["html"]
+    home = _order(db, staff, "CH", "9450", lines=[_goods(hs_code=None, origin=None)])
+    beleg.set_ownership(db, home.object_id, "party")
+    view = beleg.view(db, home.object_id, staff)
+    assert view["may_issue"] and not view["lines"][0]["customs"] and view["incoterm_need"] is None
+    html = invoices.preview(db, home.object_id, ServiceIn())["html"]
+    assert "Zolltarif" not in html
+
+
+def test_discount_to_zero_is_no_proforma(db, staff):
+    """►► A4: eine Ausfuhr, die erst ein Abzug auf 0 bringt, wird keine Proforma mit «Wert für Zollzwecke» 0.00 –
+    sie hält am Preis des Abzugs (``lines.1.price``). Gegenprobe: ein Abzug, der nicht auf 0 bringt, hält nicht;
+    die Ware mit Preis 0 und Zollwert ist die Proforma. ◄◄"""
+    order = _order(db, staff, lines=[_goods(), _goods(text="Rabatt", price="-8000.00")])
+    beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
+    with pytest.raises(Invalid) as e:
+        invoices.preview(db, order.object_id, ServiceIn())
+    assert e.value.field == "lines.1.price" and "Abzug" in str(e.value)
+    assert not beleg.view(db, order.object_id, staff)["may_issue"]
+    rabatt = beleg.lines_of(db, beleg.voucher_of(db, order))[1]
+    beleg.change_line(db, order.object_id, rabatt.id, LinePatch(price="-1000.00"))
+    assert "Proforma" not in invoices.preview(db, order.object_id, ServiceIn())["html"]
+
+
+def test_export_needs_an_incoterm_with_its_place_on_every_paper(db, staff):
+    """A3: mit Ausfuhr ist die Lieferbedingung samt Ort Pflicht – Rechnung und Offerte halten am Feld
+    ``incoterm``, ohne Ort an ``incoterm_place``; die Ansicht nennt den Satz am Feld. Gegenprobe: mit «DAP
+    Konstanz» geht es, und im Inland fragt niemand."""
+    order = _order(db, staff, lines=[_goods()])
+    beleg.set_ownership(db, order.object_id, "party")
+    view = beleg.view(db, order.object_id, staff)
+    assert view["incoterm_need"] == vat_place.NEED_INCOTERM and view["incoterm_field"] == "incoterm"
+    for go in (lambda: invoices.preview(db, order.object_id, ServiceIn()),
+               lambda: offers.preview(db, order.object_id, None)):
+        with pytest.raises(Invalid) as e:
+            go()
+        assert (e.value.field, str(e.value)) == ("incoterm", vat_place.NEED_INCOTERM)
+    beleg.set_abroad(db, order.object_id, incoterm="DAP", incoterm_place=None, assembly=None)
+    with pytest.raises(Invalid) as e:
+        invoices.preview(db, order.object_id, ServiceIn())
+    assert e.value.field == "incoterm_place"
+    _dap(db, order)
+    html = invoices.preview(db, order.object_id, ServiceIn())["html"]
+    assert "DAP Konstanz" in html and "Zolltarif 8426.19" in html and beleg.view(
+        db, order.object_id, staff)["incoterm_need"] is None
+
+
+def test_customs_belong_to_goods_only(db, staff):
+    """Zollangaben gibt es nur an einer Ware – an einer Arbeit am Feld abgewiesen; wird eine Ware zur Arbeit,
+    fallen sie weg; eine falsche Zolltarifnummer oder ein unbekanntes Land wird abgewiesen, nie umgedeutet.
+    Gegenprobe: an der Ware bleiben sie stehen."""
+    order = _order(db, staff, lines=[_goods()])
+    with pytest.raises(Invalid) as e:
+        beleg.add_line(db, order.object_id, line(kind="work", work_place="site", hs_code="8426.19"))
+    assert e.value.field == "hs_code"
+    ln = beleg.lines_of(db, beleg.voucher_of(db, order))[0]
+    for patch, field in ((LinePatch(hs_code="84"), "hs_code"), (LinePatch(origin="XX"), "origin"),
+                         (LinePatch(customs_value="-1"), "customs_value")):
+        with pytest.raises(Invalid) as e:
+            beleg.change_line(db, order.object_id, ln.id, patch)
+        assert e.value.field == field
+    assert (ln.hs_code, ln.origin) == ("8426.19", "CH")
+    beleg.change_line(db, order.object_id, ln.id, LinePatch(kind="work", work_place="site"))
+    assert (ln.hs_code, ln.origin, ln.customs_value) == (None, None, None)

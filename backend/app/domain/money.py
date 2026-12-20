@@ -45,6 +45,7 @@ from typing import Any, Iterable, Optional
 
 from . import currency as cur
 from . import gates
+from . import hs
 from . import template
 from .words import SEP, either
 from . import vat_place as vp
@@ -286,10 +287,11 @@ def assert_currency(code: str) -> None:
 
 #: ►► **Woher ein Kurs kommt** (``money_events.rate_source``, W4): das Monatsmittel der ESTV (Vorgabe),
 #: der Betrag der Bank (Überweisung, bar mit Beleg), der Betrag der Karte am Terminal. ◄◄
-ESTV, BANK, CARD_RATE = "ESTV-Monatsmittel", "Bank", "Karte"
+ESTV, BANK, CARD_RATE, CASH_RATE = "ESTV-Monatsmittel", "Bank", "Karte", "Kasse"
 RATE_SOURCES: dict[str, str] = {ESTV: "ESTV-Monatsmittelkurs, publiziert um den 25. des Vormonats",
                                 BANK: "Der Betrag, den die Bank in Franken gutschrieb oder belastete",
-                                CARD_RATE: "Der Betrag in Franken auf dem Beleg des Terminals"}
+                                CARD_RATE: "Der Betrag in Franken auf dem Beleg des Terminals",
+                                CASH_RATE: "Der Betrag in Franken, den die Kasse bei der Barzahlung festhielt"}
 #: Nachkommastellen eines Kurses (``fx_rates.rate``, ``money_events.rate``).
 RATE_PLACES = 6
 #: Der kleinste Franken-Betrag – auf ihn wird gerundet.
@@ -324,6 +326,26 @@ def spread_chf(rows: list[dict[str, Any]], chf: Decimal, rate: Decimal) -> list[
 def bank_rate(chf: Decimal, amount: Decimal) -> Decimal:
     """Der Kurs einer Zahlung mit Franken-Betrag der Bank: CHF ÷ Betrag, auf sechs Stellen."""
     return (D(chf) / D(amount)).quantize(D(1).scaleb(-RATE_PLACES), rounding=ROUND_HALF_UP)
+
+
+#: ►► **Wie weit der Kurs aus einem Franken-Betrag vom Monatskurs abweichen darf** (Befund der Prüfung von E5b-1):
+#: 10 % – mehr ist ein Tippfehler (× 10, vertauschte Ziffern), keine Kursbewegung eines Monats. ◄◄
+BANK_RATE_SPREAD = D("0.10")
+
+
+def bank_rate_problem(amount: Decimal, chf: Decimal, month_rate: Optional[Decimal], currency: str) -> Optional[str]:
+    """►► **Passt der Franken-Betrag zum Betrag in Fremdwährung?** – ``None``, wenn der Kurs daraus (``bank_rate``)
+    höchstens ``BANK_RATE_SPREAD`` vom Monatskurs abweicht; ohne Monatskurs (oder ohne Beträge) keine Prüfung. ◄◄"""
+    if month_rate is None or D(amount) <= 0 or D(chf) <= 0:
+        return None
+    rate = bank_rate(chf, amount)
+    if abs(rate - D(month_rate)) <= D(month_rate) * BANK_RATE_SPREAD:
+        return None
+    near = to_chf(D(amount), D(month_rate))
+    return (f"{HOME_CURRENCY} {cur.shown(D(chf), HOME_CURRENCY)} für {currency} {cur.shown(D(amount), currency)} "
+            f"ergäbe einen Kurs von {rate_shown(rate)} – der Monatskurs ist {rate_shown(D(month_rate))} (etwa "
+            f"{HOME_CURRENCY} {cur.shown(near, HOME_CURRENCY)}). Mehr als 10 % daneben: den Betrag auf dem Beleg "
+            f"prüfen.")
 
 
 def rate_shown(rate: Decimal) -> str:
@@ -383,6 +405,102 @@ def zero_problem(line: dict[str, Any]) -> Optional[str]:
         return (f"Position {line['pos']} «{line['text']}» hat Preis 0 – dafür braucht es einen "
                 f"Grund: {', '.join(ZERO_REASONS.values())}.")
     return None
+
+
+# ---------------------------------------------------------------------------
+# E5b-2 «Zoll, Proforma, Ausfuhrnachweis» (Bau-Soll e5b-e6 §3, A2–A4)
+# ---------------------------------------------------------------------------
+
+#: Die Länder, die die Oberfläche als Ursprung zuerst anbietet (ohne Vorbelegung – D7); jedes andere
+#: Land aus ``countries.ISO2`` über «andere …».
+ORIGIN_FIRST: tuple[str, ...] = ("CH", "DE", "AT", "IT", "FR")
+#: ►► **Die Sätze der Zollangaben** – eine Stelle (Feld, Position, Papier). ◄◄
+NEED_HS = f"Zolltarifnummer fehlt – {hs.RULE.replace(', mit oder ohne Punkt', '')}."
+NEED_ORIGIN = "Ursprung fehlt – das Land, in dem die Ware hergestellt ist (ISO-2, z. B. CH)."
+NEED_CUSTOMS_VALUE = ("Zollwert je Einheit fehlt – ohne Preis braucht der Zoll einen Wert je Einheit "
+                      "(z. B. 150.00).")
+#: Der Satz unter der Summe der Proforma-Rechnung.
+PROFORMA_NOTE = "Ohne Berechnung – Wert nur für Zollzwecke."
+
+
+def origin_problem(value: Optional[str]) -> Optional[str]:
+    """Warum ``value`` kein Ursprungsland ist (ISO-2 aus ``countries.ISO2``) – leer ist erlaubt."""
+    from .countries import ISO2
+    if value is None or value in ISO2:
+        return None
+    return f"«{value}» ist kein Land – das Ursprungsland als ISO-2, z. B. CH, DE, IT."
+
+
+def needs_customs(kind: str, code: str) -> bool:
+    """►► **Fragt diese Position nach Zollangaben?** – nur eine Ware mit Ausfuhr (Code ``export``, A2). ◄◄"""
+    return kind == vp.GOODS and code == vp.EXPORT
+
+
+def customs_problem(line: Any) -> Optional[tuple[str, str]]:
+    """►►► **Was einer Ware mit Ausfuhr für das Papier fehlt** (A2) – (Feld, Satz) oder ``None``: die
+    Zolltarifnummer (``domain/hs``), der Ursprung (ISO-2, ohne Vorbelegung), bei Preis 0 der Zollwert je Einheit.
+    ``line`` trägt ``kind``, ``tax_code``, ``price``, ``hs_code``, ``origin``, ``customs_value``. Eine Ware im
+    Inland fragt nichts; die Position darf so stehen – es hält erst das Papier (``customs_halt``). ◄◄◄"""
+    if not needs_customs(line.kind, line.tax_code):
+        return None
+    if not line.hs_code:
+        return "hs_code", NEED_HS
+    wrong = hs.problem(line.hs_code)
+    if wrong:
+        return "hs_code", wrong
+    if not line.origin:
+        return "origin", NEED_ORIGIN
+    if D(line.price) == 0 and line.customs_value is None:
+        return "customs_value", NEED_CUSTOMS_VALUE
+    return None
+
+
+def customs_halt(lines: Iterable[Any]) -> Optional[tuple[str, str]]:
+    """Der erste Halt der Zollangaben über alle Positionen – (Feld ``lines.{i}.<feld>``, Satz mit Position) oder
+    ``None`` (``i`` ab 0, in der Reihenfolge der Positionen, wie ``vat_place.order_halt``)."""
+    lines = list(lines)
+    for i, ln in enumerate(lines):
+        found = customs_problem(ln)
+        if found:
+            return f"lines.{i}.{found[0]}", f"Position {ln.pos} «{ln.text}»: {found[1]}"
+    return _discount_to_zero(lines)
+
+
+def _discount_to_zero(lines: list[Any]) -> Optional[tuple[str, str]]:
+    """Eine Ausfuhr über 0, die erst ein Abzug auf 0 bringt, ist keine Proforma: ihr «Wert für Zollzwecke»
+    wäre 0.00. Halt am Preis des Abzugs – die Ware gehört mit Preis 0 und Zollwert auf die Proforma."""
+    if vp.EXPORT not in {ln.tax_code for ln in lines}:
+        return None
+    if sum((D(ln.quantity) * D(ln.price) for ln in lines), D(0)) != 0:
+        return None
+    for i, ln in enumerate(lines):
+        if D(ln.price) < 0:
+            return (f"lines.{i}.price", f"Position {ln.pos} «{ln.text}»: ein Abzug bringt die Ausfuhr auf 0 – "
+                    "das wäre eine Proforma mit Zollwert 0. Für die Proforma die Ware mit Preis 0 und ihrem Zollwert "
+                    "erfassen, ohne Abzug.")
+    return None
+
+
+def customs_unit(line: Any) -> Decimal:
+    """Der Wert je Einheit für den Zoll: der Preis – bei Preis 0 der Zollwert."""
+    return D(line.customs_value) if D(line.price) == 0 and line.customs_value is not None else D(line.price)
+
+
+def customs_total(lines: Iterable[Any], currency: str) -> Decimal:
+    """►► **«Wert für Zollzwecke»** (A4) – Σ Menge × (Preis, bei 0 der Zollwert je Einheit). ◄◄"""
+    return sum((line_net(ln.quantity, customs_unit(ln), currency) for ln in lines), cur.round_to(D(0), currency))
+
+
+def proforma_rows(split: list[dict[str, str]], codes: Iterable[str], currency: str) -> list[dict[str, str]]:
+    """►►► **Die Geldzeilen einer Rechnung – die Proforma mit einer Zeile ``export`` 0.00/0.00** (D6). ◄◄◄
+    Eine Rechnung über 0 hat keine Aufteilung (``split`` zählt nur Positionen über null); trägt eine ihrer
+    Positionen ``export``, bekommt das Geldereignis trotzdem eine Zeile – so sehen Code und Aufgabe
+    «Ausfuhrnachweis» die Proforma. Sonst ``split`` unverändert."""
+    if split or vp.EXPORT not in set(codes):
+        return split
+    zero = cur.money(D(0), currency)
+    c = CODES[vp.EXPORT]
+    return [{"code": c.key, "rate": f"{D(0):.2f}", "word": c.word, "note": c.note, "net": zero, "tax": zero}]
 
 
 @gates.gate("T7")
