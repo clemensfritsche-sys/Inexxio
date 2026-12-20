@@ -337,6 +337,33 @@ def test_bank_payment_takes_the_bank_francs(db, staff, monkeypatch):
     assert e.value.field == "chf"
 
 
+def test_the_bank_francs_must_fit_the_month_rate(db, staff, monkeypatch):
+    """►► Befund aus der Prüfung von E5b-1: der Franken-Betrag einer Zahlung in Fremdwährung wird plausibilisiert –
+    weicht der Kurs daraus mehr als 10 % vom Monatskurs ab (ein Tippfehler × 10: CHF 8'381.20 statt 838.12), wird
+    abgewiesen am Feld ``chf`` mit dem Satz, der den Monatskurs und den ungefähren Betrag nennt; 10 % genau geht
+    (``money.bank_rate_problem`` ↔ ``payments.assert_chf``). Ohne Monatskurs keine Prüfung. Bar mit Franken heisst
+    die Quelle «Kasse», nicht «Bank». Gegenprobe: ohne die Prüfung würde der Kurs 9.314 still gebucht. ◄◄"""
+    _today(monkeypatch, MARCH)
+    _rate(db, staff, "EUR", date(2027, 3, 1), "0.94")
+    order = _eur_order(db, staff, line(quantity="1", price="832.42"))
+    invoices.release(db, staff, order.object_id, ServiceIn())
+    voucher = beleg.voucher_of(db, order)
+    with pytest.raises(Invalid) as e:
+        payments.record(db, staff, voucher, day=MARCH, amount=D("899.85"), method="bank", chf=D("8381.20"))
+    assert e.value.field == "chf"
+    assert str(e.value) == ("CHF 8'381.20 für EUR 899.85 ergäbe einen Kurs von 9.313997 – der Monatskurs ist "
+                            "0.94000 (etwa CHF 845.86). Mehr als 10 % daneben: den Betrag auf dem Beleg prüfen.")
+    assert money.bank_rate_problem(D("100.00"), D("103.40"), D("0.94"), "EUR") is None        # genau +10 %
+    assert money.bank_rate_problem(D("100.00"), D("103.41"), D("0.94"), "EUR") is not None
+    assert money.bank_rate_problem(D("100.00"), D("1000.00"), None, "EUR") is None              # ohne Monatskurs
+    cash = payments.record(db, staff, voucher, day=MARCH, amount=D("100.00"), method="cash", chf=D("93.00"))
+    assert cash.rate_source == money.CASH_RATE == "Kasse"
+    _ok(db, "I29", "I33")
+    monkeypatch.setattr(money, "bank_rate_problem", lambda *a: None)                         # Bug-Form
+    wrong = payments.record(db, staff, voucher, day=MARCH, amount=D("10.00"), method="bank", chf=D("93.14"))
+    assert wrong.rate == D("9.314000")
+
+
 def test_writeoff_and_reverse_keep_their_francs(db, staff, monkeypatch):
     """Ausbuchung zum Monatskurs, die Gegenbuchung hebt in CHF genau auf (dieselben Franken, umgekehrt)."""
     _today(monkeypatch, MARCH)

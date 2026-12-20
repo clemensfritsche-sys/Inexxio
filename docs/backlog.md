@@ -97,8 +97,11 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   gearbeitet wurde? Bis zur Antwort ist der Normalsatz vorbelegt (lieber zu viel als zu wenig Steuer).
 - **TH3 Rückzahlung einer Vorauszahlung** (Quittung, R65): Steuerkorrektur am Tag der Rückzahlung, je Satz verteilt wie
   die Zahlung?
-- **TH4 Proforma** = Rechnung über 0 mit Geldereignis ohne Zeilen und Journalnummer – zulässig? Wie wird eine Ausfuhr
-  ohne Entgelt (Muster, Garantie, Geschenk) in der MWST-Abrechnung deklariert?
+- **TH4 Proforma** = Rechnung über 0 mit Geldereignis und Journalnummer – zulässig? Wie wird eine Ausfuhr
+  ohne Entgelt (Muster, Garantie, Geschenk) in der MWST-Abrechnung deklariert? **Gebaut in E5b-2 so:** das
+  Geldereignis trägt je Ware eine Geldzeile `export` 0.00/0.00 (sie zählt in Ziff. 220 nichts), das Papier heisst
+  «Proforma-Rechnung» mit «Wert für Zollzwecke» und ohne Pflichtsatz «Steuerfreie Ausfuhr»; der Ausfuhrnachweis wird
+  auch hier verlangt (Fall `proforma_zollwert`) – **abnicken**.
 - **TH5 Geschenk über CHF 500** je Empfänger und Jahr: Bemessung (Einstand?), Geschenk ins Ausland, Buchung des
   Eigenverbrauchs. Das ERP stellt nur die Aufgabe.
 - **TH6 Montage im Ausland**: Code «Export» (Ware verlässt die Schweiz) oder «Lieferung im Ausland» mit anderem
@@ -113,9 +116,10 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 - **TH9 Kursdifferenz** einer Zahlung in EUR: das ERP hält nur den Kurs der Zahlung fest (Bank oder Monatskurs),
   die Differenz bucht später die Buchhaltung – genügt das? **Gebaut in E5b-1 so** (`kurs_zahlung_bank`): die
   Zahlung trägt den Betrag der Bank in CHF und den Kurs daraus; eine Kursdifferenz rechnet das ERP nicht.
-- **E5b-1 Prüfung (offen):** Gutschrift zur Quittung in EUR bucht die Steuer zum Bank-Kurs der Rückzahlung, nicht zum Kurs der Quittung (Rappen MWST bleiben); Betrag «in CHF» einer Zahlung ohne Plausibilität gegen den Monatskurs.
+- **E5b-1 Prüfung (offen):** Gutschrift zur Quittung in EUR bucht die Steuer zum Bank-Kurs der Rückzahlung, nicht zum Kurs der Quittung (Rappen MWST bleiben); ~~Betrag «in CHF» einer Zahlung ohne Plausibilität gegen den Monatskurs~~ – gebaut in E5b-2 (±10 % zum Monatskurs, `money.bank_rate_problem`, am Feld `chf`; bar heisst die Quelle «Kasse»).
 - **TH10 Ausfuhrnachweis**: welche Form genügt (Veranlagungsverfügung Export aus Passar), bis wann, was gilt, wenn er
-  fehlt?
+  fehlt? **E5b-2:** abgelegt im Feld `money.export_proof`, die KI liest «Nummer der Veranlagungsverfügung» und
+  «Datum» als Vorschlag; eine Frist oder Umbuchung auf 8.1 % gibt es nicht.
 - **Für den Inhaber (E5)**: EUR-Zahlungen auf das CHF-Konto (QR in EUR, die Bank rechnet um) oder ein eigenes
   EUR-Konto? Mahngebühren/Verzugszins bleiben weg, solange die AGB keine vereinbaren.
 

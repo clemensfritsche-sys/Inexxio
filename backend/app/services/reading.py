@@ -238,6 +238,11 @@ def _content(raw: bytes, mime: str) -> Optional[dict]:
     return ai.content_of(raw, mime)
 
 
+#: Die Felder, deren Dokument behält, was gelesen ist (``facts`` unter den Namen der Anforderung): die Quittung
+#: (``payroll_time.expense_read``) und der Ausfuhrnachweis (E5b-2, A5 – Nummer und Datum der Verfügung).
+FACT_FIELDS = ("pay.expense", "money.export_proof")
+
+
 def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
             sender_object_id: Optional[int] = None, hint: Optional[str] = None) -> Proposal:
     """►►► **Der Vorschlag für einen Entwurf** – Lesen (KI) und Zuordnen (Code). ◄◄◄
@@ -275,7 +280,7 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
                                 chosen.label.replace(' fehlt', '')]), chosen.part, chosen.field)]
         out.values = values
         out.requirement = chosen.key
-        if chosen.field == "pay.expense":
+        if chosen.field in FACT_FIELDS:
             # Die Quittung behält, was gelesen ist, unter den Namen ihrer Felder (``facts``) –
             # so belegt «Bestätigen» Betrag und Tag vor (``payroll_time.expense_read``).
             out.facts.update({f: values[FIELD_KEYS[f]] for f in chosen.fields

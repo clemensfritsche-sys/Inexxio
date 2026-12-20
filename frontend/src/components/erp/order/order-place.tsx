@@ -53,16 +53,20 @@ export function PlaceChoice({ order, money }: { order: number; money: Money }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {placeShown(money) && (
         <div>
-          <Label>Lieferbedingung</Label>
+          {/* Mit Ausfuhr Pflicht samt Ort (E5b-2, A3) – der Satz des Servers steht am Feld (`incoterm_need`). */}
+          <Label missing={money.incoterm_field === 'incoterm'}>Lieferbedingung</Label>
           <Segmented value={term ?? ''} disabled={busy}
             onChange={(v) => pick({ incoterm: v === term ? null : v })}
             options={Object.keys(INCOTERMS).map((k) => ({ value: k, label: k }))} />
           {term && <p className="ix-micro is-quiet" style={{ margin: '6px 0 0' }}>{INCOTERMS[term].label} – {INCOTERMS[term].hint}</p>}
+          {money.incoterm_field === 'incoterm' && money.incoterm_need && <ErrorText msg={money.incoterm_need} />}
         </div>
       )}
       {term && (
         <div style={{ maxWidth: 320 }}>
           <Field name="incoterm_place" label="Benannter Ort" value={place} onChange={setPlace} maxLength={100}
+            required={!!money.incoterm_need || money.lines.some((l) => l.tax_code === 'export')}
+            error={money.incoterm_field === 'incoterm_place' && !place.trim() ? money.incoterm_need : null}
             placeholder="Konstanz" aside={<SaveStatusIndicator status={status} errorMsg={errorMsg} />} />
         </div>
       )}
@@ -86,7 +90,8 @@ export const assemblyWord = (money: Money) =>
 /**
  * **Was zum Ort der Leistung zu wissen ist** – der Halt als Satz des Servers (`place_halt`), die Hinweise
  * (Ausfuhrnachweis, EXW, 48 Stunden, Unternehmerbescheinigung) und, solange er fehlt, «Ausfuhrnachweis
- * ablegen» (Feld `money.export_proof` am Auftrag; die Aufgabe dazu steht an derselben Stelle).
+ * ablegen» (Feld `money.export_proof` am Auftrag; die Aufgabe dazu steht an derselben Stelle) – gelesen mit dem Hinweis
+ * `money.export_proof:<Auftrag>`: die KI liest Nummer und Datum der Veranlagungsverfügung ab (E5b-2, A5).
  */
 export function PlaceNotes({ order, money }: { order: number; money: Money }) {
   const [open, setOpen] = useState(false);
@@ -105,7 +110,7 @@ export function PlaceNotes({ order, money }: { order: number; money: Money }) {
       )}
       {open && (
         <DraftSheet onCancel={() => setOpen(false)}
-          seed={{ source: 'scan', art: 'Ausfuhrnachweis',
+          seed={{ source: 'scan', art: 'Ausfuhrnachweis', hint: `money.export_proof:${order}`,
                   target: { object_id: order, part: null, field: 'money.export_proof', extra: {},
                             label: 'Ausfuhrnachweis' } }}
           onFiled={() => { setOpen(false); todoChanged(); }} />

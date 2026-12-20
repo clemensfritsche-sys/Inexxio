@@ -13,7 +13,7 @@ Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis; 
 I20 Referenz einmal, I21 Gegenbuchung einmal; E4: I22 Steuer der Gesamtleistung; E5a: I23 Gutschrift ≤
 Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr, I26 storniert = alles
 gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen, I32 Gutschrift zur Quittung; E5b-1: I29 Kurs,
-I33 Franken je Zeile).
+I33 Franken je Zeile; E5b-2: I28 Ausfuhrnachweis nie still weg).
 """
 
 from dataclasses import dataclass, field
@@ -456,7 +456,7 @@ def i29(db: Session) -> list[str]:
 @_check("I33", "Jede Geldzeile trägt ihre Franken – gerundet wie der Kurs es sagt",
         "E5b-1 §2.6 – in CHF ``net_chf = net`` und ``tax_chf = tax``; sonst je Betrag round(× Kurs; 0.01) "
         "kaufmännisch (die Gutschrift, die den Rest eines Codes nimmt, bekommt den Rest in Franken – ein ganz "
-        "gutgeschriebener Code hebt sich in CHF genau auf); bei Quelle «Bank» oder «Karte» (der Betrag der Bank) "
+        "gutgeschriebener Code hebt sich in CHF genau auf); bei Quelle «Bank», «Karte» oder «Kasse» (ein Franken-Betrag) "
         "Σ Netto + Steuer in CHF = round(Σ × "
         "Kurs) – Abweichung höchstens 0.01 je Betrag und die Rundung des Kurses auf sechs Stellen (SQL).")
 def i33(db: Session) -> list[str]:
@@ -466,7 +466,7 @@ def i33(db: Session) -> list[str]:
     estv = db.execute(text("""
         SELECT l.id, l.net, l.tax, l.net_chf, l.tax_chf, e.rate FROM money_lines l
           JOIN money_events e ON e.id = l.money_event_id
-         WHERE e.currency <> 'CHF' AND e.rate_source NOT IN ('Bank', 'Karte') AND e.kind <> 'credit'
+         WHERE e.currency <> 'CHF' AND e.rate_source NOT IN ('Bank', 'Karte', 'Kasse') AND e.kind <> 'credit'
            AND (l.net_chf <> round(l.net * e.rate, 2) OR l.tax_chf <> round(l.tax * e.rate, 2))
          ORDER BY 1""")).mappings()
     # Die Gutschrift (D5): je Zeile round(× Kurs der Rechnung) – die eine, die den Rest eines Codes nimmt, weicht
@@ -492,7 +492,7 @@ def i33(db: Session) -> list[str]:
         SELECT e.id, sum(l.net_chf + l.tax_chf) AS chf, round(sum(l.net + l.tax) * e.rate, 2) AS want,
                count(*) AS n, sum(l.net + l.tax) AS gross FROM money_events e
           JOIN money_lines l ON l.money_event_id = e.id
-         WHERE e.currency <> 'CHF' AND e.rate_source IN ('Bank', 'Karte')
+         WHERE e.currency <> 'CHF' AND e.rate_source IN ('Bank', 'Karte', 'Kasse')
          GROUP BY e.id, e.rate
         HAVING abs(sum(l.net_chf + l.tax_chf) - round(sum(l.net + l.tax) * e.rate, 2))
                > 0.01 * 2 * count(*) + abs(sum(l.net + l.tax)) * 0.0000005 ORDER BY 1""")).mappings()
@@ -504,6 +504,30 @@ def i33(db: Session) -> list[str]:
             + [f"Rechnung {r['id']} ({r['tax_code']}) ganz gutgeschrieben, in CHF aber {r['net_chf']}/{r['tax_chf']} ≠ "
                f"Σ Gutschriften {r['c_net']}/{r['c_tax']}" for r in whole]
             + [f"Ereignis {r['id']} (Bank): Σ CHF {r['chf']} ≠ {r['want']}" for r in bank])
+
+
+@_check("I28", "Der Ausfuhrnachweis verschwindet nie still",
+        "E5b-2 A5 – jeder Auftrag mit einer gestellten Rechnung, deren Geldzeile ``export`` steht (Netto 0 wie die "
+        "Proforma-Rechnung, oder über dem, was ihre Gutschriften zu diesem Code nehmen), der nicht storniert ist "
+        "und kein Dokument im Feld ``money.export_proof`` trägt, hat die Aufgabe ``money-export-proof:<Auftrag>`` "
+        "(SQL gegen ``place._proof_tasks``).")
+def i28(db: Session) -> list[str]:
+    from app.services import place
+    want = db.execute(text("""
+        SELECT DISTINCT o.object_id FROM orders o
+          JOIN vouchers v ON v.order_id = o.id
+          JOIN money_events e ON e.voucher_id = v.id AND e.kind IN ('invoice', 'deposit', 'partial', 'fee')
+          JOIN money_lines l ON l.money_event_id = e.id AND l.tax_code = 'export'
+         WHERE NOT EXISTS (SELECT 1 FROM cancellations c WHERE c.voucher_id = v.id)
+           AND NOT EXISTS (SELECT 1 FROM document_refs r WHERE r.object_id = o.object_id
+                            AND r.field = 'money.export_proof' AND r.is_active)
+           AND NOT (l.net > 0 AND l.net <= coalesce((
+                 SELECT sum(g.net) FROM money_events c JOIN money_lines g ON g.money_event_id = c.id
+                  WHERE c.kind = 'credit' AND c.credits_id = e.id AND g.tax_code = 'export'), 0))
+         ORDER BY 1""")).scalars().all()
+    have = {t.object_id for t in place._proof_tasks(db)}
+    return [f"Auftrag {nr}: Rechnung mit Ausfuhr ohne Nachweis, aber keine Aufgabe «Ausfuhrnachweis»"
+            for nr in want if nr not in have]
 
 
 def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:

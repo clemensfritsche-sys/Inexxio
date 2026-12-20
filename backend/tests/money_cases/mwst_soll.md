@@ -160,6 +160,22 @@ prüft `tests/test_kurs.py`.
 | `kurs_karte_online` | Rechnung 500.00 EUR, Karte online, Kurs März 0.94000 | Kurs 0.94000 «ESTV-Monatsmittel», CHF 470.00 |
 | `kurs_karte_ohne_kurs` | wie oben, ohne Kurs März | kein «Mit Karte bezahlen»: der Satz «Kurs EUR März 2027 fehlt …» |
 
+## Zoll, Proforma, Ausfuhrnachweis (E5b-2) – seit E5b-2 im Neubau (Art `zoll`, `neu._zoll`)
+
+Rein über `vat_place.decide` (Code), `money.customs_halt` · `vat_place.incoterm_problem` (Halt mit Feld und
+Satz), `money.paper_word`, `money.proforma_rows` (die Proforma bekommt eine Geldzeile `export` 0.00/0.00, D6) und
+`money.customs_total`. Die Aufgabe `money-export-proof` und das Papier prüft `test_ort_der_leistung.py`.
+
+| Fall | Eingabe | Soll |
+|---|---|---|
+| `proforma_zollwert` | Ware DE, 2 × 0.00 «Muster», Zolltarif 8431.10, Ursprung CH, Zollwert 150.00, DAP Konstanz | Papier «Proforma-Rechnung», Geldzeile export 0.00/0.00, «Wert für Zollzwecke» 300.00, kein Zahlteil, Ausfuhrnachweis verlangt |
+| `export_ohne_zolltarif` | Ware DE, 1 × 1000.00, ohne Zolltarifnummer | Halt `lines.0.hs_code` «Position 1 «Ware»: Zolltarifnummer fehlt – 6 bis 8 Ziffern, z. B. 8306.29.» |
+| `export_ohne_ursprung` | wie oben mit Zolltarif, ohne Ursprung | Halt `lines.0.origin` |
+| `export_ohne_lieferbedingung` | Ware DE, Zollangaben da, ohne Incoterm | Halt `incoterm` «Mit Ausfuhr braucht das Papier eine Lieferbedingung mit Ort …» |
+| `inland_ohne_zollangaben` | Ware CH, ohne Zolltarif | keine Frage, kein Halt, Rechnung 1000.00 / 81.00, kein Ausfuhrnachweis |
+
+Gegenprobe (gemacht): `money.needs_customs` auf jede Ware → `inland_ohne_zollangaben` rot.
+
 ## Befund 3 – Aufgabe «Ausfuhrnachweis» verschwindet
 
 Export gestellt und bezahlt, Nachweis fehlt → Leiste «proof», `ours`, Aufgabe `pay:<Beleg>`. Nach 121

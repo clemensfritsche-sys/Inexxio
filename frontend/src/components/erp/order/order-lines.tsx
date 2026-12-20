@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Check, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
@@ -8,10 +8,11 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import {
-  MONEY_LINE_KINDS, MONEY_UNITS, WORK_PLACES, WORK_WHERE, ZERO_REASONS, lookup,
+  COUNTRIES, HS_RULE, MONEY_LINE_KINDS, MONEY_UNITS, ORIGIN_FIRST, WORK_PLACES, WORK_WHERE, ZERO_REASONS, lookup,
   type MoneyLineKind, type MoneyUnit, type WorkPlace, type WorkWhere, type ZeroReason,
 } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
+import { SearchSelect } from '@/components/erp/search-select';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
@@ -25,6 +26,8 @@ import { SEP } from '@/lib/words';
 interface LineForm {
   kind: MoneyLineKind; work_place: WorkPlace | ''; text: string; quantity: string; unit: MoneyUnit; price: string;
   tax_code: string; zero_reason: ZeroReason | '';
+  /** Die Zollangaben einer Ware mit Ausfuhr (E5b-2): Zolltarifnummer, Ursprung (ISO-2), Zollwert je Einheit. */
+  hs_code: string; origin: string; customs_value: string;
 }
 
 /** Eine Abweisung des Servers und ihr Feld (`ApiError.field`) – sie steht dort, nicht oben. */
@@ -33,14 +36,20 @@ type Refusal = { field: string | null; msg: string } | null;
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
 
-const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '' };
+const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '', hs_code: '', origin: '', customs_value: '' };
 
 const formOf = (l: MoneyLine): LineForm => ({
   kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'work', text: l.text,
   work_place: l.work_place && lookup(WORK_PLACES, l.work_place) ? l.work_place as WorkPlace : '',
   quantity: l.quantity, unit: lookup(MONEY_UNITS, l.unit) ? l.unit as MoneyUnit : UNITS[0], price: l.price, tax_code: l.tax_code,
   zero_reason: l.zero_reason && lookup(ZERO_REASONS, l.zero_reason) ? l.zero_reason as ZeroReason : '',
+  hs_code: l.hs_code ?? '', origin: l.origin ?? '', customs_value: l.customs_value ?? '',
 });
+
+/** Fragt eine Ware nach Zollangaben? Nur mit Ausfuhr – der Code, den der Server einer Ware hier gibt, ist
+ *  `export` (`money.codes.goods`, A2). Geprüft wird am Server; die Oberfläche fragt nur, wo er fragt. */
+const asksCustoms = (f: LineForm, money: OrderMoney) =>
+  f.kind === 'goods' && (money.codes.goods ?? []).some((c) => c.code === 'export');
 
 /** Steht ein Preis 0 da? Nur dann fragt die Position nach dem Grund (R68) – geprüft wird am Server. */
 const isZero = (price: string) => price.trim() !== '' && Number(price.replace(/['’\s]/g, '')) === 0;
@@ -64,6 +73,9 @@ function bodyOf(f: LineForm, money: OrderMoney) {
     kind: f.kind, work_place: f.kind === 'work' && f.work_place ? f.work_place : null, text: f.text.trim(), quantity: f.quantity.trim() || '1', unit: f.unit,
     price: f.price.trim(), tax_code: codes.includes(f.tax_code) ? f.tax_code : null,
     zero_reason: isZero(f.price) && f.zero_reason ? f.zero_reason : null,
+    // Leer ("") löscht am Server; an einer Arbeit gehen keine Zollangaben mit.
+    ...(f.kind === 'goods' ? { hs_code: f.hs_code.trim(), origin: f.origin, customs_value: isZero(f.price) ? f.customs_value.trim() : '' }
+      : {}),
   };
 }
 
@@ -127,7 +139,62 @@ function LineFields({ form, set, money, refusal, onEnter }: {
           {at('zero_reason') && <ErrorText msg={at('zero_reason')!} />}
         </div>
       )}
+      {asksCustoms(form, money) && <CustomsFields form={form} set={set} money={money} at={at} onEnter={onEnter} />}
       {refusal && !refusal.field && <ErrorText msg={refusal.msg} />}
+    </div>
+  );
+}
+
+/** Die Länder mit ihrem Namen (`Intl.DisplayNames`) – für «andere …» beim Ursprung. */
+function useCountryNames() {
+  return useMemo(() => {
+    let dn: Intl.DisplayNames | null = null;
+    try { dn = new Intl.DisplayNames(['de-CH'], { type: 'region' }); } catch { dn = null; }
+    const name = (c: string) => { try { return dn?.of(c) ?? c; } catch { return c; } };
+    return COUNTRIES.map((c) => ({ value: c, label: `${name(c)} (${c})` })).sort((a, b) => a.label.localeCompare(b.label, 'de-CH'));
+  }, []);
+}
+
+const FIRST = Object.keys(ORIGIN_FIRST);
+
+/**
+ * ►► **Die Zollangaben einer Ware mit Ausfuhr** (E5b-2, A2) – in einer Reihe: «Zolltarifnummer» (die Regel im
+ * Hover), «Ursprung» (CH · DE · AT · IT · FR, «andere …» öffnet die Liste aller Länder – ohne Vorbelegung) und
+ * nur bei Preis 0 «Zollwert je Einheit». Fehlt etwas, steht der Satz des Servers am Feld (`problem_field`). ◄◄
+ */
+function CustomsFields({ form, set, money, at, onEnter }: {
+  form: LineForm; set: (p: Partial<LineForm>) => void; money: OrderMoney;
+  at: (field: string) => string | null; onEnter?: () => void;
+}) {
+  const countries = useCountryNames();
+  const [more, setMore] = useState(() => !!form.origin && !FIRST.includes(form.origin));
+  const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={grid}>
+        <Field name="hs_code" label="Zolltarifnummer" value={form.hs_code} onChange={(hs_code) => set({ hs_code })}
+          maxLength={20} required info={HS_RULE} placeholder="8426.19" error={at('hs_code')} onEnter={onEnter} />
+        {isZero(form.price) && (
+          <Field name="customs_value" label="Zollwert je Einheit" value={form.customs_value}
+            onChange={(customs_value) => set({ customs_value })} decimals={2} currency={money.currency} required
+            info="Ohne Preis braucht der Zoll einen Wert je Einheit – er steht auf der Proforma-Rechnung."
+            error={at('customs_value')} onEnter={onEnter} />
+        )}
+      </div>
+      <div>
+        <Label missing={!form.origin}>Ursprung</Label>
+        <Segmented value={more ? 'more' : form.origin}
+          onChange={(v) => { if (v === 'more') setMore(true); else { setMore(false); set({ origin: v }); } }}
+          options={[...FIRST.map((c) => ({ value: c, label: c, tip: countries.find((x) => x.value === c)?.label })),
+            { value: 'more', label: 'andere …', tip: 'Ein anderes Land wählen' }]} />
+        {more && (
+          <div style={{ marginTop: 8, maxWidth: 'min(100%, 320px)' }}>
+            <SearchSelect value={FIRST.includes(form.origin) ? '' : form.origin} onChange={(origin) => set({ origin })}
+              options={countries} placeholder="Land suchen …" />
+          </div>
+        )}
+        {at('origin') && <ErrorText msg={at('origin')!} />}
+      </div>
     </div>
   );
 }
@@ -143,6 +210,8 @@ function LineEditor({ order, line, money, onClose }: {
   const [form, setForm] = useState<LineForm>(() => formOf(line));
   const [refusal, setRefusal] = useState<Refusal>(null);
   const drop = useAction('Nicht entfernt.');
+  // Was der Server an der Position bemängelt und einem Feld zuordnet (Zollangaben), steht an diesem Feld.
+  const shown: Refusal = refusal ?? (line.problem && line.problem_field ? { field: line.problem_field, msg: line.problem } : null);
   const { status, errorMsg } = useAutosaveValue(form, async (v) => {
     try {
       qc.setQueryData(qk.orderMoney(order), await api.changeOrderLine(order, line.id, bodyOf(v, money)));
@@ -164,8 +233,8 @@ function LineEditor({ order, line, money, onClose }: {
         <button type="button" className="erp-actbtn erp-actbtn-icon" aria-label="Fertig" data-tip="Fertig – gespeichert wird von selbst"
           onClick={onClose}><Check size={14} /></button>
       </div>
-      <LineFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} money={money} refusal={refusal} />
-      {line.problem && <p style={{ margin: 0, fontSize: 13, color: 'var(--warning)' }}>{line.problem}</p>}
+      <LineFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} money={money} refusal={shown} />
+      {line.problem && !line.problem_field && <p style={{ margin: 0, fontSize: 13, color: 'var(--warning)' }}>{line.problem}</p>}
       {drop.error && <ErrorText msg={drop.error} />}
     </div>
   );
@@ -246,11 +315,12 @@ function LineRow({ line: l, currency, rates, onOpen }: {
   line: MoneyLine; currency: string; rates: boolean; onOpen?: () => void;
 }) {
   const zero = l.zero_reason ? `${SEP}${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : '';
+  const customs = l.customs ? [l.hs_code && `Zolltarif ${l.hs_code}`, l.origin && `Ursprung ${l.origin}`].filter(Boolean).map((x) => `${SEP}${x}`).join('') : '';
   const body = (
     <>
       <span className="erp-line-text">
         <span style={{ color: 'var(--fg-3)', marginRight: 8 }} className="ix-tnum">{l.pos}</span>{l.text || <Quiet>ohne Bezeichnung</Quiet>}
-        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}</span>
+        <span className="erp-line-meta ix-tnum">{l.quantity} {l.unit} × {formatAmount(l.price)}{rates ? `${SEP}${l.tax_word}` : ''}{zero}{customs}</span>
         {l.problem && <span className="erp-line-problem"><TriangleAlert size={12} aria-hidden /> {l.problem}</span>}
       </span>
       <Amount value={l.net} currency={currency} />

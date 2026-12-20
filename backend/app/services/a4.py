@@ -211,6 +211,8 @@ class Doc:
     notes: list[str] = field(default_factory=list)
     total: str = ""
     total_label: str = "Total"
+    #: Die Köpfe der Spalten Preis und Betrag – die Proforma-Rechnung zeigt Werte für den Zoll (E5b-2, A4).
+    columns: tuple[str, str] = ("Preis", "Betrag")
     #: Unter dem Total: was schon bezahlt ist (Vorauszahlung, R65) – Zeilen (Text, Betrag) …
     received: list[tuple[str, str]] = field(default_factory=list)
     #: … und was danach noch zu bezahlen ist (leer = keine Zeile).
@@ -431,8 +433,8 @@ def _letter(doc: Doc) -> str:
 
 def _positions(doc: Doc) -> str:
     th = (f'<th class="lbl">Pos.</th><th class="lbl">Menge</th><th class="lbl">Bezeichnung'
-          f'</th><th class="lbl r">Preis {escape(doc.currency)}</th>'
-          f'<th class="lbl r">Betrag {escape(doc.currency)}</th>')
+          f'</th><th class="lbl r">{escape(doc.columns[0])} {escape(doc.currency)}</th>'
+          f'<th class="lbl r">{escape(doc.columns[1])} {escape(doc.currency)}</th>')
     rows = "".join(
         f'<tr><td class="num" style="color:var(--fg-3)">{i + 1}</td>'
         f'<td class="num">{escape(ln.qty)}</td>'

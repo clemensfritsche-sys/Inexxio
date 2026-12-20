@@ -96,12 +96,14 @@ function Totals({ money }: { money: Money }) {
 /**
  * **Bedingungen als eine Zeile** (E5 Runde 2, C5) – Zahlungsfrist, Eigentum an der Ware und, im Ausland,
  * Lieferbedingung und Montage (G); «ändern» öffnet die Felder, solange sie sich ändern lassen (`may_edit` ·
- * `may_own`). Fehlt eine Pflichtwahl (Eigentum, Montage), steht sie gleich offen da; darunter Halt und
+ * `may_own`). Fehlt eine Pflichtwahl (Eigentum, Montage, Lieferbedingung bei Ausfuhr), steht sie gleich offen da; darunter Halt und
  * Hinweise zum Ort der Leistung.
  */
 function Conditions({ order, money }: { order: number; money: Money }) {
   const owned = money.needs_ownership || !!money.ownership;
-  const missing = (money.needs_ownership && !money.ownership && money.may_own) || assemblyMissing(money);
+  // Fehlt eine Pflichtwahl (Eigentum, Montage, mit Ausfuhr die Lieferbedingung samt Ort – E5b-2), steht sie offen.
+  const missing = (money.needs_ownership && !money.ownership && money.may_own) || assemblyMissing(money)
+    || (!!money.incoterm_need && money.may_edit);
   const editable = money.may_edit || (owned && money.may_own);
   const shown = placeShown(money);
   const [open, setOpen] = useState(false);

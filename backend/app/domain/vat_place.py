@@ -86,6 +86,9 @@ NEED_UID = ("Für eine Lieferung oder Arbeit an ein Unternehmen in Österreich s
 NOTE_SHIFT = "Steuerschuldnerschaft des Leistungsempfängers"
 HINT_PROOF = ("Ausfuhr: ohne Ausfuhrnachweis schuldet INEXXIO die MWST von 8.1 % im Hundert (8.1/108.1) – "
               "die Veranlagungsverfügung Export im Feld «Ausfuhrnachweis» ablegen.")
+NEED_INCOTERM = ("Mit Ausfuhr braucht das Papier eine Lieferbedingung mit Ort (z. B. DAP Konstanz) – Spediteur "
+                 "und Zoll lesen sie.")
+NEED_INCOTERM_PLACE = "Die Lieferbedingung braucht ihren benannten Ort (z. B. «DAP Konstanz»)."
 HINT_EXW = "Ab Werk (EXW): Kopie der Ausfuhrverfügung anfordern – INEXXIO als Versender."
 HINT_48H = ("Arbeit bei INEXXIO, danach ausgeführt: steuerfrei nur bei direkter Ausfuhr – auf eigenen "
             "Rädern innert 48 Stunden nach der Übergabe (MWST-Info 04 Ziff. 8.2.2.3); der Ausfuhrnachweis ist Pflicht.")
@@ -107,6 +110,8 @@ class Place:
     uid: Optional[str] = None
     incoterm: Optional[str] = None
     assembly: Optional[str] = None
+    #: Der benannte Ort der Lieferbedingung (E5b-2: Pflicht mit Ausfuhr, ``incoterm_problem``).
+    incoterm_place: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -267,3 +272,17 @@ def assembly_problem(value: Optional[str]) -> Optional[str]:
         return (f"«{value}» ist keine Wahl der Montage. Möglich: "
                 + ", ".join(f"{k} ({w})" for k, w in ASSEMBLY.items()) + ".")
     return None
+
+
+def incoterm_problem(place: Place, codes: Iterable[str]) -> Optional[tuple[str, str]]:
+    """►► **Lieferbedingung mit Ort – Pflicht, sobald eine Position ``export`` trägt** (E5b-2, A3) – (Feld, Satz)
+    oder ``None``: ohne Klausel am Feld ``incoterm``, ohne benannten Ort am Feld ``incoterm_place``. EXW behält
+    seinen Hinweis (``hints``). ◄◄"""
+    if EXPORT not in set(codes):
+        return None
+    if not (place.incoterm or "").strip():
+        return "incoterm", NEED_INCOTERM
+    if not (place.incoterm_place or "").strip():
+        return "incoterm_place", NEED_INCOTERM_PLACE
+    return None
+
