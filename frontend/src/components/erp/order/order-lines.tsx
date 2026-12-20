@@ -8,8 +8,8 @@ import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
 import {
-  MONEY_LINE_KINDS, MONEY_UNITS, WORK_PLACES, ZERO_REASONS, lookup,
-  type MoneyLineKind, type MoneyUnit, type WorkPlace, type ZeroReason,
+  MONEY_LINE_KINDS, MONEY_UNITS, WORK_PLACES, WORK_WHERE, ZERO_REASONS, lookup,
+  type MoneyLineKind, type MoneyUnit, type WorkPlace, type WorkWhere, type ZeroReason,
 } from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
@@ -32,10 +32,10 @@ type Refusal = { field: string | null; msg: string } | null;
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
 
-const EMPTY: LineForm = { kind: 'service', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '' };
+const EMPTY: LineForm = { kind: 'work', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '' };
 
 const formOf = (l: MoneyLine): LineForm => ({
-  kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'service', text: l.text,
+  kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'work', text: l.text,
   work_place: l.work_place && lookup(WORK_PLACES, l.work_place) ? l.work_place as WorkPlace : '',
   quantity: l.quantity, unit: lookup(MONEY_UNITS, l.unit) ? l.unit as MoneyUnit : UNITS[0], price: l.price, tax_code: l.tax_code,
   zero_reason: l.zero_reason && lookup(ZERO_REASONS, l.zero_reason) ? l.zero_reason as ZeroReason : '',
@@ -44,9 +44,16 @@ const formOf = (l: MoneyLine): LineForm => ({
 /** Steht ein Preis 0 da? Nur dann fragt die Position nach dem Grund (R68) – geprüft wird am Server. */
 const isZero = (price: string) => price.trim() !== '' && Number(price.replace(/['’\s]/g, '')) === 0;
 
-/** Der Schlüssel der Codes, die zu Art und Ort passen (`money.codes`: «goods», «service»,
- *  «work:workshop», «work:site») – Arbeit ohne Ort hat noch keine. */
-const codeKey = (f: LineForm) => (f.kind === 'work' ? `work:${f.work_place}` : f.kind);
+/** Der Schlüssel der Codes, die zu Art und Ort passen (`money.codes`: «goods», «work», «service»,
+ *  «work:workshop», «work:site»). */
+const codeKey = (f: LineForm) => (f.kind === 'work' && f.work_place ? `work:${f.work_place}` : f.kind);
+
+/** **Zwei Knöpfe: Ware · Arbeit** (R1, Inhaber 20.12.2026) – «Arbeit» ist jede Arbeit (`work`, auch die, die
+ *  nur plant, berät, schult: `service`). Die Antwort auf «Wo und woran?» (`WORK_WHERE`) steckt in Art und Ort. */
+const mainOf = (f: LineForm): 'goods' | 'work' => (f.kind === 'goods' ? 'goods' : 'work');
+const whereOf = (f: LineForm): WorkWhere | '' => (f.kind === 'service' ? 'service' : f.kind === 'work' ? f.work_place : '');
+const fromWhere = (w: WorkWhere): Partial<LineForm> =>
+  (w === 'service' ? { kind: 'service', work_place: '' } : { kind: 'work', work_place: w });
 
 /** Was an den Dienst geht: der Ort nur bei Arbeit, der Code nur, wenn er zu Art und Ort passt (sonst
  *  wählt der Dienst den Vorschlag nach dem Ort der Leistung), der Grund nur bei Preis 0. */
@@ -73,15 +80,17 @@ function LineFields({ form, set, money, refusal, onEnter }: {
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))' } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Segmented value={form.kind} onChange={(v) => set({ kind: v as MoneyLineKind })}
-        options={Object.entries(MONEY_LINE_KINDS).map(([value, label]) => ({ value, label }))} />
+      <Segmented value={mainOf(form)}
+        onChange={(v) => { if (v !== mainOf(form)) set(v === 'goods' ? { kind: 'goods', work_place: '' } : { kind: 'work', work_place: '' }); }}
+        options={(['goods', 'work'] as const).map((value) => ({ value, label: MONEY_LINE_KINDS[value] }))} />
       {at('kind') && <ErrorText msg={at('kind')!} />}
-      {/* Arbeit an einem Gegenstand: wo sie geschieht, entscheidet den Ort der Leistung – Pflicht, ohne Vorgabe. */}
-      {form.kind === 'work' && (
+      {/* Nur mit Bezug zum Ausland (`money.abroad`): wo und woran die Arbeit geschieht, entscheidet den Ort der
+          Leistung – ohne Vorgabe; fehlt die Antwort, hält das Papier mit dem Satz am Feld. */}
+      {mainOf(form) === 'work' && (money.abroad || at('work_place')) && (
         <div>
-          <Label missing={!form.work_place}>Ort der Arbeit</Label>
-          <Segmented value={form.work_place} onChange={(v) => set({ work_place: v as WorkPlace })}
-            options={Object.entries(WORK_PLACES).map(([value, label]) => ({ value, label }))} />
+          <Label missing={!whereOf(form)}>Wo und woran?</Label>
+          <Segmented value={whereOf(form)} onChange={(v) => set(fromWhere(v as WorkWhere))}
+            options={(Object.keys(WORK_WHERE) as WorkWhere[]).map((value) => ({ value, label: WORK_WHERE[value].label, tip: WORK_WHERE[value].hint }))} />
           {at('work_place') && <ErrorText msg={at('work_place')!} />}
         </div>
       )}
@@ -90,8 +99,8 @@ function LineFields({ form, set, money, refusal, onEnter }: {
       <div style={grid}>
         <Field name="quantity" label="Menge" value={form.quantity} onChange={(quantity) => set({ quantity })}
           decimals={3} error={at('quantity')} onEnter={onEnter} />
-        <Field name="price" label={`Preis netto (${money.currency})`} value={form.price}
-          onChange={(price) => set({ price })} decimals={2} required error={at('price')} onEnter={onEnter} />
+        <Field name="price" label="Preis netto" value={form.price}
+          onChange={(price) => set({ price })} decimals={2} currency={money.currency} required error={at('price')} onEnter={onEnter} />
       </div>
       <div>
         <Label>Einheit</Label>

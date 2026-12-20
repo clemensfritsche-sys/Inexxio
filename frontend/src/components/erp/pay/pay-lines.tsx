@@ -55,8 +55,8 @@ function AddLine({ onAdd, onClose }: {
           options={monthChoices(today().slice(0, 7))} error={err.fields.month ?? null} />
         <SelectField name="art" label="Lohnart" info={INFO.art} value={art} onChange={(v) => setArt(v as Art)}
           options={ARTS.map((a) => ({ value: a, label: PAY_LINE_ARTS[a] }))} error={err.fields.art ?? null} />
-        <Field name="amount" label="Betrag CHF" info={INFO.amount} value={amount} onChange={setAmount}
-          decimals={2} signed required error={err.fields.amount ?? null} />
+        <Field name="amount" label="Betrag" info={INFO.amount} value={amount} onChange={setAmount}
+          decimals={2} currency="CHF" signed required error={err.fields.amount ?? null} />
       </div>
       <Field name="reason" label="Grund" info={INFO.reason} value={reason} onChange={setReason} required
         maxLength={300} error={err.fields.reason ?? null} />

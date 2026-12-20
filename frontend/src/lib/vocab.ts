@@ -356,7 +356,7 @@ export type CreditMode = keyof typeof CREDIT_MODES;
 /** Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit dem Code der Leistung · Annullierungsentschädigung ohne MWST. */
 export const FEE_KINDS = {
   "remuneration": "Vergütung erbrachter Leistung",
-  "damages": "Annullierungsentschädigung (AGB Ziff. 12.2)",
+  "damages": "Annullierungsentschädigung",
 } as const;
 export type FeeKind = keyof typeof FEE_KINDS;
 
@@ -378,7 +378,7 @@ export type Ownership = keyof typeof OWNERSHIP;
 
 /** Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument). */
 export const ACCEPT_WAYS = {
-  "link": "über den Link",
+  "link": "per Link",
   "mail": "per Mail",
   "phone": "am Telefon",
   "letter": "per Brief",

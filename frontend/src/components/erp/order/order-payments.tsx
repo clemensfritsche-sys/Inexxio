@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Banknote, CreditCard, Redo2, Undo2, XCircle } from 'lucide-react';
+import { Banknote, CreditCard, MailCheck, Redo2, Undo2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -51,6 +51,32 @@ export function Reverse({ order, event, onDone }: { order: number; event: MoneyE
   );
 }
 
+/**
+ * **«Bestätigung senden»** an einer Zahlung oder Rückzahlung (R1 Punkt 8, Inhaber 20.12.2026) – ein Klick schickt
+ * der Partei eine Mail des Hauses, ohne Papier und ohne MWST (`payments.confirm`). Ist sie schon hinaus, heisst der
+ * Knopf «Neu senden». Geht es nicht (`can_confirm`, Grund `confirm_why`), steht er nicht da.
+ */
+export function ConfirmPayment({ order, event }: { order: number; event: MoneyEvent }) {
+  const qc = useQueryClient();
+  const { busy, error, run } = useAction('Nicht gesendet.');
+  const again = event.confirmed_at != null;
+  if (!event.can_confirm) return null;
+  const go = async () => {
+    const res = await run(() => api.confirmMoney(event.id, again));
+    if (res) qc.setQueryData(qk.orderMoney(order), res);
+  };
+  return (
+    <>
+      <button type="button" className="erp-actbtn erp-actbtn-neutral" style={{ height: 30 }} disabled={busy}
+        data-tip={again ? 'Die Bestätigung noch einmal schicken' : 'Eine Mail an die Partei – ohne Papier, ohne MWST'}
+        onClick={() => void go()}>
+        <MailCheck size={13} /> {again ? 'Neu senden' : 'Bestätigung senden'}
+      </button>
+      {error && <ErrorText msg={error} />}
+    </>
+  );
+}
+
 /** Ein neuer Schlüssel je Dialog – derselbe Schlüssel erstattet beim Dienst nie zweimal (E2). */
 const dialogKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
   ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
@@ -76,7 +102,7 @@ export function CardRefund({ order, money, event, onDone }: { order: number; mon
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 0 4px' }}>
-      <Field name="amount" label={`Betrag (${money.currency})`} value={amount} onChange={setAmount} decimals={2}
+      <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={money.currency}
         required autoFocus error={refusal ? refusal.msg : null} onEnter={() => void go()}
         info={`Brutto, Teilbetrag erlaubt – höchstens ${cap || NOTHING}.`} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -142,7 +168,7 @@ export function PaymentForm({ order, money, onDone }: { order: Order; money: Mon
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, }}>
       <div style={grid}>
-        <Field name="amount" label={`Betrag (${money.currency})`} value={amount} onChange={setAmount} decimals={2}
+        <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={money.currency}
           required error={at('amount')} onEnter={() => void save()} info="Brutto, wie er einging." />
         <DayField name="day" label="Valuta" value={when} onChange={setWhen} error={at('day')}
           info="Der Tag, an dem das Geld einging – nicht in der Zukunft." />
@@ -227,7 +253,7 @@ export function RefundForm({ order, money, onDone }: { order: Order; money: Mone
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, }}>
       <div style={grid}>
-        <Field name="amount" label={`Betrag (${money.currency})`} value={amount} onChange={setAmount} decimals={2}
+        <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency={money.currency}
           required error={at('amount')} onEnter={() => void save()} info="Brutto, höchstens die Überzahlung." />
         <DayField name="day" label="Tag" value={when} onChange={setWhen} error={at('day')}
           info="Der Tag, an dem das Geld hinausging – nicht in der Zukunft." />

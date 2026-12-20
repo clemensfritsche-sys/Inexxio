@@ -45,6 +45,12 @@ export interface FieldSpec {
   decimals?: number | boolean;
   /** Mit `decimals`: ein Minus ganz vorn ist erlaubt. */
   signed?: boolean;
+  /**
+   * **Ein Betrag** (R1 Punkt 6): die Währung steht grau im Feld (nie in der Beschriftung), die Zahl rechtsbündig
+   * und tabellarisch; beim Verlassen füllt das Feld auf so viele Nachkommastellen auf, wie `decimals` sagt
+   * («1000» → «1000.00», `settleAmount`). Leer bleibt leer.
+   */
+  currency?: string;
 }
 
 /** Die Farbe des Feldes – dieselben drei Lagen wie `inputClass` (components/erp/controls). */
@@ -68,6 +74,7 @@ interface FieldState {
     readOnly?: boolean;
     onChange?: (e: ChangeEvent<FieldElement>) => void;
     onKeyDown: (e: KeyboardEvent<FieldElement>) => void;
+    onBlur?: () => void;
     inputMode?: 'tel' | 'email' | 'decimal' | 'numeric';
     autoComplete?: 'off';
     'aria-invalid'?: true;
@@ -112,6 +119,19 @@ export function numericOnly(
   return minus + (rest.length ? `${head}.${kept}` : head);
 }
 
+/**
+ * ►► **Ein Betrag nach dem Verlassen** – aufgefüllt auf `decimals` Nachkommastellen («1000» → «1000.00», «12.5» →
+ * «12.50», «.5» → «0.50»); leer und «-» bleiben, wie sie sind; ohne feste Stellenzahl unverändert. Rundet nie
+ * (mehr Stellen lässt `numericOnly` gar nicht zu). ◄◄
+ */
+export function settleAmount(raw: string, decimals: FieldSpec['decimals']): string {
+  const v = raw.trim();
+  if (typeof decimals !== 'number' || decimals <= 0 || !/^-?\d*\.?\d*$/.test(v) || !/\d/.test(v)) return raw;
+  const minus = v.startsWith('-') ? '-' : '';
+  const [head, tail = ''] = v.replace('-', '').split('.');
+  return `${minus}${head || '0'}.${tail.padEnd(decimals, '0')}`;
+}
+
 /** Die Tastatur am Handy: Telefon, E-Mail, Ziffernblock (mit Komma, wenn es eines geben kann). */
 function keyboard(type: string, decimals: FieldSpec['decimals'], signed?: boolean): FieldState['control']['inputMode'] {
   if (decimals !== undefined) return decimals === false || decimals === 0 ? (signed ? 'decimal' : 'numeric') : 'decimal';
@@ -119,7 +139,11 @@ function keyboard(type: string, decimals: FieldSpec['decimals'], signed?: boolea
 }
 
 export function useField(spec: FieldSpec): FieldState {
-  const { value, onChange, type = 'text', required, readOnly, onEnter, error, hint, decimals, signed } = spec;
+  const { value, onChange, type = 'text', required, readOnly, onEnter, error, hint, decimals, signed, currency } = spec;
+  const settle = currency && onChange && !readOnly ? () => {
+    const done = settleAmount(value, decimals);
+    if (done !== value) onChange(done);
+  } : undefined;
   const empty = !!required && !value.trim();
   const issue = readOnly ? null : fieldFormatIssue(type, value);
   const note: FieldNote | null = error ? { text: error, tone: 'danger' }
@@ -138,6 +162,7 @@ export function useField(spec: FieldSpec): FieldState {
       onKeyDown: (e) => {
         if (e.key === 'Enter' && !readOnly && onEnter) { e.preventDefault(); onEnter(e.currentTarget); }
       },
+      ...(settle ? { onBlur: settle } : null),
       inputMode: keyboard(type, decimals, signed),
       ...(decimals !== undefined ? { autoComplete: 'off' as const } : null),
       ...(issue || error ? { 'aria-invalid': true as const } : null),

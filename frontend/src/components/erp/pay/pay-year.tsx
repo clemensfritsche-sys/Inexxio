@@ -233,7 +233,7 @@ function SuvaBody({ d, expected, setExpected, next }: { d: Data; expected: strin
       <span className="ix-micro">Kontrolle</span>
       <Contributions rows={list(d.control)} rounding={str(d.rounding)} />
       <div style={{ width: 260, maxWidth: '100%' }}>
-        <Field name="expected" label={`Erwartete Lohnsumme ${next}`} value={expected} onChange={setExpected} decimals={2}
+        <Field name="expected" label={`Erwartete Lohnsumme ${next}`} value={expected} onChange={setExpected} decimals={2} currency="CHF"
           info={`Vorschlag aus den Verträgen am 1.1.${next}: ${formatAmount(str(e.proposal))} – ändern, wenn mehr oder weniger zu erwarten ist.`} />
       </div>
     </>

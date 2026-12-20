@@ -1194,6 +1194,11 @@ class ApiClient {
   }
 
   /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */
+  /** «Bestätigung senden» an einer Zahlung oder Rückzahlung – eine Mail ohne Papier; `again` = «Neu senden». */
+  confirmMoney(eventId: number, again: boolean) {
+    return this.call('post', '/api/v1/erp/money/events/{event_id}/confirm', { path: { event_id: eventId }, body: { again } });
+  }
+
   reverseMoney(eventId: number, reason: string) {
     return this.call('post', '/api/v1/erp/money/events/{event_id}/reverse', { path: { event_id: eventId }, body: { reason } });
   }

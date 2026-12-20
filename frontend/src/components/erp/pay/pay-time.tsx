@@ -128,7 +128,7 @@ function ConfirmExpense({ e, onConfirm, onClose }: {
     <div style={{ display: 'grid', gap: 12, padding: '4px 0 4px 16px', borderLeft: '1px solid var(--border-1)' }}>
       <Segmented value={kind} onChange={(v) => setKind(v as Kind)} options={KINDS} />
       <div style={ROW}>
-        <Field name="amount" label="Betrag CHF" value={amount} onChange={setAmount} decimals={2} required
+        <Field name="amount" label="Betrag" value={amount} onChange={setAmount} decimals={2} currency="CHF" required
           info="In Franken – eine Fremdwährung hier umrechnen." error={fe('amount')} />
         <DayField name="day" label="Datum der Quittung" value={on} onChange={setOn} max={today()} required error={fe('day')} />
         {kind === 'other' && (

@@ -308,6 +308,10 @@
   font: 500 16px/1 var(--font-body); color: var(--fg-1); outline: 0; transition: background 0.2s, border-color 0.2s; }
 .kt-input:focus { background: #fff; border-color: var(--fg-1); }
 .kt-input::placeholder { color: var(--fg-4); }
+/* Ein Betrag (`Field currency`): die Zahl rechtsbündig, die Währung grau rechts im Feld (R1 Punkt 6). */
+.kt-amount { position: relative; }
+.kt-amount > .kt-input { text-align: right; padding-right: 56px; }
+.kt-amount > span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--fg-4); pointer-events: none; }
 .kt-input:read-only { color: var(--fg-2); }
 /* Was nicht stimmt (Format, Abweisung): die Linie sagt es, der Satz darunter warum. */
 .kt-input[aria-invalid='true'] { border-color: var(--warning); }

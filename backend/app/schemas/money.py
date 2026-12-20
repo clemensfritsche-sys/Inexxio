@@ -529,7 +529,7 @@ class IssuedOut(BaseModel):
 class RejectionOut(BaseModel):
     """Die Ablehnung einer Offerte (D5)."""
     name: str
-    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
     reason: Optional[str] = Field(None, description=f"Der Grund: {_REASONS}; leer = keiner genannt.")
     note: Optional[str] = None
@@ -558,7 +558,7 @@ class AcceptanceOut(BaseModel):
     offer: str = Field(description="Die Nummer der angenommenen Offerte.")
     name: str
     person: Optional[PartyOut] = None
-    via: str = Field(description=f"Wie: 'link' (über den Link) oder {_WAYS}.")
+    via: str = Field(description=f"Wie: 'link' (per Link) oder {_WAYS}.")
     via_word: str
     at: datetime
     document_object_id: Optional[int] = None

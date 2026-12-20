@@ -3833,7 +3833,7 @@ export interface components {
             person?: components["schemas"]["PartyOut"] | null;
             /**
              * Via
-             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @description Wie: 'link' (per Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
              */
             via: string;
             /** Via Word */
@@ -5668,7 +5668,7 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung (AGB Ziff. 12.2)».
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung».
              */
             text?: string | null;
             /**
@@ -5678,7 +5678,7 @@ export interface components {
             net: string;
             /**
              * Kind
-             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn der Kunde vor der Ablieferung zurücktritt und es nicht um geleistete Arbeit geht.
+             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn der Kunde vor der Ablieferung zurücktritt und es nicht um geleistete Arbeit geht.
              */
             kind?: string | null;
             /**
@@ -8976,7 +8976,7 @@ export interface components {
             name: string;
             /**
              * Via
-             * @description Wie: 'link' (über den Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
+             * @description Wie: 'link' (per Link) oder 'mail' (per Mail), 'phone' (am Telefon), 'letter' (per Brief), 'site' (vor Ort).
              */
             via: string;
             /** Via Word */

@@ -868,7 +868,7 @@ def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
 
 #: ►► **Wie eine Zusage kam** (``acceptances.via``) – ``link`` nur über ``/dokument``. ◄◄
 LINK = "link"
-ACCEPT_WAYS: dict[str, str] = {LINK: "über den Link", "mail": "per Mail", "phone": "am Telefon",
+ACCEPT_WAYS: dict[str, str] = {LINK: "per Link", "mail": "per Mail", "phone": "am Telefon",
                                "letter": "per Brief", "site": "vor Ort"}
 
 #: ►► **Warum eine Offerte abgelehnt wurde** (D5, ``offer_rejections.reason``) – freiwillig. ◄◄
@@ -950,7 +950,7 @@ FEE_TEXT = "Stornogebühr"
 FEE_REMUNERATION, FEE_DAMAGES = "remuneration", "damages"
 FEE_KINDS: dict[str, str] = {
     FEE_REMUNERATION: "Vergütung erbrachter Leistung",
-    FEE_DAMAGES: "Annullierungsentschädigung (AGB Ziff. 12.2)",
+    FEE_DAMAGES: "Annullierungsentschädigung",
 }
 
 

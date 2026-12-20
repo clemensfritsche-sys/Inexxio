@@ -175,7 +175,7 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
               <Field name={`quantity-${l.line}`} label="Menge" value={perLine[l.line]?.quantity ?? ''} decimals={3}
                 onChange={(v) => set(l.line, 'quantity', v)} info={`Noch gutschreibbar: ${l.quantity} ${l.unit}. Menge ODER Betrag.`}
                 error={errAt(`quantity-${l.line}`)} />
-              <Field name={`net-${l.line}`} label={`Betrag netto (${currency})`} value={perLine[l.line]?.net ?? ''} decimals={2}
+              <Field name={`net-${l.line}`} label="Betrag netto" value={perLine[l.line]?.net ?? ''} decimals={2} currency={currency}
                 onChange={(v) => set(l.line, 'net', v)} info={`Noch gutschreibbar: ${currency} ${l.net} netto.`}
                 error={errAt(`net-${l.line}`)} />
             </div>
@@ -187,7 +187,7 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
   return (
     <div style={GRID}>
       {(inv.credit_left ?? []).map((l) => (
-        <Field key={l.code} name={`gross-${l.code}`} label={`Brutto ${l.word} ${Number(l.rate)} %`} decimals={2}
+        <Field key={l.code} name={`gross-${l.code}`} label={`Brutto ${l.word} ${Number(l.rate)} %`} decimals={2} currency={currency}
           value={perRate[l.code] ?? ''} onChange={(v) => setPerRate({ ...perRate, [l.code]: v })}
           info={`Höchstens ${currency} ${l.gross} brutto.`} error={errAt(`gross-${l.code}`)} />
       ))}
@@ -251,18 +251,23 @@ export function MoneyNotes({ money }: { money: Money }) {
 const FEE = [{ value: 'none', label: 'Ohne Stornogebühr' }, { value: 'fee', label: 'Mit Stornogebühr' }];
 /** Der Name des Knopfs je Rechtsgrund – der ganze Satz kommt vom Server (`FEE_KINDS`). */
 const FEE_KIND_LABEL: Record<FeeKind, string> = { remuneration: 'Vergütung (mit MWST)', damages: 'Annullierungsentschädigung (ohne MWST)' };
+/** Wann welcher Rechtsgrund – im Hover am Knopf (R1, Inhaber 20.12.2026: keine Prüfung, der Mensch entscheidet). */
+const FEE_KIND_TIP: Record<FeeKind, string> = {
+  remuneration: 'Für Arbeit, die schon geleistet ist – mit der MWST der Leistung.',
+  damages: 'Nur, wenn der Kunde vor der Ablieferung zurücktritt und es nicht um geleistete Arbeit geht (die ist Vergütung). Nicht bei Privatkunden in der EU während der Widerrufsfrist.',
+};
 
 /**
  * Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, **Rechtsgrund als Knöpfe ohne
  * Vorbelegung** – die Vergütung mit dem Code der Leistung (`fee_codes`; Knöpfe nur bei mehr als einem);
- * die Annullierungsentschädigung ohne MWST nur, wenn die AGB der angenommenen Offerte sie tragen – sonst
- * steht der Grund des Servers da, `damages_why`; E5 Runde 2 A1 · G), Vorschau aller Papiere.
+ * die Annullierungsentschädigung ohne MWST, immer wählbar – wann sie passt, sagt der Hover am Knopf;
+ * E5 Runde 2 A1, R1), Vorschau aller Papiere.
  */
 export function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const qc = useQueryClient();
   const known = new Map(Object.values(money.codes).flat().map((c) => [c.code, c]));
   const codes = (money.fee_codes ?? []).map((k) => known.get(k) ?? { code: k, word: k, rate: '0' });
-  const kinds = (Object.keys(FEE_KINDS) as FeeKind[]).filter((k) => k !== 'damages' || !money.damages_why);
+  const kinds = Object.keys(FEE_KINDS) as FeeKind[];
   const [reason, setReason] = useState('');
   const [withFee, setWithFee] = useState('none');
   const [text, setText] = useState('Stornogebühr');
@@ -305,15 +310,14 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
         <>
           <div style={GRID}>
             <Field name="fee_text" label="Text" value={text} onChange={setText} maxLength={500} required error={at('text')} />
-            <Field name="fee_net" label={`Betrag netto (${money.currency})`} value={net} onChange={setNet} decimals={2}
+            <Field name="fee_net" label="Betrag netto" value={net} onChange={setNet} decimals={2} currency={money.currency}
               required error={at('net')} />
           </div>
           <div>
             <Label missing={!kind}>Rechtsgrund</Label>
             <Segmented value={kind} onChange={(v) => setKind(v as FeeKind)}
-              options={kinds.map((k) => ({ value: k, label: FEE_KIND_LABEL[k] }))} />
-            <Quiet>{kind ? FEE_KINDS[kind] : 'Wählen: Vergütung oder Annullierungsentschädigung – davon hängt die MWST ab.'}</Quiet>
-            {money.damages_why && <Quiet>Keine Annullierungsentschädigung: {money.damages_why}.</Quiet>}
+              options={kinds.map((k) => ({ value: k, label: FEE_KIND_LABEL[k], tip: FEE_KIND_TIP[k] }))} />
+            <Quiet>{kind ? FEE_KIND_TIP[kind] : 'Wählen: Vergütung oder Annullierungsentschädigung – davon hängt die MWST ab.'}</Quiet>
             {at('kind') && <ErrorText msg={at('kind') ?? ''} />}
           </div>
           {kind === 'remuneration' && codes.length > 1 && (

@@ -81,7 +81,7 @@ REGISTER_PRIVATE = ("Registrierung {country} nötig: eine Lieferung im Ausland a
                     "müsste INEXXIO dort selbst versteuern – so wird kein Papier gestellt.")
 REGISTER_DDP = ("Registrierung {country} nötig: mit DDP wäre INEXXIO Einführerin in {country} und schuldete dort "
                 "die Einfuhrsteuer – DAP statt DDP vereinbaren.")
-NEED_UID = ("Für eine Lieferung bzw. Dienstleistung an ein Unternehmen in Österreich steht seine UID auf dem "
+NEED_UID = ("Für eine Lieferung oder Arbeit an ein Unternehmen in Österreich steht seine UID auf dem "
             "Papier (§ 11 Abs. 1a UStG AT) – zuerst die UID der Firma erfassen.")
 NOTE_SHIFT = "Steuerschuldnerschaft des Leistungsempfängers"
 HINT_PROOF = ("Ausfuhr: ohne Ausfuhrnachweis schuldet INEXXIO die MWST von 8.1 % im Hundert (8.1/108.1) – "

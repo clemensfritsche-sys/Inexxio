@@ -77,7 +77,7 @@ def http(db, staff, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# A1 – der Rechtsgrund der Stornogebühr (G: die Annullierungsentschädigung nur mit AGB Ziff. 12.2)
+# A1 – der Rechtsgrund der Stornogebühr (die Annullierungsentschädigung immer wählbar, Inhaber 20.12.2026)
 # ---------------------------------------------------------------------------
 
 #: Die AGB-Fassung mit der Klausel Ziff. 12.2 (Inhaber H1).
@@ -165,7 +165,7 @@ def test_a_fee_as_damages_carries_no_vat(db, staff):
     assert _lines(db, fee) == {"damages": (D("500.00"), D("0.00"))}
     html = documents.raw_of(db, docs[-1]).decode()
     assert '<span class="k">MWST' not in html and '<span class="k">Netto' not in html
-    assert "nicht der MWST unterliegend" not in html and "Annullierungsentschädigung (AGB Ziff. 12.2)" in html
+    assert "nicht der MWST unterliegend" not in html and "Annullierungsentschädigung" in html and "Ziff. 12.2" not in html
     row = db.query(Cancellation).filter(Cancellation.voucher_id == v.id).one()
     assert row.fee_kind == "damages" and row.fee_event_id == fee.id
     b = payments.balance_of(db, v)

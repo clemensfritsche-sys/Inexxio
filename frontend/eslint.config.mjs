@@ -52,8 +52,13 @@ const HOUSE_SYNTAX = [
     selector: "JSXOpeningElement[name.name=/^(input|select|textarea|Input|Select|TextArea|Field|SelectField)$/] > JSXAttribute[name.name='disabled'] > JSXExpressionContainer > Identifier[name='busy']",
     message: '`busy` sperrt Handlungen, nie ein Eingabefeld (disabled nimmt den Fokus).',
   },
+  // Ein Betrag sagt seine Währung IM Feld (`Field currency`, R1 Punkt 6) – nie in der Beschriftung.
+  {
+    selector: "JSXOpeningElement[name.name=/^(Field|Input)$/]:has(JSXAttribute[name.name='decimals']) > JSXAttribute[name.name='label'] :matches(Literal[value=/\\b(CHF|EUR|USD)\\b/], TemplateElement[value.raw=/\\b(CHF|EUR|USD)\\b/], Identifier[name='currency'])",
+    message: 'Die Währung steht im Feld (`currency`), nicht in der Beschriftung – «Betrag», nicht «Betrag (CHF)».',
+  },
 ];
-const BUSY_INPUT = HOUSE_SYNTAX[HOUSE_SYNTAX.length - 1];
+const BUSY_INPUT = HOUSE_SYNTAX.find((r) => r.selector.includes("Identifier[name='busy']"));
 const STAFF_ROLE = HOUSE_SYNTAX.filter((r) => r.selector.startsWith('BinaryExpression'));
 const without = (all, ...drop) => all.filter((r) => !drop.includes(r));
 /**
