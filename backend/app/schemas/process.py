@@ -109,3 +109,6 @@ class OrderOut(BaseModel):
     due: Optional[date] = Field(None, description="Termin am Schluss: fertig bis.")
     belongs_to: Optional[NamedRef] = Field(None, description="Der Auftrag, zu dem er gehört.")
     created_at: datetime = Field(description="Wann angelegt (= freigegeben, UTC).")
+    lock: Optional[str] = Field(None, description=(
+        "Das Schloss oben am Auftrag (T2): warum die Arbeit noch nicht beginnt – «Wartet auf die Zusage.» "
+        "bzw. auf die Anzahlung; leer = offen (und in der Liste immer leer)."))

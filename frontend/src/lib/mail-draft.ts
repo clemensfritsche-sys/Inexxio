@@ -3,14 +3,42 @@
  *
  * «Senden» an einem Dokument schreibt nichts selbst: es legt den Entwurf hierher und springt zur
  * Person. Ihre Eingabe (`communication/composer`) nimmt ihn genau einmal – An, Betreff, Text,
- * «Betrifft», die Dokumente und – von «Rechnung stellen» am Auftrag – die Rechnung. Gehalten
+ * «Betrifft», die Dokumente und – von «Rechnung stellen», «Offerte stellen» … am Auftrag – das Papier. Gehalten
  * wird er bis dahin im Browser (`sessionStorage`), wie `lib/note-draft`.
  */
 export interface Ref { object_id: number; name: string }
 
-/** **Die Rechnung einer Mail** – «Freigeben und senden» stellt sie (`MessageIn.invoice`): der
- *  Auftrag und das Leistungsdatum bzw. der Zeitraum (ISO, leer = das Rechnungsdatum). */
-export interface InvoiceDraft { order: Ref; service_from: string; service_to: string }
+/** **Welches Papier eine Mail freigibt** (`InvoiceIn.paper`, E4) – Rechnung, Offerte, Anzahlungs- oder
+ *  Teilrechnung. */
+export type PaperKind = 'invoice' | 'offer' | 'deposit' | 'partial';
+
+/** Wie das Papier heisst – die Zeile in der Eingabe, der Knopf am Auftrag. */
+export const PAPER_WORDS: Record<PaperKind, string> = {
+  invoice: 'Rechnung', offer: 'Offerte', deposit: 'Anzahlungsrechnung', partial: 'Teilrechnung',
+};
+
+/** **Das Papier einer Mail** – «Freigeben und senden» stellt es (`MessageIn.invoice`): der Auftrag,
+ *  welches Papier (ohne Angabe die Rechnung), das Leistungsdatum bzw. der Zeitraum (ISO, leer = das
+ *  Rechnungsdatum); bei der Offerte «gültig bis», bei Anzahlung und Teil der Anteil (Prozent ODER Betrag). */
+export interface InvoiceDraft {
+  order: Ref; service_from: string; service_to: string;
+  paper?: PaperKind;
+  valid_until?: string;
+  percent?: number | null;
+  amount?: string | null;
+}
+
+/** Was der Dienst zu diesem Papier nimmt – dieselben Werte für Vorschau und Freigabe. */
+export function paperBody(d: InvoiceDraft) {
+  const paper = d.paper ?? 'invoice';
+  return {
+    paper,
+    service_from: d.service_from || null, service_to: d.service_to || null,
+    valid_until: paper === 'offer' ? d.valid_until || null : null,
+    percent: paper === 'deposit' || paper === 'partial' ? d.percent ?? null : null,
+    amount: paper === 'deposit' || paper === 'partial' ? d.amount || null : null,
+  };
+}
 
 interface MailDraft {
   /** Die Person, an deren Eingabe der Entwurf geht. */
@@ -21,7 +49,7 @@ interface MailDraft {
   body: string;
   about: Ref[];
   documents: Ref[];
-  /** «Rechnung stellen» am Auftrag – die Mail stellt sie beim Senden. */
+  /** «Rechnung stellen», «Offerte stellen» … am Auftrag – die Mail stellt das Papier beim Senden. */
   invoice?: InvoiceDraft;
 }
 

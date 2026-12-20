@@ -64,9 +64,12 @@ export function MoneyBalance({ money }: { money: Money }) {
   );
 }
 
+/** Eine Rechnung – Schluss-, Anzahlungs- oder Teilrechnung (E4): ihr Papier IST die Zeile. */
+const BILLS = new Set(['invoice', 'deposit', 'partial']);
+
 /** Das Papier eines Ereignisses: Rechnung oder – eine Zahlung vor der Rechnung – Quittung. */
 function paperWord(e: MoneyEvent): string {
-  return e.kind === 'invoice' ? 'Rechnung' : e.kind === 'payment' ? 'Quittung' : 'Papier';
+  return BILLS.has(e.kind) ? 'Rechnung' : e.kind === 'payment' ? 'Quittung' : 'Papier';
 }
 
 /** Was eine Zeile ausser Datum und Betrag sagt: Weg, Zahler (wenn nicht die Partei), Referenz, Grund. */
@@ -103,8 +106,8 @@ function EventRow({ order, money, event: e }: { order: Order; money: Money; even
     <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <LedgerRow
         ident={<>
-          <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>{e.kind === 'invoice' && e.document_object_id != null ? 'Rechnung' : word}</span>
-          {e.document_object_id != null && <> {e.kind === 'invoice' ? '' : `· ${paperWord(e)} `}<ObjId value={e.document_object_id} mono={false} /></>}
+          <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>{word}</span>
+          {e.document_object_id != null && <> {BILLS.has(e.kind) ? '' : `· ${paperWord(e)} `}<ObjId value={e.document_object_id} mono={false} /></>}
         </>}
         date={day(e.doc_date)}
         tip={`Journal ${e.journal_no} · Periode ${day(e.period)}`}

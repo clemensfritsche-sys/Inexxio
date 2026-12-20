@@ -9,14 +9,15 @@ from ..domain import template as tpl
 from ..models import Order, UserProfile
 from ..schemas.common import NamedRef
 from ..schemas.process import OrderIn, OrderOut, OrderPatch
-from ..services import orders, record_labels
+from ..services import offers, orders, record_labels
 from ..services.objects import version_nr
 
 router = APIRouter(prefix="/api/v1/erp", tags=["orders"])
 
 
-def view(db: Session, order: Order) -> OrderOut:
-    """Der Auftrag, wie man ihn sieht – Partei, Gesellschaft, Vorlage mit Fassung, Termine."""
+def view(db: Session, order: Order, *, detail: bool = True) -> OrderOut:
+    """Der Auftrag, wie man ihn sieht – Partei, Gesellschaft, Vorlage mit Fassung, Termine; einzeln
+    dazu das Schloss von T2 (in der Liste nicht – keine Abfrage je Zeile)."""
     version, found = orders.version_of(db, order)
     ids = [order.party_object_id, order.company_object_id, found.object_id, order.belongs_to]
     names = record_labels.labels(db, [i for i in ids if i])
@@ -33,14 +34,15 @@ def view(db: Session, order: Order) -> OrderOut:
         invoices_at_end=tpl.invoices_at_end(version.content),
         not_before=order.not_before, due=order.due,
         belongs_to=ref(order.belongs_to) if order.belongs_to else None,
-        created_at=order.created_at)
+        created_at=order.created_at,
+        lock=offers.order_lock(db, order) if detail else None)
 
 
 @router.get("/orders", response_model=list[OrderOut])
 def list_orders(q: str = Query("", max_length=200, description="Nummer oder Titel (Teil)."),
                 db: Session = DB, _: UserProfile = Depends(require_employee)):
     """Die Aufträge, der jüngste zuerst – mit ``q`` nur, was Nummer oder Titel trifft."""
-    return [view(db, o) for o in orders.listing(db, q)]
+    return [view(db, o, detail=False) for o in orders.listing(db, q)]
 
 
 @router.post("/orders", response_model=OrderOut, status_code=201)

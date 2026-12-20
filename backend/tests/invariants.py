@@ -121,7 +121,7 @@ def i17(db: Session) -> list[str]:
 
 @_check("I18", "Rechnungspapier und Geldereignis gehören 1:1 zusammen",
         "R1/R59 – jedes Dokument im Feld «money.invoice» hat genau ein Geldereignis, und jede "
-        "Rechnung (Geldereignis «invoice») hat ihr Papier mit diesem Feld (SQL).")
+        "Rechnung (Geldereignis «invoice», «deposit», «partial») hat ihr Papier mit diesem Feld (SQL).")
 def i18(db: Session) -> list[str]:
     papers = db.execute(text("""
         SELECT d.object_id FROM documents d
@@ -130,7 +130,7 @@ def i18(db: Session) -> list[str]:
          ORDER BY 1""")).scalars()
     events = db.execute(text("""
         SELECT e.id FROM money_events e
-         WHERE e.kind = 'invoice' AND NOT EXISTS (
+         WHERE e.kind IN ('invoice', 'deposit', 'partial') AND NOT EXISTS (
                SELECT 1 FROM document_refs r WHERE r.document_id = e.document_id
                   AND r.field = 'money.invoice')
          ORDER BY 1""")).scalars()
@@ -139,7 +139,7 @@ def i18(db: Session) -> list[str]:
 
 
 @_check("I19", "Der Saldo eines Belegs ist die Summe seiner Geldzeilen",
-        "E3 – je Beleg mit Rechnung: Σ (Rechnung + behalten − Zahlung − Ausbuchung, Gegenbuchung wie "
+        "E3 – je Beleg mit Rechnung: Σ (Rechnung jeder Art + behalten − Zahlung − Ausbuchung, Gegenbuchung wie "
         "ihr Original) der Zeilen brutto (SQL) = offen aus ``domain/money.balance``.")
 def i19(db: Session) -> list[str]:
     from decimal import Decimal
@@ -149,13 +149,15 @@ def i19(db: Session) -> list[str]:
 
     rows = db.execute(text("""
         SELECT e.voucher_id, sum(CASE coalesce(o.kind, e.kind)
-                 WHEN 'invoice' THEN 1 WHEN 'overpayment' THEN 1
+                 WHEN 'invoice' THEN 1 WHEN 'deposit' THEN 1 WHEN 'partial' THEN 1
+                 WHEN 'overpayment' THEN 1
                  WHEN 'payment' THEN -1 WHEN 'writeoff' THEN -1 ELSE 0 END
                * coalesce(l.net + l.tax, 0)) AS open
           FROM money_events e
           LEFT JOIN money_events o ON o.id = e.reverses_id
           LEFT JOIN money_lines l ON l.money_event_id = e.id
-         WHERE e.voucher_id IN (SELECT voucher_id FROM money_events WHERE kind = 'invoice')
+         WHERE e.voucher_id IN (SELECT voucher_id FROM money_events
+                                 WHERE kind IN ('invoice', 'deposit', 'partial'))
          GROUP BY 1 ORDER BY 1""")).mappings()
     out = []
     for r in rows:
@@ -186,6 +188,44 @@ def i21(db: Session) -> list[str]:
          WHERE o.kind NOT IN ('payment', 'writeoff', 'overpayment') ORDER BY 1""")).mappings()
     return ([f"Geldereignis {r['reverses_id']}: {r['n']} Gegenbuchungen" for r in twice]
             + [f"Gegenbuchung {r['id']} hebt eine «{r['kind']}» auf" for r in wrong])
+
+
+@_check("I22", "Σ Steuer aller Rechnungen eines Belegs = Steuer der Gesamtleistung je Satz",
+        "R61 – je Beleg mit Schlussrechnung: Σ Netto und Σ Steuer der Zeilen aller Rechnungen (Anzahlung, "
+        "Teil, Schluss) je Steuercode = die Aufteilung der Positionen am Steuertag der Schlussrechnung "
+        "(``domain/money.split``), auf den Rappen.")
+def i22(db: Session) -> list[str]:
+    from decimal import Decimal
+
+    from app.domain import money
+    from app.models import Voucher, VoucherLine
+
+    finals = db.execute(text("""
+        SELECT e.voucher_id, e.tax_point FROM money_events e
+         WHERE e.kind = 'invoice' AND EXISTS (
+               SELECT 1 FROM money_events d WHERE d.voucher_id = e.voucher_id
+                  AND d.kind IN ('deposit', 'partial'))
+         ORDER BY 1""")).mappings().all()
+    out = []
+    for f in finals:
+        voucher = db.get(Voucher, f["voucher_id"])
+        lines = (db.query(VoucherLine).filter(VoucherLine.voucher_id == voucher.id,
+                                              VoucherLine.is_active.is_(True)).all())
+        whole = {r["code"]: (Decimal(r["net"]), Decimal(r["tax"])) for r in money.split(
+            [(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency)) for ln in lines],
+            voucher.currency, f["tax_point"])}
+        got = {r["tax_code"]: (r["net"], r["tax"]) for r in db.execute(text("""
+            SELECT l.tax_code, sum(l.net) AS net, sum(l.tax) AS tax FROM money_lines l
+              JOIN money_events e ON e.id = l.money_event_id
+             WHERE e.voucher_id = :v AND e.kind IN ('invoice', 'deposit', 'partial')
+             GROUP BY 1"""), {"v": voucher.id}).mappings()}
+        for code in sorted(set(whole) | set(got)):
+            want = whole.get(code, (Decimal(0), Decimal(0)))
+            have = got.get(code, (Decimal(0), Decimal(0)))
+            if want != have:
+                out.append(f"Beleg {voucher.id}, Satz {code}: Rechnungen netto/Steuer "
+                           f"{have[0]}/{have[1]} ≠ Gesamtleistung {want[0]}/{want[1]}")
+    return out
 
 
 def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:

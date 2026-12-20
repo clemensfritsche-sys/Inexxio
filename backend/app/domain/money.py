@@ -16,6 +16,10 @@ sie als Argument.
 * **Tor T13** (``period_problem``): in einer abgeschlossenen Periode entsteht nichts.
 * **Tor T7** (``invoice_problem``): die Rechnung kommt am Schluss – nur, wenn die Fassung des
   Auftrags «Rechnung am Schluss» sagt –, und jede Position zu Preis 0 trägt einen Grund.
+* **E4 «Offerte, Zusage, Anzahlung, Schlussrechnung»** (unten): Stufe des Belegs ``stage``, Tor T2
+  ``work_problem`` ↔ ``assert_work``, Eigentumswahl ``ownership_problem`` ↔ ``assert_ownership``,
+  Anzahlung und Teil ``part_problem`` ↔ ``part_amount``, Abzug je Satz ``final_rows``, Fingerabdruck
+  der Offerte ``fingerprint`` und wann sie sich annehmen lässt ``offer_state``.
 * **E3 «Geld kommt herein»**: ``balance`` – Saldo und Zustand aus den Ereignissen (``Entry``,
   Vorzeichen ``SIGN``, Toleranz 0.05), EINE Funktion; ``allocate`` – einen Betrag (brutto) anteilig
   auf die Steuercodes verteilen, Steuer aus dem Brutto heraus (``tax_in``), auf den Rappen genau
@@ -34,16 +38,20 @@ from . import currency as cur
 from . import gates
 from . import template
 from . import voucher as vo
-from .errors import Conflict
+from .errors import Conflict, Invalid
 
 D = Decimal
 
 #: Die Hauswährung – in E2 die einzige (Fremdwährung kommt mit E5).
 HOME_CURRENCY = "CHF"
 
-#: Die Rechnungsarten (``money_events.kind``) – in E2 nur die Einzelrechnung.
-INVOICE = "invoice"
-INVOICE_KINDS: dict[str, str] = {INVOICE: "Einzel"}
+#: Die Rechnungsarten (``money_events.kind``, R61): die Rechnung am Schluss – allein «Rechnung», nach
+#: Anzahlungs- oder Teilrechnungen die «Schlussrechnung» (E4) –, die Anzahlungs- und die Teilrechnung.
+INVOICE, DEPOSIT, PARTIAL = "invoice", "deposit", "partial"
+INVOICE_KINDS: dict[str, str] = {INVOICE: "Schlussrechnung", DEPOSIT: "Anzahlungsrechnung",
+                                 PARTIAL: "Teilrechnung"}
+#: Was vor der Schlussrechnung gestellt wird – sie zieht es je Satz ab.
+EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 
 #: Was eine Position ist (``voucher_lines.kind``).
 LINE_KINDS: dict[str, str] = {"service": "Leistung", "goods": "Ware"}
@@ -245,13 +253,15 @@ PAYMENT, WRITEOFF, OVERPAYMENT, OFFSET = "payment", "writeoff", "overpayment", "
 #: ►► **Wie ein Geldereignis den Saldo bewegt** (+ schuldet uns mehr, − weniger). ◄◄ Eine Gegenbuchung
 #: trägt die Zeilen ihres Originals mit umgekehrtem Vorzeichen und zählt mit dem Vorzeichen des
 #: Originals – so hebt sie es genau auf.
-SIGN: dict[str, int] = {INVOICE: 1, OVERPAYMENT: 1, PAYMENT: -1, WRITEOFF: -1}
+SIGN: dict[str, int] = {INVOICE: 1, DEPOSIT: 1, PARTIAL: 1, OVERPAYMENT: 1, PAYMENT: -1,
+                        WRITEOFF: -1}
 
 #: Was sich gegenbuchen lässt (eine Gegenbuchung nie – sie selbst wäre das Original).
 REVERSIBLE: tuple[str, ...] = (PAYMENT, WRITEOFF, OVERPAYMENT)
 
 #: Die Wörter der Geldereignisse – für Liste und Verlauf.
-EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
+EVENT_WORDS: dict[str, str] = {INVOICE: "Rechnung", DEPOSIT: "Anzahlungsrechnung",
+                               PARTIAL: "Teilrechnung", PAYMENT: "Zahlung", WRITEOFF: "Ausbuchung",
                                OVERPAYMENT: "Überzahlung behalten", OFFSET: "Gegenbuchung"}
 
 #: ►► **Der Weg einer Zahlung** (``money_events.method``). ◄◄ ``online`` bucht nur der Zahlungsdienst.
@@ -311,9 +321,9 @@ class Balance:
         return self.open < -TOLERANCE
 
 
-def _sum(entries: list[Entry], kind: str) -> Decimal:
-    return sum((signed(e) * SIGN[kind] for e in entries
-                if (e.reverses if e.kind == OFFSET else e.kind) == kind), D(0))
+def _sum(entries: list[Entry], *kinds: str) -> Decimal:
+    return sum((signed(e) * SIGN[kinds[0]] for e in entries
+                if (e.reverses if e.kind == OFFSET else e.kind) in kinds), D(0))
 
 
 def balance(entries: Iterable[Entry]) -> Balance:
@@ -322,7 +332,7 @@ def balance(entries: Iterable[Entry]) -> Balance:
     −Toleranz). Fällig ist eine Frage des Datums – die stellt der Dienst (``overdue``)."""
     rows = list(entries)
     open_ = sum((signed(e) for e in rows), D(0))
-    claimed, paid = _sum(rows, INVOICE), _sum(rows, PAYMENT)
+    claimed, paid = _sum(rows, *INVOICE_KINDS), _sum(rows, PAYMENT)
     off, kept = _sum(rows, WRITEOFF), _sum(rows, OVERPAYMENT)
     if abs(open_) <= TOLERANCE:
         state = "settled"
@@ -406,3 +416,333 @@ def reason_problem(kind: str, reason: Optional[str]) -> Optional[str]:
     if len(text) > REASON_MAX:
         return f"Der Grund ist zu lang ({len(text)} Zeichen, höchstens {REASON_MAX})."
     return None
+
+
+# ---------------------------------------------------------------------------
+# E4 «Offerte, Zusage, Anzahlung, Schlussrechnung» (R15, R45, R61; Tor T2)
+# ---------------------------------------------------------------------------
+
+#: ►► **Die Stufen eines Belegs** – abgeleitet, nie gespeichert (``stage``). ◄◄
+DRAFT, OFFERED, ACCEPTED, INVOICED = "draft", "offered", "accepted", "invoiced"
+STAGES: dict[str, str] = {DRAFT: "Entwurf", OFFERED: "offeriert", ACCEPTED: "zugesagt",
+                          INVOICED: "verrechnet"}
+
+
+def stage(*, final: bool, accepted: bool, offer_valid: bool) -> str:
+    """►►► **Die Stufe des Belegs – EINE Ableitung**: verrechnet (die Schlussrechnung ist gestellt) ≻
+    zugesagt ≻ offeriert (eine gültige Offerte ohne Zusage) ≻ Entwurf. ◄◄◄"""
+    if final:
+        return INVOICED
+    if accepted:
+        return ACCEPTED
+    return OFFERED if offer_valid else DRAFT
+
+
+#: ►► **Wohin das Eigentum an der Ware geht** (R15, ``vouchers.ownership``) – Pflichtwahl ohne
+#: Vorbelegung, sobald eine Position «Ware» ist; nicht auf dem Papier (gelesen ab E9). ◄◄
+OWNERSHIP: dict[str, str] = {"party": "geht an die Partei", "us": "bleibt bei uns"}
+GOODS = "goods"
+
+
+def ownership_problem(kinds: Iterable[str], ownership: Optional[str]) -> Optional[str]:
+    """Warum die Eigentumswahl fehlt oder nicht passt – oder ``None``: Pflicht, sobald eine Position
+    «Ware» ist; ohne sie keine Offerte und keine Rechnung."""
+    if ownership is not None and ownership not in OWNERSHIP:
+        return (f"«{ownership}» ist keine Eigentumswahl. Möglich: "
+                + ", ".join(f"{k} ({w})" for k, w in OWNERSHIP.items()) + ".")
+    if ownership is None and GOODS in set(kinds):
+        return ("Der Beleg hat Ware – zuerst wählen, wohin das Eigentum geht: «geht an die Partei» "
+                "oder «bleibt bei uns».")
+    return None
+
+
+def assert_ownership(kinds: Iterable[str], ownership: Optional[str]) -> None:
+    """Dieselbe Regel als Tor – ``Invalid`` am Feld ``ownership``."""
+    why = ownership_problem(kinds, ownership)
+    if why:
+        raise Invalid(why, field="ownership")
+
+
+@dataclass(frozen=True)
+class Deposit:
+    """Die Anzahlung, auf die T2 wartet: Nummer der (ersten) Anzahlungsrechnung, was davon offen ist."""
+
+    number: str
+    open: Decimal
+    currency: str = HOME_CURRENCY
+
+
+@gates.gate("T2")
+def work_problem(content: dict[str, Any], *, accepted: bool,
+                 deposit: Optional[Deposit] = None, deposited: bool = False) -> Optional[str]:
+    """►►► **Tor T2 «Geld vorher»** (R45) – steht in der Fassung ``offer``, beginnt die Arbeit erst
+    mit der Zusage; bei ``deposit`` erst, wenn die Anzahlungsrechnung bezahlt ist (offen ≤ Toleranz).
+    ``deposit`` = die gestellte Anzahlung (``None``: es gibt keine), ``deposited`` = sie ist
+    bezahlt. ◄◄◄"""
+    before = template.money_before(content)
+    if before == "nothing":
+        return None
+    if not accepted:
+        return "Wartet auf die Zusage."
+    if before != template.DEPOSIT or deposited:
+        return None
+    if deposit is None:
+        return "Wartet auf die Anzahlung – die Anzahlungsrechnung ist noch nicht gestellt."
+    return (f"Wartet auf die Anzahlung von {deposit.currency} {cur.shown(deposit.open, deposit.currency)} "
+            f"(Rechnung {deposit.number}).")
+
+
+def assert_work(content: dict[str, Any], *, accepted: bool, deposit: Optional[Deposit] = None,
+                deposited: bool = False) -> None:
+    """Das Tor T2 – wirft ``Invalid`` mit dem Satz von ``work_problem`` (Code ``gate_T2``)."""
+    gates.require("T2", content, accepted=accepted, deposit=deposit, deposited=deposited)
+
+
+def deposit_open(deposits: Decimal, claimed: Decimal, open_: Decimal) -> Decimal:
+    """Was von den Anzahlungsrechnungen noch offen ist – bezahlt wird zuerst die Anzahlung: von allem
+    Gestellten (``claimed``) ist ``claimed − open`` beglichen, davon zuerst die Anzahlungen."""
+    settled = claimed - open_
+    return max(D(0), deposits - max(D(0), settled))
+
+
+def part_problem(total: Decimal, earlier: Decimal, *, percent: Optional[int],
+                 amount: Optional[Decimal], currency: str = HOME_CURRENCY
+                 ) -> Optional[tuple[str, str]]:
+    """►► **Warum diese Anzahlung bzw. Teilrechnung nicht geht** – (Feld, Satz) oder ``None``: genau
+    eins von Prozent (ganze Zahl 1–100) und Betrag (brutto, > 0); zusammen mit den früheren
+    höchstens das Total – der Satz nennt den Rest. ◄◄"""
+    if (percent is None) == (amount is None):
+        return "amount", "Entweder ein Anteil in Prozent oder ein Betrag – genau eins von beiden."
+    if percent is not None and (isinstance(percent, bool) or not 1 <= percent <= 100):
+        return "percent", f"«{percent}» ist kein Anteil – eine ganze Zahl von 1 bis 100."
+    value = _part_value(total, percent, amount, currency)
+    if value <= 0:
+        return "amount", "Der Betrag ist grösser als 0."
+    rest = total - earlier
+    if value > rest:
+        return "amount", (f"Anzahlung und Teilrechnungen zusammen gehen höchstens bis zum Total "
+                          f"{currency} {cur.shown(total, currency)} – offen sind noch "
+                          f"{currency} {cur.shown(max(rest, D(0)), currency)}.")
+    return None
+
+
+def _part_value(total: Decimal, percent: Optional[int], amount: Optional[Decimal],
+                currency: str) -> Decimal:
+    if percent is not None:
+        return cur.round_to(total * D(percent) / D(100), currency)
+    return D(amount)
+
+
+def part_amount(total: Decimal, earlier: Decimal, *, percent: Optional[int],
+                amount: Optional[Decimal], currency: str = HOME_CURRENCY) -> Decimal:
+    """Dieselbe Regel als Tor – der Betrag brutto, sonst ``Invalid`` mit Feld und Satz."""
+    why = part_problem(total, earlier, percent=percent, amount=amount, currency=currency)
+    if why:
+        raise Invalid(why[1], field=why[0])
+    return _part_value(total, percent, amount, currency)
+
+
+def final_rows(whole: list[dict[str, str]], earlier: Iterable[Iterable[dict[str, Any]]],
+               currency: str = HOME_CURRENCY) -> list[dict[str, str]]:
+    """►►► **Die Geldzeilen der Schlussrechnung je Satz: ganz − Σ frühere** (R61) – Netto **und**
+    Steuer je für sich, so ist Σ Steuer aller Rechnungen eines Belegs = Steuer der Gesamtleistung, auf
+    den Rappen (I22). ``whole`` = die Aufteilung der ganzen Leistung (``split``), ``earlier`` = die
+    Zeilen der früheren Rechnungen (``code, rate, net, tax``). Ein Satz, der danach 0 ist, bekommt
+    keine Zeile. ◄◄◄"""
+    rows: dict[str, dict[str, Any]] = {
+        r["code"]: {"code": r["code"], "rate": D(r["rate"]), "net": D(r["net"]), "tax": D(r["tax"])}
+        for r in whole}
+    for event in earlier:
+        for ln in event:
+            row = rows.setdefault(ln["code"], {"code": ln["code"], "rate": D(ln["rate"]),
+                                               "net": D(0), "tax": D(0)})
+            row["net"] -= D(ln["net"])
+            row["tax"] -= D(ln["tax"])
+    order = list(CODES)
+    out = [{"code": r["code"], "rate": f"{r['rate']:.2f}",
+            "word": CODES[r["code"]].word if r["code"] in CODES else r["code"],
+            "note": CODES[r["code"]].note if r["code"] in CODES else None,
+            "net": cur.money(r["net"], currency), "tax": cur.money(r["tax"], currency)}
+           for r in rows.values() if r["net"] != 0 or r["tax"] != 0]
+    return sorted(out, key=lambda r: (-D(r["rate"]), order.index(r["code"]) if r["code"] in order
+                                      else len(order)))
+
+
+def _cumulate(upto: Decimal, whole: dict[str, Decimal], had: dict[str, Decimal],
+              currency: str) -> dict[str, Decimal]:
+    """Brutto je Code für «alles bisher Gestellte samt dieser Rechnung» (``upto``): anteilig nach der
+    ganzen Leistung (``whole``), je Code gehalten zwischen dem bisher Gestellten (``had``) und der
+    ganzen Leistung; der Rest der Rundung geht Rappen für Rappen an den Code, der am weitesten
+    zurückliegt. Σ = ``upto`` genau; bei ``upto`` = Total ist es genau ``whole``."""
+    unit = cur.quantum(currency)
+    total = sum(whole.values(), D(0))
+    exact = {c: upto * w / total for c, w in whole.items()} if total else dict(had)
+    lo = {c: min(had[c], whole[c]) for c in whole}
+    hi = {c: max(had[c], whole[c]) for c in whole}
+    got = {c: min(max(cur.round_to(exact[c], currency), lo[c]), hi[c]) for c in whole}
+    rest = upto - sum(got.values(), D(0))
+    while rest != 0:
+        step = unit if rest > 0 else -unit
+        room = [c for c in got if lo[c] <= got[c] + step <= hi[c]]
+        if not room:                          # nur bei einem Betrag über dem Total – vorher abgewiesen
+            raise ValueError("Der Betrag passt nicht in die ganze Leistung.")
+        pick = max(room, key=lambda c: ((exact[c] - got[c]) * (1 if step > 0 else -1), abs(whole[c])))
+        got[pick] += step
+        rest -= step
+    return got
+
+
+def allocate_part(amount: Decimal, whole: list[dict[str, str]],
+                  before: dict[str, tuple[Decimal, Decimal]],
+                  currency: str = HOME_CURRENCY) -> list[dict[str, str]]:
+    """►►► **Eine Anzahlungs- bzw. Teilrechnung je Satz – kumulativ verteilt** (R61, E4). ◄◄◄
+
+    Verteilt wird **alles bisher Gestellte samt diesem Betrag** nach der ganzen Leistung je Satz
+    (``whole`` = ``split``); davon ab geht, was frühere Rechnungen je Code schon gestellt haben
+    (``before`` = Code → (Brutto, Steuer)). So ist keine Zeile negativ – auch nicht die der
+    Schlussrechnung (``final_rows``), nach noch so vielen kleinen Teilen. Die Steuer aus dem Brutto
+    heraus (``tax_in``) auf dem kumulierten Betrag, gehalten zwischen dem bisher Gestellten und der
+    Steuer der ganzen Leistung (so bleiben Netto und Steuer je Code ≥ 0 und gehen am Ende genau auf).
+    Zeilen wie ``allocate`` (``code, rate, word, note, net, tax, gross``)."""
+    amount = cur.round_to(D(amount), currency)
+    gross = {r["code"]: D(r["net"]) + D(r["tax"]) for r in whole}
+    gross = {c: g for c, g in gross.items() if g != 0}
+    if amount == 0:
+        return []
+    if not gross:
+        raise ValueError("Es gibt nichts, nach dem sich der Betrag auf die Steuersätze verteilen liesse.")
+    info = {r["code"]: r for r in whole}
+    had = {c: D(before.get(c, (D(0), D(0)))[0]) for c in gross}
+    had_tax = {c: D(before.get(c, (D(0), D(0)))[1]) for c in gross}
+    upto = _cumulate(sum(had.values(), D(0)) + amount, gross, had, currency)
+    order = list(CODES)
+    rows = []
+    for code, g in upto.items():
+        part = g - had[code]
+        if part == 0:
+            continue
+        whole_tax, rate = D(info[code]["tax"]), D(info[code]["rate"])
+        tax = whole_tax if g == gross[code] else tax_in(g, rate, currency)
+        if gross[code] > 0:
+            low = max(had_tax[code], whole_tax - (gross[code] - g))
+            tax = min(max(tax, low), min(whole_tax, had_tax[code] + part))
+        tax -= had_tax[code]
+        rows.append({"code": code, "rate": f"{rate:.2f}", "word": CODES[code].word if code in CODES
+                     else code, "note": CODES[code].note if code in CODES else None,
+                     "net": cur.money(part - tax, currency), "tax": cur.money(tax, currency),
+                     "gross": cur.money(part, currency)})
+    return sorted(rows, key=lambda r: (-D(r["rate"]), order.index(r["code"]) if r["code"] in order
+                                       else len(order)))
+
+
+def rate_change_problem(rates: dict[str, Decimal], earlier: Iterable[dict[str, Any]],
+                        what: str = "Schlussrechnung") -> Optional[str]:
+    """►► **Ein Satzwechsel zwischen den Rechnungen eines Belegs** – oder ``None``. ``rates`` = Code →
+    Satz dieser Rechnung, ``earlier`` = die früheren (``word``, ``number``, ``rows`` mit ``code`` und
+    ``rate``). Rechnet eine frühere einen Code mit einem anderen Satz, geht der Abzug je Satz nicht auf –
+    das klärt der Treuhänder (Backlog «Aus E4»). ◄◄"""
+    for e in earlier:
+        for row in e["rows"]:
+            now = rates.get(row["code"])
+            if now is not None and D(now) != D(row["rate"]):
+                word = CODES[row["code"]].word if row["code"] in CODES else row["code"]
+                return (f"Die {e['word']} {e['number']} rechnet «{word}» mit {D(row['rate']):.2f} %, die "
+                        f"{what} mit {D(now):.2f} % – Satzwechsel zwischen den Rechnungen – mit dem "
+                        f"Treuhänder klären.")
+    return None
+
+
+def credit_receipts(receipts: list[dict[str, Any]], amounts: list[Decimal],
+                    currency: str = HOME_CURRENCY) -> list[list[dict[str, Any]]]:
+    """►►► **Quittungen der Reihe nach auf die Rechnungen anrechnen – nie doppelt** (R65, E4). ◄◄◄
+
+    ``receipts`` = die Vorauszahlungen, älteste zuerst (``number``, ``day``, ``rows`` je Code mit
+    ``code, rate, word, gross, tax``); ``amounts`` = der Betrag jeder Rechnung des Belegs in ihrer
+    Reihenfolge. Jede Rechnung bekommt die noch nicht angerechneten Quittungen – höchstens bis zu ihrem
+    eigenen Betrag, der Rest geht zur nächsten (anteilig je Code, Steuer anteilig). Je Rechnung die
+    Liste der Anteile (``number, day, gross, rows``) – das «Bereits erhalten» ihres Papiers."""
+    left = [{"number": r["number"], "day": r["day"],
+             "rows": {x["code"]: {"code": x["code"], "rate": D(x["rate"]), "word": x["word"],
+                                  "gross": D(x["gross"]), "tax": D(x["tax"])} for x in r["rows"]}}
+            for r in receipts]
+    out: list[list[dict[str, Any]]] = []
+    for amount in amounts:
+        room, got = max(D(amount), D(0)), []
+        for r in left:
+            have = sum((x["gross"] for x in r["rows"].values()), D(0))
+            if room <= 0 or have <= 0:
+                continue
+            take = min(have, room)
+            rows = _receipt_part(r["rows"], take, have, r["day"], currency)
+            for x in rows:
+                r["rows"][x["code"]]["gross"] -= x["gross"]
+                r["rows"][x["code"]]["tax"] -= x["tax"]
+            room -= take
+            got.append({"number": r["number"], "day": r["day"], "gross": take, "rows": rows})
+        out.append(got)
+    return out
+
+
+def _receipt_part(rows: dict[str, dict[str, Any]], take: Decimal, have: Decimal, day: date,
+                  currency: str) -> list[dict[str, Any]]:
+    """Ein Anteil ``take`` einer Quittung (noch ``have``) je Code – ganz, wenn alles genommen wird."""
+    if take == have:
+        return [dict(x) for x in rows.values() if x["gross"] != 0]
+    shares = allocate(take, {c: x["gross"] for c, x in rows.items()}, currency, day,
+                      {c: x["rate"] for c, x in rows.items()})
+    return [{**rows[s["code"]], "gross": D(s["gross"]),
+             "tax": cur.round_to(rows[s["code"]]["tax"] * D(s["gross"]) / rows[s["code"]]["gross"],
+                                 currency)} for s in shares]
+
+
+def fingerprint(lines: Iterable[dict[str, Any]], ownership: Optional[str], currency: str, *,
+                due_days: Optional[int] = None, to: Iterable[str] = (),
+                codes: Iterable[dict[str, Any]] = ()) -> str:
+    """►► **Der Fingerabdruck einer Offerte** – die Prüfsumme der Positionen (Art, Text, Menge,
+    Einheit, Preis, Steuercode, Grund), der Eigentumswahl, der Zahlungsfrist (``due_days``), der
+    Anschrift der Partei, wie sie auf dem Papier steht (``to``), und der Steuercodes mit ihrem Satz
+    (``codes`` = ``split``). Ändert sich eins davon, gilt die Offerte nicht mehr. ◄◄"""
+    import hashlib
+    import json
+    rows = [[str(ln["kind"]), str(ln["text"]), f"{D(ln['quantity']).normalize():f}",
+             ln.get("unit") or "", f"{D(ln['price']):.2f}", str(ln["tax_code"]),
+             ln.get("zero_reason") or ""] for ln in lines]
+    body = json.dumps({"lines": rows, "ownership": ownership, "currency": currency,
+                       "due_days": due_days, "to": list(to),
+                       "codes": [[str(c["code"]), f"{D(c['rate']):.2f}"] for c in codes]},
+                      ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+#: ►► **Ob sich eine Offerte annehmen lässt** – Schlüssel → Satz (``offer_state``). ◄◄ ``open`` =
+#: annehmbar; jeder andere sagt, warum nicht.
+OFFER_STATES: dict[str, str] = {
+    "open": "Die Offerte lässt sich annehmen.",
+    "accepted": "Die Offerte ist angenommen.",
+    "superseded": "Die Offerte ist durch eine neuere ersetzt.",
+    "changed": "Die Offerte gilt nicht mehr – die Positionen haben sich seither geändert.",
+    "expired": "Die Offerte ist abgelaufen.",
+}
+#: Wie lange eine Offerte gilt, wenn nichts anderes steht.
+OFFER_DAYS = 30
+
+
+def offer_state(*, accepted: bool, current: bool, same: bool, valid_until: date,
+                today: date) -> str:
+    """►►► **Die Lage einer Offerte** – angenommen ≻ ersetzt (nicht die jüngste des Belegs) ≻
+    verändert (Fingerabdruck anders) ≻ abgelaufen (``valid_until`` vorbei) ≻ ``open``. ◄◄◄"""
+    if accepted:
+        return "accepted"
+    if not current:
+        return "superseded"
+    if not same:
+        return "changed"
+    if today > valid_until:
+        return "expired"
+    return "open"
+
+
+#: ►► **Wie eine Zusage kam** (``acceptances.via``) – ``link`` nur über ``/dokument``. ◄◄
+LINK = "link"
+ACCEPT_WAYS: dict[str, str] = {LINK: "über den Link", "mail": "per Mail", "phone": "am Telefon",
+                               "letter": "per Brief", "site": "vor Ort"}

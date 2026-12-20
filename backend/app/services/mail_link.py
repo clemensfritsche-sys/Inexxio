@@ -26,21 +26,41 @@ from ..models import Document, MailLink, Message, MessageParty
 from . import mail_layout, viewers
 
 
-def url(token: str) -> str:
-    """**Die Adresse der Seite** – ``/dokument?t=…``, ohne Anmeldung."""
-    return f"{get_settings().frontend_base_url.rstrip('/')}/dokument?t={token}"
+#: Die Sprachen, die ``/dokument`` spricht (wie ``schemas.admin.Language``); Deutsch braucht kein ``lang``.
+LANGUAGES = ("de", "fr", "en", "it")
+
+
+def url(token: str, lang: Optional[str] = None) -> str:
+    """**Die Adresse der Seite** – ``/dokument?t=…``, ohne Anmeldung; ``lang`` (nicht Deutsch) hängt
+    ``&lang=…`` an, die Seite spricht dann die Sprache der Empfängerin."""
+    tail = f"&lang={lang}" if lang in LANGUAGES and lang != "de" else ""
+    return f"{get_settings().frontend_base_url.rstrip('/')}/dokument?t={token}{tail}"
+
+
+def language_of(db: Session, people: Iterable[int]) -> Optional[str]:
+    """►► **Die Sprache des Links** – die der ersten Empfängerin (``user_profiles.language``), ``None``
+    bei Deutsch oder ohne Person. ◄◄"""
+    from . import people as persons
+    for nr in people:
+        who = persons.by_object_id(db, nr)
+        if who is not None:
+            lang = (who.language or "de").lower()
+            return lang if lang in LANGUAGES and lang != "de" else None
+    return None
 
 
 def new_token() -> str:
     return secrets.token_urlsafe(24)
 
 
-def button(token: str, documents: list[Document], word: Optional[str] = None) -> mail_layout.Action:
+def button(token: str, documents: list[Document], word: Optional[str] = None,
+           lang: Optional[str] = None) -> mail_layout.Action:
     """►► **Der eine Knopf der Mail** – immer «… ansehen»: ein Papier nennt sein Wort
-    (``word``: «Offerte»), ein Dokument «Dokument», mehrere ihre Zahl. ◄◄"""
+    (``word``: «Offerte»), ein Dokument «Dokument», mehrere ihre Zahl; der Link in der Sprache der
+    Empfängerin (``lang``, ``language_of``). ◄◄"""
     n = len(documents)
     label = (f"{word or 'Dokument'} ansehen" if n == 1 else f"{n} Dokumente ansehen")
-    return mail_layout.Action(title="", text="", label=label, url=url(token))
+    return mail_layout.Action(title="", text="", label=label, url=url(token, lang))
 
 
 def attach(db: Session, msg: Message, token: str) -> MailLink:

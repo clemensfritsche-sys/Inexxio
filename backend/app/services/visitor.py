@@ -7,6 +7,8 @@ EINE Stelle für alle Türen ohne Anmeldung (Anfrage, Newsletter, Passkey-Anmeld
 * ``allow_send`` – höchstens ``limit`` je Absender und Stunde **und** ``GLOBAL_LIMIT``
   insgesamt je Tür und Instanz (die Grenze, die sich nicht umgehen lässt). Nur im
   Arbeitsspeicher dieser Instanz.
+* ``allow_link`` · ``allow_all`` – höchstens ``limit`` je Link und Stunde (eine Tür hinter einem Link,
+  z. B. «Offerte annehmen»), dazu ``GLOBAL_LIMIT`` insgesamt – das erst, wenn der Link gilt.
 * ``country`` – das Land des Besuchers (``geoip``), für die Gesellschaft, die ihm antwortet.
 """
 
@@ -68,6 +70,17 @@ def allow_send(kind: str, request: Request, limit: int, total: Optional[int] = N
     beides muss passen."""
     return (_allow(f"{kind}:{sender_key(request)}", limit)
             and _allow(f"{kind}:all", GLOBAL_LIMIT if total is None else total))
+
+
+def allow_link(kind: str, token: str, limit: int) -> bool:
+    """Je Link höchstens ``limit`` je Stunde. Die Grenze über alle Links (``allow_all``) zählt erst,
+    wer einen gültigen Link hat – sonst brächten erfundene Links alle anderen zum Stehen."""
+    return _allow(f"{kind}:{token}", limit)
+
+
+def allow_all(kind: str) -> bool:
+    """Insgesamt ``GLOBAL_LIMIT`` je Tür und Stunde – gezählt erst für einen gültigen Link."""
+    return _allow(f"{kind}:all", GLOBAL_LIMIT)
 
 
 def country(request: Request) -> Optional[str]:

@@ -308,5 +308,15 @@
   "Lohnausweis öffnen": "Ouvrir le certificat de salaire",
   "ändern": "modifier",
   "Danke – die Zahlung wird verbucht.": "Merci – le paiement va être comptabilisé.",
-  "Mit Karte bezahlen · {betrag}": "Payer par carte · {betrag}"
+  "Mit Karte bezahlen · {betrag}": "Payer par carte · {betrag}",
+  "Diese Offerte ist ersetzt durch die Offerte {neu}.": "Cette offre a été remplacée par l’offre {neu}.",
+  "Diese Offerte ist durch eine neuere ersetzt.": "Cette offre a été remplacée par une plus récente.",
+  "Diese Offerte ist am {tag} abgelaufen.": "Cette offre a expiré le {tag}.",
+  "Diese Offerte gilt nicht mehr – sie wird neu gestellt.": "Cette offre n’est plus valable – une nouvelle offre vous sera envoyée.",
+  "Angenommen von {name} am {tag}": "Acceptée par {name} le {tag}",
+  "Bitte rufen Sie uns an:": "Veuillez nous appeler :",
+  "Mit Ihrem Namen nehmen Sie die Offerte {nr} über {betrag} an.": "En indiquant votre nom, vous acceptez l’offre {nr} d’un montant de {betrag}.",
+  "Gültig bis {tag}.": "Valable jusqu’au {tag}.",
+  "Ihr Name": "Votre nom",
+  "Offerte annehmen": "Accepter l’offre"
 }

@@ -88,7 +88,8 @@ def deliver(db: Session, *, channel: str, to: list[int], subject: str, lead: str
     docs = list(documents or [])
     token = mail_link.new_token() if docs else None
     if token is not None:
-        extra = replace(extra or layout.Extra(), action=mail_link.button(token, docs, word))
+        extra = replace(extra or layout.Extra(), action=mail_link.button(
+            token, docs, word, mail_link.language_of(db, to)))
     write(db, msg, {"to": to, "cc": [], "bcc": [],
                     "about": [*(about or []), *(d.object_id for d in docs)]})
     if token is not None:

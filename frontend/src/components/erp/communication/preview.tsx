@@ -16,7 +16,7 @@ import { Paper } from '@/components/beleg/paper';
  * das Fenster). Messen darf die Seite das nur, weil das Fenster derselben Herkunft ist
  * (`allow-same-origin`); Skripte laufen darin nie (kein `allow-scripts`).
  *
- * **Stellt die Mail eine Rechnung** («Freigeben und senden»), steht darunter ihr Papier – ohne
+ * **Stellt die Mail ein Papier** (Rechnung, Offerte …; «Freigeben und senden»), steht es darunter – ohne
  * Nummer, die vergibt erst die Freigabe (`paper`, `POST …/invoice/preview`). Dann ist die Mail so
  * hoch wie sie selbst, und das Fenster scrollt über beide.
  */
@@ -48,7 +48,7 @@ export function MailPreview({ html, paper, onClose }: {
             boxShadow: '0 24px 64px rgba(10, 10, 11, 0.18)' }} />
         {paper && (
           <div style={{ borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden' }}>
-            <Paper html={paper} label="Vorschau der Rechnung" printable={false} />
+            <Paper html={paper} label="Vorschau des Papiers" printable={false} />
           </div>
         )}
       </div>
