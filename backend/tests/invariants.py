@@ -455,7 +455,9 @@ def i29(db: Session) -> list[str]:
 
 @_check("I33", "Jede Geldzeile trägt ihre Franken – gerundet wie der Kurs es sagt",
         "E5b-1 §2.6 – in CHF ``net_chf = net`` und ``tax_chf = tax``; sonst je Betrag round(× Kurs; 0.01) "
-        "kaufmännisch; bei Quelle «Bank» oder «Karte» (der Betrag der Bank) Σ Netto + Steuer in CHF = round(Σ × "
+        "kaufmännisch (die Gutschrift, die den Rest eines Codes nimmt, bekommt den Rest in Franken – ein ganz "
+        "gutgeschriebener Code hebt sich in CHF genau auf); bei Quelle «Bank» oder «Karte» (der Betrag der Bank) "
+        "Σ Netto + Steuer in CHF = round(Σ × "
         "Kurs) – Abweichung höchstens 0.01 je Betrag und die Rundung des Kurses auf sechs Stellen (SQL).")
 def i33(db: Session) -> list[str]:
     home = db.execute(text("""
@@ -464,9 +466,28 @@ def i33(db: Session) -> list[str]:
     estv = db.execute(text("""
         SELECT l.id, l.net, l.tax, l.net_chf, l.tax_chf, e.rate FROM money_lines l
           JOIN money_events e ON e.id = l.money_event_id
-         WHERE e.currency <> 'CHF' AND e.rate_source NOT IN ('Bank', 'Karte')
+         WHERE e.currency <> 'CHF' AND e.rate_source NOT IN ('Bank', 'Karte') AND e.kind <> 'credit'
            AND (l.net_chf <> round(l.net * e.rate, 2) OR l.tax_chf <> round(l.tax * e.rate, 2))
          ORDER BY 1""")).mappings()
+    # Die Gutschrift (D5): je Zeile round(× Kurs der Rechnung) – die eine, die den Rest eines Codes nimmt, weicht
+    # höchstens um die Rappen der Gutschriften davor ab; und ist ein Code ganz gutgeschrieben, heben sich Rechnung
+    # und Gutschriften in CHF genau auf.
+    credit = db.execute(text("""
+        SELECT l.id, l.net, l.tax, l.net_chf, l.tax_chf, e.rate FROM money_lines l
+          JOIN money_events e ON e.id = l.money_event_id
+         WHERE e.kind = 'credit' AND e.currency <> 'CHF'
+           AND greatest(abs(l.net_chf - round(l.net * e.rate, 2)), abs(l.tax_chf - round(l.tax * e.rate, 2)))
+               > 0.01 * (SELECT count(*) FROM money_events c WHERE c.credits_id = e.credits_id AND c.kind = 'credit')
+         ORDER BY 1""")).mappings()
+    whole = db.execute(text("""
+        SELECT i.id, l.tax_code, l.net_chf, l.tax_chf, sum(g.net_chf) AS c_net, sum(g.tax_chf) AS c_tax
+          FROM money_events i JOIN money_lines l ON l.money_event_id = i.id
+          JOIN money_events c ON c.credits_id = i.id AND c.kind = 'credit'
+          JOIN money_lines g ON g.money_event_id = c.id AND g.tax_code = l.tax_code
+         WHERE i.currency <> 'CHF'
+         GROUP BY i.id, l.id, l.tax_code, l.net, l.tax, l.net_chf, l.tax_chf
+        HAVING sum(g.net) = l.net AND sum(g.tax) = l.tax
+           AND (sum(g.net_chf) <> l.net_chf OR sum(g.tax_chf) <> l.tax_chf) ORDER BY 1""")).mappings()
     bank = db.execute(text("""
         SELECT e.id, sum(l.net_chf + l.tax_chf) AS chf, round(sum(l.net + l.tax) * e.rate, 2) AS want,
                count(*) AS n, sum(l.net + l.tax) AS gross FROM money_events e
@@ -478,6 +499,10 @@ def i33(db: Session) -> list[str]:
     return ([f"Zeile {i} in CHF: Franken ≠ Betrag" for i in home]
             + [f"Zeile {r['id']}: {r['net']}/{r['tax']} × {r['rate']} ≠ CHF {r['net_chf']}/{r['tax_chf']}"
                for r in estv]
+            + [f"Gutschrift-Zeile {r['id']}: {r['net']}/{r['tax']} × {r['rate']} ≠ CHF {r['net_chf']}/{r['tax_chf']}"
+               for r in credit]
+            + [f"Rechnung {r['id']} ({r['tax_code']}) ganz gutgeschrieben, in CHF aber {r['net_chf']}/{r['tax_chf']} ≠ "
+               f"Σ Gutschriften {r['c_net']}/{r['c_tax']}" for r in whole]
             + [f"Ereignis {r['id']} (Bank): Σ CHF {r['chf']} ≠ {r['want']}" for r in bank])
 
 

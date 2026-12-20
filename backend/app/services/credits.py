@@ -335,7 +335,7 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     if not any(_taxable(r["code"]) for r in c.rows):
         sums = []
     notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
-    notes += invoices.rate_notes(c.voucher, fx.of_event(c.invoice.event), c.rows)
+    notes += invoices.rate_notes(c.voucher, fx.of_event(c.invoice.event), c.rows, francs(db, c))
     facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
     if c.bill.get("uid"):
         facts.append(("Ihre UID", c.bill["uid"]))
@@ -407,12 +407,38 @@ def preview(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
     return {**_out(ART, paper(db, c, None), c.gross, c.voucher, db, c.doc_date), "lead": lead(db, c)}
 
 
+def francs(db: Session, c: CreditDraft) -> list[tuple[Decimal, Decimal]]:
+    """►► **Die Franken je Zeile einer Gutschrift** (E5b-1, D5) – zum Kurs ihrer Rechnung (``fx.chf_lines``); nimmt
+    sie den ganzen Rest eines Steuercodes (Netto und Steuer = Rechnung − alle Gutschriften davor), bekommt sie den
+    Rest in Franken: Rechnung und Gutschriften heben sich in CHF genau auf, auch nach Teilgutschriften (sonst
+    bliebe die Rundung je Gutschrift als Rappen stehen). In CHF die Beträge selbst. ◄◄"""
+    rate = fx.of_event(c.invoice.event)
+    base = fx.chf_lines(rate, c.rows)
+    if rate is None:
+        return base
+    ids = [c.invoice.event.id] + [e.id for e in c.invoice.credits]
+    zero = (Decimal(0),) * 4
+    whole: dict[str, tuple[Decimal, ...]] = {}
+    done: dict[str, tuple[Decimal, ...]] = {}
+    for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(ids)):
+        into = whole if ln.money_event_id == c.invoice.event.id else done
+        into[ln.tax_code] = tuple(a + b for a, b in zip(into.get(ln.tax_code, zero),
+                                                         (ln.net, ln.tax, ln.net_chf, ln.tax_chf)))
+    out = []
+    for row, pair in zip(c.rows, base):
+        w, d = whole.get(row["code"]), done.get(row["code"], zero)
+        if w is not None and (Decimal(row["net"]), Decimal(row["tax"])) == (w[0] - d[0], w[1] - d[1]):
+            pair = (w[2] - d[2], w[3] - d[3])
+        out.append(pair)
+    return out
+
+
 def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:
     event, doc = invoices._issue(
         db, actor, c.order, c.voucher, kind=money.CREDIT, art=ART, bill=c.bill,
         html_of=lambda nr: paper(db, c, nr), doc_date=c.doc_date, service=(None, None), rows=c.rows,
         gross=c.gross, credits=c.invoice.event, reason=c.reason, facts={"Rechnung": c.invoice.number},
-        rate=fx.of_event(c.invoice.event))
+        rate=fx.of_event(c.invoice.event), chf=francs(db, c))
     for line, quantity, net in c.lines:
         db.add(CreditLine(money_event_id=event.id, voucher_line_id=line.id, quantity=quantity, net=net))
     db.flush()

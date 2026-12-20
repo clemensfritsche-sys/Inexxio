@@ -111,3 +111,14 @@ def test_an_invoice_shows_amount_iban_and_reference_grouped(db, staff):  # noqa:
     assert ref.startswith("RF") and all(len(g) == 4 for g in ref.split()[:-1]), ref
     iban = re.search(r'>Konto / Zahlbar an</div><div class="v">([^<]*)<', slip).group(1)
     assert all(len(g) == 4 for g in iban.split()[:-1]), iban
+
+
+def test_a_qr_iban_gets_no_slip_because_the_code_carries_a_creditor_reference():
+    """Prüfung E5b-1: die Nutzlast trägt immer ``SCOR`` (RF…); eine QR-IBAN (IID 30000–31999) verlangt nach SIX die
+    QR-Referenz – der Code wäre ungültig (und aus dem Ausland, SEPA in EUR, nähme sie nichts an). Darum kein
+    Zahlteil, mit Satz; die gewöhnliche IBAN geht in CHF und EUR."""
+    plain = dict(iban="CH9300762011623852957", amount=Decimal("10"), creditor=CRED)
+    assert qrbill.problem(currency="CHF", **plain) is None
+    assert qrbill.problem(currency="EUR", **plain) is None
+    why = qrbill.problem(currency="EUR", **{**plain, "iban": "CH44 3199 9123 0008 8901 2"})
+    assert why and "QR-IBAN" in why

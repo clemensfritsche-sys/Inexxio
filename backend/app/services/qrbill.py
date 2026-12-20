@@ -5,7 +5,9 @@ EPC-QR für EUR an ausländische IBANs wäre später eine Datei mehr. **Wo sie n
 es keinen QR** – dann steht die Bankverbindung im Klartext mit dem Grund daneben.
 
 **Die Referenz ist die Creditor Reference** (`RF…`, ISO 11649) aus unserer Rechnungsnummer –
-ohne QR-IBAN gültig; die Zahlung kommt mit unserer Belegnummer zurück. Die Nutzlast entsteht
+gültig nur mit einer gewöhnlichen IBAN (eine QR-IBAN verlangt die QR-Referenz – dann kein QR, ``problem``);
+in CHF und EUR auf dasselbe Konto (SIX: die Währung des Zahlteils ist frei, die Bank rechnet um; per SEPA
+erreicht eine Zahlung aus dem Ausland die gewöhnliche IBAN). Die Zahlung kommt mit unserer Belegnummer zurück. Die Nutzlast entsteht
 nur hier, nicht im Browser.
 """
 
@@ -15,6 +17,8 @@ from decimal import Decimal
 from typing import Any, Optional
 
 import segno
+
+from ..domain import iban as iban_rules
 
 #: Die Währungen, die die Swiss QR-Rechnung kennt.
 CURRENCIES: tuple[str, ...] = ("CHF", "EUR")
@@ -131,6 +135,12 @@ def problem(*, iban: Optional[str], currency: str, amount: Decimal,
     if _plain(iban)[:2] not in COUNTRIES:
         return ("Die QR-Rechnung gilt für Konten in der Schweiz und in Liechtenstein; "
                 "für andere Länder steht die Bankverbindung im Klartext daneben.")
+    if iban_rules.is_qr(_plain(iban)):
+        # SIX IG QR-Rechnung: eine QR-IBAN verlangt die QR-Referenz (QRR), diese Nutzlast trägt die Creditor
+        # Reference (SCOR) – der Code wäre ungültig; aus dem Ausland (SEPA, EUR) nimmt eine QR-IBAN nichts an.
+        return (f"«{iban_rules.grouped(iban)}» von {issuer} ist eine QR-IBAN – sie nimmt nur Zahlungen mit "
+                "QR-Referenz an; der Einzahlungsschein trägt die Creditor Reference (RF…). Bitte die gewöhnliche "
+                "IBAN des Kontos hinterlegen.")
     if currency not in CURRENCIES:
         return (f"Die QR-Rechnung kennt nur {' und '.join(CURRENCIES)} – "
                 f"dieser Beleg lautet auf {currency}.")

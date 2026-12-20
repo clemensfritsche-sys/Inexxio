@@ -331,10 +331,11 @@ def _sums(d: Draft) -> tuple[list[tuple[str, str]], list[str]]:
     return sums, notes + place_notes(d.split, d.bill, d.voucher) + kurs
 
 
-def rate_notes(voucher: Voucher, rate: Optional[fx.Fx], rows: list[dict[str, Any]]) -> list[str]:
+def rate_notes(voucher: Voucher, rate: Optional[fx.Fx], rows: list[dict[str, Any]],
+               chf: Optional[list[tuple[Decimal, Decimal]]] = None) -> list[str]:
     """►► **Unter den Summen eines Papiers in Fremdwährung** (E5b-1, §2.3): die Kurszeile und je Satz «MWST 8.1 %
-    in CHF 76.14» – aus denselben Franken, die die Geldzeilen bekommen (``fx.chf_lines``). ◄◄"""
-    return fx.paper_notes(voucher.currency, rate, rows, fx.chf_lines(rate, rows))
+    in CHF 76.14» – aus denselben Franken, die die Geldzeilen bekommen (``chf``, sonst ``fx.chf_lines``). ◄◄"""
+    return fx.paper_notes(voucher.currency, rate, rows, chf if chf is not None else fx.chf_lines(rate, rows))
 
 
 def place_notes(split: list[dict[str, Any]], bill: dict[str, Any], voucher: Voucher) -> list[str]:
@@ -481,14 +482,15 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
            art: str, bill: dict[str, Any], html_of: Callable[[str], str], doc_date: date,
            service: tuple[Optional[date], Optional[date]], rows: list[dict[str, str]],
            gross: Decimal, credits: Optional[MoneyEvent] = None, reason: Optional[str] = None,
-           facts: Optional[dict[str, str]] = None, rate: Optional[fx.Fx] = None) -> tuple[MoneyEvent, Document]:
+           facts: Optional[dict[str, str]] = None, rate: Optional[fx.Fx] = None,
+           chf: Optional[list[tuple[Decimal, Decimal]]] = None) -> tuple[MoneyEvent, Document]:
     """►► **Eine Rechnung jeder Art buchen – die EINE Stelle** (Schluss, Anzahlung, Teil, Stornogebühr –
     und die Gutschrift, E5a): Journalnummer unter Sperre, Periode, T13, Nummer, Papier mit genau dieser
     Nummer, Dokument im Feld ``money.invoice`` bzw. ``money.credit`` (Anzahlung, Teil, Gebühr, Gutschrift
     je mit eigenem Teil, ``part_of``), Geldereignis (die Gutschrift mit ihrer Rechnung ``credits`` und dem
     Grund), je Steuercode eine Zeile mit ihren Franken, Ereignis ``money.<Art>``. In Fremdwährung trägt es den
-    Kurs ``rate``, mit dem auch das Papier rechnete (E5b-1, W4: ``fx.freeze``, die Gutschrift den ihrer Rechnung)
-    – fehlt er, scheitert das Ereignis an der Datenbank (``ck_money_events_rate``), nie still. ◄◄"""
+    Kurs ``rate``, mit dem auch das Papier rechnete (E5b-1, W4: ``fx.freeze``, die Gutschrift den ihrer Rechnung);
+    ``chf`` = die Franken je Zeile, wo sie feststehen (die Gutschrift, die den Rest nimmt: ``credits.francs``) – fehlt er, scheitert das Ereignis an der Datenbank (``ck_money_events_rate``), nie still. ◄◄"""
     company = voucher.company_object_id
     jno = journal.next_number(db, company)            # sperrt das Journal der Gesellschaft
     period = periods.booking_period(db, company, doc_date)
@@ -517,7 +519,7 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
                        created_by=actor.id if actor is not None else None)
     db.add(event)
     db.flush()
-    for row, (net_chf, tax_chf) in zip(rows, fx.chf_lines(rate, rows)):
+    for row, (net_chf, tax_chf) in zip(rows, chf if chf is not None else fx.chf_lines(rate, rows)):
         db.add(MoneyLine(money_event_id=event.id, tax_code=row["code"],
                          rate=Decimal(row["rate"]), net=Decimal(row["net"]),
                          tax=Decimal(row["tax"]), net_chf=net_chf, tax_chf=tax_chf))

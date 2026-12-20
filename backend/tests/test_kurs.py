@@ -246,6 +246,38 @@ def test_credit_takes_the_rate_of_its_invoice(db, staff, monkeypatch):
     assert not i29.ok
 
 
+def test_partial_credits_cancel_the_invoice_exactly_in_chf(db, staff, monkeypatch):
+    """D5 (Wächter, Prüfung E5b-1): zwei Teilgutschriften und der Rest (Storno) heben die Rechnung in CHF genau
+    auf – 1000.00 EUR × 0.9345 = CHF 934.50; 333.33 + 333.33 + 333.34 je für sich gerundet gäben 934.51. Die
+    Gutschrift, die den Rest eines Codes nimmt, bekommt den Rest in Franken; das Papier sagt dieselben. Gegenprobe:
+    je Zeile gerundet (``credits.francs`` = ``fx.chf_lines``) → Σ ≠ 0, I33 rot."""
+    from app.schemas.money import CancelIn, CreditRateIn
+    _today(monkeypatch, MARCH)
+    _rate(db, staff, "EUR", date(2027, 3, 1), "0.9345")
+
+    def storno(order):
+        inv, doc = invoices.release(db, staff, order.object_id, ServiceIn())
+        nr = beleg.objects.obj_nr(doc.object_id)
+        code = _lines(db, inv)[0].tax_code
+        for _ in range(2):
+            credits.release(db, staff, order.object_id, CreditIn(invoice=nr, reason="Kulanz", mode="rates",
+                                                                 rates=[CreditRateIn(code=code, gross="360.33")]))
+        last = credits.cancel(db, staff, order.object_id, CancelIn(reason="weg"))[-1]
+        events = db.query(MoneyEvent).filter(MoneyEvent.voucher_id == inv.voucher_id).all()
+        return sum((ln.net_chf + ln.tax_chf) * (1 if e.kind == "invoice" else -1)
+                   for e in events for ln in _lines(db, e)), documents.raw_of(db, last).decode()
+
+    left, html = storno(_eur_order(db, staff, line(quantity="1", price="1000.00")))
+    assert left == 0
+    assert "MWST 8.1 % in CHF 25.23" in html
+    _ok(db, "I29", "I33")
+    monkeypatch.setattr(credits, "francs", lambda db, c: fx.chf_lines(fx.of_event(c.invoice.event), c.rows))
+    left, _ = storno(_eur_order(db, staff, line(quantity="1", price="1000.00")))
+    assert left == D("-0.01")
+    [i33] = invariants.run(db, only={"I33"})
+    assert not i33.ok and "ganz gutgeschrieben" in " ".join(i33.violations)
+
+
 def test_deposit_and_final_each_at_their_own_rate(db, staff, monkeypatch):
     """``kurs_anzahlung_schluss`` (TH7): Anzahlung 30 % im Januar (0.95) = CHF 2'850.00 / 230.85, Schluss im März
     (0.94) = CHF 6'580.00 / 532.98; Σ Steuer CHF 763.83 – jede Rechnung zu ihrem Kurs."""

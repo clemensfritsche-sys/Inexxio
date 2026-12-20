@@ -113,6 +113,7 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 - **TH9 Kursdifferenz** einer Zahlung in EUR: das ERP hält nur den Kurs der Zahlung fest (Bank oder Monatskurs),
   die Differenz bucht später die Buchhaltung – genügt das? **Gebaut in E5b-1 so** (`kurs_zahlung_bank`): die
   Zahlung trägt den Betrag der Bank in CHF und den Kurs daraus; eine Kursdifferenz rechnet das ERP nicht.
+- **E5b-1 Prüfung (offen):** Gutschrift zur Quittung in EUR bucht die Steuer zum Bank-Kurs der Rückzahlung, nicht zum Kurs der Quittung (Rappen MWST bleiben); Betrag «in CHF» einer Zahlung ohne Plausibilität gegen den Monatskurs.
 - **TH10 Ausfuhrnachweis**: welche Form genügt (Veranlagungsverfügung Export aus Passar), bis wann, was gilt, wenn er
   fehlt?
 - **Für den Inhaber (E5)**: EUR-Zahlungen auf das CHF-Konto (QR in EUR, die Bank rechnet um) oder ein eigenes
