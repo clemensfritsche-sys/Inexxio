@@ -51,6 +51,10 @@ Rechnung** (Satz am Feld). Änderbar bis zur Zusage, danach eingefroren. Sie ste
   stellen». **Eine neue Offerte löst die alte ab** (`documents.replace`; die alte hängt an der neuen, ihr Link
   sagt «ersetzt durch 100000151»).
 - Versand wie die Rechnung: eine Mail an der Person mit dem Papier und dem Link auf `/dokument`.
+- **AGB** (Inhaber 20.12.2026): keine angehängten Seiten – im Papier ein Satz «Es gelten unsere Allgemeinen
+  Geschäftsbedingungen (Fassung vom …): <Link auf /agb>». Die Offerte hält das AGB-Dokument der Gesellschaft
+  fest (`offers.terms_document_id`); die Zusage gilt genau einer Offerte und zeigt so, welche Fassung galt
+  (auch im Ereignis `money.accepted`). Rechnungen jeder Art und Quittungen nennen keine AGB.
 - **Aufgabe** «Offerte nachfassen»: gültig bis vorbei, keine Zusage → am Auftrag, Büro, Datum = gültig bis.
 
 ## Zusage

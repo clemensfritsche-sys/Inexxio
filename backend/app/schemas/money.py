@@ -292,6 +292,10 @@ class AcceptanceOut(BaseModel):
     via_word: str
     at: datetime
     document_object_id: Optional[int] = None
+    agb_object_id: Optional[int] = Field(
+        None, description="Die AGB, die die angenommene Offerte nannte – das Dokument der Gesellschaft "
+                          "(leer: die Offerte nannte keine).")
+    agb_valid_from: Optional[date] = Field(None, description="Ab wann diese Fassung der AGB gilt.")
 
 
 class MoneyOut(BaseModel):

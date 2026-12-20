@@ -19,7 +19,7 @@ import type { Order } from '@/types';
 export interface Service { service_from: string; service_to: string }
 export const serviceBody = (s: Service) => ({ service_from: s.service_from || null, service_to: s.service_to || null });
 
-/** Betreff und erster Satz der Mail je Papier – die Person ändert sie in der Eingabe. */
+/** Der erste Satz der Mail je Papier – die Person ändert ihn in der Eingabe. */
 const MAIL_LEAD: Record<PaperKind, string> = {
   invoice: 'Gerne stelle ich Ihnen unsere Rechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
   offer: 'Gerne sende ich Ihnen unsere Offerte zu «{name}». Sie können sie über den Link gleich annehmen.',
@@ -43,7 +43,8 @@ export function useOfferPaper(order: Order): (paper?: PaperMail) => void {
     const kind = p.paper ?? 'invoice';
     const name = orderName({ title: order.title ?? null, party }) ?? `Auftrag ${order.object_id}`;
     offerMail({
-      person: party.object_id, to: [party], subject: `${PAPER_WORDS[kind]} · ${name}`,
+      // Der Betreff ist das Papier mit seiner Nummer – die setzt der Server beim Freigeben.
+      person: party.object_id, to: [party], subject: PAPER_WORDS[kind],
       body: `${GREETING} ${party.name}\n\n${MAIL_LEAD[kind].replace('{name}', name)}`,
       about: [], documents: [],
       invoice: { ...p, order: { object_id: order.object_id, name }, paper: kind,

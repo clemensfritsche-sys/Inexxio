@@ -9693,6 +9693,31 @@
               }
             ],
             "title": "Document Object Id"
+          },
+          "agb_object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agb Object Id",
+            "description": "Die AGB, die die angenommene Offerte nannte – das Dokument der Gesellschaft (leer: die Offerte nannte keine)."
+          },
+          "agb_valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agb Valid From",
+            "description": "Ab wann diese Fassung der AGB gilt."
           }
         },
         "type": "object",

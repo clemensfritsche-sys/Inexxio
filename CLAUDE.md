@@ -96,6 +96,12 @@ steht, sagen `PROCESS_CORE.md` und `SYSTEM_LOGIC.md`. **Gebaut sind E2 «Rechnun
 Fassungen (`<Nr>-<n>`, `objects.version_nr` – an der Vorlage selbst nur «Fassung n»), Auftrag (Anlegen = Freigeben, Fassung fest), Beleg mit Positionen
 am Auftrag, Rechnung (Nummer = Objektnummer des Papiers, Geldereignis mit lückenloser Journalnummer je
 Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore `domain/gates` (T1, T7, T13).
+**Die Papiere des Geldes** (Inhaber 20.12.2026, `services/a4`): im Kopf Nummer | Datum, darunter **der rote
+Faden** (`Doc.refs`: «Auftrag <Nr>», dazu die angenommene Offerte bzw. bei der Quittung die Rechnung); getrennt
+wird mit einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»; **AGB hängen an keinem Papier** – nur die
+Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält das Dokument fest
+(`offers.terms_document_id`, Migration 220; die Zusage zeigt die Fassung). Name eines Papiers «<Wort> <Nr>
+<Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
 **Es gibt noch keinen Artikel, kein Stück und keine Schritte.** Der alte Kern ist mit E1 (Code) und E2
 (Tabellen, Migration 216) entfernt. Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
 und `…-system-logic.md`; was darin entschieden war: `docs/attic.md` («Der alte Kern»).
@@ -257,7 +263,7 @@ Schlussrechnung seit E4 (`services/offers`); Zahlungseingang steht seit E3 (`ser
   Versand geben – Dokument, Eingangsbestätigung, Newsletter-Bitte), `build` (auch die
   Antwort aus dem Verlauf), `firm`, `signer`. **Gebaut beim Anlegen, nie beim Versand.**
 - **Eine Mail-Vorlage – wie ein Brief** (`services/mail_layout.py`, `compose`; Inhaber 28.11.2026,
-  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (8 px) mit Haarlinie auf hellem Grau, kein
+  **Richtung E «Leicht»** 07.12.2026): eine weisse Karte (4 px wie der Kopf der Website, Knopf ebenso) mit Haarlinie auf hellem Grau, kein
   Kasten im Kasten · **Briefkopf = ein weisses Band, randlos** (EIN Bild wie unten: links INEXXIO mit
   «Kranbau · Fahrzeugbau · Service», rechts «ehemals HS Steiner»; 64 px hoch, ein Klick führt zur Website; in jedem Modus lesbar), darunter eine Haarlinie so breit wie der Text · Betreff als Überschrift · **drei Schriftgrössen** (Betreff 20 · alles andere 14 wie eine gewöhnliche Gmail-Mail · Fusszeile 12, `mail_layout.TEXT_SIZE`) · Inhalt und
   «Beste Grüsse aus <Ort der Gesellschaft>» **in derselben Schrift**, gleich darunter (ohne Strich) die **Unterschrift**

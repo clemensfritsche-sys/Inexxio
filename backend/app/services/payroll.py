@@ -443,8 +443,8 @@ def _head(db: Session, person: UserProfile, company: CompanySettings, rows, mont
     owner = sites.legal_name(company)
     return payroll_docs.Head(
         person=[x for x in lines if x], employer=owner,
-        sender=f"{owner} · {company.street or ''} {company.street_nr or ''}, "
-               f"{company.zip_code or ''} {company.city or ''}".replace(" ,", ","),
+        sender=[owner or "", f"{company.street or ''} {company.street_nr or ''}, "
+                f"{company.zip_code or ''} {company.city or ''}".replace(" ,", ",").strip(" ,")],
         ahv_nr=ahv.get("number", ""), function=(c.function if c is not None else "") or "",
         pensum=f"{pct:.0f} % · {Decimal(secs[-1].minutes) / 60:.1f} h".replace(".0 h", " h"),
         since=f"{since:%d.%m.%Y}", iban=iban)

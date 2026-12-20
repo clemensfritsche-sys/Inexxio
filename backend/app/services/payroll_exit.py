@@ -202,7 +202,7 @@ def uvg_paper(db: Session, actor: UserProfile, person: UserProfile):
     lines = [person.display_name] + ([home.street1, f"{home.zip} {home.city}".strip()] if home else [])
     html = payroll_docs.uvg_html(
         person=[x for x in lines if x], employer=owner,
-        sender=f"{owner} · {firm.zip_code or ''} {firm.city or ''}".strip(), exit_day=a,
+        sender=[owner or "", f"{firm.zip_code or ''} {firm.city or ''}".strip()], exit_day=a,
         until=uvg_until(db, person, book, a), today=clock.today())
     doc, _ = documents.file(db, raw=html.encode("utf-8"), filename=f"abredeversicherung-{a:%Y-%m-%d}.html",
                             mime="text/html", art="Abredeversicherung", name="Abredeversicherung",

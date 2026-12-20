@@ -405,8 +405,9 @@ export function Composer({ person, me, channels, target, topics, onSent, onSendi
     ? (lost ? undefined : mails.find((c) => c.key === (mailKey ?? cameIn)) ?? mails[0])
     : channels.find((c) => c.kind === mode && !c.mail);
   // Eine Antwort trägt den Betreff ihres Anliegens fest – so erledigt sie es. Hat die Mail
-  // keinen, wird er getippt.
-  const fixed = !!reply?.reply_subject;
+  // keinen, wird er getippt. Eine Mail, die ein Papier stellt, heisst wie das Papier («Rechnung
+  // 100000207») – den Betreff setzt der Server mit der Nummer (Inhaber 20.12.2026).
+  const fixed = !!reply?.reply_subject || !!invoice;
   const theSubject = reply?.reply_subject || subject;
 
   // ►►► «Antworten»: fester Betreff, alle Beteiligten – wie «Allen antworten». ◄◄◄ Wer im
