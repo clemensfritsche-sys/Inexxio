@@ -264,8 +264,13 @@ GAP, PAD = 16, 40
 #: ►► **Dieselbe Luft oben und unten** (Inhaber 10.12.2026): von der Linie unter dem Briefkopf zum
 #: Betreff und von der Unterschrift zum Bild unten – so steht der Inhalt ruhig in der Karte. ◄◄
 AIR = 16
-#: Radien wie v4: Karte 8 px, Knopf 6 px.
-CARD_R, BTN_R = 8, 6
+#: ►► **Ecken wie der Kopf der Website** (Inhaber 13.12.2026 bzw. 20.12.2026): Karte und Knopf 4 px. ◄◄
+#: Die Bilder oben und unten tragen die Ecke selbst (``_EDGE``) – Gmail schneidet mit ``overflow`` nicht
+#: überall ab, sonst stünde eine eckige Bildkante über der runden Haarlinie.
+CARD_R, BTN_R = 4, 4
+#: Die Ecke eines randlosen Bildes – innen an der Haarlinie (1 px), oben bzw. unten.
+_EDGE = {"top": f"border-radius:{CARD_R - 1}px {CARD_R - 1}px 0 0",
+         "bottom": f"border-radius:0 0 {CARD_R - 1}px {CARD_R - 1}px"}
 #: Ein Link öffnet ein neues Fenster.
 NEW = ' target="_blank" rel="noopener"'
 
@@ -375,10 +380,11 @@ def _promo(lang: str = "de") -> str:
     base = get_settings().frontend_base_url.rstrip("/")
     src = base + p["src"].replace("{lang}", lang)
     alt = f'{p["title"]} – {p["text"]}'
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><a href="{escape(base + p["href"])}"'
+    return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["bottom"]}">'
+            f'<a href="{escape(base + p["href"])}"'
             f'{NEW} style="display:block"><img src="{escape(src)}" width="{PROMO_W}" '
             f'height="{PROMO_H}" alt="{escape(alt)}" style="display:block;width:100%;'
-            f'max-width:{PROMO_W}px;height:auto;border:0"></a></td></tr>')
+            f'max-width:{PROMO_W}px;height:auto;border:0;{_EDGE["bottom"]}"></a></td></tr>')
 
 
 #: Der dunkle Modus – dort, wo der Client ihn meldet (Apple Mail, Outlook, iOS). Gmail
@@ -409,10 +415,10 @@ def _rule() -> str:
 def _letterhead(base: str) -> str:
     """►► **Der Briefkopf** – ein weisses Bild über die ganze Breite der Karte, wie das Bild unten;
     in jedem Modus gleich; ein Klick führt auf die Website (Inhaber 10.12.2026). ◄◄"""
-    return (f'<tr><td style="padding:0;font-size:0;line-height:0"><a href="{escape(base)}"{NEW} '
+    return (f'<tr><td style="padding:0;font-size:0;line-height:0;{_EDGE["top"]}"><a href="{escape(base)}"{NEW} '
             f'style="display:block"><img src="{base}{HEAD}" '
             f'width="{HEAD_W}" height="{HEAD_H}" alt="{HEAD_ALT}" style="display:block;width:100%;'
-            f'max-width:{HEAD_W}px;height:auto;border:0"></a></td></tr>')
+            f'max-width:{HEAD_W}px;height:auto;border:0;{_EDGE["top"]}"></a></td></tr>')
 
 
 def _footer(firm: Firm, unsubscribe: Optional[Unsubscribe] = None) -> str:
