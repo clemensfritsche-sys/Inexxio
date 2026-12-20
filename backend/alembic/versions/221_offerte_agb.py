@@ -5,14 +5,14 @@ auf ``/agb``. Welche Fassung galt, steht an der Offerte: ``offers.terms_document
 Feld ``company.agb`` der Gesellschaft bei der Freigabe (leer: sie hatte keine). Die Tabelle ist
 append-only, die Zusage gilt genau einer Offerte – so belegt sie, welche AGB der Kunde annahm.
 
-Revision ID: 220
-Revises: 219
+Revision ID: 221
+Revises: 220
 """
 
 from alembic import op
 
-revision = "220"
-down_revision = "219"
+revision = "221"
+down_revision = "220"
 branch_labels = None
 depends_on = None
 

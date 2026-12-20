@@ -100,7 +100,7 @@ Gesellschaft, QR, Mail aus der Eingabe), Perioden («abgeschlossen bis»), Tore 
 Faden** (`Doc.refs`: «Auftrag <Nr>», dazu die angenommene Offerte bzw. bei der Quittung die Rechnung); getrennt
 wird mit einem senkrechten Strich (`a4.SEP` · `joined`), nie mit «·»; **AGB hängen an keinem Papier** – nur die
 Offerte nennt sie in einem Satz mit Fassung und Link auf `/agb` und hält das Dokument fest
-(`offers.terms_document_id`, Migration 220; die Zusage zeigt die Fassung). Name eines Papiers «<Wort> <Nr>
+(`offers.terms_document_id`, Migration 221; die Zusage zeigt die Fassung). Name eines Papiers «<Wort> <Nr>
 <Name>», Betreff seiner Mail «<Wort> <Nr>» (`sending.paper_subject`; die Eingabe zeigt keinen Betreff).
 **Es gibt noch keinen Artikel, kein Stück und keine Schritte.** Der alte Kern ist mit E1 (Code) und E2
 (Tabellen, Migration 216) entfernt. Der alte Stand: `docs/history/2026-12-neubau-e1-process-core.md`
