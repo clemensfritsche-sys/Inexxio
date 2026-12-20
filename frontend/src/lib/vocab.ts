@@ -313,6 +313,15 @@ export const CREDIT_MODES = {
 } as const;
 export type CreditMode = keyof typeof CREDIT_MODES;
 
+/** Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, `money.invoice_state`). */
+export const INVOICE_STATES = {
+  "overdue": "überfällig",
+  "open": "offen",
+  "settled": "beglichen",
+  "credited": "gutgeschrieben",
+} as const;
+export type InvoiceState = keyof typeof INVOICE_STATES;
+
 /** Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`). */
 export const OWNERSHIP = {
   "party": "geht an die Partei",

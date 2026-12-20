@@ -11153,6 +11153,12 @@
             "type": "array",
             "title": "Papers",
             "description": "Gutschriften, dann die Stornogebühr."
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead",
+            "description": "Der Satz der Mail – was beiliegt; leer, wenn kein Papier entsteht.",
+            "default": ""
           }
         },
         "type": "object",
@@ -15069,6 +15075,18 @@
             "title": "Open",
             "description": "Offen je Rechnung: Betrag − Gutschriften − was ihr der Reihe nach angerechnet ist."
           },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben) (`money.invoice_state`); leer bei einer Gutschrift."
+          },
           "due": {
             "anyOf": [
               {
@@ -15167,6 +15185,24 @@
             ],
             "title": "Remind Why",
             "description": "Warum (noch) keine Mahnung geht – mit dem Datum."
+          },
+          "may_collect": {
+            "type": "boolean",
+            "title": "May Collect",
+            "description": "Dreimal gemahnt, Frist vorbei, noch offen und kein Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).",
+            "default": false
+          },
+          "collect_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collect Part",
+            "description": "Der Teil des Zahlungsbefehls im Feld `money.collection` («money:collect-<Rechnungsnr>») – nur mit `may_collect`."
           }
         },
         "type": "object",
@@ -16648,6 +16684,12 @@
             "title": "Cancel Why",
             "description": "Warum «Auftrag stornieren» nicht geht."
           },
+          "cancel_credits": {
+            "type": "integer",
+            "title": "Cancel Credits",
+            "description": "Wie viele Gutschriften ein Storno stellt; 0 = ohne Stornogebühr entsteht kein Papier (dann nur «Ohne Mail stornieren»).",
+            "default": 0
+          },
           "credits": {
             "items": {
               "$ref": "#/components/schemas/IssuedOut"
@@ -18047,6 +18089,12 @@
               }
             ],
             "title": "Journal No"
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead",
+            "description": "Der Satz der Mail (Gutschrift: mit dem Saldo danach) – die Oberfläche legt ihn in die Eingabe.",
+            "default": ""
           }
         },
         "type": "object",

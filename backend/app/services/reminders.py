@@ -262,15 +262,29 @@ def _frozen(db: Session, doc: Document) -> Optional[str]:
 # Was der Abschnitt zeigt
 # ---------------------------------------------------------------------------
 
-def out(db: Session, s: InvoiceState, voucher: Voucher, today: date) -> dict[str, Any]:
-    """Je Rechnung: offen, gestellte Mahnungen, die nächste Stufe und ob sie geht (``may_remind`` /
-    ``remind_why``)."""
+def collect_part(s: InvoiceState) -> str:
+    """Der Teil des Zahlungsbefehls im Feld «Betreibung» – ``money:collect-<Rechnungsnr>``."""
+    return f"money:collect-{s.number}"
+
+
+def out(db: Session, s: InvoiceState, voucher: Voucher, today: date, *, allowed: bool = False
+        ) -> dict[str, Any]:
+    """Je Rechnung: ihr Stand (``money.invoice_state``), offen, gestellte Mahnungen, die nächste Stufe und ob
+    sie geht (``may_remind`` / ``remind_why``), und ob der Zahlungsbefehl abzulegen ist (``may_collect`` mit
+    ``collect_part`` – dieselbe Regel wie die Aufgabe «Betreibung», ``money.collect_due``)."""
     nxt = s.next
     docs = {d.id: d.object_id for d in db.query(Document).filter(
         Document.id.in_([r.document_id for r in s.sent]))} if s.sent else {}
     why = s.problem(today)
+    overdue = s.owed and today > s.due
+    collect = False
+    if allowed and money.collect_due(owed=s.owed, sent=s.fristen, today=today):
+        order = _orders(db, [voucher]).get(voucher.id)
+        collect = order is not None and (order, collect_part(s)) not in _filed(db, [order])
     return {"open": cur.money(s.open, voucher.currency), "due": s.due,
-            "overdue": s.owed and today > s.due,
+            "overdue": overdue,
+            "state": money.invoice_state(gross=s.gross, credited=s.credited, open_=s.open, overdue=overdue),
+            "may_collect": collect, "collect_part": collect_part(s) if collect else None,
             "reminders": [{"level": r.level, "word": money.REMIND_LEVELS[r.level - 1], "pay_until": r.pay_until,
                            "document_object_id": docs.get(r.document_id)} for r in s.sent],
             "reminder": {"level": nxt.level, "word": nxt.word, "since": nxt.since,
@@ -340,8 +354,8 @@ def _tasks(db: Session) -> list[tasks.Task]:
             out.append(tasks.Task(key=f"money-due:{vid}", object_id=order, part=PART,
                                   competence=comp.BUERO, since=tasks.start_of(min(ready))))
         for s in found:
-            if s.owed and len(s.sent) >= len(money.REMIND_LEVELS) and today > s.fristen[-1] \
-                    and (order, f"money:collect-{s.number}") not in filed:
+            if money.collect_due(owed=s.owed, sent=s.fristen, today=today) \
+                    and (order, collect_part(s)) not in filed:
                 out.append(tasks.Task(key=f"money-collect:{s.number}", object_id=order, part=PART,
                                       competence=comp.BUERO,
                                       since=tasks.start_of(s.fristen[-1] + timedelta(days=1))))

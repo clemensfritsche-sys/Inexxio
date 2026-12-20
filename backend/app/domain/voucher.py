@@ -437,7 +437,7 @@ PAPERS: dict[str, PaperKind] = {
         lead="Ihre Zahlung{amount} ist angekommen, vielen Dank. Es hat uns gefreut."),
     STORNO_DOC: PaperKind(
         "Stornierung", subject="Ihre Stornierung",
-        lead="Wie besprochen haben wir den Auftrag storniert. Die Gutschrift liegt bei{fee}.\n\n" + UNCLEAR),
+        lead="Wie besprochen haben wir den Auftrag storniert. {papers}.\n\n" + UNCLEAR),
     CREDIT_DOC: PaperKind(
         "Gutschrift", billed=True, subject="Ihre Gutschrift",
         lead="Gerne schicken wir Ihnen die Gutschrift über {amount} zu unserer Rechnung {invoice}.{rest}"
@@ -460,8 +460,10 @@ REMIND_DAYS = 10
 REMIND_LEVELS: tuple[str, ...] = ("Zahlungserinnerung", "2. Mahnung", "Letzte Mahnung")
 #: Der Satz einer Mahnung je Stufe – derselbe auf dem Papier und in der Mail (``{invoice}`` · ``{amount}`` ·
 #: ``{due}``, eingesetzt von ``services/reminders.lead``; «10 Tage» = ``REMIND_DAYS``).
-#: ``CREDIT_DOC``: ``{rest}`` je nach Saldo «Sie mindert den offenen Betrag auf …» · «Was Sie zu viel
-#: bezahlt haben, überweisen wir Ihnen zurück.» · leer (E5a).
+#: ``CREDIT_DOC``: ``{rest}`` je nach Saldo danach «Sie mindert den offenen Betrag auf …» · «Was Sie zu viel
+#: bezahlt haben, überweisen wir Ihnen zurück.» · leer; ``STORNO_DOC``: ``{papers}`` nennt, was beiliegt
+#: («Die Gutschrift liegt bei» · «Die Gutschriften liegen bei» · «… und die Rechnung über die
+#: Stornogebühr …») – eingesetzt von ``domain/money.credit_lead`` · ``storno_lead`` (E5a).
 REMINDER_LEADS: tuple[str, ...] = (
     "Kann passieren: Unsere Rechnung {invoice} über {amount} war am {due} fällig und ist noch offen. "
     "Wären Sie so nett, sie in den nächsten 10 Tagen zu bezahlen?",

@@ -338,6 +338,11 @@ Jede Quelle ist EINE Abfrage ohne Altersfilter.
   Σ Gutschriften = Zeile; danach keine Rechnung ausser `fee`. *Gegenprobe:* eine Anzahlung beim Storno ausgelassen → rot.
 - **I27 Mahnstufen**: Stufe n ⇒ Stufe n−1 derselben Rechnung, und n am Tag nach der Frist von n−1 oder später;
   höchstens 3. *Gegenprobe:* Fristprüfung entfernt → rot.
+- **I30 Minderungen ≤ gestellt** (im Bau dazu, E5a): je Beleg und Code Σ Gutschriften + Ausbuchungen (brutto, ohne
+  gegengebuchte) ≤ Σ Rechnungen. *Gegenprobe:* Rest je Satz ohne Abzug der Ausbuchung → Storno nach voller
+  Ausbuchung schreibt noch einmal gut → rot.
+- **I31 Rückzahlungen ≤ Zahlungen** (im Bau dazu, E5a): je Beleg Σ Rückzahlungen ≤ Σ Zahlungen und Quittungen.
+  *Gegenprobe:* Schranke «nur was eingegangen ist» entfernt → rot.
 - **I28 Ausfuhrnachweis verschwindet nie still** (E5b): jede Rechnung mit Export-Zeilen ohne Dokument im Feld hat
   ihre Aufgabe. *Gegenprobe:* der alte Vorfilter (> 120 Tage, keine Geldzeile) → rot (Befund 3).
 - **I29 Kurs** (E5b): jede Rechnung/Quittung in Fremdwährung trägt den Kurs ihres Monats aus `fx_rates` zum
@@ -421,6 +426,35 @@ Wo dieses Soll dem Code oder sich selbst widersprach, gilt «einfach und robust�
 - **Der Rest einer Position** nennt das Zeichen der Einheit («2 Stk»), wie die Position selbst.
 - **I25** ist als Erweiterung von **I19** gebaut (Schlüssel `I19`: der Saldo jedes Belegs, auch mit Gutschrift,
   Rückzahlung, Gebühr und Storno) – eine Prüfung, nicht zwei.
+- **Ausbuchung mindert wie eine Gutschrift** (Prüfung 20.12.2026): der Rest je Satz einer Rechnung zieht die
+  Ausbuchungen des Belegs ab (`money.writeoff_left`, die jüngste Rechnung zuerst, Netto und Steuer für sich); eine
+  gegengebuchte Ausbuchung gibt ihn wieder frei. Ein Storno nach voller Ausbuchung schreibt nur gut, was übrig ist
+  (oft nichts); eine ausgebuchte Rechnung lässt keine Gutschrift mehr zu («ganz gutgeschrieben bzw. ausgebucht»).
+  An einem stornierten Beleg ist eine Ausbuchung nicht mehr gegenzubuchen (sonst entstünde wieder ein Rest, den
+  niemand stellen darf). Invarianten I30 und I31.
+- **Rückzahlbar** ist höchstens min(−offen, bezahlt − zurückbezahlt − behalten) (`money.refundable`) – nie Geld,
+  das nicht hereinkam (eine Gutschrift auf eine unbezahlte Rechnung macht den Saldo negativ, aber nichts
+  rückzahlbar). Dieselbe Zahl für die Aufgabe `money-refund`, `refund_amount` und die Schranke der Route.
+- **Z2 von Hand nur, was nicht online kam** (`money.refund_by_hand`): solange der Teil der Überzahlung, der mit
+  Karte kam, nicht erstattet ist, ist er nur im Zahlungsdienst zu erstatten; `may_refund` steht erst für den Rest,
+  der darüber hinausgeht, sonst nur `refund_note` «… kam online mit Karte – …». Meldet der Zahlungsdienst eine
+  gebuchte Erstattung später als `failed`/`canceled`, bucht das ERP nichts zurück und meldet einen Fehler
+  (`report.error`) – ein Mensch klärt es.
+- **Kein Geld neben einem Storno**: Zahlung (`payments.record`) und Position (`money.add_line`) nehmen die Sperre
+  des Journals vor der Prüfung «storniert» – dieselbe, unter der der Storno läuft; was danach kommt, sieht ihn.
+- **Ein Grund, eine Regel**: `money.reason_problem` ↔ `assert_reason` für Gutschrift, Storno und Ausbuchung.
+  Eine Rückzahlung ≤ 0: «Eine Rückzahlung ist grösser als 0.»
+- **Abweisung am Feld als Pfad**: `lines.<i>.quantity` · `lines.<i>.net` · `lines.<i>` · `rates.<i>.gross` ·
+  `rates.<i>.code`; die Oberfläche schreibt sie an die Zeile bzw. den Satz.
+- **Stand einer Rechnung** kommt vom Server (`IssuedOut.state`: überfällig · offen · beglichen · gutgeschrieben,
+  `money.INVOICE_STATES`, generiert nach `lib/vocab`); die Oberfläche rechnet keine Toleranz.
+- **Zahlungsbefehl** (Betreibung, nur das Dokument): nach der 3. Mahnung, sobald ihre Frist um ist und noch etwas
+  offen ist (`money.collect_due`, dieselbe Regel wie die Aufgabe), steht an der Rechnung «Zahlungsbefehl ablegen»
+  (`may_collect`) – der Entwurf im Feld `money.collection`, Teil `money:collect-<Nr>`.
+- **Der Satz der Mail** einer Gutschrift kommt vom Server (`lead` der Vorschau, `money.credit_lead`): «… Sie mindert
+  den offenen Betrag auf CHF x.» · «Was Sie zu viel bezahlt haben, überweisen wir Ihnen zurück.» · nichts; der
+  eines Storno nennt, was beiliegt (`money.storno_lead`, `{papers}`). «Stornieren und senden» steht nur, wenn ein
+  Papier entsteht (eine Gutschrift – `MoneyOut.cancel_credits` – oder die Stornogebühr).
 - **MWST-Soll:** `gutschrift_nie_unter_null` wird **abgewiesen** (das Tor lässt keine Gutschrift über die Rechnung
   zu, der Satz nennt den Rest); `gutschrift_ganze_rechnung` nach der Rückzahlung «beglichen» statt «storniert» –
   storniert ist eine Stufe des Belegs (`cancelled`), kein Zustand des Saldos.

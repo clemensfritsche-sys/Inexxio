@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -99,13 +99,14 @@ def positions(db: Session, voucher: Voucher, day: date) -> list[dict[str, str]]:
                        voucher.currency, day)
 
 
-def balance_of(db: Session, voucher: Optional[Voucher]) -> money.Balance:
+def balance_of(db: Session, voucher: Optional[Voucher], extra: Iterable[money.Entry] = ()) -> money.Balance:
     """►►► **Der Saldo eines Belegs** – aus seinen Geldereignissen (``money.balance``). Vor jeder
     Rechnung ist die Forderung das Total der Positionen (so heisst eine volle Vorauszahlung
     «beglichen»), ausser der Auftrag ist storniert (E5a, S4: dann ist nichts gefordert); danach zählen nur
-    die gestellten Rechnungen und ihre Gutschriften. ◄◄◄"""
+    die gestellten Rechnungen und ihre Gutschriften. ``extra`` = Ereignisse, die erst entstünden (der Satz
+    der Mail einer Gutschrift: wie steht der Saldo danach?). ◄◄◄"""
     events = events_of(db, voucher)
-    entries = _entries(events, _lines_by_event(db, events))
+    entries = _entries(events, _lines_by_event(db, events)) + list(extra)
     if voucher is not None and not _invoiced(events) and beleg.cancellation_of(db, voucher) is None:
         gross = Decimal(money.totals(positions(db, voucher, clock.today()), voucher.currency)["gross"])
         entries.insert(0, money.Entry(money.INVOICE, gross))
@@ -154,7 +155,11 @@ def amount_of(value: str) -> Decimal:
     return found
 
 
-def _amount(value: Any, currency: str) -> Decimal:
+#: Der Satz zu einem Betrag ≤ 0 an einer Zahlung.
+PAY_POSITIVE = "Eine Zahlung ist grösser als 0 – was zurückgeht, ist eine Gegenbuchung."
+
+
+def _amount(value: Any, currency: str, *, zero: str = PAY_POSITIVE) -> Decimal:
     try:
         amount = Decimal(str(value))
     except Exception:                                   # noqa: BLE001 – jede Form ist ein Satz
@@ -162,8 +167,7 @@ def _amount(value: Any, currency: str) -> Decimal:
     if amount != cur.round_to(amount, currency):
         raise Invalid(f"«{value}» hat mehr Nachkommastellen, als {currency} kennt.", field="amount")
     if amount <= 0:
-        raise Invalid("Eine Zahlung ist grösser als 0 – was zurückgeht, ist eine Gegenbuchung.",
-                      field="amount")
+        raise Invalid(zero, field="amount")
     if amount > MAX_AMOUNT:
         raise Invalid(f"«{value}» ist zu gross (höchstens {MAX_AMOUNT}).", field="amount")
     return amount
@@ -339,7 +343,7 @@ def _book(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, kind: 
 
 
 #: Der Satz zu einer Kartenzahlung (Z2) – erstattet wird im Zahlungsdienst, gebucht über den Webhook.
-ONLINE_REFUND = "Im Zahlungsdienst erstatten – das ERP bucht es selbst."
+ONLINE_REFUND = money.ONLINE_REFUND
 
 #: Der Satz, wenn vor der Rechnung nichts da ist, nach dem sich die Steuer richten könnte (R65).
 NO_LINES = "Zuerst Positionen erfassen – die Steuer richtet sich nach ihnen."
@@ -362,6 +366,8 @@ def record(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     day = _day(day)
     reference = _reference(reference)
     who = _payer(db, voucher, payer)
+    # Dieselbe Sperre wie Storno und Rechnung: «storniert?» und die Buchung in einem Zug (S3).
+    locks.xact(db, locks.JOURNAL, voucher.company_object_id)
     events = events_of(db, voucher)
     paper: Optional[Callable[[], Document]] = None
     if not _invoiced(events):
@@ -433,12 +439,21 @@ def keep_overpayment(db: Session, actor: Optional[UserProfile], voucher: Voucher
     return _settle(db, actor, voucher, kind=money.OVERPAYMENT, day=day, reason=None)
 
 
+def _cancelled(db: Session, event: MoneyEvent) -> bool:
+    voucher = db.get(Voucher, event.voucher_id) if event.voucher_id else None
+    return beleg.cancellation_of(db, voucher) is not None
+
+
 def reverse_problem(db: Session, event: MoneyEvent) -> Optional[str]:
     """Warum sich dieses Ereignis nicht gegenbuchen lässt – oder ``None``: nur Zahlung, Ausbuchung,
-    Überzahlung; eine Online-Zahlung nie von Hand; je Original genau einmal."""
+    Überzahlung; eine Online-Zahlung nie von Hand; je Original genau einmal; eine Ausbuchung an einem
+    stornierten Auftrag nie (sie steht dort für die Gutschrift, die der Storno nicht mehr stellte)."""
     word = money.EVENT_WORDS.get(event.kind, event.kind)
     if event.kind not in money.REVERSIBLE:
         return f"Eine {word} (Journal Nr. {event.journal_no}) wird nicht gegengebucht."
+    if event.kind == money.WRITEOFF and _cancelled(db, event):
+        return (f"Die {word} (Journal Nr. {event.journal_no}) bleibt – der Auftrag ist storniert, sie steht "
+                f"für das, was der Storno nicht mehr gutschrieb.")
     if event.method == money.ONLINE:
         return (f"Die {word} online (Journal Nr. {event.journal_no}) wird nicht von Hand gegengebucht – "
                 f"{ONLINE_REFUND}")
@@ -478,10 +493,21 @@ def reverse(db: Session, actor: Optional[UserProfile], event_id: int, *, reason:
 # Die Rückzahlung (E5a, Z1–Z3)
 # ---------------------------------------------------------------------------
 
+def online_left(db: Session, voucher: Optional[Voucher]) -> Decimal:
+    """Was online mit Karte kam und noch nicht erstattet ist – Zahlungen ``online`` minus Rückzahlungen
+    ``online`` (beides bucht nur der Zahlungsdienst, nie gegengebucht). Den Teil erstattet der Dienst (Z2)."""
+    events = [e for e in events_of(db, voucher) if e.method == money.ONLINE
+              and e.kind in (money.PAYMENT, money.REFUND)]
+    lines = _lines_by_event(db, events)
+    return sum((_gross(lines[e.id]) * (1 if e.kind == money.PAYMENT else -1) for e in events), Decimal(0))
+
+
 def refund_problem(db: Session, voucher: Voucher, amount: Decimal) -> Optional[str]:
-    """►► **Warum diese Rückzahlung nicht geht** – oder ``None`` (Z1): nur bei «überzahlt», höchstens
-    die Überzahlung (``money.refund_problem``). ◄◄"""
-    return money.refund_problem(balance_of(db, voucher), amount, voucher.currency)
+    """►► **Warum diese Rückzahlung von Hand nicht geht** – oder ``None`` (Z1, Z2): grösser als 0, nur bei
+    «überzahlt», höchstens was eingegangen ist, ohne den Teil, den der Zahlungsdienst erstattet
+    (``money.refund_problem``). ◄◄"""
+    return money.refund_problem(balance_of(db, voucher), amount, voucher.currency,
+                                online=online_left(db, voucher))
 
 
 def assert_refund(db: Session, voucher: Voucher, amount: Decimal) -> None:
@@ -530,7 +556,7 @@ def refund(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: 
     _may(actor, source)
     _voucher_ok(voucher)
     assert_method(method, source)
-    amount = _amount(amount, voucher.currency)
+    amount = _amount(amount, voucher.currency, zero=money.REFUND_POSITIVE)
     day = _day(day)
     reference = _reference(reference)
     who = _payer(db, voucher, payee if payee is not None else last_payer(db, voucher), field="payee")
@@ -555,7 +581,7 @@ def _refund_tasks(db: Session) -> list[tasks.Task]:
     for r in db.execute(text(_REFUND_SQL), {"tolerance": money.TOLERANCE}).mappings():
         b = money.Balance(claimed=r["claimed"], paid=r["paid"], written_off=Decimal(0), kept=r["kept"],
                           open=r["open"], state="overpaid", refunded=r["refunded"])
-        if -b.open - money.keepable(b, cancelled=r["cancelled"]) <= money.TOLERANCE:
+        if money.refundable(b) - money.keepable(b, cancelled=r["cancelled"]) <= money.TOLERANCE:
             continue
         out.append(tasks.Task(key=f"money-refund:{r['voucher']}", object_id=r["order_nr"], part=PART,
                               competence=comp.BUERO, since=tasks.start_of(r["credited_on"] or r["last_day"])))
@@ -825,6 +851,7 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
         Document.id.in_([e.document_id for e in events if e.document_id]))} if events else {}
     names = record_labels.labels(db, {e.payer_object_id for e in events if e.payer_object_id})
     allowed = viewer is not None and policy.may(viewer, "money.payment")
+    gone = beleg.cancellation_of(db, voucher) is not None
     out = []
     for e in events:
         payer = e.payer_object_id
@@ -841,7 +868,8 @@ def events_out(db: Session, voucher: Optional[Voucher], viewer: Optional[UserPro
                     "reverses": e.reverses_id if e.reverses_id in by_id else None,
                     "reversed_by": undone.get(e.id),
                     "can_reverse": allowed and e.kind in money.REVERSIBLE
-                    and e.method != money.ONLINE and e.id not in undone})
+                    and e.method != money.ONLINE and e.id not in undone
+                    and not (gone and e.kind == money.WRITEOFF)})
     return out
 
 
@@ -866,7 +894,8 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
     invoiced = _invoiced(events)
     pay_ok = allowed and (invoiced or (not gone and bool(positions(db, voucher, clock.today()))))
     keep = money.keepable(b, cancelled=gone)
-    online = any(e.method == money.ONLINE and e.kind == money.PAYMENT for e in events)
+    online = min(max(online_left(db, voucher), Decimal(0)), money.refundable(b))
+    hand = money.refund_by_hand(b, online)
     payee = last_payer(db, voucher) if b.overpaid else None
     names = record_labels.labels(db, [payee]) if payee else {}
     return {"open": cur.money(b.open, voucher.currency), "state": b.state,
@@ -880,11 +909,12 @@ def view(db: Session, voucher: Optional[Voucher], viewer: Optional[UserProfile] 
             if b.overpaid else None,
             "credited": cur.money(b.credited, voucher.currency),
             "refunded": cur.money(b.refunded, voucher.currency),
-            "may_refund": allowed and b.overpaid,
-            "refund_amount": cur.money(-b.open, voucher.currency) if b.overpaid else None,
+            "may_refund": allowed and hand > money.TOLERANCE,
+            "refund_amount": cur.money(hand, voucher.currency) if hand > money.TOLERANCE else None,
             "refund_payee": {"object_id": payee, "name": names[payee].name if payee in names else None}
             if payee else None,
-            "refund_note": ONLINE_REFUND if online and b.overpaid else None}
+            "refund_note": (f"{cur.money(online, voucher.currency)} kam online mit Karte – {ONLINE_REFUND}"
+                            if online > money.TOLERANCE else None)}
 
 
 def voucher_for_order(db: Session, order_nr: int) -> Voucher:

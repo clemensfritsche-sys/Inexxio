@@ -115,7 +115,7 @@ def test_a_partial_credit_per_position_has_its_own_paper_and_event(db, staff):
     assert b.open == D("785.21") and b.state == "partial" and b.credited == D("345.92")
     with pytest.raises(Invalid) as e:
         _credit(db, staff, order, doc, mode="lines", lines=[CreditLineIn(line=_pos(db, v, 1), quantity="3")])
-    assert e.value.field == "quantity" and "gutschreibbar sind noch 2 Stk, 640.00 netto zu 8.1 %" in e.value.detail
+    assert e.value.field == "lines.0.quantity" and "gutschreibbar sind noch 2 Stk, 640.00 netto zu 8.1 %" in e.value.detail
     assert documents.frozen_problem(db, paper)                          # G7: nie abgelöst, nie gelöscht
     _ok(db, "I17", "I18", "I19", "I23", "I24")
 
@@ -161,7 +161,7 @@ def test_credit_by_rate_and_whole(db, staff):
     assert _lines(db, event) == {"reduced": (D("48.73"), D("1.27"))}
     with pytest.raises(Invalid) as e:
         _credit(db, staff, order, doc, mode="rates", rates=[CreditRateIn(code="reduced", gross="43.65")])
-    assert e.value.field == "rates" and "Gutschreibbar sind noch" in e.value.detail
+    assert e.value.field == "rates.0.gross" and "Gutschreibbar sind noch" in e.value.detail
     assert "CHF 42.27 netto zu 2.6 % (43.37 brutto)" in e.value.detail
     whole, _ = _credit(db, staff, order, doc)
     assert _lines(db, whole) == {"normal": (D("960.00"), D("77.76")), "reduced": (D("42.27"), D("1.10"))}
@@ -211,7 +211,7 @@ def test_i23_catches_a_credit_over_the_invoice(db, staff, monkeypatch):
     order, v, doc = _invoiced(db, staff)
     _credit(db, staff, order, doc)
     _ok(db, "I23")
-    monkeypatch.setattr(money, "credit_problem", lambda *a, **k: None)              # Bug-Form
+    monkeypatch.setattr(money, "_credit_why", lambda *a, **k: None)                 # Bug-Form
     bill = credits.bills(db, v)[0]
     bill.left.append({"code": "normal", "rate": "8.10", "net": "0.00", "tax": "0.00"})
     monkeypatch.setattr(credits, "credit_problem", lambda *a, **k: None)
@@ -219,6 +219,20 @@ def test_i23_catches_a_credit_over_the_invoice(db, staff, monkeypatch):
     _credit(db, staff, order, doc, mode="rates", rates=[CreditRateIn(code="normal", gross="100.00")])
     [i23] = invariants.run(db, only={"I23"})
     assert not i23.ok
+
+
+def test_i23_catches_a_credit_on_a_code_the_invoice_lacks(db, staff):
+    """Gegenprobe I23 (Befund der Prüfung): eine Gutschrift zu einem Steuercode, den die Rechnung gar nicht hat,
+    gilt gegen gestellt 0 – rot (vorher fiel sie durch den inneren JOIN)."""
+    order, v, doc = _invoiced(db, staff)
+    _ok(db, "I23")
+    inv = db.query(MoneyEvent).filter(MoneyEvent.document_id == doc.id).one()
+    invoices._issue(db, staff, order, v, kind="credit", art="Gutschrift", bill=beleg.billing(db, order),
+                    html_of=lambda nr: f"<p>{nr}</p>", doc_date=clock.today(), service=(None, None),
+                    rows=[{"code": "reduced", "rate": "2.60", "net": "1.00", "tax": "0.03"}],
+                    gross=D("1.03"), credits=inv, reason="falsch")
+    [i23] = invariants.run(db, only={"I23"})
+    assert not i23.ok and "Satz reduced" in i23.violations[0]
 
 
 def test_i24_catches_a_credit_of_a_foreign_invoice(db, staff):
@@ -439,17 +453,23 @@ def test_three_reminders_in_order_then_collection(db, staff, monkeypatch):
         assert f"money-due:{v.id}" in {t.key for t in tasks.collect(db)}
         row, paper = _remind(db, staff, order, doc)
         assert row.level == level and paper.art == money.REMIND_LEVELS[level - 1]
+    inv = beleg.view(db, order.object_id, staff)["invoices"][0]
+    assert inv["state"] == "overdue" and not inv["may_collect"] and inv["collect_part"] is None
     monkeypatch.setattr(clock, "today", lambda: row.pay_until + timedelta(days=1))
     with pytest.raises(Conflict) as e:
         _remind(db, staff, order, doc)
     assert "Betreibung" in e.value.detail
     key = f"money-collect:{doc.object_id:09d}"
     assert key in {t.key for t in tasks.collect(db)}
+    # Dieselbe Regel am Knopf «Zahlungsbefehl ablegen» (Befund der Prüfung: die Aufgabe war nicht lösbar).
+    inv = beleg.view(db, order.object_id, staff)["invoices"][0]
+    assert inv["may_collect"] and inv["collect_part"] == f"money:collect-{doc.object_id:09d}"
     proof = document(db, raw=b"Zahlungsbefehl", name="Zahlungsbefehl")
     from app.services import fields
     fields.apply(db, actor=staff, doc=proof, object_id=order.object_id,
-                 part=f"money:collect-{doc.object_id:09d}", field="money.collection")
+                 part=inv["collect_part"], field="money.collection")
     assert key not in {t.key for t in tasks.collect(db)}
+    assert not beleg.view(db, order.object_id, staff)["invoices"][0]["may_collect"]
     _ok(db, "I27")
 
 
@@ -509,6 +529,17 @@ def test_i27_catches_a_reminder_before_the_deadline(db, staff, monkeypatch):
     assert not i27.ok
 
 
+def test_i27_catches_a_first_reminder_before_the_due_day(db, staff, monkeypatch):
+    """Gegenprobe I27 (Befund der Prüfung): ohne die Fristprüfung geht Stufe 1 am Tag der Rechnung, vor
+    «Zahlbar bis» → rot."""
+    order, v, doc = _invoiced(db, staff, due_days=10)
+    _ok(db, "I27")
+    monkeypatch.setattr(money, "remind_problem", lambda **k: None)                         # Bug-Form
+    _remind(db, staff, order, doc)
+    [i27] = invariants.run(db, only={"I27"})
+    assert not i27.ok and "vor dem Tag nach «Zahlbar bis»" in i27.violations[0]
+
+
 # ---------------------------------------------------------------------------
 # Über die Routen
 # ---------------------------------------------------------------------------
@@ -537,9 +568,11 @@ def test_the_routes(db, staff, http):
     assert inv["remind_why"] and not inv["may_remind"]
     r = http.post(f"{base}/credit/preview", json={"invoice": str(doc.object_id), "reason": "Mängel"})
     assert r.status_code == 200 and r.json()["number"] is None and "Gutschrift" in r.json()["html"]
+    assert r.json()["lead"] == ("Gerne schicken wir Ihnen die Gutschrift über CHF 1'037.76 zu unserer Rechnung "
+                                 f"{doc.object_id:09d}.\n\nIst noch etwas unklar, melden Sie sich jederzeit gerne.")
     r = http.post(f"{base}/credit", json={"invoice": str(doc.object_id), "mode": "rates", "reason": "Mängel",
                                           "rates": [{"code": "normal", "gross": "9999.00"}]})
-    assert r.status_code == 400 and r.json()["field"] == "rates"
+    assert r.status_code == 400 and r.json()["field"] == "rates.0.gross"
     r = http.post(f"{base}/credit", json={"invoice": str(doc.object_id), "reason": "Mängel"})
     assert r.status_code == 200 and r.json()["kind"] == "credit"
     r = http.post(f"{base}/cancel/preview", json={"reason": "weg", "fee": {"net": "100.00"}})
@@ -628,5 +661,256 @@ def test_two_credits_at_once_never_exceed_the_invoice(monkeypatch):
         monkeypatch.setattr(beleg, "lock", lambda db, order: None)                   # Bug-Form
         assert _race(order_nr, staff_id, invoice, monkeypatch, wait=20) == ["ok", "ok"]
         assert _credited(order_nr) == D("2075.52")
+    finally:
+        _purge(order_nr, staff_id)
+
+
+# ---------------------------------------------------------------------------
+# Befunde der unabhängigen Prüfung (E5a)
+# ---------------------------------------------------------------------------
+
+def test_writeoff_then_cancel_credits_nothing_and_refunds_nothing(db, staff, monkeypatch):
+    """Befund 1, Fall 1: 1'081.00 gestellt, ganz ausgebucht, dann storniert. Eine Ausbuchung mindert wie eine
+    Gutschrift – es bleibt nichts gutzuschreiben, der Storno stellt kein Papier, der Saldo bleibt 0 und
+    zurückzuzahlen ist nichts (nie Geld, das nie kam). Gegenproben: ohne den Abzug der Ausbuchung schreibt der
+    Storno 1'081.00 gut → I30 rot (die Rückzahlung bleibt trotzdem zu, nichts kam herein, keine Aufgabe); ohne
+    die Schranke «nur was eingegangen ist» geht die Rückzahlung → I31 rot."""
+    order, v, doc = _invoiced(db, staff, line(quantity="1", price="1000.00"))
+    payments.write_off(db, staff, v, day=clock.today(), reason="Uneinbringlich")
+    [bill] = credits.bills(db, v)
+    assert bill.left == [] and "ausgebucht" in credits.credit_problem(db, v, bill)
+    assert beleg.view(db, order.object_id, staff)["cancel_credits"] == 0
+    assert credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg")) == {"papers": [], "lead": ""}
+    assert credits.cancel(db, staff, order.object_id, CancelIn(reason="weg")) == []
+    b = payments.balance_of(db, v)
+    assert b.state == "settled" and money.refundable(b) == 0
+    assert not beleg.view(db, order.object_id, staff)["may_refund"]
+    assert f"money-refund:{v.id}" not in {t.key for t in tasks.collect(db)}
+    _ok(db, "I19", "I26", "I30", "I31")
+    w = [e for e in payments.events_of(db, v) if e.kind == "writeoff"][0]
+    assert "storniert" in payments.reverse_problem(db, w)        # sonst wäre am stornierten Auftrag wieder offen
+
+    order, v, doc = _invoiced(db, staff, line(quantity="1", price="1000.00"))
+    payments.write_off(db, staff, v, day=clock.today(), reason="Uneinbringlich")
+    monkeypatch.setattr(money, "writeoff_left", lambda lefts, off, currency="CHF": lefts)      # Bug-Form
+    credits.cancel(db, staff, order.object_id, CancelIn(reason="weg"))
+    b = payments.balance_of(db, v)
+    assert b.open == D("-1081.00") and money.refundable(b) == 0
+    assert f"money-refund:{v.id}" not in {t.key for t in tasks.collect(db)}
+    with pytest.raises(Conflict) as e:
+        payments.refund(db, staff, v, day=clock.today(), amount=D("1081.00"), method="bank")
+    assert "nie eingegangen" in e.value.detail
+    [i30] = invariants.run(db, only={"I30"})
+    assert not i30.ok
+    monkeypatch.setattr(money, "refundable", lambda b: -b.open if b.overpaid else D(0))        # Bug-Form
+    payments.refund(db, staff, v, day=clock.today(), amount=D("1081.00"), method="bank")
+    [i31] = invariants.run(db, only={"I31"})
+    assert not i31.ok
+
+
+def test_writeoff_then_whole_credit_refunds_what_was_paid(db, staff):
+    """Befund 1, Fall 2 – nachgerechnet: gestellt 108.10 (100.00 + 8.10 MWST 8.1 %), bezahlt 100.00 (verteilt
+    92.51 / 7.49, Steuer aus dem Brutto), der Rest 8.10 ausgebucht (7.49 / 0.61). Gutschreibbar bleibt je
+    Netto und Steuer: 100.00 − 7.49 = 92.51 und 8.10 − 0.61 = 7.49, zusammen 100.00 – «ganze Rechnung» schreibt
+    genau das gut. Saldo 108.10 − 100.00 − 8.10 − 100.00 = −100.00 (überzahlt); zurückzuzahlen höchstens
+    min(100.00, bezahlt 100.00 − zurückbezahlt 0 − behalten 0) = 100.00 – das Geld, das kam; behalten lässt sich
+    nichts (bezahlt < gestellt). Gutschrift + Ausbuchung = 108.10 = gestellt (I30); danach beglichen."""
+    order, v, doc = _invoiced(db, staff, line(quantity="1", price="100.00"))
+    pay = payments.record(db, staff, v, day=clock.today(), amount=D("100.00"), method="bank")
+    assert _lines(db, pay) == {"normal": (D("92.51"), D("7.49"))}
+    w = payments.write_off(db, staff, v, day=clock.today(), reason="Skonto")
+    assert _lines(db, w) == {"normal": (D("7.49"), D("0.61"))}
+    [bill] = credits.bills(db, v)
+    assert [(r["net"], r["tax"]) for r in bill.left] == [("92.51", "7.49")]
+    seen = credits.preview(db, staff, order.object_id, CreditIn(invoice=f"{doc.object_id:09d}", reason="Mängel"))
+    assert seen["gross"] == "100.00"
+    assert "Was Sie zu viel bezahlt haben, überweisen wir Ihnen zurück." in seen["lead"]
+    ev, _ = _credit(db, staff, order, doc)
+    assert _lines(db, ev) == {"normal": (D("92.51"), D("7.49"))}
+    b = payments.balance_of(db, v)
+    assert b.open == D("-100.00") and money.refundable(b) == D("100.00") and money.keepable(b) == 0
+    view = beleg.view(db, order.object_id, staff)
+    assert view["may_refund"] and view["refund_amount"] == "100.00" and view["refund_note"] is None
+    assert f"money-refund:{v.id}" in {t.key for t in tasks.collect(db)}
+    payments.refund(db, staff, v, day=clock.today(), amount=D("100.00"), method="bank")
+    assert payments.balance_of(db, v).state == "settled"
+    _ok(db, "I19", "I23", "I30", "I31")
+
+
+def test_a_reversed_writeoff_frees_the_credit_rest(db, staff):
+    """Befund 1: die Gegenbuchung einer Ausbuchung gibt den Rest wieder frei."""
+    order, v, doc = _invoiced(db, staff)
+    w = payments.write_off(db, staff, v, day=clock.today(), reason="Kulanz")
+    assert credits.bills(db, v)[0].left == []
+    payments.reverse(db, staff, w.id, reason="falsch ausgebucht")
+    assert credits.bills(db, v)[0].left[0]["gross"] == "1037.76"
+
+
+def test_one_rule_for_the_reason_and_the_refund_sentence(db, staff):
+    """Befunde 8, 9: der Grund einer Gutschrift folgt ``money.reason_problem`` (``assert_reason``), Satz und
+    Feld; eine Rückzahlung ≤ 0 sagt «Eine Rückzahlung ist grösser als 0.», nicht den Satz der Zahlung."""
+    order, v, doc = _invoiced(db, staff)
+    with pytest.raises(Invalid) as e:
+        _credit(db, staff, order, doc, reason="   ")
+    assert e.value.field == "reason" and e.value.detail == money.reason_problem(money.CREDIT, "")
+    with pytest.raises(Invalid) as e:
+        credits.draft(db, staff, order.object_id, CreditIn.model_construct(
+            invoice=f"{doc.object_id:09d}", mode="whole", lines=[], rates=[], reason="x" * (money.REASON_MAX + 1)))
+    assert e.value.field == "reason" and "zu lang" in e.value.detail
+    with pytest.raises(Invalid) as e:
+        payments.refund(db, staff, v, day=clock.today(), amount=D("0"), method="bank")
+    assert e.value.field == "amount" and e.value.detail == "Eine Rückzahlung ist grösser als 0."
+    with pytest.raises(Invalid) as e:
+        payments.record(db, staff, v, day=clock.today(), amount=D("0"), method="bank")
+    assert e.value.detail.startswith("Eine Zahlung ist grösser als 0")
+
+
+def test_a_refusal_names_its_path(db, staff):
+    """Befund 7: eine Abweisung nennt den Pfad der Zeile – ``lines.<i>.quantity`` · ``lines.<i>.net`` ·
+    ``lines.<i>.line`` · ``rates.<i>.gross`` · ``rates.<i>.code``."""
+    from app.schemas.money import CreditLineIn, CreditRateIn
+    order, v, doc = _invoiced(db, staff, *_two_rates())
+    one, two = _pos(db, v, 1), _pos(db, v, 2)
+    cases = [
+        ("lines", {"lines": [CreditLineIn(line=one, quantity="1"), CreditLineIn(line=two, net="999.00")]},
+         "lines.1.net"),
+        ("lines", {"lines": [CreditLineIn(line=one, quantity="1"), CreditLineIn(line=one, quantity="1")]},
+         "lines.1.line"),
+        ("lines", {"lines": [CreditLineIn(line=two, quantity="1", net="1.00")]}, "lines.0"),
+        ("rates", {"rates": [CreditRateIn(code="normal", gross="1.00"),
+                             CreditRateIn(code="reduced", gross="99.00")]}, "rates.1.gross"),
+        ("rates", {"rates": [CreditRateIn(code="normal", gross="1.00"),
+                             CreditRateIn(code="normal", gross="2.00")]}, "rates.1.code"),
+    ]
+    for mode, kw, path in cases:
+        with pytest.raises(Invalid) as e:
+            _credit(db, staff, order, doc, mode=mode, **kw)
+        assert e.value.field == path, (path, e.value.field, e.value.detail)
+
+
+def test_the_state_of_an_invoice_comes_from_the_server(db, staff):
+    """Befund 10: der Stand je Rechnung ist ``state`` (``money.invoice_state``): offen → beglichen; eine ganz
+    gutgeschriebene «gutgeschrieben»; die Mail-Sätze der Gutschrift folgen dem Saldo danach (Befund 11)."""
+    order, v, doc = _invoiced(db, staff)
+    assert beleg.view(db, order.object_id, staff)["invoices"][0]["state"] == "open"
+    payments.record(db, staff, v, day=clock.today(), amount=D("1037.76"), method="bank")
+    assert beleg.view(db, order.object_id, staff)["invoices"][0]["state"] == "settled"
+    order, v, doc = _invoiced(db, staff)
+    from app.schemas.money import CreditLineIn
+    data = CreditIn(invoice=f"{doc.object_id:09d}", mode="lines", reason="Mängel",
+                    lines=[CreditLineIn(line=_pos(db, v, 1), quantity="1")])
+    assert credits.preview(db, staff, order.object_id, data)["lead"] == (
+        f"Gerne schicken wir Ihnen die Gutschrift über CHF 345.92 zu unserer Rechnung {doc.object_id:09d}. "
+        "Sie mindert den offenen Betrag auf CHF 691.84.\n\nIst noch etwas unklar, melden Sie sich jederzeit gerne.")
+    _credit(db, staff, order, doc)
+    [row] = beleg.view(db, order.object_id, staff)["invoices"]
+    assert row["state"] == "credited" and not row["may_collect"]
+    assert money.invoice_state(gross=D("10"), credited=D("4"), open_=D("6"), overdue=True) == "overdue"
+
+
+def test_the_storno_mail_says_what_lies_in_it(db, staff):
+    """Befund 11: der Satz der Storno-Mail nennt, was beiliegt; ohne Papier bietet der Abschnitt das Senden
+    nicht an (``cancel_credits`` = 0, ohne Gebühr)."""
+    assert money.storno_lead(credits=1, fee=False).startswith(
+        "Wie besprochen haben wir den Auftrag storniert. Die Gutschrift liegt bei.\n\n")
+    assert "Die Gutschriften und die Rechnung über die Stornogebühr liegen bei." in money.storno_lead(credits=2,
+                                                                                                    fee=True)
+    assert "Die Rechnung über die Stornogebühr liegt bei." in money.storno_lead(credits=0, fee=True)
+    order, v = _deposit_paid(db, staff)
+    assert beleg.view(db, order.object_id, staff)["cancel_credits"] == 1
+    seen = credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00")))
+    assert "Die Gutschrift und die Rechnung über die Stornogebühr liegen bei." in seen["lead"]
+    bare = _order(db, staff)
+    assert beleg.view(db, bare.object_id, staff)["cancel_credits"] == 0
+
+
+def _committed_order():
+    s = session()
+    house(s)
+    who = new_person(s, "admin", first_name="Gina", last_name="Gleichzeitig")
+    act(s, "person", who.object_id, "test")
+    order = _order(s, who)
+    s.commit()
+    out = order.object_id, who.id
+    s.close()
+    return out
+
+
+def _race_cancel(order_nr: int, staff_id: int, other, hook: tuple, monkeypatch, wait: float = 2) -> list[str]:
+    """Storno und ``other`` gleichzeitig: der Storno beginnt, prüft und wartet vor dem Schreiben auf den anderen;
+    ``hook`` (Modul, Name) ist die Stelle, an der ``other`` nach seiner Prüfung wartet. Mit der Sperre wartet
+    ``other`` schon vor der Prüfung – und sieht danach den Storno."""
+    import time
+
+    met = threading.Barrier(2)
+
+    def meet():
+        try:
+            met.wait(wait)
+        except threading.BrokenBarrierError:
+            pass
+    real_draft, (mod, name) = credits.cancel_draft, hook
+    real_hook = getattr(mod, name)
+
+    def slow_draft(*a, **k):
+        found = real_draft(*a, **k)
+        meet()
+        return found
+
+    def slow_hook(*a, **k):
+        meet()
+        return real_hook(*a, **k)
+    monkeypatch.setattr(credits, "cancel_draft", slow_draft)
+    monkeypatch.setattr(mod, name, slow_hook)
+    out: dict[str, str] = {}
+
+    def run(label, fn):
+        s = session()
+        try:
+            who = s.get(UserProfile, staff_id)
+            act(s, "person", who.object_id, "test")
+            fn(s, who)
+            s.commit()
+            out[label] = "ok"
+        except (Invalid, Conflict) as exc:
+            s.rollback()
+            out[label] = getattr(exc, "code", None) or type(exc).__name__
+        finally:
+            s.close()
+    first = threading.Thread(target=run, args=("cancel", lambda s, who: credits.cancel(
+        s, who, order_nr, CancelIn(reason="weg"))))
+    second = threading.Thread(target=run, args=("other", other))
+    first.start()
+    time.sleep(0.5)
+    second.start()
+    for t in (first, second):
+        t.join(30)
+    return [out.get("cancel", "?"), out.get("other", "?")]
+
+
+@pytest.mark.parametrize("what", ["payment", "line"])
+def test_nothing_slips_in_beside_a_cancel(monkeypatch, what):
+    """Befund 5: eine Vorauszahlung bzw. eine Position gleichzeitig mit dem Storno – sie prüft «storniert?»
+    unter derselben Sperre (``locks.JOURNAL``) und wird abgewiesen (409 ``cancelled``). Gegenprobe ohne die
+    Sperre: beide gehen durch – Geld bzw. eine Position am stornierten Auftrag."""
+    from app.core import locks
+
+    def other(s, who):
+        if what == "payment":
+            v = beleg.voucher_of(s, beleg.order_of(s, order_nr))
+            payments.record(s, who, v, day=clock.today(), amount=D("100.00"), method="bank")
+        else:
+            beleg.add_line(s, order_nr, line(text="Noch etwas"))
+    hook = (payments, "_book") if what == "payment" else (beleg, "_apply")
+    order_nr, staff_id = _committed_order()
+    try:
+        assert _race_cancel(order_nr, staff_id, other, hook, monkeypatch) == ["ok", "cancelled"]
+    finally:
+        _purge(order_nr, staff_id)
+    monkeypatch.undo()
+    order_nr, staff_id = _committed_order()
+    try:
+        monkeypatch.setattr(locks, "xact", lambda *a, **k: None)                            # Bug-Form
+        assert _race_cancel(order_nr, staff_id, other, hook, monkeypatch, wait=20) == ["ok", "ok"]
     finally:
         _purge(order_nr, staff_id)

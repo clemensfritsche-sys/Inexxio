@@ -1,19 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { AlarmClock, Ban, CircleCheck, Clock, Mail, ReceiptText, TriangleAlert, Undo2 } from 'lucide-react';
+import { AlarmClock, Ban, CircleCheck, Clock, Gavel, Mail, ReceiptText, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { day } from '@/lib/when';
-import { CREDIT_MODES, MONEY_STAGES, type CreditMode } from '@/lib/vocab';
+import { CREDIT_MODES, INVOICE_STATES, MONEY_STAGES, lookup, type CreditMode, type InvoiceState as InvoiceStateKey } from '@/lib/vocab';
 import { PAPER_WORDS } from '@/lib/mail-draft';
 import { TONE, type StatusCfg } from '@/lib/status-tone';
+import { todoChanged } from '@/lib/todo';
 import { StatusBadge } from '@/components/erp/fields';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { ObjId } from '@/components/erp/obj-id';
+import { DraftSheet } from '@/components/erp/document-draft';
 import { Amount } from '@/components/erp/ui/ledger';
 import { Field } from '@/components/form/field';
 import { PaperButtons, PreviewSheet } from './order-offer';
@@ -42,27 +44,34 @@ const LEISE = { border: 0, background: 'none', padding: '4px 0', cursor: 'pointe
 
 // ─── Stand je Rechnung ───────────────────────────────────────────────────────
 
-/** Der Stand einer Rechnung als Etikett mit Wort – überfällig rot, offen gelb, sonst grün. */
+/** Ton und Symbol je Stand – gegen die Schlüssel des Servers getippt (ein neuer Stand ist ein Typfehler). */
+const STATE_LOOK: Record<InvoiceStateKey, { tone: keyof typeof TONE; icon: LucideIcon }> = {
+  overdue: { tone: 'danger', icon: AlarmClock },
+  open: { tone: 'pending', icon: Clock },
+  settled: { tone: 'done', icon: CircleCheck },
+  credited: { tone: 'done', icon: CircleCheck },
+};
+
+/** Der Stand einer Rechnung als Etikett mit Wort – vom Server (`state`), die Oberfläche rechnet nichts nach. */
 function invoiceCfg(inv: IssuedInvoice): StatusCfg | null {
-  if (inv.open == null) return null;
-  if (inv.overdue) return { label: 'überfällig', ...TONE.danger, icon: AlarmClock };
-  if (Number(inv.open) > 0.05) return { label: 'offen', ...TONE.pending, icon: Clock };
-  const whole = Number(inv.credited ?? 0) >= Number(inv.gross) - 0.005;
-  return { label: whole ? 'gutgeschrieben' : 'beglichen', ...TONE.done, icon: CircleCheck };
+  const key = inv.state as InvoiceStateKey | null | undefined;
+  const word = key ? lookup(INVOICE_STATES, key) : undefined;
+  if (!key || !word) return null;
+  return { label: word, ...TONE[STATE_LOOK[key].tone], icon: STATE_LOOK[key].icon };
 }
 
 /** Was eine Rechnung ausser ihrer Zeile sagt: Stand, fällig, offen, gutgeschrieben, gestellte Mahnungen. */
 function InvoiceState({ inv, currency }: { inv: IssuedInvoice; currency: string }) {
   const cfg = invoiceCfg(inv);
-  const open = Number(inv.open ?? 0);
+  const owed = inv.state === 'open' || inv.state === 'overdue';
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', minWidth: 0 }}>
       {cfg && <StatusBadge cfg={cfg} size={10} />}
-      {inv.due && open > 0.05 && (
+      {inv.due && owed && (
         <span style={inv.overdue ? { color: 'var(--danger)' } : undefined}>
           {inv.overdue ? 'fällig seit' : 'fällig am'} {day(inv.due)}</span>
       )}
-      {open > 0.05 && inv.open !== inv.gross && (
+      {owed && inv.open !== inv.gross && (
         <span>offen <Amount value={inv.open} currency={currency} size={12} weight={500} /></span>
       )}
       {Number(inv.credited ?? 0) > 0 && (
@@ -77,7 +86,7 @@ function InvoiceState({ inv, currency }: { inv: IssuedInvoice; currency: string 
   );
 }
 
-type Open = 'credit' | 'remind' | null;
+type Open = 'credit' | 'remind' | 'collect' | null;
 
 /**
  * **Eine Rechnung in der Liste der Geldereignisse** – ihr Stand und die leisen Knöpfe: «Gutschrift»
@@ -105,6 +114,11 @@ export function InvoiceExtras({ order, money, inv }: { order: Order; money: Mone
                 <Mail size={12} /> {next.word}</button>
             </span>
           )}
+          {inv.may_collect && inv.collect_part && (
+            <button type="button" style={LEISE} aria-pressed={open === 'collect'} onClick={() => toggle('collect')}
+              data-tip="Dreimal gemahnt, die Frist ist vorbei – den Zahlungsbefehl scannen oder als Datei ablegen">
+              <Gavel size={12} /> Zahlungsbefehl ablegen</button>
+          )}
         </span>
       </div>
       {open === 'credit' && inv.may_credit && (
@@ -112,6 +126,13 @@ export function InvoiceExtras({ order, money, inv }: { order: Order; money: Mone
       )}
       {open === 'remind' && inv.may_remind && next && (
         <ReminderForm order={order} inv={inv} onDone={() => setOpen(null)} />
+      )}
+      {open === 'collect' && inv.collect_part && (
+        <DraftSheet onCancel={() => setOpen(null)}
+          seed={{ source: 'scan', art: 'Zahlungsbefehl',
+                  target: { object_id: order.object_id, part: inv.collect_part, field: 'money.collection', extra: {},
+                            label: 'Betreibung' } }}
+          onFiled={() => { setOpen(null); todoChanged(); }} />
       )}
     </>
   );
@@ -136,6 +157,19 @@ function creditBody(inv: IssuedInvoice, mode: CreditMode, perLine: PerLine, perR
 }
 
 /**
+ * Wo eine Abweisung hingehört: der Server nennt den Pfad im Rumpf (`lines.<i>.quantity` · `lines.<i>.net` ·
+ * `lines.<i>` · `rates.<i>.gross` · `rates.<i>.code`), hier wird daraus das Feld der Zeile bzw. des Satzes.
+ */
+function creditFieldOf(field: string | null, body: CreditIn): string | null {
+  if (!field) return null;
+  const [list, n, part] = field.split('.');
+  const i = Number(n);
+  if (list === 'lines' && body.lines?.[i]) return `${part === 'net' ? 'net' : 'quantity'}-${body.lines[i].line}`;
+  if (list === 'rates' && body.rates?.[i]) return `gross-${body.rates[i].code}`;
+  return field === 'reason' ? 'reason' : null;
+}
+
+/**
  * **Gutschrift zu einer Rechnung** – Segment «Ganze Rechnung · Je Position · Betrag je Satz» («Je
  * Position» nur an einer Rechnung mit Positionen), der Rest steht daneben; Grund mit Vorschlägen.
  */
@@ -151,6 +185,15 @@ function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money;
   const mail = useOfferPaper(order);
   const body = creditBody(inv, mode, perLine, perRate, reason);
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht gutgeschrieben.'));
+  // Die Abweisung steht an ihrem Feld; nur was zu keinem Feld gehört, darunter.
+  const placed = refusal ? creditFieldOf(refusal.field, body) : null;
+  const errAt = (name: string) => (refusal && placed === name ? refusal.msg : null);
+  // Den ersten Satz der Mail sagt der Server (Rest nach der Gutschrift, R81) – vorher gefragt.
+  const send = async () => {
+    setRefusal(null);
+    const res = await run(() => api.creditPreview(order.object_id, body), fail);
+    if (res) mail({ paper: 'credit', credit: body, lead: res.lead });
+  };
   const modes = (Object.keys(CREDIT_MODES) as CreditMode[])
     .filter((m) => m !== 'lines' || (inv.lines_left?.length ?? 0) > 0)
     .map((m) => ({ value: m, label: CREDIT_MODES[m] }));
@@ -168,17 +211,17 @@ function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money;
     <div style={FORM}>
       <Segmented value={mode} onChange={(v) => setMode(v as CreditMode)} options={modes} />
       <CreditAmounts inv={inv} mode={mode} currency={money.currency}
-        perLine={perLine} setPerLine={setPerLine} perRate={perRate} setPerRate={setPerRate} />
+        perLine={perLine} setPerLine={setPerLine} perRate={perRate} setPerRate={setPerRate} errAt={errAt} />
       <Segmented value={reason} onChange={setReason} options={(money.credit_reasons ?? []).map((r) => ({ value: r, label: r }))} />
       <Field name="reason" label="Grund" value={reason} onChange={setReason} maxLength={200} required
         info="Steht auf dem Papier – die Partei muss die Minderung verstehen."
-        error={refusal?.field === 'reason' ? refusal.msg : null} />
+        error={errAt('reason')} />
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
         <PaperButtons word={PAPER_WORDS.credit} main={false} busy={busy}
           send="Gutschrift senden" issue="Ohne Mail freigeben" sure="Endgültig freigeben – Nummer ziehen"
-          onMail={() => mail({ paper: 'credit', credit: body })} onLook={() => void look()} onIssue={() => void issue()} />
+          onMail={() => void send()} onLook={() => void look()} onIssue={() => void issue()} />
       )}
-      {refusal && refusal.field !== 'reason' && <ErrorText msg={refusal.msg} />}
+      {refusal && placed === null && <ErrorText msg={refusal.msg} />}
       <div><button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button></div>
       {paper !== null && <PreviewSheet word={PAPER_WORDS.credit} html={paper} onClose={() => setPaper(null)} />}
     </div>
@@ -186,10 +229,11 @@ function CreditForm({ order, money, inv, onDone }: { order: Order; money: Money;
 }
 
 /** Die Beträge je Form: ganz = der Rest je Satz (nur gezeigt), je Position Menge oder Betrag, je Satz brutto. */
-function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setPerRate }: {
+function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setPerRate, errAt }: {
   inv: IssuedInvoice; mode: CreditMode; currency: string;
   perLine: PerLine; setPerLine: (v: PerLine) => void;
   perRate: Record<string, string>; setPerRate: (v: Record<string, string>) => void;
+  errAt: (name: string) => string | null;
 }) {
   if (mode === 'whole') {
     return (
@@ -210,9 +254,11 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
             <Label>{l.pos} · {l.text}</Label>
             <div style={GRID}>
               <Field name={`quantity-${l.line}`} label="Menge" value={perLine[l.line]?.quantity ?? ''} decimals={3}
-                onChange={(v) => set(l.line, 'quantity', v)} info={`Noch gutschreibbar: ${l.quantity} ${l.unit}. Menge ODER Betrag.`} />
+                onChange={(v) => set(l.line, 'quantity', v)} info={`Noch gutschreibbar: ${l.quantity} ${l.unit}. Menge ODER Betrag.`}
+                error={errAt(`quantity-${l.line}`)} />
               <Field name={`net-${l.line}`} label={`Betrag netto (${currency})`} value={perLine[l.line]?.net ?? ''} decimals={2}
-                onChange={(v) => set(l.line, 'net', v)} info={`Noch gutschreibbar: ${currency} ${l.net} netto.`} />
+                onChange={(v) => set(l.line, 'net', v)} info={`Noch gutschreibbar: ${currency} ${l.net} netto.`}
+                error={errAt(`net-${l.line}`)} />
             </div>
           </div>
         ))}
@@ -224,7 +270,7 @@ function CreditAmounts({ inv, mode, currency, perLine, setPerLine, perRate, setP
       {(inv.credit_left ?? []).map((l) => (
         <Field key={l.code} name={`gross-${l.code}`} label={`Brutto ${l.word} ${Number(l.rate)} %`} decimals={2}
           value={perRate[l.code] ?? ''} onChange={(v) => setPerRate({ ...perRate, [l.code]: v })}
-          info={`Höchstens ${currency} ${l.gross} brutto.`} />
+          info={`Höchstens ${currency} ${l.gross} brutto.`} error={errAt(`gross-${l.code}`)} />
       ))}
     </div>
   );
@@ -327,6 +373,14 @@ function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDo
     const res = await run(() => api.cancelPreview(order.object_id, body), fail);
     if (res) setPapers((res.papers ?? []).map((p) => p.html));
   };
+  // Den ersten Satz der Mail sagt der Server (welche Papiere, `{papers}`) – vorher gefragt.
+  const send = async () => {
+    setRefusal(null);
+    const res = await run(() => api.cancelPreview(order.object_id, body), fail);
+    if (res) mail({ paper: 'cancel', cancel: body, lead: res.lead });
+  };
+  // «Stornieren und senden» nur, wenn ein Papier entsteht: eine Gutschrift oder die Stornogebühr.
+  const papered = withFee === 'fee' || (money.cancel_credits ?? 0) > 0;
   const cancel = async () => {
     setRefusal(null);
     const res = await run(() => api.cancelOrder(order.object_id, body), fail);
@@ -351,7 +405,7 @@ function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDo
       {!reason.trim() ? <Quiet>Zuerst den Grund angeben.</Quiet> : (
         <PaperButtons word={PAPER_WORDS.cancel} main={false} busy={busy}
           send="Stornieren und senden" issue="Ohne Mail stornieren" sure="Endgültig stornieren"
-          onMail={() => mail({ paper: 'cancel', cancel: body })} onLook={() => void look()} onIssue={() => void cancel()} />
+          onMail={papered ? () => void send() : undefined} onLook={() => void look()} onIssue={() => void cancel()} />
       )}
       {refusal && !['reason', 'fee.text', 'fee.net', 'text', 'net'].includes(refusal.field ?? '') && <ErrorText msg={refusal.msg} />}
       <div><button type="button" className="erp-actbtn" onClick={onDone}><Undo2 size={14} /> Zurück</button></div>

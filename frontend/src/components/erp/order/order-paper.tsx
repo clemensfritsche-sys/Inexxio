@@ -27,13 +27,14 @@ const MAIL_LEAD: Record<PaperKind, string> = {
   partial: 'Gerne stelle ich Ihnen unsere Teilrechnung zu «{name}». Herzlichen Dank für Ihren Auftrag.',
   credit: 'Gerne schicke ich Ihnen die Gutschrift zu unserer Rechnung {invoice}.',
   cancel: 'Wie besprochen haben wir den Auftrag «{name}» storniert. Die Papiere dazu liegen bei.',
-  // Die Mahnung bringt ihren Satz vom Server (`reminder.lead`) – dieser gilt nur, wenn er fehlt.
+  // Gutschrift, Storno und Mahnung bringen ihren Satz vom Server (`lead` der Vorschau bzw. `reminder.lead`) –
+  // diese gelten nur, wenn er fehlt.
   reminder: 'Unsere Rechnung {invoice} ist noch offen.',
 };
 
 /** Was ein Papier ausser dem Auftrag trägt – Art, Leistung, gültig bis, Anteil (`lib/mail-draft`). */
 type PaperMail = Omit<InvoiceDraft, 'order' | 'service_from' | 'service_to'> & Partial<Service> & {
-  /** Der erste Satz, wenn der Server ihn sagt (die Mahnung, `reminder.lead`). */
+  /** Der erste Satz, wenn der Server ihn sagt (Gutschrift, Storno, Mahnung). */
   lead?: string;
 };
 

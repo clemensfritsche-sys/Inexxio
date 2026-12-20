@@ -4213,6 +4213,12 @@ export interface components {
              * @description Gutschriften, dann die Stornogebühr.
              */
             papers?: components["schemas"]["PaperOut"][];
+            /**
+             * Lead
+             * @description Der Satz der Mail – was beiliegt; leer, wenn kein Papier entsteht.
+             * @default
+             */
+            lead: string;
         };
         /**
          * CertificateIn
@@ -5960,6 +5966,11 @@ export interface components {
              */
             open?: string | null;
             /**
+             * State
+             * @description Der Stand der Rechnung: 'overdue' (überfällig), 'open' (offen), 'settled' (beglichen), 'credited' (gutgeschrieben) (`money.invoice_state`); leer bei einer Gutschrift.
+             */
+            state?: string | null;
+            /**
              * Due
              * @description Zahlbar bis.
              */
@@ -6011,6 +6022,17 @@ export interface components {
              * @description Warum (noch) keine Mahnung geht – mit dem Datum.
              */
             remind_why?: string | null;
+            /**
+             * May Collect
+             * @description Dreimal gemahnt, Frist vorbei, noch offen und kein Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).
+             * @default false
+             */
+            may_collect: boolean;
+            /**
+             * Collect Part
+             * @description Der Teil des Zahlungsbefehls im Feld `money.collection` («money:collect-<Rechnungsnr>») – nur mit `may_collect`.
+             */
+            collect_part?: string | null;
         };
         /**
          * KeepIn
@@ -6777,6 +6799,12 @@ export interface components {
              */
             cancel_why?: string | null;
             /**
+             * Cancel Credits
+             * @description Wie viele Gutschriften ein Storno stellt; 0 = ohne Stornogebühr entsteht kein Papier (dann nur «Ohne Mail stornieren»).
+             * @default 0
+             */
+            cancel_credits: number;
+            /**
              * Credits
              * @description Die Gutschriften, älteste zuerst.
              */
@@ -7514,6 +7542,12 @@ export interface components {
             document_object_id?: number | null;
             /** Journal No */
             journal_no?: number | null;
+            /**
+             * Lead
+             * @description Der Satz der Mail (Gutschrift: mit dem Saldo danach) – die Oberfläche legt ihn in die Eingabe.
+             * @default
+             */
+            lead: string;
         };
         /**
          * PartIn

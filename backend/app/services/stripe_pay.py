@@ -366,11 +366,28 @@ def _refunded(db: Session, charge: dict[str, Any]) -> str:
     return results[0] if results else "ignored"
 
 
+#: Die Stände einer Erstattung, die heissen: das Geld ging nicht hinaus.
+FAILED = ("failed", "canceled")
+
+
 def _refund(db: Session, refund: dict[str, Any], intent: Any) -> str:
     """►► **Eine Erstattung als Rückzahlung buchen** – nur ``succeeded``, Beleg über die gebuchte Zahlung
     mit der Kennung ``intent``, Referenz = Kennung der Erstattung (``known``, wenn schon gebucht); was zu
-    keiner Zahlung passt, meldet sich als Fehler – nie still verloren. ◄◄"""
+    keiner Zahlung passt, meldet sich als Fehler – nie still verloren; ebenso eine gebuchte, die der Dienst
+    danach ``failed`` bzw. ``canceled`` meldet. ◄◄"""
     ref = str(refund.get("id") or "")
+    if refund.get("status") in FAILED and ref:
+        booked = db.query(MoneyEvent).filter(MoneyEvent.reference == ref, MoneyEvent.kind == money.REFUND,
+                                             MoneyEvent.method == money.ONLINE).first()
+        if booked is not None:
+            # Gebucht war sie, nun meldet der Dienst sie gescheitert – das Geld ist nicht draussen. Keine
+            # Gegenbuchung von selbst (eine Online-Buchung bucht nur der Dienst): ein Mensch klärt es.
+            place = payments.place_of(db, db.get(Voucher, booked.voucher_id)) if booked.voucher_id else None
+            report.error(f"Zahlungsdienst: Erstattung {ref} ist «{refund.get('status')}», aber als "
+                         f"Rückzahlung gebucht (Auftrag {objects.obj_nr(place) if place else '?'}, "
+                         f"Geldereignis {booked.id}) – im Dashboard prüfen und klären")
+            return "failed"
+        return "pending"
     if refund.get("status") != "succeeded" or not ref:
         return "pending"
     paid = (db.query(MoneyEvent).filter(MoneyEvent.reference == str(intent or ""),

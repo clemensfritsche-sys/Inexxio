@@ -353,12 +353,46 @@ def test_a_card_refund_reads_the_refunds_when_the_event_lacks_them(db, staff, re
 
 
 def test_a_card_payment_is_never_refunded_by_hand(db, staff, ready):
-    """Von Hand gibt es ``online`` nie – auch nicht bei der Rückzahlung; der Abschnitt sagt den Satz (Z2)."""
+    """Von Hand gibt es ``online`` nie – auch nicht bei der Rückzahlung. Solange die Überzahlung nicht grösser
+    ist als, was online kam und nicht erstattet ist, erstattet der Zahlungsdienst (Z2, Befund der Prüfung): kein
+    «Rückzahlung erfassen», nur der Satz; sonst ginge dasselbe Geld zweimal hinaus. Gegenprobe: was darüber
+    hinaus zu viel kam, geht von Hand – genau das."""
     paper, voucher, _ = _sent_invoice(db, staff)
-    _hook(db, _completed(voucher, paper))
-    payments.record(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
+    _hook(db, _completed(voucher, paper, amount=10000))                       # 100.00 online
+    payments.record(db, staff, voucher, day=clock.today(), amount=D("1037.76"), method="bank")
     with pytest.raises(Invalid) as e:
         payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="online")
     assert e.value.field == "method"
     view = payments.view(db, voucher, staff)
-    assert view["may_refund"] and view["refund_note"] == payments.ONLINE_REFUND
+    assert not view["may_refund"] and view["refund_amount"] is None
+    assert view["refund_note"] == f"100.00 kam online mit Karte – {payments.ONLINE_REFUND}"
+    with pytest.raises(Conflict) as e:
+        payments.refund(db, staff, voucher, day=clock.today(), amount=D("100.00"), method="bank")
+    assert e.value.code == "refund" and payments.ONLINE_REFUND in e.value.detail
+    payments.record(db, staff, voucher, day=clock.today(), amount=D("50.00"), method="bank")
+    view = payments.view(db, voucher, staff)
+    assert view["may_refund"] and view["refund_amount"] == "50.00" and view["refund_note"]
+    with pytest.raises(Conflict):
+        payments.refund(db, staff, voucher, day=clock.today(), amount=D("50.05"), method="bank")
+    payments.refund(db, staff, voucher, day=clock.today(), amount=D("50.00"), method="bank")
+    assert not payments.view(db, voucher, staff)["may_refund"]
+
+
+def test_a_failed_card_refund_that_was_booked_reports_itself(db, staff, ready, monkeypatch):
+    """Befund der Prüfung: meldet der Dienst eine schon gebuchte Erstattung danach ``failed`` bzw.
+    ``canceled``, ist das Geld nicht draussen – das meldet sich als Fehler mit Auftrag und Referenz, ohne
+    Gegenbuchung von selbst. Gegenprobe: eine nie gebuchte, die scheitert, bleibt still (``pending``)."""
+    from app.core import report
+    said: list[str] = []
+    monkeypatch.setattr(report, "error", lambda message, **facts: said.append(message))
+    paper, voucher, _ = _sent_invoice(db, staff)
+    _hook(db, _completed(voucher, paper))
+    assert _hook(db, _refunded(refunds=[_re(amount=50000)])) == "booked"
+    failed = {"id": "evt_r3", "object": "event", "type": "charge.refund.updated",
+              "data": {"object": _re(amount=50000, status="failed")}}
+    assert _hook(db, failed) == "failed"
+    assert len(said) == 1 and "re_test_1" in said[0] and "Auftrag 1" in said[0] and "failed" in said[0]
+    assert db.query(MoneyEvent).filter(MoneyEvent.kind == "offset").count() == 0
+    never = {"id": "evt_r4", "object": "event", "type": "charge.refund.updated",
+             "data": {"object": _re("re_never", amount=100, status="canceled")}}
+    assert _hook(db, never) == "pending" and len(said) == 1

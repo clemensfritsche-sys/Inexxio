@@ -173,7 +173,9 @@ export function MoneyActions({ order, money }: { order: Order; money: Money }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
   const qc = useQueryClient();
-  if (!money.may_pay && !money.may_write_off && !money.may_keep && !money.may_refund) return null;
+  // Der Satz zur Karte steht auch ohne «Rückzahlung erfassen» – ist die Überzahlung ganz online, erstattet
+  // man sie nur im Zahlungsdienst (Z2).
+  if (!money.may_pay && !money.may_write_off && !money.may_keep && !money.may_refund && !money.refund_note) return null;
   const doKeep = async () => {
     const res = await keep.run(() => api.keepOverpayment(order.object_id));
     if (res) qc.setQueryData(qk.orderMoney(order.object_id), res);
@@ -200,7 +202,7 @@ export function MoneyActions({ order, money }: { order: Order; money: Money }) {
             <Redo2 size={14} /> Rückzahlung erfassen</button>
         )}
       </div>
-      {money.may_refund && (money.refund_note || money.keep_why) && (
+      {(money.refund_note || (money.may_refund && money.keep_why)) && (
         <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>{money.refund_note ?? money.keep_why}</div>
       )}
       {keep.error && <ErrorText msg={keep.error} />}

@@ -245,15 +245,18 @@ export function OfferSteps({ order, money, invoice }: { order: Order; money: Mon
  *  `send` · `issue` · `sure` ersetzen die Wörter (Gutschrift «freigeben», Storno «stornieren»). */
 export function PaperButtons({ word, main, busy, onMail, onLook, onIssue, send, issue, sure: sureWord }: {
   word: string; main: boolean; busy: boolean;
-  onMail: () => void; onLook: () => void; onIssue: () => void;
+  /** Ohne `onMail` kein Senden – es entsteht kein Papier, das in eine Mail gehörte. */
+  onMail?: () => void; onLook: () => void; onIssue: () => void;
   send?: string; issue?: string; sure?: string;
 }) {
   const [sure, setSure] = useState(false);
   return (
     <div style={ROW}>
-      <button type="button" className={`erp-actbtn ${main ? 'erp-actbtn-main' : 'erp-actbtn-primary'}`} onClick={onMail}
-        data-tip={`Eine Mail an die Partei – mit «Freigeben und senden» bekommt die ${word} ihre Nummer`}>
-        <Send size={14} /> {send ?? `${word} stellen`}</button>
+      {onMail && (
+        <button type="button" className={`erp-actbtn ${main ? 'erp-actbtn-main' : 'erp-actbtn-primary'}`} onClick={onMail}
+          disabled={busy} data-tip={`Eine Mail an die Partei – mit «Freigeben und senden» bekommt die ${word} ihre Nummer`}>
+          <Send size={14} /> {send ?? `${word} stellen`}</button>
+      )}
       <button type="button" className="erp-actbtn" disabled={busy} onClick={onLook}
         data-tip="Das Papier, wie es freigegeben würde – ohne Nummer"><Eye size={14} /> Vorschau</button>
       {!sure

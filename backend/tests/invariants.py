@@ -12,7 +12,7 @@ alten Prozess-Kerns (I01–I15) sind mit ihm gegangen (E1); es bleiben der Lohn 
 Geld des Neubaus (I17 Journal lückenlos, I18 Rechnungspapier ↔ Geldereignis; E3: I19 Saldo,
 I20 Referenz einmal, I21 Gegenbuchung einmal; E4: I22 Steuer der Gesamtleistung; E5a: I23 Gutschrift ≤
 Rechnung, I24 Gutschrift 1:1, I25 = I19 mit Gutschrift, Rückzahlung und Gebühr, I26 storniert = alles
-gutgeschrieben, I27 Mahnstufen).
+gutgeschrieben bzw. ausgebucht, I27 Mahnstufen, I30 Minderungen ≤ gestellt, I31 Rückzahlungen ≤ Zahlungen).
 """
 
 from dataclasses import dataclass, field
@@ -236,13 +236,17 @@ def i22(db: Session) -> list[str]:
         "G3 – je Rechnung und Steuercode Σ Gutschriften (Netto und Steuer je für sich) ≤ ihre Zeile; je "
         "Position Σ ``credit_lines`` ≤ Menge bzw. Netto (SQL).")
 def i23(db: Session) -> list[str]:
+    # Von der Gutschrift aus: ein Code, den die Rechnung gar nicht hat, ist gestellt 0 (LEFT JOIN).
     codes = db.execute(text("""
-        SELECT i.id, l.tax_code, l.net, l.tax, c.net AS cnet, c.tax AS ctax FROM money_events i
-          JOIN money_lines l ON l.money_event_id = i.id
-          JOIN (SELECT g.credits_id, m.tax_code, sum(m.net) AS net, sum(m.tax) AS tax
+        SELECT c.credits_id AS id, c.tax_code, coalesce(l.net, 0) AS net, coalesce(l.tax, 0) AS tax,
+               c.net AS cnet, c.tax AS ctax
+          FROM (SELECT g.credits_id, m.tax_code, sum(m.net) AS net, sum(m.tax) AS tax
                   FROM money_events g JOIN money_lines m ON m.money_event_id = g.id
-                 WHERE g.kind = 'credit' GROUP BY 1, 2) c ON c.credits_id = i.id AND c.tax_code = l.tax_code
-         WHERE c.net > l.net OR c.tax > l.tax ORDER BY 1, 2""")).mappings()
+                 WHERE g.kind = 'credit' GROUP BY 1, 2) c
+          LEFT JOIN (SELECT money_event_id, tax_code, sum(net) AS net, sum(tax) AS tax
+                       FROM money_lines GROUP BY 1, 2) l
+                 ON l.money_event_id = c.credits_id AND l.tax_code = c.tax_code
+         WHERE c.net > coalesce(l.net, 0) OR c.tax > coalesce(l.tax, 0) ORDER BY 1, 2""")).mappings()
     lines = db.execute(text("""
         SELECT v.id, v.pos, v.quantity, round(v.quantity * v.price, 2) AS net,
                coalesce(sum(c.quantity), 0) AS cq, sum(c.net) AS cn
@@ -280,32 +284,49 @@ def i24(db: Session) -> list[str]:
             + [f"Papier {nr} im Feld «money.credit» ohne Gutschrift" for nr in papers])
 
 
-@_check("I26", "Ein stornierter Beleg ist ganz gutgeschrieben – ausser der Stornogebühr",
-        "S2/S3 – je Beleg mit Storno: je Rechnung (ohne «fee») und Steuercode Σ Gutschriften = Zeile; nach dem "
-        "Storno keine Rechnung ausser «fee» (SQL).")
+#: Die Ausbuchungen je Beleg und Code, ohne die gegengebuchten (eine Gegenbuchung trägt die Zeilen negativ).
+_WRITEOFF_SQL = """
+    SELECT e.voucher_id, m.tax_code, sum(m.net) AS net, sum(m.tax) AS tax
+      FROM money_events e JOIN money_lines m ON m.money_event_id = e.id
+      LEFT JOIN money_events o ON o.id = e.reverses_id
+     WHERE coalesce(o.kind, e.kind) = 'writeoff' GROUP BY 1, 2"""
+
+
+@_check("I26", "Ein stornierter Beleg ist ganz gutgeschrieben bzw. ausgebucht – ausser der Stornogebühr",
+        "S2/S3 – je Beleg mit Storno und Steuercode: Σ Rechnungen (ohne «fee») − Σ Gutschriften zu ihnen − Σ "
+        "Ausbuchungen ≤ 0, Netto und Steuer je für sich (eine Ausbuchung mindert wie eine Gutschrift); nach "
+        "dem Storno keine Rechnung ausser «fee» (SQL).")
 def i26(db: Session) -> list[str]:
-    open_ = db.execute(text("""
-        SELECT x.voucher_id, i.id, l.tax_code FROM cancellations x
+    open_ = db.execute(text(f"""
+        SELECT x.voucher_id, l.tax_code,
+               sum(l.net) - coalesce(max(c.net), 0) - coalesce(max(w.net), 0) AS net,
+               sum(l.tax) - coalesce(max(c.tax), 0) - coalesce(max(w.tax), 0) AS tax
+          FROM cancellations x
           JOIN money_events i ON i.voucher_id = x.voucher_id AND i.kind IN ('invoice', 'deposit', 'partial')
           JOIN money_lines l ON l.money_event_id = i.id
-          LEFT JOIN (SELECT g.credits_id, m.tax_code, sum(m.net) AS net, sum(m.tax) AS tax
+          LEFT JOIN (SELECT g.voucher_id, m.tax_code, sum(m.net) AS net, sum(m.tax) AS tax
                        FROM money_events g JOIN money_lines m ON m.money_event_id = g.id
+                       JOIN money_events r ON r.id = g.credits_id AND r.kind <> 'fee'
                       WHERE g.kind = 'credit' GROUP BY 1, 2) c
-                 ON c.credits_id = i.id AND c.tax_code = l.tax_code
-         WHERE l.net <> coalesce(c.net, 0) OR l.tax <> coalesce(c.tax, 0)
-         ORDER BY 1, 2, 3""")).mappings()
+                 ON c.voucher_id = x.voucher_id AND c.tax_code = l.tax_code
+          LEFT JOIN ({_WRITEOFF_SQL}) w ON w.voucher_id = x.voucher_id AND w.tax_code = l.tax_code
+         GROUP BY x.voucher_id, l.tax_code
+        HAVING sum(l.net) - coalesce(max(c.net), 0) - coalesce(max(w.net), 0) > 0
+            OR sum(l.tax) - coalesce(max(c.tax), 0) - coalesce(max(w.tax), 0) > 0
+         ORDER BY 1, 2""")).mappings()
     later = db.execute(text("""
         SELECT x.voucher_id, i.id FROM cancellations x
           JOIN money_events i ON i.voucher_id = x.voucher_id AND i.kind IN ('invoice', 'deposit', 'partial')
          WHERE i.created_at > x.created_at ORDER BY 1, 2""")).mappings()
-    return ([f"Beleg {r['voucher_id']} storniert, Rechnung (Ereignis {r['id']}) Satz {r['tax_code']} nicht "
-             f"ganz gutgeschrieben" for r in open_]
+    return ([f"Beleg {r['voucher_id']} storniert, Satz {r['tax_code']}: {r['net']}/{r['tax']} weder "
+             f"gutgeschrieben noch ausgebucht" for r in open_]
             + [f"Beleg {r['voucher_id']}: Rechnung (Ereignis {r['id']}) nach dem Storno" for r in later])
 
 
 @_check("I27", "Mahnstufen der Reihe nach, je nach Ablauf der Frist",
-        "M2 – Stufe n einer Rechnung ⇒ Stufe n−1 derselben Rechnung, und Stufe n frühestens am Tag nach der "
-        "Frist von n−1 (Tag der Mahnung = Frist − 10); höchstens 3 (SQL).")
+        "M2 – Stufe 1 frühestens am Tag nach «Zahlbar bis» (Rechnungsdatum + Frist des Belegs); Stufe n einer "
+        "Rechnung ⇒ Stufe n−1 derselben Rechnung, und Stufe n frühestens am Tag nach der Frist von n−1 (Tag der "
+        "Mahnung = Frist − 10); höchstens 3 (SQL).")
 def i27(db: Session) -> list[str]:
     from app.domain import money
 
@@ -315,8 +336,49 @@ def i27(db: Session) -> list[str]:
          WHERE r.level > 3 OR (r.level > 1 AND (p.id IS NULL
                OR r.pay_until - CAST(:days AS integer) <= p.pay_until))
          ORDER BY 1, 2"""), {"days": money.REMIND_DAYS}).mappings()
-    return [f"Rechnung (Ereignis {r['money_event_id']}): Stufe {r['level']} (Frist {r['pay_until']}) ohne "
-            f"abgelaufene Stufe {r['level'] - 1} (Frist {r['before']})" for r in rows]
+    early = db.execute(text("""
+        SELECT r.money_event_id, r.pay_until, i.doc_date + v.due_days AS due FROM reminders r
+          JOIN money_events i ON i.id = r.money_event_id JOIN vouchers v ON v.id = i.voucher_id
+         WHERE r.level = 1 AND r.pay_until - CAST(:days AS integer) <= i.doc_date + v.due_days
+         ORDER BY 1"""), {"days": money.REMIND_DAYS}).mappings()
+    return ([f"Rechnung (Ereignis {r['money_event_id']}): Stufe {r['level']} (Frist {r['pay_until']}) ohne "
+             f"abgelaufene Stufe {r['level'] - 1} (Frist {r['before']})" for r in rows]
+            + [f"Rechnung (Ereignis {r['money_event_id']}): Stufe 1 (Frist {r['pay_until']}) vor dem Tag nach "
+               f"«Zahlbar bis» {r['due']}" for r in early])
+
+
+@_check("I30", "Gutschriften und Ausbuchungen mindern nie mehr, als gestellt ist",
+        "R60/E5a – je Beleg und Steuercode Σ Gutschriften + Σ Ausbuchungen (ohne gegengebuchte) ≤ Σ Rechnungen "
+        "jeder Art, brutto (eine Ausbuchung ist eine Minderung wie eine Gutschrift; sie trägt keine Rechnung, "
+        "darum je Beleg) (SQL).")
+def i30(db: Session) -> list[str]:
+    rows = db.execute(text(f"""
+        SELECT b.voucher_id, b.tax_code, b.billed, b.credited + coalesce(w.net + w.tax, 0) AS cut
+          FROM (SELECT e.voucher_id, m.tax_code,
+                       sum(CASE WHEN e.kind IN ('invoice', 'deposit', 'partial', 'fee') THEN m.net + m.tax
+                                ELSE 0 END) AS billed,
+                       sum(CASE WHEN e.kind = 'credit' THEN m.net + m.tax ELSE 0 END) AS credited
+                  FROM money_events e JOIN money_lines m ON m.money_event_id = e.id GROUP BY 1, 2) b
+          LEFT JOIN ({_WRITEOFF_SQL}) w ON w.voucher_id = b.voucher_id AND w.tax_code = b.tax_code
+         WHERE b.credited + coalesce(w.net + w.tax, 0) > b.billed ORDER BY 1, 2""")).mappings()
+    return [f"Beleg {r['voucher_id']}, Satz {r['tax_code']}: gemindert {r['cut']} > gestellt {r['billed']}"
+            for r in rows]
+
+
+@_check("I31", "Zurückbezahlt wird nie mehr, als eingegangen ist",
+        "Z1/E5a – je Beleg Σ Rückzahlungen ≤ Σ Zahlungen, brutto, je ohne die gegengebuchten (SQL).")
+def i31(db: Session) -> list[str]:
+    rows = db.execute(text("""
+        SELECT e.voucher_id,
+               sum(CASE WHEN coalesce(o.kind, e.kind) = 'payment' THEN m.net + m.tax ELSE 0 END) AS paid,
+               sum(CASE WHEN coalesce(o.kind, e.kind) = 'refund' THEN m.net + m.tax ELSE 0 END) AS refunded
+          FROM money_events e JOIN money_lines m ON m.money_event_id = e.id
+          LEFT JOIN money_events o ON o.id = e.reverses_id
+         GROUP BY 1
+        HAVING sum(CASE WHEN coalesce(o.kind, e.kind) = 'refund' THEN m.net + m.tax ELSE 0 END)
+             > sum(CASE WHEN coalesce(o.kind, e.kind) = 'payment' THEN m.net + m.tax ELSE 0 END)
+         ORDER BY 1""")).mappings()
+    return [f"Beleg {r['voucher_id']}: zurückbezahlt {r['refunded']} > bezahlt {r['paid']}" for r in rows]
 
 
 def run(db: Session, *, only: Optional[set[str]] = None) -> list[Finding]:

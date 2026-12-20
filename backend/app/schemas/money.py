@@ -74,6 +74,7 @@ class ServiceIn(BaseModel):
 _OWN = ", ".join(f"'{k}' ({w})" for k, w in _m.OWNERSHIP.items())
 _WAYS = ", ".join(f"'{k}' ({w})" for k, w in _m.ACCEPT_WAYS.items() if k != _m.LINK)
 _STAGES = ", ".join(f"'{k}' ({w})" for k, w in _m.STAGES.items())
+_INVOICE_STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.INVOICE_STATES.items())
 _OFFER_STATES = ", ".join(f"'{k}'" for k in _m.OFFER_STATES)
 
 
@@ -402,6 +403,8 @@ class IssuedOut(BaseModel):
     gross: str
     open: Optional[str] = Field(None, description="Offen je Rechnung: Betrag − Gutschriften − was ihr der "
                                 "Reihe nach angerechnet ist.")
+    state: Optional[str] = Field(None, description=f"Der Stand der Rechnung: {_INVOICE_STATES} "
+                                 "(`money.invoice_state`); leer bei einer Gutschrift.")
     due: Optional[date] = Field(None, description="Zahlbar bis.")
     overdue: bool = False
     credited: Optional[str] = Field(None, description="Brutto aller Gutschriften zu ihr.")
@@ -415,6 +418,11 @@ class IssuedOut(BaseModel):
                                                 "nichts offen.")
     may_remind: bool = False
     remind_why: Optional[str] = Field(None, description="Warum (noch) keine Mahnung geht – mit dem Datum.")
+    may_collect: bool = Field(False, description="Dreimal gemahnt, Frist vorbei, noch offen und kein "
+                              "Zahlungsbefehl abgelegt – «Zahlungsbefehl ablegen» (Feld `money.collection`).")
+    collect_part: Optional[str] = Field(None, description="Der Teil des Zahlungsbefehls im Feld "
+                                        "`money.collection` («money:collect-<Rechnungsnr>») – nur mit "
+                                        "`may_collect`.")
 
 
 class OfferOut(BaseModel):
@@ -493,6 +501,8 @@ class MoneyOut(BaseModel):
     cancelled_words: Optional[str] = Field(None, description="«Storniert am 3. März 2027».")
     may_cancel: bool = False
     cancel_why: Optional[str] = Field(None, description="Warum «Auftrag stornieren» nicht geht.")
+    cancel_credits: int = Field(0, description="Wie viele Gutschriften ein Storno stellt; 0 = ohne "
+                                "Stornogebühr entsteht kein Papier (dann nur «Ohne Mail stornieren»).")
     credits: list[IssuedOut] = Field(default_factory=list, description="Die Gutschriften, älteste zuerst.")
     credit_reasons: list[str] = Field(default_factory=lambda: list(_m.CREDIT_REASONS),
                                       description="Vorschläge für den Grund einer Gutschrift.")
@@ -533,11 +543,14 @@ class PaperOut(BaseModel):
     period: date
     document_object_id: Optional[int] = None
     journal_no: Optional[int] = None
+    lead: str = Field("", description="Der Satz der Mail (Gutschrift: mit dem Saldo danach) – die Oberfläche "
+                      "legt ihn in die Eingabe.")
 
 
 class CancelPreviewOut(BaseModel):
     """Die Papiere eines Storno, wie sie entstünden – ohne Nummer."""
     papers: list[PaperOut] = Field(default_factory=list, description="Gutschriften, dann die Stornogebühr.")
+    lead: str = Field("", description="Der Satz der Mail – was beiliegt; leer, wenn kein Papier entsteht.")
 
 
 class CancelOut(BaseModel):

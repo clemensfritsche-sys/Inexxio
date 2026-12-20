@@ -52,7 +52,7 @@ class Bill:
     word: str
     gross: Decimal
     rows: list[dict[str, str]]
-    #: Gutschreibbar je Steuercode (``money.credit_left``).
+    #: Gutschreibbar je Steuercode (``money.credit_left`` ohne die Ausbuchungen, ``money.writeoff_left``).
     left: list[dict[str, str]]
     credited: Decimal
     #: Die Gutschriften zu ihr (Ereignisse).
@@ -79,8 +79,15 @@ def bills(db: Session, voucher: Optional[Voucher]) -> list[Bill]:
         lines[ln.money_event_id].append(ln)
     papers = {d.id: d for d in db.query(Document).filter(
         Document.id.in_([e.document_id for e in invoices_ if e.document_id]))}
+    # Eine Ausbuchung mindert wie eine Gutschrift (jüngste Rechnung zuerst); gegengebucht gibt sie frei.
+    undone = {e.reverses_id for e in events if e.reverses_id}
+    off = [r for e in events if e.kind == money.WRITEOFF and e.id not in undone for r in _rows(lines[e.id])]
+    lefts = money.writeoff_left(
+        [money.credit_left(_rows(lines[e.id]), [_rows(lines[c.id]) for c in events
+                                                if c.kind == money.CREDIT and c.credits_id == e.id],
+                           voucher.currency) for e in invoices_], off, voucher.currency)
     out = []
-    for e in invoices_:
+    for e, left in zip(invoices_, lefts):
         credits = [c for c in events if c.kind == money.CREDIT and c.credits_id == e.id]
         doc = papers.get(e.document_id)
         out.append(Bill(
@@ -88,8 +95,7 @@ def bills(db: Session, voucher: Optional[Voucher]) -> list[Bill]:
             word=doc.art if doc is not None else money.EVENT_WORDS.get(e.kind, "Rechnung"),
             gross=sum((ln.net + ln.tax for ln in lines[e.id]), Decimal(0)),
             rows=_rows(lines[e.id]),
-            left=money.credit_left(_rows(lines[e.id]), [_rows(lines[c.id]) for c in credits],
-                                   voucher.currency),
+            left=left,
             credited=sum((ln.net + ln.tax for c in credits for ln in lines[c.id]), Decimal(0)),
             credits=credits))
     return out
@@ -155,7 +161,8 @@ def credit_problem(db: Session, voucher: Optional[Voucher], bill: Bill, mode: st
         return (f"Der Auftrag ist storniert – die {bill.word} {bill.number} ist ganz gutgeschrieben; nur "
                 f"die Stornogebühr bleibt gutschreibbar.")
     if not bill.left:
-        return f"Die {bill.word} {bill.number} ist ganz gutgeschrieben – es ist nichts mehr gutschreibbar."
+        return (f"Die {bill.word} {bill.number} ist ganz gutgeschrieben bzw. ausgebucht – es ist nichts mehr "
+                f"gutschreibbar.")
     if mode == money.BY_LINES and bill.event.kind != money.INVOICE:
         return (f"«{money.CREDIT_MODES[money.BY_LINES]}» geht nur an der Rechnung mit Positionen (Schluss- bzw. "
                 f"Einzelrechnung) – an der {bill.word} {bill.number} «{money.CREDIT_MODES[money.BY_RATES]}».")
@@ -208,16 +215,6 @@ def _value(value: Optional[str], field_: str) -> Optional[Decimal]:
         raise Invalid(str(exc), field=field_) from None
 
 
-def _reason(value: Optional[str]) -> str:
-    reason = (value or "").strip()
-    if not reason:
-        raise Invalid("Eine Gutschrift braucht ihren Grund – er steht auf dem Papier.", field="reason")
-    if len(reason) > money.REASON_MAX:
-        raise Invalid(f"Der Grund ist zu lang ({len(reason)} Zeichen, höchstens {money.REASON_MAX}).",
-                      field="reason")
-    return reason
-
-
 def _by_lines(db: Session, c_voucher: Voucher, bill: Bill, data: Any
               ) -> tuple[list[dict[str, str]], list[tuple[money.LineLeft, Optional[Decimal], Decimal]]]:
     """«Je Position»: je Zeile Menge oder Betrag netto (``money.line_credit``), je Code summiert und als
@@ -226,13 +223,16 @@ def _by_lines(db: Session, c_voucher: Voucher, bill: Bill, data: Any
     left = {x.id: x for x in lines_left(db, c_voucher, bill)}
     picked: list[tuple[money.LineLeft, Optional[Decimal], Decimal]] = []
     seen: set[int] = set()
-    for row in data.lines or []:
+    for i, row in enumerate(data.lines or []):
         line = left.get(row.line)
         if line is None or row.line in seen:
             raise Invalid(f"Die Position {row.line} gehört nicht (bzw. zweimal) zur Rechnung {bill.number}.",
-                          field="lines")
+                          field=f"lines.{i}.line")
         seen.add(row.line)
-        quantity, net = _value(row.quantity, "quantity"), _value(row.net, "net")
+        quantity, net = _value(row.quantity, f"lines.{i}.quantity"), _value(row.net, f"lines.{i}.net")
+        why = money.line_credit_problem(line, quantity, net, c_voucher.currency)
+        if why:
+            raise Invalid(why[1], field=f"lines.{i}" if why[0] == "lines" else f"lines.{i}.{why[0]}")
         picked.append((line, quantity, money.line_credit(line, quantity, net, c_voucher.currency)))
     if not picked:
         raise Invalid("Wähle mindestens eine Position mit Menge oder Betrag.", field="lines")
@@ -251,15 +251,18 @@ def _by_lines(db: Session, c_voucher: Voucher, bill: Bill, data: Any
 
 
 def _by_rates(voucher: Voucher, bill: Bill, data: Any) -> list[dict[str, str]]:
+    """«Betrag je Satz»: je Code brutto; eine Abweisung nennt den Pfad der Zeile («rates.1.gross»)."""
     amounts: dict[str, Decimal] = {}
-    for row in data.rates or []:
-        value = _value(row.gross, "rates")
+    paths: dict[str, str] = {}
+    for i, row in enumerate(data.rates or []):
+        value = _value(row.gross, f"rates.{i}.gross")
         if value is None:
             continue
         if row.code in amounts:
-            raise Invalid(f"Der Steuercode «{row.code}» steht zweimal.", field="rates")
+            raise Invalid(f"Der Steuercode «{row.code}» steht zweimal.", field=f"rates.{i}.code")
         amounts[row.code] = value
-    return money.credit_rows(bill.left, amounts, gross=True, currency=voucher.currency)
+        paths[row.code] = f"rates.{i}.gross"
+    return money.credit_rows(bill.left, amounts, gross=True, currency=voucher.currency, fields=paths)
 
 
 def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CreditDraft:
@@ -269,7 +272,7 @@ def draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -
     bill = _bill_of(db, voucher, data.invoice, order)
     assert voucher is not None
     assert_credit(db, actor, voucher, bill, data.mode)
-    reason = _reason(data.reason)
+    reason = money.assert_reason(money.CREDIT, data.reason)
     picked: list[tuple[money.LineLeft, Optional[Decimal], Decimal]] = []
     if data.mode == money.BY_WHOLE:
         rows = money.credit_whole(bill.left)
@@ -324,10 +327,18 @@ def _out(word: str, html: str, gross: Decimal, c_voucher: Voucher, db: Session, 
             "document_object_id": None, "journal_no": None}
 
 
+def lead(db: Session, c: CreditDraft) -> str:
+    """Der Satz der Mail (``money.credit_lead``) – mit dem Saldo, wie er nach dieser Gutschrift stünde."""
+    from . import payments
+    after = payments.balance_of(db, c.voucher, [money.Entry(money.CREDIT, c.gross)])
+    return money.credit_lead(amount=c.gross, invoice=c.invoice.number, after=after, currency=c.voucher.currency)
+
+
 def preview(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> dict[str, Any]:
-    """Die Gutschrift, wie sie freigegeben würde – ohne Nummer; zieht und speichert nichts."""
+    """Die Gutschrift, wie sie freigegeben würde – ohne Nummer, mit dem Satz der Mail (``lead``); zieht und
+    speichert nichts."""
     c = draft(db, actor, order_nr, data)
-    return _out(ART, paper(db, c, None), c.gross, c.voucher, db, c.doc_date)
+    return {**_out(ART, paper(db, c, None), c.gross, c.voucher, db, c.doc_date), "lead": lead(db, c)}
 
 
 def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:
@@ -476,13 +487,15 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
 
 
 def cancel_preview(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> dict[str, Any]:
-    """Die Papiere des Storno, wie sie entstünden – ohne Nummer; nichts gespeichert."""
+    """Die Papiere des Storno, wie sie entstünden – ohne Nummer, mit dem Satz der Mail (``lead``, leer ohne
+    Papier); nichts gespeichert."""
     s = cancel_draft(db, actor, order_nr, data)
     papers = [_out(ART, paper(db, c, None), c.gross, s.voucher, db, c.doc_date) for c in s.credits]
     if s.fee is not None:
         papers.append(_out(invoices.ART, fee_paper(db, s.fee, None), s.fee.gross, s.voucher, db,
                            s.fee.doc_date))
-    return {"papers": papers}
+    return {"papers": papers, "lead": money.storno_lead(credits=len(s.credits), fee=s.fee is not None)
+            if papers else ""}
 
 
 def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> list[Document]:
@@ -570,7 +583,7 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
                                     "net": cur.money(x.net, voucher.currency)}
                                    for x in lines_left(db, voucher, b) if x.net > 0]})
         if b.event.id in states:
-            row.update(reminders.out(db, states[b.event.id], voucher, today))
+            row.update(reminders.out(db, states[b.event.id], voucher, today, allowed=allowed))
         rows.append(row)
     credit_events = [c for b in found for c in b.credits]
     gone = beleg.cancellation_of(db, voucher)
@@ -581,4 +594,5 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
             "credits": [invoices.issued_out(db, c) for c in sorted(credit_events, key=lambda e: e.id)],
             "cancelled": gone is not None, "cancelled_words": beleg.cancelled_words(gone) if gone else None,
             "may_cancel": why_cancel is None, "cancel_why": why_cancel,
+            "cancel_credits": sum(1 for b in found if b.gross != 0 and b.left) if gone is None else 0,
             "delivery_hint": reminders.hint(db, order, voucher)}
