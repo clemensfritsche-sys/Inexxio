@@ -438,6 +438,22 @@ def test_customs_halt_only_with_export(db, staff):
     assert "Zolltarif" not in html
 
 
+def test_discount_to_zero_is_no_proforma(db, staff):
+    """►► A4: eine Ausfuhr, die erst ein Abzug auf 0 bringt, wird keine Proforma mit «Wert für Zollzwecke» 0.00 –
+    sie hält am Preis des Abzugs (``lines.1.price``). Gegenprobe: ein Abzug, der nicht auf 0 bringt, hält nicht;
+    die Ware mit Preis 0 und Zollwert ist die Proforma. ◄◄"""
+    order = _order(db, staff, lines=[_goods(), _goods(text="Rabatt", price="-8000.00")])
+    beleg.set_ownership(db, order.object_id, "party")
+    _dap(db, order)
+    with pytest.raises(Invalid) as e:
+        invoices.preview(db, order.object_id, ServiceIn())
+    assert e.value.field == "lines.1.price" and "Abzug" in str(e.value)
+    assert not beleg.view(db, order.object_id, staff)["may_issue"]
+    rabatt = beleg.lines_of(db, beleg.voucher_of(db, order))[1]
+    beleg.change_line(db, order.object_id, rabatt.id, LinePatch(price="-1000.00"))
+    assert "Proforma" not in invoices.preview(db, order.object_id, ServiceIn())["html"]
+
+
 def test_export_needs_an_incoterm_with_its_place_on_every_paper(db, staff):
     """A3: mit Ausfuhr ist die Lieferbedingung samt Ort Pflicht – Rechnung und Offerte halten am Feld
     ``incoterm``, ohne Ort an ``incoterm_place``; die Ansicht nennt den Satz am Feld. Gegenprobe: mit «DAP

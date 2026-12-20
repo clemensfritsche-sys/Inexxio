@@ -458,10 +458,26 @@ def customs_problem(line: Any) -> Optional[tuple[str, str]]:
 def customs_halt(lines: Iterable[Any]) -> Optional[tuple[str, str]]:
     """Der erste Halt der Zollangaben über alle Positionen – (Feld ``lines.{i}.<feld>``, Satz mit Position) oder
     ``None`` (``i`` ab 0, in der Reihenfolge der Positionen, wie ``vat_place.order_halt``)."""
+    lines = list(lines)
     for i, ln in enumerate(lines):
         found = customs_problem(ln)
         if found:
             return f"lines.{i}.{found[0]}", f"Position {ln.pos} «{ln.text}»: {found[1]}"
+    return _discount_to_zero(lines)
+
+
+def _discount_to_zero(lines: list[Any]) -> Optional[tuple[str, str]]:
+    """Eine Ausfuhr über 0, die erst ein Abzug auf 0 bringt, ist keine Proforma: ihr «Wert für Zollzwecke»
+    wäre 0.00. Halt am Preis des Abzugs – die Ware gehört mit Preis 0 und Zollwert auf die Proforma."""
+    if vp.EXPORT not in {ln.tax_code for ln in lines}:
+        return None
+    if sum((D(ln.quantity) * D(ln.price) for ln in lines), D(0)) != 0:
+        return None
+    for i, ln in enumerate(lines):
+        if D(ln.price) < 0:
+            return (f"lines.{i}.price", f"Position {ln.pos} «{ln.text}»: ein Abzug bringt die Ausfuhr auf 0 – "
+                    "das wäre eine Proforma mit Zollwert 0. Für die Proforma die Ware mit Preis 0 und ihrem Zollwert "
+                    "erfassen, ohne Abzug.")
     return None
 
 
