@@ -8743,6 +8743,64 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/currency": {
+      "put": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Set Currency",
+        "description": "Die Währung des Auftrags setzen (CHF oder EUR) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier; die Preise bleiben Zahlen, sie werden nicht umgerechnet.",
+        "operationId": "set_currency_api_v1_erp_orders__object_id__money_currency_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrencyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/abroad": {
       "put": {
         "tags": [
@@ -9998,6 +10056,78 @@
         }
       }
     },
+    "/api/v1/erp/rates": {
+      "get": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Rates Of",
+        "description": "Die Kurse je Währung (ESTV-Monatsmittel): die letzten zwölf Monate und der nächste – nur der Admin.",
+        "operationId": "rates_of_api_v1_erp_rates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Rate Enter",
+        "description": "Den Kurs einer Währung für einen Monat eintragen (ESTV-Monatsmittel, Franken für 1 Einheit) – eine Berichtigung ist ein neuer Eintrag, der jüngste gilt; nur der Admin.",
+        "operationId": "rate_enter_api_v1_erp_rates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/erp/companies/{object_id}/periods": {
       "get": {
         "tags": [
@@ -11078,6 +11208,18 @@
             "type": "string",
             "title": "Currency",
             "description": "Die Währung (ISO 4217), wie in der Datei."
+          },
+          "instructed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructed",
+            "description": "Der Betrag, den der Zahler in Auftrag gab, mit Währung («899.85 EUR», InstdAmt) – eine Rechnung in EUR wird mit ihm bezahlt, gutgeschrieben in CHF ist `amount`."
           },
           "reference": {
             "anyOf": [
@@ -13097,6 +13239,25 @@
         ],
         "title": "CreditRateIn",
         "description": "**Je Steuercode, was gutgeschrieben wird** – brutto."
+      },
+      "CurrencyIn": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "CHF",
+              "EUR"
+            ],
+            "title": "Currency",
+            "description": "CHF oder EUR (der QR-Zahlteil kennt nur sie). Die Preise bleiben Zahlen – sie werden nicht umgerechnet. Fest ab dem ersten Papier (Offerte, Rechnung, Quittung)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency"
+        ],
+        "title": "CurrencyIn",
+        "description": "**Die Währung des Auftrags** (E5b-1) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten\nPapier."
       },
       "DayOut": {
         "properties": {
@@ -16959,6 +17120,55 @@
             "type": "string",
             "title": "Currency"
           },
+          "currencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Currencies",
+            "description": "Die Währungen, in denen verkauft wird (CHF, EUR)."
+          },
+          "currency_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Why",
+            "description": "Warum sich die Währung nicht mehr ändern lässt (ein Papier ist freigegeben) – leer: änderbar."
+          },
+          "currency_note": {
+            "type": "string",
+            "title": "Currency Note",
+            "default": ""
+          },
+          "rate_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Line",
+            "description": "In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder der Satz, dass er fehlt."
+          },
+          "rate_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Hint",
+            "description": "Woher der Kurs kommt."
+          },
           "due_days": {
             "type": "integer",
             "title": "Due Days"
@@ -18281,6 +18491,12 @@
           "open": {
             "type": "string",
             "title": "Open"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Die Währung des Postens (E5b-1) – Summen nie gemischt.",
+            "default": "CHF"
           }
         },
         "type": "object",
@@ -18310,6 +18526,14 @@
             "title": "Items",
             "default": []
           },
+          "sums": {
+            "items": {
+              "$ref": "#/components/schemas/OpenSumOut"
+            },
+            "type": "array",
+            "title": "Sums",
+            "description": "Was offen ist, je Währung (über alle Seiten)."
+          },
           "next": {
             "anyOf": [
               {
@@ -18327,7 +18551,30 @@
           "company"
         ],
         "title": "OpenItemsOut",
-        "description": "**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten."
+        "description": "**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten; Summen je Währung."
+      },
+      "OpenSumOut": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "open": {
+            "type": "string",
+            "title": "Open"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "open",
+          "count"
+        ],
+        "title": "OpenSumOut"
       },
       "OrderIn": {
         "properties": {
@@ -19305,7 +19552,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Amount",
-            "description": "Der Betrag BRUTTO in CHF, grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist."
+            "description": "Der Betrag BRUTTO in der Währung des Auftrags (`currency`), grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist."
           },
           "day": {
             "anyOf": [
@@ -19350,6 +19597,19 @@
             ],
             "title": "Reference",
             "description": "Die Referenz der Bank bzw. der Gutschrift (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine."
+          },
+          "chf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chf",
+            "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer."
           }
         },
         "type": "object",
@@ -20323,6 +20583,109 @@
         "title": "QstReportIn",
         "description": "►► **Quellensteuer abrechnen** – das Dokument für Kanton und Periode, in die ``month`` fällt;\nerst nach dem Ende der Periode. ◄◄"
       },
+      "RateCurrencyOut": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/RateMonthOut"
+            },
+            "type": "array",
+            "title": "Months",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency"
+        ],
+        "title": "RateCurrencyOut"
+      },
+      "RateIn": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "description": "Die Währung (ISO 4217, drei Grossbuchstaben, nicht CHF), z. B. «EUR»."
+          },
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month",
+            "description": "Der Monat – sein Erster («2027-03-01»), höchstens der nächste."
+          },
+          "rate": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Rate",
+            "description": "Der Kurs: Franken für 1 Einheit der Währung, über 0, höchstens 6 Nachkommastellen («0.94», «0.931400») – das ESTV-Monatsmittel, publiziert um den 25. des Vormonats."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "month",
+          "rate"
+        ],
+        "title": "RateIn",
+        "description": "**Einen Kurs eintragen** (E5b-1) – das ESTV-Monatsmittel einer Währung für einen Monat; eine Berichtigung ist\nein neuer Eintrag für denselben Monat (der jüngste gilt)."
+      },
+      "RateMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words",
+            "description": "«März 2027»."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "Der geltende Kurs (der jüngste Eintrag) – leer: fehlt."
+          },
+          "corrected": {
+            "type": "integer",
+            "title": "Corrected",
+            "description": "Wie oft er berichtigt wurde.",
+            "default": 0
+          },
+          "entered": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "words"
+        ],
+        "title": "RateMonthOut"
+      },
       "Rates": {
         "properties": {
           "normal_weekly_minutes": {
@@ -20580,6 +20943,40 @@
         ],
         "title": "RatesIn",
         "description": "►► **Die Sätze einer eigenen Gesellschaft ab Stichtag** – der ganze Satz, ab dem 1. eines\nMonats; eine Berichtigung ist ein neuer Satz mit demselben Stichtag. ◄◄"
+      },
+      "RatesOut": {
+        "properties": {
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/RateCurrencyOut"
+            },
+            "type": "array",
+            "title": "Currencies",
+            "default": []
+          },
+          "next": {
+            "type": "string",
+            "format": "date",
+            "title": "Next",
+            "description": "Der späteste Monat, für den sich ein Kurs eintragen lässt."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "next",
+          "source",
+          "hint"
+        ],
+        "title": "RatesOut",
+        "description": "**Die Kurse** – je Währung die letzten zwölf Monate und der nächste (nur Admin)."
       },
       "RatesRowOut": {
         "properties": {
@@ -20908,6 +21305,19 @@
             ],
             "title": "Reference",
             "description": "Die Referenz der Bank (höchstens 80 Zeichen), eindeutig je Gesellschaft; leer = keine."
+          },
+          "chf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chf",
+            "description": "Nur in Fremdwährung (EUR): der Betrag, den die Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer."
           }
         },
         "type": "object",

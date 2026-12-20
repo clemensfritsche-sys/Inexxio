@@ -57,6 +57,9 @@ def _customer(db, country: str, zip_code: str, *, firm: bool = True, vat: str | 
 
 def _order(db, staff, country="DE", zip_code="78462", *, firm=True, vat="DE123456789", lines=()):
     order = make_order(db, staff, customer=_customer(db, country, zip_code, firm=firm, vat=vat))
+    # Seit E5b-1 bekäme ein Kunde in DE/AT den Beleg in EUR (W1); der Ort der Leistung hängt nicht an der
+    # Währung – diese Fälle rechnen in CHF wie zuvor (W2: die Wahl bis zum ersten Papier).
+    beleg.set_currency(db, order.object_id, "CHF")
     for ln in lines:
         beleg.add_line(db, order.object_id, ln)
     return order

@@ -223,6 +223,10 @@ class RefundIn(BaseModel):
                                  "oder eine Firma; leer = wer zuletzt bezahlt hat (`refund_payee`).")
     reference: Optional[str] = Field(None, max_length=80, description="Die Referenz der Bank (höchstens 80 "
                                      "Zeichen), eindeutig je Gesellschaft; leer = keine.")
+    chf: Optional[str] = Field(None, max_length=20, description="Nur in Fremdwährung (EUR): der Betrag, den die "
+                               "Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei "
+                               "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
+                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
 
 
 class CardRefundIn(BaseModel):
@@ -256,6 +260,48 @@ class InvoiceIn(PartIn):
     credit: Optional[CreditIn] = Field(None, description="Nur bei 'credit': die Gutschrift.")
     cancel: Optional[CancelIn] = Field(None, description="Nur bei 'cancel': der Storno.")
     reminder: Optional[ReminderIn] = Field(None, description="Nur bei 'reminder': die Rechnung.")
+
+
+class CurrencyIn(BaseModel):
+    """**Die Währung des Auftrags** (E5b-1) – vorbelegt aus dem Land der Rechnungsanschrift, änderbar bis zum ersten
+    Papier."""
+
+    currency: Literal["CHF", "EUR"] = Field(description="CHF oder EUR (der QR-Zahlteil kennt nur sie). Die Preise "
+                                            "bleiben Zahlen – sie werden nicht umgerechnet. Fest ab dem ersten Papier "
+                                            "(Offerte, Rechnung, Quittung).")
+
+
+class RateIn(BaseModel):
+    """**Einen Kurs eintragen** (E5b-1) – das ESTV-Monatsmittel einer Währung für einen Monat; eine Berichtigung ist
+    ein neuer Eintrag für denselben Monat (der jüngste gilt)."""
+
+    currency: str = Field(min_length=3, max_length=3, pattern=r"^[A-Z]{3}$",
+                          description="Die Währung (ISO 4217, drei Grossbuchstaben, nicht CHF), z. B. «EUR».")
+    month: date = Field(description="Der Monat – sein Erster («2027-03-01»), höchstens der nächste.")
+    rate: str = Field(max_length=20, description="Der Kurs: Franken für 1 Einheit der Währung, über 0, höchstens "
+                      "6 Nachkommastellen («0.94», «0.931400») – das ESTV-Monatsmittel, publiziert um den 25. des "
+                      "Vormonats.")
+
+
+class RateMonthOut(BaseModel):
+    month: date
+    words: str = Field(description="«März 2027».")
+    rate: Optional[str] = Field(None, description="Der geltende Kurs (der jüngste Eintrag) – leer: fehlt.")
+    corrected: int = Field(0, description="Wie oft er berichtigt wurde.")
+    entered: Optional[datetime] = None
+
+
+class RateCurrencyOut(BaseModel):
+    currency: str
+    months: list[RateMonthOut] = []
+
+
+class RatesOut(BaseModel):
+    """**Die Kurse** – je Währung die letzten zwölf Monate und der nächste (nur Admin)."""
+    currencies: list[RateCurrencyOut] = []
+    next: date = Field(description="Der späteste Monat, für den sich ein Kurs eintragen lässt.")
+    source: str
+    hint: str
 
 
 class OwnershipIn(BaseModel):
@@ -314,8 +360,8 @@ class PeriodIn(BaseModel):
 class PaymentIn(BaseModel):
     """**Eine Zahlung erfassen** – Geld kam zum Beleg des Auftrags herein (E3)."""
 
-    amount: str = Field(max_length=20, description="Der Betrag BRUTTO in CHF, grösser als 0, zwei "
-                        "Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.")
+    amount: str = Field(max_length=20, description="Der Betrag BRUTTO in der Währung des Auftrags (`currency`), "
+                        "grösser als 0, zwei Nachkommastellen («1037.76», «1'000.00»); vorbelegt ist, was offen ist.")
     day: Optional[date] = Field(None, description="Valuta – der Tag, an dem das Geld einging, nicht "
                                 "in der Zukunft; leer = heute. Ist seine Periode abgeschlossen, gilt "
                                 "die nächste offene.")
@@ -326,6 +372,10 @@ class PaymentIn(BaseModel):
     reference: Optional[str] = Field(None, max_length=80, description="Die Referenz der Bank bzw. "
                                      "der Gutschrift (höchstens 80 Zeichen), eindeutig je "
                                      "Gesellschaft; leer = keine.")
+    chf: Optional[str] = Field(None, max_length=20, description="Nur in Fremdwährung (EUR): der Betrag, den die "
+                               "Bank in CHF gutschrieb bzw. belastete («838.12») – Pflicht bei einer Überweisung, bei "
+                               "bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); daraus der Kurs der "
+                               "Zahlung (CHF ÷ Betrag, Quelle «Bank» bzw. «Karte»). In CHF leer.")
 
 
 class WriteOffIn(BaseModel):
@@ -410,12 +460,20 @@ class OpenItemOut(BaseModel):
     due: date
     overdue: bool
     open: str
+    currency: str = Field("CHF", description="Die Währung des Postens (E5b-1) – Summen nie gemischt.")
+
+
+class OpenSumOut(BaseModel):
+    currency: str
+    open: str
+    count: int
 
 
 class OpenItemsOut(BaseModel):
-    """**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten."""
+    """**Offene Posten** einer eigenen Gesellschaft – die ältesten fälligen zuerst, in Seiten; Summen je Währung."""
     company: int
     items: list[OpenItemOut] = []
+    sums: list[OpenSumOut] = Field(default_factory=list, description="Was offen ist, je Währung (über alle Seiten).")
     #: Die Stelle der nächsten Seite (``after``) – leer: keine weitere.
     next: Optional[str] = None
 
@@ -574,6 +632,13 @@ class MoneyOut(BaseModel):
     company: int
     party: int
     currency: str
+    currencies: list[str] = Field(default_factory=list, description="Die Währungen, in denen verkauft wird (CHF, EUR).")
+    currency_why: Optional[str] = Field(None, description="Warum sich die Währung nicht mehr ändern lässt (ein "
+                                        "Papier ist freigegeben) – leer: änderbar.")
+    currency_note: str = ""
+    rate_line: Optional[str] = Field(None, description="In Fremdwährung: «Kurs 0.94000 CHF/EUR | März 2027» – oder "
+                                     "der Satz, dass er fehlt.")
+    rate_hint: Optional[str] = Field(None, description="Woher der Kurs kommt.")
     due_days: int
     lines: list[LineOut] = []
     #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag) – Schlüssel die Art,
@@ -732,6 +797,9 @@ class BankRow(BaseModel):
     day: date = Field(description="Valuta, sonst Buchungsdatum.")
     amount: str = Field(description="Der Betrag der Gutschrift (Dezimalzahl, Punkt).")
     currency: str = Field(description="Die Währung (ISO 4217), wie in der Datei.")
+    instructed: Optional[str] = Field(None, description="Der Betrag, den der Zahler in Auftrag gab, mit Währung "
+                                      "(«899.85 EUR», InstdAmt) – eine Rechnung in EUR wird mit ihm bezahlt, "
+                                      "gutgeschrieben in CHF ist `amount`.")
     reference: Optional[str] = Field(None, description="Die strukturierte Referenz (RF… oder QR-Referenz), "
                                                        "wie in der Datei.")
     debtor: Optional[str] = Field(None, description="Der Name des Zahlers aus der Datei.")

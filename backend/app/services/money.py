@@ -33,7 +33,7 @@ from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
 from ..schemas.money import LineIn, LinePatch
-from . import address_book, objects, people, sites
+from . import address, address_book, objects, people, sites
 
 #: Die Zahlungsfrist eines neuen Belegs.
 DUE_DAYS = 30
@@ -56,16 +56,16 @@ def content_of(db: Session, order: Order) -> dict[str, Any]:
 
 
 def voucher_of(db: Session, order: Order, *, create: bool = False) -> Optional[Voucher]:
-    """Der Beleg des Auftrags (Einnahme, an seine Partei) – mit ``create`` angelegt."""
+    """Der Beleg des Auftrags (Einnahme, an seine Partei) – mit ``create`` angelegt, in der Währung aus dem
+    Land der Rechnungsanschrift (E5b-1, W1: ``money.sale_currency`` – die Währung der Gesellschaft entscheidet
+    nicht mehr; geändert wird bis zum ersten Papier mit ``set_currency``)."""
     row = (db.query(Voucher).filter(Voucher.order_id == order.id,
                                     Voucher.party_object_id == order.party_object_id,
                                     Voucher.direction == vo.IN).first())
     if row is None and create:
-        company = sites.require_own(db, order.company_object_id)
-        currency = (company.currency or money.HOME_CURRENCY).upper()
-        problem = money.currency_problem(currency)
-        if problem:
-            raise Invalid(problem)
+        sites.require_own(db, order.company_object_id)
+        country = billing(db, order).get("country")
+        currency = money.sale_currency(address.iso2(country) if country else None)
         row = Voucher(order_id=order.id, company_object_id=order.company_object_id,
                       party_object_id=order.party_object_id, direction=vo.IN,
                       currency=currency, due_days=DUE_DAYS)
@@ -467,6 +467,49 @@ def set_terms(db: Session, order_nr: int, due_days: int) -> Voucher:
     return voucher
 
 
+def currency_change_problem(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Warum sich die Währung nicht mehr ändern lässt** (E5b-1, W2) – oder ``None``: fest, sobald ein Papier
+    freigegeben ist (Offerte, Rechnung jeder Art, Quittung – jedes Geldereignis am Beleg), und an einem stornierten
+    Auftrag. ◄◄"""
+    from . import offers
+    if voucher is None:
+        return None
+    if cancellation_of(db, voucher) is not None:
+        return "Der Auftrag ist storniert – seine Währung bleibt."
+    if offers.offers_of(db, voucher) or db.query(MoneyEvent.id).filter(
+            MoneyEvent.voucher_id == voucher.id).first() is not None:
+        return (f"Für diesen Auftrag ist schon ein Papier in {voucher.currency} freigegeben – die Währung steht "
+                "darauf fest.")
+    return None
+
+
+def assert_currency_change(db: Session, voucher: Optional[Voucher]) -> None:
+    """``currency_change_problem`` als Tor – 409 ``issued``."""
+    why = currency_change_problem(db, voucher)
+    if why:
+        raise Conflict(why, code="issued", field="currency")
+
+
+#: Der Satz zum Wechsel der Währung (W2) – die Preise werden nicht umgerechnet.
+CURRENCY_NOTE = "Die Preise bleiben Zahlen – sie werden nicht umgerechnet."
+
+
+def set_currency(db: Session, order_nr: int, currency: str) -> Voucher:
+    """►► **Die Währung des Belegs** (E5b-1, W2) – CHF oder EUR, bis zum ersten Papier; die Preise bleiben
+    Zahlen (``CURRENCY_NOTE``). ◄◄"""
+    order = order_of(db, order_nr)
+    lock(db, order)
+    voucher = voucher_of(db, order, create=True)
+    assert voucher is not None
+    code = (currency or "").strip().upper()
+    money.assert_currency(code)
+    if code != voucher.currency:
+        assert_currency_change(db, voucher)
+        voucher.currency = code
+        db.flush()
+    return voucher
+
+
 def set_ownership(db: Session, order_nr: int, ownership: str) -> Voucher:
     """►► **Die Eigentumswahl** (R15) – ``party`` · ``us``; änderbar bis zur Zusage bzw. Rechnung. ◄◄"""
     order = order_of(db, order_nr)
@@ -534,6 +577,24 @@ def line_dict(line: VoucherLine) -> dict[str, Any]:
             "zero_reason": line.zero_reason}
 
 
+def currency_view(db: Session, voucher: Optional[Voucher], currency: str, today: Any) -> dict[str, Any]:
+    """►► **Währung und Kurs im Abschnitt «Geld»** (E5b-1, §2.5): die Wahl CHF · EUR, solange sie geht (sonst der
+    Satz), in Fremdwährung die leise Zeile «Kurs 0.94000 CHF/EUR | März 2027» mit ihrer Quelle. ◄◄"""
+    from . import fx
+    out: dict[str, Any] = {"currencies": list(money.SALE_CURRENCIES),
+                           "currency_why": currency_change_problem(db, voucher),
+                           "currency_note": CURRENCY_NOTE, "rate_line": None, "rate_hint": None}
+    if currency != money.HOME_CURRENCY:
+        row = fx.rate_of(db, currency, today)
+        if row is None:
+            out["rate_line"] = fx.missing_words(currency, today)
+        else:
+            out["rate_line"] = (f"Kurs {money.rate_shown(row.rate)} {money.HOME_CURRENCY}/{currency}{money.SEP}"
+                                f"{fx.month_words(row.month)}")
+            out["rate_hint"] = money.RATE_SOURCES[row.source] if row.source in money.RATE_SOURCES else row.source
+    return out
+
+
 def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, Any]:
     """►► **Der Abschnitt «Geld»** – Positionen, Summen je Satz, gestellte Rechnungen,
     ``may_issue`` mit Satz; dazu Saldo, Zustand, fällig, die Geldereignisse und was ``viewer`` mit
@@ -541,8 +602,9 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
     from . import invoices, payments
     order = order_of(db, order_nr)
     voucher = voucher_of(db, order)
-    currency = voucher.currency if voucher is not None else money.HOME_CURRENCY
     bill = billing(db, order)
+    currency = voucher.currency if voucher is not None else money.sale_currency(
+        address.iso2(bill["country"]) if bill.get("country") else None)
     today = clock.today()
     rows = lines_of(db, voucher)
     lines = []
@@ -569,7 +631,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
     why = invoices.issue_problem(db, order, voucher, today)
     from . import credits, offers
     return {"order": order.object_id, "company": order.company_object_id,
-            "party": order.party_object_id, "currency": currency,
+            "party": order.party_object_id, "currency": currency, **currency_view(db, voucher, currency, today),
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
             **abroad_view(db, order, voucher, bill),

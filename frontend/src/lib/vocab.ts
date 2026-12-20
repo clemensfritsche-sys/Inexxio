@@ -345,6 +345,21 @@ export const MONEY_STAGES = {
 } as const;
 export type MoneyStage = keyof typeof MONEY_STAGES;
 
+/** Woher der Kurs eines Geldereignisses in Fremdwährung kommt (E5b-1, `money.RATE_SOURCES`) – Quelle → Hover. */
+export const RATE_SOURCES = {
+  "ESTV-Monatsmittel": "ESTV-Monatsmittelkurs, publiziert um den 25. des Vormonats",
+  "Bank": "Der Betrag, den die Bank in Franken gutschrieb oder belastete",
+  "Karte": "Der Betrag in Franken auf dem Beleg des Terminals",
+} as const;
+export type RateSource = keyof typeof RATE_SOURCES;
+
+/** In diesen Währungen verkauft das ERP (E5b-1, `money.SALE_CURRENCIES`). */
+export const SALE_CURRENCIES = {
+  "CHF": "CHF",
+  "EUR": "EUR",
+} as const;
+export type SaleCurrency = keyof typeof SALE_CURRENCIES;
+
 /** Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`). */
 export const CREDIT_MODES = {
   "whole": "Ganze Rechnung",

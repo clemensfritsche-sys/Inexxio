@@ -114,9 +114,9 @@ def test_rates_follow_the_service_date_and_one_rounding():
 # Positionen
 # ---------------------------------------------------------------------------
 
-def test_a_line_gets_its_code_from_the_place_and_foreign_currency_is_blocked(db, staff):
+def test_a_line_gets_its_code_from_the_place_and_only_chf_and_eur_are_sold(db, staff):
     """Der Code folgt dem Ort der Leistung (Inland: normal; Ware nach DE: Ausfuhr, fest – kein Inlandsatz);
-    Fremdwährung «kommt mit E5»."""
+    verkauft wird seit E5b-1 in CHF oder EUR (W1, der QR-Zahlteil kennt nur sie) – eine andere Währung nie."""
     order = make_order(db, staff)
     ln = beleg.add_line(db, order.object_id, line())
     assert ln.tax_code == "normal"
@@ -125,7 +125,7 @@ def test_a_line_gets_its_code_from_the_place_and_foreign_currency_is_blocked(db,
     with pytest.raises(Invalid) as e:
         beleg.add_line(db, abroad.object_id, line(kind="goods", tax_code="normal"))
     assert "Ort der Leistung" in e.value.detail and e.value.field == "tax_code"
-    assert money.currency_problem("EUR") and money.LATER_E5 in money.currency_problem("EUR")
+    assert money.currency_problem("EUR") is None and "CHF oder EUR" in money.currency_problem("USD")
 
 
 def test_lines_change_and_drop_softly(db, staff):

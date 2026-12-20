@@ -118,6 +118,8 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   ['erp/orders/*/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/money', ['orders', 'order', 'company', 'todo', 'documents', 'documentsOf', 'document', ...LOGGED]],
   ['erp/orders', ['orders', 'order', ...LOGGED]],
+  // Ein Kurs (E5b-1) nimmt die Aufgabe «Kurs eintragen» weg und gibt Papieren in Fremdwährung den Weg frei.
+  ['erp/rates', ['company', 'orders', 'order', 'todo', ...LOGGED]],
   // Bücher abschliessen ändert nur die Gesellschaft.
   ['erp/companies/*/periods', ['company', ...LOGGED]],
   // Eine Bankdatei prüfen speichert nichts; übernehmen bucht Zahlungen und legt den Bankauszug ab.

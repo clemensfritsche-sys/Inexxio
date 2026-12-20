@@ -49,11 +49,24 @@ def _invoice_out(db: Session, voucher: Voucher, open_: Decimal) -> dict[str, Any
             "open": cur.money(open_, voucher.currency)}
 
 
+def paid_of(c: camt.Credit, voucher: Voucher) -> Optional[tuple[Decimal, Optional[Decimal]]]:
+    """►► **Was die Gutschrift an die Rechnung zahlt** (E5b-1, W9): in CHF ihr Betrag; in Fremdwährung der Betrag
+    aus ``InstdAmt`` in der Währung der Rechnung und die gutgeschriebenen CHF aus ``Amt`` – ohne ihn ``None``. ◄◄"""
+    if voucher.currency == money.HOME_CURRENCY:
+        return c.amount, None
+    if c.instructed is None or c.instructed[1] != voucher.currency:
+        return None
+    return c.instructed[0], c.amount
+
+
 def _unmatched_why(db: Session, company: int, c: camt.Credit, voucher: Optional[Voucher],
                    open_: Optional[Decimal]) -> Optional[str]:
     """►► Warum diese Gutschrift keiner Rechnung zugeordnet wird – oder ``None``. ◄◄"""
     if c.currency != money.HOME_CURRENCY:
         return f"Fremdwährung {c.currency or '(keine)'}."
+    if voucher is not None and voucher.currency != money.HOME_CURRENCY and paid_of(c, voucher) is None:
+        return (f"Die Rechnung ist in {voucher.currency} – die Gutschrift nennt keinen Betrag in {voucher.currency} "
+                f"(InstdAmt); von Hand erfassen mit dem Betrag in CHF.")
     if c.amount <= 0:
         return "Kein Betrag über 0."
     if not c.reference:
@@ -81,7 +94,9 @@ def _rows(db: Session, company: int, credits: list[camt.Credit]
     for c in credits:
         voucher = payments.voucher_by_invoice_number(db, c.reference) if c.reference else None
         open_ = None
+        paid = None
         if voucher is not None:
+            paid = paid_of(c, voucher)
             if voucher.id not in open_left:
                 open_left[voucher.id] = payments.balance_of(db, voucher).open
             open_ = open_left[voucher.id]
@@ -89,11 +104,12 @@ def _rows(db: Session, company: int, credits: list[camt.Credit]
         why = None if known else _unmatched_why(db, company, c, voucher, open_)
         state = KNOWN if known else UNMATCHED if why else MATCHED
         row = {"key": c.key, "day": c.day, "amount": f"{c.amount:.2f}", "currency": c.currency,
+               "instructed": (f"{c.instructed[0]:.2f} {c.instructed[1]}" if c.instructed else None),
                "reference": c.reference, "debtor": c.debtor, "state": state, "reason": why,
                "invoice": _invoice_out(db, voucher, open_) if voucher is not None
                and open_ is not None and voucher.company_object_id == company else None}
-        if state == MATCHED and voucher is not None:
-            open_left[voucher.id] = open_left[voucher.id] - c.amount
+        if state == MATCHED and voucher is not None and paid is not None:
+            open_left[voucher.id] = open_left[voucher.id] - paid[0]
         out.append((row, voucher if state == MATCHED else None))
     return out
 
@@ -122,8 +138,9 @@ def book(db: Session, actor: UserProfile, company: int, raw: bytes,
     for (row, voucher), c in zip(rows, credits):
         if voucher is None:
             continue
-        payments.record(db, actor, voucher, day=c.day, amount=c.amount, method="bank",
-                        reference=c.key, source=payments.BANK_FILE)
+        amount, chf = paid_of(c, voucher) or (c.amount, None)
+        payments.record(db, actor, voucher, day=c.day, amount=amount, method="bank",
+                        reference=c.key, source=payments.BANK_FILE, chf=chf)
         booked += 1
     days = sorted({c.day for c in credits})
     span = (f"{clock.day(days[0])}–{clock.day(days[-1])}" if len(days) > 1

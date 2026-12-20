@@ -31,7 +31,7 @@ from ..domain import currency as cur
 from ..domain import number
 from ..domain.errors import Conflict, Invalid
 from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
-from . import a4, invoices, log, objects, periods, sites
+from . import a4, fx, invoices, log, objects, periods, sites
 from . import money as beleg
 
 #: Die Art des Papiers einer Gutschrift.
@@ -335,6 +335,7 @@ def paper(db: Session, c: CreditDraft, number_: Optional[str]) -> str:
     if not any(_taxable(r["code"]) for r in c.rows):
         sums = []
     notes = list(dict.fromkeys(r["note"] for r in c.rows if r.get("note")))
+    notes += invoices.rate_notes(c.voucher, fx.of_event(c.invoice.event), c.rows, francs(db, c))
     facts = [("Rechnung vom", clock.written(c.invoice.event.doc_date)), ("Grund", c.reason)]
     if c.bill.get("uid"):
         facts.append(("Ihre UID", c.bill["uid"]))
@@ -406,11 +407,38 @@ def preview(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any)
     return {**_out(ART, paper(db, c, None), c.gross, c.voucher, db, c.doc_date), "lead": lead(db, c)}
 
 
+def francs(db: Session, c: CreditDraft) -> list[tuple[Decimal, Decimal]]:
+    """►► **Die Franken je Zeile einer Gutschrift** (E5b-1, D5) – zum Kurs ihrer Rechnung (``fx.chf_lines``); nimmt
+    sie den ganzen Rest eines Steuercodes (Netto und Steuer = Rechnung − alle Gutschriften davor), bekommt sie den
+    Rest in Franken: Rechnung und Gutschriften heben sich in CHF genau auf, auch nach Teilgutschriften (sonst
+    bliebe die Rundung je Gutschrift als Rappen stehen). In CHF die Beträge selbst. ◄◄"""
+    rate = fx.of_event(c.invoice.event)
+    base = fx.chf_lines(rate, c.rows)
+    if rate is None:
+        return base
+    ids = [c.invoice.event.id] + [e.id for e in c.invoice.credits]
+    zero = (Decimal(0),) * 4
+    whole: dict[str, tuple[Decimal, ...]] = {}
+    done: dict[str, tuple[Decimal, ...]] = {}
+    for ln in db.query(MoneyLine).filter(MoneyLine.money_event_id.in_(ids)):
+        into = whole if ln.money_event_id == c.invoice.event.id else done
+        into[ln.tax_code] = tuple(a + b for a, b in zip(into.get(ln.tax_code, zero),
+                                                         (ln.net, ln.tax, ln.net_chf, ln.tax_chf)))
+    out = []
+    for row, pair in zip(c.rows, base):
+        w, d = whole.get(row["code"]), done.get(row["code"], zero)
+        if w is not None and (Decimal(row["net"]), Decimal(row["tax"])) == (w[0] - d[0], w[1] - d[1]):
+            pair = (w[2] - d[2], w[3] - d[3])
+        out.append(pair)
+    return out
+
+
 def _book(db: Session, actor: Optional[UserProfile], c: CreditDraft) -> tuple[MoneyEvent, Document]:
     event, doc = invoices._issue(
         db, actor, c.order, c.voucher, kind=money.CREDIT, art=ART, bill=c.bill,
         html_of=lambda nr: paper(db, c, nr), doc_date=c.doc_date, service=(None, None), rows=c.rows,
-        gross=c.gross, credits=c.invoice.event, reason=c.reason, facts={"Rechnung": c.invoice.number})
+        gross=c.gross, credits=c.invoice.event, reason=c.reason, facts={"Rechnung": c.invoice.number},
+        rate=fx.of_event(c.invoice.event), chf=francs(db, c))
     for line, quantity, net in c.lines:
         db.add(CreditLine(money_event_id=event.id, voucher_line_id=line.id, quantity=quantity, net=net))
     db.flush()
@@ -467,6 +495,8 @@ class FeeDraft:
     doc_date: date
     #: Der Rechtsgrund (``money.FEE_KINDS``) – Entgelt oder Schadenersatz.
     kind: str = money.FEE_REMUNERATION
+    #: Der Kurs (E5b-1) – in CHF ``None``.
+    fx: Optional[fx.Fx] = None
 
     @property
     def gross(self) -> Decimal:
@@ -520,7 +550,7 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
                                          else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
-                    doc_date=day, kind=data.kind)
+                    doc_date=day, kind=data.kind, fx=fx.freeze(db, voucher.currency, day))
 
 
 def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) -> CancelDraft:
@@ -563,7 +593,8 @@ def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
                  sums=[("Netto", invoices._shown(row["net"], code)),
                        (f"MWST {row['word']} {Decimal(row['rate']):.1f} % auf {invoices._shown(row['net'], code)}",
                         invoices._shown(row["tax"], code))] if taxable else [],
-                 notes=[row["note"]] if row.get("note") else [], total=invoices._shown(f.gross, code),
+                 notes=([row["note"]] if row.get("note") else []) + invoices.rate_notes(f.voucher, f.fx, f.rows),
+                 total=invoices._shown(f.gross, code),
                  payslip=invoices._payslip(f, company, number_), sender=invoices.sender_of(company))
     return a4.render(doc)
 
@@ -593,7 +624,7 @@ def cancel(db: Session, actor: Optional[UserProfile], order_nr: int, data: Any) 
         fee_event, doc = invoices._issue(
             db, actor, f.order, f.voucher, kind=money.FEE, art=invoices.ART, bill=f.bill,
             html_of=lambda nr: fee_paper(db, f, nr), doc_date=f.doc_date, service=(f.doc_date, None),
-            rows=f.rows, gross=f.gross)
+            rows=f.rows, gross=f.gross, rate=f.fx)
         docs.append(doc)
     db.add(Cancellation(voucher_id=s.voucher.id, reason=s.reason,
                         fee_event_id=fee_event.id if fee_event is not None else None,

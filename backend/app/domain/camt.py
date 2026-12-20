@@ -7,6 +7,8 @@ gibt **je ``TxDtls`` eine Zeile**; ohne ``TxDtls`` ist die Buchung selbst die Ze
 
 * **Betrag**: ``TxDtls/Amt``, sonst ``TxDtls/AmtDtls/TxAmt/Amt``, sonst (nur eine Zeile in der
   Buchung) ``Ntry/Amt`` – die Währung aus ``Ccy``.
+* **Betrag in der Währung der Rechnung** (E5b-1, W9): ``TxDtls/AmtDtls/InstdAmt/Amt`` – überweist ein Kunde
+  EUR auf das CHF-Konto, steht dort der Betrag in EUR (``Credit.instructed``), in ``Amt`` die gutgeschriebenen CHF.
 * **Datum**: ``ValDt/Dt`` (Valuta), sonst ``BookgDt/Dt`` (Buchung); ``DtTm`` gilt mit seinem Tag.
 * **Strukturierte Referenz**: ``RmtInf/Strd/CdtrRefInf/Ref`` (``RF…`` oder QR-Referenz), wie in der Datei.
 * **Zahler**: der Name aus ``RltdPties/Dbtr`` (``Dbtr/Nm`` bis .04, ``Dbtr/Pty/Nm`` ab .08).
@@ -57,6 +59,8 @@ class Credit:
     currency: str
     reference: Optional[str]
     debtor: Optional[str]
+    #: Der Betrag, den der Zahler in Auftrag gab, mit seiner Währung (``InstdAmt``) – ``None``: nicht in der Datei.
+    instructed: Optional[tuple[Decimal, str]] = None
 
 
 def _local(tag: object) -> str:
@@ -164,7 +168,8 @@ def _rows_of(entry: ET.Element, place: int) -> Iterator[Credit]:
         ref = _text(tx, "RmtInf", "Strd", "CdtrRefInf", "Ref")
         debtor = _debtor(tx)
         yield Credit(key=_key(entry, tx, index, (place, day, amount, currency, ref, debtor)), day=day,
-                     amount=amount, currency=currency, reference=ref, debtor=debtor)
+                     amount=amount, currency=currency, reference=ref, debtor=debtor,
+                     instructed=_amount(_child(tx, "AmtDtls", "InstdAmt", "Amt")))
 
 
 def credits(raw: bytes) -> list[Credit]:

@@ -11,7 +11,11 @@ sie als Argument.
   je Steuercode auf, ``totals`` sagt Netto · Steuer · Brutto.
 * **Welcher Code an einer Position wählbar ist** folgt dem Ort der Leistung (``choices`` →
   ``vat_place.decide``, EINE Regel: Art der Position, Ort der Arbeit, Lieferland, Firma oder privat,
-  Lieferbedingung, Montage). Noch gesperrt: Fremdwährung – «kommt mit E5» (``currency_problem``).
+  Lieferbedingung, Montage).
+* **E5b-1 «Währung und Kurs»**: verkauft wird in CHF oder EUR (``sale_currency`` aus dem Land,
+  ``currency_problem`` ↔ ``assert_currency``); umgerechnet an EINER Stelle ``to_chf`` (kaufmännisch auf den
+  Rappen), je Zeile ``chf_rows``, ein Betrag der Bank genau verteilt ``spread_chf`` (``bank_rate``); die Kurszeile
+  des Papiers ``rate_line`` und «MWST … in CHF …» ``chf_tax_lines``.
 * **Preis 0 braucht einen Grund** (R68): ``ZERO_REASONS``.
 * **Tor T13** (``period_problem``): in einer abgeschlossenen Periode entsteht nichts.
 * **Tor T7** (``invoice_problem``): die Rechnung kommt am Schluss – nur, wenn die Fassung des
@@ -36,7 +40,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterable, Optional
 
 from . import currency as cur
@@ -49,7 +53,7 @@ from .errors import Conflict, Invalid
 
 D = Decimal
 
-#: Die Hauswährung – in E2 die einzige (Fremdwährung kommt mit E5).
+#: Die Hauswährung – in ihr wird gebucht; verkauft wird auch in EUR (E5b-1, ``SALE_CURRENCIES``).
 HOME_CURRENCY = "CHF"
 
 #: Die Rechnungsarten (``money_events.kind``, R61): die Rechnung am Schluss – allein «Rechnung», nach
@@ -115,9 +119,6 @@ def assert_unit(unit: Any) -> str:
 #: ►► **Gründe für Preis 0** (R68, ``voucher_lines.zero_reason``). ◄◄
 ZERO_REASONS: dict[str, str] = {"garantie": "Garantie", "kulanz": "Kulanz", "muster": "Muster",
                                 "geschenk": "Geschenk"}
-
-#: Was in E2 noch nicht geht – der Satz, der es sagt.
-LATER_E5 = "kommt mit E5"
 
 
 @dataclass(frozen=True)
@@ -254,11 +255,99 @@ def paper_word(gross: Decimal, codes: Iterable[str]) -> str:
     return vo.INVOICE_NOUN
 
 
+#: ►► **In diesen Währungen verkauft das ERP** (E5b-1, D3): der QR-Zahlteil kennt nur sie. ◄◄
+SALE_CURRENCIES: tuple[str, ...] = (HOME_CURRENCY, "EUR")
+
+
+def sale_currency(country: Optional[str]) -> str:
+    """►► **Die Währung eines neuen Belegs** (W1): aus dem Land der Rechnungsanschrift (ISO-2,
+    ``countries.CURRENCY``) – nur, wenn das ERP in ihr verkauft, sonst die Hauswährung. ◄◄"""
+    from .countries import CURRENCY
+    code = CURRENCY.get((country or "").upper(), HOME_CURRENCY)
+    return code if code in SALE_CURRENCIES else HOME_CURRENCY
+
+
 def currency_problem(code: str) -> Optional[str]:
-    """In E2 nur die Hauswährung."""
-    if code != HOME_CURRENCY:
-        return f"Fremdwährung ({code}) {LATER_E5} – in E2 rechnet das ERP in {HOME_CURRENCY}."
+    """►► **In welcher Währung ein Verkauf gehen kann** (W2): CHF oder EUR – der Zahlteil kennt nur sie. ◄◄"""
+    if code not in SALE_CURRENCIES:
+        return (f"«{code}» geht nicht – verkauft wird in " + either(list(SALE_CURRENCIES))
+                + " (der QR-Zahlteil kennt nur sie).")
     return None
+
+
+def assert_currency(code: str) -> None:
+    """Dieselbe Regel als Tor (``currency_problem``), am Feld ``currency``."""
+    problem = currency_problem(code)
+    if problem:
+        raise Invalid(problem, field="currency")
+
+
+# ── E5b-1 «Währung und Kurs» – umrechnen an EINER Stelle ─────────────────────────────────────────
+
+#: ►► **Woher ein Kurs kommt** (``money_events.rate_source``, W4): das Monatsmittel der ESTV (Vorgabe),
+#: der Betrag der Bank (Überweisung, bar mit Beleg), der Betrag der Karte am Terminal. ◄◄
+ESTV, BANK, CARD_RATE = "ESTV-Monatsmittel", "Bank", "Karte"
+RATE_SOURCES: dict[str, str] = {ESTV: "ESTV-Monatsmittelkurs, publiziert um den 25. des Vormonats",
+                                BANK: "Der Betrag, den die Bank in Franken gutschrieb oder belastete",
+                                CARD_RATE: "Der Betrag in Franken auf dem Beleg des Terminals"}
+#: Nachkommastellen eines Kurses (``fx_rates.rate``, ``money_events.rate``).
+RATE_PLACES = 6
+#: Der kleinste Franken-Betrag – auf ihn wird gerundet.
+CHF_CENT = D("0.01")
+
+
+def to_chf(amount: Decimal, rate: Optional[Decimal]) -> Decimal:
+    """►►► **Ein Betrag in Franken – die EINE Rundung** (W5): Betrag × Kurs, kaufmännisch auf den Rappen
+    (``currency.round_to``, ROUND_HALF_UP). Ohne Kurs (CHF) der Betrag selbst. ◄◄◄"""
+    if rate is None:
+        return cur.round_to(D(amount), HOME_CURRENCY)
+    return cur.round_to(D(amount) * D(rate), HOME_CURRENCY)
+
+
+def chf_rows(rows: Iterable[dict[str, Any]], rate: Optional[Decimal]) -> list[tuple[Decimal, Decimal]]:
+    """Je Zeile (``net``, ``tax``) die Franken – ``to_chf`` je Betrag (Monatskurs, Karte)."""
+    return [(to_chf(D(r["net"]), rate), to_chf(D(r["tax"]), rate)) for r in rows]
+
+
+def spread_chf(rows: list[dict[str, Any]], chf: Decimal, rate: Decimal) -> list[tuple[Decimal, Decimal]]:
+    """►► **Ein Betrag der Bank auf die Zeilen verteilt** (W5): je Betrag ``to_chf``, die Differenz zum
+    Franken-Betrag der Bank geht an den grössten Betrag – Σ Netto + Steuer in CHF = ``chf`` genau. ◄◄"""
+    out = [list(pair) for pair in chf_rows(rows, rate)]
+    diff = cur.round_to(D(chf), HOME_CURRENCY) - sum((a + b for a, b in out), D(0))
+    if out and diff:
+        cells = [(abs(D(r[k])), i, j) for i, r in enumerate(rows) for j, k in enumerate(("net", "tax"))]
+        _, i, j = max(cells)
+        out[i][j] += diff
+    return [(a, b) for a, b in out]
+
+
+def bank_rate(chf: Decimal, amount: Decimal) -> Decimal:
+    """Der Kurs einer Zahlung mit Franken-Betrag der Bank: CHF ÷ Betrag, auf sechs Stellen."""
+    return (D(chf) / D(amount)).quantize(D(1).scaleb(-RATE_PLACES), rounding=ROUND_HALF_UP)
+
+
+def rate_shown(rate: Decimal) -> str:
+    """Ein Kurs, wie er dasteht: fünf Stellen, wenn die sechste 0 ist (ESTV), sonst sechs."""
+    six = f"{D(rate):.{RATE_PLACES}f}"
+    return six[:-1] if six.endswith("0") else six
+
+
+def rate_line(currency: str, rate: Decimal, source: str, rate_date: date) -> str:
+    """►► **Die Kurszeile eines Papiers** (§2.3): «Kurs 0.94000 CHF/EUR | ESTV-Monatsmittel 03.2027» bzw.
+    «Kurs der Gutschrift 0.931400 CHF/EUR (Bank, 12.03.2027)». ◄◄"""
+    pair = f"{HOME_CURRENCY}/{currency}"
+    if source == ESTV:
+        return f"Kurs {rate_shown(rate)} {pair}{SEP}{ESTV} {rate_date:%m.%Y}"
+    return f"Kurs der Gutschrift {D(rate):.{RATE_PLACES}f} {pair} ({source}, {rate_date:%d.%m.%Y})"
+
+
+def chf_tax_lines(rows: Iterable[dict[str, Any]], tax_chf: Iterable[Decimal]) -> list[str]:
+    """Je Satz mit Steuer über 0 «MWST 8.1 % in CHF 76.14» – aus den Franken der Zeilen, nie neu gerechnet."""
+    out = []
+    for r, tax in zip(rows, tax_chf):
+        if D(tax) > 0:
+            out.append(f"MWST {D(r['rate']).normalize():f} % in {HOME_CURRENCY} {cur.shown(D(tax), HOME_CURRENCY)}")
+    return out
 
 
 def line_problem(*, kind: str, code: str, price: Decimal, zero_reason: Optional[str],

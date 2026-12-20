@@ -18,6 +18,7 @@ import { MoneyNotes } from './order-correct';
 import { MoneyFormHost } from './order-form';
 import { PlaceChoice, PlaceNotes, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
 import { MoneyStand } from './order-stand';
+import { CurrencyChoice, RateLine } from './order-currency';
 import { NextStep } from './order-next';
 import { Timeline } from './order-timeline';
 import type { Order, OrderMoney as Money } from '@/types';
@@ -40,7 +41,8 @@ export function useOrderMoney(order: number) {
  * `order-stand`) · **Als Nächstes** (genau eine Handlung schwarz, der Rest hinter «Weitere ▾»; ein Formular
  * zugleich, `order-next` · `order-form`) · **Papiere und Zahlungen** (eine Zeile je Ereignis, aufklappbar,
  * `order-timeline`) · **Positionen** (eine Zeile je Position, `order-lines`) · **Summen** (je Satz nur bei mehr
- * als einem) · **Bedingungen** (eine Zeile mit «ändern»). Was geht, sagt der Server (`may_*`, `can_*`).
+ * als einem) · **Bedingungen** (eine Zeile mit «ändern»). In Fremdwährung (E5b-1) unter dem Stand die Kurszeile, über
+ * den Positionen bis zum ersten Papier die Wahl «CHF · EUR» (`order-currency`). Was geht, sagt der Server (`may_*`, `can_*`).
  */
 export function OrderMoney({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
@@ -50,10 +52,14 @@ export function OrderMoney({ order }: { order: Order }) {
         <MoneyFormHost>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
             <MoneyNotes money={money} />
-            <MoneyStand money={money} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <MoneyStand money={money} />
+              <RateLine money={money} />
+            </div>
             <NextStep order={order} money={money} />
             <Timeline order={order} money={money} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <CurrencyChoice order={order.object_id} money={money} />
               <LineList order={order.object_id} money={money} />
               <Totals money={money} />
             </div>

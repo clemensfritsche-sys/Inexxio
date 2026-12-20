@@ -59,7 +59,9 @@ APPEND_ONLY = ("time_entries", "time_contracts", "staff_facts", "pay_rates", "wa
                # E5 Runde 2 (D5): die Ablehnung einer Offerte
                "offer_rejections",
                # Neubau E5a: Gutschrift je Position, Storno (kein Zurück), Mahnung
-               "credit_lines", "cancellations", "reminders")
+               "credit_lines", "cancellations", "reminders",
+               # Neubau E5b-1: der Kurs je Währung und Monat (eine Korrektur ist eine neue Zeile)
+               "fx_rates")
 
 
 def append_only_sql() -> str:
@@ -117,6 +119,8 @@ def _via(fk: str, table: str, key: str = "id", number: str = "object_id") -> str
 OBJECT: dict[str, str | None] = {
     "addresses": _via("owner_id", "user_profiles"),
     "attachments": None,
+    # Der Kurs gilt für alle Gesellschaften – er hängt an keinem Ding.
+    "fx_rates": None,
     "company_settings": _own("object_id"),
     "company_territories": _via("company_id", "company_settings"),
     "document_refs": _via("document_id", "documents"),
@@ -238,6 +242,7 @@ TABLE_WORDS: dict[str, str] = {
     "credit_lines": "Gutschrift je Position",
     "cancellations": "Storno",
     "reminders": "Mahnung",
+    "fx_rates": "Kurs",
     "task_focus": "Aufgabe",
     "user_profiles": "Person",
     "webauthn_challenges": "Passkey-Anfrage",

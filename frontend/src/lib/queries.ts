@@ -37,6 +37,8 @@ export const qk = {
   period: (company: number) => key('company', company, 'period'),
   /** Die offenen Posten einer eigenen Gesellschaft (E3, seitenweise) – unter der Gesellschaft. */
   openItems: (company: number) => key('company', company, 'open-items'),
+  /** Die Kurse fremder Währungen (E5b-1) – an der Betreiber-Gesellschaft, darum unter «company». */
+  rates: () => key('company', 'rates'),
   /** Das Angeheftete eines Datensatzes (offene Handgriffe, Wissen). */
   pins: (objectId: number) => key('pins', objectId),
   /** Meine offenen Gespräche (die Zahl am «+»). */

@@ -104,10 +104,16 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
 - **TH6 Montage im Ausland**: Code «Export» (Ware verlässt die Schweiz) oder «Lieferung im Ausland» mit anderem
   Pflichtsatz; Registrierung im Zielland. **DDP**: wer schuldet die Einfuhrsteuer, Registrierung nötig?
 - **TH7 Fremdwährung**: welcher ESTV-Monatsmittelkurs (Monat des Steuerpunkts?), oder Tageskurs; CHF-Steuer = Steuer ×
-  Kurs, kaufmännisch gerundet; ist «MWST in CHF» auf dem Papier Pflicht (das ERP zeigt sie immer)?
-- **TH8 Gutschrift in Fremdwährung** zum Kurs der Originalrechnung (nicht des Gutschrifttags) – richtig?
+  Kurs, kaufmännisch gerundet; ist «MWST in CHF» auf dem Papier Pflicht (das ERP zeigt sie immer)? **Gebaut in E5b-1
+  so:** Monatsmittel der ESTV des Monats des Papierdatums, je Zeile kaufmännisch gerundet, «MWST 8.1 % in CHF …» auf
+  jedem Papier in EUR; jede Teilrechnung zu ihrem Kurs (Fall `kurs_anzahlung_schluss`: Σ CHF-Steuer 763.83, nicht
+  810.00 × 0.94 = 761.40) – **abnicken**.
+- **TH8 Gutschrift in Fremdwährung** zum Kurs der Originalrechnung (nicht des Gutschrifttags) – richtig? **Gebaut in
+  E5b-1 so** (I29, Fall `kurs_gutschrift_rechnung`) – abnicken.
 - **TH9 Kursdifferenz** einer Zahlung in EUR: das ERP hält nur den Kurs der Zahlung fest (Bank oder Monatskurs),
-  die Differenz bucht später die Buchhaltung – genügt das?
+  die Differenz bucht später die Buchhaltung – genügt das? **Gebaut in E5b-1 so** (`kurs_zahlung_bank`): die
+  Zahlung trägt den Betrag der Bank in CHF und den Kurs daraus; eine Kursdifferenz rechnet das ERP nicht.
+- **E5b-1 Prüfung (offen):** Gutschrift zur Quittung in EUR bucht die Steuer zum Bank-Kurs der Rückzahlung, nicht zum Kurs der Quittung (Rappen MWST bleiben); Betrag «in CHF» einer Zahlung ohne Plausibilität gegen den Monatskurs.
 - **TH10 Ausfuhrnachweis**: welche Form genügt (Veranlagungsverfügung Export aus Passar), bis wann, was gilt, wenn er
   fehlt?
 - **Für den Inhaber (E5)**: EUR-Zahlungen auf das CHF-Konto (QR in EUR, die Bank rechnet um) oder ein eigenes

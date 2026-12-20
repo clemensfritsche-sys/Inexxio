@@ -139,6 +139,27 @@ dem Tag nach «Zahlbar bis».
 | `mahnung_nicht_faellig` | in 5 Tagen | – | 1037.76 (offen) | keine |
 | `mahnung_lieferantenrechnung` | vor 40 Tagen, Ausgabe | – | 1037.76 (überfällig) | keine – dort zahlen wir |
 
+## Währung und Kurs (E5b) – seit E5b-1 im Neubau (`money.to_chf` · `spread_chf` · `bank_rate`, `services/fx`)
+
+Verkauft wird in CHF oder EUR (die Währung aus dem Land der Rechnungsanschrift, änderbar bis zum ersten Papier).
+Jedes Geldereignis in EUR trägt seinen Kurs (Monatsmittel der ESTV, bei einer Zahlung der Betrag der Bank), jede
+Zeile ihre Franken (`net_chf` · `tax_chf`, kaufmännisch gerundet). Eine Gutschrift nimmt den Kurs ihrer Rechnung.
+Fehlt der Kurs des Monats, hält das Papier mit Satz, und der Admin hat die Aufgabe `money-rate:<Währung>:<Monat>`.
+Gefahren rein über `neu.py` (Art `kurs`); die Wege am Auftrag (Aufgabe Ausfuhrnachweis, Halt, Bankdatei, Karte)
+prüft `tests/test_kurs.py`.
+
+| Fall | Eingabe | Ergebnis |
+|---|---|---|
+| `kurs_export_eur` | Ware DE, EUR, 3 × 299.95, Kurs März 0.94000 | Export 0 %: 899.85 / 0.00 EUR; CHF 845.86 / 0.00; Pflichtsatz Ausfuhr; Papier «Kurs 0.94000 CHF/EUR \| ESTV-Monatsmittel 03.2027» (die Aufgabe Ausfuhrnachweis: `test_ort_der_leistung.py`) |
+| `kurs_eur_mit_mwst` | Ware CH, Beleg EUR gewählt, 1 × 1000.00 (8.1), Kurs 0.94000 | 1000.00 / 81.00 EUR; CHF 940.00 / **76.14**; Papier «MWST 8.1 % in CHF 76.14» |
+| `kurs_rundung` | Steuer 12.35 EUR, Kurs 0.93456 | CHF 11.54 (11.541816, kaufmännisch) |
+| `kurs_gutschrift_rechnung` | Rechnung März (0.94000), Gutschrift April (0.93000) über 500.00 netto (8.1) | 500.00 / 40.50 EUR; CHF **470.00 / 38.07** (Kurs der Rechnung) |
+| `kurs_zahlung_bank` | Rechnung 899.85 EUR; Zahlung 899.85 EUR, gutgeschrieben CHF 838.12 | offen 0.00 / beglichen; Kurs 0.931400 «Bank»; Σ CHF der Zeilen 838.12; keine Kursdifferenz |
+| `kurs_fehlt` | Rechnung EUR am 3.5.2027, kein Kurs Mai | **Halt** «Kurs EUR Mai 2027 fehlt – der Admin trägt ihn ein (ESTV-Monatsmittel).», Aufgabe `money-rate:EUR:2027-05` |
+| `kurs_anzahlung_schluss` | CH-Kunde in EUR, 10'000.00 netto (8.1); Anzahlung 30 % im Januar (0.95000), Schluss im März (0.94000) | Anzahlung 3'000.00 / 243.00 EUR = CHF 2'850.00 / 230.85; Schluss 7'000.00 / 567.00 EUR = CHF 6'580.00 / 532.98; Σ CHF-Steuer **763.83** (≠ 810.00 × 0.94 = 761.40 – **Treuhänder abnicken**, TH7) |
+| `kurs_karte_online` | Rechnung 500.00 EUR, Karte online, Kurs März 0.94000 | Kurs 0.94000 «ESTV-Monatsmittel», CHF 470.00 |
+| `kurs_karte_ohne_kurs` | wie oben, ohne Kurs März | kein «Mit Karte bezahlen»: der Satz «Kurs EUR März 2027 fehlt …» |
+
 ## Befund 3 – Aufgabe «Ausfuhrnachweis» verschwindet
 
 Export gestellt und bezahlt, Nachweis fehlt → Leiste «proof», `ours`, Aufgabe `pay:<Beleg>`. Nach 121
