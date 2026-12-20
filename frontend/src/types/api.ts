@@ -3203,6 +3203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/orders/{object_id}/money/abroad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Abroad
+         * @description Lieferbedingung (Incoterm mit Ort) und Montage im Ausland am Beleg des Auftrags setzen – daraus folgt der Steuercode jeder Ware und Arbeit; bis zur Zusage oder Rechnung änderbar.
+         */
+        put: operations["set_abroad_api_v1_erp_orders__object_id__money_abroad_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/orders/{object_id}/money/offer/preview": {
         parameters: {
             query?: never;
@@ -3671,6 +3691,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AbroadIn
+         * @description **Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt.
+         */
+        AbroadIn: {
+            /**
+             * Incoterm
+             * @description Die Lieferbedingung (Incoterms 2020): 'EXW' (Ab Werk), 'FCA' (Frei Frachtführer), 'CPT' (Frachtfrei), 'CIP' (Frachtfrei versichert), 'DAP' (Geliefert benannter Ort), 'DPU' (Geliefert entladen), 'DDP' (Geliefert verzollt), 'FAS' (Frei Längsseite Schiff), 'FOB' (Frei an Bord), 'CFR' (Kosten und Fracht), 'CIF' (Kosten, Versicherung, Fracht); leer = keine. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre Einführerin) – DAP statt DDP.
+             */
+            incoterm?: string | null;
+            /**
+             * Incoterm Place
+             * @description Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit `incoterm`.
+             */
+            incoterm_place?: string | null;
+            /**
+             * Assembly
+             * @description Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort); leer = noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags.
+             */
+            assembly?: ("attach" | "install") | null;
+        };
         /** AbsenceOut */
         AbsenceOut: {
             /** Id */
@@ -4962,7 +5003,7 @@ export interface components {
         CreditRateIn: {
             /**
              * Code
-             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar).
+             * @description Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland).
              */
             code: string;
             /**
@@ -5568,10 +5609,9 @@ export interface components {
         FeeIn: {
             /**
              * Text
-             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); vorbelegt «Stornogebühr».
-             * @default Stornogebühr
+             * @description Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung (AGB Ziff. 12.2)».
              */
-            text: string;
+            text?: string | null;
             /**
              * Net
              * @description Der Betrag NETTO in der Währung des Belegs, grösser als 0 («500.00»).
@@ -5579,12 +5619,12 @@ export interface components {
             net: string;
             /**
              * Kind
-             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung), 'damages' (Annullierungsentschädigung nach AGB / Reugeld). Entgelt trägt MWST nach Steuercode; Schadenersatz ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i).
+             * @description Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`).
              */
             kind?: string | null;
             /**
              * Tax Code
-             * @description Nur beim Entgelt (`remuneration`) und dort Pflicht – der Steuercode einer Leistung, der zur Anschrift passt: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Beim Schadenersatz leer.
+             * @description Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Bei der Annullierungsentschädigung leer.
              */
             tax_code?: string | null;
         };
@@ -6207,15 +6247,20 @@ export interface components {
         };
         /**
          * LineIn
-         * @description **Eine Position** am Beleg des Auftrags – Leistung oder Ware.
+         * @description **Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung.
          */
         LineIn: {
             /**
              * Kind
-             * @description Was die Position ist: 'service' (Leistung), 'goods' (Ware).
+             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
              * @enum {string}
              */
-            kind: "service" | "goods";
+            kind: "goods" | "work" | "service";
+            /**
+             * Work Place
+             * @description Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse.
+             */
+            work_place?: ("workshop" | "site") | null;
             /**
              * Text
              * @description Die Bezeichnung, wie sie auf der Rechnung steht (1–500 Zeichen).
@@ -6239,7 +6284,7 @@ export interface components {
             price: string;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Wählbar ist, was zur Anschrift des Kunden passt (Inland die drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5.
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -6283,6 +6328,11 @@ export interface components {
             pos: number;
             /** Kind */
             kind: string;
+            /**
+             * Work Place
+             * @description Der Ort der Arbeit (nur bei `work`): 'workshop' (bei INEXXIO), 'site' (beim Kunden).
+             */
+            work_place?: string | null;
             /** Text */
             text: string;
             /** Quantity */
@@ -6312,9 +6362,14 @@ export interface components {
         LinePatch: {
             /**
              * Kind
-             * @description Was die Position ist: 'service' (Leistung), 'goods' (Ware).
+             * @description Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung.
              */
-            kind?: ("service" | "goods") | null;
+            kind?: ("goods" | "work" | "service") | null;
+            /**
+             * Work Place
+             * @description Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse.
+             */
+            work_place?: ("workshop" | "site") | null;
             /**
              * Text
              * @description Die Bezeichnung (1–500 Zeichen).
@@ -6337,7 +6392,7 @@ export interface components {
             price?: string | null;
             /**
              * Tax Code
-             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar).
+             * @description Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag.
              */
             tax_code?: string | null;
             /**
@@ -6750,6 +6805,49 @@ export interface components {
                 [key: string]: components["schemas"]["CodeOut"][];
             };
             /**
+             * Incoterm
+             * @description Die Lieferbedingung (Incoterms 2020).
+             */
+            incoterm?: string | null;
+            /**
+             * Incoterm Place
+             * @description Ihr benannter Ort.
+             */
+            incoterm_place?: string | null;
+            /**
+             * Assembly
+             * @description Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort).
+             */
+            assembly?: string | null;
+            /**
+             * Needs Assembly
+             * @description Die Wahl der Montage gilt (Ware und Arbeit beim Kunden im Ausland) – ohne sie geht kein Papier.
+             * @default false
+             */
+            needs_assembly: boolean;
+            /**
+             * Abroad
+             * @description Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.
+             * @default false
+             */
+            abroad: boolean;
+            /**
+             * Place Hints
+             * @description Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).
+             */
+            place_hints?: string[];
+            /**
+             * Place Halt
+             * @description Warum kein Papier geht (Montage wählen, Registrierung DE/AT nötig, UID in AT) – sonst leer.
+             */
+            place_halt?: string | null;
+            /**
+             * Export Proof Open
+             * @description Eine Rechnung mit Ausfuhr ist gestellt, der Ausfuhrnachweis (Feld `money.export_proof`) fehlt.
+             * @default false
+             */
+            export_proof_open: boolean;
+            /**
              * Split
              * @default []
              */
@@ -6923,6 +7021,16 @@ export interface components {
              * @description Vorschläge für den Grund einer Gutschrift.
              */
             credit_reasons?: string[];
+            /**
+             * Fee Codes
+             * @description Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen.
+             */
+            fee_codes?: string[];
+            /**
+             * Damages Why
+             * @description Warum es keine Annullierungsentschädigung gibt (AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar.
+             */
+            damages_why?: string | null;
             /**
              * Delivery Hint
              * @description Lieferstopp als Hinweis: eine andere Rechnung der Partei ist ab der 2. Mahnung offen.
@@ -15667,6 +15775,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OwnershipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_abroad_api_v1_erp_orders__object_id__money_abroad_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbroadIn"];
             };
         };
         responses: {

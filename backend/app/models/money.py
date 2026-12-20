@@ -39,6 +39,9 @@ class Voucher(Base, TimestampMixin):
         CheckConstraint("direction IN ('in', 'out')", name="vouchers_direction_check"),
         CheckConstraint("due_days >= 0", name="vouchers_due_days_check"),
         CheckConstraint("ownership IN ('party', 'us')", name="vouchers_ownership_check"),
+        CheckConstraint("incoterm IN ('EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', 'FAS', 'FOB', 'CFR', "
+                        "'CIF')", name="vouchers_incoterm_check"),
+        CheckConstraint("assembly IN ('attach', 'install')", name="vouchers_assembly_check"),
         Index("uq_vouchers_order_party", "order_id", "party_object_id", "direction", unique=True,
               postgresql_where=text("order_id IS NOT NULL")),
     )
@@ -57,13 +60,21 @@ class Voucher(Base, TimestampMixin):
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     #: Wohin das Eigentum an der Ware geht (R15): ``party`` · ``us``; leer = nicht gewählt.
     ownership: Mapped[Optional[str]] = mapped_column(String(10))
+    #: Die Lieferbedingung (Incoterms 2020, ``domain/incoterms``) mit benanntem Ort – leer erlaubt (G, 225).
+    incoterm: Mapped[Optional[str]] = mapped_column(String(3))
+    incoterm_place: Mapped[Optional[str]] = mapped_column(String(100))
+    #: Die Montage ausserhalb der Schweiz (``domain/vat_place.ASSEMBLY``): ``attach`` · ``install``; leer =
+    #: nicht gewählt.
+    assembly: Mapped[Optional[str]] = mapped_column(String(10))
 
 
 class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "voucher_lines"
     __table_args__ = (
         Index("ix_voucher_lines_voucher", "voucher_id"),
-        CheckConstraint("kind IN ('service', 'goods')", name="voucher_lines_kind_check"),
+        CheckConstraint("kind IN ('service', 'goods', 'work')", name="voucher_lines_kind_check"),
+        CheckConstraint("work_place IN ('workshop', 'site')", name="voucher_lines_work_place_check"),
+        CheckConstraint("(kind = 'work') = (work_place IS NOT NULL)", name="ck_voucher_lines_work_place"),
         CheckConstraint("zero_reason IN ('garantie', 'kulanz', 'muster', 'geschenk')",
                         name="voucher_lines_zero_reason_check"),
     )
@@ -81,6 +92,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     tax_code: Mapped[str] = mapped_column(String(20), nullable=False)
     zero_reason: Mapped[Optional[str]] = mapped_column(String(20))
+    #: Der Ort der Arbeit (``domain/vat_place.WORK_PLACES``) – Pflicht genau bei ``work``.
+    work_place: Mapped[Optional[str]] = mapped_column(String(10))
 
 
 class MoneyEvent(Base, TimestampMixin):

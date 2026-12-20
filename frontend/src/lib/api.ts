@@ -1099,6 +1099,11 @@ class ApiClient {
       { path: { object_id: objectId }, body: { ownership } });
   }
 
+  /** Lieferbedingung und Montage im Ausland (E5 Runde 2, G) – daraus folgt der Steuercode von Ware und Arbeit. */
+  setAbroad(objectId: number, body: In<'put', '/api/v1/erp/orders/{object_id}/money/abroad'>) {
+    return this.call('put', '/api/v1/erp/orders/{object_id}/money/abroad', { path: { object_id: objectId }, body });
+  }
+
   /** Das Papier der Offerte ohne Nummer – nichts gespeichert. */
   offerPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/offer/preview'>) {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/offer/preview', { path: { object_id: objectId }, body });

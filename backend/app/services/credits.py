@@ -27,11 +27,11 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock
-from ..domain import money, policy
+from ..domain import money, policy, vat_place
 from ..domain import currency as cur
 from ..domain import number
 from ..domain.errors import Conflict, Invalid
-from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
+from ..models import Cancellation, CreditLine, Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, invoices, log, objects, periods, sites
 from . import money as beleg
 
@@ -428,15 +428,38 @@ class CancelDraft:
     fee: Optional[FeeDraft]
 
 
+def fee_codes(db: Session, order: Order, voucher: Voucher, bill: dict[str, Any]) -> tuple[str, ...]:
+    """►► **Die Codes einer Vergütung erbrachter Leistung** – die Codes, die an den Positionen des Auftrags
+    wählbar sind (die Vergütung folgt der Leistung); ohne Position die einer Dienstleistung. ◄◄"""
+    rows = beleg.lines_of(db, voucher)
+    found = [c for ln in rows for c in beleg.allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows)]
+    return tuple(dict.fromkeys(found)) or beleg.allowed(bill, vat_place.SERVICE, voucher=voucher)
+
+
+def damages_problem(db: Session, voucher: Optional[Voucher]) -> Optional[str]:
+    """►► **Warum es keine Annullierungsentschädigung gibt** – oder ``None``: die AGB der angenommenen
+    Offerte tragen die Klausel Ziff. 12.2 (``legal.clause_problem``, Inhaber H1). ◄◄"""
+    from . import legal, offers
+    yes = offers.acceptance_of(db, voucher)
+    if yes is None:
+        return "es gibt keine angenommene Offerte"
+    offer = db.get(Offer, yes.offer_id)
+    doc = db.get(Document, offer.terms_document_id) if offer is not None and offer.terms_document_id else None
+    if doc is None:
+        return "die angenommene Offerte hält keine AGB fest"
+    return legal.clause_problem(db, doc)
+
+
 def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> Optional[FeeDraft]:
-    """Die Gebühr aus der Eingabe – Rechtsgrund Pflicht ohne Vorbelegung (A1, ``money.assert_fee``): ein
-    Entgelt mit Steuercode einer Leistung (nach Anschrift wählbar), Schadenersatz ohne MWST (Code
-    ``damages``); Betrag netto > 0, mit einem Satz für heute."""
+    """Die Gebühr aus der Eingabe – Rechtsgrund Pflicht ohne Vorbelegung (A1, G, ``money.assert_fee``): die
+    Vergütung erbrachter Leistung mit dem Code der Leistung (``fee_codes``), die Annullierungsentschädigung
+    ohne MWST (Code ``damages``) nur mit der Klausel in den AGB der Zusage (``damages_problem``); Betrag
+    netto > 0, mit einem Satz für heute."""
     if data is None:
         return None
     bill = beleg.billing(db, order)
-    choices = tuple(c for c in beleg.allowed(bill, "service") if not money.CODES[c].closed)
-    code = money.assert_fee(getattr(data, "kind", None), data.tax_code, choices)
+    code = money.assert_fee(getattr(data, "kind", None), data.tax_code, fee_codes(db, order, voucher, bill),
+                            damages_problem(db, voucher))
     net = _value(data.net, "fee.net")
     if net is None or net <= 0 or net != cur.round_to(net, voucher.currency) or net > beleg.MAX_PRICE:
         raise Invalid(f"Die Stornogebühr ist ein Betrag netto über 0, auf {voucher.currency} gerundet "
@@ -444,7 +467,8 @@ def _fee(db: Session, order: Order, voucher: Voucher, data: Any, day: date) -> O
     problem = money.rate_problem(code, day, day)
     if problem:
         raise Invalid(problem, field="fee.tax_code")
-    text = (data.text or "").strip() or money.FEE_TEXT
+    text = (data.text or "").strip() or (money.FEE_KINDS[money.FEE_DAMAGES] if data.kind == money.FEE_DAMAGES
+                                         else money.FEE_TEXT)
     rows = money.split([(code, net)], voucher.currency, day)
     return FeeDraft(order=order, voucher=voucher, bill=bill, text=text, net=net, code=code, rows=rows,
                     doc_date=day, kind=data.kind)
@@ -472,8 +496,8 @@ def cancel_draft(db: Session, actor: Optional[UserProfile], order_nr: int, data:
 
 def fee_paper(db: Session, f: FeeDraft, number_: Optional[str]) -> str:
     """►► **Das Papier der Rechnung «Stornogebühr»** – eine Zeile, Steuer, Total, Zahlteil; Faden wie jede
-    Rechnung (Auftrag, angenommene Offerte). Als Schadenersatz ohne Netto und MWST, nur mit dem Satz
-    «nicht der MWST unterliegend» (A1). ◄◄"""
+    Rechnung (Auftrag, angenommene Offerte). Als Annullierungsentschädigung ohne Netto, ohne MWST und ohne
+    Vermerk (G); die Zeile nennt die Klausel. ◄◄"""
     company = sites.require_own(db, f.order.company_object_id)
     code = f.voucher.currency
     row = f.rows[0]
@@ -574,7 +598,8 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
     """►► **Je Rechnung Gutschrift und Mahnung, dazu Storno und Lieferstopp** – jede Handlung mit ``may_*``
     und Satz (R84): ``may_credit`` / ``credit_why`` mit dem Rest je Satz und je Position, offen je Rechnung,
     die Mahnungen und die nächste Stufe (``may_remind`` / ``remind_why``), ``may_cancel`` / ``cancel_why``,
-    die Gutschriften. ◄◄"""
+    die Gutschriften; zur Stornogebühr die Codes einer Vergütung (``fee_codes``) und warum es keine
+    Annullierungsentschädigung gibt (``damages_why``). ◄◄"""
     from . import reminders
     today = clock.today()
     allowed = viewer is not None and policy.may(viewer, "money.payment")
@@ -606,4 +631,6 @@ def view(db: Session, order: Order, voucher: Optional[Voucher], viewer: Optional
             "cancelled": gone is not None, "cancelled_words": beleg.cancelled_words(gone) if gone else None,
             "may_cancel": why_cancel is None, "cancel_why": why_cancel,
             "cancel_credits": sum(1 for b in found if b.gross != 0 and b.left) if gone is None else 0,
+            "fee_codes": list(fee_codes(db, order, voucher, beleg.billing(db, order))) if voucher else [],
+            "damages_why": damages_problem(db, voucher),
             "delivery_hint": reminders.hint(db, order, voucher)}

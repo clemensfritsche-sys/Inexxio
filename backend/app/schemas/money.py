@@ -6,7 +6,9 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ..domain import incoterms as _inco
 from ..domain import money as _m
+from ..domain import vat_place as _vp
 
 _KINDS = ", ".join(f"'{k}' ({w})" for k, w in _m.LINE_KINDS.items())
 _CODES = ", ".join(f"'{c.key}' ({c.word})" for c in _m.CODES.values() if c.taxable)
@@ -17,13 +19,28 @@ _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
 _UNITS = " · ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
-LineKind = Literal["service", "goods"]
+LineKind = Literal["goods", "work", "service"]
+WorkPlace = Literal["workshop", "site"]
+Assembly = Literal["attach", "install"]
+_PLACES = ", ".join(f"'{k}' ({w})" for k, w in _vp.WORK_PLACES.items())
+_ASSEMBLY = ", ".join(f"'{k}' ({w})" for k, w in _vp.ASSEMBLY.items())
+_INCOTERMS = ", ".join(f"'{t.key}' ({t.label})" for t in _inco.INCOTERMS)
+_KIND_HELP = (f"Was die Position ist: {_KINDS}. Ware = ein Gegenstand wird geliefert; Arbeit an einem "
+              "Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = "
+              "Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der "
+              "Hauptleistung.")
+_PLACE_HELP = (f"Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: {_PLACES}. "
+               "Beim Kunden heisst: im Land der Lieferadresse.")
+_CODE_HELP = (f"Der Steuercode: {_CODES}. Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, "
+              "Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur "
+              "Wahl, sonst steht er fest. Leer = der Vorschlag.")
 
 
 class LineIn(BaseModel):
-    """**Eine Position** am Beleg des Auftrags – Leistung oder Ware."""
+    """**Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung."""
 
-    kind: LineKind = Field(description=f"Was die Position ist: {_KINDS}.")
+    kind: LineKind = Field(description=_KIND_HELP)
+    work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
     text: str = Field(min_length=1, max_length=500, description="Die Bezeichnung, wie sie auf "
                       "der Rechnung steht (1–500 Zeichen).")
     quantity: str = Field("1", max_length=20, description="Die Menge, grösser als 0, höchstens "
@@ -32,10 +49,7 @@ class LineIn(BaseModel):
         f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
     price: str = Field(max_length=20, description="Der Preis je Einheit NETTO in CHF, zwei "
                        "Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`).")
-    tax_code: Optional[str] = Field(None, max_length=20, description=(
-        f"Der Steuercode: {_CODES}. Wählbar ist, was zur Anschrift des Kunden passt (Inland die "
-        "drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); "
-        "leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5."))
+    tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0, dann Pflicht: "
                                               f"{_REASONS}.")
 
@@ -43,7 +57,8 @@ class LineIn(BaseModel):
 class LinePatch(BaseModel):
     """**Eine Position ändern** – nur, was mitkommt, ändert sich."""
 
-    kind: Optional[LineKind] = Field(None, description=f"Was die Position ist: {_KINDS}.")
+    kind: Optional[LineKind] = Field(None, description=_KIND_HELP)
+    work_place: Optional[WorkPlace] = Field(None, description=_PLACE_HELP)
     text: Optional[str] = Field(None, min_length=1, max_length=500,
                                 description="Die Bezeichnung (1–500 Zeichen).")
     quantity: Optional[str] = Field(None, max_length=20,
@@ -52,8 +67,22 @@ class LinePatch(BaseModel):
         f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
     price: Optional[str] = Field(None, max_length=20,
                                  description="Der Preis je Einheit NETTO in CHF («120.00»).")
-    tax_code: Optional[str] = Field(None, max_length=20, description=f"Der Steuercode: {_CODES}.")
+    tax_code: Optional[str] = Field(None, max_length=20, description=_CODE_HELP)
     zero_reason: Optional[ZeroReason] = Field(None, description=f"Nur bei Preis 0: {_REASONS}.")
+
+
+class AbroadIn(BaseModel):
+    """**Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt."""
+
+    incoterm: Optional[str] = Field(None, max_length=3, description=(
+        f"Die Lieferbedingung (Incoterms 2020): {_INCOTERMS}; leer = keine. Mit Ware nach DE/AT hält DDP an "
+        "(INEXXIO wäre Einführerin) – DAP statt DDP."))
+    incoterm_place: Optional[str] = Field(None, max_length=100, description=(
+        "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit "
+        "`incoterm`."))
+    assembly: Optional[Assembly] = Field(None, description=(
+        f"Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: {_ASSEMBLY}; leer = "
+        "noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."))
 
 
 class TermsIn(BaseModel):
@@ -151,16 +180,18 @@ class CreditIn(BaseModel):
 class FeeIn(BaseModel):
     """**Die Rechnung «Stornogebühr»** beim Storno – eine Zeile."""
 
-    text: str = Field(_m.FEE_TEXT, min_length=1, max_length=500, description="Die Bezeichnung auf dem "
-                      f"Papier (1–500 Zeichen); vorbelegt «{_m.FEE_TEXT}».")
+    text: Optional[str] = Field(None, min_length=1, max_length=500, description=(
+        f"Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «{_m.FEE_TEXT}» bzw. bei der "
+        f"Annullierungsentschädigung «{_m.FEE_KINDS[_m.FEE_DAMAGES]}»."))
     net: str = Field(max_length=20, description="Der Betrag NETTO in der Währung des Belegs, grösser als 0 "
                      "(«500.00»).")
     kind: Optional[str] = Field(None, max_length=20, description=(
-        f"Der Rechtsgrund – Pflicht, ohne Vorbelegung: {_FEE_KINDS}. Entgelt trägt MWST nach Steuercode; "
-        "Schadenersatz ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i)."))
+        f"Der Rechtsgrund – Pflicht, ohne Vorbelegung: {_FEE_KINDS}. Die Vergütung trägt die MWST der "
+        "Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 "
+        "Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`)."))
     tax_code: Optional[str] = Field(None, max_length=20, description=(
-        f"Nur beim Entgelt (`remuneration`) und dort Pflicht – der Steuercode einer Leistung, der zur "
-        f"Anschrift passt: {_CODES}. Beim Schadenersatz leer."))
+        f"Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags "
+        f"(`fee_codes`): {_CODES}. Bei der Annullierungsentschädigung leer."))
 
 
 class CancelIn(BaseModel):
@@ -381,6 +412,7 @@ class LineOut(BaseModel):
     id: int
     pos: int
     kind: str
+    work_place: Optional[str] = Field(None, description=f"Der Ort der Arbeit (nur bei `work`): {_PLACES}.")
     text: str
     quantity: str
     unit: str = Field(description="Die Einheit (Zeichen aus `money.UNITS`).")
@@ -525,8 +557,22 @@ class MoneyOut(BaseModel):
     currency: str
     due_days: int
     lines: list[LineOut] = []
-    #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag).
+    #: Je Art einer Position die wählbaren Steuercodes (der erste ist der Vorschlag) – Schlüssel die Art,
+    #: bei der Arbeit «work:workshop» bzw. «work:site».
     codes: dict[str, list[CodeOut]] = {}
+    incoterm: Optional[str] = Field(None, description="Die Lieferbedingung (Incoterms 2020).")
+    incoterm_place: Optional[str] = Field(None, description="Ihr benannter Ort.")
+    assembly: Optional[str] = Field(None, description=f"Die Montage im Ausland: {_ASSEMBLY}.")
+    needs_assembly: bool = Field(False, description="Die Wahl der Montage gilt (Ware und Arbeit beim Kunden "
+                                 "im Ausland) – ohne sie geht kein Papier.")
+    abroad: bool = Field(False, description="Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, "
+                         "Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.")
+    place_hints: list[str] = Field(default_factory=list, description="Was zum Ort der Leistung zu wissen ist "
+                                   "(Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung).")
+    place_halt: Optional[str] = Field(None, description="Warum kein Papier geht (Montage wählen, Registrierung "
+                                      "DE/AT nötig, UID in AT) – sonst leer.")
+    export_proof_open: bool = Field(False, description="Eine Rechnung mit Ausfuhr ist gestellt, der "
+                                    "Ausfuhrnachweis (Feld `money.export_proof`) fehlt.")
     split: list[SplitOut] = []
     net: str = "0.00"
     tax: str = "0.00"
@@ -575,6 +621,10 @@ class MoneyOut(BaseModel):
     credits: list[IssuedOut] = Field(default_factory=list, description="Die Gutschriften, älteste zuerst.")
     credit_reasons: list[str] = Field(default_factory=lambda: list(_m.CREDIT_REASONS),
                                       description="Vorschläge für den Grund einer Gutschrift.")
+    fee_codes: list[str] = Field(default_factory=list, description="Die Codes einer Stornogebühr als "
+                                 "Vergütung erbrachter Leistung – die der Positionen.")
+    damages_why: Optional[str] = Field(None, description="Warum es keine Annullierungsentschädigung gibt "
+                                       "(AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar.")
     delivery_hint: Optional[str] = Field(None, description="Lieferstopp als Hinweis: eine andere Rechnung "
                                          "der Partei ist ab der 2. Mahnung offen.")
     #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.

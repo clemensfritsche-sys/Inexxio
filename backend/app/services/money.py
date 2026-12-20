@@ -28,7 +28,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from ..core import clock, locks
-from ..domain import money, number
+from ..domain import incoterms, money, number, vat_place
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Invalid, NotFound
 from ..models import Cancellation, MoneyEvent, Order, Version, Voucher, VoucherLine
@@ -132,6 +132,7 @@ def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[
         "city": billed.city if billed is not None else None,
         "country": billed.country if billed is not None else None,
         "delivery_country": shipped.country if shipped is not None else None,
+        "delivery_zip": shipped.zip if shipped is not None else None,
         "business": firm is not None,
         "uid": sites.uid_of(firm),
     }
@@ -165,8 +166,9 @@ def buyer_problem(db: Session, order: Order, business: Optional[bool] = None) ->
     if business is None or business == order.business:
         return None
     bill = billing(db, order, business)
-    for ln in lines_of(db, voucher):
-        choices = allowed(bill, ln.kind)
+    rows = lines_of(db, voucher)
+    for ln in rows:
+        choices = allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows)
         if ln.tax_code not in choices:
             word = money.CODES[ln.tax_code].word if ln.tax_code in money.CODES else ln.tax_code
             return (f"Position {ln.pos} «{ln.text}» hat «{word}» – {BUYER_WORDS[business]} bestellt "
@@ -207,10 +209,49 @@ def addressee(bill: dict[str, Any]) -> list[str]:
             if x and x not in HOME_LINES]
 
 
-def allowed(bill: dict[str, Any], kind: str) -> tuple[str, ...]:
-    """Die Steuercodes, die an einer Position dieser Art wählbar sind (erster = Vorschlag)."""
-    return money.choices(service=kind == "service", delivery_country=bill.get("delivery_country"),
-                         seat_country=bill.get("country"), business=bool(bill.get("business")))
+def place_of(bill: dict[str, Any], voucher: Optional[Voucher]) -> vat_place.Place:
+    """►► **Die Angaben, aus denen der Ort der Leistung folgt** – Anschrift (``billing``), Lieferbedingung
+    und Wahl der Montage (der Beleg). ◄◄"""
+    return vat_place.Place(
+        delivery_country=bill.get("delivery_country"), delivery_zip=bill.get("delivery_zip"),
+        seat_country=bill.get("country"), seat_zip=bill.get("zip"), business=bool(bill.get("business")),
+        uid=bill.get("uid"), incoterm=voucher.incoterm if voucher is not None else None,
+        assembly=voucher.assembly if voucher is not None else None)
+
+
+def kinds_of(rows: list[VoucherLine]) -> list[tuple[str, Optional[str]]]:
+    """(Art, Ort der Arbeit) je Position – was ``vat_place`` von den Positionen liest."""
+    return [(ln.kind, ln.work_place) for ln in rows]
+
+
+def allowed(bill: dict[str, Any], kind: str, work_place: Optional[str] = None, *,
+            voucher: Optional[Voucher] = None, rows: Optional[list[VoucherLine]] = None) -> tuple[str, ...]:
+    """Die Steuercodes, die an einer Position dieser Art wählbar sind (erster = Vorschlag) – mit den übrigen
+    Positionen ``rows`` und dem Beleg (Lieferbedingung, Montage)."""
+    lines = kinds_of(rows or [])
+    if (kind, work_place) not in lines:
+        lines.append((kind, work_place))
+    return money.choices(kind, work_place, place_of(bill, voucher), lines)
+
+
+def place_problem(db: Session, order: Order, voucher: Optional[Voucher],
+                  bill: Optional[dict[str, Any]] = None) -> Optional[vat_place.Decision]:
+    """►► **Der Halt des Orts der Leistung** (G) – die erste Position, für die kein Papier gehen darf
+    (Montage nicht gewählt, Registrierung DE/AT nötig, UID in AT), oder ``None``. ◄◄"""
+    rows = lines_of(db, voucher)
+    if not rows:
+        return None
+    return vat_place.order_halt(place_of(bill or billing(db, order), voucher), kinds_of(rows))
+
+
+def _recode(db: Session, order: Order, voucher: Voucher) -> None:
+    """Nach jeder Änderung am Ort der Leistung: jede Position, deren Code nicht mehr wählbar ist, bekommt den
+    Vorschlag (im Ausland steht der Code fest – der Mensch wählt die Angaben, nicht den Code)."""
+    bill, rows = billing(db, order), lines_of(db, voucher)
+    for ln in rows:
+        choices = allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows)
+        if ln.tax_code not in choices:
+            ln.tax_code = choices[0]
 
 
 # ---------------------------------------------------------------------------
@@ -308,10 +349,14 @@ def _paper_nr(db: Session, event: MoneyEvent) -> Optional[int]:
     return doc.object_id if doc is not None else None
 
 
-def _apply(db: Session, order: Order, line: VoucherLine, fields: dict[str, Any]) -> None:
+def _apply(db: Session, order: Order, voucher: Voucher, line: VoucherLine, fields: dict[str, Any]) -> None:
     """Die Werte an die Position – geprüft wie die Regel sie sagt (``money.line_problem``)."""
     if "kind" in fields:
         line.kind = fields["kind"]
+        if line.kind != vat_place.WORK and "work_place" not in fields:
+            line.work_place = None
+    if "work_place" in fields:
+        line.work_place = fields["work_place"]
     if "text" in fields:
         text = (fields["text"] or "").strip()
         if not text:
@@ -327,13 +372,14 @@ def _apply(db: Session, order: Order, line: VoucherLine, fields: dict[str, Any])
         line.price = _amount(fields["price"], "price", places=2)
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
-    choices = allowed(billing(db, order), line.kind)
+    others = [ln for ln in lines_of(db, voucher) if ln.id != line.id]
+    choices = allowed(billing(db, order), line.kind, line.work_place, voucher=voucher, rows=[*others, line])
     if fields.get("tax_code") is not None:
         line.tax_code = fields["tax_code"]
     elif not line.tax_code or line.tax_code not in choices:
         line.tax_code = choices[0]
     problem = money.line_problem(kind=line.kind, code=line.tax_code, price=line.price,
-                                 zero_reason=line.zero_reason, allowed=choices)
+                                 zero_reason=line.zero_reason, allowed=choices, work_place=line.work_place)
     if problem:
         raise Invalid(problem[1], field=problem[0])
 
@@ -348,8 +394,10 @@ def add_line(db: Session, order_nr: int, data: LineIn) -> VoucherLine:
     top = max((ln.pos for ln in lines_of(db, voucher)), default=0)
     line = VoucherLine(voucher_id=voucher.id, pos=top + 1, kind=data.kind, text="",
                        quantity=Decimal(1), unit=money.DEFAULT_UNIT, price=Decimal(0), tax_code="")
-    _apply(db, order, line, data.model_dump())
+    _apply(db, order, voucher, line, data.model_dump())
     db.add(line)
+    db.flush()
+    _recode(db, order, voucher)
     db.flush()
     return line
 
@@ -369,7 +417,9 @@ def change_line(db: Session, order_nr: int, line_id: int, data: LinePatch) -> Vo
     lock(db, order)
     voucher, line = _line(db, order, line_id)
     _editable(db, order, voucher)
-    _apply(db, order, line, {k: getattr(data, k) for k in data.model_fields_set})
+    _apply(db, order, voucher, line, {k: getattr(data, k) for k in data.model_fields_set})
+    db.flush()
+    _recode(db, order, voucher)
     db.flush()
     return line
 
@@ -381,6 +431,8 @@ def drop_line(db: Session, order_nr: int, line_id: int) -> None:
     voucher, line = _line(db, order, line_id)
     _editable(db, order, voucher)
     line.is_active = False
+    db.flush()
+    _recode(db, order, voucher)
     db.flush()
 
 
@@ -411,6 +463,49 @@ def set_ownership(db: Session, order_nr: int, ownership: str) -> Voucher:
     return voucher
 
 
+def set_abroad(db: Session, order_nr: int, *, incoterm: Optional[str], incoterm_place: Optional[str],
+               assembly: Optional[str]) -> Voucher:
+    """►► **Lieferbedingung und Montage im Ausland** (G) – bis zur Zusage bzw. Rechnung; danach folgt jeder
+    Code dem Ort der Leistung (``_recode``). ◄◄"""
+    order = order_of(db, order_nr)
+    lock(db, order)
+    voucher = voucher_of(db, order, create=True)
+    assert voucher is not None
+    _editable(db, order, voucher)
+    try:
+        term = incoterms.assert_incoterm(incoterm)
+    except ValueError as exc:
+        raise Invalid(str(exc), field="incoterm") from None
+    problem = vat_place.assembly_problem(assembly)
+    if problem:
+        raise Invalid(problem, field="assembly")
+    voucher.incoterm, voucher.assembly = term, assembly
+    voucher.incoterm_place = (incoterm_place or "").strip() or None if term else None
+    db.flush()
+    _recode(db, order, voucher)
+    db.flush()
+    return voucher
+
+
+def abroad_view(db: Session, order: Order, voucher: Optional[Voucher], bill: dict[str, Any]) -> dict[str, Any]:
+    """►► **Was der Abschnitt zum Ort der Leistung zeigt** – Lieferbedingung, Montage (die Wahl nur, wenn
+    sie gilt), die Hinweise und der Halt mit Satz. ◄◄"""
+    from . import place as place_service
+    rows = lines_of(db, voucher)
+    place, kinds = place_of(bill, voucher), kinds_of(rows)
+    codes = {ln.tax_code for ln in rows}
+    halt = vat_place.order_halt(place, kinds) if rows else None
+    return {"incoterm": voucher.incoterm if voucher is not None else None,
+            "incoterm_place": voucher.incoterm_place if voucher is not None else None,
+            "assembly": voucher.assembly if voucher is not None else None,
+            "needs_assembly": vat_place.needs_assembly(place, kinds),
+            "abroad": not vat_place.inland(place.delivery_country, place.delivery_zip)
+            or not vat_place.inland(place.seat_country, place.seat_zip),
+            "place_hints": vat_place.hints(codes, place, kinds),
+            "export_proof_open": place_service.proof_open(db, order),
+            "place_halt": halt.halt if halt is not None else None}
+
+
 # ---------------------------------------------------------------------------
 # Was der Abschnitt zeigt
 # ---------------------------------------------------------------------------
@@ -434,11 +529,12 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
     rows = lines_of(db, voucher)
     lines = []
     for ln in rows:
-        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price,
-                                   zero_reason=ln.zero_reason, allowed=allowed(bill, ln.kind))
+        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
+                                   allowed=allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
+                                   work_place=ln.work_place)
         problem = found[1] if found else money.zero_problem(line_dict(ln))
-        lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "text": ln.text,
-                      "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
+        lines.append({"id": ln.id, "pos": ln.pos, "kind": ln.kind, "work_place": ln.work_place,
+                      "text": ln.text, "quantity": f"{ln.quantity.normalize():f}", "unit": ln.unit,
                       "price": f"{ln.price:.2f}", "tax_code": ln.tax_code,
                       "tax_word": money.CODES[ln.tax_code].word if ln.tax_code in money.CODES
                       else ln.tax_code, "zero_reason": ln.zero_reason,
@@ -446,16 +542,19 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
                       "problem": problem})
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, currency))
                          for ln in rows if ln.tax_code in money.CODES], currency, today)
-    codes = {kind: [{"code": c, "word": money.CODES[c].word,
-                     "rate": f"{money.rate_of(c, today):.2f}", "note": money.CODES[c].note}
-                    for c in allowed(bill, kind) if not money.CODES[c].closed]
-             for kind in money.LINE_KINDS}
+    kinds = [(k, None) for k in money.LINE_KINDS if k != vat_place.WORK] + [
+        (vat_place.WORK, w) for w in vat_place.WORK_PLACES]
+    codes = {f"{k}:{w}" if w else k: [{"code": c, "word": money.CODES[c].word,
+                                        "rate": f"{money.rate_of(c, today):.2f}", "note": money.CODES[c].note}
+                                       for c in allowed(bill, k, w, voucher=voucher, rows=rows)]
+             for k, w in kinds}
     why = invoices.issue_problem(db, order, voucher, today)
     from . import credits, offers
     return {"order": order.object_id, "company": order.company_object_id,
             "party": order.party_object_id, "currency": currency,
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
+            **abroad_view(db, order, voucher, bill),
             "invoices": [invoices.issued_out(db, e) for e in billed(db, voucher)],
             "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,

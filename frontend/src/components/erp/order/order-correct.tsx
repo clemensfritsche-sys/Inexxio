@@ -248,17 +248,19 @@ export function MoneyNotes({ money }: { money: Money }) {
 
 const FEE = [{ value: 'none', label: 'Ohne Stornogebühr' }, { value: 'fee', label: 'Mit Stornogebühr' }];
 /** Der Name des Knopfs je Rechtsgrund – der ganze Satz kommt vom Server (`FEE_KINDS`). */
-const FEE_KIND_LABEL: Record<FeeKind, string> = { remuneration: 'Entgelt (mit MWST)', damages: 'Schadenersatz (ohne MWST)' };
-const FEE_KIND_OPTIONS = (Object.keys(FEE_KINDS) as FeeKind[]).map((k) => ({ value: k, label: FEE_KIND_LABEL[k] }));
+const FEE_KIND_LABEL: Record<FeeKind, string> = { remuneration: 'Vergütung (mit MWST)', damages: 'Annullierungsentschädigung (ohne MWST)' };
 
 /**
- * Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, **Rechtsgrund als zwei Knöpfe ohne
- * Vorbelegung** – Entgelt mit Steuercode als Knöpfe, ebenfalls ohne Vorbelegung; Schadenersatz ohne MWST,
- * E5 Runde 2 A1), Vorschau aller Papiere.
+ * Grund (intern), Schalter «Mit Stornogebühr» (Text, Betrag netto, **Rechtsgrund als Knöpfe ohne
+ * Vorbelegung** – die Vergütung mit dem Code der Leistung (`fee_codes`; Knöpfe nur bei mehr als einem);
+ * die Annullierungsentschädigung ohne MWST nur, wenn die AGB der angenommenen Offerte sie tragen – sonst
+ * steht der Grund des Servers da, `damages_why`; E5 Runde 2 A1 · G), Vorschau aller Papiere.
  */
 export function CancelForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
   const qc = useQueryClient();
-  const codes = money.codes.service ?? [];
+  const known = new Map(Object.values(money.codes).flat().map((c) => [c.code, c]));
+  const codes = (money.fee_codes ?? []).map((k) => known.get(k) ?? { code: k, word: k, rate: '0' });
+  const kinds = (Object.keys(FEE_KINDS) as FeeKind[]).filter((k) => k !== 'damages' || !money.damages_why);
   const [reason, setReason] = useState('');
   const [withFee, setWithFee] = useState('none');
   const [text, setText] = useState('Stornogebühr');
@@ -271,7 +273,7 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
   const mail = useOfferPaper(order);
   const body: CancelIn = { reason: reason.trim(),
     fee: withFee === 'fee' ? { text: text.trim(), net: net.trim(), kind: kind || null,
-      tax_code: kind === 'remuneration' ? code || null : null } : null };
+      tax_code: kind === 'remuneration' ? (codes.length === 1 ? codes[0].code : code || null) : null } : null };
   const fail = (e: unknown) => setRefusal(refusalOf(e, 'Nicht storniert.'));
   const at = (f: string) => (refusal?.field === f || refusal?.field === `fee.${f}` ? refusal.msg : null);
   const look = async () => {
@@ -306,11 +308,13 @@ export function CancelForm({ order, money, onDone }: { order: Order; money: Mone
           </div>
           <div>
             <Label missing={!kind}>Rechtsgrund</Label>
-            <Segmented value={kind} onChange={(v) => setKind(v as FeeKind)} options={FEE_KIND_OPTIONS} />
-            <Quiet>{kind ? FEE_KINDS[kind] : 'Wählen: Entgelt oder Schadenersatz – davon hängt die MWST ab.'}</Quiet>
+            <Segmented value={kind} onChange={(v) => setKind(v as FeeKind)}
+              options={kinds.map((k) => ({ value: k, label: FEE_KIND_LABEL[k] }))} />
+            <Quiet>{kind ? FEE_KINDS[kind] : 'Wählen: Vergütung oder Annullierungsentschädigung – davon hängt die MWST ab.'}</Quiet>
+            {money.damages_why && <Quiet>Keine Annullierungsentschädigung: {money.damages_why}.</Quiet>}
             {at('kind') && <ErrorText msg={at('kind') ?? ''} />}
           </div>
-          {kind === 'remuneration' && (
+          {kind === 'remuneration' && codes.length > 1 && (
             <div>
               <Label missing={!code}>Steuercode</Label>
               <Segmented value={code} onChange={setCode}

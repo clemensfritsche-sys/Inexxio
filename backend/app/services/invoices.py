@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from ..core import clock
 from ..domain import currency as cur
-from ..domain import gates, money
+from ..domain import gates, incoterms, money, vat_place
 from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
@@ -164,8 +164,8 @@ def work_state(db: Session, voucher: Optional[Voucher]) -> dict[str, Any]:
 def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any], day: date,
                     service: Optional[ServiceIn]) -> Optional[str]:
     """Was jede Rechnung braucht (Schluss, Anzahlung, Teil – und die Offerte ohne Leistungsdatum):
-    Hauswährung, Eigentumswahl bei Ware (R15), Steuercodes nach Anschrift, Sätze über den
-    Leistungszeitraum, kein Minus."""
+    Hauswährung, Eigentumswahl bei Ware (R15), Steuercodes nach dem Ort der Leistung und sein Halt (G:
+    Montage wählen, Registrierung DE/AT, UID in AT), Sätze über den Leistungszeitraum, kein Minus."""
     problem = money.currency_problem(voucher.currency)
     if problem:
         return problem
@@ -174,10 +174,14 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
         return problem
     bill = beleg.billing(db, order)
     for ln in rows:
-        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price,
-                                   zero_reason=ln.zero_reason, allowed=beleg.allowed(bill, ln.kind))
+        found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price, zero_reason=ln.zero_reason,
+                                   allowed=beleg.allowed(bill, ln.kind, ln.work_place, voucher=voucher, rows=rows),
+                                   work_place=ln.work_place)
         if found:
             return f"Position {ln.pos} «{ln.text}»: {found[1]}"
+    halt = beleg.place_problem(db, order, voucher, bill)
+    if halt is not None:
+        return halt.halt
     first, last = _span(service, day)
     for code in dict.fromkeys(ln.tax_code for ln in rows):
         problem = money.rate_problem(code, first, last)
@@ -288,6 +292,9 @@ def _facts(d: Draft) -> list[tuple[str, str]]:
     facts.append(("Zahlbar bis", clock.day(d.doc_date + timedelta(days=d.voucher.due_days))))
     if d.bill.get("uid"):
         facts.append(("Ihre UID", d.bill["uid"]))
+    term = incoterms.sentence(d.voucher.incoterm, d.voucher.incoterm_place)
+    if term:
+        facts.append((incoterms.LABEL, term))
     return facts
 
 
@@ -300,7 +307,12 @@ def _sums(d: Draft) -> tuple[list[tuple[str, str]], list[str]]:
                      f"{_shown(row['net'], code)}", _shown(row["tax"], code)))
         if row.get("note") and row["note"] not in notes:
             notes.append(row["note"])
-    return sums, notes
+    return sums, notes + place_notes(d.split, d.bill, d.voucher)
+
+
+def place_notes(split: list[dict[str, Any]], bill: dict[str, Any], voucher: Voucher) -> list[str]:
+    """Was der Ort der Leistung ausser den Pflichtsätzen der Codes auf das Papier setzt (``vat_place.notes``)."""
+    return vat_place.notes((r["code"] for r in split), beleg.place_of(bill, voucher))
 
 
 def _creditor(company: Any) -> dict[str, Any]:
@@ -707,6 +719,7 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     sums += [(f"MWST {r['word']} {Decimal(r['rate']):.1f} % auf {_shown(r['net'], code)}",
               _shown(r["tax"], code)) for r in p.rows]
     notes = list(dict.fromkeys(r["note"] for r in p.rows if r.get("note")))
+    notes += place_notes(p.rows, p.bill, p.voucher)
     received, rest = _received(p)
     doc = a4.Doc(word=ART, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
                  day=clock.day(p.doc_date), refs=thread_of(db, p.order, p.voucher), facts=facts,

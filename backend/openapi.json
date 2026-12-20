@@ -8743,6 +8743,64 @@
         }
       }
     },
+    "/api/v1/erp/orders/{object_id}/money/abroad": {
+      "put": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Set Abroad",
+        "description": "Lieferbedingung (Incoterm mit Ort) und Montage im Ausland am Beleg des Auftrags setzen – daraus folgt der Steuercode jeder Ware und Arbeit; bis zur Zusage oder Rechnung änderbar.",
+        "operationId": "set_abroad_api_v1_erp_orders__object_id__money_abroad_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbroadIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/{object_id}/money/offer/preview": {
       "post": {
         "tags": [
@@ -10123,6 +10181,55 @@
   },
   "components": {
     "schemas": {
+      "AbroadIn": {
+        "properties": {
+          "incoterm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm",
+            "description": "Die Lieferbedingung (Incoterms 2020): 'EXW' (Ab Werk), 'FCA' (Frei Frachtführer), 'CPT' (Frachtfrei), 'CIP' (Frachtfrei versichert), 'DAP' (Geliefert benannter Ort), 'DPU' (Geliefert entladen), 'DDP' (Geliefert verzollt), 'FAS' (Frei Längsseite Schiff), 'FOB' (Frei an Bord), 'CFR' (Kosten und Fracht), 'CIF' (Kosten, Versicherung, Fracht); leer = keine. Mit Ware nach DE/AT hält DDP an (INEXXIO wäre Einführerin) – DAP statt DDP."
+          },
+          "incoterm_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm Place",
+            "description": "Der benannte Ort der Lieferbedingung («Konstanz», «Rorschach»), höchstens 100 Zeichen; nur mit `incoterm`."
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "attach",
+                  "install"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly",
+            "description": "Nur wenn der Auftrag Ware hat und Arbeit beim Kunden im Ausland – die Montage: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort); leer = noch nicht gewählt (dann geht kein Papier). Gilt für alle Waren und Arbeiten des Auftrags."
+          }
+        },
+        "type": "object",
+        "title": "AbroadIn",
+        "description": "**Lieferbedingung und Montage im Ausland** – woraus der Steuercode von Ware und Arbeit folgt."
+      },
       "AbsenceOut": {
         "properties": {
           "id": {
@@ -12903,7 +13010,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Code",
-            "description": "Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar)."
+            "description": "Der Steuercode der Rechnung: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland)."
           },
           "gross": {
             "type": "string",
@@ -14273,12 +14380,18 @@
       "FeeIn": {
         "properties": {
           "text": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Text",
-            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); vorbelegt «Stornogebühr».",
-            "default": "Stornogebühr"
+            "description": "Die Bezeichnung auf dem Papier (1–500 Zeichen); leer = «Stornogebühr» bzw. bei der Annullierungsentschädigung «Annullierungsentschädigung (AGB Ziff. 12.2)»."
           },
           "net": {
             "type": "string",
@@ -14297,7 +14410,7 @@
               }
             ],
             "title": "Kind",
-            "description": "Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung), 'damages' (Annullierungsentschädigung nach AGB / Reugeld). Entgelt trägt MWST nach Steuercode; Schadenersatz ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i)."
+            "description": "Der Rechtsgrund – Pflicht, ohne Vorbelegung: 'remuneration' (Vergütung erbrachter Leistung), 'damages' (Annullierungsentschädigung (AGB Ziff. 12.2)). Die Vergütung trägt die MWST der Leistung; die Annullierungsentschädigung ist kein Entgelt und trägt keine MWST (MWSTG Art. 18 Abs. 2 Bst. i) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen (`damages_why`)."
           },
           "tax_code": {
             "anyOf": [
@@ -14310,7 +14423,7 @@
               }
             ],
             "title": "Tax Code",
-            "description": "Nur beim Entgelt (`remuneration`) und dort Pflicht – der Steuercode einer Leistung, der zur Anschrift passt: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Beim Schadenersatz leer."
+            "description": "Nur bei der Vergütung (`remuneration`) und dort Pflicht – ein Code der Positionen des Auftrags (`fee_codes`): 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Bei der Annullierungsentschädigung leer."
           }
         },
         "type": "object",
@@ -15636,11 +15749,28 @@
           "kind": {
             "type": "string",
             "enum": [
-              "service",
-              "goods"
+              "goods",
+              "work",
+              "service"
             ],
             "title": "Kind",
-            "description": "Was die Position ist: 'service' (Leistung), 'goods' (Ware)."
+            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
+          },
+          "work_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workshop",
+                  "site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Place",
+            "description": "Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse."
           },
           "text": {
             "type": "string",
@@ -15686,7 +15816,7 @@
               }
             ],
             "title": "Tax Code",
-            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar). Wählbar ist, was zur Anschrift des Kunden passt (Inland die drei Sätze, Dienstleistung ins Ausland Reverse Charge bzw. nicht im Inland steuerbar); leer = der Vorschlag nach Anschrift. Ware ins Ausland kommt mit E5."
+            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag."
           },
           "zero_reason": {
             "anyOf": [
@@ -15714,7 +15844,7 @@
           "price"
         ],
         "title": "LineIn",
-        "description": "**Eine Position** am Beleg des Auftrags – Leistung oder Ware."
+        "description": "**Eine Position** am Beleg des Auftrags – Ware, Arbeit an einem Gegenstand oder Dienstleistung."
       },
       "LineLeftOut": {
         "properties": {
@@ -15771,6 +15901,18 @@
           "kind": {
             "type": "string",
             "title": "Kind"
+          },
+          "work_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Place",
+            "description": "Der Ort der Arbeit (nur bei `work`): 'workshop' (bei INEXXIO), 'site' (beim Kunden)."
           },
           "text": {
             "type": "string",
@@ -15846,8 +15988,9 @@
               {
                 "type": "string",
                 "enum": [
-                  "service",
-                  "goods"
+                  "goods",
+                  "work",
+                  "service"
                 ]
               },
               {
@@ -15855,7 +15998,23 @@
               }
             ],
             "title": "Kind",
-            "description": "Was die Position ist: 'service' (Leistung), 'goods' (Ware)."
+            "description": "Was die Position ist: 'goods' (Ware), 'work' (Arbeit an einem Gegenstand), 'service' (Dienstleistung). Ware = ein Gegenstand wird geliefert; Arbeit an einem Gegenstand = Service, Reparatur, Prüfung, Aufbau (braucht `work_place`); Dienstleistung = Engineering, Pläne, Beratung, Schulung. Spesen, Reise und Transport bekommen die Art der Hauptleistung."
+          },
+          "work_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workshop",
+                  "site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Place",
+            "description": "Nur bei Arbeit an einem Gegenstand, dann Pflicht – der Ort der Arbeit: 'workshop' (bei INEXXIO), 'site' (beim Kunden). Beim Kunden heisst: im Land der Lieferadresse."
           },
           "text": {
             "anyOf": [
@@ -15921,7 +16080,7 @@
               }
             ],
             "title": "Tax Code",
-            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar)."
+            "description": "Der Steuercode: 'normal' (Normalsatz), 'reduced' (Reduziert), 'lodging' (Beherbergung), 'export' (Export), 'reverse' (Reverse Charge), 'outside' (Nicht im Inland steuerbar), 'abroad' (Lieferung im Ausland). Er folgt dem Ort der Leistung (Art der Position, Ort der Arbeit, Lieferadresse, für die Firma oder privat, Lieferbedingung, Montage): im Inland die Sätze zur Wahl, sonst steht er fest. Leer = der Vorschlag."
           },
           "zero_reason": {
             "anyOf": [
@@ -16703,6 +16862,80 @@
             "title": "Codes",
             "default": {}
           },
+          "incoterm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm",
+            "description": "Die Lieferbedingung (Incoterms 2020)."
+          },
+          "incoterm_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incoterm Place",
+            "description": "Ihr benannter Ort."
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly",
+            "description": "Die Montage im Ausland: 'attach' (nur aufstellen, anschliessen, Probelauf), 'install' (eingebaut, angepasst oder Abnahme vor Ort)."
+          },
+          "needs_assembly": {
+            "type": "boolean",
+            "title": "Needs Assembly",
+            "description": "Die Wahl der Montage gilt (Ware und Arbeit beim Kunden im Ausland) – ohne sie geht kein Papier.",
+            "default": false
+          },
+          "abroad": {
+            "type": "boolean",
+            "title": "Abroad",
+            "description": "Lieferadresse oder Sitz liegen ausserhalb des Inlands (CH, LI, Büsingen) – dann zeigt der Abschnitt die Lieferbedingung.",
+            "default": false
+          },
+          "place_hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Place Hints",
+            "description": "Was zum Ort der Leistung zu wissen ist (Ausfuhrnachweis, EXW, 48-h-Regel, Unternehmerbescheinigung)."
+          },
+          "place_halt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Halt",
+            "description": "Warum kein Papier geht (Montage wählen, Registrierung DE/AT nötig, UID in AT) – sonst leer."
+          },
+          "export_proof_open": {
+            "type": "boolean",
+            "title": "Export Proof Open",
+            "description": "Eine Rechnung mit Ausfuhr ist gestellt, der Ausfuhrnachweis (Feld `money.export_proof`) fehlt.",
+            "default": false
+          },
           "split": {
             "items": {
               "$ref": "#/components/schemas/SplitOut"
@@ -16968,6 +17201,26 @@
             "type": "array",
             "title": "Credit Reasons",
             "description": "Vorschläge für den Grund einer Gutschrift."
+          },
+          "fee_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fee Codes",
+            "description": "Die Codes einer Stornogebühr als Vergütung erbrachter Leistung – die der Positionen."
+          },
+          "damages_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Damages Why",
+            "description": "Warum es keine Annullierungsentschädigung gibt (AGB der Zusage ohne Ziff. 12.2) – leer: sie ist wählbar."
           },
           "delivery_hint": {
             "anyOf": [

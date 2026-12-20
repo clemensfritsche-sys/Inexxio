@@ -18,7 +18,7 @@ from typing import Any
 
 from app.core import clock
 from app.domain import currency as cur
-from app.domain import money
+from app.domain import money, vat_place
 from app.domain.errors import Invalid
 from tests.money_cases import alt
 from tests.money_cases.alt import NichtGebaut  # noqa: F401 – der Test fängt sie hier
@@ -51,8 +51,11 @@ def _rechnung(e: dict) -> dict:
     satz = None
     if "ort" in e:
         o = e["ort"]
-        found = money.choices(service=o["dienstleistung"], delivery_country=o["lieferland"],
-                              seat_country=o["sitzland"], business=o["firma"])
+        kind = vat_place.SERVICE if o["dienstleistung"] else vat_place.GOODS
+        found = money.choices(kind, None, vat_place.Place(delivery_country=o["lieferland"],
+                                                          seat_country=o["sitzland"], business=o["firma"],
+                                                          uid="DE123456789" if o["firma"] else None),
+                              [(kind, None)])
         out["saetze_waehlbar"] = list(found)
         satz = found[0] if len(found) == 1 else None
     nets = _nets(e["positionen"], satz, code)
@@ -222,11 +225,28 @@ def _mahnung(e: dict) -> dict:
             "betrag_im_satz": cur.money(now.open, code)}
 
 
+def _ort(e: dict) -> dict:
+    """►► **Die Entscheidungstabelle des Orts der Leistung** (G, ``vat_place.decide``): je Position der
+    Vorschlag und die wählbaren Codes, der Halt (Feld, ob eine Registrierung DE/AT nötig wäre) und die
+    Vermerke auf dem Papier. ◄◄"""
+    place = vat_place.Place(delivery_country=e["lieferland"], delivery_zip=e.get("lieferplz"),
+                            seat_country=e.get("sitzland", e["lieferland"]), seat_zip=e.get("sitzplz"),
+                            business=e["firma"], uid=e.get("uid"), incoterm=e.get("incoterm"),
+                            assembly=e.get("montage"))
+    rows = [(p["art"], p.get("ort")) for p in e["positionen"]]
+    found = [vat_place.decide(k, w, place, rows) for k, w in rows]
+    halt = vat_place.order_halt(place, rows)
+    return {"codes": [list(d.codes) for d in found],
+            "halt": halt.field if halt is not None else None,
+            "registrierung": bool(halt is not None and halt.register),
+            "vermerke": vat_place.notes((d.codes[0] for d in found), place)}
+
+
 def rechne(fall: dict) -> dict:
     """Ein Fall der Tabelle → das Ergebnis, in der Form von ``fall["soll"]``."""
     neu = {"rechnung": _rechnung, "entgeltsminderung": _entgeltsminderung, "saldo": _saldo,
            "gutschrift": _gutschrift, "gutschrift_position": _gutschrift_position, "storno": _storno,
-           "mahnung": _mahnung}
+           "mahnung": _mahnung, "ort_der_leistung": _ort}
     if fall["art"] in neu:
         return neu[fall["art"]](fall["eingabe"])
     return alt.rechne(fall)

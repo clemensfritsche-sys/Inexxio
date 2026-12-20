@@ -7,7 +7,10 @@ import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { useAction } from '@/lib/use-action';
 import { useAutosaveValue } from '@/lib/use-autosave';
-import { MONEY_LINE_KINDS, MONEY_UNITS, ZERO_REASONS, lookup, type MoneyLineKind, type MoneyUnit, type ZeroReason } from '@/lib/vocab';
+import {
+  MONEY_LINE_KINDS, MONEY_UNITS, WORK_PLACES, ZERO_REASONS, lookup,
+  type MoneyLineKind, type MoneyUnit, type WorkPlace, type ZeroReason,
+} from '@/lib/vocab';
 import { Label, Segmented } from '@/components/erp/controls';
 import { ErrorText, Quiet } from '@/components/erp/hints';
 import { Amount } from '@/components/erp/ui/ledger';
@@ -19,7 +22,7 @@ import type { MoneyLine, OrderMoney } from '@/types';
 
 /** Was eine Position in der Eingabe hält – alles als Text, wie getippt. */
 interface LineForm {
-  kind: MoneyLineKind; text: string; quantity: string; unit: MoneyUnit; price: string;
+  kind: MoneyLineKind; work_place: WorkPlace | ''; text: string; quantity: string; unit: MoneyUnit; price: string;
   tax_code: string; zero_reason: ZeroReason | '';
 }
 
@@ -29,10 +32,11 @@ type Refusal = { field: string | null; msg: string } | null;
 /** Die Einheiten in der Reihenfolge des Servers – die erste («Stk») ist der Vorschlag. */
 const UNITS = Object.keys(MONEY_UNITS) as MoneyUnit[];
 
-const EMPTY: LineForm = { kind: 'service', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '' };
+const EMPTY: LineForm = { kind: 'service', work_place: '', text: '', quantity: '1', unit: UNITS[0], price: '', tax_code: '', zero_reason: '' };
 
 const formOf = (l: MoneyLine): LineForm => ({
   kind: lookup(MONEY_LINE_KINDS, l.kind) ? l.kind as MoneyLineKind : 'service', text: l.text,
+  work_place: l.work_place && lookup(WORK_PLACES, l.work_place) ? l.work_place as WorkPlace : '',
   quantity: l.quantity, unit: lookup(MONEY_UNITS, l.unit) ? l.unit as MoneyUnit : UNITS[0], price: l.price, tax_code: l.tax_code,
   zero_reason: l.zero_reason && lookup(ZERO_REASONS, l.zero_reason) ? l.zero_reason as ZeroReason : '',
 });
@@ -40,12 +44,16 @@ const formOf = (l: MoneyLine): LineForm => ({
 /** Steht ein Preis 0 da? Nur dann fragt die Position nach dem Grund (R68) – geprüft wird am Server. */
 const isZero = (price: string) => price.trim() !== '' && Number(price.replace(/['’\s]/g, '')) === 0;
 
-/** Was an den Dienst geht: der Code nur, wenn er zur Art passt (sonst wählt der Dienst den
- *  Vorschlag nach Anschrift), der Grund nur bei Preis 0. */
+/** Der Schlüssel der Codes, die zu Art und Ort passen (`money.codes`: «goods», «service»,
+ *  «work:workshop», «work:site») – Arbeit ohne Ort hat noch keine. */
+const codeKey = (f: LineForm) => (f.kind === 'work' ? `work:${f.work_place}` : f.kind);
+
+/** Was an den Dienst geht: der Ort nur bei Arbeit, der Code nur, wenn er zu Art und Ort passt (sonst
+ *  wählt der Dienst den Vorschlag nach dem Ort der Leistung), der Grund nur bei Preis 0. */
 function bodyOf(f: LineForm, money: OrderMoney) {
-  const codes = (money.codes[f.kind] ?? []).map((c) => c.code);
+  const codes = (money.codes[codeKey(f)] ?? []).map((c) => c.code);
   return {
-    kind: f.kind, text: f.text.trim(), quantity: f.quantity.trim() || '1', unit: f.unit,
+    kind: f.kind, work_place: f.kind === 'work' && f.work_place ? f.work_place : null, text: f.text.trim(), quantity: f.quantity.trim() || '1', unit: f.unit,
     price: f.price.trim(), tax_code: codes.includes(f.tax_code) ? f.tax_code : null,
     zero_reason: isZero(f.price) && f.zero_reason ? f.zero_reason : null,
   };
@@ -54,19 +62,29 @@ function bodyOf(f: LineForm, money: OrderMoney) {
 const refusalOf = (e: unknown): Refusal =>
   ({ field: e instanceof ApiError ? e.field ?? null : null, msg: e instanceof Error ? e.message : 'Nicht gespeichert.' });
 
-/** **Die Felder einer Position** – Art, Bezeichnung, Menge, Einheit, Preis, Steuercode, bei Preis 0
+/** **Die Felder einer Position** – Art (bei Arbeit der Ort), Bezeichnung, Menge, Einheit, Preis, Steuercode, bei Preis 0
  *  der Grund. Gewählt wird mit Knöpfen, nie mit einer Auswahlliste (R82). */
 function LineFields({ form, set, money, refusal, onEnter }: {
   form: LineForm; set: (p: Partial<LineForm>) => void; money: OrderMoney; refusal: Refusal;
   onEnter?: () => void;
 }) {
   const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
-  const codes = money.codes[form.kind] ?? [];
+  const codes = money.codes[codeKey(form)] ?? [];
   const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))' } as const;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Segmented value={form.kind} onChange={(v) => set({ kind: v as MoneyLineKind })}
         options={Object.entries(MONEY_LINE_KINDS).map(([value, label]) => ({ value, label }))} />
+      {at('kind') && <ErrorText msg={at('kind')!} />}
+      {/* Arbeit an einem Gegenstand: wo sie geschieht, entscheidet den Ort der Leistung – Pflicht, ohne Vorgabe. */}
+      {form.kind === 'work' && (
+        <div>
+          <Label missing={!form.work_place}>Ort der Arbeit</Label>
+          <Segmented value={form.work_place} onChange={(v) => set({ work_place: v as WorkPlace })}
+            options={Object.entries(WORK_PLACES).map(([value, label]) => ({ value, label }))} />
+          {at('work_place') && <ErrorText msg={at('work_place')!} />}
+        </div>
+      )}
       <Field name="text" label="Bezeichnung" value={form.text} onChange={(text) => set({ text })} maxLength={500}
         required placeholder="Service Kran Halle 2" error={at('text')} onEnter={onEnter} />
       <div style={grid}>

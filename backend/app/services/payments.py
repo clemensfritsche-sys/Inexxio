@@ -40,7 +40,7 @@ from ..domain import currency as cur
 from ..domain import gates, money, number, policy
 from ..domain import voucher as vo
 from ..domain.errors import Conflict, Forbidden, Invalid, NotFound
-from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
+from ..models import Document, MoneyEvent, MoneyLine, Offer, Order, UserProfile, Voucher
 from . import a4, documents, journal, log, objects, periods, qrbill, record_labels, sites
 from . import money as beleg
 from . import tasks
@@ -762,6 +762,25 @@ def _refund_tasks(db: Session) -> list[tasks.Task]:
 # Die Quittung (R65) – das Papier einer Vorauszahlung
 # ---------------------------------------------------------------------------
 
+def receipt_for(db: Session, voucher: Voucher) -> tuple[str, Optional[str]]:
+    """►► **Die Pflichtzeile «Für» der Quittung** (G, ``mwst-ort-und-codes.md`` §4) – «<Titel des Auftrags
+    bzw. Beschreibung> gemäss Offerte <Nr> vom <Datum>» und die Offertnummer (angenommen, sonst die jüngste;
+    ohne Offerte keine). Die Beschreibung ohne Titel: die erste Position, «und weitere» bei mehreren. ◄◄"""
+    from . import offers
+    order = db.get(Order, voucher.order_id)
+    rows = beleg.lines_of(db, voucher)
+    what = (order.title or "").strip() if order is not None else ""
+    if not what and rows:
+        what = rows[0].text + (" und weitere Positionen" if len(rows) > 1 else "")
+    what = what or f"Auftrag {objects.obj_nr(order.object_id) if order is not None else ''}".strip()
+    yes = offers.acceptance_of(db, voucher)
+    offer = db.get(Offer, yes.offer_id) if yes is not None else offers.current(db, voucher)
+    if offer is None:
+        return what, None
+    nr = offers.number_of(db, offer.id)
+    return f"{what} gemäss Offerte {nr} vom {clock.day(offer.created_at)}", nr
+
+
 def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day: date,
              method: str, payer: int, rows: list[dict[str, str]]) -> Document:
     """►► **Die Quittung** – Objektnummer ziehen, das A4-Papier aus derselben Vorlage (Beträge je Satz,
@@ -776,9 +795,12 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     number = objects.obj_nr(nr)
     code = voucher.currency
     gross = sum((Decimal(r["gross"]) for r in rows), Decimal(0))
-    facts = [("Erhalten am", clock.day(day)), ("Weg", money.METHODS[method])]
-    # Der rote Faden: der Auftrag und, wo es eine gibt, die jüngste gestellte Rechnung.
+    for_line, offer = receipt_for(db, voucher)
+    facts = [("Für", for_line), ("Erhalten am", clock.day(day)), ("Weg", money.METHODS[method])]
+    # Der rote Faden: der Auftrag, die Offerte (angenommen, sonst die jüngste) und die jüngste Rechnung.
     refs = [("Auftrag", objects.obj_nr(order_nr))]
+    if offer is not None:
+        refs.append(("Offerte", offer))
     billed = beleg.billed(db, voucher)
     if billed:
         last = invoices.issued_out(db, billed[-1])
@@ -787,9 +809,11 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     if payer != voucher.party_object_id:
         named = record_labels.labels(db, [payer]).get(payer)
         facts.append(("Bezahlt von", named.name if named else objects.obj_nr(payer)))
+    # Ausfuhr, Lieferung im Ausland, Reverse Charge: keine Steuer – nur der Pflichtsatz (G).
     sums = [(f"darin MWST {r['word']} {Decimal(r['rate']):.1f} % auf {cur.shown(Decimal(r['net']), code)}",
-             cur.shown(Decimal(r["tax"]), code)) for r in rows]
+             cur.shown(Decimal(r["tax"]), code)) for r in rows if Decimal(r["rate"]) != 0]
     notes = list(dict.fromkeys(r["note"] for r in rows if r.get("note")))
+    notes += invoices.place_notes(rows, bill, voucher)
     html = a4.render(a4.Doc(
         word=RECEIPT_ART, number=number, day=clock.day(day), refs=refs, facts=facts,
         to=beleg.addressee(bill),

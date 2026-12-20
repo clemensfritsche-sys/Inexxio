@@ -15,7 +15,7 @@ Je Regel die Gegenprobe."""
 from __future__ import annotations
 
 import importlib.util
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -35,7 +35,8 @@ from app.domain.errors import Conflict, Forbidden, Invalid
 from app.main import app
 from app.models import Cancellation, Document, Message, MoneyEvent, Rejection, Template, Version
 from app.schemas.money import CancelIn, FeeIn, PartIn, RejectIn, ServiceIn
-from app.services import communication, credits, documents, invoices, objects, offers, payments, tasks, visitor
+from app.services import communication, credits, documents, invoices, legal, objects, offers, payments, sites, tasks
+from app.services import visitor
 from app.services import money as beleg
 from tests import invariants
 from tests.factories import house, new_person
@@ -76,13 +77,72 @@ def http(db, staff, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# A1 – der Rechtsgrund der Stornogebühr
+# A1 – der Rechtsgrund der Stornogebühr (G: die Annullierungsentschädigung nur mit AGB Ziff. 12.2)
 # ---------------------------------------------------------------------------
+
+#: Die AGB-Fassung mit der Klausel Ziff. 12.2 (Inhaber H1).
+CLAUSE_FROM = date(2027, 1, 1)
+
+
+def _agb(db, on: date):
+    """Die Vorlage der AGB, die ``on`` gilt, als Dokument im Feld ``company.agb`` der Gesellschaft – die
+    nächste Offerte hält sie fest."""
+    company = sites.find_operator(db)
+    doc = legal._file_template(db, company, "agb", legal.template("agb", on), on, None)
+    documents.set_field(db, document_object_id=doc.object_id, object_id=company.object_id, part=None,
+                        field="company.agb")
+    return doc
+
+
+def _deposit_with_clause(db, staff):
+    _agb(db, CLAUSE_FROM)
+    return _deposit_paid(db, staff)
+
+
+def test_the_agb_from_2027_carry_the_clause_and_the_old_ones_do_not(db):
+    """Die Vorlage ab 1.1.2027 trägt Ziff. 12.2 (10 %), Ziff. 6 mit der Mahngebühr bleibt; die Fassung vom
+    28.11.2026 trägt sie nicht – so erkennt sie ``legal.clause_problem``."""
+    new, old = legal.template("agb", CLAUSE_FROM), legal.template("agb", date(2026, 12, 20))
+    assert new[0] == CLAUSE_FROM and old[0] == date(2026, 11, 28)
+    assert "12.2 Rücktritt vor Fertigstellung" in new[1] and "Annullierungsentschädigung von 10 %" in new[1]
+    assert "Mahngebühr" in new[1] and new[1].count("## ") == old[1].count("## ")
+    assert legal.clause_problem(db, _agb(db, CLAUSE_FROM)) is None
+    assert "tragen sie nicht" in legal.clause_problem(db, _agb(db, date(2026, 12, 20)))
+
+
+def test_damages_only_with_the_clause_in_the_agb_of_the_acceptance(db, staff):
+    """Ohne Klausel in den AGB der angenommenen Offerte ist die Annullierungsentschädigung abgewiesen am Feld
+    ``fee.kind`` (mit dem Grund), die Vergütung geht; ``damages_why`` sagt es. Gegenprobe: mit den AGB ab
+    2027 geht sie, ``damages_why`` ist leer."""
+    _agb(db, date(2026, 12, 20))
+    order, v = _deposit_paid(db, staff)
+    with pytest.raises(Invalid) as e:
+        credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(net="500.00",
+                                                                                          kind="damages")))
+    assert e.value.field == "fee.kind" and "Ziff. 12.2" in e.value.detail and "tragen sie nicht" in e.value.detail
+    assert credits.view(db, order, v, staff)["damages_why"]
+    credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(
+        net="500.00", kind="remuneration", tax_code="normal")))
+    other, w = _deposit_with_clause(db, staff)
+    assert credits.view(db, other, w, staff)["damages_why"] is None
+    assert len(credits.cancel_preview(db, staff, other.object_id, CancelIn(
+        reason="weg", fee=FeeIn(net="500.00", kind="damages")))["papers"]) == 2
+
+
+def test_a_remuneration_takes_the_code_of_the_lines(db, staff):
+    """Die Vergütung erbrachter Leistung trägt den Code der Leistung: wählbar sind die Codes der Positionen
+    (``fee_codes``) – im Inland die Sätze; ein Code ohne Position am Auftrag (Reverse Charge) abgewiesen."""
+    order, v = _deposit_paid(db, staff)
+    assert "normal" in credits.view(db, order, v, staff)["fee_codes"]
+    with pytest.raises(Invalid) as e:
+        credits.cancel_preview(db, staff, order.object_id, CancelIn(reason="weg", fee=FeeIn(
+            net="500.00", kind="remuneration", tax_code="reverse")))
+    assert e.value.field == "fee.tax_code"
 
 def test_the_fee_needs_its_legal_ground_without_a_default(db, staff):
     """Ohne Rechtsgrund abgewiesen am Feld ``fee.kind``; Entgelt ohne Steuercode an ``fee.tax_code``;
     Schadenersatz mit Steuercode ebenso; ein fremder Betrag an ``fee.net``. Gegenprobe: mit Grund geht es."""
-    order, _v = _deposit_paid(db, staff)
+    order, _v = _deposit_with_clause(db, staff)
     cases = [(FeeIn(net="500.00"), "fee.kind"),
              (FeeIn(net="500.00", kind="remuneration"), "fee.tax_code"),
              (FeeIn(net="500.00", kind="damages", tax_code="normal"), "fee.tax_code"),
@@ -100,17 +160,17 @@ def test_the_fee_needs_its_legal_ground_without_a_default(db, staff):
 
 def test_a_fee_as_damages_carries_no_vat(db, staff):
     """MWST-Soll ``storno_schadenersatz``: Gebühr 500.00 als Schadenersatz → Code ``damages``, Satz 0, Steuer
-    0; das Papier ohne Zeile «MWST», mit dem Satz «nicht der MWST unterliegend»; der Storno hält den Grund
-    fest; offen −2743.00, die Rückzahlung gleicht aus. Gegenprobe: als Entgelt trägt dieselbe Gebühr 40.50
-    Steuer und eine Zeile MWST."""
-    order, v = _deposit_paid(db, staff)
+    0; das Papier ohne Zeile «MWST» und ohne Vermerk (G), die Zeile nennt die Klausel; der Storno hält den
+    Grund fest; offen −2743.00, die Rückzahlung gleicht aus. Gegenprobe: als Vergütung trägt dieselbe Gebühr
+    40.50 Steuer und eine Zeile MWST."""
+    order, v = _deposit_with_clause(db, staff)
     docs = credits.cancel(db, staff, order.object_id,
                           CancelIn(reason="Kunde tritt zurück", fee=FeeIn(net="500.00", kind="damages")))
     fee = db.query(MoneyEvent).filter(MoneyEvent.voucher_id == v.id, MoneyEvent.kind == "fee").one()
     assert _lines(db, fee) == {"damages": (D("500.00"), D("0.00"))}
     html = documents.raw_of(db, docs[-1]).decode()
     assert '<span class="k">MWST' not in html and '<span class="k">Netto' not in html
-    assert "nicht der MWST unterliegend" in html
+    assert "nicht der MWST unterliegend" not in html and "Annullierungsentschädigung (AGB Ziff. 12.2)" in html
     row = db.query(Cancellation).filter(Cancellation.voucher_id == v.id).one()
     assert row.fee_kind == "damages" and row.fee_event_id == fee.id
     b = payments.balance_of(db, v)

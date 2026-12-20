@@ -12,12 +12,13 @@ from ..core.database import DB
 from ..models import UserProfile
 from ..core import clock
 from ..schemas.money import (
-    AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
+    AbroadIn, AcceptIn, RejectIn, BankFileOut, CancelIn, CardRefundIn, CancelOut, CancelPreviewOut, CreditIn, IssuedOut, KeepIn, LineIn,
     LinePatch, MoneyOut, OfferIn, OpenItemsOut, OwnershipIn, PaperOut, PartIn, PaymentIn, PeriodIn,
     PeriodOut, RefundIn, ReminderIn, ReverseIn, ServiceIn, TermsIn, WriteOffIn,
 )
 from ..domain import camt
 from ..services import bank_file, credits, invoices, money, offers, payments, periods, reminders, sites, stripe_pay
+from ..services import place  # noqa: F401 – meldet Aufgaben und das Feld «Ausfuhrnachweis» an
 
 router = APIRouter(prefix="/api/v1/erp", tags=["money"])
 
@@ -81,6 +82,15 @@ def set_ownership(object_id: int, data: OwnershipIn, db: Session = DB,
                   user: UserProfile = Depends(require_employee)):
     """Die Eigentumswahl am Beleg des Auftrags setzen (Ware geht an die Partei oder bleibt bei uns) – Pflicht, sobald eine Position Ware ist; bis zur Zusage oder Rechnung änderbar."""
     money.set_ownership(db, object_id, data.ownership)
+    return money.view(db, object_id, user)
+
+
+@router.put("/orders/{object_id}/money/abroad", response_model=MoneyOut)
+def set_abroad(object_id: int, data: AbroadIn, db: Session = DB,
+               user: UserProfile = Depends(require_employee)):
+    """Lieferbedingung (Incoterm mit Ort) und Montage im Ausland am Beleg des Auftrags setzen – daraus folgt der Steuercode jeder Ware und Arbeit; bis zur Zusage oder Rechnung änderbar."""
+    money.set_abroad(db, object_id, incoterm=data.incoterm, incoterm_place=data.incoterm_place,
+                     assembly=data.assembly)
     return money.view(db, object_id, user)
 
 

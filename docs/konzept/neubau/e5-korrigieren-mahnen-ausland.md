@@ -479,6 +479,24 @@ Wo dieses Soll dem Code oder sich selbst widersprach, gilt «einfach und robust�
   zu, der Satz nennt den Rest); `gutschrift_ganze_rechnung` nach der Rückzahlung «beglichen» statt «storniert» –
   storniert ist eine Stufe des Belegs (`cancelled`), kein Zustand des Saldos.
 
+## Im Bau entschieden (E5 Runde 2 G «Ort der Leistung», 20.12.2026)
+
+Soll: `mwst-ort-und-codes.md` und `e5-runde2-entscheide.md` §G/§H; Stand in `PROCESS_CORE.md`.
+
+- **Ware ins Ausland ist offen** (bisher «kommt mit E5»): Code `export` aus der Entscheidungstabelle
+  (`domain/vat_place.decide`), A5 als Feld `money.export_proof` am **Auftrag** (nicht je Rechnung) und Aufgabe
+  `money-export-proof:<Auftrag>` ohne Altersfilter – I28 gilt damit je Auftrag. Keine Umbuchung auf 8.1 %.
+- **Montage im Ausland** ist eine Pflichtwahl ohne Vorgabe am Beleg (`vouchers.assembly`), DDP eine
+  Lieferbedingung (`vouchers.incoterm`): DDP nach DE/AT und Privatkunden mit Lieferung im Ausland halten an
+  (Aufgabe `money-register`, nur Admin – Inhaber H3). Privat FR/IT mit Lieferung im Ausland hält **nicht** an
+  (H3 nennt DE/AT) – vom Treuhänder zu prüfen.
+- **Stornogebühr**: «Schadenersatz» heisst jetzt «Annullierungsentschädigung (AGB Ziff. 12.2)», ohne Vermerk, nur
+  mit der Klausel in den AGB der angenommenen Offerte (H1); die Vergütung trägt den Code der Leistung des
+  Auftrags (`credits.fee_codes`). Mahngebühr bleibt in AGB Ziff. 6, das ERP mahnt ohne Gebühr (H2).
+- **Beherbergung** (3.8 %) bleibt wählbar (das Soll sagt «nicht angeboten»): bestehende Positionen und Tests
+  tragen sie; Entfernen ist ein eigener Entscheid.
+- **Geschenke > 500** nicht gebaut (kein Einstand vor E8) – `docs/backlog.md`.
+
 ## Nicht in E5
 
 Buchhaltung (Kontierung, Kursdifferenz, Eigenverbrauch als Buchung, MWST-Abrechnung) · Lieferantenrechnung und

@@ -9,9 +9,9 @@ sie als Argument.
 * **Rundung je Satz auf der Summe** – EINE Stelle: ``tax_on`` (kaufmännisch, ``currency.round_to``);
   ``domain/voucher`` (Bibliothek bis E3) rundet über dieselbe Funktion. ``split`` teilt Positionen
   je Steuercode auf, ``totals`` sagt Netto · Steuer · Brutto.
-* **Welcher Code an einer Position wählbar ist** folgt der Anschrift (``choices`` →
-  ``voucher.vat_choices``, EINE Regel). In E2 gesperrt: Ware ins Ausland und Fremdwährung –
-  «kommt mit E5» (``line_problem``, ``currency_problem``).
+* **Welcher Code an einer Position wählbar ist** folgt dem Ort der Leistung (``choices`` →
+  ``vat_place.decide``, EINE Regel: Art der Position, Ort der Arbeit, Lieferland, Firma oder privat,
+  Lieferbedingung, Montage). Noch gesperrt: Fremdwährung – «kommt mit E5» (``currency_problem``).
 * **Preis 0 braucht einen Grund** (R68): ``ZERO_REASONS``.
 * **Tor T13** (``period_problem``): in einer abgeschlossenen Periode entsteht nichts.
 * **Tor T7** (``invoice_problem``): die Rechnung kommt am Schluss – nur, wenn die Fassung des
@@ -42,6 +42,7 @@ from typing import Any, Iterable, Optional
 from . import currency as cur
 from . import gates
 from . import template
+from . import vat_place as vp
 from . import voucher as vo
 from .errors import Conflict, Invalid
 
@@ -69,8 +70,9 @@ def paper_title(art: str) -> str:
 #: Was vor der Schlussrechnung gestellt wird – sie zieht es je Satz ab.
 EARLIER_KINDS: tuple[str, ...] = (DEPOSIT, PARTIAL)
 
-#: Was eine Position ist (``voucher_lines.kind``).
-LINE_KINDS: dict[str, str] = {"service": "Leistung", "goods": "Ware"}
+#: Was eine Position ist (``voucher_lines.kind``) – die Arten des Orts der Leistung (``vat_place.KINDS``):
+#: Ware · Arbeit an einem Gegenstand · Dienstleistung.
+LINE_KINDS: dict[str, str] = vp.KINDS
 
 @dataclass(frozen=True)
 class Unit:
@@ -119,32 +121,34 @@ LATER_E5 = "kommt mit E5"
 
 @dataclass(frozen=True)
 class Code:
-    """Ein Steuercode: Wort, Pflichtsatz auf dem Papier, ob Inland, und – wenn er gesperrt ist –
-    warum."""
+    """Ein Steuercode: Wort, Pflichtsatz auf dem Papier, ob Inland, ob ein Entgelt."""
 
     key: str
     word: str
     note: Optional[str] = None
     domestic: bool = True
-    closed: Optional[str] = None
     #: Ein Entgelt (``True``) – oder kein Entgelt, nicht der MWST unterliegend (Schadenersatz): dann
     #: steht keine Steuerzeile auf dem Papier, und an einer Position ist der Code nie wählbar.
     taxable: bool = True
 
 
-#: Der Code für **Schadenersatz** (E5 Runde 2, A1): eine Stornogebühr als Annullierungsentschädigung nach
-#: AGB oder Reugeld ist kein Entgelt (MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8) – Satz 0, und
-#: auf dem Papier keine Zeile MWST, nur der Satz ``note``. Nur an der Stornogebühr, nie an einer Position.
+#: Der Code für **Schadenersatz** (E5 Runde 2, A1 · G): eine Stornogebühr als Annullierungsentschädigung nach
+#: AGB Ziff. 12.2 ist kein Entgelt (MWSTG Art. 18 Abs. 2 Bst. i, MWST-Info 04 Ziff. 3.8) – Satz 0, auf dem
+#: Papier **keine Zeile MWST und kein Vermerk** (Gremium 20.12.2026). In der Abrechnung Ziffer 910 –
+#: nachzuprüfen (``mwst-ort-und-codes.md`` §8). Nur an der Stornogebühr, nie an einer Position.
 DAMAGES = "damages"
+#: ►► **Lieferung im Ausland** (G): Ort der Lieferung ausserhalb der Schweiz (MWSTG Art. 7 Abs. 1 Bst. a) –
+#: Werklieferung, Arbeit beim Kunden, Montage mit Einbau. In der Abrechnung Ziffer 221. ◄◄
+ABROAD = "abroad"
 #: ►►► **Die Steuercodes unseres Verkaufs.** ◄◄◄ Wort und Pflichtsatz aus der Bibliothek
-#: (``voucher.VAT_RATES``, eine Stelle für die Wörter); Ware ins Ausland ist ein Code, in E2 gesperrt.
+#: (``voucher.VAT_RATES``, eine Stelle für die Wörter); dazu die Lieferung im Ausland und der Schadenersatz.
 CODES: dict[str, Code] = {
-    v.key: Code(key=v.key, word=v.label, note=v.note, domestic=v.key in vo.DOMESTIC_VAT,
-                closed=(f"Ware ins Ausland {LATER_E5}." if v.key == vo.EXPORT_VAT else None))
+    v.key: Code(key=v.key, word=v.label, note=v.note, domestic=v.key in vo.DOMESTIC_VAT)
     for v in vo.VAT_RATES if v.key != vo.NONE_VAT
-} | {DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)",
-                   note="Annullierungsentschädigung, nicht der MWST unterliegend (MWSTG Art. 18 Abs. 2 Bst. i).",
-                   taxable=False)}
+} | {ABROAD: Code(key=ABROAD, word="Lieferung im Ausland",
+                  note="Ort der Lieferung im Ausland (Art. 7 Abs. 1 Bst. a MWSTG) – in der Schweiz nicht steuerbar.",
+                  domestic=False),
+     DAMAGES: Code(key=DAMAGES, word="Nicht steuerbar (Schadenersatz)", note=None, taxable=False)}
 
 #: ►►► **Die Sätze je Stichtag – der ganze Satz** (R63). ◄◄◄ Ein neuer Satz ist eine neue Zeile;
 #: eine alte ändert sich nie (gestellte Rechnungen tragen ihren Satz eingefroren).
@@ -152,11 +156,11 @@ RATES: dict[date, dict[str, Decimal]] = {
     # MWSTG Art. 25, gültig 1.1.2018–31.12.2023 (Ablauf der IV-Zusatzfinanzierung).
     date(2018, 1, 1): {"normal": D("7.70"), "reduced": D("2.50"), "lodging": D("3.70"),
                        "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
-                       DAMAGES: D("0.00")},
+                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
     # MWSTG Art. 25, gültig ab 1.1.2024 (Zusatzfinanzierung AHV 21, Volksabstimmung 25.9.2022).
     date(2024, 1, 1): {"normal": D("8.10"), "reduced": D("2.60"), "lodging": D("3.80"),
                        "export": D("0.00"), "reverse": D("0.00"), "outside": D("0.00"),
-                       DAMAGES: D("0.00")},
+                       ABROAD: D("0.00"), DAMAGES: D("0.00")},
 }
 
 
@@ -234,12 +238,11 @@ def totals(rows: list[dict[str, str]], currency: str) -> dict[str, str]:
             "gross": cur.money(net + tax, currency)}
 
 
-def choices(*, service: bool, delivery_country: Optional[str], seat_country: Optional[str],
-            business: bool) -> tuple[str, ...]:
-    """Welche Codes an einer Position wählbar sind – die Anschrift entscheidet
-    (``voucher.vat_choices``, EINE Regel); der erste ist der Vorschlag."""
-    return vo.vat_choices(service=service, delivery_country=delivery_country,
-                          seat_country=seat_country, business=business)
+def choices(kind: str, work_place: Optional[str], place: vp.Place,
+            lines: Iterable[tuple[str, Optional[str]]]) -> tuple[str, ...]:
+    """Welche Codes an einer Position wählbar sind – der Ort der Leistung entscheidet
+    (``vat_place.decide``, EINE Regel); der erste ist der Vorschlag."""
+    return vp.decide(kind, work_place, place, lines).codes
 
 
 def paper_word(gross: Decimal, codes: Iterable[str]) -> str:
@@ -258,21 +261,23 @@ def currency_problem(code: str) -> Optional[str]:
 
 
 def line_problem(*, kind: str, code: str, price: Decimal, zero_reason: Optional[str],
-                 allowed: tuple[str, ...]) -> Optional[tuple[str, str]]:
-    """►► **Was an einer Position nicht passt** – (Feld, Satz) oder ``None``: Art, Code (nach
-    Anschrift wählbar, nicht gesperrt), Grund nur bei Preis 0. Preis 0 ohne Grund hält erst das
-    Tor T7 (die Position darf so stehen, bis gestellt wird – ``zero_problem``). ◄◄"""
+                 allowed: tuple[str, ...], work_place: Optional[str] = None) -> Optional[tuple[str, str]]:
+    """►► **Was an einer Position nicht passt** – (Feld, Satz) oder ``None``: Art und Ort der Arbeit, Code
+    (nach dem Ort der Leistung wählbar), Grund nur bei Preis 0. Preis 0 ohne Grund hält erst das Tor T7 (die
+    Position darf so stehen, bis gestellt wird – ``zero_problem``). ◄◄"""
     if kind not in LINE_KINDS:
-        return "kind", f"«{kind}» ist keine Art einer Position. Möglich: service (Leistung), goods (Ware)."
+        return "kind", (f"«{kind}» ist keine Art einer Position. Möglich: "
+                        + ", ".join(f"{k} ({w})" for k, w in LINE_KINDS.items()) + ".")
+    place = vp.work_place_problem(kind, work_place)
+    if place:
+        return "work_place", place
     problem = code_problem(code)
     if problem:
         return "tax_code", problem
     if not CODES[code].taxable:
         return "tax_code", f"«{CODES[code].word}» gibt es nur an der Stornogebühr, nie an einer Position."
-    if CODES[code].closed:
-        return "tax_code", CODES[code].closed
     if code not in allowed:
-        return "tax_code", (f"«{CODES[code].word}» passt nicht zur Anschrift des Kunden – möglich: "
+        return "tax_code", (f"«{CODES[code].word}» passt nicht zum Ort der Leistung – möglich: "
                             + ", ".join(CODES[c].word for c in allowed) + ".")
     if zero_reason is not None and zero_reason not in ZERO_REASONS:
         return "zero_reason", f"«{zero_reason}» ist kein Grund. Möglich: {', '.join(ZERO_REASONS.values())}."
@@ -934,39 +939,47 @@ CREDIT_REASONS: tuple[str, ...] = ("Mängel", "Preisnachlass", "Rücknahme", "Fa
 STORNO_REASON = "Storno"
 #: Die Bezeichnung der Rechnung «Stornogebühr», vorbelegt (S2).
 FEE_TEXT = "Stornogebühr"
-#: ►►► **Der Rechtsgrund der Stornogebühr – Pflicht, ohne Vorbelegung** (E5 Runde 2, A1). ◄◄◄ Entgelt:
-#: mit Steuercode der Leistung; Schadenersatz: kein Entgelt, ohne MWST (Code ``DAMAGES``).
+#: ►►► **Der Rechtsgrund der Stornogebühr – Pflicht, ohne Vorbelegung** (E5 Runde 2, A1 · G). ◄◄◄
+#: Vergütung erbrachter Leistung: mit dem Code der Leistung; Annullierungsentschädigung: kein Entgelt, ohne
+#: MWST (Code ``DAMAGES``) – nur, wenn die AGB der angenommenen Offerte die Klausel Ziff. 12.2 tragen.
 FEE_REMUNERATION, FEE_DAMAGES = "remuneration", "damages"
 FEE_KINDS: dict[str, str] = {
-    FEE_REMUNERATION: "Entschädigung für erbrachte Arbeit / einvernehmliche Auflösung",
-    FEE_DAMAGES: "Annullierungsentschädigung nach AGB / Reugeld",
+    FEE_REMUNERATION: "Vergütung erbrachter Leistung",
+    FEE_DAMAGES: "Annullierungsentschädigung (AGB Ziff. 12.2)",
 }
+#: Warum die Annullierungsentschädigung fehlt, wenn die AGB der Zusage die Klausel nicht tragen.
+NO_CLAUSE = ("Eine Annullierungsentschädigung verlangt die Klausel Ziff. 12.2 in den AGB der angenommenen "
+             "Offerte – {why}. Möglich ist die Vergütung erbrachter Leistung.")
 
 
-def fee_problem(kind: Optional[str], code: Optional[str],
-                allowed: tuple[str, ...]) -> Optional[tuple[str, str]]:
-    """►► **Was am Rechtsgrund der Stornogebühr nicht passt** – (Feld, Satz) oder ``None`` (A1). ◄◄
+def fee_problem(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...],
+                no_clause: Optional[str] = None) -> Optional[tuple[str, str]]:
+    """►► **Was am Rechtsgrund der Stornogebühr nicht passt** – (Feld, Satz) oder ``None`` (A1, G). ◄◄
 
-    Der Grund ist Pflicht (``fee.kind``); ein Entgelt braucht einen Steuercode der Leistung aus
-    ``allowed`` (``fee.tax_code``), Schadenersatz hat keinen. ↔ ``assert_fee``."""
+    Der Grund ist Pflicht (``fee.kind``); die Annullierungsentschädigung nur ohne ``no_clause`` (warum die
+    AGB der Zusage die Klausel nicht tragen) und ohne Steuercode; eine Vergütung braucht einen Code der
+    Leistung aus ``allowed`` (``fee.tax_code``). ↔ ``assert_fee``."""
     if kind not in FEE_KINDS:
         return "fee.kind", ("Wählen Sie den Rechtsgrund der Stornogebühr: «" + "» oder «".join(FEE_KINDS.values())
                             + "».")
     if kind == FEE_DAMAGES:
+        if no_clause:
+            return "fee.kind", NO_CLAUSE.format(why=no_clause)
         if code not in (None, "", DAMAGES):
             return "fee.tax_code", ("Schadenersatz ist kein Entgelt und trägt keine MWST – ohne Steuercode.")
         return None
     if not code:
-        return "fee.tax_code", "Ein Entgelt braucht einen Steuercode – wählen Sie ihn."
+        return "fee.tax_code", "Eine Vergütung braucht einen Steuercode – den Code der Leistung."
     if code_problem(code) or not CODES[code].taxable or code not in allowed:
         return "fee.tax_code", (f"«{code}» passt nicht – möglich: "
                                 + ", ".join(CODES[c].word for c in allowed if c in CODES) + ".")
     return None
 
 
-def assert_fee(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...]) -> str:
+def assert_fee(kind: Optional[str], code: Optional[str], allowed: tuple[str, ...],
+               no_clause: Optional[str] = None) -> str:
     """Weist ab, was ``fee_problem`` nennt; gibt den Steuercode der Gebühr zurück."""
-    found = fee_problem(kind, code, allowed)
+    found = fee_problem(kind, code, allowed, no_clause)
     if found:
         raise Invalid(found[1], field=found[0])
     return DAMAGES if kind == FEE_DAMAGES else str(code)

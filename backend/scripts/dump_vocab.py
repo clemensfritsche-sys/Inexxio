@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from app.domain import communication, competences, countries, payroll, payroll_federal, policy  # noqa: E402
 from app.domain import template  # noqa: E402
 from app.domain import staff_facts, timekeeping  # noqa: E402
-from app.domain import money  # noqa: E402
+from app.domain import incoterms, money, vat_place  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "vocab.ts"
 
@@ -133,6 +133,12 @@ def build() -> str:
     lines += _staff_facts()
     lines += _map("MONEY_LINE_KINDS", "Arten einer Position am Beleg (`money.LINE_KINDS`).",
                   money.LINE_KINDS, "MoneyLineKind")
+    lines += _map("WORK_PLACES", "Der Ort der Arbeit an einem Gegenstand (`vat_place.WORK_PLACES`).",
+                  vat_place.WORK_PLACES, "WorkPlace")
+    lines += _map("ASSEMBLY", "Die Montage im Ausland – Pflichtwahl ohne Vorgabe (`vat_place.ASSEMBLY`).",
+                  vat_place.ASSEMBLY, "Assembly")
+    lines += _map("INCOTERMS", "Die Lieferbedingungen (Incoterms 2020, `incoterms.INCOTERMS`): Kürzel → Name und Satz.",
+                  {i.key: {"label": i.label, "hint": i.hint} for i in incoterms.INCOTERMS}, "Incoterm")
     lines += _map("MONEY_UNITS", "Die Einheiten einer Position, in dieser Reihenfolge – Zeichen → Wort "
                   "und UN/ECE-Code (`money.UNITS`); die erste ist der Vorschlag.",
                   {u.sign: {"word": u.word, "code": u.code} for u in money.UNITS.values()}, "MoneyUnit")
@@ -154,8 +160,8 @@ def build() -> str:
                   money.STAGES, "MoneyStage")
     lines += _map("CREDIT_MODES", "Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`).",
                   money.CREDIT_MODES, "CreditMode")
-    lines += _map("FEE_KINDS", "Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Entgelt mit "
-                  "Steuercode · Schadenersatz ohne MWST.", money.FEE_KINDS, "FeeKind")
+    lines += _map("FEE_KINDS", "Der Rechtsgrund der Stornogebühr (E5 Runde 2, `money.FEE_KINDS`): Vergütung mit "
+                  "dem Code der Leistung · Annullierungsentschädigung ohne MWST.", money.FEE_KINDS, "FeeKind")
     lines += _map("INVOICE_STATES", "Der Stand einer Rechnung (E5a, `money.INVOICE_STATES`, "
                   "`money.invoice_state`).", money.INVOICE_STATES, "InvoiceState")
     lines += _map("OWNERSHIP", "Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`).",

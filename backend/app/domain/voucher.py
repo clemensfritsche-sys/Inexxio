@@ -733,7 +733,7 @@ VAT_RATES: tuple[VatRate, ...] = (
     VatRate("reduced", "2.60", "Reduziert"),
     VatRate("lodging", "3.80", "Beherbergung"),
     VatRate("export", "0.00", "Export",
-            "Steuerfreie Ausfuhrlieferung"),
+            "Steuerfreie Ausfuhr (Art. 23 Abs. 2 MWSTG)"),
     VatRate("reverse", "0.00", "Reverse Charge",
             "Steuerschuldnerschaft des Leistungsempfängers"),
     VatRate("outside", "0.00", "Nicht im Inland steuerbar",

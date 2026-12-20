@@ -16,6 +16,7 @@ import { LineList } from './order-lines';
 import { OwnershipChoice } from './order-offer';
 import { MoneyNotes } from './order-correct';
 import { MoneyFormHost } from './order-form';
+import { PlaceChoice, PlaceNotes, assemblyMissing, assemblyWord, placeShown, termWord } from './order-place';
 import { MoneyStand } from './order-stand';
 import { NextStep } from './order-next';
 import { Timeline } from './order-timeline';
@@ -87,19 +88,23 @@ function Totals({ money }: { money: Money }) {
 }
 
 /**
- * **Bedingungen als eine Zeile** (E5 Runde 2, C5) – Zahlungsfrist und Eigentum an der Ware; «ändern» öffnet
- * die Felder, solange sie sich ändern lassen (`may_edit` · `may_own`). Fehlt die Pflichtwahl «Eigentum»,
- * steht sie gleich offen da.
+ * **Bedingungen als eine Zeile** (E5 Runde 2, C5) – Zahlungsfrist, Eigentum an der Ware und, im Ausland,
+ * Lieferbedingung und Montage (G); «ändern» öffnet die Felder, solange sie sich ändern lassen (`may_edit` ·
+ * `may_own`). Fehlt eine Pflichtwahl (Eigentum, Montage), steht sie gleich offen da; darunter Halt und
+ * Hinweise zum Ort der Leistung.
  */
 function Conditions({ order, money }: { order: number; money: Money }) {
   const owned = money.needs_ownership || !!money.ownership;
-  const missing = money.needs_ownership && !money.ownership && money.may_own;
+  const missing = (money.needs_ownership && !money.ownership && money.may_own) || assemblyMissing(money);
   const editable = money.may_edit || (owned && money.may_own);
+  const shown = placeShown(money);
   const [open, setOpen] = useState(false);
   const chosen = money.ownership as Ownership | null | undefined;
   const parts = [
     `Zahlungsfrist ${money.due_days === 0 ? 'sofort' : `${money.due_days} Tage`}`,
     owned ? `Eigentum ${chosen ? OWNERSHIP[chosen] : 'nicht gewählt'}` : null,
+    shown ? `Lieferbedingung ${termWord(money) ?? 'keine'}` : null,
+    money.needs_assembly ? `Montage ${assemblyWord(money)}` : null,
   ].filter(Boolean).join(' · ');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -115,8 +120,10 @@ function Conditions({ order, money }: { order: number; money: Money }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {money.may_edit && <Terms order={order} money={money} />}
           {owned && money.may_own && <OwnershipChoice order={order} money={money} />}
+          {money.may_edit && (shown || money.needs_assembly) && <PlaceChoice order={order} money={money} />}
         </div>
       )}
+      <PlaceNotes order={order} money={money} />
     </div>
   );
 }
