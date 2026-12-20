@@ -1298,10 +1298,31 @@ export interface paths {
         put?: never;
         /**
          * Pay
-         * @description **Mit Karte bezahlen** – die Bezahlseite des Zahlungsdienstes über den offenen Betrag einer
-         *     Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
+         * @description **Mit Karte bezahlen** – das Zahlfeld des Zahlungsdienstes auf dieser Seite, über den offenen
+         *     Betrag einer Rechnung (``stripe_pay.checkout``); gebucht wird erst, wenn der Dienst die Zahlung meldet.
          */
         post: operations["pay_api_v1_public_document__token___nr__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/document/{token}/{nr}/pay/{session}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paid
+         * @description **Wie steht die Bezahlung?** – nach der Rückkehr vom Zahlfeld, gelesen beim Dienst; schreibt nichts
+         *     (``stripe_pay.returned``).
+         */
+        get: operations["paid_api_v1_public_document__token___nr__pay__session__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7111,6 +7132,17 @@ export interface components {
             last_used_at?: string | null;
         };
         /**
+         * PayIn
+         * @description Mit Karte bezahlen – in welcher Sprache das Zahlfeld spricht.
+         */
+        PayIn: {
+            /**
+             * Lang
+             * @description Die Sprache der Seite (`de` · `fr` · `en` · `it`; leer = Deutsch) – so spricht das Zahlfeld, und dorthin kommt man nach dem Bezahlen zurück.
+             */
+            lang?: ("de" | "fr" | "en" | "it") | null;
+        };
+        /**
          * PayLineIn
          * @description ►► **Eine Zeile von Hand** für Person und Monat (nur Admin) – sie übersteht ein Neu-Freigeben. ◄◄
          */
@@ -7182,14 +7214,19 @@ export interface components {
         };
         /**
          * PayOut
-         * @description Die Bezahlseite des Zahlungsdienstes – dorthin geht der Browser.
+         * @description Das Zahlfeld auf unserer Seite (Stripe Embedded Checkout) – damit setzt der Browser es ein.
          */
         PayOut: {
             /**
-             * Url
-             * @description Die Adresse der Bezahlseite (Stripe Checkout); zurück kommt man auf die Seite des Links (`&bezahlt=<Rechnung>` nach dem Bezahlen).
+             * Client Secret
+             * @description Das Geheimnis dieser einen Bezahlung (Stripe Checkout Session, `ui_mode` `embedded_page`) – nur für das Zahlfeld im Browser.
              */
-            url: string;
+            client_secret: string;
+            /**
+             * Publishable Key
+             * @description Der öffentliche Schlüssel des Zahlungsdienstes (kein Geheimnis, steht im Browser jeder Bezahlseite).
+             */
+            publishable_key: string;
         };
         /** PayPaymentsView */
         PayPaymentsView: {
@@ -7197,6 +7234,18 @@ export interface components {
             company_object_id: number;
             /** Months */
             months: components["schemas"]["PayMonthOut"][];
+        };
+        /**
+         * PayStateOut
+         * @description Wie die Bezahlung nach der Rückkehr steht – gelesen beim Dienst, nichts gebucht.
+         */
+        PayStateOut: {
+            /**
+             * State
+             * @description 'paid' (abgeschlossen und bezahlt – gebucht wird über die Meldung des Dienstes), 'pending' (abgeschlossen, das Geld ist unterwegs), 'open' (nicht abgeschlossen oder abgelaufen).
+             * @enum {string}
+             */
+            state: "paid" | "pending" | "open";
         };
         /**
          * PaymentIn
@@ -7520,7 +7569,7 @@ export interface components {
             actions: string[];
             /** Hangs At */
             hangs_at?: number | null;
-            /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay`) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
+            /** @description Online mit Karte bezahlen (`POST …/{token}/{nr}/pay` – das Zahlfeld auf der Seite) – nur bei einer Rechnung, wenn der Zahlungsdienst bereit und mehr als 0.05 offen ist; sonst leer (kein Knopf). */
             pay?: components["schemas"]["PublicPay"] | null;
             /** @description Nur bei einer Offerte: ihr Zustand – bei 'open' nimmt man sie mit `POST …/{token}/{nr}/accept` (Name Pflicht) an; sonst leer. */
             offer?: components["schemas"]["PublicOffer"] | null;
@@ -11563,7 +11612,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PayIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11572,6 +11625,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paid_api_v1_public_document__token___nr__pay__session__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                nr: number;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayStateOut"];
                 };
             };
             /** @description Validation Error */

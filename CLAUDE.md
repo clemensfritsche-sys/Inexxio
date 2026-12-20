@@ -40,8 +40,8 @@ Karten:    Google Places (Adress-Suche in jedem Adressfeld); Schlüssel je Umgeb
            Secret Manager (GOOGLE_MAPS_API_KEY), nicht aus der Datenbank
 Infra:     Google Cloud Run (europe-west6) + Firebase Hosting; Cloud Scheduler ruft alle
            5 Minuten den Takt (POST /api/v1/internal/tick, Google-Token, infra/README.md)
-Zahlung:   Stripe Checkout (gehostet, services/stripe_pay): «Mit Karte bezahlen» auf /dokument
-           einer offenen Rechnung; gebucht wird nur durch den Webhook (checkout.session.completed,
+Zahlung:   Stripe Embedded Checkout (services/stripe_pay): «Mit Karte bezahlen» auf /dokument
+           einer offenen Rechnung setzt das Zahlfeld auf unsere Seite (Stripe.js erst beim Klick); gebucht wird nur durch den Webhook (checkout.session.completed,
            signaturgeprüft, genau einmal über payments.record; docs/stripe-setup.md). Bankdatei
            camt.054/053 (domain/camt, services/bank_file) ordnet Gutschriften über die Referenz zu
 E-Mail:    Gmail API – je eigener Gesellschaft ein Postfach, Abgleich + Versand.

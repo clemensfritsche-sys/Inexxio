@@ -1,5 +1,6 @@
 import type { components, paths } from '@/types/api';
 import type { UserProfile } from '@/types';
+import type { Lang } from '@/lib/lang';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
@@ -1166,9 +1167,15 @@ class ApiClient {
     return this.upload('/api/v1/erp/companies/{object_id}/bank-file', form, { object_id: objectId });
   }
 
-  /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – die Adresse der Kasse des Zahlungsdienstes. */
-  payDocument(token: string, nr: number) {
-    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr } });
+  /** **Mit Karte bezahlen** (öffentlich, `/dokument`) – das Zahlfeld auf der Seite: Geheimnis der Bezahlung
+   *  und öffentlicher Schlüssel; `lang` = die Sprache der Seite (so spricht das Zahlfeld). */
+  payDocument(token: string, nr: number, lang: Lang) {
+    return this.call('post', '/api/v1/public/document/{token}/{nr}/pay', { path: { token, nr }, body: { lang } });
+  }
+
+  /** **Wie steht die Bezahlung?** (öffentlich, `/dokument`) – nach der Rückkehr; gelesen, nichts gebucht. */
+  payState(token: string, nr: number, session: string) {
+    return this.call('get', '/api/v1/public/document/{token}/{nr}/pay/{session}', { path: { token, nr, session } });
   }
 
   /** **Offerte annehmen** (öffentlich, `/dokument`) – mit dem eigenen Namen; die Antwort ist die Seite. */

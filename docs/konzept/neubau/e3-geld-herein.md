@@ -74,7 +74,8 @@ der Quittung ab und zieht sie an der Rechnung ab. **Punkt für den Treuhänder**
 ## Online mit Karte (Stripe)
 
 - Auf `/dokument` einer Rechnung (offen > 0.05, Zahlungsdienst bereit): Knopf **«Mit Karte bezahlen»** →
-  Stripe Checkout (gehostet) über den offenen Betrag, Metadaten: Gesellschaft, Beleg, Rechnung.
+  das Zahlfeld von Stripe auf unserer Seite (Embedded Checkout, Entscheid Inhaber 20.12.2026, «Variante B»;
+  bis dahin die gehostete Bezahlseite) über den offenen Betrag, Metadaten: Gesellschaft, Beleg, Rechnung.
 - Gebucht wird **nur durch den Webhook** (`checkout.session.completed`, bezahlt): `payment` / `online`,
   Referenz = Kennung der Zahlung bei Stripe → ein zweiter Webhook bucht nichts doppelt.
 - Ohne Schlüssel kein Knopf (wie heute: der Webhook antwortet 404).
