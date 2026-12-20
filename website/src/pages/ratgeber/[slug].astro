@@ -55,7 +55,7 @@ const drawing = await picture(a.illo, 'Ratgeber', 1400);
         <h1 class="art__title">{a.title}</h1>
         <Rich as="p" class="art__lead" text={a.description} />
         <p class="art__by">
-          <a class="link" href="/ueber-uns">{a.author.name}</a>, {a.author.role} · <time datetime={a.updated}>{formatDay(a.updated)}</time>
+          <a class="link" href="/ueber-uns">{a.author.name}</a>, {a.author.role} | <time datetime={a.updated}>{formatDay(a.updated)}</time>
         </p>
       </div>
       <figure class="art__art"><img src={drawing} alt={T.drawing.replace('{title}', a.seoTitle)} width="1000" height="560" loading="eager" fetchpriority="high" decoding="async" /></figure>

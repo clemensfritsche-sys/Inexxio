@@ -45,8 +45,8 @@ export const ueberUns = t('ueber-uns', {
     /** Zitat von Heiri Steiner – in seinen Worten, freigegeben mit Testnotiz #1097. */
     quote:
       'Über 40 Jahre war dieser Betrieb mein Leben. Ich gebe ihn mit gutem Gefühl weiter: Clemens bringt neues Wissen mit und hat Respekt vor dem, was hier gewachsen ist. Meine Kunden sind bei ihm in guten Händen.',
-    stays: 'Standort · Telefonnummer · Service für HS-Anlagen',
-    news: 'Der Name {{brand.name}} · Ingenieurwissen · Speziallösungen',
+    stays: 'Standort, Telefonnummer und Service für HS-Anlagen',
+    news: 'Der Name {{brand.name}}, Ingenieurwissen und Speziallösungen',
   },
   /** Mehr über uns – die Unterseiten von «Über uns», wie im Menü. */
   more: {

@@ -1,7 +1,7 @@
 {
   "{{brand.name}}: Fahrmischer, Krane, Spezialmaschinen": "{{brand.name}}: autobetoniere, gru, macchine speciali",
   "Krane nach Mass und INEXXIO 365, Trommeltausch für Fahrmischer, Spezialmaschinen für den Bau – mit Funktionsgarantie. Aus {{address.home}}.": "Gru su misura e INEXXIO 365, sostituzione del tamburo per autobetoniere, macchine speciali per l'edilizia, con garanzia di buon funzionamento. Da {{address.home}}.",
-  "Seit {{history.founded}} · {{address.town}}": "Dal {{history.founded}} · {{address.town}}",
+  "Seit {{history.founded}} | {{address.town}}": "Dal {{history.founded}} | {{address.town}}",
   "Fahrmischer, Krane und Spezialmaschinen.": "Autobetoniere, gru e macchine speciali.",
   "Mit Funktionsgarantie.": "Con garanzia di buon funzionamento.",
   "Was kein Hersteller liefert, bauen wir.": "Ciò che nessun produttore fornisce, lo costruiamo noi.",

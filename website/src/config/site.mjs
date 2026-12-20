@@ -292,7 +292,7 @@ export const site = t('site', {
      *  (Kontakt) – Karriere spricht Bewerbende an, nicht Kunden, und steht darum zuletzt. */
     children: [
       { label: 'Ratgeber', href: '/ratgeber', text: 'Prüfpflicht, Heukran planen, Verschleiss', photo: 'pruefung-hallenkran', dd: 'Kurz erklärt: Prüfpflicht, Heukran planen, Verschleiss.', illo: 'menu/ratgeber' },
-      { label: 'Kontakt', href: '/kontakt', text: 'Telefon, Anschrift und Anfrage', photo: 'werkstatt-aussen', dd: '{{people.owner.name}} · {{phone.display}} · {{address.street}}, {{address.zip}} {{address.city}}', illo: 'menu/kontakt' },
+      { label: 'Kontakt', href: '/kontakt', text: 'Telefon, Anschrift und Anfrage', photo: 'werkstatt-aussen', dd: '{{people.owner.name}} | {{phone.display}} | {{address.street}}, {{address.zip}} {{address.city}}', illo: 'menu/kontakt' },
       { label: 'Karriere', href: '/karriere', text: 'Arbeiten bei {{brand.name}} in Tuttwil', photo: 'team', dd: 'Arbeiten bei {{brand.name}} in Tuttwil.', illo: 'menu/karriere' },
     ],
   },

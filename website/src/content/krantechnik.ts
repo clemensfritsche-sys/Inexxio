@@ -88,7 +88,7 @@ export const kraneNachMass: SubPage = t('krantechnik', {
   description:
     'Kurve, Steigung, Deckenversatz oder Ecke: Krane nach Mass für Scheunen und Hallen, dazu Bootskrane und Bootslifte. Kauf mit Garantie oder zur Monatsrate.',
   hero: {
-    eyebrow: 'Krantechnik · Krane nach Mass',
+    eyebrow: 'Krantechnik | Krane nach Mass',
     h1: 'Ihr Gebäude ist nicht gerade. ==Ihr Kran== muss es auch nicht sein.',
     lead:
       'Kurve, Steigung, Deckenversatz oder eine enge Ecke: Wir bauen den Kran um Ihr Gebäude herum, nicht das Gebäude um den Kran. Für Scheunen und Hallen, neu oder als Erweiterung.',
@@ -216,7 +216,7 @@ export const kranservice: SubPage = t('krantechnik', {
   description:
     'Kranservice in drei Stufen: erste Inspektion gratis, Service-Vertrag mit Prüfung und Wartung, INEXXIO 365. Dazu Modernisierung. Verbindliche Offerte vorab.',
   hero: {
-    eyebrow: 'Krantechnik · Kranservice',
+    eyebrow: 'Krantechnik | Kranservice',
     h1: 'Ihr Kran ist einsatzbereit. Ausfälle ==übernehmen wir==.',
     lead:
       'Lernen Sie uns kennen: Die erste Inspektion ist gratis. Danach wählen Sie, wie viel wir übernehmen – bis zu INEXXIO 365: eine fixe Monatsrate für die Einsatzbereitschaft.',
@@ -321,7 +321,7 @@ export const heukrananlagen: SubPage = t('krantechnik', {
   description:
     'Heukrananlagen ohne Kabine, bedient per Funk: betreuen, umbauen, neu planen. Saison-Check, Reparatur, Ersatzteile – die erste Inspektion ist gratis.',
   hero: {
-    eyebrow: 'Krantechnik · Heukrananlagen',
+    eyebrow: 'Krantechnik | Heukrananlagen',
     h1: 'Heukrane, gebaut für ==Ihre Scheune==.',
     lead:
       'Seit {{history.cranesSince}} bauen wir Heukrane nach Mass für Ihre Scheune – ohne Kabine, bedient per Funk. Bestehende Anlagen betreuen wir weiter; die erste Inspektion ist gratis.',
