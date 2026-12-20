@@ -24,6 +24,7 @@ import { LineEditor, NewLine } from './order-lines';
 import { MoneyActions, MoneyBalance, MoneyEvents } from './order-payments';
 import { MoneyStages, OfferList, OfferSteps, OwnershipChoice, withOffer } from './order-offer';
 import { ServiceDate, serviceBody, useOfferPaper, type Service } from './order-paper';
+import { CancelOrder, MoneyNotes } from './order-correct';
 import type { Order, OrderMoney as Money } from '@/types';
 
 /** **Das Sprungziel des Abschnitts «Geld»** (`data-todo`). */
@@ -46,7 +47,9 @@ export function useOrderMoney(order: number) {
  * vom Server, `pay_word`), die Eigentumswahl – und EIN Hauptknopf nach `next`: «Offerte stellen»,
  * «Zusage erfassen», «Anzahlungsrechnung stellen» oder «Rechnung stellen» (bzw. das Schloss mit dem
  * Satz des Servers, R84). Nach der Zusage oder einer Rechnung ändern sich die Positionen nicht mehr
- * (`may_edit`).
+ * (`may_edit`). **E5a** (`order-correct`): oben «storniert» und der Lieferstopp als Hinweis, je Rechnung
+ * Stand, «Gutschrift» und die nächste Mahnstufe (in den Geldereignissen), «Rückzahlung erfassen» bei den
+ * Handlungen, ganz unten leise «Auftrag stornieren».
  */
 export function OrderMoney({ order }: { order: Order }) {
   const money = useOrderMoney(order.object_id);
@@ -54,6 +57,7 @@ export function OrderMoney({ order }: { order: Order }) {
     <Card title={WORDS.voucher} jump anchor={ORDER_MONEY_PART}>
       {!money ? <Skeleton lines={4} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <MoneyNotes money={money} />
           {withOffer(money) && <MoneyStages money={money} />}
           <MoneyBalance money={money} />
           {money.events?.length ? <MoneyEvents order={order} money={money} /> : <Issued money={money} />}
@@ -75,6 +79,7 @@ export function OrderMoney({ order }: { order: Order }) {
           {money.may_edit && <Terms order={order.object_id} money={money} />}
           <OfferSteps order={order} money={money}
             invoice={money.next === 'invoice' ? <Issue order={order} money={money} /> : null} />
+          <CancelOrder order={order} money={money} />
         </div>
       )}
     </Card>

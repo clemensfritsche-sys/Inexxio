@@ -305,6 +305,14 @@ export const MONEY_STAGES = {
 } as const;
 export type MoneyStage = keyof typeof MONEY_STAGES;
 
+/** Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`). */
+export const CREDIT_MODES = {
+  "whole": "Ganze Rechnung",
+  "lines": "Je Position",
+  "rates": "Betrag je Satz",
+} as const;
+export type CreditMode = keyof typeof CREDIT_MODES;
+
 /** Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`). */
 export const OWNERSHIP = {
   "party": "geht an die Partei",

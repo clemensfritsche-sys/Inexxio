@@ -60,7 +60,8 @@ export function Concerns({ home, about, setAbout }: {
 }
 
 /**
- * ►►► **Die Zeile «Rechnung» bzw. «Offerte»** – «Rechnung stellen» (Offerte, Anzahlung, Teil) am Auftrag legt sie in die Mail: «Senden» heisst
+ * ►►► **Die Zeile «Rechnung» bzw. «Offerte», «Gutschrift», «Storno», die Mahnstufe** – «Rechnung stellen» (Offerte,
+ * Anzahlung, Teil; E5a Gutschrift, Storno, Mahnung) am Auftrag legt sie in die Mail: «Senden» heisst
  * dann «Freigeben und senden», die Rechnung bekommt ihre Nummer erst damit (die Vorschau zeigt das
  * Papier ohne Nummer). Das Leistungsdatum steht hier nur als Text – gewählt wird es an EINER Stelle,
  * am Auftrag («Rechnung stellen»), und reist im Entwurf mit. ✕ nimmt sie heraus – dann ist es eine
@@ -76,12 +77,17 @@ function InvoiceRow({ invoice, setInvoice }: {
   const share = invoice.percent != null ? `${invoice.percent} %` : invoice.amount ? `CHF ${formatAmount(invoice.amount)}` : '';
   const said = paper === 'offer' ? `gültig bis ${invoice.valid_until ? day(invoice.valid_until) : 'in 30 Tagen'}`
     : paper === 'deposit' ? `${PAPER_WORDS.deposit} ${share}`
-      : paper === 'partial' ? `${PAPER_WORDS.partial} ${share} · ${service}` : service;
+      : paper === 'partial' ? `${PAPER_WORDS.partial} ${share} · ${service}`
+        : paper === 'credit' ? `zu Rechnung ${invoice.credit?.invoice ?? ''} · «${invoice.credit?.reason ?? ''}»`
+          : paper === 'cancel' ? `Gutschriften${invoice.cancel?.fee ? ' und Rechnung Stornogebühr' : ''}`
+            : paper === 'reminder' ? `${invoice.word ?? PAPER_WORDS.reminder} zu Rechnung ${invoice.reminder ?? ''}` : service;
+  const label = paper === 'offer' || paper === 'credit' || paper === 'cancel' || paper === 'reminder'
+    ? PAPER_WORDS[paper] : PAPER_WORDS.invoice;
   return (
-    <Row label={paper === 'offer' ? PAPER_WORDS.offer : PAPER_WORDS.invoice}>
+    <Row label={label}>
       <RefChip objectId={invoice.order.object_id} label={invoice.order.name} onRemove={() => setInvoice(null)} />
       <span className="ix-tnum" style={{ fontSize: 12, color: 'var(--fg-3)' }}
-        data-tip={`Gewählt am Auftrag unter «${PAPER_WORDS[paper]} stellen»`}>
+        data-tip={`Gewählt am Auftrag unter «${invoice.word ?? PAPER_WORDS[paper]}»`}>
         {said}
       </span>
     </Row>

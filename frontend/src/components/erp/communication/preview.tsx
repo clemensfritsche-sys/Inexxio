@@ -16,13 +16,14 @@ import { Paper } from '@/components/beleg/paper';
  * das Fenster). Messen darf die Seite das nur, weil das Fenster derselben Herkunft ist
  * (`allow-same-origin`); Skripte laufen darin nie (kein `allow-scripts`).
  *
- * **Stellt die Mail ein Papier** (Rechnung, Offerte …; «Freigeben und senden»), steht es darunter – ohne
- * Nummer, die vergibt erst die Freigabe (`paper`, `POST …/invoice/preview`). Dann ist die Mail so
+ * **Stellt die Mail Papiere** (Rechnung, Offerte, Gutschrift, Storno …; «Freigeben und senden»), stehen sie darunter – ohne
+ * Nummer, die vergibt erst die Freigabe (`papers`, `POST …/invoice/preview` …). Dann ist die Mail so
  * hoch wie sie selbst, und das Fenster scrollt über beide.
  */
-export function MailPreview({ html, paper, onClose }: {
-  html: string; paper?: string | null; onClose: () => void;
+export function MailPreview({ html, papers = [], onClose }: {
+  html: string; papers?: string[]; onClose: () => void;
 }) {
+  const paper = papers.length > 0;
   const dialog = useDialog(onClose, { focus: 'self' });
   const [height, setHeight] = useState<number | null>(null);
   const fit = (frame: HTMLIFrameElement) => {
@@ -46,11 +47,11 @@ export function MailPreview({ html, paper, onClose }: {
             height: paper ? (height ? `${height}px` : '720px')
               : height ? `min(${height}px, calc(100dvh - 32px))` : 'min(720px, calc(100dvh - 32px))',
             boxShadow: '0 24px 64px rgba(10, 10, 11, 0.18)' }} />
-        {paper && (
-          <div style={{ borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden' }}>
-            <Paper html={paper} label="Vorschau des Papiers" printable={false} />
+        {papers.map((p, n) => (
+          <div key={n} style={{ borderRadius: 8, background: 'var(--bg-2)', overflow: 'hidden' }}>
+            <Paper html={p} label="Vorschau des Papiers" printable={false} />
           </div>
-        )}
+        ))}
       </div>
     </div>,
     document.body,

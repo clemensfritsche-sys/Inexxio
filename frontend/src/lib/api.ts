@@ -1142,6 +1142,42 @@ class ApiClient {
     return this.call('post', '/api/v1/erp/orders/{object_id}/money/keep', { path: { object_id: objectId }, body: {} });
   }
 
+  // ─── Korrigieren und mahnen (Neubau E5a) ────────────────────────────────────
+  /** Das Papier einer Gutschrift ohne Nummer – nichts gespeichert. */
+  creditPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/credit/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Gutschrift freigeben ohne Mail – Nummer, Papier und Geldereignis zu genau einer Rechnung. */
+  issueCredit(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/credit'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/credit', { path: { object_id: objectId }, body });
+  }
+
+  /** Die Papiere eines Storno ohne Nummer – Gutschriften, dann die Stornogebühr; nichts gespeichert. */
+  cancelPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Den Auftrag stornieren ohne Mail – nicht zurückzunehmen. */
+  cancelOrder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/cancel'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/cancel', { path: { object_id: objectId }, body });
+  }
+
+  /** Eine Rückzahlung erfassen – nur bei «überzahlt», nie online. */
+  recordRefund(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/refunds'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/refunds', { path: { object_id: objectId }, body });
+  }
+
+  /** Das Papier der nächsten Mahnung ohne Nummer – nichts gespeichert. */
+  reminderPreview(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder/preview'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder/preview', { path: { object_id: objectId }, body });
+  }
+
+  /** Die nächste Mahnung stellen ohne Mail – die Stufe ergibt sich. */
+  issueReminder(objectId: number, body: In<'post', '/api/v1/erp/orders/{object_id}/money/reminder'>) {
+    return this.call('post', '/api/v1/erp/orders/{object_id}/money/reminder', { path: { object_id: objectId }, body });
+  }
+
   /** Ein Geldereignis gegenbuchen – genau einmal, mit Grund. */
   reverseMoney(eventId: number, reason: string) {
     return this.call('post', '/api/v1/erp/money/events/{event_id}/reverse', { path: { event_id: eventId }, body: { reason } });

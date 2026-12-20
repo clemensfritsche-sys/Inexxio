@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Banknote, CircleCheck, Clock, HandCoins, Undo2, XCircle } from 'lucide-react';
+import { Banknote, CircleCheck, Clock, HandCoins, Redo2, Undo2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -16,6 +16,7 @@ import { ObjectSelect } from '@/components/erp/object-select';
 import { ObjId } from '@/components/erp/obj-id';
 import { Amount, LedgerRow } from '@/components/erp/ui/ledger';
 import { DayField, Field } from '@/components/form/field';
+import { InvoiceExtras } from './order-correct';
 import type { MoneyEvent, Order, OrderMoney as Money } from '@/types';
 
 /**
@@ -64,8 +65,10 @@ export function MoneyBalance({ money }: { money: Money }) {
   );
 }
 
-/** Eine Rechnung – Schluss-, Anzahlungs- oder Teilrechnung (E4): ihr Papier IST die Zeile. */
-const BILLS = new Set(['invoice', 'deposit', 'partial']);
+/** Eine Rechnung – Schluss-, Anzahlungs-, Teilrechnung (E4) oder Stornogebühr (E5a): ihr Papier IST die Zeile. */
+const BILLS = new Set(['invoice', 'deposit', 'partial', 'fee']);
+/** Ein Papier, das selbst die Zeile ist – die Rechnungen und die Gutschrift (E5a). */
+const OWN_PAPER = new Set([...BILLS, 'credit']);
 
 /** Das Papier eines Ereignisses: Rechnung oder – eine Zahlung vor der Rechnung – Quittung. */
 function paperWord(e: MoneyEvent): string {
@@ -77,7 +80,9 @@ function metaOf(e: MoneyEvent, party: number): string[] {
   const method = e.method ? lookup(PAYMENT_METHODS, e.method) ?? e.method : null;
   return [
     method,
-    e.payer && e.payer.object_id !== party ? `von ${e.payer.name ?? e.payer.object_id}` : null,
+    e.payer && e.payer.object_id !== party
+      ? `${e.kind === 'refund' ? 'an' : 'von'} ${e.payer.name ?? e.payer.object_id}` : null,
+    e.credits ? `zu Rechnung ${e.credits}` : null,
     e.reference ? `Ref. ${e.reference}` : null,
     e.reason ? `«${e.reason}»` : null,
   ].filter((x): x is string => !!x);
@@ -102,12 +107,15 @@ function EventRow({ order, money, event: e }: { order: Order; money: Money; even
     ...metaOf(e, money.party),
   ];
   const word = lookup(MONEY_EVENT_WORDS, e.kind) ?? e.word;
+  // Eine Rechnung trägt darunter ihren Stand, Gutschrift und Mahnung (E5a).
+  const bill = BILLS.has(e.kind) && !undone
+    ? money.invoices.find((i) => i.document_object_id === e.document_object_id) : undefined;
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 2 }}>
       <LedgerRow
         ident={<>
           <span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>{word}</span>
-          {e.document_object_id != null && <> {BILLS.has(e.kind) ? '' : `· ${paperWord(e)} `}<ObjId value={e.document_object_id} mono={false} /></>}
+          {e.document_object_id != null && <> {OWN_PAPER.has(e.kind) ? '' : `· ${paperWord(e)} `}<ObjId value={e.document_object_id} mono={false} /></>}
         </>}
         date={day(e.doc_date)}
         tip={`Journal ${e.journal_no} · Periode ${day(e.period)}`}
@@ -126,6 +134,7 @@ function EventRow({ order, money, event: e }: { order: Order; money: Money; even
         </div>
       )}
       {asking && <Reverse order={order.object_id} event={e} onDone={() => setAsking(false)} />}
+      {bill && <InvoiceExtras order={order} money={money} inv={bill} />}
     </div>
   );
 }
@@ -154,14 +163,17 @@ function Reverse({ order, event, onDone }: { order: number; event: MoneyEvent; o
   );
 }
 
-type Open = 'pay' | 'writeoff' | null;
+type Open = 'pay' | 'writeoff' | 'refund' | null;
+
+/** Wie man eine Karte erstattet – im Zahlungsdienst; das ERP bucht die Rückzahlung dann selbst (Z2). */
+const CARD_REFUND = 'Eine Kartenzahlung erstattet man im Dashboard des Zahlungsdienstes – das ERP bucht sie dann selbst.';
 
 /** **Die Handlungen am Geld** – nur, was der Server erlaubt; je eine Maske in der Zeile. */
 export function MoneyActions({ order, money }: { order: Order; money: Money }) {
   const [open, setOpen] = useState<Open>(null);
   const keep = useAction('Nicht gebucht.');
   const qc = useQueryClient();
-  if (!money.may_pay && !money.may_write_off && !money.may_keep) return null;
+  if (!money.may_pay && !money.may_write_off && !money.may_keep && !money.may_refund) return null;
   const doKeep = async () => {
     const res = await keep.run(() => api.keepOverpayment(order.object_id));
     if (res) qc.setQueryData(qk.orderMoney(order.object_id), res);
@@ -182,10 +194,19 @@ export function MoneyActions({ order, money }: { order: Order; money: Money }) {
           <button type="button" className="erp-actbtn" disabled={keep.busy} onClick={() => void doKeep()}
             data-tip="Das Zuviel wird Entgelt, je Steuersatz"><HandCoins size={14} /> Überzahlung behalten</button>
         )}
+        {money.may_refund && (
+          <button type="button" className="erp-actbtn" aria-pressed={open === 'refund'} onClick={() => toggle('refund')}
+            data-tip={`Geld geht an die Partei zurück – Überweisung, bar oder Karte am Terminal. ${CARD_REFUND}`}>
+            <Redo2 size={14} /> Rückzahlung erfassen</button>
+        )}
       </div>
+      {money.may_refund && (money.refund_note || money.keep_why) && (
+        <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>{money.refund_note ?? money.keep_why}</div>
+      )}
       {keep.error && <ErrorText msg={keep.error} />}
       {open === 'pay' && <PaymentForm order={order} money={money} onDone={() => setOpen(null)} />}
       {open === 'writeoff' && <WriteOffForm order={order.object_id} onDone={() => setOpen(null)} />}
+      {open === 'refund' && <RefundForm order={order} money={money} onDone={() => setOpen(null)} />}
     </div>
   );
 }
@@ -282,6 +303,63 @@ function WriteOffForm({ order, onDone }: { order: number; onDone: () => void }) 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !reason.trim()}
           onClick={() => void save()}><XCircle size={14} /> Rest ausbuchen</button>
+        <button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * **Rückzahlung erfassen** (Z1) – Betrag (vorbelegt: die Überzahlung), Tag (heute), Weg (ohne online –
+ * eine Karte erstattet der Zahlungsdienst), Empfänger (vorbelegt: wer zuletzt bezahlt hat), Referenz.
+ */
+function RefundForm({ order, money, onDone }: { order: Order; money: Money; onDone: () => void }) {
+  const qc = useQueryClient();
+  const preset = money.refund_payee ?? { object_id: order.party.object_id, name: order.party.name ?? null };
+  const [amount, setAmount] = useState(money.refund_amount ?? '');
+  const [when, setWhen] = useState(today());
+  const [method, setMethod] = useState('bank');
+  const [payee, setPayee] = useState<number | null>(null);
+  const [reference, setReference] = useState('');
+  const [refusal, setRefusal] = useState<Refusal>(null);
+  const { busy, run } = useAction('Nicht gebucht.');
+  const at = (field: string) => (refusal?.field === field ? refusal.msg : null);
+  const save = async () => {
+    setRefusal(null);
+    const res = await run(() => api.recordRefund(order.object_id, {
+      amount: amount.trim(), day: when || null, method,
+      payee: payee ?? preset.object_id, reference: reference.trim() || null,
+    }), (e) => setRefusal(refusalOf(e)));
+    if (res) { qc.setQueryData(qk.orderMoney(order.object_id), res); onDone(); }
+  };
+  const grid = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))' } as const;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 0', borderTop: '1px solid var(--border-1)' }}>
+      <div style={grid}>
+        <Field name="amount" label={`Betrag (${money.currency})`} value={amount} onChange={setAmount} decimals={2}
+          required error={at('amount')} onEnter={() => void save()} info="Brutto, höchstens die Überzahlung." />
+        <DayField name="day" label="Tag" value={when} onChange={setWhen} error={at('day')}
+          info="Der Tag, an dem das Geld hinausging – nicht in der Zukunft." />
+      </div>
+      <div>
+        <Label>Weg</Label>
+        <Segmented value={method} onChange={setMethod} options={HAND_METHODS} tip={CARD_REFUND} />
+        {at('method') && <ErrorText msg={at('method')!} />}
+      </div>
+      <div>
+        <Label>An</Label>
+        <ObjectSelect<Choice> value={payee ?? preset.object_id}
+          selected={payee == null ? { object_id: preset.object_id, name: preset.name ?? '' } : undefined}
+          find={findPayers} placeholder="Person oder Firma – Nummer oder Name"
+          onChange={(id) => setPayee(id == null || id === preset.object_id ? null : id)} />
+        {at('payee') && <ErrorText msg={at('payee')!} />}
+      </div>
+      <Field name="reference" label="Referenz" value={reference} onChange={setReference} maxLength={80}
+        placeholder="Referenz der Bank" error={at('reference')} onEnter={() => void save()} />
+      {refusal && !refusal.field && <ErrorText msg={refusal.msg} />}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="erp-actbtn erp-actbtn-primary" disabled={busy || !amount.trim()}
+          onClick={() => void save()}><Redo2 size={14} /> Rückzahlung buchen</button>
         <button type="button" className="erp-actbtn" onClick={onDone}>Zurück</button>
       </div>
     </div>

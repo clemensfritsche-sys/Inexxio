@@ -48,6 +48,11 @@ export type OrderMoney = components['schemas']['MoneyOut'];
 export type MoneyLine = components['schemas']['LineOut'];
 /** Ein Geldereignis am Beleg (E3) – Rechnung, Zahlung, Ausbuchung, Überzahlung, Gegenbuchung. */
 export type MoneyEvent = components['schemas']['EventOut'];
+/** Eine gestellte Rechnung mit Stand, Gutschrift und Mahnung (E2–E5a). */
+export type IssuedInvoice = components['schemas']['IssuedOut'];
+/** Eine Gutschrift bzw. ein Storno, wie der Dienst sie nimmt (E5a) – auch in der Mail. */
+export type CreditIn = components['schemas']['CreditIn'];
+export type CancelIn = components['schemas']['CancelIn'];
 /** Ein offener Posten einer eigenen Gesellschaft (E3). */
 export type OpenItem = components['schemas']['OpenItemOut'];
 export type BankFileOut = components['schemas']['BankFileOut'];

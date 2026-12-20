@@ -66,13 +66,17 @@ const TOUCHES: ReadonlyArray<readonly [string, readonly Area[]]> = [
   // Eine Kündigung prüfen (Lohn 3) speichert nichts.
   ['=erp/records/*/staff-facts/notice/preview', []],
   ['=erp/onshape/step', []],
-  // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung zieht keine Nummer
+  // Die Vorschau einer Mail, Rechnung, Offerte, Anzahlungs- oder Teilrechnung, Gutschrift, Mahnung
+  // oder eines Storno zieht keine Nummer
   // und speichert nichts.
   ['=erp/messages/preview', []],
   ['=erp/orders/*/invoice/preview', []],
   ['=erp/orders/*/money/offer/preview', []],
   ['=erp/orders/*/money/deposit/preview', []],
   ['=erp/orders/*/money/partial/preview', []],
+  ['=erp/orders/*/money/credit/preview', []],
+  ['=erp/orders/*/money/cancel/preview', []],
+  ['=erp/orders/*/money/reminder/preview', []],
   ['=auth/me/email-check', []],
   ['auth/passkeys', []],
   ['public', []],

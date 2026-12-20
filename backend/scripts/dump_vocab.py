@@ -152,6 +152,8 @@ def build() -> str:
                   money.EVENT_WORDS, "MoneyEventKind")
     lines += _map("MONEY_STAGES", "Die Stufen eines Belegs (E4, `money.STAGES`, abgeleitet).",
                   money.STAGES, "MoneyStage")
+    lines += _map("CREDIT_MODES", "Die drei Formen einer Gutschrift (E5a, `money.CREDIT_MODES`).",
+                  money.CREDIT_MODES, "CreditMode")
     lines += _map("OWNERSHIP", "Die Eigentumswahl am Beleg (R15, `money.OWNERSHIP`).",
                   money.OWNERSHIP, "Ownership")
     lines += _map("ACCEPT_WAYS", "Wie eine Zusage kam (`money.ACCEPT_WAYS`; `link` nur über /dokument).",
