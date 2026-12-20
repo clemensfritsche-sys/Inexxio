@@ -264,13 +264,14 @@ def _voucher_ok(voucher: Voucher) -> None:
 CHF_SOURCE = {"bank": money.BANK, "cash": money.CASH_RATE, "card": money.CARD_RATE}
 
 
-def chf_problem(voucher: Voucher, method: str, source: str, chf: Optional[Decimal], *,
-                amount: Optional[Decimal] = None, month_rate: Optional[Decimal] = None) -> Optional[str]:
+def chf_problem(db: Session, voucher: Voucher, method: str, source: str, chf: Optional[Decimal], *,
+                amount: Decimal, day: date) -> Optional[str]:
     """►► **Was am Franken-Betrag einer Zahlung in Fremdwährung nicht passt** (W6) – oder ``None``: in CHF gibt
     es ihn nicht; eine Überweisung in Fremdwährung braucht ihn (die Bank nennt ihn immer – er ist die Tatsache);
     bar und Karte am Terminal, wenn bekannt (sonst gilt der Monatskurs); online nie (der Monatskurs der Valuta).
-    Mit ``amount`` und dem Monatskurs ``month_rate``: der Kurs daraus höchstens 10 % daneben
-    (``money.bank_rate_problem`` – ein Tippfehler × 10 wird sonst ein Kurs). ◄◄"""
+    Der Kurs aus ``chf`` ÷ ``amount`` höchstens 10 % neben dem Monatskurs des Tages ``day`` (``money.bank_rate_problem``
+    – ein Tippfehler × 10 wird sonst ein Kurs; fehlt der Monatskurs, keine Prüfung). Gelesen von der Bankdatei
+    (eine Zeile, die nicht passt, steht «ohne Zuordnung» mit diesem Satz) und als Tor ``assert_chf``. ◄◄"""
     code = voucher.currency
     if code == money.HOME_CURRENCY:
         return None if chf is None else (f"Der Auftrag rechnet in {code} – einen Betrag «in CHF» gibt es nur bei "
@@ -285,18 +286,14 @@ def chf_problem(voucher: Voucher, method: str, source: str, chf: Optional[Decima
         return None
     if chf <= 0 or chf != cur.round_to(chf, money.HOME_CURRENCY) or chf > MAX_AMOUNT:
         return "Der Betrag in CHF ist grösser als 0, auf den Rappen («838.12»)."
-    if amount is not None:
-        return money.bank_rate_problem(amount, chf, month_rate, code)
-    return None
+    month = fx.rate_of(db, code, day)
+    return money.bank_rate_problem(amount, chf, Decimal(month.rate) if month is not None else None, code)
 
 
 def assert_chf(db: Session, voucher: Voucher, method: str, source: str, chf: Optional[Decimal], *,
                amount: Decimal, day: date) -> None:
-    """Dieselbe Regel als Tor, am Feld ``chf`` – mit dem Monatskurs des Tages (fehlt er, keine Prüfung)."""
-    month = fx.rate_of(db, voucher.currency, day) if chf is not None and voucher.currency != money.HOME_CURRENCY \
-        else None
-    problem = chf_problem(voucher, method, source, chf, amount=amount,
-                          month_rate=Decimal(month.rate) if month is not None else None)
+    """Dieselbe Regel als Tor, am Feld ``chf``."""
+    problem = chf_problem(db, voucher, method, source, chf, amount=amount, day=day)
     if problem:
         raise Invalid(problem, field="chf")
 

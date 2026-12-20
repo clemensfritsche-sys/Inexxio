@@ -117,6 +117,7 @@ zuerst allein, E2 erst danach – sonst fehlt die Rückfallrevision ohne Wiederh
   die Differenz bucht später die Buchhaltung – genügt das? **Gebaut in E5b-1 so** (`kurs_zahlung_bank`): die
   Zahlung trägt den Betrag der Bank in CHF und den Kurs daraus; eine Kursdifferenz rechnet das ERP nicht.
 - **E5b-1 Prüfung (offen):** Gutschrift zur Quittung in EUR bucht die Steuer zum Bank-Kurs der Rückzahlung, nicht zum Kurs der Quittung (Rappen MWST bleiben); ~~Betrag «in CHF» einer Zahlung ohne Plausibilität gegen den Monatskurs~~ – gebaut in E5b-2 (±10 % zum Monatskurs, `money.bank_rate_problem`, am Feld `chf`; bar heisst die Quelle «Kasse»).
+- **E5b-2 Prüfung (offen, Entscheid):** eine Rechnung, die erst durch eine Rabattzeile mit negativem Preis auf 0 kommt, wird «Proforma-Rechnung» mit «Wert für Zollzwecke» 0.00 (`money.paper_word`, `customs_total` zählt den Rabatt mit) – Proforma nur ohne negative Zeilen, oder Wert nur über die Waren? Am Auftrag heisst der Zustand nach einer Proforma «beglichen».
 - **TH10 Ausfuhrnachweis**: welche Form genügt (Veranlagungsverfügung Export aus Passar), bis wann, was gilt, wenn er
   fehlt? **E5b-2:** abgelegt im Feld `money.export_proof`, die KI liest «Nummer der Veranlagungsverfügung» und
   «Datum» als Vorschlag; eine Frist oder Umbuchung auf 8.1 % gibt es nicht.

@@ -82,6 +82,13 @@ def _unmatched_why(db: Session, company: int, c: camt.Credit, voucher: Optional[
         return f"Die Valuta {clock.day(c.day)} liegt in der Zukunft."
     if open_ is not None and open_ <= money.TOLERANCE:
         return f"Rechnung {nr} schon beglichen."
+    paid = paid_of(c, voucher)
+    if paid is not None and paid[1] is not None:
+        # Der Betrag in CHF passt nicht zum Betrag der Rechnung (E5b-2, ``payments.chf_problem``: mehr als 10 %
+        # neben dem Monatskurs) – diese Zeile bleibt ohne Zuordnung, die übrigen der Datei buchen.
+        why = payments.chf_problem(db, voucher, "bank", payments.BANK_FILE, paid[1], amount=paid[0], day=c.day)
+        if why:
+            return why
     return None
 
 

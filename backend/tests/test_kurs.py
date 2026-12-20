@@ -452,6 +452,35 @@ def test_bank_file_pays_an_eur_invoice_with_instructed_amount(db, staff, monkeyp
     _ok(db, "I29", "I33")
 
 
+def test_bank_file_row_with_wrong_francs_stays_unmatched(db, staff, monkeypatch):
+    """►► Befund der Prüfung von E5b-2: passt der Betrag in CHF einer Gutschrift nicht zum Betrag in EUR (mehr als
+    10 % neben dem Monatskurs, ``payments.chf_problem``), steht diese Zeile «ohne Zuordnung» mit dem Satz – und
+    die übrigen Zeilen derselben Datei buchen. Gegenprobe (der Stand vor dem Befund): Vorschau «zugeordnet»,
+    «Übernehmen» scheitert als Ganzes an der einen Zeile. ◄◄"""
+    _rate(db, staff, "EUR", clock.today().replace(day=1), "0.94")
+    a, b = (_eur_order(db, staff, line(quantity="1", price="832.42")) for _ in range(2))
+    for o in (a, b):
+        invoices.release(db, staff, o.object_id, ServiceIn())
+    va, vb = beleg.voucher_of(db, a), beleg.voucher_of(db, b)
+    company = sites.find_operator(db).object_id
+
+    def tx(voucher, key, chf):
+        return (f"<TxDtls><Refs><AcctSvcrRef>{key}</AcctSvcrRef></Refs><Amt Ccy=\"CHF\">{chf}</Amt>"
+                f"<AmtDtls><InstdAmt><Amt Ccy=\"EUR\">899.85</Amt></InstdAmt></AmtDtls><CdtDbtInd>CRDT</CdtDbtInd>"
+                f"<RmtInf><Strd><CdtrRefInf><Ref>{_qrr(bank_file._invoice_of(db, voucher))}</Ref></CdtrRefInf>"
+                f"</Strd></RmtInf></TxDtls>")
+    raw = _camt054(_entry("9219.32", [tx(va, "K1", "8381.20"), tx(vb, "K2", "838.12")], ref="E9"))
+    rows = bank_file.preview(db, staff, company, raw)["rows"]
+    assert [r["state"] for r in rows] == ["unmatched", "matched"]
+    assert rows[0]["reason"].startswith("CHF 8'381.20 für EUR 899.85 ergäbe einen Kurs von 9.313997")
+    out = bank_file.book(db, staff, company, raw, "camt.xml")
+    assert out["booked"] == 1
+    assert payments.balance_of(db, va).state != "settled" and payments.balance_of(db, vb).state == "settled"
+    _ok(db, "I29", "I33")
+    monkeypatch.setattr(payments, "chf_problem", lambda *a, **k: None)          # Bug-Form: die Datei prüft nicht
+    assert bank_file.preview(db, staff, company, raw)["rows"][0]["state"] == "matched"
+
+
 def test_online_card_needs_the_rate_of_this_month(db, staff, monkeypatch):
     """W10 (``kurs_karte_online``): ohne Kurs des laufenden Monats kein «Mit Karte bezahlen» (der Satz); mit ihm
     bucht online zum Monatskurs; fehlt er beim Webhook doch (Monatswechsel), der jüngste frühere mit Meldung."""
