@@ -102,14 +102,24 @@ def billed(db: Session, voucher: Optional[Voucher]) -> list[MoneyEvent]:
 # An wen die Rechnung geht
 # ---------------------------------------------------------------------------
 
-def billing(db: Session, party: int) -> dict[str, Any]:
+def firm_of(db: Session, order: Order) -> Optional[Any]:
+    """Die Firma, der die Person des Auftrags zugeordnet ist – ``None``, wenn sie keine hat."""
+    u = people.by_object_id(db, order.party_object_id)
+    return u.company if people.is_business(u) else None
+
+
+def billing(db: Session, order: Order, business: Optional[bool] = None) -> dict[str, Any]:
     """►► **Der Leistungsempfänger, wie er auf der Rechnung steht** – Zeilen (Firma zuerst, die
     Person «z. H.»), Anschrift aus dem Adressbuch, Land von Sitz und Lieferung, ob eine Firma,
-    die UID. Abgeleitet bis zur Freigabe; eingefroren im Papier. ◄◄"""
+    die UID. **Ob für die Firma oder privat bestellt wird, sagt der Auftrag** (``orders.business``,
+    nur mit Firma wirksam): Geschäftskonto bzw. privates Konto des Adressbuchs. Abgeleitet bis zur
+    Freigabe; eingefroren im Papier. ``business`` fragt «wie wäre es, wenn …» (``buyer_problem``). ◄◄"""
+    party = order.party_object_id
     u = people.by_object_id(db, party)
     if u is None:
         raise NotFound(f"Eine Person {objects.obj_nr(party)} gibt es nicht.")
-    firm = u.company if people.is_business(u) else None
+    wants = order.business if business is None else business
+    firm = u.company if (wants and people.is_business(u)) else None
     account = address_book.BUSINESS if firm is not None else address_book.PRIVATE
     billed = address_book.pick(db, u.id, None, "billing", account)
     shipped = address_book.pick(db, u.id, None, "delivery", account) or billed
@@ -125,6 +135,65 @@ def billing(db: Session, party: int) -> dict[str, Any]:
         "business": firm is not None,
         "uid": sites.uid_of(firm),
     }
+
+
+def billing_of(db: Session, voucher: Voucher) -> dict[str, Any]:
+    """``billing`` zum Auftrag eines Belegs."""
+    return billing(db, db.get(Order, voucher.order_id))
+
+
+#: Die zwei Arten zu bestellen – das Wort im Satz.
+BUYER_WORDS: dict[bool, str] = {True: "für die Firma", False: "privat"}
+
+
+def buyer_problem(db: Session, order: Order, business: Optional[bool] = None) -> Optional[str]:
+    """►►► **Warum sich «für die Firma · privat» nicht ändern lässt** – oder ``None``. ◄◄◄
+
+    Fest, sobald ein Papier daraus freigegeben ist (Offerte, Rechnung jeder Art, Quittung – jedes
+    Geldereignis am Beleg); ohne Firma gibt es nur privat. Mit ``business`` (der gewünschte Wert)
+    dazu: jede Position, deren Steuercode danach nicht mehr wählbar wäre – nie still umgestellt."""
+    from . import offers
+    nr = objects.obj_nr(order.object_id)
+    voucher = voucher_of(db, order)
+    if voucher is not None and (offers.offers_of(db, voucher) or db.query(MoneyEvent.id).filter(
+            MoneyEvent.voucher_id == voucher.id).first() is not None):
+        return (f"Für den Auftrag {nr} ist schon ein Papier freigegeben – ob für die Firma oder "
+                "privat bestellt wird, steht darauf fest.")
+    firm = firm_of(db, order)
+    if firm is None:
+        return f"Die Person des Auftrags {nr} ist keiner Firma zugeordnet – sie bestellt privat."
+    if business is None or business == order.business:
+        return None
+    bill = billing(db, order, business)
+    for ln in lines_of(db, voucher):
+        choices = allowed(bill, ln.kind)
+        if ln.tax_code not in choices:
+            word = money.CODES[ln.tax_code].word if ln.tax_code in money.CODES else ln.tax_code
+            return (f"Position {ln.pos} «{ln.text}» hat «{word}» – {BUYER_WORDS[business]} bestellt "
+                    "geht das nicht (möglich: " + ", ".join(money.CODES[c].word for c in choices)
+                    + "). Zuerst die Position ändern oder entfernen.")
+    return None
+
+
+def assert_buyer(db: Session, order: Order, business: bool) -> None:
+    """``buyer_problem`` als Tor: ein Papier → 409 ``issued``, sonst abgewiesen am Feld ``business``."""
+    why = buyer_problem(db, order, business)
+    if why is None:
+        return
+    if buyer_problem(db, order) is not None and firm_of(db, order) is not None:
+        raise Conflict(why, code="issued")
+    raise Invalid(why, field="business")
+
+
+def set_buyer(db: Session, order: Order, business: bool) -> Order:
+    """►► **Für die Firma oder privat bestellt** – unter der Sperre des Belegs, geprüft von
+    ``assert_buyer``. ◄◄"""
+    lock(db, order)
+    if business != order.business:
+        assert_buyer(db, order, business)
+        order.business = business
+        db.flush()
+    return order
 
 
 #: Die Zeilen einer Anschrift, die im Inland nicht auf das Papier gehören.
@@ -213,12 +282,12 @@ def _apply(db: Session, order: Order, line: VoucherLine, fields: dict[str, Any])
         if line.quantity <= 0:
             raise Invalid("Die Menge ist grösser als 0.", field="quantity")
     if "unit" in fields:
-        line.unit = (fields["unit"] or "").strip() or None
+        line.unit = money.assert_unit(fields["unit"])
     if "price" in fields:
         line.price = _amount(fields["price"], "price", places=2)
     if "zero_reason" in fields:
         line.zero_reason = fields["zero_reason"]
-    choices = allowed(billing(db, order.party_object_id), line.kind)
+    choices = allowed(billing(db, order), line.kind)
     if fields.get("tax_code") is not None:
         line.tax_code = fields["tax_code"]
     elif not line.tax_code or line.tax_code not in choices:
@@ -238,7 +307,7 @@ def add_line(db: Session, order_nr: int, data: LineIn) -> VoucherLine:
     _editable(db, order, voucher)
     top = max((ln.pos for ln in lines_of(db, voucher)), default=0)
     line = VoucherLine(voucher_id=voucher.id, pos=top + 1, kind=data.kind, text="",
-                       quantity=Decimal(1), price=Decimal(0), tax_code="")
+                       quantity=Decimal(1), unit=money.DEFAULT_UNIT, price=Decimal(0), tax_code="")
     _apply(db, order, line, data.model_dump())
     db.add(line)
     db.flush()
@@ -320,7 +389,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
     order = order_of(db, order_nr)
     voucher = voucher_of(db, order)
     currency = voucher.currency if voucher is not None else money.HOME_CURRENCY
-    bill = billing(db, order.party_object_id)
+    bill = billing(db, order)
     today = clock.today()
     rows = lines_of(db, voucher)
     lines = []
@@ -348,6 +417,7 @@ def view(db: Session, order_nr: int, viewer: Optional[Any] = None) -> dict[str, 
             "due_days": voucher.due_days if voucher is not None else DUE_DAYS,
             "lines": lines, "codes": codes, "split": split, **money.totals(split, currency),
             "invoices": [invoices.issued_out(db, e) for e in billed(db, voucher)],
+            "pay_word": money.pay_word(bool(billed(db, voucher))),
             "may_edit": edit_problem(db, order, voucher) is None, "may_issue": why is None,
             "why": why, **payments.view(db, voucher, viewer),
             **offers.view(db, order, voucher, viewer, may_issue=why is None)}

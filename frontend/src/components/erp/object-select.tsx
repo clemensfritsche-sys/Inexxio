@@ -16,6 +16,9 @@ interface ObjectOption {
   object_id: number;
   /** Wie der Datensatz heisst – **ohne** Nummer, die setzt dieses Feld davor. */
   name: string;
+  /** Ist eine bestimmte **Fassung** gemeint, ihre Nummer mit Strich («100000202-2», `version_nr`
+   *  vom Server, R4) – sie steht dann statt der blossen Objektnummer. */
+  nr?: string;
 }
 
 /**
@@ -67,7 +70,7 @@ export function ObjectSelect<T extends ObjectOption>({
   // Nummer und Name getrennt übergeben, damit `SearchSelect` sie auszeichnen kann.
   const row = (o: ObjectOption): SelectOption => ({
     value: String(o.object_id),
-    label: formatObjectId(o.object_id),
+    label: o.nr ?? formatObjectId(o.object_id),
     name: o.name || undefined,
   });
 
@@ -96,7 +99,7 @@ export function ObjectSelect<T extends ObjectOption>({
         label: scanLabel ?? label ?? 'Objekt',
         kind,
         suggest: (q: string) => find(q)
-          .then((rows) => rows.map((o) => ({ objectId: o.object_id, label: o.name }))),
+          .then((rows) => rows.map((o) => ({ objectId: o.object_id, label: o.nr ? `${o.nr} ${o.name}` : o.name }))),
         // Was es nicht gibt, kommt nicht durch.
         exists: (id: number) => find(String(id))
           .then((rows) => rows.some((o) => o.object_id === id)),

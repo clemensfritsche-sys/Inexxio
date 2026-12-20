@@ -139,6 +139,8 @@ function Release({ template, invoice, money, onReleased }: {
   onReleased: (t: Template) => void;
 }) {
   const [reason, setReason] = useState('');
+  // Der Name der nächsten Fassung – vorbelegt mit dem heutigen; nur so ändert er sich (R19).
+  const [name, setName] = useState(template.name);
   const [field, setField] = useState<string | null>(null);
   const { busy, error, run } = useAction('Nicht freigegeben.');
   const n = template.versions.length + 1;
@@ -150,16 +152,21 @@ function Release({ template, invoice, money, onReleased }: {
     const content: Template['draft'] = { ...template.draft, money_before: money.before, end: { ...part(template.draft, 'end'), invoice } };
     if (money.before === 'deposit') content.deposit_percent = money.percent.trim() ? Number(money.percent) : null;
     else delete content.deposit_percent;
-    const done = await run(() => api.releaseVersion(template.object_id, { content, reason }),
+    const done = await run(() => api.releaseVersion(template.object_id, { content, reason, name: n > 1 ? name.trim() || null : null }),
       (e) => setField(e instanceof ApiError ? e.field ?? null : null));
-    if (done) { setReason(''); onReleased(done); }
+    if (done) { setReason(''); setName(done.name); onReleased(done); }
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {n > 1 && (
+        <Field name="name" label="Name" value={name} onChange={setName} maxLength={200} required
+          info={`Der Name gehört zur ${WORDS.version} – er ändert sich nur mit ihr.`}
+          error={field === 'name' ? error : null} />
+      )}
       <Field name="reason" label="Grund" value={reason} onChange={setReason} rows={2} maxLength={2000}
         placeholder={n === 1 ? 'Erste Fassung' : 'Was ändert sich und warum?'}
         error={field === 'reason' ? error : null} />
-      {error && field !== 'reason' && <ErrorText msg={field === 'content.deposit_percent' ? `Anzahlung: ${error}` : error} />}
+      {error && field !== 'reason' && field !== 'name' && <ErrorText msg={field === 'content.deposit_percent' ? `Anzahlung: ${error}` : error} />}
       <div>
         <button type="button" className="erp-actbtn erp-actbtn-main" disabled={busy}
           onClick={() => void release()}>

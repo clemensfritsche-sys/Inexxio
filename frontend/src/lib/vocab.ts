@@ -219,6 +219,20 @@ export const MONEY_LINE_KINDS = {
 } as const;
 export type MoneyLineKind = keyof typeof MONEY_LINE_KINDS;
 
+/** Die Einheiten einer Position, in dieser Reihenfolge – Zeichen → Wort und UN/ECE-Code (`money.UNITS`); die erste ist der Vorschlag. */
+export const MONEY_UNITS = {
+  "Stk": {"word": "Stück", "code": "H87"},
+  "h": {"word": "Stunde", "code": "HUR"},
+  "m": {"word": "Meter", "code": "MTR"},
+  "m²": {"word": "Quadratmeter", "code": "MTK"},
+  "m³": {"word": "Kubikmeter", "code": "MTQ"},
+  "kg": {"word": "Kilogramm", "code": "KGM"},
+  "l": {"word": "Liter", "code": "LTR"},
+  "km": {"word": "Kilometer", "code": "KMT"},
+  "Pauschal": {"word": "Pauschal", "code": "LS"},
+} as const;
+export type MoneyUnit = keyof typeof MONEY_UNITS;
+
 /** Gründe für Preis 0 (R68, `money.ZERO_REASONS`). */
 export const ZERO_REASONS = {
   "garantie": "Garantie",

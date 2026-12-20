@@ -70,7 +70,8 @@ class VoucherLine(Base, TimestampMixin, SoftDeleteMixin):
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
     text: Mapped[str] = mapped_column(String(500), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
-    unit: Mapped[Optional[str]] = mapped_column(String(20))
+    #: Die Einheit aus der festen Liste (``domain/money.UNITS``, Zeichen wie auf dem Papier).
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
     #: Netto je Einheit in der Währung des Belegs.
     price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     tax_code: Mapped[str] = mapped_column(String(20), nullable=False)

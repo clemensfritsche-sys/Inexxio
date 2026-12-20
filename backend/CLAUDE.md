@@ -273,9 +273,9 @@ Anmeldung. Einige Routen prüfen zusätzlich im Rumpf (vermerkt).
 | GET · POST | `/api/v1/erp/records/{object_id}/pay/certificates/{company}/{year}` · `/release` | admin | **Lohnausweis** eines Jahres: Vorschau (speichert nichts) · prüfen und freigeben mit Prüfsumme (`payroll_year.release_certificate`, privat) |
 | GET · POST | `/api/v1/erp/pay/companies/{object_id}/years/{year}/{kind}` · `/release` | admin | **Jahresliste** `ahv` · `suva` · `pk`: Vorschau · freigeben (Suva mit `expected`), privat |
 | POST | `/api/v1/erp/time/{object_id}/contracts` | admin (im Dienst) | Neuer Vertrag ab Stichtag, mit Lohn (Austritt = Kündigung; nach A ein Wiedereintritt) |
-| GET · POST | `/api/v1/erp/templates` · GET · PATCH `/{nr}` | staff | **Vorlagen** lesen, anlegen (Name), ändern (`services/templates`) |
-| POST | `/api/v1/erp/templates/{nr}/versions` | staff (Fähigkeit «Konstruieren» · Admin) | **Fassung freigeben** (`content`, `reason`) – T1: Grund und keine Lücke (`versions.release`) |
-| GET · POST | `/api/v1/erp/orders` · GET · PATCH `/{nr}` | staff | **Aufträge**: Liste, anlegen = freigeben (Vorlage, Fassung, Person, Termine), ändern nur Titel, Termine (`services/orders`) |
+| GET · POST | `/api/v1/erp/templates` · GET · PATCH `/{nr}` | staff | **Vorlagen** lesen, anlegen (Name), den Namen ändern nur vor der ersten Fassung (`services/templates`, `name_problem`) |
+| POST | `/api/v1/erp/templates/{nr}/versions` | staff (Fähigkeit «Konstruieren» · Admin) | **Fassung freigeben** (`content`, `reason`, `name` – der Name gehört zur Fassung) – T1: Grund und keine Lücke (`versions.release`) |
+| GET · POST | `/api/v1/erp/orders` · GET · PATCH `/{nr}` | staff | **Aufträge**: Liste, anlegen = freigeben (Vorlage, Fassung, Person, Termine), ändern nur Titel, Termine und «für die Firma · privat» bis zum ersten Papier (`services/orders`, `money.set_buyer`) |
 | GET · PATCH | `/api/v1/erp/orders/{nr}/money` | staff | **Geld am Auftrag**: Positionen, Summen je Satz, Rechnungen, `may_issue` mit Satz; Saldo, Zustand, fällig, Geldereignisse, `may_pay` · `may_write_off` · `may_keep` (E3) · Zahlungsfrist |
 | POST · PATCH · DELETE | `/api/v1/erp/orders/{nr}/lines` · `/{id}` | staff | Positionen (nach der Rechnung 409 `issued`; `services/money`) |
 | POST | `/api/v1/erp/orders/{nr}/invoice/preview` · `/invoice` | staff | **Rechnung**: Vorschau ohne Nummer (`x-draft`) · stellen ohne Mail; mit Mail: `POST /erp/messages` mit `invoice` (`services/invoices`) |

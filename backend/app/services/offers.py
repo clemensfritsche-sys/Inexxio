@@ -81,7 +81,7 @@ def fingerprint_of(db: Session, voucher: Voucher) -> str:
     Satz von heute."""
     from . import payments
     rows = beleg.lines_of(db, voucher)
-    bill = beleg.billing(db, voucher.party_object_id)
+    bill = beleg.billing_of(db, voucher)
     return money.fingerprint(
         ({"kind": ln.kind, "text": ln.text, "quantity": ln.quantity, "unit": ln.unit,
           "price": ln.price, "tax_code": ln.tax_code, "zero_reason": ln.zero_reason} for ln in rows),
@@ -173,7 +173,7 @@ def _draft(db: Session, order_nr: int, valid_until: Optional[date]) -> Draft:
     rows = beleg.lines_of(db, voucher)
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency))
                          for ln in rows], voucher.currency, day)
-    return Draft(order=order, voucher=voucher, bill=beleg.billing(db, order.party_object_id),
+    return Draft(order=order, voucher=voucher, bill=beleg.billing(db, order),
                  lines=rows, split=split, sums=money.totals(split, voucher.currency), doc_date=day,
                  valid_until=_valid_until(valid_until, day),
                  deposit_percent=tpl.deposit_percent(beleg.content_of(db, order)))

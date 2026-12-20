@@ -459,7 +459,7 @@ def _receipt(db: Session, actor: Optional[UserProfile], voucher: Voucher, *, day
     und an der Partei; eingefroren wie die Rechnung (``documents.FROZEN``). ◄◄"""
     from . import invoices
     order_nr = place_of(db, voucher)
-    bill = beleg.billing(db, voucher.party_object_id)
+    bill = beleg.billing_of(db, voucher)
     company = sites.require_own(db, voucher.company_object_id)
     nr = objects.next_object_id(db, "document")
     number = objects.obj_nr(nr)

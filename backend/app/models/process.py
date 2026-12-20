@@ -11,7 +11,7 @@
 from datetime import date
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,7 +24,9 @@ class Template(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     object_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: Der Name des Entwurfs – nur **bis zur ersten Fassung**; danach leer, den Namen trägt die
+    #: Fassung (``versions.name``, ``services/templates.NAME``).
+    name: Mapped[Optional[str]] = mapped_column(String(200))
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
 
 
@@ -40,6 +42,8 @@ class Version(Base, TimestampMixin):
     #: Das Ding, dessen Fassung es ist (Objektnummer der Vorlage bzw. des Artikels).
     thing_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     n: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Der Name, den das Ding mit dieser Fassung trägt – er ändert sich nur mit einer neuen Fassung.
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     #: Wer freigab (``user_profiles.id``).
@@ -63,6 +67,9 @@ class Order(Base, TimestampMixin):
     #: Welche unserer Gesellschaften ihn führt (stellt den Beleg).
     company_object_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     title: Mapped[Optional[str]] = mapped_column(String(200))
+    #: Bestellt die Person für ihre Firma (``True``) oder privat? Nur mit Firma wirksam
+    #: (``services/money.billing``); änderbar bis zum ersten Papier (``money.buyer_problem``).
+    business: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     #: Termin am Start («nicht vor») und am Schluss («fertig bis») – R52.
     not_before: Mapped[Optional[date]] = mapped_column(Date)
     due: Mapped[Optional[date]] = mapped_column(Date)

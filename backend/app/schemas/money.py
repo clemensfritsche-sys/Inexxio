@@ -14,6 +14,7 @@ _REASONS = ", ".join(f"'{k}' ({w})" for k, w in _m.ZERO_REASONS.items())
 _METHODS = ", ".join(f"'{k}' ({w})" for k, w in _m.METHODS.items() if k != _m.ONLINE)
 _STATES = ", ".join(f"'{k}' ({w})" for k, w in _m.STATES.items())
 
+_UNITS = " · ".join(f"«{u.sign}» ({u.word})" for u in _m.UNITS.values())
 ZeroReason = Literal["garantie", "kulanz", "muster", "geschenk"]
 LineKind = Literal["service", "goods"]
 
@@ -26,8 +27,8 @@ class LineIn(BaseModel):
                       "der Rechnung steht (1–500 Zeichen).")
     quantity: str = Field("1", max_length=20, description="Die Menge, grösser als 0, höchstens "
                           "drei Nachkommastellen («1», «2.5», «1'000»).")
-    unit: Optional[str] = Field(None, max_length=20, description="Die Einheit («h», «Stk», "
-                                "«Pauschal»), höchstens 20 Zeichen; leer = keine.")
+    unit: Optional[str] = Field(None, max_length=20, description=(
+        f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
     price: str = Field(max_length=20, description="Der Preis je Einheit NETTO in CHF, zwei "
                        "Nachkommastellen («120.00», «1'250.50»); 0 nur mit Grund (`zero_reason`).")
     tax_code: Optional[str] = Field(None, max_length=20, description=(
@@ -46,7 +47,8 @@ class LinePatch(BaseModel):
                                 description="Die Bezeichnung (1–500 Zeichen).")
     quantity: Optional[str] = Field(None, max_length=20,
                                     description="Die Menge, grösser als 0 («1», «2.5»).")
-    unit: Optional[str] = Field(None, max_length=20, description="Die Einheit; leer = keine.")
+    unit: Optional[str] = Field(None, max_length=20, description=(
+        f"Die Einheit, genau eine aus der Liste: {_UNITS}; leer = «{_m.DEFAULT_UNIT}»."))
     price: Optional[str] = Field(None, max_length=20,
                                  description="Der Preis je Einheit NETTO in CHF («120.00»).")
     tax_code: Optional[str] = Field(None, max_length=20, description=f"Der Steuercode: {_CODES}.")
@@ -240,7 +242,7 @@ class LineOut(BaseModel):
     kind: str
     text: str
     quantity: str
-    unit: Optional[str] = None
+    unit: str = Field(description="Die Einheit (Zeichen aus `money.UNITS`).")
     price: str
     tax_code: str
     tax_word: str
@@ -324,6 +326,9 @@ class MoneyOut(BaseModel):
     events: list[EventOut] = []
     #: Was ich mit dem Geld tun darf: Zahlung erfassen · Rest ausbuchen · Überzahlung behalten.
     may_pay: bool = False
+    pay_word: str = Field(_m.PAY_WORDS["before"], description=(
+        "Wie der Knopf «Zahlung erfassen» heisst: vor der ersten Rechnung «Vorauszahlung erfassen» "
+        "(sie bekommt eine Quittung), danach «Zahlung erfassen» (`money.pay_word`)."))
     may_write_off: bool = False
     may_keep: bool = False
     #: E4 – die Stufe, Offerte, Zusage, Anzahlung, Eigentum, T2.

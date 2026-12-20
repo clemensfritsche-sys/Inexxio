@@ -162,7 +162,7 @@ def _common_problem(db: Session, order: Order, voucher: Voucher, rows: list[Any]
     problem = money.ownership_problem((ln.kind for ln in rows), voucher.ownership)
     if problem:
         return problem
-    bill = beleg.billing(db, order.party_object_id)
+    bill = beleg.billing(db, order)
     for ln in rows:
         found = money.line_problem(kind=ln.kind, code=ln.tax_code, price=ln.price,
                                    zero_reason=ln.zero_reason, allowed=beleg.allowed(bill, ln.kind))
@@ -238,7 +238,7 @@ def _draft(db: Session, order_nr: int, service: ServiceIn) -> Draft:
     rows = beleg.lines_of(db, voucher)
     split = money.split([(ln.tax_code, money.line_net(ln.quantity, ln.price, voucher.currency))
                          for ln in rows], voucher.currency, last)
-    d = Draft(order=order, voucher=voucher, bill=beleg.billing(db, order.party_object_id),
+    d = Draft(order=order, voucher=voucher, bill=beleg.billing(db, order),
               lines=rows, split=split, sums=money.totals(split, voucher.currency),
               doc_date=day, tax_day=last,
               service_from=service.service_from, service_to=service.service_to,
@@ -602,7 +602,7 @@ def _part_draft(db: Session, order_nr: int, kind: str, data: Any) -> Part:
             had[r["code"]] = (g + Decimal(r["net"]) + Decimal(r["tax"]), t + Decimal(r["tax"]))
     rows = money.allocate_part(gross, split, had, voucher.currency)
     current = offers.acceptance_of(db, voucher)
-    return Part(order=order, voucher=voucher, kind=kind, bill=beleg.billing(db, order.party_object_id),
+    return Part(order=order, voucher=voucher, kind=kind, bill=beleg.billing(db, order),
                 rows=rows, total=total, gross=gross, doc_date=day,
                 service_from=service.service_from, service_to=service.service_to,
                 percent=data.percent, offer=offers.number_of(db, current.offer_id) if current else None,

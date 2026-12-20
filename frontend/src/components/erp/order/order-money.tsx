@@ -40,9 +40,10 @@ export function useOrderMoney(order: number) {
 
 /**
  * ►►► **Der Abschnitt «Geld» am Auftrag** (Zielbild 7.1 Nr. 6, E2–E4). ◄◄◄ Oben die Stufen (Offerte ·
- * Zusage · Rechnungen, `order-offer`), Saldo, Geldereignisse und die Handlungen am Geld (E3,
- * `order-payments`), die Offerten mit der Zusage; dann Positionen (Leistung oder Ware, Auto-Save),
- * Summen je Steuersatz, die Eigentumswahl – und EIN Hauptknopf nach `next`: «Offerte stellen»,
+ * Zusage · Rechnungen, `order-offer`), Saldo und Geldereignisse (E3, `order-payments`), die Offerten
+ * mit der Zusage; dann Positionen (Leistung oder Ware, Auto-Save), Summen je Steuersatz, **gleich
+ * darunter die Handlungen am Geld** («Vorauszahlung erfassen» bzw. «Zahlung erfassen» – das Wort
+ * vom Server, `pay_word`), die Eigentumswahl – und EIN Hauptknopf nach `next`: «Offerte stellen»,
  * «Zusage erfassen», «Anzahlungsrechnung stellen» oder «Rechnung stellen» (bzw. das Schloss mit dem
  * Satz des Servers, R84). Nach der Zusage oder einer Rechnung ändern sich die Positionen nicht mehr
  * (`may_edit`).
@@ -57,19 +58,19 @@ export function OrderMoney({ order }: { order: Order }) {
           <MoneyBalance money={money} />
           {money.events?.length ? <MoneyEvents order={order} money={money} /> : <Issued money={money} />}
           <OfferList money={money} />
-          <MoneyActions order={order} money={money} />
           <div>
             {money.may_edit
               ? money.lines.map((l) => <LineEditor key={l.id} order={order.object_id} line={l} money={money} />)
               : money.lines.map((l) => (
                 <LedgerRow key={l.id} ident={`${l.pos} · ${l.text}`}
-                  meta={`${l.quantity}${l.unit ? ` ${l.unit}` : ''} × ${l.price} · ${l.tax_word}${
+                  meta={`${l.quantity} ${l.unit} × ${l.price} · ${l.tax_word}${
                     l.zero_reason ? ` · ${lookup(ZERO_REASONS, l.zero_reason) ?? l.zero_reason}` : ''}`}
                   amount={<Amount value={l.net} currency={money.currency} />} />
               ))}
             {money.may_edit && <NewLine order={order.object_id} money={money} />}
           </div>
           <Totals money={money} />
+          <MoneyActions order={order} money={money} />
           <OwnershipChoice order={order.object_id} money={money} />
           {money.may_edit && <Terms order={order.object_id} money={money} />}
           <OfferSteps order={order} money={money}

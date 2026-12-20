@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/use-action';
 import { NOTHING } from '@/lib/when';
-import { WORDS } from '@/lib/words';
 import { Card, DETAIL_PANE, DetailBody, DetailHeader, HeaderAction } from '@/components/erp/detail-frame';
 import { Label } from '@/components/erp/controls';
 import { ErrorText } from '@/components/erp/hints';
@@ -13,13 +12,17 @@ import { DayField, Field } from '@/components/form/field';
 import type { Order } from '@/types';
 
 /** Ein Datensatz zur Wahl – die Form, die `ObjectSelect` kennt. */
-interface Choice { object_id: number; name: string }
+interface Choice { object_id: number; name: string; nr?: string }
 
-/** **Nur Vorlagen mit Fassung** – nach einer ohne kann kein Auftrag laufen (R24). Der Name trägt
- *  die jüngste Fassung («<Nr>-<n>» – von aussen gesehen), nach der der Auftrag laufen wird. */
+/** **Nur Vorlagen mit Fassung** – nach einer ohne kann kein Auftrag laufen (R24). Gemeint ist die
+ *  jüngste Fassung, nach der der Auftrag laufen wird: «100000202-2 Rechnung Test 1» – ihre Nummer
+ *  mit Strich (`version_nr`, R4) und ihr Name (der Name gehört zur Fassung). */
 const findTemplates = (q: string): Promise<Choice[]> => api.templates(q).then((rows) => rows
   .filter((t) => t.versions.length > 0)
-  .map((t) => ({ object_id: t.object_id, name: `${t.name} · ${WORDS.version} ${t.versions[t.versions.length - 1].version_nr}` })));
+  .map((t) => {
+    const last = t.versions[t.versions.length - 1];
+    return { object_id: t.object_id, name: last.name, nr: last.version_nr };
+  }));
 
 const findPeople = (q: string): Promise<Choice[]> => api.searchPeople(q)
   .then((rows) => rows.map((p) => ({ object_id: p.object_id, name: p.name ?? '' })));

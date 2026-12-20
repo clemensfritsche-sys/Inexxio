@@ -172,7 +172,7 @@ export function MoneyActions({ order, money }: { order: Order; money: Money }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {money.may_pay && (
           <button type="button" className="erp-actbtn" aria-pressed={open === 'pay'} onClick={() => toggle('pay')}>
-            <Banknote size={14} /> Zahlung erfassen</button>
+            <Banknote size={14} /> {money.pay_word}</button>
         )}
         {money.may_write_off && (
           <button type="button" className="erp-actbtn" aria-pressed={open === 'writeoff'} onClick={() => toggle('writeoff')}

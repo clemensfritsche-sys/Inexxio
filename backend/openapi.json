@@ -7819,7 +7819,7 @@
           "templates"
         ],
         "summary": "Update Template",
-        "description": "Den Namen einer Vorlage ändern – der Inhalt ändert sich nur mit einer neuen Fassung.",
+        "description": "Den Namen einer Vorlage ändern – nur vor der ersten Fassung; danach ändern Name und Inhalt sich\nnur mit einer neuen Fassung.",
         "operationId": "update_template_api_v1_erp_templates__object_id__patch",
         "security": [
           {
@@ -7877,7 +7877,7 @@
           "templates"
         ],
         "summary": "Release Version",
-        "description": "Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), nur wer\n«Konstruieren» kann oder der Admin (R23).",
+        "description": "Die nächste Fassung einer Vorlage freigeben – mit Grund und ohne Lücke (T1), mit ihrem Namen,\nnur wer «Konstruieren» kann oder der Admin (R23).",
         "operationId": "release_version_api_v1_erp_templates__object_id__versions_post",
         "security": [
           {
@@ -8082,7 +8082,7 @@
           "orders"
         ],
         "summary": "Update Order",
-        "description": "Titel oder Termine eines Auftrags ändern – die Fassung bleibt (R24).",
+        "description": "Titel, Termine oder «für die Firma · privat» eines Auftrags ändern – die Fassung bleibt (R24).",
         "operationId": "update_order_api_v1_erp_orders__object_id__patch",
         "security": [
           {
@@ -14456,7 +14456,7 @@
               }
             ],
             "title": "Unit",
-            "description": "Die Einheit («h», «Stk», «Pauschal»), höchstens 20 Zeichen; leer = keine."
+            "description": "Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk»."
           },
           "price": {
             "type": "string",
@@ -14528,15 +14528,9 @@
             "title": "Quantity"
           },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
+            "type": "string",
+            "title": "Unit",
+            "description": "Die Einheit (Zeichen aus `money.UNITS`)."
           },
           "price": {
             "type": "string",
@@ -14584,6 +14578,7 @@
           "kind",
           "text",
           "quantity",
+          "unit",
           "price",
           "tax_code",
           "tax_word",
@@ -14647,7 +14642,7 @@
               }
             ],
             "title": "Unit",
-            "description": "Die Einheit; leer = keine."
+            "description": "Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk»."
           },
           "price": {
             "anyOf": [
@@ -15558,6 +15553,12 @@
             "type": "boolean",
             "title": "May Pay",
             "default": false
+          },
+          "pay_word": {
+            "type": "string",
+            "title": "Pay Word",
+            "description": "Wie der Knopf «Zahlung erfassen» heisst: vor der ersten Rechnung «Vorauszahlung erfassen» (sie bekommt eine Quittung), danach «Zahlung erfassen» (`money.pay_word`).",
+            "default": "Vorauszahlung erfassen"
           },
           "may_write_off": {
             "type": "boolean",
@@ -16482,6 +16483,18 @@
             ],
             "title": "Belongs To",
             "description": "Objektnummer (9-stellig) eines anderen Auftrags, zu dem dieser gehört (leer = keiner)."
+          },
+          "business": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business",
+            "description": "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; leer = für die Firma, wenn die Person einer zugeordnet ist, sonst privat."
           }
         },
         "type": "object",
@@ -16521,7 +16534,7 @@
           },
           "template": {
             "$ref": "#/components/schemas/NamedRef",
-            "description": "Die Vorlage."
+            "description": "Die Vorlage – mit dem Namen **seiner** Fassung (der Name gehört zur Fassung)."
           },
           "version": {
             "type": "integer",
@@ -16532,6 +16545,40 @@
             "type": "string",
             "title": "Version Nr",
             "description": "Vorlage mit Fassung, z. B. «100000123-2» (R4) – so nennt der Auftrag die Fassung, nach der er läuft."
+          },
+          "business": {
+            "type": "boolean",
+            "title": "Business",
+            "description": "Bestellt für die Firma (true) oder privat (false) – die Rechnung geht an die Firma «z. H.» der Person bzw. an die Person."
+          },
+          "firm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Die Firma der Person – nur dann gibt es die Wahl; leer = privat (und in der Liste immer leer)."
+          },
+          "may_buyer": {
+            "type": "boolean",
+            "title": "May Buyer",
+            "description": "Lässt sich «für die Firma · privat» jetzt ändern?",
+            "default": false
+          },
+          "why_buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Buyer",
+            "description": "Warum nicht – der Satz (`money.buyer_problem`)."
           },
           "invoices_at_end": {
             "type": "boolean",
@@ -16602,6 +16649,7 @@
           "template",
           "version",
           "version_nr",
+          "business",
           "invoices_at_end",
           "created_at"
         ],
@@ -16648,11 +16696,23 @@
             ],
             "title": "Due",
             "description": "Termin am Schluss: fertig bis (JJJJ-MM-TT), nicht vor «nicht vor»; null = keiner."
+          },
+          "business": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business",
+            "description": "Bestellt die Person für ihre Firma (true) oder privat (false)? Nur mit Firma wählbar; änderbar, solange kein Papier (Offerte, Rechnung, Quittung) freigegeben ist."
           }
         },
         "type": "object",
         "title": "OrderPatch",
-        "description": "Titel oder Termine eines Auftrags ändern; die Fassung ändert sich nie (R24)."
+        "description": "Titel, Termine oder «für die Firma · privat» ändern; die Fassung ändert sich nie (R24)."
       },
       "OvertimeOut": {
         "properties": {
@@ -21137,7 +21197,19 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Der Name."
+            "description": "Der Name – der ihrer jüngsten Fassung, ohne Fassung der des Entwurfs."
+          },
+          "rename_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rename Problem",
+            "description": "Warum sich der Name nicht frei ändern lässt (ab der ersten Fassung: nur mit einer neuen); leer = frei änderbar."
           },
           "versions": {
             "items": {
@@ -21212,12 +21284,12 @@
               }
             ],
             "title": "Name",
-            "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen)."
+            "description": "Der Name der Vorlage, z. B. «Service Regie» (Pflicht, höchstens 200 Zeichen). Nur vor der ersten Fassung – danach gehört der Name zur Fassung und ändert sich nur mit einer neuen (`name` beim Freigeben)."
           }
         },
         "type": "object",
         "title": "TemplatePatch",
-        "description": "Den Namen einer Vorlage ändern; was fehlt, bleibt."
+        "description": "Den Namen einer Vorlage ändern – nur vor der ersten Fassung; was fehlt, bleibt."
       },
       "TermsIn": {
         "properties": {
@@ -22218,6 +22290,19 @@
             "title": "Content",
             "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), money_before (nothing = Nichts vorher · offer = Offerte und Zusage · deposit = Offerte, Zusage und Anzahlung; Vorgabe nothing; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen), steps (leere Liste – Schritte kommen mit E3), end.invoice (none = Keine Rechnung · at_end = Rechnung am Schluss; Pflichtwahl ohne Vorbelegung – fehlt sie, lässt sich die Fassung nicht freigeben). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"money_before\": \"nothing\", \"steps\": [], \"end\": {\"invoice\": \"at_end\"}}."
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Der Name, den die Vorlage mit dieser Fassung trägt (höchstens 200 Zeichen); leer = der bisherige. Der Name ändert sich nur so – mit einer neuen Fassung."
+          },
           "reason": {
             "type": "string",
             "maxLength": 2000,
@@ -22244,6 +22329,11 @@
             "type": "string",
             "title": "Version Nr",
             "description": "Nummer mit Fassung, z. B. «100000123-2» (R4) – so nennt man sie von aussen (Auftrag, Papier)."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Der Name, den die Vorlage mit dieser Fassung trägt."
           },
           "reason": {
             "type": "string",
@@ -22278,6 +22368,7 @@
         "required": [
           "n",
           "version_nr",
+          "name",
           "reason",
           "released_at",
           "content"
