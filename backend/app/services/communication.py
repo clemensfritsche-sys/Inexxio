@@ -23,6 +23,7 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from ..domain import communication as dc
+from ..domain.words import joined
 from ..models import Document, Message, MessageParty, UserProfile
 from ..schemas.communication import ChannelOut, MessageIn, MessageOut, PersonRef
 from ..domain.policy import STAFF_ROLES
@@ -504,7 +505,7 @@ def filed(db: Session, ids: list[int]) -> dict[tuple[int, int], tuple[int, str]]
         "d.art, d.name FROM log l JOIN documents d ON d.object_id = l.object_id "
         "WHERE l.event = :e AND (l.payload ->> 'message')::bigint = ANY(:ids) "
         "AND d.deleted_at IS NULL ORDER BY l.id"), {"e": ORIGIN, "ids": list(ids)})
-    return {(m, i): (oid, " · ".join(x for x in (art, name) if x)) for m, i, oid, art, name in rows}
+    return {(m, i): (oid, joined([art, name])) for m, i, oid, art, name in rows}
 
 
 def failed(db: Session, ids: list[int]) -> set[int]:

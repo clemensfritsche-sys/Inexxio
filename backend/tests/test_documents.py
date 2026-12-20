@@ -214,7 +214,7 @@ def test_routes_release_reference_and_delete(world):
         files=[("files", ("v.pdf", PDF + b"route", "application/pdf"))])
     assert r.status_code == 201, r.text
     d = r.json()["document"]
-    assert d["refs"][0]["label"].startswith("Benutzer · ") and d["delete_problem"]
+    assert d["refs"][0]["label"].startswith("Benutzer | ") and d["delete_problem"]
     oid = d["object_id"]
     r = world.client.delete(f"/api/v1/erp/documents/{oid}/refs/{d['refs'][0]['id']}")
     assert r.status_code == 200 and r.json()["delete_problem"] is None
@@ -430,7 +430,7 @@ def test_an_attachment_filed_from_a_mail_shows_as_its_document(world):
     oid = r.json()["document"]["object_id"]
     (out,) = comm.load(db, [msg.id])
     first, second = out.attachments
-    assert (first.document_object_id, first.document_name) == (oid, "Fahrzeugausweis · Sachentransportanhänger")
+    assert (first.document_object_id, first.document_name) == (oid, "Fahrzeugausweis | Sachentransportanhänger")
     assert second.document_object_id is None, "nur der Anhang, aus dem es kam"
     with pytest.raises(Rejected) as e:          # ein Anhang, den es nicht gibt, merkt sich nichts
         world.client.post("/api/v1/erp/documents", data={

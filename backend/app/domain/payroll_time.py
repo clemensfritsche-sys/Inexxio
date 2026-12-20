@@ -30,6 +30,7 @@ from typing import Optional
 from ..core import clock
 from . import payroll as pr
 from . import timekeeping as tk
+from .words import SEP
 
 ZERO = Decimal(0)
 ONE = Decimal(1)
@@ -285,7 +286,7 @@ def _no_pay_line(off: list, cause: str, out: _Out) -> None:
     first, last = off[0][0].day, off[-1][0].day
     shares = sum((share for _, share, _ in off), ZERO)
     mdays = calendar.monthrange(first.year, first.month)[1]
-    _append_no_pay(raw, with13, f"{cause} {pr._span(first, last)} · {_days(shares)} Tage × "
+    _append_no_pay(raw, with13, f"{cause} {pr._span(first, last)}{SEP}{_days(shares)} Tage × "
                    f"{_chf(off[-1][0].wage)} ÷ {mdays}", off, out)
 
 
@@ -319,7 +320,7 @@ def _unpaid_line(a: AbsenceIn, out: _Out) -> None:
     raw = min(full, max(d.wage for d in days))
     with13 = sum((p for p, d in zip(per, days) if d.thirteenth), ZERO) * (raw / full if full else 0)
     last = days[-1]
-    note = (f"unbezahlter Urlaub {pr._span(first, last.day)} · {_hm(sum(d.minutes for d in days)).lstrip('+')} h × "
+    note = (f"unbezahlter Urlaub {pr._span(first, last.day)}{SEP}{_hm(sum(d.minutes for d in days)).lstrip('+')} h × "
             f"{pr.hourly_rate(last.wage, last.weekly_minutes, False)}")
     _append_no_pay(raw, with13, note, off, out)
 
@@ -347,7 +348,7 @@ def _absences(t: TimeIn, out: _Out, fed) -> None:
                 taggeld = [d for d, _, c in off if c == "Taggeld"]
                 out.earn.append(pr.Line(
                     "accident_allowance", pr.round5(grades * rate),
-                    f"{pr._span(taggeld[0].day, taggeld[-1].day)} · {_days(grades)} "
+                    f"{pr._span(taggeld[0].day, taggeld[-1].day)}{SEP}{_days(grades)} "
                     f"Tage × {rate} (80 % von {_chf(insured)} ÷ 365)"))
                 for d, share, c in off:
                     if c == "Taggeld":
@@ -377,7 +378,7 @@ def payout_lines(p: PayoutIn, label: Optional[str] = None) -> list:
     shown = pr.hourly_rate(p.wage, p.weekly_minutes, p.thirteenth)
     head = label or f"{p.day:%d.%m.%Y}"
     return [pr.Line("overtime", pr.round5(p.hours * rate * SURCHARGE),
-                    f"{head} · {p.hours:.2f} h × {shown} × {SURCHARGE * 100:.0f} %")]
+                    f"{head}{SEP}{p.hours:.2f} h × {shown} × {SURCHARGE * 100:.0f} %")]
 
 
 def _payouts(t: TimeIn, out: _Out) -> None:
@@ -533,7 +534,7 @@ def time_lines(block: Optional[dict]) -> list[str]:
         else:
             parts.append(f"Lohnfortzahlung Krankheit ({s['year']}. Dienstjahr): noch "
                          f"{_num(s['left'])} von {_num(s['budget'])} Tagen")
-    out = [" ".join(head + [" · ".join(parts)])]
+    out = [" ".join(head + [SEP.join(parts)])]
     for a in block.get("absences", []):
         a0, a1 = date.fromisoformat(a["from"]), date.fromisoformat(a["to"])
         what = ("Lohn läuft, EO an die Firma" if a["eo"] else

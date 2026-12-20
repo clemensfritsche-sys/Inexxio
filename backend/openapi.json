@@ -15917,7 +15917,7 @@
               }
             ],
             "title": "Unit",
-            "description": "Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk»."
+            "description": "Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk»."
           },
           "price": {
             "type": "string",
@@ -16174,7 +16174,7 @@
               }
             ],
             "title": "Unit",
-            "description": "Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk»."
+            "description": "Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk»."
           },
           "price": {
             "anyOf": [
@@ -22373,7 +22373,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage) · education (Ausbildungszulage) · difference (Differenzzahlung), z. B. child. Endet die Zulage, wird die Angabe beendet.",
+                    "description": "Art laut Verfügung der Familienausgleichskasse: child (Kinderzulage), education (Ausbildungszulage) oder difference (Differenzzahlung), z. B. child. Endet die Zulage, wird die Angabe beendet.",
                     "enum": [
                       "child",
                       "education",
@@ -22565,7 +22565,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "status": {
-                    "description": "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig) · married (verheiratet) · registered (eingetragene Partnerschaft) · separated (getrennt) · divorced (geschieden) · dissolved (aufgelöste Partnerschaft) · widowed (verwitwet), z. B. married.",
+                    "description": "Zivilstand ab dem Datum des Ereignisses (Heirat, Scheidung …): single (ledig), married (verheiratet), registered (eingetragene Partnerschaft), separated (getrennt), divorced (geschieden), dissolved (aufgelöste Partnerschaft) oder widowed (verwitwet), z. B. married.",
                     "enum": [
                       "single",
                       "married",
@@ -22639,7 +22639,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "by": {
-                    "description": "Wie das Arbeitsverhältnis endet: employee (die Person kündigt) · company (die Firma kündigt) · mutual (Aufhebungsvertrag) · fixed_end (befristet) · death (Tod), z. B. company. Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher Abholtag), z. B. 2027-06-15 – nie in der Zukunft.",
+                    "description": "Wie das Arbeitsverhältnis endet: employee (die Person kündigt), company (die Firma kündigt), mutual (Aufhebungsvertrag), fixed_end (befristet) oder death (Tod), z. B. company. Der Stichtag ist der Tag, an dem die Kündigung zuging (bei Einschreiben: erster möglicher Abholtag), z. B. 2027-06-15 – nie in der Zukunft.",
                     "enum": [
                       "employee",
                       "company",
@@ -22652,7 +22652,7 @@
                   },
                   "immediate": {
                     "default": false,
-                    "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee · company, z. B. false.",
+                    "description": "Fristlos aus wichtigem Grund (OR 337) – nur bei employee oder company, z. B. false.",
                     "title": "Fristlos",
                     "type": "boolean"
                   },
@@ -22666,7 +22666,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); leer = frühester zulässiger. Pflicht bei mutual · fixed_end · death, z. B. 2027-08-31.",
+                    "description": "Termin, den die Kündigung nennt bzw. der vereinbart ist (Aufhebung, Befristung, Todestag); leer = frühester zulässiger. Pflicht bei mutual, fixed_end oder death, z. B. 2027-08-31.",
                     "title": "Genannter Termin"
                   },
                   "bans_checked": {
@@ -22731,7 +22731,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "description": "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt) · C (Niederlassung) · Ci (Familie von Diplomaten) · L (Kurzaufenthalt) · G (Grenzgänger) · F (vorläufig aufgenommen) · N (Asylsuchende) · S (Schutzstatus), z. B. B.",
+                    "description": "Art des Ausländerausweises, wie auf der Karte: B (Aufenthalt), C (Niederlassung), Ci (Familie von Diplomaten), L (Kurzaufenthalt), G (Grenzgänger), F (vorläufig aufgenommen), N (Asylsuchende) oder S (Schutzstatus), z. B. B.",
                     "enum": [
                       "B",
                       "C",
@@ -24625,7 +24625,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Content",
-            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung · at_end = Rechnung am Schluss · offer = Offerte → Schlussrechnung · deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"billing\": \"at_end\", \"steps\": []}."
+            "description": "Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {\"start\": {\"pieces\": \"none\"}, \"billing\": \"at_end\", \"steps\": []}."
           },
           "name": {
             "anyOf": [

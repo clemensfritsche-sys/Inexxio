@@ -22,7 +22,7 @@ def test_a_name_asks_the_registry_then_only_its_own_table(db, make_person):
     person = make_person("user")
     found, sql = _statements(db, lambda: record_labels.labels(db, [person.object_id]))
     assert found[person.object_id].type == "user"
-    assert found[person.object_id].label.startswith("Benutzer · ")
+    assert found[person.object_id].label.startswith("Benutzer | ")
     assert len(sql) == 2, sql
 
 

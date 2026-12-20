@@ -18,6 +18,7 @@ from ..core import clock
 from ..domain import currency
 from ..domain import iban as ib
 from ..domain.leaving import short
+from ..domain.words import joined
 from ..domain import payroll as pr
 from . import a4
 
@@ -111,7 +112,7 @@ def _foot(slip: dict, pay: date, iban: str) -> str:
                 else "Keine Zahlung in diesem Monat.")
     return (f'<p style="margin:14px 0 0;font-size:13px">{escape(pay_line)}</p>'
             f'<p style="margin:10px 0 0;font-size:10.5px;color:var(--fg-3)">'
-            f'{escape(" · ".join(small))}</p>')
+            f'{a4.joined(small)}</p>')
 
 
 def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
@@ -122,7 +123,7 @@ def slip_html(slip: dict, head: Head, *, month: date, pay: date) -> str:
              ("Eintritt", head.since)]
     q = slip.get("qst")
     if q:
-        facts += [("Quellensteuer", f"{q['canton']} · Tarif {q['code']} · {q['rate']} %"),
+        facts += [("Quellensteuer", joined([q['canton'], f"Tarif {q['code']}", f"{q['rate']} %"])),
                   ("Satzbestimmend", chf(q["income"]))]
     final = slip.get("final")
     if final:
@@ -223,8 +224,9 @@ def uvg_html(*, person: list[str], employer: str, sender: str | list[str], exit_
     ]
     letter = ('<h2 style="font-size:15px;margin:0 0 12px">Ihre Unfallversicherung nach dem Austritt</h2>'
               + "".join(f"<p>{p if '<strong>' in p else escape(p)}</p>" for p in paras)
-              + f'<p style="font-size:11px;color:#666">{escape(employer)} · Versicherer: Suva · '
-                'UVG Art. 3 Abs. 2 und 3, UVV Art. 72 Abs. 2</p>')
+              + '<p style="font-size:11px;color:#666">'
+              + a4.joined([employer, "Versicherer: Suva", "UVG Art. 3 Abs. 2 und 3, UVV Art. 72 Abs. 2"])
+              + '</p>')
     doc = a4.Doc(word="Abredeversicherung", number="", to=person,
                  facts=[("Arbeitgeberin", employer), ("Austritt", f"{exit_day:%d.%m.%Y}"),
                         ("Versichert bis", f"{until:%d.%m.%Y}")],
@@ -309,21 +311,21 @@ def certificate_html(cert: dict, head: CertificateHead) -> str:
     1–15 in Nummer, Reihenfolge und Wortlaut des Formulars), ganze Franken, ohne Unterschrift
     (vollautomatisch, Rz 12); F und G leer (Entscheid 4). ◄◄◄"""
     start, end = date.fromisoformat(cert["from"]), date.fromisoformat(cert["to"])
-    facts = [("A", "☒ Lohnausweis · ☐ Rentenbescheinigung"),
-             ("C · AHV-Nr.", head.ahv_nr),
-             ("C · Geburtsdatum", f"{head.born:%d.%m.%Y}" if head.born else ""),
-             ("D · Jahr", str(cert["year"])),
-             ("E · von – bis", f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"),
+    facts = [("A", joined(["☒ Lohnausweis", "☐ Rentenbescheinigung"])),
+             ("C AHV-Nr.", head.ahv_nr),
+             ("C Geburtsdatum", f"{head.born:%d.%m.%Y}" if head.born else ""),
+             ("D Jahr", str(cert["year"])),
+             ("E von – bis", f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"),
              ("F", "☐ Unentgeltliche Beförderung zwischen Wohn- und Arbeitsort"),
              ("G", "☐ Kantinenverpflegung / Lunch-Checks")]
     remarks = "".join(f"<div>{escape(r)}</div>" for r in cert["remarks"]) or "<div>–</div>"
-    sign = (f'<p style="margin:16px 0 0;font-size:12px"><b>I</b> · {escape(head.place)}, '
-            f'{head.day:%d.%m.%Y} · {escape(" · ".join(head.employer))}<br>'
-            f'Auskunft: {escape(head.contact)}' + (f" · {escape(head.phone)}" if head.phone else "")
+    sign = (f'<p style="margin:16px 0 0;font-size:12px"><b>I</b>{a4.SEP}{escape(head.place)}, '
+            f'{head.day:%d.%m.%Y}{a4.SEP}{a4.joined(head.employer)}<br>'
+            f'Auskunft: {a4.joined([head.contact, head.phone or ""])}'
             + '<br><span style="color:var(--fg-3)">Vollautomatisch erstellt – ohne Unterschrift '
               '(Wegleitung Rz 12).</span></p>')
     letter = (_certificate_rows(cert)
-              + '<p style="margin:12px 0 4px;font-size:12px;font-weight:600">15 · Bemerkungen</p>'
+              + '<p style="margin:12px 0 4px;font-size:12px;font-weight:600">15. Bemerkungen</p>'
               + f'<div style="font-size:11.5px">{remarks}</div>' + sign)
     doc = a4.Doc(word="Lohnausweis", number="", numbered=True, to=head.person,
                  facts=[(a, b) for a, b in facts if b], day=f"{head.day:%d.%m.%Y}",

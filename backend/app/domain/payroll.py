@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .errors import Invalid
 from .timekeeping import CANTON_CODES
+from .words import SEP
 
 FIVE = Decimal("0.05")
 CENT = Decimal("0.01")
@@ -841,7 +842,7 @@ def _thirteenth(m: MonthIn, base13: Decimal) -> list[Line]:
         return []
     total = m.year.base_13 + base13
     note = "" if m.final is None else (
-        f"anteilig {MONTHS[m.final.since.month - 1]}–{MONTHS[m.month.month - 1]} · "
+        f"anteilig {MONTHS[m.final.since.month - 1]}–{MONTHS[m.month.month - 1]}{SEP}"
         f"{_s(total)} ÷ 12")
     return [Line("thirteenth", round5(total / 12), note)]
 

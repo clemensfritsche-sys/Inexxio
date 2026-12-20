@@ -82,7 +82,7 @@ def test_an_order_keeps_its_version(db, builder, regie, make_person, own_company
         with db.begin_nested():
             db.execute(text("UPDATE orders SET version_id = :v WHERE id = :i"),
                        {"v": newer.id, "i": order.id})
-    assert record_labels.labels(db, [order.object_id])[order.object_id].label == "Auftrag · Kran Halle 2"
+    assert record_labels.labels(db, [order.object_id])[order.object_id].label == "Auftrag | Kran Halle 2"
 
 
 def test_an_order_has_no_branch(db, builder, regie, make_person, own_company):

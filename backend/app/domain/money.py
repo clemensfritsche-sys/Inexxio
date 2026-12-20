@@ -42,6 +42,7 @@ from typing import Any, Iterable, Optional
 from . import currency as cur
 from . import gates
 from . import template
+from .words import SEP, either
 from . import vat_place as vp
 from . import voucher as vo
 from .errors import Conflict, Invalid
@@ -99,7 +100,7 @@ def unit_problem(unit: Any) -> Optional[str]:
     """►► **Ist das eine Einheit der Liste?** – der Satz nennt die erlaubten, sonst ``None``. ◄◄"""
     if unit in UNITS:
         return None
-    return f"«{unit}» ist keine Einheit. Möglich: {' · '.join(UNITS)}."
+    return f"«{unit}» ist keine Einheit. Möglich: {either(UNITS)}."
 
 
 def assert_unit(unit: Any) -> str:
@@ -1045,7 +1046,7 @@ def left_words(left: list[dict[str, str]], currency: str = HOME_CURRENCY) -> str
     mehr»."""
     if not left:
         return "nichts mehr"
-    return " · ".join(f"{currency} {cur.shown(D(r['net']), currency)} netto zu {D(r['rate']):.1f} % "
+    return SEP.join(f"{currency} {cur.shown(D(r['net']), currency)} netto zu {D(r['rate']):.1f} % "
                       f"({cur.shown(D(r['net']) + D(r['tax']), currency)} brutto)" for r in left)
 
 

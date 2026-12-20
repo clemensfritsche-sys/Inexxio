@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from ..models import Document, UserProfile
 from ..core import clock
 from ..domain import number, step, uid
+from ..domain.words import joined
 from . import ai, objects, record_labels
 from .requirements import FIELD_KEYS, Requirement, expense, open_for
 
@@ -270,8 +271,8 @@ def propose(db: Session, *, raw: bytes, mime: str, actor: UserProfile,
         values = clean({v.label: v.value for v in (found.values if found else [])})
         ok, why = check(chosen, values) if found else (True, "Aus dem Modul geöffnet.")
         label = record_labels.labels(db, [chosen.object_id]).get(chosen.object_id)
-        out.refs = [Ref(chosen.object_id, f"{label.label if label else chosen.object_id}"
-                        f" · {chosen.label.replace(' fehlt', '')}", chosen.part, chosen.field)]
+        out.refs = [Ref(chosen.object_id, joined([f"{label.label if label else chosen.object_id}",
+                                chosen.label.replace(' fehlt', '')]), chosen.part, chosen.field)]
         out.values = values
         out.requirement = chosen.key
         if chosen.field == "pay.expense":

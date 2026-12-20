@@ -6333,7 +6333,7 @@ export interface components {
             quantity: string;
             /**
              * Unit
-             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk».
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -6441,7 +6441,7 @@ export interface components {
             quantity?: string | null;
             /**
              * Unit
-             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück) · «h» (Stunde) · «m» (Meter) · «m²» (Quadratmeter) · «m³» (Kubikmeter) · «kg» (Kilogramm) · «l» (Liter) · «km» (Kilometer) · «Pauschal» (Pauschal); leer = «Stk».
+             * @description Die Einheit, genau eine aus der Liste: «Stk» (Stück), «h» (Stunde), «m» (Meter), «m²» (Quadratmeter), «m³» (Kubikmeter), «kg» (Kilogramm), «l» (Liter), «km» (Kilometer), «Pauschal» (Pauschal); leer = «Stk».
              */
             unit?: string | null;
             /**
@@ -10301,7 +10301,7 @@ export interface components {
         VersionIn: {
             /**
              * Content
-             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung · at_end = Rechnung am Schluss · offer = Offerte → Schlussrechnung · deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.
+             * @description Der Inhalt der Fassung als Objekt mit genau diesen Teilen: start.pieces (none = Ohne Stück; Vorgabe none), billing (none = Keine Rechnung, at_end = Rechnung am Schluss, offer = Offerte → Schlussrechnung, deposit = Offerte → Anzahlung → Schlussrechnung; die Verrechnung – Pflichtwahl ohne Vorbelegung, fehlt sie, lässt sich die Fassung nicht freigeben; T2: bei offer beginnt die Arbeit erst mit der Zusage, bei deposit erst mit der bezahlten Anzahlung; bei none gibt es keine Rechnung), deposit_percent (ganze Zahl 1–100, der Anteil der Anzahlung in Prozent – Pflicht genau bei deposit, sonst weglassen; vorbelegt in der Offerte), steps (leere Liste – Schritte kommen mit E3). Beispiel: {"start": {"pieces": "none"}, "billing": "at_end", "steps": []}.
              */
             content: {
                 [key: string]: unknown;
