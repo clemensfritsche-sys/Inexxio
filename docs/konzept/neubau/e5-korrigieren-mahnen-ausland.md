@@ -192,8 +192,10 @@ Modul. Abweisungen nennen ihr Feld.
   Valuta; sonst der Monatskurs. Die **Kursdifferenz rechnet das ERP nicht** – sie folgt in der Buchhaltung aus den
   festgehaltenen Kursen (Fall 82). Die Bankdatei liest bei Fremdwährung den Betrag aus `AmtDtls/InstdAmt`; fehlt
   er, bleibt die Zeile «ohne Zuordnung» (wie heute).
-- **W7 – QR-Zahlteil** in CHF und EUR auf das IBAN der Gesellschaft (Standard der QR-Rechnung erlaubt beide;
-  Inhaber-Frage EUR-Konto). Karte online in der Währung des Belegs (heute schon).
+- **W7 – QR-Zahlteil** in CHF und EUR auf **die eine IBAN der Gesellschaft, das CHF-Konto** (Inhaber 20.12.2026:
+  kein EUR-Konto; die Bank rechnet um). Erfasst wird darum, was gutgeschrieben wurde: der CHF-Betrag aus dem
+  Bankauszug ist der Normalfall von W6 (Kurs der Zahlung = CHF ÷ EUR, Quelle «Bank»). Ein eigenes EUR-Konto
+  später ändert nur die IBAN, nicht das ERP. Karte online in der Währung des Belegs (heute schon).
 - **W8 – Offene Posten** zeigen die Währung je Zeile; Summen je Währung, nie gemischt (Backlog «Aus E3» erledigt).
 
 ## Entscheide mit Begründung
@@ -389,6 +391,13 @@ wie «Rechnung stellen». Kurse: Admin. Auslandsangaben: wie Positionen; Bestät
 - **Umfang gegen Termin:** E5 in einem Stück 8.5–9.5 AT; geteilt kann E5a vor den Antworten des Treuhänders live.
 - **Ein Weg gegen ein sauberes Journal – Proforma:** ein Geldereignis über 0 im Journal statt eines Sonderwegs.
   Gewählt: ein Weg (TH4).
+
+## Entscheide des Inhabers (20.12.2026)
+
+- E5 wird geteilt: **E5a** «Korrigieren und mahnen» zuerst, **E5b** «Ausland» danach (wartet teils auf TH1–TH10).
+- Mahnung **ohne Gebühr und ohne Verzugszins** (Entscheid 8).
+- Kurs **von Hand, je Monat, nur EUR** (Entscheid 11).
+- **EUR-Zahlungen gehen auf das CHF-Konto** (W7); die Kursdifferenz bucht die Buchhaltung (Fall 82).
 
 ## Im Bau entschieden (E5a, 20.12.2026)
 
