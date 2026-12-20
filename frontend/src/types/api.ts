@@ -3562,6 +3562,16 @@ export interface components {
             at: string;
             /** Document Object Id */
             document_object_id?: number | null;
+            /**
+             * Agb Object Id
+             * @description Die AGB, die die angenommene Offerte nannte – das Dokument der Gesellschaft (leer: die Offerte nannte keine).
+             */
+            agb_object_id?: number | null;
+            /**
+             * Agb Valid From
+             * @description Ab wann diese Fassung der AGB gilt.
+             */
+            agb_valid_from?: string | null;
         };
         /**
          * AddressIn

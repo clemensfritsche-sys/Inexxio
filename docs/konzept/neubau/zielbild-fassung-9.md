@@ -380,7 +380,7 @@ gesperrte Stücke greift (mit Grund). «Abweichungsauftrag» gibt es nicht mehr.
 - Ein Abschnitt «Geld» an seinem Ort, kein eigener Datensatz; Stufen Offerte → Zusage → Rechnungen (+ Storno),
   abgeleitet. Positionen bis zur Zusage gerechnet, mit ihr festgeschrieben.
 - Unsere Gesellschaft wählbar, vorgewählt wie heute; die Anschrift entscheidet Steuercode, Währung, Zoll.
-- Bleibt aus dem heutigen Beleg: Vorschau → Freigeben, Papier als Dokument aus einer A4-Vorlage mit AGB, Mail mit Link
+- Bleibt aus dem heutigen Beleg: Vorschau → Freigeben, Papier als Dokument aus einer A4-Vorlage (AGB nur als Satz mit Link in der Offerte, Inhaber 20.12.2026), Mail mit Link
   auf `/dokument`, annehmen/unterschreiben/bezahlen, QR-Rechnung, Stripe, Mahnung 3 Stufen von Hand, «Rest
   ausgleichen», Proforma ins Ausland, Zollwert, Ausfuhrnachweis, Lieferantenrechnung mit Dokument und Abweichungsgrund.
 - **Nummern (E-1, 3.1):** jedes Papier trägt seine Objektnummer, die Rechnung als Rechnungsnummer; anders als heute

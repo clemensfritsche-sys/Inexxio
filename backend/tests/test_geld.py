@@ -239,7 +239,6 @@ def test_the_paper_says_the_term_once_and_the_service_day_is_the_invoice_day(db,
     order = make_order(db, staff)
     beleg.add_line(db, order.object_id, line())
     html = invoices.preview(db, order.object_id, ServiceIn())["html"]
-    # (Das Wort «Zahlungsfrist» darf in den angehängten AGB stehen – nur nicht als Zeile der Rechnung.)
     assert "Zahlbar bis" in html and 'class="terms"' not in html and "Tage netto" not in html
     assert "Leistungsdatum" in html and "Leistungszeitraum" not in html
 

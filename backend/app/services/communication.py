@@ -184,7 +184,7 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
     _assert_records(db, set(data.about))
     body = (data.body or "").strip()
     subject = dc.subject_line(data.subject)
-    if not subject and (body or not data.about):
+    if not subject and data.invoice is None and (body or not data.about):
         raise Invalid("Eine Nachricht braucht einen Betreff – er ist das "
                                         "Anliegen, zu dem sie gehört.")
     if not dc.channel(data.channel).outside:
@@ -201,6 +201,8 @@ def create(db: Session, data: MessageIn, actor: UserProfile) -> Message:
             and policy.is_staff(actor):
         _assert_mail(data, roles)
     docs = _documents(db, data, actor, roles)
+    if data.invoice is not None:              # die Mail heisst wie ihr Papier: «Rechnung 100000207»
+        subject = sending.paper_subject(docs[-1])
     msg = Message(sender_object_id=sender, channel=data.channel, subject=subject, body=body,
                   at=_aware(data.at) if data.at else clock.utcnow(), created_by=actor.id,
                   inbound=data.incoming or not policy.is_staff(actor),

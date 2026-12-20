@@ -45,7 +45,7 @@ class Head:
     """Was im Kopf der Lohnabrechnung steht – aus Stammdaten, Anstellung und Angaben."""
     person: list[str]
     employer: str
-    sender: str
+    sender: str | list[str]
     ahv_nr: str
     function: str
     pensum: str
@@ -202,7 +202,7 @@ def qst_html(*, canton: str, label: str, start: date, end: date, employer: str, 
     return a4.render(doc)
 
 
-def uvg_html(*, person: list[str], employer: str, sender: str, exit_day: date, until: date,
+def uvg_html(*, person: list[str], employer: str, sender: str | list[str], exit_day: date, until: date,
              today: date) -> str:
     """►►► **Das Papier «Abredeversicherung»** (UVG Art. 3, UVV Art. 72 Abs. 2) – fester Text, ohne
     Betrag (die Prämie gehört der Suva), keine Unterschrift (d3_recht §6.3). ◄◄◄"""
@@ -277,7 +277,7 @@ class CertificateHead:
     day: date
     contact: str
     phone: str
-    sender: str
+    sender: str | list[str]
 
 
 def _francs(n: Optional[int]) -> str:

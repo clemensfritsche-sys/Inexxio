@@ -125,6 +125,12 @@ export function OfferList({ money }: { money: Money }) {
             Angenommen von <strong style={{ color: 'var(--fg-1)' }}>{yes.name}</strong> am {day(yes.at)} {yes.via_word}
             {' '}· Offerte {yes.offer}</span>
           {yes.document_object_id != null && <ObjId value={yes.document_object_id} label="Beleg" mono={false} />}
+          {/* Welche AGB galten: die Fassung, die die angenommene Offerte nannte (Inhaber 20.12.2026). */}
+          {yes.agb_object_id != null && (
+            <span data-tip="Die AGB, die die angenommene Offerte nannte">
+              <ObjId value={yes.agb_object_id} label={`AGB vom ${day(yes.agb_valid_from)}`} mono={false} />
+            </span>
+          )}
         </div>
       )}
     </div>

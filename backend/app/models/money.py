@@ -182,6 +182,11 @@ class Offer(Base, TimestampMixin):
     valid_until: Mapped[date] = mapped_column(Date, nullable=False)
     gross: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     created_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    #: Die AGB, die das Papier nennt (Satz mit Fassung und Link, Inhaber 20.12.2026) – das Dokument im
+    #: Feld ``company.agb`` der Gesellschaft bei der Freigabe; leer, wenn sie keine hatte. Die Zusage
+    #: gilt genau einer Offerte – so steht fest, welche Fassung galt.
+    terms_document_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("documents.id", ondelete="RESTRICT"))
 
 
 class Acceptance(Base, TimestampMixin):

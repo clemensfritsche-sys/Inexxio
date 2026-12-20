@@ -40,7 +40,7 @@ from ..domain import template as tpl
 from ..domain.errors import Conflict, Invalid
 from ..models import Document, MoneyEvent, MoneyLine, Order, UserProfile, Voucher
 from ..schemas.money import ServiceIn
-from . import a4, address, documents, journal, legal, log, objects, periods, qrbill, sending, sites
+from . import a4, address, documents, journal, log, objects, periods, qrbill, sending, sites
 from . import money as beleg
 
 #: Was auf dem Papier statt der Nummer steht, solange es eine Vorschau ist.
@@ -268,7 +268,7 @@ def _shown(value: Any, code: str) -> str:
 
 
 def _facts(d: Draft) -> list[tuple[str, str]]:
-    facts = [("Auftrag", objects.obj_nr(d.order.object_id))]
+    facts: list[tuple[str, str]] = []
     if d.service_from is not None and d.service_to not in (None, d.service_from):
         facts.append(("Leistungszeitraum", f"{clock.day(d.service_from)} – {clock.day(d.service_to)}"))
     else:
@@ -312,7 +312,7 @@ def _received(d: Draft) -> tuple[list[tuple[str, str]], str]:
             rows.append((f"darin netto {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["net"], code)))
             rows.append((f"darin MWST {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["tax"], code)))
     for r in d.received:
-        rows.append((f"Bereits erhalten · Quittung {r['number']} vom {clock.day(r['day'])}",
+        rows.append((f"Bereits erhalten: Quittung {r['number']} vom {clock.day(r['day'])}",
                      "−" + _shown(r["gross"], code)))
         rows += [(f"darin MWST {x['word']} {Decimal(x['rate']):.1f} %", _shown(x["tax"], code))
                  for x in r["rows"]]
@@ -349,12 +349,24 @@ def _payslip(d: Any, company: Any, number: Optional[str]) -> Optional[a4.Payslip
         info=f"Rechnung {number or NO_NUMBER}", qr_svg=qr)
 
 
-def sender_of(company: Any) -> str:
-    """Die Fusszeile eines Papiers: Name, Strasse, PLZ Ort, UID – eine Zeile (Rechnung, Quittung)."""
+def sender_of(company: Any) -> list[str]:
+    """Die Fusszeile eines Papiers: Name, Strasse, PLZ Ort, UID – eine Zeile (Rechnung, Quittung);
+    getrennt mit dem Strich der Vorlage (``a4.joined``)."""
     seat = address.of_company(company)
-    return " · ".join(x for x in (sites.legal_name(company) or "", seat.get("street1") or "",
-                                  " ".join(y for y in (seat.get("zip"), seat.get("city")) if y),
-                                  sites.uid_of(company) or "") if x and x != address.DASH)
+    return [x for x in (sites.legal_name(company) or "", seat.get("street1") or "",
+                        " ".join(y for y in (seat.get("zip"), seat.get("city")) if y),
+                        sites.uid_of(company) or "") if x and x != address.DASH]
+
+
+def thread_of(db: Session, order: Order, voucher: Optional[Voucher]) -> list[tuple[str, str]]:
+    """►► **Der rote Faden eines Papiers am Auftrag** (Inhaber 20.12.2026) – unter Nummer und Datum:
+    der Auftrag und, wo es eine gibt, die angenommene Offerte. ◄◄"""
+    from . import offers
+    refs = [("Auftrag", objects.obj_nr(order.object_id))]
+    yes = offers.acceptance_of(db, voucher)
+    if yes is not None:
+        refs.append(("Offerte", offers.number_of(db, yes.offer_id) or ""))
+    return refs
 
 
 def paper(db: Session, d: Draft, number: Optional[str]) -> str:
@@ -372,11 +384,10 @@ def paper(db: Session, d: Draft, number: Optional[str]) -> str:
                      amount=_shown(money.line_net(ln.quantity, ln.price, code), code))
              for ln in d.lines]
     doc = a4.Doc(word=d.word, number=number or NO_NUMBER, to=beleg.addressee(d.bill),
-                 day=clock.day(d.doc_date), facts=_facts(d), lines=lines, currency=code,
-                 sums=sums, notes=notes, total=_shown(d.sums["gross"], code),
-                 received=received, rest=rest,
-                 payslip=_payslip(d, company, number), sender=sender,
-                 terms_of=legal.text_of(db, company, legal.AGB))
+                 day=clock.day(d.doc_date), refs=thread_of(db, d.order, d.voucher), facts=_facts(d),
+                 lines=lines, currency=code, sums=sums, notes=notes,
+                 total=_shown(d.sums["gross"], code), received=received, rest=rest,
+                 payslip=_payslip(d, company, number), sender=sender)
     return a4.render(doc)
 
 
@@ -426,7 +437,7 @@ def _issue(db: Session, actor: Optional[UserProfile], order: Order, voucher: Vou
     word = ART if kind == money.INVOICE else art
     doc, _ = documents.file(
         db, raw=html_of(number).encode("utf-8"), filename=f"{art}-{number}.html", mime="text/html",
-        art=art, name=f"{number} · {bill.get('name') or objects.obj_nr(party)}",
+        art=art, name=f"{art} {number} {bill.get('name') or objects.obj_nr(party)}",
         source="invoice", actor=actor, object_id=nr,
         refs=[documents.RefIn(object_id=order.object_id, field=FIELD, part=part_of(kind, number)),
               documents.RefIn(object_id=party)],
@@ -630,9 +641,7 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     company = sites.require_own(db, p.order.company_object_id)
     code = p.voucher.currency
     word = money.EVENT_WORDS[p.kind]
-    facts = [("Auftrag", objects.obj_nr(p.order.object_id))]
-    if p.offer:
-        facts.append(("Offerte", p.offer))
+    facts: list[tuple[str, str]] = []
     if p.service_from is not None:
         facts.append(("Leistungszeitraum", f"{clock.day(p.service_from)} – "
                                            f"{clock.day(p.service_to or p.service_from)}"))
@@ -649,7 +658,8 @@ def part_paper(db: Session, p: Part, number: Optional[str]) -> str:
     notes = list(dict.fromkeys(r["note"] for r in p.rows if r.get("note")))
     received, rest = _received(p)
     doc = a4.Doc(word=word, number=number or NO_NUMBER, to=beleg.addressee(p.bill),
-                 day=clock.day(p.doc_date), facts=facts, letter=letter, currency=code, sums=sums,
+                 day=clock.day(p.doc_date), refs=thread_of(db, p.order, p.voucher), facts=facts,
+                 letter=letter, currency=code, sums=sums,
                  notes=notes, total=_shown(p.gross, code), received=received, rest=rest,
                  payslip=_payslip(p, company, number), sender=sender_of(company))
     return a4.render(doc)
